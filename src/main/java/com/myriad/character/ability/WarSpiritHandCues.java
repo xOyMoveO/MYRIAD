@@ -56,7 +56,7 @@ public final class WarSpiritHandCues {
         }, 0, 7);
     }
     public static void leap(Cast c, DashPose phase, double progress) {
-        if (phase == DashPose.MOVING && c.now() % 2 != 0) return;
+        if (phase == DashPose.FINISH || (phase == DashPose.MOVING && c.now() % 2 != 0)) return;
         emit(c, phase == DashPose.START || phase == DashPose.MOVING ? MOVE : STOP, progress, 7);
     }
     public static void landed(Cast c) { emit(c, FINISH, 0, 10); }

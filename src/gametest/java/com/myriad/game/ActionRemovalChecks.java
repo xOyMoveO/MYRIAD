@@ -38,7 +38,7 @@ final class ActionRemovalChecks {
             var clients = json.getAsJsonArray("client").asList().stream().map(v -> v.getAsString()).toList();
             h.assertTrue(clients.equals(List.of("ClientInputAccessor", "PlayerTabOverlayMixin", "ShuoHeldLightMixin", "ClientAttackTimeMixin", "YikeArmPoseMixin",
                     "MyriadKeyboardMixin", "MyriadMouseMixin", "MyriadMinecraftClientMixin", "ChatComponentMixin",
-                    "ChatListenerMixin", "ChatScreenMixin", "CommandSuggestionsMixin", "GuiMessageMixin", "MyriadLocalPlayerMixin",
+                    "ChatListenerMixin", "ChatScreenMixin", "CommandSuggestionsMixin", "GuiMessageMixin", "MyriadLocalPlayerMixin", "LocalLeapTravelMixin",
                     "MyriadHandRendererMixin", "MyriadCameraMixin", "RivetWorldRollMixin", "MyriadLivingRendererMixin", "MyriadNameTagMixin")),
                     "Registered client hooks include Rivet's world roll and exclude retired player-action mixins");
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }

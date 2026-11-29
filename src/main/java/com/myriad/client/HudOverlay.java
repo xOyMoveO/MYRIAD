@@ -83,7 +83,7 @@ public class HudOverlay implements HudElement {
             return;
         }
         long nowMs = System.currentTimeMillis();
-        if (nowMs < hurtFeedbackUntil) {
+        if (nowMs < hurtFeedbackUntil && com.myriad.client.LowHealthVignette.currentRatio() < 0) {
             float remaining = (hurtFeedbackUntil - nowMs) / 320.0F;
             int alpha = Math.clamp(Math.round(255.0F * hurtFeedbackStrength * remaining), 0, 180);
             int width = Minecraft.getInstance().getWindow().getGuiScaledWidth();

@@ -31,6 +31,18 @@ public final class MatchAssists {
         }
     }
 
+    record HeroContact(UUID id, String name, int level, long tick) {}
+    private final Map<UUID, HeroContact> lastHealthContact = new HashMap<>();
+
+    void rememberHealthContact(UUID target, HeroContact contact) {
+        lastHealthContact.put(target, contact);
+    }
+
+    HeroContact lastHealthContact(UUID target, long now) {
+        var contact = lastHealthContact.get(target);
+        return contact != null && recent(contact.tick(), now, CONTACT_TICKS) ? contact : null;
+    }
+
     private final Map<UUID, Life> lives = new HashMap<>();
     private final Map<UUID, Integer> totals = new HashMap<>();
 
@@ -54,9 +66,19 @@ public final class MatchAssists {
     }
 
     public static void healthLost(Entity owner, LivingEntity target, float health) {
-        GameManager manager = opponents(owner, target);
-        if (manager != null && Float.isFinite(health) && health > 0)
-            manager.assists().hit(owner.getUUID(), target.getUUID(), target.level().getGameTime(), health, false);
+        if (!Float.isFinite(health) || health <= 0) return;
+        GameManager manager = GameManager.get();
+        if (manager != null && owner instanceof ServerPlayer actor && target instanceof ServerPlayer hero
+                && manager.isMatchHero(hero) && manager.isMatchHero(actor)
+                && !hero.isSpectator() && !HeroRespawnSystem.isWaiting(hero)
+                && manager.factionOf(actor) != manager.factionOf(hero)) {
+            manager.assists().rememberHealthContact(hero.getUUID(), new HeroContact(actor.getUUID(),
+                    actor.getGameProfile().name(), com.myriad.player.PlayerDataProvider.get(actor).getLevel(),
+                    hero.level().getGameTime()));
+        }
+        GameManager assistMatch = opponents(owner, target);
+        if (assistMatch != null)
+            assistMatch.assists().hit(owner.getUUID(), target.getUUID(), target.level().getGameTime(), health, false);
     }
 
     public static void controlled(ServerPlayer owner, LivingEntity target) {
@@ -127,6 +149,7 @@ public final class MatchAssists {
     }
 
     void newLife(UUID player) {
+        lastHealthContact.remove(player);
         lives.remove(player);
         for (Life life : lives.values()) {
             life.opponents.remove(player);

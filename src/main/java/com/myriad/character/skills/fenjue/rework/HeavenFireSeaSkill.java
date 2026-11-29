@@ -39,7 +39,7 @@ public final class HeavenFireSeaSkill extends AbilitySkill {
          &&com.myriad.character.ability.AbilityTargeting.clearArc(c.player,c.point,FLIGHT_TICKS,arcHeight(c.player.position(),c.point));}
  @Override public void release(Cast c){Vec3 at=c.point;FlameMajorAudio.seaJump(c);int gesture=FlameSkillPresentation.play(c,com.myriad.network.FlameSkillViewPayload.SEA_FLIGHT,32);
  boolean[] landedOnce={false};
- c.actionLeap(at,FLIGHT_TICKS,arcHeight(c.player.position(),at),true,()->{
+ c.actionLeap(at,FLIGHT_TICKS,arcHeight(c.player.position(),at),()->{
  landedOnce[0]=true;FlameSkillPresentation.play(c,com.myriad.network.FlameSkillViewPayload.SEA_LAND,10,gesture);
  Vec3 landed=c.player.position();FlameMajorAudio.seaImpact(c,landed);com.myriad.character.ability.AbilityVisuals.field(c,landed,IMPACT_RADIUS,FIELD_TICKS);c.area(landed,IMPACT_RADIUS,LANDING.value(c),LANDING.kind());
  c.repeat(FIELD_TICKS,30,i->FlameMajorAudio.burning(c,landed));

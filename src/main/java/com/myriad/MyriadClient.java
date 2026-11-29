@@ -551,6 +551,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void onRegisterGuiLayers() {
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementBefore(
+                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
+                Identifier.fromNamespaceAndPath(Myriad.MODID, "low_health"), com.myriad.client.LowHealthVignette::render);
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "hud"), HudOverlay.INSTANCE);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HEALTH_BAR);

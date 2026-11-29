@@ -10,6 +10,7 @@
       "com.myriad.game.MyriadGameTests",
       "com.myriad.game.ArenaFixtureChecks"
     ],
+    "fabric-client-gametest": ["com.myriad.game.BattleSevenClientChecks"],
     "client": [
       "com.myriad.game.MyriadClientChecks"
     ]
