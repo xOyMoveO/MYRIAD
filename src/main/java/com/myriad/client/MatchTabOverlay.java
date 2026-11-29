@@ -13,6 +13,7 @@ public final class MatchTabOverlay {
     private static net.minecraft.client.multiplayer.ClientLevel snapshotLevel;
     public static List<MatchTabPayload.Entry> players(){return snapshot!=null && snapshotLevel==Minecraft.getInstance().level?snapshot.players():List.of();}
     public static void update(MatchTabPayload packet) { snapshot = packet; snapshotLevel = Minecraft.getInstance().level; }
+    public static void clear() { snapshot = null; snapshotLevel = null; }
     public static boolean active() {
         var mc = Minecraft.getInstance();
         // 对局开始前保留原版 Tab：只显示当前在线玩家，不显示阵营、角色、经济和战绩。
@@ -44,7 +45,10 @@ public final class MatchTabOverlay {
         int rightGold = right.stream().mapToInt(MatchTabPayload.Entry::gold).sum();
         title(gui,font,Component.translatable("tab.myriad.team_gold", leftGold).getString(),x+120,y+21,0xFFFFD570);
         title(gui,font,Component.translatable("tab.myriad.team_gold", rightGold).getString(),x+360,y+21,0xFFFFD570);
-        column(gui,font,left,x+10,y+32); column(gui,font,right,x+250,y+32);
+        boolean showRespawns = ClientDataHolder.phase() == com.myriad.game.GameManager.Phase.PLAYING;
+        long now = data == null ? 0 : data.serverTick();
+        column(gui, font, left, x+10, y+32, showRespawns, now);
+        column(gui, font, right, x+250, y+32, showRespawns, now);
         int bottom=y+35+rows*25;
         for(var e:waiting) { title(gui,font,e.name(),x+240,bottom,0xFFAAB4C2); bottom+=12; }
         String time = data == null || data.elapsedTicks()<0 ? Component.translatable("tab.myriad.waiting").getString()
@@ -57,13 +61,31 @@ public final class MatchTabOverlay {
         long seconds=Math.max(0,ticks)/20;
         return String.format(java.util.Locale.ROOT,"%02d:%02d",seconds/60,seconds%60);
     }
-    private static void column(GuiGraphicsExtractor g,Font f,List<MatchTabPayload.Entry> es,int x,int y) {
-        for(var e:es) {
-            g.text(f,f.plainSubstrByWidth(e.name(),116),x,y,0xFFF4F4F4);
-            g.text(f,f.plainSubstrByWidth("K/D/A "+e.kills()+"/"+e.deaths()+"/"+e.assists(),78),x+120,y,0xFFE2C587);
-            g.text(f,Component.translatable("tab.myriad.gold_short", e.gold()),x+142,y+11,0xFFFFD570);
-            String character = e.character().isEmpty() ? "—" : Component.translatable("character.myriad."+e.character()).getString();
-            g.text(f,f.plainSubstrByWidth(character+" · Lv."+e.level(),137),x,y+11,0xFF9DB1C8); y+=25;
+    private static void column(GuiGraphicsExtractor g, Font f, List<MatchTabPayload.Entry> entries,
+                               int x, int y, boolean showRespawns, long now) {
+        for (var entry : entries) {
+            var role = com.myriad.character.CharacterType.byId(entry.character());
+            if (!CharacterPortrait.draw(g, role, x, y + 1, 18, 1)) {
+                g.fill(x, y + 1, x + 18, y + 19, 0xFF26323A);
+                g.centeredText(f, "—", x + 9, y + 6, 0xFF9DB1C8);
+            }
+            var score = "K/D/A " + entry.kills() + "/" + entry.deaths() + "/" + entry.assists();
+            var gold = Component.translatable("tab.myriad.gold_short", entry.gold()).getString();
+            var respawn = showRespawns && entry.respawnTick() >= 0
+                    ? Component.translatable("tab.myriad.respawn", entry.respawnSeconds(now)).getString() : "";
+            int right = x + 220;
+            int scoreX = right - f.width(score);
+            int goldX = right - f.width(gold);
+            int respawnX = respawn.isEmpty() ? scoreX : scoreX - 6 - f.width(respawn);
+            g.text(f, f.plainSubstrByWidth(entry.name(), Math.max(0, respawnX - x - 28)), x + 22, y, 0xFFF4F4F4);
+            g.text(f, score, scoreX, y, 0xFFE2C587);
+            if (!respawn.isEmpty()) g.text(f, respawn, respawnX, y, 0xFFFFA295);
+            g.text(f, gold, goldX, y + 11, 0xFFFFD570);
+            String character = role == null ? "—" : Component.translatable("character.myriad." + role.getId()).getString();
+            String level = " · Lv." + entry.level();
+            int roleWidth = Math.max(0, goldX - x - 28 - f.width(level));
+            g.text(f, f.plainSubstrByWidth(character, roleWidth) + level, x + 22, y + 11, 0xFF9DB1C8);
+            y += 25;
         }
     }
     private static void title(GuiGraphicsExtractor g,Font f,String s,int x,int y,int c) { g.text(f,s,x-f.width(s)/2,y,c); }

@@ -1422,6 +1422,7 @@ public class GameManager {
         // Persist ENDED before returning from the death event. The next tick handles lobby cleanup.
         MatchProgress.save(server);
         syncAll();
+        com.myriad.network.MatchTabPayload.sync(server);
     }
 
     private static final class SpiritVein {

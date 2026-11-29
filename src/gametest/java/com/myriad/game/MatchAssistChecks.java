@@ -65,14 +65,24 @@ final class MatchAssistChecks {
     }
 
     private static void packets(GameTestHelper test) {
-        var entry = new MatchTabPayload.Entry(UUID.randomUUID(), "hero", "hanze", 1, 7, 2, 4, 3, 700);
-        var tab = new MatchTabPayload(200, List.of(entry));
+        var entry = new MatchTabPayload.Entry(UUID.randomUUID(), "hero", "hanze", 1, 7, 2, 4, 3, 700, 420);
+        var tab = new MatchTabPayload(200, 390, List.of(entry));
         var row = new NetworkSetup.MatchResultEntry("hero", "guardian", "hanze", 7, 2, 4, 3, 700, 14, 15, 16);
         var results = new NetworkSetup.MatchResultsPayload("guardian", 120, List.of(row));
         var buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
             MatchTabPayload.CODEC.encode(buf, tab);
-            test.assertTrue(MatchTabPayload.CODEC.decode(buf).equals(tab) && !buf.isReadable(), "Tab K/D/A round trip");
+            test.assertTrue(MatchTabPayload.CODEC.decode(buf).equals(tab) && !buf.isReadable(), "Tab K/D/A and respawn round trip");
+            test.assertTrue(entry.respawnSeconds(390) == 2 && entry.respawnSeconds(400) == 1
+                    && entry.respawnSeconds(419) == 1 && entry.respawnSeconds(420) == 1,
+                    "Waiting rows ceil the server clock and keep one second until the waiting state clears");
+            var delivery = new com.myriad.network.BattleSnapshots();
+            test.assertTrue(delivery.sendTab(tab) && !delivery.sendTab(new MatchTabPayload(201, 391, List.of(entry)))
+                    && delivery.sendTab(new MatchTabPayload(210, 400, List.of(entry))),
+                    "A respawn digit crossing alone sends a new Tab snapshot");
+            var alive = new MatchTabPayload.Entry(entry.id(), entry.name(), entry.character(), 1, 7, 2, 4, 3, 700, -1);
+            test.assertTrue(delivery.sendTab(new MatchTabPayload(211, 401, List.of(alive))) && alive.respawnSeconds(401) == 0,
+                    "Clearing the waiting state immediately sends a replacement row");
             NetworkSetup.MatchResultsPayload.STREAM_CODEC.encode(buf, results);
             test.assertTrue(NetworkSetup.MatchResultsPayload.STREAM_CODEC.decode(buf).equals(results) && !buf.isReadable(),
                     "Result K/D/A round trip preserves economy, damage and healing");

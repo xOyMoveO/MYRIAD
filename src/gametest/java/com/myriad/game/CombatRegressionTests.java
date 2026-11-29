@@ -78,6 +78,8 @@ public final class CombatRegressionTests {
         register("first_group", FirstGroupRegressionChecks::run);
         register("wind_cast_animation", WindCastAnimationChecks::run);
         register("fenjue_leap", FenjueLeapChecks::run);
+        register("chixiao_leap", ChixiaoLeapChecks::run);
+        register("match_void", MatchVoidChecks::run);
         register("melee_assist", MeleeAssistChecks::run);
         register("staff_first_person", StaffCastChecks::run);
         register("lingyuan_first_person", LingyuanHandCueChecks::run);
