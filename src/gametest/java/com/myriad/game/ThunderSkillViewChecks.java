@@ -16,7 +16,7 @@ final class ThunderSkillViewChecks {
         for(int action=0;action<=8;action++){
             var m=new ThunderSkillMotion();h.assertTrue(m.accept(new ThunderSkillViewPayload(action,14,100,1),100,0,ThunderSwordMotion.IDLE),"Confirmed thunder hand cue");
             var peak=m.sample(106);signatures.add(peak.main().toString()+peak.off()+peak.showBlade());
-            h.assertTrue(peak.showBlade()==(action!=GUARD),"Only mudra temporarily stows the blade");
+            h.assertTrue(peak.showBlade(),"Each skill keeps the weapon readable with player arms hidden");
             for(int i=0;i<120;i++)for(boolean left:new boolean[]{false,true})for(boolean slim:new boolean[]{false,true}){
                 double time=100+14*i/120.0;var f=m.sample(time);var sword=ThunderSkillRig.sword(f,left);
                 var arm=ThunderSkillRig.main(f,left).mul(ThunderSwordRig.arm(slim,left));

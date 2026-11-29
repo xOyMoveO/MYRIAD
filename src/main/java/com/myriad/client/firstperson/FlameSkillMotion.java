@@ -9,8 +9,8 @@ public final class FlameSkillMotion {
     public static final int AIM=7;
     private static final Pose IDLE=FlameDaoMotion.IDLE,OFF=p(.9,-.8,-1.15,0,0,36),LOW=p(.65,-.65,-1.14,-8,-8,55),
             PALM=p(.28,.08,-1.32,-10,5,30),PUSH=p(.14,.02,-1.68,-6,0,30),
-            CROSS=p(-.82,-.06,-1.38,-8,5,80),CROSS_OFF=p(-.82,.08,-1.28,-8,-5,80),
-            OPEN=p(1.18,-.12,-1.42,-10,12,12),JOIN=p(-.35,-.10,-1.30,0,0,26),
+            CROSS=p(.16,-.64,-1.34,-39,5,108),CROSS_OFF=p(-.82,.08,-1.28,-8,-5,80),
+            OPEN=p(.81,-.53,-1.42,-23,12,37),JOIN=p(.29,-.64,-1.29,-15,0,74),
             RAISED=p(.12,.52,-1.27,-15,0,65),SLAM=p(.10,.10,-1.65,-155,0,65);
     public record Frame(Pose main,Pose off,boolean showOff,boolean showBlade,int action,double progress,
                         double bladeGesture,double supportGrip){
@@ -67,8 +67,6 @@ public final class FlameSkillMotion {
         if(cue.token()==token&&(cue.action()==BURST_READY&&action!=BURST_READY||cue.action()==SEA_FLIGHT&&action!=SEA_FLIGHT))return false;
         var previous=frame(tick);entry=presenting(tick)?previous.main:fallback;offEntry=presenting(tick)?previous.off:OFF;
         if(cue.action()==CAGE_FIRE&&(aiming||previous.action==AIM)){entry=LOW;offEntry=PALM;}
-        if(cue.token()==token&&cue.action()==BURST_FIRE){entry=CROSS;offEntry=CROSS_OFF;}
-        if(cue.token()==token&&cue.action()==SEA_LAND){entry=RAISED;offEntry=second(RAISED);}
         recovery=null;action=cue.action();token=cue.token();duration=cue.ticks();start=tick-elapsed;descendingAt=-1;return true;
     }
     /** Only the real downward motion changes the flight pose. Never guess descent from a fixed timer. */
@@ -86,14 +84,16 @@ public final class FlameSkillMotion {
         }
         double t=Math.clamp((tick-start)/duration,0,1);Pose main,off;boolean blade=true;
         switch(action){
-            case CAGE_FIRE->{main=blend(entry,IDLE,t);off=t<.30?blend(offEntry,PUSH,t/.30):blend(PUSH,OFF,(t-.50)/.50);}
-            case BURST_READY->{main=blend(entry,CROSS,t/.32);off=blend(offEntry,CROSS_OFF,t/.32);blade=false;}
+            case CAGE_FIRE->{var point=p(.44,-.56,-1.48,-40,-4,63);
+                main=t<.30?blend(entry,point,t/.30):blend(point,IDLE,(t-.38)/.62);
+                off=t<.30?blend(offEntry,PUSH,t/.30):blend(PUSH,OFF,(t-.50)/.50);}
+            case BURST_READY->{main=blend(entry,CROSS,t/.32);off=blend(offEntry,CROSS_OFF,t/.32);}
             case BURST_FIRE->{main=t<.35?blend(entry,OPEN,t/.35):blend(OPEN,IDLE,(t-.55)/.45);
-                off=t<.35?blend(offEntry,OPEN,t/.35):blend(OPEN,OFF,(t-.55)/.45);blade=t>.75;}
+                off=t<.35?blend(offEntry,OPEN,t/.35):blend(OPEN,OFF,(t-.55)/.45);}
             case SEA_FLIGHT->{main=descendingAt<0?blend(entry,LOW,t/.22):blend(LOW,RAISED,(tick-descendingAt)/2.5);off=second(main);}
             case SEA_LAND->{main=t<.27?blend(entry,SLAM,t/.27):blend(SLAM,IDLE,(t-.52)/.48);off=second(main);}
             case ARMOR->{main=t<.26?blend(entry,JOIN,t/.26):t<.55?JOIN:t<.76?blend(JOIN,OPEN,(t-.55)/.21):blend(OPEN,IDLE,(t-.76)/.24);
-                off=t<.26?blend(offEntry,JOIN,t/.26):t<.55?JOIN:t<.76?blend(JOIN,OPEN,(t-.55)/.21):blend(OPEN,OFF,(t-.76)/.24);blade=t>.85;}
+                off=t<.26?blend(offEntry,JOIN,t/.26):t<.55?JOIN:t<.76?blend(JOIN,OPEN,(t-.55)/.21):blend(OPEN,OFF,(t-.76)/.24);}
             default->{main=IDLE;off=OFF;}
         }
         return new Frame(main,off,true,blade,action,t);

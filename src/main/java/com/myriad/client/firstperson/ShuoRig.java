@@ -93,16 +93,16 @@ public final class ShuoRig {
             // Actual item +X is reversed by blade(), so -edge follows the cutting direction.
             boolean rise=action==BASIC_RISE;
             // In the sweep the outer third passes through the sight line while the hilt stays below it.
-            var begin=rise?v(-.42f,-.62f,-1.42f):v(-.43f,-.32f,-1.42f);
-            var end=rise?v(.48f,-.14f,-1.44f):v(-.03f,-.35f,-1.60f);
-            var beginAxis=rise?v(-.67f,.23f,-.40f).normalize():v(-.38f,.19f,-.90f).normalize();
-            var endAxis=rise?v(.45f,.76f,-.36f).normalize():v(.54f,.22f,-.815f).normalize();
+            var begin=rise?v(-.42f,-.62f,-1.42f):v(.43f,-.32f,-1.47f);
+            var end=rise?v(.48f,-.14f,-1.44f):v(.03f,-.35f,-1.68f);
+            var beginAxis=rise?v(-.67f,.23f,-.40f).normalize():v(.38f,.19f,-.90f).normalize();
+            var endAxis=rise?v(.45f,.76f,-.36f).normalize():v(-.54f,.22f,-.815f).normalize();
             var cutEdge=new Vector3f(begin).sub(end).normalize();
             if(p<.18){palm=mix(ready,begin,p/.18);axis=mix(readyAxis,beginAxis,p/.18).normalize();edge=mix(READY_EDGE,cutEdge,p/.18);}
             else if(p<.60){double t=(p-.18)/.42;palm=mix(begin,end,t);axis=mix(beginAxis,endAxis,t).normalize();edge=new Vector3f(cutEdge);}
             else {
                 double t=(p-.60)/.40;
-                var coast=rise?v(.55f,-.09f,-1.51f):v(.045f,-.39f,-1.65f);
+                var coast=rise?v(.55f,-.09f,-1.51f):v(-.045f,-.39f,-1.71f);
                 var low=v(.46f,-.77f,-1.36f);
                 palm=t<.20?mix(end,coast,t/.20):t<.64?mix(coast,low,(t-.20)/.44):mix(low,ready,(t-.64)/.36);
                 double uncoil=rise?t:(t-.20)/.80;
@@ -126,6 +126,28 @@ public final class ShuoRig {
             flash=p<.65?(float)Math.sin(Math.PI*(p-clear)/(.65-clear)):0;
         }else if(action==PURSUIT){
             palm=mix(ready,v(.44f,-.62f,-1.12f),.8);axis=v(.36f,.78f,-.50f).normalize();
+        }else if (action == DRAW && drawn) {
+            var raised = v(.59f,-.47f,-1.09f);
+            var raisedAxis = v(.29f,.64f,-.71f).normalize();
+            var end = v(-.29f,-.68f,-1.42f);
+            var endAxis = v(-.61f,.13f,-.78f).normalize();
+            var cutEdge = new Vector3f(raised).sub(end).normalize();
+            if (p < .14) {
+                palm = mix(ready, raised, p / .14);
+                axis = mix(readyAxis, raisedAxis, p / .14).normalize();
+                edge = mix(READY_EDGE, cutEdge, p / .14);
+            } else if (p < .52) {
+                palm = mix(raised, end, (p - .14) / .38);
+                axis = mix(raisedAxis, endAxis, (p - .14) / .38).normalize();
+                edge = cutEdge;
+            } else {
+                var low = v(.12f,-.80f,-1.32f);
+                palm = p < .78 ? mix(end, low, (p - .52) / .26) : mix(low, ready, (p - .78) / .22);
+                axis = mix(endAxis, readyAxis, (p - .52) / .48).normalize();
+                edge = mix(cutEdge, READY_EDGE, (p - .52) / .48);
+            }
+            slashProgress = (float)Math.clamp((p - .14) / .38, 0, 1);
+            flash = (float)Math.sin(Math.PI * slashProgress);
         }else if(action==DRAW||action==FLASH||action==CUT_LEFT||action==CUT_RIGHT||action==CUT_DOWN){
             double extract=drawn?0:.32;
             double t=(p-extract)/(1-extract);boolean reverse=action==CUT_RIGHT;

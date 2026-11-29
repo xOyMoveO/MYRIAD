@@ -2,7 +2,12 @@ package com.myriad.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
+import com.myriad.character.CharacterType;
+import com.myriad.character.ability.AbilityFormulaText;
+import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.rework.AttributeSpecializations;
+import com.myriad.character.rework.AttributeSpecializations.Option;
 import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.client.ClientDataHolder;
@@ -14,7 +19,6 @@ import com.myriad.client.gui.SkillChoiceLayout.Box;
 import com.myriad.game.TacticalSupplySystem;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
-import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -60,7 +64,7 @@ public final class FirstGroupScreen extends Screen {
         if (!minecraft.isWindowActive()) selection.clearPair();
     }
 
-    private enum ActionKind { CLOSE, PAGE, ITEM, CONFIRM, SUPPLY }
+    private enum ActionKind { CLOSE, PAGE, ITEM, CONFIRM, SUPPLY, SPECIALIZATION }
     private record Action(Box box, String id, ActionKind kind, boolean content) {}
     private record TooltipTarget(String id, Box anchor, List<String> lines) {}
     private record TextLine(FormattedCharSequence text, int color) {}
@@ -118,16 +122,22 @@ public final class FirstGroupScreen extends Screen {
         } else if (supplySnapshot == data && System.nanoTime() - supplySubmitted < 1_500_000_000L) {
             return "screen.myriad.g1.processing";
         }
+        var option = AttributeSpecializations.fromAction(id);
+        if (option != null) {
+            if (!UiFeedback.shopAccess().attributes()) return "screen.myriad.shop.unavailable";
+            return AttributeSpecializations.choiceError(data.buffs().getOrDefault(ATTRIBUTE_PREFIX + option.attribute, 0),
+                    data.buffs().getOrDefault(AttributeSpecializations.COUNTER_PREFIX + option.attribute, 0));
+        }
         if (id.startsWith(ATTRIBUTE_PREFIX)) {
             String key = id.substring(ATTRIBUTE_PREFIX.length());
             if (!FirstGroupGrowth.ATTRIBUTES.contains(key)) return "message.myriad.g1.invalid_skill";
-            if (!UiFeedback.shopAllowed) return "message.myriad.shop_base_only";
-            return FirstGroupGrowth.purchaseError(data.buffs().getOrDefault(id, 0), data.gold(), data.training() && data.noGoldCost());
+            return ShopPurchaseRules.attributeError(UiFeedback.shopAccess(), CharacterType.byId(data.characterId()), data.level(),
+                    key, data.buffs().getOrDefault(id, 0), data.gold(), data.training() && data.noGoldCost(),
+                    data.buffs().getOrDefault(AttributeSpecializations.COUNTER_PREFIX + key, 0), movementSpeedPerPoint(data));
         }
         if (TacticalSupplySystem.isSupply(id)) {
-            if (!UiFeedback.shopAllowed) return "message.myriad.shop_base_only";
-            return !(data.training() && data.noGoldCost()) && data.gold() < TacticalSupplySystem.supplyPrice(id)
-                    ? "message.myriad.equip_no_gold" : null;
+            return ShopPurchaseRules.supplyError(UiFeedback.shopAccess(), id, data.gold(),
+                    data.training() && data.noGoldCost());
         }
         return FirstGroupSkills.learnError(data.characterId(), data.skillLevels(), data.skillPoints(), data.level(), id, !data.buffs().containsKey("g1_legacy_skill_budget"));
     }
@@ -144,8 +154,11 @@ public final class FirstGroupScreen extends Screen {
             long sequence = progressGate().begin(System.nanoTime());
             if (sequence == 0) return;
             boolean attribute = id.startsWith(ATTRIBUTE_PREFIX);
-            int previous = attribute ? data.buffs().getOrDefault(id, 0) : data.skillLevels().getOrDefault(id, 0);
-            long quote = attribute && !(data.training() && data.noGoldCost()) ? FirstGroupGrowth.price(previous) : 0;
+            var option = AttributeSpecializations.fromAction(id);
+            int previous = option != null ? data.buffs().getOrDefault(ATTRIBUTE_PREFIX + option.attribute, 0)
+                    : attribute ? data.buffs().getOrDefault(id, 0) : data.skillLevels().getOrDefault(id, 0);
+            long quote = attribute && !(data.training() && data.noGoldCost())
+                    ? FirstGroupGrowth.price(id.substring(ATTRIBUTE_PREFIX.length()), previous) : 0;
             Packets.sendToServer(new com.myriad.network.ProgressAction(sequence, data.characterId(), id, previous, quote));
         }
         actions.clear();
@@ -176,7 +189,7 @@ public final class FirstGroupScreen extends Screen {
                 String id = selection.selected();
                 if (selection.confirm(id, twice, !id.isEmpty() && error(id) == null)) submit(id);
             }
-            case SUPPLY -> {
+            case SUPPLY, SPECIALIZATION -> {
                 if (!twice && error(action.id) == null) submit(action.id);
             }
         }
@@ -390,7 +403,8 @@ public final class FirstGroupScreen extends Screen {
             String status = text("screen.myriad.g1.status", data.level(), data.skillPoints(), data.gold());
             if (font.width(status) > header.w()) status = text("screen.myriad.g1.status_compact", data.level(), data.skillPoints(), data.gold());
             textIn(g, status, header.x(), layout.statusY(), header.w(), JADE);
-            offer("vitals", header, () -> List.of(text("screen.myriad.g1.vitals", Math.round(data.health()), Math.round(data.maxHealth()), data.mana())),
+            offer("vitals", header, () -> List.of(text("screen.myriad.g1.vitals", Math.round(data.health()),
+                            Math.round(data.maxHealth()), AbilityFormulaText.amount(data.mana()))),
                     mx, my, null);
         }
         SkillChoiceTheme.divider(g, header.x(), panel.right() - (header.x() - panel.x()), layout.headerDividerY(), 0xFF52837B);
@@ -499,15 +513,35 @@ public final class FirstGroupScreen extends Screen {
         return data.training() && data.noGoldCost() ? 0 : TacticalSupplySystem.supplyPrice(id);
     }
 
-    private static String nextAttributePrice(int rank) {
-        long price = FirstGroupGrowth.price(rank);
+    private static String nextAttributePrice(String key, int rank) {
+        long price = FirstGroupGrowth.price(key, rank);
         return price == FirstGroupGrowth.PRICE_OVERFLOW ? text("message.myriad.g1.attribute_price_overflow")
                 : text("screen.myriad.g1.attribute_next_price", price);
     }
 
-    private static boolean hasteCapped(String key) {
-        return key.equals("cooldown") && ClientDataHolder.attrValue(ModAttributes.COOLDOWN_REDUCTION.value().getDescriptionId())
-                >= ModAttributes.MAX_COOLDOWN_REDUCTION;
+    private static double movementSpeedPerPoint(NetworkSetup.PlayerDataPayload data) {
+        return data.attrs().getOrDefault(FirstGroupGrowth.MOVEMENT_SPEED_RATE_KEY, FirstGroupGrowth.OPENING_MOVEMENT_SPEED_GAIN);
+    }
+
+    private static String attributeDetail(String key, int rank) {
+        if (key.equals(FirstGroupGrowth.ATTACK_SPEED)) {
+            var data = ClientDataHolder.get();
+            int selected = ClientDataHolder.syncedCounter(AttributeSpecializations.COUNTER_PREFIX + key);
+            double gain = FirstGroupGrowth.nextAttackSpeedGain(CharacterType.byId(data.characterId()), data.level(), rank, selected);
+            return text("screen.myriad.g1.attribute_attack_speed_next",
+                    String.format(java.util.Locale.ROOT, "%.3f", gain));
+        }
+        if (key.equals(FirstGroupGrowth.MOVEMENT_SPEED)) {
+            double perPoint = movementSpeedPerPoint(ClientDataHolder.get());
+            return text("screen.myriad.g1.attribute_movement_speed_next",
+                    String.format(java.util.Locale.ROOT, "%.4f", FirstGroupGrowth.nextMovementSpeedGain(rank, perPoint)));
+        }
+        if (key.equals("cooldown")) {
+            int selected = ClientDataHolder.syncedCounter(AttributeSpecializations.COUNTER_PREFIX + key);
+            return text("screen.myriad.g1.attribute_haste_current", AbilityFormulaText.amount(
+                    AttributeSpecializations.skillHaste(rank, selected)));
+        }
+        return "";
     }
 
     private List<String> attributeLines(String key) {
@@ -517,14 +551,34 @@ public final class FirstGroupScreen extends Screen {
         var lines = new ArrayList<String>();
         lines.add(text("screen.myriad.g1.attribute." + key));
         lines.add(text("screen.myriad.g1.attribute_rank", rank));
-        lines.add(text("screen.myriad.g1.attribute_effect." + key));
-        if (hasteCapped(key)) lines.add(text("screen.myriad.g1.attribute_haste_capped", ModAttributes.MAX_COOLDOWN_REDUCTION));
-        lines.add(nextAttributePrice(rank));
+        if (key.equals("cooldown")) lines.add(text("screen.myriad.g1.attribute_effect.cooldown",
+                AbilityFormulaText.amount(FirstGroupGrowth.HASTE_PER_POINT), AbilityRuntime.SKILL_HASTE_REFERENCE,
+                AbilityRuntime.MIN_POSITIVE_COOLDOWN));
+        else if (!key.equals(FirstGroupGrowth.ATTACK_SPEED)) lines.add(text("screen.myriad.g1.attribute_effect." + key));
+        String detail = attributeDetail(key, rank);
+        if (!detail.isEmpty()) lines.add(detail);
+        lines.add(nextAttributePrice(key, rank));
+        var options = AttributeSpecializations.choices(key);
+        if (!options.isEmpty()) lines.add(text("screen.myriad.specialization.rules",
+                AttributeSpecializations.UNLOCK_RANK, AttributeSpecializations.UPGRADE_RANK));
+        int selected = ClientDataHolder.syncedCounter(AttributeSpecializations.COUNTER_PREFIX + key);
+        for (var option : options) {
+            lines.add(text(option.nameKey()) + " · " + specializationEffect(option)
+                    + (selected == option.choice ? " · " + text("screen.myriad.specialization.active") : ""));
+        }
         if (data.training() && data.noGoldCost()) lines.add(text("screen.myriad.g1.attribute_free"));
         String reason = error(id);
         if (reason != null && !reason.equals("message.myriad.g1.attribute_price_overflow")) lines.add(text(reason));
         lines.add(text("screen.myriad.g1.attribute_click_hint"));
         return lines;
+    }
+
+    private static String specializationEffect(Option option) {
+        return text(option.nameKey() + ".effect", specializationNumber(option.initial), specializationNumber(option.improved));
+    }
+
+    private static String specializationNumber(double value) {
+        return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 
     private void drawAttributes(GuiGraphicsExtractor g, SkillChoiceLayout layout, int mx, int my) {
@@ -554,11 +608,31 @@ public final class FirstGroupScreen extends Screen {
                 textIn(g, acquired, details.x(), lineY, details.w(), JADE);
                 lineY += LINE_HEIGHT;
             }
-            int quoteLines = Math.max(1, (details.bottom() - lineY + 2) / LINE_HEIGHT);
-            wrapped(g, nextAttributePrice(rank), new Box(details.x(), lineY, details.w(), quoteLines * LINE_HEIGHT), quoteLines, GOLD);
-            if (sameLine && quoteLines > 1 && font.width(nextAttributePrice(rank)) <= details.w() && hasteCapped(key)) {
-                textIn(g, text("screen.myriad.g1.attribute_haste_limit", ModAttributes.MAX_COOLDOWN_REDUCTION),
-                        details.x(), details.bottom() - font.lineHeight, details.w(), MUTED);
+            var options = AttributeSpecializations.choices(key);
+            boolean showSpecializations = !options.isEmpty() && rank >= AttributeSpecializations.UNLOCK_RANK;
+            int reserved = showSpecializations ? 17 : 0;
+            int quoteLines = Math.max(1, (details.bottom() - reserved - lineY + 2) / LINE_HEIGHT);
+            String quote = nextAttributePrice(key, rank);
+            wrapped(g, quote, new Box(details.x(), lineY, details.w(), quoteLines * LINE_HEIGHT), quoteLines, GOLD);
+            if (!showSpecializations && sameLine && quoteLines > 1 && font.width(quote) <= details.w()) {
+                String detail = attributeDetail(key, rank);
+                if (!detail.isEmpty()) textIn(g, detail, details.x(), details.bottom() - font.lineHeight, details.w(), MUTED);
+            }
+            if (showSpecializations) {
+                int chosen = ClientDataHolder.syncedCounter(AttributeSpecializations.COUNTER_PREFIX + key);
+                for (var option : options) {
+                    var control = layout.specializationButton(details, option.choice);
+                    String action = option.actionId();
+                    boolean active = chosen == option.choice;
+                    String optionName = text(option.nameKey());
+                    String label = active && rank >= AttributeSpecializations.UPGRADE_RANK ? optionName + " II" : optionName;
+                    button(g, new Action(control, action, ActionKind.SPECIALIZATION, true),
+                            label, active || error(action) == null, active, layout, mx, my);
+                    offer(action, control, () -> List.of(optionName, specializationEffect(option),
+                            text(active ? "screen.myriad.specialization.active" : chosen != 0
+                                    ? "screen.myriad.specialization.chosen" : "screen.myriad.specialization.choose")),
+                            mx, my, view);
+                }
             }
             offer(id + ":tile", icon, () -> attributeLines(key), mx, my, view);
         }
@@ -583,7 +657,7 @@ public final class FirstGroupScreen extends Screen {
             offer(id + ":supply", row, () -> {
                 var lines = new ArrayList<String>();
                 lines.add(text("item.myriad." + id));
-                lines.add(text("item.myriad." + id + ".desc"));
+                lines.add(TacticalSupplySystem.supplyDescription(id).getString());
                 lines.add(text("screen.myriad.g1.buy", supplyCost(id)));
                 String reason = error(id);
                 if (reason != null) lines.add(text(reason));
@@ -628,7 +702,7 @@ public final class FirstGroupScreen extends Screen {
             String key = id.substring(ATTRIBUTE_PREFIX.length());
             name = text("screen.myriad.g1.attribute." + key);
             var data = ClientDataHolder.get();
-            long price = FirstGroupGrowth.price(ClientDataHolder.syncedCounter(id));
+            long price = FirstGroupGrowth.price(key, ClientDataHolder.syncedCounter(id));
             if (data.training() && data.noGoldCost()) label = text("screen.myriad.g1.buy", 0);
             else if (price == FirstGroupGrowth.PRICE_OVERFLOW) label = text("screen.myriad.g1.attribute_price_limit");
             else label = text("screen.myriad.g1.buy", price);

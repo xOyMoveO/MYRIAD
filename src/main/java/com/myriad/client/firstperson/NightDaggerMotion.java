@@ -34,7 +34,7 @@ public final class NightDaggerMotion {
     private double start = Double.NEGATIVE_INFINITY;
     private double duration;
     private double lastPress=Double.NEGATIVE_INFINITY;
-    private Pose entry = IDLE;
+    private Pose entry = IDLE, entryBefore = IDLE;
 
     /** Call only for an unconsumed, fully recovered vanilla left-click. */
     public void attack(double tick, double recoveryTicks) {
@@ -42,6 +42,7 @@ public final class NightDaggerMotion {
     }
     void attack(double tick,double firstRenderTick,double recoveryTicks,Pose previous) {
         if(!Double.isFinite(tick)||tick==lastPress)return;
+        entryBefore = previous.equals(sample(tick)) ? sample(tick - MeleeStrokeTiming.ENTRY_SAMPLE) : previous;
         lastPress=tick;
         boolean restart = index < 0 || tick < start || tick - start > duration + 28;
         index = restart ? 0 : (index + 1) % 3;
@@ -54,8 +55,12 @@ public final class NightDaggerMotion {
     }
     public Pose sample(double tick) {
         if (!hasPose(tick)) return IDLE;
+        if (tick < start) return entry;
         double progress = (tick-start)/duration;
-        if(index<0)return entry.blend(IDLE,progress*progress*(3-2*progress));
+        if(index<0) {
+            var rest = entry.blend(IDLE,progress*progress*(3-2*progress));
+            return carry(rest, tick - start, duration);
+        }
         progress = path(tick);
         Key[] keys = ATTACKS[index];
         for (int i=1;i<keys.length;i++) {
@@ -63,7 +68,8 @@ public final class NightDaggerMotion {
                 Key a = keys[i-1], b=keys[i];
                 double u = (progress-a.time)/(b.time-a.time);
                 u = u*u*(3-2*u);
-                return (i==1 ? entry : a.pose).blend(b.pose,u);
+                var pose = (i==1 ? entry : a.pose).blend(b.pose,u);
+                return i==1 ? carry(pose,tick-start,tickAt(b.time)-start) : pose;
             }
         }
         return IDLE;
@@ -71,10 +77,13 @@ public final class NightDaggerMotion {
     private double hitPath() { return index == 0 ? .40 : index == 1 ? .47 : .49; }
     private double endPath() { return index == 0 ? .55 : index == 1 ? .70 : .62; }
     public int index() { return index; }
-    boolean hasPose(double tick) {return tick>=start&&tick<start+duration;}
+    boolean hasPose(double tick) {
+        return (tick >= start || index == 1 && tick >= lastPress) && tick < start + duration;
+    }
     public void interrupt(double tick) {
         if(index<0)return;
         if(!hasPose(tick)){reset();return;}
+        entryBefore=sample(tick - MeleeStrokeTiming.ENTRY_SAMPLE);
         entry=sample(tick);index=-1;start=tick;duration=3;
     }
     public double tickAt(double path) { return start + MeleeStrokeTiming.age(path, hitPath(), endPath(), duration); }
@@ -82,6 +91,13 @@ public final class NightDaggerMotion {
     public double duration() { return duration; }
     public double started() { return start; }
     public double progress(double tick) { return Double.isFinite(tick)&&index>=0&&tick>=start&&tick<start+duration?(tick-start)/duration:-1; }
-    public void reset() { lastPress=Double.NEGATIVE_INFINITY; index=-1; start=Double.NEGATIVE_INFINITY; duration=0; entry=IDLE; }
+    public void reset() { lastPress=Double.NEGATIVE_INFINITY; index=-1; start=Double.NEGATIVE_INFINITY; duration=0; entry=entryBefore=IDLE; }
+    private Pose carry(Pose pose, double elapsed, double span) {
+        double f = MeleeStrokeTiming.carry(elapsed,span);
+        return new Pose(pose.x + (entry.x-entryBefore.x)*f, pose.y + (entry.y-entryBefore.y)*f,
+                pose.z + (entry.z-entryBefore.z)*f, pose.pitch + (entry.pitch-entryBefore.pitch)*f,
+                pose.yaw + (entry.yaw-entryBefore.yaw)*f, pose.roll + (entry.roll-entryBefore.roll)*f,
+                pose.wrist + (entry.wrist-entryBefore.wrist)*f, pose.grip + (entry.grip-entryBefore.grip)*f);
+    }
     private static double mix(double a,double b,double t) { return a+(b-a)*t; }
 }

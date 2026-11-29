@@ -18,7 +18,7 @@ final class InkHandMotion {
 
     private static final Vec3 HIDDEN = new Vec3(-.67, -1.31, -.89);
     private static final double SETTLE = 3.6;
-    static final Pose IDLE = new Pose(new Vec3(.545, -.455, -.955), new Vec3(.08, .96, -.25), HIDDEN, -.18, 0);
+    static final Pose IDLE = new Pose(new Vec3(.56, -.58, -1.11), new Vec3(.29, .78, -.55), HIDDEN, -.28, 0);
 
     private static Pose p(double x, double y, double z, double sx, double sy, double sz,
                           double lx, double ly, double lz, double turn, double palm) {
@@ -26,7 +26,7 @@ final class InkHandMotion {
     }
 
     private static final Pose BIND_DRAW = p(.62,-.61,-1.02,.30,.63,-.71, -.46,-.54,-1.02, -.52,-.3);
-    private static final Pose BIND_CAST = p(.58,-.56,-1.12,.32,.66,-.68, -.18,-.36,-1.56, -.44,.2);
+    private static final Pose BIND_CAST = p(.46,-.57,-1.37,.27,.43,-.86, -.18,-.36,-1.56, -.44,.2);
 
     private static final Pose SHIELD_HOLD = p(.55,-.46,-1.14,.22,.89,-.40, -.39,-.45,-1.16, -.20,1.1);
     private static final Pose SHIELD_SEND = p(.53,-.45,-1.17,.23,.88,-.41, -.26,-.32,-1.56, -.26,1.75);
@@ -57,16 +57,16 @@ final class InkHandMotion {
     private static final Action[] BASICS = {
         new Action(
             p(.56,-.50,-1.06,.26,.81,-.53, -.43,-.54,-1.09, -.32,-.2),
-            p(.55,-.48,-1.11,.25,.82,-.51, -.29,-.42,-1.46, -.28,.36),
+            p(.49,-.55,-1.34,.17,.56,-.81, -.29,-.42,-1.46, -.28,.36),
             p(.56,-.51,-1.07,.28,.79,-.55, -.37,-.50,-1.32, -.32,.55), 1.05, 2.45, 6),
         new Action(
             p(.59,-.50,-1.06,.29,.80,-.52, -.60,-.46,-1.16, -.52,.32),
-            p(.61,-.49,-1.09,.31,.79,-.52, -.15,-.44,-1.46, -.56,.54),
+            p(.39,-.63,-1.20,-.37,.53,-.76, -.15,-.44,-1.46, -.74,.54),
             p(.59,-.50,-1.06,.29,.80,-.52, -.24,-.50,-1.37, -.52,-.15), 1.18, 2.60, 6.6),
         new Action(
             p(.56,-.51,-1.06,.27,.79,-.54, -.46,-.67,-1.16, -.36,1.30),
-            p(.54,-.47,-1.10,.27,.82,-.51, -.28,-.40,-1.54, -.26,1.88),
-            p(.56,-.50,-1.07,.27,.80,-.53, -.34,-.45,-1.41, -.32,1.32), 1.25, 2.90, 7.4)
+            p(.61,-.64,-1.23,.45,.51,-.73, -.28,-.40,-1.54, -.62,1.88),
+            p(.59,-.67,-1.16,.36,.64,-.68, -.34,-.45,-1.41, -.44,1.32), 1.25, 2.90, 7.4)
     };
     private static final int PREPARE = -1;
 

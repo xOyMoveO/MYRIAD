@@ -2,6 +2,7 @@ package com.myriad.game;
 
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
+import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.network.AbilityMotionPayload;
 import com.myriad.network.AbilityVfxPayload;
@@ -38,7 +39,8 @@ final class FenjueReleaseChecks {
             for(int i=0;i<5;i++){
                 var f=fixture(h,i);fixtures.add(f);var d=PlayerDataProvider.get(f.p);var skill=FirstGroupSkills.node("fenjue",step(i)?3:5);
                 SkillSystem.cast(f.p,skill.slot());
-                h.assertTrue(d.getMana()==700-skill.getManaCost()&&d.getCooldown(skill.getId())==skill.getCooldownTicks(step(i)?1:7),"Normal one-time mana/CD: "+i);
+                int rank = step(i) ? 1 : 7;
+                h.assertTrue(d.getMana()==700-skill.manaCost(rank)&&d.getCooldown(skill.getId())==skill.getCooldownTicks(rank),"Normal one-time mana/CD for the learned rank: "+i);
                 if(step(i)){
                     h.assertTrue(f.p.position().equals(f.origin),"Flame Step starts with motion, never a teleport");
                     h.assertTrue(Math.abs(f.p.getDeltaMovement().length()-8.0/6)<1E-6,"Eight blocks over original six guided ticks");
@@ -80,8 +82,10 @@ final class FenjueReleaseChecks {
                     }
                 }
                 if(elapsed==20){
-                    h.assertTrue(Math.abs(fixtures.get(0).targets.getFirst().getHealth()-953)<.05,"Target beyond old 4-block dash is hit once with 47 zero-purchase damage despite extra spell power");
-                    h.assertTrue(Math.abs(fixtures.get(2).targets.getFirst().getHealth()-669.5)<.05,"New 5.8-block Burst target receives the 330.5-point rank-seven zero-purchase baseline exactly once");
+                    h.assertTrue(Math.abs(fixtures.get(0).targets.getFirst().getHealth()-829.5)<.05,
+                            "Target beyond the old four-block dash takes 170.5 level-twenty damage once");
+                    h.assertTrue(Math.abs(fixtures.get(2).targets.getFirst().getHealth()-546)<.05,
+                            "Target 5.8 blocks away takes the rank-seven level-twenty Burst's 454 damage once");
                     h.assertTrue(fixtures.get(2).p.getX()-fixtures.get(2).origin.x>1&&!SkillChargeSystem.active(fixtures.get(2).p)
                             &&Math.abs(fixtures.get(2).p.getAttributeValue(Attributes.MOVEMENT_SPEED)-fixtures.get(2).p.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue())<.001,"Walking more than old 0.8-block cancellation threshold completes Burst and restores normal movement");
                     h.assertTrue(fixtures.get(2).targets.getLast().getHealth()==1000,"Burst excludes 6.2-block target");
@@ -133,6 +137,7 @@ final class FenjueReleaseChecks {
         };
         viewer.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());viewer.setNoGravity(true);viewer.setPos(origin.add(3,0,0));PlayerDataProvider.get(viewer).setFaction(Faction.GUARDIAN);level.addNewPlayer(viewer);
         var d=PlayerDataProvider.get(p);d.setCharacterId("fenjue");d.setLevel(20);d.setMana(700);d.setFaction(Faction.GUARDIAN);
+        FirstGroupGrowth.initialize(p, d);
         p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);p.setHealth(1000);d.setModMaxHealth(1000);d.setModHealthInitialized(true);
         p.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(100);p.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);p.getAttribute(ModAttributes.COOLDOWN_REDUCTION).setBaseValue(0);
         var skill=FirstGroupSkills.node("fenjue",step(index)?3:5);d.setSkillLevel(skill.getId(),step(index)?1:7);

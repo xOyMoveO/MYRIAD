@@ -31,8 +31,8 @@ final class FenjueMajorViewChecks {
         }
         var m=new FlameSkillMotion();var idle=FlameDaoMotion.IDLE;
         h.assertTrue(m.accept(new FlameSkillViewPayload(BURST_READY,13,100,1),100,0,idle,false),"Burst confirmed ready accepted");
-        var cross=m.frame(108);h.assertTrue(!cross.showBlade()&&cross.main().x()<-.7&&cross.off().x()<-.7,"Actual crossed arms while charging");
-        h.assertTrue(m.accept(new FlameSkillViewPayload(BURST_FIRE,10,113,1),113,0,idle,false)&&m.frame(116).main().x()>.8,"Only server completion opens arms");
+        var cross=m.frame(108);h.assertTrue(cross.showBlade()&&cross.main().x()<.25&&cross.main().y()<-.60,"Charge visibly draws the dao inward below the reticle");
+        h.assertTrue(m.accept(new FlameSkillViewPayload(BURST_FIRE,10,113,1),113,0,idle,false)&&m.frame(116).main().x()>.75,"Only server completion swings the dao outward");
         h.assertTrue(!m.accept(new FlameSkillViewPayload(BURST_READY,13,100,1),114,1,idle,false),"Late ready cannot overwrite release");
         m.accept(new FlameSkillViewPayload(CANCEL,0,114,1),114,0,idle,false);
         h.assertTrue(!m.active(114)&&!m.accept(new FlameSkillViewPayload(BURST_FIRE,10,113,1),115,2,idle,false),"Cancelled gesture cannot revive");
@@ -101,6 +101,6 @@ final class FenjueMajorViewChecks {
         var held=timeout.frame(112.99);
         timeout.accept(new FlameSkillViewPayload(CANCEL,0,113,1),113,0,FlameDaoMotion.IDLE,false);
         h.assertTrue(timeout.recovering(113)&&timeout.frame(113).main().equals(held.main())
-                &&!timeout.frame(113).showBlade(),"Cancellation at the last windup tick preserves the closed-arm pose");
+                &&timeout.frame(113).showBlade(),"Cancellation at the last windup tick keeps the gathered dao visible");
     }
 }

@@ -5,6 +5,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.joml.Vector3f;
 
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 import static com.myriad.character.skills.xuanchen.rework.InkCastAnimation.*;
@@ -20,10 +21,12 @@ final class InkHandEffects {
         var pose = motion.pose(now);
         int phase = motion.phase(now), ability = motion.ability(now);
         double age = motion.age(now);
-        Vec3 left = InkHandRig.lowered(pose.palm(), equip).add(.025, .045, -.185);
+        // Middle of the model's front paper clips, shared by the weapon and effect poses.
+        var anchor = InkHandRig.flag(pose, equip).transformPosition(new Vector3f(.04f, .916f, -.064f));
+        Vec3 left = new Vec3(anchor.x, anchor.y, anchor.z);
         if (phase == WINDUP) {
             double rank = motion.progress(now);
-            Vec3 between = left.lerp(InkHandRig.lowered(pose.grip(), equip), .34);
+            Vec3 between = left.add(0, 0, -.02);
             mark(quads, between.add(0, .025, -.07), .12 + .065 * rank, .044, -.24, INK_HD_BRUSH, now, .40 + .55 * rank);
             mark(quads, between.add(.01, .048, -.073), .10 + .05 * rank, .04, -.21, INK_HD_GILT, now, .39 + .52 * rank);
         } else if (phase == RELEASE || phase == SELF || phase == BASIC) {
@@ -41,7 +44,7 @@ final class InkHandEffects {
                 case 5 -> mark(quads, left.add(0,-.025,0), .128, .047, -.12, INK_HD_STAMP, age, flash);
                 case 6 -> {
                     mark(quads, left, .105, .074, -.43, INK_HD_PAPER, age, flash);
-                    mark(quads, InkHandRig.lowered(pose.grip(), equip).add(-.07, .09, -.19),
+                    mark(quads, left.add(-.07, .09, -.10),
                             .18, .052, .22, INK_HD_FIBERS, age + 1, flash * .90);
                 }
                 case 7 -> cross(quads, left, age, flash);
@@ -60,7 +63,7 @@ final class InkHandEffects {
         }
         double activated = motion.flashAge(now);
         if (activated >= 0 && activated < 3.3) {
-            Vec3 at = InkHandRig.lowered(pose.grip(), equip).add(-.035,.20,-.19);
+            Vec3 at = left.add(-.035,.04,-.06);
             double fade = envelope(activated, 3.3);
             if (motion.flashAbility() == 5) mark(quads, at, .115, .077, .17, INK_HD_GILT, activated, fade);
             if (motion.flashAbility() == 7) cross(quads, at, activated, fade);

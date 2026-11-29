@@ -2,6 +2,7 @@ package com.myriad.game;
 
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
+import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.network.ThunderSkillViewPayload;
 import com.myriad.player.*;
@@ -63,7 +64,8 @@ final class ThunderSkillReleaseChecks {
                 var f=fixture(h,i);fixtures.add(f);var d=PlayerDataProvider.get(f.caster);
                 var skill=FirstGroupSkills.node("tianxing",slash(i)?5:7);SkillSystem.cast(f.caster,skill.slot());
                 h.assertTrue(SkillChargeSystem.active(f.caster)&&f.cues.size()==1&&f.cues.getFirst().action()==(slash(i)?SLASH_READY:JUDGMENT_READY),"Real charge begins before damage");
-                h.assertTrue(d.getMana()==700-skill.getManaCost()&&d.getCooldown(skill.getId())>0,"Async cast retains original fee/CD");
+                h.assertTrue(d.getMana()==700-skill.manaCost(d.skillLevel(skill.getId()))
+                        &&d.getCooldown(skill.getId())>0,"Async cast pays its learned rank's cost and starts cooldown");
             }
         }catch(Throwable failure){fixtures.forEach(f->cleanup(h,f));throw failure;}
         finally{TrainingMode.setNoCooldown(noCd);TrainingMode.setNoMana(noMana);}
@@ -86,8 +88,8 @@ final class ThunderSkillReleaseChecks {
                     }
                     if(f.index==0||f.index==1){
                         var far=f.hits.getLast();
-                        if(elapsed<15)h.assertTrue(far.getHealth()==1000,"80 blocks/s: far target is not hit before five travelling ticks");
-                        if(elapsed==15)h.assertTrue(Math.abs(far.getHealth()-(1000-f.damage))<.03,"20-block Slash reaches the 19.5-block target on travelling tick five");
+                        if(elapsed<14)h.assertTrue(far.getHealth()==1000,"104 blocks/s: far target is not hit before four travelling ticks");
+                        if(elapsed==14)h.assertTrue(Math.abs(far.getHealth()-(1000-f.damage))<.03,"20-block Slash reaches the 19.5-block target on travelling tick four");
                     }
                 }
                 if(elapsed==30){
@@ -110,7 +112,12 @@ final class ThunderSkillReleaseChecks {
         var caster=player(h,origin,Faction.GUARDIAN,players,cues,false);var d=PlayerDataProvider.get(caster);d.setCharacterId("tianxing");d.setLevel(20);d.setMana(700);
         int rank=index==1?7:index==5?3:1;float spellPower=index==1||index==5?100:0;int strength=index==5?1:0;
         var skill=FirstGroupSkills.node("tianxing",slash(index)?5:7);d.setSkillLevel(skill.getId(),rank);
-        caster.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(spellPower);d.setFirstGroupAttribute("strength",strength);caster.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);caster.getAttribute(ModAttributes.COOLDOWN_REDUCTION).setBaseValue(0);
+        d.setFirstGroupAttribute("strength",strength);
+        FirstGroupGrowth.initialize(caster, d);
+        float bonusAttack = 114 + 15 * strength;
+        h.assertTrue(caster.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) == 65 + bonusAttack,
+                "Thunder Skill fixture has the actual innate and purchased physical attack");
+        caster.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(spellPower);caster.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);caster.getAttribute(ModAttributes.COOLDOWN_REDUCTION).setBaseValue(0);
         var hits=new ArrayList<LivingEntity>();var excluded=new ArrayList<LivingEntity>();
         List<Vec3> hitPositions=slash(index)?List.of(new Vec3(0,0,4),new Vec3(0,0,8),new Vec3(.8,0,11),new Vec3(0,0,19.5)):
                 List.of(new Vec3(0,0,4),new Vec3(-6*Math.sin(Math.toRadians(55)),0,6*Math.cos(Math.toRadians(55))),new Vec3(8*Math.sin(Math.PI/3),0,4));
@@ -122,7 +129,7 @@ final class ThunderSkillReleaseChecks {
         var tower=h.spawn(ModEntities.DEFENSE_TOWER.get(),new BlockPos(2,6,2));tower.setPos(origin.add(rotate(new Vec3(.5,0,5.5),index==5)));tower.setHealth(1000);excluded.add(tower);
         if(index==2||index==7)for(int x=-9;x<=9;x++)for(int y=0;y<4;y++)set(h,saved,BlockPos.containing(origin.add(x,y,2)),Blocks.STONE.defaultBlockState());
         if(index==8){var wall=player(h,origin.add(0,0,2),Faction.DESTRUCTION,players,cues,false);var wd=PlayerDataProvider.get(wall);wd.setCharacterId("sulan");com.myriad.combat.WindWallSystem.createWall(wall,wd,80,false);}
-        float damage=slash(index)?95+30*(rank-1)+.95f*spellPower:245+92*(rank-1)+12f*strength;
+        float damage=slash(index)?95+30*(rank-1)+.95f*spellPower:245+92*(rank-1)+.8f*bonusAttack;
         return new Fixture(caster,hits,excluded,players,cues,saved,index,damage);
     }
     private static Vec3 rotate(Vec3 d,boolean turn){return turn?new Vec3(d.z,d.y,-d.x):d;}

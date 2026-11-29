@@ -1,11 +1,17 @@
 package com.myriad.client;
 
+import com.myriad.character.rework.AttributeSpecializations;
+
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityFormulaText;
+import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.yike.RainbowShell;
+import com.myriad.character.skills.yike.YikeStance.ShotForm;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;
 import com.myriad.registry.ModAttributes;
 import java.io.IOException;
@@ -72,7 +78,8 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         String group = text("screen.myriad.g1." + GROUPS[skill.index() / 2]);
         if (opposite >= 0) group += (skill.index() % 2 == 0 ? " A" : " B");
         String normal = text(prefix + "summary");
-        String condition = Language.getInstance().has(prefix + "limit") ? text(prefix + "limit") : "";
+        String condition = Language.getInstance().has(prefix + "limit")
+                ? SkillTooltipDescriptions.fieldText(skill, prefix + "limit", rank) : "";
         boolean assigned = !skill.isPassive()
                 && FirstGroupSkills.resolve(CharacterType.byId(skill.role()), skill.slot(), ranks) == skill;
         if (preview && assigned && data.training() && CombatHudSkillRules.learned(skill, paid, true))
@@ -81,7 +88,11 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         var player = Minecraft.getInstance().player;
         var yike = !preview && skill.role().equals("yike") && player != null ? YikeClientState.get(player.getId()) : null;
         int recast = assigned && !preview ? CombatHudState.recastTicks(skill, yike, ControlStatusOverlay.current()) : 0;
-        boolean artillery = id.equals("yike_rainbow_shell") && yike != null && (yike.mode() == 1 || yike.mode() == 2);
+        var shotForm = yike == null ? ShotForm.NORMAL : switch (yike.mode()) {
+            case 1 -> ShotForm.FIXED;
+            case 2 -> ShotForm.MOBILE;
+            default -> ShotForm.NORMAL;
+        };
         boolean shuo = !preview && !skill.isPassive() && skill.role().equals("shuo");
         String variant = "";
         if (recast > 0) variant = "recast";
@@ -89,25 +100,33 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         String summary = variant.isEmpty() ? normal : text(prefix + variant);
         String costs = "";
         List<String> metrics;
-        if (artillery) {
+        if (skill instanceof RainbowShell shell && shotForm != ShotForm.NORMAL) {
             summary = label("mode" + yike.mode());
-            costs = mana(skill, data) + " · " + label("next_shot", seconds(yike.nextShot()));
-            metrics = List.of(label("shells", yike.shells()));
+            costs = mana(skill, data, rank, preview) + " · " + label("next_shot", seconds(yike.nextShot()));
+            metrics = List.of(label("shells", yike.shells()), SkillTooltipDescriptions.rainbowArtilleryLine(shotForm));
         } else {
             String metricId = shuo ? id + "." + variant : id;
             var rows = new ArrayList<String>();
             if (recast > 0) {
                 costs = label("second") + " · " + label("recast_time", seconds(recast));
             } else if (!skill.isPassive()) {
-                costs = mana(skill, data) + " · " + cooldown(skill, data, rank, preview, assigned);
+                costs = mana(skill, data, rank, preview) + " · " + cooldown(skill, data, rank, preview, assigned);
             }
             if (recast == 0 || shuo) {
+                if (Language.getInstance().has(prefix + "fields")) {
+                    rows.add(SkillTooltipDescriptions.fieldText(skill, prefix + "fields", rank));
+                }
+                if (skill instanceof RainbowShell) {
+                    rows.add(SkillTooltipDescriptions.rainbowArtilleryLine(ShotForm.FIXED));
+                    rows.add(SkillTooltipDescriptions.rainbowArtilleryLine(ShotForm.MOBILE));
+                }
                 var fields = METRICS.getOrDefault(metricId, List.of());
+                PlayerDataPayload live = skill.role().equals(data.characterId()) ? data : null;
                 for (int index = 0; index < fields.size(); index++) {
                     var metric = fields.get(index);
                     String value;
                     if (metric.damage != null) {
-                        value = SkillTooltipDescriptions.hoverDamage(skill, metric.damage, rank, data);
+                        value = SkillTooltipDescriptions.hoverDamage(skill, metric.damage, rank, live);
                     } else if (metric.support != null) {
                         continue; // All support amounts are rendered from the combat definition below.
                     } else {
@@ -116,17 +135,22 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
                     }
                     if (!value.isEmpty()) rows.add(value);
                 }
-                double power = data.attrs().getOrDefault(ModAttributes.SPELL_POWER.value().getDescriptionId(),
-                        com.myriad.character.rework.FirstGroupGrowth.baselineSpellPower());
+                var attrs = live == null ? Map.<String, Double>of() : live.attrs();
+                double power = attrs.getOrDefault(ModAttributes.SPELL_POWER.value().getDescriptionId(),
+                        FirstGroupGrowth.baselineSpellPower());
+                var role = CharacterType.byId(skill.role());
+                double attack = attrs.getOrDefault(ModAttributes.PHYSICAL_ATTACK.value().getDescriptionId(),
+                        FirstGroupGrowth.baselinePhysicalAttack(role));
+                double bonusPhysical = FirstGroupGrowth.bonusPhysicalAttack(role, attack);
                 for (var amount : skill.supportAmounts()) {
                     if (skill.getId().equals("shuo_qiaofan") && variant.equals("drawn")) continue;
-                    rows.add(SkillTooltipDescriptions.supportLine(amount, rank, power));
+                    rows.add(SkillTooltipDescriptions.supportLine(amount, rank, power, bonusPhysical));
                 }
                 for (int i = 0; i < skill.damageFormulas().size(); i++) {
                     final int index = i;
                     if (fields.stream().anyMatch(metric -> java.util.Objects.equals(metric.damage, index))) continue;
                     if (shuo && !combatFormSegment(skill.getId(), i, variant)) continue;
-                    String line = SkillTooltipDescriptions.hoverDamage(skill, i, rank, data);
+                    String line = SkillTooltipDescriptions.hoverDamage(skill, i, rank, live);
                     if (!line.isEmpty()) rows.add(line);
                 }
             }
@@ -145,9 +169,10 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         };
     }
 
-    private static String mana(AbilitySkill skill, PlayerDataPayload data) {
-        if (skill.getManaCost() == 0) return label("free");
-        String cost = label("mana", AbilityFormulaText.amount(skill.getManaCost()));
+    private static String mana(AbilitySkill skill, PlayerDataPayload data,int rank,boolean preview) {
+        if (skill.manaCost(rank) == 0) return label("free");
+        String cost = label("mana", AbilityFormulaText.amount(skill.manaCost(rank)));
+        if (!preview && rank<skill.maxRank()) cost += " → " + AbilityFormulaText.amount(skill.manaCost(rank+1));
         if (data.training() && data.noMana()) return cost + " · " + label("train_mana");
         if (CombatHudSkillRules.freePreparation(skill, data.combatPreparing())) return cost + " · " + label("prep_mana");
         return cost;
@@ -155,10 +180,13 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
 
     private static String cooldown(AbilitySkill skill, PlayerDataPayload data, int rank, boolean preview, boolean assigned) {
         if (data.training() && data.noCooldown()) return label("train_cd");
-        int ticks = skill.getCooldownTicks(rank);
-        double reduction = ClientDataHolder.attrValue(ModAttributes.COOLDOWN_REDUCTION.value().getDescriptionId());
-        if (ticks > 0 && Double.isFinite(reduction))
-            ticks = Math.max(1, (int)(ticks * (1 - Math.clamp(reduction, 0, ModAttributes.MAX_COOLDOWN_REDUCTION) / 100)));
+        int ticks = skill instanceof RainbowShell shell ? shell.cooldownTicks(rank, false) : skill.getCooldownTicks(rank);
+        if (skill.role().equals(data.characterId())) {
+            double haste = AttributeSpecializations.skillHaste(data.buffs().getOrDefault("g1_attribute_cooldown", 0),
+                    data.buffs().getOrDefault(AttributeSpecializations.COUNTER_PREFIX + "cooldown", 0));
+            double reduction = ClientDataHolder.attrValue(ModAttributes.COOLDOWN_REDUCTION.value().getDescriptionId());
+            ticks = AbilityRuntime.effectiveCooldownTicks(ticks, haste, reduction);
+        }
         String value = label(preview ? "preview_cd" : "cd", seconds(ticks));
         int remaining = !preview && assigned ? ClientDataHolder.cooldownTicks(skill.slot()) : 0;
         return remaining > 0 ? value + " · " + label("left", seconds(remaining)) : value;

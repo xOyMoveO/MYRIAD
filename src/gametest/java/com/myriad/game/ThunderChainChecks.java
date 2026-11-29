@@ -3,6 +3,7 @@ package com.myriad.game;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
+import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.player.*;
 import com.myriad.registry.*;
@@ -31,7 +32,9 @@ final class ThunderChainChecks {
             for(int i=0;i<5;i++){
                 var f=fixture(h,i);fixtures.add(f);var d=PlayerDataProvider.get(f.caster);
                 SkillSystem.cast(f.caster,CharacterType.SLOT_W);
-                h.assertTrue(d.getMana()==625&&d.getCooldown("g1_tianxing_n2")==200,"Thunder chain keeps 75 mana and 10s CD: mana="+d.getMana()+" cd="+d.getCooldown("g1_tianxing_n2"));
+                int expectedCost = i == 1 ? 60 : 75;
+                h.assertTrue(d.getMana()==700-expectedCost&&d.getCooldown("g1_tianxing_n2")==200,
+                        "Thunder chain pays the learned rank's cost and keeps its 10s cooldown");
                 h.assertTrue(SkillChargeSystem.active(f.caster),"Real W starts the original six-tick charge");
             }
         }catch(Throwable failure){System.err.println("[MYRIAD-THUNDER-CHAIN] fixture setup failed: "+failure);fixtures.forEach(f->cleanup(h,f));throw failure;}
@@ -44,8 +47,9 @@ final class ThunderChainChecks {
                     if(elapsed==3)PlayerDataProvider.get(fixtures.get(4).caster).setBuff("g1_stun",40);
                     for(var f:fixtures)AbilityRuntime.tick(f.caster);
                     if(elapsed<6)for(int i=0;i<fixtures.size();i++)h.assertTrue(fixtures.get(i).primary.getHealth()==(i==2?10:1000),"No hit before charge completes");
-                    if(elapsed==7)for(int i=0;i<2;i++)h.assertTrue(fixtures.get(i).primary.getHealth()==1000,"50 blocks/s: first moving tick has not reached the 5-block target");
-                    if(elapsed==8)for(int i=0;i<2;i++)h.assertTrue(Math.abs(fixtures.get(i).primary.getHealth()-(1000-fixtures.get(i).damage))<.02,"50 blocks/s reaches the 5-block target on moving tick two");
+                    if(elapsed==6)for(int i=0;i<2;i++)h.assertTrue(fixtures.get(i).primary.getHealth()==1000,"Projectile cannot hit during its release tick");
+                    if(elapsed==7)for(int i=0;i<2;i++)h.assertTrue(Math.abs(fixtures.get(i).primary.getHealth()-(1000-fixtures.get(i).damage))<.02,
+                            "65 blocks/s and 1.08 padding reach the near side of the five-block target in the first moving tick");
                     if(elapsed==25){
                         for(int i=0;i<fixtures.size();i++){
                             var f=fixtures.get(i);boolean hit=i<3;
@@ -55,7 +59,7 @@ final class ThunderChainChecks {
                             for(var t:f.excluded)h.assertTrue(Math.abs(t.getHealth()-1000)<.02,"Friends, towers, outside radius, second-hop and blocked targets are untouched: case="+i+" hp="+t.getHealth());
                         }
                         var skill=FirstGroupSkills.node("tianxing",3);
-                        h.assertTrue(skill.displayName().equals("雷电劫")&&Math.abs(skill.damageFormulas().get(1).value(5, 80, 100, 1, 0) - 61.95) < .02,"Current UI resolves both main and 35% chain formulas");
+                        h.assertTrue(skill.displayName().equals("雷电劫")&&Math.abs(skill.damageFormulas().get(1).value(5, 80, 100, 15, 0) - 61.95) < .02,"Current UI resolves both main and 35% chain formulas");
                         done[0]=true;fixtures.forEach(f->cleanup(h,f));
                         System.out.println("[MYRIAD-THUNDER-CHAIN] PASS: actual W, 6-tick windup, ranks/S, all 4-block secondaries incl. vertical/boundary, lethal primary, no piercing/recursion, allies/buildings/LOS/range exclusions, wall and stun");
                     }
@@ -68,7 +72,12 @@ final class ThunderChainChecks {
         var players=new ArrayList<ServerPlayer>();var caster=player(h,origin,Faction.GUARDIAN,players,false);
         var d=PlayerDataProvider.get(caster);d.setCharacterId("tianxing");d.setLevel(20);d.setMana(700);
         int rank=index==1?5:1;int strength=index==1?1:0;
-        d.setSkillLevel("g1_tianxing_n2",rank);caster.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(index==1?100:0);d.setFirstGroupAttribute("strength",strength);
+        d.setSkillLevel("g1_tianxing_n2",rank);d.setFirstGroupAttribute("strength",strength);
+        FirstGroupGrowth.initialize(caster, d);
+        float bonusAttack = 114 + 15 * strength;
+        h.assertTrue(caster.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) == 65 + bonusAttack,
+                "Thunder Chain fixture has the actual innate and purchased physical attack");
+        caster.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(index==1?100:0);
         caster.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);caster.getAttribute(ModAttributes.COOLDOWN_REDUCTION).setBaseValue(0);
         Vec3 contact=origin.add(0,0,5);LivingEntity primary;
         if(index==2){
@@ -90,7 +99,7 @@ final class ThunderChainChecks {
         for(int y=0;y<3;y++)block(h,blocks,BlockPos.containing(contact.add(-2,y,-1)));
         if(index==3)for(int x=-1;x<=1;x++)for(int y=0;y<3;y++)block(h,blocks,BlockPos.containing(origin.add(x,y,2)));
         if(index==2)primary.setHealth(10);
-        return new Fixture(caster,primary,chained,excluded,players,blocks,79.5f+22.5f*(rank-1)+7.5f*strength);
+        return new Fixture(caster,primary,chained,excluded,players,blocks,79.5f+22.5f*(rank-1)+.5f*bonusAttack);
     }
     private static ServerPlayer player(GameTestHelper h,Vec3 at,Faction faction,List<ServerPlayer> list,boolean add){
         var p=(ServerPlayer)h.makeMockServerPlayer(GameType.SURVIVAL);

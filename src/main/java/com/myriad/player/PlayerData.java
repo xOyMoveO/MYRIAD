@@ -43,17 +43,25 @@ public class PlayerData {
     private int matchGoldEarned = 0;
     private java.util.UUID queueRound;
     private boolean openingPurseClaimed;
+    private final java.util.Set<java.util.UUID> offlineAssistReceipts = new java.util.HashSet<>();
+
+    public boolean claimOfflineAssist(java.util.UUID receipt) {
+        return offlineAssistReceipts.add(receipt);
+    }
 
     public boolean belongsToQueueRound(java.util.UUID id) { return id.equals(queueRound); }
     public void beginQueueRound(java.util.UUID id) {
         queueRound = id;
         openingPurseClaimed = false;
+        offlineAssistReceipts.clear();
     }
     public boolean openingPurseClaimed() { return openingPurseClaimed; }
+    public static final int OPENING_PURSE_GOLD = 500;
+
     public void grantOpeningPurse() {
         if (openingPurseClaimed) return;
-        setGold(500);
-        resetMatchGoldEarned(500);
+        setGold(OPENING_PURSE_GOLD);
+        resetMatchGoldEarned(OPENING_PURSE_GOLD);
         openingPurseClaimed = true;
     }
     private transient boolean practiceWallet;
@@ -152,11 +160,42 @@ public class PlayerData {
     private final Map<String, Integer> skillLevels = new HashMap<>();
     /** Attribute purchase counts retain their existing attachment field and currency balance. */
     private final Map<String, Integer> firstGroupAttributes = new LinkedHashMap<>();
+    private final Map<String, Integer> attributeSpecializations = new LinkedHashMap<>();
+    private transient java.util.UUID pursuitTarget;
+    private transient int pursuitHits;
+    private transient Map<java.util.UUID, Long> pursuitCooldowns = new HashMap<>();
     public int firstGroupAttribute(String key) {
         return Math.max(0, firstGroupAttributes.getOrDefault(key, 0));
     }
     public void setFirstGroupAttribute(String key, int rank) {
         firstGroupAttributes.put(key, Math.max(0, rank));
+    }
+
+    public int specialization(String key) {
+        return attributeSpecializations.getOrDefault(key, 0);
+    }
+
+    public void setSpecialization(String key, int choice) {
+        attributeSpecializations.put(key, choice);
+    }
+
+    public boolean trackPursuitHit(java.util.UUID target, long now, int hits, int cooldownTicks) {
+        pursuitCooldowns.values().removeIf(ready -> now >= ready);
+        if (!java.util.Objects.equals(target, pursuitTarget)) {
+            pursuitTarget = target;
+            pursuitHits = 0;
+        }
+        if (target == null || pursuitCooldowns.containsKey(target)) return false;
+        if (++pursuitHits < hits) return false;
+        pursuitHits = 0;
+        pursuitCooldowns.put(target, now + cooldownTicks);
+        return true;
+    }
+
+    public void clearPursuit() {
+        pursuitTarget = null;
+        pursuitHits = 0;
+        pursuitCooldowns.clear();
     }
 
     // ---- 汲取/运输 ----
@@ -376,10 +415,15 @@ public class PlayerData {
 
     /** 技能附加效果剩余刻数 */
     public int getBuff(String skillId) {
-        int remaining = buffs.getOrDefault(skillId, 0);
+        int remaining = getDirectBuff(skillId);
         if (skillId.equals("g1_root")) for (var entry : buffs.entrySet())
             if (entry.getKey().startsWith("g1_root/")) remaining = Math.max(remaining, entry.getValue());
         return remaining;
+    }
+
+    /** 单一记录的剩余刻数，不含其他来源的禁锢。 */
+    public int getDirectBuff(String skillId) {
+        return buffs.getOrDefault(skillId, 0);
     }
 
     public void setBuff(String skillId, int ticks) {
@@ -572,6 +616,8 @@ public class PlayerData {
         this.matchGoldEarned = old.matchGoldEarned;
         this.queueRound = old.queueRound;
         this.openingPurseClaimed = old.openingPurseClaimed;
+        this.offlineAssistReceipts.clear();
+        this.offlineAssistReceipts.addAll(old.offlineAssistReceipts);
         this.faction = old.faction;
         this.mana = old.mana;
         this.modMaxHealth = old.modMaxHealth;
@@ -596,6 +642,8 @@ public class PlayerData {
         this.skillLevels.putAll(old.skillLevels);
         this.firstGroupAttributes.clear();
         this.firstGroupAttributes.putAll(old.firstGroupAttributes);
+        this.attributeSpecializations.clear();
+        this.attributeSpecializations.putAll(old.attributeSpecializations);
         this.cooldowns.clear();
         this.cooldowns.putAll(old.cooldowns);
         this.buffs.clear();

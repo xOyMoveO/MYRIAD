@@ -101,7 +101,7 @@ public final class WindBladeView {
         var data = ClientDataHolder.get();
         if (data == null || !enabled(mc) || busy(mc) || ClientDataHolder.cooldownTicks(slot) > 0) return;
         var resolved = FirstGroupSkills.resolve(CharacterType.SULAN, slot, data.skillLevels());
-        if (!(resolved instanceof AbilitySkill skill) || data.mana() < skill.getManaCost()
+        if (!(resolved instanceof AbilitySkill skill) || !data.noMana() && data.mana() < skill.manaCost(data.skillLevels().getOrDefault(skill.getId(),0))
                 || data.skillLevels().getOrDefault(skill.getId(), 0) <= 0) return;
         if (skill.index() == 3 && (mc.hitResult == null || mc.hitResult.getType() != HitResult.Type.ENTITY)) return;
         checkOwner(mc);
@@ -133,8 +133,9 @@ public final class WindBladeView {
         if (!event.getItemStack().is(ModItems.FENGREN.get())) return false;
 
         PoseStack stack = event.getPoseStack();
-        if (!MOTION.hasSkill(now) && MOTION.combo()>=0 && now<MOTION.attackStart()+MOTION.recovery())
-            event.holdEquipped();
+        boolean active = MOTION.hasSkill(now) || MOTION.combo()>=0 && now<MOTION.attackStart()+MOTION.recovery();
+        WeaponMicroMotion.apply(event,.73,active);
+        if (active) event.holdEquipped();
         float equip = event.getEquipProgress();
         Matrix4f weapon = WindHandRig.weapon(MOTION, now, equip);
         submitArm(event, mc, hands, false, left, equip, weapon);
