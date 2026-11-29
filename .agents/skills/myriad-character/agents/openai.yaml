@@ -1,0 +1,4 @@
+interface:
+  display_name: "万象角色制作"
+  short_description: "从角色策划和可玩原型到游戏资源、第一人称表现与实机验收"
+  default_prompt: "用 $myriad-character 按当前《万象》流程制作这个角色。"
