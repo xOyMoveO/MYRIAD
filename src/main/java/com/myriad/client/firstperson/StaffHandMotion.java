@@ -20,8 +20,8 @@ final class StaffHandMotion {
         return new Pose(new Vec3(x,y,z), new Vec3(ax,ay,az), new Vec3(lx,ly,lz), roll, palmRoll);
     }
 
-    static final Pose FROST_IDLE = p(.485,-.485,-1.020, .03,.94,-.34, -.67,-1.32,-.91, -.24,0);
-    static final Pose HERB_IDLE = p(.555,-.495,-1.028, .13,.95,-.26, -.67,-1.32,-.91, -.22,0);
+    static final Pose FROST_IDLE = p(.54,-.54,-1.09, .12,.94,-.32, -.67,-1.32,-.91, -.24,0);
+    static final Pose HERB_IDLE = p(.57,-.57,-1.08, .49,.78,-.39, -.67,-1.32,-.91, -.30,0);
 
     private static final Pose LOCK = p(.54,-.56,-1.11, .19,.76,-.62, -.37,-.47,-1.38, -.06,.12);
     private static final Pose COMPRESS = p(.38,-.60,-1.16, -.12,.69,-.71, -.19,-.50,-1.22, .22,.39);
@@ -87,12 +87,15 @@ final class StaffHandMotion {
     };
 
     private static final Move[] HERB_BASICS = {
-        herb(HERB_IDLE, p(.58,-.56,-1.18, .28,.75,-.60, -.35,-.49,-1.38, -.18,1.55),
-                p(.59,-.58,-1.17, .32,.72,-.61, -.42,-.56,-1.30, -.30,1.34), 7),
-        herb(HERB_IDLE, p(.66,-.56,-1.18, .41,.70,-.58, -.52,-.47,-1.42, -.56,.41),
-                p(.67,-.57,-1.18, .42,.70,-.58, -.32,-.54,-1.40, -.52,.90), 8),
-        herb(HERB_IDLE, p(.56,-.53,-1.15, .26,.80,-.54, -.30,-.54,-1.35, .04,1.45),
-                p(.56,-.50,-1.18, .30,.80,-.52, -.36,-.39,-1.41, .16,1.85), 9)
+        herb(p(.57,-.68,-1.05,.44,.62,-.65, -.67,-1.32,-.91,-.42,0),
+                p(.46,-.60,-1.28,.21,.57,-.80, -.35,-.49,-1.38,-.16,1.55),
+                p(.51,-.55,-1.23,.34,.72,-.60, -.42,-.56,-1.30,-.26,1.34), 7),
+        herb(p(.47,-.67,-1.12,.29,.66,-.68, -.67,-1.32,-.91,-.08,0),
+                p(.65,-.59,-1.26,.53,.57,-.63, -.52,-.47,-1.42,-.48,.41),
+                p(.70,-.61,-1.15,.61,.62,-.49, -.32,-.54,-1.40,-.62,.90), 8),
+        herb(p(.60,-.71,-1.08,.43,.56,-.70, -.67,-1.32,-.91,-.28,0),
+                p(.50,-.52,-1.24,.24,.86,-.46, -.30,-.54,-1.35,.10,1.45),
+                p(.55,-.48,-1.18,.32,.90,-.29, -.36,-.39,-1.41,.24,1.85), 9)
     };
 
     private static Move frost(Pose ready, Pose beat, Pose follow, double length) {
@@ -130,6 +133,16 @@ final class StaffHandMotion {
     }
 
     int combo() { return combo; }
+
+    boolean active(double now) { return clip != null && now >= clip.start && now < clip.until; }
+
+    double releaseAge(double now) {
+        if (!active(now)) return Double.POSITIVE_INFINITY;
+        return switch (clip.signal) {
+            case BASIC, CAST, SELF -> now - clip.start;
+            default -> Double.POSITIVE_INFINITY;
+        };
+    }
 
     void cue(int ability, int signal, double now, int life, double value, double cooldown) {
         if (signal == STOP) {

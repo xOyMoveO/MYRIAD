@@ -28,7 +28,7 @@ public final class WarSpiritHandMotion {
 
     private final boolean war;
     private final Pose idle;
-    private Pose start, target;
+    private Pose start, startBefore, target;
     private Clip clip;
     private int skill = -1, phase = STOP, combo = -1;
     private double at, expires, lastBasic = Double.NEGATIVE_INFINITY;
@@ -36,11 +36,11 @@ public final class WarSpiritHandMotion {
     public WarSpiritHandMotion(boolean war) {
         this.war=war;
         idle=war?WAR_IDLE:SPIRIT_IDLE;
-        start=target=idle;
+        start=startBefore=target=idle;
     }
 
     public void reset() {
-        start=target=idle;clip=null;skill=-1;phase=STOP;combo=-1;at=expires=0;
+        start=startBefore=target=idle;clip=null;skill=-1;phase=STOP;combo=-1;at=expires=0;
         lastBasic=Double.NEGATIVE_INFINITY;
     }
 
@@ -62,10 +62,10 @@ public final class WarSpiritHandMotion {
         if (clip!=null) {
             if (phase == BASIC && war) {
                 Pose ready = WAR_READY[combo];
-                if (time < .36) return start.toward(ready,smooth(time/.36));
+                if (time < .36) return carry(start.toward(ready,smooth(time/.36)),time,.36);
                 if (time < clip.hit) return ready.toward(clip.contact,smooth((time-.36)/(clip.hit-.36)));
             }
-            if (time<clip.hit) return start.toward(clip.contact,smooth(time/clip.hit));
+            if (time<clip.hit) return carry(start.toward(clip.contact,smooth(time/clip.hit)),time,clip.hit);
             if (time<clip.sweep) return clip.contact.toward(clip.follow,smooth((time-clip.hit)/(clip.sweep-clip.hit)));
             double returning = (time-clip.sweep)/(clip.duration-clip.sweep);
             if (phase == BASIC && war) {
@@ -77,7 +77,8 @@ public final class WarSpiritHandMotion {
             return clip.follow.toward(idle,smooth(returning));
         }
         if (now>=expires) return target.toward(idle,smooth((now-expires)/3));
-        return start.toward(target,smooth(time/(phase==STOP?2.7:1.6)));
+        double span = phase == STOP ? 2.7 : 1.6;
+        return carry(start.toward(target,smooth(time/span)),time,span);
     }
 
     public void cue(int variant,int signal,double now,int life,double value) {
@@ -86,12 +87,13 @@ public final class WarSpiritHandMotion {
             return;
         }
         if (signal==BASIC) {
+            Pose from = pose(now), prior = pose(now-MeleeStrokeTiming.ENTRY_SAMPLE);
             combo=now-lastBasic>Math.max(13,Math.min(36,value+8))?0:(combo+1)%3;
             lastBasic=now;
             Clip form=(war?WAR_BASIC:SPIRIT_BASIC)[combo];
             double speed=Math.clamp(value/8,.62,1);
             play(0,signal,now,new Clip(form.contact,form.follow,war ? MeleeStrokeTiming.HIT : form.hit*speed,
-                    war ? 2.8 : form.sweep*speed, war ? MeleeStrokeTiming.recovery(value) : form.duration*speed));
+                    war ? 2.8 : form.sweep*speed, war ? MeleeStrokeTiming.recovery(value) : form.duration*speed),from,prior);
             return;
         }
         if (signal==FOLLOW && !war && clip!=null && skill!=variant && now<at+clip.duration) return;
@@ -99,7 +101,9 @@ public final class WarSpiritHandMotion {
             Pose next=hold(variant,signal,Math.clamp(value,0,1));
             if (next==null) return;
             if(skill!=variant || phase!=signal || !target.equals(next) || now>=expires) {
-                start=pose(now);target=next;at=now;skill=variant;phase=signal;clip=null;
+                var from = pose(now);
+                startBefore=pose(now-MeleeStrokeTiming.ENTRY_SAMPLE);
+                start=from;target=next;at=now;skill=variant;phase=signal;clip=null;
             }
             expires=now+life;
             return;
@@ -114,11 +118,24 @@ public final class WarSpiritHandMotion {
     }
 
     private void play(int variant,int signal,double now,Clip next) {
-        start=pose(now);at=now;skill=variant;phase=signal;clip=next;
+        play(variant,signal,now,next,pose(now),pose(now-MeleeStrokeTiming.ENTRY_SAMPLE));
+    }
+
+    private void play(int variant,int signal,double now,Clip next,Pose from,Pose prior) {
+        start=from;startBefore=prior;at=now;skill=variant;phase=signal;clip=next;
     }
 
     private void stop(double now) {
-        start=pose(now);target=idle;at=now;expires=now+3;clip=null;skill=-1;phase=STOP;
+        var from = pose(now);
+        startBefore=pose(now-MeleeStrokeTiming.ENTRY_SAMPLE);
+        start=from;target=idle;at=now;expires=now+3;clip=null;skill=-1;phase=STOP;
+    }
+
+    private Pose carry(Pose pose, double time, double span) {
+        double f = MeleeStrokeTiming.carry(time,span);
+        return new Pose(pose.grip.add(start.grip.subtract(startBefore.grip).scale(f)),
+                pose.axis.add(start.axis.subtract(startBefore.axis).scale(f)).normalize(),
+                pose.roll + (start.roll-startBefore.roll)*f,pose.palm,pose.palmRoll,pose.edge);
     }
 
     private Pose hold(int variant,int signal,double value) {
@@ -169,6 +186,14 @@ public final class WarSpiritHandMotion {
 
     double basicStart(double now) {
         return war && phase == BASIC && clip != null && now < at+clip.duration ? at : Double.NaN;
+    }
+
+    boolean active(double now) {
+        return clip == null ? now < expires + 3 && (skill >= 0 || !start.equals(idle)) : now < at + clip.duration;
+    }
+
+    double releaseAge(double now) {
+        return clip != null && now < at + clip.sweep ? now - at : Double.POSITIVE_INFINITY;
     }
 
     private static final Pose[] WAR_READY = {

@@ -98,7 +98,8 @@ public final class LingyuanHandView {
         }
         if(!event.getItemStack().is(ModItems.LINGYUAN_SWORD.get()))return false;
         boolean left=mc.player.getMainArm()==HumanoidArm.LEFT;
-        if (Double.isFinite(MOTION.basicStart(now))) event.holdEquipped();
+        WeaponMicroMotion.apply(event,.65,MOTION.active(now));
+        if (MOTION.active(now)) event.holdEquipped();
         var sword=LingyuanHandRig.sword(MOTION,now,left,event.getEquipProgress());
         drawArm(event,mc.player,pose,left,false,sword);
         var stack=event.getPoseStack();

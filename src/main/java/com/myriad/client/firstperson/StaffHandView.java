@@ -18,6 +18,7 @@ import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Vector3f;
 
 import static com.myriad.character.ability.StaffHandCues.*;
 
@@ -100,24 +101,36 @@ public final class StaffHandView {
         int value = available(mc);
         if (event.isCanceled() || value == 0 || mc.gameMode != null && mc.gameMode.isDestroying()) return false;
         attach(mc, value);
-        var pose = motion().pose(mc.player.tickCount + event.getPartialTick());
+        double now = mc.player.tickCount + event.getPartialTick();
+        var pose = motion().pose(now);
         boolean offHand = pose.palm().y > -1.20 && mc.player.getOffhandItem().isEmpty();
         if (event.getHand() == InteractionHand.OFF_HAND) {
             if (offHand) event.setCanceled(true);
             return offHand;
         }
         if (!matches(event.getItemStack(), theme)) return false;
+        WeaponMicroMotion.apply(event,theme == FROST ? .59 : .78,motion().active(now));
+        if (motion().active(now)) event.holdEquipped();
         boolean mirrored = mc.player.getMainArm() == HumanoidArm.LEFT;
         float equip = event.getEquipProgress();
+        boolean frost = theme == FROST;
+        var item = StaffHandRig.item(pose, frost, mirrored, equip);
         drawArm(event, mc.player, pose, mirrored, false, equip);
         var stack = event.getPoseStack();
         stack.pushPose();
         try {
-            stack.mulPose(StaffHandRig.item(pose, theme == FROST, mirrored, equip));
+            stack.mulPose(item);
             ClientItemRenderer.submit(mc.player, event.getItemStack(), ItemDisplayContext.NONE,
                     stack, event.getSubmitNodeCollector(), event.getPackedLight());
         } finally {
             stack.popPose();
+        }
+        if (frost) {
+            WeaponCastLight.submit(event, item, new Vector3f(0, 1.24f, 0), new Vector3f(0, 1, 0),
+                    motion().releaseAge(now), 2.5, .12, .017, 0x9DDDFF);
+        } else {
+            WeaponCastLight.submit(event, item, new Vector3f(0, 1.18f, 0), new Vector3f(.45f, .3f, -.55f),
+                    motion().releaseAge(now), 3.5, .09, .031, 0xA5F1AD);
         }
         if (offHand) drawArm(event, mc.player, pose, mirrored, true, equip);
         event.setCanceled(true);

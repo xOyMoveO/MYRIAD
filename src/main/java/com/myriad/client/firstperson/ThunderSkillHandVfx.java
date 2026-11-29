@@ -15,8 +15,7 @@ public final class ThunderSkillHandVfx {
     public static List<Quad> camera(ThunderSkillMotion.Frame f,double tick,boolean left){
         var out=new ArrayList<Quad>();int action=f.action();double t=f.progress();
         if(action<0)return List.of();
-        // Place energy just camera-side of the palm, not hidden behind the opaque skin mesh.
-        var palm=ThunderSkillRig.off(f,left).transformPosition(new Vector3f(0,.055f,.20f));
+        var palm=ThunderSkillRig.main(f,left).transformPosition(new Vector3f(0,.12f,-.06f));
         var at=new Vec3(palm.x,palm.y,palm.z);
         if(action==ARC_READY||action==ARC_FIRE||action==ThunderSkillMotion.AIM||action==NINE_FIRE){
             double power=action==ARC_READY?.45+.5*t:action==ARC_FIRE||action==NINE_FIRE?1-t:t;
@@ -29,7 +28,7 @@ public final class ThunderSkillHandVfx {
                 plane(out,mid,end.subtract(at).normalize(),Y,.14,.055,THUNDER_PIXEL_BOLT,tick,0,(1-t/.45)*.75);
             }
         }else if(action==GUARD){
-            double power=Math.sin(Math.PI*t);var center=new Vec3(0,-.24,-1.28);
+            double power=Math.sin(Math.PI*t);var center=at;
             double angle=tick*.07;var r=new Vec3(Math.cos(angle),Math.sin(angle),0);var up=new Vec3(-Math.sin(angle),Math.cos(angle),0);
             plane(out,center,r,up,.17,.17,THUNDER_PIXEL_SEAL,tick,0,power*.88);
             plane(out,center.add(0,0,-.02),X,Y,.21,.21,THUNDER_PIXEL_CORONA,tick,3,power*.70);

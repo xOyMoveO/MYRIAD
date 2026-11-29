@@ -27,6 +27,18 @@ public final class LingyuanHandChecks {
         }
         h.assertTrue(poses.size()==6,"Six distinct silhouettes");
         m.reset();
+        m.cue(0,BASIC,0,9,20);
+        var idle = LingyuanHandRig.sword(m,0,false,0).transformPosition(new Vector3f(0,1.20625f,0));
+        var point = LingyuanHandRig.sword(m,MeleeStrokeTiming.HIT,false,0).transformPosition(new Vector3f(0,1.20625f,0));
+        h.assertTrue(point.z < idle.z - .7 && point.y < -.28 && Math.abs(point.x) < .28,
+                "First attack presents a clear forward thrust under the reticle");
+        var earlier = m.pose(1-MeleeStrokeTiming.ENTRY_SAMPLE);
+        var during = m.pose(1);
+        m.cue(0,BASIC,1,9,20);
+        h.assertTrue(m.pose(1).equals(during) &&
+                m.pose(1.008).grip().subtract(during.grip()).dot(during.grip().subtract(earlier.grip())) > 0,
+                "The next attack initially carries the current grip direction");
+        m.reset();
         for(int i=0;i<4;i++){
             m.cue(0,BASIC,20*i,9,20);
             h.assertTrue(m.combo()==i%3,"Accepted swings rotate across three moves");
