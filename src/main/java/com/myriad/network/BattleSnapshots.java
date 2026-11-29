@@ -1,6 +1,7 @@
 package com.myriad.network;
 
 import com.myriad.network.NetworkSetup.MinimapSnapshotPayload;
+import com.myriad.network.NetworkSetup.MinimapBackdropPayload;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
@@ -17,6 +18,7 @@ public final class BattleSnapshots {
     private PlayerDataPayload hud;
     private int hudTick;
     private MinimapSnapshotPayload map;
+    private MinimapBackdropPayload mapBackdrop;
     private MatchTabPayload tab;
 
     private static class Storage {
@@ -56,6 +58,12 @@ public final class BattleSnapshots {
     public boolean sendMap(MinimapSnapshotPayload next) {
         if (next.equals(map)) return false;
         map = next;
+        return true;
+    }
+
+    public boolean sendMapBackdrop(MinimapBackdropPayload next) {
+        if (next.equals(mapBackdrop)) return false;
+        mapBackdrop = next;
         return true;
     }
 

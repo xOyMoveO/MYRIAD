@@ -40,12 +40,13 @@ loom {
             name 'Fabric integrated GameTests'
             runDir 'run-fabric-gametest-client'
             vmArg '-Dmyriad.combatTests=true'
-            if (providers.gradleProperty('myriadKeyHintClientTest').isPresent()) {
-                vmArg '-Dfabric.client.gametest'
-                vmArg '-Dmyriad.keyHintClientTest=true'
-            } else if (providers.gradleProperty('myriadBattleClientTest').isPresent()) {
+            def keyHintTest = providers.gradleProperty('myriadKeyHintClientTest').isPresent()
+            def minimapTest = providers.gradleProperty('myriadMinimapClientTest').isPresent()
+            if (keyHintTest || minimapTest || providers.gradleProperty('myriadBattleClientTest').isPresent()) {
                 vmArg '-Dfabric.client.gametest'
             }
+            if (keyHintTest) vmArg '-Dmyriad.keyHintClientTest=true'
+            if (minimapTest) vmArg '-Dmyriad.minimapClientTest=true'
         }
         gameTestServer {
             server()

@@ -21,6 +21,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
@@ -133,14 +134,15 @@ public final class KeyHintClientChecks implements FabricClientGameTest {
             client.waitFor(mc -> mc.gui.hud.isHidden() && KeyHintOverlay.current(mc) == null);
             client.getInput().pressKey(InputConstants.KEY_F1);
             client.waitFor(mc -> KeyHintOverlay.current(mc) == KeyHintOverlay.Hint.INFO);
+            var backdrop = Identifier.parse("myriad:minimap/maps/cherry_rift_frontline_3v3_v2");
             server.runOnServer(mc -> {
                 var map = mc.getPlayerList().getPlayers().getFirst();
+                Packets.sendToPlayer(map, new NetworkSetup.MinimapBackdropPayload(backdrop));
                 Packets.sendToPlayer(map, new NetworkSetup.MinimapSnapshotPayload(true,
-                        -60, -60, 60, -60, 60, 60, -60, 60,
-                        List.of(new NetworkSetup.MinimapPathPoint(1, 0, -48, 14),
-                                new NetworkSetup.MinimapPathPoint(1, 1, 45, -14)), List.of(), List.of()));
+                        -145.5F, -112.5F, 146.5F, -112.5F, 146.5F, 110.5F, -145.5F, 110.5F,
+                        List.of(), List.of(), List.of()));
             });
-            client.waitFor(mc -> MinimapClientState.configured());
+            client.waitFor(mc -> backdrop.equals(MinimapClientState.backdrop()));
             client.runOnClient(mc -> {
                 var window = mc.getWindow();
                 MinimapConfig.x(window.getGuiScaledWidth(), MinimapOverlay.SIZE);

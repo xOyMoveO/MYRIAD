@@ -1,6 +1,7 @@
 package com.myriad.client;
 
 import com.myriad.network.NetworkSetup;
+import com.myriad.network.MinimapProjection;
 import com.myriad.network.RiftCrabMarker;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,7 +39,7 @@ public final class MinimapOverlay {
         Minecraft minecraft = Minecraft.getInstance();
         int x = MinimapConfig.x(minecraft.getWindow().getGuiScaledWidth(), SIZE);
         int y = MinimapConfig.y(minecraft.getWindow().getGuiScaledHeight(), SIZE);
-        renderAt(gui, font, x, y, data);
+        renderAt(gui, font, x, y, data, MinimapClientState.backdrop());
     }
 
     public static boolean isHeld() {
@@ -47,6 +48,7 @@ public final class MinimapOverlay {
 
     public static void renderPreview(GuiGraphicsExtractor gui, Font font, int x, int y) {
         NetworkSetup.MinimapSnapshotPayload data = MinimapClientState.snapshot();
+        Identifier backdrop = MinimapClientState.backdrop();
         if (data == null || !data.configured()) {
             data = new NetworkSetup.MinimapSnapshotPayload(true,
                     0, 0, 100, 0, 100, 100, 0, 100,
@@ -58,16 +60,16 @@ public final class MinimapOverlay {
                             new NetworkSetup.MinimapPathPoint(2, 0, 5, 85),
                             new NetworkSetup.MinimapPathPoint(2, 1, 55, 78),
                             new NetworkSetup.MinimapPathPoint(2, 2, 95, 85)),
-                    List.of(new NetworkSetup.MinimapMarker(1, 1, 45, 54, new java.util.UUID(0, 1)),
-                            new NetworkSetup.MinimapMarker(0, 1, 68, 32, new java.util.UUID(0, 2)),
+                    List.of(new NetworkSetup.MinimapMarker(1, 1, 45, 54, new java.util.UUID(0, 1), 32),
+                            new NetworkSetup.MinimapMarker(0, 1, 68, 32, new java.util.UUID(0, 2), 164),
                             new NetworkSetup.MinimapMarker(4, 1, 30, 66, new java.util.UUID(0, 0)),
                             new NetworkSetup.MinimapMarker(5, 2, 88, 50, new java.util.UUID(0, 0))), List.of());
         }
-        renderAt(gui, font, x, y, data);
+        renderAt(gui, font, x, y, data, backdrop);
     }
 
     private static void renderAt(GuiGraphicsExtractor gui, Font font, int x, int y,
-            NetworkSetup.MinimapSnapshotPayload data) {
+            NetworkSetup.MinimapSnapshotPayload data, Identifier backdrop) {
         gui.fill(x, y, x + SIZE, y + SIZE, 0xDD05080B);
         gui.fill(x + 1, y + 1, x + SIZE - 1, y + SIZE - 1, BORDER);
         gui.fill(x + 2, y + 2, x + SIZE - 2, y + SIZE - 2, BACKGROUND);
@@ -78,11 +80,25 @@ public final class MinimapOverlay {
         int top = y + 15;
         int width = SIZE - 10;
         int height = SIZE - 31;
-        renderSchematic(gui, left, top, width, height);
-
-        Projection projection = projection(data);
+        MinimapProjection projection = MinimapProjection.of(data);
         if (projection == null) return;
-        renderPaths(gui, data.paths(), projection, left, top, width, height);
+        Identifier texture = availableTexture(backdrop);
+        if (texture != null) {
+            double aspect = projection.aspect();
+            int fittedWidth = Math.clamp((int) Math.round(height * aspect), 2, width);
+            int fittedHeight = Math.clamp((int) Math.round(width / aspect), 2, height);
+            left += (width - fittedWidth) / 2;
+            top += (height - fittedHeight) / 2;
+            width = fittedWidth;
+            height = fittedHeight;
+        }
+        gui.enableScissor(left, top, left + width, top + height);
+        if (texture != null) {
+            gui.blit(RenderPipelines.GUI_TEXTURED, texture, left, top, 0, 0, width, height, width, height);
+        } else {
+            renderSchematic(gui, left, top, width, height);
+            renderPaths(gui, data.paths(), projection, left, top, width, height);
+        }
         // 建筑与兵线先画，玩家头像最后画，混战时仍能一眼找到队友。
         for (NetworkSetup.MinimapMarker marker : data.markers()) {
             if (marker.kind() <= 1) continue;
@@ -102,19 +118,30 @@ public final class MinimapOverlay {
         for (RiftCrabMarker crab : data.crabs()) {
             renderCrabStatus(gui, font, crab, projection, left, top, width, height);
         }
-        renderLegend(gui, font, left, y + SIZE - 12);
+        gui.disableScissor();
+        renderLegend(gui, font, x + 5, y + SIZE - 12);
+    }
+
+    private static Identifier availableTexture(Identifier backdrop) {
+        if (backdrop == null) return null;
+        Identifier texture = backdrop.withPath("textures/gui/" + backdrop.getPath() + ".png");
+        return Minecraft.getInstance().getResourceManager().getResource(texture).isPresent() ? texture : null;
     }
 
     private static void renderMarker(GuiGraphicsExtractor gui, NetworkSetup.MinimapMarker marker,
-            Projection projection, int left, int top, int width, int height) {
+            MinimapProjection projection, int left, int top, int width, int height) {
             double[] uv = projection.project(marker.x(), marker.z());
             if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) return;
             int px = left + (int) Math.round(uv[0] * (width - 1));
             int py = top + (int) Math.round(uv[1] * (height - 1));
             int color = marker.factionId() == 1 ? GUARDIAN : DESTRUCTION;
             switch (marker.kind()) {
-                case 0 -> renderPlayerFace(gui, marker, px, py, 8, color, false);
-                case 1 -> renderPlayerFace(gui, marker, px, py, 10, color, true);
+                case 0, 1 -> {
+                    boolean self = marker.kind() == 1;
+                    int size = self ? 10 : 8;
+                    renderPlayerFace(gui, marker, px, py, size, color, self);
+                    renderHeading(gui, projection, marker, px, py, size, width, height, self ? 0xFFFFEBB3 : color);
+                }
                 case 2 -> renderIcon(gui, MELEE_ICON, px, py, 7, color);
                 case 3 -> renderIcon(gui, RANGED_ICON, px, py, 7, color);
                 case 4 -> renderIcon(gui, TOWER_ICON, px, py, 10, color);
@@ -128,15 +155,41 @@ public final class MinimapOverlay {
             }
     }
 
+    private static void renderHeading(GuiGraphicsExtractor gui, MinimapProjection projection,
+            NetworkSetup.MinimapMarker marker, int x, int y, int face, int width, int height, int color) {
+        float yaw = marker.yaw();
+        if (marker.kind() == 1 && marker.heading() == NetworkSetup.MinimapMarker.NO_HEADING) {
+            var player = Minecraft.getInstance().player;
+            if (player == null || !player.isAlive() || player.isSpectator() || !player.getUUID().equals(marker.playerId())) return;
+            yaw = player.getYRot();
+        }
+        if (!Float.isFinite(yaw)) return;
+        double[] direction = projection.heading(marker.x(), marker.z(), yaw, width, height);
+        double offset = (face * .5 + 2.5) / Math.max(Math.abs(direction[0]), Math.abs(direction[1]));
+        gui.pose().pushMatrix();
+        gui.pose().translate((float) (x + direction[0] * offset), (float) (y + direction[1] * offset));
+        gui.pose().rotate((float) Math.atan2(-direction[0], direction[1]));
+        int outline = 0xFF10151A;
+        int span = marker.kind() == 1 ? 3 : 2;
+        gui.fill(-span - 1, 0, span + 1, 2, outline);
+        gui.fill(-span, 2, span, 3, outline);
+        gui.fill(-1, 3, 1, 5, outline);
+        gui.fill(-span, 1, span, 2, color);
+        gui.fill(1 - span, 2, span - 1, 3, color);
+        gui.fill(-1, 3, 1, 4, color);
+        gui.pose().popMatrix();
+    }
+
     private static void renderCrabStatus(GuiGraphicsExtractor gui, Font font, RiftCrabMarker crab,
-            Projection projection, int left, int top, int width, int height) {
+            MinimapProjection projection, int left, int top, int width, int height) {
         double[] uv = projection.project(crab.x(), crab.z());
+        if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) return;
         int x = left + (int) Math.round(uv[0] * (width - 1));
         int y = top + (int) Math.round(uv[1] * (height - 1));
         if (crab.status() == RiftCrabMarker.Status.ALIVE) {
             // Raised claws beside the boss marker distinguish a sighted crab from a static camp.
-            int clawX = Math.clamp(x + 5, left + 2, left + width - 9);
-            int clawY = Math.clamp(y - 2, top + 3, top + height - 5);
+            int clawX = Math.clamp(x + 5, left + 2, Math.max(left + 2, left + width - 9));
+            int clawY = Math.clamp(y - 2, top + 3, Math.max(top + 3, top + height - 5));
             gui.fill(clawX - 1, clawY - 3, clawX + 8, clawY + 4, 0xEE101811);
             gui.fill(clawX, clawY - 2, clawX + 2, clawY + 1, 0xFFADF09A);
             gui.fill(clawX + 5, clawY - 2, clawX + 7, clawY + 1, 0xFFADF09A);
@@ -153,8 +206,8 @@ public final class MinimapOverlay {
         }
         int textWidth = font.width(label);
         int tx = x + 6 + textWidth < left + width ? x + 6 : x - 6 - textWidth;
-        tx = Math.clamp(tx, left + 1, left + width - textWidth - 1);
-        int ty = Math.clamp(y - 4, top + 1, top + height - font.lineHeight - 1);
+        tx = Math.clamp(tx, left + 1, Math.max(left + 1, left + width - textWidth - 1));
+        int ty = Math.clamp(y - 4, top + 1, Math.max(top + 1, top + height - font.lineHeight - 1));
         gui.fill(tx - 1, ty - 1, tx + textWidth + 1, ty + font.lineHeight, 0xEF141A1E);
         gui.text(font, label, tx, ty, crab.status() == RiftCrabMarker.Status.WAITING ? 0xFFFFE59D : 0xFFD5DADD);
     }
@@ -244,7 +297,7 @@ public final class MinimapOverlay {
     }
 
     private static void renderPaths(GuiGraphicsExtractor gui, List<NetworkSetup.MinimapPathPoint> paths,
-            Projection projection, int left, int top, int width, int height) {
+            MinimapProjection projection, int left, int top, int width, int height) {
         for (int lane = 0; lane < 3; lane++) {
             List<NetworkSetup.MinimapPathPoint> points = new ArrayList<>();
             for (NetworkSetup.MinimapPathPoint point : paths) if (point.lane() == lane) points.add(point);
@@ -280,23 +333,4 @@ public final class MinimapOverlay {
         return Identifier.fromNamespaceAndPath("myriad", "minimap/" + name);
     }
 
-    /** 与服务端一致：使用四条边的平均方向，减小角点落位误差。 */
-    private static Projection projection(NetworkSetup.MinimapSnapshotPayload p) {
-        double ux = ((p.x2() - p.x1()) + (p.x3() - p.x4())) * 0.5;
-        double uz = ((p.z2() - p.z1()) + (p.z3() - p.z4())) * 0.5;
-        double vx = ((p.x4() - p.x1()) + (p.x3() - p.x2())) * 0.5;
-        double vz = ((p.z4() - p.z1()) + (p.z3() - p.z2())) * 0.5;
-        double det = ux * vz - uz * vx;
-        return Math.abs(det) < 0.001 ? null : new Projection(p.x1(), p.z1(), ux, uz, vx, vz, det);
-    }
-
-    private record Projection(double originX, double originZ,
-            double ux, double uz, double vx, double vz, double determinant) {
-        double[] project(double x, double z) {
-            double rx = x - originX;
-            double rz = z - originZ;
-            return new double[] {(rx * vz - rz * vx) / determinant,
-                    (ux * rz - uz * rx) / determinant};
-        }
-    }
 }
