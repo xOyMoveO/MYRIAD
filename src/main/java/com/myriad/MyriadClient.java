@@ -556,6 +556,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "low_health"), com.myriad.client.LowHealthVignette::render);
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "hud"), HudOverlay.INSTANCE);
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
+                Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), com.myriad.client.KeyHintOverlay::render);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HEALTH_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.FOOD_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.EXPERIENCE_LEVEL);

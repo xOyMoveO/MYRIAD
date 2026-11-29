@@ -20,6 +20,7 @@
   ],
   "client": [
     "ClientInputAccessor",
+    "GuiGraphicsExtractorAccessor",
     "PlayerTabOverlayMixin",
     "ShuoHeldLightMixin",
     "ClientAttackTimeMixin",

@@ -186,5 +186,7 @@ final class NetworkClientSetup {
                 payload.entries()));
         ClientPlayNetworking.registerGlobalReceiver(MinimapSnapshotPayload.TYPE,
                 (payload, context) -> com.myriad.client.MinimapClientState.update(payload));
+        ClientPlayNetworking.registerGlobalReceiver(MinimapBackdropPayload.TYPE,
+                (payload, context) -> com.myriad.client.MinimapClientState.updateBackdrop(payload.texture()));
     }
 }

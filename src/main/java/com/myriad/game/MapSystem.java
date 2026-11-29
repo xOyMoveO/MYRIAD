@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,37 +28,37 @@ public final class MapSystem {
     public static final int CORNER_COUNT = 4;
     private static final String FILE_NAME = "myriad_minimap.json";
     private static final Map<Integer, BlockPos> CORNERS = new LinkedHashMap<>();
+    private static Identifier backdrop;
     private static MinecraftServer server;
 
     public static void initialize(MinecraftServer minecraftServer) {
         server = minecraftServer;
-        ArenaConfigFile.readOptional(configPath(), root -> decodeCorners(root, false)).ifPresent(MapSystem::activateCorners);
+        ArenaConfigFile.readOptional(configPath(), root -> decodeLayout(root, false)).ifPresent(MapSystem::activate);
     }
 
     public static void shutdown() {
         server = null;
         CORNERS.clear();
+        backdrop = null;
     }
 
     public static boolean setCorner(int slot, BlockPos pos) {
         if (!canEdit() || slot < 1 || slot > CORNER_COUNT || pos == null) return false;
         var next = cornerEditBase();
         if (next == null) return false;
-        next.put(slot, pos.immutable());
-        return save(next);
+        return save(next.edit(slot, pos.immutable()));
     }
 
     public static boolean clearCorner(int slot) {
         if (!canEdit() || slot < 1 || slot > CORNER_COUNT) return false;
         var next = cornerEditBase();
         if (next == null) return false;
-        next.remove(slot);
-        return save(next);
+        return save(next.edit(slot, null));
     }
 
-    private static Map<Integer, BlockPos> cornerEditBase() {
-        return ArenaConfigFile.readForEdit(configPath(), root -> decodeCorners(root, false),
-                () -> new LinkedHashMap<>(CORNERS)).orElse(null);
+    private static Layout cornerEditBase() {
+        return ArenaConfigFile.readForEdit(configPath(), root -> decodeLayout(root, false),
+                () -> new Layout(new LinkedHashMap<>(CORNERS), backdrop)).orElse(null);
     }
 
     public static BlockPos corner(int slot) {
@@ -79,7 +80,7 @@ public final class MapSystem {
         if (level.players().isEmpty()) return;
         Geometry geometry = geometry();
         if (geometry == null) {
-            for (ServerPlayer player : level.players()) sendChanged(player, EMPTY);
+            for (ServerPlayer player : level.players()) sendChanged(player, EMPTY, null);
             return;
         }
         GameManager manager = GameManager.get();
@@ -99,7 +100,7 @@ public final class MapSystem {
         var crabsByTeam = new EnumMap<Faction, List<RiftCrabMarker>>(Faction.class);
         for (ServerPlayer viewer : level.players()) {
             if (manager.isQueuedMatch() && !manager.isParticipant(viewer.getUUID())) {
-                sendChanged(viewer, EMPTY);
+                sendChanged(viewer, EMPTY, null);
                 continue;
             }
             Faction viewerFaction = manager.factionOf(viewer);
@@ -111,19 +112,24 @@ public final class MapSystem {
                             || !geometry.contains(candidate.getX(), candidate.getZ())) continue;
                     markers.add(new NetworkSetup.MinimapMarker(candidate == viewer ? 1 : 0,
                             NetworkSetup.factionId(viewerFaction), (float) candidate.getX(),
-                            (float) candidate.getZ(), candidate.getUUID()));
+                            (float) candidate.getZ(), candidate.getUUID(), candidate == viewer || candidate.isSpectator()
+                                    ? NetworkSetup.MinimapMarker.NO_HEADING
+                                    : NetworkSetup.MinimapMarker.encodeHeading(candidate.getYRot())));
                 }
             }
             markers.addAll(units);
             List<RiftCrabMarker> crabs = viewerFaction == null || !manager.isParticipant(viewer.getUUID())
                     || TrainingMode.isEnabled(viewer) ? List.of()
                     : crabsByTeam.computeIfAbsent(viewerFaction, team -> MonsterManager.crabMapMarkers(level, team));
-            sendChanged(viewer, snapshot(paths, markers, crabs));
+            sendChanged(viewer, snapshot(paths, markers, crabs), backdrop);
         }
     }
 
-    private static void sendChanged(ServerPlayer viewer, NetworkSetup.MinimapSnapshotPayload snapshot) {
-        if (com.myriad.network.BattleSnapshots.of(viewer).sendMap(snapshot)) Packets.sendToPlayer(viewer, snapshot);
+    private static void sendChanged(ServerPlayer viewer, NetworkSetup.MinimapSnapshotPayload snapshot, Identifier texture) {
+        var delivery = com.myriad.network.BattleSnapshots.of(viewer);
+        var art = new NetworkSetup.MinimapBackdropPayload(texture);
+        if (delivery.sendMapBackdrop(art)) Packets.sendToPlayer(viewer, art);
+        if (delivery.sendMap(snapshot)) Packets.sendToPlayer(viewer, snapshot);
     }
 
     /** Fixed configured locations only: no live entities, respawn timers or fog-hidden information. */
@@ -197,7 +203,8 @@ public final class MapSystem {
         return server != null && (manager == null || manager.getPhase() == GameManager.Phase.WAITING);
     }
 
-    private static boolean save(Map<Integer, BlockPos> next) {
+    private static boolean save(Layout layout) {
+        var next = layout.corners();
         JsonArray array = new JsonArray();
         for (int slot = 1; slot <= CORNER_COUNT; slot++) {
             BlockPos pos = next.get(slot);
@@ -211,17 +218,29 @@ public final class MapSystem {
         }
         JsonObject root = new JsonObject();
         root.add("corners", array);
+        if (layout.backdrop() != null) root.addProperty("backdrop", layout.backdrop().toString());
         if (!ArenaConfigFile.save(configPath(), root)) return false;
-        activateCorners(next);
+        activate(layout);
         return true;
     }
 
-    static void activateCorners(Map<Integer, BlockPos> next) {
+    static void activate(Layout next) {
         CORNERS.clear();
-        CORNERS.putAll(next);
+        CORNERS.putAll(next.corners());
+        backdrop = next.backdrop();
     }
 
-    static Map<Integer, BlockPos> decodeCorners(JsonObject root, boolean duel) {
+    record Layout(Map<Integer, BlockPos> corners, Identifier backdrop) {
+        Layout edit(int slot, BlockPos pos) {
+            var next = new LinkedHashMap<>(corners);
+            BlockPos previous = pos == null ? next.remove(slot) : next.put(slot, pos);
+            boolean sameProjection = previous == null ? pos == null : pos != null
+                    && previous.getX() == pos.getX() && previous.getZ() == pos.getZ();
+            return new Layout(next, sameProjection ? backdrop : null);
+        }
+    }
+
+    static Layout decodeLayout(JsonObject root, boolean duel) {
         var corners = new LinkedHashMap<Integer, BlockPos>();
         var rows = ArenaConfigFile.array(root, "corners");
         for (JsonElement element : rows) {
@@ -234,7 +253,12 @@ public final class MapSystem {
         }
         if (duel && (rows.size() != CORNER_COUNT || geometry(corners) == null))
             throw new IllegalArgumentException("corners must define four distinct slots and a usable map area");
-        return corners;
+        JsonElement entry = root.get("backdrop");
+        Identifier texture = entry != null && entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()
+                ? Identifier.tryParse(entry.getAsString()) : null;
+        if (texture != null && (!texture.getPath().startsWith("minimap/maps/")
+                || texture.getPath().contains("..") || texture.getPath().endsWith("/"))) texture = null;
+        return new Layout(corners, texture);
     }
 
     private static Path configPath() {

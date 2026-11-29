@@ -2,10 +2,14 @@ package com.myriad.game;
 
 import com.mojang.authlib.GameProfile;
 import com.myriad.combat.DamageCalc;
+import com.myriad.network.MinimapProjection;
+import com.myriad.network.NetworkSetup.MinimapBackdropPayload;
+import com.myriad.network.NetworkSetup.MinimapMarker;
 import com.myriad.network.NetworkSetup.MinimapSnapshotPayload;
 import com.myriad.network.RiftCrabMarker;
 import com.myriad.network.RiftCrabMarker.Status;
 import com.myriad.player.PlayerDataProvider;
+import io.netty.buffer.Unpooled;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -14,10 +18,12 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,9 +36,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 final class RiftCrabMinimapChecks {
-    private record Viewer(ServerPlayer player, List<MinimapSnapshotPayload> snapshots) {
+    private record Viewer(ServerPlayer player, List<MinimapSnapshotPayload> snapshots, List<MinimapBackdropPayload> backdrops) {
         List<RiftCrabMarker> crabs() { return snapshots.getLast().crabs(); }
         RiftCrabMarker crab() { return crabs().getFirst(); }
+        MinimapMarker mark(Viewer target) {
+            return snapshots.getLast().markers().stream().filter(row -> row.playerId().equals(target.player.getUUID()))
+                    .findFirst().orElse(null);
+        }
     }
 
     static void run(GameTestHelper h) {
@@ -61,6 +71,11 @@ final class RiftCrabMinimapChecks {
                     int dx = i == 1 || i == 2 ? 45 : -45;
                     MapSystem.setCorner(i + 1, camp.offset(dx, 0, i < 2 ? -45 : 45));
                 }
+                var map = com.google.gson.JsonParser.parseString(Files.readString(mapFile)).getAsJsonObject();
+                Identifier backdrop = Identifier.parse("myriad:minimap/maps/cherry_rift_frontline_3v3_v2");
+                map.addProperty("backdrop", backdrop.toString());
+                Files.writeString(mapFile, map.toString());
+                MapSystem.initialize(server);
                 MonsterManager.setSpawnPoint("crab", camp, MonsterType.CHERRY_RIFT_CRAB, false);
                 MonsterManager.setSpawnPoint("hare", camp.offset(18, 0, 0), MonsterType.CHERRY_FROST_HARE, false);
                 MonsterManager.setSpawnPoint("medium", camp.offset(-12, 0, 0), MonsterType.CHERRY_JADE_BEAST, false);
@@ -68,8 +83,11 @@ final class RiftCrabMinimapChecks {
                 Vec3 near = Vec3.atBottomCenterOf(camp).add(0, 0, 5), far = near.add(0, 0, 65);
                 var blue = viewer(level, new GameProfile(UUID.randomUUID(), "CrabBlue"), near, Faction.GUARDIAN);
                 var red = viewer(level, new GameProfile(UUID.randomUUID(), "CrabRed"), far, Faction.DESTRUCTION);
+                var ally = viewer(level, new GameProfile(UUID.randomUUID(), "MapAlly"),
+                        near.add(12, 0, 0), Faction.GUARDIAN);
                 viewers.add(blue);
                 viewers.add(red);
+                viewers.add(ally);
                 long start = 20L * (savedTime / 20 + 1);
                 var match = GameManager.snapshot().getAsJsonObject();
                 match.addProperty("phase", "PLAYING");
@@ -78,9 +96,11 @@ final class RiftCrabMinimapChecks {
                 var factions = match.getAsJsonObject("factions");
                 factions.addProperty(blue.player.getUUID().toString(), "guardian");
                 factions.addProperty(red.player.getUUID().toString(), "destruction");
+                factions.addProperty(ally.player.getUUID().toString(), "guardian");
                 GameManager.restore(match, server);
                 clock.setGameTime(start);
                 update(level);
+                checkHeadings(h, level, blue, ally, red, near, far, backdrop);
                 h.assertTrue(blue.crabs().size() == 1 && blue.crab().campId().equals("crab")
                         && blue.crab().status() == Status.WAITING && blue.crab().equals(red.crab()),
                         "Only the fixed crab has a public first spawn");
@@ -170,6 +190,75 @@ final class RiftCrabMinimapChecks {
         h.succeed();
     }
 
+    private static void checkHeadings(GameTestHelper h, ServerLevel level, Viewer blue, Viewer ally, Viewer red,
+            Vec3 near, Vec3 far, Identifier backdrop) throws java.io.IOException {
+        h.assertTrue(blue.mark(blue) != null && blue.mark(blue).heading() == MinimapMarker.NO_HEADING,
+                "Self heading stays client-local");
+        ally.player.setYRot(-90);
+        blue.player.setYRot(180);
+        red.player.setPos(near.add(3, 0, 0));
+        red.player.setYRot(45);
+        MapSystem.tick(level);
+        h.assertTrue(blue.mark(ally).heading() == 192 && ally.mark(blue).heading() == 128,
+                "Authorized teammate headings follow yaw, not movement");
+        h.assertTrue(blue.mark(red) == null && red.mark(blue) == null && red.mark(ally) == null,
+                "Neither team receives enemy hero position or heading even at close range");
+        int count = blue.snapshots().size();
+        blue.player.setYRot(90);
+        MapSystem.tick(level);
+        h.assertTrue(blue.snapshots().size() == count && ally.mark(blue).heading() == 64,
+                "A local turn updates the teammate only");
+        MapSystem.tick(level);
+        h.assertTrue(blue.snapshots().size() == count && blue.backdrops().equals(List.of(new MinimapBackdropPayload(backdrop))),
+                "Unchanged payload and map art are deduplicated");
+        var payload = blue.snapshots().getLast();
+        ally.player.setPos(far);
+        MapSystem.tick(level);
+        h.assertTrue(blue.mark(ally) == null, "An out-of-bounds hero is removed, not clamped to the edge");
+        ally.player.setPos(near.add(72, 0, 0));
+        red.player.setPos(far);
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            MinimapSnapshotPayload.STREAM_CODEC.encode(buffer, payload);
+            MinimapBackdropPayload.STREAM_CODEC.encode(buffer, new MinimapBackdropPayload(backdrop));
+            MinimapBackdropPayload.STREAM_CODEC.encode(buffer, new MinimapBackdropPayload(null));
+            h.assertTrue(MinimapSnapshotPayload.STREAM_CODEC.decode(buffer).equals(payload)
+                    && MinimapBackdropPayload.STREAM_CODEC.decode(buffer).texture().equals(backdrop)
+                    && MinimapBackdropPayload.STREAM_CODEC.decode(buffer).texture() == null
+                    && !buffer.isReadable(), "Production codecs round-trip both map art states and the snapshot");
+        } finally {
+            buffer.release();
+        }
+        var projected = MinimapProjection.of(new MinimapSnapshotPayload(true,
+                0, 0, 0, 80, -40, 80, -40, 0, List.of(), List.of(), List.of()));
+        assertHeading(h, projected, 0, 1, 0);
+        assertHeading(h, projected, 90, 0, 1);
+        assertHeading(h, projected, 180, -1, 0);
+        assertHeading(h, projected, -90, 0, -1);
+        double diagonalLength = Math.hypot(1, 4);
+        assertHeading(h, projected, 45, 1 / diagonalLength, 4 / diagonalLength);
+        h.assertTrue(MinimapMarker.encodeHeading(179.9F) == MinimapMarker.encodeHeading(-179.9F),
+                "Adjacent yaw across the wrap boundary quantizes to the same direction");
+        BlockPos first = MapSystem.corner(1);
+        var root = com.google.gson.JsonParser.parseString(Files.readString(
+                MatchArena.configPath(level.getServer(), "myriad_minimap.json"))).getAsJsonObject();
+        var layout = MapSystem.decodeLayout(root, false);
+        h.assertTrue(layout.edit(1, first.above()).backdrop().equals(backdrop),
+                "An elevation-only edit keeps the calibrated image");
+        MapSystem.activate(layout.edit(1, first.offset(1, 0, 0)));
+        MapSystem.tick(level);
+        h.assertTrue(blue.backdrops().getLast().texture() == null, "Corner changes clear art before reprojecting the map");
+        root.remove("backdrop");
+        MapSystem.activate(MapSystem.decodeLayout(root, false));
+        System.out.println("[MYRIAD-MINIMAP-HEADING] PASS: projection, codecs, snapshot audience, heading deltas, and backdrop reset");
+    }
+
+    private static void assertHeading(GameTestHelper h, MinimapProjection projection, float yaw, double x, double z) {
+        var vector = projection.heading(0, 0, yaw, 101, 201);
+        h.assertTrue(Math.abs(vector[0] - x) < .0001 && Math.abs(vector[1] - z) < .0001,
+                "Unclamped projected screen direction for yaw " + yaw);
+    }
+
     private static void checkNormalCamps(GameTestHelper h, ServerLevelData clock, long start, BlockPos camp,
             ServerPlayer killer) {
         var level = h.getLevel();
@@ -203,11 +292,15 @@ final class RiftCrabMinimapChecks {
         var server = level.getServer();
         var player = new ServerPlayer(server, level, profile, ClientInformation.createDefault());
         var snapshots = new ArrayList<MinimapSnapshotPayload>();
+        var backdrops = new ArrayList<MinimapBackdropPayload>();
         player.connection = new ServerGamePacketListenerImpl(server, new Connection(PacketFlow.SERVERBOUND), player,
                 CommonListenerCookie.createInitial(profile, false)) {
             @Override public void send(Packet<?> packet) {
                 if (packet instanceof ClientboundCustomPayloadPacket p && p.payload() instanceof MinimapSnapshotPayload map) {
                     snapshots.add(map);
+                }
+                if (packet instanceof ClientboundCustomPayloadPacket p && p.payload() instanceof MinimapBackdropPayload art) {
+                    backdrops.add(art);
                 }
             }
         };
@@ -216,7 +309,7 @@ final class RiftCrabMinimapChecks {
         PlayerDataProvider.get(player).setFaction(team);
         PlayerDataProvider.get(player).setCharacterId("shuo");
         level.addNewPlayer(player);
-        return new Viewer(player, snapshots);
+        return new Viewer(player, snapshots, backdrops);
     }
 
     private static byte[] read(Path path) throws java.io.IOException {

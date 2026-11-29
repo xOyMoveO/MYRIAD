@@ -9,7 +9,6 @@ import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Map;
 import java.io.IOException;
-import net.minecraft.core.BlockPos;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -68,7 +67,7 @@ public final class MatchArena {
     }
 
     private record Profile(LaneSystem.Layout lanes, Map<String, VisionSystem.BrushDraft> brushes,
-            Map<String, MonsterManager.SpawnPoint> monsters, GameManager.VeinLayout veins, Map<Integer, BlockPos> corners, MatchTempo tempo) {
+            Map<String, MonsterManager.SpawnPoint> monsters, GameManager.VeinLayout veins, MapSystem.Layout map, MatchTempo tempo) {
         static Profile read(Path world, Mode mode) throws IOException {
             boolean required = mode == Mode.DUEL;
             return new Profile(
@@ -76,7 +75,7 @@ public final class MatchArena {
                     ArenaConfigFile.read(configuration(world, mode, CONFIGS[1]), required, VisionSystem::decodeBrushes),
                     ArenaConfigFile.read(configuration(world, mode, CONFIGS[2]), required, MonsterManager::decodeSpawns),
                     ArenaConfigFile.read(configuration(world, mode, CONFIGS[3]), required, GameManager::decodeVeins),
-                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[4]), required, root -> MapSystem.decodeCorners(root, required)),
+                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[4]), required, root -> MapSystem.decodeLayout(root, required)),
                     required ? ArenaConfigFile.read(configuration(world, mode, CONFIGS[5]), false, MatchTempo::decode)
                             : riftTempo());
         }
@@ -87,7 +86,7 @@ public final class MatchArena {
             VisionSystem.activateBrushes(brushes);
             MonsterManager.activateSpawns(monsters);
             manager.activateVeins(veins);
-            MapSystem.activateCorners(corners);
+            MapSystem.activate(map);
         }
     }
 
