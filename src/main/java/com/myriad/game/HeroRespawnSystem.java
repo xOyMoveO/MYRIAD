@@ -20,6 +20,11 @@ public final class HeroRespawnSystem {
     private HeroRespawnSystem() {}
     public static void clear() { WAITING.clear(); }
     public static boolean isWaiting(ServerPlayer player) { return WAITING.containsKey(player.getUUID()); }
+    public static long deadline(UUID id) {
+        Waiting waiting = WAITING.get(id);
+        return waiting == null ? -1 : waiting.until();
+    }
+
     static ServerPlayer followedAlly(ServerPlayer player) {
         var waiting = WAITING.get(player.getUUID());
         if (waiting == null || !(player.getCamera() instanceof ServerPlayer teammate)
@@ -59,17 +64,29 @@ public final class HeroRespawnSystem {
     }
 
     public static void begin(ServerPlayer player) {
+        begin(player, false);
+    }
+
+    public static void begin(ServerPlayer player, boolean fromVoid) {
         var data = PlayerDataProvider.get(player);
         var fountain = LaneSystem.fountainPoint(data.getFaction());
+        if (fountain == null && fromVoid) {
+            fountain = LaneSystem.respawnPoint(data.getFaction());
+            if (fountain == null) fountain = player.level().getRespawnData().pos();
+        }
         Vec3 point = fountain == null ? player.position() : Vec3.atBottomCenterOf(fountain).add(0, 1, 0);
         boolean respawnRune = data.getBuff("rune_realm_respawn") > 0;
         int ticks = waitTicks(data.getLevel(), respawnRune);
         if (respawnRune) data.setBuff("rune_realm_respawn", 0);
-        WAITING.put(player.getUUID(), new Waiting(player.level().getGameTime() + ticks,
+        WAITING.put(player.getUUID(), new Waiting(player.level().getServer().overworld().getGameTime() + ticks,
                 point, GameType.ADVENTURE, null));
         player.setHealth(1);
         player.setGameMode(GameType.SPECTATOR);
         player.setCamera(player);
+        if (fromVoid) {
+            player.setDeltaMovement(Vec3.ZERO);
+            player.resetFallDistance();
+        }
         player.teleportTo(point.x, point.y, point.z);
         data.setBuff("hero_respawn", ticks);
         PlayerDataProvider.syncToClient(player);
@@ -99,7 +116,7 @@ public final class HeroRespawnSystem {
         Waiting waiting = WAITING.get(player.getUUID());
         if (waiting == null) return false;
         var data = PlayerDataProvider.get(player);
-        long remaining = waiting.until - player.level().getGameTime();
+        long remaining = waiting.until - player.level().getServer().overworld().getGameTime();
         boolean active = ModState.isEnabled() && (TrainingMode.isEnabled(player)
                 || GameManager.get() != null && GameManager.get().getPhase() == GameManager.Phase.PLAYING);
         ServerPlayer ally = waiting.target == null ? null : player.level().getServer().getPlayerList().getPlayer(waiting.target);
@@ -120,6 +137,7 @@ public final class HeroRespawnSystem {
             player.setGameMode(GameType.ADVENTURE);
             if (GameManager.get() != null) GameManager.get().assists().newLife(player.getUUID());
             com.myriad.combat.DeathRecaps.lifeStarted(player.getUUID());
+            PlayerDataProvider.beginHeroLife(player.getUUID());
             com.myriad.player.PlayerHealthSystem.fill(player);
             player.clearFire();
             player.resetFallDistance();

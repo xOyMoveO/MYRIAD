@@ -182,8 +182,9 @@ public class GameManager {
     }
     private final Map<UUID, OfflineStats> offlineStats = new HashMap<>();
     private List<UUID> legacyEconomySeats;
-    private record PendingAssist(UUID receipt, int gold, int xp) {}
-    private final Map<UUID, List<PendingAssist>> pendingAssistRewards = new HashMap<>();
+    private record PendingHeroReward(UUID receipt, int gold, int xp) {}
+    @com.google.gson.annotations.SerializedName("pendingAssistRewards")
+    private final Map<UUID, List<PendingHeroReward>> pendingHeroRewards = new HashMap<>();
     private long pickToken;
     private transient boolean checkDraftPool = true;
     private int pickIndex = 0;
@@ -337,6 +338,12 @@ public class GameManager {
         }
     }
 
+    public boolean isMatchHero(ServerPlayer player) {
+        return ModState.isEnabled() && phase == Phase.PLAYING && player.level() == player.level().getServer().overworld()
+                && isParticipant(player.getUUID()) && !TrainingMode.isEnabled(player)
+                && com.myriad.character.rework.FirstGroupSkills.active(PlayerDataProvider.get(player).getCharacterId());
+    }
+
     private boolean countsForMatch(ServerPlayer player) {
         return isQueuedMatch() ? factions.containsKey(player.getUUID()) : !TrainingGround.isTraining(player);
     }
@@ -450,7 +457,7 @@ public class GameManager {
                 if (!locked.isEmpty() && !locked.equals(data.getCharacterId())) applyPick(player, CharacterType.byId(locked));
                 if (phase == Phase.PLAYING) {
                     data.grantOpeningPurse();
-                    if (ModState.isEnabled()) claimOfflineAssists(player, data);
+                    if (ModState.isEnabled()) claimOfflineHeroRewards(player, data);
                 }
             }
             data.setFaction(faction);
@@ -1021,26 +1028,29 @@ public class GameManager {
     }
 
     /** 英雄击杀：金币、经验与连杀赏金，保证双方发生正面冲突时有明确收益。 */
-    private void settleHeroKill(ServerPlayer killer, ServerPlayer victim) {
+    private void settleHeroKill(MatchAssists.HeroContact credit, ServerPlayer killer, ServerPlayer victim) {
+        UUID killerId = credit.id();
+        long now = victim.level().getGameTime();
         int victimStreak = killStreaks.getOrDefault(victim.getUUID(), 0);
         int priorDeaths=com.myriad.player.EntityState.data(victim).getIntOr("myriad_deaths_without_kill",0);
-        int gap=PlayerDataProvider.get(victim).getLevel()-PlayerDataProvider.get(killer).getLevel();
-        long elapsed = MatchBalance.elapsed(killer);
+        int killerLevel = killer == null ? offlineStats.getOrDefault(killerId, new OfflineStats(credit.level(), 0, 0)).level()
+                : PlayerDataProvider.get(killer).getLevel();
+        int gap = PlayerDataProvider.get(victim).getLevel() - killerLevel;
+        long elapsed = killer == null ? getMatchElapsedTicks(now) : MatchBalance.elapsed(killer);
         int gold = GlobalBalance.goldIncome(MatchBalance.killReward(false, elapsed, victimStreak, priorDeaths, gap));
         int xp = MatchBalance.killReward(true, elapsed, victimStreak, priorDeaths, gap);
-        giveHeroReward(killer, PlayerDataProvider.get(killer), gold, xp);
-        killStreaks.put(killer.getUUID(), killStreaks.getOrDefault(killer.getUUID(), 0) + 1);
+        payHeroReward(killerId, killer, gold, xp);
+        killStreaks.merge(killerId, 1, Integer::sum);
         killStreaks.remove(victim.getUUID());
-        com.myriad.player.EntityState.data(killer).putInt("myriad_deaths_without_kill",0);
-        long now = killer.level().getGameTime();
-        MultiKill prior = multiKills.get(killer.getUUID());
+        if (killer != null) com.myriad.player.EntityState.data(killer).putInt("myriad_deaths_without_kill", 0);
+        MultiKill prior = multiKills.get(killerId);
         int multiKill = prior != null && now - prior.lastKillTick <= 200
                 ? Math.min(5, prior.count + 1) : 1;
-        multiKills.put(killer.getUUID(), new MultiKill(multiKill, now));
+        multiKills.put(killerId, new MultiKill(multiKill, now));
         multiKills.remove(victim.getUUID());
         if (server != null) {
             var announcement = new com.myriad.network.KillAnnouncementPayload(
-                    killer.getUUID(), killer.getName().getString(), victim.getUUID(),
+                    killerId, credit.name(), victim.getUUID(),
                     victim.getName().getString(), multiKill);
             for (ServerPlayer viewer : matchPlayers()) {
                 com.myriad.network.Packets.sendToPlayer(viewer, announcement);
@@ -1053,20 +1063,36 @@ public class GameManager {
         if (phase != Phase.PLAYING || !countsForMatch(victim) || factionOf(victim) == null) return;
         ServerPlayer killer = killerEntity instanceof ServerPlayer hero && hero != victim && countsForMatch(hero)
                 && factionOf(hero) != null && factionOf(hero) != factionOf(victim) ? hero : null;
+        var credit = killer == null ? null : new MatchAssists.HeroContact(killer.getUUID(),
+                killer.getName().getString(), PlayerDataProvider.get(killer).getLevel(), victim.level().getGameTime());
+        settleHeroDeath(victim, credit, killer);
+    }
+
+    public String recordVoidDeath(ServerPlayer victim) {
+        if (!isMatchHero(victim)) return "";
+        var credit = assists.lastHealthContact(victim.getUUID(), victim.level().getGameTime());
+        ServerPlayer killer = credit == null || server == null ? null : server.getPlayerList().getPlayer(credit.id());
+        settleHeroDeath(victim, credit, killer);
+        return credit == null ? "" : credit.name();
+    }
+
+    private void settleHeroDeath(ServerPlayer victim, MatchAssists.HeroContact credit, ServerPlayer killer) {
+        UUID killerId = credit == null ? null : credit.id();
         List<UUID> eligible = List.of();
         if (isQueuedMatch()) {
-            List<UUID> team = killer == null ? List.of()
-                    : queueRoster.stream().filter(id -> factions.get(id) == factionOf(killer)).toList();
-            eligible = assists.death(victim.getUUID(), killer == null ? null : killer.getUUID(),
-                    victim.getMaxHealth(), victim.level().getGameTime(), team);
+            List<UUID> team = killerId == null ? List.of()
+                    : queueRoster.stream().filter(id -> factions.get(id) == factions.get(killerId)).toList();
+            eligible = assists.death(victim.getUUID(), killerId, victim.getMaxHealth(), victim.level().getGameTime(), team);
+        } else {
+            assists.newLife(victim.getUUID());
         }
         matchDeaths.merge(victim.getUUID(), 1, Integer::sum);
         multiKills.remove(victim.getUUID());
         com.myriad.player.PlayerNames.refresh(victim);
-        if (killer != null) {
-            matchKills.merge(killer.getUUID(), 1, Integer::sum);
-            com.myriad.player.PlayerNames.refresh(killer);
-            settleHeroKill(killer, victim);
+        if (credit != null) {
+            matchKills.merge(killerId, 1, Integer::sum);
+            if (killer != null) com.myriad.player.PlayerNames.refresh(killer);
+            settleHeroKill(credit, killer, victim);
             settleAssists(eligible);
         }
     }
@@ -1078,17 +1104,21 @@ public class GameManager {
             int xp = MatchBalance.assistShare(MatchBalance.ASSIST_XP_POOL, eligible.size(), i);
             if (gold == 0 && xp == 0) continue;
             ServerPlayer online = server.getPlayerList().getPlayer(id);
-            if (online == null) {
-                pendingAssistRewards.computeIfAbsent(id, ignored -> new ArrayList<>())
-                        .add(new PendingAssist(UUID.randomUUID(), gold, xp));
-            } else {
-                giveHeroReward(online, PlayerDataProvider.get(online), gold, xp);
-            }
+            payHeroReward(id, online, gold, xp);
         }
     }
 
-    private void claimOfflineAssists(ServerPlayer player, PlayerData data) {
-        for (var reward : pendingAssistRewards.getOrDefault(player.getUUID(), List.of())) {
+    private void payHeroReward(UUID id, ServerPlayer player, int gold, int xp) {
+        if (player == null) {
+            pendingHeroRewards.computeIfAbsent(id, ignored -> new ArrayList<>())
+                    .add(new PendingHeroReward(UUID.randomUUID(), gold, xp));
+        } else {
+            giveHeroReward(player, PlayerDataProvider.get(player), gold, xp);
+        }
+    }
+
+    private void claimOfflineHeroRewards(ServerPlayer player, PlayerData data) {
+        for (var reward : pendingHeroRewards.getOrDefault(player.getUUID(), List.of())) {
             // The player save and match checkpoint are separate. Retain the entitlement
             // for the round, and store its receipt together with the credited wallet and XP.
             if (data.claimOfflineAssist(reward.receipt()))
@@ -1470,7 +1500,7 @@ public class GameManager {
         earlyRemake = new EarlyRemake();
         offlineStats.clear();
         legacyEconomySeats = null;
-        pendingAssistRewards.clear();
+        pendingHeroRewards.clear();
         pickToken = 0;
         for (ServerPlayer player : participants) {
             pendingRoundReset.remove(player.getUUID());
