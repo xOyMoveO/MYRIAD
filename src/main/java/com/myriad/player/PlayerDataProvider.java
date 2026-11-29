@@ -974,6 +974,7 @@ public final class PlayerDataProvider {
     private static net.minecraft.network.chat.Component initialWeaponName(String characterId) {
         if("rivet".equalsIgnoreCase(characterId))return Component.translatable("item.myriad.rivet_hammer").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xEBAF4C));
         if("luoxia".equalsIgnoreCase(characterId))return Component.translatable("item.myriad.guixia_bow").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFC65D));
+        if("cendu".equalsIgnoreCase(characterId))return Component.translatable("item.myriad.liangchao_spear").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xAD8053));
         if("keheng".equalsIgnoreCase(characterId))return Component.translatable("item.myriad.hengke").withStyle(net.minecraft.ChatFormatting.BOLD)
                 .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0x42D9BD));
 

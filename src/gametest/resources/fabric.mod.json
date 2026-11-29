@@ -13,6 +13,7 @@
     "fabric-client-gametest": [
       "com.myriad.game.BattleSevenClientChecks",
       "com.myriad.game.MinimapClientChecks",
+      "com.myriad.game.CenduClientChecks",
       "com.myriad.client.KeyHintClientChecks"
     ],
     "client": [

@@ -60,6 +60,7 @@ public final class FirstGroupGrowth {
             case KEHENG   -> new PerLevel(4, 15, 6, 5, .025, .40, .50);
             case RIVET    -> new PerLevel(12, 0, 10, 8, .018, .75, .35);
             case CHIXIAO  -> new PerLevel(13, 0, 10, 7, .022, .70, .35);
+            case CENDU    -> new PerLevel(13, 0, 9, 8, .022, .70, .35);
             case FENJUE   -> new PerLevel(13, 0, 9, 8, .020, .65, .45);
             case YIKE     -> new PerLevel(3, 18, 5, 4, .015, .30, .50);
             case LINGYUAN -> new PerLevel(4, 14, 6, 6, .025, .50, .35);
@@ -207,7 +208,7 @@ public final class FirstGroupGrowth {
     public static double maxMana(CharacterType role, int level) {
         int perLevel = switch (role) {
             case YINGXIAO, LINGYUAN, LUOXIA, SHUO -> 24;
-            case TIANXING, RIVET, CHIXIAO, HANZE -> 28;
+            case TIANXING, RIVET, CHIXIAO, HANZE, CENDU -> 28;
             case FENJUE, XUANCHEN, YIKE -> 32;
             case SULAN, QINGLUO, YUNSHENG, KEHENG -> 36;
         };
@@ -218,6 +219,8 @@ public final class FirstGroupGrowth {
         int[] pair=switch(role){
             case "rivet"->new int[]{700,110};
             case "luoxia"->new int[]{575,75};
+            case "cendu"->new int[]{com.myriad.character.skills.cendu.CenduRework.INITIAL_HEALTH,
+                    com.myriad.character.skills.cendu.CenduRework.HEALTH_PER_LEVEL};
             case "keheng"->new int[]{600,85};
             case "yike"->new int[]{550,75};
             case "shuo"->new int[]{640,100};

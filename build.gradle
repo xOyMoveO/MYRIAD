@@ -42,11 +42,13 @@ loom {
             vmArg '-Dmyriad.combatTests=true'
             def keyHintTest = providers.gradleProperty('myriadKeyHintClientTest').isPresent()
             def minimapTest = providers.gradleProperty('myriadMinimapClientTest').isPresent()
-            if (keyHintTest || minimapTest || providers.gradleProperty('myriadBattleClientTest').isPresent()) {
+            def cenduTest = providers.gradleProperty('myriadCenduClientTest').isPresent()
+            if (keyHintTest || minimapTest || cenduTest || providers.gradleProperty('myriadBattleClientTest').isPresent()) {
                 vmArg '-Dfabric.client.gametest'
             }
             if (keyHintTest) vmArg '-Dmyriad.keyHintClientTest=true'
             if (minimapTest) vmArg '-Dmyriad.minimapClientTest=true'
+            if (cenduTest) vmArg '-Dmyriad.cenduClientTest=true'
         }
         gameTestServer {
             server()

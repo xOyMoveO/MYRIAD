@@ -663,6 +663,20 @@ public enum CharacterType {
         @Override public double initialMs(){return .10;}
         @Override public double initialHpRegen(){return 2;}
         @Override public double initialManaRegen(){return 4;}
+    },
+
+    CENDU("cendu", Faction.GUARDIAN, new Skill[0]) {
+        @Override public double initialHp(){return com.myriad.character.skills.cendu.CenduRework.INITIAL_HEALTH;}
+        @Override public double growthHp(){return com.myriad.character.skills.cendu.CenduRework.HEALTH_PER_LEVEL;}
+        @Override public double initialAd(){return 65;}
+        @Override public double initialSp(){return 30;}
+        @Override public double initialMp(){return 700;}
+        @Override public double initialPd(){return 45;}
+        @Override public double initialMr(){return 45;}
+        @Override public double initialAs(){return .70;}
+        @Override public double initialMs(){return .10;}
+        @Override public double initialHpRegen(){return 2;}
+        @Override public double initialManaRegen(){return 4;}
     };
 
     public static final int SLOT_Q = 0;
@@ -839,6 +853,13 @@ public enum CharacterType {
     /** 应用角色专属初始属性（type 为 null 时用统一基础值）；移速 0.1，其余模组属性 0，原版交互属性保持默认 */
     public static void applyInitialAttributes(net.minecraft.world.entity.player.Player player,
             com.myriad.character.CharacterType type) {
+        var reach = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
+        if (reach != null) {
+            var id = net.minecraft.resources.Identifier.parse("myriad:cendu_spear_reach");
+            reach.removeModifier(id);
+            if (type == CENDU) reach.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                    id, .6, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+        }
         // 只重置模组相关属性（原版交互/生存属性如触及距离、挖掘速度等保持注册默认）
         java.util.List<net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute>> resetList =
                 java.util.List.of(

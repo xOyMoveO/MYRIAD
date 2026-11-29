@@ -9,8 +9,8 @@ import java.util.List;
 public final class AbilityVfxGeometry {
     public static final int RETICLE=0,INVALID=1,SEAL=2,BURST=3,ARC=4,BEAM=5,PILLAR=6,
             SHIELD=7,TRAIL=8,FLIGHT=9,CHARGE=10,WALL=11,CANCEL=12;
-    private static final int[] BODY={0x777777,0x42BDFF,0xFF762A,0x6489AA,0x40EAC1,0x62C9E6,0x63B9F5,0x60B960,0xD76F3C,0x69CEC8,0xB7DAF5,0x42D9BD,0x5DDEFF,0xEBAF4C,0xFF765B};
-    private static final int[] EDGE={0xD8D8D8,0xF4FCFF,0xFFE0A0,0xFAE9B8,0xF0FFF9,0xF6F3D1,0xF1FCFF,0xF1F2BE,0xFFDB9D,0xFFF7CE,0xF3FCFF,0xF1C76B,0xF1FCFF,0x70D8E0,0xFFF2CB};
+    private static final int[] BODY={0x777777,0x42BDFF,0xFF762A,0x6489AA,0x40EAC1,0x62C9E6,0x63B9F5,0x60B960,0xD76F3C,0x69CEC8,0xB7DAF5,0x42D9BD,0x5DDEFF,0xEBAF4C,0xFF765B,0xAD8053};
+    private static final int[] EDGE={0xD8D8D8,0xF4FCFF,0xFFE0A0,0xFAE9B8,0xF0FFF9,0xF6F3D1,0xF1FCFF,0xF1F2BE,0xFFDB9D,0xFFF7CE,0xF3FCFF,0xF1C76B,0xF1FCFF,0x70D8E0,0xFFF2CB,0xFFE3B2};
     public record Quad(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int color,float alpha,int material,boolean reverseV,float startU,float endU,float startV,float endV) {
         public Quad(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int color,float alpha,int material,boolean reverseV,float startU,float endU){this(a,b,c,d,color,alpha,material,reverseV,startU,endU,0,1);}
         public Quad(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int color,float alpha){this(a,b,c,d,color,alpha,0,false,0,1);}
@@ -46,7 +46,7 @@ public final class AbilityVfxGeometry {
         if(com.myriad.player.LevelUpBeamGeometry.owns(p))return com.myriad.player.LevelUpBeamGeometry.build(p,age,reduced);
         if(p.theme()==0&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL)
             return com.myriad.character.skills.yingxiao.rework.NightVfxGeometry.build(p,age,reduced);
-        if(p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL){
+        if(p.theme()!=15&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL){
             return switch(p.theme()){
                 case 1->com.myriad.character.skills.tianxing.rework.ThunderVfxGeometry.build(p,age,reduced);
                 case 2->com.myriad.character.skills.fenjue.rework.FlameVfxGeometry.build(p,age,reduced);
@@ -193,12 +193,28 @@ public final class AbilityVfxGeometry {
             }
             case ARC -> {
                 double yaw=Math.atan2(direction.z,direction.x),sweep=Math.toRadians(p.angle());
+                if (theme == 15 && variant == 6 && p.life() == 3) {
+                    double start = yaw - sweep * .5;
+                    ring(at, radius, start, sweep, .04, bright, steps, fade * .9f);
+                    line(at, circle(at, radius, start, 0), up, .025, color, fade);
+                    line(at, circle(at, radius, start + sweep, 0), up, .025, color, fade);
+                    break;
+                }
                 double sweepStart=yaw-sweep*.5+progress*sweep*.32;
                 rim(at.add(0,-.12,0),radius,sweepStart,sweep*(1-progress*.25),.32,reduced?10:18);
                 ring(at,radius,sweepStart,sweep*(1-progress*.25),radius*.17,color,steps,fade*.88f);
                 ring(at.add(0,.016,0),radius*1.02,sweepStart,sweep*(1-progress*.25),.028,bright,steps,fade*.9f);
             }
             case BEAM,TRAIL,CHARGE -> {
+                if (theme == 15 && variant == 4 && p.kind() == BEAM) {
+                    Vec3 halfWidth = direction.cross(up).normalize().scale(radius);
+                    Vec3 a = at.add(halfWidth), b = end.add(halfWidth);
+                    Vec3 c = end.subtract(halfWidth), d = at.subtract(halfWidth);
+                    quad(a, b, c, d, color, fade * .27f);
+                    line(a, b, up, .045, bright, fade);
+                    line(d, c, up, .045, bright, fade);
+                    break;
+                }
                 tube(at,end,Math.max(.055,radius*.65));
                 Vec3 side=direction.cross(up);if(side.lengthSqr()<.01)side=new Vec3(1,0,0);side=side.normalize();
                 if(theme==1) {

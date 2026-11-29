@@ -25,6 +25,7 @@ final class RoleStatGrowthChecks {
             case TIANXING -> new double[]{6, 12, 6, 6, .035, .50, .40};
             case KEHENG -> new double[]{4, 15, 6, 5, .025, .40, .50};
             case RIVET -> new double[]{12, 0, 10, 8, .018, .75, .35};
+            case CENDU -> new double[]{13, 0, 9, 8, .022, .70, .35};
             case CHIXIAO -> new double[]{13, 0, 10, 7, .022, .70, .35};
             case FENJUE -> new double[]{13, 0, 9, 8, .020, .65, .45};
             case YIKE -> new double[]{3, 18, 5, 4, .015, .30, .50};
@@ -80,7 +81,7 @@ final class RoleStatGrowthChecks {
             }
         }
         verifyPurchases(h, player);
-        System.out.println("[MYRIAD-ROLE-GROWTH] PASS: 15 roles through 20 levels, training level changes and capped purchases");
+        System.out.println("[MYRIAD-ROLE-GROWTH] PASS: 16 roles through 20 levels, training level changes and capped purchases");
     }
 
     private static void verifyPurchases(GameTestHelper h, ServerPlayer player) {

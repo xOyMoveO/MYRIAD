@@ -91,5 +91,12 @@
   "shuo_wusheng.sheathed": [{"values": [[12]]}, {"values": [[25]]}],
   "shuo_canyue.drawn": [{"values": [[5]]}, {"values": [[0.3]]}],
   "shuo_canyue.sheathed": [{"values": [[2]]}, {"values": [[0.5]]}],
-  "shuo_canyue.recast": [{"values": [[4]]}, {"values": [[0.5]]}]
+  "shuo_canyue.recast": [{"values": [[4]]}, {"values": [[0.5]]}],
+  "cendu_brace_shore": [{"values":[[1.5]]}],
+  "cendu_measure_tide": [{"damage":0},{"damage":1}],
+  "cendu_yield_shore": [{"values":[[4],[0.25]]}],
+  "cendu_bridge_guard": [{"damage":0},{"values":[[2.5],[4.5],[0.75]]}],
+  "cendu_sidestep_thrust": [{"damage":0},{"values":[[3],[4.5]]}],
+  "cendu_close_crossing": [{"damage":0},{"values":[[3.6],[1.4]]}],
+  "cendu_break_tide": [{"damage":0},{"values":[[6],[4.4]]}]
 }

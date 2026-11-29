@@ -47,7 +47,7 @@ def verify_growth(roles):
         equal(value(attributes, "movementSpeed"), .10, role_id + " fixed movement speed")
         equal(value(attributes, "critDamage"), 150, role_id + " fixed crit damage")
         equal(role["basicAttack"]["referenceLevel"], 1, role_id + " basic attack reference level")
-    print("PASS: 105 level curves across all 15 roles, level-one baselines and 30-point budgets")
+    print(f"PASS: {len(roles) * len(fields)} level curves, level-one baselines and 30-point budgets")
 
 
 def verify(snapshot, report):
@@ -56,9 +56,9 @@ def verify(snapshot, report):
     skills = {item["id"] for role in roles.values() for item in role["skills"]}
     if snapshot["formatVersion"] not in (1, 2, 3):
         raise SystemExit(f"Unsupported snapshot version {snapshot['formatVersion']}")
-    equal(len(roles), 15, "distinct roles")
-    equal(len(skills), 120, "distinct skills")
-    equal(len(report["roster"]["roleResources"]), 7, "definition resources")
+    equal(len(roles), 16, "distinct roles")
+    equal(len(skills), 128, "distinct skills")
+    equal(len(report["roster"]["roleResources"]), 8, "definition resources")
     for role in roles.values():
         equal(len(role["skills"]), 8, f"{role['id']} candidates")
         equal(len({tuple(branch) for branch in role["legalBranches"]["terminalCombinations"]}), 8,
@@ -66,6 +66,11 @@ def verify(snapshot, report):
         for name in ("health", "mana"):
             equal(len(value(role["attributes"], name)), 20, f"{role['id']} {name} levels")
     equal(report["rulesSha256"], snapshot["rulesSha256"], "coverage revision")
+
+    cendu = roles["cendu"]
+    equal((value(cendu["attributes"], "health")[0], value(cendu["attributes"], "health")[-1]),
+          (680, 2504), "Cendu health at level 1/20")
+    equal(value(cendu["attributes"], "physicalAttack")[-1], 312, "Cendu level 20 physical attack")
 
     luoxia = roles["luoxia"]
     equal((value(luoxia["attributes"], "health")[0], value(luoxia["attributes"], "health")[-1]), (575, 2000),
@@ -118,7 +123,7 @@ def verify(snapshot, report):
     equal(len(value(battlefield["rotatingBosses"], "candidates")), 4, "rotating bosses")
     equal(len(battlefield["supplies"]["offers"]), 5, "supply types")
     equal(value(battlefield["economy"], "openingPurse"), 500, "opening purse")
-    print("PASS: 15 roles, 120 candidates, 120 branch combinations and independent #105 baseline samples")
+    print("PASS: 16 roles, 128 candidates, 128 branch combinations and independent #105 baseline samples")
     if snapshot["formatVersion"] >= 3:
         verify_growth(roles)
 

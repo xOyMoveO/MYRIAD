@@ -21,7 +21,8 @@ import net.minecraft.world.phys.Vec3;
 /** Physical client, integrated server, and an isolated generated world. */
 public final class BattleSevenClientChecks implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext client) {
-        if (Boolean.getBoolean("myriad.keyHintClientTest") || Boolean.getBoolean("myriad.minimapClientTest")) return;
+        if (Boolean.getBoolean("myriad.keyHintClientTest") || Boolean.getBoolean("myriad.minimapClientTest")
+                || Boolean.getBoolean("myriad.cenduClientTest")) return;
         try (var world = client.worldBuilder().setUseConsistentSettings(true).create()) {
             var server = world.getServer();
             Vec3 origin = server.computeOnServer(BattleSevenClientChecks::setup);

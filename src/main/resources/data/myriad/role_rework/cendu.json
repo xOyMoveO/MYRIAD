@@ -1,0 +1,112 @@
+{
+  "skills": [
+    {
+      "role": "cendu",
+      "id": "cendu_keep_distance",
+      "index": 0,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0
+      ],
+      "name": "留距",
+      "description": "矛尖命中敌方英雄时，让岸剩余冷却减少 {refund} 秒。",
+      "iconAlias": "cendu_keep_distance"
+    },
+    {
+      "role": "cendu",
+      "id": "cendu_brace_shore",
+      "index": 1,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0
+      ],
+      "name": "撑岸",
+      "description": "矛杆命中敌方英雄时，获得持续 1.5 秒的 {support0} 点护盾。",
+      "iconAlias": "cendu_brace_shore"
+    },
+    {
+      "role": "cendu",
+      "id": "cendu_measure_tide",
+      "index": 2,
+      "maxRank": 5,
+      "mana": 35,
+      "cooldowns": [
+        110
+      ],
+      "name": "量潮",
+      "description": "向准星方向直刺 4.8 格。3.4 格起为矛尖区。小兵受到半伤，长矛可继续穿过。",
+      "iconAlias": "cendu_measure_tide"
+    },
+    {
+      "role": "cendu",
+      "id": "cendu_yield_shore",
+      "index": 3,
+      "maxRank": 5,
+      "mana": 35,
+      "cooldowns": [
+        200,
+        193,
+        186,
+        179,
+        172
+      ],
+      "name": "让岸",
+      "description": "立即后撤至多 4 格，撞墙或到地面边缘时停下。后撤末段可提前按量潮。",
+      "iconAlias": "cendu_yield_shore"
+    },
+    {
+      "role": "cendu",
+      "id": "cendu_bridge_guard",
+      "index": 4,
+      "maxRank": 7,
+      "mana": 55,
+      "cooldowns": [
+        260
+      ],
+      "name": "架渡",
+      "description": "架矛 0.75 秒，拦下首名冲入窄区的敌方英雄。步行、闪烁和跃进可通过。",
+      "iconAlias": "cendu_bridge_guard"
+    },
+    {
+      "role": "cendu",
+      "id": "cendu_sidestep_thrust",
+      "index": 5,
+      "maxRank": 7,
+      "mana": 55,
+      "cooldowns": [
+        180
+      ],
+      "name": "错身刺",
+      "description": "向侧面移动至多 3 格，停步时向准星方向直刺 4.5 格。",
+      "iconAlias": "cendu_sidestep_thrust"
+    },
+    {
+      "role": "cendu",
+      "id": "cendu_close_crossing",
+      "index": 6,
+      "maxRank": 3,
+      "mana": 110,
+      "cooldowns": [
+        1100
+      ],
+      "name": "闭渡",
+      "description": "蓄势后横扫前方 110°、5.2 格。外缘命中的敌方英雄被推开至多 1.4 格。",
+      "iconAlias": "cendu_close_crossing"
+    },
+    {
+      "role": "cendu",
+      "id": "cendu_break_tide",
+      "index": 7,
+      "maxRank": 3,
+      "mana": 125,
+      "cooldowns": [
+        1200
+      ],
+      "name": "破潮",
+      "description": "蓄势后突进至多 6 格，接 4.4 格直刺。撞到敌方英雄时提前停步出矛。",
+      "iconAlias": "cendu_break_tide"
+    }
+  ]
+}
