@@ -33,6 +33,7 @@
     "CommandSuggestionsMixin",
     "GuiMessageMixin",
     "MyriadLocalPlayerMixin",
+    "LocalLeapTravelMixin",
     "MyriadHandRendererMixin",
     "MyriadCameraMixin",
     "RivetWorldRollMixin",

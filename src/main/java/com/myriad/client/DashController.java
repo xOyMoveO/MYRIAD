@@ -27,6 +27,7 @@ public final class DashController {
         // 负持续时间表示服务端要求精确停在技能落点。仅用于必须以落点开启
         // 后续交互的位移，普通突进仍保留自然惯性。
         if (ticks < 0) {
+            LeapMotionClient.clear();
             remainingTicks = 0;
             totalTicks = 0;
             parabolic = false;

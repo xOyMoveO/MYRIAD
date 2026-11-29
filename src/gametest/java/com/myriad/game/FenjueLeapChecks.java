@@ -77,13 +77,18 @@ final class FenjueLeapChecks {
                         data.setFirstGroupAttribute("wisdom",12);
                         FirstGroupGrowth.apply(f.p,data);
                     }
-                    if(AbilityRuntime.moving(f.p))f.p.move(MoverType.SELF,f.p.getDeltaMovement());
+                    var previous = f.p.position();
+                    if (elapsed > 1 && elapsed <= 20) f.p.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(
+                            f.origin.x, f.origin.y, f.origin.z, false, false));
+                    f.p.connection.handleClientTickEnd(net.minecraft.network.protocol.game.ServerboundClientTickEndPacket.INSTANCE);
+                    recordStrike(f, f.p.connection::tick);
+                    if (elapsed <= 5 && f.index != 2)
+                        h.assertTrue(f.p.position().z > previous.z, "Real connection advances despite incoming stale position each tick");
                     f.peak[0]=Math.max(f.peak[0],f.p.getY()-f.origin.y);
                     if(!f.secondary.isEmpty()&&f.losses.size()==2&&h.getLevel().getGameTime()==f.losses.getFirst().tick()+21)
                         f.secondary.getLast().target().setPos(f.target.add(-7,0,0));
-                    recordStrike(f);
                     if(!f.losses.isEmpty()&&h.getLevel().getGameTime()==f.losses.getFirst().tick()+40)
-                        recordStrike(f); // A scheduled pulse must not pay twice if advanced twice in one real tick.
+                        recordStrike(f, () -> AbilityRuntime.tick(f.p)); // A scheduled pulse must not pay twice if advanced twice in one real tick.
                     if(elapsed<18)h.assertTrue(f.victim.getHealth()==1000,"No area damage or fake slam during flight");
                 }
                 if(elapsed<18)h.assertTrue(heard.stream().noneMatch(s->s.id.equals("skill_fenjue_sea_impact")),"No landing sound while airborne");
@@ -139,11 +144,11 @@ final class FenjueLeapChecks {
         });}
     }
 
-    private static void recordStrike(Fixture f){
+    private static void recordStrike(Fixture f, Runnable advance){
         var tracked=new ArrayList<>(f.secondary);
         tracked.add(new Tracked(f.victim,f.losses));
         var before=tracked.stream().map(entry->entry.target().getHealth()).toList();
-        AbilityRuntime.tick(f.p);
+        advance.run();
         long now=f.p.level().getGameTime();
         for(int i=0;i<tracked.size();i++){
             Tracked entry=tracked.get(i);

@@ -1310,6 +1310,10 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(DashPayload.TYPE, DashPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AbilityVfxPayload.TYPE, AbilityVfxPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AbilityMotionPayload.TYPE, AbilityMotionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(LeapStepPayload.TYPE, LeapStepPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(LeapStepPayload.Settled.TYPE, LeapStepPayload.Settled.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(LeapStepPayload.Settled.TYPE, (payload, context) ->
+                com.myriad.character.ability.AbilityRuntime.acknowledgeLeapStop(context.player(), payload.token(), payload.reached()));
         PayloadTypeRegistry.clientboundPlay().register(ParabolicMotionPayload.TYPE, ParabolicMotionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(StarPullMotionPayload.TYPE, StarPullMotionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MagicBulletCooldownPayload.TYPE, MagicBulletCooldownPayload.STREAM_CODEC);
