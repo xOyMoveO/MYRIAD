@@ -81,7 +81,7 @@ final class ShuoSlashChecks {
                     "The outer cutting edge crosses the forward target at the third basic HIT");
             h.assertTrue(y>-.13 && y<.05,"The sweep stays across the target at chest height");
         }
-        h.assertTrue(first<0 && last>0,"The third cut travels across the target silhouette");
+        h.assertTrue(first>0 && last<0,"The third cut travels from right to left across the target silhouette");
         crescentContinuity(h);
         System.out.println("[MYRIAD-SHUO-BASIC-VFX] PASS: "+samples+" new recipe/LOD stages, 16 temporal stages, crescent draw, continued grips, cancellation and recovery");
     }

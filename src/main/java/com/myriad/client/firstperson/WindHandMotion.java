@@ -13,7 +13,7 @@ final class WindHandMotion {
         }
     }
     private static final Vec3 HIDDEN = new Vec3(-.65, -1.27, -.9);
-    static final Pose IDLE = pose(.495, -.475, -.970, .10, .93, -.35);
+    static final Pose IDLE = pose(.50, -.53, -1.03, .40, .82, -.41);
     private static final Pose DOWN_RIGHT = pose(.49, -.51, -1.12, .28, -.41, -.87);
     private static final Pose CUT_1_READY = pose(.60, -.30, -1.32, .44, .43, -.82);
     private static final Pose CUT_1_END = pose(-.30, -.55, -1.45, -.53, -.34, -.79);
@@ -55,19 +55,20 @@ final class WindHandMotion {
     private double attack = Double.NEGATIVE_INFINITY;
     private double recovery;
     private double chargeBegan;
-    private Pose attackEntry = IDLE;
+    private Pose attackEntry = IDLE, attackBefore = IDLE;
     private double rollStart = Double.NEGATIVE_INFINITY, canceledRoll;
 
     void reset() {
         skill = null;
         combo = -1;
         attack = Double.NEGATIVE_INFINITY;
-        attackEntry = IDLE;
+        attackEntry = attackBefore = IDLE;
         rollStart = Double.NEGATIVE_INFINITY;
     }
 
     void attack(double now, double delay) {
         if (now == attack || hasSkill(now) && skill.signal != CANCEL) return;
+        attackBefore = poseAt(now - MeleeStrokeTiming.ENTRY_SAMPLE);
         attackEntry = poseAt(now);
         skill = null;
         combo = now - attack > recovery + 23 ? 0 : (combo + 1) % CUT_START.length;
@@ -162,7 +163,13 @@ final class WindHandMotion {
         if (expiredHold(now)) return move(skillPose(skill.end), IDLE, now - skill.end, SETTLE);
         if (combo < 0 || now < attack || now - attack >= recovery) return IDLE;
         double age = now - attack;
-        if (age < CUT_FROM) return move(attackEntry, CUT_START[combo], age, CUT_FROM);
+        if (age < CUT_FROM) {
+            var pose = move(attackEntry, CUT_START[combo], age, CUT_FROM);
+            double f = MeleeStrokeTiming.carry(age, CUT_FROM);
+            return new Pose(pose.grip.add(attackEntry.grip.subtract(attackBefore.grip).scale(f)),
+                    pose.shaft.add(attackEntry.shaft.subtract(attackBefore.shaft).scale(f)),
+                    pose.free, pose.palmUp, pose.point);
+        }
         if (age < CUT_TO) return swing(combo, age);
         Pose end = CUT_END[combo];
         double returning = (age - CUT_TO) / (recovery - CUT_TO);

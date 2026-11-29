@@ -28,8 +28,11 @@ public final class YikeWeaponView {
     public static boolean render(HandRenderContext e){
         var mc=Minecraft.getInstance();
         if(mc.player==null||mc.level==null||!ClientDataHolder.modEnabled()||!"yike".equals(ClientDataHolder.characterId())
-            ||!mc.player.isAlive()||mc.player.isSpectator()||!mc.player.getMainHandItem().is(ModItems.HONG_LIE.get())||mc.gui.screen()!=null)return false;
+            ||!mc.player.isAlive()||mc.player.isSpectator()||!mc.player.getMainHandItem().is(ModItems.HONG_LIE.get())
+            ||!mc.options.getCameraType().isFirstPerson()||mc.getCameraEntity()!=mc.player||mc.gui.screen()!=null
+            ||RespawnSpectatorView.isActive()||e.isCanceled())return false;
         if(e.getHand()==InteractionHand.OFF_HAND){if(mc.player.getOffhandItem().isEmpty()){e.setCanceled(true);return true;}return false;}
+        if (!e.getItemStack().is(ModItems.HONG_LIE.get())) return false;
         var state=YikeClientState.get(mc.player.getId());var pose=YikeClientState.weaponPose(mc.player.getId(),e.getPartialTick());
         boolean left=mc.player.getMainArm()==HumanoidArm.LEFT;float mirror=left?-1:1;
         Vector3f palm=new Vector3f(.52f*mirror,-.39f,-1.05f),axis=new Vector3f(-.14f*mirror,.40f,-.90f).normalize();
@@ -42,15 +45,25 @@ public final class YikeWeaponView {
         float tracking=tracking(state, pose);
         new Quaternionf().slerp(turn,tracking).transform(axis);
         palm.lerp(new Vector3f(.49f*mirror,-.34f,-1.03f),(float)pose.aimBlend());
-        var body=WeaponBodyPose.sample(mc.player,e.getPartialTick());
+        var body=WeaponBodyPose.firstPersonCannon(mc.player,e.getPartialTick());
         var local=body.wrist(left);
         local.transformDirection(axis).normalize();
         local.transformPosition(palm);
-        Matrix4f base=basis(palm,axis).translate(0,(float)pose.recoil()/16,0);
+        double shotAge = WeaponBodyPose.cannonShotAge(mc.player,e.getPartialTick());
+        double beamAge = YikeClientState.beamAge(mc.player.getId(),e.getPartialTick());
+        double beamPush = beamAge < 0 || beamAge >= 3 ? 0 : .034 * Math.sin(Math.PI * beamAge / 3);
+        double kick = WeaponBodyPose.cannonKick(mc.player,shotAge);
+        boolean active = state!=null && (state.mode()>0 || state.windup()>=0) || kick>0;
+        WeaponMicroMotion.apply(e,.42,active);
+        if (active) e.holdEquipped();
+        palm.y -= .44f * e.getEquipProgress();
+        Matrix4f base=basis(palm,axis).translate(0,(float)(beamPush-kick),0);
         WeaponHands.draw(e,left,base.transformPosition(new Vector3f()));
         WeaponHands.support(e,left,base.transformPosition(new Vector3f(-mirror*.08f,.42f,.02f)),body.support());
         var stack=e.getPoseStack();
         stack.pushPose();try{stack.mulPose(base);parts(mc.player,stack,e.getSubmitNodeCollector(),e.getPackedLight(),pose,mc.level.getGameTime()+e.getPartialTick());}finally{stack.popPose();}
+        WeaponCastLight.submit(e,base,new Vector3f(0,(14.68f+(float)pose.ringSlide())/16,0),new Vector3f(0,1,0),
+                Math.min(shotAge,beamAge),2.8,.18,.055,0xFFD0A7);
         e.setCanceled(true);return true;
     }
     private static float tracking(com.myriad.network.YikeStatePayload state,YikeWeaponAnimation.Pose pose) {

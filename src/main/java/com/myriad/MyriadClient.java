@@ -333,15 +333,13 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         var mc = Minecraft.getInstance();
         float prep = event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND
                 ? com.myriad.client.MeleeAttackBuffer.preparation(mc, event.getPartialTick()) : 0;
-        if (prep == 0) {
-            renderWeaponHand(event);
-            return;
-        }
         var stack = event.getPoseStack();
         stack.pushPose();
         try {
-            double side = mc.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
-            stack.translate(side * .025 * prep, .065 * prep, .055 * prep);
+            if (prep != 0 && mc.player != null) {
+                double side = mc.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
+                stack.translate(side * .025 * prep, .065 * prep, .055 * prep);
+            }
             renderWeaponHand(event);
         } finally {
             stack.popPose();
@@ -406,10 +404,12 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     public static void beforePlayerTick(net.minecraft.client.player.LocalPlayer local) {
+            com.myriad.client.firstperson.WeaponMicroMotion.tick(local);
             com.myriad.client.firstperson.NightDaggerView.tick();
             com.myriad.client.firstperson.ThunderSwordView.tick();
             com.myriad.client.firstperson.FlameDaoView.tick();
             com.myriad.client.firstperson.ShuoView.tick();
+            com.myriad.client.firstperson.KehengView.tick();
             com.myriad.client.firstperson.WindBladeView.tick();
             com.myriad.client.firstperson.InkFlagView.tick();
             com.myriad.client.firstperson.StaffHandView.tick();

@@ -44,7 +44,7 @@
 | Java | 运行至少 `25`；开发构建使用 JDK 25 |
 | 万象客户端 | 纯无手第一人称 `myriad-0.1.0-no-arms.jar` |
 
-启用万象后，第一人称显示武器、持物和特效，关闭万象玩法后恢复原版手臂。九名近战角色的左右主手动作互为镜像。[近战普攻动作说明](docs/verification/melee-firstperson.md)
+启用万象后，十五名角色各自显示第一人称武器动作，保留副手物品与武器特效。近战角色的左右主手动作互为镜像。关闭万象玩法后恢复原版手臂。[近战普攻动作说明](docs/verification/melee-firstperson.md)
 
 天刑采用右下竖直前指的纯无手第一人称待机姿态，连续挥剑时从上一刀的换侧守势接招，收剑沿画面下缘连续回位。[天刑实机说明](docs/verification/tianxing-sword-prototype.md)
 
