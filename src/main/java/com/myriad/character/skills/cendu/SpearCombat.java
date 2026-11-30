@@ -3,7 +3,6 @@ package com.myriad.character.skills.cendu;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityTargeting;
-import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.combat.SkillTargets;
 import com.myriad.game.LaneSystem;
 import net.minecraft.sounds.SoundEvent;
@@ -15,14 +14,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 final class SpearCombat {
     private static final double RADIUS = .4;
 
     private SpearCombat() {}
 
-    private record Contact(LivingEntity target, Vec3 point, double distance) {}
+    record Contact(LivingEntity target, Vec3 point, double distance) {}
 
     static Vec3 aimFlat(Cast c) {
         return Vec3.directionFromRotation(0, c.player.getYRot());
@@ -34,13 +33,13 @@ final class SpearCombat {
     }
 
     static void thrust(Cast c, Vec3 aim, double range, AbilityDamageFormula outer,
-            boolean pierceMinions, BiConsumer<LivingEntity, Double> direct, LivingEntity body) {
+            boolean pierceMinions, Consumer<Contact> direct, LivingEntity body) {
         Vec3 from = c.player.getEyePosition().add(0, -.12, 0);
         Vec3 end = reach(c, from, from.add(aim.scale(range)));
         if (body != null && c.hero(body) && c.enemy(body)
                 && body.getBoundingBox().inflate(.16).intersects(c.player.getBoundingBox())) {
-            direct.accept(body, 0.0);
             end = body.getBoundingBox().getCenter();
+            direct.accept(new Contact(body, end, 0));
         } else {
             Vec3 limit = end;
             var hits = c.player.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(RADIUS),
@@ -50,15 +49,16 @@ final class SpearCombat {
                     .sorted(Comparator.comparingDouble(Contact::distance)).toList();
             for (var hit : hits) {
                 if (pierceMinions && LaneSystem.isManaged(hit.target())) {
-                    c.damage(hit.target(), outer.value(c) * .5f, outer.kind());
+                    if (c.damage(hit.target(), outer.value(c) * .5f, outer.kind()))
+                        CenduVfx.impact(c, hit.target(), hit.point(), false);
                     continue;
                 }
-                direct.accept(hit.target(), hit.distance());
+                direct.accept(hit);
                 end = hit.point();
                 break;
             }
         }
-        AbilityVisuals.beam(c, from, end, .12);
+        CenduVfx.thrust(c, from, end);
         sound(c, SoundEvents.TRIDENT_THROW.value(), .48f, 1.34f);
     }
 
@@ -70,9 +70,13 @@ final class SpearCombat {
     }
 
     static boolean hit(Cast c, LivingEntity target, AbilityDamageFormula formula, boolean tip) {
+        return hit(c, new Contact(target, target.getBoundingBox().getCenter(), 0), formula, tip);
+    }
+
+    static boolean hit(Cast c, Contact hit, AbilityDamageFormula formula, boolean tip) {
+        LivingEntity target = hit.target();
         if (!c.damage(target, formula.value(c), formula.kind())) return false;
-        var center = target.getBoundingBox().getCenter();
-        AbilityVisuals.burst(c, center.add(0, -.6, 0), tip ? .38 : .24);
+        CenduVfx.impact(c, target, hit.point(), tip);
         sound(c, tip ? SoundEvents.TRIDENT_HIT : SoundEvents.PLAYER_ATTACK_WEAK, .43f, tip ? 1.52f : .95f);
         return true;
     }

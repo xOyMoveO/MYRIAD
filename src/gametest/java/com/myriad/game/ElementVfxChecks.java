@@ -21,12 +21,18 @@ final class ElementVfxChecks {
                     h.assertTrue(png!=null,"Every custom sprite is packaged: "+id);
                     if (i == LUOXIA_ARROW_MODEL) {
                         verifyLuoxiaModelAtlas(h, javax.imageio.ImageIO.read(png));
-                    } else if (i >= VOLLEY_CHARGE) {
+                    } else if (i >= VOLLEY_CHARGE && i <= LANCE_WARNING) {
                         var strip = javax.imageio.ImageIO.read(png);
                         boolean narrow = i == VOLLEY_TRAIL || i == LANCE_TRAIL || i == LANCE_WARNING;
                         h.assertTrue(strip.getWidth() == 1024 && strip.getHeight() == (narrow ? 64 : 256)
                                 && strip.getColorModel().hasAlpha(), "Luoxia ultimate RGBA strip: " + id);
-                    } else if(i>=AbilityVfxMaterials.INK_HD_PAPER){
+                    } else if (i >= CENDU_EDGE && i <= CENDU_FLAKES) {
+                        var atlas = javax.imageio.ImageIO.read(png);
+                        int width = i == CENDU_FLAKES ? 512 : 1024;
+                        int height = i == CENDU_IMPACT || i == CENDU_RIM ? 256 : 128;
+                        h.assertTrue(atlas.getWidth() == width && atlas.getHeight() == height
+                                && atlas.getColorModel().hasAlpha(), "Cendu four-frame RGBA atlas: " + id);
+                    } else if(i>=INK_HD_PAPER&&i<VOLLEY_CHARGE){
                         var atlas=javax.imageio.ImageIO.read(png);
                         h.assertTrue(atlas.getWidth()==512&&atlas.getHeight()==128&&atlas.getColorModel().hasAlpha(),
                                 "Ink and wind sprites pack four native 128px RGBA frames: "+id);

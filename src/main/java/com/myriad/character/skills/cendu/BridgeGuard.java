@@ -10,6 +10,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
+import static com.myriad.character.ability.AbilityVfxGeometry.BEAM;
+
 final class BridgeGuard extends CenduSkill {
     private static final AbilityDamageFormula DAMAGE = AbilityDamageFormula.bonusPhysical(85, 17, .35f);
     private static final AABB STRIP = new AABB(-.55, -.22, 2.5, .55, 1.88, 4.5);
@@ -27,7 +29,9 @@ final class BridgeGuard extends CenduSkill {
         var ground = base.add(0, .065, 0);
         var start = ground.add(forward.scale(2.5));
         var end = SpearCombat.reach(c, ground, ground.add(forward.scale(4.5)));
-        if (end.subtract(start).dot(forward) > .01) AbilityVisuals.beam(c, start, end, .55);
+        if (end.subtract(start).dot(forward) > .01)
+            AbilityVisuals.emit(c, BEAM,
+                    start, end, .55, c.committed() ? CenduVfx.BRACED : 0, 3, false);
     }
 
     @Override public void release(Cast c) {
@@ -43,9 +47,9 @@ final class BridgeGuard extends CenduSkill {
             var from = local(offset, forward, side);
             var to = from.add(local(step, forward, side));
             if (STRIP.contains(from) || STRIP.clip(from, to).isEmpty() || !c.player.hasLineOfSight(mover)) return false;
+            c.cancelCast();
             SpearCombat.hit(c, mover, DAMAGE, true);
             MatchAssists.controlled(c.player, mover);
-            c.cancelCast();
             return true;
         });
     }

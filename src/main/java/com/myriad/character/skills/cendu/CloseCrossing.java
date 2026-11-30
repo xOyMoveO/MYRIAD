@@ -24,6 +24,7 @@ final class CloseCrossing extends CrossingUltimate {
     }
 
     @Override public void release(Cast c) {
+        AbilityVisuals.cancelSkill(c);
         Vec3 from = c.player.position().add(0, 1, 0), heading = heading(c);
         for (var target : c.enemies(c.player.position(), REACH + 1)) {
             var bounds = target.getBoundingBox();
@@ -37,7 +38,7 @@ final class CloseCrossing extends CrossingUltimate {
             if (SpearCombat.hit(c, target, DAMAGE, edge) && edge && c.hero(target))
                 RivetPush.displace(c, target, direction, 1.4);
         }
-        AbilityVisuals.emit(c, ARC, from, from.add(heading), REACH, DEGREES, 8, false);
+        AbilityVisuals.emit(c, ARC, from, from.add(heading), REACH, DEGREES, 10, false);
         SpearCombat.sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, .65f, .8f);
     }
 }

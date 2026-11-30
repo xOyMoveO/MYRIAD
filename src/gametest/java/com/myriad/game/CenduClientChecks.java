@@ -3,6 +3,7 @@ package com.myriad.game;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
 import com.myriad.character.CharacterType;
+import com.myriad.character.SkillSystem;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.platform.KeyInput;
@@ -10,6 +11,7 @@ import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModItems;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
@@ -41,6 +43,7 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 KeyMapping.resetMapping();
                 mc.player.setYRot(0);
                 mc.player.setXRot(0);
+                mc.gui.hud.getChat().clearMessages(true);
             });
             client.waitTicks(3);
             press(client, InputConstants.KEY_O, 'o');
@@ -59,7 +62,9 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 throw failure;
             }
             press(client, InputConstants.KEY_U, 'u');
-            client.waitTicks(12);
+            client.waitTicks(6);
+            client.takeScreenshot("cendu-retreat-thrust");
+            client.waitTicks(6);
             server.runOnServer(mc -> {
                 var player = mc.getPlayerList().getPlayers().getFirst();
                 var data = PlayerDataProvider.get(player);
@@ -72,6 +77,23 @@ public final class CenduClientChecks implements FabricClientGameTest {
                             + ", W remaining=" + elapsedCooldown);
                 }
             });
+            client.runOnClient(mc -> {
+                mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                mc.player.setXRot(31);
+                mc.gui.hud.toggle();
+            });
+            server.runOnServer(mc -> {
+                var player = mc.getPlayerList().getPlayers().getFirst();
+                PlayerDataProvider.get(player).setSkillLevel(FirstGroupSkills.node("cendu", 6).getId(), 1);
+                PlayerDataProvider.syncToClient(player);
+                SkillSystem.cast(player, CharacterType.SLOT_R);
+            });
+            client.waitTicks(8);
+            client.takeScreenshot("cendu-sweep-warning");
+            client.waitTicks(4);
+            client.takeScreenshot("cendu-sweep-release");
+            client.waitTicks(2);
+            client.takeScreenshot("cendu-sweep-full");
             System.out.println("[MYRIAD-CENDU-CLIENT] PASS: skill input, queued Q, exact stop, spear-tip damage");
         }
     }

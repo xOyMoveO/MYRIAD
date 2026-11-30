@@ -7,7 +7,10 @@ import net.minecraft.world.phys.Vec3;
 abstract class CrossingUltimate extends CenduSkill {
     CrossingUltimate(Definition definition) { super(definition); }
 
-    @Override public void preparing(Cast c) { c.memory().point = null; }
+    @Override public void preparing(Cast c) {
+        c.memory().point = null;
+        CenduVfx.charge(c, SpearCombat.aimFlat(c), .36, 8);
+    }
 
     @Override public final void windupPose(Cast c, boolean winding) {
         if (!winding) { AbilityVisuals.cancelSkill(c); return; }

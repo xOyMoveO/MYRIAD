@@ -2,6 +2,7 @@ package com.myriad.character.skills.cendu;
 
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.rework.FirstGroupSkills;
 import java.util.List;
@@ -15,15 +16,22 @@ final class MeasureTide extends CenduSkill {
 
     @Override public List<AbilityDamageFormula> damageFormulas() { return List.of(SHAFT, TIP); }
     @Override public int commitWindupTicks() { return 4; }
-    @Override public void preparing(Cast c) { c.memory().point = c.player.getLookAngle(); }
+    @Override public void preparing(Cast c) {
+        c.memory().point = c.player.getLookAngle();
+        CenduVfx.charge(c, c.memory().point, .21, 5);
+    }
     @Override public boolean bufferDuringMotion(Cast c) { return canRelease(c) && c.bufferFromGroundMotion(YieldShore.ID, 2); }
 
     @Override public void release(Cast c) {
-        SpearCombat.thrust(c, c.memory().point, 4.8, SHAFT, true, (target, distance) -> {
-            boolean tip = distance >= 3.4;
-            if (!SpearCombat.hit(c, target, tip ? TIP : SHAFT, tip) || !c.hero(target)) return;
+        SpearCombat.thrust(c, c.memory().point, 4.8, SHAFT, true, hit -> {
+            boolean tip = hit.distance() >= 3.4;
+            if (!SpearCombat.hit(c, hit, tip ? TIP : SHAFT, tip) || !c.hero(hit.target())) return;
             var passive = FirstGroupSkills.node(role(), tip ? 0 : 1);
             if (c.data.skillLevel(passive.getId()) > 0) passive.release(AbilityRuntime.context(c.player, passive));
         }, null);
+    }
+
+    @Override public void windupPose(Cast c, boolean winding) {
+        if (!winding) AbilityVisuals.cancelSkill(c);
     }
 }

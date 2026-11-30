@@ -46,7 +46,7 @@ public final class AbilityVfxGeometry {
         if(com.myriad.player.LevelUpBeamGeometry.owns(p))return com.myriad.player.LevelUpBeamGeometry.build(p,age,reduced);
         if(p.theme()==0&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL)
             return com.myriad.character.skills.yingxiao.rework.NightVfxGeometry.build(p,age,reduced);
-        if(p.theme()!=15&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL){
+        if(p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL){
             return switch(p.theme()){
                 case 1->com.myriad.character.skills.tianxing.rework.ThunderVfxGeometry.build(p,age,reduced);
                 case 2->com.myriad.character.skills.fenjue.rework.FlameVfxGeometry.build(p,age,reduced);
@@ -62,6 +62,7 @@ public final class AbilityVfxGeometry {
                 case 12->com.myriad.character.skills.yike.YikeVfxGeometry.build(p,age,reduced);
                 case 13->com.myriad.character.skills.rivet.RivetVfx.build(p,age,reduced);
                 case 14->com.myriad.character.skills.luoxia.LuoxiaGeometry.build(p,age,reduced);
+                case 15->com.myriad.character.skills.cendu.CenduGeometry.build(p,age,reduced);
                 default->List.of();
             };
         }
@@ -193,28 +194,12 @@ public final class AbilityVfxGeometry {
             }
             case ARC -> {
                 double yaw=Math.atan2(direction.z,direction.x),sweep=Math.toRadians(p.angle());
-                if (theme == 15 && variant == 6 && p.life() == 3) {
-                    double start = yaw - sweep * .5;
-                    ring(at, radius, start, sweep, .04, bright, steps, fade * .9f);
-                    line(at, circle(at, radius, start, 0), up, .025, color, fade);
-                    line(at, circle(at, radius, start + sweep, 0), up, .025, color, fade);
-                    break;
-                }
                 double sweepStart=yaw-sweep*.5+progress*sweep*.32;
                 rim(at.add(0,-.12,0),radius,sweepStart,sweep*(1-progress*.25),.32,reduced?10:18);
                 ring(at,radius,sweepStart,sweep*(1-progress*.25),radius*.17,color,steps,fade*.88f);
                 ring(at.add(0,.016,0),radius*1.02,sweepStart,sweep*(1-progress*.25),.028,bright,steps,fade*.9f);
             }
             case BEAM,TRAIL,CHARGE -> {
-                if (theme == 15 && variant == 4 && p.kind() == BEAM) {
-                    Vec3 halfWidth = direction.cross(up).normalize().scale(radius);
-                    Vec3 a = at.add(halfWidth), b = end.add(halfWidth);
-                    Vec3 c = end.subtract(halfWidth), d = at.subtract(halfWidth);
-                    quad(a, b, c, d, color, fade * .27f);
-                    line(a, b, up, .045, bright, fade);
-                    line(d, c, up, .045, bright, fade);
-                    break;
-                }
                 tube(at,end,Math.max(.055,radius*.65));
                 Vec3 side=direction.cross(up);if(side.lengthSqr()<.01)side=new Vec3(1,0,0);side=side.normalize();
                 if(theme==1) {

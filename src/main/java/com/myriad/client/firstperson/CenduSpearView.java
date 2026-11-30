@@ -1,5 +1,6 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.character.skills.cendu.CenduVfx;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.MeleeAttackBuffer;
 import com.myriad.client.platform.ClientItemRenderer;
@@ -16,8 +17,7 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 
 /** Local, weapon-only first-person pose for the tide spear. */
 public final class CenduSpearView {
-    private enum Move { THRUST, BRACE, STEP, SWEEP, CHARGE }
-    private static final int THEME = 15;
+    private enum Move { THRUST, BRACE, INTERCEPT, STEP, SWEEP, CHARGE }
     private static Move move;
     private static double started;
     private static Object player, level;
@@ -51,8 +51,11 @@ public final class CenduSpearView {
 
     public static void receive(AbilityVfxPayload p) {
         var mc = Minecraft.getInstance();
-        if (p.theme() != THEME || !ready(mc) || p.owner() != mc.player.getId()) return;
+        boolean cancelOwner = p.kind() == CANCEL && p.angle() == 0;
+        if ((p.theme() != CenduVfx.THEME && !cancelOwner) || !ready(mc) || p.owner() != mc.player.getId()) return;
         if (p.kind() == CANCEL) { move = null; return; }
+        if (p.kind() == CHARGE) { start(mc, Move.CHARGE); return; }
+        if (p.kind() == BURST && p.variant() == 4) { start(mc, Move.INTERCEPT); return; }
         if (p.kind() == TRAIL && (p.variant() == 3 || p.variant() == 5 || p.variant() == 7)) {
             if (move != Move.STEP) start(mc, Move.STEP);
         } else if (p.kind() == ARC && p.variant() == 6) {
@@ -60,7 +63,7 @@ public final class CenduSpearView {
             else if (move != Move.SWEEP && move != Move.CHARGE) start(mc, Move.CHARGE);
         } else if (p.kind() == BEAM) {
             if (p.variant() == 4) { if (move != Move.BRACE) start(mc, Move.BRACE); }
-            else if (p.variant() == 7 && p.from().y < mc.player.getY() + .5) {
+            else if (p.angle() == CenduVfx.LOCKED) {
                 if (move != Move.CHARGE) start(mc, Move.CHARGE);
             } else if (p.variant() == 2 || p.variant() == 5 || p.variant() == 7) start(mc, Move.THRUST);
         }
@@ -83,6 +86,8 @@ public final class CenduSpearView {
                 case BRACE -> { float brace = Math.min(1, (float)age / 3);
                     if (!ClientDataHolder.isChanneling()) brace = 0;
                     x -= .12f * brace; y += .10f * brace; pitch -= .35f * brace; }
+                case INTERCEPT -> { float intercept = pulse(age, 1.25, 6);
+                    x -= .21f * intercept; y += .08f * intercept; z -= .16f * intercept; yaw += .44f * intercept; }
                 case STEP -> { float step = pulse(age, 2, 7); x += .07f * step; y -= .10f * step; roll += .16f * step; }
                 case SWEEP -> { float sweep = pulse(age, 3.5, 10);
                     yaw += (.95f - .24f * (float)age) * sweep; x -= .24f * sweep; z -= .11f * sweep; }

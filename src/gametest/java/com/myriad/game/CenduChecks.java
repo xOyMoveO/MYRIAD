@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 
 final class CenduChecks {
     static void run(GameTestHelper h) {
+        CenduVfxChecks.run(h);
         var graph = FirstGroupSkills.candidates("cendu");
         h.assertTrue(graph.size() == 8 && FirstGroupGrowth.health("cendu", 20) == 2504
                 && FirstGroupGrowth.innateStats(CharacterType.CENDU, 20).physicalAttack() == 312,

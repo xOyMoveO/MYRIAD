@@ -20,6 +20,6 @@ final class SidestepThrust extends CenduSkill {
         SpearCombat.sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, .35f, 1.36f);
         c.actionGroundDash(right.scale(3 * side), 5, false, false, target ->
                 SpearCombat.thrust(c, c.player.getLookAngle(), 4.5, DAMAGE, false,
-                        (hit, distance) -> SpearCombat.hit(c, hit, DAMAGE, false), null));
+                        hit -> SpearCombat.hit(c, hit, DAMAGE, false), null));
     }
 }

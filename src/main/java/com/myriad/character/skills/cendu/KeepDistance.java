@@ -9,6 +9,9 @@ final class KeepDistance extends CenduSkill {
     private static int refund(int rank) { return 12 + 4 * (rank - 1); }
     @Override public Map<String, Number> descriptionFields(int rank) { return Map.of("refund", refund(rank) / 20.0); }
     @Override public void release(Cast c) {
-        c.data.setCooldown(YieldShore.ID, Math.max(0, c.data.getCooldown(YieldShore.ID) - refund(c.rank)));
+        int remaining = c.data.getCooldown(YieldShore.ID);
+        if (remaining <= 0) return;
+        c.data.setCooldown(YieldShore.ID, Math.max(0, remaining - refund(c.rank)));
+        CenduVfx.refund(c);
     }
 }

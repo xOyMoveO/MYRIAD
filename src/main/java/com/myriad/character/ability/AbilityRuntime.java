@@ -356,6 +356,7 @@ public final class AbilityRuntime {
         if (basic) {
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);
             com.myriad.character.skills.rivet.RivetVfx.basicContact(p);
+            com.myriad.character.skills.cendu.CenduVfx.basicHit(p,target);
             p.removeEffect(MobEffects.INVISIBILITY);
             PlayerDataProvider.get(p).setStealthBonus(false);
         }
