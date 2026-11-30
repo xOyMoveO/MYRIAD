@@ -1,567 +1,136 @@
 {
-  "meta": {
-    "name": "liangchao_spear"
-  },
+  "meta": {"name": "liangchao_spear", "schema_version": 1, "description": "Cendu Tide Gauge. Reference: liangchao_spear_reference.png; stepped bronze wave hooks, blue steel, a raised sea-glass spine, charcoal shaft, teal grip and red forewrap."},
   "target": "item",
   "atlas": {
     "width": 128,
-    "height": 64,
+    "height": 128,
     "regions": [
-      {
-        "id": "shaft",
-        "rect": [
-          0,
-          0,
-          8,
-          48
-        ],
-        "fill": "#252B2E",
-        "palette": [
-          "#35312b",
-          "#3f3530",
-          "#54504a"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "grip",
-        "rect": [
-          8,
-          0,
-          8,
-          48
-        ],
-        "fill": "#304D5E",
-        "palette": [
-          "#263B48",
-          "#37586a",
-          "#4a6470"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "foot_cap",
-        "rect": [
-          16,
-          0,
-          8,
-          48
-        ],
-        "fill": "#525B5F",
-        "palette": [
-          "#414950",
-          "#626d72",
-          "#747c7f"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "ring_low",
-        "rect": [
-          24,
-          0,
-          8,
-          48
-        ],
-        "fill": "#AD8053",
-        "palette": [
-          "#89633b",
-          "#b38b5f",
-          "#cea16d"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "ring_mid",
-        "rect": [
-          32,
-          0,
-          8,
-          48
-        ],
-        "fill": "#AD8053",
-        "palette": [
-          "#89633b",
-          "#b38b5f",
-          "#cea16d"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "ring_high",
-        "rect": [
-          40,
-          0,
-          8,
-          48
-        ],
-        "fill": "#AD8053",
-        "palette": [
-          "#89633b",
-          "#b38b5f",
-          "#cea16d"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "sockets",
-        "rect": [
-          48,
-          0,
-          8,
-          48
-        ],
-        "fill": "#525B5F",
-        "palette": [
-          "#414950",
-          "#626d72",
-          "#747c7f"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "head_bus",
-        "rect": [
-          56,
-          0,
-          8,
-          48
-        ],
-        "fill": "#525B5F",
-        "palette": [
-          "#414950",
-          "#626d72",
-          "#747c7f"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "blade_heel",
-        "rect": [
-          64,
-          0,
-          8,
-          48
-        ],
-        "fill": "#BCC7C4",
-        "palette": [
-          "#839291",
-          "#b8c4be",
-          "#d4d7c9"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "blade_body",
-        "rect": [
-          72,
-          0,
-          8,
-          48
-        ],
-        "fill": "#BCC7C4",
-        "palette": [
-          "#839291",
-          "#b8c4be",
-          "#d4d7c9"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "blade_upper",
-        "rect": [
-          80,
-          0,
-          8,
-          48
-        ],
-        "fill": "#BCC7C4",
-        "palette": [
-          "#839291",
-          "#b8c4be",
-          "#d4d7c9"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "blade_peak",
-        "rect": [
-          88,
-          0,
-          8,
-          48
-        ],
-        "fill": "#BCC7C4",
-        "palette": [
-          "#839291",
-          "#b8c4be",
-          "#d4d7c9"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "blade_point",
-        "rect": [
-          96,
-          0,
-          8,
-          48
-        ],
-        "fill": "#BCC7C4",
-        "palette": [
-          "#839291",
-          "#b8c4be",
-          "#d4d7c9"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "spine",
-        "rect": [
-          104,
-          0,
-          8,
-          48
-        ],
-        "fill": "#707e80",
-        "palette": [
-          "#576570",
-          "#788588",
-          "#8f9691"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "tide_knot",
-        "rect": [
-          112,
-          0,
-          8,
-          48
-        ],
-        "fill": "#B4512D",
-        "palette": [
-          "#9d4326",
-          "#DA7040",
-          "#e78753"
-        ],
-        "noise": 0.38
-      },
-      {
-        "id": "tide_tag",
-        "rect": [
-          120,
-          0,
-          8,
-          48
-        ],
-        "fill": "#B4512D",
-        "palette": [
-          "#9d4326",
-          "#DA7040",
-          "#e78753"
-        ],
-        "noise": 0.38
-      }
+    {"id": "wood_face", "rect": [0, 0, 16, 32], "fill": "#382925", "palette": ["#463027", "#503b31", "#2b201e"], "noise": 0.29},
+    {"id": "wood_side", "rect": [16, 0, 16, 32], "fill": "#2e2222", "palette": ["#3d2c29", "#453130", "#271c20"], "noise": 0.2},
+    {"id": "wood_end", "rect": [32, 0, 16, 32], "fill": "#52352a", "palette": ["#694d39", "#412b26"], "noise": 0.25},
+    {"id": "teal_face", "rect": [48, 0, 16, 32], "fill": "#205763", "palette": ["#347280", "#28646e", "#183c48"], "noise": 0.28},
+    {"id": "teal_side", "rect": [64, 0, 16, 32], "fill": "#173d49", "palette": ["#214c58", "#2b5968", "#112f3b"], "noise": 0.2},
+    {"id": "teal_ridge", "rect": [80, 0, 16, 32], "fill": "#397f85", "palette": ["#4e98a1", "#245761"], "noise": 0.2},
+    {"id": "red_face", "rect": [96, 0, 16, 32], "fill": "#7b2930", "palette": ["#a63e44", "#8e323b", "#5f222c"], "noise": 0.28},
+    {"id": "red_side", "rect": [112, 0, 16, 32], "fill": "#4c2029", "palette": ["#602534", "#692831"], "noise": 0.22},
+    {"id": "red_ridge", "rect": [0, 32, 16, 32], "fill": "#a23e43", "palette": ["#bd5152", "#812b34"], "noise": 0.26},
+    {"id": "bronze_face", "rect": [16, 32, 16, 32], "fill": "#bd7238", "palette": ["#d58946", "#c98342", "#a85d30"], "noise": 0.3},
+    {"id": "bronze_side", "rect": [32, 32, 16, 32], "fill": "#985429", "palette": ["#b06733", "#8a4727", "#ab6130"], "noise": 0.24},
+    {"id": "bronze_high", "rect": [48, 32, 16, 32], "fill": "#e8a955", "palette": ["#f6cb79", "#d99247", "#eeaf63"], "noise": 0.32},
+    {"id": "bronze_dark", "rect": [64, 32, 16, 32], "fill": "#714027", "palette": ["#83472b", "#95532f", "#5c3226"], "noise": 0.22},
+    {"id": "steel_face", "rect": [80, 32, 16, 32], "fill": "#203e58", "palette": ["#274b68", "#315572", "#192f47"], "noise": 0.28},
+    {"id": "steel_side", "rect": [96, 32, 16, 32], "fill": "#162d44", "palette": ["#24465a", "#1b364f", "#14283b"], "noise": 0.22},
+    {"id": "steel_high", "rect": [112, 32, 16, 32], "fill": "#36627e", "palette": ["#467592", "#254e6b"], "noise": 0.23},
+    {"id": "glass_face", "rect": [0, 64, 16, 32], "fill": "#52dce2", "palette": ["#83eff2", "#54c9d3", "#35b7c5"], "noise": 0.23},
+    {"id": "glass_side", "rect": [16, 64, 16, 32], "fill": "#168a9b", "palette": ["#36a5b1", "#177586", "#1b96a9"], "noise": 0.23},
+    {"id": "glass_high", "rect": [32, 64, 16, 32], "fill": "#97f3ed", "palette": ["#c0fff7", "#6ee8e6"], "noise": 0.29}
     ]
   },
   "parts": [
-    {
-      "id": "shaft",
-      "size": [
-        1.2,
-        41,
-        1.2
-      ],
-      "pos": [
-        7.4,
-        -14,
-        7.4
-      ],
-      "uv_origin": [
-        0,
-        0
-      ]
-    },
-    {
-      "id": "grip",
-      "size": [
-        1.55,
-        8,
-        1.55
-      ],
-      "pos": [
-        7.225,
-        1,
-        7.225
-      ],
-      "uv_origin": [
-        8,
-        0
-      ]
-    },
-    {
-      "id": "foot_cap",
-      "size": [
-        1.48,
-        2.6,
-        1.48
-      ],
-      "pos": [
-        7.26,
-        -14.5,
-        7.26
-      ],
-      "uv_origin": [
-        16,
-        0
-      ]
-    },
-    {
-      "id": "ring_low",
-      "size": [
-        1.52,
-        0.7,
-        1.52
-      ],
-      "pos": [
-        7.24,
-        15,
-        7.24
-      ],
-      "uv_origin": [
-        24,
-        0
-      ]
-    },
-    {
-      "id": "ring_mid",
-      "size": [
-        1.52,
-        0.7,
-        1.52
-      ],
-      "pos": [
-        7.24,
-        17,
-        7.24
-      ],
-      "uv_origin": [
-        32,
-        0
-      ]
-    },
-    {
-      "id": "ring_high",
-      "size": [
-        1.52,
-        0.7,
-        1.52
-      ],
-      "pos": [
-        7.24,
-        19,
-        7.24
-      ],
-      "uv_origin": [
-        40,
-        0
-      ]
-    },
-    {
-      "id": "sockets",
-      "size": [
-        1.86,
-        4.4,
-        1.86
-      ],
-      "pos": [
-        7.07,
-        20,
-        7.07
-      ],
-      "uv_origin": [
-        48,
-        0
-      ]
-    },
-    {
-      "id": "head_bus",
-      "size": [
-        2.7,
-        2.1,
-        0.73
-      ],
-      "pos": [
-        6.65,
-        23,
-        7.635
-      ],
-      "uv_origin": [
-        56,
-        0
-      ]
-    },
-    {
-      "id": "blade_heel",
-      "size": [
-        3.5,
-        1.4,
-        0.64
-      ],
-      "pos": [
-        6.25,
-        24.6,
-        7.68
-      ],
-      "uv_origin": [
-        64,
-        0
-      ]
-    },
-    {
-      "id": "blade_body",
-      "size": [
-        3.1,
-        1.6,
-        0.6
-      ],
-      "pos": [
-        6.45,
-        26,
-        7.7
-      ],
-      "uv_origin": [
-        72,
-        0
-      ]
-    },
-    {
-      "id": "blade_upper",
-      "size": [
-        2.4,
-        1.7,
-        0.54
-      ],
-      "pos": [
-        6.8,
-        27.6,
-        7.73
-      ],
-      "uv_origin": [
-        80,
-        0
-      ]
-    },
-    {
-      "id": "blade_peak",
-      "size": [
-        1.55,
-        1.4,
-        0.7
-      ],
-      "pos": [
-        7.225,
-        29.3,
-        7.75
-      ],
-      "uv_origin": [
-        88,
-        0
-      ]
-    },
-    {
-      "id": "blade_point",
-      "size": [
-        0.62,
-        0.85,
-        0.7
-      ],
-      "pos": [
-        7.69,
-        30.7,
-        7.75
-      ],
-      "uv_origin": [
-        96,
-        0
-      ]
-    },
-    {
-      "id": "spine",
-      "size": [
-        0.7,
-        6.6,
-        0.83
-      ],
-      "pos": [
-        7.75,
-        24,
-        7.585
-      ],
-      "uv_origin": [
-        104,
-        0
-      ]
-    },
-    {
-      "id": "tide_knot",
-      "size": [
-        0.78,
-        1.9,
-        1.1
-      ],
-      "pos": [
-        8.65,
-        20.1,
-        7.35
-      ],
-      "uv_origin": [
-        112,
-        0
-      ]
-    },
-    {
-      "id": "tide_tag",
-      "size": [
-        0.75,
-        3.6,
-        0.6
-      ],
-      "pos": [
-        9.25,
-        17.3,
-        7.35
-      ],
-      "uv_origin": [
-        120,
-        0
-      ]
-    }
+    {"id": "shaft", "pos": [7.5, -14.125, 7.5], "size": [1.0, 31.75, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [1, 1, 15, 31], "region": "wood_face"}, "south": {"uv": [1, 1, 15, 31], "region": "wood_face"}, "west": {"uv": [17, 1, 31, 31], "region": "wood_side"}, "east": {"uv": [17, 1, 31, 31], "region": "wood_side"}, "up": {"uv": [33, 1, 47, 31], "region": "wood_end"}, "down": {"uv": [17, 1, 31, 31], "region": "wood_side"}}},
+    {"id": "pommel_tip", "parent": "shaft", "pos": [7.625, -14.5, 7.625], "size": [0.75, 0.375, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "pommel_outer", "parent": "shaft", "pos": [7.375, -14.125, 7.375], "size": [1.25, 0.5, 1.25], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "pommel_ridge", "parent": "shaft", "pos": [7.125, -13.625, 7.125], "size": [1.75, 0.75, 1.75], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "pommel_bevel", "parent": "shaft", "pos": [7.25, -12.875, 7.25], "size": [1.5, 0.625, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "pommel_throat", "parent": "shaft", "pos": [7.375, -12.25, 7.375], "size": [1.25, 0.375, 1.25], "uv_mode": "per_face", "faces": {"north": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}, "south": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "pommel_cuff", "parent": "shaft", "pos": [7.375, -11.75, 7.375], "size": [1.25, 0.625, 1.25], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "grip", "parent": "shaft", "pos": [7.375, 1.125, 7.375], "size": [1.25, 8.75, 1.25], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 1, 63, 31], "region": "teal_face"}, "south": {"uv": [49, 1, 63, 31], "region": "teal_face"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [65, 1, 79, 31], "region": "teal_side"}}},
+    {"id": "grip_lower_cuff", "parent": "shaft", "pos": [7.25, 0.5, 7.25], "size": [1.5, 0.625, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "grip_upper_cuff", "parent": "shaft", "pos": [7.25, 9.875, 7.25], "size": [1.5, 0.625, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "grip_braid_01", "parent": "grip", "pos": [7.25, 1.5, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "grip_braid_02", "parent": "grip", "pos": [7.25, 2.375, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "grip_braid_03", "parent": "grip", "pos": [7.25, 3.25, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "grip_braid_04", "parent": "grip", "pos": [7.25, 4.125, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "grip_braid_05", "parent": "grip", "pos": [7.25, 5, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "grip_braid_06", "parent": "grip", "pos": [7.25, 5.875, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "grip_braid_07", "parent": "grip", "pos": [7.25, 6.75, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "grip_braid_08", "parent": "grip", "pos": [7.25, 7.625, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "grip_braid_09", "parent": "grip", "pos": [7.25, 8.5, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "grip_braid_10", "parent": "grip", "pos": [7.25, 9.375, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "fore_lower_cuff", "parent": "shaft", "pos": [7.375, 12.375, 7.375], "size": [1.25, 0.625, 1.25], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "forewrap", "parent": "shaft", "pos": [7.375, 13, 7.375], "size": [1.25, 2.25, 1.25], "uv_mode": "per_face", "faces": {"north": {"uv": [97, 1, 111, 31], "region": "red_face"}, "south": {"uv": [97, 1, 111, 31], "region": "red_face"}, "west": {"uv": [113, 1, 127, 31], "region": "red_side"}, "east": {"uv": [113, 1, 127, 31], "region": "red_side"}, "up": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "down": {"uv": [113, 1, 127, 31], "region": "red_side"}}},
+    {"id": "forewrap_braid_1", "parent": "forewrap", "pos": [7.25, 13.25, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "south": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "west": {"uv": [97, 1, 111, 31], "region": "red_face"}, "east": {"uv": [97, 1, 111, 31], "region": "red_face"}, "up": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "down": {"uv": [113, 1, 127, 31], "region": "red_side"}}},
+    {"id": "forewrap_braid_2", "parent": "forewrap", "pos": [7.25, 13.75, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "south": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "west": {"uv": [97, 1, 111, 31], "region": "red_face"}, "east": {"uv": [97, 1, 111, 31], "region": "red_face"}, "up": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "down": {"uv": [113, 1, 127, 31], "region": "red_side"}}},
+    {"id": "forewrap_braid_3", "parent": "forewrap", "pos": [7.25, 14.25, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "south": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "west": {"uv": [97, 1, 111, 31], "region": "red_face"}, "east": {"uv": [97, 1, 111, 31], "region": "red_face"}, "up": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "down": {"uv": [113, 1, 127, 31], "region": "red_side"}}},
+    {"id": "forewrap_braid_4", "parent": "forewrap", "pos": [7.25, 14.75, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "south": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "west": {"uv": [97, 1, 111, 31], "region": "red_face"}, "east": {"uv": [97, 1, 111, 31], "region": "red_face"}, "up": {"uv": [1, 33, 15, 63], "region": "red_ridge"}, "down": {"uv": [113, 1, 127, 31], "region": "red_side"}}},
+    {"id": "fore_upper_cuff", "parent": "shaft", "pos": [7.25, 15.25, 7.25], "size": [1.5, 0.625, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "neck", "parent": "shaft", "pos": [7.375, 15.875, 7.375], "size": [1.25, 1.625, 1.25], "uv_mode": "per_face", "faces": {"north": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}, "south": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "neck_ring_a", "parent": "neck", "pos": [7.25, 16, 7.25], "size": [1.5, 0.25, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "neck_ring_b", "parent": "neck", "pos": [7.125, 16.625, 7.125], "size": [1.75, 0.25, 1.75], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "neck_ring_c", "parent": "neck", "pos": [7.125, 17.125, 7.125], "size": [1.75, 0.25, 1.75], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "tide_tab_root", "parent": "forewrap", "pos": [7.125, 13.5, 7.75], "size": [0.375, 1.25, 0.5], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 1, 63, 31], "region": "teal_face"}, "south": {"uv": [49, 1, 63, 31], "region": "teal_face"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [65, 1, 79, 31], "region": "teal_side"}}},
+    {"id": "tide_tab_fold", "parent": "tide_tab_root", "pos": [6.75, 13.75, 7.75], "size": [0.375, 1.125, 0.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "tide_tab_end", "parent": "tide_tab_root", "pos": [6.5, 14, 7.75], "size": [0.25, 1, 0.5], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "south": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "west": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "east": {"uv": [65, 1, 79, 31], "region": "teal_side"}, "up": {"uv": [81, 1, 95, 31], "region": "teal_ridge"}, "down": {"uv": [49, 1, 63, 31], "region": "teal_face"}}},
+    {"id": "crown", "parent": "neck", "pos": [6.875, 17.5, 7.5], "size": [2.25, 1.375, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "blade_root", "parent": "crown", "pos": [6.875, 18.875, 7.625], "size": [2.25, 1.625, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "south": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "west": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "east": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "up": {"uv": [113, 33, 127, 63], "region": "steel_high"}, "down": {"uv": [97, 33, 111, 63], "region": "steel_side"}}},
+    {"id": "wave_left_1", "parent": "wave_left_crest", "pos": [5.5, 16.5, 7.5], "size": [0.625, 0.375, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "wave_left_2", "parent": "wave_left_crest", "pos": [5.25, 16.875, 7.5], "size": [0.375, 0.375, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "wave_left_3", "parent": "wave_left_crest", "pos": [5.125, 17.25, 7.5], "size": [0.375, 0.5, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "wave_left_crest", "parent": "crown", "pos": [5.125, 17.75, 7.5], "size": [1.75, 0.625, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "wave_left_5", "parent": "wave_left_crest", "pos": [5.375, 18.375, 7.5], "size": [1.5, 0.5, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "wave_left_6", "parent": "wave_left_crest", "pos": [5.875, 18.875, 7.5], "size": [1.25, 0.625, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "wave_left_7", "parent": "wave_left_crest", "pos": [6.375, 19.5, 7.5], "size": [0.75, 1.0, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "wave_right_1", "parent": "wave_right_crest", "pos": [9.875, 16.5, 7.5], "size": [0.625, 0.375, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "wave_right_2", "parent": "wave_right_crest", "pos": [10.375, 16.875, 7.5], "size": [0.375, 0.375, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "wave_right_3", "parent": "wave_right_crest", "pos": [10.5, 17.25, 7.5], "size": [0.375, 0.5, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "wave_right_crest", "parent": "crown", "pos": [9.125, 17.75, 7.5], "size": [1.75, 0.625, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "wave_right_5", "parent": "wave_right_crest", "pos": [9.125, 18.375, 7.5], "size": [1.5, 0.5, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "wave_right_6", "parent": "wave_right_crest", "pos": [8.875, 18.875, 7.5], "size": [1.25, 0.625, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "wave_right_7", "parent": "wave_right_crest", "pos": [8.875, 19.5, 7.5], "size": [0.75, 1.0, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "blade_panel_1", "parent": "blade_root", "pos": [6.0, 20.5, 7.625], "size": [4.0, 2.625, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "south": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "west": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "east": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "up": {"uv": [113, 33, 127, 63], "region": "steel_high"}, "down": {"uv": [97, 33, 111, 63], "region": "steel_side"}}},
+    {"id": "bevel_left_1", "parent": "blade_root", "pos": [5.75, 20.5, 7.5], "size": [0.25, 2.625, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "bevel_right_1", "parent": "blade_root", "pos": [10.0, 20.5, 7.5], "size": [0.25, 2.625, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "blade_panel_2", "parent": "blade_root", "pos": [6.25, 23.125, 7.625], "size": [3.5, 1.375, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "south": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "west": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "east": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "up": {"uv": [113, 33, 127, 63], "region": "steel_high"}, "down": {"uv": [97, 33, 111, 63], "region": "steel_side"}}},
+    {"id": "bevel_left_2", "parent": "blade_root", "pos": [6, 23.125, 7.5], "size": [0.25, 1.375, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "bevel_right_2", "parent": "blade_root", "pos": [9.75, 23.125, 7.5], "size": [0.25, 1.375, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "blade_panel_3", "parent": "blade_root", "pos": [6.5, 24.5, 7.625], "size": [3.0, 1.375, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "south": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "west": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "east": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "up": {"uv": [113, 33, 127, 63], "region": "steel_high"}, "down": {"uv": [97, 33, 111, 63], "region": "steel_side"}}},
+    {"id": "bevel_left_3", "parent": "blade_root", "pos": [6.25, 24.5, 7.5], "size": [0.25, 1.375, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "bevel_right_3", "parent": "blade_root", "pos": [9.5, 24.5, 7.5], "size": [0.25, 1.375, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "blade_panel_4", "parent": "blade_root", "pos": [6.875, 25.875, 7.625], "size": [2.25, 1.25, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "south": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "west": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "east": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "up": {"uv": [113, 33, 127, 63], "region": "steel_high"}, "down": {"uv": [97, 33, 111, 63], "region": "steel_side"}}},
+    {"id": "bevel_left_4", "parent": "blade_root", "pos": [6.625, 25.875, 7.5], "size": [0.25, 1.25, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "bevel_right_4", "parent": "blade_root", "pos": [9.125, 25.875, 7.5], "size": [0.25, 1.25, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "blade_panel_5", "parent": "blade_root", "pos": [7.125, 27.125, 7.625], "size": [1.75, 1.125, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "south": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "west": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "east": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "up": {"uv": [113, 33, 127, 63], "region": "steel_high"}, "down": {"uv": [97, 33, 111, 63], "region": "steel_side"}}},
+    {"id": "bevel_left_5", "parent": "blade_root", "pos": [6.875, 27.125, 7.5], "size": [0.25, 1.125, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "bevel_right_5", "parent": "blade_root", "pos": [8.875, 27.125, 7.5], "size": [0.25, 1.125, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "blade_panel_6", "parent": "blade_root", "pos": [7.375, 28.25, 7.625], "size": [1.25, 1.125, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "south": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "west": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "east": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "up": {"uv": [113, 33, 127, 63], "region": "steel_high"}, "down": {"uv": [97, 33, 111, 63], "region": "steel_side"}}},
+    {"id": "bevel_left_6", "parent": "blade_root", "pos": [7.125, 28.25, 7.5], "size": [0.25, 1.125, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "bevel_right_6", "parent": "blade_root", "pos": [8.625, 28.25, 7.5], "size": [0.25, 1.125, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "blade_panel_7", "parent": "blade_root", "pos": [7.625, 29.375, 7.625], "size": [0.75, 0.875, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "south": {"uv": [81, 33, 95, 63], "region": "steel_face"}, "west": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "east": {"uv": [97, 33, 111, 63], "region": "steel_side"}, "up": {"uv": [113, 33, 127, 63], "region": "steel_high"}, "down": {"uv": [97, 33, 111, 63], "region": "steel_side"}}},
+    {"id": "bevel_left_7", "parent": "blade_root", "pos": [7.375, 29.375, 7.5], "size": [0.25, 0.875, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "bevel_right_7", "parent": "blade_root", "pos": [8.375, 29.375, 7.5], "size": [0.25, 0.875, 1.0], "uv_mode": "per_face", "faces": {"north": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "south": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "west": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "east": {"uv": [33, 33, 47, 63], "region": "bronze_side"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [65, 33, 79, 63], "region": "bronze_dark"}}},
+    {"id": "tip_root", "parent": "blade_root", "pos": [7.625, 30.25, 7.625], "size": [0.75, 0.625, 0.75], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "tip_bevel", "parent": "blade_root", "pos": [7.75, 30.875, 7.75], "size": [0.5, 0.5, 0.5], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "tip_point", "parent": "blade_root", "pos": [7.875, 31.375, 7.875], "size": [0.25, 0.25, 0.25], "uv_mode": "per_face", "faces": {"north": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "south": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "west": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "east": {"uv": [17, 33, 31, 63], "region": "bronze_face"}, "up": {"uv": [49, 33, 63, 63], "region": "bronze_high"}, "down": {"uv": [33, 33, 47, 63], "region": "bronze_side"}}},
+    {"id": "glass_spine_root", "parent": "blade_root", "pos": [7.75, 18.375, 7.25], "size": [0.5, 2.125, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [1, 65, 15, 95], "region": "glass_face"}, "south": {"uv": [1, 65, 15, 95], "region": "glass_face"}, "west": {"uv": [17, 65, 31, 95], "region": "glass_side"}, "east": {"uv": [17, 65, 31, 95], "region": "glass_side"}, "up": {"uv": [33, 65, 47, 95], "region": "glass_high"}, "down": {"uv": [17, 65, 31, 95], "region": "glass_side"}}},
+    {"id": "glass_spine", "parent": "blade_root", "pos": [7.75, 20.5, 7.125], "size": [0.5, 7.75, 1.75], "uv_mode": "per_face", "faces": {"north": {"uv": [1, 65, 15, 95], "region": "glass_face"}, "south": {"uv": [1, 65, 15, 95], "region": "glass_face"}, "west": {"uv": [17, 65, 31, 95], "region": "glass_side"}, "east": {"uv": [17, 65, 31, 95], "region": "glass_side"}, "up": {"uv": [33, 65, 47, 95], "region": "glass_high"}, "down": {"uv": [17, 65, 31, 95], "region": "glass_side"}}},
+    {"id": "glass_spine_taper", "parent": "blade_root", "pos": [7.875, 28.25, 7.25], "size": [0.25, 2.0, 1.5], "uv_mode": "per_face", "faces": {"north": {"uv": [1, 65, 15, 95], "region": "glass_face"}, "south": {"uv": [1, 65, 15, 95], "region": "glass_face"}, "west": {"uv": [17, 65, 31, 95], "region": "glass_side"}, "east": {"uv": [17, 65, 31, 95], "region": "glass_side"}, "up": {"uv": [33, 65, 47, 95], "region": "glass_high"}, "down": {"uv": [17, 65, 31, 95], "region": "glass_side"}}}
   ],
   "face_details": [
-    {
-      "id": "blade_profile",
-      "part": "blade_body",
-      "kind": "geometry"
-    },
-    {
-      "id": "ferryman_knot",
-      "part": "tide_knot",
-      "kind": "geometry"
-    },
-    {
-      "id": "blade_glint",
-      "part": "blade_body",
-      "kind": "texture",
-      "face": "north",
-      "uv": [
-        73,
-        1,
-        1,
-        0.5
-      ],
-      "color": "#FBE4BA"
-    }
+    {"id": "open_wave_hook_left", "part": "wave_left_crest", "kind": "geometry"},
+    {"id": "open_wave_hook_right", "part": "wave_right_crest", "kind": "geometry"},
+    {"id": "raised_cyan_inlay", "part": "glass_spine", "kind": "geometry"},
+    {"id": "forward_ribbon_tab", "part": "tide_tab_fold", "kind": "geometry"},
+    {"id": "needle_silhouette", "part": "tip_point", "kind": "geometry"},
+    {"id": "wood_face_glint_1", "part": "shaft", "kind": "texture", "face": "north", "uv": [2, 2, 2, 10], "color": "#50372c"},
+    {"id": "wood_face_glint_2", "part": "shaft", "kind": "texture", "face": "north", "uv": [11, 11, 2, 12], "color": "#49352c"},
+    {"id": "wood_face_glint_3", "part": "shaft", "kind": "texture", "face": "north", "uv": [6, 23, 2, 6], "color": "#251e21"},
+    {"id": "bronze_face_glint_1", "part": "crown", "kind": "texture", "face": "north", "uv": [18, 33, 2, 25], "color": "#dc954d"},
+    {"id": "bronze_face_glint_2", "part": "crown", "kind": "texture", "face": "north", "uv": [22, 36, 1, 7], "color": "#efa85d"},
+    {"id": "bronze_face_glint_3", "part": "crown", "kind": "texture", "face": "north", "uv": [28, 47, 2, 11], "color": "#a55b32"},
+    {"id": "bronze_high_glint_1", "part": "tip_root", "kind": "texture", "face": "north", "uv": [50, 33, 2, 22], "color": "#ffcf82"},
+    {"id": "bronze_high_glint_2", "part": "tip_root", "kind": "texture", "face": "north", "uv": [56, 37, 2, 11], "color": "#f6bc70"},
+    {"id": "bronze_high_glint_3", "part": "tip_root", "kind": "texture", "face": "north", "uv": [59, 51, 2, 8], "color": "#bb7137"},
+    {"id": "steel_face_glint_1", "part": "blade_panel_1", "kind": "texture", "face": "north", "uv": [82, 34, 2, 26], "color": "#416b83"},
+    {"id": "steel_face_glint_2", "part": "blade_panel_1", "kind": "texture", "face": "north", "uv": [85, 39, 2, 13], "color": "#345a76"},
+    {"id": "steel_face_glint_3", "part": "blade_panel_1", "kind": "texture", "face": "north", "uv": [91, 49, 2, 11], "color": "#1a2d40"},
+    {"id": "glass_face_glint_1", "part": "glass_spine", "kind": "texture", "face": "north", "uv": [3, 65, 2, 28], "color": "#a1f4ee"},
+    {"id": "glass_face_glint_2", "part": "glass_spine", "kind": "texture", "face": "north", "uv": [8, 69, 2, 9], "color": "#71e6e8"},
+    {"id": "glass_face_glint_3", "part": "glass_spine", "kind": "texture", "face": "north", "uv": [10, 82, 2, 9], "color": "#38bbc9"},
+    {"id": "teal_face_glint_1", "part": "grip", "kind": "texture", "face": "north", "uv": [50, 2, 2, 23], "color": "#3d8086"},
+    {"id": "teal_face_glint_2", "part": "grip", "kind": "texture", "face": "north", "uv": [58, 3, 2, 16], "color": "#286772"},
+    {"id": "teal_face_glint_3", "part": "grip", "kind": "texture", "face": "north", "uv": [59, 21, 2, 7], "color": "#16383f"},
+    {"id": "red_face_glint_1", "part": "forewrap", "kind": "texture", "face": "north", "uv": [98, 2, 2, 22], "color": "#a34141"},
+    {"id": "red_face_glint_2", "part": "forewrap", "kind": "texture", "face": "north", "uv": [103, 8, 2, 13], "color": "#8e343b"},
+    {"id": "red_face_glint_3", "part": "forewrap", "kind": "texture", "face": "north", "uv": [106, 16, 2, 11], "color": "#4d232c"}
   ]
 }

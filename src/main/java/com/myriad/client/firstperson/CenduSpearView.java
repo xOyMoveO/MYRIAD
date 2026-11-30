@@ -75,7 +75,7 @@ public final class CenduSpearView {
                 || !event.getItemStack().is(ModItems.LIANGCHAO_SPEAR.get())) return false;
         float side = mc.player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
         double time = mc.level.getGameTime() + event.getPartialTick(), age = Math.max(0, time - started);
-        float x = .46f, y = -.43f, z = -.68f, pitch = -1.16f, yaw = .19f, roll = .27f;
+        float x = .50f, y = -.31f, z = -.68f, pitch = -1.03f, yaw = .19f, roll = .31f;
         float prep = MeleeAttackBuffer.preparation(mc, event.getPartialTick());
         z += .035f * prep;
         y += .028f * prep + .005f * (float)Math.sin(time * .09);

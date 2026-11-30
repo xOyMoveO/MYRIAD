@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -25,7 +26,7 @@ import java.util.UUID;
 
 /** Client skill input and authoritative movement in a fresh integrated world. */
 public final class CenduClientChecks implements FabricClientGameTest {
-    private record Fixture(Vec3 origin, UUID dummy) {}
+    private record Fixture(Vec3 origin, UUID dummy, Vec3 dummyPosition) {}
 
     @Override public void runTest(ClientGameTestContext client) {
         if (!Boolean.getBoolean("myriad.cenduClientTest")) return;
@@ -41,11 +42,19 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 MyriadClient.KEY_SKILL_W.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_O));
                 MyriadClient.KEY_SKILL_Q.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_U));
                 KeyMapping.resetMapping();
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
                 mc.player.setYRot(0);
                 mc.player.setXRot(0);
                 mc.gui.hud.getChat().clearMessages(true);
             });
-            client.waitTicks(3);
+            client.waitTicks(8);
+            client.takeScreenshot("cendu-spear-first-person");
+            client.runOnClient(mc -> mc.setScreenAndShow(new InventoryScreen(mc.player)));
+            client.waitForScreen(InventoryScreen.class);
+            client.takeScreenshot("cendu-spear-inventory");
+            client.runOnClient(mc -> mc.setScreenAndShow(null));
+            server.runOnServer(mc -> mc.overworld().getEntity(fixture.dummy()).setPos(fixture.dummyPosition()));
+            client.waitTicks(2);
             press(client, InputConstants.KEY_O, 'o');
             try {
                 client.waitFor(mc -> origin.z - mc.player.getZ() >= 2.25, 50);
@@ -116,7 +125,15 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 if (Math.abs(displacement - 6) > .25) {
                     throw new AssertionError("Night rush displacement=" + displacement);
                 }
+                mc.overworld().getEntity(fixture.dummy()).discard();
+                mc.getCommands().performPrefixedCommand(mc.createCommandSourceStack(), "time set noon");
             });
+            client.runOnClient(mc -> {
+                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                mc.player.setXRot(-23);
+            });
+            client.waitTicks(22);
+            client.takeScreenshot("cendu-spear-third-person");
             System.out.println("[MYRIAD-CENDU-CLIENT] PASS: skill input, queued Q, exact stop, spear-tip damage");
         }
     }
@@ -148,7 +165,9 @@ public final class CenduClientChecks implements FabricClientGameTest {
         p.teleportTo(origin.x, origin.y, origin.z);
         var dummy = level.getEntitiesOfClass(Villager.class, new AABB(origin, origin.add(0, 2, 1)).inflate(2),
                 v -> JiarenManager.isJiaren(v.getUUID())).stream().findFirst().orElseThrow();
+        var initialDummyPosition = dummy.position();
+        dummy.setPos(initialDummyPosition.add(3, 0, 0));
         PlayerDataProvider.syncToClient(p);
-        return new Fixture(origin, dummy.getUUID());
+        return new Fixture(origin, dummy.getUUID(), initialDummyPosition);
     }
 }
