@@ -46,11 +46,15 @@ public final class FirstGroupGrowth {
     private record PerLevel(int physicalAttack, int spellPower, int physicalDefense, int magicResistance,
                             double attackSpeed, double healthRegen, double manaRegen) {}
 
+    public static double baselineAttackSpeed(CharacterType role) {
+        return role == CharacterType.LUOXIA ? role.initialAs() : BASE_ATTACK_SPEED;
+    }
+
     public static InnateStats innateStats(CharacterType role, int level) {
         int upgrades = Math.clamp(level, 1, 20) - 1;
         if (upgrades == 0) {
             return new InnateStats(baselinePhysicalAttack(role), baselineSpellPower(), BASE_DEFENSE, BASE_DEFENSE,
-                    BASE_ATTACK_SPEED, BASE_HEALTH_REGEN, BASE_MANA_REGEN);
+                    baselineAttackSpeed(role), BASE_HEALTH_REGEN, BASE_MANA_REGEN);
         }
         var growth = switch (role) {
             case YINGXIAO -> new PerLevel(19, 0, 6, 5, .030, .35, .30);
@@ -75,7 +79,7 @@ public final class FirstGroupGrowth {
                 baselineSpellPower() + growth.spellPower() * upgrades,
                 BASE_DEFENSE + growth.physicalDefense() * upgrades,
                 BASE_DEFENSE + growth.magicResistance() * upgrades,
-                BASE_ATTACK_SPEED + growth.attackSpeed() * upgrades,
+                baselineAttackSpeed(role) + growth.attackSpeed() * upgrades,
                 BASE_HEALTH_REGEN + growth.healthRegen() * upgrades,
                 BASE_MANA_REGEN + growth.manaRegen() * upgrades);
     }
@@ -218,7 +222,7 @@ public final class FirstGroupGrowth {
     public static double health(String role,int level){
         int[] pair=switch(role){
             case "rivet"->new int[]{700,110};
-            case "luoxia"->new int[]{575,75};
+            case "luoxia"->new int[]{575,60};
             case "cendu"->new int[]{com.myriad.character.skills.cendu.CenduRework.INITIAL_HEALTH,
                     com.myriad.character.skills.cendu.CenduRework.HEALTH_PER_LEVEL};
             case "keheng"->new int[]{600,85};

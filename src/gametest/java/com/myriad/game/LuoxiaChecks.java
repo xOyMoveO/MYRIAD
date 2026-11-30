@@ -33,7 +33,13 @@ final class LuoxiaChecks {
         LuoxiaBowPrototypeChecks.verify(h);
         var role = CharacterType.LUOXIA;
         var graph = FirstGroupSkills.candidates(role.getId());
-        h.assertTrue(graph.size() == 8 && FirstGroupGrowth.health("luoxia", 20) == 2000, "Complete archer roster and health budget");
+        h.assertTrue(graph.size() == 8 && FirstGroupGrowth.health("luoxia", 20) == 1715, "Complete archer roster and health budget");
+        h.assertTrue(role.initialAs() == .5 && FirstGroupGrowth.innateStats(role, 1).attackSpeed() == .5,
+                "Luoxia starts at 0.50 attack speed");
+        int[] markCooldowns = {240, 220, 200, 180, 160};
+        for (int rank = 1; rank <= 5; rank++)
+            h.assertTrue(graph.get(2).getCooldownTicks(rank) == markCooldowns[rank - 1],
+                    "Dusk Mark cooldown rank " + rank);
         for (int p : new int[]{0,1}) for (int e : new int[]{4,5}) for (int r : new int[]{6,7}) {
             var ranks = Map.of(graph.get(p).getId(),1, graph.get(e).getId(),1, graph.get(r).getId(),1);
             h.assertTrue(FirstGroupSkills.resolve(role,2,ranks)==graph.get(e)
@@ -41,11 +47,10 @@ final class LuoxiaChecks {
                     && FirstGroupSkills.selected("luoxia",0,ranks)==graph.get(p), "All eight independent branch combinations");
         }
         h.assertTrue(LuoxiaBow.NORMAL_WORK == 11 && Math.ceil(11 / LuoxiaBow.drawRate(.7, 1)) == 11
+                && Math.ceil(11 / LuoxiaBow.drawRate(.5, 1)) == 16
                 && Math.ceil(11 / LuoxiaBow.drawRate(1.05, 1)) == 8
                 && Math.ceil(11 / LuoxiaBow.drawRate(1.4, 1)) == 6
                 && LuoxiaBow.drawRate(1.4, .5) == 1, "Baseline, haste and local time apply once");
-        for (int rank = 1; rank <= 5; rank++)
-            h.assertTrue(Math.abs(LuoxiaBow.minimumWork(rank) - (11 - .4 * rank)) < .00001, "Quick draw rank " + rank);
         var uniqueArrows = new java.util.HashSet<java.util.List<AbilityVfxGeometry.Quad>>();
         var direction = new Vec3(1,2,-3).normalize();
         for (int shape = 0; shape < 8; shape++) {
@@ -93,22 +98,52 @@ final class LuoxiaChecks {
         float initialHealth = target.getHealth();
         var wall = BlockPos.containing(origin.add(0,1,2));
         var previous = level.getBlockState(wall);
+        var p2 = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
+        p2.connection = new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.SERVERBOUND), p2,
+                CommonListenerCookie.createInitial(p2.getGameProfile(), false)) {
+            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {}
+            @Override public void send(net.minecraft.network.protocol.Packet<?> packet, io.netty.channel.ChannelFutureListener listener) {}
+        };
+        p2.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        p2.setPos(origin.add(0, 10, 0));
+        p2.setNoGravity(true);
+        p2.setYRot(180);
+        p2.setXRot(0);
+        PlayerDataProvider.chooseCharacter(p2, role);
+        var p2Data = PlayerDataProvider.get(p2);
+        p2Data.setMana(700);
+        p2Data.setSkillLevel(graph.get(0).getId(), 1);
+        p2Data.setSkillLevel(graph.get(3).getId(), 1);
+        var pigA = h.spawn(EntityTypes.PIG, new BlockPos(4, 13, 8));
+        pigA.setPos(origin.add(0, 10, 4));
+        pigA.setNoAi(true);
+        pigA.setNoGravity(true);
+        pigA.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        pigA.setHealth(1000);
+        var pigB = h.spawn(EntityTypes.PIG, new BlockPos(6, 13, 8));
+        pigB.setPos(origin.add(2, 10, 4));
+        pigB.setNoAi(true);
+        pigB.setNoGravity(true);
+        pigB.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        pigB.setHealth(1000);
+        var chaseAsMod = net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad", "luoxia_chase_dusk_as");
+        Vec3[] stepStart = {Vec3.ZERO};
         boolean[] done = {false};
         float[] before = new float[2];
-        for (int tick = 1; tick <= 178; tick++) {
+        for (int tick = 1; tick <= 189; tick++) {
             final int i = tick;
             h.runAfterDelay(tick, () -> {
                 if (done[0]) return;
                 try {
-                    if (i==1 || i==7 || i==23) BasicAttackSystem.tryAttack(p,LuoxiaBow.PRESS);
-                    if (i==3 || i==18 || i==34) BasicAttackSystem.tryAttack(p,LuoxiaBow.RELEASE);
+                    if (i==1 || i==7 || i==28) BasicAttackSystem.tryAttack(p,LuoxiaBow.PRESS);
+                    if (i==3 || i==23 || i==44) BasicAttackSystem.tryAttack(p,LuoxiaBow.RELEASE);
                     if (i==5) h.assertTrue(target.getHealth()==initialHealth && !LuoxiaBow.drawing(p), "Premature release never attacks or starts recovery");
                     if (i==6) level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
-                    if (i==19) {
+                    if (i==25) {
                         h.assertTrue(target.getHealth()==initialHealth, "Solid wall stops arrows before a target");
                         level.setBlockAndUpdate(wall, previous);
                     }
-                    if (i==34) {
+                    if (i==44) {
                         LuoxiaBow.input(p, LuoxiaBow.PRESS, 10);
                         h.assertTrue(LuoxiaBow.drawing(p) && poses.stream().anyMatch(
                                 pose -> pose.skill() < 2 && pose.phase() == Phase.RELEASE),
@@ -120,7 +155,7 @@ final class LuoxiaChecks {
                         LuoxiaBow.input(p, LuoxiaBow.RELEASE, 10);
                         h.assertTrue(!LuoxiaBow.drawing(p), "A cancelled gesture cannot release");
                     }
-                    if (i==39) {
+                    if (i==49) {
                         h.assertTrue(target.getHealth()<initialHealth && data.getMana()==700, "A charged basic attack is free and hits along its flight");
                         var step = graph.get(3);
                         data.setSkillLevel(step.getId(), 1);
@@ -133,22 +168,22 @@ final class LuoxiaChecks {
                         data.setBuff("g1_root", 0);
                         before[0] = target.getHealth();
                     }
-                    if (i==42) SkillSystem.cast(p,CharacterType.SLOT_E);
-                    if (i==57) {
+                    if (i==52) SkillSystem.cast(p,CharacterType.SLOT_E);
+                    if (i==67) {
                         float loss = before[0]-target.getHealth();
                         h.assertTrue(loss > 125 && loss < 150 && data.getMana()==654.5f,
                                 "All three arrows hit with the third halved and only one mana payment: "+loss);
                         before[1] = target.getHealth();
                     }
-                    if (i==61) SkillSystem.cast(p,CharacterType.SLOT_R);
-                    if (i==74) p.setYRot(90);
-                    if (i==88) {
+                    if (i==71) SkillSystem.cast(p,CharacterType.SLOT_R);
+                    if (i==84) p.setYRot(90);
+                    if (i==98) {
                         data.setSkillLevel(graph.get(7).getId(), 0);
                         data.setSkillLevel(graph.get(6).getId(), 1);
                         TrainingMode.setNoCooldown(true);
                         SkillSystem.cast(p, CharacterType.SLOT_R);
                     }
-                    if (i==122) {
+                    if (i==132) {
                         long[] waves = poses.stream().filter(s -> s.skill()==6 && s.phase()==Phase.RELEASE)
                                 .mapToLong(LuoxiaBowPosePayload::tick).toArray();
                         h.assertTrue(waves.length==3 && waves[1]-waves[0]==12 && waves[2]-waves[1]==12
@@ -157,39 +192,80 @@ final class LuoxiaChecks {
                         data.setSkillLevel(graph.get(2).getId(), 1);
                         SkillSystem.cast(p, CharacterType.SLOT_Q);
                     }
-                    if (i==126) {
+                    if (i==136) {
                         LuoxiaBow.input(p, LuoxiaBow.PRESS, 11);
                         data.setSkillLevel(graph.get(3).getId(), 1);
                         SkillSystem.cast(p, CharacterType.SLOT_W);
                         h.assertTrue(LuoxiaBow.drawing(p), "Slant Step preserves the nocked basic arrow");
                     }
-                    if (i==130) p.getAttribute(com.myriad.registry.ModAttributes.ATTACK_SPEED).setBaseValue(1.4);
-                    if (i==134) {
+                    if (i==140) p.getAttribute(com.myriad.registry.ModAttributes.ATTACK_SPEED).setBaseValue(1.4);
+                    if (i==145) {
                         LuoxiaBow.input(p, LuoxiaBow.RELEASE, 11);
                         LuoxiaBow.input(p, LuoxiaBow.RELEASE, 11);
                         h.assertTrue(poses.stream().filter(s -> s.token()==11 && s.skill()<2
                                 && s.phase()==Phase.RELEASE).count()==1, "Speed changed mid-draw without losing work or duplicating the shot");
                     }
-                    if (i==143) {
+                    if (i==154) {
                         LuoxiaBow.input(p, LuoxiaBow.PRESS, 12);
                         data.setBuff("g1_stun", 3);
                     }
-                    if (i==144) {
+                    if (i==155) {
                         h.assertTrue(!LuoxiaBow.drawing(p), "Stun clears an unfinished draw");
                         data.setBuff("g1_stun", 0);
                         data.setSkillLevel(graph.get(5).getId(), 1);
                         SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
-                    if (i==148) data.setBuff("g1_stun", 3);
-                    if (i==152) {
+                    if (i==159) data.setBuff("g1_stun", 3);
+                    if (i==163) {
                         h.assertTrue(poses.stream().anyMatch(s -> s.skill()==5 && s.phase()==Phase.CANCEL)
                                 && poses.stream().noneMatch(s -> s.skill()==5 && s.phase()==Phase.RELEASE),
                                 "Interrupted Last Sun closes the pose before any release");
                         data.setBuff("g1_stun", 0);
                         SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
+                    if (i == 1 || i == 2 || i == 3 || i == 4) {
+                        AbilityRuntime.hit(p2, pigA, 50, true, "", true, 0);
+                        double expected = .5 * (1 + .15 * Math.min(3, i));
+                        h.assertTrue(Math.abs(p2.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED) - expected) < 1E-5,
+                                "Chase Dusk rank 1 stack " + i);
+                    }
+                    if (i == 5) {
+                        AbilityRuntime.hit(p2, pigB, 50, true, "", true, 0);
+                        h.assertTrue(Math.abs(p2.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED) - .5 * 1.15) < 1E-5,
+                                "Switching target resets Chase Dusk to 1 stack");
+                    }
+                    if (i == 6) {
+                        TrainingActions.apply(p2, "level:13", true);
+                        h.assertTrue(p2Data.skillLevel(graph.get(0).getId()) == 5, "Level 13 reaches max rank passive");
+                    }
+                    if (i >= 6 && i <= 9) AbilityRuntime.hit(p2, pigB, 50, true, "", true, 0);
+                    if (i == 9) {
+                        var mod = p2.getAttribute(com.myriad.registry.ModAttributes.ATTACK_SPEED).getModifier(chaseAsMod);
+                        h.assertTrue(mod != null && Math.abs(mod.amount() - 1.75) < 1E-5
+                                && Math.abs(p2.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED) - 2.0) < 1E-5,
+                                "Chase Dusk rank 5 reaches 5 stacks (+175% AS)");
+                        stepStart[0] = p2.position();
+                        SkillSystem.cast(p2, CharacterType.SLOT_W);
+                    }
+                    if (AbilityRuntime.moving(p2)) p2.move(net.minecraft.world.entity.MoverType.SELF, p2.getDeltaMovement());
+                    if (i == 20) {
+                        h.assertTrue(p2.position().distanceTo(stepStart[0]) > 4.2
+                                && Math.abs(p2.getAttributeValue(Attributes.MOVEMENT_SPEED) - .10 * 1.12) < 1E-5,
+                                "Slant Step slides ~4.5 blocks and grants +12% movement speed");
+                    }
+                    if (i == 65) {
+                        h.assertTrue(Math.abs(p2.getAttributeValue(Attributes.MOVEMENT_SPEED) - .10) < 1E-5,
+                                "Slant Step movement speed expires after 2 seconds");
+                    }
+                    if (i == 90) {
+                        h.assertTrue(p2.getAttribute(com.myriad.registry.ModAttributes.ATTACK_SPEED).getModifier(chaseAsMod) == null
+                                && Math.abs(p2.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED) - 1.04) < 1E-5,
+                                "Chase Dusk expires after 4 seconds");
+                    }
                     AbilityRuntime.tick(p);
-                    if (i==85) {
+                    AbilityRuntime.tick(p2);
+                    AbilityRuntime.cleanup();
+                    if (i==95) {
                         h.assertTrue(before[1]-target.getHealth() >= 59 && data.getMana()==515, "Ultimate stays on the locked line despite turn");
                         long[] shots = poses.stream().filter(s -> s.skill()==4 && s.phase()==Phase.RELEASE)
                                 .mapToLong(LuoxiaBowPosePayload::tick).toArray();
@@ -200,28 +276,30 @@ final class LuoxiaChecks {
                         h.assertTrue(locked.yaw()==loose.yaw() && locked.pitch()==loose.pitch()
                                 && loose.tick()-locked.tick()==7, "The arrow uses the authority's locked aim");
                     }
-                    if (i==178) {
+                    if (i==189) {
                         h.assertTrue(poses.stream().filter(s -> s.skill()==5 && s.phase()==Phase.RELEASE).count()==1
                                 && poses.stream().filter(s -> s.skill()==2 && s.phase()==Phase.RELEASE).count()==1
                                 && poses.stream().anyMatch(s -> s.skill()==3 && s.phase()==Phase.STEP),
                                 "Heavy arrow, instant mark and actual step pose events");
                         done[0] = true;
-                        clean(p,h,target,wall,previous,enabled,training,mana,cooldown);
+                        clean(p,p2,h,target,pigA,pigB,wall,previous,enabled,training,mana,cooldown);
                         h.succeed();
                     }
                 } catch (RuntimeException failure) {
                     done[0] = true;
-                    clean(p,h,target,wall,previous,enabled,training,mana,cooldown);
+                    clean(p,p2,h,target,pigA,pigB,wall,previous,enabled,training,mana,cooldown);
                     throw failure;
                 }
             });
         }
     }
 
-    private static void clean(ServerPlayer p, GameTestHelper h, net.minecraft.world.entity.Entity target,
+    private static void clean(ServerPlayer p, ServerPlayer p2, GameTestHelper h, net.minecraft.world.entity.Entity target,
+            net.minecraft.world.entity.Entity pigA, net.minecraft.world.entity.Entity pigB,
             BlockPos wall, net.minecraft.world.level.block.state.BlockState previous, boolean enabled, boolean training,
             boolean mana, boolean cooldown) {
-        AbilityRuntime.clear(p); p.discard(); target.discard();
+        AbilityRuntime.clear(p); AbilityRuntime.clear(p2); p.discard(); p2.discard();
+        target.discard(); pigA.discard(); pigB.discard();
         h.getLevel().setBlockAndUpdate(wall, previous);
         TrainingMode.setNoMana(mana); TrainingMode.setNoCooldown(cooldown); TrainingMode.setEnabled(training); ModState.setEnabled(enabled);
     }

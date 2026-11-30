@@ -61,7 +61,8 @@ final class RoleStatGrowthChecks {
             data.setXp(0);
             PlayerDataProvider.chooseCharacter(player, role);
             h.assertTrue(role.getId().equals(data.getCharacterId()), "Selected " + role.getId());
-            double[] base = {role == CharacterType.LUOXIA ? 100 : 65, 30, 45, 45, .70, 2, 4};
+            double[] base = {role == CharacterType.LUOXIA ? 100 : 65, 30, 45, 45,
+                    role == CharacterType.LUOXIA ? .50 : .70, 2, 4};
             double[] gains = perLevel(role);
             double lastBudget = 0;
             for (int level = 1; level <= 20; level++) {
@@ -105,13 +106,13 @@ final class RoleStatGrowthChecks {
             TrainingActions.apply(player, "level:20", true);
             near(h, player.getAttributeValue(ModAttributes.PHYSICAL_ATTACK), (480 + 15) * 1.05, "Strength and temporary attack after level jump");
             near(h, player.getAttributeValue(ModAttributes.SPELL_POWER), 50, "Wisdom after level jump");
-            near(h, player.getAttributeValue(ModAttributes.ATTACK_SPEED), 1.555 + 4 * .06 + .08, "Flurry after level jump");
+            near(h, player.getAttributeValue(ModAttributes.ATTACK_SPEED), 1.355 + 4 * .06 + .08, "Flurry after level jump");
             h.assertTrue(data.getGold() == wallet && data.firstGroupAttribute("strength") == 1
                     && data.firstGroupAttribute("wisdom") == 1 && data.firstGroupAttribute("speed") == 4
                     && data.specialization("speed") == AttributeSpecializations.Option.FLURRY.choice,
                     "Level changes preserve gold, purchased ranks and the chosen specialization");
 
-            for (int rank = 4; rank < 7; rank++) {
+            for (int rank = 4; rank < 9; rank++) {
                 int before = data.getGold();
                 h.assertTrue(FirstGroupGrowth.buy(player, data, "speed")
                         && data.getGold() == before - FirstGroupGrowth.price(rank), "Charge exact rank price");
@@ -119,15 +120,15 @@ final class RoleStatGrowthChecks {
             near(h, player.getAttributeValue(ModAttributes.ATTACK_SPEED), 2, "Last paid rank reaches exactly 2.0");
             wallet = data.getGold();
             h.assertTrue(!FirstGroupGrowth.buy(player, data, "speed")
-                    && data.getGold() == wallet && data.firstGroupAttribute("speed") == 7,
-                    "Capped rank grants nothing, even when the next rank would upgrade Flurry");
+                    && data.getGold() == wallet && data.firstGroupAttribute("speed") == 9,
+                    "Capped rank grants nothing");
 
             TrainingActions.apply(player, "level:1", true);
-            h.assertTrue(FirstGroupGrowth.buy(player, data, "speed") && data.firstGroupAttribute("speed") == 8,
-                    "Lower training level reopens the eighth purchase");
-            near(h, player.getAttributeValue(ModAttributes.ATTACK_SPEED), .70 + 8 * .06 + .12, "Upgraded Flurry");
+            h.assertTrue(FirstGroupGrowth.buy(player, data, "speed") && data.firstGroupAttribute("speed") == 10,
+                    "Lower training level reopens the tenth purchase");
+            near(h, player.getAttributeValue(ModAttributes.ATTACK_SPEED), .50 + 10 * .06 + .12, "Upgraded Flurry");
             TrainingActions.apply(player, "level:10", true);
-            near(h, player.getAttributeValue(ModAttributes.ATTACK_SPEED), .70 + 9 * .045 + 8 * .06 + .12,
+            near(h, player.getAttributeValue(ModAttributes.ATTACK_SPEED), .50 + 9 * .045 + 10 * .06 + .12,
                     "Level ten preserves upgraded Flurry");
         } finally {
             attack.removeModifier(TEMPORARY);

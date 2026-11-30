@@ -3,6 +3,7 @@ package com.myriad.character.skills.luoxia;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.ActionTime;
+import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.DamageCalc;
@@ -32,9 +33,8 @@ public final class LuoxiaBow {
         net.minecraft.server.level.ServerLevel level;
         int gesture;
         long lastSent = Long.MIN_VALUE;
-        long fastUntil;
         int sequence;
-        boolean fast, full;
+        boolean full;
         double minimum = NORMAL_WORK, maximum = NORMAL_WORK;
     }
     private LuoxiaBow() {}
@@ -45,15 +45,11 @@ public final class LuoxiaBow {
     }
 
     public static double drawRate(double currentAttackSpeed, double actionRate) {
-        return Math.clamp(currentAttackSpeed / CharacterType.LUOXIA.initialAs(), .25, 4) * actionRate;
-    }
-
-    public static double minimumWork(int quickRank) {
-        return quickRank > 0 ? ChaseDusk.drawTicks(quickRank) + 5 : NORMAL_WORK;
+        return Math.clamp(currentAttackSpeed / FirstGroupGrowth.BASE_ATTACK_SPEED, .25, 4) * actionRate;
     }
 
     private static int passive(State state) {
-        return state.fast ? 0 : state.maximum > state.minimum ? 1 : -1;
+        return state.maximum > state.minimum ? 1 : -1;
     }
 
     private static void drawPose(ServerPlayer p, State state) {
@@ -94,15 +90,12 @@ public final class LuoxiaBow {
                 LuoxiaBowPose.send(p, token, -1, Phase.CANCEL, 0, 1, 1, p.getLookAngle());
                 return;
             }
-            int rank = LuoxiaRework.rank(p, 0);
-            state.fast = rank > 0 && state.fastUntil > now;
-            state.minimum = minimumWork(state.fast ? rank : 0);
+            state.minimum = NORMAL_WORK;
             state.maximum = LuoxiaRework.rank(p, 1) > 0 ? SteadyDusk.FULL_TICKS : state.minimum;
             state.level = p.level();
             state.draw = new ActionTime.Progress(now);
             p.startUsingItem(InteractionHand.MAIN_HAND);
             drawPose(p, state);
-            if (state.fast) LuoxiaVfx.sound(p, SoundEvents.ARROW_SHOOT, .23f, 1.62f);
             return;
         }
         if (token != state.gesture || state.draw == null) return;
@@ -110,9 +103,8 @@ public final class LuoxiaBow {
         tick(p);
         if (state.draw == null) return;
         double progress = state.draw.completed();
-        boolean fast = state.fast;
         int steadyRank = LuoxiaRework.rank(p, 1);
-        boolean full = steadyRank > 0 && progress >= SteadyDusk.FULL_TICKS;
+        boolean full = steadyRank > 0 && progress + 1E-9 >= SteadyDusk.FULL_TICKS;
         boolean early = progress + 1E-9 < state.minimum;
         stopDraw(p, state);
         if (early) {
@@ -120,14 +112,13 @@ public final class LuoxiaBow {
             LuoxiaBowPose.send(p, token, passive(state), Phase.EARLY, 0, 1, 1, p.getLookAngle());
             return;
         }
-        state.fastUntil = 0;
-        LuoxiaBowPose.send(p, token, full ? 1 : fast ? 0 : -1, Phase.RELEASE, 1, 1, 1, p.getLookAngle());
-        float multiplier = full ? SteadyDusk.multiplier(steadyRank) : fast ? ChaseDusk.MULTIPLIER : 1;
+        LuoxiaBowPose.send(p, token, full ? 1 : -1, Phase.RELEASE, 1, 1, 1, p.getLookAngle());
+        float multiplier = full ? SteadyDusk.multiplier(steadyRank) : 1;
         float damage = (float)p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) * multiplier;
         Cast c = presentation(p);
-        LuoxiaVfx.shot(c, full, fast ? 1.38f : 1.05f);
+        LuoxiaVfx.shot(c, full, 1.05f);
         LuoxiaArrow.launch(c, p.getLookAngle(), full ? SteadyDusk.RANGE : NORMAL_RANGE, full ? 2.8 : 1.65,
-                full ? LuoxiaArrow.Shape.FULL_DRAW : fast ? LuoxiaArrow.Shape.QUICK : LuoxiaArrow.Shape.BASIC,
+                full ? LuoxiaArrow.Shape.FULL_DRAW : LuoxiaArrow.Shape.BASIC,
                 true, target -> {
                     DamageCalc.dealBasicDamage(p, target, damage, DamageCalc.Kind.PHYSICAL);
                     return true;
@@ -147,7 +138,7 @@ public final class LuoxiaBow {
         if (now - state.lastSent >= 10 || now != state.lastSent && (now % 2 == 0 && state.draw.completed() != previous
                 || previous < state.minimum && state.draw.completed() >= state.minimum
                 || previous < state.maximum && state.draw.completed() >= state.maximum)) drawPose(p, state);
-        if (state.draw.completed() >= SteadyDusk.FULL_TICKS && LuoxiaRework.rank(p, 1) > 0) {
+        if (state.draw.completed() + 1E-9 >= SteadyDusk.FULL_TICKS && LuoxiaRework.rank(p, 1) > 0) {
             if (!state.full) {
                 state.full = true;
                 var speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
@@ -159,9 +150,8 @@ public final class LuoxiaBow {
         }
     }
 
-    static void refreshChain(ServerPlayer p, long until) {
-        STATES.computeIfAbsent(p, ignored -> new State()).fastUntil = until;
-        LuoxiaBowPose.send(p, 0, 0, Phase.CHAIN, 0, 1, 1, p.getLookAngle());
+    static void refreshChain(ServerPlayer p, int durationTicks) {
+        LuoxiaBowPose.send(p, 0, 0, Phase.CHAIN, durationTicks, 1, 1, p.getLookAngle());
     }
 
     static boolean sequence(ServerPlayer p) {
@@ -210,6 +200,7 @@ public final class LuoxiaBow {
 
     public static void clear(ServerPlayer p) {
         cancelDraw(p);
+        ChaseDusk.clear(p);
         State s = STATES.remove(p);
         if (s != null) {
             s.sequence = 0;

@@ -106,7 +106,7 @@ final class RosterSnapshot {
         var result = new JsonObject();
         result.addProperty("referenceLevel", 1);
         double physical = FirstGroupGrowth.baselinePhysicalAttack(role);
-        double attackSpeed = FirstGroupGrowth.BASE_ATTACK_SPEED;
+        double attackSpeed = FirstGroupGrowth.baselineAttackSpeed(role);
         if (VanillaMeleeAttack.usesVanilla(role)) {
             result.addProperty("id", "vanilla_melee");
             result.add("rawDamage", field(physical, "hp", source(FirstGroupGrowth.class, "baselinePhysicalAttack"),
@@ -130,11 +130,11 @@ final class RosterSnapshot {
         } else if (role == CharacterType.LUOXIA) {
             result.addProperty("id", "bow");
             result.add("rawDamage", field(physical, "hp", source(LuoxiaBow.class, "input"),
-                    "普通弓、无购买或临时增益，物理，快弓及满弓按被动修饰", "放弓", NO_CLOCK));
+                    "普通弓、无购买或临时增益，物理，满弓按被动修饰", "放弓", NO_CLOCK));
             result.add("drawWork", field(LuoxiaBow.NORMAL_WORK, "ticks", source(LuoxiaBow.class, "NORMAL_WORK"),
-                    "无快弓、满弓与攻速增益", "开始拉弓后", ACTION));
+                    "无满弓与攻速增益", "开始拉弓后", ACTION));
             result.add("drawRange", field(LuoxiaBow.NORMAL_RANGE, "blocks", source(LuoxiaBow.class, "NORMAL_RANGE"),
-                    "普通／快弓，命中实体或墙体可提前截断", "放弓", NO_CLOCK));
+                    "普通弓，命中实体或墙体可提前截断", "放弓", NO_CLOCK));
         } else {
             result.addProperty("id", "magic_bullet");
             result.add("flightSpeed", field(MagicBullet.speedBlocksPerActionTick(), "blocks_per_tick",

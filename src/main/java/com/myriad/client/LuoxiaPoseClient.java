@@ -92,7 +92,10 @@ public final class LuoxiaPoseClient {
         if (owner && p.skill() <= 1 && p.phase() != Phase.CHAIN && p.token() < localToken) return;
         switch (p.phase()) {
             case EARLY -> { if (owner) earlyUntil = now + 8; }
-            case CHAIN -> chains.put(p.owner(), now + 24);
+            case CHAIN -> {
+                if (p.work() <= 0) chains.remove(p.owner());
+                else chains.put(p.owner(), now + Math.round(p.work()));
+            }
             case STEP -> {
                 if (p.work() < 1) steps.put(p.owner(), new Sample(p, now)); else steps.remove(p.owner());
             }
@@ -110,10 +113,7 @@ public final class LuoxiaPoseClient {
             case DRAW -> {
                 if (!owner || localHeld && p.token() == localToken) storePose(p, now);
             }
-            default -> {
-                storePose(p, now);
-                if (p.phase() == Phase.RELEASE && p.skill() <= 1) chains.remove(p.owner());
-            }
+            default -> storePose(p, now);
         }
     }
 
