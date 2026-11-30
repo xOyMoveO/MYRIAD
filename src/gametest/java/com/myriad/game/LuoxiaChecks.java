@@ -171,7 +171,7 @@ final class LuoxiaChecks {
                     if (i==52) SkillSystem.cast(p,CharacterType.SLOT_E);
                     if (i==67) {
                         float loss = before[0]-target.getHealth();
-                        h.assertTrue(loss > 125 && loss < 150 && data.getMana()==654.5f,
+                        h.assertTrue(Math.abs(loss - 449f) < .05f && data.getMana()==654.5f,
                                 "All three arrows hit with the third halved and only one mana payment: "+loss);
                         before[1] = target.getHealth();
                     }

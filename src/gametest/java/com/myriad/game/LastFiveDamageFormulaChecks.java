@@ -37,13 +37,13 @@ final class LastFiveDamageFormulaChecks {
 
     static void run(GameTestHelper helper) {
         verifyRole(helper, CharacterType.SHUO, 65,
-                skill("shuo_cangfeng", 5, physical(52, 109.6, 6)),
+                skill("shuo_cangfeng", 5, physical(52, 109.6, 9)),
                 skill("shuo_jianqie", 5, physical(70, 142, 7.5)),
-                skill("shuo_nadao", 5, physical(40.2, 82.2, 4.5), physical(26.8, 54.8, 3)),
+                skill("shuo_nadao", 5, physical(40.2, 160.2, 9), physical(26.8, 106.8, 10.5)),
                 skill("shuo_qiaofan", 5, physical(78.5, 168.5, 7.5), physical(62, 137, 7.5)),
-                skill("shuo_yishan", 7, physical(81.5, 203, 7.5), physical(71.4, 161.4, 4.5), physical(47.6, 107.6, 3)),
+                skill("shuo_yishan", 7, physical(81.5, 203, 7.5), physical(71.4, 161.4, 7.5), physical(47.6, 107.6, 7.5)),
                 skill("shuo_duanliu", 7, new Segment(55.5, 130.5, 3.75, 0, 2),
-                        physical(81.3, 180.3, 4.5), physical(54.2, 120.2, 3)),
+                        physical(81.3, 180.3, 4.5), physical(54.2, 120.2, 12)),
                 skill("shuo_wusheng", 3, physical(276, 460, 12), physical(368, 618, 12)),
                 skill("shuo_canyue", 3, physical(320.5, 545.5, 12),
                         new Segment(118, 210, 3.428571, 0, 2), physical(187, 325, 5.142857)));
@@ -79,9 +79,9 @@ final class LastFiveDamageFormulaChecks {
                 skill("luoxia_steady_dusk", 5, physical(121, 141, 18.15)),
                 skill("luoxia_dusk_mark", 5, physical(52, 119, 4.5), physical(25, 58, 10.5)),
                 skill("luoxia_slant_step", 5),
-                skill("luoxia_feather_burst", 7, new Segment(50, 56.25, 3, 0, 2), physical(25, 28.125, 1.5)),
+                skill("luoxia_feather_burst", 7, new Segment(50, 158, 3, 0, 2), physical(25, 133, 1.5)),
                 skill("luoxia_last_sun", 7, physical(150, 190.5, 7.5)),
-                skill("luoxia_thousand_feathers", 3, new Segment(70, 81.5, 4, 0, 3)),
+                skill("luoxia_thousand_feathers", 3, new Segment(70, 81.5, 9, 0, 3)),
                 skill("luoxia_sunset_line", 3, physical(175, 281.25, 12), physical(121.153846, 194.711539, 8.307692),
                         physical(84.134615, 135.216346, 5.769231), physical(40, 65, 2.285714)));
         System.out.println("[MYRIAD-DAMAGE-LAST-FIVE] PASS: 40 candidates, 45 damage formulas, all ranks, zero and one-point purchases, and ten-point deltas");
@@ -138,7 +138,7 @@ final class LastFiveDamageFormulaChecks {
             for (int ticks : new int[]{25, 50}) {
                 Vec3 position = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(50, 177 + purchase * 6, ticks == 25 ? 10 : 15)));
                 ServerPlayer p = shuo(h, position, purchase, "shuo_cangfeng");
-                double full = 52 + .4 * bonusAttack;
+                double full = 52 + .6 * bonusAttack;
                 fixtures.add(new DrawFixture(p, ticks * 2, ticks == 25 ? full / 2 : full));
             }
             Vec3 position = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(50, 177 + purchase * 6, 5)));

@@ -5,10 +5,9 @@ public final class NaDaoSkill extends AbilitySkill {
     public static final double RETREAT_RANGE = 3, CUT_RANGE = 3;
     public static final int RETREAT_TICKS = 6, RECOVERY_TICKS = 8, RETURN_TICKS = 7, SLOW_TICKS = 20, HASTE_TICKS = 30;
     public static final float SLOW = .30f, HASTE = .20f;
-    private static final AbilityDamageFormula RETREAT_CUT = AbilityDamageFormula.physicalFromSpell(55, 17.5f, .40f, .50f);
-    private static final AbilityDamageFormula OPENING = RETREAT_CUT.scaled(.60f)
+    private static final AbilityDamageFormula OPENING = AbilityDamageFormula.bonusPhysical(40.2f, 30f, .60f)
             .segment("skill.myriad.damage.opening_slash", 1);
-    private static final AbilityDamageFormula RETURN = RETREAT_CUT.scaled(.40f)
+    private static final AbilityDamageFormula RETURN = AbilityDamageFormula.bonusPhysical(26.8f, 20f, .70f)
             .segment("skill.myriad.damage.return_slash", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

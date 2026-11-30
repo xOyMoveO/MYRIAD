@@ -75,7 +75,7 @@ final class ShuoSilentLineChecks {
                 if(age==25)PlayerDataProvider.get(players.get(1)).setBuff("g1_stun",0);
                 for(int i=0;i<3;i++){
                     var p=players.get(i);
-                    if(AbilityRuntime.moving(p))p.move(net.minecraft.world.entity.MoverType.SELF,AbilityTargeting.clampPrediction(p.position(),origins.get(i).add(0,0,12),p.getDeltaMovement()));
+                    if(AbilityRuntime.moving(p))p.move(net.minecraft.world.entity.MoverType.SELF,AbilityTargeting.clampPrediction(p.position(),origins.get(i).add(0,0,15),p.getDeltaMovement()));
                     AbilityRuntime.tick(p);
                 }
                 if(age==22)h.assertTrue(targets.getFirst().getHealth()==1000,"Retained seam is visible before damage and never deals early damage");
@@ -88,7 +88,7 @@ final class ShuoSilentLineChecks {
                             h.assertTrue(!seams.isEmpty()&&cuts.size()==1,"Normal straight dash refreshes one measured seam and resolves one cutting event");
                             long hit=packets.stream().filter(p->p.angle()==ShuoSkillVfx.CONTACT).mapToLong(AbilityVfxPayload::started).min().orElseThrow();
                             h.assertTrue(cuts.getFirst().started()==hit&&targets.get(i).getHealth()<1000,"Double cut is emitted on the actual delayed damage tick, not a fixed visual timer");
-                            h.assertTrue(cuts.getFirst().from().distanceTo(origins.get(i).add(0,.9,0))<.001&&cuts.getFirst().to().distanceTo(origins.get(i).add(0,.9,12))<.001,"Cut is anchored to actual full motion path");
+                            h.assertTrue(cuts.getFirst().from().distanceTo(origins.get(i).add(0,.9,0))<.001&&cuts.getFirst().to().distanceTo(origins.get(i).add(0,.9,15))<.001,"Cut is anchored to actual full motion path");
                             int cutIndex=packets.indexOf(cuts.getFirst());
                             h.assertTrue(seams.stream().noneMatch(p->p.started()>hit)
                                     &&packets.subList(cutIndex+1,packets.size()).stream().noneMatch(p->p.angle()==ShuoSilentLineVfx.SEAM),

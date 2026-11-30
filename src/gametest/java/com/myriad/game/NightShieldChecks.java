@@ -35,9 +35,10 @@ final class NightShieldChecks {
             p.getAttribute(ModAttributes.COOLDOWN_REDUCTION).removeModifiers();p.getAttribute(ModAttributes.COOLDOWN_REDUCTION).setBaseValue(0);
             for(int rank=1;rank<=3;rank++){
                 AbilityRuntime.clear(p);ModShieldSystem.clearFor(p);resetRanks(d);d.setSkillLevel(skill.getId(),rank);d.setMana(700);d.setCooldown(skill.getId(),0);
-                p.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(30+rank*40);
+                d.setFirstGroupAttribute("strength", rank);
+                FirstGroupGrowth.apply(p, d);
                 var context=AbilityRuntime.context(p,skill);
-                float expected=306 + 148.75f * (rank - 1) + 1.53f * context.totalSpellPower;
+                float expected=306 + 148.75f * (rank - 1) + 1f * context.bonusPhysicalAttack;
                 // The slow modifier and a beneficial haste use different sources.
                 AbilityRuntime.context(p,FirstGroupSkills.node("yingxiao",2)).slow(p,.4f,60);
                 AbilityRuntime.context(p,FirstGroupSkills.node("yingxiao",3)).haste(.1f,60);
@@ -54,10 +55,10 @@ final class NightShieldChecks {
                 h.assertTrue(!AbilityRuntime.controlled(p)&&p.getAttributeValue(Attributes.MOVEMENT_SPEED)>p.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue(),"Slow removed, positive haste preserved and new haste applied");
                 h.assertTrue(p.getDeltaMovement().lengthSqr()==0,"Existing upward/forced momentum stops without teleporting");
                 h.assertTrue(p.hasEffect(MobEffects.POISON)&&p.hasEffect(MobEffects.REGENERATION),"DoT and unrelated positive buffs are not erased");
-                h.assertTrue(Math.abs(ModShieldSystem.value(p)-50-expected)<.001,"Exact x1.7 full shield formula at every rank/strength; no multiplication of other shields");
+                h.assertTrue(Math.abs(ModShieldSystem.value(p)-50-expected)<.001,"Exact x1.0 bonus AD shield formula at every rank/strength; no multiplication of other shields");
                 h.assertTrue(Math.abs(d.getMana()-(mana-150*(1-.05*(rank-1))))<.01
                         &&d.getCooldown(skill.getId())==skill.getCooldownTicks(rank),"One rank-adjusted mana payment and unchanged rank cooldown");
-                h.assertTrue(skill.evaluatedDescription(rank,context.totalSpellPower,0)
+                h.assertTrue(skill.evaluatedDescription(rank,context.totalSpellPower,context.bonusPhysicalAttack)
                         .contains(AbilityFormulaText.amount(expected)),"Tooltip resolves the updated actual shield amount");
                 // A second, invalid request cannot cleanse for free while on cooldown.
                 AbilityRuntime.clear(p);d.setBuff("g1_stun",40);double remainingMana=d.getMana();float shield=ModShieldSystem.value(p);

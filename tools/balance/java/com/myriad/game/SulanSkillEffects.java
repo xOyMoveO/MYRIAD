@@ -43,6 +43,11 @@ final class SulanSkillEffects {
                         "blocks", "CHARGE_DISTANCE", "累计认可的落地水平位移", NONE);
                 add(effects, skill, "step_limit", "threshold", WindWalkingBladeSkill.STEP_LIMIT,
                         "blocks", "STEP_LIMIT", "每次自然移动采样的最高位移量", REAL);
+                add(effects, skill, "slow_rate", "movement_slow",
+                        IntStream.rangeClosed(1, skill.maxRank()).mapToObj(WindWalkingBladeSkill::slowRate).toList(),
+                        "ratio", "slowRate", "强化普攻命中敌方英雄", NONE);
+                add(effects, skill, "slow_duration", "control_duration", WindWalkingBladeSkill.SLOW_TICKS,
+                        "ticks", "SLOW_TICKS", "强化普攻命中敌方英雄", REAL);
             }
             case WindComboBladeSkill ignored -> {
                 add(effects, skill, "ready_window", "timing", WindComboBladeSkill.READY_TICKS,

@@ -140,6 +140,7 @@ final class RosterBChecks {
         if(age==1&&((s.role.equals("yingxiao"))||(s.role.equals("sulan")&&s.index==1)||(s.role.equals("hanze")&&s.index==1)||(s.role.equals("yunsheng")&&s.index==1)))cast.damage(s.target,10,com.myriad.combat.DamageCalc.Kind.PHYSICAL);
         if(s.role.equals("sulan")&&s.index==0&&age<=62){s.actor.setOnGround(true);s.actor.setPos(s.origin.add(age%2*.5,0,0));}
         if(s.role.equals("sulan")&&(s.index==0&&age==65||s.index==1&&age==5)||s.role.equals("lingyuan")&&age==15||s.role.equals("hanze")&&s.index==0&&Set.of(1,31,61,91).contains(age))basic(s);
+        if(s.role.equals("sulan")&&s.index==0&&age==65)near(h,s.target.getAttributeValue(Attributes.MOVEMENT_SPEED)/s.target.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue(),.8,"Wind Walking basic attack slows enemy hero by 20% at rank 1");
         if(s.role.equals("lingyuan")&&s.index==1&&Set.of(1,6,11).contains(age)){var skill=FirstGroupSkills.node(s.role,3);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(1,0,0));}
         if(s.role.equals("yunsheng")&&s.index==0&&Set.of(1,6).contains(age)){if(age==6)ModShieldSystem.consume(s.actor,10);var skill=FirstGroupSkills.node(s.role,7);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(3,0,0));}
         if(age==100&&s.role.equals("hanze")&&s.index==0)h.assertTrue(d.getBuff("g1_stun")==0&&PlayerDataProvider.get(s.target).getBuff("g1_root")>0,"Four distinct actual basics trigger the frost passive root");

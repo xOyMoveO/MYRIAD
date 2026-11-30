@@ -61,8 +61,13 @@ final class ShuoSkillEffects {
                         ShuoCombat.class, "GAUGE_MAX", "出鞘时消耗当前锋意；附伤乘当前锋意与上限之比",
                         "on_draw", NONE);
             }
-            case JianQieSkill ignored -> add(effects, skill, "ready_window", "timing", ShuoCombat.RIPOSTE_READY_TICKS,
-                    "ticks", ShuoCombat.class, "RIPOSTE_READY_TICKS", "成功格挡开窗，下一次出鞘消耗", "on_parry", REAL);
+            case JianQieSkill ignored -> {
+                add(effects, skill, "ready_window", "timing", ShuoCombat.RIPOSTE_READY_TICKS,
+                        "ticks", ShuoCombat.class, "RIPOSTE_READY_TICKS", "成功格挡开窗，下一次出鞘消耗", "on_parry", REAL);
+                add(effects, skill, "parry_cooldown_reduction", "cooldown_reduction",
+                        ShuoCombat.JIANQIE_PARRY_COOLDOWN_REDUCTION, "ratio", ShuoCombat.class,
+                        "JIANQIE_PARRY_COOLDOWN_REDUCTION", "装备见切时，鞘返成功格挡立即减少鞘返剩余冷却", "on_parry", REAL);
+            }
             case NaDaoSkill ignored -> {
                 own(effects, skill, "cut_range", "range", NaDaoSkill.CUT_RANGE, "blocks", "CUT_RANGE", "出鞘两斩以侧退前位置为准", NONE);
                 own(effects, skill, "retreat_range", "displacement", NaDaoSkill.RETREAT_RANGE, "blocks", "RETREAT_RANGE", "合法侧退，遇障碍提前停", ACTION);

@@ -57,12 +57,12 @@ final class BalanceDamageSupportChecks {
         };
         try {
             shield(h, 1, ZERO, 62, 57.5);
-            shield(h, 1, STRENGTH, 69.5, 62.5);
-            shield(h, 1, AZURE, 66.875, 60.75);
+            shield(h, 1, STRENGTH, 69.5, 63.5);
+            shield(h, 1, AZURE, 66.875, 61.4);
             shield(h, 1, DEFENSE, 62, 57.5);
             shield(h, 1, WHIFF, 0, 0);
-            shield(h, 20, ZERO, 214, 57.5 + 304.0 / 3);
-            shield(h, 20, STRENGTH_AZURE, 250.3, 57.5 + 376.6 / 3);
+            shield(h, 20, ZERO, 214, 57.5 + 304.0 * .4);
+            shield(h, 20, STRENGTH_AZURE, 250.3, 57.5 + 376.6 * .4);
             heal(h, 1, ZERO, 85, 85);
             heal(h, 1, STRENGTH, 85, 85);
             heal(h, 1, WISDOM, 95, 95);

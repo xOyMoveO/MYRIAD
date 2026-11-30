@@ -186,8 +186,8 @@ final class ShuoChixiaoBalanceChecks {
         int stun = PlayerDataProvider.get(enemy.player()).getBuff("g1_stun");
         boolean hit = !miss && !rear;
         near(dealt, hit ? strength ? 69.5 : 62 : 0, "Riposte health damage " + id);
-        near(shield, hit ? strength ? 62.5 : 57.5 : 0, "Riposte shield " + id);
-        h.assertTrue(stun == (hit ? 6 : 0), "Only a landed counter applies six real ticks of stun");
+        near(shield, hit ? strength ? 63.5 : 57.5 : 0, "Riposte shield " + id);
+        h.assertTrue(stun == (hit ? 16 : 0), "Only a landed counter applies sixteen real ticks of stun");
         h.assertTrue(enemy.strikes().size() == (hit ? 1 : 0), "At most a single counter strike");
         if (hit) owner(enemy.strikes().getFirst(), shuo, GUARD, CharacterType.SLOT_W);
         double shieldAbsorbed = 0;

@@ -17,7 +17,7 @@ public final class SpiritWindMarkSkill extends AbilitySkill {
     public static final double RANGE = 14;
     public static final int MARK_TICKS = 80, SLOW_TICKS = 30;
     public static final float SLOW_RATE = .20f;
-    public static double damageMultiplier(int rank) { return 1 + (5 + rank) / 100.0; }
+    public static double damageMultiplier(int rank) { return 1 + (6 + 2 * (rank - 1)) / 100.0; }
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.physicalFromSpell(25, 13.5f, .25f, .5f);
