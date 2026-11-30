@@ -94,6 +94,29 @@ public final class CenduClientChecks implements FabricClientGameTest {
             client.takeScreenshot("cendu-sweep-release");
             client.waitTicks(2);
             client.takeScreenshot("cendu-sweep-full");
+            client.waitTicks(12);
+            server.runOnServer(mc -> {
+                var player = mc.getPlayerList().getPlayers().getFirst();
+                var data = PlayerDataProvider.get(player);
+                data.setSkillLevel(FirstGroupSkills.node("cendu", 6).getId(), 0);
+                data.setSkillLevel(FirstGroupSkills.node("cendu", 7).getId(), 1);
+                data.setMana(700);
+                var darkTarget = mc.overworld().getEntity(fixture.dummy());
+                darkTarget.setPos(origin.add(0, 0, 4.5));
+                mc.getCommands().performPrefixedCommand(mc.createCommandSourceStack(), "time set midnight");
+                PlayerDataProvider.syncToClient(player);
+                SkillSystem.cast(player, CharacterType.SLOT_R);
+            });
+            client.waitTicks(17);
+            client.takeScreenshot("cendu-rush-night");
+            client.waitTicks(6);
+            client.takeScreenshot("cendu-rush-hit-night");
+            server.runOnServer(mc -> {
+                double displacement = mc.getPlayerList().getPlayers().getFirst().getZ() - (origin.z - 4);
+                if (Math.abs(displacement - 6) > .25) {
+                    throw new AssertionError("Night rush displacement=" + displacement);
+                }
+            });
             System.out.println("[MYRIAD-CENDU-CLIENT] PASS: skill input, queued Q, exact stop, spear-tip damage");
         }
     }

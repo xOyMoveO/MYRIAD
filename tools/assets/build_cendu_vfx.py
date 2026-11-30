@@ -1,5 +1,6 @@
-"""Pack Cendu's six transparent source motifs into four-frame particle atlases."""
+"""Pack Cendu's painted motifs and soft light masks into four-frame particle atlases."""
 
+from math import atan2, cos, exp, hypot, sin
 from pathlib import Path
 
 from PIL import Image
@@ -9,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "art_source/cendu/vfx/cendu_layers.png"
 DESTINATION = ROOT / "src/main/resources/assets/myriad/textures/particle/vfx"
 MOTIFS = ("edge", "wake", "sweep", "impact", "rim", "flakes")
+HIGHLIGHTS = [round(v + (255 - v) * .23 * (v / 255) ** .6) for v in range(256)]
 
 
 def clean_alpha(image):
@@ -55,6 +57,50 @@ def radial_frame(motif, name, phase):
     return frame
 
 
+def glow_line(x, y, phase):
+    head = .43 - .13 * phase
+    envelope = min(1, (x + .96) * 2.25, (.96 - x) * 7)
+    hot = exp(-((x - head) / .38) ** 2)
+    y -= sin(x * 2.8 + phase * .3) * .065
+    penumbra = exp(-(y / (.31 + .042 * phase)) ** 2)
+    ridge = exp(-(y / (.10 + .012 * phase)) ** 2)
+    return max(0, envelope) * (penumbra * (.28 + .32 * hot) + ridge * (.24 + .16 * hot))
+
+
+def glow_burst(x, y, phase):
+    extent = .56 + .12 * phase
+    distance = hypot(x, y)
+    haze = exp(-(distance / (.28 + .047 * phase)) ** 2)
+    streak = max(exp(-(y / .07) ** 2) * exp(-(x / extent) ** 4),
+                 exp(-(x / .07) ** 2) * exp(-(y / (extent * .70)) ** 4))
+    return haze * .72 + streak * .33
+
+
+def glow_rim(x, y, phase):
+    edge = hypot(x, y) - (.52 + .064 * phase)
+    arc = .72 + .28 * cos(5 * atan2(y, x) + phase * .70)
+    return arc * (.64 * exp(-(edge / .046) ** 2) + .26 * exp(-(edge / .125) ** 2))
+
+
+def write_glows():
+    for label, height, effect in (("line", 128, glow_line), ("burst", 256, glow_burst), ("rim", 256, glow_rim)):
+        width = 256
+        atlas = Image.new("RGBA", (width * 4, height))
+        for phase in range(4):
+            alpha = Image.new("L", (width, height))
+            pixels = [0] * (width * height)
+            for y in range(3, height - 3):
+                ny = 2 * (y + .5) / height - 1
+                for x in range(3, width - 3):
+                    nx = 2 * (x + .5) / width - 1
+                    pixels[y * width + x] = round(255 * min(1, effect(nx, ny, phase)))
+            alpha.putdata(pixels)
+            frame = Image.new("RGBA", (width, height), "white")
+            frame.putalpha(alpha)
+            atlas.paste(frame, (phase * width, 0))
+        atlas.save(DESTINATION / f"cendu_glow_{label}.png", optimize=True)
+
+
 def main():
     with Image.open(SOURCE) as source:
         if source.mode != "RGBA" or source.size != (1536, 1024):
@@ -71,8 +117,11 @@ def main():
             width, height = frames[0].size
             atlas = Image.new("RGBA", (width * 4, height))
             for phase, frame in enumerate(frames):
+                red, green, blue, alpha = frame.split()
+                frame = Image.merge("RGBA", (red.point(HIGHLIGHTS), green.point(HIGHLIGHTS), blue.point(HIGHLIGHTS), alpha))
                 atlas.paste(clean_alpha(frame), (phase * width, 0))
             atlas.save(DESTINATION / f"cendu_{name}.png", optimize=True)
+    write_glows()
 
 
 if __name__ == "__main__":

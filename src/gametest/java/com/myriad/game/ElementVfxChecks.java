@@ -26,10 +26,10 @@ final class ElementVfxChecks {
                         boolean narrow = i == VOLLEY_TRAIL || i == LANCE_TRAIL || i == LANCE_WARNING;
                         h.assertTrue(strip.getWidth() == 1024 && strip.getHeight() == (narrow ? 64 : 256)
                                 && strip.getColorModel().hasAlpha(), "Luoxia ultimate RGBA strip: " + id);
-                    } else if (i >= CENDU_EDGE && i <= CENDU_FLAKES) {
+                    } else if (i >= CENDU_EDGE && i <= CENDU_GLOW_RIM) {
                         var atlas = javax.imageio.ImageIO.read(png);
                         int width = i == CENDU_FLAKES ? 512 : 1024;
-                        int height = i == CENDU_IMPACT || i == CENDU_RIM ? 256 : 128;
+                        int height = i == CENDU_IMPACT || i == CENDU_RIM || i == CENDU_GLOW_BURST || i == CENDU_GLOW_RIM ? 256 : 128;
                         h.assertTrue(atlas.getWidth() == width && atlas.getHeight() == height
                                 && atlas.getColorModel().hasAlpha(), "Cendu four-frame RGBA atlas: " + id);
                     } else if(i>=INK_HD_PAPER&&i<VOLLEY_CHARGE){

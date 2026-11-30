@@ -175,6 +175,9 @@
     "myriad:vfx/cendu_sweep",
     "myriad:vfx/cendu_impact",
     "myriad:vfx/cendu_rim",
-    "myriad:vfx/cendu_flakes"
+    "myriad:vfx/cendu_flakes",
+    "myriad:vfx/cendu_glow_line",
+    "myriad:vfx/cendu_glow_burst",
+    "myriad:vfx/cendu_glow_rim"
   ]
 }

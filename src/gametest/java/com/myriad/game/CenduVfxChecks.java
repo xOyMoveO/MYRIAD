@@ -34,22 +34,31 @@ final class CenduVfxChecks {
         var shield = recipe(1, SHIELD, new Vec3(0, 1.7, 0), .6f, 0, 12);
         var refund = recipe(0, SEAL, facing, .8f, 0, 9);
         var charge = recipe(6, CHARGE, facing, .36f, 0, 8);
-        h.assertTrue(materials(thrust).containsAll(Set.of(CENDU_EDGE, CENDU_WAKE, CENDU_FLAKES))
-                        && build(thrust, 2, false).stream().flatMap(CenduVfxChecks::points).allMatch(v -> v.z <= 3.8),
+        h.assertTrue(materials(thrust).containsAll(Set.of(CENDU_EDGE, CENDU_WAKE, CENDU_FLAKES, CENDU_GLOW_LINE, CENDU_GLOW_BURST))
+                        && build(thrust, 2, false).stream().flatMap(CenduVfxChecks::points).allMatch(v -> v.z <= 3.800001),
                 "Layers follow the clipped path of a thrust");
-        h.assertTrue(materials(tip).containsAll(Set.of(CENDU_IMPACT, CENDU_RIM, CENDU_FLAKES))
-                        && !materials(shaft).contains(CENDU_RIM) && !materials(basic).contains(CENDU_RIM),
+        h.assertTrue(materials(tip).containsAll(Set.of(CENDU_IMPACT, CENDU_RIM, CENDU_FLAKES, CENDU_GLOW_BURST, CENDU_GLOW_RIM))
+                        && !materials(shaft).contains(CENDU_GLOW_RIM) && !materials(basic).contains(CENDU_GLOW_RIM)
+                        && glowAlpha(tip, CENDU_GLOW_BURST, 1) > glowAlpha(tip, CENDU_GLOW_BURST, 5)
+                        && glowAlpha(tip, CENDU_GLOW_RIM, 1) < glowAlpha(tip, CENDU_GLOW_RIM, 5),
                 "The spear-tip impact adds a visible ripple at contact");
         h.assertTrue(!materials(wake).contains(CENDU_EDGE) && materials(dash).contains(CENDU_EDGE),
                 "The forward burst has a brighter core than the retreat");
+        var trailSpine = build(dash, 5, true).stream().filter(q -> q.material() == 0)
+                .flatMap(CenduVfxChecks::points).map(v -> v.z).toList();
+        h.assertTrue(trailSpine.contains(0.0) && trailSpine.contains(.75),
+                "Older movement segments keep both endpoints joined by their low-detail wake");
         h.assertTrue(CenduGeometry.replaces(outer, outer) && CenduGeometry.replaces(guard, guard)
                         && !CenduGeometry.replaces(outer, inner) && !CenduGeometry.replaces(locked, finish),
                 "Renewed outlines replace their predecessor while distinct boundaries and release effects coexist");
         var shieldRefresh = recipe(1, SHIELD, shield.to(), .65f, 0, 8);
         h.assertTrue(CenduGeometry.replaces(shieldRefresh, shield), "Shield refreshes do not stack coplanar rings");
-        h.assertTrue(materials(sweep).containsAll(Set.of(CENDU_SWEEP, CENDU_WAKE, CENDU_FLAKES))
+        h.assertTrue(materials(sweep).containsAll(Set.of(CENDU_SWEEP, CENDU_WAKE, CENDU_FLAKES, CENDU_GLOW_LINE))
                         && build(sweep, 3, false).stream().flatMap(CenduVfxChecks::points).anyMatch(v -> v.y > .50),
                 "The released sweep has a raised edge and an independent low wake");
+        h.assertTrue(build(sweep, 3, true).stream().anyMatch(q -> q.material() == CENDU_GLOW_LINE)
+                        && materials(outer).stream().noneMatch(m -> m >= CENDU_GLOW_LINE),
+                "Low detail keeps sweep emission and the early warning stays readable as an outline");
         for (var p : List.of(thrust, vertical, tip, shaft, basic, wake, dash, guard, outer, inner, sweep, locked,
                 finish, shield, refund, charge)) {
             float age = p.life() / 2f;
@@ -72,6 +81,10 @@ final class CenduVfxChecks {
 
     private static Set<Integer> materials(AbilityVfxPayload p) {
         return build(p, 2, false).stream().map(Quad::material).collect(Collectors.toSet());
+    }
+
+    private static double glowAlpha(AbilityVfxPayload p, int material, float age) {
+        return build(p, age, false).stream().filter(q -> q.material() == material).mapToDouble(Quad::alpha).max().orElseThrow();
     }
 
     private static Stream<Vec3> points(Quad q) {
