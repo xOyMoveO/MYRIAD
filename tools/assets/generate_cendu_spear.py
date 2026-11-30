@@ -9,6 +9,7 @@ import sys
 from uuid import NAMESPACE_URL, uuid5
 
 from PIL import Image
+from paint_cendu_spear import paint_atlas
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -102,9 +103,14 @@ def main():
     # The bronze rails and ribbon folds use a deliberate eighth-pixel grid.
     compiler._snap = lambda value: round(value * 8) / 8
     compiler._uuid = lambda: str(uuid5(NAMESPACE_URL, f"myriad:{NAME}/{next(serial)}"))
-    model, texture, findings = compiler.generate(spec)
-    if findings or texture is None:
-        raise ValueError(findings or "Pillow must be installed to generate the atlas")
+    compiler.validate_schema(spec)
+    findings = compiler.validate_geometry(spec)
+    width, height = compiler.resolve_atlas_size(spec)
+    texture = paint_atlas(spec, width, height)
+    model = compiler.build_bbmodel(spec, width, height, texture, f"{NAME}.png")
+    findings += compiler.validate_bbmodel(model, spec)
+    if findings:
+        raise ValueError(findings)
     model["meta"].update(model_format="java_block", format_version="4.10")
     model["display"] = DISPLAY
     model["textures"][0].update(name=f"{NAME}.png", folder="item", namespace="myriad")
