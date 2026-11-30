@@ -18,7 +18,7 @@ public final class WindComboBladeSkill extends AbilitySkill {
     public static final float SLOW_RATE = .15f;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.physicalFromSpell(25, 12, .3f, .25f).segment("skill.myriad.damage.segment.bonus_basic", 1);
+            AbilityDamageFormula.bonusPhysical(45, 10, .4f).segment("skill.myriad.damage.segment.bonus_basic", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(DAMAGE);

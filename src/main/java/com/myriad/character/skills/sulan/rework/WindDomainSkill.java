@@ -14,8 +14,8 @@ import java.util.List;
 
 /** Independent reusable skill module; tuning metadata is supplied by the role binding. */
 public final class WindDomainSkill extends AbilitySkill {
-    public static final int FIELD_TICKS = 80, REFRESH_TICKS = 4, STATUS_TICKS = 8;
-    public static final double RADIUS = 5;
+    public static final int FIELD_TICKS = 100, REFRESH_TICKS = 4, STATUS_TICKS = 8;
+    public static final double RADIUS = 7;
     public static final float HASTE_RATE = .15f, SLOW_RATE = .25f;
 
     private static final AbilityDamageFormula DAMAGE =

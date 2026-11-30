@@ -37,7 +37,7 @@ final class FirstTenDamageFormulaChecks {
             "lingyuan", "hanze", "qingluo", "chixiao", "yunsheng");
 
     private static final List<Expected> SEGMENTS = List.of(
-            new Expected("g1_yingxiao_pb", PHYSICAL, 1, 37.5, 95.1, 3.75, 0, 0),
+            new Expected("g1_yingxiao_pb", PHYSICAL, 1, 37.5, 101.5, 5.25, 0, 0),
             new Expected("g1_yingxiao_n1", PHYSICAL, 1, 61.5, 142.5, 7.5, 0, 0),
             new Expected("g1_yingxiao_ma", PHYSICAL, 1, 94, 244, 7.5, 0, 0),
             new Expected("g1_yingxiao_mb", PHYSICAL, 1, 74.5, 209.5, 7.5, 0, 0),
@@ -65,11 +65,11 @@ final class FirstTenDamageFormulaChecks {
             new Expected("g1_xuanchen_n1", MAGIC, 1, 61.5, 136.5, 0, 11, 11),
             new Expected("g1_xuanchen_ua", MAGIC, 4, 54, 100, 0, 6, 6),
             new Expected("g1_xuanchen_ub", MAGIC, 1, 203, 352.5, 0, 22, 22),
-            new Expected("g1_sulan_pa", PHYSICAL, 1, 45.5, 103.1, 3.75, 0, 0),
-            new Expected("g1_sulan_pb", PHYSICAL, 1, 34, 82, 3.75, 0, 0),
+            new Expected("g1_sulan_pa", PHYSICAL, 1, 45.5, 105.5, 9, 0, 0),
+            new Expected("g1_sulan_pb", PHYSICAL, 1, 45, 85, 6, 0, 0),
             new Expected("g1_sulan_n1", PHYSICAL, 1, 68, 143, 7.5, 0, 0),
             new Expected("g1_sulan_n2", PHYSICAL, 1, 32.5, 86.5, 7.5, 0, 0),
-            new Expected("g1_sulan_mb", PHYSICAL, 2, 58.5, 171, 3.75, 0, 0),
+            new Expected("g1_sulan_mb", PHYSICAL, 2, 58.5, 171, 5.25, 0, 0),
             new Expected("g1_sulan_ua", PHYSICAL, 1, 196, 358.5, 12, 0, 0),
             new Expected("g1_sulan_ub", PHYSICAL, 1, 109.5, 197, 12, 0, 0),
             new Expected("g2_lingyuan_pa", MAGIC, 4, 13.6, 28, 0, 2.4, 2.4),

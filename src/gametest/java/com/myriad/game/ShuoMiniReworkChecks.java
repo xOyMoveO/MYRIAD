@@ -56,9 +56,9 @@ final class ShuoMiniReworkChecks {
                         if(age==21)CrescentGesture.input(p,age,Edge.TAP);
                     }
                     if(i==2&&age==12)CrescentGesture.input(p,9,Edge.HOLD);
-                    if(i==4&&age==18)AbilityRuntime.clear(p); // Remove an already scheduled wound burst.
+                    if(i==4&&age==13)AbilityRuntime.clear(p); // Remove an already scheduled wound burst.
                     if(AbilityRuntime.moving(p)){
-                        var end=i==0?f.origin.add(.4358899*3,0,-.9*3):f.origin.add(0,0,i==2?4:i==3?12:7);
+                        var end=i==0?f.origin.add(.4358899*3,0,-.9*3):f.origin.add(0,0,i==2?4:i==3?15:8);
                         p.move(MoverType.SELF,AbilityTargeting.clampPrediction(p.position(),end,p.getDeltaMovement()));
                     }
                     AbilityRuntime.tick(p);

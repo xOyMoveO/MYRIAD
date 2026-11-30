@@ -2,15 +2,14 @@ package com.myriad.character.skills.shuo;
 import com.myriad.character.ability.*;
 import java.util.List;
 public final class YiShanSkill extends AbilitySkill {
-    public static final double SHEATHED_RANGE = 7, DRAWN_RANGE = 4;
-    public static final int WINDUP_TICKS = 10, SHEATHED_DASH_TICKS = 6, DRAWN_DASH_TICKS = 5, WOUND_DELAY = 6, SLOW_TICKS = 20;
+    public static final double SHEATHED_RANGE = 8, DRAWN_RANGE = 6;
+    public static final int WINDUP_TICKS = 6, SHEATHED_DASH_TICKS = 4, DRAWN_DASH_TICKS = 6, WOUND_DELAY = 6, SLOW_TICKS = 40;
     public static final float WOUND_SLOW = .35f, DRAWN_SLOW = .25f;
-    private static final AbilityDamageFormula SHEATHED = AbilityDamageFormula.physicalFromSpell(95, 25, .80f, .50f);
     private static final AbilityDamageFormula TAILWIND = AbilityDamageFormula.physicalFromSpell(65, 20.25f, .55f, .50f)
             .segment("skill.myriad.damage.tailwind", 1);
-    private static final AbilityDamageFormula DASH = SHEATHED.scaled(.60f)
+    private static final AbilityDamageFormula DASH = AbilityDamageFormula.bonusPhysical(71.4f, 15f, .50f)
             .segment("skill.myriad.damage.dash_hit", 1);
-    private static final AbilityDamageFormula WOUND = SHEATHED.scaled(.40f)
+    private static final AbilityDamageFormula WOUND = AbilityDamageFormula.bonusPhysical(47.6f, 10f, .50f)
             .segment("skill.myriad.damage.wound", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

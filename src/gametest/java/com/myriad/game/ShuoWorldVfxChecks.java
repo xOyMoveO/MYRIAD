@@ -42,7 +42,7 @@ final class ShuoWorldVfxChecks {
         }
         if(node==6&&!drawn)h.assertTrue(phases.containsAll(List.of(ShuoSkillVfx.CHARGING,ShuoSkillVfx.TRACE,ShuoSkillVfx.SHEATHING,ShuoSkillVfx.CONTACT)),"Delayed ultimate has charge, actual path, marks and return-triggered contact");
         for(var v:packets)if(v.angle()==ShuoSkillVfx.TRACE||v.angle()==ShuoSkillVfx.CHASE)
-            h.assertTrue(v.from().distanceTo(v.to())>0&&v.from().distanceTo(v.to())<=2.01,"World wake samples real per-tick movement, not the whole future path");
+            h.assertTrue(v.from().distanceTo(v.to())>0&&v.from().distanceTo(v.to())<=WuShengSkill.MARK_DASH_RANGE/WuShengSkill.MARK_DASH_TICKS+.01,"World wake samples real per-tick movement, not the whole future path");
         if(node==6&&!drawn){
             long mark=packets.stream().filter(v->v.angle()==ShuoSkillVfx.MARK).mapToLong(AbilityVfxPayload::started).min().orElseThrow();
             long hit=packets.stream().filter(v->v.angle()==ShuoSkillVfx.CONTACT).mapToLong(AbilityVfxPayload::started).min().orElseThrow();

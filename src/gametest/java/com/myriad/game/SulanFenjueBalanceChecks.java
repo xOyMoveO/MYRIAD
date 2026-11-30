@@ -71,8 +71,8 @@ final class SulanFenjueBalanceChecks {
         try {
             Case zero = fixture("sulan.walking_zero", CharacterType.SULAN, 0, 2, 0);
             Case walking = fixture("sulan.walking_prepared", CharacterType.SULAN, 1, 2, 0);
-            Case motion = fixture("sulan.skill_motion_only", CharacterType.SULAN, 2, 8, 0);
-            Case boundary = fixture("sulan.skill_motion_boundary", CharacterType.SULAN, 3, 8, 0);
+            Case motion = fixture("sulan.skill_motion_only", CharacterType.SULAN, 2, 11.5, 0);
+            Case boundary = fixture("sulan.skill_motion_boundary", CharacterType.SULAN, 3, 11.5, 0);
             Case fire = fixture("fenjue.ember_refresh", CharacterType.FENJUE, 4, 5, 0);
             AbilityRuntime.tick(zero.actor());
             AbilityRuntime.tick(walking.actor());
@@ -118,6 +118,9 @@ final class SulanFenjueBalanceChecks {
                             float preparedLoss = 1000 - walking.target().getHealth();
                             h.assertTrue(zeroLoss > 0, "The uncharged control has a genuine basic hit");
                             near(preparedLoss - zeroLoss, 45.5, .05, "Charged basic adds the rank-one formula exactly once");
+                            double speedRatio = walking.target().getAttributeValue(Attributes.MOVEMENT_SPEED)
+                                    / walking.target().getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
+                            near(speedRatio, 1, .001, "Wind Walking slow triggers only on enemy heroes");
                         }
                         if (elapsed == 136) {
                             h.assertTrue(!AbilityRuntime.moving(boundary.actor()) && !ready(boundary.actor()),
@@ -149,7 +152,7 @@ final class SulanFenjueBalanceChecks {
     private Case fixture(String name, CharacterType role, int index, double targetDistance, int passiveIndex) {
         var pos = h.absolutePos(new BlockPos(7, 195 + 17 * index, 4));
         for (int x = -1; x <= 1; x++) {
-            for (int z = -1; z <= 9; z++) {
+            for (int z = -1; z <= 13; z++) {
                 BlockPos floor = pos.offset(x, -1, z);
                 blocks.put(floor, h.getLevel().getBlockState(floor));
                 h.getLevel().setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());

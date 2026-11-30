@@ -8,10 +8,9 @@ import java.util.UUID;
 import java.util.List;
 
 final class FeatherBurst extends LuoxiaSkill {
-    private static final float THIRD_HIT_MULTIPLIER = .50f;
-    private static final AbilityDamageFormula FIRST_TWO = AbilityDamageFormula.bonusPhysical(50, 5f / 6 * 1.25f, .20f)
+    private static final AbilityDamageFormula FIRST_TWO = AbilityDamageFormula.bonusPhysical(50, 18f, .20f)
             .segment("skill.myriad.damage.first_two_arrows", 2);
-    private static final AbilityDamageFormula THIRD = FIRST_TWO.scaled(THIRD_HIT_MULTIPLIER)
+    private static final AbilityDamageFormula THIRD = AbilityDamageFormula.bonusPhysical(25, 18f, .10f)
             .segment("skill.myriad.damage.third_arrow", 1);
 
     @Override public String singleTargetTotalKey() { return "skill.myriad.damage.full_total"; }

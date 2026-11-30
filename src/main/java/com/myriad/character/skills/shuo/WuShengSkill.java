@@ -2,8 +2,8 @@ package com.myriad.character.skills.shuo;
 import com.myriad.character.ability.*;
 import java.util.*;
 public final class WuShengSkill extends AbilitySkill {
-    public static final double MARK_DASH_RANGE = 12, DRAWN_DASH_RANGE = 6, DRAWN_CUT_RANGE = 5;
-    public static final int WINDUP_TICKS = 14, MARK_DASH_TICKS = 7, MARK_DELAY = 8, DRAWN_DASH_TICKS = 6, DRAWN_STUN_TICKS = 12;
+    public static final double MARK_DASH_RANGE = 15, DRAWN_DASH_RANGE = 6, DRAWN_CUT_RANGE = 5;
+    public static final int WINDUP_TICKS = 14, MARK_DASH_TICKS = 6, MARK_DELAY = 10, DRAWN_DASH_TICKS = 6, DRAWN_STUN_TICKS = 12;
     public static final float MISSING_HP_SCALE = .25f;
     private static final AbilityDamageFormula DRAWN = AbilityDamageFormula.physicalFromSpell(240, 92, 1.20f, .80f)
             .segment("skill.myriad.damage.empty_break", 1);

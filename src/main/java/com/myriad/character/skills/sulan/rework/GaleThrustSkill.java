@@ -14,8 +14,8 @@ import java.util.List;
 
 /** Independent reusable skill module; tuning metadata is supplied by the role binding. */
 public final class GaleThrustSkill extends AbilitySkill {
-    public static final int DASH_TICKS = 7;
-    public static final double RANGE = 6, PATH_RADIUS = 1.2;
+    public static final int DASH_TICKS = 4;
+    public static final double RANGE = 9, PATH_RADIUS = 1.5;
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.physicalFromSpell(50, 18.75f, .6f, .5f);
