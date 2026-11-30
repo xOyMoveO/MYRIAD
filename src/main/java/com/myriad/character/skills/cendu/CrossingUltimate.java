@@ -9,7 +9,7 @@ abstract class CrossingUltimate extends CenduSkill {
 
     @Override public void preparing(Cast c) {
         c.memory().point = null;
-        CenduVfx.charge(c, SpearCombat.aimFlat(c), .36, 8);
+        CenduVfx.charge(c, SpearCombat.aimFlat(c), .36, commitWindupTicks() - 1);
     }
 
     @Override public final void windupPose(Cast c, boolean winding) {

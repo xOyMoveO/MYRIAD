@@ -23,6 +23,7 @@ final class MeasureTide extends CenduSkill {
     @Override public boolean bufferDuringMotion(Cast c) { return canRelease(c) && c.bufferFromGroundMotion(YieldShore.ID, 2); }
 
     @Override public void release(Cast c) {
+        AbilityVisuals.cancelSkill(c);
         SpearCombat.thrust(c, c.memory().point, 4.8, SHAFT, true, hit -> {
             boolean tip = hit.distance() >= 3.4;
             if (!SpearCombat.hit(c, hit, tip ? TIP : SHAFT, tip) || !c.hero(hit.target())) return;

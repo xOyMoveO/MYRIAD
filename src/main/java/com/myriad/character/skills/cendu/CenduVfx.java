@@ -21,8 +21,8 @@ public final class CenduVfx {
     static void charge(Cast c, Vec3 aim, double size, int life) {
         Vec3 facing = aim.normalize();
         Vec3 side = facing.cross(new Vec3(0, 1, 0)).normalize();
-        double handOffset = c.player.getMainArm() == HumanoidArm.LEFT ? -.22 : .22;
-        Vec3 point = c.player.getEyePosition().add(0, -.42, 0).add(facing.scale(.85)).add(side.scale(handOffset));
+        double handOffset = c.player.getMainArm() == HumanoidArm.LEFT ? -.32 : .32;
+        Vec3 point = c.player.getEyePosition().add(0, -.24, 0).add(facing.scale(.92)).add(side.scale(handOffset));
         AbilityVisuals.emit(c, CHARGE, point, point.add(facing), size, 0, life, false);
     }
 
