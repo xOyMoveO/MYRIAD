@@ -71,6 +71,10 @@ public final class AbilityRuntime {
         final ServerPlayer player;final String role;final ServerLevel level;
         final List<Task> tasks=new ArrayList<>();final Map<String,Memory> memory=new HashMap<>();
         Cast preparing,winding;
+        Cast groundMotion;
+        AbilitySkill motionFollowUp;
+        double groundWorkLeft;
+        BiPredicate<ServerPlayer, Vec3> dashGuard;
         int activeLeap;
         long leapInputUntil;
         Vec3 leapStop;
@@ -182,6 +186,7 @@ public final class AbilityRuntime {
         if(SkillChargeSystem.active(p)){InputFailure.CHANNEL.send(p);return null;}
         boolean controlBreak=skill.canCastWhileControlled()&&controlled(p);
         if(o.preparing!=null||o.channelUntil>c.now()){InputFailure.CHANNEL.send(p);return null;}
+        if(moving(p)&&resourceFailure(c)==null&&skill.bufferDuringMotion(c))return null;
         if(!controlBreak&&(moving(p)||c.now()-o.lastCast<skill.inputRecoveryTicks())){InputFailure.LINK.send(p);return null;}
         var resource = resourceFailure(c);
         if(resource!=null){resource.send(p);return null;}
@@ -285,6 +290,15 @@ public final class AbilityRuntime {
 
     public static int motionRemaining(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?0:(int)Math.clamp(o.motionUntil-p.level().getGameTime(),0,Integer.MAX_VALUE);}
     public static boolean moving(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o!=null&&o.motionUntil>p.level().getGameTime();}
+    private static boolean intercepted(ServerPlayer mover, Vec3 step) {
+        var data = PlayerDataProvider.get(mover);
+        if (data.getBuff("g1_unstoppable") > 0 || data.getBuff("g1_control_immune") > 0) return false;
+        return OWNERS.values().stream()
+                .filter(o -> o.dashGuard != null && o.winding != null && o.player != mover && o.level == mover.level())
+                .filter(o -> o.player.distanceToSqr(mover) < 64 && valid(o.player))
+                .sorted(Comparator.comparingDouble(o -> o.player.distanceToSqr(mover)))
+                .anyMatch(o -> o.dashGuard.test(mover, step));
+    }
     /** Control only; damage-over-time and unrelated negative/positive attributes are not cleansed. */
     public static boolean controlled(ServerPlayer p){
         var d=PlayerDataProvider.get(p);
@@ -342,6 +356,7 @@ public final class AbilityRuntime {
         if (basic) {
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);
             com.myriad.character.skills.rivet.RivetVfx.basicContact(p);
+            com.myriad.character.skills.cendu.CenduVfx.basicHit(p,target);
             p.removeEffect(MobEffects.INVISIBILITY);
             PlayerDataProvider.get(p).setStealthBonus(false);
         }
@@ -403,7 +418,8 @@ public final class AbilityRuntime {
         public void cancelCast(){
             if(phase==Phase.CANCELLED||phase==Phase.COMPLETED)return;
             if(phase==Phase.WINDUP)skill.windupPose(this,false);
-            phase=Phase.CANCELLED;if(owner.winding==this)owner.winding=null;
+            phase=Phase.CANCELLED;
+            if(owner.winding==this){owner.winding=null;owner.dashGuard=null;}
             if(owner.preparing==this||windupToken!=0&&owner.channelToken==windupToken){if(owner.preparing==this)owner.preparing=null;owner.channelToken++;owner.channelUntil=0;
                 data.setBuff("g1_channel",0);SkillChargeSystem.clear(player);}
         }
@@ -683,6 +699,152 @@ public final class AbilityRuntime {
             player.setDeltaMovement(Vec3.ZERO);player.syncVelocity=true;player.resetFallDistance();
             Packets.sendToPlayer(player,new NetworkSetup.DashPayload(0,0,0,-1));
         }
+        /** A committed stance intercepts ordinary ground dashes while this cast owns its windup. */
+        public void guardGroundDash(int ticks, BiPredicate<ServerPlayer, Vec3> guard) {
+            owner.dashGuard = guard;
+            windup(ticks, 0, () -> owner.dashGuard = null);
+        }
+
+        public boolean bufferFromGroundMotion(String movingSkill, int workTicks) {
+            if (owner.groundMotion == null || !movingSkill.equals(owner.groundMotion.skill.getId())
+                    || owner.groundWorkLeft > workTicks + 1e-6) return false;
+            owner.motionFollowUp = skill;
+            return true;
+        }
+
+        /** Short bounded ground movement with a terminal callback at the actual stop point. */
+        public void actionGroundDash(Vec3 delta, int ticks, boolean requireFloor, boolean stopAtHero,
+                Consumer<LivingEntity> arrived) {
+            if (ticks <= 0 || !AbilityTargeting.finite(delta) || delta.lengthSqr() < .0025
+                    || data.getBuff("g1_root") > 0 || data.getBuff("g1_stun") > 0) return;
+            final int token = ++owner.motionToken;
+            final long impulse = KnockbackBuffer.impulseToken(player);
+            final Vec3 origin = player.position(), direction = delta.normalize();
+            final double range = delta.length(), body = Math.max(0, player.getBbWidth() * .5 - .25);
+            owner.groundMotion = this;
+            owner.motionFollowUp = null;
+            owner.groundWorkLeft = ticks;
+            beginOwnedMotion(token, ticks);
+            var task = new Task() {
+                private long lastTick = now();
+                private boolean done;
+
+                @Override public boolean tick(long time) {
+                    if (done) return false;
+                    if (owner.motionToken != token) { clearBuffered(); return false; }
+                    if (time <= lastTick) return true;
+                    lastTick = time;
+                    boolean forced = KnockbackBuffer.impulseToken(player) != impulse;
+                    if (forced || data.getBuff("g1_root") > 0 || data.getBuff("g1_stun") > 0
+                            || !skill.motionAvailable(Cast.this)) return finish(false, forced, null);
+                    return step(ActionTime.multiplier(player.getUUID(), time));
+                }
+
+                boolean step(double rate) {
+                    Vec3 from = player.position();
+                    double traveled = Math.max(0, from.subtract(origin).dot(direction));
+                    double work = Math.min(rate, owner.groundWorkLeft);
+                    double wanted = Math.min(range - traveled, range / ticks * work);
+                    if (wanted < .001) return finish(true, false, null);
+                    double distance = clear(from, direction.scale(wanted)) ? wanted : clearDistance(from, wanted);
+                    boolean obstacle = distance < wanted - 1e-6;
+                    if (distance < .005) return finish(true, false, null);
+                    LivingEntity contact = null;
+                    if (stopAtHero) {
+                        Vec3 end = from.add(direction.scale(distance));
+                        Vec3 fromBody = from.add(0, .9, 0), toBody = end.add(0, .9, 0);
+                        contact = DashHitbox.targets(player, from, end, body, Set.of()).stream()
+                                .filter(Cast.this::hero)
+                                .min(Comparator.comparingDouble(t -> contactDistance(t, fromBody, toBody))).orElse(null);
+                        if (contact != null) distance = Math.min(distance, contactDistance(contact, fromBody, toBody));
+                    }
+                    if (distance >= .005) {
+                        Vec3 step = direction.scale(distance);
+                        if (intercepted(player, step)) return finish(false, false, null);
+                        moveOwnedMotion(step);
+                        AbilityVisuals.motionTrail(Cast.this, from, player.position());
+                    }
+                    owner.groundWorkLeft = Math.max(0, owner.groundWorkLeft - work);
+                    if (obstacle || contact != null || owner.groundWorkLeft <= 1e-6
+                            || player.position().distanceToSqr(from.add(direction.scale(distance))) > 1e-6)
+                        return finish(true, false, contact);
+                    owner.motionUntil = now() + Math.max(2, (int)Math.ceil(owner.groundWorkLeft / rate) + 2);
+                    Packets.sendToPlayer(player, new com.myriad.network.LeapStepPayload(token, player.position(), false, Vec3.ZERO));
+                    return true;
+                }
+
+                private double contactDistance(LivingEntity target, Vec3 from, Vec3 to) {
+                    var bounds = target.getBoundingBox().inflate(body + .25, .5, body + .25);
+                    return bounds.contains(from) ? 0 : bounds.clip(from, to).orElse(to).distanceTo(from);
+                }
+
+                private boolean clear(Vec3 from, Vec3 step) {
+                    return AbilityTargeting.clearSweep(player, step)
+                            && (!requireFloor || AbilityTargeting.supported(player, from.add(step)));
+                }
+
+                private double clearDistance(Vec3 from, double wanted) {
+                    double low = 0, high = wanted;
+                    for (int i = 0; i < 7; i++) {
+                        double mid = (low + high) * .5;
+                        if (clear(from, direction.scale(mid))) low = mid; else high = mid;
+                    }
+                    return low;
+                }
+
+                private void clearBuffered() {
+                    if (owner.groundMotion != Cast.this) return;
+                    owner.groundMotion = null;
+                    owner.motionFollowUp = null;
+                }
+
+                private boolean finish(boolean completed, boolean preserveVelocity, LivingEntity contact) {
+                    done = true;
+                    AbilitySkill followUp = owner.motionFollowUp;
+                    clearBuffered();
+                    finishOwnedMotion(token, preserveVelocity ? player.getDeltaMovement() : Vec3.ZERO);
+                    if (completed) {
+                        arrived.accept(contact);
+                        if (followUp != null) request(player, data, followUp);
+                    }
+                    return false;
+                }
+
+                @Override public void cancel() {
+                    if (owner.motionToken == token && !done) finish(false, false, null);
+                    else clearBuffered();
+                }
+            };
+            if (task.step(ActionTime.multiplier(player.getUUID(), now()))) owner.tasks.add(task);
+        }
+
+        private void beginOwnedMotion(int token, int ticks) {
+            owner.activeLeap = token;
+            owner.leapStop = null;
+            owner.leapInputUntil = 0;
+            owner.motionUntil = now() + ticks + 8;
+        }
+
+        private void moveOwnedMotion(Vec3 step) {
+            player.move(net.minecraft.world.entity.MoverType.SHULKER, step);
+            player.resetFallDistance();
+            player.setDeltaMovement(Vec3.ZERO);
+            if (player.connection != null) player.connection.resetPosition();
+            if (player.level().getServer().getPlayerList().getPlayer(player.getUUID()) == player
+                    && player.level().players().contains(player))
+                player.level().getChunkSource().move(player);
+        }
+
+        private void finishOwnedMotion(int token, Vec3 velocity) {
+            owner.activeLeap = 0;
+            owner.leapStop = player.position();
+            owner.leapInputUntil = now() + 40;
+            owner.motionUntil = 0;
+            player.setDeltaMovement(velocity);
+            player.resetFallDistance();
+            Packets.sendToPlayer(player, new com.myriad.network.LeapStepPayload(token, owner.leapStop, true, velocity));
+        }
+
         /** Stops at the earliest enemy body in each confirmed swept step, including ordinary mobs.
          * The next server/client velocity is clipped before it is sent; damage follows real contact. */
         public void actionDashFirst(Vec3 delta,int ticks,double radius,Consumer<LivingEntity> impact,Runnable end){
@@ -742,6 +904,7 @@ public final class AbilityRuntime {
                         velocity=direction.scale(Math.min(velocity.length(),distance));
                     }
                     if(!AbilityTargeting.clearSweep(player,velocity)){finish();return false;}
+                    if(intercepted(player,velocity)){finish(interrupted);return false;}
                     if(gap==0)sendMotion(velocity,pos.add(velocity));
                     else {
                         player.setDeltaMovement(velocity);
@@ -801,6 +964,7 @@ public final class AbilityRuntime {
                         }
                     }
                     if(!AbilityTargeting.clearSweep(player,velocity)){finish(true,false);return false;}
+                    if(intercepted(player,velocity)){finish(false,false);return false;}
                     if(escort!=null){
                         Vec3 limited=escort.limit(velocity);
                         if(limited==null){finish(false,false);return false;}
@@ -859,6 +1023,7 @@ public final class AbilityRuntime {
                     if(turn)direction=direction.lerp(forward(1),.18).normalize();
                     double step=Math.min(delta.length()/ticks*rate,Math.max(0,delta.length()-moved));Vec3 velocity=direction.scale(step);
                     if(!AbilityTargeting.clearSweep(player,velocity)){finish(AbilitySkill.DashPose.FINISH);return false;}
+                    if(intercepted(player,velocity)){finish(AbilitySkill.DashPose.CANCEL);return false;}
                     sendMotion(velocity,turn?pos.add(direction.scale(delta.length()-moved)):destination);
                     skill.dashPose(Cast.this,AbilitySkill.DashPose.MOVING,direction);return true;}
                 void finish(AbilitySkill.DashPose phase){owner.motionUntil=0;Vec3 v=skill.requiresStandingPoint()?Vec3.ZERO:player.getDeltaMovement().scale(.12);
@@ -868,6 +1033,7 @@ public final class AbilityRuntime {
             }
             var dash=new Dash();Vec3 v=delta.scale((local?ActionTime.multiplier(player.getUUID(),now()):1)/ticks);
             if(!AbilityTargeting.clearSweep(player,v)){dash.finish(AbilitySkill.DashPose.CANCEL);return;}
+            if(intercepted(player,v)){dash.finish(AbilitySkill.DashPose.CANCEL);return;}
             sendMotion(v,destination);owner.tasks.add(dash);
             skill.dashPose(this,AbilitySkill.DashPose.START,delta);
         }
@@ -880,9 +1046,7 @@ public final class AbilityRuntime {
             long start = now();
             Vec3 origin = player.position();
             long impulse = KnockbackBuffer.impulseToken(player);
-            owner.activeLeap = token;
-            owner.leapStop = null;
-            owner.motionUntil = start + ticks + 8;
+            beginOwnedMotion(token, ticks);
             skill.leapPose(this, AbilitySkill.DashPose.START, 0);
             owner.tasks.add(new Task() {
                 private long lastTick = start;
@@ -905,12 +1069,7 @@ public final class AbilityRuntime {
                     Vec3 step = next.subtract(from);
                     if (!AbilityTargeting.clearArcStep(player, from, next)) return end(false, Vec3.ZERO);
 
-                    player.move(net.minecraft.world.entity.MoverType.SHULKER, step);
-                    player.resetFallDistance();
-                    player.setDeltaMovement(Vec3.ZERO);
-                    player.connection.resetPosition();
-                    if (player.level().getServer().getPlayerList().getPlayer(player.getUUID()) == player)
-                        player.level().getChunkSource().move(player);
+                    moveOwnedMotion(step);
                     if (player.position().distanceToSqr(next) > 1E-6) return end(false, Vec3.ZERO);
                     AbilityVisuals.motionTrail(Cast.this, from, player.position());
                     if (progress >= ticks) return end(safe(player.position()), Vec3.ZERO);
@@ -920,13 +1079,7 @@ public final class AbilityRuntime {
                 }
 
                 private boolean end(boolean arrived, Vec3 velocity) {
-                    owner.activeLeap = 0;
-                    owner.leapStop = player.position();
-                    owner.leapInputUntil = now() + 40;
-                    owner.motionUntil = 0;
-                    player.setDeltaMovement(velocity);
-                    player.resetFallDistance();
-                    Packets.sendToPlayer(player, new com.myriad.network.LeapStepPayload(token, owner.leapStop, true, velocity));
+                    finishOwnedMotion(token, velocity);
                     skill.leapPose(Cast.this, arrived ? AbilitySkill.DashPose.FINISH : AbilitySkill.DashPose.CANCEL, 0);
                     if (arrived) landed.run();
                     return false;

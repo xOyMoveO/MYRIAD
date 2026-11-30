@@ -36,12 +36,15 @@ public final class AbilityMeshBuilder {
     }
     /** Select a 128px cell from a horizontal four-frame atlas, including texel-safe edges. */
     public void frame(Vec3 at,Vec3 right,Vec3 up,double w,double h,int material,int frame,double alpha){
+        frame(at,right,up,w,h,material,frame,0xFFFFFF,alpha);
+    }
+    public void frame(Vec3 at,Vec3 right,Vec3 up,double w,double h,int material,int frame,int tint,double alpha){
         Vec3 r=right.scale(w),u=up.scale(h);
         Vec3 a=at.subtract(r).subtract(u),b=at.add(r).subtract(u),c=at.add(r).add(u),d=at.subtract(r).add(u);
-        atlasFace(a,b,c,d,material,frame,alpha);
+        atlasFace(a,b,c,d,material,frame,tint,alpha);
     }
     public void atlasTriangle(Vec3 a,Vec3 b,Vec3 c,int material,int facet){
-        atlasFace(a,b,c,c,material,facet,1);
+        atlasFace(a,b,c,c,material,facet,0xFFFFFF,1);
     }
     /** A closed model supplies outward winding; a second reverse quad would reveal its interior. */
     public void modelFace(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int material,int cell,int tint,double opacity){
@@ -54,13 +57,13 @@ public final class AbilityMeshBuilder {
         if(out.size()>=limit||opacity<=0)return;
         out.add(new Quad(a,b,c,d,tint,(float)Math.clamp(opacity,0,1),material,topFirst,u0,u1,v0,v1));
     }
-    private void atlasFace(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int material,int frame,double alpha){
+    private void atlasFace(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int material,int frame,int tint,double alpha){
         if(out.size()+2>limit||alpha<=0||fade<=0)return;
         float opacity=(float)Math.clamp(alpha*fade,0,1);
         float u0=(Math.floorMod(frame,4)*128+.5f)/512,u1=u0+127f/512;
         float v0=.5f/128,v1=1-v0;
-        out.add(new Quad(a,b,c,d,0xFFFFFF,opacity,material,false,u0,u1,v0,v1));
-        out.add(new Quad(d,c,b,a,0xFFFFFF,opacity,material,true,u0,u1,v0,v1));
+        out.add(new Quad(a,b,c,d,tint,opacity,material,false,u0,u1,v0,v1));
+        out.add(new Quad(d,c,b,a,tint,opacity,material,true,u0,u1,v0,v1));
     }
     public void triangle(Vec3 a,Vec3 b,Vec3 c,int rgb,double alpha){quad(a,b,c,c,rgb,alpha,0);}
     public void line(Vec3 a,Vec3 b,Vec3 normal,double width,int rgb,double alpha){

@@ -59,6 +59,10 @@ public final class AbilityVfxMaterials {
     public static final int VOLLEY_CHARGE=160, VOLLEY_CROWN=161, VOLLEY_TRAIL=162, VOLLEY_HIT=163;
     public static final int LANCE_CHARGE=164, LANCE_RELEASE=165, LANCE_TRAIL=166, LANCE_HIT=167, LANCE_GRAZE=168,
             LANCE_WARNING=169;
-    public static final int MAX=LANCE_WARNING;
+    public static final int CENDU_EDGE=170, CENDU_WAKE=171, CENDU_SWEEP=172,
+            CENDU_IMPACT=173, CENDU_RIM=174, CENDU_FLAKES=175;
+    public static final int CENDU_GLOW_LINE=176, CENDU_GLOW_BURST=177, CENDU_GLOW_RIM=178;
+    public static final int MAX=CENDU_GLOW_RIM;
+    public static boolean cenduGlow(int material){return material>=CENDU_GLOW_LINE&&material<=CENDU_GLOW_RIM;}
     public static boolean flameGround(int material){return material==FENJUE_GROUND||material==FENJUE_FLOW_RING||material==FENJUE_FLOW_FIELD;}
 }

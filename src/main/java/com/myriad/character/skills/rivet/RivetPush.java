@@ -28,6 +28,11 @@ public final class RivetPush {
     private static final Map<UUID, LastWall> LAST_WALL = new HashMap<>();
     private RivetPush() { }
 
+    /** Reuse the bounded impulse without offering an anchor or wall-hit bonus. */
+    public static void displace(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance) {
+        start(c, target, direction, distance, 0, 0, 0, false);
+    }
+
     static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
                       float wallDamage, int rootTicks, int anchorRootTicks, boolean hammer) {
         if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return;
@@ -77,7 +82,8 @@ public final class RivetPush {
             // A clipped partial step reaches the surface first. A side blocked at zero is real contact,
             // including diagonal walls where the other axis could otherwise keep sliding along the wall.
             if (step.wall() && touchingSide) {
-                if (c.now() - start <= HAMMER_WALL_WINDOW_TICKS) {
+                if ((hammer || wallDamage > 0 || rootTicks > 0 || anchorRootTicks > 0)
+                        && c.now() - start <= HAMMER_WALL_WINDOW_TICKS) {
                     wallHit(c, target, flat, wallDamage, rootTicks, anchorRootTicks, hammer);
                 }
                 finish.run(); return false;
