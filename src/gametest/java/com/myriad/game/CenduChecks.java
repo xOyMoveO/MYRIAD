@@ -3,14 +3,21 @@ package com.myriad.game;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.cendu.CenduVfx;
+import com.myriad.network.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModItems;
+import java.util.ArrayList;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -36,8 +43,11 @@ final class CenduChecks {
         TrainingMode.setEnabled(true);
         TrainingMode.setNoMana(false);
         TrainingMode.setNoCooldown(false);
-        var p = mockPlayer(h);
+        var vfxPackets = new ArrayList<AbilityVfxPayload>();
+        var p = mockPlayer(h, vfxPackets::add);
         var origin = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7, 4, 9)));
+        float redirectedYaw = -90, redirectedPitch = -25;
+        Vec3 redirectedAim = Vec3.directionFromRotation(redirectedPitch, redirectedYaw);
         for (int x=-4; x<=4; x++) for (int z=-6; z<=8; z++)
             level.setBlockAndUpdate(BlockPos.containing(origin).offset(x,-1,z), Blocks.STONE.defaultBlockState());
         p.setNoGravity(true);
@@ -60,7 +70,7 @@ final class CenduChecks {
         target.setPos(desiredTarget);
         float life = JiarenManager.hp(target.getUUID());
         float[] before = {life};
-        var charger = mockPlayer(h);
+        var charger = mockPlayer(h, ignored -> {});
         charger.setNoGravity(true);
         charger.setPos(origin.add(0, 0, 6));
         PlayerDataProvider.chooseCharacter(charger, CharacterType.CHIXIAO);
@@ -69,6 +79,7 @@ final class CenduChecks {
 
         boolean[] finished = {false};
         Runnable cleanup = () -> {
+            level.players().remove(p);
             AbilityRuntime.clear(p);
             AbilityRuntime.clear(charger);
             level.getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID());
@@ -127,10 +138,28 @@ final class CenduChecks {
                         data.setSkillLevel(graph.get(5).getId(), 1);
                         SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
+                    if (age == 36) {
+                        h.assertTrue(Math.abs(p.getX() - (origin.x - 3)) < .07 && !AbilityRuntime.moving(p),
+                                "Sidestep has reached its sideways stop");
+                        h.assertTrue(Math.abs(before[0] - JiarenManager.hp(target.getUUID())) < .1,
+                                "The thrust must wait for the post-sidestep look direction");
+                        target.setPos(p.getEyePosition().add(redirectedAim.scale(3.2)).subtract(0, target.getBbHeight() * .5, 0));
+                        p.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Rot(redirectedYaw, redirectedPitch, true, false));
+                        h.assertTrue(p.getLookAngle().dot(redirectedAim) > .999, "The server has accepted the player's latest look");
+                        level.players().add(p);
+                    }
                     if (age == 41) {
                         h.assertTrue(Math.abs(p.getX() - (origin.x - 3)) < .07
                                         && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 105) < .1,
-                                "Sidestep moves three blocks and thrusts from its actual sideways stop");
+                                "Sidestep thrusts from its stop along the new yaw and pitch");
+                        var beams = vfxPackets.stream().filter(packet -> packet.theme() == CenduVfx.THEME
+                                && packet.variant() == 5 && packet.kind() == AbilityVfxGeometry.BEAM).toList();
+                        h.assertTrue(beams.size() == 1 && Math.abs(beams.getFirst().from().x - p.getX()) < .07
+                                        && beams.getFirst().to().subtract(beams.getFirst().from()).normalize().dot(redirectedAim) > .999,
+                                "The single thrust beam starts at the stop and follows the same redirected aim");
+                        level.players().remove(p);
+                        p.setYRot(0);
+                        p.setXRot(0);
                     }
                     if (age == 45) {
                         p.setPos(origin);
@@ -190,14 +219,18 @@ final class CenduChecks {
         }
     }
 
-    private static ServerPlayer mockPlayer(GameTestHelper h) {
+    private static ServerPlayer mockPlayer(GameTestHelper h, Consumer<AbilityVfxPayload> vfx) {
         var level = h.getLevel();
         var player = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
         player.connection = new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.SERVERBOUND), player,
                 CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {}
+            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {
+                if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof AbilityVfxPayload effect) {
+                    vfx.accept(effect);
+                }
+            }
             @Override public void send(net.minecraft.network.protocol.Packet<?> packet,
-                    io.netty.channel.ChannelFutureListener listener) {}
+                    io.netty.channel.ChannelFutureListener listener) { send(packet); }
         };
         player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
         level.getServer().getPlayerList().getPlayersByUUID().put(player.getUUID(), player);

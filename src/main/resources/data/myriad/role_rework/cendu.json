@@ -79,7 +79,7 @@
         180
       ],
       "name": "错身刺",
-      "description": "向侧面移动至多 3 格，停步时向准星方向直刺 4.5 格。",
+      "description": "向侧面移动至多 3 格。停步后按当前视角直刺 4.5 格。",
       "iconAlias": "cendu_sidestep_thrust"
     },
     {
