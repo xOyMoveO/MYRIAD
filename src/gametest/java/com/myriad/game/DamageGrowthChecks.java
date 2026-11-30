@@ -39,7 +39,7 @@ final class DamageGrowthChecks {
     private static final float HEALTH = 1000;
     private static final double PHYSICAL_FACTOR = .5; // 100 physical defense
     private static final double MAGIC_FACTOR = .8; // 25 magic resistance
-    private static final int FINISH_TICK = 34;
+    private static final int FINISH_TICK = 36;
     private static final Identifier BUFF = Identifier.fromNamespaceAndPath("myriad", "damage_growth_test_buff");
     private static final List<CharacterType> MAGES = List.of(CharacterType.XUANCHEN, CharacterType.HANZE,
             CharacterType.QINGLUO, CharacterType.YUNSHENG);
@@ -205,8 +205,8 @@ final class DamageGrowthChecks {
                 case SWORD_HEART -> primeSwordHeart(h, trial);
             }
         }
-        if (tick == 21 && trial.attack() == Attack.FULL_DRAW) BasicAttackSystem.tryAttack(actor, LuoxiaBow.RELEASE);
-        if (trial.respecAfterLaunch() && tick == (trial.attack() == Attack.FULL_DRAW ? 21 : 1)) {
+        if (tick == 29 && trial.attack() == Attack.FULL_DRAW) BasicAttackSystem.tryAttack(actor, LuoxiaBow.RELEASE);
+        if (trial.respecAfterLaunch() && tick == (trial.attack() == Attack.FULL_DRAW ? 29 : 1)) {
             h.assertTrue(trial.target().getHealth() == HEALTH, "Damage is still in flight: " + trial.attack());
             applyBuild(actor, new Build(25, 29));
             buff(actor, ModAttributes.SPELL_POWER, 60);

@@ -18,6 +18,7 @@ final class SupportGrowthChecks {
         }
     }
     private static final List<Expected> EFFECTS = List.of(
+            new Expected("cendu_brace_shore", "shield", 52.5, 120.5, 5),
             new Expected("g2_chixiao_pb", "shield", 92, 197.6, 8),
             new Expected("g2_chixiao_ub", "shield", 251, 426, 14),
             new Expected("g1_fenjue_ub", "shield", 204, 379, 16),

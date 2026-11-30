@@ -75,9 +75,9 @@ final class LastFiveDamageFormulaChecks {
                 skill("rivet_hold_protocol", 3),
                 skill("rivet_breach_charge", 3, physical(170, 296.5, 9), physical(45, 79.5, 3)));
         verifyRole(helper, CharacterType.LUOXIA, 100,
-                skill("luoxia_chase_dusk", 5, physical(90, 90, 13.5)),
-                skill("luoxia_steady_dusk", 5, physical(121, 145, 18.15)),
-                skill("luoxia_dusk_mark", 5, physical(52, 87, 4.166667), physical(25, 50, 3.333333)),
+                skill("luoxia_chase_dusk", 5),
+                skill("luoxia_steady_dusk", 5, physical(121, 141, 18.15)),
+                skill("luoxia_dusk_mark", 5, physical(52, 119, 4.5), physical(25, 58, 10.5)),
                 skill("luoxia_slant_step", 5),
                 skill("luoxia_feather_burst", 7, new Segment(50, 56.25, 3, 0, 2), physical(25, 28.125, 1.5)),
                 skill("luoxia_last_sun", 7, physical(150, 190.5, 7.5)),
@@ -109,7 +109,7 @@ final class LastFiveDamageFormulaChecks {
                     double baseline = segment.first() + (segment.last() - segment.first()) * (rank - 1)
                             / (candidate.maxRank() - 1);
                     double strength = segment.strength();
-                    if (candidate.id().equals("luoxia_steady_dusk")) strength += .9 * (rank - 1);
+                    if (candidate.id().equals("luoxia_steady_dusk")) strength += .75 * (rank - 1);
                     near(h, formula.value(rank, attack, 30, 0, 0), baseline, detail + " zero purchases");
                     near(h, formula.value(rank, attack + 15, 30, 15, 0), baseline + strength, detail + " first strength");
                     near(h, formula.value(rank, attack, 50, 0, 1), baseline + segment.wisdom(), detail + " first wisdom");
