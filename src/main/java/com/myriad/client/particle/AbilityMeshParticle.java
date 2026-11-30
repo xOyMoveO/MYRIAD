@@ -153,7 +153,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             mc.particleEngine.add(new AbilityMeshParticle(mc.level,windWake));
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
-    public static void reset(){epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.InkFlagView.reset();com.myriad.client.firstperson.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.ShuoHeldLight.reset();com.myriad.client.YikeClientState.reset();com.myriad.client.firstperson.RivetWeaponView.reset();}
+    public static void reset(){epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.InkFlagView.reset();com.myriad.client.firstperson.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.ShuoHeldLight.reset();com.myriad.client.YikeClientState.reset();com.myriad.client.firstperson.RivetWeaponView.reset();com.myriad.client.firstperson.CenduSpearView.reset();}
     public static void registerGroup(){ParticleGroupRegistry.register(GROUP,Group::new);}
     @Override public ParticleRenderType getGroup(){return GROUP;}
     @Override protected Layer getLayer(){return Layer.TRANSLUCENT;}

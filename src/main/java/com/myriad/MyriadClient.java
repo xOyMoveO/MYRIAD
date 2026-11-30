@@ -417,6 +417,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.StaffHandView.tick();
             com.myriad.client.firstperson.LingyuanHandView.tick();
             com.myriad.client.firstperson.WarSpiritHandView.tick();
+            com.myriad.client.firstperson.CenduSpearView.tick();
             com.myriad.client.YikeClientState.tick();
             com.myriad.client.StarPullController.tick();
             com.myriad.client.RespawnSpectatorView.enforceFirstPerson();

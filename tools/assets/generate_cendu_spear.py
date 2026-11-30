@@ -4,6 +4,7 @@ from base64 import b64decode
 from io import BytesIO
 from itertools import count
 import json
+import math
 from pathlib import Path
 import sys
 from uuid import NAMESPACE_URL, uuid5
@@ -20,9 +21,40 @@ ITEM = ASSETS / f"models/item/{NAME}.json"
 TEXTURE = ASSETS / f"textures/item/{NAME}.png"
 MODEL = SOURCE / f"{NAME}.bbmodel"
 SPEC = SOURCE / f"{NAME}.spec.json"
+THIRD_PERSON_PIVOT_Y = 11.5
+THIRD_PERSON_ROTATION = [22, 0, 0]
+THIRD_PERSON_SCALE = 0.75
+THIRD_PERSON_FIST = (0.0, -1.5, 0.0)
+
+
+def _rotate_xyz(point, angles_deg):
+    x, y, z = point
+    # Minecraft ItemTransform.apply applies JOML rotationXYZ: Z acts first, then Y, then X.
+    rz = math.radians(angles_deg[2])
+    cz, sz = math.cos(rz), math.sin(rz)
+    x, y = x * cz - y * sz, x * sz + y * cz
+    ry = math.radians(angles_deg[1])
+    cy, sy = math.cos(ry), math.sin(ry)
+    x, z = x * cy + z * sy, -x * sy + z * cy
+    rx = math.radians(angles_deg[0])
+    cx, sx = math.cos(rx), math.sin(rx)
+    y, z = y * cx - z * sx, y * sx + z * cx
+    return [x, y, z]
+
+
+def _third_person_transform():
+    offset = _rotate_xyz([0.0, (THIRD_PERSON_PIVOT_Y - 8.0) * THIRD_PERSON_SCALE, 0.0], THIRD_PERSON_ROTATION)
+    translation = [round(THIRD_PERSON_FIST[i] - offset[i], 3) for i in range(3)]
+    return {
+        "rotation": list(THIRD_PERSON_ROTATION),
+        "translation": translation,
+        "scale": [THIRD_PERSON_SCALE] * 3,
+    }
+
+
 DISPLAY = {
-    "thirdperson_righthand": {"rotation": [-68, 0, 6], "translation": [0, 2.0, .2], "scale": [.75] * 3},
-    "thirdperson_lefthand": {"rotation": [-68, 0, -6], "translation": [0, 2.0, .2], "scale": [.75] * 3},
+    "thirdperson_righthand": _third_person_transform(),
+    "thirdperson_lefthand": _third_person_transform(),
     "firstperson_righthand": {"rotation": [-60, -6, 15], "translation": [1.0, 2.0, .6], "scale": [.52] * 3},
     "firstperson_lefthand": {"rotation": [-60, 6, -15], "translation": [-1.0, 2.0, .6], "scale": [.52] * 3},
     "gui": {"rotation": [12, -19, -45], "translation": [0, 1, 0], "scale": [.40] * 3},
