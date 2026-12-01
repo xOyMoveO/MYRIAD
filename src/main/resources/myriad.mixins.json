@@ -36,7 +36,10 @@
     "MyriadHandRendererMixin",
     "MyriadCameraMixin",
     "MyriadLivingRendererMixin",
-    "MyriadNameTagMixin"
+    "MyriadNameTagMixin",
+    "LobbySkyRendererMixin",
+    "LobbyAstrolabeRenderStateMixin",
+    "LobbyAstrolabeRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

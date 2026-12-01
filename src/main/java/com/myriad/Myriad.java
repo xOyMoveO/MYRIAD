@@ -36,6 +36,7 @@ public final class Myriad implements ModInitializer {
         com.myriad.network.LobbyNetworking.register();
         com.myriad.game.QueueLobby.initialize();
         com.myriad.game.LobbyEntities.initialize();
+        com.myriad.game.LobbyAstrolabeVisual.initialize();
         Config.load();
     }
 
