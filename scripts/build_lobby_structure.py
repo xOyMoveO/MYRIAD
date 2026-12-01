@@ -1097,7 +1097,7 @@ def serialize_structure_nbt(blocks: dict[tuple[int, int, int], BlockState]) -> b
         + _nbt_tag(3, "DataVersion", _nbt_int(DATA_VERSION))
         + bytes([0])
     )
-    return gzip.compress(_nbt_tag(10, "", body))
+    return gzip.compress(_nbt_tag(10, "", body), mtime=0)
 
 
 def parse_structure_nbt(raw_gzip: bytes) -> dict[str, Any]:
