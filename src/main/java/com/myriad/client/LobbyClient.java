@@ -25,6 +25,13 @@ public final class LobbyClient {
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.RemadePayload.TYPE, (payload, context) ->
                 context.client().setScreenAndShow(new LobbyScreen(true)));
+        ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.OpenUiPayload.TYPE, (payload, context) -> {
+            if (payload.mode() == LobbyNetworking.OpenUiPayload.MODE_COMPENDIUM) {
+                context.client().setScreenAndShow(new com.myriad.client.gui.CharacterSelectScreen(null, true));
+            } else {
+                open();
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.Snapshot.TYPE, (snapshot, context) -> {
             boolean wasDraft = drafting();
             current = snapshot;
