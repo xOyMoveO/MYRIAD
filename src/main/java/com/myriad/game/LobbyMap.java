@@ -28,7 +28,7 @@ public final class LobbyMap {
     public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, ID);
     public static final ResourceKey<DimensionType> DIMENSION_TYPE = ResourceKey.create(Registries.DIMENSION_TYPE, ID);
     public static final Identifier STRUCTURE_ID = ID;
-    public static final int STRUCTURE_VERSION = 1;
+    public static final int STRUCTURE_VERSION = 2;
 
     public static final BlockPos ORIGIN = new BlockPos(-55, 32, -55);
     public static final Vec3i SIZE = new Vec3i(110, 64, 110);
@@ -130,7 +130,7 @@ public final class LobbyMap {
         return true;
     }
 
-    private static void clearStructureArea(ServerLevel level) {
+    static void clearStructureArea(ServerLevel level) {
         var air = Blocks.AIR.defaultBlockState();
         var cursor = new BlockPos.MutableBlockPos();
         int maxX = ORIGIN.getX() + SIZE.getX();

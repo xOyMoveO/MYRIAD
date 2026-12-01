@@ -2243,7 +2243,13 @@ public final class PlayerDataProvider {
                                 .executes(ctx -> leaveLobbyCommand(ctx.getSource())))
                         .then(Commands.literal("rebuild")
                                 .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
-                                .executes(ctx -> rebuildLobbyCommand(ctx.getSource()))))
+                                .executes(ctx -> rebuildLobbyCommand(ctx.getSource())))
+                        .then(Commands.literal("export")
+                                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                                .executes(ctx -> exportLobbyCommand(ctx.getSource(), null))
+                                .then(Commands.argument("name", StringArgumentType.string())
+                                        .executes(ctx -> exportLobbyCommand(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "name"))))))
                 .then(Commands.literal("train")
                         .then(Commands.literal("enter").executes(ctx -> TrainingGround.enter(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                         .then(Commands.literal("leave").executes(ctx -> TrainingGround.leave(ctx.getSource().getPlayerOrException()) ? 1 : 0))
@@ -2327,6 +2333,42 @@ public final class PlayerDataProvider {
         }
         source.sendSuccess(() -> Component.translatable("message.myriad.lobby_rebuilt"), true);
         return 1;
+    }
+
+    private static int exportLobbyCommand(CommandSourceStack source, String slug) {
+        net.minecraft.server.level.ServerLevel lobby = source.getServer().getLevel(com.myriad.game.LobbyMap.KEY);
+        if (lobby == null) {
+            source.sendFailure(Component.translatable("message.myriad.lobby_unavailable"));
+            return 0;
+        }
+        try {
+            com.myriad.game.LobbyStructureExporter.ExportResult result =
+                    com.myriad.game.LobbyStructureExporter.export(lobby, slug);
+            java.nio.file.Path worldRoot = source.getServer()
+                    .getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                    .toAbsolutePath()
+                    .normalize();
+            String displayPath = result.outputPath().startsWith(worldRoot)
+                    ? worldRoot.relativize(result.outputPath()).toString().replace('\\', '/')
+                    : result.outputPath().toString();
+            source.sendSuccess(() -> Component.translatable(
+                    "message.myriad.lobby_exported",
+                    result.size().getX(),
+                    result.size().getY(),
+                    result.size().getZ(),
+                    result.blockCount(),
+                    displayPath), true);
+            return 1;
+        } catch (IllegalArgumentException e) {
+            source.sendFailure(Component.translatable("message.myriad.lobby_export_invalid_name",
+                    slug == null ? "" : slug));
+            return 0;
+        } catch (java.io.IOException e) {
+            Myriad.LOGGER.error("Failed to export lobby structure", e);
+            source.sendFailure(Component.translatable("message.myriad.lobby_export_failed",
+                    e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+            return 0;
+        }
     }
 
     private static int toggleLegacyTraining(CommandSourceStack source, boolean enabled) {
