@@ -1327,6 +1327,9 @@ public final class PlayerDataProvider {
         if (!(subject instanceof ServerPlayer player)) {
             return;
         }
+        if (com.myriad.game.LobbySafety.isLobby(player)) {
+            return;
+        }
         if (!com.myriad.game.ModState.isEnabled()) {
             return;
         }
@@ -1362,17 +1365,24 @@ public final class PlayerDataProvider {
     /** 近战允许原版点选攻击，远程仍禁止原版近战包绕过各自的弹体与冷却。 */
     public static boolean onPlayerAttack(Player subject, net.minecraft.world.entity.Entity target) {
         boolean cancelled=false;
+        if (com.myriad.game.LobbySafety.blockAttack(subject, target)) {
+            return true;
+        }
         if (!com.myriad.game.ModState.isEnabled()) {
             return cancelled;
         }
-        if (subject instanceof ServerPlayer player && (target instanceof LivingEntity living
-                && !TrainingGround.mayInteract(player, living) || !com.myriad.combat.VanillaMeleeAttack.prepare(player, target))) cancelled = true;
+        if (subject instanceof ServerPlayer player && !(target instanceof net.minecraft.world.entity.Interaction)
+                && (target instanceof LivingEntity living && !TrainingGround.mayInteract(player, living)
+                        || !com.myriad.combat.VanillaMeleeAttack.prepare(player, target))) cancelled = true;
 
         return cancelled;
     }
 
     public static void onIncomingDamage(DamageContext event) {
         if (event.getEntity().level().isClientSide()) {
+            return;
+        }
+        if (com.myriad.game.LobbySafety.cancelIncomingDamage(event)) {
             return;
         }
         if (!com.myriad.game.ModState.isEnabled()) {
@@ -1919,6 +1929,9 @@ public final class PlayerDataProvider {
         }
         if (subject.level().isClientSide()) {
             return cancelled;
+        }
+        if (com.myriad.game.LobbySafety.cancelDeath(subject)) {
+            return true;
         }
         if (subject instanceof ServerPlayer player) {
             long deathTick = player.level().getGameTime();
