@@ -550,6 +550,7 @@ public final class PlayerDataProvider {
         com.myriad.game.MatchArena.shutdown();
         GameManager.destroy();
         com.myriad.game.HeroRespawnSystem.clear();
+        com.myriad.game.LobbyEntities.clear();
         com.myriad.game.ModState.setEnabled(false);
         com.myriad.game.TrainingMode.setEnabled(false);
         com.myriad.game.TrainingMode.setNoCooldown(false);
@@ -567,6 +568,7 @@ public final class PlayerDataProvider {
             if (distances.getSimulationDistance() != 8) distances.setSimulationDistance(8);
         }
         if (com.myriad.game.ModState.isEnabled()) TrainingGround.tick(server);
+        com.myriad.game.LobbyEntities.tick(server);
         for(ServerPlayer player:server.getPlayerList().getPlayers())com.myriad.game.BaseRules.tick(player);
         GameManager manager = GameManager.get();
         if (manager != null && com.myriad.game.ModState.isEnabled()) {
@@ -1300,6 +1302,9 @@ public final class PlayerDataProvider {
         }
         if (!(subject instanceof ServerPlayer player)) {
             return cancelled;
+        }
+        if (com.myriad.game.LobbyEntities.onEntityInteract(player, target)) {
+            return true;
         }
         if (target instanceof LivingEntity living
                 && com.myriad.game.JiarenManager.isJiaren(living.getUUID())) {

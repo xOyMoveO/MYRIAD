@@ -39,6 +39,15 @@ public final class QueueLobby {
 
     private QueueLobby() {}
 
+    public record HologramStatus(
+            boolean modEnabled,
+            MatchArena.Mode arena,
+            int count,
+            int capacity,
+            int voteSeconds,
+            GameManager.Phase phase,
+            boolean ready) {}
+
     private record Ticket(UUID player, MatchArena.Mode arena, long joinedAt, long sequence) {}
 
     private static final class Line {
@@ -204,6 +213,7 @@ public final class QueueLobby {
         publishedTurn = turn;
         publishedPreparation = preparation;
         publishedSecond = second;
+        LobbyEntities.refreshHologram(server);
     }
 
     static void remakeChanged() {
@@ -343,6 +353,21 @@ public final class QueueLobby {
 
     private static int secondsRemaining(long deadline, long now) {
         return deadline < 0 ? -1 : (int) Math.max(0, (deadline - now + 19) / 20);
+    }
+
+    public static HologramStatus hologramStatus(MinecraftServer server) {
+        boolean enabled = ModState.isEnabled();
+        if (enabled && server != null) ensureMode(server);
+        MatchArena.Mode active = MatchArena.active();
+        Line queue = line(active);
+        GameManager manager = GameManager.get();
+        GameManager.Phase phase = manager == null ? GameManager.Phase.WAITING : manager.getPhase();
+        long now = server == null ? 0L : server.overworld().getGameTime();
+        int voteSeconds = enabled && phase == GameManager.Phase.WAITING && queue.deadline >= 0
+                ? secondsRemaining(queue.deadline, now) : -1;
+        boolean arenaReady = !enabled || (ready && queue.failedStartToken != queue.proposalToken);
+        return new HologramStatus(enabled, active, queue.players.size(), active.teamSize * 2,
+                voteSeconds, phase, arenaReady);
     }
 
     public static LobbyNetworking.Snapshot snapshot(ServerPlayer player) {
