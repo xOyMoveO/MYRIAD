@@ -1840,5 +1840,8 @@
   "message.myriad.lobby_unavailable": "万象大厅维度或结构模板暂不可用。",
   "message.myriad.lobby_not_in_builtin": "你当前不在内置万象大厅维度中。",
   "message.myriad.lobby_left": "已返回离开万象大厅前的位置。",
-  "message.myriad.lobby_rebuilt": "已重新放置内置万象大厅结构并刷新大厅实体。"
+  "message.myriad.lobby_rebuilt": "已重新放置内置万象大厅结构并刷新大厅实体。",
+  "message.myriad.lobby_exported": "已导出万象大厅结构（%s×%s×%s，共 %s 个方块）至 %s。",
+  "message.myriad.lobby_export_invalid_name": "导出文件名无效：%s。仅允许以小写字母或数字开头、由小写字母/数字/下划线/连字符组成的简单名称。",
+  "message.myriad.lobby_export_failed": "导出万象大厅结构失败：%s"
 }

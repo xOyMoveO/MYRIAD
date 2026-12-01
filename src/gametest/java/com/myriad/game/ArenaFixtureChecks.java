@@ -91,7 +91,10 @@ public final class ArenaFixtureChecks implements ModInitializer {
                         TrainingGroundCombatChecks.run(server, suite::check);
                         LobbyWorldChecks.run(server, suite::check);
                     }
-                    case "lobby" -> LobbyWorldChecks.run(server, suite::check);
+                    case "lobby" -> {
+                        LobbyWorldChecks.run(server, suite::check);
+                        LobbyStructureChecks.run(server, suite::check);
+                    }
                     case "write" -> {
                         suite.scenarios();
                         suite.begin(System.getProperty("myriad.arenaFixtureMode","3v3"));

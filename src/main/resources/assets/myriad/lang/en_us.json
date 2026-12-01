@@ -1888,5 +1888,8 @@
   "message.myriad.lobby_unavailable": "The built-in lobby dimension or structure template is unavailable.",
   "message.myriad.lobby_not_in_builtin": "You are not currently inside the built-in lobby dimension.",
   "message.myriad.lobby_left": "Returned to your position prior to the built-in lobby.",
-  "message.myriad.lobby_rebuilt": "Rebuilt the built-in lobby structure and refreshed lobby entities."
+  "message.myriad.lobby_rebuilt": "Rebuilt the built-in lobby structure and refreshed lobby entities.",
+  "message.myriad.lobby_exported": "Exported lobby structure (%s×%s×%s, %s blocks) to %s.",
+  "message.myriad.lobby_export_invalid_name": "Invalid export name: %s. Use a simple slug of lowercase letters, digits, underscores, or hyphens.",
+  "message.myriad.lobby_export_failed": "Failed to export lobby structure: %s"
 }
