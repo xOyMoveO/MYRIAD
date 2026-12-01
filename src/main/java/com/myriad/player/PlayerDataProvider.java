@@ -677,6 +677,9 @@ public final class PlayerDataProvider {
             if (manager != null) {
                 manager.onPlayerJoin(player);
             }
+            if (shouldAutoRouteToLobbyOnLogin(player, manager)) {
+                com.myriad.game.LobbySystem.teleportToLobby(player);
+            }
             PlayerData data = get(player);
             if (data != null) {
                 data.ensureLevelRewards(data.getLevel());
@@ -698,6 +701,17 @@ public final class PlayerDataProvider {
             }
             syncToClient(player);
         }
+    }
+
+    private static boolean shouldAutoRouteToLobbyOnLogin(ServerPlayer player, GameManager manager) {
+        if (TrainingGround.isTraining(player) || player.isCreative() || player.isSpectator()) {
+            return false;
+        }
+        if (manager != null && manager.isParticipant(player.getUUID())
+                && manager.getPhase() != GameManager.Phase.WAITING) {
+            return false;
+        }
+        return true;
     }
 
     public static final double AZURE_HORN_ATTACK_BONUS = .15;
@@ -2123,8 +2137,11 @@ public final class PlayerDataProvider {
                             ctx.getSource().getServer().getPlayerList().setViewDistance(10);
                             ctx.getSource().getServer().getPlayerList().setSimulationDistance(8);
                             for (ServerPlayer participant : ctx.getSource().getServer().getPlayerList().getPlayers())
-                                if (!TrainingGround.isTraining(participant) && (GameManager.get() == null
-                                        || !GameManager.get().isParticipant(participant.getUUID())))
+                                if (!TrainingGround.isTraining(participant)
+                                        && !participant.isCreative()
+                                        && !participant.isSpectator()
+                                        && (GameManager.get() == null
+                                                || !GameManager.get().isParticipant(participant.getUUID())))
                                     com.myriad.game.LobbySystem.teleportToLobby(participant);
                             broadcastModState(ctx.getSource().getServer());
                             com.myriad.game.MatchProgress.save(ctx.getSource().getServer());
@@ -2201,6 +2218,14 @@ public final class PlayerDataProvider {
                                     chooseCharacter(player, type);
                                     return 1;
                                 })))
+                .then(Commands.literal("lobby")
+                        .executes(ctx -> enterLobbyCommand(ctx.getSource()))
+                        .then(Commands.literal("leave")
+                                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                                .executes(ctx -> leaveLobbyCommand(ctx.getSource())))
+                        .then(Commands.literal("rebuild")
+                                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                                .executes(ctx -> rebuildLobbyCommand(ctx.getSource()))))
                 .then(Commands.literal("train")
                         .then(Commands.literal("enter").executes(ctx -> TrainingGround.enter(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                         .then(Commands.literal("leave").executes(ctx -> TrainingGround.leave(ctx.getSource().getPlayerOrException()) ? 1 : 0))
@@ -2241,6 +2266,49 @@ public final class PlayerDataProvider {
                                     syncToClient(player);
                                     return 1;
                                 }))));
+    }
+
+    private static int enterLobbyCommand(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!com.myriad.game.ModState.isEnabled() && !source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) {
+            source.sendFailure(Component.translatable("message.myriad.lobby_requires_mod"));
+            return 0;
+        }
+        GameManager manager = GameManager.get();
+        if (manager != null && manager.isParticipant(player.getUUID())
+                && manager.getPhase() != GameManager.Phase.WAITING) {
+            source.sendFailure(Component.translatable("message.myriad.lobby_participant"));
+            return 0;
+        }
+        if (TrainingGround.isTraining(player)) {
+            return TrainingGround.leave(player) ? 1 : 0;
+        }
+        if (!com.myriad.game.LobbySystem.teleportToLobby(player)) {
+            source.sendFailure(Component.translatable("message.myriad.lobby_unavailable"));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static int leaveLobbyCommand(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!com.myriad.game.LobbySystem.isInBuiltinLobby(player)) {
+            source.sendFailure(Component.translatable("message.myriad.lobby_not_in_builtin"));
+            return 0;
+        }
+        com.myriad.game.VanillaSession.teleportToSavedOriginOrSpawn(player);
+        source.sendSuccess(() -> Component.translatable("message.myriad.lobby_left"), false);
+        return 1;
+    }
+
+    private static int rebuildLobbyCommand(CommandSourceStack source) {
+        net.minecraft.server.level.ServerLevel lobby = source.getServer().getLevel(com.myriad.game.LobbyMap.KEY);
+        if (lobby == null || !com.myriad.game.LobbyMap.rebuild(lobby)) {
+            source.sendFailure(Component.translatable("message.myriad.lobby_unavailable"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("message.myriad.lobby_rebuilt"), true);
+        return 1;
     }
 
     private static int toggleLegacyTraining(CommandSourceStack source, boolean enabled) {
