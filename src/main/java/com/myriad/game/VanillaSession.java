@@ -1,24 +1,75 @@
 package com.myriad.game;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.myriad.player.PlayerNames;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
-/** The player's ordinary loadout is saved alongside the replacement loadout until it is returned. */
+/** The player's ordinary loadout and origin location are saved until returned. */
 public final class VanillaSession {
-    private record Snapshot(String session, List<ItemStack> items, List<MobEffectInstance> effects, int slot, int mode,
-            float health, int food, float saturation, int xp, int level, float progress, Optional<String> team) {
+    private record Origin(
+            Optional<ResourceKey<Level>> dimension,
+            Optional<Double> x,
+            Optional<Double> y,
+            Optional<Double> z,
+            Optional<Float> yaw,
+            Optional<Float> pitch) {
+        private static final Origin EMPTY = new Origin(
+                Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty());
+
+        private static final MapCodec<Origin> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                Level.RESOURCE_KEY_CODEC.optionalFieldOf("dimension").forGetter(Origin::dimension),
+                Codec.DOUBLE.optionalFieldOf("x").forGetter(Origin::x),
+                Codec.DOUBLE.optionalFieldOf("y").forGetter(Origin::y),
+                Codec.DOUBLE.optionalFieldOf("z").forGetter(Origin::z),
+                Codec.FLOAT.optionalFieldOf("yaw").forGetter(Origin::yaw),
+                Codec.FLOAT.optionalFieldOf("pitch").forGetter(Origin::pitch)
+        ).apply(instance, Origin::new));
+
+        private static Origin capture(ServerPlayer player) {
+            ResourceKey<Level> dim = player.level().dimension();
+            if (isSpecialDimension(dim)) return EMPTY;
+            return new Origin(
+                    Optional.of(dim),
+                    Optional.of(player.getX()),
+                    Optional.of(player.getY()),
+                    Optional.of(player.getZ()),
+                    Optional.of(player.getYRot()),
+                    Optional.of(player.getXRot()));
+        }
+    }
+
+    private record Snapshot(
+            String session,
+            List<ItemStack> items,
+            List<MobEffectInstance> effects,
+            int slot,
+            int mode,
+            float health,
+            int food,
+            float saturation,
+            int xp,
+            int level,
+            float progress,
+            Optional<String> team,
+            Origin origin) {
         private static final Codec<Snapshot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf("session").forGetter(Snapshot::session),
                 ItemStack.OPTIONAL_CODEC.listOf().fieldOf("items").forGetter(Snapshot::items),
@@ -31,9 +82,12 @@ public final class VanillaSession {
                 Codec.INT.fieldOf("xp").forGetter(Snapshot::xp),
                 Codec.INT.fieldOf("level").forGetter(Snapshot::level),
                 Codec.FLOAT.fieldOf("progress").forGetter(Snapshot::progress),
-                Codec.STRING.optionalFieldOf("team").forGetter(Snapshot::team)
+                Codec.STRING.optionalFieldOf("team").forGetter(Snapshot::team),
+                Origin.MAP_CODEC.forGetter(Snapshot::origin)
         ).apply(instance, Snapshot::new));
     }
+
+    private static final String BEFORE_LOBBY_KEY = "myriad_before_lobby";
 
     private static final AttachmentType<Snapshot> SAVED = AttachmentRegistry.create(
             Identifier.parse("myriad:vanilla_session"), builder -> builder.persistent(Snapshot.CODEC).copyOnDeath());
@@ -42,6 +96,10 @@ public final class VanillaSession {
 
     /** Register the persistent type before player data is decoded. */
     public static void initialize() {}
+
+    private static boolean isSpecialDimension(ResourceKey<Level> dimension) {
+        return LobbyMap.KEY.equals(dimension) || TrainingGroundMap.KEY.equals(dimension);
+    }
 
     public static void capture(ServerPlayer player) {
         var target = (AttachmentTarget) player;
@@ -58,16 +116,32 @@ public final class VanillaSession {
         for (int i = 0; i < inventory.getContainerSize(); i++) items.add(inventory.getItem(i).copy());
         var effects = player.getActiveEffects().stream().map(MobEffectInstance::new).toList();
         var team = player.getTeam();
-        target.setAttached(SAVED, new Snapshot(ModState.session(), List.copyOf(items), effects, inventory.getSelectedSlot(),
-                player.gameMode.getGameModeForPlayer().getId(), player.getHealth(), player.getFoodData().getFoodLevel(),
-                player.getFoodData().getSaturationLevel(), player.totalExperience, player.experienceLevel,
-                player.experienceProgress, team == null ? Optional.empty() : Optional.of(team.getName())));
+        target.setAttached(SAVED, new Snapshot(
+                ModState.session(),
+                List.copyOf(items),
+                effects,
+                inventory.getSelectedSlot(),
+                player.gameMode.getGameModeForPlayer().getId(),
+                player.getHealth(),
+                player.getFoodData().getFoodLevel(),
+                player.getFoodData().getSaturationLevel(),
+                player.totalExperience,
+                player.experienceLevel,
+                player.experienceProgress,
+                team == null ? Optional.empty() : Optional.of(team.getName()),
+                Origin.capture(player)));
     }
 
     public static void restore(ServerPlayer player) {
+        com.myriad.player.EntityState.data(player).remove(BEFORE_LOBBY_KEY);
         var target = (AttachmentTarget) player;
         Snapshot saved = target.getAttached(SAVED);
-        if (saved == null) return;
+        if (saved == null) {
+            if (LobbyMap.isLobby(player.level())) {
+                teleportToOrigin(player, Origin.EMPTY, true);
+            }
+            return;
+        }
         com.myriad.player.PlayerDataProvider.set(player, new com.myriad.player.PlayerData());
         com.myriad.character.CharacterType.applyVanillaAttributes(player);
         player.setCamera(player);
@@ -92,5 +166,64 @@ public final class VanillaSession {
         player.containerMenu.broadcastChanges();
         PlayerNames.refresh(player);
         target.removeAttached(SAVED);
+        teleportToOrigin(player, saved.origin(), LobbyMap.isLobby(player.level()));
+    }
+
+    public static void recordPreLobbyLocation(ServerPlayer player) {
+        Origin origin = Origin.capture(player);
+        if (origin.dimension().isEmpty()) return;
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.store("origin", Origin.MAP_CODEC.codec(), origin);
+        com.myriad.player.EntityState.data(player).put(BEFORE_LOBBY_KEY, tag);
+    }
+
+    public static boolean teleportToSavedOriginOrSpawn(ServerPlayer player) {
+        var state = com.myriad.player.EntityState.data(player);
+        Origin preLobby = state.getCompound(BEFORE_LOBBY_KEY)
+                .flatMap(tag -> tag.read("origin", Origin.MAP_CODEC.codec()))
+                .orElse(Origin.EMPTY);
+        state.remove(BEFORE_LOBBY_KEY);
+        if (preLobby.dimension().isPresent()) {
+            return teleportToOrigin(player, preLobby, true);
+        }
+        Snapshot saved = ((AttachmentTarget) player).getAttached(SAVED);
+        return teleportToOrigin(player, saved == null ? Origin.EMPTY : saved.origin(), true);
+    }
+
+    private static boolean teleportToOrigin(ServerPlayer player, Origin origin, boolean fallbackToOverworldSpawn) {
+        var server = player.level().getServer();
+        ServerLevel targetLevel = origin.dimension()
+                .filter(dim -> !isSpecialDimension(dim))
+                .map(server::getLevel)
+                .orElse(null);
+        if (targetLevel != null
+                && origin.x().filter(Double::isFinite).isPresent()
+                && origin.y().filter(Double::isFinite).isPresent()
+                && origin.z().filter(Double::isFinite).isPresent()) {
+            double x = origin.x().get();
+            double y = origin.y().get();
+            double z = origin.z().get();
+            float yaw = origin.yaw().filter(Float::isFinite).orElse(player.getYRot());
+            float pitch = origin.pitch().filter(Float::isFinite).orElse(player.getXRot());
+            player.setCamera(player);
+            player.setDeltaMovement(Vec3.ZERO);
+            player.resetFallDistance();
+            boolean moved = player.teleportTo(targetLevel, x, y, z, Set.of(), yaw, pitch, true);
+            player.setYRot(yaw);
+            player.setXRot(pitch);
+            return moved;
+        }
+        if (!fallbackToOverworldSpawn) return false;
+        ServerLevel overworld = server.overworld();
+        var respawn = overworld.getRespawnData();
+        var pos = respawn.pos();
+        player.setCamera(player);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.resetFallDistance();
+        boolean moved = player.teleportTo(overworld, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
+                Set.of(), respawn.yaw(), respawn.pitch(), true);
+        player.setYRot(respawn.yaw());
+        player.setXRot(respawn.pitch());
+        return moved;
     }
 }

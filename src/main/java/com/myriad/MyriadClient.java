@@ -578,7 +578,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if(mc.player==null)return true;
         Runnable open=switch(command.strip()) {
             case "myriad choose" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.CharacterSelectScreen());
-            case "myriad lobby" -> com.myriad.client.LobbyClient::open;
+            case "myriad lobby panel" -> com.myriad.client.LobbyClient::open;
             case "myriad settings" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.SettingsScreen());
             case "myriad minimap" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.MinimapPositionScreen(null));
             case "myriad hud" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.HudEditorScreen(null));

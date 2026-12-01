@@ -1834,5 +1834,11 @@
   "skill.myriad.keheng_suixing.hover.recast": "再次施放，提前结束随身领域。",
   "skill.myriad.yike_fixed_artillery.hover.recast": "再次施放，收起定轨炮台。",
   "skill.myriad.yike_mobile_array.hover.recast": "再次施放，收起游走阵列。",
-  "skill.myriad.yike_prismatic_beam.hover.recast": "再次施放，停止光束。"
+  "skill.myriad.yike_prismatic_beam.hover.recast": "再次施放，停止光束。",
+  "message.myriad.lobby_requires_mod": "当前未开启万象玩法，无法进入万象大厅。",
+  "message.myriad.lobby_participant": "你已加入当前对局，无法在比赛期间直接传回大厅。",
+  "message.myriad.lobby_unavailable": "万象大厅维度或结构模板暂不可用。",
+  "message.myriad.lobby_not_in_builtin": "你当前不在内置万象大厅维度中。",
+  "message.myriad.lobby_left": "已返回离开万象大厅前的位置。",
+  "message.myriad.lobby_rebuilt": "已重新放置内置万象大厅结构并刷新大厅实体。"
 }
