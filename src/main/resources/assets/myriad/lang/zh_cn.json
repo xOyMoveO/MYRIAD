@@ -1860,5 +1860,7 @@
   "message.myriad.lobby_rebuilt": "已重新放置内置万象大厅结构并刷新大厅实体。",
   "message.myriad.lobby_exported": "已导出万象大厅结构（%s×%s×%s，共 %s 个方块）至 %s。",
   "message.myriad.lobby_export_invalid_name": "导出文件名无效：%s。仅允许以小写字母或数字开头、由小写字母/数字/下划线/连字符组成的简单名称。",
-  "message.myriad.lobby_export_failed": "导出万象大厅结构失败：%s"
+  "message.myriad.lobby_export_failed": "导出万象大厅结构失败：%s",
+  "item.myriad.lobby_astrolabe": "万象枢·星盘棱晶",
+  "lobby.myriad.queue_hud": "排队中 · %s (%s/%s) · 按 %s 打开大厅"
 }

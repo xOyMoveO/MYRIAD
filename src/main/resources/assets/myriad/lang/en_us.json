@@ -1908,5 +1908,7 @@
   "message.myriad.lobby_rebuilt": "Rebuilt the built-in lobby structure and refreshed lobby entities.",
   "message.myriad.lobby_exported": "Exported lobby structure (%s×%s×%s, %s blocks) to %s.",
   "message.myriad.lobby_export_invalid_name": "Invalid export name: %s. Use a simple slug of lowercase letters, digits, underscores, or hyphens.",
-  "message.myriad.lobby_export_failed": "Failed to export lobby structure: %s"
+  "message.myriad.lobby_export_failed": "Failed to export lobby structure: %s",
+  "item.myriad.lobby_astrolabe": "Myriad Nexus Astrolabe",
+  "lobby.myriad.queue_hud": "Queued · %s (%s/%s) · Press %s for Lobby"
 }

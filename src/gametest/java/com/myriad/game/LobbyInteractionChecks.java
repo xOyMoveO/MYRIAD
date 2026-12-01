@@ -88,6 +88,10 @@ final class LobbyInteractionChecks {
                             && e.entityTags().contains(LobbyEntities.LOBBY_ENTITY_TAG));
             check.accept(villagers == 0 && interactions == 3 && holograms == 5 && visuals == 1 && allMarked,
                     "myriad:lobby spawns exact non-villager Interaction/TextDisplay/visual entities with tracking tags");
+            Display.ItemDisplay astrolabeDisplay = findByTag(lobby, LobbyEntities.TAG_ASTROLABE_VISUAL, Display.ItemDisplay.class);
+            check.accept(astrolabeDisplay != null
+                            && astrolabeDisplay.getSlot(0).get().is(com.myriad.registry.ModItems.LOBBY_ASTROLABE.get()),
+                    "Central astrolabe ItemDisplay renders custom myriad:lobby_astrolabe model");
             check.accept(countLobbyEntities(server.overworld()) == 0,
                     "Overworld has zero lobby entities when built-in lobby is active");
 

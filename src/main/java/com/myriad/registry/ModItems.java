@@ -66,6 +66,8 @@ public final class ModItems {
     public static final java.util.function.Supplier<Item> YUNSHENG_BELL = registerSimpleItem("yunsheng_bell");
     /** 寒泽冰锥术的展示专用物品，仅由飞行弹体的 ItemDisplay 使用。 */
     public static final java.util.function.Supplier<Item> HANZE_ICE_SPIKE = registerSimpleItem("hanze_ice_spike");
+    /** 万象大厅中央“万象枢”星盘棱晶展示专用物品，仅由大厅 ItemDisplay 使用。 */
+    public static final java.util.function.Supplier<Item> LOBBY_ASTROLABE = registerSimpleItem("lobby_astrolabe");
 
     public static final java.util.function.Supplier<Item> TOWER_01_BLUE = registerSimpleItem("tower_01_qingque");
     public static final java.util.function.Supplier<Item> TOWER_02_BLUE = registerSimpleItem("tower_02_yunlei");
