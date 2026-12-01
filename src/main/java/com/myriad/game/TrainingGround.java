@@ -76,7 +76,7 @@ public final class TrainingGround {
     }
 
     public static boolean canFight(ServerPlayer player) {
-        if (!ModState.isEnabled()) return false;
+        if (!ModState.isEnabled() || LobbySafety.isLobby(player)) return false;
         if (TrainingMode.isEnabled(player)) return true;
         var match = GameManager.get();
         return match != null && match.getPhase() == GameManager.Phase.PLAYING
@@ -85,7 +85,7 @@ public final class TrainingGround {
 
     /** Apply at target selection and again at impact, as either player can leave or revoke consent. */
     public static boolean mayInteract(ServerPlayer actor, LivingEntity target) {
-        if (actor.level() != target.level()) return false;
+        if (LobbySafety.isLobby(actor) || actor.level() != target.level()) return false;
         if (!isTraining(actor.level())) {
             var match = GameManager.get();
             if (target instanceof ServerPlayer other && match != null && match.isQueuedMatch())

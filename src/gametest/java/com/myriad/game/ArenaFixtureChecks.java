@@ -93,6 +93,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
                     }
                     case "lobby" -> {
                         LobbyWorldChecks.run(server, suite::check);
+                        LobbySafetyChecks.run(server, suite::check);
                         LobbyInteractionChecks.run(server, suite::check);
                     }
                     case "write" -> {
