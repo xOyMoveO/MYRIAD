@@ -109,6 +109,24 @@ final class LobbyInteractionChecks {
             check.accept(oldRemoved && rebuiltInteractions == 3 && rebuiltHolograms == 5 && rebuiltVisuals == 1,
                     "/myriad lobby rebuild removes old entities and respawns exact counts without duplicates");
 
+            // Empty lobby server ticks do not scan/spawn duplicate entities or spawn into an empty lobby
+            var rebuiltIds = rebuiltEntities.stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet());
+            for (int t = 0; t < 5; t++) {
+                PlayerDataProvider.onServerTick(server);
+            }
+            var afterIdleIds = lobbyEntities(lobby).stream().map(Entity::getUUID).collect(java.util.stream.Collectors.toSet());
+            check.accept(afterIdleIds.equals(rebuiltIds),
+                    "Server ticks with empty lobby players do not spawn or duplicate lobby entities");
+
+            rebuiltEntities.forEach(Entity::discard);
+            LobbyEntities.clear();
+            for (int t = 0; t < 3; t++) {
+                PlayerDataProvider.onServerTick(server);
+            }
+            check.accept(countLobbyEntities(lobby) == 0,
+                    "LobbyEntities.tick does not spawn entities while lobby.players() is empty");
+            server.getCommands().getDispatcher().execute("myriad lobby rebuild", server.createCommandSourceStack());
+
             // 2. Central Astrolabe live hologram updates with queue count, countdown, phase, and mode
             server.getCommands().getDispatcher().execute("myriad mod on", server.createCommandSourceStack());
             server.getCommands().getDispatcher().execute("myriad arena 3v3", server.createCommandSourceStack());
@@ -218,6 +236,19 @@ final class LobbyInteractionChecks {
             check.accept(TrainingGround.isTraining(p1) && p1.level().dimension().equals(TrainingGroundMap.KEY),
                     "SW ground aura triggers again once debounce cooldown expires");
             TrainingGround.leave(p1);
+
+            var creativeAdmin = createPlayer(server, channels, players, 2, null);
+            server.getPlayerList().op(new net.minecraft.server.players.NameAndId(creativeAdmin.getGameProfile()));
+            creativeAdmin.setGameMode(GameType.CREATIVE);
+            LobbySystem.teleportToLobby(creativeAdmin);
+            creativeAdmin.teleportTo(lobby, LobbyMap.TRAINING_ANCHOR.x, LobbyMap.TRAINING_ANCHOR.y, LobbyMap.TRAINING_ANCHOR.z,
+                    Set.of(), 0.0F, 0.0F, true);
+            ((ServerLevelData) server.overworld().getLevelData()).setGameTime(server.overworld().getGameTime() + 45);
+            PlayerDataProvider.onServerTick(server);
+            check.accept(!TrainingGround.isTraining(creativeAdmin)
+                            && LobbySystem.isInBuiltinLobby(creativeAdmin)
+                            && creativeAdmin.gameMode.getGameModeForPlayer() == GameType.CREATIVE,
+                    "Creative admin standing on SW training aura is not warped into myriad:training_ground");
 
             check.accept(LobbyEntities.VIEWING_BALCONIES.size() == 2
                             && findByTag(lobby, LobbyEntities.TAG_NW_PLAQUE, Display.TextDisplay.class) != null

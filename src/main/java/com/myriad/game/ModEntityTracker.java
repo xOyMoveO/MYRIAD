@@ -29,7 +29,12 @@ public final class ModEntityTracker {
     public static int clearGenerated(net.minecraft.server.level.ServerLevel level) {
         java.util.List<Entity> stale = new java.util.ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
-            if (!entity.isRemoved() && entity.entityTags().contains(GENERATED_TAG)) stale.add(entity);
+            // Structural lobby entities are managed by LobbyEntities (cleared/rebuilt via LobbyMap.onRebuild).
+            if (!entity.isRemoved()
+                    && entity.entityTags().contains(GENERATED_TAG)
+                    && !entity.entityTags().contains(LobbyEntities.LOBBY_ENTITY_TAG)) {
+                stale.add(entity);
+            }
         }
         stale.forEach(Entity::discard);
         return stale.size();

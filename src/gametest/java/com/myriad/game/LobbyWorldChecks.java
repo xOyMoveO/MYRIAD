@@ -214,6 +214,29 @@ final class LobbyWorldChecks {
             check.accept(nonAdminLeaveDenied && nonAdminRebuildDenied,
                     "Non-admin cannot invoke /myriad lobby leave or /myriad lobby rebuild");
 
+            // Moderator pre-lobby origin preserved across (a) mod-OFF /myriad lobby -> reconnect, and (b) /myriad lobby -> mod on -> mod off
+            admin.teleportTo(server.overworld(), 155.5, 64.0, 92.5, java.util.Set.of(), 0.0F, 0.0F, true);
+            check.accept(server.getCommands().getDispatcher().execute("myriad lobby", admin.createCommandSourceStack()) == 1
+                            && LobbySystem.isInBuiltinLobby(admin),
+                    "Moderator can enter myriad:lobby via /myriad lobby while mod is OFF");
+            disconnect(server, admin);
+            reconnect(server, admin);
+            check.accept(admin.level() == server.overworld()
+                            && admin.position().distanceTo(new Vec3(155.5, 64.0, 92.5)) < 0.05,
+                    "Moderator entering myriad:lobby with mod OFF returns to BEFORE_LOBBY_KEY on reconnect");
+
+            admin.teleportTo(server.overworld(), 158.5, 64.0, 94.5, java.util.Set.of(), 0.0F, 0.0F, true);
+            check.accept(server.getCommands().getDispatcher().execute("myriad lobby", admin.createCommandSourceStack()) == 1
+                            && LobbySystem.isInBuiltinLobby(admin),
+                    "Moderator enters myriad:lobby before /myriad mod on");
+            server.getCommands().getDispatcher().execute("myriad mod on", server.createCommandSourceStack());
+            check.accept(LobbySystem.isInBuiltinLobby(admin),
+                    "Moderator remains in myriad:lobby when /myriad mod on runs");
+            server.getCommands().getDispatcher().execute("myriad mod off", server.createCommandSourceStack());
+            check.accept(admin.level() == server.overworld()
+                            && admin.position().distanceTo(new Vec3(158.5, 64.0, 94.5)) < 0.05,
+                    "Moderator in myriad:lobby across /myriad mod on -> /myriad mod off returns to BEFORE_LOBBY_KEY");
+
             // Moderator round-trip: /myriad lobby -> /myriad lobby leave
             server.getCommands().getDispatcher().execute("myriad mod on", server.createCommandSourceStack());
             admin.teleportTo(server.overworld(), 155.5, 64.0, 92.5, java.util.Set.of(), 0.0F, 0.0F, true);
