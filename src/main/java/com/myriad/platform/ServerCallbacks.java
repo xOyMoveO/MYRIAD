@@ -17,6 +17,7 @@ public final class ServerCallbacks {
         ServerLifecycleEvents.SERVER_STOPPED.register(PlayerDataProvider::onServerStopped);
         ServerTickEvents.START_SERVER_TICK.register(com.myriad.character.skills.keheng.KehengTimeFields::clock);
         ServerTickEvents.END_SERVER_TICK.register(PlayerDataProvider::onServerTick);
+        ServerTickEvents.END_SERVER_TICK.register(com.myriad.game.LobbySafety::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.game.TeamSignals::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.ControlStatusSystem::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.DeathRecaps::tick);
@@ -36,14 +37,20 @@ public final class ServerCallbacks {
         ServerEntityEvents.ENTITY_LOAD.register(com.myriad.player.RetiredRuneCleanup::onJoin);
         // Disallow an unconsented impact before vanilla applies hurt feedback, fire or immunity frames.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((target, source, amount) ->
-                !com.myriad.game.ModState.isEnabled() || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker)
-                        || com.myriad.game.TrainingGround.mayInteract(attacker, target));
+                com.myriad.game.LobbySafety.allowDamage(target, source)
+                        && (!com.myriad.game.ModState.isEnabled()
+                        || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker)
+                        || com.myriad.game.TrainingGround.mayInteract(attacker, target)));
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount) -> !PlayerDataProvider.onLivingDeath(entity,source));
         CommandRegistrationCallback.EVENT.register((dispatcher,context,selection) -> PlayerDataProvider.onRegisterCommands(dispatcher));
         AttackEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerDataProvider.onPlayerAttack(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
         UseEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerDataProvider.onEntityInteract(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
         UseItemCallback.EVENT.register((player,level,hand) -> { PlayerDataProvider.onRightClickItem(player,player.getItemInHand(hand));return InteractionResult.PASS; });
-        UseBlockCallback.EVENT.register((player,level,hand,hit) -> PlayerDataProvider.onRightClickBlock(player,player.getItemInHand(hand))?InteractionResult.FAIL:InteractionResult.PASS);
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> com.myriad.game.LobbySafety.allowBlockBreak(level, player));
+        UseBlockCallback.EVENT.register((player,level,hand,hit) -> {
+            var lobbyResult = com.myriad.game.LobbySafety.allowBlockUse(player, level, hand);
+            return lobbyResult != InteractionResult.PASS ? lobbyResult : (PlayerDataProvider.onRightClickBlock(player,player.getItemInHand(hand))?InteractionResult.FAIL:InteractionResult.PASS);
+        });
     }
     public static void beforePlayer(net.minecraft.server.level.ServerPlayer player) {
         com.myriad.character.skills.keheng.KehengTimeFields.movement(player);

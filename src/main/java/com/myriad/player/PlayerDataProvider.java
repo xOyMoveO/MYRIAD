@@ -550,6 +550,7 @@ public final class PlayerDataProvider {
         com.myriad.game.MatchArena.shutdown();
         GameManager.destroy();
         com.myriad.game.HeroRespawnSystem.clear();
+        com.myriad.game.LobbyEntities.clear();
         com.myriad.game.ModState.setEnabled(false);
         com.myriad.game.TrainingMode.setEnabled(false);
         com.myriad.game.TrainingMode.setNoCooldown(false);
@@ -567,6 +568,7 @@ public final class PlayerDataProvider {
             if (distances.getSimulationDistance() != 8) distances.setSimulationDistance(8);
         }
         if (com.myriad.game.ModState.isEnabled()) TrainingGround.tick(server);
+        com.myriad.game.LobbyEntities.tick(server);
         for(ServerPlayer player:server.getPlayerList().getPlayers())com.myriad.game.BaseRules.tick(player);
         GameManager manager = GameManager.get();
         if (manager != null && com.myriad.game.ModState.isEnabled()) {
@@ -1301,6 +1303,9 @@ public final class PlayerDataProvider {
         if (!(subject instanceof ServerPlayer player)) {
             return cancelled;
         }
+        if (com.myriad.game.LobbyEntities.onEntityInteract(player, target)) {
+            return true;
+        }
         if (target instanceof LivingEntity living
                 && com.myriad.game.JiarenManager.isJiaren(living.getUUID())) {
             if (!com.myriad.game.JiarenManager.mayEdit(player, living)) return true;
@@ -1325,6 +1330,9 @@ public final class PlayerDataProvider {
             return;
         }
         if (!(subject instanceof ServerPlayer player)) {
+            return;
+        }
+        if (com.myriad.game.LobbySafety.isLobby(player)) {
             return;
         }
         if (!com.myriad.game.ModState.isEnabled()) {
@@ -1362,17 +1370,24 @@ public final class PlayerDataProvider {
     /** 近战允许原版点选攻击，远程仍禁止原版近战包绕过各自的弹体与冷却。 */
     public static boolean onPlayerAttack(Player subject, net.minecraft.world.entity.Entity target) {
         boolean cancelled=false;
+        if (com.myriad.game.LobbySafety.blockAttack(subject, target)) {
+            return true;
+        }
         if (!com.myriad.game.ModState.isEnabled()) {
             return cancelled;
         }
-        if (subject instanceof ServerPlayer player && (target instanceof LivingEntity living
-                && !TrainingGround.mayInteract(player, living) || !com.myriad.combat.VanillaMeleeAttack.prepare(player, target))) cancelled = true;
+        if (subject instanceof ServerPlayer player && !(target instanceof net.minecraft.world.entity.Interaction)
+                && (target instanceof LivingEntity living && !TrainingGround.mayInteract(player, living)
+                        || !com.myriad.combat.VanillaMeleeAttack.prepare(player, target))) cancelled = true;
 
         return cancelled;
     }
 
     public static void onIncomingDamage(DamageContext event) {
         if (event.getEntity().level().isClientSide()) {
+            return;
+        }
+        if (com.myriad.game.LobbySafety.cancelIncomingDamage(event)) {
             return;
         }
         if (!com.myriad.game.ModState.isEnabled()) {
@@ -1919,6 +1934,9 @@ public final class PlayerDataProvider {
         }
         if (subject.level().isClientSide()) {
             return cancelled;
+        }
+        if (com.myriad.game.LobbySafety.cancelDeath(subject)) {
+            return true;
         }
         if (subject instanceof ServerPlayer player) {
             long deathTick = player.level().getGameTime();
