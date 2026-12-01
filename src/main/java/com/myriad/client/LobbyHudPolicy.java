@@ -15,12 +15,14 @@ import net.minecraft.world.level.Level;
  * - Combat HP/MP/skill HUD and vanilla status bars (health/food/armor/xp) are hidden.
  * - Queue status, short-handed start proposal 15s countdown, and early remake banners remain visible.
  * Outside myriad:lobby:
- * - Combat HUD and vanilla status bar suppression remain controlled solely by CombatHudState.
+ * - Combat HUD and vanilla health/food/xp suppression remain controlled solely by CombatHudState.
+ * - Vanilla armor bar is never suppressed by lobby HUD policy outside myriad:lobby.
  */
 public final class LobbyHudPolicy {
     public record Visibility(
             boolean hideCombatHud,
             boolean suppressVanillaStatusBars,
+            boolean suppressVanillaArmorBar,
             boolean showLobbyNoticeBanner) {}
 
     private LobbyHudPolicy() {}
@@ -36,9 +38,9 @@ public final class LobbyHudPolicy {
 
     public static Visibility evaluate(boolean inLobby, boolean combatHudEligible) {
         if (inLobby) {
-            return new Visibility(true, true, true);
+            return new Visibility(true, true, true, true);
         }
-        return new Visibility(false, combatHudEligible, true);
+        return new Visibility(false, combatHudEligible, false, true);
     }
 
     public static Visibility current() {
@@ -47,6 +49,10 @@ public final class LobbyHudPolicy {
 
     public static boolean suppressesVanillaStatus() {
         return current().suppressVanillaStatusBars();
+    }
+
+    public static boolean suppressesVanillaArmorBar() {
+        return current().suppressVanillaArmorBar();
     }
 
     public static boolean hidesCombatHud() {

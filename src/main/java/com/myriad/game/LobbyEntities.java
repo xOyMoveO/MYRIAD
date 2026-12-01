@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -33,6 +34,7 @@ import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -68,6 +70,10 @@ public final class LobbyEntities {
     private static final float ASTROLABE_HITBOX_HEIGHT = 3.5F;
     private static final float ANCHOR_HITBOX_WIDTH = 2.2F;
     private static final float ANCHOR_HITBOX_HEIGHT = 3.0F;
+
+    private static final List<Vec3> ENTITY_ANCHORS = List.of(
+            LobbyMap.ASTROLABE_VISUAL_POS, LobbyMap.TRAINING_ANCHOR, LobbyMap.COMPENDIUM_ANCHOR,
+            LobbyMap.NW_PLATFORM_ANCHOR, LobbyMap.NE_PLATFORM_ANCHOR);
 
     private static final Map<String, UUID> trackedIds = new HashMap<>();
     private static final Map<UUID, Long> clickCooldownUntil = new HashMap<>();
@@ -161,20 +167,35 @@ public final class LobbyEntities {
     public static void tick(MinecraftServer server) {
         if (server == null) return;
         ServerLevel lobby = server.getLevel(LobbyMap.KEY);
-        if (lobby == null || LobbyMap.placedVersion(lobby) <= 0) return;
-        ensureSpawned(lobby);
+        if (lobby == null || LobbyMap.placedVersion(lobby) <= 0 || lobby.players().isEmpty()) return;
+        if (canReconcile(lobby)) {
+            ensureSpawned(lobby);
+        }
         refreshHologram(server);
         long now = server.overworld().getGameTime();
         tickTrainingAura(lobby, now);
-        if (!lobby.players().isEmpty() && now % 4L == 0L) {
+        if (now % 4L == 0L) {
             emitAnchorParticles(lobby, now);
         }
+    }
+
+    /**
+     * Entity lookups only see loaded chunks. Reconciling an empty lobby, or before its anchor chunks
+     * finish loading entities, would spawn duplicates into chunk storage every tick.
+     */
+    private static boolean canReconcile(ServerLevel lobby) {
+        if (lobby.players().isEmpty()) return false;
+        for (Vec3 anchor : ENTITY_ANCHORS) {
+            if (!lobby.areEntitiesLoaded(ChunkPos.pack(BlockPos.containing(anchor)))) return false;
+        }
+        return true;
     }
 
     private static void tickTrainingAura(ServerLevel lobby, long now) {
         if (lobby.players().isEmpty()) return;
         for (ServerPlayer player : List.copyOf(lobby.players())) {
-            if (player.isRemoved() || player.isSpectator()) continue;
+            // Creative admins editing the SW bridge must never be pulled into the training ground.
+            if (player.isRemoved() || player.isSpectator() || player.isCreative()) continue;
             double dx = player.getX() - LobbyMap.TRAINING_ANCHOR.x;
             double dz = player.getZ() - LobbyMap.TRAINING_ANCHOR.z;
             double dy = Math.abs(player.getY() - LobbyMap.TRAINING_ANCHOR.y);
@@ -206,15 +227,29 @@ public final class LobbyEntities {
         if (server == null) return;
         ServerLevel lobby = server.getLevel(LobbyMap.KEY);
         if (lobby == null || LobbyMap.placedVersion(lobby) <= 0) return;
-        TextDisplay hologram = ensureRole(lobby, TAG_ASTROLABE_HOLOGRAM,
-                () -> spawnHologram(lobby, TAG_ASTROLABE_HOLOGRAM, LobbyMap.ASTROLABE_HOLOGRAM_POS,
-                        formatAstrolabeHologram(QueueLobby.hologramStatus(server)), 240));
+        TextDisplay hologram = findTrackedEntity(lobby, TAG_ASTROLABE_HOLOGRAM, TextDisplay.class);
+        if (hologram == null) {
+            if (!canReconcile(lobby)) return;
+            hologram = ensureRole(lobby, TAG_ASTROLABE_HOLOGRAM,
+                    () -> spawnHologram(lobby, TAG_ASTROLABE_HOLOGRAM, LobbyMap.ASTROLABE_HOLOGRAM_POS,
+                            formatAstrolabeHologram(QueueLobby.hologramStatus(server)), 240));
+        }
         if (hologram == null) return;
         QueueLobby.HologramStatus status = QueueLobby.hologramStatus(server);
         if (!status.equals(lastHologramStatus)) {
             hologram.setText(formatAstrolabeHologram(status));
             lastHologramStatus = status;
         }
+    }
+
+    private static <T extends Entity> T findTrackedEntity(ServerLevel level, String tag, Class<T> type) {
+        UUID existingId = trackedIds.get(tag);
+        if (existingId == null) return null;
+        Entity existing = level.getEntity(existingId);
+        if (existing != null && !existing.isRemoved() && existing.entityTags().contains(tag) && type.isInstance(existing)) {
+            return type.cast(existing);
+        }
+        return null;
     }
 
     private static void clearLobbyEntities(ServerLevel level) {

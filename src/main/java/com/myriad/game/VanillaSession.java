@@ -45,7 +45,14 @@ public final class VanillaSession {
 
         private static Origin capture(ServerPlayer player) {
             ResourceKey<Level> dim = player.level().dimension();
-            if (isSpecialDimension(dim)) return EMPTY;
+            if (isSpecialDimension(dim)) {
+                // Preserve a player's pre-lobby origin if they entered myriad:lobby before mod/session capture.
+                if (LobbyMap.KEY.equals(dim)) {
+                    Origin preLobby = readPreLobbyOrigin(player);
+                    if (preLobby.dimension().isPresent()) return preLobby;
+                }
+                return EMPTY;
+            }
             return new Origin(
                     Optional.of(dim),
                     Optional.of(player.getX()),
@@ -133,12 +140,13 @@ public final class VanillaSession {
     }
 
     public static void restore(ServerPlayer player) {
+        Origin preLobby = readPreLobbyOrigin(player);
         com.myriad.player.EntityState.data(player).remove(BEFORE_LOBBY_KEY);
         var target = (AttachmentTarget) player;
         Snapshot saved = target.getAttached(SAVED);
         if (saved == null) {
             if (LobbyMap.isLobby(player.level())) {
-                teleportToOrigin(player, Origin.EMPTY, true);
+                teleportToOrigin(player, preLobby, true);
             }
             return;
         }
@@ -169,6 +177,13 @@ public final class VanillaSession {
         teleportToOrigin(player, saved.origin(), LobbyMap.isLobby(player.level()));
     }
 
+    private static Origin readPreLobbyOrigin(ServerPlayer player) {
+        return com.myriad.player.EntityState.data(player).getCompound(BEFORE_LOBBY_KEY)
+                .flatMap(tag -> tag.read("origin", Origin.MAP_CODEC.codec()))
+                .filter(origin -> origin.dimension().filter(d -> !isSpecialDimension(d)).isPresent())
+                .orElse(Origin.EMPTY);
+    }
+
     public static void recordPreLobbyLocation(ServerPlayer player) {
         Origin origin = Origin.capture(player);
         if (origin.dimension().isEmpty()) return;
@@ -178,11 +193,8 @@ public final class VanillaSession {
     }
 
     public static boolean teleportToSavedOriginOrSpawn(ServerPlayer player) {
-        var state = com.myriad.player.EntityState.data(player);
-        Origin preLobby = state.getCompound(BEFORE_LOBBY_KEY)
-                .flatMap(tag -> tag.read("origin", Origin.MAP_CODEC.codec()))
-                .orElse(Origin.EMPTY);
-        state.remove(BEFORE_LOBBY_KEY);
+        Origin preLobby = readPreLobbyOrigin(player);
+        com.myriad.player.EntityState.data(player).remove(BEFORE_LOBBY_KEY);
         if (preLobby.dimension().isPresent()) {
             return teleportToOrigin(player, preLobby, true);
         }

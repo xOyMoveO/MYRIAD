@@ -554,7 +554,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     private static void onRegisterGuiLayers() {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "hud"), HudOverlay.INSTANCE);
-        suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR);
+        suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
+                com.myriad.client.LobbyHudPolicy::suppressesVanillaArmorBar);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HEALTH_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.FOOD_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.EXPERIENCE_LEVEL);
@@ -563,8 +564,12 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void suppressStatusLayer(Identifier id) {
+        suppressStatusLayer(id, com.myriad.client.LobbyHudPolicy::suppressesVanillaStatus);
+    }
+
+    private static void suppressStatusLayer(Identifier id, java.util.function.BooleanSupplier condition) {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.replaceElement(id, original -> (gui, delta) -> {
-            if (!com.myriad.client.LobbyHudPolicy.suppressesVanillaStatus()) original.extractRenderState(gui, delta);
+            if (!condition.getAsBoolean()) original.extractRenderState(gui, delta);
         });
     }
 

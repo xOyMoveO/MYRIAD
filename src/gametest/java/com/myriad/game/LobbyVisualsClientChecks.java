@@ -111,27 +111,33 @@ final class LobbyVisualsClientChecks {
     }
 
     private static void verifyLobbyHudPolicy(ClientAssertions h) {
-        // Inside myriad:lobby: combat HUD & vanilla status bars are hidden; queue/proposal/remake banner remains visible.
+        // Inside myriad:lobby: combat HUD, vanilla status bars, and vanilla armor bar are hidden; notice banner stays visible.
         var lobbyNoCombat = LobbyHudPolicy.evaluate(true, false);
         var lobbyWithCombatFlag = LobbyHudPolicy.evaluate(true, true);
         h.assertTrue(lobbyNoCombat.hideCombatHud()
                         && lobbyNoCombat.suppressVanillaStatusBars()
+                        && lobbyNoCombat.suppressVanillaArmorBar()
                         && lobbyNoCombat.showLobbyNoticeBanner(),
-                "Inside myriad:lobby, combat HUD and vanilla status bars are hidden while lobby notice banner stays visible");
+                "Inside myriad:lobby, combat HUD, vanilla status bars, and armor bar are hidden while notice banner stays visible");
         h.assertTrue(lobbyWithCombatFlag.hideCombatHud()
                         && lobbyWithCombatFlag.suppressVanillaStatusBars()
+                        && lobbyWithCombatFlag.suppressVanillaArmorBar()
                         && lobbyWithCombatFlag.showLobbyNoticeBanner(),
-                "Inside myriad:lobby, combat HUD stays hidden even if combat eligibility flag is set");
+                "Inside myriad:lobby, combat HUD and armor bar stay hidden even if combat eligibility flag is set");
 
-        // Outside myriad:lobby: combat HUD policy is unaffected.
+        // Outside myriad:lobby: combat HUD policy is unaffected and vanilla armor bar is never suppressed.
         var outsideIdle = LobbyHudPolicy.evaluate(false, false);
         var outsideCombat = LobbyHudPolicy.evaluate(false, true);
         h.assertTrue(!outsideIdle.hideCombatHud() && !outsideIdle.suppressVanillaStatusBars()
+                        && !outsideIdle.suppressVanillaArmorBar()
                         && outsideIdle.showLobbyNoticeBanner(),
-                "Outside myriad:lobby when not in combat, combat HUD and vanilla status suppression are unaffected");
+                "Outside myriad:lobby when not in combat, combat HUD, vanilla status bars, and armor bar are not suppressed");
         h.assertTrue(!outsideCombat.hideCombatHud() && outsideCombat.suppressVanillaStatusBars()
+                        && !outsideCombat.suppressVanillaArmorBar()
                         && outsideCombat.showLobbyNoticeBanner(),
-                "Outside myriad:lobby in combat, combat HUD remains active and suppresses vanilla bars as before");
+                "Outside myriad:lobby in combat, combat HUD suppresses health/food/xp while vanilla armor bar remains unsuppressed");
+        h.assertTrue(!LobbyHudPolicy.suppressesVanillaArmorBar(),
+                "LobbyHudPolicy.suppressesVanillaArmorBar() is false outside myriad:lobby");
 
         // Queue status, 15s short-handed proposal countdown, and early remake notice all resolve cleanly in lobby.
         var queuedSnapshot = new LobbyNetworking.Snapshot(
