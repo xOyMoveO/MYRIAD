@@ -35,6 +35,13 @@ public final class LobbyNebulaSky {
 
     private LobbyNebulaSky() {}
 
+    /** Preloads GPU vertex/index buffers and the nebula dome texture outside any active RenderPass. */
+    public static void preload() {
+        ensureBuffer();
+        RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).getBuffer(INDEX_COUNT);
+        Minecraft.getInstance().getTextureManager().getTexture(NEBULA_DOME_TEXTURE);
+    }
+
     public static void render(RenderPass renderPass, float partialTick) {
         GpuBuffer vertices = ensureBuffer();
         AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(NEBULA_DOME_TEXTURE);

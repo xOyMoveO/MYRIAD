@@ -21,10 +21,16 @@ public abstract class LobbySkyRendererMixin {
     @Shadow
     protected abstract void renderStars(RenderPass renderPass, float brightness, PoseStack poseStack);
 
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void myriad$preloadLobbyNebulaSky(CallbackInfo ci) {
+        LobbyNebulaSky.preload();
+    }
+
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void myriad$captureLobbySkyState(ClientLevel level, float partialTick, Camera camera,
             SkyRenderState state, CallbackInfo ci) {
         if (LobbyVisuals.isInLobby(level)) {
+            LobbyNebulaSky.preload();
             LobbyVisuals.setLastSkyPartialTick(partialTick);
             state.endFlashIntensity = 0.0F;
         }
