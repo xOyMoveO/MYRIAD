@@ -150,6 +150,8 @@ final class NetworkClientSetup {
             com.myriad.client.firstperson.FlameDaoView.receive(payload);
             com.myriad.client.particle.AbilityMeshParticle.receive(payload);
         });
+        ClientPlayNetworking.registerGlobalReceiver(LeapStepPayload.TYPE,
+                (payload, context) -> com.myriad.client.LeapMotionClient.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(AbilityMotionPayload.TYPE,
                 (payload, context) -> com.myriad.client.DashController.startBounded(payload));
         ClientPlayNetworking.registerGlobalReceiver(ParabolicMotionPayload.TYPE,
@@ -184,5 +186,7 @@ final class NetworkClientSetup {
                 payload.entries()));
         ClientPlayNetworking.registerGlobalReceiver(MinimapSnapshotPayload.TYPE,
                 (payload, context) -> com.myriad.client.MinimapClientState.update(payload));
+        ClientPlayNetworking.registerGlobalReceiver(MinimapBackdropPayload.TYPE,
+                (payload, context) -> com.myriad.client.MinimapClientState.updateBackdrop(payload.texture()));
     }
 }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "万象综合开发"
+  short_description: "《万象 MYRIAD》Fabric 26.3 开发导航：核对分支与术语、追踪真实绑定与服务端权威链路，并分项报告构建与验证状态"
+  default_prompt: "使用 $myriad-dev 开展这项开发任务：先核对当前分支、AGENTS.md 与实际源码绑定，按服务端权威与既有架构修改并验证，最后分别报告源码、构建、自动检查、安装与实机验收状态。"

@@ -851,11 +851,25 @@ public final class NetworkSetup {
     }
 
     /** 小地图标记：0=队友，1=自己，2/3/6/7=各类小兵，4=塔，5=水晶，8=营地，9=首领坑，10=泉水。 */
-    public record MinimapMarker(int kind, int factionId, float x, float z, java.util.UUID playerId) {
+    public record MinimapMarker(int kind, int factionId, float x, float z, java.util.UUID playerId, int heading) {
         public static final int CAMP = 8;
         public static final int BOSS = 9;
         public static final int FOUNTAIN = 10;
         public static final java.util.UUID NO_PLAYER = new java.util.UUID(0, 0);
+        public static final int NO_HEADING = -1;
+
+        public MinimapMarker(int kind, int factionId, float x, float z, java.util.UUID playerId) {
+            this(kind, factionId, x, z, playerId, NO_HEADING);
+        }
+
+        public static int encodeHeading(float yaw) {
+            return Float.isFinite(yaw) ? Math.round((yaw % 360.0F) * (256.0F / 360.0F)) & 255 : NO_HEADING;
+        }
+
+        public float yaw() {
+            return heading == NO_HEADING ? Float.NaN : heading * (360.0F / 256.0F);
+        }
+
         private static void write(FriendlyByteBuf buf, MinimapMarker marker) {
             buf.writeByte(marker.kind());
             buf.writeByte(marker.factionId());
@@ -863,12 +877,22 @@ public final class NetworkSetup {
             buf.writeFloat(marker.z());
             boolean hasPlayer = !NO_PLAYER.equals(marker.playerId());
             buf.writeBoolean(hasPlayer);
-            if (hasPlayer) buf.writeUUID(marker.playerId());
+            if (hasPlayer) {
+                buf.writeUUID(marker.playerId());
+                boolean hasHeading = marker.heading() != NO_HEADING;
+                buf.writeBoolean(hasHeading);
+                if (hasHeading) buf.writeByte(marker.heading());
+            }
         }
 
         private static MinimapMarker read(FriendlyByteBuf buf) {
-            return new MinimapMarker(buf.readByte(), buf.readByte(), buf.readFloat(), buf.readFloat(),
-                    buf.readBoolean() ? buf.readUUID() : NO_PLAYER);
+            int kind = buf.readByte();
+            int factionId = buf.readByte();
+            float x = buf.readFloat(), z = buf.readFloat();
+            if (!buf.readBoolean()) return new MinimapMarker(kind, factionId, x, z, NO_PLAYER);
+            var playerId = buf.readUUID();
+            return new MinimapMarker(kind, factionId, x, z, playerId,
+                    buf.readBoolean() ? buf.readUnsignedByte() : NO_HEADING);
         }
     }
 
@@ -893,7 +917,7 @@ public final class NetworkSetup {
             java.util.List<MinimapPathPoint> paths,
             java.util.List<MinimapMarker> markers, java.util.List<RiftCrabMarker> crabs) implements CustomPacketPayload {
         public static final Type<MinimapSnapshotPayload> TYPE =
-                new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "minimap_snapshot_v2"));
+                new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "minimap_snapshot_v3"));
         public static final StreamCodec<FriendlyByteBuf, MinimapSnapshotPayload> STREAM_CODEC =
                 StreamCodec.ofMember(MinimapSnapshotPayload::write, MinimapSnapshotPayload::decode);
 
@@ -919,6 +943,18 @@ public final class NetworkSetup {
                     PayloadBuffers.readList(buf, MinimapPathPoint::read),
                     PayloadBuffers.readList(buf, MinimapMarker::read), PayloadBuffers.readList(buf, RiftCrabMarker::read));
         }
+
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record MinimapBackdropPayload(Identifier texture) implements CustomPacketPayload {
+        public static final Type<MinimapBackdropPayload> TYPE =
+                new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "minimap_backdrop"));
+        public static final StreamCodec<FriendlyByteBuf, MinimapBackdropPayload> STREAM_CODEC = StreamCodec.ofMember(
+                (payload, buf) -> {
+                    buf.writeBoolean(payload.texture() != null);
+                    if (payload.texture() != null) buf.writeIdentifier(payload.texture());
+                }, buf -> new MinimapBackdropPayload(buf.readBoolean() ? buf.readIdentifier() : null));
 
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
@@ -1310,6 +1346,10 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(DashPayload.TYPE, DashPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AbilityVfxPayload.TYPE, AbilityVfxPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AbilityMotionPayload.TYPE, AbilityMotionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(LeapStepPayload.TYPE, LeapStepPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(LeapStepPayload.Settled.TYPE, LeapStepPayload.Settled.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(LeapStepPayload.Settled.TYPE, (payload, context) ->
+                com.myriad.character.ability.AbilityRuntime.acknowledgeLeapStop(context.player(), payload.token(), payload.reached()));
         PayloadTypeRegistry.clientboundPlay().register(ParabolicMotionPayload.TYPE, ParabolicMotionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(StarPullMotionPayload.TYPE, StarPullMotionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MagicBulletCooldownPayload.TYPE, MagicBulletCooldownPayload.STREAM_CODEC);
@@ -1338,6 +1378,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.serverboundPlay().register(RequestMapFacilityEditorPayload.TYPE, RequestMapFacilityEditorPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MapFacilityActionPayload.TYPE, MapFacilityActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapSnapshotPayload.TYPE, MinimapSnapshotPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MinimapBackdropPayload.TYPE, MinimapBackdropPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShopBuyPayload.TYPE, ShopBuyPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SellEquipPayload.TYPE, SellEquipPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(CraftEquipPayload.TYPE, CraftEquipPayload.STREAM_CODEC);

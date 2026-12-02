@@ -20,6 +20,7 @@
   ],
   "client": [
     "ClientInputAccessor",
+    "GuiGraphicsExtractorAccessor",
     "PlayerTabOverlayMixin",
     "ShuoHeldLightMixin",
     "ClientAttackTimeMixin",
@@ -33,8 +34,10 @@
     "CommandSuggestionsMixin",
     "GuiMessageMixin",
     "MyriadLocalPlayerMixin",
+    "LocalLeapTravelMixin",
     "MyriadHandRendererMixin",
     "MyriadCameraMixin",
+    "RivetWorldRollMixin",
     "MyriadLivingRendererMixin",
     "MyriadNameTagMixin"
   ],

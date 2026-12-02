@@ -38,9 +38,12 @@ public final class ClientDataHolder {
                 || data.phaseId() != payload.phaseId() || data.factionId() != payload.factionId()
                 || !java.util.Objects.equals(data.characterId(), payload.characterId()))) {
             TeamSignalClient.reset(); ControlStatusOverlay.reset(); EnemyHealthBars.reset(); DeathRecapStore.clear();
+            LeapMotionClient.clear();
+            LowHealthVignette.reset();
         }
         data = payload;
         if (!payload.modEnabled()) {
+            MatchTabOverlay.clear();
             pickState = null;
             RespawnSpectatorView.reset();
             ZhoutianChannelView.start(0);
@@ -68,6 +71,9 @@ public final class ClientDataHolder {
     /** Connection-local snapshots must never carry rendering rules into another world/server. */
     public static void resetConnection() {
         UiFeedback.resetShopAccess();
+        MatchTabOverlay.clear();
+        LeapMotionClient.clear();
+        LowHealthVignette.reset();
         MinimapClientState.update(null);
         LuoxiaPoseClient.reset();
         MeleeAttackBuffer.reset();

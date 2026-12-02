@@ -14,7 +14,7 @@ import static com.myriad.combat.DamageCalc.Kind.*;
 /** Independent reusable skill module; tuning metadata is supplied by the role binding. */
 public final class NightBackstabSkill extends AbilitySkill {
     public NightBackstabSkill(Definition definition){super(definition);}
-    @Override public double modifyDamage(AbilityRuntime.Hit h){Cast c=AbilityRuntime.context(h.player(),this);return c.behind(h.target())?1+(10+5*(c.rank-1))/100.0:1;}
+    @Override public double modifyDamage(AbilityRuntime.Hit h){Cast c=AbilityRuntime.context(h.player(),this);return c.behind(h.target())?1+(10+8*(c.rank-1))/100.0:1;}
     @Override public void onHit(AbilityRuntime.Hit h){Cast c=AbilityRuntime.context(h.player(),this);
         if(c.behind(h.target()))com.myriad.character.ability.AbilityVisuals.arc(c,h.target().position().add(0,h.target().getBbHeight()*.30,0),.65,95);}
     @Override public void release(Cast cast){} // Passive: event hooks above own the effect.

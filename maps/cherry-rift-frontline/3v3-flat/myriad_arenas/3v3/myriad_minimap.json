@@ -1,4 +1,5 @@
 {
+  "backdrop": "myriad:minimap/maps/cherry_rift_frontline_3v3_v1",
   "corners": [
     {"slot":1, "x":-162, "y":81, "z":-125},
     {"slot":2, "x":162, "y":81, "z":-125},

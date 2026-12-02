@@ -16,7 +16,7 @@ final class LingyuanHandMotion {
     private record Clip(int skill, int phase, double start, double until, Pose from,
                         double sampledAt, double previous, double progress, Move move) {}
     private static final Vec3 HIDDEN = new Vec3(-.69, -1.34, -.91);
-    static final Pose IDLE = sword(.520,-.495,-.975,.12,.94,-.32);
+    static final Pose IDLE = sword(.55,-.56,-1.03,.08,.80,-.59);
     private static final Pose THRUST = p(.40,-.56,-1.66,.06,.19,-.98, -.78,-.80,-.99,-.3,0);
     private static final Pose DASH_READY = sword(.68,-.65,-1.04,.16,.25,-.95);
     private static final Pose DASH_DOWN = sword(.54,-.70,-1.43,.21,.07,-.97);
@@ -38,19 +38,21 @@ final class LingyuanHandMotion {
     private static final Move DASH_END = new Move(DASH_DOWN,DASH_DOWN,DASH_DOWN,1.3,2.4,6);
     private static final Move LAND = new Move(HEAVEN_DOWN,HEAVEN_SETTLE,HEAVEN_SETTLE,1.2,3.4,9);
 
-    // Motion follows the blade's edge, with the tip/guard staying below the reticle at mid-swing.
+    // A point-led thrust, a compact lift, then a short descending cut.
+    private static final Pose POINT_READY = sword(.52,-.59,-.96,-.10,.21,-.97);
+    private static final Pose POINT_HIT = sword(.37,-.55,-1.41,-.13,.12,-.98);
+    private static final Pose POINT_FOLLOW = sword(.35,-.56,-1.51,-.13,.11,-.98);
     private static final Pose CUT_RIGHT = sword(.80,-.46,-1.23,.58,.63,-.62);
-    private static final Pose CUT_LEFT = sword(-.26,-.69,-1.38,-.49,.18,-.85);
-    private static final Pose CUT_UP = sword(.66,-.45,-1.34,.48,.65,-.59);
-    private static final Pose CUT_OUT = sword(-.41,-.56,-1.43,-.66,.06,-.74);
+    private static final Pose CUT_UP = sword(.56,-.48,-1.36,.37,.61,-.70);
+    private static final Pose CUT_OUT = sword(-.24,-.74,-1.42,-.48,-.09,-.87);
     private static final Move[] BASIC_MOVES = {
-        new Move(CUT_RIGHT,sword(.17,-.63,-1.44,-.34,.27,-.90),CUT_LEFT,2.3,3.7,8),
-        new Move(CUT_LEFT,sword(.24,-.60,-1.45,.27,.30,-.91),CUT_UP,2.2,3.7,8),
-        new Move(sword(.78,-.59,-1.27,.61,.17,-.77),sword(.12,-.62,-1.48,-.20,.12,-.97),
-                CUT_OUT,2.35,4.1,9)
+        new Move(POINT_READY,POINT_HIT,POINT_FOLLOW,.85,2.35,8),
+        new Move(sword(.19,-.70,-1.20,-.28,.07,-.96),sword(.32,-.59,-1.39,.14,.43,-.89),CUT_UP,.85,2.35,8),
+        new Move(CUT_RIGHT,sword(.21,-.62,-1.44,-.20,.11,-.97),CUT_OUT,.85,2.35,9)
     };
 
     private Clip clip;
+    private Pose prior = IDLE;
     private int combo = -1;
     private double lastBasic = Double.NEGATIVE_INFINITY;
 
@@ -62,14 +64,17 @@ final class LingyuanHandMotion {
         return new Pose(new Vec3(x,y,z), new Vec3(ax,ay,az), HIDDEN, 0, 0);
     }
 
-    void reset() { clip = null; combo = -1; lastBasic = Double.NEGATIVE_INFINITY; }
+    void reset() { clip = null; prior = IDLE; combo = -1; lastBasic = Double.NEGATIVE_INFINITY; }
     double basicStart(double now) { return active(now) && clip.phase == BASIC ? clip.start : Double.NaN; }
     int combo() { return combo; }
     private static boolean held(int phase) { return phase == AIM || phase == DASH || phase == GATHER || phase == CHOP; }
 
     void abort(double now) {
-        if (active(now) && clip.phase != STOP)
-            clip = new Clip(clip.skill, STOP, now, now+3.5, pose(now), now, 0, 0, null);
+        if (active(now) && clip.phase != STOP) {
+            var from = pose(now);
+            prior = pose(now - MeleeStrokeTiming.ENTRY_SAMPLE);
+            clip = new Clip(clip.skill, STOP, now, now+3.5, from, now, 0, 0, null);
+        }
     }
 
     void cue(int skill, int phase, double now, int life, double value) {
@@ -78,11 +83,12 @@ final class LingyuanHandMotion {
             return;
         }
         if (phase == FINISH && (!active(now) || clip.phase != DASH)) return;
+        Pose from = pose(now);
+        Pose before = pose(now - MeleeStrokeTiming.ENTRY_SAMPLE);
         if (phase == BASIC) {
             combo = now - lastBasic > Math.max(22, value * 1.6) ? 0 : (combo+1)%3;
             lastBasic = now;
         }
-        Pose from = pose(now);
         if (held(phase)) {
             boolean same = active(now) && clip.phase == phase && clip.skill == skill;
             clip = new Clip(skill,phase,same?clip.start:now,now+life,same?clip.from:from,
@@ -94,18 +100,21 @@ final class LingyuanHandMotion {
                     case 6 -> RAIN; default -> null; };
         if (phase == BASIC) move = new Move(move.ready, move.beat, move.follow,
                 MeleeStrokeTiming.HIT, MeleeStrokeTiming.END_OF_CUT, MeleeStrokeTiming.recovery(value));
-        if (move != null) clip = new Clip(skill,phase,now,now+move.length,from,now,0,0,move);
+        if (move != null) {
+            prior = before;
+            clip = new Clip(skill,phase,now,now+move.length,from,now,0,0,move);
+        }
     }
 
     private static Move volley(int shot) {
         double y = shot == 1 ? -.42 : shot == 2 ? -.60 : -.50;
         var ready = p(.64,-.60,-1.23,.31,.66,-.72, -.53,-.61,-1.25,.32,1);
-        var flick = p(.62,-.58,-1.29,.29,.64,-.74, -.25,y,-1.61,shot==1?.93:shot==2?-.44:.35,1);
+        var flick = p(.50,y-.12,-1.39,.15,.28+shot*.16,-.93, -.25,y,-1.61,shot==1?.93:shot==2?-.44:.35,1);
         var follow = p(.64,-.61,-1.27,.30,.62,-.75, -.39,y-.07,-1.39,.33,.88);
         return new Move(ready,flick,follow,1,2.45,shot==2?7:5.5);
     }
 
-    private boolean active(double now) { return clip != null && now < clip.until; }
+    boolean active(double now) { return clip != null && now < clip.until; }
 
     private double progress(double now) {
         double span = clip.phase == CHOP ? 1 : 2;
@@ -115,7 +124,7 @@ final class LingyuanHandMotion {
     Pose pose(double now) {
         if (!active(now)) return IDLE;
         double age = Math.max(0,now-clip.start);
-        if (clip.phase == STOP) return ease(clip.from,IDLE,age/3.5);
+        if (clip.phase == STOP) return carry(ease(clip.from,IDLE,age/3.5),age,3.5);
         if (held(clip.phase)) {
             double phase = progress(now);
             Pose target = switch (clip.phase) {
@@ -130,12 +139,15 @@ final class LingyuanHandMotion {
         Move m = clip.move;
         if (age <= m.peak) {
             double t = age/m.peak;
-            return clip.from.mix(m.ready,t).mix(m.ready.mix(m.beat,t),t);
+            // Ease through the preparatory pose before the contact frame.
+            double u = t*t*(3-2*t);
+            return carry(clip.from.mix(m.ready,u).mix(m.ready.mix(m.beat,u),u),age,m.peak);
         }
         if (age < m.drift) return ease(m.beat,m.follow,(age-m.peak)/(m.drift-m.peak));
         double returning = (age-m.drift)/(m.length-m.drift);
         if (clip.phase == BASIC) {
-            Pose low = combo == 1 ? sword(.72,-.67,-1.37,.60,.24,-.76)
+            Pose low = combo == 0 ? POINT_READY
+                    : combo == 1 ? sword(.63,-.67,-1.32,.44,.27,-.86)
                     : sword(-.20,-.80,-1.37,-.52,-.16,-.84);
             if (returning < .40) return ease(m.follow,low,returning/.40);
             return ease(low,IDLE,(returning-.40)/.60);
@@ -147,7 +159,7 @@ final class LingyuanHandMotion {
         if (!active(now)) return 0;
         double age = Math.max(0,now-clip.start);
         if (clip.phase == CHOP) return Math.clamp(progress(now)*5,0,1);
-        if (clip.phase != BASIC) return 0;
+        if (clip.phase != BASIC || combo == 0) return 0;
         return Math.clamp(age/.75,0,1)*Math.clamp((clip.move.drift+.5-age)/.85,0,1);
     }
 
@@ -159,5 +171,11 @@ final class LingyuanHandMotion {
     private static Pose ease(Pose from,Pose to,double fraction) {
         double t=Math.clamp(fraction,0,1);
         return from.mix(to,t*t*(3-2*t));
+    }
+
+    private Pose carry(Pose p, double age, double span) {
+        double f = MeleeStrokeTiming.carry(age,span);
+        return new Pose(p.grip.add(clip.from.grip.subtract(prior.grip).scale(f)),
+                p.axis.add(clip.from.axis.subtract(prior.axis).scale(f)),p.palm,p.palmRoll,p.point);
     }
 }

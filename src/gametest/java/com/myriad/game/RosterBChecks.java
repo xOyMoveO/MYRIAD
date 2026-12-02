@@ -51,7 +51,10 @@ final class RosterBChecks {
                 }
                 s.origin=Vec3.atBottomCenterOf(floor.above());
                 s.actor=player(h,s.origin,s.packets,false);s.target=player(h,s.origin.add(0,0,role.equals("sulan")&&index==6?12:3),new ArrayList<>(),true);scenes.add(s);
-                receive(h,s.actor,new NetworkSetup.ChooseCharacterPayload(role));var d=PlayerDataProvider.get(s.actor);
+                var d=PlayerDataProvider.get(s.actor);
+                // Establish opening combat stats before staging skill availability for the fixed-damage cases.
+                d.setLevel(1);
+                receive(h,s.actor,new NetworkSetup.ChooseCharacterPayload(role));
                 int scenarioLevel = index < 2 ? (role.equals("yunsheng") && index == 0 ? 4 : 1) : 20;
                 d.setLevel(scenarioLevel);d.refundAllSkillPointsForTraining();
                 ShuoPilotChecks.learn(h, s.actor, node(s).getId());
@@ -137,6 +140,7 @@ final class RosterBChecks {
         if(age==1&&((s.role.equals("yingxiao"))||(s.role.equals("sulan")&&s.index==1)||(s.role.equals("hanze")&&s.index==1)||(s.role.equals("yunsheng")&&s.index==1)))cast.damage(s.target,10,com.myriad.combat.DamageCalc.Kind.PHYSICAL);
         if(s.role.equals("sulan")&&s.index==0&&age<=62){s.actor.setOnGround(true);s.actor.setPos(s.origin.add(age%2*.5,0,0));}
         if(s.role.equals("sulan")&&(s.index==0&&age==65||s.index==1&&age==5)||s.role.equals("lingyuan")&&age==15||s.role.equals("hanze")&&s.index==0&&Set.of(1,31,61,91).contains(age))basic(s);
+        if(s.role.equals("sulan")&&s.index==0&&age==65)near(h,s.target.getAttributeValue(Attributes.MOVEMENT_SPEED)/s.target.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue(),.8,"Wind Walking basic attack slows enemy hero by 20% at rank 1");
         if(s.role.equals("lingyuan")&&s.index==1&&Set.of(1,6,11).contains(age)){var skill=FirstGroupSkills.node(s.role,3);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(1,0,0));}
         if(s.role.equals("yunsheng")&&s.index==0&&Set.of(1,6).contains(age)){if(age==6)ModShieldSystem.consume(s.actor,10);var skill=FirstGroupSkills.node(s.role,7);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(3,0,0));}
         if(age==100&&s.role.equals("hanze")&&s.index==0)h.assertTrue(d.getBuff("g1_stun")==0&&PlayerDataProvider.get(s.target).getBuff("g1_root")>0,"Four distinct actual basics trigger the frost passive root");
@@ -172,12 +176,18 @@ final class RosterBChecks {
                 int other=FirstGroupSkills.opposite(skill.index());if(other>=0){ShuoPilotChecks.learn(h, p, FirstGroupSkills.node(role,other).getId());h.assertTrue(d.skillLevel(FirstGroupSkills.node(role,other).getId())==0&&d.getSkillPoints()==(skill.isPassive()?20:19),"Opposite branch receiver rejects without spending: "+skill.getId());}
             }
             FirstGroupGrowth.initialize(p,d);d.setGold(2400);
+            double attack = p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
+            double power = p.getAttributeValue(ModAttributes.SPELL_POWER);
+            double speed = p.getAttributeValue(ModAttributes.ATTACK_SPEED);
+            double physical = p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE);
+            double magic = p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE);
             for(String key:FirstGroupGrowth.ATTRIBUTES)receive(h,p,new NetworkSetup.CraftEquipPayload("g1_attribute_"+key));
             h.assertTrue(FirstGroupGrowth.ATTRIBUTES.stream().allMatch(key->d.firstGroupAttribute(key)==1)&&d.getGold()==0,
                     "Six actual purchase inputs charge 5x360 plus 600 gold: "+role);
-            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK),80,"Purchased strength "+role);near(h,p.getAttributeValue(ModAttributes.SPELL_POWER),50,"Purchased wisdom "+role);
-            near(h,p.getAttributeValue(ModAttributes.ATTACK_SPEED),.76,"Purchased attack speed "+role);h.assertTrue(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-.1025)<.00001,"Purchased movement speed "+role);
-            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE),50,"Purchased physical defense "+role);near(h,p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE),50,"Purchased magic resistance "+role);
+            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK),attack + 15,"Purchased strength "+role);near(h,p.getAttributeValue(ModAttributes.SPELL_POWER),power + 20,"Purchased wisdom "+role);
+            h.assertTrue(Math.abs(p.getAttributeValue(ModAttributes.ATTACK_SPEED) - speed - .06) < .00001,"Purchased attack speed "+role);
+            h.assertTrue(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-.1025)<.00001,"Purchased movement speed "+role);
+            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE),physical + 5,"Purchased physical defense "+role);near(h,p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE),magic + 5,"Purchased magic resistance "+role);
             near(h,p.getAttributeValue(ModAttributes.COOLDOWN_REDUCTION),0,"Purchased haste leaves legacy percentage unchanged "+role);
             near(h,FirstGroupGrowth.skillHaste(d.firstGroupAttribute("cooldown")),12.5,"One actual purchase grants haste "+role);
             h.assertTrue(AbilityRuntime.effectiveCooldownTicks(p,d,180)==160,"One haste purchase shortens a positive cooldown "+role);

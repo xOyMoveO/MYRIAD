@@ -169,6 +169,15 @@
     "myriad:vfx/lance_trail",
     "myriad:vfx/lance_hit",
     "myriad:vfx/lance_graze",
-    "myriad:vfx/lance_warning"
+    "myriad:vfx/lance_warning",
+    "myriad:vfx/cendu_edge",
+    "myriad:vfx/cendu_wake",
+    "myriad:vfx/cendu_sweep",
+    "myriad:vfx/cendu_impact",
+    "myriad:vfx/cendu_rim",
+    "myriad:vfx/cendu_flakes",
+    "myriad:vfx/cendu_glow_line",
+    "myriad:vfx/cendu_glow_burst",
+    "myriad:vfx/cendu_glow_rim"
   ]
 }

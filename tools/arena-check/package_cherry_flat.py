@@ -78,7 +78,7 @@ class Terrain:
             cell = ((y%16)*16+z%16)*16+x%16
             index = (int(states["data"][cell//num]) >> ((cell%num)*bits)) & ((1<<bits)-1)
         value = palette[index]
-        name = value.get("Name", value.get("")) if isinstance(value,nbtlib.Compound) else value
+        name = value.get("id", value.get("Name", value.get(""))) if isinstance(value,nbtlib.Compound) else value
         return str(name).removeprefix("minecraft:")
 
     def check_clear(self, name, x, y, z, half, height, require_floor=True):

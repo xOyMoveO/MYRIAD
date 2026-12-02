@@ -15,7 +15,7 @@ import java.util.List;
 /** Independent reusable skill module; tuning metadata is supplied by the role binding. */
 public final class ThousandWindDashSkill extends AbilitySkill {
     public static final int WINDUP_TICKS = 10, DASH_TICKS = 14, SLOW_TICKS = 30;
-    public static final double RANGE = 12, PATH_RADIUS = 1.2, IMPACT_RADIUS = 2.5;
+    public static final double RANGE = 18, PATH_RADIUS = 1.2, IMPACT_RADIUS = 2.5;
     public static final float SLOW_RATE = .30f;
 
     private static final AbilityDamageFormula DAMAGE =

@@ -98,6 +98,8 @@ public final class NightDaggerView {
         double now=mc.player.tickCount+event.getPartialTick();
         if(ClientDataHolder.placementType()!=0||ClientDataHolder.isChanneling()||ClientDataHolder.buffTicks("g1_stun")>0)MOTION.interrupt(now);
         var skill=SKILL.sample(now);
+        WeaponMicroMotion.apply(event, .80, skill.action() >= 0 || MOTION.hasPose(now));
+        if (skill.action() >= 0 || MOTION.hasPose(now)) event.holdEquipped();
         var pose=mainPose(skill,now);
         boolean left=mc.player.getMainArm()==HumanoidArm.LEFT;
         boolean slim=mc.player.getSkin().model()==PlayerModelType.SLIM;

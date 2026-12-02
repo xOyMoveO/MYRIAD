@@ -16,7 +16,8 @@ public final class NightSkillHandVfx {
         var out=new ArrayList<Quad>();double t=f.progress();
         if(f.action()==MERGE){
             double strength=Math.sin(t*Math.PI);
-            var center=new Vec3(0,-.27,-1.065);
+            var grip=NightDaggerRig.wrist(f.main(),left).transformPosition(new org.joml.Vector3f(0,.10f,-.10f));
+            var center=new Vec3(grip.x,grip.y,grip.z);
             double a=tick*.14;
             plane(out,center,new Vec3(Math.cos(a),Math.sin(a),0),new Vec3(-Math.sin(a),Math.cos(a),0),
                     .17,.17,NIGHT_GRAY_SEAL,tick,0,strength*.88);

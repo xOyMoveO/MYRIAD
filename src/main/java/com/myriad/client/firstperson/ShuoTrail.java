@@ -10,7 +10,7 @@ public final class ShuoTrail {
     public static List<Quad> build(ShuoMotion motion,double now,boolean drawn,boolean mirror,boolean occupied) {
         int action=motion.action(now);
         if (!ShuoViewPayload.basicAction(action)) return List.of();
-        double from=action==ShuoViewPayload.DRAW ? (motion.fromDrawn()?.03:.32) : .18;
+        double from=action==ShuoViewPayload.DRAW ? (motion.fromDrawn()?.14:.32) : .18;
         float currentOffset=occupied?ShuoRig.occupiedOffset(motion.frame(now,drawn),mirror):0;
         return MeleeBladeLight.swept(now,motion.started(),motion.strokeAge(from),MeleeStrokeTiming.END_OF_CUT,
                 MeleeBladeLight.MOON,new Vector3f(0,ShuoRig.MODEL_GRIP_TO_MOUTH,0),

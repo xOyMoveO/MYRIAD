@@ -322,15 +322,15 @@ final class CherryHeroDamageChecks {
             DamageCalc.dealDamage(t.victim, p, 40, DamageCalc.Kind.PHYSICAL);
         if (t.action == Action.COUNTER && tick == 5) SkillSystem.cast(p, 1);
         if (t.action == Action.MOON && (tick == 15 || tick == 30)) SkillSystem.cast(p, 3);
-        if ((t.action == Action.NORMAL || t.action == Action.QUICK || t.action == Action.BASIC_SUN) && tick == 14
-                || t.action == Action.FULL && tick == 23) BasicAttackSystem.tryAttack(p, LuoxiaBow.RELEASE);
-        if (t.action == Action.QUICK && tick == 21) BasicAttackSystem.tryAttack(p, LuoxiaBow.PRESS);
-        if (t.action == Action.BASIC_SUN && tick == 28) SkillSystem.cast(p, 2);
+        if ((t.action == Action.NORMAL || t.action == Action.QUICK || t.action == Action.BASIC_SUN) && tick == 17
+                || t.action == Action.FULL && tick == 29) BasicAttackSystem.tryAttack(p, LuoxiaBow.RELEASE);
+        if (t.action == Action.QUICK && tick == 22) BasicAttackSystem.tryAttack(p, LuoxiaBow.PRESS);
+        if (t.action == Action.BASIC_SUN && tick == 31) SkillSystem.cast(p, 2);
         if (t.action == Action.COMBO && tick == 18) SkillSystem.cast(p, 2);
         if (t.action == Action.COMBO && tick == 35) BasicAttackSystem.tryAttack(p, LuoxiaBow.PRESS);
-        if (t.action == Action.COMBO && tick == 49) BasicAttackSystem.tryAttack(p, LuoxiaBow.RELEASE);
+        if (t.action == Action.COMBO && tick == 51) BasicAttackSystem.tryAttack(p, LuoxiaBow.RELEASE);
         if (t.action == Action.FOCUS && tick == 17) SkillSystem.cast(t.ally, 0);
-        if (t.action == Action.QUICK && tick == 35) BasicAttackSystem.tryAttack(p, LuoxiaBow.RELEASE);
+        if (t.action == Action.QUICK && tick == 36) BasicAttackSystem.tryAttack(p, LuoxiaBow.RELEASE);
     }
 
     private static void groundCast(ServerPlayer p, int slot) {
@@ -380,10 +380,10 @@ final class CherryHeroDamageChecks {
             case MOON -> new double[]{118+24.0/7*s,118+24.0/7*s,187+36.0/7*s};
             case FINISH -> new double[]{320.5+12*s};
             case SHUO_BASIC, RIVET_BASIC, KEHENG_BASIC, YIKE_BASIC, NORMAL -> new double[]{attack};
-            case QUICK -> new double[]{attack, attack * .90};
+            case QUICK -> new double[]{attack, attack};
             case FULL -> new double[]{attack * 1.21};
             case SHELL -> new double[]{111.5 + 11*w};
-            case MARK -> new double[]{52 + (25.0/6)*s};
+            case MARK -> new double[]{52 + 4.5*s};
             case BURST -> new double[]{50+3*s, 50+3*s, 25+1.5*s};
             case LAST_SUN -> new double[]{150+7.5*s};
             case FAN -> new double[]{70+4*s, 70+4*s, 70+4*s};
@@ -391,7 +391,7 @@ final class CherryHeroDamageChecks {
             case SECOND -> new double[]{(175+12*s)*180/260};
             case THIRD -> new double[]{(175+12*s)*125/260};
             case BASIC_SUN -> new double[]{attack,150+7.5*s};
-            case COMBO -> new double[]{52+(25.0/6)*s, 150+7.5*s+25+(10.0/3)*s, attack};
+            case COMBO -> new double[]{52+4.5*s, 150+7.5*s+25+10.5*s, attack};
             case FOCUS -> new double[]{150+7.5*s, 111.5+11*w};
         };
         h.assertTrue(t.hits.size() == expected.length,

@@ -11,10 +11,12 @@ import net.minecraft.world.phys.Vec3;
 
 /** Independent reusable skill module; tuning metadata is supplied by the role binding. */
 public final class WindWalkingBladeSkill extends AbilitySkill {
-    public static final double CHARGE_DISTANCE = 30, STEP_LIMIT = .55;
+    public static final double CHARGE_DISTANCE = 30, STEP_LIMIT = 2;
+    public static final int SLOW_TICKS = 40;
+    public static float slowRate(int rank) { return .20f + .02f * (Math.max(1, rank) - 1); }
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.physicalFromSpell(35, 14.4f, .35f, .25f).segment("skill.myriad.damage.segment.bonus_basic", 1);
+            AbilityDamageFormula.physicalFromSpell(35, 15f, .35f, .60f).segment("skill.myriad.damage.segment.bonus_basic", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(DAMAGE);
@@ -66,6 +68,7 @@ public final class WindWalkingBladeSkill extends AbilitySkill {
         WindVisuals.cut(c, hit.target(), .85, 145);
         c.data.setBuff("sulan_passive_ready", 0);
         c.damage(hit.target(), DAMAGE.value(c), DAMAGE.kind(), false);
+        if (c.hero(hit.target())) c.slow(hit.target(), slowRate(c.rank), SLOW_TICKS);
     }
 
     @Override public void release(Cast cast){} // Passive: event hooks above own the effect.

@@ -10,7 +10,7 @@ final class SteadyDusk extends LuoxiaSkill {
     static final int FULL_TICKS = 20;
     static final double RANGE = 26;
     private static final float INITIAL_MULTIPLIER = 1.21f;
-    private static final float MULTIPLIER_PER_RANK = .06f;
+    private static final float MULTIPLIER_PER_RANK = .05f;
     private static final AbilityDamageFormula FULL_DRAW =
             AbilityDamageFormula.physicalAttack(DamageCalc.Kind.PHYSICAL, 0, 0, INITIAL_MULTIPLIER)
                     .withScaleGrowth(MULTIPLIER_PER_RANK);

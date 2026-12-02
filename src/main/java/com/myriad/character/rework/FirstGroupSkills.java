@@ -14,12 +14,12 @@ public final class FirstGroupSkills {
     private FirstGroupSkills() {}
     // Historical class name is retained for saved/network entry points; registration spans both migrated batches.
     public static final Set<String> SECOND_GROUP=Set.of("lingyuan","hanze","qingluo","chixiao","yunsheng");
-    public static final Set<String> ROLES=Set.of("yingxiao","tianxing","fenjue","xuanchen","sulan","lingyuan","hanze","qingluo","chixiao","yunsheng","shuo","keheng","yike","rivet","luoxia");
+    public static final Set<String> ROLES=Set.of("yingxiao","tianxing","fenjue","xuanchen","sulan","lingyuan","hanze","qingluo","chixiao","yunsheng","shuo","keheng","yike","rivet","luoxia","cendu");
     private static final Map<String,List<AbilitySkill>> BY_ROLE=new LinkedHashMap<>();
     private static final Map<String,AbilitySkill> BY_ID=new LinkedHashMap<>();
     private static final Map<String,String> SOURCE_BY_ID=new LinkedHashMap<>();
     static {
-        try { for(String resource:List.of("first_group","second_group","shuo","keheng","yike","rivet","luoxia")) {
+        try { for(String resource:List.of("first_group","second_group","shuo","keheng","yike","rivet","luoxia","cendu")) {
           try(var stream=FirstGroupSkills.class.getResourceAsStream("/data/myriad/role_rework/"+resource+".json")) {
             if(stream==null)throw new IllegalStateException("Missing first-group skill definitions");
             var doc=JsonParser.parseReader(new InputStreamReader(stream,StandardCharsets.UTF_8)).getAsJsonObject();
@@ -32,6 +32,7 @@ public final class FirstGroupSkills {
                 AbilitySkill node=switch(role){
                     case "rivet"->com.myriad.character.skills.rivet.RivetRework.bind(definition);
                     case "luoxia"->com.myriad.character.skills.luoxia.LuoxiaRework.bind(definition);
+                    case "cendu"->com.myriad.character.skills.cendu.CenduRework.bind(definition);
                     case "keheng"->com.myriad.character.skills.keheng.KehengRework.bind(definition);
                     case "yike"->com.myriad.character.skills.yike.YikeRework.bind(definition);
                     case "shuo"->com.myriad.character.skills.shuo.ShuoRework.bind(definition);

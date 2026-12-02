@@ -47,6 +47,12 @@ public final class DeathRecapScreen extends Screen {
         var lines = new ArrayList<Line>();
         double health = recap.hits().stream().mapToDouble(Hit::health).sum(), shield = recap.hits().stream().mapToDouble(Hit::shield).sum();
         lines.add(new Line(Component.translatable("recap.myriad.window", DeathRecapPayload.WINDOW / 20), 0xFFB4C8D8));
+        if (recap.voidKiller() != null) {
+            Component outcome = recap.voidKiller().isEmpty()
+                    ? Component.translatable("recap.myriad.void")
+                    : Component.translatable("recap.myriad.void_credit", recap.voidKiller());
+            lines.add(new Line(outcome, 0xFFFF887C));
+        }
         lines.add(new Line(Component.translatable("recap.myriad.totals", number(health), number(shield)), 0xFFF3E2BB));
         double[] kinds = new double[4];
         for (var hit : recap.hits()) kinds[hit.kind()] += hit.health() + hit.shield();

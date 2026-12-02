@@ -8,7 +8,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 /** Owner-only, immutable death snapshot. No locations, live enemy state or client write endpoint. */
-public record DeathRecapPayload(boolean present, boolean limited, List<Hit> hits, List<Control> controls)
+public record DeathRecapPayload(boolean present, boolean limited, List<Hit> hits, List<Control> controls,
+                                String voidKiller)
         implements CustomPacketPayload {
     public static final int WINDOW = 200, MAX_HITS = 256, MAX_CONTROLS = 128;
     public static final UUID ENVIRONMENT = new UUID(0, 0);
@@ -19,14 +20,20 @@ public record DeathRecapPayload(boolean present, boolean limited, List<Hit> hits
     /** Kind: 1 slow, 2 local action slow, 3 forced movement, 4 root, 5 stun. */
     public record Control(int before, int ticks, Source source, int kind) {}
 
+    public DeathRecapPayload(boolean present, boolean limited, List<Hit> hits, List<Control> controls) {
+        this(present, limited, hits, controls, null);
+    }
+
     public DeathRecapPayload {
         hits = List.copyOf(hits); controls = List.copyOf(controls);
-        if (hits.size() > MAX_HITS || controls.size() > MAX_CONTROLS || !present && (!hits.isEmpty() || !controls.isEmpty()))
+        if (hits.size() > MAX_HITS || controls.size() > MAX_CONTROLS || !present && (!hits.isEmpty() || !controls.isEmpty() || voidKiller != null))
             throw new IllegalArgumentException("Invalid recap size");
     }
     public static DeathRecapPayload empty() { return new DeathRecapPayload(false, false, List.of(), List.of()); }
     public static final StreamCodec<FriendlyByteBuf, DeathRecapPayload> CODEC = StreamCodec.of((b, p) -> {
-        b.writeBoolean(p.present); b.writeBoolean(p.limited); b.writeVarInt(p.hits.size());
+        b.writeBoolean(p.present); b.writeBoolean(p.limited);
+        b.writeNullable(p.voidKiller, (buf, name) -> buf.writeUtf(name, 96));
+        b.writeVarInt(p.hits.size());
         for (var h : p.hits) {
             b.writeVarInt(h.before); source(b, h.source); b.writeVarInt(h.kind);
             b.writeFloat(h.health); b.writeFloat(h.shield); b.writeBoolean(h.fatal);
@@ -35,6 +42,7 @@ public record DeathRecapPayload(boolean present, boolean limited, List<Hit> hits
         for (var c : p.controls) { b.writeVarInt(c.before); b.writeVarInt(c.ticks); source(b, c.source); b.writeVarInt(c.kind); }
     }, b -> {
         boolean present = b.readBoolean(), limited = b.readBoolean();
+        String voidKiller = b.readNullable(buf -> buf.readUtf(96));
         int n = count(b, MAX_HITS); var hits = new java.util.ArrayList<Hit>(n);
         for (int i = 0; i < n; i++) {
             int before = range(b.readVarInt(), 0, WINDOW); var source = source(b);
@@ -47,7 +55,7 @@ public record DeathRecapPayload(boolean present, boolean limited, List<Hit> hits
             var source = source(b); int kind = range(b.readVarInt(), 1, 6);
             controls.add(new Control(before, ticks, source, kind));
         }
-        return new DeathRecapPayload(present, limited, hits, controls);
+        return new DeathRecapPayload(present, limited, hits, controls, voidKiller);
     });
     private static int count(FriendlyByteBuf b, int max) { return range(b.readVarInt(), 0, max); }
     private static int range(int n, int min, int max) {

@@ -7,11 +7,14 @@ import com.myriad.network.*;
 import com.myriad.player.*;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,7 +25,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 final class CombatFeedbackChecks {
-    private record Viewer(ServerPlayer player, List<CustomPacketPayload> packets) {
+    private record Viewer(ServerPlayer player, List<CustomPacketPayload> packets, List<ParticleOptions> particles) {
         <T> T latest(Class<T> type) {
             return packets.reversed().stream().filter(type::isInstance).map(type::cast).findFirst().orElse(null);
         }
@@ -37,10 +40,12 @@ final class CombatFeedbackChecks {
         var level = helper.getLevel();
         var player = (ServerPlayer)helper.makeMockServerPlayer(GameType.SURVIVAL);
         var packets = new ArrayList<CustomPacketPayload>();
+        var particles = new ArrayList<ParticleOptions>();
         player.connection = new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.SERVERBOUND), player,
                 CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
             @Override public void send(Packet<?> packet) {
                 if (packet instanceof ClientboundCustomPayloadPacket custom) packets.add(custom.payload());
+                if (packet instanceof ClientboundLevelParticlesPacket batch) particles.add(batch.particle());
             }
         };
         player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
@@ -53,7 +58,8 @@ final class CombatFeedbackChecks {
         ((Map<UUID, Faction>)field(GameManager.class, "factions").get(GameManager.get())).put(player.getUUID(), faction);
         player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 2, 3))));
         PlayerHealthSystem.fill(player);
-        return new Viewer(player, packets);
+        level.addNewPlayer(player);
+        return new Viewer(player, packets, particles);
     }
     @SuppressWarnings("unchecked")
     static void run(GameTestHelper helper) {
@@ -107,6 +113,7 @@ final class CombatFeedbackChecks {
             helper.assertTrue(ally.latest(TeamSignalsPayload.class).entries().isEmpty(), "Leaving training clears the snapshot");
 
             phase.set(GameManager.get(), GameManager.Phase.PLAYING);
+            attackParticles(helper, sender, ally);
             var victim = rival.player;
             var data = PlayerDataProvider.get(victim);
             var cast = AbilityRuntime.context(sender.player, FirstGroupSkills.node("tianxing", 2));
@@ -151,7 +158,7 @@ final class CombatFeedbackChecks {
                     && sender.latest(DeathRecapPayload.class) == null && ally.latest(DeathRecapPayload.class) == null,
                     "Final blow is unique and the recap is private");
             wire(helper, recap, DeathRecapPayload.CODEC);
-            System.out.println("[MYRIAD-COMBAT-FEEDBACK] PASS: training signals, shield/health receipts, final blow, and control packets");
+            System.out.println("[MYRIAD-COMBAT-FEEDBACK] PASS: vanilla/match particle visibility, training signals, shield/health receipts, final blow, and control packets");
             helper.succeed();
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException(failure);
@@ -164,6 +171,46 @@ final class CombatFeedbackChecks {
             TrainingMode.setEnabled(training); ModState.setEnabled(enabled);
         }
     }
+    private static void attackParticles(GameTestHelper helper, Viewer attacker, Viewer observer) {
+        var vanillaTarget = particleTarget(helper, new BlockPos(3, 2, 4));
+        var matchTarget = particleTarget(helper, new BlockPos(4, 2, 3));
+        var attackDamage = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+        attacker.player.getAttribute(attackDamage).setBaseValue(30);
+        observer.player.getAttribute(attackDamage).setBaseValue(30);
+        ModState.setEnabled(false);
+        try {
+            observer.player.attack(vanillaTarget);
+            helper.assertTrue(vanillaTarget.getHealth() < 98
+                    && attacker.particles.contains(ParticleTypes.DAMAGE_INDICATOR)
+                    && observer.particles.contains(ParticleTypes.DAMAGE_INDICATOR),
+                    "Vanilla attack hearts still reach the attacker and an observer");
+        } finally {
+            ModState.setEnabled(true);
+            vanillaTarget.discard();
+        }
+        attacker.particles.clear();
+        observer.particles.clear();
+        PlayerDataProvider.resetInitialInventory(attacker.player);
+        DamageGrowthChecks.swing(attacker.player, matchTarget);
+        helper.assertTrue(matchTarget.getHealth() < 100 && !attacker.particles.contains(ParticleTypes.DAMAGE_INDICATOR)
+                && !observer.particles.contains(ParticleTypes.DAMAGE_INDICATOR),
+                "Match melee still deals damage and broadcasts no vanilla attack hearts: hp=" + matchTarget.getHealth()
+                        + " attacker=" + attacker.particles + " observer=" + observer.particles);
+        helper.getLevel().sendParticles(ParticleTypes.HEART,
+                matchTarget.getX(), matchTarget.getY(), matchTarget.getZ(), 1, 0, 0, 0, 0);
+        helper.assertTrue(attacker.particles.contains(ParticleTypes.HEART) && observer.particles.contains(ParticleTypes.HEART),
+                "An explicit healing heart still reaches both recipients while combat is active");
+        matchTarget.discard();
+    }
+
+    private static net.minecraft.world.entity.animal.pig.Pig particleTarget(GameTestHelper helper, BlockPos pos) {
+        var pig = helper.spawn(net.minecraft.world.entity.EntityTypes.PIG, pos);
+        pig.setNoAi(true);
+        pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+        pig.setHealth(100);
+        return pig;
+    }
+
     private static <T> void wire(GameTestHelper helper, T value, net.minecraft.network.codec.StreamCodec<FriendlyByteBuf,T> codec) {
         var buffer = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try {

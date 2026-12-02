@@ -27,7 +27,7 @@ final class ShuoDashChecks {
                 for(int i=0;i<3;i++){
                     var p=players.get(i);
                     if(com.myriad.character.ability.AbilityRuntime.moving(p))p.move(net.minecraft.world.entity.MoverType.SELF,
-                        com.myriad.character.ability.AbilityTargeting.clampPrediction(p.position(),origins.get(i).add(0,0,4),p.getDeltaMovement()));
+                        com.myriad.character.ability.AbilityTargeting.clampPrediction(p.position(),origins.get(i).add(0,0,6),p.getDeltaMovement()));
                     com.myriad.character.ability.AbilityRuntime.tick(p);
                 }
                 if(age==20){

@@ -116,6 +116,8 @@ public final class InkFlagView {
             return showSupport;
         }
         if (!event.getItemStack().is(ModItems.ZHENQI.get())) return false;
+        WeaponMicroMotion.apply(event,.69,MOTION.active(now));
+        if (MOTION.active(now)) event.holdEquipped();
         float equip = event.getEquipProgress();
         PoseStack stack = event.getPoseStack();
         drawArm(event, mc, pose, false, mainLeft, equip);

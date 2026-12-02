@@ -23,9 +23,10 @@ import static com.myriad.network.ShuoViewPayload.*;
 public final class ShuoCombat {
     private static final WeakHashMap<ServerPlayer,State> STATES=new WeakHashMap<>();
     private static final AtomicInteger SEQUENCE=new AtomicInteger();
-    public static final int GUARD_TICKS = 7, COUNTER_WINDOW_TICKS = 40, RIPOSTE_READY_TICKS = 80;
+    public static final int GUARD_TICKS = 7, COUNTER_WINDOW_TICKS = 80, RIPOSTE_READY_TICKS = 140;
     public static final int GAUGE_MAX = 100, GAUGE_PER_TICK = 2, SHEATHE_TICKS = 8;
     public static final double GUARD_HALF_ANGLE_DEGREES = 65;
+    public static final float JIANQIE_PARRY_COOLDOWN_REDUCTION = .50f;
     private static final class State {final ShuoBasicCombo combo=new ShuoBasicCombo();boolean drawn,charging;ActionTime.Progress sheath,busy;int busyTicks;long guardUntil,riposteUntil,lastTick=-1,bonusTick=-1;int gauge,chargeSkill=-1;float basicBonus;Object level;}
     private ShuoCombat(){}
     private static State state(ServerPlayer p){var s=STATES.computeIfAbsent(p,k->new State());if(s.level!=p.level()){s=new State();s.level=p.level();STATES.put(p,s);}return s;}
@@ -129,7 +130,13 @@ public final class ShuoCombat {
         s.guardUntil=0;s.riposteUntil=now+RIPOSTE_READY_TICKS;
         ShuoVisuals.cancel(p,3);ShuoVisuals.body(p,3,ShuoSkillVfx.PARRY,8);
         var skill=FirstGroupSkills.byId("shuo_qiaofan");AbilityRuntime.context(p,skill).memory().until=now+COUNTER_WINDOW_TICKS;
-        PlayerDataProvider.get(p).setBuff("shuo_qiaofan_recast",COUNTER_WINDOW_TICKS);ShuoAudio.play(p,"parry");cue(p,COUNTER,6);return true;
+        var data=PlayerDataProvider.get(p);
+        data.setBuff("shuo_qiaofan_recast",COUNTER_WINDOW_TICKS);
+        if(data.skillLevel("shuo_jianqie")>0){
+            int cd=data.getCooldown("shuo_qiaofan");
+            if(cd>0)data.setCooldown("shuo_qiaofan",cd/2);
+        }
+        ShuoAudio.play(p,"parry");cue(p,COUNTER,6);return true;
     }
     public static void cone(AbilityRuntime.Cast c,double range,double degrees,float amount,int stun){
         cone(c,range,degrees,amount,stun,0,0);

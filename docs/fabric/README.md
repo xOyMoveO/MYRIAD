@@ -20,6 +20,7 @@ bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:shuo_
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:roster_b
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:yike
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:rivet
+bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu
 bash ./gradlew runGameTestClient -PmyriadGameTests
 bash ./gradlew runClientRenderSmoke -PmyriadGameTests
 ```
