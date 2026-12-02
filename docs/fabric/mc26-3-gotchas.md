@@ -1,0 +1,41 @@
+# Minecraft 26.3 / Fabric 平台陷阱与本地快检
+
+本文件只记录无法通过阅读单文件直接推断的 MC 26.3 / Fabric `0.166.2+26.3` 平台反直觉陷阱，避免重复做字节码排查或踩中首帧崩溃。
+
+## 1. 天空、雾效与世界渲染 API（MC 26.3 已移除旧接口）
+
+- `DimensionSpecialEffects` 与 `WorldRenderEvents` 在 MC 26.3 / Fabric `0.166.2+26.3` 中**不存在**。
+- 基础天空、雾效、星光与环境光由数据包 `data/myriad/dimension_type/*.json` 的 `skybox`（`"none" | "overworld" | "end"`）与 `attributes`（`EnvironmentAttributes`，如 `minecraft:visual/sky_color`、`fog_color`、`star_brightness`、`fog_start_distance`、`fog_end_distance`）驱动。
+- 自定义天空或世界绘制挂接 `net.minecraft.client.renderer.SkyRenderer` 或 Fabric `net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents`（`COLLECT_SUBMITS` / `AFTER_TRANSLUCENT_FEATURES`）。
+
+## 2. `RenderPass` 内禁止延迟上传 GPU 纹理
+
+- MC 26.3 的渲染管线处于激活 `RenderPass`（如 `SkyRenderer.renderEndSky`）时，调用纹理加载/上传会立即抛出 `IllegalStateException: Close the existing render pass before performing additional commands`。
+- **做法**：自定义渲染器所需贴图与 GPU 缓冲必须在构造器、资源重载回调或 `extractRenderState`（开启 `RenderPass` 之前）完成预加载（`preload()`），渲染回调内只绑定与提交绘制。
+
+## 3. 客户端命令拦截清单
+
+- `MyriadClient.allowCommand`（通过 `ClientSendMessageEvents.ALLOW_COMMAND`）会在客户端本地吞掉匹配的 `/myriad ...` 命令，使其不会发往服务端。
+- 新增或修改 `/myriad` 服务端命令前，先核对 `MyriadClient.allowCommand` 是否拦截了同名命令或前缀。
+
+## 4. 自定义维度测试接缝
+
+- 原版 `GameTestServer`（`runGameTestServer`）**不加载**模组自定义维度（如 `myriad:training_ground`、`myriad:lobby`）。
+  - 服务端自定义维度行为验证使用 `runArenaFixtureServer`（合成独立服夹具）。
+  - 客户端渲染帧与 Mixin 烟测使用 `bash ./gradlew --offline runClientRenderSmoke -PmyriadGameTests`（加载真实单人世界并在主世界与所有 `myriad:*` 自定义维度各渲染 5 帧，不代签主观视觉）。
+- 普通 `runGameTestClient` 只在 `CLIENT_STARTED` 标题页运行资源与纯逻辑断言，**不会**触发世界渲染帧。
+
+## 5. 超出 48×48×48 的 `.nbt` 结构导出
+
+- 48³ 体积限制仅存在于原版 `StructureBlockEntity`；服务端直接调用 `StructureTemplate.fillFromWorld(level, origin, size, ...)` + `template.save(new CompoundTag())` + `NbtIo.writeCompressed(tag, path)` 无 48³ 上限。
+- Python 离线生成 `.nbt` 结构可零依赖纯标准库写出（`gzip` + `struct`，参考 `scripts/build_test_structure.py`），统一使用 `python` 命令运行。
+
+## 6. 本地快速确定性检查
+
+提交或送审前先跑本地快检（不改变 CI 仅 `build` 的边界）：
+
+```sh
+python tools/fabric/verify-fast.py
+# 附带发行 JAR 审计时：
+python tools/fabric/verify-fast.py --jar build/libs/myriad-0.1.0-no-arms.jar
+```
