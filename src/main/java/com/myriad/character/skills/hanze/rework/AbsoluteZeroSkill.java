@@ -1,44 +1,81 @@
 package com.myriad.character.skills.hanze.rework;
 
-import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import net.minecraft.world.phys.Vec3;
+import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.character.ability.StaffHandCues;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 import static com.myriad.character.ability.AbilityVfxGeometry.PILLAR;
 import static com.myriad.combat.DamageCalc.Kind.*;
 
-/** Independent branch; no gameplay switches in the batch registry. */
+/** E-A: 绝对零度 — 17t windup point nuke that directly Brittle-freezes enemies & expands from 4.5 to 6.0b when shattering own IceBarrier. */
 public final class AbsoluteZeroSkill extends AbilitySkill {
-    public static final int WINDUP_TICKS=20, ROOT_TICKS=24;
-    public static final double POINT_RANGE=14, RADIUS=4.5;
+    public static final int WINDUP_TICKS = 17, ROOT_TICKS = FrostShatter.FREEZE_ROOT_TICKS;
+    public static final double POINT_RANGE = 14, RADIUS = 4.5, EXPANDED_RADIUS = 6.0;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 115, 31.25f, .7f);
+            AbilityDamageFormula.spellPower(MAGIC, 115, 30, .68f);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(DAMAGE);
     }
 
     @Override public Map<String, Number> descriptionFields(int rank) {
-        return Map.of("charge", WINDUP_TICKS / 20.0, "point_range", POINT_RANGE, "radius", RADIUS, "root", ROOT_TICKS / 20.0);
+        return Map.of(
+                "charge", WINDUP_TICKS / 20.0,
+                "point_range", POINT_RANGE,
+                "radius", RADIUS,
+                "expanded_radius", EXPANDED_RADIUS,
+                "root", ROOT_TICKS / 20.0);
     }
 
-    public AbsoluteZeroSkill(Definition definition){super(definition);}
+    public AbsoluteZeroSkill(Definition definition) {
+        super(definition);
+    }
 
-@Override public boolean needsPoint(){return true;}
-@Override public double pointRange(Cast c){return POINT_RANGE;}
-@Override public double previewRadius(Cast c){return RADIUS;}
-@Override public void selectionPose(Cast c,boolean active){StaffHandCues.select(c,active);}
-@Override public void windupPose(Cast c,boolean active){StaffHandCues.charge(c,active);}
-@Override public void release(Cast c){Vec3 at=c.point;c.windup(WINDUP_TICKS,0,()->{
-    StaffHandCues.release(c);
-    c.area(at,RADIUS,DAMAGE.value(c),DAMAGE.kind());
-    for(var t:c.enemies(at,RADIUS))c.root(t,ROOT_TICKS,false);
-    Vec3 heading=c.forward(1).multiply(1,0,1).normalize();
-    AbilityVisuals.emit(c,PILLAR,at,at.add(heading).add(0,3,0),.75,0,13,false);
-});}
-@Override public void present(Cast c){AbilityVisuals.warning(c,c.point,RADIUS,WINDUP_TICKS);}
+    @Override public boolean needsPoint() { return true; }
+
+    @Override public double pointRange(Cast c) { return POINT_RANGE; }
+
+    @Override public double previewRadius(Cast c) { return RADIUS; }
+
+    @Override public void selectionPose(Cast c, boolean active) {
+        StaffHandCues.select(c, active);
+    }
+
+    @Override public void windupPose(Cast c, boolean active) {
+        StaffHandCues.charge(c, active);
+    }
+
+    @Override public void release(Cast c) {
+        Vec3 at = c.point;
+        c.windup(WINDUP_TICKS, 0, () -> {
+            StaffHandCues.release(c);
+            List<IceBarriers.Barrier> barriers = IceBarriers.overlapping(c.player, at, RADIUS);
+            double blastRadius = barriers.isEmpty() ? RADIUS : EXPANDED_RADIUS;
+            for (var b : barriers) {
+                IceBarriers.shatter(c, b, b.center.subtract(at), false, 0f, null);
+            }
+            float dmg = DAMAGE.value(c);
+            List<LivingEntity> targets = c.enemies(at, blastRadius);
+            for (var t : targets) {
+                FrostShatter.shatterBrittle(c, t);
+                c.damage(t, dmg, DAMAGE.kind());
+                FrostShatter.directBrittleFreeze(c, t);
+            }
+            AbilityVisuals.burst(c, at, blastRadius);
+            AbilityVisuals.seal(c, at, blastRadius, false);
+            Vec3 heading = c.forward(1).multiply(1, 0, 1).normalize();
+            AbilityVisuals.emit(c, PILLAR, at, at.add(heading).add(0, 3, 0), .75, 0, 13, false);
+        });
+    }
+
+    @Override public void present(Cast c) {
+        AbilityVisuals.warning(c, c.point, RADIUS, WINDUP_TICKS);
+    }
 }
-

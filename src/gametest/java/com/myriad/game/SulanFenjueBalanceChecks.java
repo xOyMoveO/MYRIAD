@@ -6,6 +6,7 @@ import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;
@@ -78,6 +79,7 @@ final class SulanFenjueBalanceChecks {
             AbilityRuntime.tick(walking.actor());
             AbilityRuntime.tick(motion.actor());
             AbilityRuntime.tick(boundary.actor());
+            FurnaceHeat.setHeat(fire.actor(), 50);
             cast(fire.actor(), 2);
             cast(motion.actor(), 2);
             for (int tick = 1; tick <= 140; tick++) {
@@ -85,8 +87,8 @@ final class SulanFenjueBalanceChecks {
                 h.runAfterDelay(tick, () -> {
                     if (done) return;
                     try {
-                        if (elapsed <= 120) walk(walking.actor(), elapsed);
-                        if (elapsed <= 119) walk(boundary.actor(), elapsed);
+                        if (elapsed <= 96) walk(walking.actor(), elapsed);
+                        if (elapsed <= 95) walk(boundary.actor(), elapsed);
                         for (var test : cases) {
                             if (AbilityRuntime.moving(test.actor())) {
                                 test.actor().move(MoverType.SELF, test.actor().getDeltaMovement());
@@ -96,33 +98,33 @@ final class SulanFenjueBalanceChecks {
                         }
                         if (elapsed == 35) cast(fire.actor(), 5);
                         if (elapsed == 9) {
-                            h.assertTrue(!ready(motion.actor()), "A six-block skill displacement adds no passive charge");
+                            h.assertTrue(!ready(motion.actor()), "A nine-block skill displacement adds no passive charge");
                             basic(motion);
                             near(1000 - motion.target().getHealth(), 65, 5, "Dash then uncharged native melee");
                         }
-                        if (elapsed == 119) {
+                        if (elapsed == 95) {
                             h.assertTrue(!ready(walking.actor()) && !ready(boundary.actor()),
-                                    "29.75 blocks of ordinary ground movement remain below the threshold");
+                                    "23.75 blocks of ordinary ground movement remain below the threshold");
                             long worldTick = h.getLevel().getGameTime();
                             ActionTime.apply(boundary.actor().getUUID(), boundary.actor().getUUID(),
                                     "sulan_balance_motion", .5, worldTick + 30);
                             cast(boundary.actor(), 2);
                         }
-                        if (elapsed == 120) {
+                        if (elapsed == 96) {
                             h.assertTrue(ready(walking.actor()) && !ready(zero.actor()),
-                                    "Exactly 30 ordinary grounded blocks charge the first hit; zero preparation does not");
+                                    "Exactly 24 ordinary grounded blocks charge the first hit; zero preparation does not");
                             basic(zero);
                             basic(walking);
                             h.assertTrue(!ready(walking.actor()), "One effective native attack consumes the stored blade");
                             float zeroLoss = 1000 - zero.target().getHealth();
                             float preparedLoss = 1000 - walking.target().getHealth();
                             h.assertTrue(zeroLoss > 0, "The uncharged control has a genuine basic hit");
-                            near(preparedLoss - zeroLoss, 45.5, .05, "Charged basic adds the rank-one formula exactly once");
+                            near(preparedLoss - zeroLoss, 35.0, .05, "Charged basic adds the rank-one formula exactly once");
                             double speedRatio = walking.target().getAttributeValue(Attributes.MOVEMENT_SPEED)
                                     / walking.target().getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
                             near(speedRatio, 1, .001, "Wind Walking slow triggers only on enemy heroes");
                         }
-                        if (elapsed == 136) {
+                        if (elapsed == 112) {
                             h.assertTrue(!AbilityRuntime.moving(boundary.actor()) && !ready(boundary.actor()),
                                     "The final short step of a slowed skill dash must not credit the last .25 blocks");
                             boundary.actor().move(MoverType.PLAYER, new Vec3(.25, 0, 0));
@@ -224,20 +226,20 @@ final class SulanFenjueBalanceChecks {
         var slashes = test.hits().stream().filter(hit -> hit.skill().equals(SLASH)).toList();
         var burst = test.hits().stream().filter(hit -> hit.skill().equals(BURST)).toList();
         var burn = test.hits().stream().filter(hit -> hit.skill().equals(EMBER)).toList();
-        h.assertTrue(slashes.size() == 2 && burst.size() == 1 && burn.size() == 5,
-                "Two direct slash cuts and later direct burst extend just one burning cadence: " + test.hits());
-        h.assertTrue(slashes.getLast().worldTick() - slashes.getFirst().worldTick() == 4,
+        h.assertTrue(slashes.size() == 3 && burst.size() == 1 && burn.size() == 5,
+                "Red Blade slash cuts + fissure wave and later direct burst extend just one burning cadence: " + test.hits());
+        h.assertTrue(slashes.get(1).worldTick() - slashes.getFirst().worldTick() == 4,
                 "The original cut spacing is four action ticks at normal rate");
         int slashCast = slashes.getFirst().cast();
         h.assertTrue(slashCast > 0 && slashes.stream().allMatch(hit -> hit.direct() && hit.cast() == slashCast)
                 && burst.getFirst().direct() && burst.getFirst().cast() != slashCast,
-                "Both slash contacts share one direct cast, and the later refresh uses a separate direct ability");
+                "All slash contacts share one direct cast, and the later refresh uses a separate direct ability");
         long first = slashes.getFirst().worldTick();
         for (int i = 0; i < burn.size(); i++) {
             Hit tick = burn.get(i);
             h.assertTrue(tick.worldTick() - first == 20L * (i + 1) && !tick.direct(),
                     "Refreshing preserves real-tick spacing, and burn never re-enters the direct hit path");
-            near(tick.hp(), 1.8, .05, "Rank-one burn uses 6% of 30 S");
+            near(tick.hp(), 10.0, .05, "Rank-one burn uses 10 + 12% bonus AD");
         }
     }
 

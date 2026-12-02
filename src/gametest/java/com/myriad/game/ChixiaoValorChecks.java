@@ -1,0 +1,496 @@
+package com.myriad.game;
+
+import com.myriad.character.CharacterType;
+import com.myriad.character.SkillSystem;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.rework.FirstGroupGrowth;
+import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.chixiao.rework.ChixiaoValor;
+import com.myriad.combat.DamageCalc;
+import com.myriad.player.ModShieldSystem;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
+import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/** Comprehensive GameTest for Issue #154 Chixiao Valor rework. */
+final class ChixiaoValorChecks {
+    private static final float HP = 1000f;
+    private static final int FINISH_TICK = 120;
+
+    private ChixiaoValorChecks() {}
+
+    static void run(GameTestHelper h) {
+        boolean prevMod = ModState.isEnabled();
+        boolean prevTraining = TrainingMode.isEnabled();
+        boolean prevNoCd = TrainingMode.isNoCooldown();
+        boolean prevNoMana = TrainingMode.isNoMana();
+        ModState.setEnabled(true);
+        TrainingMode.setEnabled(true);
+        TrainingMode.setNoCooldown(false);
+        TrainingMode.setNoMana(false);
+
+        List<ServerPlayer> allPlayers = new ArrayList<>();
+        Map<BlockPos, BlockState> savedBlocks = new HashMap<>();
+        Runnable cleanup = () -> {
+            for (ServerPlayer p : allPlayers) {
+                AbilityRuntime.clear(p);
+                ModShieldSystem.clearFor(p);
+                h.getLevel().getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID());
+                if (h.getLevel().getPlayerByUUID(p.getUUID()) != null) {
+                    h.getLevel().removePlayerImmediately(p, Entity.RemovalReason.DISCARDED);
+                } else {
+                    p.discard();
+                }
+            }
+            savedBlocks.forEach((pos, state) -> h.getLevel().setBlockAndUpdate(pos, state));
+            TrainingMode.setNoCooldown(prevNoCd);
+            TrainingMode.setNoMana(prevNoMana);
+            TrainingMode.setEnabled(prevTraining);
+            ModState.setEnabled(prevMod);
+        };
+
+        try {
+            // Prepare 9 isolated arenas stacked vertically (y=100..228) inside the ticking chunk with cleared air volume.
+            Vec3[] origins = new Vec3[9];
+            for (int i = 0; i < 9; i++) {
+                BlockPos base = h.absolutePos(new BlockPos(4, 100 + i * 16, 4));
+                CombatChunks.prepare(h.getLevel(), base);
+                for (int x = -8; x <= 8; x++) {
+                    for (int z = -2; z <= 18; z++) {
+                        setBlock(h, savedBlocks, base.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+                        for (int y = 0; y <= 4; y++) {
+                            BlockPos airPos = base.offset(x, y, z);
+                            if (!h.getLevel().getBlockState(airPos).isAir()) {
+                                setBlock(h, savedBlocks, airPos, Blocks.AIR.defaultBlockState());
+                            }
+                        }
+                    }
+                }
+                origins[i] = Vec3.atBottomCenterOf(base);
+            }
+
+            // Arena 0: Valor gain (shield absorb + HP damage + basic +8), synced counters, 80t decay (-15/s), clear.
+            ServerPlayer a0 = chixiao(h, origins[0], 1, allPlayers);
+            ServerPlayer a0Enemy = dummy(h, origins[0].add(0, 0, 3), Faction.DESTRUCTION, allPlayers);
+
+            // Arena 1: Q non-venting + hero valor (+15/+5) + >=50 50% shatter / 100 100% shatter + +20% bonus.
+            ServerPlayer a1 = chixiao(h, origins[1], 1, allPlayers);
+            learn(a1, 2);
+            ServerPlayer a1Enemy1 = dummy(h, origins[1].add(0, 0, 3), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a1Enemy2 = dummy(h, origins[1].add(1, 0, 3), Faction.DESTRUCTION, allPlayers);
+
+            // Arena 2: W no return recast + 7.5b dash + 35% slow + +20 valor + 15% DR + 3.5b endpoint pull.
+            ServerPlayer a2 = chixiao(h, origins[2], 1, allPlayers);
+            learn(a2, 3);
+            ServerPlayer a2Hero = dummy(h, origins[2].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
+            double a2HeroBaseMs = a2Hero.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            ServerPlayer a2EndEnemy = dummy(h, origins[2].add(0, 0, 10), Faction.DESTRUCTION, allPlayers);
+
+            // Arena 3: E-A 0.8s brace (35% DR + 2x valor) + mandatory vent shield + 2.2b center TRUE + 15t stun vs side PHYS.
+            ServerPlayer a3 = chixiao(h, origins[3], 1, allPlayers);
+            learn(a3, 4);
+            ServerPlayer a3Center = dummy(h, origins[3].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
+            a3Center.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            ServerPlayer a3Side = dummy(h, origins[3].add(3, 0, 4), Faction.DESTRUCTION, allPlayers);
+            a3Side.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            int[] a3Vented = {0};
+
+            // Arena 4: E-B vent scaling (+80% at 100) + >=50 4s Sunder (+15%) & 35% shatter + 100 valor 4b quake & 12t root.
+            ServerPlayer a4 = chixiao(h, origins[4], 1, allPlayers);
+            learn(a4, 5);
+            ServerPlayer a4Hero = dummy(h, origins[4].add(0, 0, 6), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a4Side = dummy(h, origins[4].add(2.5, 0, 6), Faction.DESTRUCTION, allPlayers);
+
+            // Arena 5: P-A >=50 basic TRUE (14), 100 double TRUE (28), vent >=50 retains 20 valor + 3s +15% MS/AS.
+            ServerPlayer a5 = chixiao(h, origins[5], 1, allPlayers);
+            learn(a5, 0);
+            learn(a5, 5);
+            double a5BaseMs = a5.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            double a5BaseAs = a5.getAttributeValue(ModAttributes.ATTACK_SPEED);
+            ServerPlayer a5Enemy = dummy(h, origins[5].add(0, 0, 3), Faction.DESTRUCTION, allPlayers);
+            a5Enemy.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+
+            // Arena 6: P-B low-HP valor gain boost (+12%/10% missing) + <=50% HP vent >=50 shield (95) & 8% missing heal + 200t ICD.
+            ServerPlayer a6 = chixiao(h, origins[6], 1, allPlayers);
+            learn(a6, 1);
+            learn(a6, 5);
+            ServerPlayer a6Enemy = dummy(h, origins[6].add(0, 0, 3), Faction.DESTRUCTION, allPlayers);
+
+            // Arena 7: U-A 50% shield shatter + 28% full-valor TRUE execute + kill refills 100 valor & 8s free recast (max 2).
+            ServerPlayer a7 = chixiao(h, origins[7], 4, allPlayers);
+            learn(a7, 6);
+            ServerPlayer a7Victim1 = dummy(h, origins[7].add(0, 0, 6), Faction.DESTRUCTION, allPlayers);
+            a7Victim1.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            a7Victim1.setHealth(200);
+            ModShieldSystem.grantMaxSource(a7Victim1, "test_shield_ua", 200, 200);
+            ServerPlayer a7Victim2 = dummy(h, origins[7].add(0, 0, 12), Faction.DESTRUCTION, allPlayers);
+            a7Victim2.setHealth(100);
+            float[] a7ManaBeforeRecast = {0};
+
+            // Arena 8: U-B 5b roar + valor >=60 + shield (+25% if >=50) + slow immunity + 40% tenacity + 4x 5.5b shatter cleaves.
+            ServerPlayer a8 = chixiao(h, origins[8], 4, allPlayers);
+            learn(a8, 7);
+            var ubSkill = FirstGroupSkills.node("chixiao", 7);
+            var ubCtx = AbilityRuntime.context(a8, ubSkill);
+            float a8RoarBase = ubSkill.damageFormulas().get(0).value(ubCtx);
+            float a8CleaveBase = ubSkill.damageFormulas().get(1).value(ubCtx);
+            float a8ShieldBase = ubSkill.supportAmounts().get(0).value(ubCtx);
+            double a8BaseMs = a8.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            ServerPlayer a8RoarEnemy = dummy(h, origins[8].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a8CleaveFar = dummy(h, origins[8].add(0, 0, 5), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a8Attacker = dummy(h, origins[8].add(-2, 0, 0), Faction.DESTRUCTION, allPlayers);
+
+            List<ServerPlayer> casters = List.of(a0, a1, a2, a3, a4, a5, a6, a7, a8);
+            boolean[] done = {false};
+
+            for (int tick = 1; tick <= FINISH_TICK; tick++) {
+                int t = tick;
+                h.runAfterDelay(tick, () -> {
+                    if (done[0]) return;
+                    try {
+                        for (ServerPlayer c : casters) {
+                            if (AbilityRuntime.moving(c)) c.move(MoverType.SELF, c.getDeltaMovement());
+                            AbilityRuntime.tick(c);
+                        }
+                        for (ServerPlayer p : allPlayers) {
+                            if (!casters.contains(p)) p.damageCooldownTime = 0;
+                        }
+
+                        // --- Arena 0: Valor Gain, Counters, 80t Decay, Clear ---
+                        if (t == 1) {
+                            ModShieldSystem.grantMaxSource(a0, "test_a0", 100, 200);
+                            DamageCalc.dealDamage(a0Enemy, a0, 100, DamageCalc.Kind.PHYSICAL);
+                            h.assertTrue(ChixiaoValor.valor(a0) == 25 && ChixiaoValor.valorState(a0) == 0,
+                                    "A0: 10% maxHP shield-absorbed damage grants +25 Valor: " + ChixiaoValor.valor(a0));
+                        }
+                        if (t == 2) {
+                            a0.damageCooldownTime = 0;
+                            DamageCalc.dealDamage(a0Enemy, a0, 100, DamageCalc.Kind.PHYSICAL);
+                            h.assertTrue(ChixiaoValor.valor(a0) == 50 && ChixiaoValor.valorState(a0) == 1,
+                                    "A0: 10% maxHP HP damage grants +25 Valor (state=1): " + ChixiaoValor.valor(a0));
+                        }
+                        if (t == 3) {
+                            AbilityRuntime.hit(a0, a0Enemy, 1, true, "", true, 0);
+                            h.assertTrue(ChixiaoValor.valor(a0) == 58, "A0: Basic hit on hero grants +8 Valor: " + ChixiaoValor.valor(a0));
+                            ChixiaoValor.setValor(a0, 100);
+                            var d0 = PlayerDataProvider.get(a0);
+                            h.assertTrue(d0.getBuff("g2_chixiao_valor") == 100
+                                    && d0.getBuff("g2_chixiao_valor_state") == 2,
+                                    "A0: 100 Valor syncs valor=100 and state=2");
+                        }
+                        if (t == 82) {
+                            h.assertTrue(ChixiaoValor.valor(a0) == 100, "A0: No decay within 80t combat window: " + ChixiaoValor.valor(a0));
+                        }
+                        if (t == 105) {
+                            int v = ChixiaoValor.valor(a0);
+                            h.assertTrue(v <= 88 && v >= 80, "A0: Out-of-combat decay drains ~15/s after 80t: " + v);
+                            AbilityRuntime.clear(a0);
+                            var d0 = PlayerDataProvider.get(a0);
+                            h.assertTrue(ChixiaoValor.valor(a0) == 0 && d0.getBuff("g2_chixiao_valor") == 0
+                                    && d0.getBuff("g2_chixiao_valor_state") == 0,
+                                    "A0: AbilityRuntime.clear resets Valor and synced counters");
+                        }
+
+                        // --- Arena 1: Q Non-Venting + Shatter 50%/100% + +20% Bonus ---
+                        if (t == 1) {
+                            SkillSystem.cast(a1, CharacterType.SLOT_Q);
+                            h.assertTrue(ChixiaoValor.valor(a1) == 20, "A1: Q hitting 2 heroes grants +15+5=20 Valor: " + ChixiaoValor.valor(a1));
+                            near(h, HP - a1Enemy1.getHealth(), 88.0, "A1: Q base damage 88 on unshielded hero");
+                            near(h, HP - a1Enemy2.getHealth(), 88.0, "A1: Q hits 2nd hero in 100-deg cone");
+                        }
+                        if (t == 5) {
+                            a1Enemy2.setPos(origins[1].add(0, 0, -10));
+                            a1Enemy1.setHealth(HP);
+                            ModShieldSystem.clearFor(a1Enemy1);
+                            ModShieldSystem.grantMaxSource(a1Enemy1, "test_q1", 200, 200);
+                            ChixiaoValor.setValor(a1, 60);
+                            PlayerDataProvider.get(a1).setCooldown("g2_chixiao_n1", 0);
+                            SkillSystem.cast(a1, CharacterType.SLOT_Q);
+                            // 50% of 200 shattered -> 100 shield left; 88*1.20=105.6 -> consumes 100 shield + 5.6 HP!
+                            near(h, ModShieldSystem.value(a1Enemy1), 0.0, "A1: Q >=50 shatters 50% shield then breaks remainder");
+                            near(h, HP - a1Enemy1.getHealth(), 5.6, "A1: Q >=50 shatter deals +20% (105.6) overflow to HP");
+                            h.assertTrue(ChixiaoValor.valor(a1) == 75, "A1: Q does NOT vent Valor (60+15=75): " + ChixiaoValor.valor(a1));
+                        }
+                        if (t == 10) {
+                            a1Enemy1.setHealth(HP);
+                            ModShieldSystem.clearFor(a1Enemy1);
+                            ModShieldSystem.grantMaxSource(a1Enemy1, "test_q2", 200, 200);
+                            ChixiaoValor.setValor(a1, 100);
+                            PlayerDataProvider.get(a1).setCooldown("g2_chixiao_n1", 0);
+                            SkillSystem.cast(a1, CharacterType.SLOT_Q);
+                            // 100% of 200 shattered -> 0 shield left; full 105.6 hits HP directly!
+                            near(h, ModShieldSystem.value(a1Enemy1), 0.0, "A1: Q 100 Valor shatters 100% shield");
+                            near(h, HP - a1Enemy1.getHealth(), 105.6, "A1: Q 100 Valor deals full 105.6 to HP after 100% shatter");
+                            h.assertTrue(ChixiaoValor.valor(a1) == 100, "A1: Q at 100 Valor stays 100 (never vents)");
+                        }
+
+                        // --- Arena 2: W 7.5b Dash, No Recast, +20 Valor, 15% DR, Endpoint Pull ---
+                        if (t == 1) {
+                            SkillSystem.cast(a2, CharacterType.SLOT_W);
+                        }
+                        if (t == 10) {
+                            near(h, a2.position().z - origins[2].z, 7.5, "A2: W dashes 7.5 blocks forward");
+                            h.assertTrue(ChixiaoValor.valor(a2) == 20, "A2: W hero hit grants +20 Valor: " + ChixiaoValor.valor(a2));
+                            near(h, HP - a2Hero.getHealth(), 55.0, "A2: W deals 55 physical along path");
+                            near(h, a2Hero.getAttributeValue(Attributes.MOVEMENT_SPEED) / a2HeroBaseMs, 0.65, "A2: W applies 35% slow");
+                            h.assertTrue(a2EndEnemy.getZ() < origins[2].z + 9.5,
+                                    "A2: W endpoint 3.5b stomp pulls enemy inward: z=" + (a2EndEnemy.getZ() - origins[2].z));
+                            float hpBefore = a2.getHealth();
+                            a2.damageCooldownTime = 0;
+                            DamageCalc.dealDamage(a2Hero, a2, 100, DamageCalc.Kind.PHYSICAL);
+                            near(h, hpBefore - a2.getHealth(), 85.0, "A2: W hero hit grants 1.5s 15% non-true DR");
+                            SkillSystem.cast(a2, CharacterType.SLOT_W);
+                            near(h, a2.position().z - origins[2].z, 7.5, "A2: W has NO return-to-origin recast");
+                        }
+
+                        // --- Arena 3: E-A Brace (35% DR + 2x Valor) + Mandatory Vent Shield + Center TRUE & Stun vs Side PHYS ---
+                        if (t == 1) {
+                            SkillSystem.cast(a3, CharacterType.SLOT_E);
+                        }
+                        if (t == 5) {
+                            float hpBefore = a3.getHealth();
+                            a3.damageCooldownTime = 0;
+                            DamageCalc.dealDamage(a3Center, a3, 200, DamageCalc.Kind.PHYSICAL);
+                            near(h, hpBefore - a3.getHealth(), 130.0, "A3: E-A brace reduces incoming non-true damage by 35%");
+                            int v = ChixiaoValor.valor(a3);
+                            h.assertTrue(v >= 64 && v <= 65, "A3: E-A brace doubles damage-taken Valor (~65): " + v);
+                            a3Vented[0] = v;
+                        }
+                        if (t == 20) {
+                            int v = a3Vented[0];
+                            h.assertTrue(ChixiaoValor.valor(a3) == 0, "A3: E-A vents all Valor at brace end");
+                            // Shield = 70 + 1000 * 0.018 * v
+                            near(h, ModShieldSystem.value(a3), 70.0 + 18.0 * v, "A3: E-A grants 70 + 1.8%*maxHP*vented shield");
+                            // a3Center (100 PD = 0.5x phys): 75*0.5 + v*1.2(TRUE)
+                            near(h, HP - a3Center.getHealth(), 37.5 + 1.2 * v, "A3: E-A 2.2b center sweetspot converts Valor damage to TRUE");
+                            h.assertTrue(PlayerDataProvider.get(a3Center).getBuff("g1_stun") >= 12, "A3: E-A center stuns for 15t");
+                            // a3Side (100 PD = 0.5x phys): (75 + v*1.2)*0.5
+                            near(h, HP - a3Side.getHealth(), (75.0 + 1.2 * v) * 0.5, "A3: E-A side cone deals physical (not true) damage");
+                            h.assertTrue(PlayerDataProvider.get(a3Side).getBuff("g1_stun") == 0, "A3: E-A side cone does NOT stun");
+                        }
+
+                        // --- Arena 4: E-B Vent Scaling + >=50 Sunder & 35% Shatter + 100 Valor 4b Quake & Root ---
+                        if (t == 1) {
+                            ModShieldSystem.grantMaxSource(a4Hero, "test_eb", 200, 200);
+                            ChixiaoValor.setValor(a4, 100);
+                            SkillSystem.cast(a4, CharacterType.SLOT_E);
+                        }
+                        if (t == 12) {
+                            h.assertTrue(ChixiaoValor.valor(a4) == 0, "A4: E-B vents all Valor");
+                            // 35% of 200 shattered -> 130 shield left; 85*1.80=153 -> consumes 130 shield + 23 HP; then 4b quake deals 61.2*1.15(Sunder)=70.38 -> 93.38 HP
+                            near(h, ModShieldSystem.value(a4Hero), 0.0, "A4: E-B >=50 shatters 35% shield then breaks remainder");
+                            near(h, HP - a4Hero.getHealth(), 93.38, "A4: E-B 100 Valor deals +80% (153) + Sundered quake (70.38)");
+                            h.assertTrue(ChixiaoValor.isSunderedBy(a4, a4Hero), "A4: E-B >=50 applies 4s Sunder mark");
+                            // 4b quake at a4Hero hits a4Side for 40% of 153 = 61.2 + 12t root
+                            near(h, HP - a4Side.getHealth(), 61.2, "A4: E-B 100 Valor triggers 4b quake (40% AoE)");
+                            h.assertTrue(PlayerDataProvider.get(a4Side).getBuff("g1_root") >= 6, "A4: E-B 100 Valor quake roots for 12t");
+                            float hpBefore = a4Hero.getHealth();
+                            DamageCalc.dealDamage(a4, a4Hero, 100, DamageCalc.Kind.PHYSICAL);
+                            near(h, hpBefore - a4Hero.getHealth(), 115.0, "A4: E-B Sunder amplifies Chixiao damage by +15%");
+                        }
+
+                        // --- Arena 5: P-A >=50 TRUE (14), 100 TRUE (28), Vent >=50 Retains 20 Valor + 15% MS/AS ---
+                        if (t == 1) {
+                            ChixiaoValor.setValor(a5, 60);
+                            AbilityRuntime.hit(a5, a5Enemy, 1, true, "", true, 0);
+                            near(h, HP - a5Enemy.getHealth(), 14.0, "A5: P-A >=50 Valor basic adds 14 TRUE damage");
+                        }
+                        if (t == 5) {
+                            a5Enemy.setHealth(HP);
+                            ChixiaoValor.setValor(a5, 100);
+                            AbilityRuntime.hit(a5, a5Enemy, 1, true, "", true, 0);
+                            near(h, HP - a5Enemy.getHealth(), 28.0, "A5: P-A 100 Valor basic doubles TRUE damage to 28");
+                        }
+                        if (t == 8) {
+                            ChixiaoValor.setValor(a5, 80);
+                            SkillSystem.cast(a5, CharacterType.SLOT_E);
+                            h.assertTrue(ChixiaoValor.valor(a5) == 20, "A5: P-A retains 20 Valor after venting >=50: " + ChixiaoValor.valor(a5));
+                            h.assertTrue(a5.getAttributeValue(Attributes.MOVEMENT_SPEED) > a5BaseMs * 1.12,
+                                    "A5: P-A grants +15% MS after venting >=50");
+                            h.assertTrue(a5.getAttributeValue(ModAttributes.ATTACK_SPEED) > a5BaseAs * 1.12,
+                                    "A5: P-A grants +15% AS after venting >=50");
+                        }
+
+                        // --- Arena 6: P-B Low-HP Valor Boost + <=50% HP Vent >=50 Shield & 8% Missing Heal + 200t ICD ---
+                        if (t == 1) {
+                            a6.setHealth(500); // 50% missing HP -> +60% Valor gain (4.0 / 1% maxHP)
+                            a6.damageCooldownTime = 0;
+                            DamageCalc.dealDamage(a6Enemy, a6, 50, DamageCalc.Kind.PHYSICAL);
+                            // 5% maxHP * 4.0 = 20 Valor; HP=450 (>40%, so no 40% trigger yet)
+                            h.assertTrue(ChixiaoValor.valor(a6) == 20, "A6: P-B boosts Valor gain by +12%/10% missing HP: " + ChixiaoValor.valor(a6));
+                            near(h, ModShieldSystem.value(a6), 0.0, "A6: Staying above 40% HP does not trigger emergency shield");
+                        }
+                        if (t == 5) {
+                            ChixiaoValor.setValor(a6, 60);
+                            SkillSystem.cast(a6, CharacterType.SLOT_E); // vents 60 >= 50 while HP=450 (<=50%)
+                            near(h, ModShieldSystem.value(a6), 95.0, "A6: P-B <=50% HP vent >=50 grants 95 shield");
+                            near(h, a6.getHealth(), 494.0, "A6: P-B heals 8% missing HP (450 + 0.08*550 = 494)");
+                            h.assertTrue(PlayerDataProvider.get(a6).getBuff("g2_chixiao_pb_cd") >= 195,
+                                    "A6: P-B sets 200t ICD");
+                        }
+
+                        // --- Arena 7: U-A 50% Shatter + 28% TRUE Execute + Kill Refill 100 Valor & Free Recast ---
+                        if (t == 1) {
+                            ChixiaoValor.setValor(a7, 100);
+                            a7.setYRot(0);
+                            a7.setXRot((float) Math.toDegrees(Math.atan2(a7.getEyeHeight(), 6.0)));
+                            SkillSystem.cast(a7, CharacterType.SLOT_R);
+                            AbilityRuntime.confirm(a7);
+                            h.assertTrue(AbilityRuntime.moving(a7), "A7: U-A leap started");
+                        }
+                        if (t == 18) {
+                            // Victim1 had 200 HP (<28% of 1000) & 200 shield: 50% shatter -> 100 shield, then 317.04 TRUE execute -> lethal kill (TrainingMode revives to 20 HP)!
+                            h.assertTrue(!a7Victim1.isAlive() || a7Victim1.getHealth() <= 20.0f,
+                                    "A7: U-A 100-Valor TRUE execute kills 20% HP shielded hero through 100 PD: hp=" + a7Victim1.getHealth());
+                            h.assertTrue(ChixiaoValor.valor(a7) == 100, "A7: U-A kill refills Valor to 100: " + ChixiaoValor.valor(a7));
+                            h.assertTrue(ChixiaoValor.hasUaRecast(a7) && ChixiaoValor.uaRefreshesUsed(a7) == 1,
+                                    "A7: U-A kill unlocks 8s free recast (refresh 1/2)");
+                            a7ManaBeforeRecast[0] = PlayerDataProvider.get(a7).getMana();
+                            a7.setYRot(0);
+                            a7.setXRot((float) Math.toDegrees(Math.atan2(a7.getEyeHeight(), 6.0)));
+                            SkillSystem.cast(a7, CharacterType.SLOT_R);
+                            AbilityRuntime.confirm(a7);
+                            near(h, PlayerDataProvider.get(a7).getMana(), a7ManaBeforeRecast[0], "A7: U-A refreshed recast costs 0 mana");
+                        }
+                        if (t == 36) {
+                            h.assertTrue(!a7Victim2.isAlive() || a7Victim2.getHealth() <= 20.0f, "A7: U-A recast kills 2nd hero: hp=" + a7Victim2.getHealth());
+                            h.assertTrue(ChixiaoValor.valor(a7) == 100 && ChixiaoValor.uaRefreshesUsed(a7) == 2
+                                    && ChixiaoValor.hasUaRecast(a7),
+                                    "A7: 2nd U-A kill refills 100 Valor and unlocks 2nd/final refresh");
+                        }
+
+                        // --- Arena 8: U-B Roar + >=60 Valor + +25% Shield + Slow Immune + 40% Tenacity + 4x 5.5b Shatter Cleave ---
+                        if (t == 1) {
+                            ChixiaoValor.setValor(a8, 60);
+                            SkillSystem.cast(a8, CharacterType.SLOT_R);
+                            near(h, ModShieldSystem.value(a8), a8ShieldBase * 1.25, "A8: U-B >=50 Valor on cast boosts shield by +25%");
+                            h.assertTrue(ChixiaoValor.valor(a8) >= 60, "A8: U-B keeps/boosts Valor >=60 without venting");
+                            h.assertTrue(ChixiaoValor.isWarGodActive(a8) && ChixiaoValor.isSlowImmune(a8)
+                                    && ChixiaoValor.remainingUbCleaves(a8) == 4,
+                                    "A8: U-B enters 6s War God form with 4 cleaves & slow immunity");
+                            near(h, HP - a8RoarEnemy.getHealth(), a8RoarBase, "A8: U-B 5b roar deals primary physical damage");
+                            var atkCtx = AbilityRuntime.context(a8Attacker, FirstGroupSkills.node("chixiao", 2));
+                            atkCtx.slow(a8, 0.50f, 30);
+                            near(h, a8.getAttributeValue(Attributes.MOVEMENT_SPEED), a8BaseMs, "A8: U-B War God form is immune to slows");
+                            atkCtx.root(a8, 20, true);
+                            h.assertTrue(PlayerDataProvider.get(a8).getBuff("g1_stun") == 12,
+                                    "A8: U-B 40% Tenacity reduces 20t stun to 12t: " + PlayerDataProvider.get(a8).getBuff("g1_stun"));
+                        }
+                        if (t == 5) {
+                            PlayerDataProvider.get(a8).setBuff("g1_stun", 0);
+                            ChixiaoValor.setValor(a8, 10);
+                            a8CleaveFar.setHealth(HP);
+                            ModShieldSystem.clearFor(a8CleaveFar);
+                            ModShieldSystem.grantMaxSource(a8CleaveFar, "test_ub", 200, 200);
+                            AbilityRuntime.hit(a8, a8RoarEnemy, 1, true, "", true, 0);
+                            // 40% of 200 shattered -> 120 shield left; cleave dmg hits remaining shield
+                            near(h, ModShieldSystem.value(a8CleaveFar), Math.max(0, 120 - a8CleaveBase),
+                                    "A8: U-B 5.5b cleave shatters 40% shield and damages far target");
+                            h.assertTrue(ChixiaoValor.valor(a8) == 25, "A8: U-B cleave basic grants +15 Valor (10->25): " + ChixiaoValor.valor(a8));
+                            h.assertTrue(ChixiaoValor.remainingUbCleaves(a8) == 3, "A8: U-B decrements remaining cleaves 4->3");
+                        }
+
+                        if (t == FINISH_TICK) {
+                            done[0] = true;
+                            cleanup.run();
+                            System.out.println("[MYRIAD-CHIXIAO-VALOR] PASS: all 9 Valor & 8-skill arenas verified");
+                            h.succeed();
+                        }
+                    } catch (Throwable failure) {
+                        done[0] = true;
+                        cleanup.run();
+                        throw failure;
+                    }
+                });
+            }
+        } catch (Throwable failure) {
+            cleanup.run();
+            throw failure;
+        }
+    }
+
+    private static ServerPlayer chixiao(GameTestHelper h, Vec3 at, int level, List<ServerPlayer> all) {
+        ServerPlayer p = mockPlayer(h, at, Faction.GUARDIAN, all, false);
+        var d = PlayerDataProvider.get(p);
+        d.setCharacterId("chixiao");
+        d.setLevel(level);
+        FirstGroupGrowth.initialize(p, d);
+        d.setModMaxHealth(HP);
+        d.setModHealthInitialized(true);
+        d.setMana(700);
+        p.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);
+        p.getAttribute(ModAttributes.COOLDOWN_REDUCTION).setBaseValue(0);
+        p.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(0);
+        p.getAttribute(ModAttributes.MAGIC_RESISTANCE).setBaseValue(0);
+        p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HP);
+        p.setHealth(HP);
+        return p;
+    }
+
+    private static ServerPlayer dummy(GameTestHelper h, Vec3 at, Faction faction, List<ServerPlayer> all) {
+        return mockPlayer(h, at, faction, all, true);
+    }
+
+    private static ServerPlayer mockPlayer(GameTestHelper h, Vec3 at, Faction faction, List<ServerPlayer> all, boolean add) {
+        var p = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
+        var conn = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(conn);
+        p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), conn, p,
+                CommonListenerCookie.createInitial(p.getGameProfile(), false)) {
+            @Override public void send(Packet<?> packet) {}
+        };
+        p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+        p.setNoGravity(true);
+        p.setOnGround(true);
+        p.setPos(at);
+        p.setYRot(0);
+        p.setXRot(0);
+        var d = PlayerDataProvider.get(p);
+        d.setFaction(faction);
+        d.setModMaxHealth(HP);
+        d.setModHealthInitialized(true);
+        p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(HP);
+        p.setHealth(HP);
+        p.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(0);
+        p.getAttribute(ModAttributes.MAGIC_RESISTANCE).setBaseValue(0);
+        p.getAttribute(ModAttributes.TENACITY).setBaseValue(0);
+        if (add) h.getLevel().addNewPlayer(p);
+        h.getLevel().getServer().getPlayerList().getPlayersByUUID().put(p.getUUID(), p);
+        all.add(p);
+        return p;
+    }
+
+    private static void learn(ServerPlayer p, int nodeIndex) {
+        var skill = FirstGroupSkills.node("chixiao", nodeIndex);
+        PlayerDataProvider.get(p).setSkillLevel(skill.getId(), 1);
+    }
+
+    private static void setBlock(GameTestHelper h, Map<BlockPos, BlockState> saved, BlockPos pos, BlockState state) {
+        saved.putIfAbsent(pos, h.getLevel().getBlockState(pos));
+        h.getLevel().setBlockAndUpdate(pos, state);
+    }
+
+    private static void near(GameTestHelper h, double actual, double expected, String msg) {
+        h.assertTrue(Math.abs(actual - expected) < 0.15, msg + " actual=" + actual + " expected=" + expected);
+    }
+}

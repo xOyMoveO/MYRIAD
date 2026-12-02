@@ -22,9 +22,7 @@ final class CombatHudRoleStatus {
         var passive = state.passive();
         String id = state.character().getId();
         return switch (id) {
-            case "lingyuan" -> data.skillLevels().getOrDefault("g2_lingyuan_pa", 0) > 0
-                    ? List.of(new Row(label("lingyuan", data.flyingSwords(), data.swordQi()),
-                            CYAN, data.swordQi() / 100F)) : List.of();
+            case "lingyuan" -> lingyuan(state);
             case "rivet" -> anchor(state.preparing());
             case "keheng" -> {
                 var buffs = ClientDataHolder.buffs();
@@ -40,17 +38,38 @@ final class CombatHudRoleStatus {
             }
             case "shuo" -> shuo(passive);
             case "yike" -> yike(state);
-            case "chixiao" -> {
-                int stacks = Math.clamp(ClientDataHolder.syncedCounter("chixiao_passive"), 0, 3);
-                int recovery = ClientDataHolder.buffTicks("chixiao_passive_cd");
-                var text = label("chixiao_stacks", stacks);
-                if (recovery > 0) text.append(" · ").append(secondsWithUnit(recovery));
-                yield List.of(new Row(text, AMBER, stacks / 3F));
+            case "chixiao" -> chixiao(state);
+            case "hanze" -> hanze(state);
+            case "qingluo" -> qingluo(state);
+            case "fenjue" -> {
+                int heat = Math.clamp(ClientDataHolder.syncedCounter("g1_fenjue_heat"), 0, 100);
+                int heatState = ClientDataHolder.syncedCounter("g1_fenjue_heat_state");
+                String stateKey = switch (heatState) {
+                    case 1 -> "fenjue_red_blade";
+                    case 2 -> "fenjue_overheat";
+                    case 3 -> "fenjue_locked_red";
+                    default -> "fenjue_normal";
+                };
+                int color = switch (heatState) {
+                    case 1 -> 0xFFFF9B54;
+                    case 2 -> 0xFFFF5544;
+                    case 3 -> 0xFFFFD866;
+                    default -> 0xFFC0C9CD;
+                };
+                yield List.of(new Row(label("fenjue_heat", heat, label(stateKey)), color, heat / 100F));
             }
+            case "tianxing" -> tianxing(state);
             case "sulan" -> {
+                int eyes = Math.clamp(ClientDataHolder.syncedCounter("g1_sulan_wind_eyes"), 0, 3);
                 boolean ready = ClientDataHolder.syncedCounter("sulan_passive_ready") > 0;
-                yield List.of(new Row(Component.translatable(ready
-                        ? "hud.myriad.wind_ready" : "hud.myriad.wind_charging"), ready ? CYAN : 0xFFC0C9CD));
+                boolean combo = passive != null && passive.rank() > 0
+                        && "g1_sulan_pb".equals(passive.skill().getId());
+                String passiveKey = combo
+                        ? (ready ? "hud.myriad.wind_combo_ready" : "hud.myriad.wind_combo_waiting")
+                        : (ready ? "hud.myriad.wind_ready" : "hud.myriad.wind_charging");
+                yield List.of(
+                        new Row(label("sulan_wind_eyes", eyes), eyes > 0 ? CYAN : 0xFFC0C9CD, eyes / 3F),
+                        new Row(Component.translatable(passiveKey), ready ? CYAN : 0xFFC0C9CD));
             }
             case "yunsheng" -> yunsheng();
             default -> passive != null && FirstGroupSkills.SECOND_GROUP.contains(id)
@@ -58,6 +77,138 @@ final class CombatHudRoleStatus {
                     ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
                               .append(" · ").append(label("ready")), AMBER)) : List.of();
         };
+    }
+
+    private static List<Row> lingyuan(CombatHudState.Snapshot state) {
+        var data = ClientDataHolder.get();
+        int cap = ClientDataHolder.syncedCounter("g2_lingyuan_ua_cap") == 8 ? 8 : 6;
+        int swords = Math.clamp(data.flyingSwords(), 0, cap);
+        var text = label("lingyuan_swords", swords, cap);
+        int recast = ClientDataHolder.buffTicks("g2_lingyuan_ua_recast");
+        if (recast > 0) {
+            text.append(" · ").append(label("lingyuan_converge"));
+        }
+        var rows = new ArrayList<Row>(2);
+        rows.add(new Row(text, recast > 0 ? AMBER : swords > 0 ? CYAN : 0xFFC0C9CD, swords / (float) cap));
+        var passive = state.passive();
+        if (passive != null && passive.rank() > 0) {
+            String pid = passive.skill().getId();
+            if ("g2_lingyuan_pa".equals(pid)) {
+                int stacks = Math.clamp(data.swordQi(), 0, 2);
+                rows.add(new Row(label("lingyuan_heart", stacks), stacks >= 2 ? AMBER : CYAN, stacks / 3F));
+            } else if ("g2_lingyuan_pb".equals(pid)) {
+                int ready = ClientDataHolder.buffTicks("g2_lingyuan_pb_ready");
+                if (ready > 0) {
+                    rows.add(new Row(label("lingyuan_edge_ready", secondsWithUnit(ready)), AMBER));
+                }
+            }
+        }
+        return rows;
+    }
+
+    private static List<Row> tianxing(CombatHudState.Snapshot state) {
+        int wedges = Math.clamp(ClientDataHolder.syncedCounter("g1_tianxing_wedges"), 0, 2);
+        var rows = new ArrayList<Row>(2);
+        rows.add(new Row(label("tianxing_wedges", wedges), wedges > 0 ? CYAN : 0xFFC0C9CD, wedges / 2F));
+        var passive = state.passive();
+        if (passive != null && passive.rank() > 0) {
+            String pid = passive.skill().getId();
+            if ("g1_tianxing_pa".equals(pid)) {
+                int stacks = Math.clamp(ClientDataHolder.syncedCounter("g1_tianxing_pa_stacks"), 0, 2);
+                rows.add(new Row(label("tianxing_pa", stacks), stacks >= 2 ? AMBER : CYAN, stacks / 3F));
+            } else if ("g1_tianxing_pb".equals(pid)) {
+                int ready = ClientDataHolder.buffTicks("g1_tianxing_pb");
+                if (ready > 0) {
+                    rows.add(new Row(label("tianxing_pb_ready", secondsWithUnit(ready)), AMBER));
+                }
+            }
+        }
+        return rows;
+    }
+
+    private static List<Row> chixiao(CombatHudState.Snapshot state) {
+        int valor = Math.clamp(ClientDataHolder.syncedCounter("g2_chixiao_valor"), 0, 100);
+        int valorState = ClientDataHolder.syncedCounter("g2_chixiao_valor_state");
+        String stateKey = switch (valorState) {
+            case 1 -> "chixiao_empowered";
+            case 2 -> "chixiao_full";
+            default -> "chixiao_normal";
+        };
+        int color = switch (valorState) {
+            case 1 -> 0xFFFF9B54;
+            case 2 -> 0xFFFF5544;
+            default -> 0xFFC0C9CD;
+        };
+        var rows = new ArrayList<Row>(2);
+        rows.add(new Row(label("chixiao_valor", valor, label(stateKey)), color, valor / 100F));
+        int uaRecast = ClientDataHolder.buffTicks("g2_chixiao_ua_recast");
+        int ubForm = ClientDataHolder.buffTicks("g2_chixiao_ub_form");
+        int cleaves = Math.clamp(ClientDataHolder.syncedCounter("g2_chixiao_ub_cleaves"), 0, 4);
+        int pbCd = ClientDataHolder.buffTicks("g2_chixiao_pb_cd");
+        var passive = state.passive();
+        if (uaRecast > 0) {
+            rows.add(new Row(label("chixiao_ua_recast", secondsWithUnit(uaRecast)), AMBER));
+        } else if (ubForm > 0 || cleaves > 0) {
+            var text = label("chixiao_ub_cleaves", cleaves);
+            if (ubForm > 0) text.append(" · ").append(secondsWithUnit(ubForm));
+            rows.add(new Row(text, AMBER, cleaves / 4F));
+        } else if (passive != null && passive.rank() > 0 && "g2_chixiao_pb".equals(passive.skill().getId()) && pbCd > 0) {
+            rows.add(new Row(label("chixiao_pb_cd", secondsWithUnit(pbCd)), 0xFFC0C9CD));
+        }
+        return rows;
+    }
+
+    private static List<Row> hanze(CombatHudState.Snapshot state) {
+        int wall = ClientDataHolder.buffTicks("g2_hanze_wall");
+        int bastion = ClientDataHolder.buffTicks("g2_hanze_bastion");
+        int uaRecast = ClientDataHolder.buffTicks("g2_hanze_ua_recast");
+        int pbCd = ClientDataHolder.buffTicks("g2_hanze_pb_cd");
+
+        var rows = new ArrayList<Row>(2);
+        if (bastion > 0) {
+            rows.add(new Row(label("hanze_bastion", secondsWithUnit(bastion)), CYAN, Math.clamp(bastion / 100F, 0F, 1F)));
+        } else if (wall > 0) {
+            rows.add(new Row(label("hanze_wall", secondsWithUnit(wall)), CYAN, Math.clamp(wall / 90F, 0F, 1F)));
+        } else {
+            rows.add(new Row(label("hanze_no_barrier"), 0xFFC0C9CD));
+        }
+        if (uaRecast > 0) {
+            rows.add(new Row(label("hanze_shatter_recast", secondsWithUnit(uaRecast)), AMBER));
+        } else {
+            var passive = state.passive();
+            if (passive != null && passive.rank() > 0 && "g2_hanze_pb".equals(passive.skill().getId())) {
+                rows.add(pbCd > 0
+                        ? new Row(label("hanze_pb_cd", secondsWithUnit(pbCd)), 0xFFC0C9CD)
+                        : new Row(label("hanze_pb_ready"), CYAN));
+            }
+        }
+        return rows;
+    }
+
+    private static List<Row> qingluo(CombatHudState.Snapshot state) {
+        int cap = ClientDataHolder.syncedCounter("g2_qingluo_buds_cap") == 5 ? 5 : 3;
+        int buds = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_buds"), 0, cap);
+        int ripe = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_buds_ripe"), 0, buds);
+        int uaRecast = ClientDataHolder.buffTicks("g2_qingluo_ua_recast");
+        int ubOverdraft = ClientDataHolder.buffTicks("g2_qingluo_ub_overdraft");
+
+        var rows = new ArrayList<Row>(2);
+        var text = ripe > 0 ? label("qingluo_buds_ripe", buds, cap, ripe) : label("qingluo_buds", buds, cap);
+        if (uaRecast > 0) {
+            text.append(" · ").append(label("qingluo_grove_recast"));
+        }
+        rows.add(new Row(text, ripe > 0 || uaRecast > 0 ? AMBER : buds > 0 ? CYAN : 0xFFC0C9CD, buds / (float) cap));
+
+        if (ubOverdraft > 0) {
+            rows.add(new Row(label("qingluo_ub_overdraft", secondsWithUnit(ubOverdraft)), AMBER, Math.clamp(ubOverdraft / 60F, 0F, 1F)));
+        } else {
+            var passive = state.passive();
+            if (passive != null && passive.rank() > 0 && "g2_qingluo_pb".equals(passive.skill().getId())) {
+                int stacks = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_pb_stacks"), 0, 3);
+                rows.add(new Row(label("qingluo_pb_dew", stacks), stacks >= 3 ? AMBER : stacks > 0 ? CYAN : 0xFFC0C9CD, stacks / 3F));
+            }
+        }
+        return rows;
     }
 
     private static List<Row> anchor(boolean preparing) {

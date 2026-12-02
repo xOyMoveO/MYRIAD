@@ -68,6 +68,13 @@ public final class CombatRegressionTests {
         register("balance_shuo_chixiao", ShuoChixiaoBalanceChecks::run);
         register("balance_tianxing", TianxingBalanceChecks::run);
         register("balance_sulan_fenjue", SulanFenjueBalanceChecks::run);
+        register("sulan_wind_eye", SulanWindEyeChecks::run);
+        register("fenjue_furnace", FenjueFurnaceChecks::run);
+        register("lingyuan_swords", LingyuanSwordChecks::run);
+        register("tianxing_circuit", TianxingCircuitChecks::run);
+        register("chixiao_valor", ChixiaoValorChecks::run);
+        register("hanze_shatter", HanzeShatterChecks::run);
+        register("qingluo_buds", QingluoBudChecks::run);
         register("balance_damage_support", BalanceDamageSupportChecks::run);
         register("balance_control_supply", BalanceControlSupplyChecks::run);
         register("projectile_basic_assist", ProjectileBasicAssistChecks::run);

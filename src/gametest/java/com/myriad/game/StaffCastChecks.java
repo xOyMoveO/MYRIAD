@@ -72,12 +72,12 @@ final class StaffCastChecks {
                     var shots = frost.cues(2, CAST);
                     h.assertTrue(shots.size() == 3
                                     && shots.stream().map(AbilityVfxPayload::radius).toList().equals(List.of(0f, 1f, 2f))
-                                    && shots.get(2).started() - shots.get(1).started() == 5,
+                                    && shots.get(2).started() - shots.get(1).started() == 4,
                             "Three volley cues follow their real scheduled launches");
                     var holds = frost.cues(4, HOLD);
                     var release = frost.cues(4, CAST);
                     h.assertTrue(holds.size() > 2 && holds.getLast().radius() > holds.getFirst().radius()
-                                    && release.size() == 1 && release.getFirst().started() - holds.getFirst().started() == 20,
+                                    && release.size() == 1 && release.getFirst().started() - holds.getFirst().started() == 17,
                             "Absolute Zero holds for the real windup and releases once");
                     h.assertTrue(stopped.cues(4, STOP).size() == 1 && stopped.cues(4, CAST).isEmpty(),
                             "Cancelling the real windup never emits a release");

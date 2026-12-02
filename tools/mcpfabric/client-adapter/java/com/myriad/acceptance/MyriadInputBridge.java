@@ -222,6 +222,24 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.add("lobby", json.toJsonTree(com.myriad.client.LobbyClient.snapshot()));
         o.add("draft", json.toJsonTree(ClientDataHolder.pickState()));
         o.addProperty("phase", ClientDataHolder.phase().name());
+        o.addProperty("reducedMotion", com.myriad.client.LobbyClient.reducedMotion());
+        o.addProperty("menuAnimations", com.myriad.client.HudLayoutConfig.menuAnimations());
+        var lobbyHud = com.myriad.client.LobbyHudPolicy.current();
+        o.addProperty("combatHudHidden", lobbyHud.hideCombatHud());
+        o.addProperty("vanillaStatusSuppressed", lobbyHud.suppressVanillaStatusBars());
+        o.addProperty("combatHudActive", com.myriad.client.CombatHudState.current() != null);
+        var lobbyMotion = com.myriad.client.LobbyVisuals.motionPolicy();
+        o.addProperty("astrolabeSpinRadPerTick", lobbyMotion.astrolabeSpinRadPerTick());
+        o.addProperty("nebulaDriftRadPerTick", lobbyMotion.nebulaDriftRadPerTick());
+        o.addProperty("particleDensityScale", lobbyMotion.particleDensityScale());
+        o.addProperty("astrolabeYawRad", com.myriad.client.LobbyVisuals.astrolabeYawRadians(1.0F));
+        o.addProperty("nebulaDriftRad", com.myriad.client.LobbyVisuals.nebulaDriftRadians(1.0F));
+        var lobbyNotice = com.myriad.client.LobbyHudPolicy.resolveNotice(
+                com.myriad.client.LobbyHudPolicy.isInLobby(),
+                com.myriad.client.LobbyClient.snapshot(),
+                com.myriad.client.LobbyClient.preparationSeconds(),
+                ClientDataHolder.characterId());
+        o.addProperty("lobbyNotice", lobbyNotice == null ? "" : lobbyNotice.getString());
         if (mc.level != null) {
             o.addProperty("dimension", mc.level.dimension().identifier().toString());
             o.addProperty("worldTick", mc.level.getGameTime());
@@ -257,6 +275,15 @@ public final class MyriadInputBridge implements ClientModInitializer {
             o.addProperty("meleeStrength", mc.player.getAttackStrengthScale(.5f));
             o.addProperty("meleeCadence", mc.player.getCurrentItemAttackStrengthDelay());
             o.addProperty("aimedTarget", mc.crosshairPickEntity == null ? -1 : mc.crosshairPickEntity.getId());
+            if (mc.crosshairPickEntity != null) {
+                o.addProperty("aimedTargetType", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                        .getKey(mc.crosshairPickEntity.getType()).toString());
+                o.addProperty("aimedTargetX", mc.crosshairPickEntity.getX());
+                o.addProperty("aimedTargetY", mc.crosshairPickEntity.getY());
+                o.addProperty("aimedTargetZ", mc.crosshairPickEntity.getZ());
+            } else {
+                o.addProperty("aimedTargetType", "");
+            }
             o.addProperty("mainArm", mc.player.getMainArm().name());
             o.addProperty("mainItem", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(mc.player.getMainHandItem().getItem()).toString());
             o.addProperty("offhandEmpty", mc.player.getOffhandItem().isEmpty());

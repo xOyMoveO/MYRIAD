@@ -5,6 +5,7 @@ import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
 import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
 import com.myriad.player.*;
 import com.myriad.registry.*;
 import net.minecraft.core.BlockPos;
@@ -32,9 +33,9 @@ final class ThunderChainChecks {
             for(int i=0;i<5;i++){
                 var f=fixture(h,i);fixtures.add(f);var d=PlayerDataProvider.get(f.caster);
                 SkillSystem.cast(f.caster,CharacterType.SLOT_W);
-                int expectedCost = i == 1 ? 60 : 75;
-                h.assertTrue(d.getMana()==700-expectedCost&&d.getCooldown("g1_tianxing_n2")==200,
-                        "Thunder chain pays the learned rank's cost and keeps its 10s cooldown");
+                int expectedCost = i == 1 ? 52 : 65;
+                h.assertTrue(d.getMana()==700-expectedCost&&d.getCooldown("g1_tianxing_n2")==170,
+                        "Thunder chain pays the learned rank's cost (65/52) and keeps its 8.5s (170t) cooldown");
                 h.assertTrue(SkillChargeSystem.active(f.caster),"Real W starts the original six-tick charge");
             }
         }catch(Throwable failure){System.err.println("[MYRIAD-THUNDER-CHAIN] fixture setup failed: "+failure);fixtures.forEach(f->cleanup(h,f));throw failure;}
@@ -55,11 +56,11 @@ final class ThunderChainChecks {
                             var f=fixtures.get(i);boolean hit=i<3;
                             float primaryBefore=i==2?10:1000;
                             h.assertTrue(Math.abs(f.primary.getHealth()-(hit?Math.max(0,primaryBefore-f.damage):primaryBefore))<.02,"Main target hit once, rank/Strength formula, blocked and interrupted casts: case="+i+" hp="+f.primary.getHealth());
-                            for(var t:f.chained)h.assertTrue(Math.abs(t.getHealth()-(1000-(hit?f.damage*.35f:0)))<.02,"Every eligible side/vertical/boundary target receives exactly 35% once: case="+i+" hp="+t.getHealth());
-                            for(var t:f.excluded)h.assertTrue(Math.abs(t.getHealth()-1000)<.02,"Friends, towers, outside radius, second-hop and blocked targets are untouched: case="+i+" hp="+t.getHealth());
+                            for(var t:f.chained)h.assertTrue(Math.abs(t.getHealth()-(1000-(hit?f.damage*.40f:0)))<.02,"Every eligible charged side/vertical/boundary target receives exactly 40% once: case="+i+" hp="+t.getHealth());
+                            for(var t:f.excluded)h.assertTrue(Math.abs(t.getHealth()-1000)<.02,"Friends, towers, uncharged, outside radius and blocked targets are untouched: case="+i+" hp="+t.getHealth());
                         }
                         var skill=FirstGroupSkills.node("tianxing",3);
-                        h.assertTrue(skill.displayName().equals("雷电劫")&&Math.abs(skill.damageFormulas().get(1).value(5, 80, 100, 15, 0) - 61.95) < .02,"Current UI resolves both main and 35% chain formulas");
+                        h.assertTrue(skill.displayName().equals("雷电劫")&&Math.abs(skill.damageFormulas().get(1).value(5, 80, 100, 15, 0) - 64.2) < .02,"Current UI resolves both main and 40% chain formulas");
                         done[0]=true;fixtures.forEach(f->cleanup(h,f));
                         System.out.println("[MYRIAD-THUNDER-CHAIN] PASS: actual W, 6-tick windup, ranks/S, all 4-block secondaries incl. vertical/boundary, lethal primary, no piercing/recursion, allies/buildings/LOS/range exclusions, wall and stun");
                     }
@@ -85,21 +86,29 @@ final class ThunderChainChecks {
             pig.setPos(contact);pig.setNoAi(true);pig.setNoGravity(true);pig.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);pig.setHealth(1000);primary=pig;
         }else primary=player(h,contact,Faction.DESTRUCTION,players,true);
         var chained=new ArrayList<ServerPlayer>();
-        // More than two targets, including an out-of-plane and exact four-block target.
-        for(Vec3 delta:List.of(new Vec3(2,0,0),new Vec3(2,0,2),new Vec3(0,3,0),new Vec3(0,0,4)))
-            chained.add(player(h,contact.add(delta),Faction.DESTRUCTION,players,true));
+        var chargeCtx = AbilityRuntime.context(caster, FirstGroupSkills.node("tianxing", 3));
+        // More than two targets, including an out-of-plane and boundary target, all pre-charged so 9-block circuit hops to them.
+        for(Vec3 delta:List.of(new Vec3(2,0,0),new Vec3(2,0,2),new Vec3(0,3,0),new Vec3(0,0,4))) {
+            var side = player(h,contact.add(delta),Faction.DESTRUCTION,players,true);
+            ThunderCircuit.addCharged(chargeCtx, side, 1);
+            chained.add(side);
+        }
         var excluded=new ArrayList<LivingEntity>();
         excluded.add(player(h,contact.add(-2,0,0),Faction.GUARDIAN,players,true));
-        excluded.add(player(h,contact.add(4.1,0,0),Faction.DESTRUCTION,players,true));
-        excluded.add(player(h,contact.add(5.5,0,0),Faction.DESTRUCTION,players,true)); // Near a secondary, not the primary.
-        excluded.add(player(h,contact.add(-3,0,-2),Faction.DESTRUCTION,players,true));
+        excluded.add(player(h,contact.add(4.1,0,0),Faction.DESTRUCTION,players,true)); // Uncharged within range
+        var outOfRange = player(h,contact.add(14,0,0),Faction.DESTRUCTION,players,true);
+        ThunderCircuit.addCharged(chargeCtx, outOfRange, 1);
+        excluded.add(outOfRange); // Charged but outside 9-block circuit range
+        var wallBlocked = player(h,contact.add(-3,0,-2),Faction.DESTRUCTION,players,true);
+        ThunderCircuit.addCharged(chargeCtx, wallBlocked, 1);
+        excluded.add(wallBlocked); // Charged but LOS-blocked by wall
         var tower=h.spawn(ModEntities.DEFENSE_TOWER.get(),new BlockPos(2,6,2));tower.setPos(contact.add(3,0,1));tower.setHealth(1000);excluded.add(tower);
         var blocks=new HashMap<BlockPos,BlockState>();
         // Between the primary and the last enemy, while that enemy remains visible from the caster.
         for(int y=0;y<3;y++)block(h,blocks,BlockPos.containing(contact.add(-2,y,-1)));
         if(index==3)for(int x=-1;x<=1;x++)for(int y=0;y<3;y++)block(h,blocks,BlockPos.containing(origin.add(x,y,2)));
         if(index==2)primary.setHealth(10);
-        return new Fixture(caster,primary,chained,excluded,players,blocks,79.5f+22.5f*(rank-1)+.5f*bonusAttack);
+        return new Fixture(caster,primary,chained,excluded,players,blocks,73f+20f*(rank-1)+.5f*bonusAttack);
     }
     private static ServerPlayer player(GameTestHelper h,Vec3 at,Faction faction,List<ServerPlayer> list,boolean add){
         var p=(ServerPlayer)h.makeMockServerPlayer(GameType.SURVIVAL);

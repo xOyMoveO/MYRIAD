@@ -3,7 +3,10 @@ package com.myriad.game;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.chixiao.rework.ChixiaoValor;
+import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
 import com.myriad.character.skills.shuo.ShuoCombat;
+import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
 import com.myriad.combat.DamageCalc;
 import com.myriad.network.NetworkSetup;
 import com.myriad.player.ModShieldSystem;
@@ -119,10 +122,6 @@ final class RosterAChecks {
                         if(f.skill.getId().equals("shuo_canyue")&&f.recasts<2&&!ShuoCombat.blocked(f.actor.player)&&f.skill.recastAvailable(c)){
                             receive(h,f.actor.player,new NetworkSetup.CastSkillPayload(f.skill.slot(),0,0));f.recasts++;
                         }
-                        if(f.skill.getId().equals("g2_chixiao_n2")&&age==12){
-                            h.assertTrue(f.actor.player.position().distanceTo(f.origin)>6,"Soul Pursuit first leg actually moves seven blocks");
-                            receive(h,f.actor.player,new NetworkSetup.CastSkillPayload(f.skill.slot(),0,0));f.recasts++;
-                        }
                         if(f.skill.getId().equals("g1_xuanchen_ma")&&age==2){f.ally.player.setPos(f.origin);f.ally.player.setShiftKeyDown(true);}
                         if(f.skill.getId().equals("g1_xuanchen_ma")&&age==10)f.ally.player.setShiftKeyDown(false);
                     }
@@ -153,15 +152,15 @@ final class RosterAChecks {
         }
         // Exact baseline S=30/rank-one expectations for the A-group roles without a prior dedicated suite.
         var expected=Map.ofEntries(Map.entry("g1_xuanchen_n1",61.5),Map.entry("g1_xuanchen_ua",216.0),Map.entry("g1_xuanchen_ub",203.0),
-                Map.entry("g2_qingluo_n2",63.5),Map.entry("g2_chixiao_n1",98.0),Map.entry("g2_chixiao_n2",62.0),
-                Map.entry("g2_chixiao_ma",132.5),Map.entry("g2_chixiao_mb",101.5),Map.entry("g2_chixiao_ua",195.5));
+                Map.entry("g2_qingluo_n2",63.5),Map.entry("g2_chixiao_n1",88.0),Map.entry("g2_chixiao_n2",55.0),
+                Map.entry("g2_chixiao_mb",85.0),Map.entry("g2_chixiao_ua",165.0));
         if(expected.containsKey(id))h.assertTrue(Math.abs(10000-f.minEnemy-expected.get(id))<.02,"Exact baseline damage: "+id);
-        var shields=Map.of("g1_xuanchen_n2",108.0,"g1_xuanchen_mb",70.5,"g2_qingluo_ma",90.5,"g2_qingluo_mb",171.0,"g2_qingluo_ub",219.5,"g2_chixiao_ub",251.0);
+        var shields=Map.of("g1_xuanchen_n2",108.0,"g1_xuanchen_mb",70.5,"g2_qingluo_ma",90.5,"g2_qingluo_mb",169.5,"g2_qingluo_ub",208.0,"g2_chixiao_ub",220.0);
         if(shields.containsKey(id))h.assertTrue(Math.abs(f.maxShield-shields.get(id))<.02,"Exact baseline shield: "+id);
-        var heals=Map.of("g2_qingluo_n1",85.0,"g2_qingluo_n2",42.5,"g2_qingluo_mb",98.0,"g2_qingluo_ua",309.6,"g2_qingluo_ub",112.0);
-        if(heals.containsKey(id))h.assertTrue(Math.abs(f.maxHeal-4000-heals.get(id))<.02,"Exact baseline healing including real-time pulses: "+id);
+        var heals=Map.of("g2_qingluo_n1",84.4,"g2_qingluo_n2",112.025,"g2_qingluo_mb",107.2,"g2_qingluo_ua",489.75,"g2_qingluo_ub",106.4);
+        if(heals.containsKey(id))h.assertTrue(Math.abs(f.maxHeal-4000-heals.get(id))<.02,"Exact baseline healing including real-time pulses: "+id+" got="+(f.maxHeal-4000)+" exp="+heals.get(id));
         if(id.equals("shuo_canyue"))h.assertTrue(f.recasts==2,"Both paid-free CanYue follow-ups use the registered input receiver");
-        if(id.equals("g2_chixiao_n2"))h.assertTrue(f.recasts==1&&f.actor.player.position().distanceTo(f.origin)<.1,"Soul Pursuit recast returns by motion to its saved origin");
+        if(id.equals("g2_chixiao_n2"))h.assertTrue(f.actor.player.position().distanceTo(f.origin)>7,"Soul Pursuit dashes forward 7.5 blocks with no return recast");
         var d=PlayerDataProvider.get(f.actor.player);h.assertTrue(d.getMana()==700-f.skill.getManaCost(),"Follow-ups never double-pay: "+id);
         h.assertTrue(!f.actor.packets.isEmpty(),"Actual owner packets survive production S2C codec: "+id);
         System.out.println("[MYRIAD-ROSTER-A-CAST] "+id+" damage="+(10000-f.minEnemy)+" heal="+(f.maxHeal-4000)+" shield="+f.maxShield+" delta="+f.actor.player.position().subtract(f.origin)+" recasts="+f.recasts);
@@ -186,14 +185,19 @@ final class RosterAChecks {
                     h.assertTrue(hp-f.enemy.player.getHealth()>131.7&&hp-f.enemy.player.getHealth()<138.3,"JianQie actual basic attack consumes exactly one 70-point post-parry draw bonus plus full base attack; damage="+(hp-f.enemy.player.getHealth())+" drawn="+ShuoCombat.drawn(p)+" blocked="+ShuoCombat.blocked(p)+" guard="+d.getBuff("shuo_qiaofan_recast")+" attack="+p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK));
                 }
                 case "g1_tianxing_pb" -> {
-                    boolean hit=first.damage(f.enemy.player,10,DamageCalc.Kind.MAGIC);h.assertTrue(d.getBuff(passive.getId())>0,"Skill hit on a legal hero readies Thunder Resonance; hit="+hit+" hp="+f.enemy.player.getHealth()+" rank="+d.skillLevel(passive.getId())+" until="+AbilityRuntime.context(p,passive).memory().until+" cooldown="+AbilityRuntime.context(p,passive).memory().cooldown);
+                    boolean paralyzed=ThunderCircuit.addCharged(first,f.enemy.player,3);h.assertTrue(paralyzed&&d.getBuff(passive.getId())>0,"Paralysis on a legal hero readies Thunder Resonance; paralyzed="+paralyzed+" hp="+f.enemy.player.getHealth()+" rank="+d.skillLevel(passive.getId())+" until="+AbilityRuntime.context(p,passive).memory().until+" cooldown="+AbilityRuntime.context(p,passive).memory().cooldown);
                     f.enemy.player.setPos(f.origin.add(0,0,2));float hp=f.enemy.player.getHealth();f.enemy.player.damageCooldownTime=0;basic(h,f);
                     h.assertTrue(hp-f.enemy.player.getHealth()>105.7&&hp-f.enemy.player.getHealth()<112.3&&d.getBuff(passive.getId())==0,"Actual basic attack consumes Resonance for exactly 44 bonus magic damage plus full base attack");
                 }
                 case "g1_fenjue_pb" -> {
-                    first.damage(f.enemy.player,100,DamageCalc.Kind.MAGIC);h.assertTrue(Math.abs(10000-f.enemy.player.getHealth()-110)<.02,"Burning Last Stand boosts an actual low-health skill transaction by ten percent");
-                    f.enemy.player.damageCooldownTime=0;AbilityRuntime.context(p,FirstGroupSkills.node("fenjue",7)).damage(f.enemy.player,100,DamageCalc.Kind.MAGIC);
-                    h.assertTrue(Math.abs(10000-f.enemy.player.getHealth()-210)<.02,"A distinct cast cannot bypass Last Stand internal cooldown");
+                    FurnaceHeat.setHeat(p,60);f.enemy.player.setPos(f.origin.add(0,0,2));
+                    float ehp=f.enemy.player.getHealth();f.enemy.player.damageCooldownTime=0;basic(h,f);
+                    h.assertTrue(ehp-f.enemy.player.getHealth()>73.7&&ehp-f.enemy.player.getHealth()<80.3,
+                            "Burning Last Stand adds heat-tiered basic physical damage at 60 heat: "+(ehp-f.enemy.player.getHealth()));
+                    FurnaceHeat.setHeat(p,100);float php=p.getHealth();
+                    DamageCalc.dealDamage(f.enemy.player,p,100,DamageCalc.Kind.PHYSICAL);
+                    h.assertTrue(Math.abs(php-p.getHealth()-85)<.05,
+                            "Overheat Burning Last Stand reduces incoming non-true damage by 15%: "+(php-p.getHealth()));
                 }
                 case "g1_xuanchen_pa" -> {
                     ShuoPilotChecks.learn(h, p, first.skill.getId());d.setCooldown(first.skill.getId(),0);d.setMana(700);
@@ -206,19 +210,26 @@ final class RosterAChecks {
                     h.assertTrue(Math.abs(10000-f.enemy.player.getHealth()-64)<.02,"Seal Resonance adds exactly 44 for a second distinct skill transaction");
                 }
                 case "g2_qingluo_pa" -> {
-                    first.heal(f.ally.player,10);h.assertTrue(Math.abs(f.ally.player.getHealth()-1035.4)<.02,"Kind Herbalist adds 25.4 to actual low-health allied healing");
-                    first.heal(f.ally.player,10);h.assertTrue(Math.abs(f.ally.player.getHealth()-1045.4)<.02,"Kind Herbalist internal cooldown prevents a second bonus");
+                    first.heal(f.ally.player,10);h.assertTrue(Math.abs(f.ally.player.getHealth()-1038.0)<.02,"Kind Herbalist adds 28.0 to actual low-health allied healing");
+                    first.heal(f.ally.player,10);h.assertTrue(Math.abs(f.ally.player.getHealth()-1048.0)<.02,"Kind Herbalist internal cooldown prevents a second bonus");
                 }
                 case "g2_qingluo_pb" -> {
                     first.damage(f.enemy.player,10,DamageCalc.Kind.MAGIC);first.heal(f.ally.player,10);
-                    h.assertTrue(Math.abs(f.ally.player.getHealth()-1025)<.02&&d.getBuff(passive.getId()+"_ready")==0,"Herbal Essence consumes one effective-hit stack for exactly 15 bonus healing");
+                    h.assertTrue(Math.abs(f.ally.player.getHealth()-1028.6)<.02&&d.getBuff(passive.getId()+"_ready")==0,"Herbal Essence consumes one effective-hit stack for exactly 18.6 bonus healing");
                 }
-                case "g2_chixiao_pa" -> first.damage(f.enemy.player,10,DamageCalc.Kind.MAGIC);
+                case "g2_chixiao_pa" -> {
+                    ChixiaoValor.setValor(p,60);f.enemy.player.setPos(f.origin.add(0,0,2));
+                    float hp=f.enemy.player.getHealth();f.enemy.player.damageCooldownTime=0;basic(h,f);
+                    h.assertTrue(hp-f.enemy.player.getHealth()>75.5&&hp-f.enemy.player.getHealth()<82.5,
+                            "Battle Intent adds 14 true damage on >=50 Valor basic: "+(hp-f.enemy.player.getHealth()));
+                }
                 case "g2_chixiao_pb" -> {
-                    first.damage(f.enemy.player,10,DamageCalc.Kind.MAGIC);
-                    h.assertTrue(Math.abs(ModShieldSystem.value(p)-92)<.02,"Unbroken Will creates its exact low-health shield after an actual effective hit");
-                    ModShieldSystem.consume(p,92);f.enemy.player.damageCooldownTime=0;first.damage(f.enemy.player,10,DamageCalc.Kind.MAGIC);
-                    h.assertTrue(ModShieldSystem.value(p)==0,"Unbroken Will internal cooldown blocks a second shield");
+                    p.setHealth(450);p.damageCooldownTime=0;
+                    DamageCalc.dealDamage(f.enemy.player,p,100,DamageCalc.Kind.PHYSICAL);
+                    h.assertTrue(Math.abs(ModShieldSystem.value(p)-95)<.02,"Unbroken Will creates its exact 95 shield when dropping below 40% HP");
+                    ModShieldSystem.consume(p,95);p.damageCooldownTime=0;
+                    DamageCalc.dealDamage(f.enemy.player,p,50,DamageCalc.Kind.PHYSICAL);
+                    h.assertTrue(ModShieldSystem.value(p)==0,"Unbroken Will 10s internal cooldown blocks a second shield");
                 }
                 default -> throw new IllegalStateException(passive.getId());
             }
@@ -235,13 +246,7 @@ final class RosterAChecks {
         }finally{buf.release();}
     }catch(ReflectiveOperationException failure){throw new IllegalStateException(failure);}}
     private static void passiveTick(GameTestHelper h,List<Fixture> fixtures,int age){
-        for(var f:fixtures)if(f.skill.getId().equals("g2_chixiao_n1")&&(age==5||age==10||age==15)){
-            f.enemy.player.damageCooldownTime=0;
-            AbilityRuntime.context(f.actor.player,FirstGroupSkills.node("chixiao",age==5?3:age==10?5:6)).damage(f.enemy.player,10,DamageCalc.Kind.MAGIC);
-            if(age==10)h.assertTrue(PlayerDataProvider.get(f.actor.player).getBuff("g2_chixiao_pa_ready")>0,"Three spaced effective hero hits ready Battle Intent");
-            if(age==15)h.assertTrue(Math.abs(10000-f.enemy.player.getHealth()-72.5)<.02
-                    &&PlayerDataProvider.get(f.actor.player).getBuff("g2_chixiao_pa_ready")==0,"Fourth distinct transaction consumes three stacks for exactly 32.5 true damage");
-        }
+        // Reworked g2_chixiao_pa now triggers synchronously on >=50 Valor basics in preparePassives.
     }
     private static void verifySaved(GameTestHelper h,Fixture f){
         var problems=new net.minecraft.util.ProblemReporter.Collector();

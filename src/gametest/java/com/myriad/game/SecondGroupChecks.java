@@ -38,7 +38,7 @@ final class SecondGroupChecks {
    CharacterType.applyInitialAttributes(p,CharacterType.HANZE);FirstGroupGrowth.initialize(p,data);
    data.setSkillLevel("g2_hanze_n2",5);var shield=AbilityRuntime.context(p,FirstGroupSkills.byId("g2_hanze_n2"));
    ModShieldSystem.clearFor(p);shield.skill.release(shield);
-   float expected=shield.value(150,50,.65f);
+   float expected=shield.value(145,48,.60f);
    h.assertTrue(Math.abs(ModShieldSystem.value(p)-expected)<.01,"Frost shield is its exact formula, not four-times or vanilla absorption");
    shield.skill.release(shield);h.assertTrue(Math.abs(ModShieldSystem.value(p)-expected)<.01,"Repeated same-source frost shield does not stack");
    ModShieldSystem.clearFor(p);
@@ -53,7 +53,7 @@ final class SecondGroupChecks {
    AbilityRuntime.clear(p);data.setCharacterId("lingyuan");data.refundAllSkillPointsForTraining();data.setSkillLevel("g2_lingyuan_pa",1);
    var slain=h.spawn(net.minecraft.world.entity.EntityTypes.PIG,new net.minecraft.core.BlockPos(3,6,3));slain.setHealth(0);
    AbilityRuntime.hit(p,slain,5,true,"",true,0);
-   h.assertTrue(data.getSwordQi()==10,"Lethal last hits still award Sword Qi, despite Post receiving a dead target");
+   h.assertTrue(data.getSwordQi()==1,"Lethal last hits still award Sword Heart stack, despite Post receiving a dead target");
    slain.discard();
    for(String role:FirstGroupSkills.SECOND_GROUP)for(var skill:FirstGroupSkills.candidates(role)){
     String desc=AbilityFormulaText.evaluate(skill.description(),skill.maxRank(),230);

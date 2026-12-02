@@ -79,6 +79,11 @@ public class HudOverlay implements HudElement {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, DeltaTracker delta) {
+        boolean inLobby = LobbyHudPolicy.isInLobby();
+        if (inLobby) {
+            renderLobbyHud(gui);
+            return;
+        }
         if (!ClientDataHolder.modEnabled() || !ClientDataHolder.inGame()) {
             return;
         }
@@ -109,20 +114,8 @@ public class HudOverlay implements HudElement {
                 && Minecraft.getInstance().level != null) {
             seconds = (int)Math.max(0,(preparation.countdownTick()-Minecraft.getInstance().level.getGameTime()+19)/20);
         }
-        var queue = LobbyClient.snapshot();
-        Component notice = LobbyClient.remakeNotice(queue);
-        if (seconds > 0) {
-            notice = Component.translatable("rivet".equals(data.characterId())
-                    ? "hud.myriad.rivet.preparation" : "hud.myriad.match.preparation", seconds);
-        } else if (queue != null && queue.position() > 0 && queue.voteSeconds() >= 0) {
-            notice = Component.translatable("lobby.myriad.proposal_hud", queue.count()/2, queue.count()/2,
-                    queue.voteSeconds(), com.myriad.MyriadClient.KEY_LOBBY.getTranslatedKeyMessage());
-        }
-        if (notice != null) {
-            int px = (Minecraft.getInstance().getWindow().getGuiScaledWidth() - font.width(notice)) / 2;
-            gui.fill(px-5, 18, px+font.width(notice)+5, 32, 0xDD111C24);
-            gui.text(font, notice, px, 20, 0xFFFFD79A);
-        }
+        Component notice = LobbyHudPolicy.resolveNotice(false, LobbyClient.snapshot(), seconds, data.characterId());
+        drawNoticeBanner(gui, font, notice);
         if (data.combatActive() || data.combatPreparing()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.INFO, () -> {
             float s = fitScale();
             int line = (int) (LINE_HEIGHT * s);
@@ -181,6 +174,36 @@ public class HudOverlay implements HudElement {
             MinionHealthBars.render(gui, font, partialTick);
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
+    }
+
+    /** Simplified lobby HUD: hides combat panels while keeping queue/proposal/remake notices visible. */
+    private static void renderLobbyHud(GuiGraphicsExtractor gui) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.gui.hud.isHidden()) {
+            return;
+        }
+        Font font = mc.font;
+        var preparation = ClientDataHolder.pickState();
+        int seconds = LobbyClient.preparationSeconds();
+        if (seconds < 0 && preparation != null && preparation.state() == 1 && preparation.countdownTick() >= 0
+                && mc.level != null) {
+            seconds = (int) Math.max(0, (preparation.countdownTick() - mc.level.getGameTime() + 19) / 20);
+        }
+        Component notice = LobbyHudPolicy.resolveNotice(
+                true, LobbyClient.snapshot(), seconds, ClientDataHolder.characterId());
+        drawNoticeBanner(gui, font, notice);
+        if (ClientDataHolder.modEnabled() && ClientDataHolder.inGame()) {
+            HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
+        }
+    }
+
+    private static void drawNoticeBanner(GuiGraphicsExtractor gui, Font font, Component notice) {
+        if (notice == null) {
+            return;
+        }
+        int px = (Minecraft.getInstance().getWindow().getGuiScaledWidth() - font.width(notice)) / 2;
+        gui.fill(px - 5, 18, px + font.width(notice) + 5, 32, 0xDD111C24);
+        gui.text(font, notice, px, 20, 0xFFFFD79A);
     }
 
     private static boolean overlapsInfoRow(GuiGraphicsExtractor gui, CombatHudLayout.Bounds panel,
@@ -371,6 +394,16 @@ public class HudOverlay implements HudElement {
         CharacterType type = CharacterType.byId(ClientDataHolder.get().characterId());
         for (java.util.Map.Entry<String, Integer> entry : buffs.entrySet()) {
             if ("chixiao_passive".equals(entry.getKey()) || "sulan_passive_ready".equals(entry.getKey())
+                    || "g1_sulan_wind_eyes".equals(entry.getKey()) || "g2_lingyuan_ua_cap".equals(entry.getKey())
+                    || "g1_fenjue_heat".equals(entry.getKey()) || "g1_fenjue_heat_state".equals(entry.getKey())
+                    || "g1_tianxing_wedges".equals(entry.getKey()) || "g1_tianxing_pa_stacks".equals(entry.getKey())
+                    || "g2_chixiao_valor".equals(entry.getKey()) || "g2_chixiao_valor_state".equals(entry.getKey())
+                    || "g2_chixiao_ub_cleaves".equals(entry.getKey())
+                    || "g2_hanze_wall".equals(entry.getKey()) || "g2_hanze_bastion".equals(entry.getKey())
+                    || "g2_hanze_pb_cd".equals(entry.getKey())
+                    || "g2_qingluo_buds".equals(entry.getKey()) || "g2_qingluo_buds_ripe".equals(entry.getKey())
+                    || "g2_qingluo_buds_cap".equals(entry.getKey()) || "g2_qingluo_pb_stacks".equals(entry.getKey())
+                    || "g2_qingluo_ub_ward".equals(entry.getKey()) || "g2_qingluo_ub_overdraft".equals(entry.getKey())
                     || entry.getKey().startsWith("skill_charge_") || entry.getKey().startsWith("g1_attribute_")
                     || entry.getKey().startsWith("g1_root/") || entry.getKey().startsWith("g1_rivet_anchor_")
                     || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")

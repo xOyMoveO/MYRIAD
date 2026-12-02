@@ -61,7 +61,8 @@ public final class AbilityTargeting {
     public static boolean clearSweep(ServerPlayer p,Vec3 step){return finite(step)
             &&p.level().hasChunkAt(BlockPos.containing(p.position().add(step)))
             &&p.level().getWorldBorder().isWithinBounds(BlockPos.containing(p.position().add(step)))
-            &&p.level().noCollision(p,p.getBoundingBox().expandTowards(step));}
+            &&p.level().noCollision(p,p.getBoundingBox().expandTowards(step))
+            &&!com.myriad.character.skills.hanze.rework.IceBarriers.blocksDash(p,p.position(),p.position().add(step));}
     public static Vec3 arcPoint(Vec3 origin, Vec3 endpoint, double height, double progress) {
         return origin.lerp(endpoint, progress).add(0, 4 * height * progress * (1 - progress), 0);
     }
