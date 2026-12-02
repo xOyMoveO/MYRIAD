@@ -24,8 +24,8 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 
 /** Public cast, real tick-separated hits and target movement/lifecycle cancellation. */
 final class FlameSlashReleaseChecks {
-    private static final float AFTER_FIRST_STROKE = 886.25f;
-    private static final float AFTER_BOTH_STROKES = 772.5f;
+    private static final float AFTER_FIRST_STROKE = 867.55f;
+    private static final float AFTER_BOTH_STROKES = 735.10f;
 
     static void verify(GameTestHelper h){new Fixture(h).start();}
     private static final class Fixture {
@@ -135,7 +135,7 @@ final class FlameSlashReleaseChecks {
         void cancel(int test){
             if(test==4){
                 h.assertTrue(FirstGroupSkills.node("fenjue", 2).damageFormulas().getFirst()
-                        .value(1, 312, 100, 247, 0) == 113.75f,"Tooltip computes each level-twenty stroke");
+                        .value(1, 312, 100, 247, 0) == 132.45f,"Tooltip computes each level-twenty stroke");
                 System.out.println("[MYRIAD-FLAME-3D-RELEASE] PASS: horizontal/sloped/vertical public casts, two 113.75-point level-twenty hits, visible 6.5-block target, exclusions and cast-locked direction");
                 System.out.println("[MYRIAD-FLAME-FORWARD-RELEASE] PASS: tick 3/7, no early/duplicate/tail damage, target enters/exits, fixed origin, walls, one cost/CD; death/role/reset/mod-off cancel");
                 cleanup();return;

@@ -109,7 +109,7 @@ final class WarSpiritHandChecks {
                     if(tick!=43)return;
                     h.assertTrue(war.count(2,CAST)==1&&war.count(5,CAST)==1&&war.count(7,CAST)==1,"Distinct war release cues");
                     h.assertTrue(war.count(3,MOVE)>0&&war.count(3,FINISH)==1,"Pursuit starts and actually stops once");
-                    h.assertTrue(war.count(4,FOLLOW)==1&&emptyParry.count(4,FOLLOW)==0,"Only a hit during brace produces a counter cue");
+                    h.assertTrue(war.count(4,FOLLOW)==1&&emptyParry.count(4,FOLLOW)==1,"Reworked E-A always follows through at brace end");
                     h.assertTrue(jumper.count(6,MOVE)>1&&jumper.count(6,FINISH)==1,"Leap lands with exactly one impact cue after flight");
                     h.assertTrue(bell.count(2,CAST)==1&&bell.count(3,CAST)==1&&bell.count(4,CAST)==1&&bell.count(7,CAST)==1,
                             "Crane, tether, beacon and shelter each release once");

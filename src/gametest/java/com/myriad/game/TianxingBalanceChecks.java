@@ -5,6 +5,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
 import com.myriad.combat.DamageCalc;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.player.PlayerHealthSystem;
@@ -63,7 +64,7 @@ final class TianxingBalanceChecks {
 
         h.runAtTickTime(5, () -> {
             firstHit[0] = attack(h, p, targets, "first", 1);
-            h.assertTrue(firstHit[0] > 0 && main.getUUID().equals(memory.target), "Effective native basic increments the mark");
+            h.assertTrue(firstHit[0] > 0 && memory.count == 1, "Effective native basic increments PA stack count");
         });
         h.runAtTickTime(20, () -> {
             var before = health(targets);
@@ -80,13 +81,18 @@ final class TianxingBalanceChecks {
             near(h, second, firstHit[0], "Miss does not add an extra damaging segment");
         });
         h.runAtTickTime(65, () -> {
+            // Pre-charge main to 2 stacks and side targets to 1 stack so 3rd basic triggers Paralysis + 2-target splash.
+            var castCtx = AbilityRuntime.context(p, skill);
+            ThunderCircuit.addCharged(castCtx, main, 2);
+            for (int i = 1; i < targets.size(); i++) ThunderCircuit.addCharged(castCtx, targets.get(i), 1);
             var before = health(targets);
             double third = attack(h, p, targets, "third_and_splash", 0);
-            near(h, third - firstHit[0], 70, "Third same-target attack independently adds the true segment");
+            double expectedBonus = ThunderCircuit.paralysisDamage(20, 125) + 0.50 * 125;
+            near(h, third - firstHit[0], expectedBonus, "Third basic triggers Paralysis bolt + PA true segment");
             var after = health(targets);
             var splashLoss = java.util.stream.IntStream.range(1, targets.size())
                     .mapToDouble(i -> before.get(i) - after.get(i)).filter(loss -> loss > 0).toArray();
-            h.assertTrue(splashLoss.length == 2, "The actual third hit splashes a maximum of two additional targets");
+            h.assertTrue(splashLoss.length == 2, "The actual third hit splashes a maximum of two additional charged targets");
             for (double loss : splashLoss) near(h, loss, 83.4, "Each splash is independently applied");
         });
         h.runAtTickTime(95, () -> {
@@ -98,8 +104,8 @@ final class TianxingBalanceChecks {
             targets.get(1).damageCooldownTime = 0;
             DamageGrowthChecks.swing(p, targets.get(1));
             sample(h, "switch_target", targets, before, memory.count);
-            h.assertTrue(memory.count == 1 && targets.get(1).getUUID().equals(memory.target)
-                    && targets.get(1).getHealth() < before.get(1), "An effective hit after a target switch starts a new count");
+            h.assertTrue(memory.count == 2 && targets.get(1).getHealth() < before.get(1),
+                    "An effective hit after a target switch within 4s continues PA count");
         });
         h.runAtTickTime(210, () -> {
             p.setPos(origin);
@@ -107,7 +113,7 @@ final class TianxingBalanceChecks {
             main.damageCooldownTime = 0;
             DamageGrowthChecks.swing(p, main);
             sample(h, "return_to_main", targets, before, memory.count);
-            h.assertTrue(memory.count == 1 && main.getUUID().equals(memory.target), "Returning to the old target starts at one");
+            h.assertTrue(memory.count == 1, "Returning after >4s timeout starts a fresh count at one");
         });
         h.runAtTickTime(291, () -> {
             attack(h, p, targets, "expired_same_target", 1);

@@ -1714,6 +1714,8 @@ public final class PlayerDataProvider {
                     com.myriad.combat.DeathRecaps.shield(event, absorbed);
                     com.myriad.combat.CombatTelemetry.recordShieldDamage(
                             shieldedPlayer, absorbed, event.getSource().getEntity());
+                    com.myriad.character.ability.AbilityRuntime.onDamageTaken(
+                            shieldedPlayer, event.getSource().getEntity(), absorbed, true);
                     if (event.getAmount()-absorbed<=.0001f && !TrainingGround.isTraining(shieldedPlayer)
                             && event.getSource().getEntity() instanceof ServerPlayer attacker)
                         com.myriad.game.LaneSystem.defendPlayer(shieldedPlayer,attacker);
@@ -1799,6 +1801,8 @@ public final class PlayerDataProvider {
                 com.myriad.game.LaneSystem.defendPlayer(victimPlayer,attacker);
             com.myriad.combat.CombatTelemetry.recordDamage(
                     victimPlayer, damage, source.getEntity());
+            com.myriad.character.ability.AbilityRuntime.onDamageTaken(
+                    victimPlayer, source.getEntity(), damage, false);
             boolean skillContact = source.getEntity() instanceof ServerPlayer attacker
                     && com.myriad.character.skills.yingxiao.rework.NightAudio.ownsImpact(
                             com.myriad.character.ability.AbilityRuntime.sourceSkill())
@@ -1926,11 +1930,19 @@ public final class PlayerDataProvider {
         }
         if (subject instanceof ServerPlayer player) {
             if (com.myriad.game.HeroRespawnSystem.isWaiting(player)) return true;
+            if (!matchVoid && com.myriad.character.skills.qingluo.rework.BorrowedLife.interceptLethal(
+                    player, source, creditedKiller(player, source.getEntity()))) {
+                return true;
+            }
             long deathTick = player.level().getGameTime();
             Long previousDeath = LAST_PLAYER_DEATH_EVENT.put(player.getUUID(), deathTick);
             if (previousDeath != null && deathTick - previousDeath <= 10L) {
                 cancelled=true;
                 return cancelled;
+            }
+            net.minecraft.world.entity.Entity deathKiller = creditedKiller(player, source.getEntity());
+            if (deathKiller instanceof ServerPlayer killerPlayer && killerPlayer != player) {
+                com.myriad.character.ability.AbilityRuntime.onHeroKilled(killerPlayer, player);
             }
             com.myriad.character.ability.AbilityRuntime.clear(player);
 
