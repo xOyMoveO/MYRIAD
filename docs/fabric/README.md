@@ -13,6 +13,7 @@
 ```sh
 java -version
 bash ./gradlew build
+python tools/fabric/verify-fast.py
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:melee_arc
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:first_group
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:shuo_pilot
@@ -20,6 +21,7 @@ bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:roste
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:yike
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:rivet
 bash ./gradlew runGameTestClient -PmyriadGameTests
+bash ./gradlew runClientRenderSmoke -PmyriadGameTests
 ```
 
 `build` 编译主源码和所有保留GameTest源。测试mod仅在 `-PmyriadGameTests` 启用，独立目录 `run-fabric-gametest`，XML报告为 `build/reports/fabric-gametest.xml`。筛选项来自 Fabric 的 `fabric-api.gametest.filter`；默认只运行隔离的`myriad:first_group`。旧专项会修改共同训练/对局状态，逐专项显式filter、在新进程运行，不能并发聚合后宣称等价覆盖。物理客户端`runGameTestClient`启动后运行原管线/模型客观断言，报告`build/reports/fabric-client-checks.json`，不产生视觉通过结论。`arena_switch` 保留历史人工fixture入口并标为manual_only；按用户补充，实际地图及原地图整局由人验收。技术侧使用仓库内 `arena_fixture`、`arena_tower_5v5`、`arena_tower_3v3` 合成专项与独立服务器重启入口验证两模式，不索取或加载原地图。详见[双模式复现说明](arena-fixture.md)。

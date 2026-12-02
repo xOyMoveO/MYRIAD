@@ -12,6 +12,9 @@
     ],
     "client": [
       "com.myriad.game.MyriadClientChecks"
+    ],
+    "fabric-client-gametest": [
+      "com.myriad.game.MyriadClientRenderSmokeTest"
     ]
   },
   "mixins": [

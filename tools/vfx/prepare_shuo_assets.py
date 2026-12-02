@@ -1,11 +1,11 @@
 """Mechanical native imagegen import only: whole atlas resize, exact panel crops, no repainting."""
 from pathlib import Path
 from PIL import Image
-import json,shutil,hashlib
+import json,os,shutil,hashlib
 
 ROOT=Path(__file__).resolve().parents[2]
-SRC=Path('C:/Users/Administrator/.codex/generated_images/01a02d4a-659e-76a0-ae97-dd121a6cf00e')
-ART=Path('E:/mod/role_assets/iaito/20261111/art');ART.mkdir(parents=True,exist_ok=True)
+SRC=Path(os.environ.get('MYRIAD_SHUO_SOURCE_DIR','art_source/shuo/generated_images'))
+ART=Path(os.environ.get('MYRIAD_SHUO_ART_DIR','art_source/shuo/art'));ART.mkdir(parents=True,exist_ok=True)
 RES=ROOT/'src/main/resources/assets/myriad'
 ICON=RES/'textures/gui/sprites/skill_icons/generated/shuo';ICON.mkdir(parents=True,exist_ok=True)
 sources={'slash':'exec-05dcb7ac-dd03-4104-a72f-b90627db2c81.png','primary':'exec-b6393e83-c278-4188-95d3-9851b3f04b5c.png','alternate':'exec-7d3cd558-1318-4f50-ab09-528bf043e8ab.png'}

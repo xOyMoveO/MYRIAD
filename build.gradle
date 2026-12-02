@@ -41,6 +41,14 @@ loom {
             runDir 'run-fabric-gametest-client'
             vmArg '-Dmyriad.combatTests=true'
         }
+        clientRenderSmoke {
+            client()
+            source sourceSets.gametest
+            name 'Fabric client render-frame smoke'
+            runDir 'run-fabric-client-render-smoke'
+            vmArg '-Dfabric.client.gametest=true'
+            vmArg '-Dmyriad.combatTests=true'
+        }
         gameTestServer {
             server()
             name 'Fabric GameTest'

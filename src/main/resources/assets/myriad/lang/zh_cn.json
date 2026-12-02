@@ -384,7 +384,7 @@
   "hud.myriad.wind_charging": "风刃积蓄",
   "message.myriad.reset_requires_mod": "请先开启模组玩法后使用 /myriad reset，避免清空原版背包。",
   "message.myriad.reset_failed": "无法保存重置记录，重置未执行，请检查服务器日志。",
-  "message.myriad.reset_complete": "游戏已重置到大厅。职业、阵营、等级、装备和对局状态已清空，离线玩家下次加入时清理。地图设施配置保留。打开万象大厅即可排队。",
+  "message.myriad.reset_complete": "游戏已重置到大厅。职业、阵营、等级、装备和对局状态已清空，离线玩家下次加入时清理。地图设施配置保留。打开大厅面板即可排队。",
   "screen.myriad.shop.recipe": "合成路线 · 点击部件查看",
   "screen.myriad.shop.recipe_leaf": "基础装备，无需合成部件",
   "message.myriad.reminder.both": "按 C 分配技能点或用金币购点。开战后在场上和等待复活时均可购点。",
