@@ -82,14 +82,15 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.CrescentInput.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
             com.myriad.client.LobbyClient.tick(client);
+            com.myriad.client.LobbyVisuals.tick(client);
             var screen=client.gui.screen();
             boolean chat=screen instanceof net.minecraft.client.gui.screens.ChatScreen;
             SCREEN_REQUEST.tick(client.player==null?null:client.getConnection(),client.level,chat,screen!=null&&!chat);
         });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.ClientDataHolder.resetConnection();});
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.ClientDataHolder.resetConnection();});
     }
 
     /** Called at Minecraft.startAttack, including keyboard or mouse rebound attacks. */
@@ -561,6 +562,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "hud"), HudOverlay.INSTANCE);
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), com.myriad.client.KeyHintOverlay::render);
+        suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
+                com.myriad.client.LobbyHudPolicy::suppressesVanillaArmorBar);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HEALTH_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.FOOD_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.EXPERIENCE_LEVEL);
@@ -569,8 +572,12 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void suppressStatusLayer(Identifier id) {
+        suppressStatusLayer(id, com.myriad.client.LobbyHudPolicy::suppressesVanillaStatus);
+    }
+
+    private static void suppressStatusLayer(Identifier id, java.util.function.BooleanSupplier condition) {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.replaceElement(id, original -> (gui, delta) -> {
-            if (!CombatHudState.suppressesVanillaStatus()) original.extractRenderState(gui, delta);
+            if (!condition.getAsBoolean()) original.extractRenderState(gui, delta);
         });
     }
 
@@ -586,7 +593,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if(mc.player==null)return true;
         Runnable open=switch(command.strip()) {
             case "myriad choose" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.CharacterSelectScreen());
-            case "myriad lobby" -> com.myriad.client.LobbyClient::open;
+            case "myriad lobby panel" -> com.myriad.client.LobbyClient::open;
             case "myriad settings" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.SettingsScreen());
             case "myriad minimap" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.MinimapPositionScreen(null));
             case "myriad hud" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.HudEditorScreen(null));

@@ -101,10 +101,22 @@ public final class LobbyNetworking {
         @Override public Type<Snapshot> type() { return TYPE; }
     }
 
+    public record OpenUiPayload(int mode) implements CustomPacketPayload {
+        public static final int MODE_LOBBY_PANEL = 0;
+        public static final int MODE_COMPENDIUM = 1;
+        public static final Type<OpenUiPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "open_lobby_ui"));
+        public static final StreamCodec<FriendlyByteBuf, OpenUiPayload> CODEC = StreamCodec.ofMember(
+                (payload, buf) -> buf.writeVarInt(payload.mode),
+                buf -> new OpenUiPayload(buf.readVarInt()));
+
+        @Override public Type<OpenUiPayload> type() { return TYPE; }
+    }
+
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(Action.TYPE, Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Snapshot.TYPE, Snapshot.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RemadePayload.TYPE, RemadePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OpenUiPayload.TYPE, OpenUiPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Action.TYPE,
                 (action, context) -> QueueLobby.handle(context.player(), action));
     }

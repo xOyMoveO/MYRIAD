@@ -43,7 +43,8 @@ public final class CombatHudState {
     }
 
     private static boolean eligible(PlayerDataPayload data) {
-        return data != null && data.modEnabled() && (data.combatActive() || data.combatPreparing())
+        return !LobbyHudPolicy.hidesCombatHud()
+                && data != null && data.modEnabled() && (data.combatActive() || data.combatPreparing())
                 && FirstGroupSkills.active(data.characterId());
     }
 
