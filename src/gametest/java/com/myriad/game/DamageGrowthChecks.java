@@ -6,7 +6,9 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.lingyuan.rework.EmbeddedSwords;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.MagicBullet;
@@ -100,7 +102,7 @@ final class DamageGrowthChecks {
                 add(helper, trials, CharacterType.YIKE, Attack.YIKE, build, attackPower * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, build,
                         (100 + 15.0 * build.strength()) * 1.21 * PHYSICAL_FACTOR, true);
-                add(helper, trials, CharacterType.TIANXING, Attack.ARC, build, (79.5 + 7.5 * build.strength()) * PHYSICAL_FACTOR, false);
+                add(helper, trials, CharacterType.TIANXING, Attack.ARC, build, (73 + 7.5 * build.strength()) * PHYSICAL_FACTOR, false);
                 add(helper, trials, CharacterType.YUNSHENG, Attack.CRANE, build, (68.5 + 9 * build.wisdom()) * MAGIC_FACTOR, true);
                 add(helper, trials, CharacterType.LUOXIA, Attack.FEATHER_BURST, build, (125 + 7.5 * build.strength()) * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.TIANXING, Attack.RESONANCE, build, (44 + 6 * build.wisdom()) * MAGIC_FACTOR, false);
@@ -108,18 +110,18 @@ final class DamageGrowthChecks {
             }
             for (Build build : BUILDS) {
                 add(helper, trials, CharacterType.FENJUE, Attack.FLAME_SLASH, build,
-                        (104 + 7.5 * build.strength()) * PHYSICAL_FACTOR, true);
+                        (92 + 10.5 * build.strength()) * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.CHIXIAO, Attack.MOUNTAIN_CLEAVE, build,
-                        (98 + 7.5 * build.strength()) * PHYSICAL_FACTOR, false);
+                        (88 + 8.25 * build.strength()) * PHYSICAL_FACTOR, false);
             }
-            add(helper, trials, CharacterType.LINGYUAN, Attack.SWORD_HEART, ZERO, 21.76, false);
-            add(helper, trials, CharacterType.LINGYUAN, Attack.SWORD_HEART, new Build(0, 1), 25.60, false);
+            add(helper, trials, CharacterType.LINGYUAN, Attack.SWORD_HEART, ZERO, 34.88, false);
+            add(helper, trials, CharacterType.LINGYUAN, Attack.SWORD_HEART, new Build(0, 1), 40.00, false);
             add(helper, trials, CharacterType.KEHENG, Attack.MELEE, 20, ZERO, 141 * PHYSICAL_FACTOR, false);
             add(helper, trials, CharacterType.YIKE, Attack.YIKE, 20, new Build(1, 0), 137 * PHYSICAL_FACTOR, true);
             add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, 20, ZERO, 480 * 1.21 * PHYSICAL_FACTOR, false);
-            add(helper, trials, CharacterType.TIANXING, Attack.ARC, 20, ZERO, (79.5 + 114 * .5) * PHYSICAL_FACTOR, false);
+            add(helper, trials, CharacterType.TIANXING, Attack.ARC, 20, ZERO, (73 + 114 * .5) * PHYSICAL_FACTOR, false);
             var trainedFenjue = add(helper, trials, CharacterType.FENJUE, Attack.FLAME_SLASH, 20, new Build(1, 0),
-                    (104 + (247 + 15 + 16) * .5) * PHYSICAL_FACTOR, true);
+                    (92 + (247 + 15 + 16) * .70) * PHYSICAL_FACTOR, true);
             buff(trainedFenjue.actor(), ModAttributes.PHYSICAL_ATTACK, 16);
         } catch (RuntimeException | Error failure) {
             cleanup.run();
@@ -224,19 +226,7 @@ final class DamageGrowthChecks {
             double expected = age < 3 ? 0 : age < 7 ? trial.expected() / 2 : trial.expected();
             near(h, amount(trial.target()), expected, .04, "Flame Slash elapsed " + age);
         }
-        if (trial.attack() == Attack.SWORD_HEART) {
-            if (tick == 1) {
-                near(h, amount(trial.target()), 0, .02, "Passive schedules swords before either strike lands");
-                applyBuild(actor, new Build(25, 29));
-            }
-            if (tick == 2 || tick == 3) {
-                near(h, amount(trial.target()), trial.expected() / 2, .02, "First sword uses the volley spell-power snapshot");
-            }
-            if (tick == 4) {
-                near(h, amount(trial.target()), trial.expected(), .02, "Second sword uses the same snapshot three action ticks after scheduling");
-            }
-        }
-        if (tick == FINISH_TICK && trial.attack() != Attack.RESONANCE) {
+        if (tick == FINISH_TICK && trial.attack() != Attack.RESONANCE && trial.attack() != Attack.SWORD_HEART) {
             near(h, amount(trial.target()), trial.expected(), .035,
                     PlayerDataProvider.get(actor).getCharacterId() + " " + trial.attack());
         }
@@ -245,12 +235,16 @@ final class DamageGrowthChecks {
     private static void primeSwordHeart(GameTestHelper h, Trial trial) {
         var actor = trial.actor();
         var target = trial.target();
-        var cast = AbilityRuntime.context(actor, learn(actor, 0));
-        cast.memory().distance = 2;
         swing(actor, target);
-        h.assertTrue(target.getUUID().equals(cast.memory().target), "An effective normal attack selects the flying swords' target");
+        double ordinary = amount(target);
         target.setHealth(HEALTH);
         target.damageCooldownTime = 0;
+        var cast = AbilityRuntime.context(actor, learn(actor, 0));
+        cast.memory().count = 2;
+        swing(actor, target);
+        near(h, amount(target) - ordinary, trial.expected(), .04,
+                "Sword Heart 3rd basic adds one independently mitigated magic wave");
+        h.assertTrue(EmbeddedSwords.count(actor) == 1, "Sword Heart 3rd basic embeds 1 flying sword behind hit enemy");
     }
 
     private static void verifyResonance(GameTestHelper h, Trial trial) {
@@ -267,8 +261,8 @@ final class DamageGrowthChecks {
         try {
             primingDummy.setPos(actor.position().add(0, 0, -2));
             var cast = AbilityRuntime.context(actor, FirstGroupSkills.node("tianxing", 2));
-            h.assertTrue(cast.damage(primingDummy, 10, DamageCalc.Kind.MAGIC)
-                    && PlayerDataProvider.get(actor).getBuff(passive.getId()) > 0, "Actual hero hit readies Thunder Resonance");
+            h.assertTrue(ThunderCircuit.addCharged(cast, primingDummy, 3)
+                    && PlayerDataProvider.get(actor).getBuff(passive.getId()) > 0, "Actual Paralysis readies Thunder Resonance");
         } finally {
             primingDummy.discard();
         }

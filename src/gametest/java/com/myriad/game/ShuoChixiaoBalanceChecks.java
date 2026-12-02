@@ -94,7 +94,7 @@ final class ShuoChixiaoBalanceChecks {
             var bladeTarget = target(bladeStart.add(0, 0, 2));
             var bladeSegments = new ArrayList<Double>();
 
-            for (int i = 1; i <= 126; i++) {
+            for (int i = 1; i <= 152; i++) {
                 int at = i;
                 h.runAfterDelay(i, () -> {
                     if (done) return;
@@ -106,21 +106,19 @@ final class ShuoChixiaoBalanceChecks {
                             step(wallLeap.player());
                         }
                         if (at == 10) {
-                            verifyDash(open, false);
-                            verifyDash(wall, false);
-                            SkillSystem.cast(open.player(), CharacterType.SLOT_W);
+                            verifyDash(open);
+                            verifyDash(wall);
                         }
                         if (at == 21) {
-                            verifyDash(open, true);
                             verifyLeap(openLeap);
                             verifyLeap(wallLeap);
                         }
                         blade.doTick();
                         if (at == 31) {
                             learnAndCast(blade, WAR_BLADE);
-                            near(ModShieldSystem.value(blade), 251, "War Blade actual starting shield");
+                            near(ModShieldSystem.value(blade), 220, "War Blade actual starting shield");
                         }
-                        if (at == 32 || at == 63 || at == 94 || at == 125) {
+                        if (at == 32 || at == 61 || at == 90 || at == 119 || at == 148) {
                             bladeTarget.player().setPos(bladeTarget.start());
                             double before = bladeTarget.player().getHealth();
                             int hitCount = bladeTarget.strikes().size();
@@ -128,9 +126,9 @@ final class ShuoChixiaoBalanceChecks {
                             var events = bladeTarget.strikes().subList(hitCount, bladeTarget.strikes().size());
                             h.assertTrue(events.stream().anyMatch(e -> e.attacker() == blade && e.skill().isEmpty()),
                                     "War Blade observation includes the native basic attack");
-                            int expected = at == 125 ? 0 : 1;
+                            int expected = at == 148 ? 0 : 1;
                             var bonus = events.stream().filter(e -> e.skill().equals(WAR_BLADE)).toList();
-                            h.assertTrue(bonus.size() == expected, "Only the first three native hits trigger War Blade");
+                            h.assertTrue(bonus.size() == expected, "Only the first four native hits trigger War Blade");
                             for (var strike : bonus) owner(strike, blade, WAR_BLADE, CharacterType.SLOT_R);
                             var total = before - bladeTarget.player().getHealth();
                             h.assertTrue(total > 0, "Native War Blade attack must actually damage the target");
@@ -140,9 +138,9 @@ final class ShuoChixiaoBalanceChecks {
                                     "sourceSlot", bonus.isEmpty() ? -1 : bonus.getFirst().slot(),
                                     "castId", bonus.isEmpty() ? 0 : bonus.getFirst().cast()));
                         }
-                        if (at == 126) {
-                            for (int n = 0; n < 3; n++) near(bladeSegments.get(n) - bladeSegments.get(3), 54,
-                                    "Each native War Blade attack adds one 54-HP segment");
+                        if (at == 152) {
+                            for (int n = 0; n < 4; n++) near(bladeSegments.get(n) - bladeSegments.get(4), 50,
+                                    "Each native War Blade attack adds one 50-HP segment");
                             finish();
                             h.succeed();
                         }
@@ -214,26 +212,25 @@ final class ShuoChixiaoBalanceChecks {
         return new DashRun(wall ? "w_wall" : "w_open", player, origin, near, far, wall);
     }
 
-    private void verifyDash(DashRun run, boolean returning) {
+    private void verifyDash(DashRun run) {
         var actor = run.player();
         double advance = actor.getZ() - run.start().z;
-        if (returning) near(advance, 0, "Free recast returns along the saved line");
-        else near(advance, run.wall() ? 2.625 : 7, "Dash uses authoritative collision clearance");
+        near(advance, run.wall() ? 2.5 : 7.5, "Dash uses authoritative collision clearance (7.5b open, 2.5b wall)");
         for (var target : List.of(run.near(), run.far())) {
             boolean hit = target == run.near() || !run.wall();
             double hpLoss = target.hp() - target.player().getHealth();
-            near(hpLoss, hit ? 62 : 0, "Dash effective health damage at " + target.start());
-            near(target.player().position().distanceTo(target.start()), 0, "Dash leaves target position unchanged");
+            near(hpLoss, hit ? 55 : 0, "Dash effective health damage at " + target.start());
+            if (!hit) near(target.player().position().distanceTo(target.start()), 0, "Unhit target position unchanged");
             double speedRatio = target.player().getAttributeValue(Attributes.MOVEMENT_SPEED) / target.speed();
-            near(speedRatio, hit ? .7 : 1, "Slow applies only to targets reached by the dash");
-            h.assertTrue(target.strikes().size() == (hit ? 1 : 0), "At most one W impact per target including free return");
+            near(speedRatio, hit ? .65 : 1, "35% slow applies only to targets reached by the dash");
+            h.assertTrue(target.strikes().size() == (hit ? 1 : 0), "At most one W impact per target");
             if (hit) owner(target.strikes().getFirst(), actor, DASH, CharacterType.SLOT_W);
-            trace("chixiao." + run.id(), returning ? "returned" : "outbound", Map.of("actorZ", actor.getZ(),
+            trace("chixiao." + run.id(), "outbound", Map.of("actorZ", actor.getZ(),
                     "actorStartZ", run.start().z, "targetStartZ", target.start().z, "targetZ", target.player().getZ(),
                     "targetHpLoss", hpLoss, "targetMovementRatio", speedRatio, "damageSource", hit ? DASH : "",
                     "hitTick", hit ? target.strikes().getFirst().tick() - start : -1));
         }
-        near(PlayerDataProvider.get(actor).getMana(), 620, "Dash and free return together spend 80 mana");
+        near(PlayerDataProvider.get(actor).getMana(), 630, "Dash spends 70 mana");
     }
 
     private LeapRun leap(int index, boolean wall) {
@@ -257,7 +254,7 @@ final class ShuoChixiaoBalanceChecks {
             near(data.getMana(), 700, "Failed leap confirmation does not charge mana");
         } else {
             h.assertTrue(AbilityRuntime.moving(player), "Clear ground allows a real leap");
-            near(data.getMana(), 520, "Legal leap charges 180 mana");
+            near(data.getMana(), 540, "Legal leap charges 160 mana");
         }
         return new LeapRun(wall ? "r_wall" : "r_open", player, origin, target, wall);
     }
@@ -268,7 +265,7 @@ final class ShuoChixiaoBalanceChecks {
         else h.assertTrue(travel > 6.5 && travel < 7.5, "Actual leap arrives at the aimed landing cell: " + travel);
         var target = run.target();
         double loss = target.hp() - target.player().getHealth();
-        near(loss, run.wall() ? 0 : 195.5, "Only actual landing causes damage");
+        near(loss, run.wall() ? 0 : 165, "Only actual landing causes damage");
         near(target.player().position().distanceTo(target.start()), 0, "Leap leaves enemy position unchanged");
         double speedRatio = target.player().getAttributeValue(Attributes.MOVEMENT_SPEED) / target.speed();
         near(speedRatio, run.wall() ? 1 : .6, "Only actual landing applies the movement slow");

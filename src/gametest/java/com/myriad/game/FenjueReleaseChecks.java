@@ -49,7 +49,7 @@ final class FenjueReleaseChecks {
                     h.assertTrue(heard(audio,f,"skill_fenjue_step_wind").size()==1&&heard(audio,f,"skill_fenjue_step_slash").isEmpty(),"One dash whoosh, no slash before reaching the real endpoint");
                     SkillSystem.cast(f.p,skill.slot());h.assertTrue(heard(audio,f,"skill_fenjue_step_wind").size()==1,"Repeated input/cooldown cannot echo dash sound");
                 }else {h.assertTrue(heard(audio,f,"skill_fenjue_burst_charge").size()==1&&heard(audio,f,"skill_fenjue_burst_release").isEmpty(),"One charge cue, no premature explosion");
-                    h.assertTrue(AbilityRuntime.channeling(f.p),"Burst still has a real 13-tick interruptible windup");
+                    h.assertTrue(AbilityRuntime.channeling(f.p),"Burst still has a real 11-tick interruptible windup");
                     h.assertTrue(Math.abs(f.p.getAttributeValue(Attributes.MOVEMENT_SPEED)/f.p.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue()-.25)<.001,"Burst walks at exactly a quarter speed instead of freezing");}
             }
         }catch(Throwable failure){GameTestSounds.removeListener(listener);fixtures.forEach(FenjueReleaseChecks::cleanup);throw failure;}
@@ -66,7 +66,7 @@ final class FenjueReleaseChecks {
                     AbilityRuntime.tick(f.p);
                     if(f.index==0)h.assertTrue(f.p.getZ()<=f.origin.z+8+1E-6,"No motion overshoot");
                     if(f.index==1)h.assertTrue(f.p.getZ()<f.origin.z+4&&f.targets.getFirst().getHealth()==1000,"Body sweep stops before wall; no hit behind wall");
-                    if(!step(f.index)&&elapsed<13)h.assertTrue(f.targets.getFirst().getHealth()==1000,"No early damage during visual charge");
+                    if(!step(f.index)&&elapsed<11)h.assertTrue(f.targets.getFirst().getHealth()==1000,"No early damage during visual charge");
                 }
                 if(elapsed==6){
                     var f=fixtures.get(0);
@@ -82,10 +82,10 @@ final class FenjueReleaseChecks {
                     }
                 }
                 if(elapsed==20){
-                    h.assertTrue(Math.abs(fixtures.get(0).targets.getFirst().getHealth()-829.5)<.05,
-                            "Target beyond the old four-block dash takes 170.5 level-twenty damage once");
-                    h.assertTrue(Math.abs(fixtures.get(2).targets.getFirst().getHealth()-546)<.05,
-                            "Target 5.8 blocks away takes the rank-seven level-twenty Burst's 454 damage once");
+                    h.assertTrue(Math.abs(fixtures.get(0).targets.getFirst().getHealth()-861.2)<.05,
+                            "Target beyond the old four-block dash takes 138.8 level-twenty damage once");
+                    h.assertTrue(Math.abs(fixtures.get(2).targets.getFirst().getHealth()-613.15)<.05,
+                            "Target 5.8 blocks away takes the rank-seven level-twenty Burst's 386.85 damage once");
                     h.assertTrue(fixtures.get(2).p.getX()-fixtures.get(2).origin.x>1&&!SkillChargeSystem.active(fixtures.get(2).p)
                             &&Math.abs(fixtures.get(2).p.getAttributeValue(Attributes.MOVEMENT_SPEED)-fixtures.get(2).p.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue())<.001,"Walking more than old 0.8-block cancellation threshold completes Burst and restores normal movement");
                     h.assertTrue(fixtures.get(2).targets.getLast().getHealth()==1000,"Burst excludes 6.2-block target");

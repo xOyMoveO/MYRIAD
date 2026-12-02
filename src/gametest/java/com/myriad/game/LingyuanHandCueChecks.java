@@ -96,7 +96,7 @@ final class LingyuanHandCueChecks {
                             "Shield and placed fields each drive one release even after pulses");
                     var shots=hero.at(4,CAST);
                     h.assertTrue(shots.size()==3&&shots.stream().map(AbilityVfxPayload::radius).toList().equals(List.of(0f,1f,2f))
-                            &&shots.get(2).started()-shots.get(1).started()==4,"Three scheduled flying swords drive three flicks");
+                            &&shots.get(2).started()-shots.get(1).started()==3,"Three scheduled flying swords drive three flicks");
                     long charge=hero.at(7,GATHER).getFirst().started(), chop=hero.at(7,CHOP).getFirst().started();
                     h.assertTrue(chop-charge==24 && hero.at(7,IMPACT).size()==1
                             && hero.at(7,IMPACT).getFirst().started()-chop==6,"Long charge, downstroke and impact match server timeline");

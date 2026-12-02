@@ -97,7 +97,7 @@ final class FenjueLeapChecks {
                         if(f.index!=2){
                             h.assertTrue(f.peak[0]>=5-1E-5,"Actual motion reaches five blocks above takeoff, including downhill");
                             h.assertTrue(f.p.position().distanceTo(f.target)<.06&&!AbilityRuntime.moving(f.p),"Actual 14-block landing reached without overshoot: case="+f.index+" pos="+f.p.position()+" expected="+f.target+" peak="+f.peak[0]);
-                            double landing=170 + (247 + (f.index == 1 ? 15 : 0)) * 4.0 / 9;
+                            double landing=135 + (247 + (f.index == 1 ? 15 : 0)) * 0.75;
                             h.assertTrue(f.losses.size()==1&&Math.abs(f.losses.getFirst().hp()-landing)<.02,
                                     "One landing hit with the cast snapshot and no early field damage, build "+f.index+" losses="+f.losses);
                             h.assertTrue(f.cues.stream().filter(c->c.action()==SEA_LAND).count()==1,"Exactly one actual landing hand cue");
@@ -117,14 +117,14 @@ final class FenjueLeapChecks {
                             continue;
                         }
                         h.assertTrue(f.losses.size()==5,"One landing and exactly four pulses, build "+f.index+" losses="+f.losses);
-                        double pulse=36 + (247 + (f.index == 1 ? 15 : 0)) * 4.0 / 45;
+                        double pulse=30 + (247 + (f.index == 1 ? 15 : 0)) * 0.18;
                         long landed=f.losses.getFirst().tick();
                         for(int i=1;i<=4;i++){
                             Hit hit=f.losses.get(i);
                             h.assertTrue(hit.tick()-landed==20L*i&&Math.abs(hit.hp()-pulse)<.02,
                                     "Pulses use a 20-real-tick cadence and the original cast snapshot, build "+f.index+" losses="+f.losses);
                         }
-                        double expected=f.index==1?523.6:511.6;
+                        double expected=f.index==1?640.14:618.09;
                         h.assertTrue(Math.abs(1000-f.victim.getHealth()-expected)<.02,"Five hits add one ultimate purchase budget, build "+f.index);
                     }
                     var field=fixtures.getFirst();

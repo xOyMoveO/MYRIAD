@@ -63,16 +63,16 @@ final class BalanceDamageSupportChecks {
             shield(h, 1, WHIFF, 0, 0);
             shield(h, 20, ZERO, 214, 57.5 + 304.0 * .4);
             shield(h, 20, STRENGTH_AZURE, 250.3, 57.5 + 376.6 * .4);
-            heal(h, 1, ZERO, 85, 85);
-            heal(h, 1, STRENGTH, 85, 85);
-            heal(h, 1, WISDOM, 95, 95);
-            heal(h, 1, OVERFLOW, 95, 12);
-            heal(h, 20, ZERO, 227.5, 227.5);
-            heal(h, 20, WISDOM_BUFF, 245.5, 245.5);
-            prepareSweep(h, sweeps, ZERO, 65, 104);
-            prepareSweep(h, sweeps, STRENGTH, 80, 111.5);
-            prepareSweep(h, sweeps, AZURE, 74.75, 108.875);
-            prepareSweep(h, sweeps, STRENGTH_AZURE, 92, 117.5);
+            heal(h, 1, ZERO, 84.4, 84.4);
+            heal(h, 1, STRENGTH, 84.4, 84.4);
+            heal(h, 1, WISDOM, 94.0, 94.0);
+            heal(h, 1, OVERFLOW, 94.0, 12);
+            heal(h, 20, ZERO, 221.2, 221.2);
+            heal(h, 20, WISDOM_BUFF, 238.48, 238.48);
+            prepareSweep(h, sweeps, ZERO, 65, 92);
+            prepareSweep(h, sweeps, STRENGTH, 80, 102.5);
+            prepareSweep(h, sweeps, AZURE, 74.75, 98.825);
+            prepareSweep(h, sweeps, STRENGTH_AZURE, 92, 110.9);
         } catch (RuntimeException | Error failure) {
             cleanup.run();
             throw failure;

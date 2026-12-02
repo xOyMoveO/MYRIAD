@@ -12,8 +12,10 @@ import com.myriad.character.skills.sulan.rework.ThousandWindDashSkill;
 import com.myriad.character.skills.sulan.rework.WindBarrierSkill;
 import com.myriad.character.skills.sulan.rework.WindComboBladeSkill;
 import com.myriad.character.skills.sulan.rework.WindDomainSkill;
+import com.myriad.character.skills.sulan.rework.WindEyes;
 import com.myriad.character.skills.sulan.rework.WindWalkingBladeSkill;
 import com.myriad.combat.HeroProjectileTuning;
+import java.util.List;
 import java.util.stream.IntStream;
 
 final class SulanSkillEffects {
@@ -25,13 +27,17 @@ final class SulanSkillEffects {
 
     static String damageCondition(AbilitySkill skill, String id) {
         return switch (skill) {
-            case WindWalkingBladeSkill ignored -> "未计算技能位移、传送或击退的自然水平移动达阈值后，一次有效普攻附伤";
-            case WindComboBladeSkill ignored -> "主动直接命中敌方英雄后，在有效窗口内的下一次普攻";
-            case GaleThrustSkill ignored -> "冲刺实际路径扫掠，每名合法且无遮挡目标一次";
-            case SpiritWindMarkSkill ignored -> "锁定视线内的首个合法敌人，结算当前击后才施加标记";
-            case ReturningWindBladeSkill ignored -> "实际飞行扫掠，每名目标去程、回程分别一次，墙可阻挡";
-            case ThousandWindDashSkill ignored -> "完成蓄势并在合法冲刺终点或接触首名英雄时，终点附近伤害一次";
-            case WindDomainSkill ignored -> "展开时靠近自身、视线通畅的敌人各一次";
+            case WindWalkingBladeSkill ignored -> "未计算技能位移、传送或击退的自然水平移动达阈值后，一次有效普攻附伤；命中敌方英雄且生眼内置冷却就绪时凝结 1 个风眼";
+            case WindComboBladeSkill ignored -> "引爆任意己方风眼后获得加速与 3 秒强化窗，窗内下次普攻附伤并缩短 W 剩余冷却";
+            case GaleThrustSkill ignored -> id.equals("segment.splash")
+                    ? "突进路径穿过己方风眼时仅引爆首个风眼，在风眼处触发旋风环斩并返还剩余冷却"
+                    : "冲刺实际路径扫掠，每名合法且无遮挡目标一次";
+            case SpiritWindMarkSkill ignored -> "朝准星掷出穿透风刃，命中沿途敌人；首名敌方英雄身后落眼，未命中英雄则在末端/撞墙前落眼，被敌方风墙拦截则不落眼";
+            case ReturningWindBladeSkill ignored -> "实际飞行扫掠，每名目标去程、回程分别一次，末端/撞墙折返落眼；回程扫过其他己方风眼获借风增幅";
+            case ThousandWindDashSkill ignored -> "完成蓄势后依次折返贯穿 18 格内无遮挡己方风眼（至多 3 个），沿途切伤并逐眼引爆，同目标第 2/3 次按 65%/50% 衰减";
+            case WindDomainSkill ignored -> id.equals("segment.splash")
+                    ? "二段收阵或到期自动收阵时拉回 14 格内残余己方风眼逐一引爆，同目标第 2/3 眼按 65%/50% 衰减"
+                    : "展开时靠近自身、视线通畅的敌人各一次，并在左右外缘对称生成 2 个风眼";
             default -> throw new IllegalArgumentException(skill.getId());
         };
     }
@@ -48,16 +54,23 @@ final class SulanSkillEffects {
                         "ratio", "slowRate", "强化普攻命中敌方英雄", NONE);
                 add(effects, skill, "slow_duration", "control_duration", WindWalkingBladeSkill.SLOW_TICKS,
                         "ticks", "SLOW_TICKS", "强化普攻命中敌方英雄", REAL);
+                add(effects, skill, "eye_internal_cooldown", "timing", WindWalkingBladeSkill.EYE_COOLDOWN_TICKS,
+                        "ticks", "EYE_COOLDOWN_TICKS", "强化普攻命中敌方英雄凝结风眼的内置冷却", REAL);
+                addWindEyeShared(effects, skill);
             }
             case WindComboBladeSkill ignored -> {
                 add(effects, skill, "ready_window", "timing", WindComboBladeSkill.READY_TICKS,
-                        "ticks", "READY_TICKS", "直接技能命中英雄才开启", REAL);
-                add(effects, skill, "internal_cooldown", "timing", WindComboBladeSkill.COOLDOWN_TICKS,
-                        "ticks", "COOLDOWN_TICKS", "从合格主动命中计", REAL);
+                        "ticks", "READY_TICKS", "任意风眼被引爆时刷新强化窗", REAL);
+                add(effects, skill, "haste_rate", "movement_haste", WindComboBladeSkill.HASTE_RATE,
+                        "ratio", "HASTE_RATE", "引爆风眼后自身加速", NONE);
+                add(effects, skill, "haste_duration", "timing", WindComboBladeSkill.HASTE_TICKS,
+                        "ticks", "HASTE_TICKS", "引爆风眼后自身加速时长", REAL);
                 add(effects, skill, "slow_rate", "movement_slow", WindComboBladeSkill.SLOW_RATE,
                         "ratio", "SLOW_RATE", "强化普攻命中", NONE);
                 add(effects, skill, "slow_duration", "control_duration", WindComboBladeSkill.SLOW_TICKS,
                         "ticks", "SLOW_TICKS", "强化普攻命中", REAL);
+                add(effects, skill, "w_cooldown_reduction", "cooldown_refund", WindComboBladeSkill.W_COOLDOWN_REDUCTION_TICKS,
+                        "ticks", "W_COOLDOWN_REDUCTION_TICKS", "强化普攻命中后缩短 W 剩余冷却", REAL);
             }
             case GaleThrustSkill ignored -> {
                 add(effects, skill, "dash_range", "displacement", GaleThrustSkill.RANGE,
@@ -66,56 +79,79 @@ final class SulanSkillEffects {
                         "ticks", "DASH_TICKS", "无阻时的名义位移时长", ACTION);
                 add(effects, skill, "path_radius", "range", GaleThrustSkill.PATH_RADIUS,
                         "blocks", "PATH_RADIUS", "碰撞还检查实体尺寸与视线", NONE);
+                add(effects, skill, "vortex_radius", "range", GaleThrustSkill.VORTEX_RADIUS,
+                        "blocks", "VORTEX_RADIUS", "穿眼引爆首个风眼后的旋风环斩半径", NONE);
+                add(effects, skill, "vortex_slow_rate", "movement_slow", GaleThrustSkill.VORTEX_SLOW_RATE,
+                        "ratio", "VORTEX_SLOW_RATE", "旋风环斩命中敌人", NONE);
+                add(effects, skill, "vortex_slow_duration", "control_duration", GaleThrustSkill.VORTEX_SLOW_TICKS,
+                        "ticks", "VORTEX_SLOW_TICKS", "旋风环斩命中敌人", REAL);
+                add(effects, skill, "cooldown_refund_rate", "cooldown_refund", GaleThrustSkill.COOLDOWN_REFUND_RATE,
+                        "ratio", "COOLDOWN_REFUND_RATE", "穿眼引爆返还当前剩余冷却比例", NONE);
+                add(effects, skill, "cooldown_refund_floor", "timing", GaleThrustSkill.MIN_REFUNDED_COOLDOWN_TICKS,
+                        "ticks", "MIN_REFUNDED_COOLDOWN_TICKS", "返还后最短保留剩余冷却", REAL);
             }
             case SpiritWindMarkSkill ignored -> {
                 add(effects, skill, "range", "range", SpiritWindMarkSkill.RANGE,
-                        "blocks", "RANGE", "视线、可见性与视角均需合法", NONE);
-                add(effects, skill, "mark_window", "timing", SpiritWindMarkSkill.MARK_TICKS,
-                        "ticks", "MARK_TICKS", "命中后施加，自己下一次有效直接非真实伤害消耗", REAL);
+                        "blocks", "RANGE", "穿透风刃最大飞行射程", ACTION);
+                add(effects, skill, "projectile_speed", "projectile_speed", SpiritWindMarkSkill.BLOCKS_PER_SECOND / 20.0,
+                        "blocks/tick", "BLOCKS_PER_SECOND", "34 格/秒实际飞行速度，受局部缓时影响", ACTION);
+                add(effects, skill, "projectile_radius", "range", SpiritWindMarkSkill.PROJECTILE_RADIUS * HeroProjectileTuning.ENTITY_PADDING,
+                        "blocks", "PROJECTILE_RADIUS", "共享碰撞扩张倍率已计入", NONE);
+                add(effects, skill, "behind_hero_offset", "range", SpiritWindMarkSkill.BEHIND_HERO_OFFSET,
+                        "blocks", "BEHIND_HERO_OFFSET", "命中首个敌方英雄后在其身后落眼的偏置距离", NONE);
                 add(effects, skill, "slow_rate", "movement_slow", SpiritWindMarkSkill.SLOW_RATE,
-                        "ratio", "SLOW_RATE", "本次直接命中", NONE);
+                        "ratio", "SLOW_RATE", "穿透风刃命中敌人", NONE);
                 add(effects, skill, "movement_rate", "movement_multiplier", 1 - SpiritWindMarkSkill.SLOW_RATE,
                         "ratio", "SLOW_RATE", "当前状态的剩余移速倍率", NONE);
                 add(effects, skill, "slow_duration", "control_duration", SpiritWindMarkSkill.SLOW_TICKS,
-                        "ticks", "SLOW_TICKS", "本次直接命中", REAL);
-                add(effects, skill, "mark_multiplier", "damage_multiplier", IntStream.rangeClosed(1, skill.maxRank()).mapToObj(SpiritWindMarkSkill::damageMultiplier).toList(),
-                        "ratio", "damageMultiplier", "按技能等级列出；只消耗当前目标的标记", NONE);
+                        "ticks", "SLOW_TICKS", "穿透风刃命中敌人", REAL);
             }
             case WindBarrierSkill ignored -> {
                 add(effects, skill, "wall_duration", "timing", IntStream.rangeClosed(1, skill.maxRank()).mapToObj(WindBarrierSkill::wallTicks).toList(),
-                        "ticks", "wallTicks", "按技能等级列出；仅拦截合法敌方投射物", REAL);
+                        "ticks", "wallTicks", "按技能等级列出；首次拦截敌方英雄投射物时在截弹点附近凝结 1 个风眼", REAL);
             }
             case ReturningWindBladeSkill ignored -> {
                 add(effects, skill, "range", "range", ReturningWindBladeSkill.RANGE,
-                        "blocks", "RANGE", "无阻时去程最大距离", ACTION);
+                        "blocks", "RANGE", "无阻时去程最大距离，末端或撞墙折返落眼", ACTION);
                 add(effects, skill, "projectile_speed", "projectile_speed", ReturningWindBladeSkill.PROJECTILE_SPEED * HeroProjectileTuning.SPEED,
                         "blocks/tick", "PROJECTILE_SPEED", "共享倍率已计入；飞行另受局部缓时", ACTION);
                 add(effects, skill, "projectile_radius", "range", ReturningWindBladeSkill.PROJECTILE_RADIUS * HeroProjectileTuning.ENTITY_PADDING,
                         "blocks", "PROJECTILE_RADIUS", "共享碰撞扩张倍率已计入", NONE);
+                add(effects, skill, "empowered_speed_multiplier", "projectile_speed", ReturningWindBladeSkill.EMPOWERED_SPEED_MULTIPLIER,
+                        "ratio", "EMPOWERED_SPEED_MULTIPLIER", "回程扫过其他己方风眼后的提速倍率", NONE);
+                add(effects, skill, "empowered_radius", "range", ReturningWindBladeSkill.EMPOWERED_RADIUS * HeroProjectileTuning.ENTITY_PADDING,
+                        "blocks", "EMPOWERED_RADIUS", "回程借风增幅后的碰撞宽度（含共享扩张）", NONE);
+                add(effects, skill, "empowered_damage_multiplier", "damage_multiplier", ReturningWindBladeSkill.EMPOWERED_DAMAGE_MULTIPLIER,
+                        "ratio", "EMPOWERED_DAMAGE_MULTIPLIER", "回程借风增幅后的伤害倍率", NONE);
             }
             case ThousandWindDashSkill ignored -> {
                 add(effects, skill, "windup", "windup", ThousandWindDashSkill.WINDUP_TICKS,
-                        "ticks", "WINDUP_TICKS", "提交后，按施法者行动进度", ACTION);
+                        "ticks", "WINDUP_TICKS", "提交后按施法者行动进度蓄势，可被硬控或沉默打断", ACTION);
                 add(effects, skill, "dash_range", "displacement", ThousandWindDashSkill.RANGE,
-                        "blocks", "RANGE", "未遭碰撞或敌方英雄时的最大位移", ACTION);
-                add(effects, skill, "dash_duration", "timing", ThousandWindDashSkill.DASH_TICKS,
-                        "ticks", "DASH_TICKS", "未遭碰撞或敌方英雄时的名义位移时长", ACTION);
+                        "blocks", "RANGE", "检索无实心墙阻隔己方风眼的最大半径", NONE);
+                add(effects, skill, "max_eyes", "count", ThousandWindDashSkill.MAX_EYES,
+                        "eyes", "MAX_EYES", "单次折返最多串联引爆的风眼数量", NONE);
                 add(effects, skill, "path_radius", "range", ThousandWindDashSkill.PATH_RADIUS,
-                        "blocks", "PATH_RADIUS", "扫掠接触英雄可使冲刺提前结束", NONE);
+                        "blocks", "PATH_RADIUS", "每段折返沿途切伤半径", NONE);
                 add(effects, skill, "impact_radius", "range", ThousandWindDashSkill.IMPACT_RADIUS,
-                        "blocks", "IMPACT_RADIUS", "从实际冲刺终点算", NONE);
+                        "blocks", "IMPACT_RADIUS", "每个风眼处引爆风暴半径", NONE);
+                add(effects, skill, "repeat_scaling", "damage_multiplier",
+                        List.of(ThousandWindDashSkill.repeatScale(1), ThousandWindDashSkill.repeatScale(2), ThousandWindDashSkill.repeatScale(3)),
+                        "ratio", "repeatScale", "同目标第 1/2/3 次引爆衰减系数", NONE);
                 add(effects, skill, "slow_rate", "movement_slow", ThousandWindDashSkill.SLOW_RATE,
-                        "ratio", "SLOW_RATE", "实际终点附近的合法敌人", NONE);
+                        "ratio", "SLOW_RATE", "沿途切伤与风暴引爆命中的合法敌人", NONE);
                 add(effects, skill, "movement_rate", "movement_multiplier", 1 - ThousandWindDashSkill.SLOW_RATE,
                         "ratio", "SLOW_RATE", "当前状态的剩余移速倍率", NONE);
                 add(effects, skill, "slow_duration", "control_duration", ThousandWindDashSkill.SLOW_TICKS,
-                        "ticks", "SLOW_TICKS", "实际终点附近的合法敌人", REAL);
+                        "ticks", "SLOW_TICKS", "沿途切伤与风暴引爆命中的合法敌人", REAL);
             }
             case WindDomainSkill ignored -> {
                 add(effects, skill, "radius", "range", WindDomainSkill.RADIUS,
                         "blocks", "RADIUS", "持续随施放者移动", NONE);
                 add(effects, skill, "field_duration", "timing", WindDomainSkill.FIELD_TICKS,
-                        "ticks", "FIELD_TICKS", "从展开计，结束刻含最后一轮刷新", REAL);
+                        "ticks", "FIELD_TICKS", "展开时长，自然结束若未手动收阵则自动触发收阵", REAL);
+                add(effects, skill, "recast_delay", "timing", WindDomainSkill.RECAST_DELAY_TICKS,
+                        "ticks", "RECAST_DELAY_TICKS", "展开后允许二段再按 R 提前收阵的最短间隔", REAL);
                 add(effects, skill, "refresh_interval", "timing", WindDomainSkill.REFRESH_TICKS,
                         "ticks", "REFRESH_TICKS", "在领域内才续状态", REAL);
                 add(effects, skill, "status_duration", "control_duration", WindDomainSkill.STATUS_TICKS,
@@ -124,9 +160,34 @@ final class SulanSkillEffects {
                         "ratio", "SLOW_RATE", "合法敌人", NONE);
                 add(effects, skill, "haste_rate", "movement_haste", WindDomainSkill.HASTE_RATE,
                         "ratio", "HASTE_RATE", "合法友方英雄", NONE);
+                add(effects, skill, "spawn_eye_offset", "range", WindDomainSkill.SPAWN_EYE_OFFSET,
+                        "blocks", "SPAWN_EYE_OFFSET", "展开瞬间在左右外缘对称落眼的偏置距离", NONE);
+                add(effects, skill, "converge_eye_range", "range", WindDomainSkill.CONVERGE_EYE_RANGE,
+                        "blocks", "CONVERGE_EYE_RANGE", "收阵拉回引爆己方风眼的最大距离", NONE);
+                add(effects, skill, "converge_burst_radius", "range", WindDomainSkill.CONVERGE_BURST_RADIUS,
+                        "blocks", "CONVERGE_BURST_RADIUS", "每个风眼收阵引爆的伤害半径", NONE);
+                add(effects, skill, "pull_enemy_radius", "range", WindDomainSkill.PULL_ENEMY_RADIUS,
+                        "blocks", "PULL_ENEMY_RADIUS", "收阵向中心轻度拉拢可见敌人的半径", NONE);
+                add(effects, skill, "max_pull_distance", "displacement", WindDomainSkill.MAX_PULL_DISTANCE,
+                        "blocks", "MAX_PULL_DISTANCE", "单名敌人最大拉拢距离（遇墙即停）", NONE);
+                add(effects, skill, "repeat_scaling", "damage_multiplier",
+                        List.of(WindDomainSkill.repeatScale(1), WindDomainSkill.repeatScale(2), WindDomainSkill.repeatScale(3)),
+                        "ratio", "repeatScale", "同目标第 1/2/3 眼收阵引爆衰减系数", NONE);
             }
             default -> throw new IllegalArgumentException(skill.getId());
         }
+    }
+
+    private static void addWindEyeShared(JsonArray effects, AbilitySkill skill) {
+        effects.add(RosterSnapshot.effect(skill, "wind_eye_max", "count",
+                field(WindEyes.MAX_EYES, "eyes", source(WindEyes.class, "MAX_EYES"),
+                        "每名素岚同时存在的风眼上限（超出按 FIFO 消散最早 1 个）", "on_effect", NONE)));
+        effects.add(RosterSnapshot.effect(skill, "wind_eye_duration", "timing",
+                field(WindEyes.LIFETIME_TICKS, "ticks", source(WindEyes.class, "LIFETIME_TICKS"),
+                        "风眼真实持续时长，不受局部缓时影响", "on_effect", REAL)));
+        effects.add(RosterSnapshot.effect(skill, "wind_eye_trigger_radius", "range",
+                field(WindEyes.TRIGGER_RADIUS, "blocks", source(WindEyes.class, "TRIGGER_RADIUS"),
+                        "穿眼与扫眼水平判定半径（竖直高差不超过 2.5 格）", "on_effect", NONE)));
     }
 
     private static void add(JsonArray effects, AbilitySkill skill, String id, String type, Object value,

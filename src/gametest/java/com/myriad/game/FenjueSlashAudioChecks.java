@@ -5,6 +5,7 @@ import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.character.skills.fenjue.rework.FlameSlashAudio;
+import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -61,10 +62,11 @@ final class FenjueSlashAudioChecks {
                     @Override public void send(net.minecraft.network.protocol.Packet<?> packet){}
                 };
                 p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());p.setNoGravity(true);p.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(120+i*10,250,150))));
-                p.setYRot(0);p.setXRot(0);var d=PlayerDataProvider.get(p);d.setCharacterId("fenjue");d.setLevel(20);d.setMana(i==2?0:700);d.setSkillLevel(skill.getId(),1);
+                p.setYRot(0);p.setXRot(0);var d=PlayerDataProvider.get(p);d.setCharacterId("fenjue");d.setLevel(20);d.setMana(700);d.setSkillLevel(skill.getId(),1);
                 if(i==1)d.setBuff("g1_stun",30);
+                if(i==2)FurnaceHeat.setHeat(p,100);
                 int before=sounds.size();SkillSystem.cast(p,skill.slot());
-                h.assertTrue(sounds.size()-before==(i==0?2:0),"Success emits exactly two layers; stunned or no-mana requests emit none: "+i);
+                h.assertTrue(sounds.size()-before==(i==0?2:0),"Success emits exactly two layers; stunned or overheated requests emit none: "+i);
                 if(i==0){
                     h.assertTrue(d.getCooldown(skill.getId())>0&&d.getMana()==700-skill.getManaCost(),"The original successful resource transaction is retained");
                     SkillSystem.cast(p,skill.slot());h.assertTrue(sounds.size()==2,"Repeated/cooldown input cannot echo either layer");

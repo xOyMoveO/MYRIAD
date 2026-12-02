@@ -48,8 +48,8 @@ final class FlameMajorAudioChecks {
             TrainingMode.setNoCooldown(false);TrainingMode.setNoMana(false);
             for(int index=4;index<=7;index++){
                 h.assertTrue(FirstGroupSkills.node("fenjue",index).hasOwnCastSound(),"Staged cues replace generic fire casting");
-                var p=player(h,players,index);var skill=FirstGroupSkills.node("fenjue",index);var d=PlayerDataProvider.get(p);d.setSkillLevel(skill.getId(),1);d.setMana(0);
-                SkillSystem.cast(p,skill.slot());h.assertTrue(heard.isEmpty(),"No sound for invalid no-mana requests");AbilityRuntime.clear(p);
+                var p=player(h,players,index);var skill=FirstGroupSkills.node("fenjue",index);var d=PlayerDataProvider.get(p);d.setSkillLevel(skill.getId(),1);d.setBuff("g1_stun",30);
+                SkillSystem.cast(p,skill.slot());h.assertTrue(heard.isEmpty(),"No sound for invalid stunned requests");AbilityRuntime.clear(p);
             }
             for(int i=0;i<2;i++){
                 var p=player(h,players,i);var skill=FirstGroupSkills.node("fenjue",4);PlayerDataProvider.get(p).setSkillLevel(skill.getId(),1);
@@ -69,7 +69,7 @@ final class FlameMajorAudioChecks {
         for(int i=1;i<=15;i++){int t=i;h.runAfterDelay(i,()->{if(done[0])return;try{
             if(t==4)AbilityRuntime.clear(players.get(5));
             AbilityRuntime.tick(players.get(4));
-            if(t<12)h.assertTrue(count(heard,"cage_open")==0,"No opening before the actual twelve-tick warning");
+            if(t<10)h.assertTrue(count(heard,"cage_open")==0,"No opening before the actual ten-tick warning");
             if(t==15){h.assertTrue(count(heard,"cage_cast")==2&&count(heard,"cage_open")==1,"One real field-open; cancelled field cannot open or sound");
                 done[0]=true;GameTestSounds.removeListener(listener);cleanup(h,players,saved);
                 System.out.println("[MYRIAD-FLAME-MAJOR-AUDIO] PASS: seven mono48k assets/events, actual no-mana/select/confirm/cooldown requests, real twelve-tick cage activation, cancelled cage silent, immediate armor shield/one ignition");}

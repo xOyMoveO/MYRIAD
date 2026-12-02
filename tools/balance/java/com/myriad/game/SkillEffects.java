@@ -43,6 +43,7 @@ final class SkillEffects {
         }
         if (skill.role().equals("sulan")) return SulanSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("fenjue")) return FenjueSkillEffects.damageCondition(skill, id);
+        if (skill.role().equals("qingluo")) return QingluoSkillEffects.damageCondition(skill, id);
         return switch (skill) {
             case EngravedEchoSkill ignored -> "同一敌方英雄在窗口内受不同次主动直接技能有效命中，达到刻痕触发层数";
             case DelayedNeedleSkill ignored -> "起手完成，针体首次有效接触合法敌人";
@@ -66,6 +67,7 @@ final class SkillEffects {
             return XuanchenYunshengSkillEffects.supportCondition(skill);
         }
         if (skill.role().equals("fenjue")) return FenjueSkillEffects.supportCondition(skill);
+        if (skill.role().equals("qingluo")) return QingluoSkillEffects.supportCondition(skill);
         return switch (skill) {
             case ConstantStepSkill ignored -> "选择恒步分支，进入自己领域的瞬间且内置冷却已结束";
             case OffbeatStepSkill ignored -> "错拍步合法施放后给自身加盾";
@@ -84,6 +86,7 @@ final class SkillEffects {
             case "xuanchen", "yunsheng" -> XuanchenYunshengSkillEffects.add(effects, skill);
             case "sulan" -> SulanSkillEffects.add(effects, skill);
             case "fenjue" -> FenjueSkillEffects.add(effects, skill);
+            case "qingluo" -> QingluoSkillEffects.add(effects, skill);
             default -> addStandard(effects, skill);
         }
     }
