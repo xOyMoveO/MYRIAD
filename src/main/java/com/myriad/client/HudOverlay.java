@@ -408,6 +408,7 @@ public class HudOverlay implements HudElement {
                     || entry.getKey().startsWith("g1_root/") || entry.getKey().startsWith("g1_rivet_anchor_")
                     || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")
                     || entry.getKey().equals("hero_respawn") || entry.getKey().equals("recall") || entry.getKey().endsWith("_recast")
+                    || entry.getKey().equals("g2_yunsheng_covenant_state") || entry.getKey().equals("g2_yunsheng_beacon")
                     || entry.getKey().startsWith("g2_")&&entry.getKey().endsWith("_ready")) continue;
             String displayId = BUFF_ICON_SKILLS.getOrDefault(entry.getKey(), entry.getKey());
             String text = Component.translatable("skill.myriad." + displayId).getString()

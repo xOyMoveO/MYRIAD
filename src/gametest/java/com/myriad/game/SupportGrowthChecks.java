@@ -49,13 +49,13 @@ final class SupportGrowthChecks {
             new Expected("g1_xuanchen_mb", "shield", 70.5, 194.7, 7),
             new Expected("yike_steady_barrier", "shield", 72.5, 144.5, 5),
             new Expected("g1_yingxiao_ub", "shield", 306, 603.5, 15, SupportScaling.BONUS_PHYSICAL),
-            new Expected("g2_yunsheng_pa", "shield", 52.5, 124.5, 5),
-            new Expected("g2_yunsheng_pb", "heal", 22.5, 56.1, 3),
-            new Expected("g2_yunsheng_n1", "heal", 49, 119, 6),
-            new Expected("g2_yunsheng_ma", "shield", 74, 198.2, 6),
-            new Expected("g2_yunsheng_mb", "shield", 125, 312.5, 10),
-            new Expected("g2_yunsheng_ua", "heal", 52.5, 93.9, 5),
-            new Expected("g2_yunsheng_ub", "shield", 229.5, 392, 13));
+            new Expected("g2_yunsheng_pa", "shield", 63.4, 143.4, 5.6),
+            new Expected("g2_yunsheng_pb", "heal", 27.4, 63.4, 3.6),
+            new Expected("g2_yunsheng_n1", "heal", 54.6, 126.6, 6.4),
+            new Expected("g2_yunsheng_ma", "shield", 77, 197, 6),
+            new Expected("g2_yunsheng_mb", "shield", 124.4, 304.4, 9.6),
+            new Expected("g2_yunsheng_ua", "heal", 55.5, 95.5, 5),
+            new Expected("g2_yunsheng_ub", "shield", 229.5, 385.5, 13));
 
     static void verify(GameTestHelper h, ServerPlayer player) {
         int count = FirstGroupSkills.ROLES.stream().flatMap(role -> FirstGroupSkills.candidates(role).stream())
