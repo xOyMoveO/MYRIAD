@@ -103,6 +103,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.yike.YikeRework.clear(p);
         com.myriad.character.skills.rivet.RivetRework.clear(p);
         com.myriad.character.skills.luoxia.LuoxiaBow.clear(p);
+        com.myriad.character.skills.yunsheng.rework.CovenantLink.clear(p);
         com.myriad.character.skills.fenjue.rework.FlameHitVisuals.clear(p);
         SkillChargeSystem.clear(p);
         com.myriad.character.skills.keheng.KehengTimeFields.clear(p);
@@ -122,7 +123,7 @@ public final class AbilityRuntime {
         PlayerDataProvider.get(p).setPlacementType(0);
     }
     public static void clearAll(){for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
-        OWNERS.clear();ActionTime.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
+        OWNERS.clear();ActionTime.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.rework.CovenantLink.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
         for(var debuff:new ArrayList<>(DEBUFFS))if(!ModState.isEnabled()||!debuff.target.isAlive()||debuff.target.isRemoved()
                 ||debuff.target.level().getGameTime()>=debuff.until){
@@ -245,6 +246,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.yike.YikeRework.tick(p);
         com.myriad.character.skills.rivet.RivetRework.tick(p);
         com.myriad.character.skills.luoxia.LuoxiaBow.tick(p);
+        com.myriad.character.skills.yunsheng.rework.CovenantLink.tick(p);
         var passive=passive(p);if(passive!=null&&!inPreparation(p))passive.tickPassive(context(p,passive));
         if(!o.pending.isEmpty()&&now>o.pendingUntil){cancel(p);}
         if(!o.pending.isEmpty()&&now%4==0){var skill=FirstGroupSkills.byId(o.pending);if(skill!=null){Cast c=context(p,skill);Vec3 point=c.point(skill.pointRange(c));

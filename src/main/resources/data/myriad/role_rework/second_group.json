@@ -460,7 +460,7 @@
       "cooldowns": [
         0
       ],
-      "description": "同一友军在{windowSeconds}秒内受到{supportCount}次有效治疗或新增护盾后，获得{support0}护盾，持续{shieldSeconds}秒。有效受援需间隔至少{minimumInterval}秒；每名受援者独立冷却{procSeconds}秒。完全溢出的治疗、未增盾的同源刷新和被动盾本身均不计。",
+      "description": "朝{linkRange}格内契约队友移动时常驻+{chaseHastePercent}%移速。触发双铃共振，或同一友军在{windowSeconds}秒内受到{supportCount}次有效治疗/护盾（间隔≥{minimumInterval}秒，每目标冷却{procSeconds}秒）时，同时为该目标与契约队友（或自身）赋予{support0}护盾{shieldSeconds}秒并加速{hastePercent}%持续{hasteSeconds}秒。",
       "iconAlias": "yunsheng_passive"
     },
     {
@@ -474,7 +474,7 @@
       "cooldowns": [
         0
       ],
-      "description": "直接有效命中敌方英雄后，为自身及{allyRange}格内可见友军治疗{support0}，并加速{hastePercent}%持续{hasteSeconds}秒。每{procSeconds}秒最多触发一次，持续及派生伤害不触发。",
+      "description": "直接有效命中敌方英雄（冷却{procSeconds}秒）或触发双铃共振时，在自身与契约队友（或回音铃台）各自周围{allyRange}格同步奏响共鸣波，为可见友军回复{support0}生命并加速{hastePercent}%持续{hasteSeconds}秒。每次双铃共振额外返还纸鹤传音与定契索当前冷却各{refundSeconds}秒。",
       "iconAlias": "yunsheng_passive"
     },
     {
@@ -484,11 +484,11 @@
       "category": "N1",
       "name": "纸鹤传音",
       "maxRank": 5,
-      "mana": 75,
+      "mana": 65,
       "cooldowns": [
-        200
+        160
       ],
-      "description": "向{targetRange}格内准星所指单位放出弧线纸鹤，优先敌军，其次友军，无目标回到自身。敌军受魔法伤害并减速{slowPercent}%持续{slowSeconds}秒；友军受{support0}治疗并回复{manaRestore}法力。地形或敌方风墙可拦截。",
+      "description": "指向{targetRange}格内友方英雄自动缔结灵契并相向放鹤：友军获{support0}治疗并回复{manaRestore}法力，回程鹤为自身回复{returnHealPercent}%治疗量。指向敌人时，本体与契约队友（或铃台）同步左右弧线齐射双鹤（主鹤魔法伤害并减速{slowPercent}%持续{slowSeconds}秒，镜像鹤{mirrorDamagePercent}%伤害），双鹤同中触发双铃共振沉默。地形或风墙可拦截。",
       "iconAlias": "zhihechuanyin"
     },
     {
@@ -498,11 +498,11 @@
       "category": "N2",
       "name": "定契索",
       "maxRank": 5,
-      "mana": 80,
+      "mana": 75,
       "cooldowns": [
-        280
+        240
       ],
-      "description": "锁定{targetRange}格内准星下的可见敌人，造成魔法伤害并禁锢{rootSeconds}秒。持续可见且未超出距离时，在{tetherSeconds}秒后再造成同额伤害并减速{slowPercent}%，持续{slowSeconds}秒。断开后本次连线不会重连。",
+      "description": "锁定{targetRange}格内可见敌人造成魔法伤害并禁锢{rootSeconds}秒，维持{tetherSeconds}秒连线（连满触发二段同额伤害与{slowPercent}%减速{slowSeconds}秒）。契约队友或铃台同步向{mirrorRange}格内敌军射出{mirrorDamagePercent}%伤害镜像索，双索合锁同一目标触发双铃共振沉默且连满升级为{resonantRootSeconds}秒禁锢；无契约队友且无铃台时自动留下一座{tempBellSeconds}秒临时回音小铃。",
       "iconAlias": "dingqisuo"
     },
     {
@@ -512,11 +512,11 @@
       "category": "M-A",
       "name": "回音界标",
       "maxRank": 7,
-      "mana": 110,
+      "mana": 95,
       "cooldowns": [
-        380
+        300
       ],
-      "description": "在{pointRange}格内布置半径{radius}格的界标，持续{fieldSeconds}秒。每秒为可见阵内友军刷新{support0}护盾，持续{shieldSeconds}秒。敌人首次被区域检测到时受一次魔法伤害并减速{slowPercent}%持续{slowSeconds}秒。",
+      "description": "在{pointRange}格内部署半径{radius}格的回音铃台持续{fieldSeconds}秒，每秒为阵内友军刷新{support0}护盾{shieldSeconds}秒，敌方首次踏入受魔法伤害并减速{slowPercent}%持续{slowSeconds}秒。铃台可同步释放纸鹤与定契索（已有契约队友且距目标≤{echoRange}格时补发35%第三角余波）；契约队友入阵享+{allyHastePercent}%移速与+{allyShieldBonusPercent}%护盾。",
       "iconAlias": "huiyinjiebiao"
     },
     {
@@ -526,11 +526,11 @@
       "category": "M-B",
       "name": "云梭护行",
       "maxRank": 7,
-      "mana": 95,
+      "mana": 85,
       "cooldowns": [
-        340
+        260
       ],
-      "description": "冲向{pointRange}格内的合法站立点。停稳后为实际落点{radius}格内可见友军施加{support0}护盾，持续{shieldSeconds}秒，并加速{hastePercent}%持续{hasteSeconds}秒。途中受阻时在实际停止位置结算。",
+      "description": "常规滑行{pointRange}格，若目标点落在{covenantRange}格内契约队友身边则射程延至{covenantRange}格飞身赴援。落地在云笙落点与契约队友周围{radius}格同步爆开{support0}护盾{shieldSeconds}秒与{hastePercent}%加速{hasteSeconds}秒；两圈重叠护盾额外+{overlapBonusPercent}%并净化双方减速。",
       "iconAlias": "huiyinjiebiao"
     },
     {
@@ -540,11 +540,13 @@
       "category": "U-A",
       "name": "众生归宗",
       "maxRank": 3,
-      "mana": 185,
+      "mana": 175,
       "cooldowns": [
-        1400
+        1500,
+        1300,
+        1100
       ],
-      "description": "在{pointRange}格内选点，提交后原地引导{windupSeconds}秒，可被打断。完成后展开半径{radius}格的回响域{fieldSeconds}秒，每秒治疗可见友军{support0}并对可见敌人造成魔法伤害，共{pulseCount}轮。",
+      "description": "在{pointRange}格内选点，原地摇铃引导{windupSeconds}秒（受控打断），展开两座半径{radius}格的回响域持续{fieldSeconds}秒（每秒治疗友军{support0}并对敌造成魔法伤害，共{pulseCount}轮）：主域固定选点，镜像子域跟随契约队友移动。双域重叠区每跳效果+{overlapBonusPercent}%，且敌方英雄首次踏入重叠区触发双铃共振{silenceSeconds}秒群体沉默。",
       "iconAlias": "zhongshengguizong"
     },
     {
@@ -554,11 +556,13 @@
       "category": "U-B",
       "name": "灵契同舟",
       "maxRank": 3,
-      "mana": 180,
+      "mana": 170,
       "cooldowns": [
-        1350
+        1500,
+        1300,
+        1100
       ],
-      "description": "为自身及{allyRange}格内可见友军施加{support0}护盾，持续{shieldSeconds}秒，并加速{hastePercent}%持续{hasteSeconds}秒。",
+      "description": "在自身与契约队友各自周围{allyRange}格同步爆出{support0}护盾{shieldSeconds}秒与{hastePercent}%加速{hasteSeconds}秒。{recastSeconds}秒内可免蓝发动二段：在{pullSeconds}秒内将18格内契约队友云光牵引至身旁脱险，净化双方减速与禁锢并刷新{recastShieldSeconds}秒同心护盾；无可用契约队友则自身向面朝方向滑撤{retreatRange}格并刷新护盾。",
       "iconAlias": "zhongshengguizong"
     }
   ]

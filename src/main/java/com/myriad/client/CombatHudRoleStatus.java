@@ -52,6 +52,7 @@ final class CombatHudRoleStatus {
                 yield List.of(new Row(Component.translatable(ready
                         ? "hud.myriad.wind_ready" : "hud.myriad.wind_charging"), ready ? CYAN : 0xFFC0C9CD));
             }
+            case "yunsheng" -> yunsheng();
             default -> passive != null && FirstGroupSkills.SECOND_GROUP.contains(id)
                     && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
                     ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
@@ -122,6 +123,32 @@ final class CombatHudRoleStatus {
                     ? label("yike_barrier", secondsWithUnit(yike.barrierCooldown()))
                     : yike.steady() ? label("yike_barrier", label("ready")) : label("yike_brace");
             rows.add(new Row(barrier, AMBER));
+        }
+        return rows;
+    }
+
+    private static List<Row> yunsheng() {
+        var rows = new ArrayList<Row>(3);
+        int state = ClientDataHolder.syncedCounter(com.myriad.character.skills.yunsheng.rework.CovenantLink.BUFF_STATE);
+        var status = switch (state) {
+            case com.myriad.character.skills.yunsheng.rework.CovenantLink.STATE_LINKED ->
+                    new Row(label("yunsheng_linked"), CYAN);
+            case com.myriad.character.skills.yunsheng.rework.CovenantLink.STATE_DORMANT ->
+                    new Row(label("yunsheng_dormant"), AMBER);
+            case com.myriad.character.skills.yunsheng.rework.CovenantLink.STATE_BELL_READY ->
+                    new Row(label("yunsheng_bell_ready"), CYAN);
+            default -> new Row(label("yunsheng_unlinked"), 0xFFC0C9CD);
+        };
+        rows.add(status);
+        int recast = ClientDataHolder.buffTicks(com.myriad.character.skills.yunsheng.rework.CovenantLink.BUFF_UB_RECAST);
+        if (recast > 0) {
+            rows.add(new Row(label("yunsheng_rescue", secondsWithUnit(recast)), AMBER,
+                    Math.clamp(recast / (float) com.myriad.character.skills.yunsheng.rework.CovenantShelterSkill.RECAST_WINDOW_TICKS, 0F, 1F)));
+        }
+        int beacon = ClientDataHolder.buffTicks(com.myriad.character.skills.yunsheng.rework.CovenantLink.BUFF_BEACON);
+        if (beacon > 0) {
+            rows.add(new Row(label("yunsheng_beacon", secondsWithUnit(beacon)), CYAN,
+                    Math.clamp(beacon / (float) com.myriad.character.skills.yunsheng.rework.EchoBeaconSkill.FIELD_TICKS, 0F, 1F)));
         }
         return rows;
     }

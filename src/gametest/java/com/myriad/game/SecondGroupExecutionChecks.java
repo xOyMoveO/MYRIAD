@@ -37,11 +37,11 @@ final class SecondGroupExecutionChecks {
     if(ended[0])return;
     try{
      casters.forEach(AbilityRuntime::tick);
-     if(elapsed==19)h.assertTrue(SkillChargeSystem.active(casters.get(2)),"Charge does not release early");
-     if(elapsed==21)h.assertTrue(!SkillChargeSystem.active(casters.get(2)),"Natural completion releases the charge lock");
+     if(elapsed==15)h.assertTrue(SkillChargeSystem.active(casters.get(2)),"Charge does not release early");
+     if(elapsed==17)h.assertTrue(!SkillChargeSystem.active(casters.get(2)),"Natural completion releases the charge lock");
      if(elapsed==140){
-      // S=0, rank=1: six sword pulses (55), six ice pulses (45), four chorus pulses (45).
-      h.assertTrue(Math.abs(target.getHealth()-220)<.05,"Whole-window damage is 6x55 + 6x45 + 4x45 exactly once; actual HP="+target.getHealth());
+      // S=0, rank=1: six sword pulses (55), six ice pulses (45), four overlapping chorus pulses (48 * 1.5 = 72).
+      h.assertTrue(Math.abs(target.getHealth()-112)<.05,"Whole-window damage is 6x55 + 6x45 + 4x72 exactly once; actual HP="+target.getHealth());
       ended[0]=true;cleanup.run();System.out.println("[MYRIAD-G2-EXECUTION] PASS: real 140 ticks, sword 6 / ice 6 / chorus 4, exact aggregate damage, windup unlock");h.succeed();
      }
     }catch(Throwable failure){ended[0]=true;cleanup.run();throw failure;}

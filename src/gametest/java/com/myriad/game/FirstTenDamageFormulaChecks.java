@@ -93,10 +93,10 @@ final class FirstTenDamageFormulaChecks {
             new Expected("g2_chixiao_mb", PHYSICAL, 1, 101.5, 266.5, 7.5, 0, 0),
             new Expected("g2_chixiao_ua", PHYSICAL, 1, 195.5, 358, 12, 0, 0),
             new Expected("g2_chixiao_ub", PHYSICAL, 3, 54, 100, 4, 0, 0),
-            new Expected("g2_yunsheng_n1", MAGIC, 1, 68.5, 165.7, 0, 9, 9),
-            new Expected("g2_yunsheng_n2", MAGIC, 2, 44, 104, 0, 6, 6),
-            new Expected("g2_yunsheng_ma", MAGIC, 1, 78.5, 228.5, 0, 9, 9),
-            new Expected("g2_yunsheng_ua", MAGIC, 4, 52.5, 98.5, 0, 5, 5)
+            new Expected("g2_yunsheng_n1", MAGIC, 1, 64.6, 152.6, 0, 8.4, 8.4),
+            new Expected("g2_yunsheng_n2", MAGIC, 2, 43.4, 99.4, 0, 5.6, 5.6),
+            new Expected("g2_yunsheng_ma", MAGIC, 1, 78.5, 222.5, 0, 9, 9),
+            new Expected("g2_yunsheng_ua", MAGIC, 4, 55.5, 99.5, 0, 5, 5)
     );
 
     static void verify(GameTestHelper helper) {

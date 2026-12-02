@@ -411,7 +411,8 @@ public class PlayerData {
      * 客户端看到层数凭空 +1。
      */
     private static final java.util.Set<String> PASSIVE_STACK_COUNTERS = java.util.Set.of(
-            "sulan_passive_ready", "chixiao_passive", "g1_keheng_marks", "g1_keheng_rate", "g1_rivet_anchor_active");
+            "sulan_passive_ready", "chixiao_passive", "g1_keheng_marks", "g1_keheng_rate", "g1_rivet_anchor_active",
+            "g2_yunsheng_covenant_state");
 
     /** 技能附加效果剩余刻数 */
     public int getBuff(String skillId) {

@@ -117,21 +117,25 @@ final class XuanchenYunshengSkillEffects {
                 slow(effects, skill, SealedBoundarySkill.SLOW, SealedBoundarySkill.SLOW_TICKS);
             }
             case SpiritEchoSkill ignored -> {
+                add(effects, skill, "chase_haste", "movement_haste", SpiritEchoSkill.CHASE_HASTE, "ratio", "CHASE_HASTE",
+                        "朝 18 格内契约队友移动时常驻移速加成", NONE);
                 add(effects, skill, "support_count", "trigger", SpiritEchoSkill.REQUIRED_SUPPORTS, "applications", "REQUIRED_SUPPORTS",
-                        "同一友军实际增加生命或新增盾；完全溢出、同源无增量和被动授盾均不计", NONE);
+                        "同一友军实际增加生命或新增盾，或触发双铃共振；完全溢出、同源无增量和被动授盾均不计", NONE);
                 ticks(effects, skill, "support_interval", SpiritEchoSkill.MIN_INTERVAL, "MIN_INTERVAL", "两个可计受援事件相隔的最小真实刻数");
                 ticks(effects, skill, "support_window", SpiritEchoSkill.SUPPORT_WINDOW, "SUPPORT_WINDOW", "同一友军各自计算，到期清零");
                 ticks(effects, skill, "internal_cooldown", SpiritEchoSkill.INTERNAL_COOLDOWN, "INTERNAL_COOLDOWN", "每位受援者独立");
-                ticks(effects, skill, "shield_duration", SpiritEchoSkill.SHIELD_TICKS, "SHIELD_TICKS", "实际触发后结算");
+                ticks(effects, skill, "shield_duration", SpiritEchoSkill.SHIELD_TICKS, "SHIELD_TICKS", "实际触发后同时赋予目标与契约队友（或自身）");
+                haste(effects, skill, SpiritEchoSkill.HASTE, SpiritEchoSkill.HASTE_TICKS);
             }
             case SpiritChimeSkill ignored -> {
-                ticks(effects, skill, "internal_cooldown", SpiritChimeSkill.INTERNAL_COOLDOWN, "INTERNAL_COOLDOWN", "直接有效英雄命中后起算，全局一次");
-                range(effects, skill, "radius", SpiritChimeSkill.ALLY_RANGE, "ALLY_RANGE", "以施法者为中心、可见合法友军");
+                ticks(effects, skill, "internal_cooldown", SpiritChimeSkill.INTERNAL_COOLDOWN, "INTERNAL_COOLDOWN", "直接有效英雄命中后起算，双铃共振额外触发");
+                range(effects, skill, "radius", SpiritChimeSkill.ALLY_RANGE, "ALLY_RANGE", "施法者本体与契约队友（或回音铃台）各自半径内可见合法友军");
                 haste(effects, skill, SpiritChimeSkill.HASTE, SpiritChimeSkill.HASTE_TICKS);
+                ticks(effects, skill, "cooldown_refund", SpiritChimeSkill.CD_REFUND_TICKS, "CD_REFUND_TICKS", "每次触发双铃共振返还 Q 与 W 当前冷却");
             }
             case PaperCraneSkill ignored -> {
-                range(effects, skill, "range", PaperCraneSkill.RANGE, "RANGE", "按准星优先敌方、其次友方，均未选中时回自身");
-                range(effects, skill, "flight_tether_range", PaperCraneSkill.MAX_TETHER_RANGE, "MAX_TETHER_RANGE", "飞行期间超过施法者到锁定单位的最大距离后消失");
+                range(effects, skill, "range", PaperCraneSkill.RANGE, "RANGE", "按准星优先敌方、其次友方（自动结契），均未选中时回自身");
+                range(effects, skill, "flight_tether_range", PaperCraneSkill.MAX_TETHER_RANGE, "MAX_TETHER_RANGE", "飞行期间超过起点到锁定单位的最大距离后消失");
                 add(effects, skill, "flight_duration", "timing", PaperCraneSkill.flightTicks(), "ticks", "flightTicks",
                         "无遮挡、未受投射物缓时的首次到达时间，曲线和视线按运行时重查", ACTION);
                 add(effects, skill, "mana_restore", "mana_restore", PaperCraneSkill.MANA_RESTORE, "mana", "MANA_RESTORE",
@@ -140,39 +144,43 @@ final class XuanchenYunshengSkillEffects {
             }
             case SpiritTetherSkill ignored -> {
                 range(effects, skill, "range", SpiritTetherSkill.RANGE, "RANGE", "需要敌军可见，连接期间超过即断");
+                range(effects, skill, "mirror_range", SpiritTetherSkill.MIRROR_RANGE, "MIRROR_RANGE", "契约队友或铃台同步射出镜像定契索的锁定距离");
                 ticks(effects, skill, "tether_duration", SpiritTetherSkill.TETHER_TICKS, "TETHER_TICKS", "持续满足距离与视线才触发次段");
                 ticks(effects, skill, "root_duration", SpiritTetherSkill.ROOT_TICKS, "ROOT_TICKS", "锁定后第一段，韧性前");
+                ticks(effects, skill, "resonant_end_root", SpiritTetherSkill.RESONANT_END_ROOT_TICKS, "RESONANT_END_ROOT_TICKS", "双索合锁连满升级后的二段禁锢，韧性前");
                 slow(effects, skill, SpiritTetherSkill.SLOW, SpiritTetherSkill.SLOW_TICKS);
             }
             case EchoBeaconSkill ignored -> {
                 range(effects, skill, "range", EchoBeaconSkill.RANGE, "RANGE", "地面选点");
-                range(effects, skill, "radius", EchoBeaconSkill.RADIUS, "RADIUS", "按区域和施法者视线选择敌友");
-                ticks(effects, skill, "field_duration", EchoBeaconSkill.FIELD_TICKS, "FIELD_TICKS", "界标提交时起算");
+                range(effects, skill, "radius", EchoBeaconSkill.RADIUS, "RADIUS", "按区域和施法者视线选择敌友；契约队友入阵额外获移速与护盾加成");
+                ticks(effects, skill, "field_duration", EchoBeaconSkill.FIELD_TICKS, "FIELD_TICKS", "界标提交时起算，同时作为实体铃台分身源");
                 ticks(effects, skill, "first_entry_poll", EchoBeaconSkill.POLL_INTERVAL, "POLL_INTERVAL", "每次范围轮询，逐敌人最多一次");
                 ticks(effects, skill, "shield_interval", EchoBeaconSkill.SHIELD_INTERVAL, "SHIELD_INTERVAL", "按留场与视线逐次判定盾刷新");
                 ticks(effects, skill, "shield_duration", EchoBeaconSkill.SHIELD_TICKS, "SHIELD_TICKS", "同源盾只增至名义量并刷新期限");
                 slow(effects, skill, EchoBeaconSkill.SLOW, EchoBeaconSkill.SLOW_TICKS);
             }
             case CloudEscortSkill ignored -> {
-                range(effects, skill, "range", CloudEscortSkill.RANGE, "RANGE", "可站立点、合法路径且未被禁锢");
-                range(effects, skill, "radius", CloudEscortSkill.RADIUS, "RADIUS", "从实际结束位置选择可见友军");
+                range(effects, skill, "range", CloudEscortSkill.RANGE, "RANGE", "常规滑行射程；向 12 格内契约队友身边滑行时延至 COVENANT_RANGE");
+                range(effects, skill, "covenant_range", CloudEscortSkill.COVENANT_RANGE, "COVENANT_RANGE", "飞身赴契最大选点射程");
+                range(effects, skill, "radius", CloudEscortSkill.RADIUS, "RADIUS", "云笙落点与契约队友周围同步爆盾加速，重叠额外 +40% 盾并净化减速");
                 add(effects, skill, "dash_duration", "displacement_duration", CloudEscortSkill.DASH_TICKS, "ticks", "DASH_TICKS",
                         "局部行动进度；障碍以实际停止位置为准", ACTION);
-                ticks(effects, skill, "shield_duration", CloudEscortSkill.SHIELD_TICKS, "SHIELD_TICKS", "结束位置合法友军受盾");
+                ticks(effects, skill, "shield_duration", CloudEscortSkill.SHIELD_TICKS, "SHIELD_TICKS", "结束位置与契约队友双圈合法友军受盾");
                 haste(effects, skill, CloudEscortSkill.HASTE, CloudEscortSkill.HASTE_TICKS);
             }
             case ConvergingChorusSkill ignored -> {
                 range(effects, skill, "range", ConvergingChorusSkill.RANGE, "RANGE", "地面选点");
-                range(effects, skill, "radius", ConvergingChorusSkill.RADIUS, "RADIUS", "地面中心范围并过滤敌友视线");
+                range(effects, skill, "radius", ConvergingChorusSkill.RADIUS, "RADIUS", "主域固定选点、镜像子域跟随契约队友；重叠区效果 +50% 并触发双铃共振群体沉默");
                 add(effects, skill, "windup_duration", "windup", ConvergingChorusSkill.WINDUP_TICKS, "ticks", "WINDUP_TICKS",
-                        "扣费后原地引导，可被打断；完成才开始脉冲排程", ACTION);
+                        "扣费后原地摇铃引导 0.8s，可被打断；完成才展开双中心回响域", ACTION);
                 ticks(effects, skill, "pulse_interval", ConvergingChorusSkill.PULSE_TICKS, "PULSE_TICKS", "引导完成后首轮间隔一周期");
                 ticks(effects, skill, "field_duration", ConvergingChorusSkill.FIELD_TICKS, "FIELD_TICKS", "成功展开后运行");
             }
             case CovenantShelterSkill ignored -> {
-                range(effects, skill, "radius", CovenantShelterSkill.ALLY_RANGE, "ALLY_RANGE", "以施法者为中心、可见合法友军");
+                range(effects, skill, "radius", CovenantShelterSkill.ALLY_RANGE, "ALLY_RANGE", "云笙本体与契约队友各自半径内可见合法友军");
                 ticks(effects, skill, "shield_duration", CovenantShelterSkill.SHIELD_TICKS, "SHIELD_TICKS", "授盾时开启；同源盾只取最大剩余值");
                 haste(effects, skill, CovenantShelterSkill.HASTE, CovenantShelterSkill.HASTE_TICKS);
+                ticks(effects, skill, "recast_window", CovenantShelterSkill.RECAST_WINDOW_TICKS, "RECAST_WINDOW_TICKS", "免蓝二段同舟牵引（或单人 6 格滑撤）可用窗口");
             }
             default -> throw new IllegalArgumentException(skill.getId());
         }

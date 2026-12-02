@@ -34,15 +34,20 @@ public final class SpiritVfxGeometry {
             }
             case BEAM -> {
                 if(at.distanceToSqr(end)<1e-8)break;
-                b.rod(at,end,p.angle()==1?.034:.021,IVORY,JADE,GOLD,.98);
-                ribbon(b,at.add(up.scale(.033)),end.add(up.scale(.033)),s,p.angle()==1?.22:.13,k,.93);
-                int n=reduced?1:3;
-                for(int i=0;i<n;i++) {
-                    double fraction=(i+1.0)/(n+1),slide=p.angle()==1?t*(1-fraction)*.8:.08*Math.sin(clock*.46+i);
-                    Vec3 pos=at.lerp(end,fraction+slide);
-                    b.frame(pos,f,up,.26,.18,SPIRIT_HD_SIGIL,k+i,.96);
+                boolean dormant=p.angle()==2;
+                double rodWidth=p.angle()==1?.034:dormant?.012:.021;
+                double alpha=dormant?.38:.98;
+                b.rod(at,end,rodWidth,IVORY,JADE,GOLD,alpha);
+                ribbon(b,at.add(up.scale(.033)),end.add(up.scale(.033)),s,p.angle()==1?.22:dormant?.06:.13,k,dormant?.32:.93);
+                if(!dormant) {
+                    int n=reduced?1:3;
+                    for(int i=0;i<n;i++) {
+                        double fraction=(i+1.0)/(n+1),slide=p.angle()==1?t*(1-fraction)*.8:.08*Math.sin(clock*.46+i);
+                        Vec3 pos=at.lerp(end,fraction+slide);
+                        b.frame(pos,f,up,.26,.18,SPIRIT_HD_SIGIL,k+i,.96);
+                    }
+                    if(!reduced)b.frame(end.add(0,.12,0),s,up,.32,.49,SPIRIT_HD_SIGIL,k,.92);
                 }
-                if(!reduced)b.frame(end.add(0,.12,0),s,up,.32,.49,SPIRIT_HD_SIGIL,k,.92);
             }
             case TRAIL -> {
                 if(at.distanceToSqr(end)<1e-8)break;
