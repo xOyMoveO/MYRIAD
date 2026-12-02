@@ -28,6 +28,7 @@ final class WindCastCues {
 
     private static void emit(Cast cast,int signal,double progress,int life,Vec3 direction){
         Vec3 from=cast.player.position();
-        AbilityVisuals.emit(cast,CHARGE,from,from.add(direction.normalize()),progress,signal,life,true);
+        Vec3 dir=direction==null||direction.lengthSqr()<1E-8?cast.forward(1):direction.normalize();
+        AbilityVisuals.emit(cast,CHARGE,from,from.add(dir),progress,signal,life,true);
     }
 }

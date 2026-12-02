@@ -1,24 +1,35 @@
 package com.myriad.character.skills.tianxing.rework;
 
 import com.myriad.character.ability.AbilityDamageFormula;
-import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.*;
+import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
 import java.util.Comparator;
 import java.util.List;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+
 import static com.myriad.combat.DamageCalc.Kind.*;
 
-/** Independent reusable skill module; tuning metadata is supplied by the role binding. */
+/**
+ * Passive B: 雷刃共鸣 — when an active skill triggers circuit conduction (>=2 nodes) or Thunder Paralysis,
+ * primes a 4s (80t) ranged 5.5-block thunder blade basic attack (80t ICD) that deals bonus magic damage + 1 Charged,
+ * splashes 50% to up to 2 charged enemies/wedges within 6 blocks, restores 35 mana, and refunds W CD by 30t (1.5s).
+ */
 public final class ThunderResonanceSkill extends AbilitySkill {
-    public static final int READY_WINDOW = 80, INTERNAL_COOLDOWN = 120, SPLASH_LIMIT = 2;
-    public static final double SPLASH_RADIUS = 3;
+    public static final int READY_WINDOW = 80, INTERNAL_COOLDOWN = 80, SPLASH_LIMIT = 2, W_CD_REFUND_TICKS = 30;
+    public static final double ARC_RANGE = 5.5, SPLASH_RADIUS = 6.0;
+    public static final float MANA_RESTORE = 35f;
+    public static final String W_SKILL_ID = "g1_tianxing_n2";
+
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 35, 14.4f, .3f).segment("skill.myriad.damage.segment.primary", 1);
+            AbilityDamageFormula.spellPower(MAGIC, 35, 14.4f, .30f).segment("skill.myriad.damage.segment.primary", 1);
     private static final AbilityDamageFormula SPLASH =
             DAMAGE.scaled(.5f).segment("skill.myriad.damage.segment.splash", 1);
 
@@ -26,12 +37,74 @@ public final class ThunderResonanceSkill extends AbilitySkill {
         return List.of(DAMAGE, SPLASH);
     }
 
-    public ThunderResonanceSkill(Definition definition){super(definition);}
-    @Override public void tickPassive(Cast c){if(c.data.getBuff(getId())>0&&c.player.tickCount%6==0)
-        com.myriad.character.ability.AbilityVisuals.following(c,com.myriad.character.ability.AbilityVfxGeometry.SHIELD,c.player,.32,7);}
-    @Override public void onHit(AbilityRuntime.Hit h){Cast c=AbilityRuntime.context(h.player(),this);var m=c.memory();
- if(!h.basic()&&c.hero(h.target())&&m.cooldown<=c.now()){m.until=c.now()+READY_WINDOW;m.cooldown=c.now()+INTERNAL_COOLDOWN;c.buff(getId(),READY_WINDOW);}
- else if(h.basic()&&m.until>c.now()){m.until=0;c.buff(getId(),0);ThunderAudio.play(c,ThunderAudio.Cue.HIT,h.target().position());com.myriad.character.ability.AbilityVisuals.pillar(c,h.target().position(),2);c.damage(h.target(),DAMAGE.value(c),DAMAGE.kind(),false);
- c.enemies(h.target().position(),SPLASH_RADIUS).stream().filter(t->t!=h.target()).limit(SPLASH_LIMIT).forEach(t->{com.myriad.character.ability.AbilityVisuals.beam(c,h.target().position().add(0,.7,0),t.position().add(0,.7,0),.06);c.damage(t,SPLASH.value(c),SPLASH.kind(),false);});}}
-    @Override public void release(Cast cast){} // Passive: event hooks above own the effect.
+    public ThunderResonanceSkill(Definition definition) {
+        super(definition);
+    }
+
+    public static void onCircuitOrParalysis(ServerPlayer player) {
+        if (player == null || !AbilityRuntime.valid(player)) return;
+        var data = PlayerDataProvider.get(player);
+        if (!"tianxing".equals(data.getCharacterId())) return;
+        AbilitySkill passive = FirstGroupSkills.node("tianxing", 1);
+        if (passive == null || data.skillLevel(passive.getId()) <= 0) return;
+        Cast c = AbilityRuntime.context(player, passive);
+        var m = c.memory();
+        if (m.cooldown > c.now()) return;
+        m.until = c.now() + READY_WINDOW;
+        m.cooldown = c.now() + INTERNAL_COOLDOWN;
+        c.buff(passive.getId(), READY_WINDOW);
+        if (player.connection != null) PlayerDataProvider.syncToClient(player);
+    }
+
+    @Override public void tickPassive(Cast c) {
+        if (c.data.getBuff(getId()) > 0 && c.player.tickCount % 6 == 0) {
+            AbilityVisuals.following(c, AbilityVfxGeometry.SHIELD, c.player, .32, 7);
+        }
+    }
+
+    @Override public void onHit(AbilityRuntime.Hit h) {
+        if (!h.basic()) return;
+        Cast c = AbilityRuntime.context(h.player(), this);
+        var m = c.memory();
+        if (m.until <= c.now()) return;
+        m.until = 0;
+        c.buff(getId(), 0);
+
+        ThunderAudio.play(c, ThunderAudio.Cue.HIT, h.target().position());
+        AbilityVisuals.arc(c, c.player.position(), ARC_RANGE, 100);
+        AbilityVisuals.pillar(c, h.target().position(), 2.2);
+        c.damage(h.target(), DAMAGE.value(c), DAMAGE.kind(), false);
+        ThunderCircuit.addCharged(c, h.target(), 1);
+
+        Vec3 from = h.target().position().add(0, .7, 0);
+        int splashed = 0;
+        var chargedEnemies = c.enemies(h.target().position(), SPLASH_RADIUS).stream()
+                .filter(t -> t != h.target() && ThunderCircuit.charged(c.player, t) > 0)
+                .sorted(Comparator.comparingDouble(t -> t.distanceToSqr(h.target())))
+                .limit(SPLASH_LIMIT)
+                .toList();
+        float splashDmg = SPLASH.value(c);
+        for (LivingEntity other : chargedEnemies) {
+            AbilityVisuals.beam(c, from, other.position().add(0, .7, 0), .08);
+            c.damage(other, splashDmg, SPLASH.kind(), false);
+            splashed++;
+        }
+        if (splashed < SPLASH_LIMIT) {
+            for (var wedge : ThunderCircuit.wedgesInRange(c.player, h.target().position(), SPLASH_RADIUS, true)) {
+                if (splashed >= SPLASH_LIMIT) break;
+                AbilityVisuals.beam(c, from, wedge.pos().add(0, .9, 0), .08);
+                splashed++;
+            }
+        }
+
+        float maxMana = (float) c.player.getAttributeValue(ModAttributes.MAX_MANA);
+        c.data.setMana(Math.min(maxMana, c.data.getMana() + MANA_RESTORE));
+        int wCd = c.data.getCooldown(W_SKILL_ID);
+        if (wCd > 0) {
+            c.data.setCooldown(W_SKILL_ID, Math.max(0, wCd - W_CD_REFUND_TICKS));
+        }
+        if (c.player.connection != null) PlayerDataProvider.syncToClient(c.player);
+    }
+
+    @Override public void release(Cast cast) {}
 }

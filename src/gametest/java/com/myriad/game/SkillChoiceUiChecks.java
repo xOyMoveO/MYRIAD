@@ -256,7 +256,7 @@ final class SkillChoiceUiChecks {
         var stats = jsonResource("skill_choice/metrics");
         var english = jsonResource("lang/en_us");
         var chinese = jsonResource("lang/zh_cn");
-        var totals = java.util.Map.of("g1_fenjue_n1", 104, "luoxia_feather_burst", 125, "luoxia_thousand_feathers", 210);
+        var totals = java.util.Map.of("luoxia_feather_burst", 125, "luoxia_thousand_feathers", 210);
         for (var role : FirstGroupSkills.ROLES) {
             for (var skill : FirstGroupSkills.candidates(role)) {
                 String id = skill.getId();

@@ -21,7 +21,7 @@ public final class ShadowVanishSkill extends AbilitySkill {
     @Override public void present(Cast c){NightSkillPresentation.play(c,com.myriad.network.NightSkillViewPayload.MERGE,14);}
     @Override public void release(Cast c) {
         NightVisuals.vanish(c);
-        int ticks = 40 + 5 * (c.rank - 1);
+        int ticks = 100 + 5 * (c.rank - 1);
         boolean applied = c.player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, ticks, 0, false, false));
         c.haste(.15f, ticks);
         c.buff(getId(), ticks);

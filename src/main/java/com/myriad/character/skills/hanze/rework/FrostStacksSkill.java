@@ -1,56 +1,63 @@
 package com.myriad.character.skills.hanze.rework;
 
-import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityDamageFormula;
+import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import java.util.HashSet;
+import com.myriad.character.ability.AbilitySkill;
 import java.util.List;
 import java.util.Map;
 
 import static com.myriad.combat.DamageCalc.Kind.*;
 
-/** Independent branch; no gameplay switches in the batch registry. */
+/** P-A: 霜寒领域 — slowed/frosted basic attack +1 Frost stack (2.5s ICD); shatter deals bonus magic dmg & refunds Q/W 2s CD. */
 public final class FrostStacksSkill extends AbilitySkill {
-    public static final int MIN_HIT_GAP_TICKS=4, STACKS=4, STACK_WINDOW_TICKS=120, IMMUNITY_TICKS=120, ROOT_TICKS=20;
+    public static final int BASIC_ICD_TICKS = 50;
+    public static final int CD_REFUND_TICKS = 40;
+    public static final int STACKS = FrostShatter.MAX_STACKS;
+    public static final int STACK_WINDOW_TICKS = FrostShatter.STACK_WINDOW_TICKS;
+    public static final int IMMUNITY_TICKS = FrostShatter.IMMUNITY_TICKS;
+    public static final int ROOT_TICKS = FrostShatter.FREEZE_ROOT_TICKS;
+    public static final int BRITTLE_TICKS = FrostShatter.BRITTLE_TICKS;
 
-    private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 25, 12, .2f);
+    private static final AbilityDamageFormula SHATTER_BONUS =
+            AbilityDamageFormula.spellPower(MAGIC, 20, 10, .25f)
+                    .segment("skill.myriad.damage.segment.shatter", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
-        return List.of(DAMAGE);
+        return List.of(SHATTER_BONUS);
     }
 
     @Override public Map<String, Number> descriptionFields(int rank) {
-        return Map.of("stacks", STACKS, "root", ROOT_TICKS / 20.0, "immunity", IMMUNITY_TICKS / 20.0);
+        return Map.of(
+                "basic_icd", BASIC_ICD_TICKS / 20.0,
+                "cd_refund", CD_REFUND_TICKS / 20.0,
+                "stacks", STACKS,
+                "root", ROOT_TICKS / 20.0,
+                "brittle", BRITTLE_TICKS / 20.0,
+                "immunity", IMMUNITY_TICKS / 20.0);
     }
 
-    public FrostStacksSkill(Definition definition){super(definition);}
+    public FrostStacksSkill(Definition definition) {
+        super(definition);
+    }
 
-    @Override
-    public void onHit(AbilityRuntime.Hit hit) {
+    public static float shatterBonus(Cast c) {
+        return SHATTER_BONUS.value(c);
+    }
+
+    @Override public void onHit(AbilityRuntime.Hit hit) {
+        if (!hit.basic()) return;
         Cast cast = AbilityRuntime.context(hit.player(), this);
-        var frost = cast.memory(hit.target().getUUID().toString());
-        long now = cast.now();
-        if (now < frost.cooldown || now - frost.last < MIN_HIT_GAP_TICKS) return;
-        if (!hit.basic()) {
-            if (frost.castTokens == null) frost.castTokens = new HashSet<>();
-            // Earlier projectiles can arrive after hits from other skills or basic attacks.
-            if (!frost.castTokens.add(AbilityRuntime.sourceCast())) return;
-        }
-
-        if (now > frost.until) frost.count = 0;
-        frost.last = now;
-        frost.until = now + STACK_WINDOW_TICKS;
-        if (++frost.count < STACKS) {
-            AbilityVisuals.following(cast, AbilityVfxGeometry.BURST, hit.target(), .39, 200 + frost.count, 9);
+        var target = hit.target();
+        if (!AbilityRuntime.isSlowed(target) && !FrostShatter.hasFrostOrBrittle(hit.player(), target)) {
             return;
         }
-        frost.count = 0;
-        frost.cooldown = now + IMMUNITY_TICKS;
-        cast.root(hit.target(), ROOT_TICKS, false);
-        cast.damage(hit.target(), DAMAGE.value(cast), DAMAGE.kind(), false);
-        AbilityVisuals.pillar(cast, hit.target().position(), 2.2);
+        var mem = cast.memory(target.getUUID().toString());
+        long now = cast.now();
+        if (now < mem.cooldown) return;
+        mem.cooldown = now + BASIC_ICD_TICKS;
+        FrostShatter.addStacks(cast, target, 1);
     }
 
     @Override public void release(Cast cast) {}
 }
-

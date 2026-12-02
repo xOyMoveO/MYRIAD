@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "myriad:tianxing_circuit",
+  "environment": "minecraft:default",
+  "structure": "myriad:combat_test_empty",
+  "max_ticks": 220,
+  "setup_ticks": 0,
+  "required": true
+}

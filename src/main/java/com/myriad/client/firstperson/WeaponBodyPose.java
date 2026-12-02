@@ -64,7 +64,7 @@ public final class WeaponBodyPose {
         if(p.move()==Move.FOLLOW){t.field=p;return;}
         if(p.move()==Move.CLOSE_FIELD || p.move()==Move.DROP_FIELD)t.field=null;
         if (actor==Minecraft.getInstance().player && actor.getMainHandItem().is(ModItems.HENGKE.get())
-                && p.move()!=Move.RAPIER) KehengView.clearStroke();
+                && p.move()!=Move.RAPIER) KehengView.interruptStroke(actor.tickCount);
         t.previous=action(t,level.getGameTime());
         t.action=p;
     }
@@ -126,10 +126,52 @@ public final class WeaponBodyPose {
         }
         return sample(actor,partial);
     }
+    static Pose firstPersonCannon(LivingEntity actor,float partial) {
+        return sample(actor, partial, true);
+    }
+
+    static double cannonShotAge(LivingEntity actor,float partial) {
+        var track = tracks.get(actor.getId());
+        return track != null && valid(track) && track.action != null && cannonShot(track.action.move())
+                ? actor.level().getGameTime() + partial - track.action.started() : Double.POSITIVE_INFINITY;
+    }
+
+    static double cannonKick(LivingEntity actor, double age) {
+        if (!Double.isFinite(age) || age < 0 || age >= 6) return 0;
+        var track = tracks.get(actor.getId());
+        if (track == null || track.action == null) return 0;
+        double kick = switch (track.action.move()) {
+            case CANNON_BASIC -> .035;
+            case CANNON_SHOT -> .065;
+            case FIXED_SHOT -> .102;
+            case MOBILE_SHOT -> .049;
+            case HEAVY_FIRE -> .151;
+            default -> 0;
+        };
+        double length = track.action.move() == Move.MOBILE_SHOT ? 2.7 : track.action.move() == Move.HEAVY_FIRE ? 6 : 4;
+        return kick * smooth(age / .55) * (1 - smooth((age - .55) / (length - .55)));
+    }
+
+    private static boolean cannonShot(Move move) {
+        return switch (move) {
+            case CANNON_BASIC, CANNON_SHOT, FIXED_SHOT, MOBILE_SHOT, HEAVY_FIRE -> true;
+            default -> false;
+        };
+    }
+
     public static Pose sample(LivingEntity actor,float partial){
+        return sample(actor, partial, false);
+    }
+
+    private static Pose sample(LivingEntity actor,float partial,boolean firstPersonCannon) {
         double now=actor.level().getGameTime()+partial;
         var t=tracks.get(actor.getId());
-        Pose p=t!=null&&valid(t)?action(t,now).plus(frame(t.accent,now)).plus(frame(t.field,now)):IDLE;
+        Pose p=IDLE;
+        if (t!=null && valid(t)) {
+            // In the local cannon view the committed shot has one axial recoil channel.
+            boolean axial = firstPersonCannon && t.action!=null && cannonShot(t.action.move());
+            p=(axial?IDLE:action(t,now)).plus(frame(t.accent,now)).plus(frame(t.field,now));
+        }
         boolean cannon=actor.getMainHandItem().is(ModItems.HONG_LIE.get());
         if(cannon){
             var s=YikeClientState.get(actor.getId());

@@ -88,7 +88,7 @@ public class HudOverlay implements HudElement {
             return;
         }
         long nowMs = System.currentTimeMillis();
-        if (nowMs < hurtFeedbackUntil) {
+        if (nowMs < hurtFeedbackUntil && com.myriad.client.LowHealthVignette.currentRatio() < 0) {
             float remaining = (hurtFeedbackUntil - nowMs) / 320.0F;
             int alpha = Math.clamp(Math.round(255.0F * hurtFeedbackStrength * remaining), 0, 180);
             int width = Minecraft.getInstance().getWindow().getGuiScaledWidth();
@@ -394,6 +394,16 @@ public class HudOverlay implements HudElement {
         CharacterType type = CharacterType.byId(ClientDataHolder.get().characterId());
         for (java.util.Map.Entry<String, Integer> entry : buffs.entrySet()) {
             if ("chixiao_passive".equals(entry.getKey()) || "sulan_passive_ready".equals(entry.getKey())
+                    || "g1_sulan_wind_eyes".equals(entry.getKey()) || "g2_lingyuan_ua_cap".equals(entry.getKey())
+                    || "g1_fenjue_heat".equals(entry.getKey()) || "g1_fenjue_heat_state".equals(entry.getKey())
+                    || "g1_tianxing_wedges".equals(entry.getKey()) || "g1_tianxing_pa_stacks".equals(entry.getKey())
+                    || "g2_chixiao_valor".equals(entry.getKey()) || "g2_chixiao_valor_state".equals(entry.getKey())
+                    || "g2_chixiao_ub_cleaves".equals(entry.getKey())
+                    || "g2_hanze_wall".equals(entry.getKey()) || "g2_hanze_bastion".equals(entry.getKey())
+                    || "g2_hanze_pb_cd".equals(entry.getKey())
+                    || "g2_qingluo_buds".equals(entry.getKey()) || "g2_qingluo_buds_ripe".equals(entry.getKey())
+                    || "g2_qingluo_buds_cap".equals(entry.getKey()) || "g2_qingluo_pb_stacks".equals(entry.getKey())
+                    || "g2_qingluo_ub_ward".equals(entry.getKey()) || "g2_qingluo_ub_overdraft".equals(entry.getKey())
                     || entry.getKey().startsWith("skill_charge_") || entry.getKey().startsWith("g1_attribute_")
                     || entry.getKey().startsWith("g1_root/") || entry.getKey().startsWith("g1_rivet_anchor_")
                     || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")

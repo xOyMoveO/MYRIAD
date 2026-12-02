@@ -17,6 +17,7 @@
 - **评论**：`gh issue comment <编号> --repo xOyMoveO/MYRIAD --body-file <评论文件>`。
 - **标签**：`gh issue edit <编号> --repo xOyMoveO/MYRIAD --add-label "<标签>"` 或 `--remove-label "<标签>"`；分流标签见 `triage-labels.md`。
 - **关闭**：先单独发表说明评论，再执行 `gh issue close <编号> --repo xOyMoveO/MYRIAD`。任务已经关闭时，也要单独提交说明评论。
+- **视觉参考图**：涉及三维场景、模型、特效或 UI 布局的规格与子任务，必须将参考概念图直接上传为该 Issue 附件，或提交至 `art_source/<主题>/reference.*` 并在正文注明路径指针；不依赖跨会话临时附件目录。
 
 ## 父子任务与阻塞关系
 

@@ -190,13 +190,13 @@ final class ChixiaoOpeningPaceChecks {
         var target = trial.targets.stream().filter(CherryRiftMonsterEntity::isAlive).findFirst()
                 .orElseThrow(() -> new IllegalStateException("No fixture target remains for the next input"));
         float before = MonsterManager.modHealth(target);
-        boolean cleave = (trial.farm || trial.basics == 3) && data.getCooldown(cleaveId()) == 0 && data.getMana() >= 70;
+        boolean cleave = (trial.farm || trial.basics == 3) && data.getCooldown(cleaveId()) == 0 && data.getMana() >= 60;
         if (cleave) {
             actor.setYRot(0);
             actor.setXRot(0);
             float mana = data.getMana();
             SkillSystem.cast(actor, CharacterType.SLOT_Q);
-            h.assertTrue(data.getMana() == mana - 70 && data.getCooldown(cleaveId()) > 0, "Q spends real mana and starts cooldown");
+            h.assertTrue(data.getMana() == mana - 60 && data.getCooldown(cleaveId()) > 0, "Q spends real mana and starts cooldown");
             trial.casts++;
         } else if (actor.getAttackStrengthScale(.5F) >= 1 && (trial.farm || trial.basics < 3)) {
             h.assertTrue(actor.onGround() && actor.fallDistance == 0, "Only grounded, full-recovery swings are measured");
@@ -238,7 +238,7 @@ final class ChixiaoOpeningPaceChecks {
                 h.assertTrue(Math.abs(trial.combo.get(swing) - expected) < .02,
                         "Matched-seed full attack scales only with Strength: " + build);
             }
-            double expectedQ = (98 + 7.5 * build.strength) / 1.24;
+            double expectedQ = (88 + 8.25 * build.strength) / 1.24;
             h.assertTrue(Math.abs(trial.combo.get(3) - expectedQ) < .02, "Actual Q at 24 defense: " + build);
             System.out.printf(Locale.ROOT, "[MYRIAD-CHIXIAO-V1] combo str=%d wis=%d A=[%.3f,%.3f,%.3f] Q=%.3f sum=%.3f endTick=%d%n",
                     build.strength, build.wisdom, trial.combo.get(0), trial.combo.get(1), trial.combo.get(2), trial.combo.get(3),

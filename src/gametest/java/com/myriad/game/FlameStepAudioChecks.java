@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -48,9 +49,9 @@ final class FlameStepAudioChecks {
                 p.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(h.getLevel().getServer(),connection,p,net.minecraft.server.network.CommonListenerCookie.createInitial(p.getGameProfile(),false)){
                     @Override public void send(net.minecraft.network.protocol.Packet<?> packet){}
                 };
-                p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());var d=com.myriad.player.PlayerDataProvider.get(p);d.setCharacterId("fenjue");d.setLevel(20);d.setSkillLevel(skill.getId(),1);d.setMana(test==1?0:700);
-                if(test==0)d.setBuff("g1_stun",30);if(test==2)d.setCooldown(skill.getId(),30);if(test==3)d.setBuff("g1_root",30);if(test==4)ModState.setEnabled(false);
-                SkillSystem.cast(p,skill.slot());h.assertTrue(heard.isEmpty(),"Stun/no-mana/cooldown/root/mod-off never starts either sound, case="+test);
+                p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());var d=com.myriad.player.PlayerDataProvider.get(p);d.setCharacterId("fenjue");d.setLevel(20);d.setSkillLevel(skill.getId(),1);d.setMana(700);
+                if(test==0)d.setBuff("g1_stun",30);if(test==1)FurnaceHeat.setHeat(p,100);if(test==2)d.setCooldown(skill.getId(),30);if(test==3)d.setBuff("g1_root",30);if(test==4)ModState.setEnabled(false);
+                SkillSystem.cast(p,skill.slot());h.assertTrue(heard.isEmpty(),"Stun/overheat/cooldown/root/mod-off never starts either sound, case="+test);
                 ModState.setEnabled(oldMod);
             }
             h.assertTrue(skill.hasOwnCastSound(),"Step's recorded whoosh replaces only its old generic cast Foley");

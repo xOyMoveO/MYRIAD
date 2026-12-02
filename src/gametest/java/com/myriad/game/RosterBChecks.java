@@ -2,6 +2,8 @@ package com.myriad.game;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.rework.*;
+import com.myriad.character.skills.lingyuan.rework.EmbeddedSwords;
+import com.myriad.character.skills.sulan.rework.WindEyes;
 import com.myriad.network.*;
 import com.myriad.player.*;
 import com.myriad.registry.*;
@@ -51,7 +53,10 @@ final class RosterBChecks {
                 }
                 s.origin=Vec3.atBottomCenterOf(floor.above());
                 s.actor=player(h,s.origin,s.packets,false);s.target=player(h,s.origin.add(0,0,role.equals("sulan")&&index==6?12:3),new ArrayList<>(),true);scenes.add(s);
-                receive(h,s.actor,new NetworkSetup.ChooseCharacterPayload(role));var d=PlayerDataProvider.get(s.actor);
+                var d=PlayerDataProvider.get(s.actor);
+                // Establish opening combat stats before staging skill availability for the fixed-damage cases.
+                d.setLevel(1);
+                receive(h,s.actor,new NetworkSetup.ChooseCharacterPayload(role));
                 int scenarioLevel = index < 2 ? (role.equals("yunsheng") && index == 0 ? 4 : 1) : 20;
                 d.setLevel(scenarioLevel);d.refundAllSkillPointsForTraining();
                 ShuoPilotChecks.learn(h, s.actor, node(s).getId());
@@ -95,6 +100,8 @@ final class RosterBChecks {
     private static void startScene(GameTestHelper h,Scene s){
         var d=PlayerDataProvider.get(s.actor);
         if(s.slow)ActionTime.apply(s.actor.getUUID(),s.actor.getUUID(),"roster-b-public-rate",.5,s.actor.level().getGameTime()+400);
+        if(s.role.equals("sulan")&&s.index==6)WindEyes.spawnAt(s.actor,s.target.position());
+        if(s.role.equals("lingyuan")&&s.index==3)EmbeddedSwords.embedAt(s.actor,s.target.position().add(0,0,2));
         if(node(s).needsPoint())aim(s.actor,s.role.equals("yunsheng")&&s.index==5?6:3);
         receive(h,s.actor,new NetworkSetup.CastSkillPayload(node(s).slot(),0,0));
         if(node(s).needsPoint())receive(h,s.actor,new NetworkSetup.ConfirmPlacementPayload());
@@ -111,7 +118,7 @@ final class RosterBChecks {
         }
     }
     private static void verifyImmediate(GameTestHelper h,Scene s){
-        double shield=switch(s.role){case "yingxiao"->s.index==7?306:0;case "lingyuan"->s.index==3?100:0;case "hanze"->s.index==3?150:s.index==7?230:0;case "yunsheng"->s.index==7?210:0;default->0;};
+        double shield=switch(s.role){case "yingxiao"->s.index==7?306:0;case "lingyuan"->s.index==3?96:0;case "hanze"->s.index==3?145:s.index==7?220:0;case "yunsheng"->s.index==7?210:0;default->0;};
         if(shield>0)near(h,ModShieldSystem.value(s.actor),shield,"Exact rank-one S0 shield "+label(s));
         if(s.role.equals("yingxiao")&&s.index==3)h.assertTrue(s.actor.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),"Vanish grants actual invisibility");
         if(s.role.equals("sulan")&&s.index==4)h.assertTrue(com.myriad.combat.WindWallSystem.firstEnemyHit(s.target,s.origin.add(0,1,0),s.origin.add(0,1,8))!=null,"Barrier branch creates a collision-active wind wall");
@@ -120,9 +127,9 @@ final class RosterBChecks {
     private static void verifyOutcome(GameTestHelper h,Scene s){
         double expected=switch(s.role){
             case "yingxiao"->switch(s.index){case 2->61.5;case 4->94;case 5->74.5;case 6->219;default->0;};
-            case "sulan"->switch(s.index){case 2->68;case 3->32.5;case 5->117;case 6->196;case 7->109.5;default->0;};
-            case "lingyuan"->switch(s.index){case 2->81.5;case 4->105;case 5->140;case 6->330;case 7->300;default->0;};
-            case "hanze"->switch(s.index){case 2->75;case 4->115;case 5->85;case 6->270;case 7->90;default->0;};
+            case "sulan"->switch(s.index){case 2->45;case 3->35;case 5->90;case 6->125;case 7->165.75;default->0;};
+            case "lingyuan"->switch(s.index){case 2->60;case 3->45;case 4->108;case 5->144;case 6->332.5;case 7->300;default->0;};
+            case "hanze"->switch(s.index){case 2->84;case 4->115;case 5->82;case 6->385;case 7->95;default->0;};
             case "yunsheng"->switch(s.index){case 2->55;case 3->70;case 4->65;case 6->180;default->0;};
             default->throw new IllegalArgumentException(s.role);
         };
@@ -134,15 +141,19 @@ final class RosterBChecks {
     }
     private static void passiveStep(GameTestHelper h,Scene s,int age){
         var d=PlayerDataProvider.get(s.actor);var cast=AbilityRuntime.context(s.actor,FirstGroupSkills.node(s.role,2));
-        if(age==1&&((s.role.equals("yingxiao"))||(s.role.equals("sulan")&&s.index==1)||(s.role.equals("hanze")&&s.index==1)||(s.role.equals("yunsheng")&&s.index==1)))cast.damage(s.target,10,com.myriad.combat.DamageCalc.Kind.PHYSICAL);
+        if(age==1&&((s.role.equals("yingxiao"))||(s.role.equals("yunsheng")&&s.index==1)))cast.damage(s.target,10,com.myriad.combat.DamageCalc.Kind.PHYSICAL);
+        if(age==1&&s.role.equals("hanze")&&s.index==0)cast.slow(s.target,.25f,130);
+        if(age==1&&s.role.equals("hanze")&&s.index==1)com.myriad.character.skills.hanze.rework.FrostShatter.directBrittleFreeze(AbilityRuntime.context(s.actor,FirstGroupSkills.node("hanze",4)),s.target);
+        if(age==1&&s.role.equals("sulan")&&s.index==1){var eye=WindEyes.spawnAt(s.actor,s.origin.add(0,0,2));if(eye!=null)WindEyes.detonate(s.actor,eye.id());}
         if(s.role.equals("sulan")&&s.index==0&&age<=62){s.actor.setOnGround(true);s.actor.setPos(s.origin.add(age%2*.5,0,0));}
-        if(s.role.equals("sulan")&&(s.index==0&&age==65||s.index==1&&age==5)||s.role.equals("lingyuan")&&age==15||s.role.equals("hanze")&&s.index==0&&Set.of(1,31,61,91).contains(age))basic(s);
-        if(s.role.equals("lingyuan")&&s.index==1&&Set.of(1,6,11).contains(age)){var skill=FirstGroupSkills.node(s.role,3);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(1,0,0));}
+        if(s.role.equals("sulan")&&(s.index==0&&age==65||s.index==1&&age==5)||s.role.equals("lingyuan")&&age==15||s.role.equals("hanze")&&s.index==0&&Set.of(1,55,110).contains(age))basic(s);
+        if(s.role.equals("sulan")&&s.index==0&&age==65)near(h,s.target.getAttributeValue(Attributes.MOVEMENT_SPEED)/s.target.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue(),.8,"Wind Walking basic attack slows enemy hero by 20% at rank 1");
+        if(s.role.equals("lingyuan")&&s.index==1&&age==1){for(int k=5;k<=7;k++)EmbeddedSwords.embedAt(s.actor,s.origin.add(0,0,k));var skill=FirstGroupSkills.node(s.role,3);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(1,0,0));}
         if(s.role.equals("yunsheng")&&s.index==0&&Set.of(1,6).contains(age)){if(age==6)ModShieldSystem.consume(s.actor,10);var skill=FirstGroupSkills.node(s.role,7);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(3,0,0));}
-        if(age==100&&s.role.equals("hanze")&&s.index==0)h.assertTrue(d.getBuff("g1_stun")==0&&PlayerDataProvider.get(s.target).getBuff("g1_root")>0,"Four distinct actual basics trigger the frost passive root");
-        if(age==20&&s.role.equals("lingyuan")&&s.index==1)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),45,"Three actual casts + basic consume resonance and grant exact passive shield");
+        if(age==120&&s.role.equals("hanze")&&s.index==0)h.assertTrue(d.getBuff("g1_stun")==0&&PlayerDataProvider.get(s.target).getBuff("g1_root")>0,"Three separated slowed basics trigger the frost passive root");
+        if(age==20&&s.role.equals("lingyuan")&&s.index==1)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),55,"Mass recall (>=3 swords) + basic consume resonance and grant exact passive shield");
         if(age==7&&s.role.equals("yunsheng")&&s.index==0)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),63,"Two separated actual shelter casts trigger exact echo shield");
-        if(age==2&&s.role.equals("hanze")&&s.index==1)near(h,ModShieldSystem.value(s.actor),65,"An effective hit triggers exact rime shield");
+        if(age==2&&s.role.equals("hanze")&&s.index==1)near(h,ModShieldSystem.value(s.actor),75,"An effective freeze triggers exact rime shield");
     }
     private static void basic(Scene s){
         if(com.myriad.combat.MagicBullet.isMage(s.actor)){com.myriad.combat.MagicBullet.tryFire(s.actor,s.actor.getMainHandItem());return;}
@@ -153,9 +164,9 @@ final class RosterBChecks {
         var d=PlayerDataProvider.get(s.actor);
         if(s.role.equals("yingxiao"))near(h,10000-s.target.getHealth(),s.index==0?11:47.5,"Actual backstab/isolated-hero hit hook "+label(s));
         if(s.role.equals("sulan"))h.assertTrue(s.loss>=(s.index==0?96:86)&&d.getBuff("sulan_passive_ready")==0,"Walking/skill-hit primed passive adds actual basic damage once and consumes readiness: "+label(s)+" damage="+s.loss);
-        if(s.role.equals("lingyuan")&&s.index==0)h.assertTrue(d.getSwordQi()==10,"Actual basic grants exactly ten sword qi");
+        if(s.role.equals("lingyuan")&&s.index==0)h.assertTrue(d.getSwordQi()==1,"Actual basic grants exactly one sword heart stack");
         if(s.role.equals("lingyuan")&&s.index==1)h.assertTrue(s.loss>=96&&d.getBuff(node(s).getId()+"_ready")==0,"Resonance adds actual magic damage once and consumes readiness");
-        if(s.role.equals("hanze")&&s.index==0)h.assertTrue(Math.abs(10000-s.target.getHealth()-265)<.15&&s.root,"Four actual magic basics add frost damage and actual sourced control; loss="+(10000-s.target.getHealth()));
+        if(s.role.equals("hanze")&&s.index==0)h.assertTrue(Math.abs(10000-s.target.getHealth()-180)<.15&&s.root,"Three slowed magic basics trigger 3-stack freeze; loss="+(10000-s.target.getHealth()));
         if(s.role.equals("yunsheng")&&s.index==1)near(h,s.actor.getHealth(),118,"Effective hero hit triggers exact spirit chime healing");
         AbilityRuntime.clear(s.actor);
     }
@@ -172,12 +183,18 @@ final class RosterBChecks {
                 int other=FirstGroupSkills.opposite(skill.index());if(other>=0){ShuoPilotChecks.learn(h, p, FirstGroupSkills.node(role,other).getId());h.assertTrue(d.skillLevel(FirstGroupSkills.node(role,other).getId())==0&&d.getSkillPoints()==(skill.isPassive()?20:19),"Opposite branch receiver rejects without spending: "+skill.getId());}
             }
             FirstGroupGrowth.initialize(p,d);d.setGold(2400);
+            double attack = p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
+            double power = p.getAttributeValue(ModAttributes.SPELL_POWER);
+            double speed = p.getAttributeValue(ModAttributes.ATTACK_SPEED);
+            double physical = p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE);
+            double magic = p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE);
             for(String key:FirstGroupGrowth.ATTRIBUTES)receive(h,p,new NetworkSetup.CraftEquipPayload("g1_attribute_"+key));
             h.assertTrue(FirstGroupGrowth.ATTRIBUTES.stream().allMatch(key->d.firstGroupAttribute(key)==1)&&d.getGold()==0,
                     "Six actual purchase inputs charge 5x360 plus 600 gold: "+role);
-            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK),80,"Purchased strength "+role);near(h,p.getAttributeValue(ModAttributes.SPELL_POWER),50,"Purchased wisdom "+role);
-            near(h,p.getAttributeValue(ModAttributes.ATTACK_SPEED),.76,"Purchased attack speed "+role);h.assertTrue(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-.1025)<.00001,"Purchased movement speed "+role);
-            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE),50,"Purchased physical defense "+role);near(h,p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE),50,"Purchased magic resistance "+role);
+            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK),attack + 15,"Purchased strength "+role);near(h,p.getAttributeValue(ModAttributes.SPELL_POWER),power + 20,"Purchased wisdom "+role);
+            h.assertTrue(Math.abs(p.getAttributeValue(ModAttributes.ATTACK_SPEED) - speed - .06) < .00001,"Purchased attack speed "+role);
+            h.assertTrue(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-.1025)<.00001,"Purchased movement speed "+role);
+            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE),physical + 5,"Purchased physical defense "+role);near(h,p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE),magic + 5,"Purchased magic resistance "+role);
             near(h,p.getAttributeValue(ModAttributes.COOLDOWN_REDUCTION),0,"Purchased haste leaves legacy percentage unchanged "+role);
             near(h,FirstGroupGrowth.skillHaste(d.firstGroupAttribute("cooldown")),12.5,"One actual purchase grants haste "+role);
             h.assertTrue(AbilityRuntime.effectiveCooldownTicks(p,d,180)==160,"One haste purchase shortens a positive cooldown "+role);

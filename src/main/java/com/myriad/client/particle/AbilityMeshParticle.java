@@ -3,6 +3,8 @@ package com.myriad.client.particle;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.FrostHerbLayers;
 import com.myriad.character.ability.StaffHandCues;
+import com.myriad.character.skills.cendu.CenduGeometry;
+import com.myriad.character.skills.cendu.CenduVfx;
 import com.myriad.client.firstperson.StaffHandView;
 import com.myriad.character.skills.lingyuan.rework.LingyuanHandCues;
 import com.myriad.client.firstperson.LingyuanHandView;
@@ -70,6 +72,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         var mc=Minecraft.getInstance();
         if(!p.valid())return;
         com.myriad.client.firstperson.RivetWeaponView.receive(p);
+        com.myriad.client.firstperson.CenduSpearView.receive(p);
         if (com.myriad.character.skills.rivet.RivetVfx.basicContact(p)) return;
         if(p.kind()==AbilityVfxGeometry.CANCEL){
             com.myriad.client.firstperson.ShuoHeldLight.receive(p);
@@ -150,7 +153,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             mc.particleEngine.add(new AbilityMeshParticle(mc.level,windWake));
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
-    public static void reset(){epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.InkFlagView.reset();com.myriad.client.firstperson.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.ShuoHeldLight.reset();com.myriad.client.YikeClientState.reset();com.myriad.client.firstperson.RivetWeaponView.reset();}
+    public static void reset(){epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.InkFlagView.reset();com.myriad.client.firstperson.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.ShuoHeldLight.reset();com.myriad.client.YikeClientState.reset();com.myriad.client.firstperson.RivetWeaponView.reset();com.myriad.client.firstperson.CenduSpearView.reset();}
     public static void registerGroup(){ParticleGroupRegistry.register(GROUP,Group::new);}
     @Override public ParticleRenderType getGroup(){return GROUP;}
     @Override protected Layer getLayer(){return Layer.TRANSLUCENT;}
@@ -175,8 +178,17 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 &&!(recipe.theme()==12&&recipe.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(recipe))return;
         if(recipe.anchor()!=mc.player.getId()&&level.getEntity(recipe.anchor()) instanceof net.minecraft.world.entity.player.Player
                 &&!FogOfWarClient.shouldRenderPlayer(recipe.anchor()))return;
+        // The local bow's serving already signals a full draw. Keep the remote/world flash for other cameras.
+        if (recipe.theme() == 14 && mc.player != null
+                && com.myriad.client.firstperson.LuoxiaBowPrototype.replacesWorldCharge(recipe, mc.player.getId(),
+                        mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == mc.player
+                        && mc.player.isAlive() && !mc.player.isSpectator() && ClientDataHolder.modEnabled()
+                        && "luoxia".equals(ClientDataHolder.characterId())
+                        && mc.player.getMainHandItem().is(com.myriad.registry.ModItems.GUIXIA_BOW.get()))) return;
         double distance=camera.position().distanceTo(recipe.from());
         boolean reduced=mc.options.particles().get()!=net.minecraft.server.level.ParticleStatus.ALL||distance>32;
+        boolean cendu=recipe.theme()==CenduVfx.THEME;
+        if(cendu)reduced|=mesh.remaining()<CenduGeometry.BUDGET;
         boolean thunderModel=com.myriad.character.skills.tianxing.rework.ThunderVfxGeometry.usesProjectileModel(recipe);
         boolean rosterModel=com.myriad.character.skills.keheng.KehengVfx.usesProjectileModel(recipe)
                 ||(recipe.theme()==12||recipe.theme()==14)&&recipe.kind()==AbilityVfxGeometry.FLIGHT
@@ -197,6 +209,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         // Its solid core already starts outside the near plane; retain full beam visibility.
         if(com.myriad.character.skills.yike.YikeVfxGeometry.continuousBeam(recipe))near=1;
         if(com.myriad.character.skills.xuanchen.rework.InkVfxGeometry.bannerField(recipe))near=1;
+        if(cendu&&mc.options.getCameraType().isFirstPerson()&&mc.getCameraEntity()==mc.player
+                &&mc.player.getId()==recipe.owner()&&(recipe.kind()==AbilityVfxGeometry.SHIELD
+                    ||recipe.kind()==AbilityVfxGeometry.CHARGE))near*=.70f;
         if(com.myriad.player.LevelUpBeamGeometry.owns(recipe)&&mc.options.getCameraType().isFirstPerson()
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())near*=.22f;
         if(recipe.theme()==1&&mc.options.getCameraType().isFirstPerson()
@@ -223,7 +238,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(heldRivet)
             geometry=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,geometry);
         if(recipe.theme()==3||recipe.theme()==4||FrostHerbLayers.owns(recipe)||recipe.theme()==8||recipe.theme()==9||recipe.theme()==11||recipe.theme()==12||recipe.theme()==13||com.myriad.player.LevelUpBeamGeometry.owns(recipe)
-                ||com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe))mesh.sortTranslucent();
+                ||cendu||com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe))mesh.sortTranslucent();
         if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&!recipe.personal()){
             if(!mesh.addModelBatch(geometry,camera.position(),sprites,near)&&!reduced){
                 var fallback=AbilityVfxGeometry.build(displayed,visualAge,true);
@@ -264,6 +279,12 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         @Override public boolean add(Particle particle) {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
+            if(CenduGeometry.refreshes(incoming.recipe)){
+                if(particles.stream().anyMatch(old->CenduGeometry.replaces(incoming.recipe,old.recipe)
+                        &&incoming.recipe.started()<old.recipe.started()))return false;
+                particles.removeIf(old->{boolean replace=CenduGeometry.replaces(incoming.recipe,old.recipe);
+                    if(replace)old.remove();return replace;});
+            }
             if(com.myriad.character.skills.shuo.ShuoSilentLineVfx.owns(incoming.recipe)){
                 if(particles.stream().anyMatch(old->com.myriad.character.skills.shuo.ShuoSilentLineVfx.replaces(incoming.recipe,old.recipe)
                         &&incoming.recipe.started()<old.recipe.started()))return false;

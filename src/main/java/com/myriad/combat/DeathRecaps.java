@@ -32,6 +32,7 @@ public final class DeathRecaps {
         long died = Long.MIN_VALUE;
         DamageSource lastHpSource;
         Context fatalContext;
+        String voidKiller;
         boolean frozen;
         Tape(ServerPlayer p) {
             role = PlayerDataProvider.get(p).getCharacterId(); faction = GameManager.get().factionOf(p);
@@ -158,6 +159,12 @@ public final class DeathRecaps {
         var contact = LAST_HP.get(p.getUUID());
         if (t.lastHpSource == lethal && contact != null && contact.at == t.died) t.fatalContext = contact;
     }
+    public static void diedInVoid(ServerPlayer p, DamageSource lethal, String creditedName) {
+        died(p, lethal);
+        var tape = TAPES.get(p.getUUID());
+        if (tape != null && !tape.frozen && tape.died == p.level().getGameTime())
+            tape.voidKiller = clip(creditedName, 96);
+    }
     private static void freeze(ServerPlayer p, Tape t) {
         if (t.frozen) return;
         t.frozen = true; prune(t, t.died);
@@ -170,7 +177,7 @@ public final class DeathRecaps {
                 .filter(c -> c.until > c.from).sorted(Comparator.comparingLong(Cc::from))
                 .map(c -> new Control((int)(t.died - c.from), (int)(c.until - c.from), c.source, c.kind)).toList();
         send(p, new DeathRecapPayload(true, t.lostDamage >= t.died - DeathRecapPayload.WINDOW
-                || t.lostControl > t.died - DeathRecapPayload.WINDOW, hits, cc));
+                || t.lostControl > t.died - DeathRecapPayload.WINDOW, hits, cc, t.voidKiller));
     }
     public static void tick(MinecraftServer server) {
         CONTEXTS.clear();

@@ -5,6 +5,11 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.chixiao.rework.ChixiaoValor;
+import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
+import com.myriad.character.skills.lingyuan.rework.EmbeddedSwords;
+import com.myriad.character.skills.sulan.rework.WindEyes;
+import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.MagicBullet;
 import com.myriad.player.PlayerDataProvider;
@@ -186,15 +191,17 @@ final class CherryFirstTenDamageChecks {
 
     private void cast(Trial trial, AbilitySkill skill) {
         var actor = trial.caster;
+        if (skill.getId().equals("g1_sulan_ua")) WindEyes.spawnAt(actor, trial.target.position());
+        if (skill.getId().equals("g2_lingyuan_n2")) EmbeddedSwords.embedAt(actor, trial.target.position().add(0, 0, 2));
         actor.setXRot(skill.needsPoint() || skill.getId().equals("g1_tianxing_n1") ? 45 : 0);
         SkillSystem.cast(actor, skill.slot());
         if (PlayerDataProvider.get(actor).getPlacementType() != 0) AbilityRuntime.confirm(actor);
     }
 
     private static int scenarioLevel(AbilitySkill skill) {
-        if (skill.isUltimate() || skill.getId().equals("g1_xuanchen_pb")) return 4;
+        if (skill.isUltimate() || skill.getId().equals("g1_xuanchen_pb") || skill.getId().equals("g1_sulan_pb")) return 4;
         return switch (skill.getId()) {
-            case "g1_tianxing_pb", "g1_fenjue_pa", "g1_fenjue_pb", "g1_sulan_pb", "g2_lingyuan_pb",
+            case "g1_tianxing_pb", "g1_fenjue_pa", "g1_fenjue_pb", "g2_lingyuan_pb",
                  "g2_chixiao_pa" -> 2;
             default -> 1;
         };
@@ -202,8 +209,9 @@ final class CherryFirstTenDamageChecks {
 
     private void primePassive(Trial trial) {
         int[] required = switch (trial.skill.getId()) {
-            case "g1_tianxing_pb", "g1_sulan_pb", "g2_lingyuan_pb" -> new int[]{3};
-            case "g1_fenjue_pa", "g1_fenjue_pb", "g2_chixiao_pa" -> new int[]{2};
+            case "g1_tianxing_pb", "g2_lingyuan_pb" -> new int[]{3};
+            case "g1_sulan_pb" -> new int[]{7};
+            case "g1_fenjue_pa", "g1_fenjue_pb", "g2_chixiao_pa", "g2_hanze_pa" -> new int[]{2};
             case "g1_xuanchen_pb" -> new int[]{2, 7};
             default -> new int[0];
         };
@@ -213,12 +221,18 @@ final class CherryFirstTenDamageChecks {
             helper.assertTrue(PlayerDataProvider.get(trial.caster).skillLevel(prerequisite.getId()) == 1,
                     "Legal triggering action " + prerequisite.getId());
         }
-        if (trial.skill.getId().equals("g1_fenjue_pb"))
-            trial.caster.setHealth(trial.caster.getMaxHealth() * .15f);
+        if (trial.skill.getId().equals("g1_fenjue_pa"))
+            FurnaceHeat.setHeat(trial.caster, 50);
+        if (trial.skill.getId().equals("g1_tianxing_pa"))
+            ThunderCircuit.addCharged(AbilityRuntime.context(trial.caster, FirstGroupSkills.node("tianxing", 2)), trial.target, 2);
+        if (trial.skill.getId().equals("g2_chixiao_pa"))
+            ChixiaoValor.setValor(trial.caster, 60);
+        if (trial.skill.getId().equals("g2_hanze_pa"))
+            com.myriad.character.skills.hanze.rework.FrostShatter.addStacks(
+                    AbilityRuntime.context(trial.caster, FirstGroupSkills.node("hanze", 2)), trial.target, 1);
         if (trial.controlOnly) return;
         var memory = AbilityRuntime.context(trial.caster, trial.skill).memory();
-        if (trial.skill.getId().equals("g2_lingyuan_pa")) memory.distance = 2; // Two previously earned swords.
-        if (trial.skill.getId().equals("g2_lingyuan_pb")) memory.count = 2; // Two prior successfully completed casts.
+        if (trial.skill.getId().equals("g2_lingyuan_pa")) memory.count = 2; // Two prior valid basics.
     }
 
     private void passiveAction(Trial trial, int tick) {
@@ -228,12 +242,31 @@ final class CherryFirstTenDamageChecks {
                 if (tick == 26 && trial.role.equals("lingyuan")) trial.target.setPos(trial.start.add(0, 0, 24));
             }
             case "g1_tianxing_pa" -> { if (tick == 3 || tick == 38 || tick == 73) basic(trial); }
-            case "g1_tianxing_pb", "g1_sulan_pb", "g2_lingyuan_pb" -> {
-                if (tick == 3) cast(trial, FirstGroupSkills.node(trial.role, 3));
+            case "g1_tianxing_pb" -> {
+                if (tick == 3) {
+                    ThunderCircuit.plantWedgeAt(trial.caster, trial.target.position().add(0, 0, 2));
+                    cast(trial, FirstGroupSkills.node(trial.role, 3));
+                }
                 if (tick == 33) basic(trial);
             }
-            case "g1_fenjue_pa", "g1_fenjue_pb" -> {
+            case "g2_lingyuan_pb" -> {
+                if (tick == 3) {
+                    for (int k = 5; k <= 7; k++) EmbeddedSwords.embedAt(trial.caster, trial.start.add(0, 0, k));
+                    cast(trial, FirstGroupSkills.node(trial.role, 3));
+                }
+                if (tick == 20) basic(trial);
+            }
+            case "g1_sulan_pb" -> {
+                if (tick == 3) cast(trial, FirstGroupSkills.node(trial.role, 7));
+                if (tick == 16) cast(trial, FirstGroupSkills.node(trial.role, 7));
+                if (tick == 24) basic(trial);
+            }
+            case "g1_fenjue_pa" -> {
                 if (tick == 3) cast(trial, FirstGroupSkills.node(trial.role, 2));
+            }
+            case "g1_fenjue_pb" -> {
+                if (tick == 3) cast(trial, FirstGroupSkills.node(trial.role, 2));
+                if (tick == 12) basic(trial);
             }
             case "g1_xuanchen_pb" -> {
                 if (tick == 3) cast(trial, FirstGroupSkills.node(trial.role, 2));
@@ -246,12 +279,12 @@ final class CherryFirstTenDamageChecks {
                 }
                 if (tick == 68) basic(trial);
             }
-            case "g2_hanze_pa", "g2_chixiao_pa" -> {
+            case "g2_chixiao_pa" -> {
                 if (tick == 3 || tick == 38 || tick == 73) basic(trial);
-                if (tick == 108) {
-                    if (trial.role.equals("chixiao")) cast(trial, FirstGroupSkills.node(trial.role, 2));
-                    else basic(trial);
-                }
+                if (tick == 108) cast(trial, FirstGroupSkills.node(trial.role, 2));
+            }
+            case "g2_hanze_pa" -> {
+                if (tick == 3) cast(trial, FirstGroupSkills.node(trial.role, 2));
             }
             default -> throw new IllegalArgumentException("Unspecified passive scenario " + trial.skill.getId());
         }

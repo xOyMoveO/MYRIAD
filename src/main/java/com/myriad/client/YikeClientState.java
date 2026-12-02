@@ -13,7 +13,7 @@ import java.util.*;
 /** Visible-actor snapshots expire promptly if updates stop or the world/role changes. */
 public final class YikeClientState {
     private record Entry(YikeStatePayload state,long received,YikeWeaponAnimation.Controller animation,
-                         net.minecraft.world.phys.Vec3 previousAim){}
+                         net.minecraft.world.phys.Vec3 previousAim,long beamStart){}
     private static final Map<Integer,Entry> STATES=new HashMap<>();
     private static final Map<Integer,BeamSound> LOOPS=new HashMap<>();
     private static Object world;
@@ -22,8 +22,10 @@ public final class YikeClientState {
         var mc=Minecraft.getInstance();if(!p.valid()||mc.level==null)return;check();if(!ClientDataHolder.modEnabled()||!validOwner(p.owner()))return;
         var old=STATES.get(p.owner());if(old!=null&&old.state.tick()>p.tick())return;
         var animation=old==null?new YikeWeaponAnimation.Controller():old.animation;
-        animation.accept(new YikeWeaponAnimation.Snapshot(p.mode(),p.windup(),p.progress(),p.tick()),mc.level.getGameTime());
-        STATES.put(p.owner(),new Entry(p,mc.level.getGameTime(),animation,old==null?p.aim():old.state.aim()));
+        long now=mc.level.getGameTime();
+        animation.accept(new YikeWeaponAnimation.Snapshot(p.mode(),p.windup(),p.progress(),p.tick()),now);
+        long beamStart = p.mode()!=3 ? Long.MIN_VALUE : old!=null && old.state.mode()==3 ? old.beamStart : now;
+        STATES.put(p.owner(),new Entry(p,now,animation,old==null?p.aim():old.state.aim(),beamStart));
         if(p.mode()==3){if(!LOOPS.containsKey(p.owner())){var sound=new BeamSound(p.owner());LOOPS.put(p.owner(),sound);mc.getSoundManager().play(sound);}}
         else stop(p.owner());
     }
@@ -42,6 +44,11 @@ public final class YikeClientState {
     public static YikeWeaponAnimation.Pose weaponPose(int owner,float partial){
         if(get(owner)==null)return YikeWeaponAnimation.CLOSED;var mc=Minecraft.getInstance();
         return STATES.get(owner).animation.pose(mc.level.getGameTime()+Math.clamp(partial,0,1));}
+    public static double beamAge(int owner,float partial) {
+        var state = get(owner);
+        if (state==null || state.mode()!=3) return Double.POSITIVE_INFINITY;
+        return Minecraft.getInstance().level.getGameTime() + Math.clamp(partial,0,1) - STATES.get(owner).beamStart;
+    }
     public static net.minecraft.world.phys.Vec3 weaponAim(int owner,float partial){
         var state=get(owner);if(state==null)return net.minecraft.world.phys.Vec3.ZERO;var mc=Minecraft.getInstance();var e=STATES.get(owner);
         double alpha=Math.clamp(mc.level.getGameTime()+partial-e.received,0,1);

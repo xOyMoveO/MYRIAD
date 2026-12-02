@@ -54,7 +54,9 @@ public final class ShuoView {
         if(e.isCanceled()||menu(mc))return false;check(mc);
         boolean free=mc.player.getOffhandItem().isEmpty();
         if(e.getHand()==InteractionHand.OFF_HAND){if(free)e.setCanceled(true);return free;}
+        if (!e.getItemStack().is(ModItems.SHUO_SWORD.get())) return false;
         double now=mc.player.tickCount+e.getPartialTick();boolean held=drawn()||predictedDrawn;var f=MOTION.frame(now,held);
+        WeaponMicroMotion.apply(e,.57,MOTION.active(now));
         boolean mirror=mc.player.getMainArm()==HumanoidArm.LEFT,slim=mc.player.getSkin().model()==PlayerModelType.SLIM;
         var stack=e.getPoseStack();stack.pushPose();
         try {

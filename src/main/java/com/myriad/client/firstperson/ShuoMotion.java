@@ -61,7 +61,7 @@ public final class ShuoMotion {
             return entry==null?pose:blend(entry,pose,ShuoRig.ease((now-start)/(basic ? .24 : Math.min(1.4,duration*.2))));
         }
         var idle=ShuoRig.frame(CANCEL,1,drawn);
-        if(now<start)return idle;
+        if(now<start)return pendingSweep(now) && entry!=null ? entry : idle;
         // Keep the cut poised throughout its recast window and while the server waits for a release/hold edge.
         double release=start+duration;
         if(drawn && continuation(action))release=start+40;

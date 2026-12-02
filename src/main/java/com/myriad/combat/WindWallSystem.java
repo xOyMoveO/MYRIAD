@@ -29,6 +29,7 @@ public final class WindWallSystem {
     private static final int ANIM_TICKS = 10;
 
     private static final class Wall {
+        ServerPlayer owner;
         ServerLevel level;
         Vec3 center;
         Vec3 from;
@@ -39,6 +40,7 @@ public final class WindWallSystem {
         long until;
         int animTicks;
         boolean slowEnemies;
+        boolean spawnedWindEye;
     }
 
     private static final Map<UUID, Wall> WALLS = new HashMap<>();
@@ -53,6 +55,7 @@ public final class WindWallSystem {
         // 风墙从施法者位置出发，向前方滑动 2 格后停下
         Vec3 from = player.position();
         Wall wall = new Wall();
+        wall.owner = player;
         wall.level = player.level();
         wall.from = from;
         wall.to = from.add(flat.scale(WALL_DIST));
@@ -118,6 +121,9 @@ public final class WindWallSystem {
             if (hit == null) hit = segmentHit(wall, p.position(), p.position().add(p.getDeltaMovement()));
             if (hit == null) continue;
             showIntercept(presentation,hit,wall.flat);
+            if (isEnemyHeroOwner(player, p.getOwner())) {
+                onHeroProjectileBlocked(player, wall, hit);
+            }
             level.sendParticles(ParticleTypes.CLOUD, hit.x, hit.y, hit.z,
                     10, 0.2, 0.2, 0.2, 0.03);
             level.sendParticles(ParticleTypes.END_ROD, hit.x, hit.y, hit.z,
@@ -131,7 +137,10 @@ public final class WindWallSystem {
         MagicBullet.blockIn(level, id -> {
             var caster = level.getServer().getPlayerList().getPlayer(id);
             return !id.equals(player.getUUID()) && (caster == null || SkillTargets.hostile(player, caster));
-        }, p -> inWall(wall, p),p->showIntercept(presentation,p,wall.flat));
+        }, p -> inWall(wall, p), p -> {
+            showIntercept(presentation, p, wall.flat);
+            onHeroProjectileBlocked(player, wall, p);
+        });
         // 穿过减速 50%（2 秒）
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
                 e -> SkillTargets.enemy(player, e))) {
@@ -178,21 +187,44 @@ public final class WindWallSystem {
     private static Vec3 enemyHit(ServerPlayer caster, Vec3 from, Vec3 to, boolean showImpact) {
         Vec3 closest = null;
         ServerPlayer wallOwner = null;
+        Wall hitWall = null;
         Vec3 wallNormal = Vec3.ZERO;
         for (var entry : WALLS.entrySet()) {
             Wall wall = entry.getValue();
             if (wall.level != caster.level() || wall.until <= caster.level().getGameTime() || entry.getKey().equals(caster.getUUID())) continue;
-            ServerPlayer owner = caster.level().getServer().getPlayerList().getPlayer(entry.getKey());
+            ServerPlayer owner = wall.owner != null && !wall.owner.isRemoved()
+                    ? wall.owner
+                    : caster.level().getServer().getPlayerList().getPlayer(entry.getKey());
             if (owner != null && !SkillTargets.hostile(caster, owner)) continue;
             Vec3 at = segmentHit(wall, from, to);
             if (at != null && (closest == null || from.distanceToSqr(at) < from.distanceToSqr(closest))) {
-                closest=at;
-                wallOwner=owner;
-                wallNormal=wall.flat;
+                closest = at;
+                wallOwner = owner;
+                hitWall = wall;
+                wallNormal = wall.flat;
             }
         }
-        if(showImpact&&wallOwner!=null)showIntercept(wallPresentation(wallOwner),closest,wallNormal);
+        if (showImpact && wallOwner != null && hitWall != null) {
+            showIntercept(wallPresentation(wallOwner), closest, wallNormal);
+            if (SkillTargets.hostile(wallOwner, caster)) {
+                onHeroProjectileBlocked(wallOwner, hitWall, closest);
+            }
+        }
         return closest;
+    }
+
+    private static boolean isEnemyHeroOwner(ServerPlayer wallOwner, net.minecraft.world.entity.Entity projOwner) {
+        if (projOwner == null || !SkillTargets.hostile(wallOwner, projOwner)) return false;
+        return projOwner instanceof ServerPlayer || com.myriad.game.JiarenManager.isJiaren(projOwner.getUUID());
+    }
+
+    private static void onHeroProjectileBlocked(ServerPlayer owner, Wall wall, Vec3 hitPos) {
+        if (owner == null || wall == null || wall.spawnedWindEye) return;
+        var data = com.myriad.player.PlayerDataProvider.get(owner);
+        if (!"sulan".equals(data.getCharacterId())) return;
+        wall.spawnedWindEye = true;
+        com.myriad.character.skills.sulan.rework.WindEyes.spawn(owner,
+                new Vec3(hitPos.x, wall.baseY, hitPos.z), wall.center);
     }
 
     private static com.myriad.character.ability.AbilityRuntime.Cast wallPresentation(ServerPlayer owner) {

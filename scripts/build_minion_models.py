@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'art/models/minions'
 ASSETS = ROOT / 'src/main/resources/assets/myriad'
-GENERATOR = Path('C:/Users/Administrator/.codex/skills/minecraft-ai-generate-bbmodel/scripts/generate_bbmodel.py')
+GENERATOR = ROOT / '.agents/skills/minecraft-ai-generate-bbmodel/scripts/generate_bbmodel.py'
 for spec in sorted(ART.glob('*.spec.json')):
     name = spec.name.removesuffix('.spec.json')
     texture = ASSETS / 'textures/item' / (name + '.png')

@@ -3,6 +3,7 @@ package com.myriad.game;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.lingyuan.rework.EmbeddedSwords;
 import com.myriad.combat.*;
 import com.myriad.player.*;
 import com.myriad.registry.ModAttributes;
@@ -168,7 +169,7 @@ final class AbilityContractChecks {
             });
         }
     }
-    private static int passiveCount(ServerPlayer p){return AbilityRuntime.context(p,FirstGroupSkills.node("lingyuan",1)).memory().count;}
+    private static int passiveCount(ServerPlayer p){return PlayerDataProvider.get(p).getBuff("g2_lingyuan_pb_ready")>0?1:0;}
     private static Fixture fixture(GameTestHelper h,int index){
         var f=new Fixture();var level=h.getLevel();var at=h.absolutePos(new BlockPos(-30,80+index*6,7));
         for(int x=-1;x<=1;x++)for(int z=-1;z<=17;z++)for(int y=0;y<=3;y++){
@@ -184,6 +185,7 @@ final class AbilityContractChecks {
         int node=index==25?5:index==12||index==14?4:index==15||index==16?2:3;
         var d=PlayerDataProvider.get(p);d.setCharacterId(role);d.setMana(700);d.setSkillLevel(FirstGroupSkills.node(role,1).getId(),1);
         f.skill=FirstGroupSkills.node(role,node);d.setSkillLevel(f.skill.getId(),1);p.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(100);
+        if(role.equals("lingyuan")&&node==3){for(int s=2;s<=4;s++)EmbeddedSwords.embedAt(p,f.origin.add(0,0,s));}
         var target=h.spawn(EntityTypes.PIG,new BlockPos(-30,81+index*6,14));target.setPos(f.origin.add(0,.5,index==22?2.5:7));target.setNoAi(true);target.setNoGravity(true);
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);target.setHealth(1000);f.target=target;return f;
     }

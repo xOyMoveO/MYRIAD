@@ -37,13 +37,13 @@ final class LastFiveDamageFormulaChecks {
 
     static void run(GameTestHelper helper) {
         verifyRole(helper, CharacterType.SHUO, 65,
-                skill("shuo_cangfeng", 5, physical(52, 109.6, 6)),
+                skill("shuo_cangfeng", 5, physical(52, 109.6, 9)),
                 skill("shuo_jianqie", 5, physical(70, 142, 7.5)),
-                skill("shuo_nadao", 5, physical(40.2, 82.2, 4.5), physical(26.8, 54.8, 3)),
+                skill("shuo_nadao", 5, physical(40.2, 160.2, 9), physical(26.8, 106.8, 10.5)),
                 skill("shuo_qiaofan", 5, physical(78.5, 168.5, 7.5), physical(62, 137, 7.5)),
-                skill("shuo_yishan", 7, physical(81.5, 203, 7.5), physical(71.4, 161.4, 4.5), physical(47.6, 107.6, 3)),
+                skill("shuo_yishan", 7, physical(81.5, 203, 7.5), physical(71.4, 161.4, 7.5), physical(47.6, 107.6, 7.5)),
                 skill("shuo_duanliu", 7, new Segment(55.5, 130.5, 3.75, 0, 2),
-                        physical(81.3, 180.3, 4.5), physical(54.2, 120.2, 3)),
+                        physical(81.3, 180.3, 4.5), physical(54.2, 120.2, 12)),
                 skill("shuo_wusheng", 3, physical(276, 460, 12), physical(368, 618, 12)),
                 skill("shuo_canyue", 3, physical(320.5, 545.5, 12),
                         new Segment(118, 210, 3.428571, 0, 2), physical(187, 325, 5.142857)));
@@ -75,13 +75,13 @@ final class LastFiveDamageFormulaChecks {
                 skill("rivet_hold_protocol", 3),
                 skill("rivet_breach_charge", 3, physical(170, 296.5, 9), physical(45, 79.5, 3)));
         verifyRole(helper, CharacterType.LUOXIA, 100,
-                skill("luoxia_chase_dusk", 5, physical(90, 90, 13.5)),
-                skill("luoxia_steady_dusk", 5, physical(121, 145, 18.15)),
-                skill("luoxia_dusk_mark", 5, physical(52, 87, 4.166667), physical(25, 50, 3.333333)),
+                skill("luoxia_chase_dusk", 5),
+                skill("luoxia_steady_dusk", 5, physical(121, 141, 18.15)),
+                skill("luoxia_dusk_mark", 5, physical(52, 119, 4.5), physical(25, 58, 10.5)),
                 skill("luoxia_slant_step", 5),
-                skill("luoxia_feather_burst", 7, new Segment(50, 56.25, 3, 0, 2), physical(25, 28.125, 1.5)),
+                skill("luoxia_feather_burst", 7, new Segment(50, 158, 3, 0, 2), physical(25, 133, 1.5)),
                 skill("luoxia_last_sun", 7, physical(150, 190.5, 7.5)),
-                skill("luoxia_thousand_feathers", 3, new Segment(70, 81.5, 4, 0, 3)),
+                skill("luoxia_thousand_feathers", 3, new Segment(70, 81.5, 9, 0, 3)),
                 skill("luoxia_sunset_line", 3, physical(175, 281.25, 12), physical(121.153846, 194.711539, 8.307692),
                         physical(84.134615, 135.216346, 5.769231), physical(40, 65, 2.285714)));
         System.out.println("[MYRIAD-DAMAGE-LAST-FIVE] PASS: 40 candidates, 45 damage formulas, all ranks, zero and one-point purchases, and ten-point deltas");
@@ -109,7 +109,7 @@ final class LastFiveDamageFormulaChecks {
                     double baseline = segment.first() + (segment.last() - segment.first()) * (rank - 1)
                             / (candidate.maxRank() - 1);
                     double strength = segment.strength();
-                    if (candidate.id().equals("luoxia_steady_dusk")) strength += .9 * (rank - 1);
+                    if (candidate.id().equals("luoxia_steady_dusk")) strength += .75 * (rank - 1);
                     near(h, formula.value(rank, attack, 30, 0, 0), baseline, detail + " zero purchases");
                     near(h, formula.value(rank, attack + 15, 30, 15, 0), baseline + strength, detail + " first strength");
                     near(h, formula.value(rank, attack, 50, 0, 1), baseline + segment.wisdom(), detail + " first wisdom");
@@ -117,6 +117,13 @@ final class LastFiveDamageFormulaChecks {
                     near(h, high, baseline + 10 * (strength + segment.wisdom()), detail + " ten of each");
                     near(h, high - formula.value(rank, attack + 135, 230, 135, 10), strength, detail + " remove one strength");
                     near(h, high - formula.value(rank, attack + 150, 210, 150, 9), segment.wisdom(), detail + " remove one wisdom");
+                    double growthAttack = RoleStatGrowthChecks.attackGrowth(role, 20);
+                    double growthSpell = RoleStatGrowthChecks.spellGrowth(role, 20);
+                    double grown = baseline + growthAttack / 15 * strength + growthSpell / 20 * segment.wisdom();
+                    near(h, formula.value(rank, attack + growthAttack, 30 + growthSpell, growthAttack, 0),
+                            grown, detail + " level twenty zero purchases");
+                    near(h, formula.value(rank, attack + growthAttack + 15, 50 + growthSpell, growthAttack + 15, 1),
+                            grown + strength + segment.wisdom(), detail + " level twenty with one strength and wisdom");
                     near(h, formula.perPoint(rank), strength + segment.wisdom(), detail + " preview increment");
                 }
             }
@@ -125,11 +132,13 @@ final class LastFiveDamageFormulaChecks {
 
     static void checkShuoDraws(GameTestHelper h) {
         var fixtures = new ArrayList<DrawFixture>();
+        double growthAttack = RoleStatGrowthChecks.attackGrowth(CharacterType.SHUO, 20);
         for (int purchase = 0; purchase < 3; purchase++) {
+            double bonusAttack = growthAttack + (purchase == 1 ? 15 : 0);
             for (int ticks : new int[]{25, 50}) {
                 Vec3 position = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(50, 177 + purchase * 6, ticks == 25 ? 10 : 15)));
                 ServerPlayer p = shuo(h, position, purchase, "shuo_cangfeng");
-                double full = purchase == 1 ? 58 : 52;
+                double full = 52 + .6 * bonusAttack;
                 fixtures.add(new DrawFixture(p, ticks * 2, ticks == 25 ? full / 2 : full));
             }
             Vec3 position = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(50, 177 + purchase * 6, 5)));
@@ -139,7 +148,7 @@ final class LastFiveDamageFormulaChecks {
                 ShuoCombat.guard(AbilityRuntime.context(p, FirstGroupSkills.node("shuo", 3)));
                 h.assertTrue(ShuoCombat.parry(p, p.damageSources().mobAttack(enemy), Kind.PHYSICAL),
                         "Jianqie's active guard must absorb a frontal hit");
-                near(h, ShuoCombat.draw(p, ShuoViewPayload.DRAW, 9), purchase == 1 ? 77.5 : 70, "Guarded Shuo draw");
+                near(h, ShuoCombat.draw(p, ShuoViewPayload.DRAW, 9), 70 + .5 * bonusAttack, "Level-twenty guarded Shuo draw");
                 near(h, ShuoCombat.draw(p, ShuoViewPayload.DRAW, 9), 0, "Guarded draw is consumed once");
             } finally {
                 AbilityRuntime.clear(p);

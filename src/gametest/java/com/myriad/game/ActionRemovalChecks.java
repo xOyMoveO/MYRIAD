@@ -36,11 +36,11 @@ final class ActionRemovalChecks {
             // 26.3 creates packet-spawned entities with EntitySpawnRequest(LOAD, true) natively;
             // the old ClientEntitySpawnMixin redirect no longer has a target.
             var clients = json.getAsJsonArray("client").asList().stream().map(v -> v.getAsString()).toList();
-            h.assertTrue(clients.equals(List.of("ClientInputAccessor", "PlayerTabOverlayMixin", "ShuoHeldLightMixin", "ClientAttackTimeMixin", "YikeArmPoseMixin",
+            h.assertTrue(clients.equals(List.of("ClientInputAccessor", "GuiGraphicsExtractorAccessor", "PlayerTabOverlayMixin", "ShuoHeldLightMixin", "ClientAttackTimeMixin", "YikeArmPoseMixin",
                     "MyriadKeyboardMixin", "MyriadMouseMixin", "MyriadMinecraftClientMixin", "ChatComponentMixin",
-                    "ChatListenerMixin", "ChatScreenMixin", "CommandSuggestionsMixin", "GuiMessageMixin", "MyriadLocalPlayerMixin",
-                    "MyriadHandRendererMixin", "MyriadCameraMixin", "MyriadLivingRendererMixin", "MyriadNameTagMixin")),
-                    "Gameplay, local time, attached light and Yike local weapon pose hooks remain; no retired player-action mixin returns");
+                    "ChatListenerMixin", "ChatScreenMixin", "CommandSuggestionsMixin", "GuiMessageMixin", "MyriadLocalPlayerMixin", "LocalLeapTravelMixin",
+                    "MyriadHandRendererMixin", "MyriadCameraMixin", "RivetWorldRollMixin", "MyriadLivingRendererMixin", "MyriadNameTagMixin")),
+                    "Registered client hooks include Rivet's world roll and exclude retired player-action mixins");
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         var ranged = Set.of("xuanchen", "hanze", "qingluo", "yunsheng", "yike", "luoxia");
         for (var role : CharacterType.values()) {

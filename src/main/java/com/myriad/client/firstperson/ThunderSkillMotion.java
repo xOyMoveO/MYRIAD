@@ -19,9 +19,9 @@ public final class ThunderSkillMotion {
         {k(0,IDLE),k(.20,p(.17,-.20,-1.44,-4,0,65)),k(.36,p(.14,.04,-1.52,8,0,65)),
                 k(.62,p(.13,-.56,-1.53,8,0,65)),k(.75,p(.13,-.56,-1.53,8,0,65)),k(1,IDLE)},
         {k(0,IDLE),k(.30,LOW),k(1,LOW)},
-        {k(0,LOW),k(.35,LOW),k(1,IDLE)},
-        {k(0,IDLE),k(.27,p(.105,-.26,-1.24,0,0,18)),k(.55,p(.105,-.26,-1.24,0,0,18)),
-                k(.76,p(.33,-.28,-1.24,0,0,35)),k(1,IDLE)},
+        {k(0,LOW),k(.33,p(.45,-.45,-1.44,-34,-4,64)),k(.58,p(.50,-.51,-1.37,-22,-4,52)),k(1,IDLE)},
+        {k(0,IDLE),k(.27,p(.27,-.57,-1.32,-26,-7,103)),k(.55,p(.27,-.57,-1.32,-26,-7,103)),
+                k(.76,p(.43,-.53,-1.26,-17,-6,63)),k(1,IDLE)},
         {k(0,IDLE),k(.32,LEFT_GUARD),k(1,LEFT_GUARD)},
         {k(0,LEFT_GUARD),k(.25,p(-.15,-.04,-1.52,-20,-5,92)),k(.47,p(.10,-.24,-1.64,-42,0,55)),
                 k(.67,p(.50,-.53,-1.46,-65,8,5)),k(.80,p(.51,-.48,-1.42,-56,5,12)),k(1,IDLE)},
@@ -83,7 +83,7 @@ public final class ThunderSkillMotion {
         boolean two=action==GROUND||action==ARC_READY||action==ARC_FIRE||action==GUARD||action==JUDGMENT_READY||action==JUDGMENT_FIRE||action==NINE_FIRE;
         double flip=action==GROUND?180*smooth(t/.20)*(1-smooth((t-.75)/.25)):0;
         return new Frame(main,off,sample(MAIN[action],Math.max(0,t-.015),entry),sample(MAIN[action],Math.min(1,t+.015),entry),
-                two,action!=GUARD,action,t,flip);
+                two,true,action,t,flip);
     }
     public static Frame idle(){return new Frame(IDLE,OFF_REST,IDLE,IDLE,false,true,-1,1,0);}
     /** Synced placement 106 is the authority. This pose is only a preview, never a release prediction. */

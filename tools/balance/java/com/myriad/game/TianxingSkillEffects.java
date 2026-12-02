@@ -9,6 +9,7 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.tianxing.rework.NineThunderSkill;
 import com.myriad.character.skills.tianxing.rework.ThunderArcSkill;
 import com.myriad.character.skills.tianxing.rework.ThunderBlinkSkill;
+import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
 import com.myriad.character.skills.tianxing.rework.ThunderGuardSkill;
 import com.myriad.character.skills.tianxing.rework.ThunderJudgmentSkill;
 import com.myriad.character.skills.tianxing.rework.ThunderResonanceSkill;
@@ -26,19 +27,21 @@ final class TianxingSkillEffects {
     static String damageCondition(AbilitySkill skill, String id) {
         return switch (skill) {
             case ThunderThirdStrikeSkill ignored -> id.endsWith(".splash")
-                    ? "同一目标第三次有效普攻后，向以主目标为中心的其他合法敌人溅射，按实际目标查询顺序取前两名"
-                    : "同一目标连续有效普攻达到第三击；换目标、上次有效普攻间隔超过允许窗口时从第一击重新计数";
+                    ? "4 秒内任意目标第 3 次有效普攻挂 +1 感电，并向 6 格内至多 2 个其他感电敌人或雷楔溅射魔法电弧（溅射不计层）"
+                    : "每次触发 3 层感电「雷劫麻痹」时追加真实伤害并获得 3 秒 +20% 攻速";
             case ThunderResonanceSkill ignored -> id.endsWith(".splash")
-                    ? "消耗强化普攻后对其目标周围其他合法敌人溅射，由查询顺序决定两名"
-                    : "主动技能直接有效命中敌方英雄，内置冷却可用，并在限时内以一次有效普攻消耗";
-            case ThunderBlinkSkill ignored -> "合法地面完成闪烁后，实际落点周围合法且可见的敌人各一次";
+                    ? "消耗 5.5 格远程雷电剑弧后，向目标 6 格内至多 2 个感电敌人/雷楔溅射 50% 导电余波"
+                    : "主动技能触发电路串联（≥2 节点）或雷劫麻痹后，4 秒窗内下次有效普攻附伤并挂 +1 感电、回蓝 35、返 W 冷却 1.5 秒";
+            case ThunderBlinkSkill ignored -> "合法立体落点完成闪烁后，3 格内敌人各受一次法强转物理伤害并挂 +1 感电，同时在落点埋下 1 枚雷楔";
             case ThunderArcSkill ignored -> id.endsWith(".chain")
-                    ? "首个碰撞目标与施法者均可见的附近其他敌人，各结算一次派生伤害"
-                    : "行动刻起手后电弧有效碰撞到的首个合法敌人";
-            case ThunderGuardSkill ignored -> "每次脉冲结算时仍在施法者身周并满足视线的合法敌人";
-            case ThunderSlashSkill ignored -> "行动刻起手后，剑气有效扫掠到每个合法敌人一次";
-            case NineThunderSkill ignored -> "每次真实刻落雷时仍在所选落点范围内且满足视线的合法敌人";
-            case ThunderJudgmentSkill ignored -> "行动刻起手结束，以结算时朝向为准，在扇面内无遮挡的合法敌人";
+                    ? "命中敌人或己方雷楔后，沿 9 格无遮挡感电敌人与雷楔 BFS 串联跳跃（40% 传导 + 雷楔 45% 折返中继，各挂 +1 感电）"
+                    : "6 行动刻蓄力掷出 18 格电弧命中的首个敌方目标（亦可直接射中己方雷楔触发绕墙/绕风墙导电）";
+            case ThunderGuardSkill ignored -> "4 秒内每秒对 4.5 格敌人放电并挂 +1 感电，同时与 9 格内己方雷楔连线使雷楔爆开 3.5 格 50% 磁暴电波";
+            case ThunderSlashSkill ignored -> "10 行动刻蓄力 20 格穿透剑气挂 +1 感电；穿过己方雷楔立刻超载引爆（60% 9 格串联）；对 ≥2 层感电目标 +25% 伤害；首名英雄身后埋 1 枚雷楔";
+            case NineThunderSkill ignored -> "14 格选点 5.5 格雷阵落雷 6 道挂 +1 感电（首道阵心埋楔、末击禁锢）；第 1/3/6 道同步向 20 格内己方雷楔与带感电敌方英雄召下 55% 副天雷";
+            case ThunderJudgmentSkill ignored -> id.endsWith(".splash")
+                    ? "出手瞬间引爆 16 格内所有己方雷楔（4.5 格魔法余震并消耗雷楔）与带感电目标，每层感电追加 +18% 伤害"
+                    : "12 行动刻蓄力后 120° 半径 8 格扇形法强转物理重击并眩晕 0.8 秒（带感电目标每层 +18% 伤害且眩晕延长至 1.1 秒）";
             default -> throw new IllegalArgumentException(skill.getId());
         };
     }
@@ -46,26 +49,34 @@ final class TianxingSkillEffects {
     static void add(JsonArray effects, AbilitySkill skill) {
         switch (skill) {
             case ThunderThirdStrikeSkill ignored -> {
-                add(effects, skill, "hit_count", "trigger", ThunderThirdStrikeSkill.REQUIRED_HITS, "hits", "REQUIRED_HITS", "连续计入同一目标的有效普攻", NONE);
-                add(effects, skill, "hit_window", "timing", ThunderThirdStrikeSkill.HIT_WINDOW, "ticks", "HIT_WINDOW", "两次有效普攻最大间隔，恰好等于窗口仍有效", REAL);
-                add(effects, skill, "splash_radius", "range", ThunderThirdStrikeSkill.SPLASH_RADIUS, "blocks", "SPLASH_RADIUS", "从主目标位置查找其他合法敌人", NONE);
-                add(effects, skill, "splash_limit", "trigger", ThunderThirdStrikeSkill.SPLASH_LIMIT, "targets", "SPLASH_LIMIT", "单次触发的额外合法敌人上限", NONE);
+                add(effects, skill, "hit_count", "trigger", ThunderThirdStrikeSkill.REQUIRED_HITS, "hits", "REQUIRED_HITS", "4 秒内任意目标累计有效普攻次数", NONE);
+                add(effects, skill, "hit_window", "timing", ThunderThirdStrikeSkill.HIT_WINDOW, "ticks", "HIT_WINDOW", "两次有效普攻最大间隔", REAL);
+                add(effects, skill, "splash_radius", "range", ThunderThirdStrikeSkill.SPLASH_RADIUS, "blocks", "SPLASH_RADIUS", "从主目标查找其他感电敌人或雷楔", NONE);
+                add(effects, skill, "splash_limit", "trigger", ThunderThirdStrikeSkill.SPLASH_LIMIT, "targets", "SPLASH_LIMIT", "单次溅射上限", NONE);
+                add(effects, skill, "paralysis_attack_speed", "attack_speed", ThunderThirdStrikeSkill.AS_BONUS, "ratio", "AS_BONUS", "每次触发雷劫麻痹获得攻速加成", NONE);
+                add(effects, skill, "paralysis_attack_speed_duration", "timing", ThunderThirdStrikeSkill.AS_TICKS, "ticks", "AS_TICKS", "雷劫麻痹攻速持续时长", REAL);
+                addCircuitShared(effects, skill);
             }
             case ThunderResonanceSkill ignored -> {
-                add(effects, skill, "ready_window", "timing", ThunderResonanceSkill.READY_WINDOW, "ticks", "READY_WINDOW", "直接技能命中英雄起至强化普攻到期，到期刻不能消耗", REAL);
-                add(effects, skill, "internal_cooldown", "timing", ThunderResonanceSkill.INTERNAL_COOLDOWN, "ticks", "INTERNAL_COOLDOWN", "直接技能命中英雄开始计时", REAL);
-                add(effects, skill, "splash_radius", "range", ThunderResonanceSkill.SPLASH_RADIUS, "blocks", "SPLASH_RADIUS", "从强化普攻的主目标位置查找其他合法敌人", NONE);
-                add(effects, skill, "splash_limit", "trigger", ThunderResonanceSkill.SPLASH_LIMIT, "targets", "SPLASH_LIMIT", "单次消耗的额外合法敌人上限", NONE);
+                add(effects, skill, "ready_window", "timing", ThunderResonanceSkill.READY_WINDOW, "ticks", "READY_WINDOW", "电路串联或雷劫麻痹后强化普攻窗口", REAL);
+                add(effects, skill, "internal_cooldown", "timing", ThunderResonanceSkill.INTERNAL_COOLDOWN, "ticks", "INTERNAL_COOLDOWN", "雷刃共鸣触发内置冷却", REAL);
+                add(effects, skill, "arc_range", "range", ThunderResonanceSkill.ARC_RANGE, "blocks", "ARC_RANGE", "远程雷电剑弧攻击距离", NONE);
+                add(effects, skill, "splash_radius", "range", ThunderResonanceSkill.SPLASH_RADIUS, "blocks", "SPLASH_RADIUS", "感电目标/雷楔溅射半径", NONE);
+                add(effects, skill, "splash_limit", "trigger", ThunderResonanceSkill.SPLASH_LIMIT, "targets", "SPLASH_LIMIT", "单次溅射上限", NONE);
+                add(effects, skill, "mana_restore", "mana_restore", ThunderResonanceSkill.MANA_RESTORE, "mana", "MANA_RESTORE", "消耗共鸣强化普攻回复法力", NONE);
+                add(effects, skill, "w_cooldown_refund", "cooldown_refund", ThunderResonanceSkill.W_CD_REFUND_TICKS, "ticks", "W_CD_REFUND_TICKS", "消耗共鸣返还 W 当前剩余冷却", REAL);
             }
             case ThunderBlinkSkill ignored -> {
                 add(effects, skill, "range", "range", ThunderBlinkSkill.HORIZONTAL, "blocks", "HORIZONTAL", "水平最大距离，需要可见且有支撑的落点", NONE);
                 add(effects, skill, "maximum_rise", "range", ThunderBlinkSkill.RISE, "blocks", "RISE", "最大垂直上升距离", NONE);
                 add(effects, skill, "maximum_drop", "range", ThunderBlinkSkill.DROP, "blocks", "DROP", "最大垂直下降距离", NONE);
-                add(effects, skill, "radius", "range", ThunderBlinkSkill.IMPACT_RADIUS, "blocks", "IMPACT_RADIUS", "实际闪烁落点至敌人距离", NONE);
+                add(effects, skill, "radius", "range", ThunderBlinkSkill.IMPACT_RADIUS, "blocks", "IMPACT_RADIUS", "实际闪烁落点至敌人距离，同时落点埋 1 枚雷楔", NONE);
             }
             case ThunderArcSkill ignored -> {
                 projectile(effects, skill, ThunderArcSkill.RANGE, ThunderArcSkill.SPEED, ThunderArcSkill.RADIUS, ThunderArcSkill.WINDUP);
-                add(effects, skill, "chain_radius", "range", ThunderArcSkill.CHAIN_RADIUS, "blocks", "CHAIN_RADIUS", "首个碰撞目标周围，并检查施法者和碰撞目标各自的视线", NONE);
+                add(effects, skill, "chain_radius", "range", ThunderArcSkill.CHAIN_RADIUS, "blocks", "CHAIN_RADIUS", "9 格高压串联电路可视跳跃半径", NONE);
+                add(effects, skill, "max_chain_nodes", "count", ThunderArcSkill.MAX_CHAIN_NODES, "nodes", "MAX_CHAIN_NODES", "单次 BFS 电路串联节点上限", NONE);
+                add(effects, skill, "wedge_relay_ratio", "damage_multiplier", ThunderArcSkill.WEDGE_RELAY_RATIO, "ratio", "WEDGE_RELAY_RATIO", "参与电路的雷楔向 9 格最近敌人折返电弧威力倍率", NONE);
                 add(effects, skill, "movement_rate", "movement_multiplier", 1 - ThunderArcSkill.SLOW_RATE, "ratio", "SLOW_RATE", "首个碰撞目标剩余移动倍率", NONE);
                 add(effects, skill, "slow_duration", "control_duration", ThunderArcSkill.SLOW_TICKS, "ticks", "SLOW_TICKS", "首个碰撞目标名义减速时长", REAL);
             }
@@ -73,6 +84,11 @@ final class TianxingSkillEffects {
                 add(effects, skill, "guard_duration", "timing", ThunderGuardSkill.GUARD_TICKS, "ticks", "GUARD_TICKS", "施放后施法者携带雷环和非真伤减伤", REAL);
                 add(effects, skill, "pulse_interval", "timing", ThunderGuardSkill.PULSE_INTERVAL, "ticks", "PULSE_INTERVAL", "施放后首次与后续脉冲间隔", REAL);
                 add(effects, skill, "radius", "range", ThunderGuardSkill.PULSE_RADIUS, "blocks", "PULSE_RADIUS", "每次结算时以施法者为中心", NONE);
+                add(effects, skill, "wedge_link_range", "range", ThunderGuardSkill.WEDGE_LINK_RANGE, "blocks", "WEDGE_LINK_RANGE", "每次脉冲自动连线的己方雷楔半径", NONE);
+                add(effects, skill, "wedge_burst_radius", "range", ThunderGuardSkill.WEDGE_BURST_RADIUS, "blocks", "WEDGE_BURST_RADIUS", "雷楔同步爆开磁暴电波半径", NONE);
+                add(effects, skill, "wedge_burst_ratio", "damage_multiplier", ThunderGuardSkill.WEDGE_BURST_RATIO, "ratio", "WEDGE_BURST_RATIO", "雷楔磁暴相对主脉冲的威力倍率", NONE);
+                add(effects, skill, "paralysis_haste_rate", "movement_haste", ThunderGuardSkill.PARALYSIS_HASTE_RATE, "ratio", "PARALYSIS_HASTE_RATE", "护体期间触发雷劫麻痹获得的移速爆发", NONE);
+                add(effects, skill, "paralysis_haste_duration", "timing", ThunderGuardSkill.PARALYSIS_HASTE_TICKS, "ticks", "PARALYSIS_HASTE_TICKS", "雷劫麻痹移速爆发时长", REAL);
                 effects.add(RosterSnapshot.effect(skill, "damage_taken_rate", "damage_multiplier",
                         field(AbilityRuntime.GUARD_15_DAMAGE_TAKEN, "ratio",
                                 source(AbilityRuntime.class, "GUARD_15_DAMAGE_TAKEN"), "雷环期间物理与魔法来伤", "on_effect", NONE)));
@@ -80,6 +96,8 @@ final class TianxingSkillEffects {
             case ThunderSlashSkill ignored -> {
                 projectile(effects, skill, ThunderSlashSkill.RANGE, ThunderSlashSkill.SPEED, ThunderSlashSkill.RADIUS, ThunderSlashSkill.WINDUP);
                 add(effects, skill, "root_duration", "control_duration", ThunderSlashSkill.ROOT_TICKS, "ticks", "ROOT_TICKS", "剑气接触的首个合法敌方英雄", REAL);
+                add(effects, skill, "charged_bonus_rate", "damage_multiplier", ThunderSlashSkill.CHARGED_BONUS_RATE, "ratio", "CHARGED_BONUS_RATE", "命中已带 ≥2 层感电目标的额外伤害倍率", NONE);
+                add(effects, skill, "overload_ratio", "damage_multiplier", ThunderSlashSkill.OVERLOAD_RATIO, "ratio", "OVERLOAD_RATIO", "穿过己方雷楔超载引爆时的 9 格串联威力倍率", NONE);
             }
             case NineThunderSkill ignored -> {
                 add(effects, skill, "range", "range", NineThunderSkill.RANGE, "blocks", "RANGE", "合法所选落点距离", NONE);
@@ -88,15 +106,42 @@ final class TianxingSkillEffects {
                 add(effects, skill, "strike_interval", "timing", NineThunderSkill.STRIKE_INTERVAL, "ticks", "STRIKE_INTERVAL", "两次落雷的真实刻间隔", REAL);
                 add(effects, skill, "strikes", "trigger", NineThunderSkill.STRIKES, "hits", "STRIKES", "单次施放的落雷次数", NONE);
                 add(effects, skill, "root_duration", "control_duration", NineThunderSkill.ROOT_TICKS, "ticks", "ROOT_TICKS", "最后一击结算范围内的合法敌人", REAL);
+                add(effects, skill, "resonance_range", "range", NineThunderSkill.RESONANCE_RANGE, "blocks", "RESONANCE_RANGE", "第 1/3/6 道天雷全域共振搜寻半径", NONE);
+                add(effects, skill, "resonance_ratio", "damage_multiplier", NineThunderSkill.RESONANCE_RATIO, "ratio", "RESONANCE_RATIO", "连锁副天雷威力倍率", NONE);
             }
             case ThunderJudgmentSkill ignored -> {
                 add(effects, skill, "windup", "timing", ThunderJudgmentSkill.WINDUP, "ticks", "WINDUP", "起手期间可转向且可被打断", ACTION);
                 add(effects, skill, "range", "range", ThunderJudgmentSkill.RANGE, "blocks", "RANGE", "结算时扇面半径", NONE);
                 add(effects, skill, "angle", "angle", ThunderJudgmentSkill.ANGLE, "degrees", "ANGLE", "结算时扇面全角", NONE);
-                add(effects, skill, "stun_duration", "control_duration", ThunderJudgmentSkill.STUN, "ticks", "STUN", "结算时扇面内的合法敌人", REAL);
+                add(effects, skill, "stun_duration", "control_duration", ThunderJudgmentSkill.STUN, "ticks", "STUN", "结算时扇面内的合法敌人基础眩晕", REAL);
+                add(effects, skill, "charged_stun_duration", "control_duration", ThunderJudgmentSkill.CHARGED_STUN, "ticks", "CHARGED_STUN", "扇面内原本带感电目标的延长眩晕", REAL);
+                add(effects, skill, "detonate_range", "range", ThunderJudgmentSkill.DETONATE_RANGE, "blocks", "DETONATE_RANGE", "出手瞬间引爆己方雷楔与感电目标的最大半径", NONE);
+                add(effects, skill, "wedge_burst_radius", "range", ThunderJudgmentSkill.WEDGE_BURST_RADIUS, "blocks", "WEDGE_BURST_RADIUS", "每枚雷楔炸裂余震半径", NONE);
+                add(effects, skill, "bonus_per_charged", "damage_multiplier", ThunderJudgmentSkill.BONUS_PER_CHARGED, "ratio", "BONUS_PER_CHARGED", "每消耗 1 层感电提升的裁决/引爆伤害倍率", NONE);
             }
             default -> throw new IllegalArgumentException(skill.getId());
         }
+    }
+
+    private static void addCircuitShared(JsonArray effects, AbilitySkill skill) {
+        effects.add(RosterSnapshot.effect(skill, "charged_duration", "timing",
+                field(ThunderCircuit.CHARGED_TICKS, "ticks", source(ThunderCircuit.class, "CHARGED_TICKS"),
+                        "感电印记真实持续时长（每次叠加刷新）", "on_effect", REAL)));
+        effects.add(RosterSnapshot.effect(skill, "paralysis_stun", "control_duration",
+                field(ThunderCircuit.PARALYSIS_STUN_TICKS, "ticks", source(ThunderCircuit.class, "PARALYSIS_STUN_TICKS"),
+                        "叠满 3 层感电触发雷劫麻痹眩晕时长", "on_effect", REAL)));
+        effects.add(RosterSnapshot.effect(skill, "paralysis_immune_window", "timing",
+                field(ThunderCircuit.PARALYSIS_IMMUNE_TICKS, "ticks", source(ThunderCircuit.class, "PARALYSIS_IMMUNE_TICKS"),
+                        "同目标麻痹眩晕免疫窗（窗内改施加 30% 减速）", "on_effect", REAL)));
+        effects.add(RosterSnapshot.effect(skill, "paralysis_q_refund", "cooldown_refund",
+                field(ThunderCircuit.PARALYSIS_Q_CD_REFUND_TICKS, "ticks", source(ThunderCircuit.class, "PARALYSIS_Q_CD_REFUND_TICKS"),
+                        "每次雷劫麻痹返还 Q 闪雷剩余冷却", "on_effect", REAL)));
+        effects.add(RosterSnapshot.effect(skill, "wedge_max", "resource_cap",
+                field(ThunderCircuit.MAX_WEDGES, "wedges", source(ThunderCircuit.class, "MAX_WEDGES"),
+                        "场上共存己方雷楔上限（FIFO）", "on_effect", NONE)));
+        effects.add(RosterSnapshot.effect(skill, "wedge_lifetime", "timing",
+                field(ThunderCircuit.WEDGE_LIFETIME_TICKS, "ticks", source(ThunderCircuit.class, "WEDGE_LIFETIME_TICKS"),
+                        "雷楔真实存活时长（不可被敌方破坏）", "on_effect", REAL)));
     }
 
     private static void projectile(JsonArray effects, AbilitySkill skill, double range, double speed, double radius, int windup) {

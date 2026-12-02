@@ -128,6 +128,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         com.myriad.client.firstperson.WarSpiritHandView.attack(mc);
         com.myriad.client.firstperson.KehengView.attack(mc);
         com.myriad.client.firstperson.RivetWeaponView.attack(mc);
+        com.myriad.client.firstperson.CenduSpearView.attack(mc);
     }
 
     /**
@@ -334,15 +335,13 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         var mc = Minecraft.getInstance();
         float prep = event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND
                 ? com.myriad.client.MeleeAttackBuffer.preparation(mc, event.getPartialTick()) : 0;
-        if (prep == 0) {
-            renderWeaponHand(event);
-            return;
-        }
         var stack = event.getPoseStack();
         stack.pushPose();
         try {
-            double side = mc.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
-            stack.translate(side * .025 * prep, .065 * prep, .055 * prep);
+            if (prep != 0 && mc.player != null) {
+                double side = mc.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -1 : 1;
+                stack.translate(side * .025 * prep, .065 * prep, .055 * prep);
+            }
             renderWeaponHand(event);
         } finally {
             stack.popPose();
@@ -352,6 +351,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     private static void renderWeaponHand(com.myriad.client.platform.HandRenderContext event) {
         if (com.myriad.client.firstperson.LuoxiaBowView.first(event)) return;
         if (com.myriad.client.firstperson.RivetWeaponView.render(event)) return;
+        if (com.myriad.client.firstperson.CenduSpearView.render(event)) return;
         if (com.myriad.client.firstperson.YikeWeaponView.render(event)) return;
         if (com.myriad.client.firstperson.ShuoView.render(event)) return;
         if (com.myriad.client.firstperson.NightDaggerView.render(event)) return;
@@ -407,15 +407,18 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     public static void beforePlayerTick(net.minecraft.client.player.LocalPlayer local) {
+            com.myriad.client.firstperson.WeaponMicroMotion.tick(local);
             com.myriad.client.firstperson.NightDaggerView.tick();
             com.myriad.client.firstperson.ThunderSwordView.tick();
             com.myriad.client.firstperson.FlameDaoView.tick();
             com.myriad.client.firstperson.ShuoView.tick();
+            com.myriad.client.firstperson.KehengView.tick();
             com.myriad.client.firstperson.WindBladeView.tick();
             com.myriad.client.firstperson.InkFlagView.tick();
             com.myriad.client.firstperson.StaffHandView.tick();
             com.myriad.client.firstperson.LingyuanHandView.tick();
             com.myriad.client.firstperson.WarSpiritHandView.tick();
+            com.myriad.client.firstperson.CenduSpearView.tick();
             com.myriad.client.YikeClientState.tick();
             com.myriad.client.StarPullController.tick();
             com.myriad.client.RespawnSpectatorView.enforceFirstPerson();
@@ -552,8 +555,13 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void onRegisterGuiLayers() {
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementBefore(
+                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
+                Identifier.fromNamespaceAndPath(Myriad.MODID, "low_health"), com.myriad.client.LowHealthVignette::render);
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "hud"), HudOverlay.INSTANCE);
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
+                Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), com.myriad.client.KeyHintOverlay::render);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.LobbyHudPolicy::suppressesVanillaArmorBar);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HEALTH_BAR);

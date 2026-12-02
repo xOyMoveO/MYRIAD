@@ -96,7 +96,8 @@ public final class WarSpiritHandView {
         attach(mc,id);
         if(event.getHand()!=InteractionHand.MAIN_HAND || !correct(event.getItemStack(),id))return false;
         double now=owner.tickCount+event.getPartialTick();
-        if (id==WAR && Double.isFinite(DAO.basicStart(now))) event.holdEquipped();
+        WeaponMicroMotion.apply(event,id==WAR ? .48 : .80,motion().active(now));
+        if (motion().active(now)) event.holdEquipped();
         float equip=event.getEquipProgress();
         boolean left=owner.getMainArm()==HumanoidArm.LEFT;
         var pose=motion().pose(now);
@@ -110,6 +111,8 @@ public final class WarSpiritHandView {
         if (id==WAR) AttackTrailRenderer.submit(event,MeleeBladeLight.swept(now,DAO.basicStart(now),.36,2.8,
                 MeleeBladeLight.COPPER,new org.joml.Vector3f(0,.30f,0),new org.joml.Vector3f(0,1.474f,0),
                 at->WarSpiritHandRig.item(DAO,at,true,left,equip)));
+        else WeaponCastLight.submit(event,item,new org.joml.Vector3f(0,.47f,0),new org.joml.Vector3f(0,-1,0),
+                motion().releaseAge(now),3.1,.065,.045,0xFBE1A7);
         drawArm(event,pose,item,left,false);
         if(owner.getOffhandItem().isEmpty() && pose.palm().y> -1.10)drawArm(event,pose,item,left,true);
         event.setCanceled(true);

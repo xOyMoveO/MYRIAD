@@ -4,7 +4,7 @@ import argparse, hashlib, json, subprocess, shutil
 import numpy as np
 
 RATE=48000
-DEFAULT_FFMPEG='C:/Users/Administrator/AppData/Local/Microsoft/WinGet/Packages/Gyan.FFmpeg.Essentials_Microsoft.Winget.Source_8wekyb3d8bbwe/ffmpeg-8.1.1-essentials_build/bin/ffmpeg.exe'
+DEFAULT_FFMPEG = shutil.which('ffmpeg') or 'ffmpeg'
 
 def decode(ffmpeg,path):
     result=subprocess.run([ffmpeg,'-v','error','-i',str(path),'-ac','1','-ar',str(RATE),'-f','f32le','pipe:1'],capture_output=True,check=True)

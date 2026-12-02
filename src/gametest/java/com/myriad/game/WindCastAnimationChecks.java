@@ -5,6 +5,7 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.ActionTime;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.character.skills.sulan.rework.WindCastAnimation;
+import com.myriad.character.skills.sulan.rework.WindEyes;
 import com.myriad.network.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -71,6 +72,9 @@ final class WindCastAnimationChecks {
         };
         try{
             throwsAndSpells.cast(3);throwsAndSpells.cast(4);throwsAndSpells.cast(5);throwsAndSpells.cast(7);
+            WindEyes.spawnAt(run.player,run.player.position().add(0,0,8));
+            WindEyes.spawnAt(cancelled.player,cancelled.player.position().add(0,0,8));
+            WindEyes.spawnAt(slowed.player,slowed.player.position().add(0,0,8));
             ActionTime.apply(slowed.player.getUUID(),slowed.player.getUUID(),"wind_cast_animation",.5,h.getLevel().getGameTime()+50);
             thrust.cast(2);run.cast(6);cancelled.cast(6);blocked.cast(2);slowed.cast(6);
         }catch(Throwable error){clear.run();throw error;}
@@ -101,11 +105,11 @@ final class WindCastAnimationChecks {
                         verifyMotion(h,run,6);
                         long windupTick=run.cues(6,WINDUP).getFirst().started();
                         long dashTick=run.cues(6,DASH_START).getFirst().started();
-                        h.assertTrue(dashTick-windupTick==10,
-                                "Ten actual channel ticks precede the long dash: windup="+windupTick+" dash="+dashTick);
+                        h.assertTrue(dashTick-windupTick==8,
+                                "Eight actual channel ticks precede the long dash: windup="+windupTick+" dash="+dashTick);
                         long slowedElapsed=slowed.cues(6,DASH_START).getFirst().started()-slowed.cues(6,WINDUP).getFirst().started();
-                        h.assertTrue(slowedElapsed==20,"Ten action ticks take twenty real ticks at half rate");
-                        System.out.printf("MYRIAD_ROSTER_112 {\"scenario\":\"sulan.windup_timeline\",\"windupRealTick\":%d,\"dashRealTick\":%d,\"actionTicks\":10,\"halfRateElapsed\":%d}%n",
+                        h.assertTrue(slowedElapsed==16,"Eight action ticks take sixteen real ticks at half rate: "+slowedElapsed);
+                        System.out.printf("MYRIAD_ROSTER_112 {\"scenario\":\"sulan.windup_timeline\",\"windupRealTick\":%d,\"dashRealTick\":%d,\"actionTicks\":8,\"halfRateElapsed\":%d}%n",
                                 windupTick,dashTick,slowedElapsed);
                         h.assertTrue(cancelled.cues(6,CANCEL).size()==1&&cancelled.cues(6,DASH_START).isEmpty(),
                                 "Interrupted windup releases the pose without a launch");

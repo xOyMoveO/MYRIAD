@@ -47,7 +47,7 @@ final class ShuoChecks {
         finally{DamageCalc.clearSkillHit(p);}
     }
     static void verify(GameTestHelper h){
-        h.assertTrue(java.util.Arrays.equals(CharacterType.values(),new CharacterType[]{CharacterType.YIKE,CharacterType.YINGXIAO,CharacterType.TIANXING,CharacterType.FENJUE,CharacterType.XUANCHEN,CharacterType.SULAN,CharacterType.LINGYUAN,CharacterType.HANZE,CharacterType.QINGLUO,CharacterType.CHIXIAO,CharacterType.YUNSHENG,CharacterType.KEHENG,CharacterType.SHUO,CharacterType.RIVET,CharacterType.LUOXIA}),"All existing enum ordinals remain unchanged and Luoxia is appended");
+        h.assertTrue(java.util.Arrays.equals(CharacterType.values(),new CharacterType[]{CharacterType.YIKE,CharacterType.YINGXIAO,CharacterType.TIANXING,CharacterType.FENJUE,CharacterType.XUANCHEN,CharacterType.SULAN,CharacterType.LINGYUAN,CharacterType.HANZE,CharacterType.QINGLUO,CharacterType.CHIXIAO,CharacterType.YUNSHENG,CharacterType.KEHENG,CharacterType.SHUO,CharacterType.RIVET,CharacterType.LUOXIA,CharacterType.CENDU}),"All existing enum ordinals remain unchanged and Cendu is appended");
         int poses=0;for(int action=0;action<=ShuoViewPayload.MAX_ACTION;action++)for(int n=0;n<=100;n++)for(boolean drawn:new boolean[]{false,true})for(boolean mirror:new boolean[]{false,true})for(boolean slim:new boolean[]{false,true}){
             var f=ShuoRig.frame(action,n/100.0,drawn);var blade=ShuoRig.blade(f,mirror);var scabbard=ShuoRig.sheath(f,mirror);
             boolean attacking=ShuoViewPayload.basicAction(action)||action==ShuoViewPayload.FLASH||action==ShuoViewPayload.CUT_LEFT||action==ShuoViewPayload.CUT_RIGHT||action==ShuoViewPayload.CUT_DOWN||action==ShuoViewPayload.GUARD||action==ShuoViewPayload.COUNTER;
@@ -221,6 +221,11 @@ final class ShuoChecks {
             float base=ShuoCombat.draw(p,0,9);h.assertTrue(base==0&&ShuoCombat.drawn(p),"Empty gauge does not create bonus");
             h.assertTrue(ShuoCombat.requestSheathe(p)&&ShuoCombat.blocked(p)&&!ShuoCombat.requestSheathe(p),"Manual sheathe locks action, duplicate rejected");
             AbilityRuntime.clear(p);d.setMana(0);d.setCooldown(w.getId(),0);SkillSystem.cast(p,1);h.assertTrue(d.getCooldown(w.getId())==0&&!w.recastAvailable(AbilityRuntime.context(p,w)),"No mana never guards or creates recast");
+            AbilityRuntime.clear(p);d.setBuff("g1_stun",0);d.setSkillLevel(FirstGroupSkills.node("shuo",0).getId(),0);
+            d.setSkillLevel("shuo_jianqie",1);d.setCooldown(w.getId(),0);d.setMana(700);SkillSystem.cast(p,1);
+            enemy.setPos(p.position().add(0,0,2));
+            h.assertTrue(ShuoCombat.parry(p,physical,DamageCalc.Kind.PHYSICAL)&&d.getCooldown(w.getId())==130,"JianQie parry halves Sheath Reversal cooldown");
+            d.setSkillLevel("shuo_jianqie",0);
         }finally{AbilityRuntime.clear(p);ModShieldSystem.clearFor(p);p.discard();enemy.discard();TrainingMode.setNoCooldown(nc);TrainingMode.setNoMana(nm);}
     }
     private record Fixture(ServerPlayer p,LivingEntity target,int index,Vec3 origin,Vec3 endpoint,List<ShuoViewPayload> cues){}
@@ -238,7 +243,7 @@ final class ShuoChecks {
             var p=player(h,at,cues);var d=PlayerDataProvider.get(p);int node=i==0?0:i==1||i==7?5:i==2?7:i==3?4:6;
             d.setSkillLevel(FirstGroupSkills.node("shuo",node).getId(),1);var t=target(h,at.add(0,0,i==3?5:2.5));
             if(i==0)ShuoCombat.sheathe(p);else {var s=FirstGroupSkills.node("shuo",node);s.release(AbilityRuntime.context(p,s));}
-            fixtures.add(new Fixture(p,t,node,at,at.add(0,0,node==4?7:12),cues));
+            fixtures.add(new Fixture(p,t,node,at,at.add(0,0,node==4?8:15),cues));
         }
         boolean[] done={false};for(int n=1;n<=55;n++){final int age=n;h.runAfterDelay(n,()->{if(done[0])return;
             try{
@@ -262,13 +267,13 @@ final class ShuoChecks {
                     if(i==1&&age==16)h.assertTrue(Math.abs(f.target.getHealth()-864.5)<.05,"Fixed second cut restores total 135.5, not a duplicate full hit");
                     if(i==2&&(age==6||age==13)){var s=FirstGroupSkills.node("shuo",7);h.assertTrue(s.recastAvailable(AbilityRuntime.context(p,s)),"Manual combo window exists");s.recast(AbilityRuntime.context(p,s));}
                     if(i==2&&age==20)h.assertTrue(Math.abs(f.target.getHealth()-577)<.05,"Three manual cuts 118 + 118 + 187; no hidden repeated hits");
-                    if(i==3&&age==9)h.assertTrue(p.position().distanceTo(f.origin)<1E-7,"Dash does not teleport during windup");
-                    if(i==3&&age==20)h.assertTrue(p.position().distanceTo(f.endpoint)<.001&&Math.abs(f.target.getHealth()-928.6)<.05,"7-block bounded dash, initial 60% wound damage");
-                    if(i==3&&age==24)h.assertTrue(Math.abs(f.target.getHealth()-881)<.05,"Blade wound bursts once for remaining 40%");
+                    if(i==3&&age==5)h.assertTrue(p.position().distanceTo(f.origin)<1E-7,"Dash does not teleport during windup");
+                    if(i==3&&age==14)h.assertTrue(p.position().distanceTo(f.endpoint)<.001&&Math.abs(f.target.getHealth()-928.6)<.05,"8-block bounded dash, initial 60% wound damage");
+                    if(i==3&&age==20)h.assertTrue(Math.abs(f.target.getHealth()-881)<.05,"Blade wound bursts once for remaining 40%");
                     if(i==4&&age==22)h.assertTrue(f.target.getHealth()==1000,"Ultimate marks without premature damage");
-                    if(i==4&&age==32)h.assertTrue(Math.abs(f.target.getHealth()-632)<.05&&!ShuoCombat.drawn(p),"Ultimate detonates 368 once after completed resheath");
-                    if(i==5&&age==32)h.assertTrue(f.target.getHealth()==1000&&!AbilityRuntime.channeling(p),"Brief windup control interruption cancels damage permanently");
-                    if(i==6&&age==32)h.assertTrue(f.target.getHealth()==1000,"Brief control during resheath permanently cancels detonation even after control expires");
+                    if(i==4&&age==34)h.assertTrue(Math.abs(f.target.getHealth()-632)<.05&&!ShuoCombat.drawn(p),"Ultimate detonates 368 once after completed resheath");
+                    if(i==5&&age==34)h.assertTrue(f.target.getHealth()==1000&&!AbilityRuntime.channeling(p),"Brief windup control interruption cancels damage permanently");
+                    if(i==6&&age==34)h.assertTrue(f.target.getHealth()==1000,"Brief control during resheath permanently cancels detonation even after control expires");
                     if(i==7&&age==10)h.assertTrue(f.target.getHealth()==1000&&!ShuoCombat.blocked(p),"Control exactly on the final charge tick cannot leave a permanent attack lock");
                 }
                 if(age==55){done[0]=true;fixtures.forEach(f->{AbilityRuntime.clear(f.p);f.p.discard();f.target.discard();});System.out.println("[MYRIAD-SHUO-EXECUTION] PASS: real 55 ticks, sheath/gauge, charge/cancel, exact cones, manual combo and bounded dash/ultimate mark-resheath-detonation");}

@@ -29,17 +29,19 @@ public final class FlameDaoMotion {
     private int cut=-1;
     private double start=Double.NEGATIVE_INFINITY,duration,entryRight,entryLeft,anchorRight,anchorLeft;
     private Pose entry=IDLE;
+    private Pose entryBefore=IDLE;
     public boolean attack(double tick,double recoveryTicks){
         var previous=frame(tick);
-        return attack(tick,recoveryTicks,previous.pose(),FlameDaoRig.turn(previous,false),FlameDaoRig.turn(previous,true));
+        return attack(tick,recoveryTicks,previous.pose(),sample(tick - MeleeStrokeTiming.ENTRY_SAMPLE),
+                FlameDaoRig.turn(previous,false),FlameDaoRig.turn(previous,true));
     }
     public boolean attack(double tick,double recoveryTicks,FlameSkillMotion.Frame previous){
-        return attack(tick,recoveryTicks,previous.main(),FlameSkillRig.turn(previous,false),FlameSkillRig.turn(previous,true));
+        return attack(tick,recoveryTicks,previous.main(),previous.main(),FlameSkillRig.turn(previous,false),FlameSkillRig.turn(previous,true));
     }
-    private boolean attack(double tick,double recoveryTicks,Pose previous,double right,double left){
+    private boolean attack(double tick,double recoveryTicks,Pose previous,Pose prior,double right,double left){
         if(!Double.isFinite(tick)||tick==start)return false;
         cut=cut<0||tick<start||tick-start>duration+28?0:(cut+1)%3;
-        entry=previous;start=tick;entryRight=right;entryLeft=left;
+        entry=previous;entryBefore=prior;start=tick;entryRight=right;entryLeft=left;
         duration=MeleeStrokeTiming.recovery(recoveryTicks);
         var anchor=frame(tickAt(.30));
         anchorRight=FlameDaoRig.target(anchor,false);anchorLeft=FlameDaoRig.target(anchor,true);
@@ -47,7 +49,9 @@ public final class FlameDaoMotion {
     }
     private Pose value(Key[] keys,int i){return i==0?entry:keys[i].p;}
     private double slope(Key[] keys,int i,int axis){
-        if(i==0||i==keys.length-1)return 0;
+        if (i==0) return (entry.v(axis) - entryBefore.v(axis)) *
+                (MeleeStrokeTiming.HIT / (.42 * MeleeStrokeTiming.ENTRY_SAMPLE));
+        if(i==keys.length-1)return 0;
         return (value(keys,i+1).v(axis)-value(keys,i-1).v(axis))/(keys[i+1].t-keys[i-1].t);
     }
     public Pose sample(double tick){
@@ -76,5 +80,5 @@ public final class FlameDaoMotion {
     private double path(double tick) { return MeleeStrokeTiming.path(tick-start, .42, .65, duration); }
     public double duration(){return duration;}
     public double started(){return start;}
-    public void reset(){cut=-1;start=Double.NEGATIVE_INFINITY;duration=0;entry=IDLE;entryRight=entryLeft=anchorRight=anchorLeft=0;}
+    public void reset(){cut=-1;start=Double.NEGATIVE_INFINITY;duration=0;entry=entryBefore=IDLE;entryRight=entryLeft=anchorRight=anchorLeft=0;}
 }

@@ -71,7 +71,7 @@ final class FirstGroupSpatialChecks {
         var skill = FirstGroupSkills.node("tianxing", 2);
         data.setCharacterId("tianxing");
         var flat = ThunderBlinkSkill.landing(p);
-        h.assertTrue(flat != null && Math.abs(flat.z - origin.z - 6) < .01, "Blink has a six-block horizontal limit on flat terrain");
+        h.assertTrue(flat != null && Math.abs(flat.z - origin.z - 6.5) < .01, "Blink has a 6.5-block horizontal limit on flat terrain");
 
         BlockPos step = floor.offset(0, 1, 5);
         level.setBlockAndUpdate(step, Blocks.STONE_SLAB.defaultBlockState());

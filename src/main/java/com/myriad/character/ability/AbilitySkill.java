@@ -95,6 +95,9 @@ public abstract class AbilitySkill extends Skill {
         return (float)(getManaCost()*(100-steps*5)/100.0);
     }
     public boolean recastWhileMoving(){return false;}
+    /** Optional server-owned input window of the current motion. */
+    public boolean bufferDuringMotion(AbilityRuntime.Cast c){return false;}
+    public boolean motionAvailable(AbilityRuntime.Cast c){return true;}
     public boolean recastWhileRooted(){return false;}
     public boolean recastDuringChannel(){return false;}
     public boolean requiresStandingPoint(){return false;}

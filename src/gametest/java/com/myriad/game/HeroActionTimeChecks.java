@@ -4,8 +4,10 @@ import com.myriad.network.CrescentInputPayload.Edge;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
 import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.character.skills.shuo.ShuoCombat;
+import com.myriad.character.skills.sulan.rework.WindEyes;
 import com.myriad.player.*;
 import com.myriad.registry.*;
 import net.minecraft.core.BlockPos;
@@ -29,7 +31,7 @@ final class HeroActionTimeChecks {
         hit("yingxiao",2,8),hit("yingxiao",4,3),point("yingxiao",5,3,7),hit("yingxiao",6,3),
         hit("tianxing",3,8),hit("tianxing",5,8),hit("tianxing",7,3),
         hit("xuanchen",2,8),hit("xuanchen",6,2),
-        hit("sulan",2,3),hit("sulan",5,8),hit("sulan",6,5),
+        hit("sulan",2,6),hit("sulan",5,8),hit("sulan",6,5),
         hit("lingyuan",2,3),hit("lingyuan",4,8),hit("lingyuan",7,8),
         hit("hanze",2,8),hit("hanze",5,8),point("hanze",4,3,3),
         hit("qingluo",3,8),hit("chixiao",3,3),hit("chixiao",5,8),point("chixiao",6,6,6),
@@ -178,7 +180,8 @@ final class HeroActionTimeChecks {
     }
     private static void cast(Fixture f,GameTestHelper h){
         var s=FirstGroupSkills.node(f.scenario.role,f.scenario.skill);var d=PlayerDataProvider.get(f.actor);d.setSkillLevel(s.getId(),1);
-        if(f.scenario.kind.equals("dot"))d.setSkillLevel(FirstGroupSkills.node("fenjue",0).getId(),1);
+        if(f.scenario.kind.equals("dot")){d.setSkillLevel(FirstGroupSkills.node("fenjue",0).getId(),1);FurnaceHeat.setHeat(f.actor,50);}
+        if(f.scenario.role.equals("sulan")&&f.scenario.skill==6)WindEyes.spawnAt(f.actor,f.target.position());
         if(f.scenario.point>0)aim(f.actor,f.scenario.point);
         f.mana=d.getMana();SkillSystem.cast(f.actor,s.slot());if(s.needsPoint())AbilityRuntime.confirm(f.actor);
         h.assertTrue(d.getMana()==f.mana-s.getManaCost(),"Real input commits one cost: "+label(f));
@@ -216,7 +219,7 @@ final class HeroActionTimeChecks {
             h.assertTrue(Math.abs(total(baseline)-total(slow))<.15,"Same actual total damage, no catch-up/replay: "+label(slow)+" base="+total(baseline)+" slow="+total(slow));
             if(kind.equals("real")||kind.equals("ally"))h.assertTrue(baseline.hits.equals(slow.hits),"Committed warning/effect or allied action retains real ticks: "+label(slow));
             else h.assertTrue(slow.hits.getLast()>baseline.hits.getLast(),"Unfinished attack advances more slowly: "+label(slow));
-            if(kind.equals("dot"))for(var f:List.of(baseline,slow))h.assertTrue(f.hits.size()==5&&f.hits.get(3)-f.hits.get(2)==20&&f.hits.get(4)-f.hits.get(3)==20,"Burn remains three real twenty-tick jumps despite action slow");
+            if(kind.equals("dot"))for(var f:List.of(baseline,slow))h.assertTrue(f.hits.size()==6&&f.hits.get(4)-f.hits.get(3)==20&&f.hits.get(5)-f.hits.get(4)==20,"Burn remains three real twenty-tick jumps despite action slow: "+f.hits);
         }
         if(baseline.motionEnd>0){
             h.assertTrue(slow.motionEnd>baseline.motionEnd,"Autonomous motion takes more real ticks: "+label(slow));

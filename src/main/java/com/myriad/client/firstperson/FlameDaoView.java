@@ -102,6 +102,7 @@ public final class FlameDaoView {
                 event.setCanceled(true);return true;
             }
             if(!event.getItemStack().is(ModItems.LIEYANJIAN.get()))return false;
+            WeaponMicroMotion.apply(event, .55, true);
             var frame=SKILL.frame(now);
             renderSkill(event,frame,now);event.setCanceled(true);return true;
         }
@@ -111,7 +112,9 @@ public final class FlameDaoView {
         boolean left=mc.player.getMainArm()==HumanoidArm.LEFT,slim=mc.player.getSkin().model()==PlayerModelType.SLIM;
         boolean slash=SLASH.active(now),step=STEP.active(now);
         var frame=step?STEP.frame(now):slash?SLASH.frame(now):MOTION.frame(now);
-        if (!step && !slash && frame.cut()>=0) event.holdEquipped();
+        boolean active = step || slash || frame.cut() >= 0;
+        WeaponMicroMotion.apply(event, .55, active);
+        if (active) event.holdEquipped();
         arm(event,FlameDaoRig.hand(frame.pose(),event.getEquipProgress(),left),slim,left);
         var stack=event.getPoseStack();stack.pushPose();
         try{

@@ -11,7 +11,7 @@ public final class DuanLiuSkill extends AbilitySkill {
             .segment("skill.myriad.damage.double_slash", 2);
     private static final AbilityDamageFormula OPENING = SHEATHED.scaled(.60f)
             .segment("skill.myriad.damage.first_cut", 1);
-    private static final AbilityDamageFormula RETURN = SHEATHED.scaled(.40f)
+    private static final AbilityDamageFormula RETURN = AbilityDamageFormula.bonusPhysical(54.2f, 11f, .80f)
             .segment("skill.myriad.damage.second_cut", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

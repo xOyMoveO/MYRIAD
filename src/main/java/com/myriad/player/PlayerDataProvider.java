@@ -990,6 +990,7 @@ public final class PlayerDataProvider {
     private static net.minecraft.network.chat.Component initialWeaponName(String characterId) {
         if("rivet".equalsIgnoreCase(characterId))return Component.translatable("item.myriad.rivet_hammer").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xEBAF4C));
         if("luoxia".equalsIgnoreCase(characterId))return Component.translatable("item.myriad.guixia_bow").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFC65D));
+        if("cendu".equalsIgnoreCase(characterId))return Component.translatable("item.myriad.liangchao_spear").withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xAD8053));
         if("keheng".equalsIgnoreCase(characterId))return Component.translatable("item.myriad.hengke").withStyle(net.minecraft.ChatFormatting.BOLD)
                 .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0x42D9BD));
 
@@ -1742,6 +1743,8 @@ public final class PlayerDataProvider {
                     com.myriad.combat.DeathRecaps.shield(event, absorbed);
                     com.myriad.combat.CombatTelemetry.recordShieldDamage(
                             shieldedPlayer, absorbed, event.getSource().getEntity());
+                    com.myriad.character.ability.AbilityRuntime.onDamageTaken(
+                            shieldedPlayer, event.getSource().getEntity(), absorbed, true);
                     if (event.getAmount()-absorbed<=.0001f && !TrainingGround.isTraining(shieldedPlayer)
                             && event.getSource().getEntity() instanceof ServerPlayer attacker)
                         com.myriad.game.LaneSystem.defendPlayer(shieldedPlayer,attacker);
@@ -1827,6 +1830,8 @@ public final class PlayerDataProvider {
                 com.myriad.game.LaneSystem.defendPlayer(victimPlayer,attacker);
             com.myriad.combat.CombatTelemetry.recordDamage(
                     victimPlayer, damage, source.getEntity());
+            com.myriad.character.ability.AbilityRuntime.onDamageTaken(
+                    victimPlayer, source.getEntity(), damage, false);
             boolean skillContact = source.getEntity() instanceof ServerPlayer attacker
                     && com.myriad.character.skills.yingxiao.rework.NightAudio.ownsImpact(
                             com.myriad.character.ability.AbilityRuntime.sourceSkill())
@@ -1925,7 +1930,24 @@ public final class PlayerDataProvider {
         return cancelled;
     }
 
+    public static void beginHeroLife(UUID player) {
+        LAST_PLAYER_DEATH_EVENT.remove(player);
+    }
+
+    public static boolean onMatchVoid(ServerPlayer player) {
+        GameManager manager = GameManager.get();
+        if (manager == null || !manager.isMatchHero(player) || player.isSpectator() || !player.isAlive()) return false;
+        onLivingDeath(player, player.damageSources().fellOutOfWorld(), true);
+        player.connection.resetPosition();
+        return true;
+    }
+
     public static boolean onLivingDeath(LivingEntity subject, net.minecraft.world.damagesource.DamageSource source) {
+        return onLivingDeath(subject, source, false);
+    }
+
+    private static boolean onLivingDeath(LivingEntity subject, net.minecraft.world.damagesource.DamageSource source,
+                                         boolean matchVoid) {
         boolean cancelled=false;
         com.myriad.combat.KnockbackBuffer.clear(subject.getUUID());
         ModShieldSystem.clearFor(subject.getUUID());
@@ -1939,11 +1961,20 @@ public final class PlayerDataProvider {
             return true;
         }
         if (subject instanceof ServerPlayer player) {
+            if (com.myriad.game.HeroRespawnSystem.isWaiting(player)) return true;
+            if (!matchVoid && com.myriad.character.skills.qingluo.rework.BorrowedLife.interceptLethal(
+                    player, source, creditedKiller(player, source.getEntity()))) {
+                return true;
+            }
             long deathTick = player.level().getGameTime();
             Long previousDeath = LAST_PLAYER_DEATH_EVENT.put(player.getUUID(), deathTick);
             if (previousDeath != null && deathTick - previousDeath <= 10L) {
                 cancelled=true;
                 return cancelled;
+            }
+            net.minecraft.world.entity.Entity deathKiller = creditedKiller(player, source.getEntity());
+            if (deathKiller instanceof ServerPlayer killerPlayer && killerPlayer != player) {
+                com.myriad.character.ability.AbilityRuntime.onHeroKilled(killerPlayer, player);
             }
             com.myriad.character.ability.AbilityRuntime.clear(player);
 
@@ -1964,10 +1995,12 @@ public final class PlayerDataProvider {
                 return cancelled;
             }
 
-            com.myriad.combat.DeathRecaps.died(player, source);
             net.minecraft.world.entity.Entity credited = creditedKiller(player, source.getEntity());
-            if (manager != null) {
-                manager.recordHeroDeath(player, credited);
+            if (matchVoid && manager != null) {
+                com.myriad.combat.DeathRecaps.diedInVoid(player, source, manager.recordVoidDeath(player));
+            } else {
+                com.myriad.combat.DeathRecaps.died(player, source);
+                if (manager != null) manager.recordHeroDeath(player, credited);
             }
             if (credited instanceof ServerPlayer killer) {
 
@@ -1985,7 +2018,7 @@ public final class PlayerDataProvider {
             com.myriad.player.EntityState.data(player).remove("myriad_last_hero_at");
             if (TrainingGround.canFight(player)) {
                 cancelled=true;
-                com.myriad.game.HeroRespawnSystem.begin(player);
+                com.myriad.game.HeroRespawnSystem.begin(player, matchVoid);
             }
             return cancelled;
         }

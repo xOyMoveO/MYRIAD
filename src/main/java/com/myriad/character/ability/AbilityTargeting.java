@@ -61,16 +61,33 @@ public final class AbilityTargeting {
     public static boolean clearSweep(ServerPlayer p,Vec3 step){return finite(step)
             &&p.level().hasChunkAt(BlockPos.containing(p.position().add(step)))
             &&p.level().getWorldBorder().isWithinBounds(BlockPos.containing(p.position().add(step)))
-            &&p.level().noCollision(p,p.getBoundingBox().expandTowards(step));}
-    public static boolean clearArc(ServerPlayer p,Vec3 endpoint,int ticks,double height){
-        if(!canStand(p,endpoint))return false;Vec3 origin=p.position(),previous=origin;
-        for(int i=1;i<=ticks;i++){double t=i/(double)ticks;
-            Vec3 next=origin.lerp(endpoint,t).add(0,4*height*t*(1-t),0);
-            if(!p.level().hasChunkAt(BlockPos.containing(next))||!p.level().getWorldBorder().isWithinBounds(BlockPos.containing(next))
-                    ||!p.level().noCollision(p,p.getBoundingBox().move(previous.subtract(origin)).expandTowards(next.subtract(previous))))return false;
-            previous=next;
-        }return true;
+            &&p.level().noCollision(p,p.getBoundingBox().expandTowards(step))
+            &&!com.myriad.character.skills.hanze.rework.IceBarriers.blocksDash(p,p.position(),p.position().add(step));}
+    public static Vec3 arcPoint(Vec3 origin, Vec3 endpoint, double height, double progress) {
+        return origin.lerp(endpoint, progress).add(0, 4 * height * progress * (1 - progress), 0);
     }
+
+    static boolean clearArcStep(ServerPlayer player, Vec3 from, Vec3 to) {
+        Vec3 step = to.subtract(from);
+        AABB body = player.getBoundingBox().move(from.subtract(player.position()));
+        var level = player.level();
+        if (!finite(step) || !level.hasChunkAt(BlockPos.containing(to))
+                || !level.getWorldBorder().isWithinBounds(body.move(step))) return false;
+        return net.minecraft.world.entity.Entity.collideBoundingBox(player, step, body, level,
+                level.getEntityCollisions(player, body.expandTowards(step))).distanceToSqr(step) < 1E-10;
+    }
+
+    public static boolean clearArc(ServerPlayer player, Vec3 endpoint, int ticks, double height) {
+        if (!canStand(player, endpoint)) return false;
+        Vec3 origin = player.position(), previous = origin;
+        for (int i = 1; i <= ticks; i++) {
+            Vec3 next = arcPoint(origin, endpoint, height, i / (double) ticks);
+            if (!clearArcStep(player, previous, next)) return false;
+            previous = next;
+        }
+        return true;
+    }
+
     public static boolean clearSegment(ServerPlayer p,Vec3 endpoint){
         if(!finite(endpoint)||!canStand(p,endpoint))return false;
         Vec3 delta=endpoint.subtract(p.position());int steps=Math.max(1,(int)Math.ceil(delta.length()/.4));

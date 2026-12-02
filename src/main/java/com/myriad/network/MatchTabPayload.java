@@ -8,34 +8,42 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import com.myriad.game.GameManager;
+import com.myriad.game.HeroRespawnSystem;
 import com.myriad.player.PlayerDataProvider;
 
-public record MatchTabPayload(long elapsedTicks, List<Entry> players) implements CustomPacketPayload {
-    public record Entry(UUID id, String name, String character, int faction, int level, int kills, int deaths, int assists, int gold) {}
+public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> players) implements CustomPacketPayload {
+    public record Entry(UUID id, String name, String character, int faction, int level, int kills,
+                        int deaths, int assists, int gold, long respawnTick) {
+        public long respawnSeconds(long serverTick) {
+            return respawnTick < 0 ? 0 : 1 + (Math.max(1, respawnTick - serverTick) - 1) / 20;
+        }
+    }
     public static final Type<MatchTabPayload> TYPE = new Type<>(Identifier.parse("myriad:match_tab"));
     public static final StreamCodec<FriendlyByteBuf, MatchTabPayload> CODEC = StreamCodec.ofMember(
-            MatchTabPayload::write, b -> new MatchTabPayload(b.readLong(), PayloadBuffers.readList(b, v -> new Entry(
-                    v.readUUID(), v.readUtf(), v.readUtf(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readVarInt()))));
+            MatchTabPayload::write, b -> new MatchTabPayload(b.readLong(), b.readLong(), PayloadBuffers.readList(b, v -> new Entry(
+                    v.readUUID(), v.readUtf(), v.readUtf(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readLong()))));
     private static void write(MatchTabPayload p, FriendlyByteBuf b) {
         b.writeLong(p.elapsedTicks);
+        b.writeLong(p.serverTick);
         PayloadBuffers.writeCollection(b, p.players, (v,e) -> { v.writeUUID(e.id); v.writeUtf(e.name); v.writeUtf(e.character);
-            v.writeVarInt(e.faction); v.writeVarInt(e.level); v.writeVarInt(e.kills); v.writeVarInt(e.deaths); v.writeVarInt(e.assists); v.writeVarInt(e.gold); });
+            v.writeVarInt(e.faction); v.writeVarInt(e.level); v.writeVarInt(e.kills); v.writeVarInt(e.deaths); v.writeVarInt(e.assists); v.writeVarInt(e.gold); v.writeLong(e.respawnTick); });
     }
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     public static void sync(MinecraftServer server) {
         GameManager gm = GameManager.get();
+        long now = server.overworld().getGameTime();
         List<Entry> entries;
         if (gm != null && gm.isQueuedMatch()) {
             entries = gm.queuePickOrder().stream().map(id -> {
                 var online = server.getPlayerList().getPlayer(id);
                 if (online != null) return entry(online, gm);
                 return new Entry(id, gm.queueName(id), gm.queuePickedRole(id),
-                        NetworkSetup.factionId(gm.queueFaction(id)), 0, gm.killsOf(id), gm.deathsOf(id), gm.assists().total(id), 0);
+                        NetworkSetup.factionId(gm.queueFaction(id)), 0, gm.killsOf(id), gm.deathsOf(id), gm.assists().total(id), 0, offlineRespawnTick(gm, id, now));
             }).toList();
         } else {
             entries = server.getPlayerList().getPlayers().stream().map(p -> entry(p, gm)).toList();
         }
-        var packet = new MatchTabPayload(gm == null ? -1 : gm.getMatchElapsedTicks(server.overworld().getGameTime()), entries);
+        var packet = new MatchTabPayload(gm == null ? -1 : gm.getMatchElapsedTicks(now), now, entries);
         for (var player : server.getPlayerList().getPlayers()) {
             if (gm != null && gm.isQueuedMatch() && !gm.isParticipant(player.getUUID())) continue;
             if (BattleSnapshots.of(player).sendTab(packet)) Packets.sendToPlayer(player, packet);
@@ -46,7 +54,17 @@ public record MatchTabPayload(long elapsedTicks, List<Entry> players) implements
         return new Entry(player.getUUID(), player.getName().getString(), d == null || d.getCharacterId() == null ? "" : d.getCharacterId(),
                 NetworkSetup.factionId(gm == null ? null : gm.factionOf(player)), d == null ? 1 : d.getLevel(),
                 gm == null ? 0 : gm.killsOf(player), gm == null ? 0 : gm.deathsOf(player), gm == null ? 0 : gm.assists().total(player.getUUID()),
-                d == null ? 0 : d.getMatchGoldEarned());
+                d == null ? 0 : d.getMatchGoldEarned(), respawnTick(gm, player.getUUID()));
+    }
+
+    private static long offlineRespawnTick(GameManager gm, UUID id, long now) {
+        long deadline = respawnTick(gm, id);
+        return deadline > now ? deadline : -1;
+    }
+
+    private static long respawnTick(GameManager gm, UUID id) {
+        return gm != null && gm.getPhase() == GameManager.Phase.PLAYING && gm.isParticipant(id)
+                ? HeroRespawnSystem.deadline(id) : -1;
     }
 
 }
