@@ -54,7 +54,7 @@ final class SkillEffects {
             case FollowingSecondSkill ignored -> "随行领域自然结束时按时痕层数增伤(+15%/层)并震碎域内悬停敌弹转护盾(上限3枚)，不能提前关闭或被硬控打断";
             case BeyondOneSecondSkill ignored -> "目标在本次脉冲结算时仍在穹层内(每2跳叠1层时痕)，自然结束湮灭悬停敌弹追加爆伤(上限4枚)";
             case FinalPenetrationSkill ignored -> "蓄势完成斩出通道主伤，斩爆通道内悬停敌弹(+15%/枚上限4枚+2.5格溅射)并消耗受缓时英雄全部时痕追加处决伤害";
-            case LastSun ignored -> "起手完成后发射，命中首个合法敌方单位";
+            case LastSun ignored -> "起手完成后发射，命中首个合法敌方单位；命中霞痕时可继续贯穿";
             default -> "对应伤害段有效命中，需另核对实际命中、触发以及其他乘区";
         };
     }
@@ -93,6 +93,10 @@ final class SkillEffects {
             case "sulan" -> SulanSkillEffects.add(effects, skill);
             case "fenjue" -> FenjueSkillEffects.add(effects, skill);
             case "qingluo" -> QingluoSkillEffects.add(effects, skill);
+            case "luoxia" -> {
+                addStandard(effects, skill);
+                LuoxiaSkillEffects.add(effects, skill);
+            }
             default -> addStandard(effects, skill);
         }
     }
@@ -202,7 +206,7 @@ final class SkillEffects {
                 inapplicable(effects, skill, "heal", "终刻贯穿无治疗");
                 inapplicable(effects, skill, "shield", "终刻贯穿无护盾");
             }
-            case LastSun ignored -> markDamageOnly(effects, skill, "重箭只有直接伤害，命中可受到通用效果和其他技能修饰");
+            case LastSun ignored -> markDamageOnly(effects, skill, "重箭命中造成伤害，霞痕触发贯穿与已损生命伤害");
             default -> documentUnmapped(effects, skill);
         }
     }

@@ -35,6 +35,13 @@ final class FeatherBurst extends LuoxiaSkill {
         return List.of(FIRST_TWO, THIRD);
     }
 
+
+    @Override public Map<String, Number> descriptionFields(int rank) {
+        return Map.of("ricochet_blocks", DuskMark.RICOCHET_RADIUS, "ricochet_targets", DuskMark.RICOCHET_MAX_TARGETS,
+                "ricochet_arrow_share", RICOCHET_ARROW_SCALE, "ricochet_mark_share", RICOCHET_MARK_SCALE,
+                "w_refund_ticks", W_COOLDOWN_REFUND_TICKS);
+    }
+
     FeatherBurst(Definition definition) { super(definition); }
 
     static void clear(ServerPlayer player) {

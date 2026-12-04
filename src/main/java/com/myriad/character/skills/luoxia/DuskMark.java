@@ -11,12 +11,13 @@ import com.myriad.combat.SkillTargets;
 import com.myriad.game.LaneSystem;
 import com.myriad.game.VisionSystem;
 import com.myriad.player.PlayerDataProvider;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import java.util.Comparator;
-import java.util.List;
 
 final class DuskMark extends LuoxiaSkill {
     static final int MARK_TICKS = 80;
@@ -31,6 +32,10 @@ final class DuskMark extends LuoxiaSkill {
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(ARROW, MARK);
+    }
+
+    @Override public Map<String, Number> descriptionFields(int rank) {
+        return Map.of("mark_ticks", MARK_TICKS, "sweet_q_refund_ticks", SWEET_SPOT_Q_REFUND_TICKS);
     }
 
     DuskMark(Definition definition) { super(definition); }

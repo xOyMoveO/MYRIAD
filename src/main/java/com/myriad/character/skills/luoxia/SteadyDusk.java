@@ -6,10 +6,18 @@ import com.myriad.combat.DamageCalc;
 import com.myriad.game.JiarenManager;
 import com.myriad.game.LaneSystem;
 import com.myriad.game.MonsterManager;
-import net.minecraft.world.entity.LivingEntity;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.world.entity.LivingEntity;
 
 final class SteadyDusk extends LuoxiaSkill {
+
+    @Override public Map<String, Number> descriptionFields(int rank) {
+        return Map.of("full_draw_action_ticks", FULL_TICKS, "range_blocks", RANGE,
+                "full_draw_damage_multiplier", multiplier(rank), "sweet_execute_ratio", SWEET_SPOT_MISSING_HP_PCT,
+                "monster_execute_cap_hp", MONSTER_EXECUTE_CAP);
+    }
+
     SteadyDusk(Definition definition) { super(definition); }
     static final int FULL_TICKS = 20;
     static final double RANGE = 26;

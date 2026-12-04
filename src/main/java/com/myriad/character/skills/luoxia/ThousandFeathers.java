@@ -33,6 +33,13 @@ final class ThousandFeathers extends LuoxiaSkill {
         return List.of(DAMAGE);
     }
 
+
+    @Override public Map<String, Number> descriptionFields(int rank) {
+        return Map.of("ricochet_blocks", DuskMark.RICOCHET_RADIUS, "ricochet_targets", DuskMark.RICOCHET_MAX_TARGETS,
+                "ricochet_arrow_share", RICOCHET_ARROW_SCALE, "followup_damage_multiplier", FOLLOWUP_MARKED_MULTIPLIER,
+                "instant_sweet_ticks", LuoxiaBow.INSTANT_SWEET_TICKS);
+    }
+
     ThousandFeathers(Definition definition) { super(definition); }
 
     static void clear(ServerPlayer player) {

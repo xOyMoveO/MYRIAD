@@ -31,6 +31,12 @@ public final class SunsetLine extends LuoxiaSkill {
         return List.of(FIRST, SECOND, THIRD, NON_HERO);
     }
 
+
+    @Override public Map<String, Number> descriptionFields(int rank) {
+        return Map.of("range_blocks", RANGE, "mark_damage_multiplier", MARK_EXECUTE_MULTIPLIER,
+                "instant_sweet_ticks", LuoxiaBow.INSTANT_SWEET_TICKS);
+    }
+
     SunsetLine(Definition definition) { super(definition); }
     private static final int WINDUP = 17, LOCK_AT = 10;
     private static final double RANGE = 32;

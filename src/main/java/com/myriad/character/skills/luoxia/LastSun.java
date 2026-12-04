@@ -29,7 +29,9 @@ public final class LastSun extends LuoxiaSkill {
     }
 
     @Override public Map<String, Number> descriptionFields(int rank) {
-        return Map.of("range_blocks", RANGE, "windup_seconds", commitWindupTicks() / 20.0);
+        return Map.of("range_blocks", RANGE, "windup_seconds", commitWindupTicks() / 20.0,
+                "pierce_blocks", PIERCE_CONTINUE_RANGE, "pierce_damage_ratio", PIERCE_FALLOFF_SCALE,
+                "mark_execute_ratio", MARK_MISSING_HP_PCT, "monster_execute_cap_hp", MONSTER_EXECUTE_CAP);
     }
 
     LastSun(Definition definition) { super(definition); }

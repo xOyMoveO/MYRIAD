@@ -7,14 +7,21 @@ import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
+import java.util.Map;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 
 final class ChaseDusk extends LuoxiaSkill {
     static final int DURATION_TICKS = 80;
+    private static final int SWEET_SPOT_STACKS = 2;
     private static final Identifier ATTACK_SPEED_MODIFIER =
             Identifier.fromNamespaceAndPath("myriad", "luoxia_chase_dusk_as");
+
+    @Override public Map<String, Number> descriptionFields(int rank) {
+        return Map.of("max_stacks", maxStacks(rank), "stack_ticks", DURATION_TICKS,
+                "speed_per_stack", attackSpeedPerStack(rank), "sweet_spot_stacks", SWEET_SPOT_STACKS);
+    }
 
     ChaseDusk(Definition definition) { super(definition); }
 
@@ -36,7 +43,7 @@ final class ChaseDusk extends LuoxiaSkill {
         long now = c.now();
         var targetId = hit.target().getUUID();
         int cap = maxStacks(c.rank);
-        int gain = LuoxiaBow.currentShot().sweetSpot() ? 2 : 1;
+        int gain = LuoxiaBow.currentShot().sweetSpot() ? SWEET_SPOT_STACKS : 1;
         if (mem.until > now && targetId.equals(mem.target)) {
             mem.count = Math.min(cap, mem.count + gain);
         } else {
