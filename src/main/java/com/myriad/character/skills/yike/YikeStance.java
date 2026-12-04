@@ -27,6 +27,8 @@ public final class YikeStance {
     private static final Map<UUID, String> EXIT_REASONS = new HashMap<>();
     public static final double TURN_DEGREES_PER_SECOND = 90;
     public static final double MOBILE_MOVEMENT = .7;
+    public static final double REFRACTED_HASTE_BONUS = .15;
+    public static final int REFRACTED_HASTE_TICKS = 30;
     private static final double TURN_PER_TICK = Math.toRadians(TURN_DEGREES_PER_SECOND / 20);
 
     private YikeStance() {}
@@ -38,7 +40,7 @@ public final class YikeStance {
         final boolean mobile;
         final long until, originalQReady, impulse;
         int shots, lastShotCast = -1;
-        long nextShot, pausedUntil, lastAimTick;
+        long nextShot, lastAimTick, refractionHasteUntil;
         boolean fired;
         Vec3 aim;
 
@@ -70,7 +72,7 @@ public final class YikeStance {
         var s = STATES.get(p.getUUID());
         if (s == null) return 0;
         long now = p.level().getGameTime();
-        long ready = Math.max(s.nextShot, s.pausedUntil);
+        long ready = s.nextShot;
         if (!s.fired) {
             var q = YikeRework.q(p);
             ready = Math.max(ready, s.originalQReady);
@@ -114,7 +116,6 @@ public final class YikeStance {
 
     public static final int SHOT_REQUEST_BUFFER_TICKS = 5;
     public static final int DURATION_TICKS = 120;
-    public static final int PAUSE_FOR_W_TICKS = 11;
     private static ShotForm artilleryForm(boolean mobile) { return mobile ? ShotForm.MOBILE : ShotForm.FIXED; }
     private static ShotForm shotForm(ServerPlayer p) {
         var state = STATES.get(p.getUUID());
@@ -165,11 +166,6 @@ public final class YikeStance {
         else if (!canAffordShot(c.player, s)) exit(c.player, "mana");
     }
 
-    /** W calls this only after its legal ground warning has actually been committed. */
-    public static void pauseForW(ServerPlayer p) {
-        var s = STATES.get(p.getUUID());
-        if (s != null) s.pausedUntil = Math.max(s.pausedUntil, p.level().getGameTime() + PAUSE_FOR_W_TICKS);
-    }
     public static boolean recastAvailable(Cast c) { return c.skill.slot() == 2 && active(c.player); }
     public static void recast(Cast c) { if (recastAvailable(c)) exit(c.player, "manual"); }
 
@@ -209,13 +205,22 @@ public final class YikeStance {
         return TrainingMode.isNoMana(p) || data.getMana() >= state.q.manaCost(rank);
     }
 
+    public static void onRefractedHit(ServerPlayer p) {
+        var s = STATES.get(p.getUUID());
+        if (s == null || !s.mobile) return;
+        s.refractionHasteUntil = Math.max(s.refractionHasteUntil, p.level().getGameTime() + REFRACTED_HASTE_TICKS);
+        refreshMovement(p);
+    }
+
     /** Preserve the strongest self movement limit, rather than multiplying .7 by Q/W's .5. */
     public static void refreshMovement(ServerPlayer p) {
         var s = STATES.get(p.getUUID());
         var speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed == null) return;
         if (s == null) { speed.removeModifier(MOVEMENT); return; }
-        double factor = s.mobile ? MOBILE_MOVEMENT : 0;
+        double factor = s.mobile
+                ? (p.level().getGameTime() < s.refractionHasteUntil ? MOBILE_MOVEMENT + REFRACTED_HASTE_BONUS : MOBILE_MOVEMENT)
+                : 0;
         var charge = speed.getModifier(CHARGE);
         if (charge != null) {
             double chargeFactor = Math.max(0, 1 + charge.amount());

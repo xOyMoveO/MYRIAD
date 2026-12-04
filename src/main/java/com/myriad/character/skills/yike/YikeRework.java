@@ -18,10 +18,10 @@ public final class YikeRework {
     public static AbilitySkill q(ServerPlayer p){return FirstGroupSkills.node("yike",2);}
     public static void tick(ServerPlayer p){
         if(!"yike".equals(PlayerDataProvider.get(p).getCharacterId()))return;
-        YikeStance.tick(p);YikeBasicAttack.tick(p);PrismaticBeam.tick(p);DistantBombardment.tick(p);YikeState.sync(p);
+        YikeStance.tick(p);YikeBasicAttack.tick(p);RefractionPrisms.tick(p);PrismaticBeam.tick(p);DistantBombardment.tick(p);YikeState.sync(p);
     }
     public static void clear(ServerPlayer p){
-        DistantBombardment.clear(p);YikeStance.clear(p);YikeBasicAttack.clear(p);PrismaticBeam.clear(p,false);
+        DistantBombardment.clear(p);YikeStance.clear(p);YikeBasicAttack.clear(p);RefractionPrisms.clear(p);PrismaticBeam.clear(p,false);
         RainbowCalibration.clear(p);SteadyBarrier.clear(p);YikeState.clear(p);
     }
 }

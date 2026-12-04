@@ -57,6 +57,7 @@ public final class CombatRegressionTests {
         register("world_time", WorldTimeChecks::run);
         register("keheng", KehengChecks::run);
         register("yike", YikeChecks::run);
+        register("yike_refraction_prisms", YikeRefractionPrismChecks::run);
         register("rivet", RivetChecks::run);
         register("luoxia", LuoxiaChecks::run);
         register("cendu", CenduChecks::run);

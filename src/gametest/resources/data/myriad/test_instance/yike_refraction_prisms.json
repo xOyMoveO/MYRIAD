@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:function",
+  "function": "myriad:yike_refraction_prisms",
+  "environment": {
+    "type": "minecraft:difficulty",
+    "difficulty": "peaceful"
+  },
+  "structure": "myriad:roster_b_empty",
+  "max_ticks": 300
+}

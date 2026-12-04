@@ -17,12 +17,19 @@ public final class RainbowShell extends AbilitySkill {
     }
 
     @Override public Map<String, Number> descriptionFields(int rank) {
-        return Map.of("range_blocks", YikeStance.ShotForm.NORMAL.range,
-                "blast_radius_blocks", YikeStance.ShotForm.NORMAL.radius,
-                "flight_speed_blocks_per_second", YikeStance.ShotForm.NORMAL.speed * HeroProjectileTuning.SPEED,
-                "windup_seconds", commitWindupTicks() / 20.0,
-                "normal_cooldown_ticks", cooldownTicks(rank, false),
-                "artillery_cooldown_ticks", cooldownTicks(rank, true));
+        return Map.ofEntries(
+                Map.entry("range_blocks", YikeStance.ShotForm.NORMAL.range),
+                Map.entry("blast_radius_blocks", YikeStance.ShotForm.NORMAL.radius),
+                Map.entry("flight_speed_blocks_per_second", YikeStance.ShotForm.NORMAL.speed * HeroProjectileTuning.SPEED),
+                Map.entry("windup_seconds", commitWindupTicks() / 20.0),
+                Map.entry("normal_cooldown_ticks", cooldownTicks(rank, false)),
+                Map.entry("artillery_cooldown_ticks", cooldownTicks(rank, true)),
+                Map.entry("max_refractions", YikeProjectiles.MAX_REFRACTIONS),
+                Map.entry("first_refraction_bonus_percent", Math.round((YikeProjectiles.FIRST_REFRACTION_DAMAGE_MULTIPLIER - 1f) * 100f)),
+                Map.entry("second_refraction_bonus_percent", Math.round((YikeProjectiles.SECOND_REFRACTION_DAMAGE_MULTIPLIER - YikeProjectiles.FIRST_REFRACTION_DAMAGE_MULTIPLIER) * 100f)),
+                Map.entry("total_refraction_bonus_percent", Math.round((YikeProjectiles.SECOND_REFRACTION_DAMAGE_MULTIPLIER - 1f) * 100f)),
+                Map.entry("refracted_speed_bonus_percent", Math.round((YikeProjectiles.REFRACTED_SPEED_MULTIPLIER - 1.0) * 100.0)),
+                Map.entry("refracted_radius_bonus", YikeProjectiles.REFRACTED_RADIUS_BONUS));
     }
 
     public RainbowShell(Definition d){super(d);}
@@ -42,7 +49,7 @@ public final class RainbowShell extends AbilitySkill {
         float damage=DAMAGE.value(c)*YikeStance.multiplier(p);
         boolean artillery=YikeStance.active(p), mobile=YikeStance.mobile(p);int remaining=YikeStance.shots(p);
         if(artillery)YikeStance.shotCommitted(c);
-        YikeProjectiles.shell(c,direction,range,speed,radius,damage);
+        YikeProjectiles.shell(c,direction,range,speed,radius,damage,artillery);
         var recoil = !artillery ? Move.CANNON_SHOT : mobile ? Move.MOBILE_SHOT : Move.FIXED_SHOT;
         WeaponPosePayload.play(p, recoil, mobile ? 4 : 6);
         YikeVfx.event(c,remaining==1&&artillery?"last_muzzle":"muzzle",p.getEyePosition(),p.getEyePosition().add(direction),.5f,5);
