@@ -5,6 +5,7 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.yike.RefractionPrisms;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.combat.ProjectileBasicAttack;
 import com.myriad.combat.SkillTargets;
@@ -86,7 +87,9 @@ public final class InkPortals {
         void onWallHit(Vec3 impactPos, Vec3 travelDir, boolean portaled);
     }
 
-    public record RefractResult(Vec3 entryPoint, Vec3 exitCenter, Vec3 outboundDir) {}
+    private record RefractResult(Vec3 entryPoint, Vec3 entryPortal, Vec3 exitPortal, Vec3 outboundDir) {
+        Vec3 exitCenter() { return exitPortal.add(0, 1, 0); }
+    }
 
     private InkPortals() {}
 
@@ -181,7 +184,7 @@ public final class InkPortals {
             wCast.shield(ally, PairedPortalSkill.shieldAmount(wCast), PairedPortalSkill.SHIELD_TICKS,
                     () -> InkVisuals.deliver(wCast, ally, 0.55));
             wCast.slow(ally, -PairedPortalSkill.HASTE, PairedPortalSkill.HASTE_TICKS);
-            ArrayGuardianSkill.onPortalTravel(owner);
+            ArrayGuardianSkill.onPortalTravel(owner, to);
             InkVisuals.portalTravel(wCast, from, to);
             level.playSound(null, from.x, from.y + 0.8, from.z,
                     SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.55f, 1.25f);
@@ -210,7 +213,7 @@ public final class InkPortals {
         }
     }
 
-    public static RefractResult tryRefract(Cast c, Vec3 from, Vec3 to, Vec3 incomingDir, boolean alreadyPortaled) {
+    private static RefractResult tryRefract(Cast c, Vec3 from, Vec3 to, Vec3 incomingDir, boolean alreadyPortaled) {
         if (alreadyPortaled || !hasActivePortal(c.player)) return null;
         PortalPair pair = PORTALS.get(c.player.getUUID());
         double tEntry = segmentPortalEntryT(from, to, pair.entry);
@@ -233,14 +236,19 @@ public final class InkPortals {
         Vec3 exitCenter = outPortal.add(0, 1.0, 0);
         Vec3 inDir = incomingDir.lengthSqr() < 1E-8 ? c.forward(1) : incomingDir.normalize();
         Vec3 look = c.player.getLookAngle();
-        Vec3 coneAxis = look.lengthSqr() > 1E-8 && look.normalize().dot(inDir) > 0.25 ? look.normalize() : inDir;
+        Vec3 coneAxis = look.lengthSqr() > 1E-8 ? look.normalize() : inDir;
         Vec3 outboundDir = snapOutboundDirection(c, exitCenter, coneAxis, inDir);
-        InkVisuals.portalRefract(c, inPortal, outPortal, outboundDir);
+        return new RefractResult(entryPoint, inPortal, outPortal, outboundDir);
+    }
+
+    private static void showRefraction(Cast c, RefractResult refract) {
+        Vec3 inPortal = refract.entryPortal();
+        Vec3 outPortal = refract.exitPortal();
+        InkVisuals.portalRefract(c, inPortal, outPortal, refract.outboundDir());
         c.player.level().playSound(null, inPortal.x, inPortal.y + 0.8, inPortal.z,
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.55f, 1.35f);
         c.player.level().playSound(null, outPortal.x, outPortal.y + 0.8, outPortal.z,
                 SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 0.65f, 1.45f);
-        return new RefractResult(entryPoint, exitCenter, outboundDir);
     }
 
     private static Vec3 snapOutboundDirection(Cast c, Vec3 exitCenter, Vec3 coneAxis, Vec3 fallbackDir) {
@@ -354,6 +362,15 @@ public final class InkPortals {
             }
             if (age == 1) {
                 var muzzle = ProjectileBasicAttack.clip(c.player, launchEye, pos[0]);
+                RefractResult muzzleRefract = tryRefract(c, launchEye, muzzle.end(), dir[0], false);
+                Vec3 muzzleEnd = muzzleRefract != null ? muzzleRefract.entryPoint() : muzzle.end();
+                Vec3 prismContact = RefractionPrisms.onSkillSegment(c, launchEye, muzzleEnd, padding);
+                if (prismContact != null) {
+                    AbilityVisuals.flight(c, launchEye, prismContact, age, false, visual[0]);
+                    burstAtPrism(onWallHit, prismContact, dir[0], false);
+                    finish.run();
+                    return false;
+                }
                 if (muzzle.blocked()) {
                     if (muzzle.windBlocked()) {
                         muzzle.showWindIntercept();
@@ -370,8 +387,8 @@ public final class InkPortals {
                     AbilityVisuals.dissipate(c, pos[0]);
                     return false;
                 }
-                RefractResult muzzleRefract = tryRefract(c, launchEye, pos[0], dir[0], false);
                 if (muzzleRefract != null) {
+                    showRefraction(c, muzzleRefract);
                     AbilityVisuals.flight(c, launchEye, muzzleRefract.entryPoint(), age, false, visual[0]);
                     AbilityVisuals.finishFlight(c, visual[0]);
                     visual[0] = c.newVisualInstance();
@@ -401,10 +418,19 @@ public final class InkPortals {
                         .ifPresent(at -> targets.add(new Contact(target, at)));
             }
             targets.sort(Comparator.comparingDouble(t -> t.point().distanceToSqr(pos[0])));
+            Vec3 segmentStart = pos[0];
             for (var collision : targets) {
                 if (pos[0].distanceToSqr(collision.point()) > portalDistSqr) break;
                 LivingEntity target = collision.target();
                 Vec3 contact = collision.point();
+                Vec3 prismContact = RefractionPrisms.onSkillSegment(c, segmentStart, contact, padding);
+                if (prismContact != null) {
+                    AbilityVisuals.flight(c, pos[0], prismContact, age, false, visual[0]);
+                    burstAtPrism(onWallHit, prismContact, dir[0], portaled[0]);
+                    finish.run();
+                    return false;
+                }
+                segmentStart = contact;
                 hit.add(target.getUUID());
                 boolean stop = withPortaledHit(portaled[0], () -> onEnemyHit.onEnemyHit(target, contact, portaled[0]));
                 if (stop) {
@@ -414,7 +440,16 @@ public final class InkPortals {
                     return false;
                 }
             }
+            Vec3 prismContact = RefractionPrisms.onSkillSegment(c, segmentStart,
+                    refract != null ? refract.entryPoint() : end, padding);
+            if (prismContact != null) {
+                AbilityVisuals.flight(c, pos[0], prismContact, age, false, visual[0]);
+                burstAtPrism(onWallHit, prismContact, dir[0], portaled[0]);
+                finish.run();
+                return false;
+            }
             if (refract != null) {
+                showRefraction(c, refract);
                 AbilityVisuals.flight(c, pos[0], refract.entryPoint(), age, false, visual[0]);
                 AbilityVisuals.finishFlight(c, visual[0]);
                 visual[0] = c.newVisualInstance();
@@ -456,6 +491,14 @@ public final class InkPortals {
         return flightId;
     }
 
+    private static void burstAtPrism(ProjectileWallHit impact, Vec3 contact, Vec3 direction, boolean portaled) {
+        if (impact == null) return;
+        withPortaledHit(portaled, () -> {
+            impact.onWallHit(contact, direction, portaled);
+            return true;
+        });
+    }
+
     public static boolean clearSight(ServerLevel level, Vec3 from, Vec3 to) {
         return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, CollisionContext.empty())).getType() == HitResult.Type.MISS;
@@ -471,6 +514,10 @@ public final class InkPortals {
         if (!hasActivePortal(owner)) return List.of();
         PortalPair pair = PORTALS.get(owner.getUUID());
         return List.of(pair.entry, pair.exit);
+    }
+
+    static Vec3 activeExit(ServerPlayer owner) {
+        return hasActivePortal(owner) ? PORTALS.get(owner.getUUID()).exit : null;
     }
 
     public static Vec3 fartherPortal(ServerPlayer owner, Vec3 from) {

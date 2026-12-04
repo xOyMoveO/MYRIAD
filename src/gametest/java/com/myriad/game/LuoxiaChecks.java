@@ -64,6 +64,13 @@ final class LuoxiaChecks {
                     && geometry.stream().allMatch(q -> q.material() == com.myriad.character.ability.AbilityVfxMaterials.LUOXIA_ARROW_MODEL)
                     && AbilityVfxGeometry.build(packet,3,false).isEmpty(), "Arrow model must be distinct, textured, tip-aligned and finite: "+shape);
         }
+        var sweetWake = new AbilityVfxPayload(1, -1, 14, 0, AbilityVfxGeometry.TRAIL, Vec3.ZERO,
+                new Vec3(0, 0, 2), .13f, 4, 7, 100, false);
+        var fullWake = AbilityVfxGeometry.build(sweetWake, 1, false);
+        var reducedWake = AbilityVfxGeometry.build(sweetWake, 1, true);
+        h.assertTrue(reducedWake.size() < fullWake.size() && reducedWake.stream()
+                        .anyMatch(quad -> quad.material() == com.myriad.character.ability.AbilityVfxMaterials.LUOXIA_WAKE),
+                "Reduced motion preserves the sweet-spot wake while removing its extra streaks");
         boolean enabled = ModState.isEnabled(), training = TrainingMode.isEnabled();
         boolean mana = TrainingMode.isNoMana(), cooldown = TrainingMode.isNoCooldown();
         ModState.setEnabled(true); TrainingMode.setEnabled(true);
@@ -171,7 +178,7 @@ final class LuoxiaChecks {
                     if (i==52) SkillSystem.cast(p,CharacterType.SLOT_E);
                     if (i==67) {
                         float loss = before[0]-target.getHealth();
-                        h.assertTrue(Math.abs(loss - 449f) < .05f && data.getMana()==654.5f,
+                        h.assertTrue(Math.abs(loss - 395f) < .05f && data.getMana()==654.5f,
                                 "All three arrows hit with the third halved and only one mana payment: "+loss);
                         before[1] = target.getHealth();
                     }

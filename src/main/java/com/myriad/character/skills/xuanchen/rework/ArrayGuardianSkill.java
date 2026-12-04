@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** P-A 灵枢守护：施法或友军穿门时，为 12 格内或任一墨门出口 8 格内生命比例最低的友方英雄提供 3 秒护盾；穿门命中缩短内置冷却 3 秒。 */
+/** P-A 灵枢守护：施法或友军穿门时，为 12 格内或墨门出口 8 格内生命比例最低的友方英雄提供 3 秒护盾；穿门命中缩短内置冷却 3 秒。 */
 public final class ArrayGuardianSkill extends AbilitySkill {
     public static final double ALLY_RANGE = 12.0;
     public static final double PORTAL_ALLY_RANGE = 8.0;
@@ -45,26 +45,24 @@ public final class ArrayGuardianSkill extends AbilitySkill {
 
     @Override
     public void onCast(Cast released) {
-        triggerShield(AbilityRuntime.context(released.player, this));
+        triggerShield(AbilityRuntime.context(released.player, this), InkPortals.activeExit(released.player));
     }
 
     /** 友军英雄穿行「墨门」时调用，若 P-A 就绪则触发护盾。 */
-    public static void onPortalTravel(ServerPlayer owner) {
+    public static void onPortalTravel(ServerPlayer owner, Vec3 exit) {
         if (owner == null) return;
         PlayerData data = PlayerDataProvider.get(owner);
         var selected = FirstGroupSkills.selected(data.getCharacterId(), 0, data.getSkillLevels());
         if (selected instanceof ArrayGuardianSkill pa && data.skillLevel(pa.getId()) > 0) {
-            triggerShield(AbilityRuntime.context(owner, pa));
+            triggerShield(AbilityRuntime.context(owner, pa), exit);
         }
     }
 
-    private static void triggerShield(Cast c) {
+    private static void triggerShield(Cast c, Vec3 exit) {
         var m = c.memory();
         if (m.cooldown > c.now()) return;
         Set<ServerPlayer> candidates = new LinkedHashSet<>(c.allies(c.player.position(), ALLY_RANGE));
-        for (Vec3 endpoint : InkPortals.activeEndpoints(c.player)) {
-            candidates.addAll(InkPortals.alliesVisibleFrom(c, endpoint, PORTAL_ALLY_RANGE));
-        }
+        if (exit != null) candidates.addAll(InkPortals.alliesVisibleFrom(c, exit, PORTAL_ALLY_RANGE));
         ServerPlayer target = candidates.stream()
                 .filter(p -> p != c.player)
                 .min(Comparator.comparingDouble(p -> p.getHealth() / p.getMaxHealth()))

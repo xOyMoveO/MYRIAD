@@ -176,6 +176,8 @@ public final class AbilityRuntime {
     public static void clearAll(){for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
         OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.rework.WindEyes.clearAll();com.myriad.character.skills.fenjue.rework.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.rework.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.rework.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.rework.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.rework.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.rework.FrostShatter.clearAll();com.myriad.character.skills.hanze.rework.IceBarriers.clearAll();com.myriad.character.skills.qingluo.rework.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.rework.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.rework.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.rework.InkPortals.clearAll();com.myriad.character.skills.yingxiao.rework.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.rework.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
+        ACTIVE_FLIGHTS.values().removeIf(flight -> flight.arrow != null
+                && (flight.arrow.isRemoved() || !flight.arrow.isAlive() || flight.arrow.level() != flight.level));
         for(var debuff:new ArrayList<>(DEBUFFS))if(!ModState.isEnabled()||!debuff.target.isAlive()||debuff.target.isRemoved()
                 ||debuff.target.level().getGameTime()>=debuff.until){
             var a=debuff.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(debuff.id);DEBUFFS.remove(debuff);
@@ -534,11 +536,14 @@ public final class AbilityRuntime {
         var speed=p.getAttribute(Attributes.MOVEMENT_SPEED);
         return speed!=null&&DEBUFFS.stream().anyMatch(down->down.target==p&&speed.getModifier(down.id)!=null&&speed.getModifier(down.id).amount()<0);
     }
-    /** One-time cleanse, not future control immunity; invoked only after normal cast validation/payment. */
     public static void cleanseControls(ServerPlayer p){
+        cleanseControls(p, true);
+    }
+    /** An immediate cleanse may omit the usual grace period against Keheng's action slow. */
+    public static void cleanseControls(ServerPlayer p, boolean actionSlowGrace){
         com.myriad.combat.DeathRecaps.endControls(p,p.level().getGameTime());
         boolean stop=controlled(p);
-        com.myriad.character.skills.keheng.KehengTimeFields.cleanse(p);
+        com.myriad.character.skills.keheng.KehengTimeFields.cleanse(p, actionSlowGrace);
         com.myriad.character.skills.rivet.RivetPush.cleanse(p);
         var d=PlayerDataProvider.get(p);d.setBuff("g1_stun",0);d.setBuff("g1_root",0);
         for(var effect:List.of(MobEffects.SLOWNESS,MobEffects.LEVITATION,MobEffects.BLINDNESS,MobEffects.DARKNESS,MobEffects.MINING_FATIGUE))p.removeEffect(effect);
@@ -967,7 +972,7 @@ public final class AbilityRuntime {
                             AbilityVisuals.flight(Cast.this,pos,contact,age,back,visual);
                         }
                         impact.accept(target,back,contact);AbilityVisuals.burst(Cast.this,target.position().add(0,.5,0),.55);if(!pierce)return finish(false);}
-                    if(!back&&com.myriad.character.skills.yike.RefractionPrisms.onSkillSegment(Cast.this,pos,end,padding)&&!pierce){
+                    if(!back&&com.myriad.character.skills.yike.RefractionPrisms.onSkillSegment(Cast.this,pos,end,padding)!=null&&!pierce){
                         AbilityVisuals.flight(Cast.this,pos,end,age,back,visual);
                         return finish(false);
                     }

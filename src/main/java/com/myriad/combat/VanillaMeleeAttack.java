@@ -132,14 +132,18 @@ public final class VanillaMeleeAttack {
                 && VisionSystem.canSee(player, target) && !target.isInvisibleTo(player);
     }
 
+    public static boolean canStrike(ServerPlayer player) {
+        return canAct(player, PlayerDataProvider.get(player)) && fullyRecovered(player);
+    }
+
     public static boolean prepare(ServerPlayer player,Entity raw){
-        var data=PlayerDataProvider.get(player);
-        if(!canAct(player,data) || !fullyRecovered(player))return false;
+        if(!canStrike(player))return false;
         if(!(raw instanceof LivingEntity target)||!validTarget(player, target)){
             InputFailure.ATTACK_TARGET.send(player);
             return false;
         }
         PENDING.remove(player);
+        var data=PlayerDataProvider.get(player);
         // Player.onAttack() resets strength BEFORE hurtOrSimulate in Minecraft 26.2.
         STRENGTH.put(player,new Snapshot(target.getUUID(),player.level().getGameTime(),player.getAttackStrengthScale(.5f)));
         com.myriad.character.skills.shuo.ShuoCombat.basic(player);
