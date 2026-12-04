@@ -241,6 +241,17 @@ final class ElementVfxChecks {
                 "Heaven Cover has raised banners and pulse artwork; Boundary closes with its own woven locks");
         h.assertTrue(mesh(3,0,SHIELD,2,.65f,0,3).size()<mesh(3,3,SHIELD,2,.65f,0,3).size(),
                 "Passive guardian uses one slip and the active shield uses two barriers");
+        for(var payload:List.of(
+                new AbilityVfxPayload(1,-1,3,3,SEAL,Vec3.ZERO,new Vec3(0,0,1.5),.9f,0,6,100,false),
+                new AbilityVfxPayload(1,-1,3,3,TRAIL,Vec3.ZERO,new Vec3(4,0,0),.14f,43,6,100,false),
+                new AbilityVfxPayload(1,-1,3,3,BURST,Vec3.ZERO,new Vec3(0,0,1),.95f,180,5,100,false),
+                new AbilityVfxPayload(1,-1,3,6,BURST,Vec3.ZERO,new Vec3(0,0,1),3.5f,90,10,100,false),
+                new AbilityVfxPayload(1,-1,3,6,SEAL,Vec3.ZERO,new Vec3(0,0,1.5),6f,360,100,100,false))){
+            var full=AbilityVfxGeometry.build(payload,2f,false);
+            var low=AbilityVfxGeometry.build(payload,2f,true);
+            h.assertTrue(!low.isEmpty()&&low.size()<=full.size(),
+                    "Reduced motion ink geometry stays finite and non-empty: kind="+payload.kind()+" var="+payload.variant());
+        }
         var single=mesh(4,0,ARC,-1,.85f,145,3);
         var doubleCut=mesh(4,1,ARC,-1,.8f,120,3);
         h.assertTrue(doubleCut.size()>single.size(),"Wind Combo has a distinct delayed second sweep");
