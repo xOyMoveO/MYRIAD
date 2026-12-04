@@ -26,9 +26,9 @@ public final class InkHandChecks {
             checkGrip(h, pose);
         }
         motion.reset();
-        motion.cue(3, SELF, 1, 15, 0, 20);
-        h.assertTrue(motion.pose(2.35).palm().z > -1.05, "The self-applied shield is pressed inward");
-        for (int skill : new int[]{4, 5, 7}) {
+        motion.cue(4, SELF, 1, 15, 0, 20);
+        h.assertTrue(motion.pose(2.35).palm().z > -1.05, "The self-applied gesture is pressed inward");
+        for (int skill : new int[]{3, 5, 7}) {
             motion.reset();
             motion.cue(skill, AIM, 1, REFRESH_LIFE, 0, 20);
             var aimed = motion.pose(4);
@@ -39,7 +39,7 @@ public final class InkHandChecks {
         }
         for (int phase : new int[]{AIM, WINDUP}) {
             motion.reset();
-            int skill = phase == AIM ? 4 : 6;
+            int skill = phase == AIM ? 3 : 6;
             motion.cue(skill, phase, 0, REFRESH_LIFE, .8, 20);
             var held = motion.pose(REFRESH_LIFE - .001);
             h.assertTrue(held.equals(motion.pose(REFRESH_LIFE))

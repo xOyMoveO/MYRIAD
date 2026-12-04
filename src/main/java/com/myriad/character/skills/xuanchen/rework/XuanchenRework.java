@@ -12,8 +12,8 @@ public final class XuanchenRework {
         case 0->new ArrayGuardianSkill(d);
         case 1->new SealResonanceSkill(d);
         case 2->new SpiritBindSkill(d);
-        case 3->new InkShieldSkill(d);
-        case 4->new PairedPortalSkill(d);
+        case 3->new PairedPortalSkill(d);
+        case 4->new InkBoltVolleySkill(d);
         case 5->new InkProtectionArraySkill(d);
         case 6->new HeavenCoverArraySkill(d);
         case 7->new SealedBoundarySkill(d);

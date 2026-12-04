@@ -13,7 +13,7 @@ public final class InkVfxGeometry {
     private static final int PAPER=0xFFE5AB, BRASS=0xBA9158, INK=0x343238;
     private InkVfxGeometry(){}
     public static boolean portalFrame(AbilityVfxPayload p){
-        return p.theme()==3&&p.kind()==SEAL&&p.variant()==4&&p.angle()==0;
+        return p.theme()==3&&p.kind()==SEAL&&p.variant()==3&&p.angle()==0;
     }
     public static boolean bannerField(AbilityVfxPayload p){
         return p.theme()==3&&p.kind()==SEAL&&!p.personal()&&p.angle()==360&&(p.variant()==5||p.variant()==6);
@@ -99,7 +99,7 @@ public final class InkVfxGeometry {
                             INK_HD_GRAIN,(int)(g.age+p.started())/2,.66);
                     break;
                 }
-                if(p.variant()==4&&!warning&&p.angle()==0){
+                if(p.variant()==3&&!warning&&p.angle()==0){
                     Vec3 normal=direction(Vec3.ZERO,d.multiply(1,0,1));
                     InkModels.gate(g,at,normal);
                     int phase=(int)((p.started()+g.age)/4)%4;
@@ -161,6 +161,14 @@ public final class InkVfxGeometry {
             }
             case BEAM,TRAIL -> {
                 if(at.distanceToSqr(end)<1E-8)break;
+                if(p.kind()==TRAIL&&p.angle()==43){
+                    Vec3 mid=at.lerp(end,.5);
+                    double length=at.distanceTo(end)*.5;
+                    int phase=(int)(p.started()+g.age);
+                    g.frame(mid,d,s,length,r*.65,INK_HD_FIBERS,phase,.42);
+                    if(!reduced)g.frame(mid.add(0,.02,0),d,s,length,r*.35,INK_HD_GILT,phase,.48);
+                    break;
+                }
                 if(p.kind()==TRAIL&&p.angle()==42){
                     Vec3 mid=at.lerp(end,.5);
                     double length=at.distanceTo(end)*.58+.07;
@@ -204,7 +212,7 @@ public final class InkVfxGeometry {
                 }
             }
             case BURST -> {
-                if(p.variant()==4&&(p.angle()==90||p.angle()==180)){
+                if(p.variant()==3&&(p.angle()==90||p.angle()==180)){
                     double open=p.angle()==90?(1-g.progress)*-1.2:g.progress*1.2;
                     gatePapers(g,at,s,r,open);
                     break;

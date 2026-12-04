@@ -358,9 +358,9 @@
       "maxRank": 5,
       "mana": 0,
       "cooldowns": [
-        240
+        200
       ],
-      "description": "主动技能提交时，为{allyRange}格内可见队友中生命比例最低的一人提供{support0}护盾，持续{shieldSeconds}秒；无合格队友时保护自己。每{procSeconds}秒最多触发一次。",
+      "description": "主动技能提交或友军英雄穿行「墨门」时，为自身周围{allyRange}格或任一墨门出口{portalAllyRange}格内可见友方英雄中生命比例最低者提供{support0}护盾，持续{shieldSeconds}秒（无可护目标则保护自己），内置冷却{procSeconds}秒；穿门技能命中敌方英雄时缩短当前剩余内置冷却{portalHitReduceSeconds}秒。",
       "iconAlias": "xuanchen_passive"
     },
     {
@@ -374,7 +374,7 @@
       "cooldowns": [
         0
       ],
-      "description": "直接主动技能有效命中敌方英雄时留下{markSeconds}秒符印；不同主动技能的有效直接命中可消耗符印并造成额外魔法伤害。触发后该目标进入{procSeconds}秒冷却。",
+      "description": "直接主动技能有效命中未标记敌方英雄时留下{markSeconds}秒墨印，另一直接主动技能命中时引爆造成额外魔法伤害（每目标{procSeconds}秒内置冷却）。穿门技能挂上『强效墨印』，下次普攻亦可引爆；由穿门技能引爆既有墨印时伤害+{portaledBonusPercent}%并立即返还W「墨门」当前冷却{wRefundSeconds}秒。",
       "iconAlias": "xuanchen_passive"
     },
     {
@@ -388,7 +388,7 @@
       "cooldowns": [
         220
       ],
-      "description": "射出最远{projectileRange}格的锁链，速度{projectileSpeed}格/秒、判定半径扩张{projectilePadding}格。首个合法敌人受到魔法伤害并被禁锢{rootSeconds}秒；地形和风墙可拦截。",
+      "description": "射出最远{projectileRange}格锁链，命中首个合法敌人造成魔法伤害并禁锢{rootSeconds}秒（地形与风墙可拦截）。射入任一己方墨门后从另一端门中心穿出：刷新{projectileRange}格射程、弹速+25%、伤害+25%、禁锢延长至{portaledRootSeconds}秒（每发至多穿门1次）。",
       "iconAlias": "lingfu"
     },
     {
@@ -396,28 +396,32 @@
       "role": "xuanchen",
       "category": "N2",
       "index": 3,
-      "name": "墨灵护符",
+      "name": "墨门",
       "maxRank": 5,
-      "mana": 95,
+      "mana": 90,
       "cooldowns": [
-        280
+        240,
+        230,
+        220,
+        210,
+        200
       ],
-      "description": "给准星下{allyRange}格内可见队友施加{support0}护盾，持续{shieldSeconds}秒；无目标时保护自己。重复施加同源盾时保留较高的剩余量并刷新期限。",
-      "iconAlias": "moyanghuzhen"
+      "description": "在脚下和最远{pointRange}格的合法站立点布设一对互通墨门，持续{durationSeconds}秒，场上仅1组。可见友军靠近任一门下蹲可瞬传至另一端（单人复用间隔{reuseSeconds}秒），穿门瞬间自动获得{support0}护盾（持续{shieldSeconds}秒）与{hasteSeconds}秒+{hastePercent}%移速；同时供灵缚与墨矢连阵穿门折射强化，并作为墨灵护阵、周天覆阵与封界符牢的双阵联动支点。",
+      "iconAlias": "chuansongzhen"
     },
     {
       "id": "g1_xuanchen_ma",
       "role": "xuanchen",
       "category": "M-A",
       "index": 4,
-      "name": "传送阵",
+      "name": "墨矢连阵",
       "maxRank": 7,
-      "mana": 130,
+      "mana": 95,
       "cooldowns": [
-        640
+        220
       ],
-      "description": "在脚下和最远{pointRange}格的合法站立点布置互通阵点，持续{durationSeconds}秒，仅一组。可见队友靠近任一阵点并下蹲可传送，单人复用间隔{reuseSeconds}秒。",
-      "iconAlias": "chuansongzhen"
+      "description": "经{windupSeconds}秒蓄势后在0.4秒内朝准星连射{shots}枚玄墨法矢（射程{range}格、穿透小兵、命中首个敌方英雄或撞墙时在半径{blastRadius}格爆裂造成魔法伤害，同目标后续法矢按{repeatPercent}%递减）。射入己方墨门的法矢依次从另一端门齐射折出，每枚刷新{range}格射程、弹速+25%、伤害+25%；全中{shots}枚穿门法矢立刻减速目标{slowPercent}%，持续{slowSeconds}秒。",
+      "iconAlias": "molinghufu"
     },
     {
       "id": "g1_xuanchen_mb",
@@ -426,11 +430,11 @@
       "index": 5,
       "name": "墨灵护阵",
       "maxRank": 7,
-      "mana": 125,
+      "mana": 120,
       "cooldowns": [
-        480
+        440
       ],
-      "description": "指定{pointRange}格内半径{radius}格区域，{warningSeconds}秒后成阵，持续{fieldSeconds}秒。可见阵内友军获得{guardPercent}%非真实伤害减免，敌军减速{slowPercent}%。开阵时为阵内可见友军授予一次{support0}护盾，持续{shieldSeconds}秒。",
+      "description": "指定{pointRange}格内半径{radius}格区域，{warningSeconds}秒预警后成阵，持续{fieldSeconds}秒：阵内可见友军获得{guardPercent}%非真实伤害减免及{shieldSeconds}秒{support0}护盾，敌军减速{slowPercent}%。若场上存在「墨门」，同步在最远端墨门展开{mirrorRadiusPercent}%半径、{mirrorScalePercent}%护盾与减伤的镜像子阵（重叠取大值，不叠加）。",
       "iconAlias": "moyanghuzhen"
     },
     {
@@ -440,13 +444,13 @@
       "index": 6,
       "name": "周天覆阵",
       "maxRank": 3,
-      "mana": 190,
+      "mana": 185,
       "cooldowns": [
-        2200,
         2000,
-        1800
+        1800,
+        1600
       ],
-      "description": "提交扣费后在原地引导{windupSeconds}秒，引导可被眩晕、沉默或强制位移打断。完成后以自身位置展开半径{radius}格法阵，持续{fieldSeconds}秒。可见阵内友军获得{guardPercent}%非真实伤害减免，敌军减速{slowPercent}%并每秒受一次魔法伤害，共{pulseCount}轮。",
+      "description": "提交扣费后在原地引导{windupSeconds}秒（可被眩晕、沉默或强制位移打断），成阵后以自身位置展开半径{radius}格大阵持续{fieldSeconds}秒：可见友军获得{guardPercent}%非真实伤害减免，敌军减速{slowPercent}%并承受共{pulseCount}轮魔法伤害。成阵时将己方「墨门」延寿至大阵结束，每轮脉冲同时以两端墨门为视线圆心各释放一次{portalPulseRadius}格{portalPulsePercent}%伤害共振脉冲（同轮重叠衰减{overlapDiminishPercent}%）。",
       "iconAlias": "zhoutianfuzhen"
     },
     {
@@ -456,13 +460,13 @@
       "index": 7,
       "name": "封界符牢",
       "maxRank": 3,
-      "mana": 180,
+      "mana": 175,
       "cooldowns": [
-        2100,
         1900,
-        1700
+        1700,
+        1500
       ],
-      "description": "指定{pointRange}格内半径{radius}格区域，预警{warningSeconds}秒后造成一次魔法伤害并禁锢{rootSeconds}秒。地面符纹持续{fieldSeconds}秒，使可见阵内敌军减速{slowPercent}%；禁锢期间仍可使用原地技能。",
+      "description": "指定{pointRange}格内半径{radius}格区域，预警{warningSeconds}秒后爆发魔法伤害并禁锢{rootSeconds}秒，同时留下持续{fieldSeconds}秒的{slowPercent}%减速符纹阵。若场上存在「墨门」，同步在最远端墨门展开{mirrorRadiusPercent}%半径、{mirrorScalePercent}%伤害与禁锢时长的镜像牢狱（重叠区取高禁锢且叠伤减半）。",
       "iconAlias": "zhoutianfuzhen"
     },
     {
