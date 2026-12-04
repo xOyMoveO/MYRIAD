@@ -135,7 +135,7 @@ final class MageSupportBalanceChecks {
                     initialEnemyHealth = enemy.getHealth();
                     cast(caster, 6, null, id, tick);
                     h.assertTrue(AbilityRuntime.channeling(caster), "R-A starts a real paid channel");
-                    near(ModShieldSystem.value(primary), 65.5, "R-A commit awards exact lowest-HP-ratio ally shield");
+                    near(ModShieldSystem.value(primary), 79.75, "R-A commit awards exact lowest-HP-ratio ally shield");
                     near(ModShieldSystem.value(outside), 0, "R-A passive skips the healthier ally");
                     near(ModShieldSystem.value(caster), 0, "R-A passive takes an ally before self");
                     log("xuanchen", id, "lowest_ally_shield", tick, "target", "primary",
@@ -153,7 +153,7 @@ final class MageSupportBalanceChecks {
                 }
                 case 9 -> {
                     var receipt = damage(enemy, primary, 100, DamageCalc.Kind.TRUE);
-                    near(receipt.absorbed(), 65.5, "Legal incoming damage consumes the passive shield");
+                    near(receipt.absorbed(), 79.75, "Legal incoming damage consumes the passive shield");
                     logHit("xuanchen", id, "primary", tick, receipt);
                 }
                 case 16 -> {
@@ -166,7 +166,7 @@ final class MageSupportBalanceChecks {
                     magicInside = in.health();
                     magicOutside = out.health();
                     h.assertTrue(magicOutside > 0, "The outside ally takes real HP damage");
-                    near(magicInside / magicOutside, cancel ? 1 : .85, "Actual R-A magic reduction in and out");
+                    near(magicInside / magicOutside, cancel ? 1 : .75, "Actual R-A magic reduction in and out");
                     logHit("xuanchen", id, "primary_inside", tick, in);
                     logHit("xuanchen", id, "outside", tick, out);
                 }
@@ -186,14 +186,14 @@ final class MageSupportBalanceChecks {
                 case 65 -> cast(caster, 5, origin.add(0, 0, 2), id, tick);
                 case 86 -> {
                     var in = damage(enemy, primary, 100, DamageCalc.Kind.TRUE);
-                    near(in.absorbed(), 70.5, "E-B activation grants one shield in its zone");
+                    near(in.absorbed(), 90.45, "E-B activation grants one shield in its zone");
                     logHit("xuanchen", id, "primary_inside", tick, in);
                 }
                 case 92 -> {
                     var in = damage(enemy, primary, 100, DamageCalc.Kind.MAGIC);
                     var out = damage(enemy, outside, 100, DamageCalc.Kind.MAGIC);
                     near(in.absorbed(), 0, "The E-B shield is already spent in the overlap window");
-                    near(in.health() / out.health(), cancel ? .88 : .85, "Overlapping guards choose the stronger reduction");
+                    near(in.health() / out.health(), cancel ? .82 : .75, "Overlapping guards choose the stronger reduction");
                     logHit("xuanchen", id, "primary_overlap", tick, in);
                     logHit("xuanchen", id, "outside", tick, out);
                 }
@@ -201,7 +201,7 @@ final class MageSupportBalanceChecks {
                     var in = damage(enemy, primary, 100, DamageCalc.Kind.MAGIC);
                     var out = damage(enemy, outside, 100, DamageCalc.Kind.MAGIC);
                     near(in.absorbed(), 0, "E-B does not continually refill the spent shield");
-                    near(in.health() / out.health(), .88, "Actual E-B magic reduction in and out");
+                    near(in.health() / out.health(), cancel ? .82 : .75, "Actual E-B/R-A magic reduction in and out");
                     logHit("xuanchen", id, "primary_inside", tick, in);
                     logHit("xuanchen", id, "outside", tick, out);
                 }

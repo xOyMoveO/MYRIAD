@@ -30,7 +30,7 @@ final class HeroActionTimeChecks {
     private static List<Scenario> scenarios(){var all=new ArrayList<>(List.of(
         hit("yingxiao",2,8),hit("yingxiao",4,3),point("yingxiao",5,3,7),hit("yingxiao",6,3),
         hit("tianxing",3,8),hit("tianxing",5,8),hit("tianxing",7,3),
-        hit("xuanchen",2,8),hit("xuanchen",6,2),
+        hit("xuanchen",2,8),hit("xuanchen",4,8),hit("xuanchen",6,2),
         hit("sulan",2,6),hit("sulan",5,8),hit("sulan",6,5),
         hit("lingyuan",2,3),hit("lingyuan",4,8),hit("lingyuan",7,8),
         hit("hanze",2,8),hit("hanze",5,8),point("hanze",4,3,3),
@@ -132,7 +132,7 @@ final class HeroActionTimeChecks {
                                 if(f.wasDrawn&&!ShuoCombat.drawn(f.actor)&&f.sheathEnd<0)f.sheathEnd=action;
                             }
                         }
-                        if(action==120){
+                        if(action==140){
                             for(int i=0;i<fs.size();i+=2)trace(fs.get(i),fs.get(i+1));
                             for(int i=0;i<fs.size();i+=2)verify(h,fs.get(i),fs.get(i+1));
                             System.out.println("[MYRIAD-HERO-ACTION-TIME] PASS: "+fs.size()+" actual-cast paired scenarios; 11 retained roles, actual .5 fields vs mu1, damage timelines/motion distances, private slash/draw/follow/sheathe, rank-two dome/needle-source finishers, real-time warnings and lifecycle");

@@ -45,7 +45,7 @@ final class SupportGrowthChecks {
             new Expected("rivet_hold_protocol", "shield", 160, 285, 12),
             new Expected("shuo_qiaofan", "shield", 57.5, 107.5, 6, SupportScaling.BONUS_PHYSICAL),
             new Expected("g1_xuanchen_pa", "shield", 47.5, 119.5, 5),
-            new Expected("g1_xuanchen_n2", "shield", 108, 233, 12),
+            new Expected("g1_xuanchen_n2", "shield", 88.5, 184.5, 9),
             new Expected("g1_xuanchen_mb", "shield", 70.5, 194.7, 7),
             new Expected("yike_steady_barrier", "shield", 72.5, 144.5, 5),
             new Expected("g1_yingxiao_ub", "shield", 306, 603.5, 15, SupportScaling.BONUS_PHYSICAL),
@@ -90,10 +90,9 @@ final class SupportGrowthChecks {
         heal.release(AbilityRuntime.context(player, heal));
         h.assertTrue(Math.abs(player.getHealth() - 288.4) < .01, "Verdant Dew healed 188.4 actual HP at rank five");
         data.setCharacterId("xuanchen");
-        var shield = FirstGroupSkills.node("xuanchen", 3);
-        data.setSkillLevel(shield.getId(), 5);
-        shield.release(AbilityRuntime.context(player, shield));
-        h.assertTrue(Math.abs(ModShieldSystem.value(player) - 233) < .01, "Rank-five Ink Shield grants 233");
+        var portal = FirstGroupSkills.node("xuanchen", 3);
+        data.setSkillLevel(portal.getId(), 5);
+        h.assertTrue(Math.abs(com.myriad.character.skills.xuanchen.rework.PairedPortalSkill.shieldAmount(AbilityRuntime.context(player, portal)) - 184.5) < .01, "Rank-five Ink Portal grants 184.5");
         ModShieldSystem.clearFor(player);
     }
 }

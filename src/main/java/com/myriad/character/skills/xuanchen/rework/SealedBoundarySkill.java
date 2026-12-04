@@ -1,53 +1,112 @@
 package com.myriad.character.skills.xuanchen.rework;
 
 import com.myriad.character.ability.AbilityDamageFormula;
-import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.*;
-import java.util.Comparator;
-import java.util.List;
-import static com.myriad.combat.DamageCalc.Kind.*;
+import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityVisuals;
+import net.minecraft.world.phys.Vec3;
 
-/** Independent reusable skill module; tuning metadata is supplied by the role binding. */
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static com.myriad.combat.DamageCalc.Kind.MAGIC;
+
+/** R-B 封界符牢：0.65s 预警后爆发高伤+1.6s 禁锢与 4s 35% 减速；若有墨门，同步在最远端墨门展开 70% 半径、60% 伤害与禁锢的镜像牢狱（重叠高禁锢、叠伤减半）。 */
 public final class SealedBoundarySkill extends AbilitySkill {
-    public static final double RANGE = 12;
-    public static final double RADIUS = 4;
-    public static final int WARNING_TICKS = 14;
-    public static final int FIELD_TICKS = 60;
-    public static final int ROOT_TICKS = 20;
+    public static final double RANGE = 15.0;
+    public static final double RADIUS = 4.5;
+    public static final double MIRROR_RADIUS_SCALE = 0.70;
+    public static final float MIRROR_EFFECT_SCALE = 0.60f;
+    public static final float OVERLAP_DAMAGE_SCALE = 0.50f;
+    public static final int WARNING_TICKS = 13;
+    public static final int FIELD_TICKS = 80;
+    public static final int ROOT_TICKS = 32;
     public static final int REFRESH_TICKS = 4;
-    public static final float SLOW = .2f;
+    public static final float SLOW = 0.35f;
     public static final int SLOW_TICKS = 8;
 
-    @Override public java.util.Map<String, Number> descriptionFields(int rank) {
-        return java.util.Map.of(
-            "pointRange", RANGE,
-            "radius", RADIUS,
-            "warningSeconds", WARNING_TICKS / 20.0,
-            "fieldSeconds", FIELD_TICKS / 20.0,
-            "rootSeconds", ROOT_TICKS / 20.0,
-            "slowPercent", Math.round(100 * SLOW));
+    @Override
+    public Map<String, Number> descriptionFields(int rank) {
+        return Map.of(
+                "pointRange", RANGE,
+                "radius", RADIUS,
+                "warningSeconds", WARNING_TICKS / 20.0,
+                "fieldSeconds", FIELD_TICKS / 20.0,
+                "rootSeconds", ROOT_TICKS / 20.0,
+                "slowPercent", Math.round(100 * SLOW),
+                "mirrorRadiusPercent", Math.round(100 * MIRROR_RADIUS_SCALE),
+                "mirrorScalePercent", Math.round(100 * MIRROR_EFFECT_SCALE),
+                "overlapDiminishPercent", Math.round(100 * OVERLAP_DAMAGE_SCALE));
     }
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.spellPower(MAGIC, 170, 74.75f, 1.1f);
 
-    @Override public List<AbilityDamageFormula> damageFormulas() {
-        return List.of(DAMAGE);
+    @Override public List<AbilityDamageFormula> damageFormulas() { return List.of(DAMAGE); }
+
+    public SealedBoundarySkill(Definition definition) { super(definition); }
+
+    @Override
+    public void present(Cast c) {
+        InkVisuals.warn(c, c.point, RADIUS, WARNING_TICKS);
+        Vec3 mirror = InkPortals.fartherPortal(c.player, c.point);
+        if (mirror != null) {
+            InkVisuals.warn(c, mirror, RADIUS * MIRROR_RADIUS_SCALE, WARNING_TICKS);
+        }
     }
 
-    public SealedBoundarySkill(Definition definition){super(definition);}
-    @Override public void present(Cast c){InkVisuals.warn(c,c.point,RADIUS,WARNING_TICKS);}
-    @Override public boolean needsPoint(){return true;} @Override public double previewRadius(Cast c){return RADIUS;}
-    @Override public double pointRange(Cast c){return RANGE;}
-    @Override public void selectionPose(Cast c,boolean selecting){InkCastCues.select(c,selecting);}
- @Override public void release(Cast c){InkCastCues.release(c);Vec3 at=c.point;c.later(WARNING_TICKS,false,()->{InkCastCues.activate(c);com.myriad.character.ability.AbilityVisuals.field(c,at,RADIUS,FIELD_TICKS);InkVisuals.closeBoundary(c,at);
- for(var t:c.enemies(at,RADIUS))c.damage(t,DAMAGE.value(c),DAMAGE.kind());
- for(var t:c.enemies(at,RADIUS)){c.root(t,ROOT_TICKS,false);InkVisuals.binding(c,t,12);}
- c.tickFor(FIELD_TICKS,age->{if(age%REFRESH_TICKS==0){for(var t:c.enemies(at,RADIUS))c.slow(t,SLOW,SLOW_TICKS);}});});}
+    @Override public boolean needsPoint() { return true; }
+    @Override public double previewRadius(Cast c) { return RADIUS; }
+    @Override public double pointRange(Cast c) { return RANGE; }
+    @Override public void selectionPose(Cast c, boolean selecting) { InkCastCues.select(c, selecting); }
+
+    @Override
+    public void release(Cast c) {
+        InkCastCues.release(c);
+        Vec3 at = c.point;
+        Vec3 mirror = InkPortals.fartherPortal(c.player, at);
+        double mirrorRadius = RADIUS * MIRROR_RADIUS_SCALE;
+        c.later(WARNING_TICKS, false, () -> {
+            InkCastCues.activate(c);
+            AbilityVisuals.field(c, at, RADIUS, FIELD_TICKS);
+            InkVisuals.closeBoundary(c, at, RADIUS);
+            float dmg = DAMAGE.value(c);
+            Set<UUID> hitByMain = new HashSet<>();
+            for (var t : InkPortals.enemiesVisibleFrom(c, at, RADIUS)) {
+                hitByMain.add(t.getUUID());
+                c.damageRapid(t, dmg, DAMAGE.kind());
+                c.root(t, ROOT_TICKS, false);
+                InkVisuals.binding(c, t, 12);
+            }
+            if (mirror != null) {
+                AbilityVisuals.field(c, mirror, mirrorRadius, FIELD_TICKS);
+                InkVisuals.closeBoundary(c, mirror, mirrorRadius);
+                int mirrorRootTicks = Math.round(ROOT_TICKS * MIRROR_EFFECT_SCALE);
+                for (var t : InkPortals.enemiesVisibleFrom(c, mirror, mirrorRadius)) {
+                    boolean overlap = hitByMain.contains(t.getUUID());
+                    float mirrorDmg = dmg * MIRROR_EFFECT_SCALE * (overlap ? OVERLAP_DAMAGE_SCALE : 1.0f);
+                    c.damageRapid(t, mirrorDmg, DAMAGE.kind());
+                    if (!overlap) {
+                        c.root(t, mirrorRootTicks, false);
+                        InkVisuals.binding(c, t, 12);
+                    }
+                }
+            }
+            c.tickFor(FIELD_TICKS, age -> {
+                if (age % REFRESH_TICKS == 0) {
+                    for (var t : InkPortals.enemiesVisibleFrom(c, at, RADIUS)) {
+                        c.slow(t, SLOW, SLOW_TICKS);
+                    }
+                    if (mirror != null) {
+                        for (var t : InkPortals.enemiesVisibleFrom(c, mirror, mirrorRadius)) {
+                            c.slow(t, SLOW, SLOW_TICKS);
+                        }
+                    }
+                }
+            });
+        });
+    }
 }

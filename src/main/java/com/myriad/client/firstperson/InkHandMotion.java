@@ -190,8 +190,8 @@ final class InkHandMotion {
     private static Action action(int ability, int phase) {
         return switch (ability) {
             case 2 -> BIND;
-            case 3 -> phase == SELF ? SELF_SEND : SEND;
-            case 4 -> GATE;
+            case 3 -> GATE;
+            case 4 -> phase == SELF ? SELF_SEND : SEND;
             case 5 -> GUARD;
             case 6 -> ARRAY;
             case 7 -> LOCK;

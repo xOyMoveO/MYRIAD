@@ -44,6 +44,9 @@ public final class AbilityRuntime {
     public static final int MIN_POSITIVE_COOLDOWN = 1;
     public static final double GUARD_15_DAMAGE_TAKEN = .85;
     public static final double GUARD_12_DAMAGE_TAKEN = .88;
+    public static final double GUARD_25_DAMAGE_TAKEN = .75;
+    public static final double GUARD_18_DAMAGE_TAKEN = .82;
+    public static final double GUARD_INK_SUB_DAMAGE_TAKEN = .892;
     public static final double MIN_INCOMING_DAMAGE_MULTIPLIER = .3;
     public static final int PORTAL_TRAVEL_REUSE_TICKS = 40;
 
@@ -104,6 +107,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.rivet.RivetRework.clear(p);
         com.myriad.character.skills.luoxia.LuoxiaBow.clear(p);
         com.myriad.character.skills.yunsheng.rework.CovenantLink.clear(p);
+        com.myriad.character.skills.xuanchen.rework.InkPortals.clear(p);
         com.myriad.character.skills.sulan.rework.WindEyes.clear(p);
         com.myriad.character.skills.fenjue.rework.FurnaceHeat.clear(p);
         com.myriad.character.skills.fenjue.rework.FlameTrails.clear(p);
@@ -133,7 +137,7 @@ public final class AbilityRuntime {
         PlayerDataProvider.get(p).setPlacementType(0);
     }
     public static void clearAll(){for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
-        OWNERS.clear();ActionTime.clearAll();com.myriad.character.skills.sulan.rework.WindEyes.clearAll();com.myriad.character.skills.fenjue.rework.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.rework.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.rework.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.rework.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.rework.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.rework.FrostShatter.clearAll();com.myriad.character.skills.hanze.rework.IceBarriers.clearAll();com.myriad.character.skills.qingluo.rework.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.rework.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.rework.CovenantLink.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
+        OWNERS.clear();ActionTime.clearAll();com.myriad.character.skills.sulan.rework.WindEyes.clearAll();com.myriad.character.skills.fenjue.rework.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.rework.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.rework.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.rework.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.rework.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.rework.FrostShatter.clearAll();com.myriad.character.skills.hanze.rework.IceBarriers.clearAll();com.myriad.character.skills.qingluo.rework.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.rework.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.rework.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.rework.InkPortals.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
         for(var debuff:new ArrayList<>(DEBUFFS))if(!ModState.isEnabled()||!debuff.target.isAlive()||debuff.target.isRemoved()
                 ||debuff.target.level().getGameTime()>=debuff.until){
@@ -243,7 +247,7 @@ public final class AbilityRuntime {
     }
     public enum Phase { REQUESTED, WINDUP, COMMITTED, COMPLETED, CANCELLED }
     public static void tick(ServerPlayer p){
-        if(!valid(p)||!FirstGroupSkills.active(PlayerDataProvider.get(p).getCharacterId())){if(OWNERS.containsKey(p.getUUID()))clear(p);else{com.myriad.character.skills.sulan.rework.WindEyes.clear(p);com.myriad.character.skills.fenjue.rework.FurnaceHeat.clear(p);com.myriad.character.skills.fenjue.rework.FlameTrails.clear(p);com.myriad.character.skills.lingyuan.rework.EmbeddedSwords.clear(p);com.myriad.character.skills.tianxing.rework.ThunderCircuit.clear(p);com.myriad.character.skills.chixiao.rework.ChixiaoValor.clear(p);com.myriad.character.skills.hanze.rework.FrostShatter.clear(p);com.myriad.character.skills.hanze.rework.IceBarriers.clear(p);com.myriad.character.skills.qingluo.rework.SpiritBuds.clear(p);com.myriad.character.skills.qingluo.rework.BorrowedLife.clear(p);}return;}
+        if(!valid(p)||!FirstGroupSkills.active(PlayerDataProvider.get(p).getCharacterId())){if(OWNERS.containsKey(p.getUUID()))clear(p);else{com.myriad.character.skills.sulan.rework.WindEyes.clear(p);com.myriad.character.skills.fenjue.rework.FurnaceHeat.clear(p);com.myriad.character.skills.fenjue.rework.FlameTrails.clear(p);com.myriad.character.skills.lingyuan.rework.EmbeddedSwords.clear(p);com.myriad.character.skills.tianxing.rework.ThunderCircuit.clear(p);com.myriad.character.skills.chixiao.rework.ChixiaoValor.clear(p);com.myriad.character.skills.hanze.rework.FrostShatter.clear(p);com.myriad.character.skills.hanze.rework.IceBarriers.clear(p);com.myriad.character.skills.qingluo.rework.SpiritBuds.clear(p);com.myriad.character.skills.qingluo.rework.BorrowedLife.clear(p);com.myriad.character.skills.xuanchen.rework.InkPortals.clear(p);}return;}
         com.myriad.character.skills.qingluo.rework.BorrowedLife.tick(p);
         com.myriad.character.skills.keheng.KehengTimeFields.refreshActor(p);
         Owner o=owner(p);long now=p.level().getGameTime();var d=PlayerDataProvider.get(p);
@@ -264,6 +268,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.rivet.RivetRework.tick(p);
         com.myriad.character.skills.luoxia.LuoxiaBow.tick(p);
         com.myriad.character.skills.yunsheng.rework.CovenantLink.tick(p);
+        com.myriad.character.skills.xuanchen.rework.InkPortals.tick(p);
         com.myriad.character.skills.sulan.rework.WindEyes.tick(p);
         com.myriad.character.skills.fenjue.rework.FurnaceHeat.tick(p);
         com.myriad.character.skills.fenjue.rework.FlameTrails.tick(p);
@@ -445,8 +450,12 @@ public final class AbilityRuntime {
     }
     public static double incoming(ServerPlayer p,DamageCalc.Kind kind){
         if(kind==DamageCalc.Kind.TRUE)return 1;var d=PlayerDataProvider.get(p);
-        double scale=d.getBuff("g1_guard15")>0?GUARD_15_DAMAGE_TAKEN:
-                d.getBuff("g1_guard12")>0?GUARD_12_DAMAGE_TAKEN:1;
+        double scale=1;
+        if(d.getBuff("g1_guard15")>0)scale=Math.min(scale,GUARD_15_DAMAGE_TAKEN);
+        if(d.getBuff("g1_guard12")>0)scale=Math.min(scale,GUARD_12_DAMAGE_TAKEN);
+        if(d.getBuff("g1_guard25")>0)scale=Math.min(scale,GUARD_25_DAMAGE_TAKEN);
+        if(d.getBuff("g1_guard18")>0)scale=Math.min(scale,GUARD_18_DAMAGE_TAKEN);
+        if(d.getBuff("g1_guard_ink_sub")>0)scale=Math.min(scale,GUARD_INK_SUB_DAMAGE_TAKEN);
         if(FirstGroupSkills.active(d.getCharacterId()))for(var skill:FirstGroupSkills.candidates(d.getCharacterId()))
             if(d.skillLevel(skill.getId())>0)scale*=skill.incomingMultiplier(context(p,skill));
         scale*=com.myriad.character.skills.rivet.HoldProtocol.incoming(p);

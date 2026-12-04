@@ -43,16 +43,31 @@ final class InkVisuals {
         AbilityVisuals.emit(cast,BURST,exit,exit.subtract(heading),.9,180,10,false);
     }
 
+    static void portalTether(Cast cast, Vec3 entry, Vec3 exit, int life) {
+        if (entry.distanceToSqr(exit) < 0.04) return;
+        AbilityVisuals.emit(cast, TRAIL, entry.add(0, .18, 0), exit.add(0, .18, 0), .14, 43, life, false);
+    }
+
+    static void portalRefract(Cast cast, Vec3 inPortal, Vec3 outPortal, Vec3 outDir) {
+        Vec3 dir = outDir.lengthSqr() < 1E-8 ? cast.forward(1) : outDir.normalize();
+        AbilityVisuals.emit(cast, BURST, inPortal.add(0, .95, 0), inPortal.add(0, .95, 0).add(dir), .75, 90, 5, false);
+        AbilityVisuals.emit(cast, BURST, outPortal.add(0, .95, 0), outPortal.add(0, .95, 0).add(dir), .95, 180, 2, false);
+    }
+
     static void arrayPulse(Cast cast, Vec3 center, int degrees) {
         AbilityVisuals.emit(cast,BURST,center,center.add(cast.forward(1)),6,degrees,12,false);
+    }
+
+    static void portalResonancePulse(Cast cast, Vec3 center, double radius, int degrees) {
+        AbilityVisuals.emit(cast,BURST,center,center.add(cast.forward(1)),radius,degrees,10,false);
     }
 
     static void warn(Cast cast, Vec3 center, double radius, int ticks) {
         Vec3 floor=center.add(0,.055,0);
         AbilityVisuals.emit(cast,SEAL,floor,floor.add(cast.forward(1)),radius,359,ticks,false);
     }
-    static void closeBoundary(Cast cast, Vec3 center) {
+    static void closeBoundary(Cast cast, Vec3 center, double radius) {
         Vec3 floor=center.add(0,.07,0);
-        AbilityVisuals.emit(cast,BURST,floor,floor.add(cast.forward(1)),4,0,12,false);
+        AbilityVisuals.emit(cast,BURST,floor,floor.add(cast.forward(1)),radius,0,12,false);
     }
 }

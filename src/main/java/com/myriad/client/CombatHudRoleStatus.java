@@ -72,6 +72,7 @@ final class CombatHudRoleStatus {
                         new Row(Component.translatable(passiveKey), ready ? CYAN : 0xFFC0C9CD));
             }
             case "yunsheng" -> yunsheng();
+            case "xuanchen" -> xuanchen(state);
             default -> passive != null && FirstGroupSkills.SECOND_GROUP.contains(id)
                     && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
                     ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
@@ -300,6 +301,38 @@ final class CombatHudRoleStatus {
         if (beacon > 0) {
             rows.add(new Row(label("yunsheng_beacon", secondsWithUnit(beacon)), CYAN,
                     Math.clamp(beacon / (float) com.myriad.character.skills.yunsheng.rework.EchoBeaconSkill.FIELD_TICKS, 0F, 1F)));
+        }
+        return rows;
+    }
+
+    private static List<Row> xuanchen(CombatHudState.Snapshot state) {
+        var rows = new ArrayList<Row>(2);
+        int portal = ClientDataHolder.buffTicks(com.myriad.character.skills.xuanchen.rework.InkPortals.BUFF_PORTAL);
+        boolean refract = ClientDataHolder.syncedCounter(com.myriad.character.skills.xuanchen.rework.InkPortals.BUFF_REFRACT_READY) > 0;
+        if (portal > 0) {
+            var text = label("xuanchen_portal_active", secondsWithUnit(portal));
+            if (refract) {
+                text.append(" · ").append(label("xuanchen_refract_ready"));
+            }
+            rows.add(new Row(text, AMBER,
+                    Math.clamp(portal / (float) com.myriad.character.skills.xuanchen.rework.InkPortals.PORTAL_DURATION_TICKS, 0F, 1F)));
+        } else {
+            rows.add(new Row(label("xuanchen_no_portal"), 0xFFC0C9CD));
+        }
+        var passive = state.passive();
+        if (passive != null && passive.rank() > 0) {
+            String pid = passive.skill().getId();
+            if ("g1_xuanchen_pa".equals(pid)) {
+                int paCd = ClientDataHolder.buffTicks(com.myriad.character.skills.xuanchen.rework.InkPortals.BUFF_PA_CD);
+                rows.add(paCd > 0
+                        ? new Row(label("xuanchen_pa_cd", secondsWithUnit(paCd)), 0xFFC0C9CD)
+                        : new Row(label("xuanchen_pa_ready"), CYAN));
+            } else if ("g1_xuanchen_pb".equals(pid)) {
+                int pbCd = ClientDataHolder.buffTicks(com.myriad.character.skills.xuanchen.rework.InkPortals.BUFF_PB_CD);
+                rows.add(pbCd > 0
+                        ? new Row(label("xuanchen_pb_cd", secondsWithUnit(pbCd)), 0xFFC0C9CD)
+                        : new Row(label("xuanchen_pb_ready"), CYAN));
+            }
         }
         return rows;
     }
