@@ -56,6 +56,7 @@ public final class CombatRegressionTests {
         register("combat_regression", CombatRegressionTests::run);
         register("world_time", WorldTimeChecks::run);
         register("keheng", KehengChecks::run);
+        register("keheng_time_theft", KehengTimeTheftChecks::run);
         register("yike", YikeChecks::run);
         register("rivet", RivetChecks::run);
         register("luoxia", LuoxiaChecks::run);

@@ -46,12 +46,17 @@ public abstract class ArrowActionTimeMixin extends Projectile {
     private void myriad$flight(Operation<Void> original) {
         // Vanilla entity types only: not tridents (loyalty/return physics) or third-party subclasses.
         boolean supported=getType()==EntityTypes.ARROW||getType()==EntityTypes.SPECTRAL_ARROW;
-        if(!supported||isInGround()) {myriad$phase=0;original.call();return;}
+        if(!supported||isInGround()) {
+            myriad$phase=0;
+            if(!level().isClientSide())com.myriad.character.ability.AbilityRuntime.untrackProjectile(getUUID());
+            original.call();return;
+        }
         double rate;
         if(level().isClientSide())rate=com.myriad.combat.VanillaArrowTime.rate(this);
         else {
             rate=ModState.isEnabled()?KehengTimeFields.projectileRate(getOwner(),position(),level().getGameTime()):1;
             if(com.myriad.combat.VanillaArrowTime.rate(this)!=rate)com.myriad.combat.VanillaArrowTime.rate(this,rate);
+            if(ModState.isEnabled())com.myriad.character.ability.AbilityRuntime.trackArrow((AbstractArrow)(Object)this);
         }
         // Vanilla has no airborne TTL. These are MYRIAD's explicit flight budgets, not its in-ground life.
         if(!level().isClientSide()&&ModState.isEnabled()){

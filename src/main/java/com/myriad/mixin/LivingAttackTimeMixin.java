@@ -8,10 +8,17 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Preserve work already completed in vanilla's melee recovery; only the next tick advances locally. */
 @Mixin(Player.class)
-public abstract class LivingAttackTimeMixin extends LivingEntity {
+public abstract class LivingAttackTimeMixin extends LivingEntity implements com.myriad.combat.VanillaMeleeAttack.AttackRecoveryAccess {
     protected LivingAttackTimeMixin(net.minecraft.world.entity.EntityType<? extends LivingEntity> type,net.minecraft.world.level.Level level){super(type,level);}
     @Unique private int myriad$previousAttackWork;
     @Unique private double myriad$attackFraction;
+    @Override
+    public void myriad$resetAttackRecovery() {
+        int ready = (int) Math.ceil(((Player) (Object) this).getCurrentItemAttackStrengthDelay()) + 1;
+        if (attackStrengthTicker < ready) attackStrengthTicker = ready;
+        myriad$previousAttackWork = attackStrengthTicker;
+        myriad$attackFraction = 0;
+    }
     @Inject(method="resetAttackStrengthTicker",at=@At("TAIL"))
     private void myriad$resetRecovery(CallbackInfo ci){myriad$attackFraction=0;}
     @Inject(method="tick",at=@At("HEAD"))

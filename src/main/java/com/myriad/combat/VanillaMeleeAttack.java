@@ -20,6 +20,16 @@ import java.util.WeakHashMap;
 /** Vanilla handles picking, swing and immediate attack. Only validate game rules
  * and retain pre-reset strength for the existing mod-attribute damage pipeline. */
 public final class VanillaMeleeAttack {
+    public interface AttackRecoveryAccess {
+        void myriad$resetAttackRecovery();
+    }
+
+    public static void resetAttackRecovery(ServerPlayer player) {
+        if (player instanceof AttackRecoveryAccess access) {
+            access.myriad$resetAttackRecovery();
+        }
+    }
+
     private record Snapshot(UUID target,long tick,float strength){}
     private static final WeakHashMap<ServerPlayer,Snapshot> STRENGTH=new WeakHashMap<>();
     private record Pending(int dueTick, ResourceKey<Level> dimension, int slot, ItemStack weapon,

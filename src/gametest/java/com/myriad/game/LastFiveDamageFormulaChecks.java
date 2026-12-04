@@ -48,14 +48,14 @@ final class LastFiveDamageFormulaChecks {
                 skill("shuo_canyue", 3, physical(320.5, 545.5, 12),
                         new Segment(118, 210, 3.428571, 0, 2), physical(187, 325, 5.142857)));
         verifyRole(helper, CharacterType.KEHENG, 65,
-                skill("keheng_kehen", 5, magic(57.5, 115.1, 5, 1)),
+                skill("keheng_kehen", 5, magic(64.6, 128.6, 6.4, 1)),
                 skill("keheng_hengbu", 5),
                 skill("keheng_chizhen", 5, magic(95, 192.2, 10, 1)),
                 skill("keheng_cuopaibu", 5),
                 skill("keheng_chijie", 7, magic(93.5, 228.5, 9, 1)),
                 skill("keheng_suixing", 7, magic(105, 240, 10, 1)),
-                skill("keheng_yimiao", 3, magic(27.6, 46, 2.4, 6)),
-                skill("keheng_zhongke", 3, magic(370.5, 620.5, 27, 1)));
+                skill("keheng_yimiao", 3, magic(27.6, 46, 2.4, 6), magic(40.4, 70.4, 3.6, 4)),
+                skill("keheng_zhongke", 3, magic(370.5, 620.5, 27, 1), magic(46, 82, 4, 4), magic(51.6, 91.6, 4.4, 3)));
         verifyRole(helper, CharacterType.YIKE, 65,
                 skill("yike_rainbow_mark", 5, magic(46, 94, 4, 1)),
                 skill("yike_steady_barrier", 5),

@@ -405,6 +405,7 @@ public class HudOverlay implements HudElement {
                     || "g2_qingluo_buds_cap".equals(entry.getKey()) || "g2_qingluo_pb_stacks".equals(entry.getKey())
                     || "g2_qingluo_ub_ward".equals(entry.getKey()) || "g2_qingluo_ub_overdraft".equals(entry.getKey())
                     || entry.getKey().startsWith("skill_charge_") || entry.getKey().startsWith("g1_attribute_")
+                    || entry.getKey().startsWith("g1_keheng_")
                     || entry.getKey().startsWith("g1_root/") || entry.getKey().startsWith("g1_rivet_anchor_")
                     || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("g1_luoxia_")
                     || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")

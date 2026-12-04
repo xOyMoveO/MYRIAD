@@ -11,7 +11,8 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 /** Chronometric textured layers in world space, separate from the finite physical needle body. */
 public final class KehengVfx {
     public static final int THEME=11,TEAL=0x42D9BD,GOLD=0xF1C76B,WHITE=0xF2F6EA,ECHO=0x8C7CA6;
-    public static final int WARNING=300,NATURAL_END=200,INTERRUPTED_END=201,SHIELD_BREAK=202,SHIELD_EXPIRE=203,BASIC=210;
+    public static final int WARNING=300,NATURAL_END=200,INTERRUPTED_END=201,SHIELD_BREAK=202,SHIELD_EXPIRE=203,BASIC=210,
+            HOVER_RING=211,GRAZE_FLASH=212,SHATTER_BURST=213,CALIBRATE_BEAM=214;
     private static final RosterProjectileModels MODELS=RosterProjectileModels.load("keheng_projectiles_mesh.json");
     private KehengVfx(){}
     public static boolean persistent(AbilityVfxPayload p){return p.theme()==THEME&&p.instance()>0&&(p.kind()==SEAL||p.kind()==CHARGE);}
@@ -177,7 +178,21 @@ public final class KehengVfx {
                 if(age>=.75)motes(g,end.subtract(d.scale(.08)),s,up,.34,time,.62*brightness);
             }
             case ARC -> {
-                double t=g.progress;flat(g,at,r*.94,t*Math.PI*.35,KEHENG_HD_ARC,.66*(1-t));
+                double t=g.progress;
+                if(p.angle()==HOVER_RING){
+                    flat(g,at,r*.90,phase*1.4,KEHENG_HD_ARC,.85*(1-t*.35));
+                    if(!reduced)flat(g,at.add(0,.04,0),r*.62,-phase*1.8,KEHENG_HD_RING,.65*(1-t*.35));
+                    for(int i=0;i<(reduced?2:4);i++){
+                        double a=phase+i*Math.PI/(reduced?1:2);var x=circle(at,r*.82,a,0);
+                        stamp(g,x,side(x.subtract(at).normalize()),UP,.06,.11,KEHENG_HD_SPARK,.90*(1-t*.35));
+                    }break;
+                }
+                if(p.angle()==CALIBRATE_BEAM){
+                    stamp(g,at,s,up,r*.95,r*.95,KEHENG_HD_ARC,.88*(1-t));
+                    stamp(g,at,s,up,r*.55,r*.55,KEHENG_HD_SPARK,.92*(1-t));
+                    if(!reduced)motes(g,at,s,up,r*.95,time,.55*(1-t));break;
+                }
+                flat(g,at,r*.94,t*Math.PI*.35,KEHENG_HD_ARC,.66*(1-t));
                 for(int i=0;i<(reduced?3:6);i++){
                     double a=t*Math.PI*2+i*Math.PI*2/(reduced?3:6);var x=circle(at,r*.88,a,.35+t*.35);
                     stamp(g,x,side(x.subtract(at).normalize()),UP,.075,.14,KEHENG_HD_SPARK,.9*(1-t));
@@ -193,6 +208,20 @@ public final class KehengVfx {
                         stamp(g,center,tangent,UP,.23*(1-t*.4),.30,KEHENG_HD_SHIELD,.68*(1-t));
                         motes(g,center,tangent,UP,.34,time,.72*(1-t));
                     }break;
+                }
+                if(p.angle()==GRAZE_FLASH){
+                    stamp(g,at,s,up,.44*(1+t*.5),.44*(1+t*.5),KEHENG_HD_ARC,.90*(1-t));
+                    stamp(g,at,s,up,.26,.26,KEHENG_HD_SPARK,.95*(1-t));
+                    if(!reduced)motes(g,at,s,up,.58,time,.72*(1-t));break;
+                }
+                if(p.angle()==SHATTER_BURST){
+                    stamp(g,at,s,up,.48*(1+t*.4),.48*(1+t*.4),KEHENG_HD_IMPACT,.95*(1-t*.5));
+                    stamp(g,at,s,up,.68*(1+t*.3),.68*(1+t*.3),KEHENG_HD_ARC,.75*(1-t));
+                    for(int i=0;i<(reduced?3:6);i++){
+                        double a=i*Math.PI*2/(reduced?3:6)+t*.4;var x=circle(at,.45*(.4+t*.6),a,.1*(1-t));
+                        stamp(g,x,side(x.subtract(at).normalize()),UP,.08,.14,KEHENG_HD_SPARK,.90*(1-t));
+                    }
+                    if(!reduced)motes(g,at,s,up,.72,time,.78*(1-t));break;
                 }
                 if(p.angle()==NATURAL_END||p.angle()==INTERRUPTED_END){
                     boolean natural=p.angle()==NATURAL_END;if(p.variant()==7)break;

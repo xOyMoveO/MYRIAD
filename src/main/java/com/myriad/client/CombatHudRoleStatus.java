@@ -24,18 +24,7 @@ final class CombatHudRoleStatus {
         return switch (id) {
             case "lingyuan" -> lingyuan(state);
             case "rivet" -> anchor(state.preparing());
-            case "keheng" -> {
-                var buffs = ClientDataHolder.buffs();
-                int marks = ClientDataHolder.syncedCounter("g1_keheng_marks");
-                int nextStep = buffs.getOrDefault("g1_keheng_step_cd", 0);
-                var display = buffs.getOrDefault("g1_keheng_follow", 0) > 0
-                        ? label("keheng_follow", secondsWithUnit(buffs.getOrDefault("g1_keheng_follow", 0)))
-                        : data.skillLevels().getOrDefault("keheng_hengbu", 0) > 0
-                          ? label("keheng_step", nextStep > 0 ? secondsWithUnit(nextStep) : label("ready"))
-                          : label("keheng_marks", marks,
-                                  secondsWithUnit(buffs.getOrDefault("g1_keheng_mark_window", 0)));
-                yield List.of(new Row(display, CYAN));
-            }
+            case "keheng" -> keheng(state);
             case "shuo" -> shuo(passive);
             case "yike" -> yike(state);
             case "chixiao" -> chixiao(state);
@@ -78,6 +67,40 @@ final class CombatHudRoleStatus {
                     ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
                               .append(" · ").append(label("ready")), AMBER)) : List.of();
         };
+    }
+
+    private static List<Row> keheng(CombatHudState.Snapshot state) {
+        var data = ClientDataHolder.get();
+        var buffs = ClientDataHolder.buffs();
+        int marks = Math.clamp(ClientDataHolder.syncedCounter("g1_keheng_marks"), 0, 3);
+        int window = buffs.getOrDefault("g1_keheng_mark_window", 0);
+        int follow = buffs.getOrDefault("g1_keheng_follow", 0);
+        int nextStep = buffs.getOrDefault("g1_keheng_step_cd", 0);
+        int theftFx = buffs.getOrDefault("g1_keheng_theft_fx", 0);
+        int grazeMark = buffs.getOrDefault("g1_keheng_graze_mark", 0);
+        int captured = Math.max(0, ClientDataHolder.syncedCounter("g1_keheng_captured"));
+
+        var rows = new ArrayList<Row>(3);
+        if (follow > 0) {
+            rows.add(new Row(label("keheng_follow", secondsWithUnit(follow)), AMBER));
+        } else {
+            var markText = label("keheng_marks", marks, secondsWithUnit(window));
+            if (grazeMark > 0) {
+                markText.append(" · ").append(label("keheng_graze_ready"));
+            } else if (theftFx > 0) {
+                markText.append(" · ").append(label("keheng_theft"));
+            }
+            int color = grazeMark > 0 || theftFx > 0 || marks >= 2 ? AMBER : marks > 0 ? CYAN : 0xFFC0C9CD;
+            rows.add(new Row(markText, color, marks / 3F));
+        }
+        if (data.skillLevels().getOrDefault("keheng_hengbu", 0) > 0) {
+            rows.add(new Row(label("keheng_step", nextStep > 0 ? secondsWithUnit(nextStep) : label("ready")),
+                    nextStep > 0 ? 0xFFC0C9CD : CYAN));
+        }
+        if (captured > 0) {
+            rows.add(new Row(label("keheng_captured", captured), captured >= 3 ? AMBER : CYAN, Math.min(1F, captured / 4F)));
+        }
+        return rows;
     }
 
     private static List<Row> lingyuan(CombatHudState.Snapshot state) {
