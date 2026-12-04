@@ -241,14 +241,20 @@ public final class KehengTimeFields {
         NEEDLES.add(new Needle(c,t,rate,c.now()+duration,"keheng_needle_"+c.castId()));
         if(t instanceof ServerPlayer p)refreshActor(p);
     }
-    /** A cleanse grants only the specified fixed immunity to Keheng's action slow. */
-    public static void cleanse(ServerPlayer p){NEEDLES.removeIf(n->n.target==p);CLEANSED.put(p.getUUID(),p.level().getGameTime()+15);refreshActor(p);}
+    public static void cleanse(ServerPlayer p, boolean grace){
+        NEEDLES.removeIf(n -> n.target == p);
+        if (grace) CLEANSED.put(p.getUUID(), p.level().getGameTime() + 15);
+        refreshActor(p, false);
+    }
     private static boolean susceptible(ServerPlayer p,long now){
         // Existing invulnerable control phases are supplied by these actor-owned flags; no new immunity ability is granted.
         var d=PlayerDataProvider.get(p);
         return p.isAlive()&&!p.isSpectator()&&CLEANSED.getOrDefault(p.getUUID(),0L)<=now&&d.getBuff("g1_unstoppable")==0&&d.getBuff("g1_control_immune")==0;
     }
     public static void refreshActor(ServerPlayer p){
+        refreshActor(p, true);
+    }
+    private static void refreshActor(ServerPlayer p, boolean applyFields){
         ACTORS.put(p.getUUID(),p);var previous=PUBLISHED.remove(p.getUUID());
         if(previous!=null)for(var source:previous)ActionTime.remove(p.getUUID(),source.owner,source.key);
         long now=p.level().getGameTime();var sources=new ArrayList<Published>();
@@ -256,7 +262,7 @@ public final class KehengTimeFields {
             for(var n:NEEDLES)if(n.target==p&&now<n.until&&SkillTargets.enemy(n.cast.player,p)){
                 ActionTime.apply(p.getUUID(),n.cast.player.getUUID(),n.key,n.rate,n.until);sources.add(new Published(n.cast.player.getUUID(),n.key,n.rate));
                 com.myriad.combat.DeathRecaps.control(n.cast.player,p,n.cast.skill.getId(),2,now);}
-            for(var f:FIELDS)if(f.cast.player.level()==p.level()&&f.active(now)&&SkillTargets.enemy(f.cast.player,p)&&f.contains(f.corridor?p.getBoundingBox().getCenter():p.position())){
+            if (applyFields) for(var f:FIELDS)if(f.cast.player.level()==p.level()&&f.active(now)&&SkillTargets.enemy(f.cast.player,p)&&f.contains(f.corridor?p.getBoundingBox().getCenter():p.position())){
                 ActionTime.apply(p.getUUID(),f.cast.player.getUUID(),f.key,f.actorRate,now+2);sources.add(new Published(f.cast.player.getUUID(),f.key,f.actorRate));
                 com.myriad.combat.DeathRecaps.control(f.cast.player,p,f.cast.skill.getId(),2,now);}
         }

@@ -4,6 +4,7 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.character.skills.yike.RefractionPrisms;
 import com.myriad.combat.SkillTargets;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -113,6 +114,7 @@ public final class InkBoltVolleySkill extends AbilitySkill {
                 }
             }
         }
+        RefractionPrisms.onSkillArea(c, center, sightOrigin, BLAST_RADIUS);
         AbilityVisuals.burst(c, center, BLAST_RADIUS * 0.55);
         AbilityVisuals.seal(c, center, BLAST_RADIUS * 0.45, false);
     }

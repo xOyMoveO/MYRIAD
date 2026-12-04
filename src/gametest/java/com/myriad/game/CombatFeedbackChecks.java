@@ -63,6 +63,11 @@ final class CombatFeedbackChecks {
     }
     @SuppressWarnings("unchecked")
     static void run(GameTestHelper helper) {
+        var bowPose = new LuoxiaBowPosePayload(new UUID(0, 1), 128, -1, LuoxiaBowPosePayload.Phase.DRAW,
+                11, 11, 11, 25, -10, 42, LuoxiaBowPosePayload.FLAG_SWEET_SPOT | LuoxiaBowPosePayload.FLAG_INSTANT);
+        helper.assertTrue(bowPose.type().id().toString().equals("myriad:luoxia_bow_pose_v2"),
+                "The mandatory flags field is sent under the v2 bow pose channel");
+        wire(helper, bowPose, LuoxiaBowPosePayload.CODEC);
         var server = helper.getLevel().getServer();
         var online = server.getPlayerList();
         var savedById = new HashMap<>(online.getPlayersByUUID());

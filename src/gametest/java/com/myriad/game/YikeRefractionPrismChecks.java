@@ -7,6 +7,7 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.ActionTime;
 import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.character.skills.yike.*;
 import com.myriad.combat.*;
 import com.myriad.player.*;
@@ -81,6 +82,7 @@ final class YikeRefractionPrismChecks {
             var passiveALane = new PassiveAAndMobileArrayLane(2);
             var barrierLane = new SteadyBarrierLane(3);
             var ultLane = new UltimatesAndCleanupLane(4);
+            var counterplayLane = new ProjectileCounterplayLane(5);
 
             for (int tick = 1; tick <= TOTAL_TICKS; tick++) {
                 final int t = tick;
@@ -104,6 +106,7 @@ final class YikeRefractionPrismChecks {
                         passiveALane.step(t);
                         barrierLane.step(t);
                         ultLane.step(t);
+                        counterplayLane.step(t);
                         if (t == TOTAL_TICKS) {
                             done = true;
                             cleanup();
@@ -192,6 +195,80 @@ final class YikeRefractionPrismChecks {
     private void aimGround(ServerPlayer p, double distance, float yaw) {
         p.setYRot(yaw);
         p.setXRot((float) Math.toDegrees(Math.atan(p.getEyeHeight() / distance)));
+    }
+
+    private final class ProjectileCounterplayLane {
+        final Vec3 origin;
+        final ServerPlayer yike, luoxia, xuanchen, keheng;
+        RefractionPrisms.Prism prism;
+        BlockPos wall;
+
+        ProjectileCounterplayLane(int idx) {
+            origin = prepareLaneFloor(idx);
+            yike = spawnHero("yike", Faction.GUARDIAN, origin, 0);
+            luoxia = spawnHero("luoxia", Faction.DESTRUCTION, origin.add(0, 0, -2), 0);
+            luoxia.getInventory().setItem(0, ModItems.GUIXIA_BOW.get().getDefaultInstance());
+            xuanchen = spawnHero("xuanchen", Faction.DESTRUCTION, origin.add(1, 0, -2), 0);
+            xuanchen.getInventory().setItem(0, ModItems.ZHENQI.get().getDefaultInstance());
+            PlayerDataProvider.get(xuanchen).setSkillLevel(FirstGroupSkills.node("xuanchen", 2).getId(), 1);
+            PlayerDataProvider.get(xuanchen).setSkillLevel(FirstGroupSkills.node("xuanchen", 4).getId(), 1);
+            keheng = spawnHero("keheng", Faction.DESTRUCTION, origin.add(-1, 0, -2), 0);
+            keheng.getInventory().setItem(0, ModItems.HENGKE.get().getDefaultInstance());
+            PlayerDataProvider.get(keheng).setSkillLevel(FirstGroupSkills.node("keheng", 2).getId(), 1);
+        }
+
+        void step(int tick) {
+            if (tick == 1) {
+                aimGround(yike, 5, 0);
+                SkillSystem.cast(yike, 1);
+                AbilityRuntime.confirm(yike);
+                prism = RefractionPrisms.active(yike).getFirst();
+                yike.setPos(origin.add(-4, 0, 0));
+                luoxia.setPos(prism.pos().add(0, 0, -2));
+                luoxia.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, prism.center());
+                luoxia.attack(prism.hitbox());
+                h.assertTrue(prism.hitsTaken() == 0, "A ranged hero cannot hit a prism with a native melee packet");
+                luoxia.setPos(origin.add(0, 0, -2));
+                luoxia.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, prism.center());
+                wall = BlockPos.containing(luoxia.getEyePosition().lerp(prism.center(), .45));
+                level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+                LuoxiaBow.input(luoxia, LuoxiaBow.PRESS, 1);
+            }
+            if (tick == 12) LuoxiaBow.input(luoxia, LuoxiaBow.RELEASE, 1);
+            if (tick == 18) {
+                h.assertTrue(prism.hitsTaken() == 0, "A solid wall blocks the bow shot before the prism");
+                level.setBlockAndUpdate(wall, Blocks.AIR.defaultBlockState());
+                LuoxiaBow.input(luoxia, LuoxiaBow.PRESS, 2);
+            }
+            if (tick == 29) LuoxiaBow.input(luoxia, LuoxiaBow.RELEASE, 2);
+            if (tick == 35) {
+                h.assertTrue(prism.hitsTaken() == 1 && RefractionPrisms.count(yike) == 1,
+                        "One actual bow shot lands exactly one prism hit");
+                xuanchen.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, prism.center());
+                SkillSystem.cast(xuanchen, 0);
+            }
+            if (tick == 52) {
+                h.assertTrue(RefractionPrisms.count(yike) == 0,
+                        "One actual Ink Binding shot supplies the second hit and shatters the prism");
+                yike.setPos(origin);
+                PlayerDataProvider.get(yike).setCooldown("yike_refraction_denial", 0);
+                aimGround(yike, 5, 0);
+                SkillSystem.cast(yike, 1);
+                AbilityRuntime.confirm(yike);
+                prism = RefractionPrisms.active(yike).getFirst();
+                yike.setPos(origin.add(-4, 0, 0));
+                xuanchen.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, prism.center());
+                SkillSystem.cast(xuanchen, 2);
+            }
+            if (tick == 80) {
+                h.assertTrue(prism.hitsTaken() == 1 && RefractionPrisms.count(yike) == 1,
+                        "Ink Bolt Volley's path and splash share one effective hit for the cast");
+                keheng.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, prism.center());
+                SkillSystem.cast(keheng, 0);
+            }
+            if (tick == 96) h.assertTrue(RefractionPrisms.count(yike) == 0,
+                    "Keheng's actual Delayed Needle deals the second hit to the prism");
+        }
     }
 
     /** Slice 1: W 部署成本/CD/落地轻伤减速、2 面 FIFO 上限、200 刻到期、敌方 2 击击碎、姿态下 W 不打断 Q 且不暂停炮台。 */

@@ -18,7 +18,7 @@ final class FeatherBurst extends LuoxiaSkill {
 
     private static final AbilityDamageFormula FIRST_TWO = AbilityDamageFormula.bonusPhysical(50, 18f, .20f)
             .segment("skill.myriad.damage.first_two_arrows", 2);
-    private static final AbilityDamageFormula THIRD = AbilityDamageFormula.bonusPhysical(25, 18f, .10f)
+    private static final AbilityDamageFormula THIRD = AbilityDamageFormula.bonusPhysical(25, 9f, .10f)
             .segment("skill.myriad.damage.third_arrow", 1);
 
     private static final class CastState {

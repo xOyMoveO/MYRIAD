@@ -1,6 +1,7 @@
 package com.myriad.character.skills.keheng;
 
 import com.myriad.character.ability.*;
+import com.myriad.character.skills.yike.RefractionPrisms;
 import com.myriad.combat.*;
 import com.myriad.network.WeaponPosePayload;
 import com.myriad.network.WeaponPosePayload.Move;
@@ -90,6 +91,12 @@ public final class DelayedNeedleSkill extends KehengSkill {
             }
             if (stepIndex[0] == 1) {
                 var muzzle = ProjectileBasicAttack.clip(c.player, launchEye, pos[0]);
+                Vec3 prism = RefractionPrisms.onSkillSegment(c, launchEye, muzzle.end(), padding);
+                if (prism != null) {
+                    AbilityVisuals.flight(c, launchEye, prism, stepIndex[0], false, visual);
+                    finish.run();
+                    return false;
+                }
                 if (muzzle.blocked()) {
                     if (muzzle.windBlocked()) {
                         muzzle.showWindIntercept();
@@ -142,6 +149,13 @@ public final class DelayedNeedleSkill extends KehengSkill {
             }
             targets.sort(Comparator.comparingDouble(t -> t.point().distanceToSqr(pos[0])));
 
+            Vec3 prism = RefractionPrisms.onSkillSegment(c, pos[0],
+                    targets.isEmpty() ? end : targets.getFirst().point(), padding);
+            if (prism != null) {
+                AbilityVisuals.flight(c, pos[0], prism, stepIndex[0], false, visual);
+                finish.run();
+                return false;
+            }
             if (!targets.isEmpty()) {
                 var collision = targets.getFirst();
                 LivingEntity target = collision.target();

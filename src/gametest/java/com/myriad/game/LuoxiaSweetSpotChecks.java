@@ -445,7 +445,7 @@ final class LuoxiaSweetSpotChecks {
             var td = PlayerDataProvider.get(tripleLuoxia);
             td.setSkillLevel(FirstGroupSkills.node("luoxia", 0).getId(), 1);
             td.setSkillLevel(FirstGroupSkills.node("luoxia", 3).getId(), 1);
-            td.setSkillLevel(FirstGroupSkills.node("luoxia", 4).getId(), 1);
+            td.setSkillLevel(FirstGroupSkills.node("luoxia", 4).getId(), 2);
             td.setCooldown("luoxia_slant_step", 160);
         }
 
@@ -478,6 +478,8 @@ final class LuoxiaSweetSpotChecks {
                 LuoxiaBow.input(luoxia, LuoxiaBow.PRESS, 1);
             }
             if (age == 25) {
+                h.assertTrue(Math.abs(tripleTarget.getMaxHealth() - tripleTarget.getHealth() - 170) < .5,
+                        "At rank 2 Feather Burst's third arrow deals half the first arrow's damage");
                 wCdAfterTriple = PlayerDataProvider.get(tripleLuoxia).getCooldown("luoxia_slant_step");
                 asAfterTriple = tripleLuoxia.getAttributeValue(ModAttributes.ATTACK_SPEED);
             }

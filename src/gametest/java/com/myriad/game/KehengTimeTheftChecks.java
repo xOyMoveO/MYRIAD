@@ -543,6 +543,8 @@ final class KehengTimeTheftChecks {
         final ServerPlayer enemyShooter = hero("yike", Faction.DESTRUCTION, origin.add(1.2, 0, 6));
         final ServerPlayer dummy = hero("tianxing", Faction.DESTRUCTION, origin.add(0, 0, 7.5));
         UUID enemyFlight;
+        final UUID bodyCollision = UUID.randomUUID();
+        final UUID forwardCollision = UUID.randomUUID();
         boolean verifiedGraze, verifiedAttackReset, verifiedPrimedMark, verifiedSingleGrazePerFlight;
 
         WGrazeTheftLane(int ignored) {
@@ -579,7 +581,13 @@ final class KehengTimeTheftChecks {
                 d.setCooldown("keheng_chizhen", 100);
                 keheng.setYRot(0);
                 keheng.setXRot(0);
+                AbilityRuntime.registerProjectile(bodyCollision, enemyShooter, h.getLevel(),
+                        keheng.getBoundingBox().getCenter(), () -> {});
+                AbilityRuntime.registerProjectile(forwardCollision, enemyShooter, h.getLevel(),
+                        keheng.getBoundingBox().getCenter().add(0, 0, .8), () -> {});
                 SkillSystem.cast(keheng, 1); // W 冲刺
+                h.assertTrue(d.getCooldown("keheng_chizhen") == 100,
+                        "Collinear projectiles do not grant a graze before movement");
             }
             if (tick == 19) {
                 // W 冲刺完成，应已触发 1 次擦弹窃时：
@@ -598,6 +606,11 @@ final class KehengTimeTheftChecks {
                 // 3) 同一枚弹体不能再被擦弹一次
                 h.assertTrue(!AbilityRuntime.markProjectileGrazed(enemyFlight, keheng.getUUID()),
                         "Same projectile cannot be grazed twice");
+                h.assertTrue(AbilityRuntime.markProjectileGrazed(bodyCollision, keheng.getUUID())
+                                && AbilityRuntime.markProjectileGrazed(forwardCollision, keheng.getUUID()),
+                        "Projectiles through the starting body or directly ahead were never grazed");
+                AbilityRuntime.untrackProjectile(bodyCollision);
+                AbilityRuntime.untrackProjectile(forwardCollision);
                 verifiedSingleGrazePerFlight = true;
 
                 // 4) 下一次普攻命中处于 E-A 中的敌方英雄额外附带 +1 层时痕（普通英雄窃时 1 层 + 擦弹附带 1 层 = 2 层）

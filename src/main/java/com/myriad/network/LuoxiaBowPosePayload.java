@@ -21,7 +21,7 @@ public record LuoxiaBowPosePayload(UUID owner, int token, int skill, Phase phase
     public boolean instant() { return (flags & FLAG_INSTANT) != 0; }
 
     public enum Phase { DRAW, WINDUP, LOCK, RELOAD, RELEASE, CANCEL, EARLY, STEP, CHAIN, RESET }
-    public static final Type<LuoxiaBowPosePayload> TYPE = new Type<>(Identifier.parse("myriad:luoxia_bow_pose_v1"));
+    public static final Type<LuoxiaBowPosePayload> TYPE = new Type<>(Identifier.parse("myriad:luoxia_bow_pose_v2"));
     public static final StreamCodec<FriendlyByteBuf,LuoxiaBowPosePayload> CODEC = StreamCodec.of((b,p) -> {
         b.writeUUID(p.owner); b.writeVarInt(p.token); b.writeByte(p.skill); b.writeEnum(p.phase);
         b.writeFloat(p.work); b.writeFloat(p.minimum); b.writeFloat(p.maximum);

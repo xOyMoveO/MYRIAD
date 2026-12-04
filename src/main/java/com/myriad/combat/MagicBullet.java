@@ -216,7 +216,7 @@ public final class MagicBullet {
             return true;
         }
         if (hit == null && com.myriad.character.skills.yike.RefractionPrisms.onBasicSegment(
-                caster, b.pos, next, HIT_RADIUS, b.flight)) {
+                caster, b.pos, next, HIT_RADIUS, b.flight) != null) {
             if (b.visualId > 0) MagicBulletVisuals.sample(caster, b.visualTheme, b.visualId, b.pos, next);
             return true;
         }

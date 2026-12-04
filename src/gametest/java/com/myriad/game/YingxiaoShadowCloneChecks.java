@@ -5,6 +5,7 @@ import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
 import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.character.skills.yingxiao.rework.DeathMark;
 import com.myriad.character.skills.yingxiao.rework.ShadowClones;
 import com.myriad.combat.DamageCalc;
@@ -579,6 +580,7 @@ final class YingxiaoShadowCloneChecks {
         private final ServerPlayer rbOverlapTarget;
         private final ServerPlayer rbRecoilActor;
         private final ServerPlayer rbRecoilTarget;
+        private final ServerPlayer enemyKeheng;
         private double raHealthAfterQ;
 
         UltimateClonesLane(int index) {
@@ -594,6 +596,7 @@ final class YingxiaoShadowCloneChecks {
             rbRecoilActor = spawnHero("yingxiao", origin.add(-8, 0, 0), Faction.GUARDIAN, 1);
             rbRecoilTarget = spawnHero("tianxing", origin.add(-8, 0, -5.5), Faction.DESTRUCTION, 1);
             rbRecoilTarget.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(0);
+            enemyKeheng = spawnHero("keheng", origin.add(14, 0, 0), Faction.DESTRUCTION, 1);
         }
 
         void step(int tick) {
@@ -617,9 +620,16 @@ final class YingxiaoShadowCloneChecks {
                 rbd.setBuff("g1_root", 40);
                 rbOverlapTarget.setYRot(90); // sideways (no backstab)
                 ShadowClones.spawnRegular(rbSwapActor, origin.add(8, 0, 5));
+                var needle = AbilityRuntime.context(enemyKeheng, FirstGroupSkills.node("keheng", 2));
+                KehengTimeFields.needle(needle, rbSwapActor, .70);
                 SkillSystem.cast(rbSwapActor, CharacterType.SLOT_R);
                 h.assertTrue(rbd.getBuff("g1_stun") == 0 && rbd.getBuff("g1_root") == 0,
                         "R-B cleanses stun and root immediately on cast");
+                h.assertTrue(ActionTime.multiplier(rbSwapActor.getUUID(), rbSwapActor.level().getGameTime()) == 1,
+                        "R-B removes an existing needle's action slow");
+                KehengTimeFields.needle(needle, rbSwapActor, .65);
+                h.assertTrue(ActionTime.multiplier(rbSwapActor.getUUID(), rbSwapActor.level().getGameTime()) == .65,
+                        "A new needle can slow R-B immediately after its cleanse");
                 h.assertTrue(com.myriad.player.ModShieldSystem.value(rbSwapActor) == 0,
                         "R-B grants ZERO shield");
                 h.assertTrue(rbSwapActor.hasEffect(MobEffects.INVISIBILITY),

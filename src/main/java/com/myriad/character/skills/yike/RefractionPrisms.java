@@ -5,16 +5,16 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.CombatImpactProfile;
-import com.myriad.combat.ProjectileBasicAttack;
 import com.myriad.combat.SkillTargets;
 import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.combat.WindWallSystem;
 import com.myriad.network.Packets;
 import com.myriad.network.UiFeedbackPayload;
 import com.myriad.game.ModEntityTracker;
-import com.myriad.game.TrainingGround;
+import com.myriad.game.VisionSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModItems;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -312,7 +312,7 @@ public final class RefractionPrisms {
         LivingEntity bestTarget = level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(origin, origin).inflate(refractedRange),
                 t -> SkillTargets.enemy(c.player, t)
-                        && !t.isInvisibleTo(c.player))
+                        && VisionSystem.canSee(c.player, t) && !t.isInvisibleTo(c.player))
                 .stream()
                 .filter(t -> {
                     Vec3 center = t.getBoundingBox().getCenter();
@@ -365,15 +365,7 @@ public final class RefractionPrisms {
         Prism matched = findByHitbox(interaction);
         if (matched == null) return false;
         if (!isEnemyHero(attacker, matched)) return true; // 友军不破坏但阻止原版交互
-        PlayerData data = PlayerDataProvider.get(attacker);
-        if (!BasicAttackSystem.canAttackNow(attacker, data) || data.getBuff("g1_stun") > 0
-                || AbilityRuntime.channeling(attacker)) {
-            return true;
-        }
-        var role = com.myriad.character.CharacterType.byId(data.getCharacterId());
-        if (VanillaMeleeAttack.usesVanilla(role) && attacker.getAttackStrengthScale(0.5f) < 1.0f) {
-            return true;
-        }
+        if (!holdsRoleWeapon(attacker) || !VanillaMeleeAttack.canStrike(attacker)) return true;
         if (!attacker.isWithinEntityInteractionRange(interaction, 0.5)
                 || !attacker.hasLineOfSight(interaction)) {
             return true;
@@ -386,7 +378,7 @@ public final class RefractionPrisms {
 
     /** 敌方近战英雄普攻辅助/空挥命中棱镜。 */
     public static boolean tryMeleeHit(ServerPlayer attacker) {
-        if (attacker == null || PRISMS.isEmpty()) return false;
+        if (attacker == null || PRISMS.isEmpty() || !holdsRoleWeapon(attacker)) return false;
         double reach = attacker.entityInteractionRange();
         if (reach <= 0) return false;
         Vec3 eye = attacker.getEyePosition();
@@ -420,24 +412,28 @@ public final class RefractionPrisms {
         return true;
     }
 
+    private static boolean holdsRoleWeapon(ServerPlayer attacker) {
+        String role = PlayerDataProvider.get(attacker).getCharacterId();
+        return attacker.getMainHandItem().is(ModItems.initialWeaponItem(role));
+    }
+
     /** 敌方远程普攻弹道线段命中棱镜。 */
-    public static boolean onBasicSegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, UUID flightId) {
+    public static Vec3 onBasicSegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, UUID flightId) {
         return onEnemySegment(attacker, from, to, radius, "basic:" + flightId);
     }
 
     /** 敌方技能弹道线段命中棱镜。 */
-    public static boolean onSkillSegment(Cast c, Vec3 from, Vec3 to, double radius) {
-        if (c == null || c.player == null || !c.committed()) return false;
+    public static Vec3 onSkillSegment(Cast c, Vec3 from, Vec3 to, double radius) {
+        if (c == null || c.player == null || !c.committed()) return null;
         return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId());
     }
 
-    private static boolean onEnemySegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, String key) {
-        if (attacker == null || PRISMS.isEmpty() || from == null || to == null) return false;
-        Prism best = null;
-        double bestDist = Double.MAX_VALUE;
+    private static Vec3 onEnemySegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, String key) {
+        if (attacker == null || PRISMS.isEmpty() || from == null || to == null) return null;
+        PrismHit best = null;
         for (var list : PRISMS.values()) {
             for (Prism prism : list) {
-                if (!isEnemyHero(attacker, prism)) continue;
+                if (!isEnemyHero(attacker, prism) || prism.hitKeys.contains(key)) continue;
                 AABB expanded = prism.bodyBox(0.6 + radius);
                 Vec3 hit = expanded.contains(from) ? from : expanded.clip(from, to).orElse(null);
                 if (hit == null) continue;
@@ -447,17 +443,20 @@ public final class RefractionPrisms {
                 }
                 if (WindWallSystem.firstEnemyHit(attacker, from, hit) != null) continue;
                 double d2 = from.distanceToSqr(hit);
-                if (d2 < bestDist) {
-                    bestDist = d2;
-                    best = prism;
+                if (best == null || d2 < best.distSqr()) {
+                    best = new PrismHit(prism, hit, d2);
                 }
             }
         }
-        return best != null && registerHit(best, attacker, key);
+        return best != null && registerHit(best.prism(), attacker, key) ? best.contact() : null;
     }
 
     /** 敌方范围技能命中棱镜。 */
     public static void onSkillArea(Cast c, Vec3 center, double radius) {
+        onSkillArea(c, center, center, radius);
+    }
+
+    public static void onSkillArea(Cast c, Vec3 center, Vec3 sightOrigin, double radius) {
         if (c == null || c.player == null || PRISMS.isEmpty() || center == null) return;
         String key = "skill:" + c.player.getUUID() + ":" + c.castId();
         for (var list : new ArrayList<>(PRISMS.values())) {
@@ -465,7 +464,7 @@ public final class RefractionPrisms {
                 if (!isEnemyHero(c.player, prism)) continue;
                 AABB box = prism.bodyBox(0.6);
                 if (box.distanceToSqr(center) > radius * radius) continue;
-                if (!YikeGeometry.visible(c, center, prism.center())) continue;
+                if (!YikeGeometry.visible(c, sightOrigin, prism.center())) continue;
                 registerHit(prism, c.player, key);
             }
         }

@@ -73,11 +73,6 @@ final class LuoxiaVfx {
     static void impact(Cast c, Vec3 at, Vec3 direction, boolean heavy, boolean graze) {
         send(c, -1, BURST, at, at.add(direction), heavy ? .66f : .32f, graze ? 1 : 0, graze ? 4 : 8, 0);
     }
-    static void ricochet(Cast c, Vec3 from, Vec3 to) {
-        if (from.distanceToSqr(to) < 1E-6) return;
-        send(c, -1, TRAIL, from, to, .12f, 4, 6, 0);
-        impact(c, to, to.subtract(from).normalize(), false, false);
-    }
     static void finish(Cast c, int id) { AbilityVisuals.finishFlight(c, id); }
 
     private static void send(Cast c, int anchor, int kind, Vec3 from, Vec3 to, float radius, int detail, int life, int id) {

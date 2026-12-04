@@ -75,8 +75,9 @@ final class DuskMark extends LuoxiaSkill {
                 .limit(RICOCHET_MAX_TARGETS)
                 .toList();
         for (LivingEntity next : candidates) {
-            LuoxiaVfx.ricochet(c, center, next.getBoundingBox().getCenter());
-            c.damage(next, damage, DamageCalc.Kind.PHYSICAL, false);
+            Vec3 aim = next.getBoundingBox().getCenter().subtract(center);
+            LuoxiaArrow.launchRicochet(c, center, aim, RICOCHET_RADIUS, next,
+                    target -> c.damage(target, damage, DamageCalc.Kind.PHYSICAL, false));
         }
     }
 
