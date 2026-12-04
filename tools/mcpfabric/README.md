@@ -58,7 +58,7 @@ python tools/mcpfabric/capture-firstperson.py --roles fenjue --reference-run "ou
 - 使用 `--reference-run` 可将指定的已完成轮次作为第二个基线，同时保留 #68 的对照。每个静帧目录额外生成 `previous-comparison.jpg`，包括所选角色对应的午夜或出鞘图。脚本读取并核对两个轮次的角色、取景、FOV、光照、皮肤与实际像素尺寸，将参考轮次的清单与 JAR 摘要及逐图结果写入本轮清单。
 - `--motion` 同时采集 26 帧原生普攻与收势。按帧的 `clientTick` 查看实际采样时刻。已安装 ffmpeg 时，会按此时间轴生成各角色的 `motion.mp4`。拔刀需要朔打中本人的训练假人，脚本会创建、移除假人并核对已同步的出鞘状态。
 - 运行需要桌面图形环境、Python 3.11+、JDK 25，以及上文的完整共享游戏资源、离线 Gradle 缓存和已验证的 MCPFabric 测试模组。测试模组默认复用 pilot 的副本，亦可传 `--bridge-jar <文件>`。脚本使用本轮 JAR 快照、单独的回环端口和临时测试目录，可与既有 pilot、observer 实例并存。
-- 截图基线采用仓库内 `docs/verification/assets/hero-motion/closer-grip-{1,2}.jpg`。新画面固定训练场坐标 `(0.5, 65, 0.5)`、水平朝南、70° FOV、Kai 皮肤、右主手和空副手。脚本逐帧核对这些条件以及实际武器、皮肤和光照，将游戏版本、提交和被测 JAR 的 SHA256 记入 `manifest.json`。失败时已采材料和 `client.log` 保留在本轮目录。
+- 截图基线采用仓库内 `tools/mcpfabric/firstperson/references/closer-grip-{1,2}.jpg`。新画面固定训练场坐标 `(0.5, 65, 0.5)`、水平朝南、70° FOV、Kai 皮肤、右主手和空副手。脚本逐帧核对这些条件以及实际武器、皮肤和光照，将游戏版本、提交和被测 JAR 的 SHA256 记入 `manifest.json`。失败时已采材料和 `client.log` 保留在本轮目录。
 - 临时世界重用仓库 26.3 合成平地 fixture 的两个小型启动文件及测试地图配置，进场后由万象生成训练场。启动文件在 `firstperson/seed/`，只含世界头和固定生成设置。脚本退出时释放输入并关闭自己启动的游戏。
 
 ## 26.2 历史记录
@@ -135,4 +135,4 @@ node tools/mcpfabric/call-tool.mjs myriad_capture_status '{"captureId":"上一�
 
 `myriad_state` 与截图、连拍状态遵守 `enableVision`；界面已打开时，键盘和鼠标输入都需要 `enableUiControl`，并继续遵守玩家 STOP。关闭观察能力后，成功输入只返回确认信息与 `heldInputs`，不会附带完整状态，也不会在输入已触发后再报观察权限错误。`myriad_release_inputs` 始终允许释放本适配持有的输入，只返回 `heldInputs`。
 
-已通过朔“一闪”的第一、第三人称实测，各记录 30 帧；正常界面学习、技能键释放、右键回鞘、法力扣除、冷却和位移均观察到。详细证据与范围见 [验证记录](../../docs/verification/mcpfabric-shuo-20261113.md)。
+已通过朔“一闪”的第一、第三人称实测，各记录 30 帧；正常界面学习、技能键释放、右键回鞘、法力扣除、冷却和位移均观察到（历史原始记录已随阶段清理归入 Git 历史）。

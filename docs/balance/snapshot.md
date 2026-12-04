@@ -46,7 +46,7 @@ python tools/fabric/prepare-ci-release.py
 
 ## 落霞与伊珂纵向对照
 
-[两个复跑场景](vertical-scenarios.md)说明如何用同一配对快照、服务端 GameTest 事件和客户端技能介绍卡核对射程及炮台条件值。
+可通过 `tools/balance/scenarios/luoxia-last-sun-range.json` 等固定输入，用同一配对快照、服务端 GameTest 事件和客户端技能介绍卡核对射程及炮台条件值。
 
 ## 购物与对局经济
 

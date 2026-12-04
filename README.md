@@ -45,11 +45,11 @@
 | Java | 运行至少 `25`；开发构建使用 JDK 25 |
 | 万象客户端 | 纯无手第一人称 `myriad-0.1.0-no-arms.jar` |
 
-启用万象后，十六名角色各自显示第一人称武器动作，保留副手物品与武器特效。近战角色的左右主手动作互为镜像。关闭万象玩法后恢复原版手臂。[近战普攻动作说明](docs/verification/melee-firstperson.md)
+启用万象后，十六名角色各自显示第一人称武器动作，保留副手物品与武器特效。近战角色的左右主手动作互为镜像。关闭万象玩法后恢复原版手臂。
 
-天刑采用右下竖直前指的纯无手第一人称待机姿态，连续挥剑时从上一刀的换侧守势接招，收剑沿画面下缘连续回位。[天刑实机说明](docs/verification/tianxing-sword-prototype.md)
+天刑采用右下竖直前指的纯无手第一人称待机姿态，连续挥剑时从上一刀的换侧守势接招，收剑沿画面下缘连续回位。
 
-铆钉重砸命中时有轻微镜头滚转，落霞的满弓提示位于弦扣旁。客户端启动参数 `-Dmyriad.rivetCameraStrength=0` 可关闭重砸的镜头滚转，锤身仍保留命中顿挫。[铆钉实机对照](docs/verification/rivet-hammer-prototype.md) · [落霞实机对照](docs/verification/luoxia-bow-prototype.md)
+铆钉重砸命中时有轻微镜头滚转，落霞的满弓提示位于弦扣旁。客户端启动参数 `-Dmyriad.rivetCameraStrength=0` 可关闭重砸的镜头滚转，锤身仍保留命中顿挫。
 
 客户端与服务端使用同一版本的万象和上表列出的 Fabric API，万象网络协议为 37。每个实例安装一份发行包。自行构建见[开发与构建](#开发与构建)。
 
@@ -209,6 +209,7 @@ java -version
 | [src/main/java/com/myriad](src/main/java/com/myriad/) | 角色、战斗、对局、地图、网络与客户端代码 |
 | [src/main/resources](src/main/resources/) | 模组声明、语言、模型、纹理、音效与技能定义 |
 | [GLOSSARY.md](GLOSSARY.md) | 技能分支、缓时、战术锚点等领域术语 |
+| [文档索引](docs/README.md) | 开发约定、架构决策、数值平衡与自由文档区入口 |
 | [数值平衡实施规格](docs/balance/implementation-handoff.md) | 角色与战场的实施批次、验收算例和四角色原型证据 |
 
 ## 许可

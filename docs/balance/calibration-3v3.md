@@ -40,7 +40,7 @@
 
 ## L2 经济账本
 
-`replay-economy.py` 使用相同配对版本和实际候选战场记录运行 14 案。兵、野、塔按来源归账。六个主要时点记录六席余额、购点、等级、主动收入占比和对应复活时间。8:00 注入用于顺逆风反事实。第 4 批固定 V1 账本入口见[历史复演](economy-replay.md)。
+`replay-economy.py` 使用相同配对版本和实际候选战场记录运行 14 案。兵、野、塔按来源归账。六个主要时点记录六席余额、购点、等级、主动收入占比和对应复活时间。8:00 注入用于顺逆风反事实。历史第 4 批固定 V1 账本复演由 `tools/balance/replay-economy.py` 生成。
 
 ```sh
 python tools/balance/replay-economy.py \
