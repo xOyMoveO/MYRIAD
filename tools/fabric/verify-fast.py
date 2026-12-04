@@ -1,4 +1,4 @@
-"""Fast deterministic local checks: resources, namespace, glossary terms, and hardcoded paths."""
+"""Fast deterministic local checks: resources, namespace, docs layout, glossary terms, and hardcoded paths."""
 from __future__ import annotations
 
 import argparse
@@ -111,6 +111,10 @@ def main() -> int:
             [sys.executable, "tools/fabric/audit-resources.py", "--output", str(resource_report)],
         ),
         run_step("check_namespace", namespace_cmd),
+        run_step(
+            "validate_docs",
+            [sys.executable, ".agents/skills/myriad-docs/scripts/validate_docs.py"],
+        ),
         check_glossary_terms(),
         check_script_paths(),
     ]

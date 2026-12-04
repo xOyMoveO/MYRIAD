@@ -20,7 +20,7 @@ from urllib.request import Request, urlopen
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parents[1]
 SUPPORT = TOOLS / "firstperson"
-REFERENCES = ROOT / "docs/verification/assets/hero-motion"
+REFERENCES = SUPPORT / "references"
 WORLD = "keheng-grip-test"
 PILOT = "MyriadPilot"
 BASELINE_SKIN = "minecraft:textures/entity/player/wide/kai.png"

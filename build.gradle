@@ -106,7 +106,7 @@ tasks.withType(JavaExec).configureEach { standardInput = System.in }
 
 tasks.named('check') { dependsOn tasks.named('compileGametestJava') }
 
-// Build-only tool runs against the same classes and seven packaged role definitions as the release JAR.
+// Build-only tool runs against the same classes and eight packaged role definitions as the release JAR.
 sourceSets {
     balanceSnapshot {
         java.setSrcDirs(['tools/balance/java'])

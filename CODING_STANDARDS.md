@@ -2,7 +2,7 @@
 
 本文件专供代码审查阶段（`/code-review` Standards 轴）加载，只记录无法用脚本机械化的跨文件架构与边界判断准则。
 
-> 机械规则（资源引用完整性、音频解码、旧命名空间残留、`GLOSSARY.md` 禁用旧术语、脚本硬编码本机路径）由确定性检查 `python tools/fabric/verify-fast.py` 负责，不在此重复。
+> 机械规则（资源引用完整性、音频解码、旧命名空间残留、文档目录/ADR/链接/角色同步、`GLOSSARY.md` 禁用旧术语、脚本硬编码本机路径）由确定性检查 `python tools/fabric/verify-fast.py` 负责，不在此重复。
 
 ## 1. 服务端权威与技能边界
 
