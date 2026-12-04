@@ -188,20 +188,20 @@ final class KehengChecks {
         if(age==12){
             var f=fixtures.get(36);f.t.setXRot((float)Math.toDegrees(Math.atan2(f.t.getEyeHeight(),2)));
             SkillSystem.cast(f.t,1);AbilityRuntime.confirm(f.t);
-            h.assertTrue(PlayerDataProvider.get(f.t).getMana()==645&&PlayerDataProvider.get(f.t).getCooldown("yike_rainbow_shell")==0,
-                    "Real-field W interrupts unpaid slow Q, paying only W");
+            h.assertTrue(PlayerDataProvider.get(f.t).getMana()==650&&PlayerDataProvider.get(f.t).getCooldown("yike_rainbow_shell")==0
+                            &&AbilityRuntime.preparingSkill(f.t).equals("yike_rainbow_shell"),
+                    "Instant W pays 50 mana and preserves the unpaid slow Q");
+            h.assertTrue(Math.abs(f.p.getHealth()-9942.5)<.12,"W deals 57.5 damage as soon as it lands inside the real field");
         }
         if(age==19)h.assertTrue(PlayerDataProvider.get(fixtures.get(30).t).getMana()==700,"Real .5 field preserves nine unfinished Yike Q ticks");
         if(age==20){
             h.assertTrue(PlayerDataProvider.get(fixtures.get(30).t).getMana()==665,"Yike Q commits once after ten real ticks in real .5 field");
+            h.assertTrue(PlayerDataProvider.get(fixtures.get(36).t).getMana()==615,
+                    "Q still commits after ten real ticks when W was cast during its windup");
             fixtures.get(31).t.setPos(fixtures.get(31).origin.add(0,0,10));
         }
         if(age==21)h.assertTrue(fixtures.get(31).p.getHealth()==10000,"Launched Yike shell still samples field geometry after its actor exits");
-        if(age==22){
-            h.assertTrue(Math.abs(fixtures.get(31).p.getHealth()-9888.5)<.12,"Independent Yike shell arrives on its slowed second flight tick; health="+fixtures.get(31).p.getHealth());
-            h.assertTrue(fixtures.get(36).p.getHealth()==10000,"W ground warning is not accelerated by merged local-time consumers");
-        }
-        if(age==23)h.assertTrue(Math.abs(fixtures.get(36).p.getHealth()-9919.5)<.12,"W ground warning resolves after eleven real ticks inside real field");
+        if(age==22)h.assertTrue(Math.abs(fixtures.get(31).p.getHealth()-9888.5)<.12,"Independent Yike shell arrives on its slowed second flight tick; health="+fixtures.get(31).p.getHealth());
         if(age==24){var f=fixtures.get(35);
             h.assertTrue(com.myriad.character.skills.yike.YikeStance.mobile(f.t),"Seven-tick mobile deployment takes fourteen real ticks at .5");
             h.assertTrue(Math.abs(f.t.getAttributeValue(Attributes.MOVEMENT_SPEED)/f.t.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue()-.35)<.001,
@@ -229,7 +229,11 @@ final class KehengChecks {
         if(age==66)h.assertTrue(com.myriad.character.skills.yike.YikeStance.shots(fixtures.get(33).t)==3,"Second manually requested slow preparation commits once, without queued bonus shots");
         if(age==68)com.myriad.character.skills.yike.YikeBasicAttack.tryFire(fixtures.get(37).t);
         if(age==70)h.assertTrue(Math.abs(fixtures.get(37).p.getHealth()-9870)<.12&&PlayerDataProvider.get(fixtures.get(37).t).getMana()==700,"Actual field preserves 29 completed basic-action ticks across 58 real ticks, two free A65 flights");
-        if(age==94)h.assertTrue(!com.myriad.character.skills.yike.PrismaticBeam.active(fixtures.get(34).t)&&Math.abs(fixtures.get(34).p.getHealth()-9535)<.12,"After slowed charge, beam still completes six unscaled ten-tick jumps in sixty real ticks");
+        if(age==83){var f=fixtures.get(34);
+            h.assertTrue(com.myriad.character.skills.yike.PrismaticBeam.active(f.t)
+                            &&com.myriad.character.skills.yike.PrismaticBeam.jumps(f.t)==4,
+                    "The fifth beam pulse remains pending one real tick before channel completion");}
+        if(age==84)h.assertTrue(!com.myriad.character.skills.yike.PrismaticBeam.active(fixtures.get(34).t)&&Math.abs(fixtures.get(34).p.getHealth()-9612.5)<.12,"After slowed charge, beam completes five unscaled ten-tick jumps in fifty real ticks");
         if(age==148)h.assertTrue(!com.myriad.character.skills.yike.YikeStance.active(fixtures.get(32).t)&&com.myriad.character.skills.yike.YikeStance.exitReason(fixtures.get(32).t).equals("expired"),"Fixed stance expires exactly 120 real ticks after slowed deployment");
     }
     private static void rate(GameTestHelper h,ServerPlayer p,double rate,String why){h.assertTrue(Math.abs(ActionTime.multiplier(p.getUUID(),p.level().getGameTime())-rate)<.00001,why);}

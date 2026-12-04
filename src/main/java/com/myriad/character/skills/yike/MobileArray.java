@@ -2,13 +2,17 @@ package com.myriad.character.skills.yike;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
+import java.util.HashMap;
 import java.util.Map;
 
 /** Four manually committed shots; deployment is stationary, the resulting stance is mobile. */
 public final class MobileArray extends AbilitySkill {
     public MobileArray(Definition definition) { super(definition); }
     @Override public Map<String, Number> descriptionFields(int rank) {
-        return YikeStance.ShotForm.MOBILE.artilleryDescriptionFields(this, rank);
+        var fields = new HashMap<>(YikeStance.ShotForm.MOBILE.artilleryDescriptionFields(this, rank));
+        fields.put("refraction_haste_seconds", YikeStance.REFRACTED_HASTE_TICKS / 20.0);
+        fields.put("refraction_haste_percent", Math.round(YikeStance.REFRACTED_HASTE_BONUS * 100.0));
+        return Map.copyOf(fields);
     }
     @Override public int commitWindupTicks() { return 7; }
     @Override public void preparing(Cast c){YikeVfx.event(c,"deploy",c.player.getEyePosition(),c.player.getEyePosition().add(c.player.getLookAngle()),.35f,commitWindupTicks());}

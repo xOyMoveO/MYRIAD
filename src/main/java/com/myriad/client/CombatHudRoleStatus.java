@@ -273,7 +273,7 @@ final class CombatHudRoleStatus {
         var player = Minecraft.getInstance().player;
         var yike = player == null ? null : YikeClientState.get(player.getId());
         if (yike == null) return List.of();
-        var rows = new ArrayList<Row>(3);
+        var rows = new ArrayList<Row>(4);
         var mode = label(switch (yike.mode()) {
             case 1 -> "yike_fixed";
             case 2 -> "yike_mobile";
@@ -283,8 +283,12 @@ final class CombatHudRoleStatus {
         if (yike.mode() > 0) mode.append(" · ").append(secondsWithUnit(yike.remaining()));
         if (yike.windup() >= 0) mode.append(" · ").append(label("yike_windup"));
         rows.add(new Row(mode, CYAN));
+        int prisms = ClientDataHolder.syncedCounter(com.myriad.character.skills.yike.RefractionPrisms.COUNTER_KEY);
+        rows.add(new Row(label("yike_prisms", prisms, com.myriad.character.skills.yike.RefractionPrisms.MAX_PRISMS),
+                prisms > 0 ? CYAN : AMBER, prisms / (float) com.myriad.character.skills.yike.RefractionPrisms.MAX_PRISMS));
         if (yike.mode() == 3) {
-            rows.add(new Row(label("yike_beam_jumps", yike.jumps()), CYAN, yike.jumps() / 6F));
+            rows.add(new Row(label("yike_beam_jumps", yike.jumps()), CYAN,
+                    yike.jumps() / (float) com.myriad.character.skills.yike.PrismaticBeam.PULSE_COUNT));
         } else if (yike.mode() > 0) {
             int total = yike.mode() == 1 ? 5 : 4;
             var shells = label("yike_shells", yike.shells(), total);
@@ -294,12 +298,22 @@ final class CombatHudRoleStatus {
             }
             rows.add(new Row(shells, CYAN, yike.shells() / (float)total));
         }
-        if (state.passive() != null && state.passive().rank() > 0
-                && state.passive().skill().getId().equals("yike_steady_barrier")) {
-            var barrier = yike.barrierCooldown() > 0
-                    ? label("yike_barrier", secondsWithUnit(yike.barrierCooldown()))
-                    : yike.steady() ? label("yike_barrier", label("ready")) : label("yike_brace");
-            rows.add(new Row(barrier, AMBER));
+        if (state.passive() != null && state.passive().rank() > 0) {
+            String passiveId = state.passive().skill().getId();
+            if (passiveId.equals("yike_steady_barrier")) {
+                var barrier = yike.barrierCooldown() > 0
+                        ? label("yike_barrier", secondsWithUnit(yike.barrierCooldown()))
+                        : yike.steady() ? label("yike_barrier", label("ready")) : label("yike_brace");
+                rows.add(new Row(barrier, AMBER));
+            } else if (passiveId.equals("yike_rainbow_mark")) {
+                int marks = ClientDataHolder.syncedCounter(com.myriad.character.skills.yike.RainbowCalibration.MARKS_COUNTER);
+                int window = ClientDataHolder.buffTicks(com.myriad.character.skills.yike.RainbowCalibration.MARK_WINDOW_COUNTER);
+                var markRow = marks > 0
+                        ? label("yike_marks_active", marks, secondsWithUnit(window))
+                        : label("yike_marks_idle");
+                rows.add(new Row(markRow, marks > 0 ? AMBER : CYAN,
+                        marks / (float) com.myriad.character.skills.yike.RainbowCalibration.TRIGGER_MARKS));
+            }
         }
         return rows;
     }

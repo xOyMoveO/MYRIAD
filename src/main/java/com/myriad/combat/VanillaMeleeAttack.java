@@ -113,7 +113,11 @@ public final class VanillaMeleeAttack {
     private static void strike(ServerPlayer player, LivingEntity target) {
         var weapon = player.getMainHandItem();
         // Fabric invokes AttackEntityCallback at Player.attack, including for this entry point.
-        if (target == null) { InputFailure.ATTACK_TARGET.send(player); return; }
+        if (target == null) {
+            if (com.myriad.character.skills.yike.RefractionPrisms.tryMeleeHit(player)) return;
+            InputFailure.ATTACK_TARGET.send(player);
+            return;
+        }
         player.resetLastActionTime();
         player.attack(target);
         if (player.getAttackStrengthScale(0) == 0) {

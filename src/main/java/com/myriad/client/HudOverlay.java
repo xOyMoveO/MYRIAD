@@ -407,7 +407,7 @@ public class HudOverlay implements HudElement {
                     || entry.getKey().startsWith("skill_charge_") || entry.getKey().startsWith("g1_attribute_")
                     || entry.getKey().startsWith("g1_keheng_")
                     || entry.getKey().startsWith("g1_root/") || entry.getKey().startsWith("g1_rivet_anchor_")
-                    || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("g1_luoxia_")
+                    || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("g1_luoxia_") || entry.getKey().startsWith("g1_yike_")
                     || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")
                     || entry.getKey().equals("hero_respawn") || entry.getKey().equals("recall") || entry.getKey().endsWith("_recast")
                     || entry.getKey().equals("g2_yunsheng_covenant_state") || entry.getKey().equals("g2_yunsheng_beacon")

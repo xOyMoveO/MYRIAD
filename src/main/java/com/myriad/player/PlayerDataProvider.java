@@ -1377,6 +1377,10 @@ public final class PlayerDataProvider {
         if (!com.myriad.game.ModState.isEnabled()) {
             return cancelled;
         }
+        if (subject instanceof ServerPlayer player && target instanceof net.minecraft.world.entity.Interaction interaction
+                && com.myriad.character.skills.yike.RefractionPrisms.onInteractionAttack(player, interaction)) {
+            return true;
+        }
         if (subject instanceof ServerPlayer player && !(target instanceof net.minecraft.world.entity.Interaction)
                 && (target instanceof LivingEntity living && !TrainingGround.mayInteract(player, living)
                         || !com.myriad.combat.VanillaMeleeAttack.prepare(player, target))) cancelled = true;

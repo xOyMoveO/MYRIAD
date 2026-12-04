@@ -11,7 +11,7 @@
         0
       ],
       "name": "虹标校准",
-      "description": "不同次耗蓝主动技能有效命中同一英雄，叠满 {trigger_marks} 层造成魔法伤害。每次耗蓝施法只记一层，最后一次叠层后 {mark_window_seconds} 秒清空。",
+      "description": "不同次耗蓝主动技能有效命中同一英雄，叠满 {trigger_marks} 层造成魔法伤害并返还折光棱镜当前冷却 {w_cooldown_refund_seconds} 秒。经折光棱镜折射或分光命中的技能直接叠 2 层；最后一次叠层后 {mark_window_seconds} 秒清空。",
       "iconAlias": "yike_rainbow_mark"
     },
     {
@@ -24,7 +24,7 @@
         0
       ],
       "name": "稳态屏障",
-      "description": "最近 {path_window_seconds} 秒内水平累计移动不超过 {max_path_blocks} 格时，下一次成功施放主动技能获得{support0}护盾，持续 {shield_seconds} 秒。内置冷却 {internal_cooldown_seconds} 秒，按真实时间计。",
+      "description": "最近 {path_window_seconds} 秒内水平累计移动不超过 {max_path_blocks} 格时，下一次成功施放主动技能获得{support0}护盾，持续 {shield_seconds} 秒（内置冷却 {internal_cooldown_seconds} 秒，按真实时间计）。处于己方折光棱镜 {prism_radius_blocks} 格内触发或炮台姿态下命中折射炮弹时，本次护盾提高 {prism_shield_bonus_percent}% 且回复 {prism_mana_restore} 点法力。",
       "iconAlias": "yike_steady_barrier"
     },
     {
@@ -41,7 +41,7 @@
         100
       ],
       "name": "虹轨弹",
-      "description": "须先习得虹轨弹。蓄势 {windup_seconds} 秒（期间可缓慢移动），出膛时耗蓝。普通姿态射程 {range_blocks} 格，弹速每秒 {flight_speed_blocks_per_second} 格，爆炸半径 {blast_radius_blocks} 格。",
+      "description": "须先习得虹轨弹。蓄势 {windup_seconds} 秒（期间可缓慢移动），出膛时耗蓝。普通姿态射程 {range_blocks} 格，弹速每秒 {flight_speed_blocks_per_second} 格，爆炸半径 {blast_radius_blocks} 格。命中己方折光棱镜后沿棱镜朝向（±45° 内可见敌方轻度吸附）折出，刷新射程且至多折射 {max_refractions} 次：首折弹速 +{refracted_speed_bonus_percent}%、半径 +{refracted_radius_bonus} 格、伤害 +{first_refraction_bonus_percent}%；二折再追加 +{second_refraction_bonus_percent}%（上限 +{total_refraction_bonus_percent}%）。",
       "iconAlias": "yike_rainbow_shell"
     },
     {
@@ -49,16 +49,16 @@
       "role": "yike",
       "index": 3,
       "maxRank": 5,
-      "mana": 55,
+      "mana": 50,
       "cooldowns": [
-        260,
-        240,
-        220,
         200,
-        180
+        190,
+        180,
+        170,
+        160
       ],
-      "name": "折光拒止",
-      "description": "在 {range_blocks} 格内的合法地面布下半径 {blast_radius_blocks} 格的预警，{warning_seconds} 秒后造成魔法伤害，并使敌人减速 {slow_percent}%，持续 {slow_seconds} 秒。施放时取消待发的虹轨弹，恢复期间以 {recovery_move_percent}% 移速移动，炮台的下一次出膛暂停 {pause_seconds} 秒。",
+      "name": "折光棱镜",
+      "description": "在 {range_blocks} 格内的合法地面选点部署 1 面折光棱镜（记录当前水平朝向为主出射向，场上至多 {max_prisms} 面，存活 {prism_lifetime_seconds} 秒，敌方英雄命中 {prism_break_hits} 次击碎）。落地对半径 {blast_radius_blocks} 格造成魔法伤害并减速 {slow_percent}%，持续 {slow_seconds} 秒。施放不打断蓄势且不暂停炮台出膛。",
       "iconAlias": "yike_refraction_denial"
     },
     {
@@ -96,7 +96,7 @@
         320
       ],
       "name": "游走阵列",
-      "description": "蓄势 {windup_seconds} 秒，成功展开后才耗蓝并进入冷却。最多 {stance_seconds} 秒内以 {movement_percent}% 移速移动（无法疾跑），手动以虹轨弹开炮，最多 {shell_count} 发。每发按虹轨弹当前阶数耗蓝，射程 {range_blocks} 格，弹速每秒 {flight_speed_blocks_per_second} 格，爆炸半径 {blast_radius_blocks} 格，造成当前虹轨弹 {damage_percent}% 的伤害；最短出膛间隔 {shot_interval_ticks} 真实刻。",
+      "description": "蓄势 {windup_seconds} 秒，成功展开后才耗蓝并进入冷却。最多 {stance_seconds} 秒内以 {movement_percent}% 移速移动（无法疾跑），手动以虹轨弹开炮，最多 {shell_count} 发。每发按虹轨弹当前阶数耗蓝，射程 {range_blocks} 格，弹速每秒 {flight_speed_blocks_per_second} 格，爆炸半径 {blast_radius_blocks} 格，造成当前虹轨弹 {damage_percent}% 的伤害；最短出膛间隔 {shot_interval_ticks} 真实刻。命中折射炮弹时额外获得 {refraction_haste_seconds} 秒 +{refraction_haste_percent}% 阵内移速。",
       "iconAlias": "yike_mobile_array"
     },
     {
@@ -111,7 +111,7 @@
         1100
       ],
       "name": "远界重轰",
-      "description": "选定 {range_blocks} 格内可见的合法地面即耗蓝并进入冷却，原地蓄势 {windup_seconds} 秒。重炮沿抛物线飞行，未受缓时且距离较近时最快 {minimum_flight_seconds} 秒落地，遇墙消散。爆炸半径 {blast_radius_blocks} 格，对每个目标造成一次魔法伤害。",
+      "description": "选定 {range_blocks} 格内可见的合法地面即耗蓝并进入冷却，原地蓄势 {windup_seconds} 秒。重炮沿抛物线飞行，未受缓时且距离较近时最快 {minimum_flight_seconds} 秒落地，遇墙消散。爆炸半径 {blast_radius_blocks} 格，对每个目标造成一次魔法伤害；落点半径内存在己方折光棱镜时引爆棱镜，沿主出射向呈 {shrapnel_range_blocks} 格扇形发射 {shrapnel_count} 枚次级碎弹，每枚造成主炮 {shrapnel_damage_percent}% 伤害（同目标重复命中按 {shrapnel_decay_percent}% 递减）。",
       "iconAlias": "yike_distant_bombardment"
     },
     {
@@ -126,7 +126,7 @@
         1200
       ],
       "name": "贯虹阵列",
-      "description": "开始 {windup_seconds} 秒的原地蓄势时即耗蓝并进入冷却，随后在 {beam_seconds} 真实秒内最多命中 {pulse_count} 次。光束长 {range_blocks} 格、全宽 {beam_width_blocks} 格，炮口每秒最多转动 {turn_degrees_per_second} 度，遇墙截止；再次施放可提前取消。",
+      "description": "开始 {windup_seconds} 秒的原地蓄势时即耗蓝并进入冷却，随后在 {beam_seconds} 真实秒内最多命中 {pulse_count} 次。主光束长 {range_blocks} 格、全宽 {beam_width_blocks} 格，每秒最多转动 {turn_degrees_per_second} 度，遇墙截止；扫过己方折光棱镜时实时分出 2 道 ±{split_angle_degrees}°、长 {split_range_blocks} 格的折射光束（单道造成 {split_damage_percent}% 脉冲伤害，主束与分光同跳同目标总计封顶为主伤 +{overlap_bonus_percent}%）；再次施放可提前取消。",
       "iconAlias": "yike_prismatic_beam"
     }
   ]

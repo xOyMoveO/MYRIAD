@@ -68,6 +68,7 @@ public final class YikeBasicAttack {
                 if (assisted != null) target = assisted.target();
             }
             if(target!=null){DamageCalc.dealBasicDamage(p,target,damage,DamageCalc.Kind.PHYSICAL);YikeVfx.event(c,"basic_hit",target.getBoundingBox().getCenter(),target.getBoundingBox().getCenter(),.25f,4);ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}
+            if(RefractionPrisms.onBasicSegment(p,from,to,HIT_RADIUS,flight)){YikeVfx.basicFlight(c,from,to,visual);ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}
             YikeVfx.basicFlight(c,from,to,visual);distance[0]+=from.distanceTo(to);pos[0]=to;
             if(segment.blocked()||distance[0]>=RANGE-1E-5){ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}return true;
         },()->{ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);});
