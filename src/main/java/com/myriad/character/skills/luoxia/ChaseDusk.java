@@ -1,7 +1,11 @@
 package com.myriad.character.skills.luoxia;
 
+import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityRuntime.Hit;
+import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.player.PlayerData;
+import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,15 +36,33 @@ final class ChaseDusk extends LuoxiaSkill {
         long now = c.now();
         var targetId = hit.target().getUUID();
         int cap = maxStacks(c.rank);
+        int gain = LuoxiaBow.currentShot().sweetSpot() ? 2 : 1;
         if (mem.until > now && targetId.equals(mem.target)) {
-            mem.count = Math.min(cap, mem.count + 1);
+            mem.count = Math.min(cap, mem.count + gain);
         } else {
             mem.target = targetId;
-            mem.count = 1;
+            mem.count = Math.min(cap, gain);
         }
         mem.until = now + DURATION_TICKS;
-        applyAttackSpeed(c.player, mem.count * attackSpeedPerStack(c.rank));
+        syncState(c.player, mem.count, c.rank, DURATION_TICKS);
         LuoxiaBow.refreshChain(c.player, DURATION_TICKS);
+    }
+
+    static void grantSingleStack(ServerPlayer player) {
+        if (player == null || !LuoxiaRework.ID.equals(PlayerDataProvider.get(player).getCharacterId())) return;
+        int passiveRank = LuoxiaRework.rank(player, 0);
+        if (passiveRank > 0) {
+            Cast c = AbilityRuntime.context(player, FirstGroupSkills.node(LuoxiaRework.ID, 0));
+            var mem = c.memory("chase");
+            long now = c.now();
+            int cap = maxStacks(c.rank);
+            mem.count = mem.until > now ? Math.min(cap, mem.count + 1) : 1;
+            mem.until = now + DURATION_TICKS;
+            syncState(player, mem.count, c.rank, DURATION_TICKS);
+            LuoxiaBow.refreshChain(player, DURATION_TICKS);
+            return;
+        }
+        LuoxiaBow.grantTempAttackSpeed(player, .15, DURATION_TICKS);
     }
 
     @Override public void tickPassive(Cast c) {
@@ -58,9 +80,19 @@ final class ChaseDusk extends LuoxiaSkill {
         applyAttackSpeed(c.player, mem.count * attackSpeedPerStack(c.rank));
     }
 
+    private static void syncState(ServerPlayer player, int stacks, int rank, int ticks) {
+        applyAttackSpeed(player, stacks * attackSpeedPerStack(rank));
+        PlayerData data = PlayerDataProvider.get(player);
+        data.setBuff("g1_luoxia_chase_stacks", stacks);
+        data.setBuff("g1_luoxia_chase_ticks", ticks);
+    }
+
     static void clear(ServerPlayer player) {
         var attr = player.getAttribute(ModAttributes.ATTACK_SPEED);
         if (attr != null) attr.removeModifier(ATTACK_SPEED_MODIFIER);
+        PlayerData data = PlayerDataProvider.get(player);
+        data.setBuff("g1_luoxia_chase_stacks", 0);
+        data.setBuff("g1_luoxia_chase_ticks", 0);
     }
 
     private static void applyAttackSpeed(ServerPlayer player, double bonus) {

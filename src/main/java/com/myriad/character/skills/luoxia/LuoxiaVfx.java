@@ -59,16 +59,24 @@ final class LuoxiaVfx {
         send(c, -1, FLIGHT, tip, along, .20f, shape.ordinal(), 3, id);
     }
     static void wake(Cast c, Vec3 from, Vec3 to, LuoxiaArrow.Shape shape, int lane) {
+        wake(c, from, to, shape, lane, false);
+    }
+    static void wake(Cast c, Vec3 from, Vec3 to, LuoxiaArrow.Shape shape, int lane, boolean sweetSpot) {
         if (from.distanceToSqr(to) < 1E-6) return;
-        int detail = shape == LuoxiaArrow.Shape.VOLLEY && lane == 0 ? 3 : (shape.heavy ? 1 : 0);
-        send(c, -1, TRAIL, from, to, shape.heavy ? .11f : .06f, detail,
-                shape.heavy ? 7 : 4, 0);
+        int detail = sweetSpot ? 4 : shape == LuoxiaArrow.Shape.VOLLEY && lane == 0 ? 3 : (shape.heavy ? 1 : 0);
+        send(c, -1, TRAIL, from, to, sweetSpot ? .13f : shape.heavy ? .11f : .06f, detail,
+                sweetSpot || shape.heavy ? 7 : 4, 0);
     }
     static void impact(Cast c, Vec3 at, Vec3 direction, boolean heavy) {
         impact(c, at, direction, heavy, false);
     }
     static void impact(Cast c, Vec3 at, Vec3 direction, boolean heavy, boolean graze) {
         send(c, -1, BURST, at, at.add(direction), heavy ? .66f : .32f, graze ? 1 : 0, graze ? 4 : 8, 0);
+    }
+    static void ricochet(Cast c, Vec3 from, Vec3 to) {
+        if (from.distanceToSqr(to) < 1E-6) return;
+        send(c, -1, TRAIL, from, to, .12f, 4, 6, 0);
+        impact(c, to, to.subtract(from).normalize(), false, false);
     }
     static void finish(Cast c, int id) { AbilityVisuals.finishFlight(c, id); }
 

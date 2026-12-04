@@ -142,5 +142,16 @@ public final class LuoxiaPoseClient {
     }
     public static boolean stepping(LivingEntity p) { return steps.containsKey(p.getUUID()); }
     public static boolean chained(LivingEntity p) { return chains.containsKey(p.getUUID()); }
+    public static boolean inSweetSpot(LivingEntity p) {
+        var cue = p == null ? null : pose(p);
+        return cue != null && cue.phase() == Phase.DRAW && cue.sweetSpot();
+    }
+    public static boolean hasInstantSweetSpot(LivingEntity p) {
+        if (p == null) return false;
+        var cue = pose(p);
+        if (cue != null && cue.instant()) return true;
+        var mc = Minecraft.getInstance();
+        return mc.player != null && p == mc.player && ClientDataHolder.buffTicks("g1_luoxia_instant_sweet") > 0;
+    }
     public static boolean early() { return world != null && world.getGameTime() < earlyUntil; }
 }

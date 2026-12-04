@@ -7,6 +7,7 @@ import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.character.skills.luoxia.LuoxiaGeometry;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.FogOfWarClient;
+import com.myriad.client.LobbyClient;
 import com.myriad.client.LuoxiaPoseClient;
 import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.platform.HandRenderContext;
@@ -58,6 +59,11 @@ public final class LuoxiaBowView {
             facet(.75, 1.18, .025, 0xE4AD62),
             facet(.35, .72, .050, 0x865B88),
             facet(.13, .37, .075, 0xFFF1B7));
+    private static final List<Quad> SWEET_FERRULE = List.of(
+            facet(1.26, 1.85, 0, 0xFF765B),
+            facet(.96, 1.48, .025, 0xFFC65D),
+            facet(.55, .96, .050, 0xFFF2CB),
+            facet(.24, .48, .075, 0xFFFFFF));
 
     // A small gilded purple fitting. The UV is an opaque pearly texel in the existing arrow atlas.
     private static Quad facet(double width, double height, double z, int tint) {
@@ -66,16 +72,19 @@ public final class LuoxiaBowView {
     }
 
     private static void readyFerrule(LuoxiaBowPrototype.Frame frame, PoseStack stack, SubmitNodeCollector collector) {
-        if (frame.readyPulse() < 0) return;
+        if (frame.readyPulse() < 0 && !frame.sweetSpot()) return;
         var anchor = frame.readyAnchor();
         var nock = frame.bow().transformPosition(new Vector3f(frame.serving(),0,0));
-        float scale = .0105f*(1+.42f*frame.readyPulse());
+        boolean reduced = LobbyClient.reducedMotion();
+        float pulse = frame.sweetSpot() ? (reduced ? 0.45f : frame.sweetPulse()) : Math.max(0f, frame.readyPulse());
+        float baseScale = frame.sweetSpot() ? .0128f : .0105f;
+        float scale = baseScale * (1 + (reduced ? .18f : .42f) * pulse);
         stack.pushPose();
         try {
             stack.translate(anchor.x,anchor.y,anchor.z+.004f);
             stack.rotate(Axis.ZP.rotation((float)Math.atan2(nock.x-anchor.x,anchor.y-nock.y)));
             stack.scale(scale,scale,scale);
-            submitMesh(READY_FERRULE,stack,collector,0xF000F0);
+            submitMesh(frame.sweetSpot() ? SWEET_FERRULE : READY_FERRULE,stack,collector,0xF000F0);
         } finally { stack.popPose(); }
     }
 
@@ -243,6 +252,14 @@ public final class LuoxiaBowView {
         } finally { stack.popPose(); }
         if (LuoxiaPoseClient.chained(p) && motion.skill() != 1) {
             submitMesh(FEATHER_LIGHT, stack, collector, 0xF000F0);
+        }
+        if (motion.loaded() && LuoxiaPoseClient.inSweetSpot(p)) {
+            stack.pushPose();
+            try {
+                stack.translate(motion.nock(), .05f, 0);
+                stack.scale(.016f, .016f, .016f);
+                submitMesh(SWEET_FERRULE, stack, collector, 0xF000F0);
+            } finally { stack.popPose(); }
         }
         if (!motion.loaded()) return;
         for (int i = 0; i < motion.arrows(); i++) {

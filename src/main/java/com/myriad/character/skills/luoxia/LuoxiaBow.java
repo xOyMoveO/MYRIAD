@@ -7,9 +7,11 @@ import com.myriad.character.rework.FirstGroupGrowth;
 import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.DamageCalc;
-import com.myriad.player.PlayerDataProvider;
-import com.myriad.character.CharacterType;
+import com.myriad.game.JiarenManager;
+import com.myriad.network.LuoxiaBowPosePayload;
 import com.myriad.network.LuoxiaBowPosePayload.Phase;
+import com.myriad.player.PlayerData;
+import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -18,6 +20,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
@@ -26,8 +29,23 @@ public final class LuoxiaBow {
     public static final int PRESS = -120, RELEASE = -121, CANCEL = -122;
     public static final int NORMAL_WORK = 11;
     public static final double NORMAL_RANGE = 18;
+    public static final int SWEET_SPOT_ACTION_TICKS = 7;
+    public static final int SWEET_SPOT_MIN_REAL_TICKS = 6;
+    public static final int INSTANT_SWEET_TICKS = 50;
+    public static final float SWEET_SPOT_DAMAGE_MULTIPLIER = 1.18f;
+    public static final double SWEET_SPOT_VELOCITY_MULTIPLIER = 1.20;
+    public static final int SWEET_SPOT_W_REFUND_TICKS = 40;
+
     private static final Identifier FULL_WALK = Identifier.fromNamespaceAndPath("myriad", "luoxia_full_draw");
+    private static final Identifier TEMP_AS_MODIFIER = Identifier.fromNamespaceAndPath("myriad", "luoxia_temp_chase_as");
     private static final Map<ServerPlayer, State> STATES = new WeakHashMap<>();
+
+    public record ShotContext(boolean sweetSpot, boolean steadyFull) {
+        static final ShotContext NONE = new ShotContext(false, false);
+    }
+
+    private static final ThreadLocal<ShotContext> ACTIVE_SHOT = ThreadLocal.withInitial(() -> ShotContext.NONE);
+
     private static final class State {
         ActionTime.Progress draw;
         net.minecraft.server.level.ServerLevel level;
@@ -36,12 +54,79 @@ public final class LuoxiaBow {
         int sequence;
         boolean full;
         double minimum = NORMAL_WORK, maximum = NORMAL_WORK;
+        long sweetSpotOpenTick = -1;
+        long sweetSpotLastTick = Long.MIN_VALUE;
+        double sweetSpotActionElapsed;
+        boolean sweetSpotClosed;
+        long instantSweetUntil;
+        long tempAsUntil;
     }
+
     private LuoxiaBow() {}
+
+    public static ShotContext currentShot() {
+        return ACTIVE_SHOT.get();
+    }
 
     public static boolean drawing(ServerPlayer p) {
         var state = STATES.get(p);
         return state != null && state.draw != null;
+    }
+
+    public static boolean inSweetSpot(ServerPlayer p) {
+        State state = STATES.get(p);
+        if (state == null || state.draw == null || state.level != p.level()) return false;
+        return isSweetSpotActive(state, p.level().getGameTime());
+    }
+
+    public static boolean hasInstantSweetSpot(ServerPlayer p) {
+        State state = STATES.get(p);
+        return state != null && state.instantSweetUntil > p.level().getGameTime();
+    }
+
+    static void grantInstantSweetSpot(ServerPlayer p, int ticks) {
+        if (p == null || ticks <= 0 || !AbilityRuntime.valid(p)
+                || !LuoxiaRework.ID.equals(PlayerDataProvider.get(p).getCharacterId())) return;
+        State state = STATES.computeIfAbsent(p, ignored -> new State());
+        long now = p.level().getGameTime();
+        long until = now + ticks;
+        if (until > state.instantSweetUntil) state.instantSweetUntil = until;
+        int remaining = (int) Math.max(0, state.instantSweetUntil - now);
+        PlayerDataProvider.get(p).setBuff("g1_luoxia_instant_sweet", remaining);
+        PlayerDataProvider.syncToClient(p);
+    }
+
+    static void grantTempAttackSpeed(ServerPlayer p, double bonus, int ticks) {
+        if (p == null || ticks <= 0 || bonus <= 0) return;
+        State state = STATES.computeIfAbsent(p, ignored -> new State());
+        long now = p.level().getGameTime();
+        state.tempAsUntil = Math.max(state.tempAsUntil, now + ticks);
+        var attr = p.getAttribute(ModAttributes.ATTACK_SPEED);
+        if (attr != null) {
+            attr.addOrUpdateTransientModifier(new AttributeModifier(
+                    TEMP_AS_MODIFIER, bonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
+        PlayerData data = PlayerDataProvider.get(p);
+        data.setBuff("g1_luoxia_chase_stacks", Math.max(1, data.getBuff("g1_luoxia_chase_stacks")));
+        data.setBuff("g1_luoxia_chase_ticks", ticks);
+    }
+
+    static void reduceCooldown(ServerPlayer p, String skillId, int ticks) {
+        if (p == null || ticks <= 0) return;
+        PlayerData data = PlayerDataProvider.get(p);
+        int cd = data.getCooldown(skillId);
+        if (cd <= 0) return;
+        data.setCooldown(skillId, Math.max(0, cd - ticks));
+        PlayerDataProvider.syncToClient(p);
+    }
+
+    static void resetCooldown(ServerPlayer p, String skillId) {
+        if (p == null) return;
+        PlayerData data = PlayerDataProvider.get(p);
+        if (data.getCooldown(skillId) > 0) {
+            data.setCooldown(skillId, 0);
+            PlayerDataProvider.syncToClient(p);
+        }
     }
 
     public static double drawRate(double currentAttackSpeed, double actionRate) {
@@ -52,10 +137,26 @@ public final class LuoxiaBow {
         return state.maximum > state.minimum ? 1 : -1;
     }
 
+    private static boolean isSweetSpotActive(State state, long now) {
+        if (state.sweetSpotOpenTick < 0 || state.sweetSpotClosed) return false;
+        long realElapsed = now - state.sweetSpotOpenTick;
+        return realElapsed < SWEET_SPOT_MIN_REAL_TICKS
+                || state.sweetSpotActionElapsed + 1E-9 < SWEET_SPOT_ACTION_TICKS;
+    }
+
+    private static int poseFlags(State state, long now) {
+        int flags = 0;
+        if (state.draw != null && isSweetSpotActive(state, now)) flags |= LuoxiaBowPosePayload.FLAG_SWEET_SPOT;
+        if (state.instantSweetUntil > now) flags |= LuoxiaBowPosePayload.FLAG_INSTANT;
+        return flags;
+    }
+
     private static void drawPose(ServerPlayer p, State state) {
-        LuoxiaBowPose.send(p, state.gesture, passive(state), Phase.DRAW, state.draw.completed(),
-                state.minimum, state.maximum, p.getLookAngle());
-        state.lastSent = p.level().getGameTime();
+        long now = p.level().getGameTime();
+        double work = Math.min(state.draw.completed(), state.maximum);
+        LuoxiaBowPose.send(p, state.gesture, passive(state), Phase.DRAW, work,
+                state.minimum, state.maximum, p.getLookAngle(), poseFlags(state, now));
+        state.lastSent = now;
     }
 
     private static Cast presentation(ServerPlayer p) {
@@ -90,10 +191,24 @@ public final class LuoxiaBow {
                 LuoxiaBowPose.send(p, token, -1, Phase.CANCEL, 0, 1, 1, p.getLookAngle());
                 return;
             }
+            int steadyRank = LuoxiaRework.rank(p, 1);
             state.minimum = NORMAL_WORK;
-            state.maximum = LuoxiaRework.rank(p, 1) > 0 ? SteadyDusk.FULL_TICKS : state.minimum;
+            state.maximum = steadyRank > 0 ? SteadyDusk.FULL_TICKS : state.minimum;
             state.level = p.level();
-            state.draw = new ActionTime.Progress(now);
+            state.sweetSpotOpenTick = -1;
+            state.sweetSpotLastTick = Long.MIN_VALUE;
+            state.sweetSpotActionElapsed = 0;
+            state.sweetSpotClosed = false;
+            boolean instant = state.instantSweetUntil > now;
+            if (instant) {
+                state.instantSweetUntil = 0;
+                PlayerDataProvider.get(p).setBuff("g1_luoxia_instant_sweet", 0);
+                double threshold = state.maximum;
+                state.draw = new ActionTime.Progress(now, threshold);
+                openSweetSpot(p, state, now, steadyRank > 0);
+            } else {
+                state.draw = new ActionTime.Progress(now);
+            }
             p.startUsingItem(InteractionHand.MAIN_HAND);
             drawPose(p, state);
             return;
@@ -106,36 +221,103 @@ public final class LuoxiaBow {
         int steadyRank = LuoxiaRework.rank(p, 1);
         boolean full = steadyRank > 0 && progress + 1E-9 >= SteadyDusk.FULL_TICKS;
         boolean early = progress + 1E-9 < state.minimum;
+        boolean sweetSpot = isSweetSpotActive(state, now);
         stopDraw(p, state);
         if (early) {
             LuoxiaBowPose.send(p, token, passive(state), Phase.CANCEL, 0, 1, 1, p.getLookAngle());
             LuoxiaBowPose.send(p, token, passive(state), Phase.EARLY, 0, 1, 1, p.getLookAngle());
             return;
         }
-        LuoxiaBowPose.send(p, token, full ? 1 : -1, Phase.RELEASE, 1, 1, 1, p.getLookAngle());
-        float multiplier = full ? SteadyDusk.multiplier(steadyRank) : 1;
-        float damage = (float)p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) * multiplier;
+        int releaseFlags = sweetSpot ? LuoxiaBowPosePayload.FLAG_SWEET_SPOT : 0;
+        LuoxiaBowPose.send(p, token, full ? 1 : -1, Phase.RELEASE, 1, 1, 1, p.getLookAngle(), releaseFlags);
+        float multiplier = full ? SteadyDusk.multiplier(steadyRank) : 1f;
+        if (sweetSpot) multiplier *= SWEET_SPOT_DAMAGE_MULTIPLIER;
+        float baseDamage = (float) p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) * multiplier;
+        double speed = (full ? 2.8 : 1.65) * (sweetSpot ? SWEET_SPOT_VELOCITY_MULTIPLIER : 1.0);
+        double range = full ? SteadyDusk.RANGE : NORMAL_RANGE;
+        LuoxiaArrow.Shape shape = full ? LuoxiaArrow.Shape.FULL_DRAW : LuoxiaArrow.Shape.BASIC;
+        ShotContext shot = new ShotContext(sweetSpot, sweetSpot && full);
         Cast c = presentation(p);
-        LuoxiaVfx.shot(c, full, 1.05f);
-        LuoxiaArrow.launch(c, p.getLookAngle(), full ? SteadyDusk.RANGE : NORMAL_RANGE, full ? 2.8 : 1.65,
-                full ? LuoxiaArrow.Shape.FULL_DRAW : LuoxiaArrow.Shape.BASIC,
-                true, target -> {
-                    DamageCalc.dealBasicDamage(p, target, damage, DamageCalc.Kind.PHYSICAL);
-                    return true;
-                });
+        LuoxiaVfx.shot(c, full || sweetSpot, sweetSpot ? 1.25f : 1.05f);
+        LuoxiaArrow.launch(c, p.getLookAngle(), range, speed, shape, true, sweetSpot, target -> {
+            float damage = baseDamage;
+            if (shot.steadyFull()) {
+                damage += SteadyDusk.executeBonus(target, SteadyDusk.SWEET_SPOT_MISSING_HP_PCT, SteadyDusk.MONSTER_EXECUTE_CAP);
+            }
+            ShotContext previous = ACTIVE_SHOT.get();
+            ACTIVE_SHOT.set(shot);
+            try {
+                DamageCalc.dealBasicDamage(p, target, damage, DamageCalc.Kind.PHYSICAL);
+            } finally {
+                if (previous == null || previous == ShotContext.NONE) ACTIVE_SHOT.remove();
+                else ACTIVE_SHOT.set(previous);
+            }
+            return true;
+        });
         PlayerDataProvider.syncToClient(p);
+    }
+
+    public static void onConfirmedBasicHit(ServerPlayer attacker, LivingEntity target) {
+        ShotContext shot = ACTIVE_SHOT.get();
+        if (!shot.sweetSpot() || attacker == null || target == null) return;
+        if (target instanceof ServerPlayer || JiarenManager.isJiaren(target.getUUID())) {
+            reduceCooldown(attacker, "luoxia_slant_step", SWEET_SPOT_W_REFUND_TICKS);
+        }
+    }
+
+    private static void openSweetSpot(ServerPlayer p, State state, long now, boolean steadyFull) {
+        state.sweetSpotOpenTick = now;
+        state.sweetSpotLastTick = now;
+        state.sweetSpotActionElapsed = 0;
+        state.sweetSpotClosed = false;
+        if (steadyFull && !state.full) {
+            state.full = true;
+            var speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null) speed.addOrUpdateTransientModifier(new AttributeModifier(FULL_WALK, -.20,
+                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            LuoxiaVfx.sound(p, SoundEvents.ARROW_SHOOT, .32f, .70f);
+        }
+        LuoxiaVfx.sound(p, SoundEvents.EXPERIENCE_ORB_PICKUP, .42f, 1.48f);
     }
 
     public static void tick(ServerPlayer p) {
         State state = STATES.get(p);
         if (state == null) return;
         long now = p.level().getGameTime();
+        if (state.tempAsUntil > 0 && now >= state.tempAsUntil) {
+            state.tempAsUntil = 0;
+            var attr = p.getAttribute(ModAttributes.ATTACK_SPEED);
+            if (attr != null) attr.removeModifier(TEMP_AS_MODIFIER);
+            if (LuoxiaRework.rank(p, 0) == 0) {
+                PlayerData data = PlayerDataProvider.get(p);
+                data.setBuff("g1_luoxia_chase_stacks", 0);
+                data.setBuff("g1_luoxia_chase_ticks", 0);
+            }
+        }
+        if (state.instantSweetUntil > 0 && now >= state.instantSweetUntil) {
+            state.instantSweetUntil = 0;
+            PlayerDataProvider.get(p).setBuff("g1_luoxia_instant_sweet", 0);
+        }
         if (state.draw == null) return;
         if (p.level() != state.level || !allowed(p)) { cancelDraw(p); return; }
         double rate = drawRate(p.getAttributeValue(ModAttributes.ATTACK_SPEED), ActionTime.multiplier(p.getUUID(), now));
         double previous = state.draw.completed();
         state.draw.advance(now, rate, state.maximum);
-        if (now - state.lastSent >= 10 || now != state.lastSent && (now % 2 == 0 && state.draw.completed() != previous
+        boolean wasSweet = isSweetSpotActive(state, now);
+        double threshold = state.maximum;
+        if (state.sweetSpotOpenTick < 0 && state.draw.completed() + 1E-9 >= threshold) {
+            openSweetSpot(p, state, now, LuoxiaRework.rank(p, 1) > 0);
+        } else if (state.sweetSpotOpenTick >= 0 && !state.sweetSpotClosed && now > state.sweetSpotLastTick) {
+            state.sweetSpotLastTick = now;
+            state.sweetSpotActionElapsed += rate;
+            if (now - state.sweetSpotOpenTick >= SWEET_SPOT_MIN_REAL_TICKS
+                    && state.sweetSpotActionElapsed + 1E-9 >= SWEET_SPOT_ACTION_TICKS) {
+                state.sweetSpotClosed = true;
+            }
+        }
+        boolean isSweet = isSweetSpotActive(state, now);
+        if (now - state.lastSent >= 10 || wasSweet != isSweet
+                || now != state.lastSent && (now % 2 == 0 && state.draw.completed() != previous
                 || previous < state.minimum && state.draw.completed() >= state.minimum
                 || previous < state.maximum && state.draw.completed() >= state.maximum)) drawPose(p, state);
         if (state.draw.completed() + 1E-9 >= SteadyDusk.FULL_TICKS && LuoxiaRework.rank(p, 1) > 0) {
@@ -193,6 +375,10 @@ public final class LuoxiaBow {
     private static void stopDraw(ServerPlayer p, State state) {
         state.draw = null;
         state.full = false;
+        state.sweetSpotOpenTick = -1;
+        state.sweetSpotLastTick = Long.MIN_VALUE;
+        state.sweetSpotActionElapsed = 0;
+        state.sweetSpotClosed = false;
         var speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) speed.removeModifier(FULL_WALK);
         if (p.isUsingItem() && p.getUseItem().is(com.myriad.registry.ModItems.GUIXIA_BOW.get())) p.stopUsingItem();
@@ -201,6 +387,15 @@ public final class LuoxiaBow {
     public static void clear(ServerPlayer p) {
         cancelDraw(p);
         ChaseDusk.clear(p);
+        DuskMark.clearFor(p);
+        FeatherBurst.clear(p);
+        ThousandFeathers.clear(p);
+        SunsetLine.clear(p);
+        var attr = p.getAttribute(ModAttributes.ATTACK_SPEED);
+        if (attr != null) attr.removeModifier(TEMP_AS_MODIFIER);
+        PlayerData data = PlayerDataProvider.get(p);
+        data.setBuff("g1_luoxia_instant_sweet", 0);
+        data.setBuff("g1_luoxia_dusk_mark", 0);
         State s = STATES.remove(p);
         if (s != null) {
             s.sequence = 0;

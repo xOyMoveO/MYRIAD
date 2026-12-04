@@ -59,6 +59,7 @@ public final class CombatRegressionTests {
         register("yike", YikeChecks::run);
         register("rivet", RivetChecks::run);
         register("luoxia", LuoxiaChecks::run);
+        register("luoxia_sweet_spot", LuoxiaSweetSpotChecks::run);
         register("cendu", CenduChecks::run);
         register("balance_vertical", BalanceVerticalChecks::run);
         register("balance_calibration_damage", BalanceCalibrationDamageChecks::run);

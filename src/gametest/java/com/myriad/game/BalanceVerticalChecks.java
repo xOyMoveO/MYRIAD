@@ -48,7 +48,7 @@ final class BalanceVerticalChecks {
     private static final String LUOXIA_CASE = "range_probes";
     private static final String Q = "yike_rainbow_shell";
     private static final String E = "luoxia_last_sun";
-    private static final double[] ARROW_PROBES = {27.5, 28.5, 31.5, 32.5};
+    private static final double[] ARROW_PROBES = {25.5, 26.5, 31.5, 32.5};
     private static final int RANGE_OBSERVATION_END = 30;
     private static final int YIKE_Q_WINDUP = 5;
     private static final int TEST_END = 139;
@@ -86,8 +86,9 @@ final class BalanceVerticalChecks {
             TrainingMode.setNoGoldCost(noGoldCost);
         };
         try {
-            double expectedRange = Double.parseDouble(System.getProperty("myriad.balance.luoxia.expected_range", "28"));
-            helper.assertTrue(expectedRange == 28 || expectedRange == 32, "Expected range must match a fixed probe boundary");
+            double expectedRange = Double.parseDouble(System.getProperty("myriad.balance.luoxia.expected_range", "26"));
+            helper.assertTrue(expectedRange == 26 || expectedRange == 28 || expectedRange == 32,
+                    "Expected range must match a fixed probe boundary");
             long start = helper.getLevel().getGameTime();
             var arrows = new ArrayList<ArrowProbe>();
             var shells = new ArrayList<ShellProbe>();

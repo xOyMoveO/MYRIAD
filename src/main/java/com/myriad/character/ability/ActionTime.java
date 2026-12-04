@@ -43,6 +43,7 @@ public final class ActionTime {
         private double completed;
         private long lastTick;
         public Progress(long now) { lastTick = now; }
+        public Progress(long now, double initial) { lastTick = now; completed = Math.max(0, initial); }
         public double completed() { return completed; }
         public boolean advance(long now, double multiplier, double required) {
             // Do not catch up missed simulation ticks or advance twice in one server tick.

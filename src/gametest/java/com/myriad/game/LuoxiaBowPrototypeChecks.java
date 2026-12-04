@@ -57,6 +57,11 @@ final class LuoxiaBowPrototypeChecks {
         return new LuoxiaBowPosePayload(ARCHER, token, skill, phase, work, 11, 11, 24, -9, tick);
     }
 
+    private static LuoxiaBowPosePayload sweetCue(int token, int skill, Phase phase, float work, int tick, boolean sweet) {
+        return new LuoxiaBowPosePayload(ARCHER, token, skill, phase, work, 11, 11, 24, -9, tick,
+                sweet ? LuoxiaBowPosePayload.FLAG_SWEET_SPOT : 0);
+    }
+
     private static AbilityVfxPayload effect(int anchor, int theme, int variant, int kind, int angle, int life) {
         return new AbilityVfxPayload(42, anchor, theme, variant, kind, Vec3.ZERO, new Vec3(0, 0, 1),
                 .22f, angle, life, 100, false);
@@ -213,6 +218,27 @@ final class LuoxiaBowPrototypeChecks {
             h.assertTrue(toTarget.dot(arrow.transformDirection(new Vector3f(-1, 0, 0)).normalize()) > .99999f,
                     "The actual arrow mesh axis converges on the world lock from its own serving");
         }
+        verifySweetSpotCue(h);
         System.out.println("[MYRIAD-LUOXIA-PROTOTYPE] PASS: real serving and nock, draw stages, mirrored hands, full draw, release/cancel and locked aim");
+    }
+
+    private static void verifySweetSpotCue(GameTestHelper h) {
+        var motion = new LuoxiaBowPrototype();
+        motion.accept(sweetCue(9, -1, Phase.DRAW, 8, 1, false), 1);
+        h.assertTrue(!motion.sample(1.5, false, 0, 0, false).sweetSpot(),
+                "Partial draw before sweet spot has sweetSpot=false");
+        motion.accept(sweetCue(9, -1, Phase.DRAW, 11, 2, true), 2);
+        var activeRight = motion.sample(2.5, false, 0, 0, false);
+        var activeLeft = motion.sample(2.5, true, 0, 0, false);
+        h.assertTrue(activeRight.sweetSpot() && activeRight.sweetPulse() > 0f && activeRight.sweetPulse() <= 1f
+                        && activeLeft.sweetSpot() && activeLeft.sweetPulse() == activeRight.sweetPulse(),
+                "Sweet-spot draw activates golden pulse symmetrically on both hands");
+        h.assertTrue(activeLeft.readyAnchor().distance(-activeRight.readyAnchor().x,
+                        activeRight.readyAnchor().y, activeRight.readyAnchor().z) < 1e-4f,
+                "Sweet-spot anchor mirrors cleanly across the sagittal plane");
+        motion.accept(sweetCue(9, -1, Phase.DRAW, 11, 9, false), 9);
+        var expired = motion.sample(9.5, false, 0, 0, false);
+        h.assertTrue(!expired.sweetSpot() && expired.sweetPulse() == 0f,
+                "Expiring sweet spot gently clears sweetSpot state");
     }
 }

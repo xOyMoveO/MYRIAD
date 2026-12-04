@@ -287,13 +287,17 @@ public final class CombatHudOverlay {
             var player = net.minecraft.client.Minecraft.getInstance().player;
             var pose = player == null ? null : LuoxiaPoseClient.pose(player);
             boolean drawing = pose != null && pose.phase() == com.myriad.network.LuoxiaBowPosePayload.Phase.DRAW;
+            boolean sweet = drawing && pose.sweetSpot();
+            boolean instant = !drawing && LuoxiaPoseClient.hasInstantSweetSpot(player);
             boolean releasable = drawing && pose.work() >= pose.minimum();
             boolean full = drawing && pose.skill() == 1 && pose.work() >= pose.maximum();
             boolean canDraw = value.ready() && (pose == null || pose.phase() == com.myriad.network.LuoxiaBowPosePayload.Phase.CANCEL
                     || pose.phase() == com.myriad.network.LuoxiaBowPosePayload.Phase.RELEASE);
-            reported = label(LuoxiaPoseClient.early() ? "bow_early" : full ? "bow_full" : releasable ? "bow_loose"
+            reported = label(LuoxiaPoseClient.early() ? "bow_early" : sweet ? "bow_sweet"
+                    : instant ? "bow_instant" : full ? "bow_full" : releasable ? "bow_loose"
                     : drawing ? "bow_drawing" : canDraw ? "bow_ready" : "bow_busy").getString();
-            value = new CombatHudState.Attack(drawing ? pose.work()/pose.maximum() : 0, canDraw || releasable, 0);
+            value = new CombatHudState.Attack(drawing ? pose.work()/pose.maximum() : instant ? 1F : 0,
+                    canDraw || releasable || sweet || instant, 0);
         }
         gui.text(font, title, x + 2, y, WHITE);
         int valueY = wide ? y : y + 10;
