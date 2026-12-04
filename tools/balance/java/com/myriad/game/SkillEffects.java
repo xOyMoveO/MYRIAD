@@ -43,6 +43,7 @@ final class SkillEffects {
         if (skill.role().equals("xuanchen") || skill.role().equals("yunsheng")) {
             return XuanchenYunshengSkillEffects.damageCondition(skill, id);
         }
+        if (skill.role().equals("yingxiao")) return YingxiaoSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("sulan")) return SulanSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("fenjue")) return FenjueSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("qingluo")) return QingluoSkillEffects.damageCondition(skill, id);
@@ -69,6 +70,7 @@ final class SkillEffects {
         if (skill.role().equals("xuanchen") || skill.role().equals("yunsheng")) {
             return XuanchenYunshengSkillEffects.supportCondition(skill);
         }
+        if (skill.role().equals("yingxiao")) return YingxiaoSkillEffects.supportCondition(skill);
         if (skill.role().equals("fenjue")) return FenjueSkillEffects.supportCondition(skill);
         if (skill.role().equals("qingluo")) return QingluoSkillEffects.supportCondition(skill);
         return switch (skill) {
@@ -87,6 +89,7 @@ final class SkillEffects {
             case "chixiao" -> ChixiaoSkillEffects.add(effects, skill);
             case "lingyuan", "hanze" -> SwordFrostSkillEffects.add(effects, skill);
             case "xuanchen", "yunsheng" -> XuanchenYunshengSkillEffects.add(effects, skill);
+            case "yingxiao" -> YingxiaoSkillEffects.add(effects, skill);
             case "sulan" -> SulanSkillEffects.add(effects, skill);
             case "fenjue" -> FenjueSkillEffects.add(effects, skill);
             case "qingluo" -> QingluoSkillEffects.add(effects, skill);

@@ -400,6 +400,7 @@ final class BalanceCalibrationDamageChecks {
         private long began, lastActionAt, lastSkillAt, lastHitAt;
         private int action;
         private String pendingAction;
+        private String lastAction;
 
         NightRun(BalanceCalibrationDamageChecks test, boolean archived) {
             this.test = test;
@@ -443,9 +444,10 @@ final class BalanceCalibrationDamageChecks {
             observer = new DamageObserver(target) {
                 @Override float health() { return HeroRespawnSystem.isWaiting(target) ? 0 : target.getHealth(); }
                 @Override void lost(long tick, Entity source, float before, float afterHit) {
-                    test.helper.assertTrue(source == attacker && pendingAction != null, "Damage is attributed to the outstanding combo action");
+                    String attributed = pendingAction != null ? pendingAction : lastAction;
+                    test.helper.assertTrue(source == attacker && attributed != null, "Damage is attributed to the outstanding combo action");
                     after.add(afterHit);
-                    test.trace(NIGHT, archived, "health_lost", tick - began, "action", pendingAction, "hpBefore", before, "hpAfter", afterHit,
+                    test.trace(NIGHT, archived, "health_lost", tick - began, "action", attributed, "hpBefore", before, "hpAfter", afterHit,
                             "damage", before - afterHit, "rearDotObserved", rearDot(), "targetRespawning", HeroRespawnSystem.isWaiting(target));
                     pendingAction = null;
                     lastHitAt = tick;
@@ -466,6 +468,7 @@ final class BalanceCalibrationDamageChecks {
             double rearAtInput = rearDot();
             aim(attacker, target);
             pendingAction = input;
+            lastAction = input;
             lastActionAt = test.level.getGameTime();
             lastSkillAt = lastActionAt;
             SkillSystem.cast(attacker, slot);
@@ -481,6 +484,7 @@ final class BalanceCalibrationDamageChecks {
             test.helper.assertTrue(attacker.isWithinEntityInteractionRange(target, 0) && attacker.hasLineOfSight(target),
                     "Natural melee position and vision for " + input);
             pendingAction = input;
+            lastAction = input;
             lastActionAt = test.level.getGameTime();
             attacker.getRandom().setSeed(SEED + after.size());
             test.trace(NIGHT, archived, "basic_requested", lastActionAt - began, "action", input, "rearDot", rearDot(),

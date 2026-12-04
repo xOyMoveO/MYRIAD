@@ -118,15 +118,16 @@ final class RosterBChecks {
         }
     }
     private static void verifyImmediate(GameTestHelper h,Scene s){
-        double shield=switch(s.role){case "yingxiao"->s.index==7?306:0;case "lingyuan"->s.index==3?96:0;case "hanze"->s.index==3?145:s.index==7?220:0;case "yunsheng"->s.index==7?210:0;default->0;};
+        double shield=switch(s.role){case "lingyuan"->s.index==3?96:0;case "hanze"->s.index==3?145:s.index==7?220:0;case "yunsheng"->s.index==7?210:0;default->0;};
         if(shield>0)near(h,ModShieldSystem.value(s.actor),shield,"Exact rank-one S0 shield "+label(s));
+        if(s.role.equals("yingxiao")&&s.index==7)h.assertTrue(ModShieldSystem.value(s.actor)==0&&s.actor.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),"Night R-B rework grants 1s short invisibility and zero shield");
         if(s.role.equals("yingxiao")&&s.index==3)h.assertTrue(s.actor.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),"Vanish grants actual invisibility");
         if(s.role.equals("sulan")&&s.index==4)h.assertTrue(com.myriad.combat.WindWallSystem.firstEnemyHit(s.target,s.origin.add(0,1,0),s.origin.add(0,1,8))!=null,"Barrier branch creates a collision-active wind wall");
         if(s.role.equals("lingyuan")&&s.index==3)near(h,AbilityRuntime.incoming(s.actor,com.myriad.combat.DamageCalc.Kind.MAGIC),.85,"Mantle actual incoming multiplier");
     }
     private static void verifyOutcome(GameTestHelper h,Scene s){
         double expected=switch(s.role){
-            case "yingxiao"->switch(s.index){case 2->61.5;case 4->94;case 5->74.5;case 6->219;default->0;};
+            case "yingxiao"->switch(s.index){case 2->61.5;case 4->136.3;case 5->104.3;case 6->219;case 7->168.5;default->0;};
             case "sulan"->switch(s.index){case 2->45;case 3->35;case 5->90;case 6->125;case 7->165.75;default->0;};
             case "lingyuan"->switch(s.index){case 2->60;case 3->45;case 4->108;case 5->144;case 6->332.5;case 7->300;default->0;};
             case "hanze"->switch(s.index){case 2->84;case 4->115;case 5->82;case 6->385;case 7->95;default->0;};

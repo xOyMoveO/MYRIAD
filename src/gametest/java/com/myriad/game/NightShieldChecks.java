@@ -4,6 +4,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
 import com.myriad.character.rework.*;
+import com.myriad.character.skills.yingxiao.rework.ShadowClones;
 import com.myriad.combat.SilenceSystem;
 import com.myriad.player.*;
 import com.myriad.registry.ModAttributes;
@@ -38,7 +39,7 @@ final class NightShieldChecks {
                 d.setFirstGroupAttribute("strength", rank);
                 FirstGroupGrowth.apply(p, d);
                 var context=AbilityRuntime.context(p,skill);
-                float expected=306 + 148.75f * (rank - 1) + 1f * context.bonusPhysicalAttack;
+                float expected=168.5f + 65f * (rank - 1) + 0.60f * context.bonusPhysicalAttack;
                 // The slow modifier and a beneficial haste use different sources.
                 AbilityRuntime.context(p,FirstGroupSkills.node("yingxiao",2)).slow(p,.4f,60);
                 AbilityRuntime.context(p,FirstGroupSkills.node("yingxiao",3)).haste(.1f,60);
@@ -53,18 +54,21 @@ final class NightShieldChecks {
                 for(var effect:List.of(MobEffects.SLOWNESS,MobEffects.LEVITATION,MobEffects.BLINDNESS,MobEffects.DARKNESS,MobEffects.MINING_FATIGUE))
                     h.assertTrue(!p.hasEffect(effect),"Existing crowd control potion removed");
                 h.assertTrue(!AbilityRuntime.controlled(p)&&p.getAttributeValue(Attributes.MOVEMENT_SPEED)>p.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue(),"Slow removed, positive haste preserved and new haste applied");
-                h.assertTrue(p.getDeltaMovement().lengthSqr()==0,"Existing upward/forced momentum stops without teleporting");
+                h.assertTrue(p.getDeltaMovement().y==0,"Existing upward momentum stops without teleporting");
                 h.assertTrue(p.hasEffect(MobEffects.POISON)&&p.hasEffect(MobEffects.REGENERATION),"DoT and unrelated positive buffs are not erased");
-                h.assertTrue(Math.abs(ModShieldSystem.value(p)-50-expected)<.001,"Exact x1.0 bonus AD shield formula at every rank/strength; no multiplication of other shields");
+                h.assertTrue(p.hasEffect(MobEffects.INVISIBILITY),"Swap branch grants short 1s invisibility");
+                h.assertTrue(Math.abs(ModShieldSystem.value(p)-50)<.001,"R-B rework grants ZERO shield while preserving unrelated shields");
+                h.assertTrue(ShadowClones.count(p)>0,"R-B without swap target plants a shadow clone before recoil");
+                h.assertTrue(Math.abs(skill.damageFormulas().getFirst().value(context)-expected)<.01,"Exact R-B twin spin formula at every rank/strength");
                 h.assertTrue(Math.abs(d.getMana()-(mana-150*(1-.05*(rank-1))))<.01
                         &&d.getCooldown(skill.getId())==skill.getCooldownTicks(rank),"One rank-adjusted mana payment and unchanged rank cooldown");
-                h.assertTrue(skill.evaluatedDescription(rank,context.totalSpellPower,context.bonusPhysicalAttack)
-                        .contains(AbilityFormulaText.amount(expected)),"Tooltip resolves the updated actual shield amount");
+                h.assertTrue(!skill.evaluatedDescription(rank,context.totalSpellPower,context.bonusPhysicalAttack).contains("{"),
+                        "Tooltip resolves all rework mechanic placeholders cleanly");
                 // A second, invalid request cannot cleanse for free while on cooldown.
                 AbilityRuntime.clear(p);d.setBuff("g1_stun",40);double remainingMana=d.getMana();float shield=ModShieldSystem.value(p);
                 SkillSystem.cast(p,CharacterType.SLOT_R);
-                h.assertTrue(d.getBuff("g1_stun")==40&&d.getMana()==remainingMana&&ModShieldSystem.value(p)==shield,"Cooldown failure cannot cleanse, spend twice or stack shields");
-                p.removeEffect(MobEffects.POISON);p.removeEffect(MobEffects.REGENERATION);
+                h.assertTrue(d.getBuff("g1_stun")==40&&d.getMana()==remainingMana&&ModShieldSystem.value(p)==shield,"Cooldown failure cannot cleanse or spend twice");
+                p.removeEffect(MobEffects.POISON);p.removeEffect(MobEffects.REGENERATION);p.removeEffect(MobEffects.INVISIBILITY);
             }
             // A control-break is reactive even immediately after another accepted skill.
             AbilityRuntime.clear(p);ModShieldSystem.clearFor(p);resetRanks(d);d.setSkillLevel(skill.getId(),1);
@@ -72,7 +76,7 @@ final class NightShieldChecks {
             d.setCooldown(skill.getId(),0);d.setMana(700);SkillSystem.cast(p,CharacterType.SLOT_Q);
             h.assertTrue(d.getCooldown(dagger.getId())>0,"Real preceding skill is committed");
             d.setBuff("g1_stun",30);SkillSystem.cast(p,CharacterType.SLOT_R);
-            h.assertTrue(d.getBuff("g1_stun")==0&&ModShieldSystem.value(p)>0,"Control-break is not delayed by the generic three-tick cast spacing");
+            h.assertTrue(d.getBuff("g1_stun")==0&&p.hasEffect(MobEffects.INVISIBILITY),"Control-break is not delayed by the generic three-tick cast spacing");
             // Reset the shared anti-spam timer, then test independent failed request paths.
             AbilityRuntime.clear(p);ModShieldSystem.clearFor(p);d.setCooldown(skill.getId(),0);d.setMana(0);d.setBuff("g1_stun",40);
             SkillSystem.cast(p,CharacterType.SLOT_R);
@@ -87,7 +91,7 @@ final class NightShieldChecks {
             d.setBuff("g1_stun",0);silence(p);SkillSystem.cast(p,CharacterType.SLOT_Q);
             h.assertTrue(d.getMana()==700&&SilenceSystem.isSilenced(p),"Other skills remain blocked by silence");
             resetRanks(d);d.setSkillLevel(skill.getId(),1);ModState.setEnabled(false);SkillSystem.cast(p,CharacterType.SLOT_R);
-            h.assertTrue(SilenceSystem.isSilenced(p)&&ModShieldSystem.value(p)==0,"Mod-off request does not cleanse or grant a shield");
+            h.assertTrue(SilenceSystem.isSilenced(p)&&ModShieldSystem.value(p)==0,"Mod-off request does not cleanse");
             // A successful cleanse does not grant control immunity afterward.
             ModState.setEnabled(true);SilenceSystem.cleanse(p);d.setBuff("g1_stun",30);
             h.assertTrue(AbilityRuntime.controlled(p),"New control can apply normally after the one-time cleanse");

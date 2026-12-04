@@ -63,6 +63,7 @@ final class CombatHudRoleStatus {
             case "yunsheng" -> yunsheng();
             case "luoxia" -> luoxia(state);
             case "xuanchen" -> xuanchen(state);
+            case "yingxiao" -> yingxiao();
             default -> passive != null && FirstGroupSkills.SECOND_GROUP.contains(id)
                     && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
                     ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
@@ -390,6 +391,38 @@ final class CombatHudRoleStatus {
                         ? new Row(label("xuanchen_pb_cd", secondsWithUnit(pbCd)), 0xFFC0C9CD)
                         : new Row(label("xuanchen_pb_ready"), CYAN));
             }
+        }
+        return rows;
+    }
+
+    private static List<Row> yingxiao() {
+        var rows = new ArrayList<Row>(3);
+        int cap = Math.max(1, ClientDataHolder.syncedCounter(com.myriad.character.skills.yingxiao.rework.ShadowClones.BUFF_CAP));
+        int count = Math.clamp(ClientDataHolder.syncedCounter(com.myriad.character.skills.yingxiao.rework.ShadowClones.BUFF_COUNT), 0, cap);
+        int ttl = ClientDataHolder.buffTicks(com.myriad.character.skills.yingxiao.rework.ShadowClones.BUFF_TTL);
+        var cloneText = count > 0 && ttl > 0
+                ? label("yingxiao_clones_ttl", count, cap, secondsWithUnit(ttl))
+                : label("yingxiao_clones", count, cap);
+        rows.add(new Row(cloneText, count >= 2 ? AMBER : count > 0 ? CYAN : 0xFFC0C9CD, count / (float) cap));
+
+        int uaRecast = ClientDataHolder.buffTicks("g1_yingxiao_ua_recast");
+        int mbRecast = ClientDataHolder.buffTicks("g1_yingxiao_mb_recast");
+        int recast = uaRecast > 0 ? uaRecast : mbRecast;
+        if (recast > 0) {
+            float maxRecast = uaRecast > 0
+                    ? com.myriad.character.skills.yingxiao.rework.ShadowExecutionSkill.RECAST_TICKS
+                    : com.myriad.character.skills.yingxiao.rework.ShadowClones.REGULAR_TICKS;
+            rows.add(new Row(label("yingxiao_return_recast", secondsWithUnit(recast)), AMBER,
+                    Math.clamp(recast / maxRecast, 0F, 1F)));
+        }
+
+        int markTtl = ClientDataHolder.buffTicks(com.myriad.character.skills.yingxiao.rework.DeathMark.BUFF_TTL);
+        if (markTtl > 0) {
+            int stored = Math.max(0, ClientDataHolder.syncedCounter(com.myriad.character.skills.yingxiao.rework.DeathMark.BUFF_STORED));
+            boolean backstabbed = ClientDataHolder.syncedCounter(com.myriad.character.skills.yingxiao.rework.DeathMark.BUFF_BACKSTAB) > 0;
+            String key = backstabbed ? "yingxiao_mark_backstab" : "yingxiao_mark";
+            rows.add(new Row(label(key, stored, secondsWithUnit(markTtl)), AMBER,
+                    Math.clamp(markTtl / (float) com.myriad.character.skills.yingxiao.rework.DeathMark.DURATION_TICKS, 0F, 1F)));
         }
         return rows;
     }

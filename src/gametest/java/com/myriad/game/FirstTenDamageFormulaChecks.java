@@ -42,6 +42,7 @@ final class FirstTenDamageFormulaChecks {
             new Expected("g1_yingxiao_ma", PHYSICAL, 1, 94, 244, 7.5, 0, 0),
             new Expected("g1_yingxiao_mb", PHYSICAL, 1, 74.5, 209.5, 7.5, 0, 0),
             new Expected("g1_yingxiao_ua", PHYSICAL, 1, 219, 394, 12, 0, 0),
+            new Expected("g1_yingxiao_ub", PHYSICAL, 1, 168.5, 298.5, 9, 0, 0),
             new Expected("g1_tianxing_pa", TRUE, 1, 6.6, 15, 0, 4.4, 10),
             new Expected("g1_tianxing_pa", MAGIC, 1, 26, 64.4, 0, 4, 4),
             new Expected("g1_tianxing_pb", MAGIC, 1, 44, 101.6, 0, 6, 6),

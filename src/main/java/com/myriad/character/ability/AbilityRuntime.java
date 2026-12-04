@@ -141,6 +141,8 @@ public final class AbilityRuntime {
         com.myriad.character.skills.luoxia.LuoxiaBow.clear(p);
         com.myriad.character.skills.yunsheng.rework.CovenantLink.clear(p);
         com.myriad.character.skills.xuanchen.rework.InkPortals.clear(p);
+        com.myriad.character.skills.yingxiao.rework.ShadowClones.clear(p);
+        com.myriad.character.skills.yingxiao.rework.DeathMark.clear(p);
         com.myriad.character.skills.sulan.rework.WindEyes.clear(p);
         com.myriad.character.skills.fenjue.rework.FurnaceHeat.clear(p);
         com.myriad.character.skills.fenjue.rework.FlameTrails.clear(p);
@@ -172,7 +174,7 @@ public final class AbilityRuntime {
         PlayerDataProvider.get(p).setPlacementType(0);
     }
     public static void clearAll(){for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
-        OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.rework.WindEyes.clearAll();com.myriad.character.skills.fenjue.rework.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.rework.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.rework.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.rework.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.rework.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.rework.FrostShatter.clearAll();com.myriad.character.skills.hanze.rework.IceBarriers.clearAll();com.myriad.character.skills.qingluo.rework.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.rework.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.rework.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.rework.InkPortals.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
+        OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.rework.WindEyes.clearAll();com.myriad.character.skills.fenjue.rework.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.rework.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.rework.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.rework.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.rework.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.rework.FrostShatter.clearAll();com.myriad.character.skills.hanze.rework.IceBarriers.clearAll();com.myriad.character.skills.qingluo.rework.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.rework.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.rework.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.rework.InkPortals.clearAll();com.myriad.character.skills.yingxiao.rework.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.rework.DeathMark.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
         for(var debuff:new ArrayList<>(DEBUFFS))if(!ModState.isEnabled()||!debuff.target.isAlive()||debuff.target.isRemoved()
                 ||debuff.target.level().getGameTime()>=debuff.until){
@@ -390,7 +392,7 @@ public final class AbilityRuntime {
     }
     public enum Phase { REQUESTED, WINDUP, COMMITTED, COMPLETED, CANCELLED }
     public static void tick(ServerPlayer p){
-        if(!valid(p)||!FirstGroupSkills.active(PlayerDataProvider.get(p).getCharacterId())){if(OWNERS.containsKey(p.getUUID()))clear(p);else{com.myriad.character.skills.sulan.rework.WindEyes.clear(p);com.myriad.character.skills.fenjue.rework.FurnaceHeat.clear(p);com.myriad.character.skills.fenjue.rework.FlameTrails.clear(p);com.myriad.character.skills.lingyuan.rework.EmbeddedSwords.clear(p);com.myriad.character.skills.tianxing.rework.ThunderCircuit.clear(p);com.myriad.character.skills.chixiao.rework.ChixiaoValor.clear(p);com.myriad.character.skills.hanze.rework.FrostShatter.clear(p);com.myriad.character.skills.hanze.rework.IceBarriers.clear(p);com.myriad.character.skills.qingluo.rework.SpiritBuds.clear(p);com.myriad.character.skills.qingluo.rework.BorrowedLife.clear(p);com.myriad.character.skills.xuanchen.rework.InkPortals.clear(p);}return;}
+        if(!valid(p)||!FirstGroupSkills.active(PlayerDataProvider.get(p).getCharacterId())){if(OWNERS.containsKey(p.getUUID()))clear(p);else{com.myriad.character.skills.yingxiao.rework.ShadowClones.clear(p);com.myriad.character.skills.yingxiao.rework.DeathMark.clear(p);com.myriad.character.skills.sulan.rework.WindEyes.clear(p);com.myriad.character.skills.fenjue.rework.FurnaceHeat.clear(p);com.myriad.character.skills.fenjue.rework.FlameTrails.clear(p);com.myriad.character.skills.lingyuan.rework.EmbeddedSwords.clear(p);com.myriad.character.skills.tianxing.rework.ThunderCircuit.clear(p);com.myriad.character.skills.chixiao.rework.ChixiaoValor.clear(p);com.myriad.character.skills.hanze.rework.FrostShatter.clear(p);com.myriad.character.skills.hanze.rework.IceBarriers.clear(p);com.myriad.character.skills.qingluo.rework.SpiritBuds.clear(p);com.myriad.character.skills.qingluo.rework.BorrowedLife.clear(p);com.myriad.character.skills.xuanchen.rework.InkPortals.clear(p);}return;}
         com.myriad.character.skills.qingluo.rework.BorrowedLife.tick(p);
         com.myriad.character.skills.keheng.KehengTimeFields.refreshActor(p);
         com.myriad.character.skills.keheng.TimeTheft.tick(p, p.level().getGameTime());
@@ -419,6 +421,8 @@ public final class AbilityRuntime {
         com.myriad.character.skills.luoxia.LuoxiaBow.tick(p);
         com.myriad.character.skills.yunsheng.rework.CovenantLink.tick(p);
         com.myriad.character.skills.xuanchen.rework.InkPortals.tick(p);
+        com.myriad.character.skills.yingxiao.rework.ShadowClones.tick(p);
+        com.myriad.character.skills.yingxiao.rework.DeathMark.tick(p);
         com.myriad.character.skills.sulan.rework.WindEyes.tick(p);
         com.myriad.character.skills.fenjue.rework.FurnaceHeat.tick(p);
         com.myriad.character.skills.fenjue.rework.FlameTrails.tick(p);
@@ -576,8 +580,10 @@ public final class AbilityRuntime {
             com.myriad.character.skills.cendu.CenduVfx.basicHit(p,target);
             com.myriad.character.skills.fenjue.rework.FurnaceHeat.onBasicHit(p,target);
             com.myriad.character.skills.luoxia.LuoxiaBow.onConfirmedBasicHit(p,target);
+            boolean hadVanishStealth=com.myriad.character.skills.yingxiao.rework.ShadowClones.hasVanishStealth(p);
             p.removeEffect(MobEffects.INVISIBILITY);
             PlayerDataProvider.get(p).setStealthBonus(false);
+            if(hadVanishStealth)com.myriad.character.skills.yingxiao.rework.ShadowClones.onActiveStealthBreak(p,"");
         }
         var hitObj = new Hit(p,target,damage,basic,source,direct,
                 kind==2?DamageCalc.Kind.TRUE:kind==1?DamageCalc.Kind.MAGIC:DamageCalc.Kind.PHYSICAL);
@@ -589,6 +595,11 @@ public final class AbilityRuntime {
         }
         com.myriad.character.skills.keheng.TimeTheft.onDirectHit(hitObj);
         com.myriad.character.skills.chixiao.rework.ChixiaoValor.onOutgoingHit(p,target,damage,basic,source,direct);
+        if(kind==0&&direct){
+            var origin=com.myriad.character.skills.yingxiao.rework.ShadowClones.currentAttackOrigin(p);
+            com.myriad.character.skills.yingxiao.rework.DeathMark.recordDirectPhysicalHit(p,target,damage,
+                    com.myriad.character.skills.yingxiao.rework.ShadowClones.isBehind(origin,target));
+        }
     }
     public static void onDamageTaken(ServerPlayer victim,net.minecraft.world.entity.Entity attacker,float amount,boolean fromShield){
         com.myriad.character.skills.chixiao.rework.ChixiaoValor.onDamageTaken(victim,attacker,amount,fromShield);
@@ -647,7 +658,9 @@ public final class AbilityRuntime {
                 int ticks = effectiveCooldownTicks(player, data, skill.cooldownTicks(this));
                 if (ticks > 0) data.setCooldown(skill.getId(), ticks);
             }
+            boolean hadVanishStealth=com.myriad.character.skills.yingxiao.rework.ShadowClones.hasVanishStealth(player);
             player.removeEffect(MobEffects.INVISIBILITY);data.setStealthBonus(false);
+            if(hadVanishStealth&&!"g1_yingxiao_n2".equals(skill.getId()))com.myriad.character.skills.yingxiao.rework.ShadowClones.onActiveStealthBreak(player,skill.getId());
             skill.release(this);skill.present(this);SkillPresentation.cast(player,skill);
             AbilitySkill passive=passive(player);if(passive!=null)passive.onCast(this);
             if(phase==Phase.COMMITTED)phase=Phase.COMPLETED;
@@ -870,8 +883,15 @@ public final class AbilityRuntime {
         }
         /** The precise endpoint already used to draw a non-piercing projectile's final segment. */
         public void actionProjectileToFirst(double range, double speed, double radius, BiConsumer<LivingEntity, Vec3> impact) {
-            projectileAlong(player.getLookAngle(), range, speed, radius, false, false,
+            projectileAlong(player.getEyePosition(), player.getLookAngle(), range, speed, radius, false, false,
                     (target, returning, contact) -> impact.accept(target, contact), pos -> {}, UUID.randomUUID());
+        }
+        public UUID actionProjectileFrom(Vec3 launchOrigin, Vec3 aim, double range, double speed, double radius,
+                BiConsumer<LivingEntity, Vec3> impact) {
+            UUID id = UUID.randomUUID();
+            projectileAlong(launchOrigin, aim, range, speed, radius, false, false,
+                    (target, returning, contact) -> impact.accept(target, contact), pos -> {}, id);
+            return id;
         }
 
         @FunctionalInterface
@@ -889,11 +909,14 @@ public final class AbilityRuntime {
             projectileAlong(aim,range,speed,radius,pierce,returning,(target,back,contact)->impact.accept(target,back),pos->{},null);
         }
         private void projectileAlong(Vec3 aim,double range,double speed,double radius,boolean pierce,boolean returning,FlightImpact impact,Consumer<Vec3> onEnd,UUID actionId){
+            projectileAlong(player.getEyePosition(),aim,range,speed,radius,pierce,returning,impact,onEnd,actionId);
+        }
+        private void projectileAlong(Vec3 launchOrigin,Vec3 aim,double range,double speed,double radius,boolean pierce,boolean returning,FlightImpact impact,Consumer<Vec3> onEnd,UUID actionId){
             Vec3 initial=aim.lengthSqr()<1E-8?forward(1):aim.normalize();
             double velocity=speed*com.myriad.combat.HeroProjectileTuning.SPEED;
             double padding=radius*com.myriad.combat.HeroProjectileTuning.ENTITY_PADDING;
             final class Flight implements Task {
-                final Vec3 launchEye=player.getEyePosition();
+                final Vec3 launchEye=launchOrigin;
                 Vec3 pos=launchEye.add(initial.scale(.4)),direction=initial;double traveled;boolean back;
                 final Set<UUID> hit=new HashSet<>();final int visual=newVisualInstance();int age;boolean ended;
                 long lastTick=now();double flightAge;

@@ -103,6 +103,7 @@ public final class CombatRegressionTests {
         register("roster_b", RosterBChecks::run);
         register("yunsheng_covenant", YunshengCovenantChecks::run);
         register("xuanchen_ink_portals", XuanchenInkPortalChecks::run);
+        register("yingxiao_shadow_clones", YingxiaoShadowCloneChecks::run);
         register("melee_arc", helper -> {
             verifyMeleeArc(helper);
             helper.succeed();

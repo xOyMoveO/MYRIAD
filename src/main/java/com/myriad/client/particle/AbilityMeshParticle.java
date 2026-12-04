@@ -187,7 +187,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         && mc.player.getMainHandItem().is(com.myriad.registry.ModItems.GUIXIA_BOW.get()))) return;
         double distance=camera.position().distanceTo(recipe.from());
         boolean reduced=mc.options.particles().get()!=net.minecraft.server.level.ParticleStatus.ALL||distance>32
-                ||((recipe.theme()==3||recipe.theme()==11)&&com.myriad.client.LobbyClient.reducedMotion());
+                ||((recipe.theme()==0||recipe.theme()==3||recipe.theme()==11)&&com.myriad.client.LobbyClient.reducedMotion());
         boolean cendu=recipe.theme()==CenduVfx.THEME;
         if(cendu)reduced|=mesh.remaining()<CenduGeometry.BUDGET;
         boolean thunderModel=com.myriad.character.skills.tianxing.rework.ThunderVfxGeometry.usesProjectileModel(recipe);
