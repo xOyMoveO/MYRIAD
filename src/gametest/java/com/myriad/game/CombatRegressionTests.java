@@ -56,9 +56,12 @@ public final class CombatRegressionTests {
         register("combat_regression", CombatRegressionTests::run);
         register("world_time", WorldTimeChecks::run);
         register("keheng", KehengChecks::run);
+        register("keheng_time_theft", KehengTimeTheftChecks::run);
         register("yike", YikeChecks::run);
+        register("yike_refraction_prisms", YikeRefractionPrismChecks::run);
         register("rivet", RivetChecks::run);
         register("luoxia", LuoxiaChecks::run);
+        register("luoxia_sweet_spot", LuoxiaSweetSpotChecks::run);
         register("cendu", CenduChecks::run);
         register("balance_vertical", BalanceVerticalChecks::run);
         register("balance_calibration_damage", BalanceCalibrationDamageChecks::run);
@@ -100,6 +103,8 @@ public final class CombatRegressionTests {
         register("shuo_pilot", ShuoPilotChecks::run);
         register("roster_b", RosterBChecks::run);
         register("yunsheng_covenant", YunshengCovenantChecks::run);
+        register("xuanchen_ink_portals", XuanchenInkPortalChecks::run);
+        register("yingxiao_shadow_clones", YingxiaoShadowCloneChecks::run);
         register("melee_arc", helper -> {
             verifyMeleeArc(helper);
             helper.succeed();

@@ -217,11 +217,11 @@ final class ElementVfxChecks {
                             &&materials(delivery).containsAll(Set.of(INK_HD_GRAIN,INK_HD_FIBERS)),
                     "A support talisman flies as folded geometry with separate powder and paper trails");
         }
-        var entry=mesh(3,4,BURST,-1,.9f,90,3);
-        var exit=mesh(3,4,BURST,-1,.9f,180,3);
-        h.assertTrue(!entry.equals(exit)&&height(entry)>1&&height(exit)>1&&height(mesh(3,4,SEAL,-1,.9f,0,3))>1.5,
+        var entry=mesh(3,3,BURST,-1,.9f,90,3);
+        var exit=mesh(3,3,BURST,-1,.9f,180,3);
+        h.assertTrue(!entry.equals(exit)&&height(entry)>1&&height(exit)>1&&height(mesh(3,3,SEAL,-1,.9f,0,3))>1.5,
                 "Portal traversal closes entry leaves and opens exit leaves within the paired frames");
-        var gate=mesh(3,4,SEAL,-1,.9f,0,3);
+        var gate=mesh(3,3,SEAL,-1,.9f,0,3);
         h.assertTrue(gate.stream().filter(q->q.material()==INK_HD_HEAD_MODEL).count()==162
                         &&height(gate)>2.4&&materials(gate).contains(INK_GATE_VEIL),
                 "Portal recipes load the complete 27-cuboid frame plus a separate transparent veil");
@@ -241,6 +241,17 @@ final class ElementVfxChecks {
                 "Heaven Cover has raised banners and pulse artwork; Boundary closes with its own woven locks");
         h.assertTrue(mesh(3,0,SHIELD,2,.65f,0,3).size()<mesh(3,3,SHIELD,2,.65f,0,3).size(),
                 "Passive guardian uses one slip and the active shield uses two barriers");
+        for(var payload:List.of(
+                new AbilityVfxPayload(1,-1,3,3,SEAL,Vec3.ZERO,new Vec3(0,0,1.5),.9f,0,6,100,false),
+                new AbilityVfxPayload(1,-1,3,3,TRAIL,Vec3.ZERO,new Vec3(4,0,0),.14f,43,6,100,false),
+                new AbilityVfxPayload(1,-1,3,3,BURST,Vec3.ZERO,new Vec3(0,0,1),.95f,180,5,100,false),
+                new AbilityVfxPayload(1,-1,3,6,BURST,Vec3.ZERO,new Vec3(0,0,1),3.5f,90,10,100,false),
+                new AbilityVfxPayload(1,-1,3,6,SEAL,Vec3.ZERO,new Vec3(0,0,1.5),6f,360,100,100,false))){
+            var full=AbilityVfxGeometry.build(payload,2f,false);
+            var low=AbilityVfxGeometry.build(payload,2f,true);
+            h.assertTrue(!low.isEmpty()&&low.size()<=full.size(),
+                    "Reduced motion ink geometry stays finite and non-empty: kind="+payload.kind()+" var="+payload.variant());
+        }
         var single=mesh(4,0,ARC,-1,.85f,145,3);
         var doubleCut=mesh(4,1,ARC,-1,.8f,120,3);
         h.assertTrue(doubleCut.size()>single.size(),"Wind Combo has a distinct delayed second sweep");
@@ -314,7 +325,7 @@ final class ElementVfxChecks {
         previewInk(shots,"Spirit Bind / origami dart",2,FLIGHT,0,.22f,.8f,3);
         previewInk(shots,"Basic attack / folded seal",0,FLIGHT,0,.20f,.65f,3);
         previewInk(shots,"Ink Shield / delivery",3,BEAM,0,.80f,3,7);
-        previewInk(shots,"Portal / brass frame and ink veil",4,SEAL,0,.90f,2,6);
+        previewInk(shots,"Portal / brass frame and ink veil",3,SEAL,0,.90f,2,6);
         previewInk(shots,"Heaven Cover / four banners",6,SEAL,360,6,20,80);
         previewInk(shots,"Heaven Cover / damage pulse",6,BURST,0,6,5,12);
         previewInk(shots,"Sealed Boundary / warning",7,SEAL,359,4,9,14);

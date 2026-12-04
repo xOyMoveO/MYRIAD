@@ -30,7 +30,7 @@ final class HeroActionTimeChecks {
     private static List<Scenario> scenarios(){var all=new ArrayList<>(List.of(
         hit("yingxiao",2,8),hit("yingxiao",4,3),point("yingxiao",5,3,7),hit("yingxiao",6,3),
         hit("tianxing",3,8),hit("tianxing",5,8),hit("tianxing",7,3),
-        hit("xuanchen",2,8),hit("xuanchen",6,2),
+        hit("xuanchen",2,8),hit("xuanchen",4,8),hit("xuanchen",6,2),
         hit("sulan",2,6),hit("sulan",5,8),hit("sulan",6,5),
         hit("lingyuan",2,3),hit("lingyuan",4,8),hit("lingyuan",7,8),
         hit("hanze",2,8),hit("hanze",5,8),point("hanze",4,3,3),
@@ -132,7 +132,7 @@ final class HeroActionTimeChecks {
                                 if(f.wasDrawn&&!ShuoCombat.drawn(f.actor)&&f.sheathEnd<0)f.sheathEnd=action;
                             }
                         }
-                        if(action==120){
+                        if(action==140){
                             for(int i=0;i<fs.size();i+=2)trace(fs.get(i),fs.get(i+1));
                             for(int i=0;i<fs.size();i+=2)verify(h,fs.get(i),fs.get(i+1));
                             System.out.println("[MYRIAD-HERO-ACTION-TIME] PASS: "+fs.size()+" actual-cast paired scenarios; 11 retained roles, actual .5 fields vs mu1, damage timelines/motion distances, private slash/draw/follow/sheathe, rank-two dome/needle-source finishers, real-time warnings and lifecycle");
@@ -171,9 +171,9 @@ final class HeroActionTimeChecks {
             }
             if(dome&&f.slow&&action<=24)h.assertTrue(Math.abs(ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime())-.30)<1E-12,
                     "Retreat and all twenty-four after-cut updates remain inside the actual rank-two dome");
-            if(!dome&&f.slow&&age>=34&&age<=43){
+            if(!dome&&f.slow&&f.motionEnd>=0&&action>f.motionEnd&&(f.hits.isEmpty()||f.hits.getLast()==action)){
                 double rate=ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime());
-                h.assertTrue(Math.abs(rate-.8)<1E-12,"Actual rank-two needle covers all ten finishing updates; rate="+rate+" actor="+f.actor.position().subtract(f.origin)+" hp="+f.actor.getHealth());
+                h.assertTrue(Math.abs(rate-.8)<1E-12,"Actual rank-two needle covers the finisher through impact; rate="+rate+" actor="+f.actor.position().subtract(f.origin)+" hp="+f.actor.getHealth());
                 f.recasts++;
             }
         }
@@ -201,9 +201,12 @@ final class HeroActionTimeChecks {
                     "Rank-two dome drawn after-cut deals its 40 percent once at update twenty-four, with no later replay; base="+baseline.hits+" slow="+slow.hits+" damage="+slow.damage);return;
         }
         if(kind.equals("needle-finish")){
-            h.assertTrue(baseline.hits.equals(List.of(29))&&slow.hits.equals(List.of(31))&&slow.motionEnd==21&&slow.recasts==10
+            // 14 ticks of windup and 6 of movement precede a 10-action-tick delay. At .8 it takes 13 real ticks.
+            h.assertTrue(baseline.motionEnd==20&&slow.motionEnd==20
+                            &&baseline.hits.equals(List.of(baseline.motionEnd+10))
+                            &&slow.hits.equals(List.of(slow.motionEnd+13))&&slow.recasts==13
                             &&Math.abs(total(baseline)-368)<.1&&Math.abs(total(slow)-368)<.1,
-                    "Rank-two needle sheathed finisher deals exactly one 368 hit after ten finishing updates; base="+baseline.hits+" slow="+slow.hits+" motion="+slow.motionEnd+" updates="+slow.recasts+" damage="+slow.damage);return;
+                    "Rank-two needle extends the ten-action-tick finisher to 13 real ticks and preserves its single 368 hit; base="+baseline.hits+" slow="+slow.hits+" motion="+slow.motionEnd+" updates="+slow.recasts+" damage="+slow.damage);return;
         }
         if(kind.equals("interrupt")){h.assertTrue(baseline.hits.isEmpty()&&slow.hits.isEmpty(),"Brief control cancels private windup permanently");return;}
         if(kind.equals("forced")){h.assertTrue(baseline.hits.isEmpty()&&slow.hits.isEmpty(),"Interrupted leap never replays a landing attack");return;}

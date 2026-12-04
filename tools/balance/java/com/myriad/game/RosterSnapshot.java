@@ -135,6 +135,7 @@ final class RosterSnapshot {
                     "无满弓与攻速增益", "开始拉弓后", ACTION));
             result.add("drawRange", field(LuoxiaBow.NORMAL_RANGE, "blocks", source(LuoxiaBow.class, "NORMAL_RANGE"),
                     "普通弓，命中实体或墙体可提前截断", "放弓", NO_CLOCK));
+            LuoxiaSkillEffects.addBasic(result);
         } else {
             result.addProperty("id", "magic_bullet");
             result.add("flightSpeed", field(MagicBullet.speedBlocksPerActionTick(), "blocks_per_tick",
@@ -333,7 +334,7 @@ final class RosterSnapshot {
         }
         if (skill instanceof LastSun) {
             result.add(effect(skill, "arrow_range", "range", field(LastSun.RANGE, "blocks", source(LastSun.class, "RANGE"),
-                    "重箭出手；首个合法敌人或地形可截断", "on_projectile_launch", NO_CLOCK)));
+                    "重箭基础射程；命中霞痕时可续飞，地形可截断", "on_projectile_launch", NO_CLOCK)));
             result.add(effect(skill, "arrow_speed", "projectile_speed", field(LastSun.speedBlocksPerActionTick(),
                     "blocks_per_tick", source(LastSun.class, "speedBlocksPerActionTick"),
                     "乘全局英雄投射物速度系数；局部缓时影响推进", "on_projectile_step", ACTION)));

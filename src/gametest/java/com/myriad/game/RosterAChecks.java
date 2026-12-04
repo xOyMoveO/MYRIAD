@@ -122,8 +122,8 @@ final class RosterAChecks {
                         if(f.skill.getId().equals("shuo_canyue")&&f.recasts<2&&!ShuoCombat.blocked(f.actor.player)&&f.skill.recastAvailable(c)){
                             receive(h,f.actor.player,new NetworkSetup.CastSkillPayload(f.skill.slot(),0,0));f.recasts++;
                         }
-                        if(f.skill.getId().equals("g1_xuanchen_ma")&&age==2){f.ally.player.setPos(f.origin);f.ally.player.setShiftKeyDown(true);}
-                        if(f.skill.getId().equals("g1_xuanchen_ma")&&age==10)f.ally.player.setShiftKeyDown(false);
+                        if(f.skill.getId().equals("g1_xuanchen_n2")&&age==2){f.ally.player.setPos(f.origin);f.ally.player.setShiftKeyDown(true);}
+                        if(f.skill.getId().equals("g1_xuanchen_n2")&&age==10)f.ally.player.setShiftKeyDown(false);
                     }
                     if(age==145){
                         for(var f:fixtures){verify(h,f);verifySaved(h,f);AbilityRuntime.clear(f.actor.player);
@@ -144,18 +144,18 @@ final class RosterAChecks {
             case "keheng_cuopaibu" -> h.assertTrue(f.maxShield>=39.49&&f.actor.player.position().distanceTo(f.origin)>4.4,"Offbeat Step shield and actual dash");
             case "shuo_nadao" -> h.assertTrue(f.actor.player.position().distanceTo(f.origin)>2.9,"Sheathed NaDao performs the real retreat");
             case "g1_tianxing_ma" -> h.assertTrue(f.maxShield>0||PlayerDataProvider.get(f.actor.player).getBuff("g1_guard15")>0,"Thunder Guard creates its supported protection");
-            case "g1_fenjue_ub","g1_xuanchen_n2","g1_xuanchen_mb","g2_qingluo_ma","g2_chixiao_ub" -> h.assertTrue(f.maxShield>0,"Actual supported shield: "+id);
-            case "g1_xuanchen_ma" -> h.assertTrue(f.allyTravel>3,"Crouching ally uses paired portal");
+            case "g1_fenjue_ub","g1_xuanchen_mb","g2_qingluo_ma","g2_chixiao_ub" -> h.assertTrue(f.maxShield>0,"Actual supported shield: "+id);
+            case "g1_xuanchen_n2" -> h.assertTrue(f.allyTravel>3&&f.maxShield>0,"Crouching ally uses paired portal and gains shield");
             case "g2_qingluo_n1","g2_qingluo_mb","g2_qingluo_ua" -> h.assertTrue(f.maxHeal>4000,"Actual supported healing: "+id);
             case "g2_qingluo_ub" -> h.assertTrue(f.maxHeal>4000&&f.maxShield>0,"Jade Canopy heals and shields legal allies");
             default -> h.assertTrue(f.minEnemy<10000,"Actual enemy damage: "+id+" enemy="+f.minEnemy+" actor="+f.actor.player.position().subtract(f.origin));
         }
         // Exact baseline S=30/rank-one expectations for the A-group roles without a prior dedicated suite.
-        var expected=Map.ofEntries(Map.entry("g1_xuanchen_n1",61.5),Map.entry("g1_xuanchen_ua",216.0),Map.entry("g1_xuanchen_ub",203.0),
+        var expected=Map.ofEntries(Map.entry("g1_xuanchen_n1",61.5),Map.entry("g1_xuanchen_ma",115.92),Map.entry("g1_xuanchen_ua",270.0),Map.entry("g1_xuanchen_ub",203.0),
                 Map.entry("g2_qingluo_n2",63.5),Map.entry("g2_chixiao_n1",88.0),Map.entry("g2_chixiao_n2",55.0),
                 Map.entry("g2_chixiao_mb",85.0),Map.entry("g2_chixiao_ua",165.0));
         if(expected.containsKey(id))h.assertTrue(Math.abs(10000-f.minEnemy-expected.get(id))<.02,"Exact baseline damage: "+id);
-        var shields=Map.of("g1_xuanchen_n2",108.0,"g1_xuanchen_mb",70.5,"g2_qingluo_ma",90.5,"g2_qingluo_mb",169.5,"g2_qingluo_ub",208.0,"g2_chixiao_ub",220.0);
+        var shields=Map.of("g1_xuanchen_n2",88.5,"g1_xuanchen_mb",70.5,"g2_qingluo_ma",90.5,"g2_qingluo_mb",169.5,"g2_qingluo_ub",208.0,"g2_chixiao_ub",220.0);
         if(shields.containsKey(id))h.assertTrue(Math.abs(f.maxShield-shields.get(id))<.02,"Exact baseline shield: "+id);
         var heals=Map.of("g2_qingluo_n1",84.4,"g2_qingluo_n2",112.025,"g2_qingluo_mb",107.2,"g2_qingluo_ua",489.75,"g2_qingluo_ub",106.4);
         if(heals.containsKey(id))h.assertTrue(Math.abs(f.maxHeal-4000-heals.get(id))<.02,"Exact baseline healing including real-time pulses: "+id+" got="+(f.maxHeal-4000)+" exp="+heals.get(id));

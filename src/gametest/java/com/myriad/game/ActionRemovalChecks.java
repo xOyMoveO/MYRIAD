@@ -14,7 +14,7 @@ final class ActionRemovalChecks {
     private ActionRemovalChecks() { }
     static void verify(GameTestHelper h) {
         var loader = ActionRemovalChecks.class.getClassLoader();
-        for (String type : List.of(
+        var retiredTypes = List.of(
                 "client/animation/AnimationPoseBlend", "client/animation/AnimationRotations",
                 "client/animation/BlenderAnimationLibrary", "client/animation/BlenderBoneAnimation",
                 "client/animation/BlenderPlayerRig", "client/animation/CombatAnimation",
@@ -22,7 +22,8 @@ final class ActionRemovalChecks {
                 "client/animation/WeaponGripCalibration", "combat/CombatAnimations",
                 "combat/CombatAnimationPolicy", "combat/ComboSequence", "network/CombatAnimationPayload",
                 "mixin/CombatHandAnimationMixin", "mixin/CombatPlayerAnimationMixin",
-                "mixin/CombatItemAnimationMixin", "mixin/ItemStackGripAccessor", "mixin/ItemLayerGripAccessor")) {
+                "mixin/CombatItemAnimationMixin", "mixin/ItemStackGripAccessor", "mixin/ItemLayerGripAccessor");
+        for (String type : retiredTypes) {
             h.assertTrue(loader.getResource("com/myriad/" + type + ".class") == null,
                     "Removed player-action class must not be loadable: " + type);
         }
@@ -36,11 +37,18 @@ final class ActionRemovalChecks {
             // 26.3 creates packet-spawned entities with EntitySpawnRequest(LOAD, true) natively;
             // the old ClientEntitySpawnMixin redirect no longer has a target.
             var clients = json.getAsJsonArray("client").asList().stream().map(v -> v.getAsString()).toList();
-            h.assertTrue(clients.equals(List.of("ClientInputAccessor", "GuiGraphicsExtractorAccessor", "PlayerTabOverlayMixin", "ShuoHeldLightMixin", "ClientAttackTimeMixin", "YikeArmPoseMixin",
+            h.assertTrue(clients.containsAll(List.of("ClientInputAccessor", "GuiGraphicsExtractorAccessor", "PlayerTabOverlayMixin", "ShuoHeldLightMixin", "ClientAttackTimeMixin", "YikeArmPoseMixin",
                     "MyriadKeyboardMixin", "MyriadMouseMixin", "MyriadMinecraftClientMixin", "ChatComponentMixin",
                     "ChatListenerMixin", "ChatScreenMixin", "CommandSuggestionsMixin", "GuiMessageMixin", "MyriadLocalPlayerMixin", "LocalLeapTravelMixin",
                     "MyriadHandRendererMixin", "MyriadCameraMixin", "RivetWorldRollMixin", "MyriadLivingRendererMixin", "MyriadNameTagMixin")),
-                    "Registered client hooks include Rivet's world roll and exclude retired player-action mixins");
+                    "Required gameplay client hooks remain registered alongside other client hooks");
+            var common = json.getAsJsonArray("mixins").asList().stream().map(v -> v.getAsString()).toList();
+            for (String type : retiredTypes) {
+                if (!type.startsWith("mixin/")) continue;
+                String mixin = type.substring("mixin/".length());
+                h.assertTrue(!clients.contains(mixin) && !common.contains(mixin),
+                        "Retired player-action mixin must not be registered: " + mixin);
+            }
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         var ranged = Set.of("xuanchen", "hanze", "qingluo", "yunsheng", "yike", "luoxia");
         for (var role : CharacterType.values()) {

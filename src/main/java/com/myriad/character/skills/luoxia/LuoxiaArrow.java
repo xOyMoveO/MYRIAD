@@ -3,6 +3,7 @@ package com.myriad.character.skills.luoxia;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.ActionTime;
+import com.myriad.character.skills.yike.RefractionPrisms;
 import com.myriad.combat.ProjectileBasicAttack;
 import com.myriad.combat.SkillTargets;
 import java.util.ArrayList;
@@ -47,7 +48,9 @@ final class LuoxiaArrow {
         }
     }
     enum Feedback { HIT, GRAZE, NONE }
-    record Impact(boolean stop, Feedback feedback) {}
+    record Impact(boolean stop, Feedback feedback, double continueRange) {
+        Impact(boolean stop, Feedback feedback) { this(stop, feedback, -1); }
+    }
     private record Contact(LivingEntity target, Vec3 point) {}
     private LuoxiaArrow() {}
 
@@ -77,11 +80,34 @@ final class LuoxiaArrow {
     /** Radius checks and closest contact are computed on the wall-truncated segment. */
     static void launch(Cast c, Vec3 aim, double range, double velocity, Shape shape, boolean basic,
                        Predicate<LivingEntity> impact) {
-        launchResolved(c, aim, range, velocity, shape, basic, 0, target -> new Impact(impact.test(target), Feedback.HIT));
+        launch(c, aim, range, velocity, shape, basic, false, impact);
+    }
+
+    static void launch(Cast c, Vec3 aim, double range, double velocity, Shape shape, boolean basic, boolean sweetSpot,
+                       Predicate<LivingEntity> impact) {
+        launchResolved(c, aim, range, velocity, shape, basic, 0, sweetSpot, target -> new Impact(impact.test(target), Feedback.HIT));
     }
 
     static void launchResolved(Cast c, Vec3 aim, double range, double velocity, Shape shape, boolean basic, int lane,
                                java.util.function.Function<LivingEntity, Impact> impact) {
+        launchResolved(c, aim, range, velocity, shape, basic, lane, false, impact);
+    }
+
+    static void launchResolved(Cast c, Vec3 aim, double range, double velocity, Shape shape, boolean basic, int lane,
+                               boolean sweetSpot, java.util.function.Function<LivingEntity, Impact> impact) {
+        launchResolved(c, muzzle(c), aim, range, velocity, shape, basic, lane, sweetSpot, target -> true, impact);
+    }
+
+    static void launchRicochet(Cast c, Vec3 origin, Vec3 aim, double range, LivingEntity intended,
+                               Predicate<LivingEntity> impact) {
+        if (aim.lengthSqr() < 1E-6) return;
+        launchResolved(c, origin, aim, range, 1.65, Shape.MARK, false, 0, false,
+                target -> target == intended, target -> new Impact(true, impact.test(target) ? Feedback.HIT : Feedback.GRAZE));
+    }
+
+    private static void launchResolved(Cast c, Vec3 origin, Vec3 aim, double range, double velocity, Shape shape,
+                                       boolean basic, int lane, boolean sweetSpot, Predicate<LivingEntity> eligible,
+                                       java.util.function.Function<LivingEntity, Impact> impact) {
         UUID clock = UUID.randomUUID();
         int id = c.newVisualInstance();
         Vec3 direction = aim.normalize();
@@ -89,14 +115,24 @@ final class LuoxiaArrow {
         double speed=velocity*com.myriad.combat.HeroProjectileTuning.SPEED;
 
         class Flight {
-            Vec3 pos = muzzle(c);
+            Vec3 pos = origin;
             double remaining = range;
             long last = c.now();
+            boolean piercing = shape == Shape.LANCE;
             final Set<UUID> struck = new HashSet<>();
 
             void finish() {
                 ActionTime.clearTarget(clock);
                 LuoxiaVfx.finish(c, id);
+            }
+
+            boolean stopsAtPrism(Vec3 from, Vec3 to) {
+                Vec3 contact = basic ? RefractionPrisms.onBasicSegment(c.player, from, to, radius, clock)
+                        : RefractionPrisms.onSkillSegment(c, from, to, radius);
+                if (contact == null || piercing) return false;
+                LuoxiaVfx.wake(c, pos, contact, shape, lane, sweetSpot);
+                finish();
+                return true;
             }
 
             boolean step(int age) {
@@ -128,21 +164,39 @@ final class LuoxiaArrow {
                 } else {
                     for (var target : c.player.level().getEntitiesOfClass(LivingEntity.class, new AABB(pos, end).inflate(radius),
                             t -> !t.isSpectator() && !(t instanceof Player p && p.isCreative()) && !struck.contains(t.getUUID())
-                                    && SkillTargets.enemy(c.player, t))) {
+                                    && eligible.test(t) && SkillTargets.enemy(c.player, t))) {
                         segment.contact(target.getBoundingBox(), radius, remaining)
                                 .ifPresent(contact -> hits.add(new Contact(target, contact)));
                     }
                 }
                 hits.sort(Comparator.comparingDouble(hit -> hit.point().distanceToSqr(pos)));
+                Vec3 pierceOrigin = null;
+                double pierceLimit = -1;
+                Vec3 segmentStart = pos;
                 for (Contact hit : hits) {
+                    if (pierceOrigin != null && hit.point().distanceTo(pierceOrigin) > pierceLimit + 1E-6) {
+                        break;
+                    }
+                    if (stopsAtPrism(segmentStart, hit.point())) return false;
+                    segmentStart = hit.point();
                     struck.add(hit.target.getUUID());
                     Impact result = impact.apply(hit.target);
                     if (result.feedback != Feedback.NONE) {
                         LuoxiaVfx.impact(c, hit.point, direction, shape.heavy, result.feedback == Feedback.GRAZE);
                     }
-                    if (result.stop) { LuoxiaVfx.wake(c, pos, hit.point, shape, lane); finish(); return false; }
+                    if (result.stop) { LuoxiaVfx.wake(c, pos, hit.point, shape, lane, sweetSpot); finish(); return false; }
+                    if (result.continueRange > 0 && pierceOrigin == null) {
+                        piercing = true;
+                        pierceOrigin = hit.point();
+                        pierceLimit = result.continueRange;
+                        remaining = pos.distanceTo(pierceOrigin) + pierceLimit;
+                        if (pos.distanceTo(end) > remaining + 1E-6) {
+                            end = pierceOrigin.add(direction.scale(pierceLimit));
+                        }
+                    }
                 }
-                LuoxiaVfx.wake(c, pos, end, shape, lane);
+                if (stopsAtPrism(segmentStart, end)) return false;
+                LuoxiaVfx.wake(c, pos, end, shape, lane, sweetSpot);
                 remaining -= pos.distanceTo(end);
                 if (segment.blocked() || remaining <= 1E-6) {
                     segment.showWindIntercept();

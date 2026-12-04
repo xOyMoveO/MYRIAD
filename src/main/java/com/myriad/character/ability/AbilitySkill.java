@@ -88,6 +88,8 @@ public abstract class AbilitySkill extends Skill {
     public boolean cooldownReady(AbilityRuntime.Cast c){return c.data.getCooldown(getId())<=0;}
     public int cooldownTicks(AbilityRuntime.Cast c){return getCooldownTicks(c.rank);}
     public boolean interruptPreparation(AbilityRuntime.Cast c){return false;}
+    public boolean castsDuringWindup(AbilityRuntime.Cast c){return false;}
+    public boolean skipsInputRecovery(){return false;}
     /** Basic availability is independent of paid rank; paid ranks still consume ordinary skill points. */
     public boolean baseAvailable(){return false;}
     public final float manaCost(int rank) {

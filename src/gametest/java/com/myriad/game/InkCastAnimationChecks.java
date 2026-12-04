@@ -44,6 +44,7 @@ final class InkCastAnimationChecks {
         com.myriad.client.firstperson.InkHandChecks.verify(h);
 
         var regular=actor(h,112);
+        var volley=actor(h,120);
         var interrupted=actor(h,127);
         AbilityRuntime.Cast winding;
         long started;
@@ -58,25 +59,27 @@ final class InkCastAnimationChecks {
             h.assertTrue(regular.visuals.stream().filter(InkCastAnimation::firstPersonCue)
                             .filter(event->event.angle()==BASIC&&event.variant()==0&&event.personal()).count()==1,
                     "A real launch emits exactly one private hand cue, even when right-click repeats during cooldown");
-            var gate=FirstGroupSkills.node("xuanchen",4);
+            var gate=FirstGroupSkills.node("xuanchen",3);
             d.setSkillLevel(gate.getId(),1);
             d.setMana(700);
             AbilityRuntime.request(p,d,gate);
-            h.assertTrue(regular.cues(4,AIM).size()==1&&d.getPlacementType()==104,"Real selection enters the portal aim pose");
+            h.assertTrue(regular.cues(3,AIM).size()==1&&d.getPlacementType()==103,"Real selection enters the portal aim pose");
             AbilityRuntime.cancel(p);
-            h.assertTrue(regular.cues(4,STOP).size()==1&&d.getPlacementType()==0&&d.getMana()==700,
+            h.assertTrue(regular.cues(3,STOP).size()==1&&d.getPlacementType()==0&&d.getMana()==700,
                     "Cancelling aim removes its pose without spending mana");
-            for(int index=2;index<=7;index++){
+            for(int index:new int[]{2,3,5,6,7}){
                 var skill=FirstGroupSkills.node("xuanchen",index);
                 var c=AbilityRuntime.context(p,skill);
                 c.point=p.position().add(0,0,6);
                 skill.release(c);
             }
+            var volleySkill=FirstGroupSkills.node("xuanchen",4);
+            volleySkill.release(AbilityRuntime.context(volley.player,volleySkill));
             var heaven=FirstGroupSkills.node("xuanchen",6);
             heaven.release(AbilityRuntime.context(interrupted.player,heaven));
             winding = java.util.Objects.requireNonNull(AbilityRuntime.winding(p));
             started = winding.now();
-        }catch(Throwable e){cleanup(regular,interrupted);throw e;}
+        }catch(Throwable e){cleanup(regular,volley,interrupted);throw e;}
 
         var progress = new ArrayList<String>();
         boolean[] done={false};
@@ -86,13 +89,14 @@ final class InkCastAnimationChecks {
                 if(done[0])return;
                 try{
                     float before = winding.windupProgress();
-                    AbilityRuntime.tick(regular.player);AbilityRuntime.tick(interrupted.player);
+                    AbilityRuntime.tick(regular.player);AbilityRuntime.tick(volley.player);AbilityRuntime.tick(interrupted.player);
                     progress.add(elapsed + "/" + winding.now() + "=" + before + "/" + winding.windupProgress()
                             + "@" + winding.phase());
                     if(elapsed==5)AbilityRuntime.cancel(interrupted.player);
                     if(elapsed==18){
-                        for(int index=2;index<=7;index++)
-                            h.assertTrue(regular.cues(index,index==3?SELF:RELEASE).size()==1,"One cast release cue for variant "+index);
+                        for(int index:new int[]{2,3,5,6,7})
+                            h.assertTrue(regular.cues(index,RELEASE).size()==1,"One cast release cue for variant "+index);
+                        h.assertTrue(volley.cues(4,RELEASE).size()==3,"Three volley bolt release cues for variant 4");
                         var channel=regular.cues(6,WINDUP);
                         var release=regular.cues(6,RELEASE).getFirst();
                         var timings = " start=" + started + " release=" + release.started() + " stage=" + progress
@@ -112,7 +116,7 @@ final class InkCastAnimationChecks {
                             final int variant=index;
                             var activation=regular.visuals.stream().filter(InkCastAnimation::firstPersonCue)
                                     .filter(p->p.variant()==variant&&p.angle()==ACTIVATE).toList();
-                            h.assertTrue(activation.size()==1&&activation.getFirst().started()-placed==(index==5?12:14),
+                            h.assertTrue(activation.size()==1&&activation.getFirst().started()-placed==(index==5?10:13),
                                     "Personal flash lands when the delayed world skill activates");
                         }
                         h.assertTrue(regular.visuals.stream().filter(InkCastAnimation::cue)
@@ -121,10 +125,10 @@ final class InkCastAnimationChecks {
                         h.assertTrue(regular.visuals.stream().filter(InkCastAnimation::firstPersonCue)
                                         .allMatch(p->p.valid()&&AbilityVfxGeometry.build(p,.5f,false).isEmpty()),
                                 "Personal hand events don't produce a second world particle");
-                        done[0]=true;cleanup(regular,interrupted);
+                        done[0]=true;cleanup(regular,volley,interrupted);
                         System.out.println("[MYRIAD-INK-CAST] PASS: six gestures, self/ally variants, real selection/reset and channel release/interrupt cues");
                     }
-                }catch(Throwable e){done[0]=true;cleanup(regular,interrupted);throw e;}
+                }catch(Throwable e){done[0]=true;cleanup(regular,volley,interrupted);throw e;}
             });
         }
     }

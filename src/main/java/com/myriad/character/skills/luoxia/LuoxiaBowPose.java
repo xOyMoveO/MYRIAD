@@ -13,9 +13,14 @@ final class LuoxiaBowPose {
 
     static void send(ServerPlayer p, int token, int skill, Phase phase, double work, double minimum,
                      double maximum, Vec3 aim) {
+        send(p, token, skill, phase, work, minimum, maximum, aim, 0);
+    }
+
+    static void send(ServerPlayer p, int token, int skill, Phase phase, double work, double minimum,
+                     double maximum, Vec3 aim, int flags) {
         var packet = new LuoxiaBowPosePayload(p.getUUID(), token, skill, phase, (float)work, (float)minimum,
                 (float)maximum, (float)Math.toDegrees(Math.atan2(-aim.x, aim.z)),
-                (float)Math.toDegrees(-Math.asin(Math.clamp(aim.y, -1, 1))), p.level().getGameTime());
+                (float)Math.toDegrees(-Math.asin(Math.clamp(aim.y, -1, 1))), p.level().getGameTime(), flags);
         if (p.connection != null) Packets.sendToPlayer(p, packet);
         if (phase == Phase.EARLY) return;
         for (var viewer : p.level().players()) {

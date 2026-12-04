@@ -22,10 +22,11 @@ final class XuanchenYunshengSkillEffects {
 
     static String damageCondition(AbilitySkill skill, String id) {
         return switch (skill) {
-            case SealResonanceSkill ignored -> "同一敌方英雄处于标记窗口且受不同技能 ID 的有效直接主动命中，目标独立冷却已结束";
-            case SpiritBindSkill ignored -> "锁链首个合法敌方碰撞体；墙体及敌方风墙可拦截";
-            case HeavenCoverArraySkill ignored -> "引导完成后固定法阵范围内、施法者有视线，逐次真实刻脉冲；为派生伤害";
-            case SealedBoundarySkill ignored -> "预警结束时位于目标区域内且施法者有视线，开场一次";
+            case SealResonanceSkill ignored -> "同一敌方英雄处于标记窗口且受异技能 ID 直接主动命中（穿门挂强效墨印亦可由普攻引爆）；目标独立冷却已结束";
+            case SpiritBindSkill ignored -> "锁链首个合法敌方碰撞体；墙体及敌方风墙可拦截；穿门折出后刷新射程并提升伤害与禁锢";
+            case InkBoltVolleySkill ignored -> "0.25s 蓄势后连射 3 枚穿透小兵法矢，命中首个敌方英雄或障碍物于 1.8 格爆裂（同施法后续法矢 65% 衰减）；穿门折出后刷新射程并 +25% 弹速与伤害";
+            case HeavenCoverArraySkill ignored -> "引导完成后主阵与延寿两端墨门同步脉冲、施法者或墨门各有视线，逐次真实刻脉冲；同轮重叠脉冲按 50% 衰减";
+            case SealedBoundarySkill ignored -> "预警结束时主界与最远端墨门镜像牢狱同步爆发（重叠按 50% 叠伤且取高禁锢）";
             case PaperCraneSkill ignored -> "敌方锁定纸鹤完成弧线飞行且目标合法、未超距、未被地形或风墙阻挡";
             case SpiritTetherSkill ignored -> "命中后首次定身；第二段要求连续存活、同世界、距离与视线有效";
             case EchoBeaconSkill ignored -> "每个合法敌方单位在区域内的首次轮询，后续离开再入也不重复伤害";
@@ -36,9 +37,9 @@ final class XuanchenYunshengSkillEffects {
 
     static String supportCondition(AbilitySkill skill) {
         return switch (skill) {
-            case ArrayGuardianSkill ignored -> "主动扣费并提交时；可见存活友军中排除自己取最低生命比例，无合格友军时给自己";
-            case InkShieldSkill ignored -> "准星范围内可见合法队友，否则施法者；同源刷新保留较高的剩余盾";
-            case InkProtectionArraySkill ignored -> "开阵瞬间且可见、存活的范围内友军；后续驻留只刷新减伤";
+            case ArrayGuardianSkill ignored -> "主动提交或友军英雄穿行墨门时；12 格或任一墨门出口 8 格内生命百分比最低友方英雄（无则自身）";
+            case PairedPortalSkill ignored -> "可见友军主动下蹲穿行己方墨门并落脚合法站立点时授予护盾与移速";
+            case InkProtectionArraySkill ignored -> "开阵瞬间主阵与最远端墨门镜像子阵内可见友军授盾（重叠取大不叠加），驻留刷新非真实减伤";
             case SpiritEchoSkill ignored -> "同一目标短时间内实际得到两次主动技能有效治疗或新增盾，有最小间隔与独立冷却";
             case SpiritChimeSkill ignored -> "直接有效命中敌方英雄且内置冷却可用；治疗施法者与可见邻近友军";
             case PaperCraneSkill ignored -> "友方选路或无目标回到施法者；纸鹤到达并且受援者当前存在缺血";
@@ -53,58 +54,62 @@ final class XuanchenYunshengSkillEffects {
     static void add(JsonArray effects, AbilitySkill skill) {
         switch (skill) {
             case ArrayGuardianSkill ignored -> {
-                range(effects, skill, "range", ArrayGuardianSkill.ALLY_RANGE, "ALLY_RANGE", "以施法者为中心选择最低生命比例队友");
-                ticks(effects, skill, "internal_cooldown", ArrayGuardianSkill.INTERNAL_COOLDOWN, "INTERNAL_COOLDOWN", "主动提交触发时开始");
+                range(effects, skill, "range", ArrayGuardianSkill.ALLY_RANGE, "ALLY_RANGE", "以施法者为中心选择最低生命比例友方英雄");
+                range(effects, skill, "portal_ally_range", ArrayGuardianSkill.PORTAL_ALLY_RANGE, "PORTAL_ALLY_RANGE", "以任一己方墨门出口为中心的可视受援范围");
+                ticks(effects, skill, "internal_cooldown", ArrayGuardianSkill.INTERNAL_COOLDOWN, "INTERNAL_COOLDOWN", "主动提交或友军穿门触发时开始");
                 ticks(effects, skill, "shield_duration", ArrayGuardianSkill.SHIELD_TICKS, "SHIELD_TICKS", "授予护盾时开始");
+                ticks(effects, skill, "portal_hit_icd_refund", ArrayGuardianSkill.PORTAL_HIT_ICD_REDUCE_TICKS, "PORTAL_HIT_ICD_REDUCE_TICKS", "穿门技能命中敌方英雄时缩短当前剩余内置冷却");
             }
             case SealResonanceSkill ignored -> {
                 ticks(effects, skill, "mark_window", SealResonanceSkill.MARK_TICKS, "MARK_TICKS", "首个有效直接主动命中留下标记");
-                ticks(effects, skill, "internal_cooldown", SealResonanceSkill.INTERNAL_COOLDOWN, "INTERNAL_COOLDOWN", "异技能 ID 的第二击消印后开始");
+                ticks(effects, skill, "internal_cooldown", SealResonanceSkill.INTERNAL_COOLDOWN, "INTERNAL_COOLDOWN", "异技能（或强效墨印下普攻）消印后开始");
+                ticks(effects, skill, "w_cooldown_refund", SealResonanceSkill.W_COOLDOWN_REFUND_TICKS, "W_COOLDOWN_REFUND_TICKS", "穿门技能引爆既有墨印时立即返还 W 当前冷却");
             }
             case SpiritBindSkill ignored -> {
-                range(effects, skill, "range", SpiritBindSkill.RANGE, "RANGE", "首个合法敌人碰撞或地形可提前截断");
+                range(effects, skill, "range", SpiritBindSkill.RANGE, "RANGE", "首个合法敌人碰撞或地形可提前截断，穿门后刷新");
                 range(effects, skill, "projectile_padding", SpiritBindSkill.entityPaddingBlocks(), "entityPaddingBlocks", "按通用英雄弹道倍率换算的实体扫掠扩张");
                 add(effects, skill, "flight_speed", "projectile_speed", SpiritBindSkill.speedBlocksPerTick(), "blocks_per_tick",
-                        "speedBlocksPerTick", "按通用投射物倍率换算，弹道未受缓时", ACTION);
+                        "speedBlocksPerTick", "按通用投射物倍率换算，穿门后 +25%", ACTION);
                 add(effects, skill, "root_duration", "control_duration", rankValues(skill, SpiritBindSkill::rootTicks),
-                        "ticks", "rootTicks", "首个实体接触；韧性折减前", REAL);
-            }
-            case InkShieldSkill ignored -> {
-                range(effects, skill, "range", InkShieldSkill.ALLY_RANGE, "ALLY_RANGE", "瞄准可见友军，未选中时可给自己");
-                ticks(effects, skill, "shield_duration", InkShieldSkill.SHIELD_TICKS, "SHIELD_TICKS", "护符提交后立即授予");
+                        "ticks", "rootTicks", "基础禁锢；穿门命中延长至 1.60s", REAL);
             }
             case PairedPortalSkill ignored -> {
                 add(effects, skill, "range", "range", rankValues(skill, PairedPortalSkill::range), "blocks", "range",
-                        "需要两处可站立、合法端点", NONE);
-                add(effects, skill, "portal_duration", "timing", rankValues(skill, PairedPortalSkill::durationTicks), "ticks",
-                        "durationTicks", "一次仅一对阵点，友军主动下蹲且可站立时传送", REAL);
-                effects.add(effect(skill, "portal_reuse", "timing", field(AbilityRuntime.PORTAL_TRAVEL_REUSE_TICKS,
-                        "ticks", source(AbilityRuntime.class, "PORTAL_TRAVEL_REUSE_TICKS"),
-                        "同一位传送者的最短复用间隔", "on_portal_travel", REAL)));
-                effects.add(effect(skill, "portal_path_benefit", "displacement", gap("missing_input", "hp",
-                        source(AbilityRuntime.class, "Cast.portal"), "需要站位、地形、下蹲输入和对照路线",
-                        "on_portal_travel", NONE, "传送本身无伤害、盾疗或硬控；额外有效命中及避免掉血依赖双方路线")));
+                        "脚下与最远 13+r 格可站立合法端点", NONE);
+                ticks(effects, skill, "portal_duration", PairedPortalSkill.DURATION_TICKS, "DURATION_TICKS", "一次仅一组墨门；R-A 成阵可延长至 R-A 结束");
+                ticks(effects, skill, "portal_reuse", InkPortals.PORTAL_REUSE_TICKS, "PORTAL_REUSE_TICKS", "同一穿门者的单人复用间隔");
+                ticks(effects, skill, "shield_duration", PairedPortalSkill.SHIELD_TICKS, "SHIELD_TICKS", "友军下蹲穿门瞬间获盾");
+                haste(effects, skill, PairedPortalSkill.HASTE, PairedPortalSkill.HASTE_TICKS);
+            }
+            case InkBoltVolleySkill ignored -> {
+                range(effects, skill, "range", InkBoltVolleySkill.RANGE, "RANGE", "单发法矢射程，穿门后刷新");
+                range(effects, skill, "blast_radius", InkBoltVolleySkill.BLAST_RADIUS, "BLAST_RADIUS", "命中首个英雄或撞墙时产生的爆裂半径");
+                add(effects, skill, "windup_duration", "windup", InkBoltVolleySkill.WINDUP_TICKS, "ticks", "WINDUP_TICKS",
+                        "可打断蓄势前摇", ACTION);
+                add(effects, skill, "shots", "projectile_count", InkBoltVolleySkill.SHOTS, "shots", "SHOTS",
+                        "0.4s 内连续发射枚数", ACTION);
+                slow(effects, skill, InkBoltVolleySkill.THREE_PORTAL_SLOW, InkBoltVolleySkill.THREE_PORTAL_SLOW_TICKS);
             }
             case InkProtectionArraySkill ignored -> {
                 range(effects, skill, "range", InkProtectionArraySkill.RANGE, "RANGE", "地面选点");
-                range(effects, skill, "radius", InkProtectionArraySkill.RADIUS, "RADIUS", "以选点为中心并过滤视线");
-                ticks(effects, skill, "warning", InkProtectionArraySkill.WARNING_TICKS, "WARNING_TICKS", "提交后地面预警");
+                range(effects, skill, "radius", InkProtectionArraySkill.RADIUS, "RADIUS", "主阵半径，最远端墨门同步展开 70% 半径镜像子阵");
+                ticks(effects, skill, "warning", InkProtectionArraySkill.WARNING_TICKS, "WARNING_TICKS", "提交后双阵同步地面预警");
                 ticks(effects, skill, "field_duration", InkProtectionArraySkill.FIELD_TICKS, "FIELD_TICKS", "从展开起算");
-                ticks(effects, skill, "shield_duration", InkProtectionArraySkill.SHIELD_TICKS, "SHIELD_TICKS", "开阵一次性授盾");
+                ticks(effects, skill, "shield_duration", InkProtectionArraySkill.SHIELD_TICKS, "SHIELD_TICKS", "开阵一次性授盾（子阵 60%，重叠取大）");
                 ticks(effects, skill, "refresh_interval", InkProtectionArraySkill.REFRESH_TICKS, "REFRESH_TICKS", "开阵后按驻留读取内外目标");
                 ticks(effects, skill, "guard_duration", InkProtectionArraySkill.GUARD_TICKS, "GUARD_TICKS", "每轮驻留刷新，离场后余时按最近刷新计算");
-                guard(effects, skill, AbilityRuntime.GUARD_12_DAMAGE_TAKEN, "GUARD_12_DAMAGE_TAKEN");
+                guard(effects, skill, AbilityRuntime.GUARD_18_DAMAGE_TAKEN, "GUARD_18_DAMAGE_TAKEN");
                 slow(effects, skill, InkProtectionArraySkill.SLOW, InkProtectionArraySkill.SLOW_TICKS);
             }
             case HeavenCoverArraySkill ignored -> {
-                range(effects, skill, "radius", HeavenCoverArraySkill.RADIUS, "RADIUS", "从引导完成时施法者位置固定展开");
+                range(effects, skill, "radius", HeavenCoverArraySkill.RADIUS, "RADIUS", "主阵半径；成阵延寿墨门并释放 3.5 格两端墨门共振脉冲");
                 add(effects, skill, "windup_duration", "windup", HeavenCoverArraySkill.WINDUP_TICKS, "ticks", "WINDUP_TICKS",
                         "扣蓝进入冷却后引导，控制可打断，局部行动速率影响用时", ACTION);
-                ticks(effects, skill, "field_duration", HeavenCoverArraySkill.FIELD_TICKS, "FIELD_TICKS", "成功展开后运行");
-                ticks(effects, skill, "pulse_interval", HeavenCoverArraySkill.PULSE_TICKS, "PULSE_TICKS", "首跳间隔一周期，末次到场地有效期");
+                ticks(effects, skill, "field_duration", HeavenCoverArraySkill.FIELD_TICKS, "FIELD_TICKS", "成功展开后运行 5 秒");
+                ticks(effects, skill, "pulse_interval", HeavenCoverArraySkill.PULSE_TICKS, "PULSE_TICKS", "共 5 轮脉冲");
                 ticks(effects, skill, "refresh_interval", HeavenCoverArraySkill.REFRESH_TICKS, "REFRESH_TICKS", "展开后按实际驻留刷新减伤和移速");
                 ticks(effects, skill, "guard_duration", HeavenCoverArraySkill.GUARD_TICKS, "GUARD_TICKS", "每轮驻留刷新，离场后短余时");
-                guard(effects, skill, AbilityRuntime.GUARD_15_DAMAGE_TAKEN, "GUARD_15_DAMAGE_TAKEN");
+                guard(effects, skill, AbilityRuntime.GUARD_25_DAMAGE_TAKEN, "GUARD_25_DAMAGE_TAKEN");
                 slow(effects, skill, HeavenCoverArraySkill.SLOW, HeavenCoverArraySkill.SLOW_TICKS);
             }
             case SealedBoundarySkill ignored -> {
@@ -189,7 +194,7 @@ final class XuanchenYunshengSkillEffects {
             absent(effects, skill, "heal", "该技能本身不治疗");
         if (skill.supportAmounts().stream().noneMatch(value -> value.effect() == AbilitySkill.SupportEffect.SHIELD))
             absent(effects, skill, "shield", "该技能本身不授予护盾");
-        if (!(skill instanceof SpiritBindSkill || skill instanceof InkProtectionArraySkill
+        if (!(skill instanceof SpiritBindSkill || skill instanceof InkBoltVolleySkill || skill instanceof InkProtectionArraySkill
                 || skill instanceof HeavenCoverArraySkill || skill instanceof SealedBoundarySkill
                 || skill instanceof PaperCraneSkill || skill instanceof SpiritTetherSkill || skill instanceof EchoBeaconSkill))
             absent(effects, skill, "control", "该技能本身不改变敌方行动或移动速率");
@@ -202,8 +207,11 @@ final class XuanchenYunshengSkillEffects {
 
     private static void slow(JsonArray rows, AbilitySkill skill, float slow, int duration) {
         add(rows, skill, "movement_rate", "movement_multiplier", 1 - Double.parseDouble(Float.toString(slow)), "ratio",
-                "SLOW", "有效目标的剩余移动速度倍率，原地施法及攻速保持", NONE);
-        ticks(rows, skill, "slow_duration", duration, "SLOW_TICKS", "每次生效的名义时长，韧性折减前");
+                skill instanceof InkBoltVolleySkill ? "THREE_PORTAL_SLOW" : "SLOW",
+                "有效目标的剩余移动速度倍率，原地施法及攻速保持", NONE);
+        ticks(rows, skill, "slow_duration", duration,
+                skill instanceof InkBoltVolleySkill ? "THREE_PORTAL_SLOW_TICKS" : "SLOW_TICKS",
+                "每次生效的名义时长，韧性折减前");
     }
 
     private static void haste(JsonArray rows, AbilitySkill skill, float haste, int duration) {

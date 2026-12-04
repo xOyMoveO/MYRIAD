@@ -36,7 +36,7 @@ final class FirstGroupSpatialChecks {
         h.assertTrue(!FirstGroupSkills.node("tianxing",6).requiresStandingPoint()
                 &&FirstGroupSkills.node("yingxiao",5).requiresStandingPoint()
                 &&FirstGroupSkills.node("fenjue",6).requiresStandingPoint()
-                &&FirstGroupSkills.node("xuanchen",4).requiresStandingPoint(),"Skills declare ground-area versus landing semantics");
+                &&FirstGroupSkills.node("xuanchen",3).requiresStandingPoint(),"Skills declare ground-area versus landing semantics");
         level.setBlockAndUpdate(slab,Blocks.STONE.defaultBlockState());level.setBlockAndUpdate(slab.above(),Blocks.AIR.defaultBlockState());
         BlockPos wall=floor.offset(0,1,1);level.setBlockAndUpdate(wall,Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(wall.above(),Blocks.STONE.defaultBlockState());

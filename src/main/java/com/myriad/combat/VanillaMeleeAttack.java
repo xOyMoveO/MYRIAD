@@ -20,6 +20,16 @@ import java.util.WeakHashMap;
 /** Vanilla handles picking, swing and immediate attack. Only validate game rules
  * and retain pre-reset strength for the existing mod-attribute damage pipeline. */
 public final class VanillaMeleeAttack {
+    public interface AttackRecoveryAccess {
+        void myriad$resetAttackRecovery();
+    }
+
+    public static void resetAttackRecovery(ServerPlayer player) {
+        if (player instanceof AttackRecoveryAccess access) {
+            access.myriad$resetAttackRecovery();
+        }
+    }
+
     private record Snapshot(UUID target,long tick,float strength){}
     private static final WeakHashMap<ServerPlayer,Snapshot> STRENGTH=new WeakHashMap<>();
     private record Pending(int dueTick, ResourceKey<Level> dimension, int slot, ItemStack weapon,
@@ -103,7 +113,11 @@ public final class VanillaMeleeAttack {
     private static void strike(ServerPlayer player, LivingEntity target) {
         var weapon = player.getMainHandItem();
         // Fabric invokes AttackEntityCallback at Player.attack, including for this entry point.
-        if (target == null) { InputFailure.ATTACK_TARGET.send(player); return; }
+        if (target == null) {
+            if (com.myriad.character.skills.yike.RefractionPrisms.tryMeleeHit(player)) return;
+            InputFailure.ATTACK_TARGET.send(player);
+            return;
+        }
         player.resetLastActionTime();
         player.attack(target);
         if (player.getAttackStrengthScale(0) == 0) {
@@ -118,14 +132,18 @@ public final class VanillaMeleeAttack {
                 && VisionSystem.canSee(player, target) && !target.isInvisibleTo(player);
     }
 
+    public static boolean canStrike(ServerPlayer player) {
+        return canAct(player, PlayerDataProvider.get(player)) && fullyRecovered(player);
+    }
+
     public static boolean prepare(ServerPlayer player,Entity raw){
-        var data=PlayerDataProvider.get(player);
-        if(!canAct(player,data) || !fullyRecovered(player))return false;
+        if(!canStrike(player))return false;
         if(!(raw instanceof LivingEntity target)||!validTarget(player, target)){
             InputFailure.ATTACK_TARGET.send(player);
             return false;
         }
         PENDING.remove(player);
+        var data=PlayerDataProvider.get(player);
         // Player.onAttack() resets strength BEFORE hurtOrSimulate in Minecraft 26.2.
         STRENGTH.put(player,new Snapshot(target.getUUID(),player.level().getGameTime(),player.getAttackStrengthScale(.5f)));
         com.myriad.character.skills.shuo.ShuoCombat.basic(player);

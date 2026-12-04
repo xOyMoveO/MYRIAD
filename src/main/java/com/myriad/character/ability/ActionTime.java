@@ -29,20 +29,21 @@ public final class ActionTime {
         if (rates.isEmpty()) { RATES.remove(target); return 1; }
         return rates.values().stream().mapToDouble(Rate::multiplier).min().orElse(1);
     }
-    public static void clearTarget(UUID target) { RATES.remove(target); }
+    public static void clearTarget(UUID target) { RATES.remove(target); AbilityRuntime.untrackProjectile(target); }
     /** Lifecycle cleanup removes both received rates and every rate supplied by this actor. */
     public static void clearOwner(UUID owner) {
         RATES.remove(owner);
         RATES.values().forEach(rates -> rates.keySet().removeIf(source -> source.owner.equals(owner)));
         RATES.values().removeIf(Map::isEmpty);
     }
-    public static void clearAll() { RATES.clear(); }
+    public static void clearAll() { RATES.clear(); AbilityRuntime.clearTrackedProjectiles(); }
 
     /** Accumulated work is never converted back into a deadline when the rate changes. */
     public static final class Progress {
         private double completed;
         private long lastTick;
         public Progress(long now) { lastTick = now; }
+        public Progress(long now, double initial) { lastTick = now; completed = Math.max(0, initial); }
         public double completed() { return completed; }
         public boolean advance(long now, double multiplier, double required) {
             // Do not catch up missed simulation ticks or advance twice in one server tick.

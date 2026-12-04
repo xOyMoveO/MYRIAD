@@ -37,6 +37,10 @@ final class KehengVisualChecks {
         out.add(p(7,BEAM,new Vec3(0,1.3,0),new Vec3(0,1.3,12),1.5f,0,6,116,0));
         out.add(p(2,BEAM,Vec3.ZERO,new Vec3(0,0,.8),.03f,KehengVfx.BASIC,3,100,0));
         out.add(p(2,BURST,Vec3.ZERO,new Vec3(0,0,1),.3f,KehengVfx.BASIC,3,100,0));
+        out.add(p(3,ARC,new Vec3(0,1.2,0),new Vec3(0,1.2,0),.35f,KehengVfx.HOVER_RING,4,100,0));
+        out.add(p(3,BURST,new Vec3(0,1.2,0),new Vec3(0,1.2,0),.44f,KehengVfx.GRAZE_FLASH,5,100,0));
+        out.add(p(7,BURST,new Vec3(0,1.2,0),new Vec3(0,1.2,0),.68f,KehengVfx.SHATTER_BURST,6,100,0));
+        out.add(p(2,ARC,new Vec3(0,1.5,2),new Vec3(0,1.5,3),.45f,KehengVfx.CALIBRATE_BEAM,5,100,0));
         return out;
     }
     static void verify(GameTestHelper h){

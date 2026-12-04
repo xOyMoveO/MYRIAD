@@ -1187,6 +1187,17 @@ public final class LaneSystem {
         return state == null ? (entity == null ? 0.0F : entity.getHealth()) : state.health;
     }
 
+    public static float maxHealth(LivingEntity entity) {
+        UnitState state = entity == null ? null : UNITS.get(entity.getUUID());
+        return state == null ? (entity == null ? 0.0F : entity.getMaxHealth()) : state.maxHealth;
+    }
+
+    public static boolean isBuilding(LivingEntity entity) {
+        if (entity instanceof DefenseTowerEntity) return true;
+        UnitState state = entity == null ? null : UNITS.get(entity.getUUID());
+        return state != null && (state.tower() || state.kind == Kind.CRYSTAL);
+    }
+
     public static Faction factionOf(Entity entity) {
         if (entity instanceof ServerPlayer player) {
             GameManager manager = GameManager.get();

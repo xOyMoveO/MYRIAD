@@ -40,6 +40,18 @@ public final class KehengVisuals {
         send(c,recipe(c,stacks==3?BURST:SEAL,at,at.add(c.forward(1)),stacks==3?.45:.38,stacks,stacks==3?5:(int)Math.clamp(remaining,1,5),target.getId(),0));
     }
     public static void pulse(AbilityRuntime.Cast c,Vec3 at,double radius){AbilityVisuals.emit(c,ARC,at.add(0,.05,0),at.add(0,1,0),radius,0,5,false);}
+    public static void hoverRing(AbilityRuntime.Cast c,Vec3 at){
+        send(c,recipe(c,ARC,at,at.add(0,1,0),.42,HOVER_RING,4,-1,0));
+    }
+    public static void graze(AbilityRuntime.Cast c,Vec3 at){
+        send(c,recipe(c,BURST,at,at.add(c.forward(1)),.75,GRAZE_FLASH,5,-1,0));
+    }
+    public static void shatterProjectile(AbilityRuntime.Cast c,Vec3 at){
+        send(c,recipe(c,BURST,at,at.add(c.forward(1)),.85,SHATTER_BURST,6,-1,0));
+    }
+    public static void calibrate(AbilityRuntime.Cast c,Vec3 at,Vec3 dir){
+        send(c,recipe(c,ARC,at,at.add(dir),.55,CALIBRATE_BEAM,5,-1,0));
+    }
     public static void finish(AbilityRuntime.Cast c,int instance){
         var packet=recipe(c,CANCEL,Vec3.ZERO,Vec3.ZERO,0,2,1,-1,instance);
         for(var viewer:c.player.level().players())Packets.sendToPlayer(viewer,packet);

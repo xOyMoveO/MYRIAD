@@ -36,11 +36,11 @@ final class InkHandEffects {
                     mark(quads, left.add(0, .018, -.07), .146, .038, .45, INK_HD_CHAIN, age, flash);
                     mark(quads, left.add(.027, .032, -.072), .120, .025, .45, INK_HD_GILT, age + 2, flash * .82);
                 }
-                case 3 -> folded(quads, left, .105, phase == SELF ? -.46 : .42, age, flash);
-                case 4 -> {
+                case 3 -> {
                     mark(quads, left.add(.02, .035, 0), .097, .074, .18, INK_HD_STAMP, age, flash * .9);
                     mark(quads, left.add(.026, .046, -.012), .118, .075, .22, INK_HD_GILT, age + 1, flash);
                 }
+                case 4 -> folded(quads, left, .105, phase == SELF ? -.46 : .42, age, flash);
                 case 5 -> mark(quads, left.add(0,-.025,0), .128, .047, -.12, INK_HD_STAMP, age, flash);
                 case 6 -> {
                     mark(quads, left, .105, .074, -.43, INK_HD_PAPER, age, flash);

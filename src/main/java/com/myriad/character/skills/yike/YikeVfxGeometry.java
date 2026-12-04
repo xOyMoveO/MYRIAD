@@ -41,7 +41,7 @@ public final class YikeVfxGeometry {
         if(s==BEAM&&t==BEAM_CHARGE||s==MUZZLE&&t==MUZZLE_CHARGE||s==LAST_MUZZLE&&t==MUZZLE_CHARGE)return true;
         return a.kind()==b.kind()&&s==t;
     }
-    private static boolean refreshed(AbilityVfxPayload p){int s=signal(p);return s==HEAVY_WARNING||s==BEAM||s==BEAM_CHARGE||s==MUZZLE_CHARGE||s==DEPLOY||s==MARK1||s==MARK2;}
+    private static boolean refreshed(AbilityVfxPayload p){int s=signal(p);return s==HEAVY_WARNING||s==BEAM||s==BEAM_CHARGE||s==MUZZLE_CHARGE||s==DEPLOY||s==MARK1||s==MARK2||s==PRISM;}
     public static boolean replaces(AbilityVfxPayload incoming,AbilityVfxPayload old){return sameLane(incoming,old)&&incoming.started()>=old.started()&&(refreshed(incoming)||refreshed(old));}
     public static boolean obsolete(AbilityVfxPayload incoming,AbilityVfxPayload old){return sameLane(incoming,old)&&incoming.started()<old.started()&&(refreshed(incoming)||refreshed(old));}
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced){
@@ -192,7 +192,27 @@ public final class YikeVfxGeometry {
             case BASIC_HIT -> {photonCore(at.add(0,.08,0),UP,.16*(1-progress),.075*(1-progress),.9);
                 if(age>.4)image(at,X,UP,.14,.14,YIKE_HD_IMPACT,.6*(1-progress));
                 if(!reduced)for(int i=0;i<2;i++){Vec3 d=new Vec3(i==0?1:-1,.5,0).scale(.11*progress);image(at.add(d),X,UP,.06,.06,YIKE_HD_MOTES,.8*(1-progress));}}
-            case IMPACT,DENIAL_BURST,HEAVY_IMPACT,BEAM_HIT,MARK_BURST -> impact(at,r,signal);
+            case IMPACT,DENIAL_BURST,HEAVY_IMPACT,BEAM_HIT,MARK_BURST,REFRACT_BURST -> impact(at,r,signal);
+            case PRISM -> {
+                double intact=r<1?.55:1.0;
+                int sides=reduced?3:4;
+                double radius=.42;
+                for(int i=0;i<sides;i++){
+                    double a0=i*Math.PI*2/sides+.35,a1=(i+1)*Math.PI*2/sides+.35;
+                    Vec3 b0=at.add(Math.cos(a0)*radius,0,Math.sin(a0)*radius);
+                    Vec3 b1=at.add(Math.cos(a1)*radius,0,Math.sin(a1)*radius);
+                    Vec3 t0=at.add(Math.cos(a0)*radius*.48,1.85,Math.sin(a0)*radius*.48);
+                    Vec3 t1=at.add(Math.cos(a1)*radius*.48,1.85,Math.sin(a1)*radius*.48);
+                    face(b0,b1,t1,t0,PHOTON,.62*intact,YIKE_HD_SHIELD);
+                    ribbon(b0,t0,UP,.022,i==0?ACCENT:CORE,.75*intact);
+                }
+                // Faded rainbow outbound guide band along prism's main forward direction.
+                Vec3 guideFrom=at.add(0,.06,0),guideTo=end.add(0,.06,0);
+                tailLayer(guideFrom,guideTo,s.scale(.32),s.scale(.20),PHOTON,.42*intact);
+                ribbon(guideFrom.add(s.scale(.26)),guideTo.add(s.scale(.16)),UP,.026,CORE,.68*intact);
+                ribbon(guideFrom.subtract(s.scale(.26)),guideTo.subtract(s.scale(.16)),UP,.026,ACCENT,.68*intact);
+                if(!reduced)image(at.add(0,1.0,0),s,UP,.45,.65,YIKE_HD_ARC,.48*intact);
+            }
             case DISSIPATE -> {for(int i=0;i<(reduced?3:5);i++){double a=i*2.4;Vec3 out=new Vec3(Math.cos(a),.25,Math.sin(a));ribbon(at.add(out.scale(r*.2)),at.add(out.scale(r*(.3+.5*progress))),UP,.025,i%4==0?ACCENT:PHOTON,.65*(1-progress));}
                 image(at.add(0,r*.15,0),X,UP,r*.6,r*.4,YIKE_HD_MOTES,.8*(1-progress));}
             case DENIAL_WARNING,HEAVY_WARNING -> {

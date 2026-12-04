@@ -19,10 +19,10 @@ final class YikeVisualChecks {
     }
     static void verify(GameTestHelper h){
         int count=0;
-        int[] signals={BASIC,BASIC_HIT,IMPACT,DENIAL_WARNING,DENIAL_BURST,FIXED,MOBILE,MUZZLE,HEAVY_WARNING,HEAVY_IMPACT,YikeVfx.BEAM,BEAM_HIT,BEAM_CHARGE,MARK1,MARK2,MARK_BURST,BARRIER,DEPLOY,DISSIPATE,LAST_MUZZLE,MUZZLE_CHARGE,BEAM_END};
+        int[] signals={BASIC,BASIC_HIT,IMPACT,DENIAL_WARNING,DENIAL_BURST,FIXED,MOBILE,MUZZLE,HEAVY_WARNING,HEAVY_IMPACT,YikeVfx.BEAM,BEAM_HIT,BEAM_CHARGE,MARK1,MARK2,MARK_BURST,BARRIER,DEPLOY,DISSIPATE,LAST_MUZZLE,MUZZLE_CHARGE,BEAM_END,PRISM,REFRACT_BURST};
         for(int signal:signals)for(boolean low:new boolean[]{false,true}){
             int kind=signal==YikeVfx.BEAM||signal==BEAM_END?AbilityVfxGeometry.BEAM:signal==DENIAL_WARNING||signal==HEAVY_WARNING?AbilityVfxGeometry.SEAL:AbilityVfxGeometry.BURST;
-            var p=packet(kind,signal,signal==HEAVY_IMPACT?14:8,100,new Vec3(8,0,0),signal==HEAVY_IMPACT||signal==HEAVY_WARNING?4:signal==DENIAL_WARNING||signal==DENIAL_BURST?2.5f:.625f);
+            var p=packet(kind,signal,signal==HEAVY_IMPACT?14:8,100,new Vec3(8,0,0),signal==HEAVY_IMPACT||signal==HEAVY_WARNING?3.5f:signal==DENIAL_WARNING||signal==DENIAL_BURST?2.5f:signal==PRISM?1f:.625f);
             for(float age:new float[]{0,.5f,2,4,p.life()-.1f}){
                 var mesh=YikeVfxGeometry.build(p,age,low);
                 h.assertTrue(mesh.size()<=(low?96:192),"Each role recipe respects its real full/LOD budget");

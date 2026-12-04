@@ -101,7 +101,7 @@ final class DamageGrowthChecks {
                 add(helper, trials, CharacterType.KEHENG, Attack.MELEE, build, attackPower * PHYSICAL_FACTOR, false);
                 add(helper, trials, CharacterType.YIKE, Attack.YIKE, build, attackPower * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, build,
-                        (100 + 15.0 * build.strength()) * 1.21 * PHYSICAL_FACTOR, true);
+                        (100 + 15.0 * build.strength()) * 1.21 * 1.18 * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.TIANXING, Attack.ARC, build, (73 + 7.5 * build.strength()) * PHYSICAL_FACTOR, false);
                 add(helper, trials, CharacterType.YUNSHENG, Attack.CRANE, build, (68.5 + 9 * build.wisdom()) * MAGIC_FACTOR, true);
                 add(helper, trials, CharacterType.LUOXIA, Attack.FEATHER_BURST, build, (125 + 7.5 * build.strength()) * PHYSICAL_FACTOR, true);
@@ -118,7 +118,7 @@ final class DamageGrowthChecks {
             add(helper, trials, CharacterType.LINGYUAN, Attack.SWORD_HEART, new Build(0, 1), 40.00, false);
             add(helper, trials, CharacterType.KEHENG, Attack.MELEE, 20, ZERO, 141 * PHYSICAL_FACTOR, false);
             add(helper, trials, CharacterType.YIKE, Attack.YIKE, 20, new Build(1, 0), 137 * PHYSICAL_FACTOR, true);
-            add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, 20, ZERO, 480 * 1.21 * PHYSICAL_FACTOR, false);
+            add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, 20, ZERO, 480 * 1.21 * 1.18 * PHYSICAL_FACTOR, false);
             add(helper, trials, CharacterType.TIANXING, Attack.ARC, 20, ZERO, (73 + 114 * .5) * PHYSICAL_FACTOR, false);
             var trainedFenjue = add(helper, trials, CharacterType.FENJUE, Attack.FLAME_SLASH, 20, new Build(1, 0),
                     (92 + (247 + 15 + 16) * .70) * PHYSICAL_FACTOR, true);

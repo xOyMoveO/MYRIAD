@@ -24,6 +24,14 @@ public final class YikeGeometry {
         if(wall.getType()!=HitResult.Type.MISS)to=wall.getLocation();
         if(wind!=null&&wind.distanceToSqr(from)<to.distanceToSqr(from))to=wind;return to;
     }
+    public static Vec3 rotateHorizontal(Vec3 dir, double radians) {
+        Vec3 flat = new Vec3(dir.x, 0, dir.z);
+        if (flat.lengthSqr() < 1.0E-6) flat = new Vec3(0, 0, 1);
+        else flat = flat.normalize();
+        double cos = Math.cos(radians), sin = Math.sin(radians);
+        return new Vec3(flat.x * cos - flat.z * sin, 0, flat.x * sin + flat.z * cos).normalize();
+    }
+
     public static Vec3 rotate(Vec3 from,Vec3 toward,double radians){
         Vec3 a=from.normalize(),b=toward.normalize();double dot=Math.clamp(a.dot(b),-1,1),angle=Math.acos(dot);
         if(angle<=radians||angle<1E-7)return b;

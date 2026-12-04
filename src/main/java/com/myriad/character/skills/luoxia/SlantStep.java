@@ -3,11 +3,17 @@ package com.myriad.character.skills.luoxia;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.combat.InputFailure;
+import java.util.Map;
 import net.minecraft.sounds.SoundEvents;
 
 final class SlantStep extends LuoxiaSkill {
     static final double SLIDE_RANGE = 4.5;
     static final int HASTE_TICKS = 40;
+
+    @Override public Map<String, Number> descriptionFields(int rank) {
+        return Map.of("slide_blocks", SLIDE_RANGE, "haste_ratio", hasteBonus(rank),
+                "haste_ticks", HASTE_TICKS, "instant_sweet_ticks", LuoxiaBow.INSTANT_SWEET_TICKS);
+    }
 
     SlantStep(Definition definition) { super(definition); }
 
@@ -31,7 +37,10 @@ final class SlantStep extends LuoxiaSkill {
         c.actionDash(direction.scale(SLIDE_RANGE), Math.max(4, 8 - c.rank / 2), .05,
                 (t, first) -> {}, () -> {
                     LuoxiaVfx.step(c, last[0], c.player.position());
-                    if (!AbilityRuntime.controlled(c.player)) c.haste(hasteBonus(c.rank), HASTE_TICKS);
+                    if (!AbilityRuntime.controlled(c.player)) {
+                        c.haste(hasteBonus(c.rank), HASTE_TICKS);
+                        LuoxiaBow.grantInstantSweetSpot(c.player, LuoxiaBow.INSTANT_SWEET_TICKS);
+                    }
                 }, false, false);
         c.whileActive(45, age -> {
             var now = c.player.position();
