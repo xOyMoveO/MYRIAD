@@ -47,7 +47,9 @@ final class LuoxiaArrow {
         }
     }
     enum Feedback { HIT, GRAZE, NONE }
-    record Impact(boolean stop, Feedback feedback) {}
+    record Impact(boolean stop, Feedback feedback, double continueRange) {
+        Impact(boolean stop, Feedback feedback) { this(stop, feedback, -1); }
+    }
     private record Contact(LivingEntity target, Vec3 point) {}
     private LuoxiaArrow() {}
 
@@ -77,11 +79,21 @@ final class LuoxiaArrow {
     /** Radius checks and closest contact are computed on the wall-truncated segment. */
     static void launch(Cast c, Vec3 aim, double range, double velocity, Shape shape, boolean basic,
                        Predicate<LivingEntity> impact) {
-        launchResolved(c, aim, range, velocity, shape, basic, 0, target -> new Impact(impact.test(target), Feedback.HIT));
+        launch(c, aim, range, velocity, shape, basic, false, impact);
+    }
+
+    static void launch(Cast c, Vec3 aim, double range, double velocity, Shape shape, boolean basic, boolean sweetSpot,
+                       Predicate<LivingEntity> impact) {
+        launchResolved(c, aim, range, velocity, shape, basic, 0, sweetSpot, target -> new Impact(impact.test(target), Feedback.HIT));
     }
 
     static void launchResolved(Cast c, Vec3 aim, double range, double velocity, Shape shape, boolean basic, int lane,
                                java.util.function.Function<LivingEntity, Impact> impact) {
+        launchResolved(c, aim, range, velocity, shape, basic, lane, false, impact);
+    }
+
+    static void launchResolved(Cast c, Vec3 aim, double range, double velocity, Shape shape, boolean basic, int lane,
+                               boolean sweetSpot, java.util.function.Function<LivingEntity, Impact> impact) {
         UUID clock = UUID.randomUUID();
         int id = c.newVisualInstance();
         Vec3 direction = aim.normalize();
@@ -134,15 +146,30 @@ final class LuoxiaArrow {
                     }
                 }
                 hits.sort(Comparator.comparingDouble(hit -> hit.point().distanceToSqr(pos)));
+                Vec3 pierceOrigin = null;
+                double pierceLimit = -1;
                 for (Contact hit : hits) {
+                    if (pierceOrigin != null && hit.point().distanceTo(pierceOrigin) > pierceLimit + 1E-6) {
+                        LuoxiaVfx.wake(c, pos, pierceOrigin.add(direction.scale(pierceLimit)), shape, lane, sweetSpot);
+                        finish();
+                        return false;
+                    }
                     struck.add(hit.target.getUUID());
                     Impact result = impact.apply(hit.target);
                     if (result.feedback != Feedback.NONE) {
                         LuoxiaVfx.impact(c, hit.point, direction, shape.heavy, result.feedback == Feedback.GRAZE);
                     }
-                    if (result.stop) { LuoxiaVfx.wake(c, pos, hit.point, shape, lane); finish(); return false; }
+                    if (result.stop) { LuoxiaVfx.wake(c, pos, hit.point, shape, lane, sweetSpot); finish(); return false; }
+                    if (result.continueRange > 0 && pierceOrigin == null) {
+                        pierceOrigin = hit.point();
+                        pierceLimit = result.continueRange;
+                        remaining = pos.distanceTo(pierceOrigin) + pierceLimit;
+                        if (pos.distanceTo(end) > remaining + 1E-6) {
+                            end = pierceOrigin.add(direction.scale(pierceLimit));
+                        }
+                    }
                 }
-                LuoxiaVfx.wake(c, pos, end, shape, lane);
+                LuoxiaVfx.wake(c, pos, end, shape, lane, sweetSpot);
                 remaining -= pos.distanceTo(end);
                 if (segment.blocked() || remaining <= 1E-6) {
                     segment.showWindIntercept();

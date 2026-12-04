@@ -101,21 +101,22 @@ public final class LuoxiaGeometry {
             }
             case TRAIL -> {
                 boolean step = p.angle() == 2;
+                boolean sweet = p.angle() == 4;
                 var from = at.lerp(to, phase * .55);
                 double length = from.distanceTo(to);
                 if (length > .001) {
                     int frame = Math.min(3, (int)(phase*4));
-                    g.frame(from.lerp(to,.5), forward, step ? right : up, length*.63, r*2.4,
-                            LUOXIA_WAKE, frame, .92*(1-phase*.55));
-                    if (!step && !reduced) g.frame(from.lerp(to,.5), forward, right, length*.6, r*1.8,
-                            LUOXIA_WAKE, frame, .55*(1-phase));
+                    g.frame(from.lerp(to,.5), forward, step ? right : up, length*.63, r*(sweet ? 2.8 : 2.4),
+                            LUOXIA_WAKE, frame, (sweet ? .98 : .92)*(1-phase*.55));
+                    if (!step && !reduced) g.frame(from.lerp(to,.5), forward, right, length*.6, r*(sweet ? 2.2 : 1.8),
+                            LUOXIA_WAKE, frame, (sweet ? .78 : .55)*(1-phase));
                 }
-                g.line(from, to, step ? UP : right, r * 2, VIOLET, .28 * (1-phase));
-                g.line(from, to, UP, r, step ? GOLD : CORAL, .70 * (1-phase));
-                g.line(from.lerp(to, .45), to, up, r * .34, WHITE, .9 * (1-phase));
-                if (!reduced) for (int n = 0; n < 4; n++) {
-                    var s = from.lerp(to, (n + .5) / 4).add(right.scale((n % 2 == 0 ? 1 : -1)*r*(.5+phase)));
-                    g.line(s, s.add(forward.scale(r*(1.6+phase))), up, r*.32, n % 2 == 0 ? GOLD : CORAL, .8*(1-phase));
+                g.line(from, to, step ? UP : right, r * 2, sweet ? CORAL : VIOLET, (sweet ? .58 : .28) * (1-phase));
+                g.line(from, to, UP, r, step || sweet ? GOLD : CORAL, (sweet ? .92 : .70) * (1-phase));
+                g.line(from.lerp(to, .45), to, up, r * (sweet ? .48 : .34), WHITE, (sweet ? 1.0 : .9) * (1-phase));
+                if (!reduced) for (int n = 0; n < (sweet ? 6 : 4); n++) {
+                    var s = from.lerp(to, (n + .5) / (sweet ? 6.0 : 4.0)).add(right.scale((n % 2 == 0 ? 1 : -1)*r*(.5+phase)));
+                    g.line(s, s.add(forward.scale(r*(1.6+phase))), up, r*(sweet ? .40 : .32), n % 2 == 0 ? GOLD : CORAL, .85*(1-phase));
                 }
             }
             case BURST -> {

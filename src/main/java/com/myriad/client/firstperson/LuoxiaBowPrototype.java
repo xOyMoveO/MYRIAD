@@ -32,7 +32,7 @@ public final class LuoxiaBowPrototype {
     private static final float REST_CANT = 56;
     private static final float AIM_DISTANCE = 20;
     private LuoxiaBowPosePayload cue;
-    private double changed, lastSeen, fullAt = Double.NaN;
+    private double changed, lastSeen, fullAt = Double.NaN, sweetAt = Double.NaN;
     private float drawFrom, drawTo, cantFrom = REST_CANT, raiseFrom;
     private double raiseAt, cantAt;
     /** The basic draw's world flash shares Dusk Mark's presentation slot; release flashes have detail 0. */
@@ -46,7 +46,7 @@ public final class LuoxiaBowPrototype {
         return phase == Phase.DRAW || phase == Phase.WINDUP || phase == Phase.LOCK || phase == Phase.RELOAD;
     }
     public void reset() {
-        cue = null; fullAt = Double.NaN; drawFrom = drawTo = raiseFrom = 0;
+        cue = null; fullAt = Double.NaN; sweetAt = Double.NaN; drawFrom = drawTo = raiseFrom = 0;
         cantFrom = REST_CANT;
     }
 
@@ -79,6 +79,8 @@ public final class LuoxiaBowPrototype {
         }
         if (progress < 1 || !drawing) fullAt = Double.NaN;
         else if (!same || !wasDrawing || !Double.isFinite(fullAt)) fullAt = now + 1.5;
+        if (!drawing || !next.sweetSpot()) sweetAt = Double.NaN;
+        else if (!same || !wasDrawing || !Double.isFinite(sweetAt)) sweetAt = now;
         cue = next; lastSeen = now;
     }
 
@@ -117,7 +119,12 @@ public final class LuoxiaBowPrototype {
 
     /** bow and arrow matrices transform asset-local blocks directly into camera space. */
     public record Frame(Matrix4f bow, Vector3f target, float draw, float stringOffset, float serving,
-                        int arrows, String mesh, float roll, double releaseAge, boolean left, float readyPulse) {
+                        int arrows, String mesh, float roll, double releaseAge, boolean left, float readyPulse,
+                        boolean sweetSpot, float sweetPulse) {
+        public Frame(Matrix4f bow, Vector3f target, float draw, float stringOffset, float serving,
+                     int arrows, String mesh, float roll, double releaseAge, boolean left, float readyPulse) {
+            this(bow, target, draw, stringOffset, serving, arrows, mesh, roll, releaseAge, left, readyPulse, false, 0f);
+        }
         public boolean loaded() { return arrows > 0; }
         /** Ferrule on the upper string, just above the arrow nock. Use its live serving and the full-draw limb tip. */
         public Vector3f readyAnchor() {
@@ -202,7 +209,15 @@ public final class LuoxiaBowPrototype {
         if (full && cue.phase() == Phase.DRAW && skill <= 1) {
             readyPulse = fullAge >= 4 ? 0 : (float)Math.pow(Math.sin(Math.PI*fullAge/4), 2);
         }
+        boolean sweetSpot = drawing && cue.phase() == Phase.DRAW && cue.sweetSpot() && Double.isFinite(sweetAt);
+        float sweetPulse = 0f;
+        if (sweetSpot) {
+            double sweetAge = Math.max(0, now - sweetAt);
+            sweetPulse = sweetAge < 2.5
+                    ? 0.65f + 0.35f * (float) Math.sin(Math.PI * sweetAge / 2.5)
+                    : 0.72f + 0.18f * (float) Math.sin(sweetAge * 1.1);
+        }
         return new Frame(bow,target,draw,offset,serving,drawing ? skill==6 ? 3 : 1 : 0,
-                mesh(skill,full),roll,releaseAge,left,readyPulse);
+                mesh(skill,full),roll,releaseAge,left,readyPulse,sweetSpot,sweetPulse);
     }
 }

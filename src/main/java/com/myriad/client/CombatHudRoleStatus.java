@@ -72,6 +72,7 @@ final class CombatHudRoleStatus {
                         new Row(Component.translatable(passiveKey), ready ? CYAN : 0xFFC0C9CD));
             }
             case "yunsheng" -> yunsheng();
+            case "luoxia" -> luoxia(state);
             default -> passive != null && FirstGroupSkills.SECOND_GROUP.contains(id)
                     && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
                     ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
@@ -300,6 +301,39 @@ final class CombatHudRoleStatus {
         if (beacon > 0) {
             rows.add(new Row(label("yunsheng_beacon", secondsWithUnit(beacon)), CYAN,
                     Math.clamp(beacon / (float) com.myriad.character.skills.yunsheng.rework.EchoBeaconSkill.FIELD_TICKS, 0F, 1F)));
+        }
+        return rows;
+    }
+
+    private static List<Row> luoxia(CombatHudState.Snapshot state) {
+        var player = Minecraft.getInstance().player;
+        boolean sweet = LuoxiaPoseClient.inSweetSpot(player);
+        int instant = ClientDataHolder.buffTicks("g1_luoxia_instant_sweet");
+        int chaseStacks = Math.clamp(ClientDataHolder.syncedCounter("g1_luoxia_chase_stacks"), 0, 5);
+        int chaseTicks = ClientDataHolder.buffTicks("g1_luoxia_chase_ticks");
+        int markTicks = ClientDataHolder.buffTicks("g1_luoxia_dusk_mark");
+
+        var rows = new ArrayList<Row>(3);
+        if (sweet) {
+            rows.add(new Row(label("luoxia_sweet_ready"), AMBER, 1F));
+        } else if (instant > 0) {
+            rows.add(new Row(label("luoxia_instant_sweet", secondsWithUnit(instant)), AMBER,
+                    Math.clamp(instant / 50F, 0F, 1F)));
+        } else {
+            rows.add(new Row(label("luoxia_sweet_idle"), 0xFFC0C9CD));
+        }
+        var passive = state.passive();
+        boolean chaseSelected = passive != null && passive.rank() > 0
+                && "luoxia_chase_dusk".equals(passive.skill().getId());
+        if (chaseStacks > 0 || chaseSelected) {
+            int cap = chaseSelected ? 3 + (Math.clamp(passive.rank(), 1, 5) - 1) / 2 : 5;
+            rows.add(new Row(label("luoxia_chase_stacks", chaseStacks, cap, secondsWithUnit(chaseTicks)),
+                    chaseStacks >= cap ? AMBER : chaseStacks > 0 ? CYAN : 0xFFC0C9CD,
+                    chaseStacks / (float) Math.max(1, cap)));
+        }
+        if (markTicks > 0) {
+            rows.add(new Row(label("luoxia_dusk_mark_active", secondsWithUnit(markTicks)), 0xFFFF8C69,
+                    Math.clamp(markTicks / 80F, 0F, 1F)));
         }
         return rows;
     }

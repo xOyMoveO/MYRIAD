@@ -420,6 +420,7 @@ public final class AbilityRuntime {
             com.myriad.character.skills.rivet.RivetVfx.basicContact(p);
             com.myriad.character.skills.cendu.CenduVfx.basicHit(p,target);
             com.myriad.character.skills.fenjue.rework.FurnaceHeat.onBasicHit(p,target);
+            com.myriad.character.skills.luoxia.LuoxiaBow.onConfirmedBasicHit(p,target);
             p.removeEffect(MobEffects.INVISIBILITY);
             PlayerDataProvider.get(p).setStealthBonus(false);
         }
@@ -442,6 +443,7 @@ public final class AbilityRuntime {
     public static void onHeroKilled(ServerPlayer killer,ServerPlayer victim){
         com.myriad.character.skills.chixiao.rework.ChixiaoValor.onHeroKilled(killer,victim);
         com.myriad.character.skills.qingluo.rework.BorrowedLife.onHeroKilled(killer,victim);
+        com.myriad.character.skills.luoxia.SunsetLine.onHeroKilled(killer,victim);
     }
     public static double incoming(ServerPlayer p,DamageCalc.Kind kind){
         if(kind==DamageCalc.Kind.TRUE)return 1;var d=PlayerDataProvider.get(p);
