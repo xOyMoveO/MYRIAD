@@ -92,6 +92,7 @@ public final class AbilityVisuals {
         flight(c,from,to,age,returning,0);
     }
     public static void flight(Cast c,Vec3 from,Vec3 to,int age,boolean returning,int instance){
+        if(instance>0)AbilityRuntime.bindFlightVisual(c,instance);
         send(c,FLIGHT,from,to,c.skill.role().equals("sulan")?.45:.22,returning?180:0,
                 c.skill.role().equals("yingxiao")?2:3,false,-1,instance);
     }

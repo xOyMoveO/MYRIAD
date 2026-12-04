@@ -129,6 +129,7 @@ public final class MagicBullet {
         b.visualTheme = MagicBulletVisuals.theme(b.characterId);
         if(b.visualTheme>0)b.visualId=MagicBulletVisuals.start();
         BULLETS.computeIfAbsent(player.getUUID(), k -> new ArrayList<>()).add(b);
+        com.myriad.character.ability.AbilityRuntime.registerProjectile(b.flight, player, level, b.pos, () -> shatter(b.flight));
         if ("xuanchen".equals(b.characterId)) {
             com.myriad.character.skills.xuanchen.rework.InkCastCues.basicBullet(player, held, pos, dir);
         }
@@ -231,6 +232,7 @@ public final class MagicBullet {
         // 飞行拖尾：按角色区分特效
         spawnTrail(level, b, next);
         b.pos = next;
+        com.myriad.character.ability.AbilityRuntime.updateProjectilePosition(b.flight, next);
         return false;
     }
 
@@ -288,6 +290,30 @@ public final class MagicBullet {
             }
         }
         return best;
+    }
+
+    /** 安全销毁指定 flightId 的飞行中魔法弹（用于刻衡悬停弹道斩爆）。 */
+    public static boolean shatter(UUID flightId) {
+        if (flightId == null || BULLETS.isEmpty()) return false;
+        for (var it = BULLETS.entrySet().iterator(); it.hasNext();) {
+            var entry = it.next();
+            List<Bullet> list = entry.getValue();
+            if (list == null || list.isEmpty()) { it.remove(); continue; }
+            for (var bit = list.iterator(); bit.hasNext();) {
+                Bullet b = bit.next();
+                if (!b.flight.equals(flightId)) continue;
+                bit.remove();
+                ActionTime.clearTarget(b.flight);
+                var server = b.level.getServer();
+                var caster = server == null ? null : server.getPlayerList().getPlayer(entry.getKey());
+                if (b.visualId > 0 && caster != null && caster.level() == b.level) {
+                    MagicBulletVisuals.end(caster, b.visualTheme, b.visualId);
+                }
+                if (list.isEmpty()) it.remove();
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 玩家退出时清理其全部飞行中的魔法弹 */

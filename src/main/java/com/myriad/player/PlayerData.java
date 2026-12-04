@@ -414,7 +414,7 @@ public class PlayerData {
             "sulan_passive_ready", "g1_sulan_wind_eyes", "g1_fenjue_heat", "g1_fenjue_heat_state",
             "g2_lingyuan_ua_cap", "g1_tianxing_wedges", "g1_tianxing_pa_stacks",
             "g2_chixiao_valor", "g2_chixiao_valor_state", "g2_chixiao_ub_cleaves",
-            "chixiao_passive", "g1_keheng_marks", "g1_keheng_rate", "g1_rivet_anchor_active",
+            "chixiao_passive", "g1_keheng_marks", "g1_keheng_rate", "g1_keheng_captured", "g1_rivet_anchor_active",
             "g2_yunsheng_covenant_state");
 
     /** 技能附加效果剩余刻数 */

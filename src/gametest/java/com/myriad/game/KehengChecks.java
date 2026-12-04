@@ -73,9 +73,9 @@ final class KehengChecks {
                     case 19->{learn(f,4,1);point(f,2);SkillSystem.cast(f.p,2);AbilityRuntime.confirm(f.p);}
                     case 20->{learn(f,2,1);SkillSystem.cast(f.p,0);PlayerDataProvider.get(f.t).setBuff("g1_control_immune",100);}
                     case 21->{learn(f,3,1);wall(f,h,0,1,1);wall(f,h,0,2,1);SkillSystem.cast(f.p,1);}
-                    case 23->{learn(f,0,5);learn(f,2,1);ModShieldSystem.grant(f.t,"test_absorb",500,200);SkillSystem.cast(f.p,0);}
-                    case 24->{learn(f,0,5);learn(f,2,1);f.t.setPermanentlyInvulnerable(true);SkillSystem.cast(f.p,0);}
-                    case 25->{learn(f,0,5);learn(f,2,1);SkillSystem.cast(f.p,0);}
+                    case 23->{learn(f,0,5);learn(f,2,1);KehengTimeFields.needle(AbilityRuntime.context(f.p,FirstGroupSkills.node("keheng",2)),f.t,.85);ModShieldSystem.grant(f.t,"test_absorb",500,200);SkillSystem.cast(f.p,0);}
+                    case 24->{learn(f,0,5);learn(f,2,1);KehengTimeFields.needle(AbilityRuntime.context(f.p,FirstGroupSkills.node("keheng",2)),f.t,.85);f.t.setPermanentlyInvulnerable(true);SkillSystem.cast(f.p,0);}
+                    case 25->{learn(f,0,5);learn(f,2,1);KehengTimeFields.needle(AbilityRuntime.context(f.p,FirstGroupSkills.node("keheng",2)),f.t,.85);SkillSystem.cast(f.p,0);}
                     case 26->{learn(f,0,5);learn(f,2,1);learn(f,4,1);learn(f,6,1);SkillSystem.cast(f.p,0);}
                     case 27->{learn(f,1,5);learn(f,4,1);point(f,2);SkillSystem.cast(f.p,2);AbilityRuntime.confirm(f.p);}
                     case 28->{
@@ -153,21 +153,21 @@ final class KehengChecks {
                             rate(h,fixtures.get(18).t,1,"Center-wall occlusion blocks field slow independently of caster visibility");}
                         if(age==23)hp(h,fixtures.get(5),9954f,"First dome pulse lands 0.5s after opening");
                         if(age==25){rate(h,fixtures.get(16).t,.5,"Fixed 0.75s cleanse immunity expires without deleting field");var f=fixtures.get(15);SkillSystem.cast(f.p,3);}
-                        if(age==42){hp(h,fixtures.get(15),8382.3f,"S230 real Q243.6 + field318.5 + penetration890.5 + one echo165.1 =1617.7; no hidden multiplier");}
+                        if(age==42){hp(h,fixtures.get(15),8411.8f,"S230 real Q243.6 + field318.5 + penetration890.5 + 1-mark execute135.6 =1588.2; no hidden multiplier");}
                         if(age==36){h.assertTrue(Math.abs(ModShieldSystem.value(fixtures.get(27).p)-156)<.05,"Re-entering own field does not stack or refresh Constant Step source shield");}
                         if(age==40){hp(h,fixtures.get(7),10000,"Manual following-field cancellation has no ending hit");hp(h,fixtures.get(8),10000,"Hard-control following cancellation has no ending hit");
                             var f=fixtures.get(14);AbilityRuntime.clear(f.p);}
-                        if(age==44)h.assertTrue(PlayerDataProvider.get(fixtures.get(26).p).getBuff("g1_keheng_marks")==0,"Third distinct cast clears echo stacks");
-                        if(age==51)h.assertTrue(ModShieldSystem.value(fixtures.get(27).p)==0,"Re-entry does not extend the original two-second shield");
+                        if(age==44)h.assertTrue(PlayerDataProvider.get(fixtures.get(26).p).getBuff("g1_keheng_marks")==1,"E-A opening applies 1 mark before R-A 2nd pulse");
+                        if(age==61)h.assertTrue(ModShieldSystem.value(fixtures.get(27).p)==0,"Re-entry does not extend the original 2.5-second shield");
                         if(age==55){hp(h,fixtures.get(17),9895,"External root permits natural following-field ending damage");}
                         if(age==73){hp(h,fixtures.get(5),9724f,"Dome performs exactly six 46 damage real-time pulses");
                             hp(h,fixtures.get(14),10000-(24+.12f*30)*2,"Lifecycle clearing cancels unspent dome pulses");}
                         if(age==74){hp(h,fixtures.get(6),9760,"Rank-7 following field naturally expires for 240 once");
                         }
-                        if(age==75){var f=fixtures.get(25);PlayerDataProvider.get(f.p).setCooldown("keheng_chizhen",0);f.p.setXRot(0);SkillSystem.cast(f.p,0);}
-                        if(age==86)h.assertTrue(PlayerDataProvider.get(fixtures.get(25).p).getBuff("g1_keheng_marks")==0,"The second hit does not renew the first hit's fixed four-second window");
-                        if(age==94){hp(h,fixtures.get(26),9530.8f,"Multi-pulse dome adds one mark across all six jumps, including after three-stack clear");
-                            h.assertTrue(PlayerDataProvider.get(fixtures.get(26).p).getBuff("g1_keheng_marks")==0,"Remaining jumps never re-enter a cleared passive window");
+                        if(age==75){var f=fixtures.get(25);KehengTimeFields.needle(AbilityRuntime.context(f.p,FirstGroupSkills.node("keheng",2)),f.t,.85);PlayerDataProvider.get(f.p).setCooldown("keheng_chizhen",0);f.p.setXRot(0);SkillSystem.cast(f.p,0);}
+                        if(age==112)h.assertTrue(PlayerDataProvider.get(fixtures.get(25).p).getBuff("g1_keheng_marks")==2,"Second Time Theft hit refreshes the 5-second rolling mark window");
+                        if(age==94){hp(h,fixtures.get(26),9517.3f,"E-A mark + R-A pulses detonate rank-5 P-A (128.6) at 4th pulse across six jumps");
+                            h.assertTrue(PlayerDataProvider.get(fixtures.get(26).p).getBuff("g1_keheng_marks")==1,"6th dome pulse starts a new 1-mark cycle after 4th-pulse detonation");
                         }
                         if(age==150){
                             done[0]=true;GameTestTicks.removeListener(this);cleanup.run();
