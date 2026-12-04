@@ -48,7 +48,6 @@ final class SupportGrowthChecks {
             new Expected("g1_xuanchen_n2", "shield", 108, 233, 12),
             new Expected("g1_xuanchen_mb", "shield", 70.5, 194.7, 7),
             new Expected("yike_steady_barrier", "shield", 72.5, 144.5, 5),
-            new Expected("g1_yingxiao_ub", "shield", 306, 603.5, 15, SupportScaling.BONUS_PHYSICAL),
             new Expected("g2_yunsheng_pa", "shield", 63.4, 143.4, 5.6),
             new Expected("g2_yunsheng_pb", "heal", 27.4, 63.4, 3.6),
             new Expected("g2_yunsheng_n1", "heal", 54.6, 126.6, 6.4),
