@@ -21,7 +21,7 @@ description: 为《万象 MYRIAD》Fabric 版设计、制作或补完可玩角�
 
 ## 3. 补全候选技能和玩家入口
 
-- 核对 `CharacterType`、`FirstGroupSkills`、`FirstGroupGrowth` 和 `data/myriad/role_rework/` 的现行入口。角色绑定负责候选、成长和资源，具体机制归属该角色的技能类。共用运行时复用已有的选点、效果和位移操作。[万象开发架构与索引](../myriad-dev/references/architecture.md)
+- 核对 `CharacterType`、`FirstGroupSkills`、`FirstGroupGrowth` 和 `data/myriad/role_rework/` 的现行入口。角色绑定负责候选、成长和资源，具体机制归属该角色的技能类。共用运行时复用已有的选点、效果和位移操作。[角色触点速查](../../../docs/fabric/character-touchpoints.md) · [万象开发架构与索引](../myriad-dev/references/architecture.md)
 - 按交付范围接入训练场、正式选角、图鉴、界枢、HUD 和语言资源。验收被动升阶、分支互斥、可混搭组合、蓝耗和冷却，以及说明数值与实际结算一致。角色离场、死亡、换角或重连时，逐项核对需结束的施法、位移及临时状态。
 - 扩充正式角色池时，同步根目录 README 中受影响的阵容信息。在限制为训练原型的范围内，按该范围验收选角入口与状态清理。
 

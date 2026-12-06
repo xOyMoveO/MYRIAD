@@ -74,6 +74,11 @@ final class ElementVfxChecks {
             h.assertTrue(maxY<.2,"Ground warning does not pretend that an active pillar/flame field already exists");
         }
         verifyInkAndWind(h);
+        h.assertTrue(!AbilityVfxGeometry.useReducedDetail(true, 12, false)
+                        && AbilityVfxGeometry.useReducedDetail(true, 12, true)
+                        && AbilityVfxGeometry.useReducedDetail(false, 12, false)
+                        && AbilityVfxGeometry.useReducedDetail(true, 33, false),
+                "Reduced motion applies uniformly across all particle themes alongside particle-level and distance cutoffs");
         exportPreview();
         System.out.println("[MYRIAD-ELEMENT-VFX] PASS: "+count+" solid projectile stages, own material families, warning/active separation, atlas resources");
     }

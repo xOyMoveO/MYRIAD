@@ -40,6 +40,7 @@ FABRIC_REQUIRED_FILES = {
     "README.md",
     "mc26-3-gotchas.md",
     "arena-fixture.md",
+    "character-touchpoints.md",
 }
 
 BALANCE_REQUIRED_FILES = {
