@@ -35,6 +35,9 @@ public final class AbilityVfxGeometry {
         time=age;
         fade=Math.min(1,(age+1)/1.5f)*Math.min(1,(p.life()-age)/Math.max(1,p.life()*.3f));
     }
+    public static boolean useReducedDetail(boolean allParticles, double distance, boolean reducedMotion) {
+        return !allParticles || distance > 32 || reducedMotion;
+    }
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
         if(!p.valid()||age<0||age>=p.life())return List.of();
         if(com.myriad.character.skills.xuanchen.rework.InkCastAnimation.cue(p)

@@ -25,90 +25,107 @@ public final class CombatRegressionTests {
             CharacterType.LINGYUAN, CharacterType.HANZE, CharacterType.XUANCHEN, CharacterType.YUNSHENG);
 
     public static void register() {
-        register("faction_identity",FactionIdentityChecks::run);
-        register("training_ui",TrainingUiChecks::run);
-        register("combat_feedback",CombatFeedbackChecks::run);
-        register("battle_tuning",BattleTuningChecks::run);
-        register("tower_cover", TowerCoverChecks::run);
+        registerCoreAndBattlefield();
+        registerRoleSuites();
+        registerBalanceAndCalibration();
+        registerAnimationAndActionSuites();
+    }
+
+    private static void registerCoreAndBattlefield() {
+        register("arena_switch", ArenaSwitchRegression::run);
+        register("battle_tuning", BattleTuningChecks::run);
         register("battlefield_buildings", BattlefieldBuildingChecks::run);
-        register("balance_roster_lane", BattlefieldLaneChecks::roster);
-        register("balance_roster_towers", BattlefieldBuildingChecks::roster);
-        register("balance_roster_camps", BattlefieldMonsterChecks::rosterCamps);
-        registerBattlefieldRoster("balance_roster_112", BALANCE_ROSTER_112);
-        registerBattlefieldRoster("balance_roster_113", BALANCE_ROSTER_113);
-        register("balance_roster_114_lane", BattlefieldLaneChecks::fullRoster);
-        register("balance_roster_114_camps", BattlefieldMonsterChecks::fullRosterCamps);
-        register("balance_roster_114_towers", BattlefieldBuildingChecks::fullRoster);
-        register("match_economy", MatchEconomyChecks::run);
-        register("balance_small_modes", SmallModeBalanceChecks::run);
-        register("mode_supply_rift", ModeSupplyChecks::rift);
-        register("mode_supply_cherry", ModeSupplyChecks::cherry);
-        register("match_assists", MatchAssistChecks::run);
-        register("cherry_rift_camps", CherryRiftCampChecks::run);
-        register("battlefield_small_medium_camps", BattlefieldMonsterChecks::camps);
+        register("battlefield_peng_king", BattlefieldMonsterChecks::pengKing);
         register("battlefield_rift_crab", BattlefieldMonsterChecks::crab);
         register("battlefield_rift_crab_duo", BattlefieldMonsterChecks::crabDuo);
         register("battlefield_rift_crab_trio", BattlefieldMonsterChecks::crabTrio);
-        register("battlefield_peng_king", BattlefieldMonsterChecks::pengKing);
-        register("rift_crab_minimap", RiftCrabMinimapChecks::run);
+        register("battlefield_small_medium_camps", BattlefieldMonsterChecks::camps);
         register("cherry_flat_lane", CherryFlatLaneChecks::run);
-        register("arena_switch", ArenaSwitchRegression::run);
+        register("cherry_rift_camps", CherryRiftCampChecks::run);
+        register("combat_feedback", CombatFeedbackChecks::run);
         register("combat_regression", CombatRegressionTests::run);
+        register("faction_identity", FactionIdentityChecks::run);
+        register("match_assists", MatchAssistChecks::run);
+        register("match_economy", MatchEconomyChecks::run);
+        register("match_void", MatchVoidChecks::run);
+        register("mode_supply_cherry", ModeSupplyChecks::cherry);
+        register("mode_supply_rift", ModeSupplyChecks::rift);
+        register("rift_crab_minimap", RiftCrabMinimapChecks::run);
+        register("tower_cover", TowerCoverChecks::run);
+        register("training_ui", TrainingUiChecks::run);
         register("world_time", WorldTimeChecks::run);
+    }
+
+    /** Role-focused suites ordered alphabetically by character ID to reduce parallel merge conflicts. */
+    private static void registerRoleSuites() {
+        register("cendu", CenduChecks::run);
+        register("chixiao_leap", ChixiaoLeapChecks::run);
+        register("chixiao_opening_pace", ChixiaoOpeningPaceChecks::run);
+        register("chixiao_valor", ChixiaoValorChecks::run);
+        register("fenjue_furnace", FenjueFurnaceChecks::run);
+        register("fenjue_leap", FenjueLeapChecks::run);
+        register("first_group", FirstGroupRegressionChecks::run);
+        register("hanze_shatter", HanzeShatterChecks::run);
         register("keheng", KehengChecks::run);
         register("keheng_time_theft", KehengTimeTheftChecks::run);
-        register("yike", YikeChecks::run);
-        register("yike_refraction_prisms", YikeRefractionPrismChecks::run);
-        register("rivet", RivetChecks::run);
+        register("lingyuan_swords", LingyuanSwordChecks::run);
         register("luoxia", LuoxiaChecks::run);
         register("luoxia_sweet_spot", LuoxiaSweetSpotChecks::run);
-        register("cendu", CenduChecks::run);
-        register("balance_vertical", BalanceVerticalChecks::run);
+        register("qingluo_buds", QingluoBudChecks::run);
+        register("rivet", RivetChecks::run);
+        register("roster_a", RosterAChecks::run);
+        register("roster_b", RosterBChecks::run);
+        register("roster_delivery", RosterDeliveryChecks::run);
+        register("shuo_pilot", ShuoPilotChecks::run);
+        register("sulan_wind_eye", SulanWindEyeChecks::run);
+        register("tianxing_circuit", TianxingCircuitChecks::run);
+        register("xuanchen_ink_portals", XuanchenInkPortalChecks::run);
+        register("yike", YikeChecks::run);
+        register("yike_refraction_prisms", YikeRefractionPrismChecks::run);
+        register("yingxiao_shadow_clones", YingxiaoShadowCloneChecks::run);
+        register("yunsheng_covenant", YunshengCovenantChecks::run);
+    }
+
+    private static void registerBalanceAndCalibration() {
         register("balance_calibration_damage", BalanceCalibrationDamageChecks::run);
+        register("balance_control_supply", BalanceControlSupplyChecks::run);
+        register("balance_damage_support", BalanceDamageSupportChecks::run);
+        register("balance_haste", BalanceVerticalChecks::hasteAndPurchases);
+        register("balance_mage_support_113", MageSupportBalanceChecks::run);
+        register("balance_roster_114_camps", BattlefieldMonsterChecks::fullRosterCamps);
+        register("balance_roster_114_lane", BattlefieldLaneChecks::fullRoster);
+        register("balance_roster_114_towers", BattlefieldBuildingChecks::fullRoster);
+        register("balance_roster_camps", BattlefieldMonsterChecks::rosterCamps);
+        register("balance_roster_lane", BattlefieldLaneChecks::roster);
+        register("balance_roster_sword_frost", BalanceSwordFrostChecks::run);
+        register("balance_roster_towers", BattlefieldBuildingChecks::roster);
+        register("balance_shuo_chixiao", ShuoChixiaoBalanceChecks::run);
+        register("balance_small_modes", SmallModeBalanceChecks::run);
+        register("balance_sulan_fenjue", SulanFenjueBalanceChecks::run);
+        register("balance_tianxing", TianxingBalanceChecks::run);
+        register("balance_vertical", BalanceVerticalChecks::run);
+        registerBattlefieldRoster("balance_roster_112", BALANCE_ROSTER_112);
+        registerBattlefieldRoster("balance_roster_113", BALANCE_ROSTER_113);
         register("calibration_keheng", CalibrationSupportChecks::keheng);
         register("calibration_qingluo", CalibrationSupportChecks::qingluo);
-        register("balance_haste", BalanceVerticalChecks::hasteAndPurchases);
-        register("balance_shuo_chixiao", ShuoChixiaoBalanceChecks::run);
-        register("balance_tianxing", TianxingBalanceChecks::run);
-        register("balance_sulan_fenjue", SulanFenjueBalanceChecks::run);
-        register("sulan_wind_eye", SulanWindEyeChecks::run);
-        register("fenjue_furnace", FenjueFurnaceChecks::run);
-        register("lingyuan_swords", LingyuanSwordChecks::run);
-        register("tianxing_circuit", TianxingCircuitChecks::run);
-        register("chixiao_valor", ChixiaoValorChecks::run);
-        register("hanze_shatter", HanzeShatterChecks::run);
-        register("qingluo_buds", QingluoBudChecks::run);
-        register("balance_damage_support", BalanceDamageSupportChecks::run);
-        register("balance_control_supply", BalanceControlSupplyChecks::run);
-        register("projectile_basic_assist", ProjectileBasicAssistChecks::run);
-        register("damage_growth", DamageGrowthChecks::run);
         register("cherry_first_ten_damage", CherryFirstTenDamageChecks::run);
         register("cherry_hero_damage", CherryHeroDamageChecks::run);
-        register("chixiao_opening_pace", ChixiaoOpeningPaceChecks::run);
+        register("damage_growth", DamageGrowthChecks::run);
+    }
+
+    private static void registerAnimationAndActionSuites() {
         register("hero_action_time", HeroActionTimeChecks::run);
-        register("first_group", FirstGroupRegressionChecks::run);
-        register("wind_cast_animation", WindCastAnimationChecks::run);
-        register("fenjue_leap", FenjueLeapChecks::run);
-        register("chixiao_leap", ChixiaoLeapChecks::run);
-        register("match_void", MatchVoidChecks::run);
-        register("melee_assist", MeleeAssistChecks::run);
-        register("staff_first_person", StaffCastChecks::run);
-        register("lingyuan_first_person", LingyuanHandCueChecks::run);
-        register("war_spirit_first_person", WarSpiritHandChecks::run);
         register("ink_cast_animation", InkCastAnimationChecks::run);
-        register("balance_roster_sword_frost", BalanceSwordFrostChecks::run);
-        register("balance_mage_support_113", MageSupportBalanceChecks::run);
-        register("roster_delivery", RosterDeliveryChecks::run);
-        register("roster_a", RosterAChecks::run);
-        register("shuo_pilot", ShuoPilotChecks::run);
-        register("roster_b", RosterBChecks::run);
-        register("yunsheng_covenant", YunshengCovenantChecks::run);
-        register("xuanchen_ink_portals", XuanchenInkPortalChecks::run);
-        register("yingxiao_shadow_clones", YingxiaoShadowCloneChecks::run);
+        register("lingyuan_first_person", LingyuanHandCueChecks::run);
         register("melee_arc", helper -> {
             verifyMeleeArc(helper);
             helper.succeed();
         });
+        register("melee_assist", MeleeAssistChecks::run);
+        register("projectile_basic_assist", ProjectileBasicAssistChecks::run);
+        register("staff_first_person", StaffCastChecks::run);
+        register("war_spirit_first_person", WarSpiritHandChecks::run);
+        register("wind_cast_animation", WindCastAnimationChecks::run);
     }
 
     private static void registerBattlefieldRoster(String name, List<CharacterType> roles) {

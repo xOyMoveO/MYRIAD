@@ -1,6 +1,6 @@
 # Fabric 26.3 开发与复现
 
-本目录保存万象（MYRIAD）Fabric 26.3 工程开发的常青手册：本页汇总构建、快检、GameTest 与离线工具入口，双模式合成地图复现见 [arena-fixture.md](arena-fixture.md)，平台渲染与维度陷阱见 [mc26-3-gotchas.md](mc26-3-gotchas.md)。
+本目录保存万象（MYRIAD）Fabric 26.3 工程开发的常青手册：本页汇总构建、快检、GameTest 与离线工具入口，新增/修改角色触点见 [character-touchpoints.md](character-touchpoints.md)，双模式合成地图复现见 [arena-fixture.md](arena-fixture.md)，平台渲染与维度陷阱见 [mc26-3-gotchas.md](mc26-3-gotchas.md)。
 
 固定工具链：Minecraft **26.3**、Fabric Loader **0.20.1**、Fabric API **0.166.2+26.3**、Loom **1.18.4**、Gradle Wrapper **9.7.0**、Java **25**（版本以根目录 `gradle.properties` 为准）。官方参考见 [Fabric 26.3 示例](https://github.com/FabricMC/fabric-example-mod/tree/26.3) 与 [Loom 1.18.4 元数据](https://maven.fabricmc.net/net/fabricmc/fabric-loom/1.18.4/fabric-loom-1.18.4.module)。
 
@@ -44,9 +44,15 @@ bash ./gradlew runServer
 
 图形、模型观感、动作观感、听感、手感、流畅性与平衡判断全部待人验收；日志、GameTest和工具状态只支持客观结果。
 
-## GitHub Build CI
+## GitHub Build CI 与本地提交前护栏
 
 `.github/workflows/build.yml` 在 push / pull_request 时使用 JDK 25 与仓库 Gradle Wrapper，仅执行 `bash ./gradlew build`。Gradle 自身的正常 `check` 依赖保持不变；CI 不另跑 GameTest，也不设置额外发行审计或附件上传步骤。
+
+本地提交前可通过仓库自带的 `.githooks/pre-commit` 自动执行约 3–4 秒的 `python3 tools/fabric/verify-fast.py`：
+
+```sh
+git config core.hooksPath .githooks
+```
 
 ## 本地整合验证与交付
 

@@ -1,0 +1,72 @@
+# 角色开发与修改触点速查
+
+本手册同时适用于**新增可玩角色**与**修改 / 重做现有角色**。先按下方触点清单和符号索引定位，再按需分段读取源码，避免整本通读共享大文件（如 `AbilityRuntime.java`、`PlayerDataProvider.java`、`zh_cn.json`）或无关汇总测试。
+
+## 1. 两条任务路径与必检触点
+
+### 路径 A：修改 / 重做现有角色（必查 8 处）
+
+| # | 触点 | 权威路径 | 关键约束 |
+| --- | --- | --- | --- |
+| 1 | 技能实现与私有状态 | `src/main/java/com/myriad/character/skills/<id>/` | 角色私有运行态（分身、印记、门、棱镜、领域等）放角色包独立类，不在 `PlayerData` / `AbilityRuntime` 堆叠角色专属字段与大分支；并在 `AbilityRuntime.clear(ServerPlayer)` / `clearAll()` 挂接清理 |
+| 2 | 技能注册与数据定义 | `src/main/resources/data/myriad/role_rework/*.json`、`FirstGroupSkills.java`、`FirstGroupGrowth.java` | 8 候选技能（Q/W 固定，被动/E/R 二选一）ID、消耗、冷却与服务端实现严格同源 |
+| 3 | HUD 副资源状态栏 | `src/main/java/com/myriad/client/CombatHudRoleStatus.java` | 通过注册表按角色 ID 接入，仅展示本角色相关实时状态，避免在无关状态外溢 |
+| 4 | 技能文案与介绍卡 | `src/main/resources/assets/myriad/lang/zh_cn.json`、`en_us.json`、`SkillTooltipDescriptions.java`、`assets/myriad/skill_choice/metrics.json` | 数值、冷却与条件与服务端结算公式同源，清干净旧技能文案与 `GLOSSARY.md` 禁用旧术语 |
+| 5 | 视觉与减动效兼容 | `src/main/java/com/myriad/client/particle/AbilityMeshParticle.java`、`AbilityVfxGeometry.java` | 所有角色粒子主题默认响应 `LobbyClient.reducedMotion()`；自定义渲染与几何路径须覆盖 `reduced=true` 简化分支 |
+| 6 | 网络包与协议版本 | `src/main/java/com/myriad/network/*Payload.java`、`NetworkProtocol.java` | 凡新增或修改 `*Payload.java` 字段/`TYPE`/`CODEC`，必须同步递增 `NetworkProtocol.VERSION` 并更新 `README.md` 协议版本号 |
+| 7 | 数值平衡快照导出 | `tools/balance/java/com/myriad/game/SkillEffects.java`、`*SkillEffects.java`、`RosterSnapshot.java` | 角色技能或核心机制变更后同步平衡导出实现，并跑 `bash ./gradlew --offline exportBalanceSnapshot` 核对输出 |
+| 8 | 专项与汇总 GameTest | `src/gametest/java/com/myriad/game/`、`src/gametest/resources/data/myriad/test_instance/*.json` | 补齐角色机制专项（覆盖正反例 + 风墙/刻衡缓时/墙体/死亡换角重开断线清理），再按第 3 节按需同步受影响的汇总回归测试 |
+
+### 路径 B：新增可玩角色（路径 A 全部 + 以下 4 处）
+
+| # | 触点 | 权威路径 | 关键约束 |
+| --- | --- | --- | --- |
+| 9 | 角色枚举与选角入口 | `src/main/java/com/myriad/character/CharacterType.java`、`PlayerDataProvider.java` | 注册唯一内部 ID、显示名、成长配置与技能槽绑定；确认选角、训练场、图鉴、界枢均可见且离场清理完整 |
+| 10 | 模型、贴图、图标与音效 | `src/main/resources/assets/myriad/`（`models/`、`items/`、`textures/`、`sounds.json`） | 参考 `.agents/skills/myriad-character/SKILL.md` 及建模、图标、音效、纯无手第一人称专项技能；交付前过 `audit-resources.py` |
+| 11 | 平衡注册覆盖 | `tools/balance/java/com/myriad/game/SkillEffects.java` | 新增角色必须有显式效果导出覆盖（由 `verify-fast.py` 校验） |
+| 12 | 公开文档与阵容同步 | `README.md`、`docs/协作开发与内部命名.md`、`CHANGELOG.md` | 同步 16+ 角色表与简要特性，跑 `validate_docs.py` 确保代码与文档角色清单零漂移 |
+
+## 2. 共享大文件按需定位索引（先 `rg -n`，勿整本通读）
+
+- **`AbilityRuntime.java`（~1,500 行）**：
+  - 冷却与技能急速：`rg -n "effectiveCooldownTicks|GUARD_" src/main/java/com/myriad/character/ability/AbilityRuntime.java`
+  - 状态清理与重置：`rg -n "public static void clear" src/main/java/com/myriad/character/ability/AbilityRuntime.java`
+  - 独立弹体追踪/缓时/擦弹：`rg -n "registerProjectile|trackArrow|projectileRate|shatterProjectile" src/main/java/com/myriad/character/ability/AbilityRuntime.java`
+  - 控制/净化/施法态：`rg -n "cleanseControls|cleanseSlows|winding\(|moving\(|controlled\(" src/main/java/com/myriad/character/ability/AbilityRuntime.java`
+  - 命中与伤害回调：`rg -n "modifyDamage|public static void hit\(|onDamageTaken|onHeroKilled" src/main/java/com/myriad/character/ability/AbilityRuntime.java`
+- **`PlayerData.java` / `PlayerDataProvider.java`（~670 / ~2,900 行）**：
+  - 同步计数器与 Buff：`rg -n "syncedCounter|buffTicks|syncToClient" src/main/java/com/myriad/player/`
+  - 选角/升级/生命周期清理：`rg -n "chooseCharacter|upgradeSkill|clearMatchPlayerState|onPlayerLoggedOut" src/main/java/com/myriad/player/PlayerDataProvider.java`
+- **`zh_cn.json` / `en_us.json`（各 ~2,000 行）**：始终先 `rg -n "<hero_id>|<skill_prefix>" src/main/resources/assets/myriad/lang/` 获取精确行号，再分段读写。
+
+## 3. 受影响汇总 GameTest 快速定位
+
+只查直接命中目标角色 ID 或旧技能 ID 的测试，不要全量通读全部汇总测试：
+
+```sh
+rg -n "<hero_id>|<old_skill_id>" src/gametest/java/com/myriad/game/
+```
+
+常见跨角色汇总专项（在 `CombatRegressionTests.java` 按分组注册）：
+- **角色组回归**：`myriad:first_group`、`myriad:roster_a`、`myriad:roster_b`、`myriad:roster_delivery`
+- **战斗与行动刻基线**：`myriad:combat_regression`、`myriad:hero_action_time`、`myriad:combat_feedback`
+- **UI 与成长/伤害公式**：`myriad:training_ui`、`myriad:damage_growth`、`myriad:balance_calibration_damage`、`myriad:cherry_first_ten_damage`
+
+## 4. 精确验证命令与批量 TDD 节奏
+
+`runGameTestServer` 每次需冷启动 Fabric 服务端。开发期间先用秒级编译过完一整个机制模块或 2–3 个联动技能，再按阶段里程碑批量跑 GameTest，并将长日志落盘后只抽摘要：
+
+```sh
+# 1) 秒级编译快检（主源码 + GameTest 源码）
+bash ./gradlew --offline compileJava compileGametestJava
+
+# 2) 单个专项 GameTest（将长日志重定向并只抽测试结论与失败行）
+bash ./gradlew --offline runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:<test_id> \
+  > build/reports/gametest-<test_id>.log 2>&1 || rg -n "FAILED|Exception|Error:|Assertion" build/reports/gametest-<test_id>.log | head -n 60
+
+# 3) 本地 3–4 秒确定性快检（资源、命名空间、文档、术语、平衡覆盖、协议版本）
+python3 tools/fabric/verify-fast.py
+
+# 4) 平衡快照导出与完整构建
+bash ./gradlew --offline exportBalanceSnapshot build
+```

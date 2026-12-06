@@ -22,7 +22,7 @@ description: 在《万象 MYRIAD》仓库中新增、移动、重命名、清理
 - **`docs/` 顶层**：仅允许 `docs/README.md`（总索引）与 `docs/协作开发与内部命名.md`（开发者总入口），以及下文列出的 9 个命名子目录。
 - **`docs/agents/`**（Matt skills 契约，禁止增删或改名）：固定保留 `domain.md`、`issue-tracker.md`、`triage-labels.md`。
 - **`docs/adr/`**（Matt `domain-modeling` 架构决策记录）：文件名必须为 `NNNN-<kebab-case>.md`，四位序号全局唯一且文件含一级标题 `# ...`；遵循极简 `ADR-FORMAT`，仅在满足“改造成本高 + 缺上下文易困惑 + 存在真实权衡”三条件时新增。
-- **`docs/fabric/`**：固定保留 `README.md`、`mc26-3-gotchas.md`、`arena-fixture.md` 三份常青工程手册。
+- **`docs/fabric/`**：固定保留 `README.md`、`mc26-3-gotchas.md`、`arena-fixture.md`、`character-touchpoints.md` 四份常青工程手册。
 - **`docs/balance/`**（半严格区）：必须保留 7 份核心契约（`snapshot.md`、`roster-modes.md`、`combat-rules.md`、`economy-runtime.md`、`role-stat-growth.md`、`calibration-3v3.md`、`implementation-handoff.md`）；其余平衡专题 `.md` 可按需增删，禁止在其中放非 Markdown 文件或日期化交接流水。
 
 ### 命名自由区（目录名固定，内部自由放置）

@@ -1,4 +1,4 @@
-"""Fast deterministic local checks: resources, namespace, docs layout, glossary terms, and hardcoded paths."""
+"""Fast deterministic local checks: resources, namespace, docs layout, glossary terms, balance coverage, protocol bump, and hardcoded paths."""
 from __future__ import annotations
 
 import argparse
@@ -35,6 +35,13 @@ BANNED_README_PATTERNS: list[tuple[str, str]] = [
 HARDCODED_PERSONAL_PATH_RE = re.compile(
     r"""(?i)(?:[A-Z]:[/\\]Users[/\\][^/\s'"]+[/\\]|/Users/[^/\s'"]+/)"""
 )
+CHAR_ENUM_RE = re.compile(r'^\s+[A-Z][A-Z0-9_]*\("([a-z0-9_]+)"\s*,', re.MULTILINE)
+PROTOCOL_VERSION_RE = re.compile(r"\bstatic\s+final\s+int\s+VERSION\s*=\s*(\d+)\s*;")
+PAYLOAD_WIRE_RE = re.compile(
+    r"\b(?:record|StreamCodec|CODEC|TYPE|Identifier\.parse|write[A-Z]\w*|read[A-Z]\w*|ByteBuf|FriendlyByteBuf)\b"
+)
+# Explicit temporary exemptions for existing roles that still rely on generic snapshot export only.
+PENDING_BALANCE_EXPORT_ROLES: set[str] = {"cendu"}
 
 
 def run_step(name: str, cmd: list[str]) -> dict:
@@ -94,9 +101,141 @@ def check_script_paths() -> dict:
     }
 
 
+def check_balance_role_coverage() -> dict:
+    errors: list[str] = []
+    char_type_path = ROOT / "src/main/java/com/myriad/character/CharacterType.java"
+    balance_dir = ROOT / "tools/balance/java/com/myriad/game"
+    skill_effects_path = balance_dir / "SkillEffects.java"
+
+    roles = CHAR_ENUM_RE.findall(char_type_path.read_text(encoding="utf-8"))
+    skill_effects_text = skill_effects_path.read_text(encoding="utf-8")
+    all_balance_text = "\n".join(
+        path.read_text(encoding="utf-8") for path in sorted(balance_dir.glob("*.java"))
+    )
+
+    covered: set[str] = set()
+    for role in roles:
+        in_switch = bool(re.search(rf'case\s+[^-]*"{re.escape(role)}"|role\(\)\.equals\("{re.escape(role)}"\)', skill_effects_text))
+        imports_role = bool(re.search(rf"com\.myriad\.character\.skills\.{re.escape(role)}\b", all_balance_text))
+        if in_switch or imports_role:
+            covered.add(role)
+
+    for role in roles:
+        if role in PENDING_BALANCE_EXPORT_ROLES:
+            if role in covered:
+                errors.append(
+                    f"PENDING_BALANCE_EXPORT_ROLES contains already-covered role '{role}'; remove it from tools/fabric/verify-fast.py"
+                )
+            continue
+        if role not in covered:
+            errors.append(
+                f"Character '{role}' is missing explicit balance export coverage in tools/balance/java/com/myriad/game/SkillEffects.java"
+            )
+
+    stale_pending = sorted(PENDING_BALANCE_EXPORT_ROLES - set(roles))
+    for role in stale_pending:
+        errors.append(f"PENDING_BALANCE_EXPORT_ROLES contains unknown role '{role}'")
+
+    return {
+        "name": "balance_role_coverage",
+        "passed": not errors,
+        "checked_roles": len(roles),
+        "covered_roles": len(covered),
+        "errors": errors,
+    }
+
+
+def _git_stdout(args: list[str]) -> str | None:
+    proc = subprocess.run(["git", *args], cwd=ROOT, text=True, capture_output=True)
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip()
+
+
+def _resolve_protocol_base(explicit_base: str | None) -> str | None:
+    if explicit_base:
+        return _git_stdout(["merge-base", explicit_base, "HEAD"]) or explicit_base
+    branch = _git_stdout(["rev-parse", "--abbrev-ref", "HEAD"])
+    if branch and branch != "main":
+        for candidate in ("origin/main", "main"):
+            mb = _git_stdout(["merge-base", candidate, "HEAD"])
+            if mb:
+                return mb
+    return "HEAD"
+
+
+def _extract_protocol_version(text: str | None) -> int | None:
+    if not text:
+        return None
+    m = PROTOCOL_VERSION_RE.search(text)
+    return int(m.group(1)) if m else None
+
+
+def check_protocol_bump(explicit_base: str | None) -> dict:
+    errors: list[str] = []
+    base_ref = _resolve_protocol_base(explicit_base)
+    if not base_ref:
+        return {
+            "name": "protocol_bump",
+            "passed": True,
+            "skipped": True,
+            "errors": [],
+        }
+
+    # Include committed changes since base_ref plus staged/unstaged working-tree edits and untracked Payload files.
+    diff_files_raw = _git_stdout(["diff", "--name-only", base_ref, "--", "src/main/java/com/myriad/network"]) or ""
+    untracked_raw = _git_stdout([
+        "ls-files", "--others", "--exclude-standard", "--", "src/main/java/com/myriad/network/*Payload.java"
+    ]) or ""
+    changed_payloads = sorted({
+        line.strip()
+        for line in (diff_files_raw.splitlines() + untracked_raw.splitlines())
+        if line.strip().endswith("Payload.java")
+    })
+
+    wire_changed_payloads: list[str] = []
+    for rel in changed_payloads:
+        if rel in set(untracked_raw.splitlines()):
+            wire_changed_payloads.append(rel)
+            continue
+        diff_text = _git_stdout(["diff", "-U0", base_ref, "--", rel]) or ""
+        changed_code_lines = [
+            line[1:].strip()
+            for line in diff_text.splitlines()
+            if (line.startswith("+") or line.startswith("-"))
+            and not line.startswith("+++")
+            and not line.startswith("---")
+            and not line[1:].strip().startswith(("//", "/*", "*"))
+        ]
+        if any(PAYLOAD_WIRE_RE.search(line) for line in changed_code_lines):
+            wire_changed_payloads.append(rel)
+
+    if wire_changed_payloads:
+        proto_rel = "src/main/java/com/myriad/network/NetworkProtocol.java"
+        base_proto = _git_stdout(["show", f"{base_ref}:{proto_rel}"])
+        current_proto = (ROOT / proto_rel).read_text(encoding="utf-8")
+        base_ver = _extract_protocol_version(base_proto)
+        current_ver = _extract_protocol_version(current_proto)
+        if base_ver is not None and current_ver is not None and current_ver <= base_ver:
+            errors.append(
+                f"Wire-format change detected in {', '.join(wire_changed_payloads)} (vs {base_ref[:8]}), "
+                f"but NetworkProtocol.VERSION is still {current_ver} (base={base_ver}). "
+                f"Increment NetworkProtocol.VERSION and update README.md protocol version."
+            )
+
+    return {
+        "name": "protocol_bump",
+        "passed": not errors,
+        "base": base_ref[:12],
+        "wire_changed_payloads": wire_changed_payloads,
+        "errors": errors,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jar", type=Path, help="Optional built JAR to pass to check_namespace.py")
+    parser.add_argument("--base", type=str, help="Optional Git ref for protocol_bump comparison")
     parser.add_argument("--output", type=Path, default=ROOT / "build/reports/verify-fast.json")
     args = parser.parse_args()
 
@@ -117,6 +256,8 @@ def main() -> int:
         ),
         check_glossary_terms(),
         check_script_paths(),
+        check_balance_role_coverage(),
+        check_protocol_bump(args.base),
     ]
 
     passed = all(step["passed"] for step in steps)
