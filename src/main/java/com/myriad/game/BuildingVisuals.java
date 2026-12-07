@@ -14,7 +14,10 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Model files are normalized to 0..16; these scales are dimensions in world blocks. */
+/**
+ * Building models use uniform world scaling equal to their footprint width (16 model units = width blocks)
+ * so tilted astrolabe rings, faceted crystals, and pixel textures stay undistorted inside [-16, 32].
+ */
 public final class BuildingVisuals {
     private static final String LAYOUT_TAG = "myriad_building_layout";
     private static final String KEY_PREFIX = "myriad_building:";
@@ -62,7 +65,7 @@ public final class BuildingVisuals {
         display.setBillboardConstraints(Display.BillboardConstraints.FIXED);
         display.setPos(base.x, base.y, base.z);
         display.setTransformation(new Transformation(new Vector3f(0, height / 2, 0),
-                new Quaternionf(), new Vector3f(width, height, width), new Quaternionf()));
+                new Quaternionf(), new Vector3f(width, width, width), new Quaternionf()));
         level.addFreshEntity(ModEntityTracker.markGenerated(display));
         return display;
     }
