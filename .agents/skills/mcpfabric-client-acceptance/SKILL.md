@@ -14,8 +14,9 @@ description: 在万象 Fabric 项目中启动隔离测试游戏（单人模型/�
 1. **单人展示 / 模型・特效・兵线预览（1 个 JVM，最快）**：
    ```sh
    python tools/mcpfabric/dev-session.py up --mode single --arena 3v3 --preview-lane
+   python tools/mcpfabric/dev-session.py up --mode single --arena 5v5 --fresh --preview-lane tower --restart
    ```
-   自动复用或初始化合成单人世界、核验共享资源、编译适配、禁用失焦暂停与新手教程、进世界并运行 `/myriad lane preview`（可选 `dev-session.py cmd "myriad lane preview static|clear"` 切换静态陈列或清理）。不要为了看模型、动画或单人效果去拉起 3 个 JVM。
+   自动复用或初始化合成单人世界、核验共享资源、编译适配、禁用失焦暂停与新手教程、切创造模式并传送到中路俯视点，再运行 `/myriad lane preview [live|static|tower]`（`tower` 在中路各阶塔与水晶前放静止耐打标靶演示塔攻；切 `--arena` 时加 `--fresh` 清旧存档残留；迭代看效果直接走 `up --restart` 复用内置编译，交付或 PR 前再跑完整 `./gradlew build`）。不要为了看模型、动画或单人效果去拉起 3 个 JVM。
 2. **真实联机 / 完整对局验收（独立服 + `pilot` + `observer`）**：
    ```sh
    python tools/mcpfabric/dev-session.py up --mode duo --arena 3v3

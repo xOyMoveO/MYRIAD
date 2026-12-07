@@ -385,7 +385,7 @@ def _per_face_faces(p, tex_index):
     return faces
 
 
-def build_bbmodel(spec, atlas_w, atlas_h, texture_png=None, texture_name="texture"):
+def build_bbmodel(spec, atlas_w, atlas_h, texture_png=None, texture_name="texture", preserve_subgrid=False):
     tex_index = 0
     elements = []
     el_by_part = {}
@@ -395,9 +395,14 @@ def build_bbmodel(spec, atlas_w, atlas_h, texture_png=None, texture_name="textur
         x, y, z = p["pos"]
         w, h, d = p["size"]
         inflate = p.get("inflate", 0)
-        # grid-snap to kill float noise; tiny z-offset only when tagged
-        fx, fy, fz = _snap(x), _snap(y), _snap(z)
-        tx, ty, tz = _snap(x + w), _snap(y + h), _snap(z + d)
+        keep_exact = preserve_subgrid or bool(p.get("preserve_subgrid")) or abs(float(inflate)) > 1e-6
+        if keep_exact:
+            fx, fy, fz = round(float(x), 4), round(float(y), 4), round(float(z), 4)
+            tx, ty, tz = round(float(x + w), 4), round(float(y + h), 4), round(float(z + d), 4)
+        else:
+            # grid-snap to kill float noise; tiny z-offset only when tagged
+            fx, fy, fz = _snap(x), _snap(y), _snap(z)
+            tx, ty, tz = _snap(x + w), _snap(y + h), _snap(z + d)
         if p.get("z_offset_tag"):
             fz -= z_eps
             tz += z_eps
@@ -416,7 +421,11 @@ def build_bbmodel(spec, atlas_w, atlas_h, texture_png=None, texture_name="textur
             "uuid": _uuid(),
             "from": [fx, fy, fz],
             "to": [tx, ty, tz],
-            "origin": [_snap(origin[0]), _snap(origin[1]), _snap(origin[2])],
+            "origin": (
+                [round(float(origin[0]), 4), round(float(origin[1]), 4), round(float(origin[2]), 4)]
+                if keep_exact
+                else [_snap(origin[0]), _snap(origin[1]), _snap(origin[2])]
+            ),
             "rotation": list(rot),
             "inflate": inflate,
             "uv_offset": p.get("uv_origin", [0, 0]),
@@ -531,7 +540,7 @@ def validate_bbmodel(model, spec):
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
-def generate(spec, no_texture=False, strict=False):
+def generate(spec, no_texture=False, strict=False, preserve_subgrid=False):
     """Full pipeline. Returns (model_dict, atlas_png_or_None, findings)."""
     findings = []
     validate_schema(spec)
@@ -539,7 +548,8 @@ def generate(spec, no_texture=False, strict=False):
     aw, ah = resolve_atlas_size(spec)
     png = None if no_texture else render_atlas(spec, aw, ah)
     model = build_bbmodel(spec, aw, ah, texture_png=png,
-                          texture_name=spec["meta"]["name"] + "_tex")
+                          texture_name=spec["meta"]["name"] + "_tex",
+                          preserve_subgrid=preserve_subgrid)
     findings += [("warn", w) for w in validate_bbmodel(model, spec)]
     return model, png, findings
 
@@ -550,6 +560,8 @@ def main(argv=None):
     ap.add_argument("-o", "--out", required=True, help="Output .bbmodel path")
     ap.add_argument("--png", help="Also write the atlas PNG here for inspection")
     ap.add_argument("--no-texture", action="store_true", help="Skip texture generation")
+    ap.add_argument("--preserve-subgrid", action="store_true",
+                    help="Preserve sub-0.5px float coordinates (e.g. anti-Z-fighting offsets) without 0.5px snapping.")
     ap.add_argument("--strict", action="store_true",
                     help="Enforce archetype proportion rules as hard errors. "
                          "Off by default: proportions are advisory only.")
@@ -557,7 +569,12 @@ def main(argv=None):
 
     spec = load_json(args.spec)
     try:
-        model, png, findings = generate(spec, no_texture=args.no_texture, strict=args.strict)
+        model, png, findings = generate(
+            spec,
+            no_texture=args.no_texture,
+            strict=args.strict,
+            preserve_subgrid=args.preserve_subgrid,
+        )
     except SpecError as e:
         print("VALIDATION FAILED:", file=sys.stderr)
         for line in e.errors:

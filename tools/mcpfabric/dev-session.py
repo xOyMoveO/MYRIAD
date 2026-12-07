@@ -303,6 +303,58 @@ def prepare_singleplayer_world(run_dir: Path, world_name: str, fresh: bool) -> N
     shutil.copytree(fixture_dir, save, dirs_exist_ok=True)
 
 
+def resolve_preview_viewpoint(save_dir: Path, arena: str) -> tuple[float, float, float, float, float]:
+    """Compute an elevated mid-lane vantage point from the active arena's lane layout."""
+    candidates = [
+        save_dir / "myriad_arenas" / arena / "myriad_lane_layout.json",
+        save_dir / "myriad_lane_layout.json",
+    ]
+    mid_x, mid_y, mid_z = (336.0, 64.0, 64.0) if arena == "3v3" else (80.0, 64.0, 64.0)
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        towers = data.get("towers")
+        if not isinstance(towers, list) or not towers:
+            continue
+        chosen = [t for t in towers if t.get("lane") == "mid" and t.get("tier") == 1]
+        if not chosen:
+            chosen = [t for t in towers if t.get("lane") == "mid"]
+        if not chosen:
+            chosen = towers
+        mid_x = sum(float(t["x"]) for t in chosen) / len(chosen)
+        mid_y = sum(float(t["y"]) for t in chosen) / len(chosen)
+        mid_z = sum(float(t["z"]) for t in chosen) / len(chosen)
+        break
+    return (mid_x, mid_y + 3.0, mid_z + 16.0, 180.0, 12.0)
+
+
+def scan_log_health(log_path: Path) -> dict:
+    """Summarize ERROR / missing-model lines in a session log without dumping full logs."""
+    if not log_path.is_file():
+        return {"errors": 0, "missingModels": 0, "samples": []}
+    errors = 0
+    missing = 0
+    samples: list[str] = []
+    try:
+        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return {"errors": 0, "missingModels": 0, "samples": []}
+    for line in lines:
+        is_missing = ("Unable to load model" in line) or ("Missing model" in line)
+        is_err = ("/ERROR]" in line) or ("MixinApplyError" in line)
+        if is_missing:
+            missing += 1
+        if is_err:
+            errors += 1
+        if (is_missing or is_err) and len(samples) < 3:
+            samples.append(line[-180:])
+    return {"errors": errors, "missingModels": missing, "samples": samples}
+
+
 def prepare_dedicated_server(port: int, fresh: bool, accept_eula: bool) -> tuple[int, str]:
     server_dir = ROOT / "run-fabric-server"
     eula_path = server_dir / "eula.txt"
@@ -466,7 +518,16 @@ def cmd_up(args: argparse.Namespace) -> int:
             "gamerule minecraft:advance_time false",
         ]
         if args.preview_lane:
-            setup_cmds.append("myriad lane preview")
+            vx, vy, vz, vyaw, vpitch = resolve_preview_viewpoint(
+                ROOT / "run-fabric-client" / "saves" / args.world,
+                args.arena,
+            )
+            preview_cmd = "myriad lane preview" if args.preview_lane == "live" else f"myriad lane preview {args.preview_lane}"
+            setup_cmds.extend([
+                "gamemode creative MyriadPilot",
+                f"tp MyriadPilot {vx:.1f} {vy:.1f} {vz:.1f} {vyaw:.1f} {vpitch:.1f}",
+                preview_cmd,
+            ])
         for c in setup_cmds:
             pilot.ensure_active()
             pilot.rpc("command.run", {"command": c})
@@ -485,10 +546,15 @@ def cmd_up(args: argparse.Namespace) -> int:
             "mode": "single",
             "world": args.world,
             "arena": args.arena,
+            "previewLane": args.preview_lane,
             "dimension": st.get("dimension"),
             "phase": st.get("phase"),
             "modEnabled": st.get("modEnabled"),
+            "reducedMotion": st.get("reducedMotion"),
+            "pos": [st.get("x"), st.get("y"), st.get("z")],
+            "rot": [st.get("yaw"), st.get("pitch")],
             "heldInputs": st.get("heldInputs"),
+            "logHealth": scan_log_health(STATE_DIR / "pilot.log"),
         }, ensure_ascii=False, indent=2))
         return 0
 
@@ -723,7 +789,11 @@ def cmd_status(_args: argparse.Namespace) -> int:
                     "phase": ms.get("phase"),
                     "dimension": ms.get("dimension"),
                     "screen": ms.get("screen"),
+                    "reducedMotion": ms.get("reducedMotion"),
+                    "pos": [ms.get("x"), ms.get("y"), ms.get("z")],
+                    "rot": [ms.get("yaw"), ms.get("pitch")],
                     "heldInputs": ms.get("heldInputs"),
+                    "logHealth": scan_log_health(STATE_DIR / f"{role}.log"),
                 }
         except Exception:
             report[role] = {"alive": False}
@@ -771,7 +841,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_up.add_argument("--restart", action="store_true", help="Stop any previous dev-session processes before starting")
     p_up.add_argument("--skip-prepare", action="store_true", help="Skip asset verification and adapter rebuild")
     p_up.add_argument("--accept-eula", action="store_true", help="Explicitly write eula=true for a brand-new synthetic server")
-    p_up.add_argument("--preview-lane", action="store_true", help="(single mode) Run `/myriad lane preview` immediately after join")
+    p_up.add_argument(
+        "--preview-lane",
+        nargs="?",
+        const="live",
+        choices=("live", "static", "tower"),
+        default=None,
+        help="(single mode) Position at mid-lane vantage and run `/myriad lane preview [live|static|tower]` after join",
+    )
     p_up.set_defaults(func=cmd_up)
 
     p_match = sub.add_parser("start-match", help="Queue both clients, propose 1v1, and sprint into PLAYING (duo mode)")
