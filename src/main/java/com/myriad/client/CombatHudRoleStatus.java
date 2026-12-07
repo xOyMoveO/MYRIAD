@@ -6,6 +6,8 @@ import static com.myriad.client.CombatHudOverlay.secondsWithUnit;
 import com.myriad.character.rework.FirstGroupSkills;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -13,62 +15,70 @@ final class CombatHudRoleStatus {
     private static final int CYAN = 0xFF9FDFE2;
     private static final int AMBER = 0xFFF2C488;
 
+    /** Role HUD providers ordered alphabetically by character ID to minimize merge conflicts. */
+    private static final Map<String, Function<CombatHudState.Snapshot, List<Row>>> PROVIDERS = Map.ofEntries(
+            Map.entry("chixiao", CombatHudRoleStatus::chixiao),
+            Map.entry("fenjue", state -> fenjue()),
+            Map.entry("hanze", CombatHudRoleStatus::hanze),
+            Map.entry("keheng", CombatHudRoleStatus::keheng),
+            Map.entry("lingyuan", CombatHudRoleStatus::lingyuan),
+            Map.entry("luoxia", CombatHudRoleStatus::luoxia),
+            Map.entry("qingluo", CombatHudRoleStatus::qingluo),
+            Map.entry("rivet", state -> anchor(state.preparing())),
+            Map.entry("shuo", state -> shuo(state.passive())),
+            Map.entry("sulan", state -> sulan(state.passive())),
+            Map.entry("tianxing", CombatHudRoleStatus::tianxing),
+            Map.entry("xuanchen", CombatHudRoleStatus::xuanchen),
+            Map.entry("yike", CombatHudRoleStatus::yike),
+            Map.entry("yingxiao", state -> yingxiao()),
+            Map.entry("yunsheng", state -> yunsheng()));
+
     record Row(Component text, int color, float progress) {
         Row(Component text, int color) { this(text, color, -1F); }
     }
 
     static List<Row> rows(CombatHudState.Snapshot state) {
-        var data = ClientDataHolder.get();
-        var passive = state.passive();
         String id = state.character().getId();
-        return switch (id) {
-            case "lingyuan" -> lingyuan(state);
-            case "rivet" -> anchor(state.preparing());
-            case "keheng" -> keheng(state);
-            case "shuo" -> shuo(passive);
-            case "yike" -> yike(state);
-            case "chixiao" -> chixiao(state);
-            case "hanze" -> hanze(state);
-            case "qingluo" -> qingluo(state);
-            case "fenjue" -> {
-                int heat = Math.clamp(ClientDataHolder.syncedCounter("g1_fenjue_heat"), 0, 100);
-                int heatState = ClientDataHolder.syncedCounter("g1_fenjue_heat_state");
-                String stateKey = switch (heatState) {
-                    case 1 -> "fenjue_red_blade";
-                    case 2 -> "fenjue_overheat";
-                    case 3 -> "fenjue_locked_red";
-                    default -> "fenjue_normal";
-                };
-                int color = switch (heatState) {
-                    case 1 -> 0xFFFF9B54;
-                    case 2 -> 0xFFFF5544;
-                    case 3 -> 0xFFFFD866;
-                    default -> 0xFFC0C9CD;
-                };
-                yield List.of(new Row(label("fenjue_heat", heat, label(stateKey)), color, heat / 100F));
-            }
-            case "tianxing" -> tianxing(state);
-            case "sulan" -> {
-                int eyes = Math.clamp(ClientDataHolder.syncedCounter("g1_sulan_wind_eyes"), 0, 3);
-                boolean ready = ClientDataHolder.syncedCounter("sulan_passive_ready") > 0;
-                boolean combo = passive != null && passive.rank() > 0
-                        && "g1_sulan_pb".equals(passive.skill().getId());
-                String passiveKey = combo
-                        ? (ready ? "hud.myriad.wind_combo_ready" : "hud.myriad.wind_combo_waiting")
-                        : (ready ? "hud.myriad.wind_ready" : "hud.myriad.wind_charging");
-                yield List.of(
-                        new Row(label("sulan_wind_eyes", eyes), eyes > 0 ? CYAN : 0xFFC0C9CD, eyes / 3F),
-                        new Row(Component.translatable(passiveKey), ready ? CYAN : 0xFFC0C9CD));
-            }
-            case "yunsheng" -> yunsheng();
-            case "luoxia" -> luoxia(state);
-            case "xuanchen" -> xuanchen(state);
-            case "yingxiao" -> yingxiao();
-            default -> passive != null && FirstGroupSkills.SECOND_GROUP.contains(id)
-                    && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
-                    ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
-                              .append(" · ").append(label("ready")), AMBER)) : List.of();
+        var provider = PROVIDERS.get(id);
+        if (provider != null) {
+            return provider.apply(state);
+        }
+        var passive = state.passive();
+        return passive != null && FirstGroupSkills.SECOND_GROUP.contains(id)
+                && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
+                ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
+                          .append(" · ").append(label("ready")), AMBER)) : List.of();
+    }
+
+    private static List<Row> fenjue() {
+        int heat = Math.clamp(ClientDataHolder.syncedCounter("g1_fenjue_heat"), 0, 100);
+        int heatState = ClientDataHolder.syncedCounter("g1_fenjue_heat_state");
+        String stateKey = switch (heatState) {
+            case 1 -> "fenjue_red_blade";
+            case 2 -> "fenjue_overheat";
+            case 3 -> "fenjue_locked_red";
+            default -> "fenjue_normal";
         };
+        int color = switch (heatState) {
+            case 1 -> 0xFFFF9B54;
+            case 2 -> 0xFFFF5544;
+            case 3 -> 0xFFFFD866;
+            default -> 0xFFC0C9CD;
+        };
+        return List.of(new Row(label("fenjue_heat", heat, label(stateKey)), color, heat / 100F));
+    }
+
+    private static List<Row> sulan(CombatHudState.Slot passive) {
+        int eyes = Math.clamp(ClientDataHolder.syncedCounter("g1_sulan_wind_eyes"), 0, 3);
+        boolean ready = ClientDataHolder.syncedCounter("sulan_passive_ready") > 0;
+        boolean combo = passive != null && passive.rank() > 0
+                && "g1_sulan_pb".equals(passive.skill().getId());
+        String passiveKey = combo
+                ? (ready ? "hud.myriad.wind_combo_ready" : "hud.myriad.wind_combo_waiting")
+                : (ready ? "hud.myriad.wind_ready" : "hud.myriad.wind_charging");
+        return List.of(
+                new Row(label("sulan_wind_eyes", eyes), eyes > 0 ? CYAN : 0xFFC0C9CD, eyes / 3F),
+                new Row(Component.translatable(passiveKey), ready ? CYAN : 0xFFC0C9CD));
     }
 
     private static List<Row> keheng(CombatHudState.Snapshot state) {
