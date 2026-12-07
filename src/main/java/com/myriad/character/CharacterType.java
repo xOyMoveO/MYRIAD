@@ -3,6 +3,7 @@ package com.myriad.character;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.xuanchen.ChuanSongZhenSkill;
 import com.myriad.character.skills.fenjue.FenJueBaoFaSkill;
 import com.myriad.character.skills.fenjue.FenJuePassiveSkill;
@@ -42,7 +43,7 @@ import com.myriad.game.Faction;
  * 当前角色池由守护与毁灭共享，旧归属字段仅保留阵营侧展示位置。
  */
 public enum CharacterType {
-    YIKE("yike",Faction.GUARDIAN,new Skill[0]) {
+    YIKE("yike", Faction.GUARDIAN, "yike", com.myriad.character.skills.yike.YikeRework::bind, new Skill[0]) {
         @Override public double initialHp(){return 550;}
         @Override public double growthHp(){return 75;}
         @Override public double initialAd(){return 65;}
@@ -55,7 +56,9 @@ public enum CharacterType {
         @Override public double initialHpRegen(){return 2;}
         @Override public double initialManaRegen(){return 4;}
     },
-    YINGXIAO("yingxiao", Faction.GUARDIAN, new Skill[] { new YingXiaoPassiveSkill() },
+    YINGXIAO("yingxiao", Faction.GUARDIAN, "first_group",
+            com.myriad.character.skills.yingxiao.rework.YingxiaoRework::bind,
+            new Skill[] { new YingXiaoPassiveSkill() },
             new YingXiSkill(), new HuaYingSkill(), new YingShaSkill(), new LingDunSkill()) {
         @Override public double initialHpRegen() { return 3.5; }
         @Override public double initialManaRegen() { return 9.1; }
@@ -132,7 +135,9 @@ public enum CharacterType {
         }
     },
 
-    TIANXING("tianxing", Faction.DESTRUCTION, new Skill[] { new TianXingPassiveSkill() },
+    TIANXING("tianxing", Faction.DESTRUCTION, "first_group",
+            com.myriad.character.skills.tianxing.rework.TianxingRework::bind,
+            new Skill[] { new TianXingPassiveSkill() },
             new ShanLeiSkill(), new LeiJieZhanSkill(), new TianLeiHuTiSkill(), new JiuTianShenLeiSkill()) {
         @Override public double initialSp() { return 0.0; }
         @Override
@@ -221,7 +226,9 @@ public enum CharacterType {
         }
     },
 
-    FENJUE("fenjue", Faction.DESTRUCTION, new Skill[] { new FenJuePassiveSkill() },
+    FENJUE("fenjue", Faction.DESTRUCTION, "first_group",
+            com.myriad.character.skills.fenjue.rework.FenjueRework::bind,
+            new Skill[] { new FenJuePassiveSkill() },
             new LieYanZhanSkill(), new RongYanLaoLongSkill(), new FenJueBaoFaSkill(), new FenTianHuoHaiSkill()) {
         @Override public double initialSp() { return 0.0; }
         @Override
@@ -311,7 +318,9 @@ public enum CharacterType {
         }
     },
 
-    XUANCHEN("xuanchen", Faction.GUARDIAN, new Skill[] { new XuanChenPassiveSkill() },
+    XUANCHEN("xuanchen", Faction.GUARDIAN, "first_group",
+            com.myriad.character.skills.xuanchen.rework.XuanchenRework::bind,
+            new Skill[] { new XuanChenPassiveSkill() },
             new LingFuSkill(), new ChuanSongZhenSkill(), new MoYangHuZhenSkill(), new ZhouTianFuZhenSkill()) {
         @Override
         public double initialHp() {
@@ -404,7 +413,9 @@ public enum CharacterType {
         }
     },
 
-    SULAN("sulan", Faction.DESTRUCTION, new Skill[] { new SuLanPassiveSkill() },
+    SULAN("sulan", Faction.DESTRUCTION, "first_group",
+            com.myriad.character.skills.sulan.rework.SulanRework::bind,
+            new Skill[] { new SuLanPassiveSkill() },
             new JiFengTuCiSkill(), new LingFengBiaoJiSkill(), new FengQiangSkill(), new YuFengQianLiSkill()) {
         @Override public double initialSp() { return 0.0; }
         @Override
@@ -494,7 +505,9 @@ public enum CharacterType {
         }
     },
 
-    LINGYUAN("lingyuan", Faction.GUARDIAN, new Skill[] { new LingYuanSkills(LingYuanSkills.Type.PASSIVE) },
+    LINGYUAN("lingyuan", Faction.GUARDIAN, "second_group",
+            com.myriad.character.skills.lingyuan.rework.LingyuanRework::bind,
+            new Skill[] { new LingYuanSkills(LingYuanSkills.Type.PASSIVE) },
             new LingYuanSkills(LingYuanSkills.Type.Q), new LingYuanSkills(LingYuanSkills.Type.W),
             new LingYuanSkills(LingYuanSkills.Type.E), new LingYuanSkills(LingYuanSkills.Type.R)) {
         @Override public double initialSp() { return 30.0; }
@@ -517,7 +530,9 @@ public enum CharacterType {
         @Override public double growthMp() { return 0.0; }
     },
 
-    HANZE("hanze", Faction.DESTRUCTION, new Skill[] { new HanzeSkills(HanzeSkills.Type.PASSIVE) },
+    HANZE("hanze", Faction.DESTRUCTION, "second_group",
+            com.myriad.character.skills.hanze.rework.HanzeRework::bind,
+            new Skill[] { new HanzeSkills(HanzeSkills.Type.PASSIVE) },
             new HanzeSkills(HanzeSkills.Type.Q), new HanzeSkills(HanzeSkills.Type.W),
             new HanzeSkills(HanzeSkills.Type.E), new HanzeSkills(HanzeSkills.Type.R)) {
         @Override public double initialHp() { return 740.0; }
@@ -540,7 +555,9 @@ public enum CharacterType {
         @Override public double growthMp() { return 0.0; }
     },
 
-    QINGLUO("qingluo", Faction.GUARDIAN, new Skill[] { new QingLuoSkills(QingLuoSkills.Type.PASSIVE) },
+    QINGLUO("qingluo", Faction.GUARDIAN, "second_group",
+            com.myriad.character.skills.qingluo.rework.QingluoRework::bind,
+            new Skill[] { new QingLuoSkills(QingLuoSkills.Type.PASSIVE) },
             new QingLuoSkills(QingLuoSkills.Type.Q), new QingLuoSkills(QingLuoSkills.Type.W),
             new QingLuoSkills(QingLuoSkills.Type.E), new QingLuoSkills(QingLuoSkills.Type.R)) {
         @Override public double initialHp() { return 580.0; }
@@ -563,7 +580,9 @@ public enum CharacterType {
         @Override public double growthMp() { return 0.0; }
     },
 
-    CHIXIAO("chixiao", Faction.DESTRUCTION, new Skill[] { new ChiXiaoSkills(ChiXiaoSkills.Type.PASSIVE) },
+    CHIXIAO("chixiao", Faction.DESTRUCTION, "second_group",
+            com.myriad.character.skills.chixiao.rework.ChixiaoRework::bind,
+            new Skill[] { new ChiXiaoSkills(ChiXiaoSkills.Type.PASSIVE) },
             new ChiXiaoSkills(ChiXiaoSkills.Type.Q), new ChiXiaoSkills(ChiXiaoSkills.Type.W),
             new ChiXiaoSkills(ChiXiaoSkills.Type.E), new ChiXiaoSkills(ChiXiaoSkills.Type.R)) {
         @Override public double initialHp() { return 700.0; }
@@ -586,7 +605,9 @@ public enum CharacterType {
         @Override public double growthMp() { return 0.0; }
     },
 
-    YUNSHENG("yunsheng", Faction.GUARDIAN, new Skill[] { new YunShengSkills(YunShengSkills.Type.PASSIVE) },
+    YUNSHENG("yunsheng", Faction.GUARDIAN, "second_group",
+            com.myriad.character.skills.yunsheng.rework.YunshengRework::bind,
+            new Skill[] { new YunShengSkills(YunShengSkills.Type.PASSIVE) },
             new YunShengSkills(YunShengSkills.Type.Q), new YunShengSkills(YunShengSkills.Type.W),
             new YunShengSkills(YunShengSkills.Type.E), new YunShengSkills(YunShengSkills.Type.R)) {
         @Override public double initialHp() { return 600.0; }
@@ -609,7 +630,7 @@ public enum CharacterType {
         @Override public double growthMp() { return 0.0; }
     },
 
-    KEHENG("keheng",Faction.GUARDIAN,new Skill[0]) {
+    KEHENG("keheng", Faction.GUARDIAN, "keheng", com.myriad.character.skills.keheng.KehengRework::bind, new Skill[0]) {
         @Override public double initialHp(){return 600;}
         @Override public double growthHp(){return 85;}
         @Override public double initialAd(){return 65;}
@@ -623,7 +644,7 @@ public enum CharacterType {
         @Override public double initialManaRegen(){return 4;}
     },
 
-    SHUO("shuo",Faction.GUARDIAN,new Skill[0]) {
+    SHUO("shuo", Faction.GUARDIAN, "shuo", com.myriad.character.skills.shuo.ShuoRework::bind, new Skill[0]) {
         @Override public double initialHp(){return 640;}
         @Override public double initialAd(){return 65;}
         @Override public double initialSp(){return 30;}
@@ -637,7 +658,7 @@ public enum CharacterType {
         @Override public double growthHp(){return 100;}
     },
 
-    RIVET("rivet",Faction.GUARDIAN,new Skill[0]) {
+    RIVET("rivet", Faction.GUARDIAN, "rivet", com.myriad.character.skills.rivet.RivetRework::bind, new Skill[0]) {
         @Override public double initialHp(){return 700;}
         @Override public double growthHp(){return 110;}
         @Override public double initialAd(){return 65;}
@@ -651,7 +672,7 @@ public enum CharacterType {
         @Override public double initialManaRegen(){return 4;}
     },
 
-    LUOXIA("luoxia",Faction.GUARDIAN,new Skill[0]) {
+    LUOXIA("luoxia", Faction.GUARDIAN, "luoxia", com.myriad.character.skills.luoxia.LuoxiaRework::bind, new Skill[0]) {
         @Override public double initialHp(){return 575;}
         @Override public double growthHp(){return 60;}
         @Override public double initialAd(){return 100;}
@@ -665,7 +686,7 @@ public enum CharacterType {
         @Override public double initialManaRegen(){return 4;}
     },
 
-    CENDU("cendu", Faction.GUARDIAN, new Skill[0]) {
+    CENDU("cendu", Faction.GUARDIAN, "cendu", com.myriad.character.skills.cendu.CenduRework::bind, new Skill[0]) {
         @Override public double initialHp(){return com.myriad.character.skills.cendu.CenduRework.INITIAL_HEALTH;}
         @Override public double growthHp(){return com.myriad.character.skills.cendu.CenduRework.HEALTH_PER_LEVEL;}
         @Override public double initialAd(){return 65;}
@@ -686,14 +707,24 @@ public enum CharacterType {
     public static final int SLOT_F = 4;
     public static final int SKILL_SLOTS = 5;
 
+    @FunctionalInterface
+    public interface SkillBinder {
+        AbilitySkill bind(AbilitySkill.Definition definition);
+    }
+
     private final String id;
     private final Faction faction;
+    private final String skillDefinitionResource;
+    private final SkillBinder skillBinder;
     private final Skill[] skills;
     private final Skill[] passives;
 
-    CharacterType(String id, Faction faction, Skill[] passives, Skill... skills) {
+    CharacterType(String id, Faction faction, String skillDefinitionResource, SkillBinder skillBinder,
+            Skill[] passives, Skill... skills) {
         this.id = id;
         this.faction = faction;
+        this.skillDefinitionResource = skillDefinitionResource;
+        this.skillBinder = skillBinder;
         this.skills = new Skill[SKILL_SLOTS];
         System.arraycopy(skills, 0, this.skills, 0, Math.min(skills.length, SKILL_SLOTS));
         this.passives = passives == null ? new Skill[0] : passives;
@@ -701,6 +732,29 @@ public enum CharacterType {
 
     public String getId() {
         return id;
+    }
+
+    /** 技能定义 JSON 资源名（位于 data/myriad/role_rework/<name>.json） */
+    public String skillDefinitionResource() {
+        return skillDefinitionResource;
+    }
+
+    /** 技能定义 JSON 资源路径 */
+    public String skillDefinitionPath() {
+        return "data/myriad/role_rework/" + skillDefinitionResource + ".json";
+    }
+
+    /** 候选技能绑定器 */
+    public SkillBinder skillBinder() {
+        return skillBinder;
+    }
+
+    /** 使用角色专属绑定器将 JSON 定义绑定为具体候选技能实现 */
+    public AbilitySkill bindSkill(AbilitySkill.Definition definition) {
+        if (skillBinder == null) {
+            throw new IllegalStateException("Missing skill binder for role '" + id + "' (" + skillDefinitionPath() + ")");
+        }
+        return skillBinder.bind(definition);
     }
 
     // ---- 初始属性（角色专属，选角色后应用；默认 = 统一基础值） ----

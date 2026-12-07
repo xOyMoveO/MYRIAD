@@ -12,57 +12,112 @@ import java.util.*;
 /** Batch binding and rank validation only; mechanics live in individual role/skill classes. */
 public final class FirstGroupSkills {
     private FirstGroupSkills() {}
-    // Historical class name is retained for saved/network entry points; registration spans both migrated batches.
-    public static final Set<String> SECOND_GROUP=Set.of("lingyuan","hanze","qingluo","chixiao","yunsheng");
-    public static final Set<String> ROLES=Set.of("yingxiao","tianxing","fenjue","xuanchen","sulan","lingyuan","hanze","qingluo","chixiao","yunsheng","shuo","keheng","yike","rivet","luoxia","cendu");
-    private static final Map<String,List<AbilitySkill>> BY_ROLE=new LinkedHashMap<>();
-    private static final Map<String,AbilitySkill> BY_ID=new LinkedHashMap<>();
-    private static final Map<String,String> SOURCE_BY_ID=new LinkedHashMap<>();
+    private static final String RESOURCE_PREFIX = "data/myriad/role_rework/";
+    private static final String SECOND_GROUP_RESOURCE = "second_group";
+
+    // Historical class name is retained for saved/network entry points; registration is derived from CharacterType.
+    public static final Set<String> SECOND_GROUP;
+    public static final Set<String> ROLES;
+    private static final Map<String, List<AbilitySkill>> BY_ROLE = new LinkedHashMap<>();
+    private static final Map<String, AbilitySkill> BY_ID = new LinkedHashMap<>();
+    private static final Map<String, String> SOURCE_BY_ID = new LinkedHashMap<>();
+
     static {
-        try { for(String resource:List.of("first_group","second_group","shuo","keheng","yike","rivet","luoxia","cendu")) {
-          try(var stream=FirstGroupSkills.class.getResourceAsStream("/data/myriad/role_rework/"+resource+".json")) {
-            if(stream==null)throw new IllegalStateException("Missing first-group skill definitions");
-            var doc=JsonParser.parseReader(new InputStreamReader(stream,StandardCharsets.UTF_8)).getAsJsonObject();
-            for(var raw:doc.getAsJsonArray("skills")) {
-                var d=raw.getAsJsonObject();
-                int[] cooldowns=d.getAsJsonArray("cooldowns").asList().stream().mapToInt(e->e.getAsInt()).toArray();
-                String role=d.get("role").getAsString(),id=d.get("id").getAsString();int index=d.get("index").getAsInt();
-                var definition=new Definition(id,role,index,d.get("maxRank").getAsInt(),d.get("mana").getAsFloat(),cooldowns,
-                        d.get("name").getAsString(),d.get("description").getAsString(),d.get("iconAlias").getAsString());
-                AbilitySkill node=switch(role){
-                    case "rivet"->com.myriad.character.skills.rivet.RivetRework.bind(definition);
-                    case "luoxia"->com.myriad.character.skills.luoxia.LuoxiaRework.bind(definition);
-                    case "cendu"->com.myriad.character.skills.cendu.CenduRework.bind(definition);
-                    case "keheng"->com.myriad.character.skills.keheng.KehengRework.bind(definition);
-                    case "yike"->com.myriad.character.skills.yike.YikeRework.bind(definition);
-                    case "shuo"->com.myriad.character.skills.shuo.ShuoRework.bind(definition);
-                    case "yingxiao"->com.myriad.character.skills.yingxiao.rework.YingxiaoRework.bind(definition);
-                    case "tianxing"->com.myriad.character.skills.tianxing.rework.TianxingRework.bind(definition);
-                    case "fenjue"->com.myriad.character.skills.fenjue.rework.FenjueRework.bind(definition);
-                    case "xuanchen"->com.myriad.character.skills.xuanchen.rework.XuanchenRework.bind(definition);
-                    case "sulan"->com.myriad.character.skills.sulan.rework.SulanRework.bind(definition);
-                    case "lingyuan"->com.myriad.character.skills.lingyuan.rework.LingyuanRework.bind(definition);
-                    case "hanze"->com.myriad.character.skills.hanze.rework.HanzeRework.bind(definition);
-                    case "qingluo"->com.myriad.character.skills.qingluo.rework.QingluoRework.bind(definition);
-                    case "chixiao"->com.myriad.character.skills.chixiao.rework.ChixiaoRework.bind(definition);
-                    case "yunsheng"->com.myriad.character.skills.yunsheng.rework.YunshengRework.bind(definition);
-                    default->throw new IllegalArgumentException("Unknown role "+role);
-                };
-                if(!ROLES.contains(node.role())||node.index()<0||node.index()>7||BY_ID.putIfAbsent(node.getId(),node)!=null)
-                    throw new IllegalArgumentException("Invalid first-group binding: "+node.getId());
-                SOURCE_BY_ID.put(id,"data/myriad/role_rework/"+resource+".json");
-                BY_ROLE.computeIfAbsent(node.role(),key->new ArrayList<>()).add(node);
+        try {
+            var playable = CharacterType.playableValues();
+            var roleById = new LinkedHashMap<String, CharacterType>();
+            var rolesByResource = new LinkedHashMap<String, List<String>>();
+            var secondGroup = new LinkedHashSet<String>();
+            for (var type : playable) {
+                String id = type.getId();
+                String resource = type.skillDefinitionResource();
+                if (id == null || id.isBlank()) {
+                    throw new IllegalStateException("Playable CharacterType " + type.name() + " has blank id");
+                }
+                if (roleById.putIfAbsent(id, type) != null) {
+                    throw new IllegalStateException("Duplicate playable CharacterType id: " + id);
+                }
+                if (resource == null || resource.isBlank() || type.skillBinder() == null) {
+                    throw new IllegalStateException(
+                            "Incomplete CharacterType skill registration for role '" + id
+                                    + "' (resource=" + resource + ", binder=" + type.skillBinder() + ")");
+                }
+                rolesByResource.computeIfAbsent(resource, key -> new ArrayList<>()).add(id);
+                if (SECOND_GROUP_RESOURCE.equals(resource)) {
+                    secondGroup.add(id);
+                }
             }
-          }
-        }
-            for(String role:ROLES){
-                var nodes=BY_ROLE.get(role);if(nodes==null||nodes.size()!=8)throw new IllegalArgumentException("Incomplete graph "+role);
+            ROLES = Collections.unmodifiableSet(new LinkedHashSet<>(roleById.keySet()));
+            SECOND_GROUP = Collections.unmodifiableSet(secondGroup);
+
+            for (var entry : rolesByResource.entrySet()) {
+                String resource = entry.getKey();
+                String resourcePath = RESOURCE_PREFIX + resource + ".json";
+                try (var stream = FirstGroupSkills.class.getResourceAsStream("/" + resourcePath)) {
+                    if (stream == null) {
+                        throw new IllegalStateException(
+                                "Missing skill definition resource '" + resourcePath + "' for roles " + entry.getValue());
+                    }
+                    var doc = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+                    for (var raw : doc.getAsJsonArray("skills")) {
+                        var d = raw.getAsJsonObject();
+                        int[] cooldowns = d.getAsJsonArray("cooldowns").asList().stream().mapToInt(e -> e.getAsInt()).toArray();
+                        String role = d.get("role").getAsString();
+                        String id = d.get("id").getAsString();
+                        int index = d.get("index").getAsInt();
+                        var definition = new Definition(id, role, index, d.get("maxRank").getAsInt(), d.get("mana").getAsFloat(),
+                                cooldowns, d.get("name").getAsString(), d.get("description").getAsString(), d.get("iconAlias").getAsString());
+                        CharacterType roleType = roleById.get(role);
+                        if (roleType == null) {
+                            throw new IllegalArgumentException(
+                                    "Unknown role '" + role + "' for skill '" + id + "' in " + resourcePath);
+                        }
+                        if (!resource.equals(roleType.skillDefinitionResource())) {
+                            throw new IllegalArgumentException(
+                                    "Role '" + role + "' skill '" + id + "' in " + resourcePath
+                                            + " does not match declared CharacterType source " + roleType.skillDefinitionPath());
+                        }
+                        AbilitySkill node = roleType.bindSkill(definition);
+                        if (node == null || !role.equals(node.role()) || node.index() < 0 || node.index() > 7
+                                || BY_ID.putIfAbsent(node.getId(), node) != null) {
+                            String boundId = node == null ? "null" : node.getId();
+                            String boundRole = node == null ? "null" : node.role();
+                            int boundIndex = node == null ? -1 : node.index();
+                            throw new IllegalArgumentException(
+                                    "Invalid skill binding for role '" + role + "' skill '" + id + "' from " + resourcePath
+                                            + " (bound id=" + boundId + ", role=" + boundRole + ", index=" + boundIndex + ")");
+                        }
+                        SOURCE_BY_ID.put(id, resourcePath);
+                        BY_ROLE.computeIfAbsent(node.role(), key -> new ArrayList<>()).add(node);
+                    }
+                }
+            }
+
+            for (var roleType : playable) {
+                String role = roleType.getId();
+                var nodes = BY_ROLE.get(role);
+                if (nodes == null || nodes.size() != 8) {
+                    throw new IllegalArgumentException(
+                            "Incomplete skill graph for role '" + role + "' from " + roleType.skillDefinitionPath()
+                                    + ": expected 8 candidates, found " + (nodes == null ? 0 : nodes.size()));
+                }
                 nodes.sort(Comparator.comparingInt(AbilitySkill::index));
-                for(int i=0;i<8;i++)if(nodes.get(i).index()!=i||nodes.get(i).maxRank()!=(i<4?5:i<6?7:3))
-                    throw new IllegalArgumentException("Invalid category/cap "+role);
-                BY_ROLE.put(role,List.copyOf(nodes));
+                for (int i = 0; i < 8; i++) {
+                    var node = nodes.get(i);
+                    int expectedCap = i < 4 ? 5 : i < 6 ? 7 : 3;
+                    if (node.index() != i || node.maxRank() != expectedCap) {
+                        throw new IllegalArgumentException(
+                                "Invalid category/cap for role '" + role + "' skill '" + node.getId()
+                                        + "' from " + SOURCE_BY_ID.get(node.getId())
+                                        + ": index=" + node.index() + " (expected " + i
+                                        + "), maxRank=" + node.maxRank() + " (expected " + expectedCap + ")");
+                    }
+                }
+                BY_ROLE.put(role, List.copyOf(nodes));
             }
-        }catch(Exception e){throw new ExceptionInInitializerError(e);}
+        } catch (Exception e) {
+            throw new ExceptionInInitializerError(e);
+        }
     }
     public static boolean active(String id){return id!=null&&ROLES.contains(id);}
     public static List<AbilitySkill> candidates(String role){return BY_ROLE.getOrDefault(role,List.of());}

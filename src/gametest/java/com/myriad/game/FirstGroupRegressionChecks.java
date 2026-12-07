@@ -76,11 +76,16 @@ final class FirstGroupRegressionChecks {
             h.assertTrue(com.myriad.character.ability.AbilityFormulaText.evaluate("45＋15(r－1)＋55%S",3,100).equals("130"),
                     "Tooltip displays the current rank and S value");
             for (String role : FirstGroupSkills.ROLES) {
+                var declaredRole = CharacterType.byId(role);
+                h.assertTrue(declaredRole != null && declaredRole.skillBinder() != null,
+                        "Registered role must originate from CharacterType: " + role);
                 var skills = FirstGroupSkills.candidates(role);
                 h.assertTrue(skills.size() == 8, "Eight independent candidates for " + role);
                 var ranks = new HashMap<String,Integer>();
                 for (var skill : skills) {
                     h.assertTrue(classes.add(skill.getClass()), "Each skill needs its own concrete implementation");
+                    h.assertTrue(declaredRole.skillDefinitionPath().equals(FirstGroupSkills.definitionResource(skill.getId())),
+                            "Skill definition source must match CharacterType declaration: " + skill.getId());
                     h.assertTrue(FirstGroupSkills.learnError(role, ranks, 20, 20, skill.getId()) == null,
                             "Valid candidate must be learnable");
                     ranks.put(skill.getId(), skill.maxRank());
