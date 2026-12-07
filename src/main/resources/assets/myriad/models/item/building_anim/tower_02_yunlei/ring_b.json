@@ -1,0 +1,643 @@
+{
+  "format_version": "1.21.11",
+  "credit": "Generated via scripts/build_lane_buildings.py",
+  "ambientocclusion": true,
+  "textures": {
+    "building": "myriad:item/building/tower_02_yunlei",
+    "particle": "#building"
+  },
+  "elements": [
+    {
+      "name": "ring_b_s0",
+      "from": [
+        10.5262,
+        6.4706,
+        8.396
+      ],
+      "to": [
+        11.0862,
+        7.0306,
+        11.9058
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          10.8062,
+          6.7506,
+          10.1509
+        ],
+        "x": -28.0,
+        "y": -35.0,
+        "z": -24.0
+      }
+    },
+    {
+      "name": "ring_b_s1",
+      "from": [
+        8.9839,
+        8.545,
+        9.6839
+      ],
+      "to": [
+        9.5439,
+        9.055,
+        13.1937
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          9.2639,
+          8.8,
+          11.4388
+        ],
+        "x": -74.611,
+        "y": -66.492,
+        "z": 32.332
+      }
+    },
+    {
+      "name": "ring_b_s2",
+      "from": [
+        6.7011,
+        10.1008,
+        8.9574
+      ],
+      "to": [
+        7.2611,
+        10.6608,
+        12.4672
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          6.9811,
+          10.3808,
+          10.7123
+        ],
+        "x": -146.159,
+        "y": -46.325,
+        "z": 113.169
+      }
+    },
+    {
+      "name": "ring_b_s3",
+      "from": [
+        5.0152,
+        10.3119,
+        6.642
+      ],
+      "to": [
+        5.5752,
+        10.8219,
+        10.1518
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          5.2952,
+          10.5669,
+          8.3969
+        ],
+        "x": -157.248,
+        "y": -6.076,
+        "z": 136.498
+      }
+    },
+    {
+      "name": "ring_b_s4",
+      "from": [
+        4.9138,
+        8.9694,
+        4.0942
+      ],
+      "to": [
+        5.4738,
+        9.5294,
+        7.604
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          5.1938,
+          9.2494,
+          5.8491
+        ],
+        "x": -152.0,
+        "y": 35.0,
+        "z": 156.0
+      }
+    },
+    {
+      "name": "ring_b_s5",
+      "from": [
+        6.4561,
+        6.945,
+        2.8063
+      ],
+      "to": [
+        7.0161,
+        7.455,
+        6.3161
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          6.7361,
+          7.2,
+          4.5612
+        ],
+        "x": -105.389,
+        "y": 66.492,
+        "z": -147.668
+      }
+    },
+    {
+      "name": "ring_b_s6",
+      "from": [
+        8.7389,
+        5.3392,
+        3.5328
+      ],
+      "to": [
+        9.2989,
+        5.8992,
+        7.0426
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          9.0189,
+          5.6192,
+          5.2877
+        ],
+        "x": -33.841,
+        "y": 46.325,
+        "z": -66.831
+      }
+    },
+    {
+      "name": "ring_b_s7",
+      "from": [
+        10.4248,
+        5.1781,
+        5.8482
+      ],
+      "to": [
+        10.9848,
+        5.6881,
+        9.358
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            2.0,
+            2.0,
+            4.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          10.7048,
+          5.4331,
+          7.6031
+        ],
+        "x": -22.752,
+        "y": 6.076,
+        "z": -43.502
+      }
+    }
+  ]
+}

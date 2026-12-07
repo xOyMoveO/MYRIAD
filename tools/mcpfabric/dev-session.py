@@ -303,6 +303,35 @@ def prepare_singleplayer_world(run_dir: Path, world_name: str, fresh: bool) -> N
     shutil.copytree(fixture_dir, save, dirs_exist_ok=True)
 
 
+def resolve_preview_viewpoint(save_dir: Path, arena: str) -> tuple[float, float, float, float, float]:
+    """Compute an elevated mid-lane vantage point from the active arena's lane layout."""
+    candidates = [
+        save_dir / "myriad_arenas" / arena / "myriad_lane_layout.json",
+        save_dir / "myriad_lane_layout.json",
+    ]
+    mid_x, mid_y, mid_z = (336.0, 64.0, 64.0) if arena == "3v3" else (80.0, 64.0, 64.0)
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        towers = data.get("towers")
+        if not isinstance(towers, list) or not towers:
+            continue
+        chosen = [t for t in towers if t.get("lane") == "mid" and t.get("tier") == 1]
+        if not chosen:
+            chosen = [t for t in towers if t.get("lane") == "mid"]
+        if not chosen:
+            chosen = towers
+        mid_x = sum(float(t["x"]) for t in chosen) / len(chosen)
+        mid_y = sum(float(t["y"]) for t in chosen) / len(chosen)
+        mid_z = sum(float(t["z"]) for t in chosen) / len(chosen)
+        break
+    return (mid_x, mid_y + 3.0, mid_z + 16.0, 180.0, 12.0)
+
+
 def prepare_dedicated_server(port: int, fresh: bool, accept_eula: bool) -> tuple[int, str]:
     server_dir = ROOT / "run-fabric-server"
     eula_path = server_dir / "eula.txt"
@@ -466,7 +495,15 @@ def cmd_up(args: argparse.Namespace) -> int:
             "gamerule minecraft:advance_time false",
         ]
         if args.preview_lane:
-            setup_cmds.append("myriad lane preview")
+            vx, vy, vz, vyaw, vpitch = resolve_preview_viewpoint(
+                ROOT / "run-fabric-client" / "saves" / args.world,
+                args.arena,
+            )
+            setup_cmds.extend([
+                "gamemode creative MyriadPilot",
+                f"tp MyriadPilot {vx:.1f} {vy:.1f} {vz:.1f} {vyaw:.1f} {vpitch:.1f}",
+                "myriad lane preview",
+            ])
         for c in setup_cmds:
             pilot.ensure_active()
             pilot.rpc("command.run", {"command": c})

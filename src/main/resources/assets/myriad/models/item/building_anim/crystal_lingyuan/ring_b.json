@@ -1,0 +1,643 @@
+{
+  "format_version": "1.21.11",
+  "credit": "Generated via scripts/build_lane_buildings.py",
+  "ambientocclusion": true,
+  "textures": {
+    "building": "myriad:item/building/crystal_lingyuan",
+    "particle": "#building"
+  },
+  "elements": [
+    {
+      "name": "nexus_ring_b_s0",
+      "from": [
+        12.248,
+        5.555,
+        8.0369
+      ],
+      "to": [
+        13.028,
+        6.315,
+        13.362
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          12.638,
+          5.935,
+          10.6995
+        ],
+        "x": -30.0,
+        "y": -28.0,
+        "z": -24.0
+      }
+    },
+    {
+      "name": "nexus_ring_b_s1",
+      "from": [
+        10.2063,
+        8.7144,
+        10.3553
+      ],
+      "to": [
+        10.9863,
+        9.4244,
+        15.6804
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          10.5963,
+          9.0694,
+          13.0178
+        ],
+        "x": -64.695,
+        "y": -60.769,
+        "z": 22.386
+      }
+    },
+    {
+      "name": "nexus_ring_b_s2",
+      "from": [
+        6.6437,
+        11.1973,
+        9.7342
+      ],
+      "to": [
+        7.4237,
+        11.9573,
+        15.0593
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          7.0337,
+          11.5773,
+          12.3968
+        ],
+        "x": -136.76,
+        "y": -49.876,
+        "z": 105.116
+      }
+    },
+    {
+      "name": "nexus_ring_b_s3",
+      "from": [
+        3.6471,
+        11.6347,
+        6.5376
+      ],
+      "to": [
+        4.4271,
+        12.3447,
+        11.8627
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          4.0371,
+          11.9897,
+          9.2002
+        ],
+        "x": -153.165,
+        "y": -12.048,
+        "z": 134.807
+      }
+    },
+    {
+      "name": "nexus_ring_b_s4",
+      "from": [
+        2.972,
+        9.685,
+        2.638
+      ],
+      "to": [
+        3.752,
+        10.445,
+        7.9631
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          3.362,
+          10.065,
+          5.3005
+        ],
+        "x": -150.0,
+        "y": 28.0,
+        "z": 156.0
+      }
+    },
+    {
+      "name": "nexus_ring_b_s5",
+      "from": [
+        5.0137,
+        6.5756,
+        0.3197
+      ],
+      "to": [
+        5.7937,
+        7.2856,
+        5.6448
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          5.4037,
+          6.9306,
+          2.9822
+        ],
+        "x": -115.305,
+        "y": 60.769,
+        "z": -157.614
+      }
+    },
+    {
+      "name": "nexus_ring_b_s6",
+      "from": [
+        8.5763,
+        4.0427,
+        0.9407
+      ],
+      "to": [
+        9.3563,
+        4.8027,
+        6.2658
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8.9663,
+          4.4227,
+          3.6032
+        ],
+        "x": -43.24,
+        "y": 49.876,
+        "z": -74.884
+      }
+    },
+    {
+      "name": "nexus_ring_b_s7",
+      "from": [
+        11.5729,
+        3.6553,
+        4.1373
+      ],
+      "to": [
+        12.3529,
+        4.3653,
+        9.4624
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            6.0,
+            2.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          11.9629,
+          4.0103,
+          6.7998
+        ],
+        "x": -26.835,
+        "y": 12.048,
+        "z": -45.193
+      }
+    }
+  ]
+}

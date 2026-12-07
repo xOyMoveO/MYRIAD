@@ -87,20 +87,53 @@ public final class SiegeMinionModel extends EntityModel<MinionRenderState> {
         super.setupAnim(s);
         ModelPart body = root.getChild("siege");
         float walk = s.moving ? (float) Math.sin(s.ageInTicks * 0.36F) * 0.42F : 0.0F;
+        ModelPart leftArm = body.getChild("left_arm");
+        ModelPart rightArm = body.getChild("right_arm");
         body.getChild("left_leg").xRot = walk;
         body.getChild("right_leg").xRot = -walk;
-        body.getChild("left_arm").xRot = -walk * 0.38F;
-        body.getChild("right_arm").xRot = walk * 0.38F;
+        leftArm.xRot = -walk * 0.30F;
+        rightArm.xRot = walk * 0.30F;
         if (s.moving) {
             body.y -= Math.abs((float) Math.sin(s.ageInTicks * 0.36F)) * 1.5F;
         }
         if (s.attackTicks > 0) {
             float t = 1.0F - s.attackTicks / 10.0F;
-            float slam = (float) Math.sin(Math.PI * t);
-            body.getChild("left_arm").xRot = -2.05F * slam;
-            body.getChild("right_arm").xRot = -2.05F * slam;
-            body.xRot = slam * 0.18F;
-            body.y += slam * 1.5F;
+            if (t < 0.22F) {
+                // Fast wind-up: raise both war-hammers high without tipping torso over
+                float u = t / 0.22F;
+                float e = u * u * (3.0F - 2.0F * u);
+                leftArm.xRot = -2.10F * e;
+                rightArm.xRot = -2.10F * e;
+                body.xRot = -0.04F * e;
+                body.y -= 1.2F * e;
+            } else if (t < 0.44F) {
+                // Accelerated forward smash: lunge stride + arms reach forward to match 2.4-block range
+                float u = (t - 0.22F) / 0.22F;
+                float e = u * u;
+                float armX = -2.10F + 1.28F * e;
+                leftArm.xRot = armX;
+                rightArm.xRot = armX;
+                leftArm.z -= 6.0F * e;
+                rightArm.z -= 6.0F * e;
+                body.xRot = -0.04F + 0.11F * e;
+                body.y += -1.2F + 2.4F * e;
+                body.z -= 8.0F * e;
+                body.getChild("left_leg").xRot = -0.25F * e;
+                body.getChild("right_leg").xRot = 0.25F * e;
+            } else {
+                // Brief impact hold at forward reach then steady grounded recovery
+                float u = Math.max(0.0F, (t - 0.58F) / 0.42F);
+                float hold = 1.0F - u * u * (3.0F - 2.0F * u);
+                leftArm.xRot = -0.82F * hold;
+                rightArm.xRot = -0.82F * hold;
+                leftArm.z -= 6.0F * hold;
+                rightArm.z -= 6.0F * hold;
+                body.xRot = 0.07F * hold;
+                body.y += 1.2F * hold;
+                body.z -= 8.0F * hold;
+                body.getChild("left_leg").xRot = -0.25F * hold;
+                body.getChild("right_leg").xRot = 0.25F * hold;
+            }
         }
     }
 }

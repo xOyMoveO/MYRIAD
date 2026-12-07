@@ -85,6 +85,10 @@ public final class MinionModel extends EntityModel<MinionRenderState> {
         kind1.addOrReplaceChild("hood_2", CubeListBuilder.create().texOffs(0, 0).addBox(-3.5F, -50.5F, -2.5F, 7F, 2F, 9F, new CubeDeformation(-0.06F)), PartPose.ZERO);
         kind1.addOrReplaceChild("hood_3", CubeListBuilder.create().texOffs(0, 0).addBox(-2.5F, -52F, -0.5F, 5F, 2F, 7F), PartPose.ZERO);
         kind1.addOrReplaceChild("hood_peak", CubeListBuilder.create().texOffs(0, 0).addBox(-1.5F, -53F, 2F, 3F, 2F, 5F), PartPose.ZERO);
+        kind1.addOrReplaceChild("sh_L1", CubeListBuilder.create().texOffs(0, 0).addBox(-13.5F, -36F, -4.5F, 7F, 4F, 9F, new CubeDeformation(-0.06F)), PartPose.ZERO);
+        kind1.addOrReplaceChild("sh_L2", CubeListBuilder.create().texOffs(256, 0).addBox(-12.5F, -37.5F, -3.5F, 5F, 2F, 7F), PartPose.ZERO);
+        kind1.addOrReplaceChild("sh_R1", CubeListBuilder.create().texOffs(0, 0).addBox(6.5F, -36F, -4.5F, 7F, 4F, 9F, new CubeDeformation(-0.06F)), PartPose.ZERO);
+        kind1.addOrReplaceChild("sh_R2", CubeListBuilder.create().texOffs(256, 0).addBox(7.5F, -37.5F, -3.5F, 5F, 2F, 7F), PartPose.ZERO);
         PartDefinition k1_halo = kind1.addOrReplaceChild("halo", CubeListBuilder.create(), PartPose.offset(0F, -43F, 8F));
         k1_halo.addOrReplaceChild("halo_o0", CubeListBuilder.create().texOffs(256, 0).addBox(-4.5F, -1F, -1F, 9F, 2F, 2F), PartPose.offsetAndRotation(10.5F, -0F, 0F, -0F, -0F, -1.571F));
         k1_halo.addOrReplaceChild("halo_i0", CubeListBuilder.create().texOffs(384, 0).addBox(-3.5F, -1F, -0.5F, 7F, 2F, 1F), PartPose.offsetAndRotation(8F, -0F, 0F, -0F, -0F, -1.571F));
@@ -122,25 +126,22 @@ public final class MinionModel extends EntityModel<MinionRenderState> {
         k1_right_leg.addOrReplaceChild("shin_R", CubeListBuilder.create().texOffs(128, 0).addBox(-2.5F, 9F, -2.5F, 5F, 7F, 5F), PartPose.ZERO);
         k1_right_leg.addOrReplaceChild("boot_R", CubeListBuilder.create().texOffs(0, 0).addBox(-3F, 15F, -4F, 6F, 3F, 8F), PartPose.ZERO);
         k1_right_leg.addOrReplaceChild("boot_trim_R", CubeListBuilder.create().texOffs(256, 0).addBox(-3F, 17F, -4.5F, 6F, 1F, 8F, new CubeDeformation(0.06F)), PartPose.ZERO);
-        PartDefinition k1_left_arm = kind1.addOrReplaceChild("left_arm", CubeListBuilder.create(), PartPose.offset(-9.5F, -33F, 0F));
-        k1_left_arm.addOrReplaceChild("sh_L1", CubeListBuilder.create().texOffs(0, 0).addBox(-4F, -3F, -4.5F, 7F, 4F, 9F, new CubeDeformation(-0.06F)), PartPose.ZERO);
-        k1_left_arm.addOrReplaceChild("sh_L2", CubeListBuilder.create().texOffs(256, 0).addBox(-3F, -4.5F, -3.5F, 5F, 2F, 7F), PartPose.ZERO);
-        k1_left_arm.addOrReplaceChild("arm_L", CubeListBuilder.create().texOffs(128, 0).addBox(-2.5F, 1F, -2.5F, 5F, 11F, 5F), PartPose.ZERO);
-        k1_left_arm.addOrReplaceChild("bracer_L", CubeListBuilder.create().texOffs(0, 0).addBox(-3F, 10.5F, -3F, 6F, 5F, 6F), PartPose.ZERO);
-        k1_left_arm.addOrReplaceChild("cuff_L", CubeListBuilder.create().texOffs(256, 0).addBox(-3F, 9.5F, -3F, 6F, 2F, 6F, new CubeDeformation(0.06F)), PartPose.ZERO);
-        PartDefinition k1_right_arm = kind1.addOrReplaceChild("right_arm", CubeListBuilder.create(), PartPose.offset(9.5F, -33F, 0F));
-        k1_right_arm.addOrReplaceChild("sh_R1", CubeListBuilder.create().texOffs(0, 0).addBox(-3F, -3F, -4.5F, 7F, 4F, 9F, new CubeDeformation(-0.06F)), PartPose.ZERO);
-        k1_right_arm.addOrReplaceChild("sh_R2", CubeListBuilder.create().texOffs(256, 0).addBox(-2F, -4.5F, -3.5F, 5F, 2F, 7F), PartPose.ZERO);
-        k1_right_arm.addOrReplaceChild("arm_R", CubeListBuilder.create().texOffs(128, 0).addBox(-2.5F, 1F, -2.5F, 5F, 11F, 5F), PartPose.ZERO);
-        k1_right_arm.addOrReplaceChild("bracer_R", CubeListBuilder.create().texOffs(0, 0).addBox(-3F, 10.5F, -3F, 6F, 4F, 6F), PartPose.ZERO);
-        k1_right_arm.addOrReplaceChild("xbow_stock", CubeListBuilder.create().texOffs(0, 0).addBox(-2F, 10F, -17F, 4F, 4F, 16F), PartPose.ZERO);
-        k1_right_arm.addOrReplaceChild("xbow_rail", CubeListBuilder.create().texOffs(256, 0).addBox(-1F, 9F, -19F, 2F, 2F, 16F), PartPose.ZERO);
-        k1_right_arm.addOrReplaceChild("xbow_limb_L", CubeListBuilder.create().texOffs(384, 0).addBox(-5.5F, -1F, -1.5F, 11F, 2F, 3F), PartPose.offsetAndRotation(-6.5F, 12F, -14.5F, -0F, -0.489F, -0F));
-        k1_right_arm.addOrReplaceChild("xbow_limb_R", CubeListBuilder.create().texOffs(384, 0).addBox(-5.5F, -1F, -1.5F, 11F, 2F, 3F), PartPose.offsetAndRotation(6.5F, 12F, -14.5F, -0F, 0.489F, -0F));
-        k1_right_arm.addOrReplaceChild("xbow_str_L", CubeListBuilder.create().texOffs(384, 0).addBox(-5F, -0.5F, -0.5F, 10F, 1F, 1F), PartPose.offsetAndRotation(-5F, 12F, -10.5F, -0F, 0.419F, -0F));
-        k1_right_arm.addOrReplaceChild("xbow_str_R", CubeListBuilder.create().texOffs(384, 0).addBox(-5F, -0.5F, -0.5F, 10F, 1F, 1F), PartPose.offsetAndRotation(5F, 12F, -10.5F, -0F, -0.419F, -0F));
-        k1_right_arm.addOrReplaceChild("xbow_bolt", CubeListBuilder.create().texOffs(384, 0).addBox(-1F, 10.5F, -23F, 2F, 2F, 7F, new CubeDeformation(-0.06F)), PartPose.ZERO);
-        k1_right_arm.addOrReplaceChild("xbow_tip", CubeListBuilder.create().texOffs(384, 0).addBox(-1F, -1F, -1F, 2F, 2F, 2F), PartPose.offsetAndRotation(0F, 11.5F, -24F, -0F, -0.785F, -0F));
+        PartDefinition k1_left_arm = kind1.addOrReplaceChild("left_arm", CubeListBuilder.create(), PartPose.offset(-9.5F, -31.5F, 0F));
+        k1_left_arm.addOrReplaceChild("arm_L", CubeListBuilder.create().texOffs(128, 0).addBox(-2.5F, -0.5F, -2.5F, 5F, 11F, 5F), PartPose.ZERO);
+        k1_left_arm.addOrReplaceChild("bracer_L", CubeListBuilder.create().texOffs(0, 0).addBox(-3F, 9F, -3F, 6F, 5F, 6F), PartPose.ZERO);
+        k1_left_arm.addOrReplaceChild("cuff_L", CubeListBuilder.create().texOffs(256, 0).addBox(-3F, 8F, -3F, 6F, 2F, 6F, new CubeDeformation(0.06F)), PartPose.ZERO);
+        PartDefinition k1_right_arm = kind1.addOrReplaceChild("right_arm", CubeListBuilder.create(), PartPose.offset(10F, -31F, 0F));
+        k1_right_arm.addOrReplaceChild("arm_R", CubeListBuilder.create().texOffs(128, 0).addBox(-2.5F, -2.5F, -12F, 5F, 5F, 14F), PartPose.ZERO);
+        k1_right_arm.addOrReplaceChild("cuff_R", CubeListBuilder.create().texOffs(256, 0).addBox(-3F, -3F, -11.2F, 6F, 6F, 2F), PartPose.ZERO);
+        k1_right_arm.addOrReplaceChild("bracer_R", CubeListBuilder.create().texOffs(0, 0).addBox(-3F, -3F, -16.2F, 6F, 6F, 5F), PartPose.ZERO);
+        k1_right_arm.addOrReplaceChild("xbow_stock", CubeListBuilder.create().texOffs(0, 0).addBox(-2F, -5.6F, -25.2F, 4F, 3F, 15F), PartPose.ZERO);
+        k1_right_arm.addOrReplaceChild("xbow_rail", CubeListBuilder.create().texOffs(256, 0).addBox(-1F, -7.2F, -26.2F, 2F, 2F, 15F), PartPose.ZERO);
+        k1_right_arm.addOrReplaceChild("xbow_limb_L", CubeListBuilder.create().texOffs(384, 0).addBox(-5.5F, -1F, -1.5F, 11F, 2F, 3F), PartPose.offsetAndRotation(-6F, -4.2F, -22.8F, -0F, -0.454F, -0F));
+        k1_right_arm.addOrReplaceChild("xbow_limb_R", CubeListBuilder.create().texOffs(384, 0).addBox(-5.5F, -1F, -1.5F, 11F, 2F, 3F), PartPose.offsetAndRotation(6F, -4.2F, -22.8F, -0F, 0.454F, -0F));
+        k1_right_arm.addOrReplaceChild("xbow_str_L", CubeListBuilder.create().texOffs(384, 0).addBox(-5F, -0.5F, -0.5F, 10F, 1F, 1F), PartPose.offsetAndRotation(-4.8F, -4.2F, -18.8F, -0F, 0.349F, -0F));
+        k1_right_arm.addOrReplaceChild("xbow_str_R", CubeListBuilder.create().texOffs(384, 0).addBox(-5F, -0.5F, -0.5F, 10F, 1F, 1F, new CubeDeformation(-0.04F)), PartPose.offsetAndRotation(4.8F, -4.2F, -18.8F, -0F, -0.349F, -0F));
+        k1_right_arm.addOrReplaceChild("xbow_bolt", CubeListBuilder.create().texOffs(384, 0).addBox(-1F, -8.6F, -30.2F, 2F, 2F, 11F, new CubeDeformation(-0.06F)), PartPose.ZERO);
+        k1_right_arm.addOrReplaceChild("xbow_tip", CubeListBuilder.create().texOffs(384, 0).addBox(-1F, -1F, -1F, 2F, 2F, 2F), PartPose.offsetAndRotation(0F, -7.6F, -30.8F, -0F, -0.785F, -0F));
         PartDefinition kind2 = mesh.getRoot().addOrReplaceChild("kind2", CubeListBuilder.create(), PartPose.offset(0.0F, 24.0F, 0.0F));
         kind2.addOrReplaceChild("robe_up", CubeListBuilder.create().texOffs(124, 144).addBox(-7.5F, -24F, -5.5F, 15F, 10F, 11F), PartPose.ZERO);
         kind2.addOrReplaceChild("robe_lo", CubeListBuilder.create().texOffs(184, 144).addBox(-9F, -15F, -6.5F, 18F, 11F, 13F), PartPose.ZERO);
@@ -205,29 +206,99 @@ public final class MinionModel extends EntityModel<MinionRenderState> {
             body.visible = i == s.style % 3;
             if (!body.visible) continue;
             float walk = s.moving ? (float) Math.sin(s.ageInTicks * 0.55F) * 0.55F : 0.0F;
+            ModelPart leftArm = body.getChild("left_arm");
+            ModelPart rightArm = body.getChild("right_arm");
             body.getChild("left_leg").xRot = walk;
             body.getChild("right_leg").xRot = -walk;
-            body.getChild("left_arm").xRot = -walk * 0.55F;
-            body.getChild("right_arm").xRot = walk * 0.55F;
             if (s.moving) {
                 body.y -= Math.abs((float) Math.sin(s.ageInTicks * 0.55F)) * 0.9F;
             }
-            if (i == 1) {
+            if (i == 0) {
+                // Melee: buckler held slightly forward, war-cleaver swings with stride
+                leftArm.xRot = -0.22F - walk * 0.28F;
+                leftArm.yRot = 0.25F;
+                rightArm.xRot = walk * 0.42F;
+                if (s.attackTicks > 0) {
+                    float t = 1.0F - s.attackTicks / 10.0F;
+                    float guard = (float) Math.sin(Math.PI * t);
+                    leftArm.xRot = -0.22F - 0.58F * guard;
+                    leftArm.yRot = 0.25F + 0.45F * guard;
+                    if (t < 0.20F) {
+                        float u = t / 0.20F;
+                        float e = u * u * (3.0F - 2.0F * u);
+                        rightArm.xRot = -2.10F * e;
+                        rightArm.zRot = 0.26F * e;
+                        body.xRot = -0.04F * e;
+                    } else if (t < 0.42F) {
+                        float u = (t - 0.20F) / 0.22F;
+                        float e = u * u;
+                        rightArm.xRot = -2.10F + 1.38F * e;
+                        rightArm.zRot = 0.26F - 0.50F * e;
+                        rightArm.z -= 4.5F * e;
+                        body.xRot = -0.04F + 0.10F * e;
+                        body.z -= 6.5F * e;
+                        body.getChild("left_leg").xRot = -0.22F * e;
+                        body.getChild("right_leg").xRot = 0.22F * e;
+                    } else {
+                        float u = Math.max(0.0F, (t - 0.54F) / 0.46F);
+                        float hold = 1.0F - u * u * (3.0F - 2.0F * u);
+                        rightArm.xRot = -0.72F * hold;
+                        rightArm.zRot = -0.24F * hold;
+                        rightArm.z -= 4.5F * hold;
+                        body.xRot = 0.06F * hold;
+                        body.z -= 6.5F * hold;
+                        body.getChild("left_leg").xRot = -0.22F * hold;
+                        body.getChild("right_leg").xRot = 0.22F * hold;
+                    }
+                }
+            } else if (i == 1) {
+                // Ranged: coaxial wrist arm-crossbow (0 rad = level aim, +rad = lowered ready)
                 ModelPart halo = body.getChild("halo");
                 halo.zRot = s.ageInTicks * 0.04F;
                 halo.y += (float) Math.sin(s.ageInTicks * 0.14F) * 0.7F;
-            } else if (i == 2) {
+                ModelPart bolt = rightArm.getChild("xbow_bolt");
+                ModelPart tip = rightArm.getChild("xbow_tip");
+                bolt.visible = true;
+                tip.visible = true;
+                float breath = (float) Math.sin(s.ageInTicks * 0.16F) * 0.03F;
+                leftArm.xRot = -walk * 0.38F + 0.10F;
+                rightArm.xRot = s.moving ? (0.48F + walk * 0.14F) : (0.08F + breath);
+                if (s.attackTicks > 0) {
+                    float t = 1.0F - s.attackTicks / 10.0F;
+                    float recoil = (float) Math.sin(Math.PI * Math.pow(t, 0.55));
+                    rightArm.xRot = -0.26F * recoil;
+                    rightArm.z += 3.2F * recoil;
+                    body.z += 1.1F * recoil;
+                    body.xRot = -0.08F * recoil;
+                    leftArm.xRot = 0.35F * recoil;
+                    leftArm.zRot = -0.22F * recoil;
+                    boolean boltReady = t >= 0.48F;
+                    bolt.visible = boltReady;
+                    tip.visible = boltReady;
+                    if (boltReady) {
+                        float load = 1.0F - Math.min(1.0F, (t - 0.48F) / 0.32F);
+                        bolt.z += load * 4.5F;
+                        tip.z += load * 4.5F;
+                    }
+                }
+            } else {
+                // Mage: steady tall astrolabe staff during march; lift & pulse orb on cast
                 ModelPart orb = body.getChild("orb");
                 orb.y += (float) Math.sin(s.ageInTicks * 0.18F) * 0.9F;
                 orb.yRot = s.ageInTicks * 0.08F;
-            }
-            if (s.attackTicks > 0) {
-                float t = 1.0F - s.attackTicks / 10.0F;
-                float swing = (float) Math.sin(Math.PI * t);
-                body.getChild("right_arm").xRot = i == 0 ? -1.85F * swing : i == 1 ? -0.45F * swing : -1.35F * swing;
-                if (i == 0) body.getChild("left_arm").xRot = -0.55F * swing;
-                if (i == 1) body.getChild("right_arm").z += swing * 1.7F;
-                body.z -= swing * 1.0F;
+                leftArm.xRot = -0.22F - walk * 0.18F;
+                rightArm.xRot = -0.14F + walk * 0.12F;
+                if (s.attackTicks > 0) {
+                    float t = 1.0F - s.attackTicks / 10.0F;
+                    float cast = (float) Math.sin(Math.PI * Math.pow(t, 0.72));
+                    rightArm.xRot = -0.14F - 0.38F * cast;
+                    rightArm.y -= 2.4F * cast;
+                    leftArm.xRot = -0.22F - 0.95F * cast;
+                    orb.z -= 4.2F * cast;
+                    orb.y -= 1.8F * cast;
+                    orb.yRot += 2.6F * t;
+                    body.xRot = 0.06F * cast;
+                }
             }
         }
     }

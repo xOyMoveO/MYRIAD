@@ -35,11 +35,18 @@ FACES = (
 def _norm_rotation(rot: dict | None) -> tuple | None:
     if not rot:
         return None
-    angle = float(rot.get("angle", 0.0))
-    if abs(angle) <= 1e-6:
-        return None
     origin = tuple(round(float(v), 4) for v in rot.get("origin", (0.0, 0.0, 0.0)))
-    return (rot.get("axis"), round(angle, 4), origin, bool(rot.get("rescale", False)))
+    if "angle" in rot:
+        angle = float(rot.get("angle", 0.0))
+        if abs(angle) <= 1e-6:
+            return None
+        return ("axis", rot.get("axis"), round(angle, 4), origin, bool(rot.get("rescale", False)))
+    rx = round(float(rot.get("x", 0.0)), 4)
+    ry = round(float(rot.get("y", 0.0)), 4)
+    rz = round(float(rot.get("z", 0.0)), 4)
+    if abs(rx) <= 1e-6 and abs(ry) <= 1e-6 and abs(rz) <= 1e-6:
+        return None
+    return ("euler", rx, ry, rz, origin, bool(rot.get("rescale", False)))
 
 
 def _has_face(elem: dict, face_name: str) -> bool:

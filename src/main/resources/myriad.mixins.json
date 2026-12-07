@@ -42,7 +42,10 @@
     "MyriadNameTagMixin",
     "LobbySkyRendererMixin",
     "LobbyAstrolabeRenderStateMixin",
-    "LobbyAstrolabeRendererMixin"
+    "LobbyAstrolabeRendererMixin",
+    "BuildingAnimRenderStateMixin",
+    "BuildingAnimRendererMixin",
+    "BuildingDisplayEventMixin"
   ],
   "injectors": {
     "defaultRequire": 1

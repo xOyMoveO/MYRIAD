@@ -644,6 +644,11 @@ def build_ranged_rig() -> MinionRig:
     body.boxes.append(BoxDef("hood_2", -3.5, 48.5, -2.5, 7, 2, 9, "stone"))
     body.boxes.append(BoxDef("hood_3", -2.5, 50.0, -0.5, 5, 2, 7, "stone"))
     body.boxes.append(BoxDef("hood_peak", -1.5, 51.0, 2.0, 3, 2, 5, "stone"))
+    # Fixed shoulder pauldrons anchored to torso so forward-aimed arm stays cleanly seated
+    body.boxes.append(BoxDef("sh_L1", -13.5, 32.0, -4.5, 7, 4, 9, "stone"))
+    body.boxes.append(BoxDef("sh_L2", -12.5, 35.5, -3.5, 5, 2, 7, "metal"))
+    body.boxes.append(BoxDef("sh_R1", 6.5, 32.0, -4.5, 7, 4, 9, "stone"))
+    body.boxes.append(BoxDef("sh_R2", 7.5, 35.5, -3.5, 5, 2, 7, "metal"))
 
     # Double-Layered Octagonal Astrolabe Back Halo (matches concept art!)
     halo = rig.joint("halo", 0.0, 43.0, 8.0)
@@ -681,29 +686,26 @@ def build_ranged_rig() -> MinionRig:
         leg.boxes.append(BoxDef(f"boot_{side}", -3.0, -18.0, -4.0, 6, 3, 8, "stone"))
         leg.boxes.append(BoxDef(f"boot_trim_{side}", -3.0, -18.0, -4.5, 6, 1, 8, "metal"))
 
-    # Left arm (sleek balancing arm)
-    la = rig.joint("left_arm", -9.5, 33.0, 0.0)
-    la.boxes.append(BoxDef("sh_L1", -4.0, -1.0, -4.5, 7, 4, 9, "stone"))
-    la.boxes.append(BoxDef("sh_L2", -3.0, 2.5, -3.5, 5, 2, 7, "metal"))
-    la.boxes.append(BoxDef("arm_L", -2.5, -12.0, -2.5, 5, 11, 5, "dark"))
-    la.boxes.append(BoxDef("bracer_L", -3.0, -15.5, -3.0, 6, 5, 6, "stone"))
-    la.boxes.append(BoxDef("cuff_L", -3.0, -11.5, -3.0, 6, 2, 6, "metal"))
+    # Left arm (sleek balancing arm beneath fixed left pauldron)
+    la = rig.joint("left_arm", -9.5, 31.5, 0.0)
+    la.boxes.append(BoxDef("arm_L", -2.5, -10.5, -2.5, 5, 11, 5, "dark"))
+    la.boxes.append(BoxDef("bracer_L", -3.0, -14.0, -3.0, 6, 5, 6, "stone"))
+    la.boxes.append(BoxDef("cuff_L", -3.0, -10.0, -3.0, 6, 2, 6, "metal"))
 
-    # Right arm — sleek integrated glowing crystal crossbow
-    ra = rig.joint("right_arm", 9.5, 33.0, 0.0)
-    ra.boxes.append(BoxDef("sh_R1", -3.0, -1.0, -4.5, 7, 4, 9, "stone"))
-    ra.boxes.append(BoxDef("sh_R2", -2.0, 2.5, -3.5, 5, 2, 7, "metal"))
-    ra.boxes.append(BoxDef("arm_R", -2.5, -12.0, -2.5, 5, 11, 5, "dark"))
-    ra.boxes.append(BoxDef("bracer_R", -3.0, -14.5, -3.0, 6, 4, 6, "stone"))
-    # Detailed crystal crossbow
-    ra.boxes.append(BoxDef("xbow_stock", -2.0, -14.0, -17.0, 4, 4, 16, "stone"))
-    ra.boxes.append(BoxDef("xbow_rail", -1.0, -11.0, -19.0, 2, 2, 16, "metal"))
-    add_centered(ra, "xbow_limb_L", -6.5, -12.0, -14.5, 11, 2, 3, "crystal", rot=(0.0, 28.0, 0.0))
-    add_centered(ra, "xbow_limb_R", 6.5, -12.0, -14.5, 11, 2, 3, "crystal", rot=(0.0, -28.0, 0.0))
-    add_centered(ra, "xbow_str_L", -5.0, -12.0, -10.5, 10, 1, 1, "crystal", rot=(0.0, -24.0, 0.0))
-    add_centered(ra, "xbow_str_R", 5.0, -12.0, -10.5, 10, 1, 1, "crystal", rot=(0.0, 24.0, 0.0))
-    ra.boxes.append(BoxDef("xbow_bolt", -1.0, -12.5, -23.0, 2, 2, 7, "crystal"))
-    add_centered(ra, "xbow_tip", 0.0, -11.5, -24.0, 2, 2, 2, "crystal", rot=(0.0, 45.0, 0.0))
+    # Right arm — forward-aimed forearm with coaxial wrist-mounted crystal arm-crossbow (parallel to arm!)
+    ra = rig.joint("right_arm", 10.0, 31.0, 0.0)
+    ra.boxes.append(BoxDef("arm_R", -2.5, -2.5, -12.0, 5, 5, 14, "dark"))
+    ra.boxes.append(BoxDef("cuff_R", -3.0, -3.0, -11.2, 6, 6, 2, "metal"))
+    ra.boxes.append(BoxDef("bracer_R", -3.0, -3.0, -16.2, 6, 6, 5, "stone"))
+    # Coaxial crystal crossbow mounted cleanly atop the forearm bracer along -Z
+    ra.boxes.append(BoxDef("xbow_stock", -2.0, 2.6, -25.2, 4, 3, 15, "stone"))
+    ra.boxes.append(BoxDef("xbow_rail", -1.0, 5.2, -26.2, 2, 2, 15, "metal"))
+    add_centered(ra, "xbow_limb_L", -6.0, 4.2, -22.8, 11, 2, 3, "crystal", rot=(0.0, 26.0, 0.0))
+    add_centered(ra, "xbow_limb_R", 6.0, 4.2, -22.8, 11, 2, 3, "crystal", rot=(0.0, -26.0, 0.0))
+    add_centered(ra, "xbow_str_L", -4.8, 4.2, -18.8, 10, 1, 1, "crystal", rot=(0.0, -20.0, 0.0))
+    add_centered(ra, "xbow_str_R", 4.8, 4.2, -18.8, 10, 1, 1, "crystal", rot=(0.0, 20.0, 0.0), inflate=-0.04)
+    ra.boxes.append(BoxDef("xbow_bolt", -1.0, 6.6, -30.2, 2, 2, 11, "crystal"))
+    add_centered(ra, "xbow_tip", 0.0, 7.6, -30.8, 2, 2, 2, "crystal", rot=(0.0, 45.0, 0.0))
     return rig
 
 
@@ -1080,29 +1082,99 @@ def generate_minion_model_java(rigs: list[MinionRig]) -> str:
         "            body.visible = i == s.style % 3;",
         "            if (!body.visible) continue;",
         "            float walk = s.moving ? (float) Math.sin(s.ageInTicks * 0.55F) * 0.55F : 0.0F;",
+        '            ModelPart leftArm = body.getChild("left_arm");',
+        '            ModelPart rightArm = body.getChild("right_arm");',
         '            body.getChild("left_leg").xRot = walk;',
         '            body.getChild("right_leg").xRot = -walk;',
-        '            body.getChild("left_arm").xRot = -walk * 0.55F;',
-        '            body.getChild("right_arm").xRot = walk * 0.55F;',
         "            if (s.moving) {",
         "                body.y -= Math.abs((float) Math.sin(s.ageInTicks * 0.55F)) * 0.9F;",
         "            }",
-        "            if (i == 1) {",
+        "            if (i == 0) {",
+        "                // Melee: buckler held slightly forward, war-cleaver swings with stride",
+        "                leftArm.xRot = -0.22F - walk * 0.28F;",
+        "                leftArm.yRot = 0.25F;",
+        "                rightArm.xRot = walk * 0.42F;",
+        "                if (s.attackTicks > 0) {",
+        "                    float t = 1.0F - s.attackTicks / 10.0F;",
+        "                    float guard = (float) Math.sin(Math.PI * t);",
+        "                    leftArm.xRot = -0.22F - 0.58F * guard;",
+        "                    leftArm.yRot = 0.25F + 0.45F * guard;",
+        "                    if (t < 0.20F) {",
+        "                        float u = t / 0.20F;",
+        "                        float e = u * u * (3.0F - 2.0F * u);",
+        "                        rightArm.xRot = -2.10F * e;",
+        "                        rightArm.zRot = 0.26F * e;",
+        "                        body.xRot = -0.04F * e;",
+        "                    } else if (t < 0.42F) {",
+        "                        float u = (t - 0.20F) / 0.22F;",
+        "                        float e = u * u;",
+        "                        rightArm.xRot = -2.10F + 1.38F * e;",
+        "                        rightArm.zRot = 0.26F - 0.50F * e;",
+        "                        rightArm.z -= 4.5F * e;",
+        "                        body.xRot = -0.04F + 0.10F * e;",
+        "                        body.z -= 6.5F * e;",
+        '                        body.getChild("left_leg").xRot = -0.22F * e;',
+        '                        body.getChild("right_leg").xRot = 0.22F * e;',
+        "                    } else {",
+        "                        float u = Math.max(0.0F, (t - 0.54F) / 0.46F);",
+        "                        float hold = 1.0F - u * u * (3.0F - 2.0F * u);",
+        "                        rightArm.xRot = -0.72F * hold;",
+        "                        rightArm.zRot = -0.24F * hold;",
+        "                        rightArm.z -= 4.5F * hold;",
+        "                        body.xRot = 0.06F * hold;",
+        "                        body.z -= 6.5F * hold;",
+        '                        body.getChild("left_leg").xRot = -0.22F * hold;',
+        '                        body.getChild("right_leg").xRot = 0.22F * hold;',
+        "                    }",
+        "                }",
+        "            } else if (i == 1) {",
+        "                // Ranged: coaxial wrist arm-crossbow (0 rad = level aim, +rad = lowered ready)",
         '                ModelPart halo = body.getChild("halo");',
         "                halo.zRot = s.ageInTicks * 0.04F;",
         "                halo.y += (float) Math.sin(s.ageInTicks * 0.14F) * 0.7F;",
-        "            } else if (i == 2) {",
+        '                ModelPart bolt = rightArm.getChild("xbow_bolt");',
+        '                ModelPart tip = rightArm.getChild("xbow_tip");',
+        "                bolt.visible = true;",
+        "                tip.visible = true;",
+        "                float breath = (float) Math.sin(s.ageInTicks * 0.16F) * 0.03F;",
+        "                leftArm.xRot = -walk * 0.38F + 0.10F;",
+        "                rightArm.xRot = s.moving ? (0.48F + walk * 0.14F) : (0.08F + breath);",
+        "                if (s.attackTicks > 0) {",
+        "                    float t = 1.0F - s.attackTicks / 10.0F;",
+        "                    float recoil = (float) Math.sin(Math.PI * Math.pow(t, 0.55));",
+        "                    rightArm.xRot = -0.26F * recoil;",
+        "                    rightArm.z += 3.2F * recoil;",
+        "                    body.z += 1.1F * recoil;",
+        "                    body.xRot = -0.08F * recoil;",
+        "                    leftArm.xRot = 0.35F * recoil;",
+        "                    leftArm.zRot = -0.22F * recoil;",
+        "                    boolean boltReady = t >= 0.48F;",
+        "                    bolt.visible = boltReady;",
+        "                    tip.visible = boltReady;",
+        "                    if (boltReady) {",
+        "                        float load = 1.0F - Math.min(1.0F, (t - 0.48F) / 0.32F);",
+        "                        bolt.z += load * 4.5F;",
+        "                        tip.z += load * 4.5F;",
+        "                    }",
+        "                }",
+        "            } else {",
+        "                // Mage: steady tall astrolabe staff during march; lift & pulse orb on cast",
         '                ModelPart orb = body.getChild("orb");',
         "                orb.y += (float) Math.sin(s.ageInTicks * 0.18F) * 0.9F;",
         "                orb.yRot = s.ageInTicks * 0.08F;",
-        "            }",
-        "            if (s.attackTicks > 0) {",
-        "                float t = 1.0F - s.attackTicks / 10.0F;",
-        "                float swing = (float) Math.sin(Math.PI * t);",
-        '                body.getChild("right_arm").xRot = i == 0 ? -1.85F * swing : i == 1 ? -0.45F * swing : -1.35F * swing;',
-        '                if (i == 0) body.getChild("left_arm").xRot = -0.55F * swing;',
-        '                if (i == 1) body.getChild("right_arm").z += swing * 1.7F;',
-        "                body.z -= swing * 1.0F;",
+        "                leftArm.xRot = -0.22F - walk * 0.18F;",
+        "                rightArm.xRot = -0.14F + walk * 0.12F;",
+        "                if (s.attackTicks > 0) {",
+        "                    float t = 1.0F - s.attackTicks / 10.0F;",
+        "                    float cast = (float) Math.sin(Math.PI * Math.pow(t, 0.72));",
+        "                    rightArm.xRot = -0.14F - 0.38F * cast;",
+        "                    rightArm.y -= 2.4F * cast;",
+        "                    leftArm.xRot = -0.22F - 0.95F * cast;",
+        "                    orb.z -= 4.2F * cast;",
+        "                    orb.y -= 1.8F * cast;",
+        "                    orb.yRot += 2.6F * t;",
+        "                    body.xRot = 0.06F * cast;",
+        "                }",
         "            }",
         "        }",
         "    }",
@@ -1146,20 +1218,53 @@ def generate_siege_model_java(rig: MinionRig) -> str:
         "        super.setupAnim(s);",
         '        ModelPart body = root.getChild("siege");',
         "        float walk = s.moving ? (float) Math.sin(s.ageInTicks * 0.36F) * 0.42F : 0.0F;",
+        '        ModelPart leftArm = body.getChild("left_arm");',
+        '        ModelPart rightArm = body.getChild("right_arm");',
         '        body.getChild("left_leg").xRot = walk;',
         '        body.getChild("right_leg").xRot = -walk;',
-        '        body.getChild("left_arm").xRot = -walk * 0.38F;',
-        '        body.getChild("right_arm").xRot = walk * 0.38F;',
+        "        leftArm.xRot = -walk * 0.30F;",
+        "        rightArm.xRot = walk * 0.30F;",
         "        if (s.moving) {",
         "            body.y -= Math.abs((float) Math.sin(s.ageInTicks * 0.36F)) * 1.5F;",
         "        }",
         "        if (s.attackTicks > 0) {",
         "            float t = 1.0F - s.attackTicks / 10.0F;",
-        "            float slam = (float) Math.sin(Math.PI * t);",
-        '            body.getChild("left_arm").xRot = -2.05F * slam;',
-        '            body.getChild("right_arm").xRot = -2.05F * slam;',
-        "            body.xRot = slam * 0.18F;",
-        "            body.y += slam * 1.5F;",
+        "            if (t < 0.22F) {",
+        "                // Fast wind-up: raise both war-hammers high without tipping torso over",
+        "                float u = t / 0.22F;",
+        "                float e = u * u * (3.0F - 2.0F * u);",
+        "                leftArm.xRot = -2.10F * e;",
+        "                rightArm.xRot = -2.10F * e;",
+        "                body.xRot = -0.04F * e;",
+        "                body.y -= 1.2F * e;",
+        "            } else if (t < 0.44F) {",
+        "                // Accelerated forward smash: lunge stride + arms reach forward to match 2.4-block range",
+        "                float u = (t - 0.22F) / 0.22F;",
+        "                float e = u * u;",
+        "                float armX = -2.10F + 1.28F * e;",
+        "                leftArm.xRot = armX;",
+        "                rightArm.xRot = armX;",
+        "                leftArm.z -= 6.0F * e;",
+        "                rightArm.z -= 6.0F * e;",
+        "                body.xRot = -0.04F + 0.11F * e;",
+        "                body.y += -1.2F + 2.4F * e;",
+        "                body.z -= 8.0F * e;",
+        '                body.getChild("left_leg").xRot = -0.25F * e;',
+        '                body.getChild("right_leg").xRot = 0.25F * e;',
+        "            } else {",
+        "                // Brief impact hold at forward reach then steady grounded recovery",
+        "                float u = Math.max(0.0F, (t - 0.58F) / 0.42F);",
+        "                float hold = 1.0F - u * u * (3.0F - 2.0F * u);",
+        "                leftArm.xRot = -0.82F * hold;",
+        "                rightArm.xRot = -0.82F * hold;",
+        "                leftArm.z -= 6.0F * hold;",
+        "                rightArm.z -= 6.0F * hold;",
+        "                body.xRot = 0.07F * hold;",
+        "                body.y += 1.2F * hold;",
+        "                body.z -= 8.0F * hold;",
+        '                body.getChild("left_leg").xRot = -0.25F * hold;',
+        '                body.getChild("right_leg").xRot = 0.25F * hold;',
+        "            }",
         "        }",
         "    }",
         "}",

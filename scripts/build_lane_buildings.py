@@ -792,7 +792,7 @@ def build_tower(name: str, tier: int, faction: str) -> tuple[dict, dict[str, int
         # Inner metallic accent edge facing the floating crystal
         mb.add_box(
             f"prong_trim_{idx}",
-            (math.cos(rad) * (prong_r - 0.85), 20.4 + blade_h / 2.0, math.sin(rad) * (prong_r - 0.85)),
+            (math.cos(rad) * (prong_r - 0.85), 20.34 + blade_h / 2.0, math.sin(rad) * (prong_r - 0.85)),
             (0.45, blade_h - 0.6, 1.15),
             face_uniform(cap_tile),
             rot=[0.0, -ang, 0.0],
@@ -979,11 +979,18 @@ def restore_exact_geometry_and_resolve_zfighting(bbmodel: dict, spec: dict) -> N
                     assert abs(at[axis] - bt[axis]) >= 0.02, f"Coplanar max {a['name']} vs {b['name']} axis={axis}"
 
 
-def export_mc_item_model(bbmodel: dict, emissive_map: dict[str, int], tex_rel: str) -> dict:
+def export_mc_item_model(
+    bbmodel: dict,
+    emissive_map: dict[str, int],
+    tex_rel: str,
+    cubes: list[dict] | None = None,
+    pivot_bb: tuple[float, float, float] | None = None,
+) -> dict:
     w = bbmodel["resolution"]["width"]
     h = bbmodel["resolution"]["height"]
+    dx, dy, dz = (8.0, 0.0, 8.0) if pivot_bb is None else (8.0 - pivot_bb[0], 8.0 - pivot_bb[1], 8.0 - pivot_bb[2])
     elements = []
-    for cube in bbmodel["elements"]:
+    for cube in (bbmodel["elements"] if cubes is None else cubes):
         faces = {}
         for face, data in cube["faces"].items():
             u1, v1, u2, v2 = data["uv"]
@@ -998,15 +1005,15 @@ def export_mc_item_model(bbmodel: dict, emissive_map: dict[str, int], tex_rel: s
             }
         elem: dict = {
             "name": cube["name"],
-            "from": [round(cube["from"][0] + 8.0, 4), round(cube["from"][1], 4), round(cube["from"][2] + 8.0, 4)],
-            "to": [round(cube["to"][0] + 8.0, 4), round(cube["to"][1], 4), round(cube["to"][2] + 8.0, 4)],
+            "from": [round(cube["from"][0] + dx, 4), round(cube["from"][1] + dy, 4), round(cube["from"][2] + dz, 4)],
+            "to": [round(cube["to"][0] + dx, 4), round(cube["to"][1] + dy, 4), round(cube["to"][2] + dz, 4)],
             "faces": faces,
         }
         rot = cube.get("rotation", [0.0, 0.0, 0.0])
         if any(abs(a) > 1e-4 for a in rot):
             orig = cube.get("origin", [0.0, 8.0, 0.0])
             elem["rotation"] = {
-                "origin": [round(orig[0] + 8.0, 4), round(orig[1], 4), round(orig[2] + 8.0, 4)],
+                "origin": [round(orig[0] + dx, 4), round(orig[1] + dy, 4), round(orig[2] + dz, 4)],
                 "x": round(rot[0], 3),
                 "y": round(rot[1], 3),
                 "z": round(rot[2], 3),
@@ -1032,6 +1039,82 @@ def export_mc_item_model(bbmodel: dict, emissive_map: dict[str, int], tex_rel: s
         },
         "elements": elements,
     }
+
+
+def export_building_anim_layers(
+    item_name: str,
+    tier: int,
+    bbmodel: dict,
+    emissive_map: dict[str, int],
+    tex_rel: str,
+) -> list[str]:
+    """Export static base + pivot-centered animated sub-models for client-side layered rendering."""
+    all_cubes = bbmodel["elements"]
+    if tier == 0:
+        specs: list[tuple[str, tuple[float, float, float] | None, object]] = [
+            ("core", (0.0, 11.2, 0.0), lambda n: n.startswith("nexus_monolith_")),
+            ("ring_a", (0.0, 11.2, 0.0), lambda n: n.startswith("nexus_ring_a_")),
+            ("ring_b", (0.0, 11.2, 0.0), lambda n: n.startswith("nexus_ring_b_")),
+            ("guard_gem", (0.0, 9.0, -6.0), lambda n: n.startswith("guard_crystal_n_")),
+        ]
+        skip_from_base = lambda n: n.startswith("guard_crystal_")
+    elif tier == 1:
+        specs = [
+            ("core", (0.0, 24.0, 0.0), lambda n: n.startswith("prism_")),
+            ("ring_a", (0.0, 24.0, 0.0), lambda n: n.startswith("ring_a_")),
+            ("ring_b", (0.0, 24.0, 0.0), lambda n: n.startswith("ring_b_")),
+        ]
+        skip_from_base = lambda n: False
+    elif tier == 2:
+        specs = [
+            ("core", (0.0, 24.0, 0.0), lambda n: n.startswith("prism_")),
+            ("ring_a", (0.0, 24.0, 0.0), lambda n: n.startswith("ring_a_")),
+            ("ring_b", (0.0, 24.0, 0.0), lambda n: n.startswith("ring_b_")),
+            ("mid_halo", (0.0, 6.2, 0.0), lambda n: n.startswith("shaft_halo_")),
+            ("shards", (0.0, 24.0, 0.0), lambda n: n.startswith("shard_")),
+        ]
+        skip_from_base = lambda n: False
+    else:
+        specs = [
+            ("core", (0.0, 24.0, 0.0), lambda n: n.startswith("prism_")),
+            ("ring_a", (0.0, 24.0, 0.0), lambda n: n.startswith("ring_a_")),
+            ("ring_b", (0.0, 24.0, 0.0), lambda n: n.startswith("ring_b_")),
+            ("ring_c", (0.0, 24.0, 0.0), lambda n: n.startswith("ring_c_")),
+            ("wings", (0.0, 6.2, 0.0), lambda n: n.startswith("t3_wing_")),
+        ]
+        skip_from_base = lambda n: False
+
+    model_dir = ASSETS / "models/item/building_anim" / item_name
+    item_dir = ASSETS / "items/building_anim" / item_name
+    model_dir.mkdir(parents=True, exist_ok=True)
+    item_dir.mkdir(parents=True, exist_ok=True)
+
+    claimed: set[str] = set()
+    written: list[str] = []
+    for layer_name, pivot_bb, matcher in specs:
+        layer_cubes = [c for c in all_cubes if matcher(c["name"])]
+        assert layer_cubes, f"Empty animation layer {item_name}/{layer_name}"
+        for c in layer_cubes:
+            assert c["name"] not in claimed, f"Duplicate cube {c['name']} in {item_name}/{layer_name}"
+            claimed.add(c["name"])
+        sub_model = export_mc_item_model(bbmodel, emissive_map, tex_rel, cubes=layer_cubes, pivot_bb=pivot_bb)
+        (model_dir / f"{layer_name}.json").write_text(json.dumps(sub_model, indent=2) + "\n", encoding="utf-8")
+        (item_dir / f"{layer_name}.json").write_text(
+            json.dumps({"model": {"type": "minecraft:model", "model": f"myriad:item/building_anim/{item_name}/{layer_name}"}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        written.append(layer_name)
+
+    base_cubes = [c for c in all_cubes if c["name"] not in claimed and not skip_from_base(c["name"])]
+    assert base_cubes, f"Empty base layer for {item_name}"
+    base_model = export_mc_item_model(bbmodel, emissive_map, tex_rel, cubes=base_cubes, pivot_bb=None)
+    (model_dir / "base.json").write_text(json.dumps(base_model, indent=2) + "\n", encoding="utf-8")
+    (item_dir / "base.json").write_text(
+        json.dumps({"model": {"type": "minecraft:model", "model": f"myriad:item/building_anim/{item_name}/base"}}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    written.insert(0, "base")
+    return written
 
 
 def main() -> int:
@@ -1088,7 +1171,8 @@ def main() -> int:
             json.dumps({"model": {"type": "minecraft:model", "model": f"myriad:item/{item_name}"}}, indent=2) + "\n",
             encoding="utf-8",
         )
-        print(f"Built {item_name}: {len(mc_model['elements'])} elements")
+        anim_layers = export_building_anim_layers(item_name, tier, bbmodel, emissive, f"myriad:item/building/{item_name}")
+        print(f"Built {item_name}: {len(mc_model['elements'])} elements, anim layers={anim_layers}")
 
     # Render composite visual verification previews using tools/assets/render_bbmodel.py
     sys.path.insert(0, str(ROOT / "tools/assets"))
