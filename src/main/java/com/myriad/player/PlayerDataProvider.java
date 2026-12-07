@@ -2204,6 +2204,7 @@ public final class PlayerDataProvider {
                             }
                             TrainingGround.closeAll(ctx.getSource().getServer());
                             com.myriad.game.ModState.setEnabled(false);
+                            com.myriad.game.LaneSystem.clearPreview(ctx.getSource().getServer().overworld());
                             if (GameManager.get() != null) GameManager.get().resetToLobby(ctx.getSource().getServer(), false);
                             com.myriad.game.QueueLobby.reset(ctx.getSource().getServer());
                             com.myriad.game.TrainingMode.setEnabled(false);
@@ -2550,7 +2551,28 @@ public final class PlayerDataProvider {
             command.then(operation);
         }
         command.then(Commands.literal("list").executes(ctx -> listLaneLayout(ctx.getSource())));
+        command.then(Commands.literal("preview")
+                .executes(ctx -> previewLaneShowcase(ctx.getSource(), true))
+                .then(Commands.literal("live").executes(ctx -> previewLaneShowcase(ctx.getSource(), true)))
+                .then(Commands.literal("static").executes(ctx -> previewLaneShowcase(ctx.getSource(), false)))
+                .then(Commands.literal("clear").executes(ctx -> {
+                    int removed = com.myriad.game.LaneSystem.clearPreview(ctx.getSource().getServer().overworld());
+                    ctx.getSource().sendSuccess(() -> Component.translatable(
+                            "message.myriad.lane_preview_cleared", removed), false);
+                    return removed;
+                })));
         return command;
+    }
+
+    private static int previewLaneShowcase(CommandSourceStack source, boolean live) {
+        int spawned = com.myriad.game.LaneSystem.previewShowcase(source.getLevel(), live);
+        if (spawned <= 0) {
+            source.sendFailure(Component.translatable("message.myriad.lane_preview_unavailable"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable(
+                live ? "message.myriad.lane_preview_live" : "message.myriad.lane_preview_static", spawned), false);
+        return spawned;
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildBrushCommand() {

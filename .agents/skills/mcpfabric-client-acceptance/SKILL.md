@@ -1,43 +1,54 @@
 ---
 name: mcpfabric-client-acceptance
-description: 在万象 Fabric 项目中操作真实 Minecraft 客户端，验证原生输入、权威状态和联机同步，采集截图、音频触发与性能材料供人验收。
+description: 在万象 Fabric 项目中启动隔离测试游戏（单人模型/兵线预览或双端联机对局）、操作真实 Minecraft 客户端、验证原生输入、权威状态和联机同步，或采集截图、音频触发与性能材料供人验收时使用。
 ---
 
 # 万象 Fabric 客户端客观验证与人工移交
 
-先读根目录 `AGENTS.md`、`docs/agents/domain.md` 及 `tools/mcpfabric/README.md`。以当前 `gradle.properties`、启动配置和实际连接状态确认版本；目标为 Fabric / Minecraft 26.3，旧26.2记录只作历史参考。
+先读根目录 `AGENTS.md`、`docs/agents/domain.md` 及 `tools/mcpfabric/README.md`。以当前 `gradle.properties`、启动配置和实际连接状态确认版本；目标为 Fabric / Minecraft 26.3。
 
 ## 准备与连接
 
-- 先复用已运行且版本匹配的测试客户端。需新启动时，`bash tools/mcpfabric/launch-client.sh pilot /path/to/mcpfabric-0.10.0+26.3.jar` 与 `observer` 分别启动 `runClient`、`runObserver`，使用 `run-fabric-client/`、`run-fabric-observer/`。第三方测试模组的官方来源和SHA512在 `tools/mcpfabric/installation.json`；不以旧 `run-mcpfabric/` 启动正式验证。
-- 启动器先核验共享资源 `~/.local/share/minecraft/assets`，仅在完整性通过后跳过下载。保留共享库，只补缺失、损坏或新版新增对象；先查缓存路径、链接、权限和可恢复副本。
-- `node tools/mcpfabric/check-connection.mjs --tools-only` 查服务握手，去掉 `--tools-only` 查实际游戏桥接。`get_status`、`list_capabilities` 和 `myriad_state` 确认实例、版本、世界及 `aiPaused=false`；暂停时停止输入。
-- pilot/observer桥接分别为回环25599/25600；凭据在各自忽略的测试目录，关闭全局发现。`MYRIAD_MCP_RUN_DIR=run-fabric-observer` 选择观察者；先核对实际目录和端口，避免连到另一实例。
+按任务目标二选一，优先使用一站式编排脚本 `tools/mcpfabric/dev-session.py`（参数见 `--help`），不要手工串联多步启停或盲等：
 
-仅操作新建、可复现的合成测试世界/fixture。正式/原始地图及其备份实图副本、原图3v3/5v5整局全部由人操作验收；提供操作清单和可选证据，不索取、读取、导入、运行或代验原图。当前fixture和人工步骤见 `docs/fabric/arena-fixture.md`。
+1. **单人展示 / 模型・特效・兵线预览（1 个 JVM，最快）**：
+   ```sh
+   python tools/mcpfabric/dev-session.py up --mode single --arena 3v3 --preview-lane
+   ```
+   自动复用或初始化合成单人世界、核验共享资源、编译适配、禁用失焦暂停与新手教程、进世界并运行 `/myriad lane preview`（可选 `dev-session.py cmd "myriad lane preview static|clear"` 切换静态陈列或清理）。不要为了看模型、动画或单人效果去拉起 3 个 JVM。
+2. **真实联机 / 完整对局验收（独立服 + `pilot` + `observer`）**：
+   ```sh
+   python tools/mcpfabric/dev-session.py up --mode duo --arena 3v3
+   python tools/mcpfabric/dev-session.py start-match --wave 3
+   ```
+   自动准备合成服与回环 RCON、为双端写入一致的未隐藏 `servers.dat` 与非暂停 `options.txt`、轮询三端就绪并按各自独立的 `worldId` 进服；`start-match` 在 `3v3` 下走完 H 大厅面板排队→1v1 提议→`PLAYING`→指定波次。
+
+- 常用后续命令：`dev-session.py status`、`dev-session.py cmd "<server cmd>"`、`dev-session.py shot --out <png>`、`dev-session.py down`。
+- 需手工单启客户端时用 `bash tools/mcpfabric/launch-client.sh pilot|observer <mcpfabric-0.10.0+26.3.jar>`；第三方测试模组来源与 SHA512 在 `tools/mcpfabric/installation.json`。共享资源 `~/.local/share/minecraft/assets` 先校验完整后才跳过下载，保留共享库不清空。
+- 仅操作新建、可复现的合成测试世界/fixture。正式/原始地图及其备份实图副本、原图 3v3/5v5 整局全部由人操作验收；提供操作清单和可选证据，不索取、读取、导入、运行或代验原图。当前 fixture 和人工步骤见 `docs/fabric/arena-fixture.md`。
 
 ## 原生输入与权威结果
 
-1. 读回界面、窗口/GUI尺寸、玩家位置、角色、已学技能和冷却。固定角色、分支/等级、目标、距离、光照与视角；场景准备与正式输入分别记录。
-2. `myriad_input({kind:"key",key:"key.myriad.skill_e"})` 经真实 `KeyboardHandler.keyPress`；`holdTicks` 为1–20，临时借用空闲SDL键后自动恢复。`kind:"mouse"` 的0/1/2为左/右/中键；GUI同时传缩放后的 `x`、`y`。原始键可用 `key.keyboard.escape`，视角映射为 `key.togglePerspective`。以当前适配能力列表为准，不把不存在的方法当作已执行。
+1. 先以 `get_status` / `myriad_state` 确认实例、版本、世界与 `aiPaused=false`（暂停时停止输入），再读回界面、窗口/GUI 尺寸、玩家位置、角色、已学技能和冷却。场景准备与正式输入分别记录。
+2. `myriad_input({kind:"key",key:"key.myriad.skill_e"})` 经真实 `KeyboardHandler.keyPress`；`holdTicks` 为 1–20，临时借用空闲 SDL 键后自动恢复。`kind:"mouse"` 的 0/1/2 为左/右/中键；GUI 同时传缩放后的 `x`、`y`。原始键可用 `key.keyboard.escape`，视角映射为 `key.togglePerspective`。以当前适配能力列表为准，不把不存在的方法当作已执行。
 3. 自绘界面没有控件树时，依据实际布局和当前尺寸确定坐标；单击/双击、按钮、滚动、重绑、确认/取消、二段和充能分别验证。输入回调计数只能证明处理函数被调用；再次读回服务端认可的学习、点数、法力、CD、位置、命中与阶段。
-4. 真实联机使用独立服务器及至少两个真实客户端，记录版本/协议一致性、生产请求、双端状态、新观察者、合法目标过滤、重连、死亡复活、跨维度、新局及关闭清理。fixture玩家与短段同步各有边界，不能冒充真实双端或两模式完整流程。
-5. 操作结束调用 `myriad_release_inputs` 并确认 `heldInputs=0`。切世界、打开界面和玩家STOP会释放输入；只正常停止本轮明确创建的实例，不关闭用户自己的游戏。
+4. 真实联机使用独立服务器及至少两个真实客户端，记录版本/协议一致性、生产请求、双端状态、新观察者、合法目标过滤、重连、死亡复活、跨维度、新局及关闭清理。多人客户端不可用 `command.run`（会返回 `no_server`），服务端命令走 `dev-session.py cmd`。
+5. 操作结束调用 `myriad_release_inputs`（或 `dev-session.py down`）并确认 `heldInputs=0`。只正常停止本轮明确创建的实例，不关闭用户自己的游戏。
 
-MCP未装载时，可用同一服务的项目入口：
+单次底层 RPC / MCP 入口：
 
 ```sh
+node tools/mcpfabric/check-connection.mjs
 node tools/mcpfabric/call-tool.mjs myriad_state
-node tools/mcpfabric/call-tool.mjs myriad_input '{"kind":"key","key":"key.myriad.skill_e"}'
 python tools/mcpfabric/call-rpc.py myriad.state --run-dir run-fabric-observer
-python tools/mcpfabric/call-rpc.py myriad.presentation
+python tools/mcpfabric/call-rpc.py myriad.presentation --record /path/evidence.jsonl
 ```
 
-`--record /path/evidence.jsonl` 记录时间、实例、参数与响应，凭据不入记录。`myriad.presentation` 是只读生产表现/声音提交观测，实际事件接收与SoundManager返回值不表示听感通过。适配只编入独立测试JAR，发行主JAR排除它和MCPFabric；`unknown_method` 时检查实际加载和版本，不绕过服务端规则。
+`myriad.presentation` 是只读生产表现/声音提交观测，实际事件接收与 SoundManager 返回值不表示听感通过。适配只编入独立测试 JAR，发行主 JAR 排除它和 MCPFabric；`unknown_method` 时检查实际加载和版本，不绕过服务端规则。
 
 ## 材料与结论
 
-截图/连拍只用于向人提供可比较材料。按明确要求采集 `screenshot`、`myriad_capture` 或输入的 `captureFrames`；短暂效果记录多帧及 `clientTick`，保存原始文件供人查看。截图、离线渲染、自动比较和模型评分均不能签发视觉通过。全部GUI/HUD、模型、持握、第一/第三人称动作、相机、VFX、遮挡/可读性、音效听感、手感、流畅性和平衡由人确认；没有人的结论就写“人工待验/差异待确认”。
+截图/连拍只用于向人提供可比较材料。按明确要求采集 `dev-session.py shot`、`myriad_capture` 或输入的 `captureFrames`；短暂效果记录多帧及 `clientTick`，保存原始文件供人查看。截图、离线渲染、自动比较和模型评分均不能签发视觉通过。全部 GUI/HUD、模型、持握、第一/第三人称动作、相机、VFX、遮挡/可读性、音效听感、手感、流畅性和平衡由人确认；没有人的结论就写“人工待验/差异待确认”。
 
 按本次授权场景验证核心链路；性能及边缘态仅在任务要求时展开。区分“客观通过”“客观失败/受阻”“人工待验”“人工已确认”“差异待确认”，保留失败及重跑，技术交付与父规格整体验收分别声明。
 

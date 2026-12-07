@@ -115,6 +115,10 @@ def main() -> int:
             "validate_docs",
             [sys.executable, ".agents/skills/myriad-docs/scripts/validate_docs.py"],
         ),
+        run_step(
+            "check_model_coplanar",
+            [sys.executable, "tools/model-check/check_coplanar.py"],
+        ),
         check_glossary_terms(),
         check_script_paths(),
     ]
