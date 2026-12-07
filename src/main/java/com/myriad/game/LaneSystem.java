@@ -251,6 +251,8 @@ public final class LaneSystem {
     private static int waveNumber;
     private static boolean layoutActive;
     private static boolean runtimeNeedsCleanup;
+    private static boolean previewActive;
+    private static boolean previewLive;
 
     static final class Layout {
         final Map<Lane, Map<Integer, BlockPos>> paths = new EnumMap<>(Lane.class);
@@ -310,6 +312,76 @@ public final class LaneSystem {
         activeMatchStart = Long.MIN_VALUE;
         nextWaveAt = Long.MAX_VALUE;
         layoutActive = false;
+        previewActive = false;
+        previewLive = false;
+    }
+
+    /** 在待机阶段预览当前地图的防御塔、水晶与双方全部 4 种兵线小兵（近战/攻城/远程/法师）。 */
+    public static int previewShowcase(ServerLevel level, boolean live) {
+        GameManager manager = GameManager.get();
+        if (!ModState.isEnabled() || manager == null
+                || manager.getPhase() != GameManager.Phase.WAITING
+                || level != level.getServer().overworld()) {
+            return 0;
+        }
+        clearRuntime(level);
+        syncBuildingLayout(level);
+        previewActive = true;
+        previewLive = live;
+        for (Map.Entry<TowerKey, BlockPos> entry : layout.towers.entrySet()) {
+            spawnTower(level, entry.getKey(), entry.getValue());
+        }
+        layout.crystals.forEach((faction, pos) -> spawnCrystal(level, faction, pos));
+        Kind[] kinds = {Kind.MELEE, Kind.SIEGE, Kind.RANGED, Kind.MAGIC};
+        double[] backOffsets = {5.0, 6.5, 8.5, 8.5};
+        double[] sideOffsets = {-1.1, 1.1, -1.1, 1.1};
+        for (Lane lane : layout.enabled) {
+            for (Faction faction : Faction.values()) {
+                List<BlockPos> path = orderedPath(lane, faction);
+                if (path.size() < 2) continue;
+                int midIdx = path.size() / 2;
+                Vec3 prev = Vec3.atBottomCenterOf(path.get(midIdx - 1));
+                Vec3 next = Vec3.atBottomCenterOf(path.get(midIdx));
+                Vec3 mid = prev.lerp(next, 0.5);
+                Vec3 dir = next.subtract(prev).multiply(1, 0, 1);
+                Vec3 forward = dir.horizontalDistanceSqr() < 1.0E-6 ? new Vec3(0, 0, 1) : dir.normalize();
+                Vec3 right = new Vec3(-forward.z, 0, forward.x);
+                float yaw = (float) Math.toDegrees(Math.atan2(-forward.x, forward.z));
+                for (int i = 0; i < kinds.length; i++) {
+                    Vec3 pos = mid.add(forward.scale(-backOffsets[i])).add(right.scale(sideOffsets[i]));
+                    spawnPreviewMinion(level, faction, lane, path, kinds[i], pos, yaw, midIdx);
+                }
+            }
+        }
+        return UNITS.size();
+    }
+
+    /** 清理待机阶段生成的兵线预览实体；不干扰正式对局。 */
+    public static int clearPreview(ServerLevel level) {
+        if (!previewActive) return 0;
+        int removed = UNITS.size();
+        clearRuntime(level);
+        return removed;
+    }
+
+    private static void spawnPreviewMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
+            Kind kind, Vec3 pos, float yaw, int waypointIndex) {
+        java.util.Set<UUID> before = java.util.Set.copyOf(UNITS.keySet());
+        spawnMinion(level, faction, lane, path, kind, 0);
+        for (Map.Entry<UUID, UnitState> entry : UNITS.entrySet()) {
+            if (before.contains(entry.getKey())) continue;
+            UnitState state = entry.getValue();
+            state.waypointIndex = Math.clamp(waypointIndex, 0, Math.max(0, path.size() - 1));
+            if (state.entity != null) {
+                CombatChunks.prepare(level, BlockPos.containing(pos));
+                state.entity.setPos(pos.x, pos.y, pos.z);
+                state.entity.setYRot(yaw);
+                state.entity.setYHeadRot(yaw);
+                state.entity.setYBodyRot(yaw);
+                updateName(state.entity, state);
+            }
+            break;
+        }
     }
 
     public static void tick(ServerLevel level) {
@@ -321,8 +393,12 @@ public final class LaneSystem {
         if (level.getGameTime() % 20 == 0) syncBuildingLayout(level);
         long start = manager == null ? -1 : manager.getMatchStartTime();
         if (manager == null || manager.getPhase() != GameManager.Phase.PLAYING || start < 0) {
-            if (activeMatchStart != Long.MIN_VALUE) clearRuntime(level);
-            activeMatchStart = Long.MIN_VALUE;
+            if (activeMatchStart != Long.MIN_VALUE) {
+                clearRuntime(level);
+                activeMatchStart = Long.MIN_VALUE;
+                return;
+            }
+            if (previewActive) tickUnits(level, level.getGameTime(), previewLive);
             return;
         }
         if (activeMatchStart != start) resetForMatch(level, start);
@@ -339,6 +415,10 @@ public final class LaneSystem {
             spawnWave(level);
             nextWaveAt += GameManager.combatTempo().waveIntervalTicks();
         }
+        tickUnits(level, now, true);
+    }
+
+    private static void tickUnits(ServerLevel level, long now, boolean simulateCombat) {
         for (Map.Entry<UUID, UnitState> entry : new HashMap<>(UNITS).entrySet()) {
             Entity entity = level.getEntity(entry.getKey());
             if (entity == null) entity = entry.getValue().entity;
@@ -349,8 +429,12 @@ public final class LaneSystem {
             }
             UnitState state = entry.getValue();
             if (now % 20 == 0) CombatChunks.hold(level, mob.blockPosition());
-            if (state.tower()) tickTower(level, mob, state, now);
-            else tickMinion(level, mob, state, now);
+            if (simulateCombat) {
+                if (state.tower()) tickTower(level, mob, state, now);
+                else tickMinion(level, mob, state, now);
+            } else if (state.tower() && now % 20 == 0) {
+                ensureTowerVisual(level, mob, state);
+            }
             if (now % 20 == 0) updateName(mob, state);
         }
     }
@@ -1738,6 +1822,8 @@ public final class LaneSystem {
         UNITS.clear();
         nextWaveAt = Long.MAX_VALUE;
         layoutActive = false;
+        previewActive = false;
+        previewLive = false;
     }
 
     private static void broadcast(Component message) {
@@ -1968,10 +2054,12 @@ public final class LaneSystem {
         root.addProperty("wave",waveNumber); root.addProperty("active",layoutActive);
         root.add("destroyedTowers",MatchProgress.JSON.toJsonTree(DESTROYED_TOWERS));
         JsonArray units=new JsonArray();
-        for(UnitState state:UNITS.values()) {
-            if(state.entity==null||!state.entity.isAlive())continue;
-            JsonObject row=MatchProgress.JSON.toJsonTree(state).getAsJsonObject();
-            row.add("position",MatchProgress.JSON.toJsonTree(state.entity.position()));units.add(row);
+        if (!previewActive) {
+            for(UnitState state:UNITS.values()) {
+                if(state.entity==null||!state.entity.isAlive())continue;
+                JsonObject row=MatchProgress.JSON.toJsonTree(state).getAsJsonObject();
+                row.add("position",MatchProgress.JSON.toJsonTree(state.entity.position()));units.add(row);
+            }
         }
         root.add("units",units);return root;
     }

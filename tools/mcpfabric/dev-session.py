@@ -1,0 +1,807 @@
+#!/usr/bin/env python3
+"""One-stop launcher & orchestrator for isolated MYRIAD Fabric 26.3 test sessions.
+
+Supports two workflows:
+  1) --mode single : 1 JVM (integrated server in run-fabric-client) for fast model/UI/preview checks.
+  2) --mode duo    : 3 JVMs (dedicated run-fabric-server + pilot + observer) for real multiplayer/match checks.
+
+Subcommands:
+  up          Prepare environment, start processes, wait for readiness, and join world/server.
+  start-match Drive H-lobby queue -> 1v1 proposal -> PLAYING (and optional --wave N) on a duo session.
+  cmd         Run a server command (via loopback RCON in duo mode, or command.run in single mode).
+  shot        Capture a raw PNG via myriad.capture and copy it to --out.
+  status      Report process/bridge/game state for the current session.
+  down        Release held inputs and cleanly stop processes started by this tool.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import secrets
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+TOOLS_DIR = Path(__file__).resolve().parent
+ROOT = TOOLS_DIR.parents[1]
+STATE_DIR = ROOT / "outputs" / "dev-session"
+STATE_FILE = STATE_DIR / "state.json"
+
+sys.path.insert(0, str(TOOLS_DIR))
+import importlib.util
+
+_prep_spec = importlib.util.spec_from_file_location("prepare_fabric_client", TOOLS_DIR / "prepare-fabric-client.py")
+_prep_mod = importlib.util.module_from_spec(_prep_spec)
+_prep_spec.loader.exec_module(_prep_mod)
+prepare_client = _prep_mod.prepare_client
+DEFAULT_SERVER_PORT = _prep_mod.DEFAULT_SERVER_PORT
+
+
+# ---------------------------------------------------------------------------
+# Pure-stdlib Source RCON client (loopback only, for dedicated runServer)
+# ---------------------------------------------------------------------------
+class RconClient:
+    AUTH = 3
+    EXEC = 2
+    RESPONSE = 0
+
+    def __init__(self, host: str, port: int, password: str, timeout: float = 10.0) -> None:
+        self.host = host
+        self.port = port
+        self.password = password
+        self.timeout = timeout
+
+    @staticmethod
+    def _pack(req_id: int, pkt_type: int, payload: str) -> bytes:
+        body = payload.encode("utf-8") + b"\x00\x00"
+        return struct.pack("<iii", len(body) + 8, req_id, pkt_type) + body
+
+    @staticmethod
+    def _recv_exact(sock: socket.socket, n: int) -> bytes:
+        buf = bytearray()
+        while len(buf) < n:
+            chunk = sock.recv(n - len(buf))
+            if not chunk:
+                raise ConnectionError("RCON socket closed unexpectedly")
+            buf.extend(chunk)
+        return bytes(buf)
+
+    def _read_packet(self, sock: socket.socket) -> tuple[int, int, str]:
+        (length,) = struct.unpack("<i", self._recv_exact(sock, 4))
+        raw = self._recv_exact(sock, length)
+        req_id, pkt_type = struct.unpack("<ii", raw[:8])
+        payload = raw[8:-2].decode("utf-8", errors="replace")
+        return req_id, pkt_type, payload
+
+    def command(self, cmd: str) -> str:
+        with socket.create_connection((self.host, self.port), timeout=self.timeout) as sock:
+            sock.settimeout(self.timeout)
+            sock.sendall(self._pack(1, self.AUTH, self.password))
+            req_id, _, _ = self._read_packet(sock)
+            if req_id == -1:
+                raise RuntimeError("RCON authentication failed")
+            sock.sendall(self._pack(2, self.EXEC, cmd))
+            _, _, body = self._read_packet(sock)
+            return body
+
+    def ping(self) -> bool:
+        try:
+            self.command("list")
+            return True
+        except Exception:
+            return False
+
+
+# ---------------------------------------------------------------------------
+# MCPFabric RPC helper
+# ---------------------------------------------------------------------------
+class BridgeClient:
+    def __init__(self, role: str) -> None:
+        self.role = role
+        self.run_dir = ROOT / ("run-fabric-client" if role == "pilot" else "run-fabric-observer")
+        cfg_path = self.run_dir / "config" / "mcpfabric.config.json"
+        if not cfg_path.exists():
+            raise RuntimeError(f"Missing MCPFabric config for {role}: {cfg_path}")
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        if cfg.get("host") != "127.0.0.1" or cfg.get("requireAuth") is not True:
+            raise RuntimeError(f"Refusing non-loopback or unauthenticated bridge config: {cfg_path}")
+        self.port = int(cfg["port"])
+        self._token = str(cfg["token"])
+
+    def rpc(self, method: str, params: dict | None = None, timeout: float = 20.0) -> dict:
+        req = Request(
+            f"http://127.0.0.1:{self.port}/rpc",
+            data=json.dumps({"method": method, "params": params or {}}).encode("utf-8"),
+            headers={"Authorization": "Bearer " + self._token, "Content-Type": "application/json"},
+        )
+        with urlopen(req, timeout=timeout) as resp:
+            payload = json.load(resp)
+        if not payload.get("ok"):
+            raise RuntimeError(f"{self.role} {method} failed: {payload.get('error')}")
+        return payload["result"]
+
+    def try_status(self) -> dict | None:
+        try:
+            return self.rpc("info.status", timeout=3.0)
+        except Exception:
+            return None
+
+    def ensure_active(self) -> None:
+        st = self.rpc("info.status")
+        if st.get("aiPaused"):
+            raise RuntimeError(f"{self.role} has aiPaused=true; stopping test input")
+
+    def state(self) -> dict:
+        return self.rpc("myriad.state")
+
+    def release_inputs(self) -> int:
+        try:
+            res = self.rpc("myriad.release", timeout=5.0)
+            return int(res.get("heldInputs", 0))
+        except Exception:
+            return -1
+
+
+# ---------------------------------------------------------------------------
+# Process & State Helpers
+# ---------------------------------------------------------------------------
+def load_state() -> dict:
+    if not STATE_FILE.exists():
+        return {}
+    return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+
+
+def save_state(state: dict) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    try:
+        STATE_FILE.chmod(0o600)
+    except OSError:
+        pass
+
+
+def pid_alive(pid: int | None) -> bool:
+    if not pid or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def stop_pid(pid: int | None, timeout: float = 8.0) -> None:
+    if not pid_alive(pid):
+        return
+    try:
+        if os.name == "nt":
+            os.kill(pid, signal.SIGTERM)
+        else:
+            os.killpg(os.getpgid(pid), signal.SIGTERM)
+    except OSError:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            return
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not pid_alive(pid):
+            return
+        time.sleep(0.2)
+    try:
+        if os.name == "nt":
+            os.kill(pid, signal.SIGKILL)
+        else:
+            os.killpg(os.getpgid(pid), signal.SIGKILL)
+    except OSError:
+        pass
+
+
+def wait_for(description: str, predicate, timeout: float = 120.0, interval: float = 0.5, procs: dict[str, tuple[int, Path]] | None = None):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if procs:
+            for label, (pid, log_path) in procs.items():
+                if not pid_alive(pid):
+                    tail = ""
+                    if log_path.exists():
+                        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+                        tail = "\n".join(lines[-25:])
+                    raise RuntimeError(f"Process '{label}' (pid {pid}) exited early while waiting for {description}.\nLog tail ({log_path}):\n{tail}")
+        value = predicate()
+        if value:
+            return value
+        time.sleep(interval)
+    raise RuntimeError(f"Timed out after {timeout:.0f}s waiting for {description}")
+
+
+def find_bridge_jar(explicit: str | None) -> Path:
+    candidates = []
+    if explicit:
+        candidates.append(Path(explicit))
+    candidates.extend([
+        ROOT / "run-fabric-client/mods/mcpfabric-0.10.0+26.3.jar",
+        ROOT / "run-fabric-observer/mods/mcpfabric-0.10.0+26.3.jar",
+    ])
+    for cand in candidates:
+        if cand.is_file():
+            return cand.resolve()
+    raise SystemExit(
+        "Missing verified mcpfabric-0.10.0+26.3.jar. Pass --bridge-jar <path> or check tools/mcpfabric/installation.json"
+    )
+
+
+def spawn_gradle_daemon(task: str, log_path: Path) -> int:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_fh = log_path.open("w", encoding="utf-8")
+    cmd = ["gradlew.bat" if os.name == "nt" else "bash", "./gradlew", "--offline", "-x", "downloadAssets", task]
+    if os.name == "nt":
+        cmd = [str(ROOT / "gradlew.bat"), "--offline", "-x", "downloadAssets", task]
+    kwargs: dict = {
+        "cwd": ROOT,
+        "stdin": subprocess.DEVNULL,
+        "stdout": log_fh,
+        "stderr": subprocess.STDOUT,
+    }
+    if os.name != "nt":
+        kwargs["start_new_session"] = True
+    proc = subprocess.Popen(cmd, **kwargs)
+    log_fh.close()
+    return proc.pid
+
+
+def read_properties(path: Path) -> dict[str, str]:
+    props: dict[str, str] = {}
+    if not path.exists():
+        return props
+    for line in path.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            continue
+        k, v = s.split("=", 1)
+        props[k.strip()] = v.strip()
+    return props
+
+
+def upsert_properties(path: Path, updates: dict[str, str]) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    seen: set[str] = set()
+    out: list[str] = []
+    for line in lines:
+        if "=" in line and not line.lstrip().startswith("#"):
+            k, _ = line.split("=", 1)
+            key = k.strip()
+            if key in updates:
+                if key not in seen:
+                    out.append(f"{key}={updates[key]}")
+                    seen.add(key)
+                continue
+        out.append(line)
+    for k, v in updates.items():
+        if k not in seen:
+            out.append(f"{k}={v}")
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
+def prepare_singleplayer_world(run_dir: Path, world_name: str, fresh: bool) -> None:
+    save = run_dir / "saves" / world_name
+    if save.exists():
+        if not fresh:
+            return
+        shutil.rmtree(save)
+    seed_dir = TOOLS_DIR / "firstperson" / "seed"
+    fixture_dir = ROOT / "src/gametest/resources/arena-fixture"
+    shutil.copytree(seed_dir, save)
+    shutil.copytree(fixture_dir, save, dirs_exist_ok=True)
+
+
+def prepare_dedicated_server(port: int, fresh: bool, accept_eula: bool) -> tuple[int, str]:
+    server_dir = ROOT / "run-fabric-server"
+    eula_path = server_dir / "eula.txt"
+    existing_eula: str | None = None
+    if eula_path.exists():
+        existing_eula = eula_path.read_text(encoding="utf-8")
+    elif (ROOT / "run-fabric-arena-fixture/eula.txt").exists():
+        existing_eula = (ROOT / "run-fabric-arena-fixture/eula.txt").read_text(encoding="utf-8")
+    elif accept_eula:
+        existing_eula = "eula=true\n"
+
+    if not existing_eula or "eula=true" not in existing_eula.lower():
+        raise SystemExit(
+            "Dedicated server requires an accepted Minecraft EULA in run-fabric-server/eula.txt "
+            "(or pass --accept-eula to acknowledge explicitly)."
+        )
+
+    if fresh and server_dir.exists():
+        shutil.rmtree(server_dir)
+
+    if not (server_dir / "server.properties").exists():
+        if server_dir.exists() and any(server_dir.iterdir()):
+            shutil.rmtree(server_dir)
+        subprocess.run(
+            [sys.executable, str(ROOT / "tools/fabric/create-arena-fixture.py"), "--server-dir", str(server_dir), "--port", str(port)],
+            cwd=ROOT,
+            check=True,
+        )
+
+    eula_path.write_text(existing_eula, encoding="utf-8")
+    props_path = server_dir / "server.properties"
+    props = read_properties(props_path)
+    rcon_port = port + 1
+    rcon_password = props.get("rcon.password") or secrets.token_hex(16)
+    upsert_properties(
+        props_path,
+        {
+            "server-ip": "127.0.0.1",
+            "server-port": str(port),
+            "enable-rcon": "true",
+            "rcon.port": str(rcon_port),
+            "rcon.password": rcon_password,
+        },
+    )
+    return rcon_port, rcon_password
+
+
+def extract_mp_world_id(worlds_result: dict) -> str:
+    mp_list = worlds_result.get("multiplayer") or []
+    if not mp_list:
+        raise RuntimeError(f"No multiplayer entries found in session.worlds: {worlds_result}")
+    first = mp_list[0]
+    if isinstance(first, str):
+        return first
+    if isinstance(first, dict) and first.get("worldId"):
+        return str(first["worldId"])
+    raise RuntimeError(f"Unexpected multiplayer world entry format: {first!r}")
+
+
+def wait_bridge_ready(client: BridgeClient, procs: dict[str, tuple[int, Path]], timeout: float = 150.0) -> None:
+    def ready() -> bool:
+        st = client.try_status()
+        if not st:
+            return False
+        if st.get("aiPaused"):
+            raise RuntimeError(f"{client.role} has aiPaused=true")
+        methods = st.get("methods") or []
+        if "myriad.state" not in methods:
+            return False
+        scr = client.rpc("screen.get")
+        return bool(scr.get("canJoin") or scr.get("inWorld"))
+
+    wait_for(f"{client.role} MCPFabric bridge", ready, timeout=timeout, interval=0.8, procs=procs)
+
+
+def join_and_wait_world(client: BridgeClient, world_id: str, procs: dict[str, tuple[int, Path]], timeout: float = 90.0) -> None:
+    scr = client.rpc("screen.get")
+    if not scr.get("inWorld"):
+        client.ensure_active()
+        client.rpc("session.join", {"worldId": world_id})
+
+    def in_world() -> bool:
+        s = client.rpc("screen.get")
+        return bool(s.get("inWorld") and s.get("screen") not in ("loading", "connecting"))
+
+    wait_for(f"{client.role} to enter {world_id}", in_world, timeout=timeout, interval=0.5, procs=procs)
+    # Close pause/overlay screen if one opened during join.
+    if client.state().get("screen") != "none":
+        try:
+            client.rpc("screen.close")
+        except Exception:
+            pass
+
+
+def lobby_button_coords(gui_w: int, gui_h: int, index: int) -> tuple[float, float]:
+    """Exact button center coordinates matching com.myriad.client.gui.LobbyScreen.init()."""
+    panel_w = max(120, min(660, gui_w - 20))
+    left = (gui_w - panel_w) // 2
+    panel_h = min(235, gui_h - 12)
+    top = (gui_h - panel_h) // 2
+    wide = gui_w >= 310
+    action_w = min(198, panel_w * 36 // 100) if wide else panel_w - 24
+    return (left + 12 + action_w / 2.0, top + 32 + index * 27 + 11.0)
+
+
+def open_lobby_screen(client: BridgeClient) -> dict:
+    st = client.state()
+    if st.get("screen") != "LobbyScreen":
+        if st.get("screen") != "none":
+            client.rpc("screen.close")
+            time.sleep(0.2)
+        client.ensure_active()
+        client.rpc("myriad.input", {"kind": "key", "key": "key.myriad.lobby", "holdTicks": 2})
+        wait_for(f"{client.role} LobbyScreen", lambda: client.state().get("screen") == "LobbyScreen", timeout=10.0, interval=0.2)
+    return client.state()
+
+
+def click_lobby_action(client: BridgeClient, button_index: int) -> None:
+    st = open_lobby_screen(client)
+    x, y = lobby_button_coords(int(st["guiWidth"]), int(st["guiHeight"]), button_index)
+    client.ensure_active()
+    client.rpc("myriad.input", {"kind": "mouse", "button": 0, "x": x, "y": y, "holdTicks": 2})
+    time.sleep(0.35)
+
+
+# ---------------------------------------------------------------------------
+# Subcommand implementations
+# ---------------------------------------------------------------------------
+def cmd_up(args: argparse.Namespace) -> int:
+    state = load_state()
+    if args.restart:
+        cmd_down(argparse.Namespace())
+        state = {}
+
+    bridge_jar = find_bridge_jar(args.bridge_jar)
+    if not args.skip_prepare:
+        subprocess.run([sys.executable, str(TOOLS_DIR / "prepare-assets.py")], cwd=ROOT, check=True)
+        subprocess.run(["bash", str(TOOLS_DIR / "build-fabric-adapter.sh"), str(bridge_jar)], cwd=ROOT, check=True)
+
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    launched_procs: dict[str, tuple[int, Path]] = {}
+
+    if args.mode == "single":
+        prepare_client("pilot", bridge_jar, server_port=args.port)
+        prepare_singleplayer_world(ROOT / "run-fabric-client", args.world, args.fresh)
+        pilot = BridgeClient("pilot")
+        pilot_pid = state.get("pids", {}).get("pilot")
+        if pilot.try_status() is None:
+            log = STATE_DIR / "pilot.log"
+            pilot_pid = spawn_gradle_daemon("runClient", log)
+            launched_procs["pilot"] = (pilot_pid, log)
+            print(f"Started runClient (pid {pilot_pid}), waiting for MCPFabric bridge...", flush=True)
+        wait_bridge_ready(pilot, launched_procs)
+        join_and_wait_world(pilot, f"sp:{args.world}", launched_procs)
+
+        setup_cmds = [
+            "myriad mod on",
+            f"myriad arena {args.arena}",
+            "time set noon",
+            "weather clear",
+            "gamerule minecraft:advance_time false",
+        ]
+        if args.preview_lane:
+            setup_cmds.append("myriad lane preview")
+        for c in setup_cmds:
+            pilot.ensure_active()
+            pilot.rpc("command.run", {"command": c})
+            time.sleep(0.15)
+        pilot.release_inputs()
+
+        new_state = {
+            "mode": "single",
+            "arena": args.arena,
+            "world": args.world,
+            "pids": {"pilot": pilot_pid},
+        }
+        save_state(new_state)
+        st = pilot.state()
+        print(json.dumps({
+            "mode": "single",
+            "world": args.world,
+            "arena": args.arena,
+            "dimension": st.get("dimension"),
+            "phase": st.get("phase"),
+            "modEnabled": st.get("modEnabled"),
+            "heldInputs": st.get("heldInputs"),
+        }, ensure_ascii=False, indent=2))
+        return 0
+
+    # mode == "duo"
+    rcon_port, rcon_password = prepare_dedicated_server(args.port, args.fresh, args.accept_eula)
+    prepare_client("pilot", bridge_jar, server_port=args.port)
+    prepare_client("observer", bridge_jar, server_port=args.port)
+
+    rcon = RconClient("127.0.0.1", rcon_port, rcon_password)
+    pilot = BridgeClient("pilot")
+    observer = BridgeClient("observer")
+
+    pids = dict(state.get("pids", {}))
+    if not rcon.ping():
+        log = STATE_DIR / "server.log"
+        pids["server"] = spawn_gradle_daemon("runServer", log)
+        launched_procs["server"] = (pids["server"], log)
+        print(f"Started runServer on 127.0.0.1:{args.port} (pid {pids['server']})", flush=True)
+    if pilot.try_status() is None:
+        log = STATE_DIR / "pilot.log"
+        pids["pilot"] = spawn_gradle_daemon("runClient", log)
+        launched_procs["pilot"] = (pids["pilot"], log)
+        print(f"Started runClient (pid {pids['pilot']})", flush=True)
+    if observer.try_status() is None:
+        log = STATE_DIR / "observer.log"
+        pids["observer"] = spawn_gradle_daemon("runObserver", log)
+        launched_procs["observer"] = (pids["observer"], log)
+        print(f"Started runObserver (pid {pids['observer']})", flush=True)
+
+    # Save state immediately so `down` can clean up even if readiness wait fails.
+    save_state({
+        "mode": "duo",
+        "arena": args.arena,
+        "port": args.port,
+        "rconPort": rcon_port,
+        "rconPassword": rcon_password,
+        "pids": pids,
+    })
+
+    wait_for("dedicated server RCON", rcon.ping, timeout=150.0, interval=1.0, procs=launched_procs)
+    wait_bridge_ready(pilot, launched_procs)
+    wait_bridge_ready(observer, launched_procs)
+
+    for c in [
+        "op MyriadPilot",
+        "op MyriadObserver",
+        "myriad mod on",
+        f"myriad arena {args.arena}",
+        "time set noon",
+        "weather clear",
+        "gamerule minecraft:advance_time false",
+    ]:
+        rcon.command(c)
+
+    for client in (pilot, observer):
+        worlds = client.rpc("session.worlds")
+        mp_id = extract_mp_world_id(worlds)
+        join_and_wait_world(client, mp_id, launched_procs)
+        client.release_inputs()
+
+    st_p = pilot.state()
+    st_o = observer.state()
+    print(json.dumps({
+        "mode": "duo",
+        "server": f"127.0.0.1:{args.port}",
+        "arena": args.arena,
+        "pilot": {"dimension": st_p.get("dimension"), "phase": st_p.get("phase"), "heldInputs": st_p.get("heldInputs")},
+        "observer": {"dimension": st_o.get("dimension"), "phase": st_o.get("phase"), "heldInputs": st_o.get("heldInputs")},
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_start_match(args: argparse.Namespace) -> int:
+    state = load_state()
+    if state.get("mode") != "duo":
+        raise SystemExit("start-match requires an active duo session (run `dev-session.py up --mode duo` first)")
+    rcon = RconClient("127.0.0.1", int(state["rconPort"]), str(state["rconPassword"]))
+    pilot = BridgeClient("pilot")
+    observer = BridgeClient("observer")
+
+    arena = args.arena or state.get("arena", "3v3")
+    if arena != "3v3":
+        raise SystemExit("2-client start-match only supports 3v3 (1v1 early proposal); 5v5 requires 10 players.")
+
+    rcon.command("myriad mod on")
+    rcon.command("myriad arena 3v3")
+    time.sleep(0.3)
+
+    # Queue both clients via native LobbyScreen click.
+    for client in (pilot, observer):
+        if int((client.state().get("lobby") or {}).get("position", 0)) == 0:
+            click_lobby_action(client, 0)
+            wait_for(
+                f"{client.role} to join queue",
+                lambda c=client: int((c.state().get("lobby") or {}).get("position", 0)) > 0,
+                timeout=15.0,
+                interval=0.3,
+            )
+
+    # Wait until early 1v1 proposal becomes available, then propose on pilot.
+    wait_for(
+        "1v1 proposal availability",
+        lambda: bool((pilot.state().get("lobby") or {}).get("canPropose")) or pilot.state().get("phase") != "WAITING",
+        timeout=15.0,
+        interval=0.3,
+    )
+    if pilot.state().get("phase") == "WAITING":
+        lobby = pilot.state().get("lobby") or {}
+        if int(lobby.get("voteSeconds", -1)) < 0:
+            # Action index 1 is "propose" (index 0 is "leave" while queued, assuming no remake offer).
+            propose_idx = 2 if lobby.get("remakeOfferId") else 1
+            click_lobby_action(pilot, propose_idx)
+            wait_for(
+                "1v1 proposal countdown",
+                lambda: int((pilot.state().get("lobby") or {}).get("voteSeconds", -1)) >= 0
+                or pilot.state().get("phase") != "WAITING",
+                timeout=10.0,
+                interval=0.25,
+            )
+
+    # Sprint through proposal countdown + draft auto-pick + 200-tick preparation until PLAYING.
+    for _ in range(4):
+        if pilot.state().get("phase") == "PLAYING":
+            break
+        rcon.command("tick sprint 1600")
+        try:
+            wait_for("PLAYING phase", lambda: pilot.state().get("phase") == "PLAYING", timeout=20.0, interval=0.5)
+            break
+        except RuntimeError:
+            continue
+
+    if pilot.state().get("phase") != "PLAYING":
+        raise RuntimeError(f"Match did not reach PLAYING phase; current phase={pilot.state().get('phase')}")
+
+    if args.wave > 0:
+        # First wave at 70s (1400 ticks), each subsequent wave every 40s (800 ticks), + 200 ticks march time.
+        sprint_ticks = 1400 + max(0, args.wave - 1) * 800 + 200
+        rcon.command(f"tick sprint {sprint_ticks}")
+        time.sleep(min(8.0, max(2.0, sprint_ticks / 800.0)))
+
+    for client in (pilot, observer):
+        if client.state().get("screen") != "none":
+            try:
+                client.rpc("screen.close")
+            except Exception:
+                pass
+        client.release_inputs()
+
+    st = pilot.state()
+    print(json.dumps({
+        "phase": st.get("phase"),
+        "character": st.get("character"),
+        "dimension": st.get("dimension"),
+        "x": st.get("x"),
+        "y": st.get("y"),
+        "z": st.get("z"),
+        "heldInputs": st.get("heldInputs"),
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_exec(args: argparse.Namespace) -> int:
+    state = load_state()
+    command = " ".join(args.command).lstrip("/")
+    if state.get("mode") == "duo":
+        rcon = RconClient("127.0.0.1", int(state["rconPort"]), str(state["rconPassword"]))
+        out = rcon.command(command)
+        if out:
+            print(out)
+        return 0
+    pilot = BridgeClient("pilot")
+    pilot.ensure_active()
+    res = pilot.rpc("command.run", {"command": command})
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_shot(args: argparse.Namespace) -> int:
+    client = BridgeClient(args.role)
+    client.ensure_active()
+    started = client.rpc("myriad.capture", {"captureFrames": 1, "intervalTicks": 1})
+    capture_id = started["captureId"]
+
+    def done():
+        client.ensure_active()
+        res = client.rpc("myriad.captureStatus", {"captureId": capture_id})
+        return res if res.get("complete") else None
+
+    result = wait_for("screenshot capture", done, timeout=30.0, interval=0.2)
+    if result.get("error") or not result.get("frames"):
+        raise RuntimeError(f"Screenshot failed: {result}")
+    frame = result["frames"][0]
+    src = Path(frame["path"]).resolve()
+    dest = Path(args.out).resolve()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dest)
+    held = client.release_inputs()
+    print(json.dumps({
+        "saved": str(dest),
+        "role": args.role,
+        "dimension": frame.get("dimension"),
+        "phase": frame.get("phase"),
+        "x": frame.get("x"),
+        "y": frame.get("y"),
+        "z": frame.get("z"),
+        "yaw": frame.get("yaw"),
+        "pitch": frame.get("pitch"),
+        "screen": frame.get("screen"),
+        "clientTick": frame.get("clientTick"),
+        "heldInputs": held,
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_status(_args: argparse.Namespace) -> int:
+    state = load_state()
+    report: dict = {"mode": state.get("mode", "none"), "pids": state.get("pids", {})}
+    if state.get("mode") == "duo" and state.get("rconPort"):
+        rcon = RconClient("127.0.0.1", int(state["rconPort"]), str(state["rconPassword"]))
+        report["serverRconAlive"] = rcon.ping()
+    for role in ("pilot", "observer"):
+        try:
+            client = BridgeClient(role)
+            st = client.try_status()
+            if st is None:
+                report[role] = {"alive": False}
+            else:
+                ms = client.state()
+                report[role] = {
+                    "alive": True,
+                    "aiPaused": st.get("aiPaused"),
+                    "phase": ms.get("phase"),
+                    "dimension": ms.get("dimension"),
+                    "screen": ms.get("screen"),
+                    "heldInputs": ms.get("heldInputs"),
+                }
+        except Exception:
+            report[role] = {"alive": False}
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_down(_args: argparse.Namespace) -> int:
+    state = load_state()
+    for role in ("pilot", "observer"):
+        try:
+            client = BridgeClient(role)
+            if client.try_status() is not None:
+                client.release_inputs()
+        except Exception:
+            pass
+    if state.get("mode") == "duo" and state.get("rconPort"):
+        try:
+            rcon = RconClient("127.0.0.1", int(state["rconPort"]), str(state["rconPassword"]), timeout=5.0)
+            rcon.command("stop")
+            time.sleep(2.0)
+        except Exception:
+            pass
+    for label, pid in (state.get("pids") or {}).items():
+        if pid_alive(pid):
+            print(f"Stopping {label} (pid {pid})...", flush=True)
+            stop_pid(pid)
+    if STATE_FILE.exists():
+        STATE_FILE.unlink()
+    print("Dev session stopped.")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="subcommand", required=True)
+
+    p_up = sub.add_parser("up", help="Prepare, launch, wait for readiness, and join test world/server")
+    p_up.add_argument("--mode", choices=("single", "duo"), default="single")
+    p_up.add_argument("--arena", choices=("3v3", "5v5"), default="3v3")
+    p_up.add_argument("--port", type=int, default=DEFAULT_SERVER_PORT, help=f"Dedicated server port (default {DEFAULT_SERVER_PORT})")
+    p_up.add_argument("--world", default="dev-sandbox", help="Singleplayer save name under run-fabric-client/saves/")
+    p_up.add_argument("--bridge-jar", help="Path to verified mcpfabric-0.10.0+26.3.jar")
+    p_up.add_argument("--fresh", action="store_true", help="Recreate clean synthetic world/server fixture")
+    p_up.add_argument("--restart", action="store_true", help="Stop any previous dev-session processes before starting")
+    p_up.add_argument("--skip-prepare", action="store_true", help="Skip asset verification and adapter rebuild")
+    p_up.add_argument("--accept-eula", action="store_true", help="Explicitly write eula=true for a brand-new synthetic server")
+    p_up.add_argument("--preview-lane", action="store_true", help="(single mode) Run `/myriad lane preview` immediately after join")
+    p_up.set_defaults(func=cmd_up)
+
+    p_match = sub.add_parser("start-match", help="Queue both clients, propose 1v1, and sprint into PLAYING (duo mode)")
+    p_match.add_argument("--arena", choices=("3v3", "5v5"), default="3v3")
+    p_match.add_argument("--wave", type=int, default=0, help="Optional wave number to sprint to after PLAYING (e.g. 3)")
+    p_match.set_defaults(func=cmd_start_match)
+
+    p_cmd = sub.add_parser("cmd", help="Run a server command on the active session")
+    p_cmd.add_argument("command", nargs="+")
+    p_cmd.set_defaults(func=cmd_exec)
+
+    p_shot = sub.add_parser("shot", help="Capture a raw PNG screenshot and copy to --out")
+    p_shot.add_argument("--out", required=True, help="Output PNG file path")
+    p_shot.add_argument("--role", choices=("pilot", "observer"), default="pilot")
+    p_shot.set_defaults(func=cmd_shot)
+
+    p_status = sub.add_parser("status", help="Inspect current session liveness and game state")
+    p_status.set_defaults(func=cmd_status)
+
+    p_down = sub.add_parser("down", help="Release held inputs and stop processes launched by dev-session.py")
+    p_down.set_defaults(func=cmd_down)
+
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
