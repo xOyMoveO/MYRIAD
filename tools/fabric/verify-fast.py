@@ -40,8 +40,9 @@ PROTOCOL_VERSION_RE = re.compile(r"\bstatic\s+final\s+int\s+VERSION\s*=\s*(\d+)\
 PAYLOAD_WIRE_RE = re.compile(
     r"\b(?:record|StreamCodec|CODEC|TYPE|Identifier\.parse|write[A-Z]\w*|read[A-Z]\w*|ByteBuf|FriendlyByteBuf)\b"
 )
-# Explicit temporary exemptions for existing roles that still rely on generic snapshot export only.
-PENDING_BALANCE_EXPORT_ROLES: set[str] = {"cendu"}
+ROLE_COVERAGE_ENTRY_RE = re.compile(
+    r'new\s+RoleCoverageEntry\(\s*"([a-z0-9_]+)"\s*,\s*RoleCoverage\.(DEDICATED|STANDARD|PENDING)\s*\)'
+)
 
 
 def run_step(name: str, cmd: list[str]) -> dict:
@@ -104,43 +105,50 @@ def check_script_paths() -> dict:
 def check_balance_role_coverage() -> dict:
     errors: list[str] = []
     char_type_path = ROOT / "src/main/java/com/myriad/character/CharacterType.java"
-    balance_dir = ROOT / "tools/balance/java/com/myriad/game"
-    skill_effects_path = balance_dir / "SkillEffects.java"
+    skill_effects_path = ROOT / "tools/balance/java/com/myriad/game/SkillEffects.java"
 
     roles = CHAR_ENUM_RE.findall(char_type_path.read_text(encoding="utf-8"))
+    role_set = set(roles)
     skill_effects_text = skill_effects_path.read_text(encoding="utf-8")
-    all_balance_text = "\n".join(
-        path.read_text(encoding="utf-8") for path in sorted(balance_dir.glob("*.java"))
-    )
+    entries = ROLE_COVERAGE_ENTRY_RE.findall(skill_effects_text)
 
-    covered: set[str] = set()
-    for role in roles:
-        in_switch = bool(re.search(rf'case\s+[^-]*"{re.escape(role)}"|role\(\)\.equals\("{re.escape(role)}"\)', skill_effects_text))
-        imports_role = bool(re.search(rf"com\.myriad\.character\.skills\.{re.escape(role)}\b", all_balance_text))
-        if in_switch or imports_role:
-            covered.add(role)
+    if not entries:
+        errors.append(
+            "No explicit RoleCoverageEntry registrations found in tools/balance/java/com/myriad/game/SkillEffects.java"
+        )
 
-    for role in roles:
-        if role in PENDING_BALANCE_EXPORT_ROLES:
-            if role in covered:
-                errors.append(
-                    f"PENDING_BALANCE_EXPORT_ROLES contains already-covered role '{role}'; remove it from tools/fabric/verify-fast.py"
-                )
-            continue
-        if role not in covered:
+    registered: dict[str, str] = {}
+    counts_by_status = {"DEDICATED": 0, "STANDARD": 0, "PENDING": 0}
+    for role, status in entries:
+        if role in registered:
             errors.append(
-                f"Character '{role}' is missing explicit balance export coverage in tools/balance/java/com/myriad/game/SkillEffects.java"
+                f"Duplicate balance export coverage registration for role '{role}' in SkillEffects.ROLE_COVERAGE_ENTRIES"
+            )
+            continue
+        registered[role] = status
+        counts_by_status[status] += 1
+
+    for role in roles:
+        if role not in registered:
+            errors.append(
+                f"Playable character '{role}' is missing explicit coverage registration in SkillEffects.ROLE_COVERAGE_ENTRIES"
             )
 
-    stale_pending = sorted(PENDING_BALANCE_EXPORT_ROLES - set(roles))
-    for role in stale_pending:
-        errors.append(f"PENDING_BALANCE_EXPORT_ROLES contains unknown role '{role}'")
+    for role in sorted(set(registered) - role_set):
+        errors.append(
+            f"SkillEffects.ROLE_COVERAGE_ENTRIES contains unknown/stale role '{role}' not declared in CharacterType.java"
+        )
+
+    pending_roles = sorted(role for role, status in registered.items() if status == "PENDING")
+    covered_roles = sum(1 for status in registered.values() if status in ("DEDICATED", "STANDARD"))
 
     return {
         "name": "balance_role_coverage",
         "passed": not errors,
         "checked_roles": len(roles),
-        "covered_roles": len(covered),
+        "covered_roles": covered_roles,
+        "pending_roles": pending_roles,
+        "coverage_by_status": {k.lower(): v for k, v in counts_by_status.items()},
         "errors": errors,
     }
 

@@ -41,8 +41,10 @@ final class RosterSnapshot {
     private RosterSnapshot() {}
 
     static JsonArray roles() {
+        var playable = CharacterType.playableValues();
+        SkillEffects.validateRoleCoverage(playable);
         JsonArray result = new JsonArray();
-        Arrays.stream(CharacterType.playableValues()).filter(role -> FirstGroupSkills.active(role.getId()))
+        Arrays.stream(playable).filter(role -> FirstGroupSkills.active(role.getId()))
                 .sorted(Comparator.comparing(CharacterType::getId)).forEach(role -> result.add(role(role)));
         return result;
     }

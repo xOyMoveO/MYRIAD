@@ -91,11 +91,23 @@ public final class BalanceSnapshot {
         int shield = 0;
         int control = 0;
         var perRole = new JsonArray();
+        var coverageCounts = new LinkedHashMap<String, Integer>();
+        for (var status : SkillEffects.RoleCoverage.values()) {
+            coverageCounts.put(status.id(), 0);
+        }
+        var pendingRoles = new ArrayList<String>();
         for (var rawRole : rules.getAsJsonArray("roles")) {
             var role = rawRole.getAsJsonObject();
+            String roleId = role.get("id").getAsString();
+            var roleCoverage = SkillEffects.coverageOf(roleId);
+            coverageCounts.merge(roleCoverage.id(), 1, Integer::sum);
+            if (roleCoverage == SkillEffects.RoleCoverage.PENDING) {
+                pendingRoles.add(roleId);
+            }
             var skills = role.getAsJsonArray("skills");
             var roleRow = new JsonObject();
-            roleRow.addProperty("id", role.get("id").getAsString());
+            roleRow.addProperty("id", roleId);
+            roleRow.addProperty("exportCoverage", roleCoverage.id());
             roleRow.addProperty("candidates", skills.size());
             int roleCombinations = role.getAsJsonObject("legalBranches").getAsJsonArray("terminalCombinations").size();
             roleRow.addProperty("terminalCombinations", roleCombinations);
@@ -118,6 +130,8 @@ public final class BalanceSnapshot {
         roster.addProperty("uniqueCandidates", ids.size());
         roster.addProperty("terminalCombinations", combinations);
         roster.add("roleResources", SnapshotJson.json(resources));
+        roster.add("roleCoverageCounts", SnapshotJson.json(coverageCounts));
+        roster.add("pendingRoles", SnapshotJson.json(pendingRoles));
         roster.add("perRole", perRole);
         var covered = new JsonObject();
         covered.addProperty("damage", damage);
@@ -219,7 +233,21 @@ public final class BalanceSnapshot {
                 .append("- 规则摘要 `").append(report.get("rulesSha256").getAsString()).append("`\n")
                 .append("- 已登记 ").append(roster.get("roles").getAsInt()).append(" 个角色、")
                 .append(roster.get("uniqueCandidates").getAsInt()).append(" 个唯一候选和 ")
-                .append(roster.get("terminalCombinations").getAsInt()).append(" 套合法终局分支组合\n\n")
+                .append(roster.get("terminalCombinations").getAsInt()).append(" 套合法终局分支组合\n");
+        var coverageCounts = roster.getAsJsonObject("roleCoverageCounts");
+        var pendingRoles = roster.getAsJsonArray("pendingRoles");
+        output.append("- 角色导出覆盖：专属 ")
+                .append(coverageCounts.get("dedicated").getAsInt())
+                .append("、共用 ")
+                .append(coverageCounts.get("standard").getAsInt())
+                .append("、待补 ")
+                .append(coverageCounts.get("pending").getAsInt());
+        if (!pendingRoles.isEmpty()) {
+            var names = new ArrayList<String>();
+            pendingRoles.forEach(item -> names.add("`" + item.getAsString() + "`"));
+            output.append("（").append(String.join("、", names)).append("）");
+        }
+        output.append("\n\n")
                 .append("| 已导出字段状态 | 数量 |\n| --- | ---: |\n");
         report.getAsJsonObject("fieldCounts").entrySet().forEach(entry ->
                 output.append("| ").append(entry.getKey()).append(" | ").append(entry.getValue().getAsInt()).append(" |\n"));
