@@ -253,6 +253,7 @@ public final class LaneSystem {
     private static boolean runtimeNeedsCleanup;
     private static boolean previewActive;
     private static boolean previewLive;
+    private static boolean previewTowerTargetsOnly;
 
     static final class Layout {
         final Map<Lane, Map<Integer, BlockPos>> paths = new EnumMap<>(Lane.class);
@@ -314,6 +315,7 @@ public final class LaneSystem {
         layoutActive = false;
         previewActive = false;
         previewLive = false;
+        previewTowerTargetsOnly = false;
     }
 
     /** 在待机阶段预览当前地图的防御塔、水晶与双方全部 4 种兵线小兵（近战/攻城/远程/法师）。 */
@@ -325,9 +327,10 @@ public final class LaneSystem {
             return 0;
         }
         clearRuntime(level);
-        syncBuildingLayout(level);
         previewActive = true;
         previewLive = live;
+        previewTowerTargetsOnly = false;
+        syncBuildingLayout(level);
         for (Map.Entry<TowerKey, BlockPos> entry : layout.towers.entrySet()) {
             spawnTower(level, entry.getKey(), entry.getValue());
         }
@@ -356,12 +359,86 @@ public final class LaneSystem {
         return UNITS.size();
     }
 
-    /** 清理待机阶段生成的兵线预览实体；不干扰正式对局。 */
-    public static int clearPreview(ServerLevel level) {
-        if (!previewActive) return 0;
-        int removed = UNITS.size();
+    /** 塔攻击演示模式：在中路各阶防御塔与基地水晶射程内放置静止耐打标靶，持续展示锁定蓄力与开火脉冲。 */
+    public static int previewTowerShowcase(ServerLevel level) {
+        GameManager manager = GameManager.get();
+        if (!ModState.isEnabled() || manager == null
+                || manager.getPhase() != GameManager.Phase.WAITING
+                || level != level.getServer().overworld()) {
+            return 0;
+        }
         clearRuntime(level);
+        previewActive = true;
+        previewLive = true;
+        previewTowerTargetsOnly = true;
+        syncBuildingLayout(level);
+        for (Map.Entry<TowerKey, BlockPos> entry : layout.towers.entrySet()) {
+            spawnTower(level, entry.getKey(), entry.getValue());
+        }
+        layout.crystals.forEach((faction, pos) -> spawnCrystal(level, faction, pos));
+        List<BlockPos> midGuardianPath = orderedPath(Lane.MID, Faction.GUARDIAN);
+        List<BlockPos> midDestructionPath = orderedPath(Lane.MID, Faction.DESTRUCTION);
+        for (Map.Entry<TowerKey, BlockPos> entry : layout.towers.entrySet()) {
+            TowerKey key = entry.getKey();
+            if (key.lane != Lane.MID) continue;
+            Faction enemy = key.faction == Faction.GUARDIAN ? Faction.DESTRUCTION : Faction.GUARDIAN;
+            double dx = key.faction == Faction.GUARDIAN ? 6.5 : -6.5;
+            float yaw = key.faction == Faction.GUARDIAN ? 90.0F : -90.0F;
+            Vec3 pos = Vec3.atBottomCenterOf(entry.getValue()).add(dx, 0.0, 0.0);
+            List<BlockPos> path = enemy == Faction.GUARDIAN ? midGuardianPath : midDestructionPath;
+            spawnPreviewTargetDummy(level, enemy, Lane.MID, path, pos, yaw);
+        }
+        layout.crystals.forEach((faction, cPos) -> {
+            Faction enemy = faction == Faction.GUARDIAN ? Faction.DESTRUCTION : Faction.GUARDIAN;
+            double dx = faction == Faction.GUARDIAN ? 6.5 : -6.5;
+            float yaw = faction == Faction.GUARDIAN ? 90.0F : -90.0F;
+            Vec3 pos = Vec3.atBottomCenterOf(cPos).add(dx, 0.0, 0.0);
+            List<BlockPos> path = enemy == Faction.GUARDIAN ? midGuardianPath : midDestructionPath;
+            spawnPreviewTargetDummy(level, enemy, Lane.MID, path, pos, yaw);
+        });
+        return UNITS.size();
+    }
+
+    /** 清理待机阶段生成的兵线预览与残留实体；不干扰正式对局。 */
+    public static int clearPreview(ServerLevel level) {
+        GameManager manager = GameManager.get();
+        if (manager != null && manager.getPhase() == GameManager.Phase.PLAYING) return 0;
+        int removed = UNITS.size();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity != null && !entity.isRemoved()
+                    && entity.entityTags().contains(LANE_ENTITY_TAG)
+                    && !UNITS.containsKey(entity.getUUID())) {
+                removed++;
+            }
+        }
+        clearRuntime(level);
+        syncBuildingLayout(level);
         return removed;
+    }
+
+    private static void spawnPreviewTargetDummy(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
+            Vec3 pos, float yaw) {
+        java.util.Set<UUID> before = java.util.Set.copyOf(UNITS.keySet());
+        spawnMinion(level, faction, lane, path, Kind.SIEGE, 0);
+        for (Map.Entry<UUID, UnitState> entry : UNITS.entrySet()) {
+            if (before.contains(entry.getKey())) continue;
+            UnitState state = entry.getValue();
+            state.maxHealth = 50000.0F;
+            state.health = 50000.0F;
+            if (state.entity != null) {
+                CombatChunks.prepare(level, BlockPos.containing(pos));
+                state.entity.setPos(pos.x, pos.y, pos.z);
+                state.entity.setYRot(yaw);
+                state.entity.setYHeadRot(yaw);
+                state.entity.setYBodyRot(yaw);
+                if (state.entity instanceof LaneMinionEntity m) {
+                    m.setMoving(false);
+                    m.setDisplayHealth(state.health, state.maxHealth);
+                }
+                updateName(state.entity, state);
+            }
+            break;
+        }
     }
 
     private static void spawnPreviewMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
@@ -431,7 +508,13 @@ public final class LaneSystem {
             if (now % 20 == 0) CombatChunks.hold(level, mob.blockPosition());
             if (simulateCombat) {
                 if (state.tower()) tickTower(level, mob, state, now);
-                else tickMinion(level, mob, state, now);
+                else if (previewActive && previewTowerTargetsOnly) {
+                    mob.setDeltaMovement(Vec3.ZERO);
+                    if (state.health < state.maxHealth * 0.5F) {
+                        state.health = state.maxHealth;
+                        if (mob instanceof LaneMinionEntity m) m.setDisplayHealth(state.health, state.maxHealth);
+                    }
+                } else tickMinion(level, mob, state, now);
             } else if (state.tower() && now % 20 == 0) {
                 ensureTowerVisual(level, mob, state);
             }
@@ -1638,7 +1721,7 @@ public final class LaneSystem {
     private static void syncBuildingLayout(ServerLevel level) {
         Map<String, BuildingVisuals.Placement> desired = new LinkedHashMap<>();
         GameManager manager = GameManager.get();
-        if (manager == null || manager.getPhase() == GameManager.Phase.WAITING) {
+        if (!previewActive && (manager == null || manager.getPhase() == GameManager.Phase.WAITING)) {
             layout.crystals.forEach((faction, pos) -> desired.put("crystal_" + faction.getName(),
                     new BuildingVisuals.Placement(Vec3.atBottomCenterOf(pos), faction, 0)));
             layout.towers.forEach((key, pos) -> desired.put("tower_" + key.faction.getName() + "_" + key.lane.id + "_" + key.tier,
@@ -1824,6 +1907,7 @@ public final class LaneSystem {
         layoutActive = false;
         previewActive = false;
         previewLive = false;
+        previewTowerTargetsOnly = false;
     }
 
     private static void broadcast(Component message) {

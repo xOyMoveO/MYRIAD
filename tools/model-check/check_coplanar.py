@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,11 +36,59 @@ FACES = (
 def _norm_rotation(rot: dict | None) -> tuple | None:
     if not rot:
         return None
-    angle = float(rot.get("angle", 0.0))
-    if abs(angle) <= 1e-6:
-        return None
     origin = tuple(round(float(v), 4) for v in rot.get("origin", (0.0, 0.0, 0.0)))
-    return (rot.get("axis"), round(angle, 4), origin, bool(rot.get("rescale", False)))
+    if "angle" in rot:
+        angle = float(rot.get("angle", 0.0))
+        if abs(angle) <= 1e-6:
+            return None
+        return ("axis", rot.get("axis"), round(angle, 4), origin, bool(rot.get("rescale", False)))
+    rx = round(float(rot.get("x", 0.0)), 4)
+    ry = round(float(rot.get("y", 0.0)), 4)
+    rz = round(float(rot.get("z", 0.0)), 4)
+    if abs(rx) <= 1e-6 and abs(ry) <= 1e-6 and abs(rz) <= 1e-6:
+        return None
+    return ("euler", rx, ry, rz, origin, bool(rot.get("rescale", False)))
+
+
+def _y_only_angle(rot: tuple | None) -> tuple[bool, float, tuple[float, float]]:
+    """Return (is_y_only, angle_deg, (ox, oz)) for rotations that leave horizontal Y planes intact."""
+    if rot is None:
+        return (True, 0.0, (0.0, 0.0))
+    if rot[0] == "axis" and rot[1] == "y" and not rot[4]:
+        return (True, float(rot[2]), (rot[3][0], rot[3][2]))
+    if rot[0] == "euler" and abs(rot[1]) <= 1e-6 and abs(rot[3]) <= 1e-6 and not rot[5]:
+        return (True, float(rot[2]), (rot[4][0], rot[4][2]))
+    return (False, 0.0, (0.0, 0.0))
+
+
+def _rotated_xz_quad(fa: list[float], ta: list[float], deg: float, ox: float, oz: float) -> list[tuple[float, float]]:
+    rad = math.radians(deg)
+    c, s = math.cos(rad), math.sin(rad)
+    corners = ((fa[0], fa[2]), (ta[0], fa[2]), (ta[0], ta[2]), (fa[0], ta[2]))
+    out = []
+    for x, z in corners:
+        dx, dz = x - ox, z - oz
+        out.append((ox + dx * c + dz * s, oz - dx * s + dz * c))
+    return out
+
+
+def _quads_overlap_2d(q1: list[tuple[float, float]], q2: list[tuple[float, float]], eps: float = 1e-4) -> bool:
+    """Separating Axis Theorem test for positive-area 2D convex quad overlap."""
+    for quad in (q1, q2):
+        for i in range(4):
+            x1, y1 = quad[i]
+            x2, y2 = quad[(i + 1) % 4]
+            nx, ny = -(y2 - y1), (x2 - x1)
+            length = math.hypot(nx, ny)
+            if length <= 1e-9:
+                return False
+            nx /= length
+            ny /= length
+            p1 = [px * nx + py * ny for px, py in q1]
+            p2 = [px * nx + py * ny for px, py in q2]
+            if min(max(p1), max(p2)) - max(min(p1), min(p2)) <= eps:
+                return False
+    return True
 
 
 def _has_face(elem: dict, face_name: str) -> bool:
@@ -64,23 +113,39 @@ def find_coplanar_overlaps(elements: list[dict], eps: float = 1e-4) -> list[tupl
 
     for a_pos in range(len(parsed)):
         idx_a, fa, ta, rot_a, el_a = parsed[a_pos]
+        y_only_a, ang_a, orig_a = _y_only_angle(rot_a)
         for b_pos in range(a_pos + 1, len(parsed)):
             idx_b, fb, tb, rot_b, el_b = parsed[b_pos]
-            if rot_a != rot_b:
-                continue
-            for axis, is_max, face_name in FACES:
-                if not (_has_face(el_a, face_name) and _has_face(el_b, face_name)):
+            if rot_a == rot_b:
+                for axis, is_max, face_name in FACES:
+                    if not (_has_face(el_a, face_name) and _has_face(el_b, face_name)):
+                        continue
+                    coord_a = ta[axis] if is_max else fa[axis]
+                    coord_b = tb[axis] if is_max else fb[axis]
+                    if abs(coord_a - coord_b) > eps:
+                        continue
+                    o1, o2 = (axis + 1) % 3, (axis + 2) % 3
+                    ov1 = min(ta[o1], tb[o1]) - max(fa[o1], fb[o1])
+                    ov2 = min(ta[o2], tb[o2]) - max(fa[o2], fb[o2])
+                    if ov1 > eps and ov2 > eps:
+                        hits.append((idx_a, idx_b, face_name))
+                        break
+            elif y_only_a:
+                y_only_b, ang_b, orig_b = _y_only_angle(rot_b)
+                if not y_only_b:
                     continue
-                coord_a = ta[axis] if is_max else fa[axis]
-                coord_b = tb[axis] if is_max else fb[axis]
-                if abs(coord_a - coord_b) > eps:
-                    continue
-                o1, o2 = (axis + 1) % 3, (axis + 2) % 3
-                ov1 = min(ta[o1], tb[o1]) - max(fa[o1], fb[o1])
-                ov2 = min(ta[o2], tb[o2]) - max(fa[o2], fb[o2])
-                if ov1 > eps and ov2 > eps:
-                    hits.append((idx_a, idx_b, face_name))
-                    break
+                for is_max, face_name in ((False, "down"), (True, "up")):
+                    if not (_has_face(el_a, face_name) and _has_face(el_b, face_name)):
+                        continue
+                    coord_a = ta[1] if is_max else fa[1]
+                    coord_b = tb[1] if is_max else fb[1]
+                    if abs(coord_a - coord_b) > eps:
+                        continue
+                    q1 = _rotated_xz_quad(fa, ta, ang_a, orig_a[0], orig_a[1])
+                    q2 = _rotated_xz_quad(fb, tb, ang_b, orig_b[0], orig_b[1])
+                    if _quads_overlap_2d(q1, q2, eps):
+                        hits.append((idx_a, idx_b, face_name))
+                        break
     return hits
 
 

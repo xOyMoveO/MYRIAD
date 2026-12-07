@@ -1012,6 +1012,7 @@
   "message.myriad.lane_layout_list": "当前兵线地图共配置 %s 个点位",
   "message.myriad.lane_preview_live": "已生成 %s 个兵线预览单位（防御塔、水晶与双方 4 种小兵，动态交战中）。可用 /myriad lane preview clear 清理。",
   "message.myriad.lane_preview_static": "已生成 %s 个兵线预览单位（防御塔、水晶与双方 4 种小兵，静态陈列）。可用 /myriad lane preview clear 清理。",
+  "message.myriad.lane_preview_tower": "已生成 %s 个塔攻击演示单位（中路各阶防御塔与水晶均已放置高血量静止标靶，持续演示锁定蓄力与开火脉冲）。可用 /myriad lane preview clear 清理。",
   "message.myriad.lane_preview_cleared": "已清理 %s 个兵线预览单位。",
   "message.myriad.lane_preview_unavailable": "兵线预览需在主世界待机阶段开启万象玩法后使用。",
   "message.myriad.brush_corner_set": "已设置草丛区域 %s 的角点 %s：%s %s %s",

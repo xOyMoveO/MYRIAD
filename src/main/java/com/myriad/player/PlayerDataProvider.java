@@ -2555,6 +2555,7 @@ public final class PlayerDataProvider {
                 .executes(ctx -> previewLaneShowcase(ctx.getSource(), true))
                 .then(Commands.literal("live").executes(ctx -> previewLaneShowcase(ctx.getSource(), true)))
                 .then(Commands.literal("static").executes(ctx -> previewLaneShowcase(ctx.getSource(), false)))
+                .then(Commands.literal("tower").executes(ctx -> previewTowerShowcase(ctx.getSource())))
                 .then(Commands.literal("clear").executes(ctx -> {
                     int removed = com.myriad.game.LaneSystem.clearPreview(ctx.getSource().getServer().overworld());
                     ctx.getSource().sendSuccess(() -> Component.translatable(
@@ -2562,6 +2563,16 @@ public final class PlayerDataProvider {
                     return removed;
                 })));
         return command;
+    }
+
+    private static int previewTowerShowcase(CommandSourceStack source) {
+        int spawned = com.myriad.game.LaneSystem.previewTowerShowcase(source.getLevel());
+        if (spawned <= 0) {
+            source.sendFailure(Component.translatable("message.myriad.lane_preview_unavailable"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("message.myriad.lane_preview_tower", spawned), false);
+        return spawned;
     }
 
     private static int previewLaneShowcase(CommandSourceStack source, boolean live) {

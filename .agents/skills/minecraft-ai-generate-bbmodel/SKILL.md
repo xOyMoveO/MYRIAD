@@ -239,7 +239,5 @@ trace geometry back out of the picture.
 - Python 3 + Pillow for the deterministic atlas. The generator degrades gracefully if
   Pillow is missing (geometry still builds; pass `--no-texture` or accept no embedded
   texture).
-- Grid-snap is 0.5px (`GRID` in the script). This removes float noise; do not defeat it
-  with arbitrary fractional sizes unless you mean it.
-- Anti-Z-fighting offsets are applied only to parts tagged `z_offset_tag: true`, not
-  sprinkled randomly.
+- Grid-snap is 0.5px (`GRID` in the script). Pass `--preserve-subgrid` (or set `preserve_subgrid: true` / non-zero `inflate` on a part) when sub-0.5px anti-Z-fighting offsets must survive generation intact.
+- Anti-Z-fighting offsets are applied only to parts tagged `z_offset_tag: true` or explicit `inflate`, not sprinkled randomly.
