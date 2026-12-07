@@ -47,3 +47,22 @@ python tools/fabric/verify-fast.py --jar build/libs/myriad-0.1.0-no-arms.jar
 # 启用本地提交前自动快检护栏（每次 commit 自动运行 verify-fast.py）：
 git config core.hooksPath .githooks
 ```
+
+## 8. Java 大文件 AST 导航与 MC 26.3 类/源码速查
+
+基于 `tree-sitter-java`（PEP 723 内联依赖，零仓库 venv 污染、Swarm 多 worktree 无状态可用）与 Fabric Loom 缓存，减少大文件反复通读与临时手写 `javap`：
+
+```sh
+# 1) 查看类/方法骨架与精确行号（加 --fields 可包含字段）
+uv run tools/fabric/code-nav.py outline src/main/java/com/myriad/character/ability/AbilityRuntime.java
+
+# 2) 按方法名/内部类名精确提取带行号的实现（支持 Outer.method 与 --sig-only）
+uv run tools/fabric/code-nav.py symbol src/main/java/com/myriad/game/LaneSystem.java tick
+
+# 3) 跨目录仅搜索 AST 定义（排除注释、字符串与调用噪声）
+uv run tools/fabric/code-nav.py find tick src/main/java/com/myriad/game --kind method
+
+# 4) 查询 MC 26.3 原版类（若已运行 `./gradlew genSources` 优先输出 Java 源码，否则自动回退 javap）
+uv run tools/fabric/code-nav.py mc MouseHandler --find
+uv run tools/fabric/code-nav.py mc MouseHandler --member turnPlayer --code
+```
