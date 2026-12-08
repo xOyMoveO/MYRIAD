@@ -13,4 +13,7 @@ public final class MinionRenderer extends MobRenderer<LaneMinionEntity,MinionRen
     @Override public void extractRenderState(LaneMinionEntity entity,MinionRenderState state,float partial){
         super.extractRenderState(entity,state,partial);state.style=entity.style();state.moving=entity.moving();state.attackTicks=Math.max(0,entity.attackTicks()-partial);
     }
+    @Override protected void scale(MinionRenderState state,com.mojang.blaze3d.vertex.PoseStack poseStack){
+        poseStack.scale(0.5F,0.5F,0.5F);
+    }
 }

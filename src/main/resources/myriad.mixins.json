@@ -42,7 +42,10 @@
     "client.MyriadNameTagMixin",
     "client.LobbySkyRendererMixin",
     "client.LobbyAstrolabeRenderStateMixin",
-    "client.LobbyAstrolabeRendererMixin"
+    "client.LobbyAstrolabeRendererMixin",
+    "client.BuildingAnimRenderStateMixin",
+    "client.BuildingAnimRendererMixin",
+    "client.BuildingDisplayEventMixin"
   ],
   "injectors": {
     "defaultRequire": 1

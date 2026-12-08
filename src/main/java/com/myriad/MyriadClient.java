@@ -142,14 +142,15 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.WeaponBodyPose.tick();
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.LobbyVisuals.tick(client);
+            com.myriad.client.render.BuildingAnimations.tick(client);
             var screen=client.gui.screen();
             boolean chat=screen instanceof net.minecraft.client.gui.screens.ChatScreen;
             SCREEN_REQUEST.tick(client.player==null?null:client.getConnection(),client.level,chat,screen!=null&&!chat);
         });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.ClientDataHolder.resetConnection();});
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.ClientDataHolder.resetConnection();});
     }
 
     /** Called at Minecraft.startAttack, including keyboard or mouse rebound attacks. */

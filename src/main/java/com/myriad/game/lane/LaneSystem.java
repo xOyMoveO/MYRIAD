@@ -768,6 +768,7 @@ public final class LaneSystem {
         float lockProgress = Math.clamp((now - state.towerLockStarted) / (float) TOWER_LOCK_TICKS, 0.0F, 1.0F);
         if ((now - state.towerLockStarted) % 2 == 0) {
             spawnTowerLockBeam(level, TowerSight.muzzle(tower), aim, state.faction, lockProgress);
+            BuildingVisuals.pulseCharge(level, state.visualEntity);
         }
         if (now - state.towerLockStarted < TOWER_LOCK_TICKS) return;
         state.towerLockTarget = null;
@@ -788,6 +789,7 @@ public final class LaneSystem {
         com.myriad.combat.NpcCombat.towerHit(target, tower, damage, .04F,
                 com.myriad.combat.DamageCalc.Kind.PHYSICAL);
         spawnTowerLockBeam(level, TowerSight.muzzle(tower), aim, state.faction, 1.0F);
+        BuildingVisuals.pulseFire(level, state.visualEntity);
         level.playSound(null, tower.getX(), tower.getY(), tower.getZ(), SoundEvents.GUARDIAN_ATTACK,
                 SoundSource.HOSTILE, .8F, state.towerTier == 3 ? .75F : 1.0F);
     }

@@ -1,0 +1,331 @@
+{
+  "format_version": "1.21.11",
+  "credit": "Generated via scripts/build_lane_buildings.py",
+  "ambientocclusion": true,
+  "textures": {
+    "building": "myriad:item/building/tower_02_yunlei",
+    "particle": "#building"
+  },
+  "elements": [
+    {
+      "name": "shard_0",
+      "from": [
+        11.79,
+        9.025,
+        7.64
+      ],
+      "to": [
+        12.51,
+        10.175,
+        8.36
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            4.0,
+            2.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            4.0,
+            4.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            4.0,
+            4.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            4.0,
+            4.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            4.0,
+            2.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            4.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          12.15,
+          9.6,
+          8.0
+        ],
+        "x": 25.0,
+        "y": 0.0,
+        "z": 30.0
+      },
+      "light_emission": 14
+    },
+    {
+      "name": "shard_1",
+      "from": [
+        7.64,
+        6.125,
+        11.79
+      ],
+      "to": [
+        8.36,
+        7.275,
+        12.51
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            4.0,
+            2.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            4.0,
+            4.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            4.0,
+            4.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            4.0,
+            4.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            4.0,
+            2.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            4.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8.0,
+          6.7,
+          12.15
+        ],
+        "x": 25.0,
+        "y": 90.0,
+        "z": 30.0
+      },
+      "light_emission": 14
+    },
+    {
+      "name": "shard_2",
+      "from": [
+        3.49,
+        8.825,
+        7.64
+      ],
+      "to": [
+        4.21,
+        9.975,
+        8.36
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            4.0,
+            2.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            4.0,
+            4.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            4.0,
+            4.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            4.0,
+            4.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            4.0,
+            2.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            4.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          3.85,
+          9.4,
+          8.0
+        ],
+        "x": 25.0,
+        "y": 180.0,
+        "z": 30.0
+      },
+      "light_emission": 14
+    },
+    {
+      "name": "shard_3",
+      "from": [
+        7.64,
+        5.925,
+        3.49
+      ],
+      "to": [
+        8.36,
+        7.075,
+        4.21
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            4.0,
+            2.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            4.0,
+            4.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            4.0,
+            4.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "west": {
+          "uv": [
+            4.0,
+            4.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            4.0,
+            2.0,
+            6.0
+          ],
+          "texture": "#building"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            4.0,
+            6.0,
+            6.0
+          ],
+          "texture": "#building"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8.0,
+          6.5,
+          3.85
+        ],
+        "x": 25.0,
+        "y": 270.0,
+        "z": 30.0
+      },
+      "light_emission": 14
+    }
+  ]
+}

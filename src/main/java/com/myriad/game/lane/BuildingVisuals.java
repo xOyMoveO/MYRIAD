@@ -16,12 +16,31 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Model files are normalized to 0..16; these scales are dimensions in world blocks. */
+/**
+ * Building models use uniform world scaling equal to their footprint width (16 model units = width blocks)
+ * so tilted astrolabe rings, faceted crystals, and pixel textures stay undistorted inside [-16, 32].
+ */
 public final class BuildingVisuals {
+    public static final byte EVENT_TOWER_CHARGE = 61;
+    public static final byte EVENT_TOWER_FIRE = 62;
     private static final String LAYOUT_TAG = "myriad_building_layout";
     private static final String KEY_PREFIX = "myriad_building:";
     public record Placement(Vec3 base, Faction faction, int tier) { }
     private BuildingVisuals() { }
+
+    /** Notify clients that this building display is charging a lock-on beam (vanilla entity event, no custom packet). */
+    public static void pulseCharge(ServerLevel level, net.minecraft.world.entity.Entity visual) {
+        if (visual != null && !visual.isRemoved()) {
+            level.broadcastEntityEvent(visual, EVENT_TOWER_CHARGE);
+        }
+    }
+
+    /** Notify clients that this building display just fired its attack beam. */
+    public static void pulseFire(ServerLevel level, net.minecraft.world.entity.Entity visual) {
+        if (visual != null && !visual.isRemoved()) {
+            level.broadcastEntityEvent(visual, EVENT_TOWER_FIRE);
+        }
+    }
 
     /** Reconcile loaded map previews by persistent key, including after chunk reloads. */
     public static void syncLayout(ServerLevel level, java.util.Map<String, Placement> desired) {
@@ -64,7 +83,7 @@ public final class BuildingVisuals {
         display.setBillboardConstraints(Display.BillboardConstraints.FIXED);
         display.setPos(base.x, base.y, base.z);
         display.setTransformation(new Transformation(new Vector3f(0, height / 2, 0),
-                new Quaternionf(), new Vector3f(width, height, width), new Quaternionf()));
+                new Quaternionf(), new Vector3f(width, width, width), new Quaternionf()));
         level.addFreshEntity(ModEntityTracker.markGenerated(display));
         return display;
     }
