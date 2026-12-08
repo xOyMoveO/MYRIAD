@@ -4,8 +4,9 @@ python tools/assets/weapons/generate_yike_weapon.py. This entry retains the hist
 sound synthesis, and therefore rewrites audio when run.
 """
 from pathlib import Path
-import json, math, random, wave, struct
+import json, math, random, sys, wave, struct
 import soundfile as sf
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'weapons'))
 from generate_yike_weapon import generate
 
 ROOT = Path(__file__).resolve().parents[3]
