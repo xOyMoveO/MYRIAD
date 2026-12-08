@@ -4,7 +4,7 @@ gradle.projectsEvaluated {
     def compileTools = rootProject.tasks.register('compilePreviewTools', JavaCompile) {
         dependsOn rootProject.tasks.named('classes')
         source = rootProject.files(
-                rootProject.fileTree('tools/firstperson') { include '*.java' },
+                rootProject.fileTree('tools/firstperson') { include '**/*.java' },
                 rootProject.fileTree('tools/model-check') { include '**/*.java' })
         classpath = rootProject.sourceSets.main.compileClasspath + rootProject.sourceSets.main.output
         destinationDirectory = output

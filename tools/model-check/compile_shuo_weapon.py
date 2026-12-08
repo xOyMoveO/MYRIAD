@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[2]
 ART=Path('E:/mod/role_assets/iaito/20261111')
 SOURCE=ART/'crescent_iaito_pair_blockbench_v2.bbmodel'
 ASSETS=ROOT/'src/main/resources/assets/myriad'
-sys.path.insert(0,str(ROOT/'tools/vfx'))
+sys.path.insert(0,str(ROOT/'tools/vfx/models'))
 from compile_lingyuan_model import subtract,face_corners
 from held_display_math import blade_edge_forward
 

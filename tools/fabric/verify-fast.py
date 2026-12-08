@@ -248,7 +248,7 @@ def main() -> int:
     args = parser.parse_args()
 
     resource_report = ROOT / "build/reports/resource-audit.json"
-    namespace_cmd = [sys.executable, "tools/check_namespace.py"]
+    namespace_cmd = [sys.executable, "tools/fabric/check_namespace.py"]
     if args.jar:
         namespace_cmd.extend(["--jar", str(args.jar)])
 

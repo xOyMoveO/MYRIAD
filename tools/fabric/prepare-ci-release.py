@@ -31,7 +31,7 @@ revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=
 if snapshot_metadata["sourceSha"] != revision:
     raise SystemExit("Snapshot source differs from the current source revision. Rebuild both release files.")
 
-subprocess.run([sys.executable, str(root / "tools/check_namespace.py"), "--jar", str(jar)], check=True)
+subprocess.run([sys.executable, str(root / "tools/fabric/check_namespace.py"), "--jar", str(jar)], check=True)
 with zipfile.ZipFile(jar) as archive:
     embedded_digest = archive.read("META-INF/myriad-balance-snapshot.sha256").decode("ascii").strip()
     if embedded_digest != snapshot_digest:
