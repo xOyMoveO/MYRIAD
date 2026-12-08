@@ -36,7 +36,7 @@
   },
   "skills": {
     "g2_hanze_n1": {
-      "source": "src/main/java/com/myriad/character/skills/hanze/rework/IceVolleySkill.java",
+      "source": "src/main/java/com/myriad/character/skills/hanze/IceVolleySkill.java",
       "events": [
         {
           "kind": "damage",
@@ -66,7 +66,7 @@
       "range": "projectile_range"
     },
     "g2_hanze_n2": {
-      "source": "src/main/java/com/myriad/character/skills/hanze/rework/FrostShieldSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/hanze/FrostShieldSkill.java",
       "events": [
         {
           "kind": "shield",
@@ -83,7 +83,7 @@
       ]
     },
     "g2_hanze_ma": {
-      "source": "src/main/java/com/myriad/character/skills/hanze/rework/AbsoluteZeroSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/hanze/AbsoluteZeroSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -97,7 +97,7 @@
       "paidWindup": "windup"
     },
     "g2_hanze_mb": {
-      "source": "src/main/java/com/myriad/character/skills/hanze/rework/GlacierLanceSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/hanze/GlacierLanceSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -110,7 +110,7 @@
       "range": "projectile_range"
     },
     "g2_hanze_ua": {
-      "source": "src/main/java/com/myriad/character/skills/hanze/rework/FrozenExpanseSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/hanze/FrozenExpanseSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -128,7 +128,7 @@
       "range": "point_range"
     },
     "g2_hanze_ub": {
-      "source": "src/main/java/com/myriad/character/skills/hanze/rework/WinterBastionSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/hanze/WinterBastionSkill.java",
       "events": [
         {
           "kind": "shield",

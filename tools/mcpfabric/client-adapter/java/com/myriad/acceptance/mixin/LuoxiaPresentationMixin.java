@@ -2,8 +2,8 @@ package com.myriad.acceptance.mixin;
 
 import com.google.gson.JsonObject;
 import com.myriad.acceptance.MyriadInputBridge;
-import com.myriad.client.LuoxiaPoseClient;
-import com.myriad.network.LuoxiaBowPosePayload;
+import com.myriad.client.state.LuoxiaPoseClient;
+import com.myriad.network.payload.LuoxiaBowPosePayload;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;

@@ -1,5 +1,7 @@
 package com.myriad.game;
 
+import com.myriad.game.lobby.LobbyEntities;
+import com.myriad.game.lobby.LobbyMap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 

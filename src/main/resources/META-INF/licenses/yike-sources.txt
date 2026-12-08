@@ -2,7 +2,7 @@ MYRIAD original Yike / Prismatic Array assets, 2026-11-13.
 
 Weapon meshes and painted texture atlas:
   Authoring source: art_source/yike/hong_lie*.spec.json and
-    tools/assets/generate_yike_weapon.py
+    tools/assets/weapons/generate_yike_weapon.py
   Editable Blockbench parts: art_source/yike/hong_lie*.bbmodel
   Texture source: art_source/yike/hong_lie_atlas.png
   Original cuboid geometry and deterministic pixel-painted paneling, created for this project.

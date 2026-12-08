@@ -1,5 +1,64 @@
 package com.myriad;
 
+import com.myriad.character.skills.xuanchen.ChuanSongZhenSkill;
+import com.myriad.client.ClientDataHolder;
+import com.myriad.client.LobbyClient;
+import com.myriad.client.LobbyVisuals;
+import com.myriad.client.RespawnSpectatorView;
+import com.myriad.client.TeamSignalClient;
+import com.myriad.client.firstperson.WeaponBodyPose;
+import com.myriad.client.firstperson.WeaponMicroMotion;
+import com.myriad.client.firstperson.blade.LingyuanHandView;
+import com.myriad.client.firstperson.blade.ShuoView;
+import com.myriad.client.firstperson.dagger.CenduSpearView;
+import com.myriad.client.firstperson.dagger.NightDaggerView;
+import com.myriad.client.firstperson.hand.InkFlagView;
+import com.myriad.client.firstperson.hand.StaffHandView;
+import com.myriad.client.firstperson.hand.WarSpiritHandView;
+import com.myriad.client.firstperson.hand.WindBladeView;
+import com.myriad.client.firstperson.heavy.FlameDaoView;
+import com.myriad.client.firstperson.heavy.RivetWeaponView;
+import com.myriad.client.firstperson.ranged.KehengView;
+import com.myriad.client.firstperson.ranged.LuoxiaBowView;
+import com.myriad.client.firstperson.ranged.ThunderSwordView;
+import com.myriad.client.firstperson.ranged.YikeWeaponView;
+import com.myriad.client.gui.HudEditorScreen;
+import com.myriad.client.gui.MinimapPositionScreen;
+import com.myriad.client.gui.SettingsScreen;
+import com.myriad.client.gui.ShopScreen;
+import com.myriad.client.gui.choice.CharacterSelectScreen;
+import com.myriad.client.gui.lobby.TeamSignalWheel;
+import com.myriad.client.gui.lobby.TrainScreen;
+import com.myriad.client.input.BasicAttackReadiness;
+import com.myriad.client.input.CrescentInput;
+import com.myriad.client.input.DashController;
+import com.myriad.client.input.DeferredScreenRequest;
+import com.myriad.client.input.InputFeedback;
+import com.myriad.client.input.LuoxiaInput;
+import com.myriad.client.input.MeleeAssistInput;
+import com.myriad.client.input.MeleeAttackBuffer;
+import com.myriad.client.input.StarPullController;
+import com.myriad.client.overlay.KeyHintOverlay;
+import com.myriad.client.overlay.LowHealthVignette;
+import com.myriad.client.particle.AbilityMeshParticle;
+import com.myriad.client.platform.HandRenderContext;
+import com.myriad.client.platform.KeyInput;
+import com.myriad.client.platform.MouseInput;
+import com.myriad.client.render.CherryRiftMonsterRenderer;
+import com.myriad.client.render.FogOfWarClient;
+import com.myriad.client.render.MinionRenderer;
+import com.myriad.client.render.SiegeMinionRenderer;
+import com.myriad.client.render.TowerRangeRings;
+import com.myriad.client.state.DeathRecapStore;
+import com.myriad.client.state.LobbyHudPolicy;
+import com.myriad.client.state.MatchResultsStore;
+import com.myriad.client.state.YikeClientState;
+import com.myriad.combat.VanillaMeleeAttack;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.payload.CycleSpectatorPayload;
+import com.myriad.network.payload.EnemyHealthPayload;
+import com.myriad.registry.ModEntities;
+import com.myriad.registry.ModItems;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.KeyMapping;
@@ -9,8 +68,8 @@ import com.myriad.client.platform.AttackInput;
 import com.myriad.network.Packets;
 
 import com.myriad.character.CharacterType;
-import com.myriad.client.HudOverlay;
-import com.myriad.client.CombatHudState;
+import com.myriad.client.hud.HudOverlay;
+import com.myriad.client.hud.CombatHudState;
 import com.myriad.client.particle.SulanBladeArcParticle;
 import com.myriad.client.particle.SpiritMoteParticle;
 import com.myriad.client.particle.RainbowMoteParticle;
@@ -21,7 +80,7 @@ import com.myriad.registry.ModParticles;
 
 @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
 public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
-    private static final com.myriad.client.DeferredScreenRequest SCREEN_REQUEST=new com.myriad.client.DeferredScreenRequest();
+    private static final com.myriad.client.input.DeferredScreenRequest SCREEN_REQUEST=new com.myriad.client.input.DeferredScreenRequest();
     /** 仙凡劫专属按键分类（设置-按键控制中独立一栏） */
     public static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category
             .register(Identifier.fromNamespaceAndPath(Myriad.MODID, "keys"));
@@ -63,46 +122,46 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
                 com.myriad.registry.ModEntities.BASE_CRYSTAL.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
-                com.myriad.registry.ModEntities.SIEGE_MINION.get(), com.myriad.client.SiegeMinionRenderer::new);
+                com.myriad.registry.ModEntities.SIEGE_MINION.get(), com.myriad.client.render.SiegeMinionRenderer::new);
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
-                com.myriad.registry.ModEntities.LANE_MINION.get(), com.myriad.client.MinionRenderer::new);
+                com.myriad.registry.ModEntities.LANE_MINION.get(), com.myriad.client.render.MinionRenderer::new);
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
                 com.myriad.registry.ModEntities.DEFENSE_TOWER.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
-                com.myriad.registry.ModEntities.CHERRY_RIFT_MONSTER.get(), com.myriad.client.CherryRiftMonsterRenderer::new);
+                com.myriad.registry.ModEntities.CHERRY_RIFT_MONSTER.get(), com.myriad.client.render.CherryRiftMonsterRenderer::new);
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register(
-                com.myriad.client.InputFeedback::allowMessage);
+                com.myriad.client.input.InputFeedback::allowMessage);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(
-                com.myriad.client.MeleeAttackBuffer::validate);
+                com.myriad.client.input.MeleeAttackBuffer::validate);
         net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(
                 MyriadClient::allowCommand);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
-            com.myriad.client.TowerRangeRings.tick(client);
-            com.myriad.client.LuoxiaInput.tick(client);
-            com.myriad.client.CrescentInput.tick(client);
+            com.myriad.client.render.TowerRangeRings.tick(client);
+            com.myriad.client.input.LuoxiaInput.tick(client);
+            com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.LobbyVisuals.tick(client);
-            com.myriad.client.BuildingAnimations.tick(client);
+            com.myriad.client.render.BuildingAnimations.tick(client);
             var screen=client.gui.screen();
             boolean chat=screen instanceof net.minecraft.client.gui.screens.ChatScreen;
             SCREEN_REQUEST.tick(client.player==null?null:client.getConnection(),client.level,chat,screen!=null&&!chat);
         });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.BuildingAnimations.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.ClientDataHolder.resetConnection();});
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.BuildingAnimations.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.ClientDataHolder.resetConnection();});
     }
 
     /** Called at Minecraft.startAttack, including keyboard or mouse rebound attacks. */
     public static AttackInput attack(boolean allowMeleeAssist) {
         AttackInput event = new AttackInput();
-        onInteractionKeyMapping(event, allowMeleeAssist, com.myriad.client.MeleeAttackBuffer.consumePress());
+        onInteractionKeyMapping(event, allowMeleeAssist, com.myriad.client.input.MeleeAttackBuffer.consumePress());
         Minecraft mc = Minecraft.getInstance();
         event.setMeleeAssist(allowMeleeAssist && !event.isCanceled()
-                && com.myriad.client.MeleeAssistInput.shouldAssist(mc));
+                && com.myriad.client.input.MeleeAssistInput.shouldAssist(mc));
         predictAttack(event);
-        if (event.isMeleeAssist()) com.myriad.client.MeleeAssistInput.send(mc.player, false);
+        if (event.isMeleeAssist()) com.myriad.client.input.MeleeAssistInput.send(mc.player, false);
         return event;
     }
 
@@ -111,25 +170,25 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         var event = new AttackInput();
         event.setMeleeAssist(!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult));
         predictAttack(event);
-        com.myriad.client.MeleeAssistInput.send(mc.player, true);
+        com.myriad.client.input.MeleeAssistInput.send(mc.player, true);
     }
 
     private static void predictAttack(AttackInput event) {
-        com.myriad.client.firstperson.NightDaggerView.onAttack(event);
-        com.myriad.client.firstperson.ThunderSwordView.onAttack(event);
-        com.myriad.client.firstperson.FlameDaoView.onAttack(event);
-        com.myriad.client.firstperson.ShuoView.onAttack(event);
-        com.myriad.client.firstperson.WindBladeView.onAttack(event);
+        com.myriad.client.firstperson.dagger.NightDaggerView.onAttack(event);
+        com.myriad.client.firstperson.ranged.ThunderSwordView.onAttack(event);
+        com.myriad.client.firstperson.heavy.FlameDaoView.onAttack(event);
+        com.myriad.client.firstperson.blade.ShuoView.onAttack(event);
+        com.myriad.client.firstperson.hand.WindBladeView.onAttack(event);
         var mc = Minecraft.getInstance();
         if (event.isCanceled() || !event.shouldSwingHand() || mc.player == null || mc.level == null
                 || !mc.options.getCameraType().isFirstPerson() || mc.getCameraEntity() != mc.player
                 || mc.player.getAttackStrengthScale(.5f) < 1 || !event.isMeleeAssist()
                 && mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) return;
-        com.myriad.client.firstperson.LingyuanHandView.attack(mc);
-        com.myriad.client.firstperson.WarSpiritHandView.attack(mc);
-        com.myriad.client.firstperson.KehengView.attack(mc);
-        com.myriad.client.firstperson.RivetWeaponView.attack(mc);
-        com.myriad.client.firstperson.CenduSpearView.attack(mc);
+        com.myriad.client.firstperson.blade.LingyuanHandView.attack(mc);
+        com.myriad.client.firstperson.hand.WarSpiritHandView.attack(mc);
+        com.myriad.client.firstperson.ranged.KehengView.attack(mc);
+        com.myriad.client.firstperson.heavy.RivetWeaponView.attack(mc);
+        com.myriad.client.firstperson.dagger.CenduSpearView.attack(mc);
     }
 
     /**
@@ -148,7 +207,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 || com.myriad.client.ClientDataHolder.characterId().isEmpty()) return;
         if(com.myriad.combat.VanillaMeleeAttack.usesVanilla(com.myriad.character.CharacterType.byId(
                 com.myriad.client.ClientDataHolder.characterId()))){
-            if(com.myriad.client.MeleeAttackBuffer.intercept(mc, nativeReady, physicalPress)){
+            if(com.myriad.client.input.MeleeAttackBuffer.intercept(mc, nativeReady, physicalPress)){
                 event.setSwingHand(false);event.setCanceled(true);
             }
             return;
@@ -239,13 +298,13 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (new com.myriad.client.platform.KeyInput(event.getAction(), event.getButton()).matches(KEY_SIGNAL)
                 && com.myriad.client.TeamSignalClient.available()) {
             event.setCanceled(true);
-            com.myriad.client.gui.TeamSignalWheel.open();
+            com.myriad.client.gui.lobby.TeamSignalWheel.open();
             return;
         }
         if (event.getButton() == InputConstants.MOUSE_BUTTON_LEFT
                 && com.myriad.client.RespawnSpectatorView.isActive()) {
             event.setCanceled(true);
-            Packets.sendToServer(new com.myriad.network.CycleSpectatorPayload());
+            Packets.sendToServer(new com.myriad.network.payload.CycleSpectatorPayload());
             return;
         }
         int placementType = com.myriad.client.ClientDataHolder.placementType();
@@ -291,7 +350,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                     return;
                 }
                 event.setCanceled(true);
-                com.myriad.client.firstperson.InkFlagView.prepareBasic();
+                com.myriad.client.firstperson.hand.InkFlagView.prepareBasic();
                 Packets.sendToServer(new NetworkSetup.MagicBulletFirePayload());
             }
         }
@@ -322,7 +381,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 && state.entityType == net.minecraft.world.entity.EntityTypes.PLAYER
                 && Minecraft.getInstance().player != null
                 && avatar.id != Minecraft.getInstance().player.getId()
-                && !com.myriad.client.FogOfWarClient.shouldRenderPlayer(avatar.id)) {
+                && !com.myriad.client.render.FogOfWarClient.shouldRenderPlayer(avatar.id)) {
             return true;
         }
         if (state.isInvisible && state.entityType == net.minecraft.world.entity.EntityTypes.PLAYER) {
@@ -335,7 +394,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static void onRenderHand(com.myriad.client.platform.HandRenderContext event) {
         var mc = Minecraft.getInstance();
         float prep = event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND
-                ? com.myriad.client.MeleeAttackBuffer.preparation(mc, event.getPartialTick()) : 0;
+                ? com.myriad.client.input.MeleeAttackBuffer.preparation(mc, event.getPartialTick()) : 0;
         var stack = event.getPoseStack();
         stack.pushPose();
         try {
@@ -350,20 +409,20 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void renderWeaponHand(com.myriad.client.platform.HandRenderContext event) {
-        if (com.myriad.client.firstperson.LuoxiaBowView.first(event)) return;
-        if (com.myriad.client.firstperson.RivetWeaponView.render(event)) return;
-        if (com.myriad.client.firstperson.CenduSpearView.render(event)) return;
-        if (com.myriad.client.firstperson.YikeWeaponView.render(event)) return;
-        if (com.myriad.client.firstperson.ShuoView.render(event)) return;
-        if (com.myriad.client.firstperson.NightDaggerView.render(event)) return;
-        if (com.myriad.client.firstperson.KehengView.render(event)) return;
-        if (com.myriad.client.firstperson.ThunderSwordView.render(event)) return;
-        if (com.myriad.client.firstperson.FlameDaoView.render(event)) return;
-        if (com.myriad.client.firstperson.WindBladeView.render(event)) return;
-        if (com.myriad.client.firstperson.InkFlagView.render(event)) return;
-        if (com.myriad.client.firstperson.StaffHandView.render(event)) return;
-        if (com.myriad.client.firstperson.LingyuanHandView.render(event)) return;
-        if (com.myriad.client.firstperson.WarSpiritHandView.render(event)) return;
+        if (com.myriad.client.firstperson.ranged.LuoxiaBowView.first(event)) return;
+        if (com.myriad.client.firstperson.heavy.RivetWeaponView.render(event)) return;
+        if (com.myriad.client.firstperson.dagger.CenduSpearView.render(event)) return;
+        if (com.myriad.client.firstperson.ranged.YikeWeaponView.render(event)) return;
+        if (com.myriad.client.firstperson.blade.ShuoView.render(event)) return;
+        if (com.myriad.client.firstperson.dagger.NightDaggerView.render(event)) return;
+        if (com.myriad.client.firstperson.ranged.KehengView.render(event)) return;
+        if (com.myriad.client.firstperson.ranged.ThunderSwordView.render(event)) return;
+        if (com.myriad.client.firstperson.heavy.FlameDaoView.render(event)) return;
+        if (com.myriad.client.firstperson.hand.WindBladeView.render(event)) return;
+        if (com.myriad.client.firstperson.hand.InkFlagView.render(event)) return;
+        if (com.myriad.client.firstperson.hand.StaffHandView.render(event)) return;
+        if (com.myriad.client.firstperson.blade.LingyuanHandView.render(event)) return;
+        if (com.myriad.client.firstperson.hand.WarSpiritHandView.render(event)) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !com.myriad.client.ClientDataHolder.modEnabled()
                 || !isInitialWeaponClient(event.getItemStack())) return;
@@ -371,7 +430,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if(com.myriad.combat.VanillaMeleeAttack.usesVanilla(com.myriad.character.CharacterType.byId(
                 com.myriad.client.ClientDataHolder.characterId())))return;
 
-        if (!com.myriad.client.BasicAttackReadiness.canAttack(mc.player)) event.setCanceled(true);
+        if (!com.myriad.client.input.BasicAttackReadiness.canAttack(mc.player)) event.setCanceled(true);
     }
 
     /**
@@ -386,7 +445,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (!(target instanceof net.minecraft.world.entity.player.Player)
                 && target instanceof net.minecraft.world.entity.LivingEntity && target.hasCustomName()
                 && target.getCustomName().getString().matches(".*[0-9]+\\s*/\\s*[0-9]+.*")
-                && !com.myriad.network.EnemyHealthPayload.inRange(mc.player.distanceToSqr(target))) {
+                && !com.myriad.network.payload.EnemyHealthPayload.inRange(mc.player.distanceToSqr(target))) {
             return true;
         }
         if (target instanceof net.minecraft.world.entity.player.Player other && other != mc.player
@@ -409,25 +468,25 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     public static void beforePlayerTick(net.minecraft.client.player.LocalPlayer local) {
             com.myriad.client.firstperson.WeaponMicroMotion.tick(local);
-            com.myriad.client.firstperson.NightDaggerView.tick();
-            com.myriad.client.firstperson.ThunderSwordView.tick();
-            com.myriad.client.firstperson.FlameDaoView.tick();
-            com.myriad.client.firstperson.ShuoView.tick();
-            com.myriad.client.firstperson.KehengView.tick();
-            com.myriad.client.firstperson.WindBladeView.tick();
-            com.myriad.client.firstperson.InkFlagView.tick();
-            com.myriad.client.firstperson.StaffHandView.tick();
-            com.myriad.client.firstperson.LingyuanHandView.tick();
-            com.myriad.client.firstperson.WarSpiritHandView.tick();
-            com.myriad.client.firstperson.CenduSpearView.tick();
-            com.myriad.client.YikeClientState.tick();
-            com.myriad.client.StarPullController.tick();
+            com.myriad.client.firstperson.dagger.NightDaggerView.tick();
+            com.myriad.client.firstperson.ranged.ThunderSwordView.tick();
+            com.myriad.client.firstperson.heavy.FlameDaoView.tick();
+            com.myriad.client.firstperson.blade.ShuoView.tick();
+            com.myriad.client.firstperson.ranged.KehengView.tick();
+            com.myriad.client.firstperson.hand.WindBladeView.tick();
+            com.myriad.client.firstperson.hand.InkFlagView.tick();
+            com.myriad.client.firstperson.hand.StaffHandView.tick();
+            com.myriad.client.firstperson.blade.LingyuanHandView.tick();
+            com.myriad.client.firstperson.hand.WarSpiritHandView.tick();
+            com.myriad.client.firstperson.dagger.CenduSpearView.tick();
+            com.myriad.client.state.YikeClientState.tick();
+            com.myriad.client.input.StarPullController.tick();
             com.myriad.client.RespawnSpectatorView.enforceFirstPerson();
             lockWeaponSlot(local);
     }
 
     public static void afterPlayerTick(net.minecraft.client.player.LocalPlayer local) {
-            com.myriad.client.DashController.tick();
+            com.myriad.client.input.DashController.tick();
             // 模组战斗禁用原版受击镜头摇晃；仅清除本地渲染计时，不干预服务端受伤与无敌帧。
             if (com.myriad.client.ClientDataHolder.modEnabled()) local.hurtTime = 0;
     }
@@ -547,7 +606,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             fovCurrent = 1.0f;
             return fov;
         }
-        fovFast = com.myriad.client.DashController.isDashing();
+        fovFast = com.myriad.client.input.DashController.isDashing();
         // 平滑过渡（每帧逼近 25%）
         float target = fovFast ? 1.08f : 1.0f;
         fovCurrent += (target - fovCurrent) * 0.25f;
@@ -558,13 +617,13 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     private static void onRegisterGuiLayers() {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementBefore(
                 net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
-                Identifier.fromNamespaceAndPath(Myriad.MODID, "low_health"), com.myriad.client.LowHealthVignette::render);
+                Identifier.fromNamespaceAndPath(Myriad.MODID, "low_health"), com.myriad.client.overlay.LowHealthVignette::render);
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "hud"), HudOverlay.INSTANCE);
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
-                Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), com.myriad.client.KeyHintOverlay::render);
+                Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), com.myriad.client.overlay.KeyHintOverlay::render);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
-                com.myriad.client.LobbyHudPolicy::suppressesVanillaArmorBar);
+                com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HEALTH_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.FOOD_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.EXPERIENCE_LEVEL);
@@ -573,7 +632,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void suppressStatusLayer(Identifier id) {
-        suppressStatusLayer(id, com.myriad.client.LobbyHudPolicy::suppressesVanillaStatus);
+        suppressStatusLayer(id, com.myriad.client.state.LobbyHudPolicy::suppressesVanillaStatus);
     }
 
     private static void suppressStatusLayer(Identifier id, java.util.function.BooleanSupplier condition) {
@@ -593,15 +652,15 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         Minecraft mc=Minecraft.getInstance();
         if(mc.player==null)return true;
         Runnable open=switch(command.strip()) {
-            case "myriad choose" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.CharacterSelectScreen());
+            case "myriad choose" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.choice.CharacterSelectScreen());
             case "myriad lobby panel" -> com.myriad.client.LobbyClient::open;
             case "myriad settings" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.SettingsScreen());
             case "myriad minimap" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.MinimapPositionScreen(null));
             case "myriad hud" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.HudEditorScreen(null));
-            case "myriad results" -> com.myriad.client.MatchResultsStore::open;
-            case "myriad recap" -> com.myriad.client.DeathRecapStore::open;
+            case "myriad results" -> com.myriad.client.state.MatchResultsStore::open;
+            case "myriad recap" -> com.myriad.client.state.DeathRecapStore::open;
             case "myriad shop" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.ShopScreen());
-            case "myriad train" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.TrainScreen());
+            case "myriad train" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.lobby.TrainScreen());
             default -> null;
         };
         if(open==null){if(command.strip().equals("myriad wind_test")){playWind1Test();return false;}return true;}
@@ -642,10 +701,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     public static void onKeyInput(com.myriad.client.platform.KeyInput event) {
-        com.myriad.client.MeleeAttackBuffer.binding(Minecraft.getInstance(), event);
-        com.myriad.client.LuoxiaInput.binding(Minecraft.getInstance(), event);
+        com.myriad.client.input.MeleeAttackBuffer.binding(Minecraft.getInstance(), event);
+        com.myriad.client.input.LuoxiaInput.binding(Minecraft.getInstance(), event);
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_R))
-            com.myriad.client.CrescentInput.release();
+            com.myriad.client.input.CrescentInput.release();
         if (event.getAction() != InputConstants.PRESS) {
             return;
         }
@@ -667,11 +726,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         }
         if (Minecraft.getInstance().gui.screen() == null) {
             if (event.matches(KEY_SIGNAL) && com.myriad.client.TeamSignalClient.available()) {
-                com.myriad.client.gui.TeamSignalWheel.open();
+                com.myriad.client.gui.lobby.TeamSignalWheel.open();
                 return;
             }
             if (event.matches(KEY_DEATH_RECAP)) {
-                com.myriad.client.DeathRecapStore.open();
+                com.myriad.client.state.DeathRecapStore.open();
                 return;
             }
         }
@@ -719,7 +778,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         }
         if (slot >= 0) {
             Minecraft mc = Minecraft.getInstance();
-            if (com.myriad.client.CrescentInput.press(mc, slot)) return;
+            if (com.myriad.client.input.CrescentInput.press(mc, slot)) return;
             // 回风步默认也绑定 W；若技能键与前进键相同，不能把这次施法按键误当成移动输入。
             boolean castKeyIsForward = slot == CharacterType.SLOT_W
                     && net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(KEY_SKILL_W)
@@ -746,8 +805,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                     }
                 }
             }
-            com.myriad.client.firstperson.WindBladeView.prepare(slot);
-            com.myriad.client.firstperson.InkFlagView.prepareSkill(slot);
+            com.myriad.client.firstperson.hand.WindBladeView.prepare(slot);
+            com.myriad.client.firstperson.hand.InkFlagView.prepareSkill(slot);
             Packets.sendToServer(new NetworkSetup.CastSkillPayload(slot, moveX, moveZ));
         }
     }

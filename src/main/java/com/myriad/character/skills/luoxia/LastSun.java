@@ -43,7 +43,7 @@ public final class LastSun extends LuoxiaSkill {
     }
 
     @Override public void release(Cast c) {
-        LuoxiaBowPose.skill(c, com.myriad.network.LuoxiaBowPosePayload.Phase.RELEASE, 1, c.player.getLookAngle());
+        LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.RELEASE, 1, c.player.getLookAngle());
         LuoxiaVfx.shot(c, true, .90f);
         boolean[] pierced = {false};
         LuoxiaArrow.launchResolved(c, c.player.getLookAngle(), RANGE, BASE_FLIGHT_SPEED, LuoxiaArrow.Shape.LAST_SUN,

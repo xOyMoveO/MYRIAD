@@ -2,7 +2,7 @@ package com.myriad.character.ability;
 
 import com.myriad.Myriad;
 import com.myriad.game.ModState;
-import com.myriad.network.SkillChargePayload;
+import com.myriad.network.payload.SkillChargePayload;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -61,7 +61,7 @@ public final class SkillChargeSystem {
     }
     private static void freeze(ServerPlayer p){
         // Stationary casting is not knockback immunity; explicit skill impulses keep ownership.
-        if(com.myriad.combat.KnockbackBuffer.recentlyForced(p))return;
+        if(com.myriad.combat.effect.KnockbackBuffer.recentlyForced(p))return;
         Vec3 velocity=p.getDeltaMovement();p.setDeltaMovement(0,Math.min(0,velocity.y),0);p.setSprinting(false);p.syncVelocity=true;
     }
     public static void clear(ServerPlayer p){

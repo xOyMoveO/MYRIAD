@@ -2,8 +2,8 @@ package com.myriad.character.skills.rivet;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.game.VisionSystem;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -63,7 +63,7 @@ public final class RivetVfx {
         world(c,WALL,point,point.add(normal),.38,ready?1:0,5);
     }
     public static void anchorInactive(ServerPlayer player){
-        var skill=com.myriad.character.rework.FirstGroupSkills.node("rivet",3);if(skill==null)return;
+        var skill=com.myriad.character.FirstGroupSkills.node("rivet",3);if(skill==null)return;
         var c=AbilityRuntime.context(player,skill);var memory=c.memory("anchor_visual");
         if(memory.point!=null){AbilityVisuals.cancelSkill(c);
             world(c,BURST,memory.point,memory.point.add(memory.lastPosition),.45,ANCHOR_END,7);memory.point=null;}

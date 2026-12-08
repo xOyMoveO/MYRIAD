@@ -28,9 +28,15 @@
 ## 5. 超出 48×48×48 的 `.nbt` 结构导出
 
 - 48³ 体积限制仅存在于原版 `StructureBlockEntity`；服务端直接调用 `StructureTemplate.fillFromWorld(level, origin, size, ...)` + `template.save(new CompoundTag())` + `NbtIo.writeCompressed(tag, path)` 无 48³ 上限。
-- Python 离线生成 `.nbt` 结构可零依赖纯标准库写出（`gzip` + `struct`，参考 `scripts/build_test_structure.py`），统一使用 `python` 命令运行。
+- Python 离线生成 `.nbt` 结构可零依赖纯标准库写出（`gzip` + `struct`，参考 `tools/arena-check/build_test_structure.py`），统一使用 `python` 命令运行。
 
-## 6. 本地快速确定性检查
+## 6. `EntityModel` 与 `ItemDisplay` 坐标系速查
+
+- **`EntityModel`（`ModelPart`）**：`+Y` 向下、`-Z` 向前、`+X` 向右。对默认沿 `+Y` 下垂的手臂，**负 `xRot`** 向前抬举（`-π/2` 为水平前指），**正 `xRot`** 向后甩动；绕脚底 `body.xRot` 须克制，避免整具模型僵直前倒。
+- **`ItemDisplay`（`ItemDisplayContext.FIXED`）**：JSON 坐标 `(8, 8, 8)` 映射到 `PoseStack` 原点 `(0, 0, 0)`，每 `16` JSON 单位等于 `1.0` 局部单位；`DisplayRenderer.ItemDisplayRenderer.submitInner` 先执行 `poseStack.rotate(Axis.YP, Math.PI)` 再提交 `state.item` 且不 pop，尾部（`@At("TAIL")`）可直接在同一局部空间叠加分层子模型。
+- **MC 1.21.11 / 26.3 模型旋转**：JSON 使用 `EulerXYZRotation`（`x`/`y`/`z` 键而非旧版 `axis`/`angle`）；新增或重做模型通过 `tools/model-check/check_coplanar.py --strict` 验证零共面。
+
+## 7. 本地快速确定性检查
 
 提交或送审前先跑本地快检（不改变 CI 仅 `build` 的边界）：
 
@@ -40,4 +46,23 @@ python tools/fabric/verify-fast.py
 python tools/fabric/verify-fast.py --jar build/libs/myriad-0.1.0-no-arms.jar
 # 启用本地提交前自动快检护栏（每次 commit 自动运行 verify-fast.py）：
 git config core.hooksPath .githooks
+```
+
+## 8. Java 大文件 AST 导航与 MC 26.3 类/源码速查
+
+基于 `tree-sitter-java`（PEP 723 内联依赖，零仓库 venv 污染、Swarm 多 worktree 无状态可用）与 Fabric Loom 缓存，减少大文件反复通读与临时手写 `javap`：
+
+```sh
+# 1) 查看类/方法骨架与精确行号（加 --fields 可包含字段）
+uv run tools/fabric/code-nav.py outline src/main/java/com/myriad/character/ability/AbilityRuntime.java
+
+# 2) 按方法名/内部类名精确提取带行号的实现（支持 Outer.method 与 --sig-only）
+uv run tools/fabric/code-nav.py symbol src/main/java/com/myriad/game/lane/LaneSystem.java tick
+
+# 3) 跨目录仅搜索 AST 定义（排除注释、字符串与调用噪声）
+uv run tools/fabric/code-nav.py find tick src/main/java/com/myriad/game --kind method
+
+# 4) 查询 MC 26.3 原版类（若已运行 `./gradlew genSources` 优先输出 Java 源码，否则自动回退 javap）
+uv run tools/fabric/code-nav.py mc MouseHandler --find
+uv run tools/fabric/code-nav.py mc MouseHandler --member turnPlayer --code
 ```

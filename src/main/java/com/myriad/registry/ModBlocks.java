@@ -4,8 +4,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
 import com.myriad.Myriad;
-import com.myriad.game.DeliveryPortalBlock;
-import com.myriad.game.SpiritCoreBlock;
+import com.myriad.game.lane.DeliveryPortalBlock;
+import com.myriad.game.lane.SpiritCoreBlock;
 
 /** 玩法方块注册 */
 public final class ModBlocks {

@@ -21,9 +21,9 @@ public final class PlayerHealthSystem {
 
         double base = CharacterType.balancedInitialHp(type);
         double growth = type.growthHp() * Math.max(0, data.getLevel() - 1);
-        boolean reworked = com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId());
+        boolean reworked = com.myriad.character.FirstGroupSkills.active(data.getCharacterId());
         if (reworked) {
-            base = com.myriad.character.rework.FirstGroupGrowth.health(data.getCharacterId(), data.getLevel());
+            base = com.myriad.character.FirstGroupGrowth.health(data.getCharacterId(), data.getLevel());
             growth = 0;
         }
         double additive = 0.0;

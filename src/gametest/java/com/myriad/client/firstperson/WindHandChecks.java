@@ -1,5 +1,8 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.hand.WindHandMotion;
+import com.myriad.client.firstperson.hand.WindHandRig;
+import com.myriad.client.firstperson.hand.WindHandVfx;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -8,7 +11,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
-import static com.myriad.character.skills.sulan.rework.WindCastAnimation.*;
+import static com.myriad.character.skills.sulan.WindCastAnimation.*;
 
 public final class WindHandChecks {
     private WindHandChecks() {}

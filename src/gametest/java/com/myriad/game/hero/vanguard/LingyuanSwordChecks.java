@@ -1,0 +1,673 @@
+package com.myriad.game.hero.vanguard;
+
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.Faction;
+import com.myriad.game.ModState;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.character.CharacterType;
+import com.myriad.character.SkillSystem;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.ActionTime;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.lingyuan.EmbeddedSwords;
+import com.myriad.character.skills.lingyuan.SwordResonanceSkill;
+import com.myriad.character.skills.lingyuan.ThousandSwordsSkill;
+import com.myriad.combat.DamageCalc;
+import com.myriad.combat.effect.WindWallSystem;
+import com.myriad.player.ModShieldSystem;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
+import io.netty.channel.embedded.EmbeddedChannel;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/** Comprehensive server GameTest for Lingyuan's Issue #152 Embedded Flying Swords rework across all 8 skills. */
+public final class LingyuanSwordChecks {
+    private static final float BASE_HP = 10000f;
+    private static final int FINISH_TICK = 165;
+
+    private final GameTestHelper h;
+    private final boolean prevMod = ModState.isEnabled();
+    private final boolean prevTraining = TrainingMode.isEnabled();
+    private final boolean prevNoMana = TrainingMode.isNoMana();
+    private final boolean prevNoCooldown = TrainingMode.isNoCooldown();
+    private final List<ServerPlayer> actors = new ArrayList<>();
+    private final List<ServerPlayer> levelPlayers = new ArrayList<>();
+    private final Map<BlockPos, BlockState> savedBlocks = new LinkedHashMap<>();
+    private int arenaIndex;
+    private boolean done;
+
+    private LingyuanSwordChecks(GameTestHelper h) {
+        this.h = h;
+    }
+
+    public static void run(GameTestHelper h) {
+        new LingyuanSwordChecks(h).start();
+    }
+
+    private void start() {
+        ModState.setEnabled(true);
+        TrainingMode.setEnabled(true);
+        TrainingMode.setNoMana(false);
+        TrainingMode.setNoCooldown(false);
+
+        try {
+            // 1. Embedded Swords lifecycle: 6 FIFO cap, 160 real-tick expiry under ActionTime 0.5x, clear/switch/death cleanup.
+            Vec3 lifeOrigin = arena();
+            ServerPlayer lifeActor = hero(lifeOrigin, "lingyuan", Faction.GUARDIAN, false);
+            List<Integer> spawnedIds = new ArrayList<>();
+            for (int i = 0; i < 7; i++) {
+                var s = EmbeddedSwords.embedAt(lifeActor, lifeOrigin.add(i - 3, 0, 3));
+                h.assertTrue(s != null, "Sword spawn " + i + " succeeds");
+                spawnedIds.add(s.id());
+            }
+            var activeIds = EmbeddedSwords.active(lifeActor).stream().map(EmbeddedSwords.Sword::id).toList();
+            h.assertTrue(activeIds.equals(spawnedIds.subList(1, 7))
+                    && PlayerDataProvider.get(lifeActor).getFlyingSwords() == 6,
+                    "Embedded sword cap is 6 FIFO with synced flyingSwords counter: " + activeIds);
+            ActionTime.apply(lifeActor.getUUID(), lifeActor.getUUID(), "lingyuan_sword_realtime", 0.5,
+                    h.getLevel().getGameTime() + 200);
+
+            Vec3 cleanOrigin = arena();
+            ServerPlayer clearActor = hero(cleanOrigin, "lingyuan", Faction.GUARDIAN, false);
+            EmbeddedSwords.embedAt(clearActor, cleanOrigin.add(0, 0, 2));
+            EmbeddedSwords.embedAt(clearActor, cleanOrigin.add(0, 0, 4));
+            AbilityRuntime.clear(clearActor);
+            h.assertTrue(EmbeddedSwords.count(clearActor) == 0
+                    && PlayerDataProvider.get(clearActor).getFlyingSwords() == 0
+                    && PlayerDataProvider.get(clearActor).getSwordQi() == 0,
+                    "AbilityRuntime.clear removes all embedded swords and resets counters");
+
+            ServerPlayer switchActor = hero(cleanOrigin.add(4, 0, 0), "lingyuan", Faction.GUARDIAN, false);
+            EmbeddedSwords.embedAt(switchActor, cleanOrigin.add(4, 0, 2));
+            PlayerDataProvider.get(switchActor).setCharacterId("sulan");
+            AbilityRuntime.tick(switchActor);
+            h.assertTrue(EmbeddedSwords.count(switchActor) == 0
+                    && PlayerDataProvider.get(switchActor).getFlyingSwords() == 0,
+                    "Switching role removes all embedded swords");
+
+            ServerPlayer deadActor = hero(cleanOrigin.add(-4, 0, 0), "lingyuan", Faction.GUARDIAN, false);
+            EmbeddedSwords.embedAt(deadActor, cleanOrigin.add(-4, 0, 2));
+            deadActor.setHealth(0);
+            AbilityRuntime.tick(deadActor);
+            h.assertTrue(EmbeddedSwords.count(deadActor) == 0
+                    && PlayerDataProvider.get(deadActor).getFlyingSwords() == 0,
+                    "Death removes all embedded swords");
+
+            // 2. P-A (g2_lingyuan_pa): 3rd valid basic fires 8b piercing sword wave (43.6) + embeds 1 sword ~2b behind primary.
+            Vec3 paOrigin = arena();
+            ServerPlayer paActor = hero(paOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer paPrimary = hero(paOrigin.add(0, 0, 2), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer paBehind = hero(paOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(paActor, 0);
+
+            // 3. P-B (g2_lingyuan_pb): +3%/sword move speed (cap 6=+18%), >=3 recall -> primed 6b arc (54) + shield (64) + W -40t CD.
+            Vec3 pbOrigin = arena();
+            ServerPlayer pbActor = hero(pbOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer pbPrimary = hero(pbOrigin.add(0, 0, 2), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer pbSide = hero(pbOrigin.add(2.0, 0, 3), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer pbCtrlActor = hero(pbOrigin.add(-5, 0, 0), "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer pbCtrlEnemy = hero(pbOrigin.add(-5, 0, 2), "shuo", Faction.DESTRUCTION, true);
+            learn(pbActor, 1, 3);
+            for (int i = 0; i < 6; i++) {
+                EmbeddedSwords.embedAt(pbActor, pbOrigin.add(i - 2.5, 0, -3));
+            }
+            AbilityRuntime.tick(pbActor);
+            near(speedRatio(pbActor), 1.18, 0.01, "P-B grants +3% move speed per embedded sword (6 -> +18%)");
+            int[] pbWBefore = {0};
+
+            // 4. Q (g2_lingyuan_n1): embeds at start + ~2b behind first enemy hero hit (max 2); empty dash embeds 1.
+            Vec3 qHeroOrigin = arena();
+            ServerPlayer qHeroActor = hero(qHeroOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer qHeroTarget = hero(qHeroOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
+            learn(qHeroActor, 2);
+
+            Vec3 qEmptyOrigin = arena();
+            ServerPlayer qEmptyActor = hero(qEmptyOrigin, "lingyuan", Faction.GUARDIAN, false);
+            learn(qEmptyActor, 2);
+
+            // 5. W (g2_lingyuan_n2): 0-sword block; 3-sword recall (55% repeat, 1.2s root, Q -30% CD, +20%/sword shield, 15% DR);
+            //    W->Q live redirect; solid wall & enemy Wind Wall stop.
+            Vec3 wZeroOrigin = arena();
+            ServerPlayer wZeroActor = hero(wZeroOrigin, "lingyuan", Faction.GUARDIAN, false);
+            learn(wZeroActor, 3);
+
+            Vec3 wLockOrigin = arena();
+            ServerPlayer wLockActor = hero(wLockOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer wLockEnemy = hero(wLockOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
+            learn(wLockActor, 2, 3);
+            EmbeddedSwords.embedAt(wLockActor, wLockOrigin.add(0, 0, 8));
+            EmbeddedSwords.embedAt(wLockActor, wLockOrigin.add(0, 0, 9));
+            EmbeddedSwords.embedAt(wLockActor, wLockOrigin.add(0, 0, 10));
+
+            Vec3 wRedirOrigin = arena();
+            ServerPlayer wRedirActor = hero(wRedirOrigin, "lingyuan", Faction.GUARDIAN, false);
+            // Enemy at (1.4, 0, 1.8): missed by straight W (x=0, dist 1.4 > 1.15) AND Q dash (z=0, dist 1.8 > 1.5),
+            // hit cleanly by live-tracking W->Q curved recall from (0,0,16) when Q starts at tick 4!
+            ServerPlayer wRedirEnemy = hero(wRedirOrigin.add(1.4, 0, 1.8), "shuo", Faction.DESTRUCTION, true);
+            learn(wRedirActor, 2, 3);
+            EmbeddedSwords.embedAt(wRedirActor, wRedirOrigin.add(0, 0, 16));
+
+            Vec3 wWallOrigin = arena();
+            ServerPlayer wWallActor = hero(wWallOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer wWallEnemy = hero(wWallOrigin.add(0, 0, 2), "shuo", Faction.DESTRUCTION, true);
+            buildWall(wWallOrigin, -2, 2, 4, 4, 0, 2);
+            learn(wWallActor, 3);
+            EmbeddedSwords.embedAt(wWallActor, wWallOrigin.add(0, 0, 8));
+
+            Vec3 wWindOrigin = arena();
+            ServerPlayer wWindActor = hero(wWindOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer wWindEnemy = hero(wWindOrigin.add(0, 0, 2), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer wWindSulan = hero(wWindOrigin.add(0, 0, 4), "sulan", Faction.DESTRUCTION, false);
+            wWindSulan.setYRot(180);
+            PlayerDataProvider.get(wWindSulan).setSkillLevel("g1_sulan_ma", 1);
+            SkillSystem.cast(wWindSulan, CharacterType.SLOT_E);
+            learn(wWindActor, 3);
+            EmbeddedSwords.embedAt(wWindActor, wWindOrigin.add(0, 0, 8));
+
+            // 6. E-A (g2_lingyuan_ma): 3 piercing swords behind hero + enemy Wind Wall destroys without embedding.
+            Vec3 eaHeroOrigin = arena();
+            ServerPlayer eaHeroActor = hero(eaHeroOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer eaHeroEnemy = hero(eaHeroOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(eaHeroActor, 4);
+
+            Vec3 eaWindOrigin = arena();
+            ServerPlayer eaWindActor = hero(eaWindOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer eaWindSulan = hero(eaWindOrigin.add(0, 0, 4), "sulan", Faction.DESTRUCTION, false);
+            eaWindSulan.setYRot(180);
+            PlayerDataProvider.get(eaWindSulan).setSkillLevel("g1_sulan_ma", 1);
+            SkillSystem.cast(eaWindSulan, CharacterType.SLOT_E);
+            learn(eaWindActor, 4);
+
+            // 7. E-B (g2_lingyuan_mb): 4 formation swords on 4b ring + full 4 pulses vs early stop when W pulls swords (<2 remain).
+            Vec3 ebFullOrigin = arena();
+            ServerPlayer ebFullActor = hero(ebFullOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer ebFullEnemy = hero(ebFullOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ebFullActor, 5);
+
+            Vec3 ebEarlyOrigin = arena();
+            ServerPlayer ebEarlyActor = hero(ebEarlyOrigin, "lingyuan", Faction.GUARDIAN, false);
+            // Place enemy at (2.2, 0, 6): inside 4b array centered at (0,0,6), outside W recall paths from cardinal ring points to (0,0,0)!
+            ServerPlayer ebEarlyEnemy = hero(ebEarlyOrigin.add(2.2, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ebEarlyActor, 3, 5);
+
+            // 8. U-A (g2_lingyuan_ua): 4 outer swords + cap 8 (g2_lingyuan_ua_cap=8) + recast after 15t converges all <=16b + root + P-B.
+            Vec3 uaOrigin = arena();
+            ServerPlayer uaActor = hero(uaOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer uaEnemy = hero(uaOrigin.add(0, 0, 8), "shuo", Faction.DESTRUCTION, true);
+            learn(uaActor, 1, 6);
+            for (int i = 0; i < 4; i++) {
+                EmbeddedSwords.embedAt(uaActor, uaOrigin.add((i - 1.5) * 1.5, 0, 12));
+            }
+
+            // 9. U-B (g2_lingyuan_ub): 0-sword baseline (336, 3.0 width) vs 6-sword enhanced (+60%=537.6, 4.5 width, 16t stun, P-B)
+            //    vs interrupted during gather consumes 0 swords.
+            Vec3 ubZeroOrigin = arena();
+            ServerPlayer ubZeroActor = hero(ubZeroOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer ubZeroCenter = hero(ubZeroOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ubZeroWide = hero(ubZeroOrigin.add(1.95, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubZeroActor, 7);
+
+            Vec3 ubEnhOrigin = arena();
+            ServerPlayer ubEnhActor = hero(ubEnhOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer ubEnhCenter = hero(ubEnhOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ubEnhWide = hero(ubEnhOrigin.add(1.95, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubEnhActor, 1, 7);
+            for (int i = 0; i < 6; i++) {
+                EmbeddedSwords.embedAt(ubEnhActor, ubEnhOrigin.add(i - 2.5, 0, 4));
+            }
+
+            Vec3 ubIntOrigin = arena();
+            ServerPlayer ubIntActor = hero(ubIntOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer ubIntEnemy = hero(ubIntOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubIntActor, 7);
+            for (int i = 0; i < 3; i++) {
+                EmbeddedSwords.embedAt(ubIntActor, ubIntOrigin.add(i - 1, 0, 4));
+            }
+
+            boolean[] ebSlowObserved = {false};
+            float[] ebEarlyAfterW = {BASE_HP};
+
+            for (int tick = 1; tick <= FINISH_TICK; tick++) {
+                int age = tick;
+                h.runAfterDelay(tick, () -> {
+                    if (done) return;
+                    try {
+                        for (ServerPlayer p : actors) {
+                            if (p == clearActor || p == switchActor || p == deadActor) continue;
+                            if (AbilityRuntime.moving(p)) {
+                                p.move(MoverType.SELF, p.getDeltaMovement());
+                                p.setOnGround(true);
+                            }
+                            AbilityRuntime.tick(p);
+                        }
+                        WindWallSystem.tick(wWindSulan, PlayerDataProvider.get(wWindSulan));
+                        WindWallSystem.tick(eaWindSulan, PlayerDataProvider.get(eaWindSulan));
+
+                        // --- Tick 1: kick off core scenarios ---
+                        if (age == 1) {
+                            // P-A basic #1
+                            basic(paActor, paPrimary);
+                            h.assertTrue(PlayerDataProvider.get(paActor).getSwordQi() == 1
+                                    && paBehind.getHealth() == BASE_HP && EmbeddedSwords.count(paActor) == 0,
+                                    "P-A basic #1 stacks to 1 with no wave/sword");
+
+                            // P-B cast W (recalls 6 swords -> primes P-B)
+                            SkillSystem.cast(pbActor, CharacterType.SLOT_W);
+                            pbWBefore[0] = PlayerDataProvider.get(pbActor).getCooldown("g2_lingyuan_n2");
+                            h.assertTrue(PlayerDataProvider.get(pbActor).getBuff(SwordResonanceSkill.READY_BUFF) > 0,
+                                    "W recalling >=3 swords primes P-B ready buff");
+
+                            // Q hero & Q empty
+                            SkillSystem.cast(qHeroActor, CharacterType.SLOT_Q);
+                            SkillSystem.cast(qEmptyActor, CharacterType.SLOT_Q);
+
+                            // W 0-sword refusal
+                            SkillSystem.cast(wZeroActor, CharacterType.SLOT_W);
+                            var wzData = PlayerDataProvider.get(wZeroActor);
+                            h.assertTrue(wzData.getMana() == 700 && wzData.getCooldown("g2_lingyuan_n2") == 0
+                                    && ModShieldSystem.value(wZeroActor) == 0,
+                                    "W is refused when 0 embedded swords exist within 22 blocks");
+
+                            // W 3-sword lock + shield + DR + Q -30% CD
+                            PlayerDataProvider.get(wLockActor).setCooldown("g2_lingyuan_n1", 100);
+                            SkillSystem.cast(wLockActor, CharacterType.SLOT_W);
+                            near(ModShieldSystem.value(wLockActor), 149.6, 0.15,
+                                    "W shield scales +20% per recalled sword (93.5 * 1.6 = 149.6)");
+                            ModShieldSystem.clearFor(wLockActor);
+                            float beforePhys = wLockActor.getHealth();
+                            DamageCalc.dealDamage(wLockEnemy, wLockActor, 100, DamageCalc.Kind.PHYSICAL);
+                            near(beforePhys - wLockActor.getHealth(), 85.0, 0.1,
+                                    "W grants 15% non-true damage reduction");
+                            wLockActor.damageCooldownTime = 0;
+                            float beforeTrue = wLockActor.getHealth();
+                            DamageCalc.dealDamage(wLockEnemy, wLockActor, 100, DamageCalc.Kind.TRUE);
+                            near(beforeTrue - wLockActor.getHealth(), 100.0, 0.1,
+                                    "W DR does NOT reduce true damage");
+
+                            // W->Q redirect start & W solid-wall block
+                            SkillSystem.cast(wRedirActor, CharacterType.SLOT_W);
+                            SkillSystem.cast(wWallActor, CharacterType.SLOT_W);
+
+                            // E-A hero
+                            SkillSystem.cast(eaHeroActor, CharacterType.SLOT_E);
+
+                            // E-B full & early pull
+                            aimGround(ebFullActor, 6);
+                            SkillSystem.cast(ebFullActor, CharacterType.SLOT_E);
+                            AbilityRuntime.confirm(ebFullActor);
+                            ebFullActor.setXRot(0);
+                            h.assertTrue(EmbeddedSwords.count(ebFullActor) == 4, "E-B embeds 4 symmetric formation swords");
+
+                            aimGround(ebEarlyActor, 6);
+                            SkillSystem.cast(ebEarlyActor, CharacterType.SLOT_E);
+                            AbilityRuntime.confirm(ebEarlyActor);
+                            ebEarlyActor.setXRot(0);
+
+                            // U-A open (4 pre-embedded + 4 outer = 8!)
+                            aimGround(uaActor, 8);
+                            SkillSystem.cast(uaActor, CharacterType.SLOT_R);
+                            AbilityRuntime.confirm(uaActor);
+                            uaActor.setXRot(0);
+                            h.assertTrue(EmbeddedSwords.cap(uaActor) == 8
+                                    && EmbeddedSwords.count(uaActor) == 8
+                                    && PlayerDataProvider.get(uaActor).getFlyingSwords() == 8
+                                    && PlayerDataProvider.get(uaActor).getBuff(EmbeddedSwords.UA_CAP_KEY) == 8,
+                                    "U-A embeds 4 outer swords and raises cap to 8 with synced counter");
+
+                            // U-B 0-sword, 6-sword enhanced, interrupted
+                            SkillSystem.cast(ubZeroActor, CharacterType.SLOT_R);
+                            SkillSystem.cast(ubEnhActor, CharacterType.SLOT_R);
+                            SkillSystem.cast(ubIntActor, CharacterType.SLOT_R);
+                        }
+
+                        if (age == 2) {
+                            SkillSystem.cast(wWindActor, CharacterType.SLOT_W);
+                            SkillSystem.cast(eaWindActor, CharacterType.SLOT_E);
+                        }
+
+                        // P-A basic #2 at tick 3
+                        if (age == 3) {
+                            basic(paActor, paPrimary);
+                            h.assertTrue(PlayerDataProvider.get(paActor).getSwordQi() == 2
+                                    && paBehind.getHealth() == BASE_HP,
+                                    "P-A basic #2 stacks to 2");
+                        }
+
+                        // Mid-recall W->Q dash at tick 4 (after 3t input recovery) toward +X to curve sword through (1.4, 0, 1.8)!
+                        if (age == 4) {
+                            wRedirActor.setYRot(-90);
+                            SkillSystem.cast(wRedirActor, CharacterType.SLOT_Q);
+                        }
+
+                        // P-A basic #3 at tick 5 -> wave + behind sword!
+                        if (age == 5) {
+                            basic(paActor, paPrimary);
+                            h.assertTrue(PlayerDataProvider.get(paActor).getSwordQi() == 0,
+                                    "P-A basic #3 resets stacks to 0");
+                            near(BASE_HP - paBehind.getHealth(), 43.6, 0.1,
+                                    "P-A 3rd basic fires 8-block piercing sword wave (43.6 magic)");
+                            var paSwords = EmbeddedSwords.active(paActor);
+                            h.assertTrue(paSwords.size() == 1
+                                    && Math.abs(paSwords.getFirst().pos().z - (paOrigin.z + 4.0)) < 0.75,
+                                    "P-A 3rd basic embeds 1 sword ~2 blocks behind primary enemy: " + paSwords);
+                        }
+
+                        // Tick 8: verify Q, W lock/Q-refund, W->Q redirect, W wall/wind block, P-B primed basic!
+                        if (age == 8) {
+                            // Q hero & Q empty
+                            near(BASE_HP - qHeroTarget.getHealth(), 75.0, 0.1,
+                                    "Q dash deals spell-power-to-physical damage (75.0)");
+                            var qSwords = EmbeddedSwords.active(qHeroActor);
+                            h.assertTrue(qSwords.size() == 2
+                                    && Math.abs(qSwords.get(0).pos().z - qHeroOrigin.z) < 0.6
+                                    && Math.abs(qSwords.get(1).pos().z - (qHeroOrigin.z + 6.0)) < 0.75,
+                                    "Q hitting enemy hero embeds at start and ~2 blocks behind hero: " + qSwords);
+                            h.assertTrue(EmbeddedSwords.count(qEmptyActor) == 1,
+                                    "Q empty dash embeds only 1 sword at start");
+
+                            // W 3-sword lock + 55% repeat + Q -30% CD
+                            near(BASE_HP - wLockEnemy.getHealth(), 114.66, 0.2,
+                                    "W 3-sword recall deals 54.6 + 2*(54.6*0.55) = 114.66");
+                            h.assertTrue(PlayerDataProvider.get(wLockEnemy).getBuff("g1_root") == 24,
+                                    "W >=3 sword hits trigger 1.2s (24t) Sword Lock root");
+                            int qCdAfter = PlayerDataProvider.get(wLockActor).getCooldown("g2_lingyuan_n1");
+                            h.assertTrue(qCdAfter == 70,
+                                    "W Sword Lock refunds 30% of Q remaining CD (100 -> 70); actual=" + qCdAfter);
+
+                            // W->Q live redirect
+                            near(BASE_HP - wRedirEnemy.getHealth(), 54.6, 0.15,
+                                    "W->Q live-tracking redirect curves recalled sword through side enemy");
+
+                            // W solid wall & enemy Wind Wall interception
+                            near(BASE_HP - wWallEnemy.getHealth(), 0.0, 0.01,
+                                    "Recalled W sword stopped by solid wall deals 0 damage behind wall");
+                            near(BASE_HP - wWindEnemy.getHealth(), 0.0, 0.01,
+                                    "Recalled W sword intercepted by enemy Wind Wall deals 0 damage");
+
+                            // P-B primed basic: bonus 54 magic + 6b arc + shield 64 + W CD -40t
+                            float pbSideBefore = pbSide.getHealth();
+                            float pbLoss = basic(pbActor, pbPrimary);
+                            float ctrlLoss = basic(pbCtrlActor, pbCtrlEnemy);
+                            near(pbLoss - ctrlLoss, 54.0, 0.15,
+                                    "P-B primed basic deals 54.0 bonus magic damage");
+                            near(pbSideBefore - pbSide.getHealth(), 54.0, 0.15,
+                                    "P-B primed basic sweeps 6-block arc hitting side enemy");
+                            near(ModShieldSystem.sourceValue(pbActor, "g2_lingyuan_pb/" + pbActor.getUUID()), 64.0, 0.15,
+                                    "P-B primed basic grants 64.0 spell-power shield");
+                            h.assertTrue(PlayerDataProvider.get(pbActor).getBuff(SwordResonanceSkill.READY_BUFF) == 0,
+                                    "P-B ready buff consumed on basic");
+                            h.assertTrue(PlayerDataProvider.get(pbActor).getCooldown("g2_lingyuan_n2") == pbWBefore[0] - 40,
+                                    "P-B primed basic refunds W remaining CD by 40t");
+                        }
+
+                        // Interrupt U-B gather at tick 10
+                        if (age == 10) {
+                            PlayerDataProvider.get(ubIntActor).setBuff("g1_stun", 20);
+                            var ua = FirstGroupSkills.node("lingyuan", 6);
+                            h.assertTrue(!ua.recastAvailable(AbilityRuntime.context(uaActor, ua)),
+                                    "U-A recast is unavailable before 15 ticks");
+                        }
+
+                        // Tick 18: U-A recast (converges all 8 swords, drops cap to 6, triggers root & P-B); verify E-A!
+                        if (age == 18) {
+                            near(BASE_HP - eaHeroEnemy.getHealth(), 131.4, 0.2,
+                                    "E-A 3 piercing swords hit enemy hero for 3*43.8 = 131.4");
+                            var eaSwords = EmbeddedSwords.active(eaHeroActor);
+                            h.assertTrue(eaSwords.size() == 3
+                                    && eaSwords.stream().allMatch(s -> Math.abs(s.pos().z - (eaHeroOrigin.z + 8.5)) < 1.2),
+                                    "E-A embeds 3 swords ~2.5 blocks behind pierced hero: " + eaSwords);
+                            h.assertTrue(EmbeddedSwords.count(eaWindActor) == 0,
+                                    "Enemy Wind Wall destroys E-A swords and embeds 0 swords");
+
+                            var uaData = PlayerDataProvider.get(uaActor);
+                            h.assertTrue(uaData.getBuff(ThousandSwordsSkill.RECAST_BUFF) > 0,
+                                    "U-A recast buff active after 15t delay");
+                            float uaManaBefore = uaData.getMana();
+                            SkillSystem.cast(uaActor, CharacterType.SLOT_R);
+                            h.assertTrue(uaData.getMana() == uaManaBefore
+                                    && EmbeddedSwords.count(uaActor) == 0
+                                    && EmbeddedSwords.cap(uaActor) == 6
+                                    && uaData.getBuff(EmbeddedSwords.UA_CAP_KEY) == 0
+                                    && uaData.getBuff(ThousandSwordsSkill.RECAST_BUFF) == 0,
+                                    "U-A recast converges all 8 swords free, restores cap 6 and clears recast buff");
+                            near(BASE_HP - uaEnemy.getHealth(), 240.3, 0.25,
+                                    "U-A 8-sword convergence deals 53.4*(1 + 7*0.50) = 240.3");
+                            h.assertTrue(PlayerDataProvider.get(uaEnemy).getBuff("g1_root") == 24,
+                                    "U-A convergence >=3 hits triggers 1.2s (24t) Sword Lock root");
+                            h.assertTrue(uaData.getBuff(SwordResonanceSkill.READY_BUFF) > 0,
+                                    "U-A converging >=3 swords triggers P-B ready buff");
+                        }
+
+                        // Observe E-B slow after pulse 1 (tick 21)
+                        if (age >= 22 && age <= 30 && speedRatio(ebFullEnemy) < 0.80) {
+                            ebSlowObserved[0] = true;
+                        }
+
+                        // Tick 25: pull formation swords out of ebEarlyActor's E-B via W so <2 remain -> early stop!
+                        if (age == 25) {
+                            near(BASE_HP - ebEarlyEnemy.getHealth(), 43.8, 0.1,
+                                    "E-B delivered 1st pulse before W pulled its formation swords");
+                            SkillSystem.cast(ebEarlyActor, CharacterType.SLOT_W);
+                            h.assertTrue(EmbeddedSwords.count(ebEarlyActor) == 0,
+                                    "W pulled all 4 formation swords");
+                        }
+
+                        // Tick 32: record ebEarlyEnemy HP after W recall finishes so tick 85 verifies 0 further E-B pulses
+                        if (age == 32) {
+                            ebEarlyAfterW[0] = ebEarlyEnemy.getHealth();
+                        }
+
+                        // Tick 35: verify U-B 0-sword baseline, 6-sword enhanced, and interrupted gather
+                        if (age == 35) {
+                            near(BASE_HP - ubZeroCenter.getHealth(), 336.0, 0.15,
+                                    "U-B 0-sword baseline deals 336.0 magic inside 15x3");
+                            near(BASE_HP - ubZeroWide.getHealth(), 0.0, 0.01,
+                                    "U-B 0-sword baseline width 3.0 excludes x=1.95 target");
+                            h.assertTrue(PlayerDataProvider.get(ubZeroCenter).getBuff("g1_stun") == 0,
+                                    "U-B 0-sword baseline does NOT stun");
+
+                            h.assertTrue(EmbeddedSwords.count(ubEnhActor) == 0
+                                    && PlayerDataProvider.get(ubEnhActor).getBuff(SwordResonanceSkill.READY_BUFF) > 0,
+                                    "U-B absorbs 6 swords on release and triggers P-B");
+                            near(BASE_HP - ubEnhCenter.getHealth(), 537.6, 0.2,
+                                    "U-B absorbing 6 swords deals +60% damage (336*1.6 = 537.6)");
+                            near(BASE_HP - ubEnhWide.getHealth(), 537.6, 0.2,
+                                    "U-B absorbing >=3 swords widens width to 4.5 hitting x=1.95 target");
+                            h.assertTrue(PlayerDataProvider.get(ubEnhCenter).getBuff("g1_stun") == 16
+                                    && PlayerDataProvider.get(ubEnhWide).getBuff("g1_stun") == 16,
+                                    "U-B absorbing >=3 swords stuns hit enemies for 0.8s (16t)");
+
+                            near(BASE_HP - ubIntEnemy.getHealth(), 0.0, 0.01,
+                                    "Interrupted U-B gather deals 0 damage");
+                            h.assertTrue(EmbeddedSwords.count(ubIntActor) == 3,
+                                    "Interrupted U-B gather consumes 0 embedded swords");
+                        }
+
+                        // Tick 85: verify E-B full 4 pulses vs early-stopped 1 pulse
+                        if (age == 85) {
+                            h.assertTrue(ebSlowObserved[0], "E-B pulses apply 25% slow");
+                            near(BASE_HP - ebFullEnemy.getHealth(), 175.2, 0.2,
+                                    "Uninterrupted E-B delivers all 4 pulses (4*43.8 = 175.2)");
+                            near(ebEarlyEnemy.getHealth(), ebEarlyAfterW[0], 0.01,
+                                    "E-B stops pulsing early when <2 formation swords remain (0 further pulses after W pull)");
+                        }
+
+                        // 160 real-tick embedded sword expiry (independent of ActionTime 0.5x)
+                        if (age == 159) {
+                            h.assertTrue(EmbeddedSwords.count(lifeActor) == 6
+                                    && PlayerDataProvider.get(lifeActor).getFlyingSwords() == 6,
+                                    "Embedded swords remain alive at real tick 159");
+                        }
+                        if (age == 160) {
+                            h.assertTrue(EmbeddedSwords.count(lifeActor) == 0
+                                    && PlayerDataProvider.get(lifeActor).getFlyingSwords() == 0,
+                                    "Embedded swords expire at real tick 160 regardless of ActionTime 0.5x");
+                        }
+
+                        if (age == FINISH_TICK) {
+                            cleanup();
+                            System.out.println("[MYRIAD-LINGYUAN-SWORDS] PASS: 6 FIFO/160t/U-A 8 cap, clear/switch/death cleanup, P-A 3rd basic wave+sword, P-B +18% ms + >=3 recall arc/shield/W-40t, Q start+behind-hero 2 swords + lock Q-30%, W 0-block/55% repeat/root/shield+DR/W->Q redirect/wall+WindWall stop, E-A 3 behind-hero/WindWall no-embed, E-B 4 swords + early stop <2, U-A 8 cap+recast converge root, U-B 0-base/+60% 4.5w stun/interrupt 0-consume");
+                            h.succeed();
+                        }
+                    } catch (Throwable failure) {
+                        cleanup();
+                        throw failure;
+                    }
+                });
+            }
+        } catch (Throwable failure) {
+            cleanup();
+            throw failure;
+        }
+    }
+
+    private Vec3 arena() {
+        int idx = arenaIndex++;
+        BlockPos base = h.absolutePos(new BlockPos(6 + (idx % 4) * 34, 76 + (idx / 4) * 18, 6));
+        CombatChunks.prepare(h.getLevel(), base);
+        for (int x = -8; x <= 10; x++) {
+            for (int z = -4; z <= 18; z++) {
+                for (int y = -1; y <= 4; y++) {
+                    BlockPos pos = base.offset(x, y, z);
+                    savedBlocks.putIfAbsent(pos, h.getLevel().getBlockState(pos));
+                    h.getLevel().setBlockAndUpdate(pos, (y == -1 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+                }
+            }
+        }
+        return Vec3.atBottomCenterOf(base);
+    }
+
+    private void buildWall(Vec3 origin, int xMin, int xMax, int zMin, int zMax, int yMin, int yMax) {
+        BlockPos base = BlockPos.containing(origin);
+        for (int x = xMin; x <= xMax; x++) {
+            for (int z = zMin; z <= zMax; z++) {
+                for (int y = yMin; y <= yMax; y++) {
+                    BlockPos pos = base.offset(x, y, z);
+                    savedBlocks.putIfAbsent(pos, h.getLevel().getBlockState(pos));
+                    h.getLevel().setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+                }
+            }
+        }
+    }
+
+    private ServerPlayer hero(Vec3 at, String role, Faction faction, boolean addToLevel) {
+        ServerPlayer p = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), connection, p,
+                CommonListenerCookie.createInitial(p.getGameProfile(), false)) {
+            @Override public void send(Packet<?> packet) {}
+        };
+        p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+        var data = PlayerDataProvider.get(p);
+        data.setCharacterId(role);
+        data.setLevel(1);
+        data.setFaction(faction);
+        PlayerDataProvider.applyChosenCharacter(p, data);
+        data.setModMaxHealth(BASE_HP);
+        data.setModHealthInitialized(true);
+        p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(BASE_HP);
+        p.setHealth(BASE_HP);
+        data.setMana(700);
+        p.getAttribute(ModAttributes.CRIT_CHANCE).removeModifiers();
+        p.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);
+        p.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(0);
+        p.getAttribute(ModAttributes.MAGIC_RESISTANCE).setBaseValue(0);
+        p.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+        p.setNoGravity(true);
+        p.setPos(at);
+        p.setOnGround(true);
+        p.setYRot(0);
+        p.setXRot(0);
+        h.getLevel().getServer().getPlayerList().getPlayersByUUID().put(p.getUUID(), p);
+        if (addToLevel) {
+            h.getLevel().addNewPlayer(p);
+            levelPlayers.add(p);
+        }
+        actors.add(p);
+        return p;
+    }
+
+    private void learn(ServerPlayer p, int... indices) {
+        var data = PlayerDataProvider.get(p);
+        for (int idx : indices) {
+            data.setSkillLevel(FirstGroupSkills.node("lingyuan", idx).getId(), 1);
+        }
+    }
+
+    private static void aimGround(ServerPlayer p, double distance) {
+        p.setYRot(0);
+        p.setXRot((float) Math.toDegrees(Math.atan2(p.getEyeHeight(), distance)));
+    }
+
+    private float basic(ServerPlayer actor, LivingEntity target) {
+        try {
+            Field ticker = LivingEntity.class.getDeclaredField("attackStrengthTicker");
+            ticker.setAccessible(true);
+            ticker.setInt(actor, 200);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        actor.setOnGround(true);
+        actor.fallDistance = 0;
+        actor.getRandom().setSeed(689L);
+        target.damageCooldownTime = 0;
+        float before = target.getHealth();
+        actor.attack(target);
+        return before - target.getHealth();
+    }
+
+    private static double speedRatio(LivingEntity e) {
+        var attr = e.getAttribute(Attributes.MOVEMENT_SPEED);
+        return attr.getValue() / attr.getBaseValue();
+    }
+
+    private void near(double actual, double expected, double tolerance, String label) {
+        h.assertTrue(Math.abs(actual - expected) <= tolerance,
+                label + " expected=" + expected + " actual=" + actual);
+    }
+
+    private void cleanup() {
+        done = true;
+        for (ServerPlayer p : actors) {
+            AbilityRuntime.clear(p);
+            ActionTime.clearTarget(p.getUUID());
+            ModShieldSystem.clearFor(p);
+            h.getLevel().getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID());
+            if (levelPlayers.contains(p) && h.getLevel().getPlayerByUUID(p.getUUID()) != null) {
+                h.getLevel().removePlayerImmediately(p, Entity.RemovalReason.DISCARDED);
+            } else if (!p.isRemoved()) {
+                p.discard();
+            }
+        }
+        actors.clear();
+        levelPlayers.clear();
+        savedBlocks.forEach((pos, state) -> h.getLevel().setBlockAndUpdate(pos, state));
+        savedBlocks.clear();
+        TrainingMode.setNoCooldown(prevNoCooldown);
+        TrainingMode.setNoMana(prevNoMana);
+        TrainingMode.setEnabled(prevTraining);
+        ModState.setEnabled(prevMod);
+    }
+}

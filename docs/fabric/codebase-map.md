@@ -1,0 +1,111 @@
+# 万象 MYRIAD 目录索引与组织规范
+
+按功能定位源码、GameTest、工具或资源目录，或决定新增文件与拆分子包位置时查阅本文件。单文件大类符号定位改用 `uv run tools/fabric/code-nav.py`（见 [mc26-3-gotchas.md](mc26-3-gotchas.md)）；角色修改必检 12 触点见 [character-touchpoints.md](character-touchpoints.md)。
+
+---
+
+## 1. 主源码目录（`src/main/java/com/myriad/`）
+
+| 子目录 | 职责 |
+| --- | --- |
+| `.` | 模组入口与配置（`Myriad`、`MyriadClient`、`Config`、`ServerCallbacks`） |
+| `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
+| `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
+| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包） |
+| `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测 |
+| `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
+| `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级、装备与初始构筑 |
+| `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
+| `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
+| `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
+| `game/lobby/` | 大厅系统、匹配队列、安全区、大厅实体/星盘、早退重开与全量重置 |
+| `game/training/` | 训练场地图、模式、动作、假人与指南 |
+| `game/signal/` | 团队信号规则、目标、轮盘几何与回城 |
+| `command/` | `/myriad` 命令树（地图配置、对局管理、玩家动作） |
+| `item/` | 自定义武器物品类（`GuixiaBowItem`、`ShuoSwordItem` 等） |
+| `registry/` | 物品、方块、实体、属性、粒子、音效、装备与创造标签注册 |
+| `network/` | 联机协议版本、编解码、收发通道与战斗快照构造 |
+| `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
+| `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
+| `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`） |
+| `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端 |
+| `client/hud/` | 主战斗 HUD、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
+| `client/overlay/` | 小地图、战斗聊天、血条、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
+| `client/gui/` | 商店、训练、设置、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |
+| `client/gui/lobby/` | 大厅、选人、BP 禁选、队伍管理与角色图鉴界面 |
+| `client/gui/choice/` | 技能选择、提示卡与首组/分支界面布局与主题 |
+| `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器 |
+| `client/render/` | 大厅星盘/星云、小兵/樱谷野怪渲染器及角色专属客户端视图 |
+| `client/state/` | 客户端只读状态存储（死亡回放、结算、DPS、充能与角色态） |
+| `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子 |
+| `client/platform/` | 客户端输入/视角/渲染适配薄层 |
+| `client/firstperson/` | 纯无手第一人称公共框架（握点、姿态、刀光、轨迹、微动态与镜像） |
+| `client/firstperson/blade/` | 刀剑类第一人称视图与动作（焚诀长刀、朔居合等） |
+| `client/firstperson/dagger/` | 匕首/刺客类第一人称视图与动作（夜影等） |
+| `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉战锤、岑渡长枪、天刑雷剑等） |
+| `client/firstperson/ranged/` | 远程类第一人称视图与动作（落霞弓、伊珂、刻衡等） |
+| `client/firstperson/hand/` | 法器/阵旗/手势类第一人称视图与动作（墨尘、凌渊、素岚、法杖、战魂等） |
+
+---
+
+## 2. GameTest 目录（`src/gametest/java/com/myriad/`）
+
+| 子目录 | 职责 |
+| --- | --- |
+| `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestTicks`、`GameTestSounds`） |
+| `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查 |
+| `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
+| `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归 |
+| `game/balance/` | 数值平衡校准、伤害公式、成长与经济检查 |
+| `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
+| `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归 |
+| `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口 |
+| `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查 |
+| `gametest/mixin/` | 测试专用 Mixin（受 Fabric Mixin 隔离规范保留） |
+
+---
+
+## 3. 工具目录（`tools/`）
+
+| 子目录 | 职责 |
+| --- | --- |
+| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
+| `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
+| `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
+| `balance/calibration/` | 角色与分路数值校准脚本 |
+| `balance/replay/` | 对局回放、基线对比与快照检查脚本 |
+| `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
+| `arena-check/` | 战区/大厅/训练场结构构建、打包与小地图导出脚本 |
+| `assets/models/` | 角色/小兵/特效资产与模型构建脚本 |
+| `assets/weapons/` | 角色武器与弹体模型生成脚本 |
+| `model-check/` | 模型共面、朝向与缩放校验工具 |
+| `firstperson/` | 离线第一人称预览公共框架（`heroes/`、`shuo/` 为分角色预览） |
+| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具 |
+| `audio/` | 音效源拉取、分层合成与音频准备脚本 |
+| `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
+| `mcpfabric/` | MCPFabric 实机客户端验收适配器、RPC 与采集脚本 |
+
+---
+
+## 4. 资源与文档顶层入口
+
+- `src/main/resources/assets/myriad/`：客户端模型、贴图、物品定义、语言文件（`lang/`）、音效（`sounds.json`）与技能选单指标（路径受 MC/Fabric 规范约束）。
+- `src/main/resources/data/myriad/`：服务端数据与 16 角色技能定义（`role_rework/*.json`）。
+- `src/main/resources/myriad.mixins.json` / `src/gametest/resources/fabric.mod.json`：Mixin 与 GameTest 入口清单，迁移类后同步更新。
+- `docs/`：文档总索引见 [docs/README.md](../README.md)；设计、调研与草稿按自由区规则归位。
+
+---
+
+## 5. 目录组织与新增文件落位规范
+
+1. **目录规模目标**：业务子目录保持在 **5–15 个文件**。目录超过 ~20 个文件且内部出现清晰子职责时按子域拆分；不足 5 个文件的零散目录归并进相邻职责包。
+2. **明确允许的例外**：
+   - **高度内聚的同质包**：如 `network/payload/`、`character/ability/`、单角色技能包（`character/skills/<id>/`）可超过 15 个而不机械硬拆（单角色超大时可拆 `vfx/`）。
+   - **可扩展或受框架约束的少量文件目录**：如 `item/`、`command/`、`gametest/mixin/`、`tools/balance/archived/` 可少于 5 个。
+3. **固定结构约定**：
+   - 角色技能统一平铺在 `character/skills/<id>/`，不再新建 `rework/` 子包。
+   - 第一人称视图公共底座留在 `client/firstperson/`，角色专属视图按武器/骨架家族放入对应子包（`blade/`、`dagger/`、`heavy/`、`ranged/`、`hand/`）。
+   - Mixin 按运行端分入 `mixin/common/` 与 `mixin/client/`，与 `myriad.mixins.json` 保持一一对应。
+   - GameTest 角色专项按「单角色 ≥5 个文件独立、其余按定位/批次归组」组织，避免 1–2 文件碎片目录。
+   - 工程脚本统一放入 `tools/` 对应子目录，不在仓库根新建 `scripts/`，也不在 `tools/` 根散放脚本。
+4. **演进同步**：新增或重命名包/工具子目录后，同步更新本文件；`validate_docs.py` 会确定性校验本文件列出的目录路径是否真实存在。

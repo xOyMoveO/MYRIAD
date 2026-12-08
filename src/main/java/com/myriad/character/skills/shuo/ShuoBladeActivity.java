@@ -1,5 +1,5 @@
 package com.myriad.character.skills.shuo;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.*;
 /** Bounded visual-only leases sourced from already authorized skill packets, never a damage instruction. */
 public final class ShuoBladeActivity {

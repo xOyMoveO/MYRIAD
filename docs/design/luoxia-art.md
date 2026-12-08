@@ -1,7 +1,7 @@
 # 落霞 · 美术来源与首版边界
 
 - 头像和两张技能图标源板由内置 ImageGen 生成。头像导出 256×256，八个候选图标分别裁切到自己的完整铜边，运行资源为 256×256，64×64 图标预览用于核对轮廓。
-- 三种普攻和五个射箭技能各有独立的飞行模型。可编辑源文件在 `art_source/luoxia/projectiles/`，运行 `python tools/assets/generate_luoxia_arrows.py` 可重建模型、图集和运行时网格。箭尖对齐服务端弹道。尾迹和命中各有四帧 128×128 的像素贴图，由 `tools/build_luoxia_art.py` 生成，再叠加轨迹芯和碎羽。
+- 三种普攻和五个射箭技能各有独立的飞行模型。可编辑源文件在 `art_source/luoxia/projectiles/`，运行 `python tools/assets/weapons/generate_luoxia_arrows.py` 可重建模型、图集和运行时网格。箭尖对齐服务端弹道。尾迹和命中各有四帧 128×128 的像素贴图，由 `tools/assets/models/build_luoxia_art.py` 生成，再叠加轨迹芯和碎羽。
 - 归霞反曲弓采用专属立体模型，分待机、起弓、半拉、满弓四态，共用 256×256 贴图和同一握点。Blockbench 源文件位于 art_source/luoxia/bow/。沿用原有手臂动作、音效和射击判定。
 - 色彩：暖白 `#FFF2CB`、晚霞金 `#FFC65D`、珊瑚 `#FF765B`、暮紫 `#624A83`。
 
@@ -25,7 +25,7 @@ Use case: stylized-concept. The provided image is style reference only. Create N
 
 ## 两项终极技能的场内 2D 轨道
 
-这批素材叠在归霞弓和已有飞行箭模型上。两张透明母图由 ImageGen 按四个等大分区绘制，依次为蓄势、释放、飞行纹和接触碎片。千羽使用三枚向心羽尖、同点展开的窄羽冠、单根收尖金羽和小片羽屑。霞沉使用暮紫聚线、暖白直芯与双侧残霞、细直金线和有方向的碎片。共用提示要求实际箭向朝右、硬边像素簇、暖白／晚霞金／珊瑚／暮紫配色、真透明背景与分区留白。源图在 `art_source/luoxia/vfx/`，用 Pillow 运行 `python tools/assets/build_luoxia_ultimate_layers.py` 可重建十张运行图集。
+这批素材叠在归霞弓和已有飞行箭模型上。两张透明母图由 ImageGen 按四个等大分区绘制，依次为蓄势、释放、飞行纹和接触碎片。千羽使用三枚向心羽尖、同点展开的窄羽冠、单根收尖金羽和小片羽屑。霞沉使用暮紫聚线、暖白直芯与双侧残霞、细直金线和有方向的碎片。共用提示要求实际箭向朝右、硬边像素簇、暖白／晚霞金／珊瑚／暮紫配色、真透明背景与分区留白。源图在 `art_source/luoxia/vfx/`，用 Pillow 运行 `python tools/vfx/models/build_luoxia_ultimate_layers.py` 可重建十张运行图集。
 
 各轨均为从左至右四帧，靠实际事件控制播放。发射纹从左端接入真实箭路，聚线与命中纹居中。短纹每帧 256×256，细线每帧 256×64。飞行箭的模型独立于贴图寿命。表中“每段”指服务器已经走完并裁切的弹道片段。
 

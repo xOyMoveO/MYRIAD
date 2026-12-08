@@ -29,7 +29,7 @@ for fixture in balance_haste balance_damage_support balance_control_supply; do
     >"build/balance/combat/$fixture.log" 2>&1 || exit $?
   cp build/reports/fabric-gametest.xml "build/balance/combat/$fixture.xml"
 done
-python tools/balance/replay-combat.py \
+python tools/balance/replay/replay-combat.py \
   --baseline /path/to/42e24d3/balance-snapshot.json \
   --snapshot build/balance/balance-snapshot.json \
   --logs build/balance/combat --output build/balance/combat

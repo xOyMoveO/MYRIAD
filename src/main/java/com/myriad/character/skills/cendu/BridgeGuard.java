@@ -4,7 +4,7 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.combat.SkillTargets;
-import com.myriad.game.MatchAssists;
+import com.myriad.game.arena.MatchAssists;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;

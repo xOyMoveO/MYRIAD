@@ -6,7 +6,7 @@ source of truth.
 
 1. **Generate a preview.** Run the asset's usual generator for the exact spec
    revision being reviewed. For example, Rivet uses
-   `tools/assets/generate_rivet_models.py` for its shared atlas, Java format,
+   `tools/assets/models/generate_rivet_models.py` for its shared atlas, Java format,
    display transforms and runtime assets. Open a scratch copy of the resulting
    `.bbmodel` in Blockbench through the editor's Open Model action. Keep that
    copy's tab active for the MCP calls.

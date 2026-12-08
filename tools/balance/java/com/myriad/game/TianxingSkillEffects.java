@@ -6,15 +6,15 @@ import static com.myriad.game.SnapshotJson.source;
 import com.google.gson.JsonArray;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.skills.tianxing.rework.NineThunderSkill;
-import com.myriad.character.skills.tianxing.rework.ThunderArcSkill;
-import com.myriad.character.skills.tianxing.rework.ThunderBlinkSkill;
-import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
-import com.myriad.character.skills.tianxing.rework.ThunderGuardSkill;
-import com.myriad.character.skills.tianxing.rework.ThunderJudgmentSkill;
-import com.myriad.character.skills.tianxing.rework.ThunderResonanceSkill;
-import com.myriad.character.skills.tianxing.rework.ThunderSlashSkill;
-import com.myriad.character.skills.tianxing.rework.ThunderThirdStrikeSkill;
+import com.myriad.character.skills.tianxing.NineThunderSkill;
+import com.myriad.character.skills.tianxing.ThunderArcSkill;
+import com.myriad.character.skills.tianxing.ThunderBlinkSkill;
+import com.myriad.character.skills.tianxing.ThunderCircuit;
+import com.myriad.character.skills.tianxing.ThunderGuardSkill;
+import com.myriad.character.skills.tianxing.ThunderJudgmentSkill;
+import com.myriad.character.skills.tianxing.ThunderResonanceSkill;
+import com.myriad.character.skills.tianxing.ThunderSlashSkill;
+import com.myriad.character.skills.tianxing.ThunderThirdStrikeSkill;
 import com.myriad.combat.HeroProjectileTuning;
 
 final class TianxingSkillEffects {

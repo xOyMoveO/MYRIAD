@@ -35,7 +35,7 @@
   },
   "skills": {
     "g2_lingyuan_n1": {
-      "source": "src/main/java/com/myriad/character/skills/lingyuan/rework/CloudBreakSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/lingyuan/CloudBreakSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -47,7 +47,7 @@
       "motion": "dash_duration"
     },
     "g2_lingyuan_n2": {
-      "source": "src/main/java/com/myriad/character/skills/lingyuan/rework/SwordMantleSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/lingyuan/SwordMantleSkill.java",
       "events": [
         {
           "kind": "shield",
@@ -65,7 +65,7 @@
       ]
     },
     "g2_lingyuan_ma": {
-      "source": "src/main/java/com/myriad/character/skills/lingyuan/rework/SwordVolleySkill.java",
+      "source": "src/main/java/com/myriad/character/skills/lingyuan/SwordVolleySkill.java",
       "events": [
         {
           "kind": "damage",
@@ -92,7 +92,7 @@
       "range": "projectile_range"
     },
     "g2_lingyuan_mb": {
-      "source": "src/main/java/com/myriad/character/skills/lingyuan/rework/SwordArraySkill.java",
+      "source": "src/main/java/com/myriad/character/skills/lingyuan/SwordArraySkill.java",
       "events": [
         {
           "kind": "damage",
@@ -110,7 +110,7 @@
       "range": "point_range"
     },
     "g2_lingyuan_ua": {
-      "source": "src/main/java/com/myriad/character/skills/lingyuan/rework/ThousandSwordsSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/lingyuan/ThousandSwordsSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -127,7 +127,7 @@
       "range": "point_range"
     },
     "g2_lingyuan_ub": {
-      "source": "src/main/java/com/myriad/character/skills/lingyuan/rework/HeavenSwordSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/lingyuan/HeavenSwordSkill.java",
       "events": [
         {
           "kind": "damage",

@@ -20,8 +20,8 @@ import net.minecraft.world.phys.Vec3;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.ActionTime;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
@@ -89,7 +89,7 @@ public final class MagicBullet {
         if (!com.myriad.game.ModState.isEnabled()) {
             return;
         }
-        if (!PlayerDataProvider.isInitialWeapon(held)) {
+        if (!com.myriad.player.InitialLoadout.isInitialWeapon(held)) {
             return;
         }
         if (!isMage(player) || !BasicAttackSystem.canAttackNow(player, PlayerDataProvider.get(player))) {
@@ -131,7 +131,7 @@ public final class MagicBullet {
         BULLETS.computeIfAbsent(player.getUUID(), k -> new ArrayList<>()).add(b);
         com.myriad.character.ability.AbilityRuntime.registerProjectile(b.flight, player, level, b.pos, () -> shatter(b.flight));
         if ("xuanchen".equals(b.characterId)) {
-            com.myriad.character.skills.xuanchen.rework.InkCastCues.basicBullet(player, held, pos, dir);
+            com.myriad.character.skills.xuanchen.InkCastCues.basicBullet(player, held, pos, dir);
         }
         com.myriad.network.Packets.sendToPlayer(player,
                 new com.myriad.network.NetworkSetup.MagicBulletCooldownPayload(remaining(player), total(player)));

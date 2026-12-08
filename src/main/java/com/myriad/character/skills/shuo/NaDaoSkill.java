@@ -22,7 +22,7 @@ public final class NaDaoSkill extends AbilitySkill {
         ShuoCombat.motion(c.player,RECOVERY_TICKS);
         if(exposed){
             var origin=c.player.position();var facing=c.forward(1);
-            ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.CUT_RIGHT,6);
+            ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,6);
             ShuoVisuals.slash(c,CUT_RANGE,90,1);
             ShuoCombat.cone(c,CUT_RANGE,90,OPENING.value(c),0);
             // The after-cut stays where the retreat began; moving out is real counterplay.

@@ -10,7 +10,7 @@
 重新生成（需要 Pillow 及项目的 `minecraft-ai-generate-bbmodel` skill）：
 
 ```sh
-python tools/assets/generate_keheng_weapon.py
+python tools/assets/weapons/generate_keheng_weapon.py
 ```
 
 生成入口调用项目 skill 的规格校验、确定生成与模型校验，保留六位小数，覆盖默认 0.5 像素对齐以免吞掉原有 0.04 像素细线。每个部件的 UUID 固定且唯一。规格及 Blockbench 的 UV 使用 64 像素坐标，运行时 JSON 的 UV 按 `16/64` 换算；贴图同步输出到 `src/main/resources/assets/myriad/textures/item/hengke.png`，模型同步输出到 `src/main/resources/assets/myriad/models/item/hengke.json`。

@@ -86,7 +86,7 @@ For a MYRIAD skill projectile or other VFX model, first read the project [layere
    when Blockbench MCP is available. Inspect the generated copy, refine it, and capture
    comparable views. Carry approved edits into the existing spec and regenerate with
    the asset's own generator. If MCP is unavailable, use the offline renderer at
-   `tools/assets/render_bbmodel.py` for the preview and report its source.
+   `tools/assets/models/render_bbmodel.py` for the preview and report its source.
 
 ## The asset spec (what the AI fills in)
 
@@ -239,7 +239,5 @@ trace geometry back out of the picture.
 - Python 3 + Pillow for the deterministic atlas. The generator degrades gracefully if
   Pillow is missing (geometry still builds; pass `--no-texture` or accept no embedded
   texture).
-- Grid-snap is 0.5px (`GRID` in the script). This removes float noise; do not defeat it
-  with arbitrary fractional sizes unless you mean it.
-- Anti-Z-fighting offsets are applied only to parts tagged `z_offset_tag: true`, not
-  sprinkled randomly.
+- Grid-snap is 0.5px (`GRID` in the script). Pass `--preserve-subgrid` (or set `preserve_subgrid: true` / non-zero `inflate` on a part) when sub-0.5px anti-Z-fighting offsets must survive generation intact.
+- Anti-Z-fighting offsets are applied only to parts tagged `z_offset_tag: true` or explicit `inflate`, not sprinkled randomly.

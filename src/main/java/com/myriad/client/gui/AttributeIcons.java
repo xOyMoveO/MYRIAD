@@ -5,7 +5,7 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
-import com.myriad.client.SkillIcon;
+import com.myriad.client.hud.SkillIcon;
 import com.myriad.registry.EquipmentRegistry.EquipDef;
 
 /** 属性面板与装备商店共用的 16×16 属性图标及筛选定义。 */

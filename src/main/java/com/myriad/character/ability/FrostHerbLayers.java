@@ -1,6 +1,6 @@
 package com.myriad.character.ability;
 
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.Vec3;
 
 import static com.myriad.character.ability.AbilityMeshBuilder.*;

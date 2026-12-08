@@ -1,5 +1,11 @@
 package com.myriad.game;
 
+import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.lobby.LobbySystem;
+import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingMode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.player.PlayerLifecycleSystem;
 
 /** World-local reset generation also invalidates attachments belonging to offline players. */
 public final class FullGameReset {
@@ -53,7 +60,7 @@ public final class FullGameReset {
             String generation = Files.readString(file).trim();
             if (!stale(generation, com.myriad.player.EntityState.data(player).getStringOr(KEY, ""))) return;
             if (ModState.isEnabled()) {
-                PlayerDataProvider.resetForHostSession(player);
+                PlayerLifecycleSystem.resetForHostSession(player);
                 player.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
                 LobbySystem.teleportToLobby(player);
             } else {

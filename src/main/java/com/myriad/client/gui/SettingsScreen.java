@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.gui.lobby.TeamManageScreen;
 import com.myriad.game.GameRules;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;

@@ -40,10 +40,10 @@
 
 ## L2 经济账本
 
-`replay-economy.py` 使用相同配对版本和实际候选战场记录运行 14 案。兵、野、塔按来源归账。六个主要时点记录六席余额、购点、等级、主动收入占比和对应复活时间。8:00 注入用于顺逆风反事实。历史第 4 批固定 V1 账本复演由 `tools/balance/replay-economy.py` 生成。
+`replay-economy.py` 使用相同配对版本和实际候选战场记录运行 14 案。兵、野、塔按来源归账。六个主要时点记录六席余额、购点、等级、主动收入占比和对应复活时间。8:00 注入用于顺逆风反事实。历史第 4 批固定 V1 账本复演由 `tools/balance/replay/replay-economy.py` 生成。
 
 ```sh
-python tools/balance/replay-economy.py \
+python tools/balance/replay/replay-economy.py \
   --scenario tools/balance/scenarios/economy-cherry-v2.json \
   --baseline "$CALIBRATION_BASELINE" --candidate build/ci-release \
   --battlefield-evidence "$BATTLEFIELD_EVIDENCE" \
@@ -66,7 +66,7 @@ python tools/fabric/run-ci-gametests.py balance_calibration_damage calibration_k
 完成账本后生成总报告，把日志和 XML 一并归档。
 
 ```sh
-python tools/balance/replay-calibration.py \
+python tools/balance/replay/replay-calibration.py \
   --baseline "$CALIBRATION_BASELINE" --release build/ci-release \
   --economy build/calibration/economy/economy.json \
   --engine release-damage build/reports/fabric-ci/balance_calibration_damage/stdout.txt build/reports/fabric-ci/balance_calibration_damage/report.xml \

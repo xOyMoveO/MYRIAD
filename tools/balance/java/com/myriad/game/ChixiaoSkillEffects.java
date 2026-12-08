@@ -5,15 +5,15 @@ import static com.myriad.game.SnapshotJson.source;
 
 import com.google.gson.JsonArray;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.skills.chixiao.rework.BattleIntentSkill;
-import com.myriad.character.skills.chixiao.rework.ChixiaoValor;
-import com.myriad.character.skills.chixiao.rework.CrimsonParrySkill;
-import com.myriad.character.skills.chixiao.rework.MountainCleaveSkill;
-import com.myriad.character.skills.chixiao.rework.RendingWaveSkill;
-import com.myriad.character.skills.chixiao.rework.SoulPursuitSkill;
-import com.myriad.character.skills.chixiao.rework.UnbrokenWillSkill;
-import com.myriad.character.skills.chixiao.rework.UnreturningLeapSkill;
-import com.myriad.character.skills.chixiao.rework.WarBladeSkill;
+import com.myriad.character.skills.chixiao.BattleIntentSkill;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.character.skills.chixiao.CrimsonParrySkill;
+import com.myriad.character.skills.chixiao.MountainCleaveSkill;
+import com.myriad.character.skills.chixiao.RendingWaveSkill;
+import com.myriad.character.skills.chixiao.SoulPursuitSkill;
+import com.myriad.character.skills.chixiao.UnbrokenWillSkill;
+import com.myriad.character.skills.chixiao.UnreturningLeapSkill;
+import com.myriad.character.skills.chixiao.WarBladeSkill;
 import com.myriad.combat.HeroProjectileTuning;
 
 final class ChixiaoSkillEffects {

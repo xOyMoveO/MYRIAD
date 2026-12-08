@@ -1,5 +1,21 @@
 package com.myriad.game;
 
+import com.myriad.game.arena.ArenaConfigFile;
+import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.arena.MatchArena;
+import com.myriad.game.arena.MatchAssists;
+import com.myriad.game.arena.MatchBalance;
+import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.game.lobby.LobbySystem;
+import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.signal.MatchMessages;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -69,7 +85,7 @@ public class GameManager {
     private long matchStartTime = -1;
     private MatchTempo tempo = MatchTempo.STANDARD;
 
-    static MatchTempo combatTempo() {
+    public static MatchTempo combatTempo() {
         return instance != null && instance.phase == Phase.PLAYING && instance.tempo != null
                 ? instance.tempo : MatchTempo.STANDARD;
     }
@@ -162,15 +178,15 @@ public class GameManager {
         com.myriad.Myriad.LOGGER.info("[cherry-tempo] round={} {}", queueRound, sample);
     }
 
-    void recordTowerFall(long time) {
+    public void recordTowerFall(long time) {
         if (combatTempo().isCherry() && firstTowerTick < 0) firstTowerTick = time - matchStartTime;
     }
 
-    void recordCrabKill(long time) {
+    public void recordCrabKill(long time) {
         if (combatTempo().isCherry()) crabKillTicks.add(time - matchStartTime);
     }
 
-    void crystalDestroyed(Faction winningSide, long time) {
+    public void crystalDestroyed(Faction winningSide, long time) {
         if (combatTempo().isCherry()) crystalTick = time - matchStartTime;
         endMatch(winningSide);
     }
@@ -294,7 +310,7 @@ public class GameManager {
     public long queueDeadline() { return currentPicker() == null ? -1 : pickDeadlineTick; }
     public long queuePreparationDeadline() { return pickCountdownEndTick; }
 
-    EarlyRemake.View remakeView() {
+    public EarlyRemake.View remakeView() {
         return phase == Phase.PLAYING && isQueuedMatch() ? earlyRemake.view() : EarlyRemake.View.NONE;
     }
 
@@ -318,7 +334,7 @@ public class GameManager {
         return false;
     }
 
-    void requestRemake(ServerPlayer player, String offerId, long queueToken) {
+    public void requestRemake(ServerPlayer player, String offerId, long queueToken) {
         if (phase != Phase.PLAYING || !isQueuedMatch() || !isParticipant(player.getUUID())
                 || server.getPlayerList().getPlayer(player.getUUID()) != player) return;
         if (refreshRemake(server.overworld().getGameTime())) return;
@@ -334,14 +350,14 @@ public class GameManager {
         resetToLobby(server, true);
         for (var player : players) {
             QueueLobby.sync(player);
-            com.myriad.network.Packets.sendToPlayer(player, new com.myriad.network.RemadePayload());
+            com.myriad.network.Packets.sendToPlayer(player, new com.myriad.network.payload.RemadePayload());
         }
     }
 
     public boolean isMatchHero(ServerPlayer player) {
         return ModState.isEnabled() && phase == Phase.PLAYING && player.level() == player.level().getServer().overworld()
                 && isParticipant(player.getUUID()) && !TrainingMode.isEnabled(player)
-                && com.myriad.character.rework.FirstGroupSkills.active(PlayerDataProvider.get(player).getCharacterId());
+                && com.myriad.character.FirstGroupSkills.active(PlayerDataProvider.get(player).getCharacterId());
     }
 
     private boolean countsForMatch(ServerPlayer player) {
@@ -359,7 +375,7 @@ public class GameManager {
         return legacyEconomySeats;
     }
 
-    double farmBonus(ServerPlayer player, boolean xp) {
+    public double farmBonus(ServerPlayer player, boolean xp) {
         Faction side = factions.get(player.getUUID());
         if (side == null || server == null) return 0;
         var roster = economyRoster();
@@ -411,7 +427,7 @@ public class GameManager {
             earlyRemake.reconnect(player.getUUID());
         if (pendingRoundReset.remove(player.getUUID())) {
             if (ModState.isEnabled()) {
-                PlayerDataProvider.resetForHostSession(player);
+                com.myriad.player.PlayerLifecycleSystem.resetForHostSession(player);
                 player.setGameMode(GameType.ADVENTURE);
                 LobbySystem.teleportToLobby(player);
             } else {
@@ -438,7 +454,7 @@ public class GameManager {
             PlayerDataProvider.get(player).grantOpeningPurse();
             player.setGameMode(GameType.ADVENTURE);
             // 中途加入：清空背包其余物品，仅保留初始武器
-            PlayerDataProvider.resetInitialInventory(player);
+            com.myriad.player.InitialLoadout.resetInitialInventory(player);
         }
         PlayerData data = PlayerDataProvider.get(player);
         if (data != null && faction != null) {
@@ -478,7 +494,7 @@ public class GameManager {
     private void rememberPlayerStats(ServerPlayer player) {
         PlayerData data = PlayerDataProvider.get(player);
         offlineStats.put(player.getUUID(), new OfflineStats(data.getLevel(), data.getMatchGoldEarned(),
-                com.myriad.character.rework.FirstGroupGrowth.ATTRIBUTES.stream().mapToLong(data::firstGroupAttribute).sum()));
+                com.myriad.character.FirstGroupGrowth.ATTRIBUTES.stream().mapToLong(data::firstGroupAttribute).sum()));
     }
 
     public void onPlayerQuit(ServerPlayer player) {
@@ -588,8 +604,8 @@ public class GameManager {
     }
 
     private PlayerData resetQueuePlayer(ServerPlayer player, Faction faction) {
-        PlayerDataProvider.clearMatchPlayerState(player);
-        PlayerDataProvider.resetForHostSession(player);
+        com.myriad.player.PlayerLifecycleSystem.clearMatchPlayerState(player);
+        com.myriad.player.PlayerLifecycleSystem.resetForHostSession(player);
         PlayerData data = PlayerDataProvider.get(player);
         if (isQueuedMatch()) data.beginQueueRound(queueRound);
         data.setFaction(faction);
@@ -640,7 +656,7 @@ public class GameManager {
         PlayerData data = PlayerDataProvider.get(player);
         data.setCharacterId(type.getId());
         data.setSkillPoints(Math.max(1, data.getSkillPoints()));
-        PlayerDataProvider.applyChosenCharacter(player, data);
+        com.myriad.character.CharacterActions.applyChosenCharacter(player, data);
         PlayerDataProvider.syncToClient(player);
     }
 
@@ -781,8 +797,8 @@ public class GameManager {
         }
     }
 
-    static final int PASSIVE_GOLD_INTERVAL_TICKS = 100;
-    static final int PASSIVE_GOLD_BASE = 10;
+    public static final int PASSIVE_GOLD_INTERVAL_TICKS = 100;
+    public static final int PASSIVE_GOLD_BASE = 10;
 
     /** 对局中所有参赛玩家每 5 秒获得经全局收益倍率调整后的金币，死亡等待期间也不会中断。 */
     private void tickPassiveGold(MinecraftServer server, long gameTime) {
@@ -800,7 +816,7 @@ public class GameManager {
             PlayerDataProvider.get(player).addGold(award.getValue());
             PlayerDataProvider.syncToClient(player);
         }
-        com.myriad.network.MatchTabPayload.sync(server);
+        com.myriad.network.payload.MatchTabPayload.sync(server);
     }
 
     /** 超时自动选择：取本阵营第一个未选角色；无则跳过 */
@@ -879,7 +895,7 @@ public class GameManager {
         if (server == null) {
             return;
         }
-        com.myriad.network.MatchTabPayload.sync(server);
+        com.myriad.network.payload.MatchTabPayload.sync(server);
         if (isQueuedMatch()) return;
         UUID cur = currentPicker();
         String curName = "";
@@ -950,7 +966,7 @@ public class GameManager {
     public boolean spiritVeinsEnabled() { return spiritVeinsEnabled; }
 
     /** 固定刷新点属于地图配置，写入世界存档并跨服务器重启保留。 */
-    record VeinLayout(boolean enabled, Map<Integer, BlockPos> attributes, Map<Integer, BlockPos> large) {
+    public record VeinLayout(boolean enabled, Map<Integer, BlockPos> attributes, Map<Integer, BlockPos> large) {
         com.google.gson.JsonObject json() {
             var root = new com.google.gson.JsonObject();
             root.addProperty("enabled", enabled);
@@ -960,7 +976,7 @@ public class GameManager {
         }
     }
 
-    static VeinLayout decodeVeins(com.google.gson.JsonObject root) {
+    public static VeinLayout decodeVeins(com.google.gson.JsonObject root) {
         var layout = new VeinLayout(!root.has("enabled") || root.get("enabled").getAsBoolean(),
                 new HashMap<>(), new HashMap<>());
         var attributes = ArenaConfigFile.object(root, root.has("attribute") ? "attribute" : "small");
@@ -969,7 +985,7 @@ public class GameManager {
         return layout;
     }
 
-    void activateVeins(VeinLayout next) {
+    public void activateVeins(VeinLayout next) {
         spiritVeinsEnabled = next.enabled;
         attributeVeinSpawns.clear();
         attributeVeinSpawns.putAll(next.attributes);
@@ -1049,7 +1065,7 @@ public class GameManager {
         multiKills.put(killerId, new MultiKill(multiKill, now));
         multiKills.remove(victim.getUUID());
         if (server != null) {
-            var announcement = new com.myriad.network.KillAnnouncementPayload(
+            var announcement = new com.myriad.network.payload.KillAnnouncementPayload(
                     killerId, credit.name(), victim.getUUID(),
                     victim.getName().getString(), multiKill);
             for (ServerPlayer viewer : matchPlayers()) {
@@ -1132,7 +1148,7 @@ public class GameManager {
         else if (gold > 0) PlayerDataProvider.syncToClient(player);
     }
 
-    void resetMatchObjectives() {
+    public void resetMatchObjectives() {
         if (server != null) {
             HeroRespawnSystem.reset(server, factions.keySet());
         }
@@ -1422,7 +1438,7 @@ public class GameManager {
         // Persist ENDED before returning from the death event. The next tick handles lobby cleanup.
         MatchProgress.save(server);
         syncAll();
-        com.myriad.network.MatchTabPayload.sync(server);
+        com.myriad.network.payload.MatchTabPayload.sync(server);
     }
 
     private static final class SpiritVein {
@@ -1480,7 +1496,7 @@ public class GameManager {
         loadSpiritVeinSpawns();
         winner = null;
         for (ServerPlayer player : participants) {
-            PlayerDataProvider.clearMatchPlayerState(player);
+            com.myriad.player.PlayerLifecycleSystem.clearMatchPlayerState(player);
             BaseRules.logout(player);
         }
         TacticalSupplySystem.clearFor(isQueuedMatch() ? queueRoster : factions.keySet());
@@ -1506,7 +1522,7 @@ public class GameManager {
         for (ServerPlayer player : participants) {
             pendingRoundReset.remove(player.getUUID());
             player.setCamera(player);
-            PlayerDataProvider.resetForHostSession(player);
+            com.myriad.player.PlayerLifecycleSystem.resetForHostSession(player);
             player.closeContainer();
             player.setGameMode(GameType.ADVENTURE);
             com.myriad.network.Packets.sendToPlayer(player,
@@ -1518,7 +1534,7 @@ public class GameManager {
         }
         VisionSystem.tick(server.overworld());
         syncAll();
-        com.myriad.network.MatchTabPayload.sync(server);
+        com.myriad.network.payload.MatchTabPayload.sync(server);
         MatchProgress.save(server);
         if (results != null && teleport && ModState.isEnabled()) {
             for (UUID id : finishedRoster) {

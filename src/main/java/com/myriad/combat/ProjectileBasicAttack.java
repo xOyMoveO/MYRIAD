@@ -1,6 +1,7 @@
 package com.myriad.combat;
 
-import com.myriad.game.VisionSystem;
+import com.myriad.combat.effect.WindWallSystem;
+import com.myriad.game.lane.VisionSystem;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;

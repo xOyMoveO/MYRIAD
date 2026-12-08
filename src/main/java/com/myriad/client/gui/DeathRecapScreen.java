@@ -1,7 +1,7 @@
 package com.myriad.client.gui;
 
-import com.myriad.network.DeathRecapPayload;
-import com.myriad.network.DeathRecapPayload.*;
+import com.myriad.network.payload.DeathRecapPayload;
+import com.myriad.network.payload.DeathRecapPayload.*;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

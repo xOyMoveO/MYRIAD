@@ -89,7 +89,7 @@ public final class SunsetLine extends LuoxiaSkill {
         var aim = c.memory("aim");
         Vec3 direction = aim.point == null ? c.player.getLookAngle() : aim.point;
         aim.point = null;
-        LuoxiaBowPose.skill(c, com.myriad.network.LuoxiaBowPosePayload.Phase.RELEASE, 1, direction);
+        LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.RELEASE, 1, direction);
         LuoxiaVfx.shot(c, true, .72f, direction, 0);
         int[] heroes = {0};
         LuoxiaArrow.launchResolved(c, direction, RANGE, 3.25, LuoxiaArrow.Shape.LANCE, false, 0, false, target -> {

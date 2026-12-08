@@ -1,9 +1,9 @@
 package com.myriad.client.gui;
 
 import com.myriad.character.CharacterType;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.game.TacticalSupplySystem;
-import com.myriad.network.UiFeedbackPayload.ShopAccess;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.network.payload.UiFeedbackPayload.ShopAccess;
 
 /** Shared button availability and error messages for the two purchase screens. */
 public final class ShopPurchaseRules {

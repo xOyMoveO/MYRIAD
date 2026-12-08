@@ -1,6 +1,6 @@
 package com.myriad.character.skills.yike;
-import com.myriad.network.WeaponPosePayload;
-import com.myriad.network.WeaponPosePayload.Move;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;

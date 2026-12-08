@@ -24,14 +24,14 @@ public final class QiaoFanSkill extends AbilitySkill {
     @Override public void release(AbilityRuntime.Cast c){
         c.memory().until=0;c.buff(getId()+"_recast",0);
         if(!ShuoCombat.drawn(c.player)){ShuoCombat.guard(c);return;}
-        ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.CUT_RIGHT,7);
+        ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,7);
         ShuoVisuals.slash(c,DRAWN_RANGE,100,1);
         ShuoCombat.cone(c,DRAWN_RANGE,100,SWEEP.value(c),0,DRAWN_SLOW,DRAWN_SLOW_TICKS);
     }
     @Override public boolean recastAvailable(AbilityRuntime.Cast c){return c.memory().until>c.now();}
     @Override public void recast(AbilityRuntime.Cast c){
         c.memory().until=0;c.buff(getId()+"_recast",0);
-        float bonus=ShuoCombat.draw(c.player,com.myriad.network.ShuoViewPayload.CUT_LEFT,7);
+        float bonus=ShuoCombat.draw(c.player,com.myriad.network.payload.ShuoViewPayload.CUT_LEFT,7);
         ShuoVisuals.slash(c,COUNTER_RANGE,80,0);
         var hits=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),COUNTER_RANGE,80,COUNTER.value(c)+bonus,COUNTER_STUN_TICKS,0,0);
         // A successful defence must still land its counter; empty counters grant no shield.

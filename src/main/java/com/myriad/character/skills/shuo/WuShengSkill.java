@@ -19,16 +19,16 @@ public final class WuShengSkill extends AbilitySkill {
     @Override public boolean canRelease(AbilityRuntime.Cast c){return c.data.getBuff("g1_root")==0;}
     @Override public void release(AbilityRuntime.Cast c){
         if(ShuoCombat.drawn(c.player)){
-            ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.FLASH,8);
+            ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.FLASH,8);
             c.actionDash(c.forward(DRAWN_DASH_RANGE),DRAWN_DASH_TICKS,1.0,(t,first)->{},()->{
                 if(c.data.getBuff("g1_stun")>0||c.data.getBuff("g1_root")>0)return;
-                ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.CUT_DOWN,8);
+                ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_DOWN,8);
                 ShuoVisuals.slash(c,DRAWN_CUT_RANGE,120,2);
                 ShuoCombat.cone(c,DRAWN_CUT_RANGE,120,DRAWN.value(c),DRAWN_STUN_TICKS);
             },false,false);ShuoVisuals.trackMotion(c,true);return;
         }
         ShuoCombat.windup(c,WINDUP_TICKS,()->{
-        float damage=SHEATHED.value(c)+ShuoCombat.draw(c.player,com.myriad.network.ShuoViewPayload.FLASH,10);
+        float damage=SHEATHED.value(c)+ShuoCombat.draw(c.player,com.myriad.network.payload.ShuoViewPayload.FLASH,10);
         var targets=new HashSet<java.util.UUID>();
         var line=new ShuoSilentLineVisuals(c);
         c.actionDash(c.forward(MARK_DASH_RANGE),MARK_DASH_TICKS,1.3,(t,first)->{targets.add(t.getUUID());ShuoVisuals.mark(c,t);},()->{

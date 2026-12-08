@@ -1,7 +1,7 @@
 package com.myriad.character.skills.sulan;
 
 import com.myriad.character.Skill;
-import com.myriad.combat.WindWallSystem;
+import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.player.PlayerData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;

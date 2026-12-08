@@ -1,6 +1,6 @@
 package com.myriad.character.ability;
 
-import com.myriad.combat.WindWallSystem;
+import com.myriad.combat.effect.WindWallSystem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;

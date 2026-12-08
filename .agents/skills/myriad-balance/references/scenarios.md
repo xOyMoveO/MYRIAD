@@ -21,10 +21,10 @@ Gradle 与 GameTest 均需 **JDK 25**，在仓库根目录执行。
 | 导出快照与覆盖报告 | `bash ./gradlew exportBalanceSnapshot` | 产出 `build/balance/balance-snapshot.json`、`balance-coverage.json/.md` 与摘要 |
 | 配对发行包与快照 | `python tools/fabric/prepare-ci-release.py` | 校验 JAR 内嵌快照 SHA-256 并写入 `build/ci-release/` |
 | 快照前后对照 | `python .agents/skills/myriad-balance/scripts/diff_snapshots.py <基线> <候选>` | 自动分离实改值、新增导出项与未变项 |
-| 复核 #105 基线样本 | `python tools/balance/check-baseline.py build/balance` | 参数为**目录**（默认 `build/balance`），勿传单文件；仅用于核对 #105 历史期望 |
+| 复核 #105 基线样本 | `python tools/balance/calibration/check-baseline.py build/balance` | 参数为**目录**（默认 `build/balance`），勿传单文件；仅用于核对 #105 历史期望 |
 | 全阵容与 3v3/5v5 复跑 | [全阵容与对局模式验证](../../../../docs/balance/roster-modes.md) | 串联 `replay-roster-114.py`、`replay-battlefield-114.py`、`replay-cherry-114.py`、`replay-mode-economy.py` |
 | 四角色 3v3 标杆复跑 | [樱隙前线 3v3 标杆](../../../../docs/balance/calibration-3v3.md) | 串联 `replay-economy.py` 与 `replay-calibration.py` |
-| 公共战斗规则复算 | [公共战斗规则对照](../../../../docs/balance/combat-rules.md) | `tools/balance/replay-combat.py` |
+| 公共战斗规则复算 | [公共战斗规则对照](../../../../docs/balance/combat-rules.md) | `tools/balance/replay/replay-combat.py` |
 
 ## 引擎抽检（L4）与真人实战
 

@@ -7,7 +7,7 @@
 ## 制作与输出
 
 - 单图集包含四种素材：左上剑光、右上流光尾迹、左下金色符阵、右下命中闪光。它们是独立静态图层，不是四帧动画。
-- `tools/vfx/PrepareLingyuanPixelAtlas.java`等分四格，各格保留同样中心与留白，按最近邻归一到128像素网格，再放大成256×256 RGBA。不重绘形状，不对烟气/辉光强制二值化，不加入黑底或棋盘格。
+- `tools/vfx/textures/PrepareLingyuanPixelAtlas.java`等分四格，各格保留同样中心与留白，按最近邻归一到128像素网格，再放大成256×256 RGBA。不重绘形状，不对烟气/辉光强制二值化，不加入黑底或棋盘格。
 - 最终游戏资源在`src/main/resources/assets/myriad/textures/particle/vfx/`：`lingyuan_pixel_slash.png`、`lingyuan_pixel_stream.png`、`lingyuan_pixel_seal.png`、`lingyuan_pixel_impact.png`。
 - 四张图均验证真实透明、部分透明、全透明边缘、至少16像素安全留白。它们使用正常透明混合，不要求加法黑底或后处理bloom。
 - 运行时组合在凌渊独立的`SwordPixelLayers`和`SwordVfxGeometry`，每个技能自己的表现入口组织时机；不是将整张四格图贴到一个面上。

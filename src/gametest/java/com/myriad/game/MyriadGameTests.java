@@ -1,5 +1,7 @@
 package com.myriad.game;
 
+import com.myriad.game.battlefield.BattlefieldLaneChecks;
+import com.myriad.game.combat.CombatRegressionTests;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;

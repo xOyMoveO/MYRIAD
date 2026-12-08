@@ -7,8 +7,9 @@
 推荐统一通过 `tools/mcpfabric/dev-session.py` 拉起、操控和清理隔离测试环境（完整参数见 `--help`）：
 
 ```bash
-# 1) 单人预览（1 个 JVM，最快）：进合成世界并展示塔、水晶与双方 4 种小兵
+# 1) 单人预览（1 个 JVM，最快）：自动就位中路并展示塔、水晶与双方 4 种小兵（支持 live|static|tower）
 python tools/mcpfabric/dev-session.py up --mode single --arena 3v3 --preview-lane
+python tools/mcpfabric/dev-session.py up --mode single --arena 5v5 --fresh --preview-lane tower --restart
 python tools/mcpfabric/dev-session.py cmd "myriad lane preview static"   # 切换静态陈列
 python tools/mcpfabric/dev-session.py shot --out outputs/dev-session/preview.png
 python tools/mcpfabric/dev-session.py down

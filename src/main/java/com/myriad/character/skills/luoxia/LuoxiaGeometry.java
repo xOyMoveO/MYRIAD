@@ -2,7 +2,7 @@ package com.myriad.character.skills.luoxia;
 
 import com.myriad.character.ability.AbilityMeshBuilder;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.character.ability.RosterProjectileModels;
 import java.util.ArrayList;
 import java.util.List;

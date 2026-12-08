@@ -4,12 +4,12 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityRuntime.Hit;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.ProjectileBasicAttack;
 import com.myriad.combat.SkillTargets;
-import com.myriad.game.LaneSystem;
-import com.myriad.game.VisionSystem;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.player.PlayerDataProvider;
 import java.util.Comparator;
 import java.util.List;
@@ -82,7 +82,7 @@ final class DuskMark extends LuoxiaSkill {
     }
 
     @Override public void release(Cast c) {
-        LuoxiaBowPose.skill(c, com.myriad.network.LuoxiaBowPosePayload.Phase.RELEASE, 1, c.player.getLookAngle());
+        LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.RELEASE, 1, c.player.getLookAngle());
         LuoxiaVfx.shot(c, false, 1.18f);
         LuoxiaArrow.launch(c, c.player.getLookAngle(), 20, 1.6, LuoxiaArrow.Shape.MARK, false,
                 target -> { c.damage(target, ARROW.value(c), DamageCalc.Kind.PHYSICAL); return true; });

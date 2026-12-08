@@ -66,6 +66,6 @@
   "reproduce": [
     "使用 JDK 25，在仓库根目录执行 bash ./gradlew build 与 python tools/fabric/prepare-ci-release.py。",
     "运行引擎抽检：python tools/fabric/run-ci-gametests.py balance_calibration_damage。",
-    "按 docs/balance/calibration-3v3.md 传入配对基线与 build/ci-release 运行 tools/balance/replay-calibration.py，核对夜影两档逐击对照。"
+    "按 docs/balance/calibration-3v3.md 传入配对基线与 build/ci-release 运行 tools/balance/replay/replay-calibration.py，核对夜影两档逐击对照。"
   ]
 }

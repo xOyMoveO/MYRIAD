@@ -4,7 +4,7 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import java.util.List;
 
 final class MeasureTide extends CenduSkill {

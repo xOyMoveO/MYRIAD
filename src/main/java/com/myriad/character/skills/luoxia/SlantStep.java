@@ -26,7 +26,7 @@ final class SlantStep extends LuoxiaSkill {
     }
     @Override public void dashPose(Cast c, DashPose event, net.minecraft.world.phys.Vec3 direction) {
         boolean ended = event == DashPose.CANCEL || event == DashPose.FINISH;
-        LuoxiaBowPose.skill(c, com.myriad.network.LuoxiaBowPosePayload.Phase.STEP, ended ? 1 : 0, direction.normalize());
+        LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.STEP, ended ? 1 : 0, direction.normalize());
     }
     @Override public void release(Cast c) {
         var movement = c.player.getLastClientMoveIntent().multiply(1, 0, 1);

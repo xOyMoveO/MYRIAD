@@ -1,5 +1,32 @@
 package com.myriad.client;
 
+import com.myriad.client.firstperson.blade.ShuoView;
+import com.myriad.client.firstperson.dagger.NightDaggerView;
+import com.myriad.client.firstperson.heavy.FlameDaoView;
+import com.myriad.client.firstperson.ranged.KehengView;
+import com.myriad.client.gui.choice.CharacterGuideScreen;
+import com.myriad.client.gui.choice.CharacterSelectScreen;
+import com.myriad.client.gui.lobby.LobbyScreen;
+import com.myriad.client.gui.lobby.TrainScreen;
+import com.myriad.client.input.DashController;
+import com.myriad.client.input.InputFeedback;
+import com.myriad.client.input.LeapMotionClient;
+import com.myriad.client.input.MeleeAttackBuffer;
+import com.myriad.client.overlay.CombatStatsPanel;
+import com.myriad.client.overlay.ControlStatusOverlay;
+import com.myriad.client.overlay.KillAnnouncementOverlay;
+import com.myriad.client.overlay.LowHealthVignette;
+import com.myriad.client.overlay.MatchTabOverlay;
+import com.myriad.client.particle.AbilityMeshParticle;
+import com.myriad.client.render.EnemyHealthBars;
+import com.myriad.client.render.FogOfWarClient;
+import com.myriad.client.state.DeathRecapStore;
+import com.myriad.client.state.HanzeFrostView;
+import com.myriad.client.state.LuoxiaPoseClient;
+import com.myriad.client.state.MatchResultsStore;
+import com.myriad.client.state.MinimapClientState;
+import com.myriad.client.state.SkillChargeClient;
+import com.myriad.client.state.ZhoutianChannelView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -50,12 +77,12 @@ public final class ClientDataHolder {
             HanzeFrostView.start(0);
             KillAnnouncementOverlay.clear();
             DashController.start(0, 0, 0, 0);
-            com.myriad.client.FogOfWarClient.update(false, java.util.List.of());
+            com.myriad.client.render.FogOfWarClient.update(false, java.util.List.of());
             var mc = Minecraft.getInstance();
-            if (mc.gui.screen() != null && !(mc.gui.screen() instanceof com.myriad.client.gui.LobbyScreen)
-                    && !(mc.gui.screen() instanceof com.myriad.client.gui.TrainScreen)
-                    && !(mc.gui.screen() instanceof com.myriad.client.gui.CharacterSelectScreen)
-                    && !(mc.gui.screen() instanceof com.myriad.client.gui.CharacterGuideScreen guide && guide.isChoosePreview())
+            if (mc.gui.screen() != null && !(mc.gui.screen() instanceof com.myriad.client.gui.lobby.LobbyScreen)
+                    && !(mc.gui.screen() instanceof com.myriad.client.gui.lobby.TrainScreen)
+                    && !(mc.gui.screen() instanceof com.myriad.client.gui.choice.CharacterSelectScreen)
+                    && !(mc.gui.screen() instanceof com.myriad.client.gui.choice.CharacterGuideScreen guide && guide.isChoosePreview())
                     && mc.gui.screen().getClass().getPackageName().equals("com.myriad.client.gui"))
                 mc.setScreenAndShow(null);
         }
@@ -79,10 +106,10 @@ public final class ClientDataHolder {
         MeleeAttackBuffer.reset();
         InputFeedback.clear();
         TeamSignalClient.reset(); ControlStatusOverlay.reset(); EnemyHealthBars.resetConnection(); DeathRecapStore.clear();
-        com.myriad.client.firstperson.NightDaggerView.reset();
-        com.myriad.client.firstperson.KehengView.reset();
-        com.myriad.client.firstperson.FlameDaoView.reset();
-        com.myriad.client.firstperson.ShuoView.reset();
+        com.myriad.client.firstperson.dagger.NightDaggerView.reset();
+        com.myriad.client.firstperson.ranged.KehengView.reset();
+        com.myriad.client.firstperson.heavy.FlameDaoView.reset();
+        com.myriad.client.firstperson.blade.ShuoView.reset();
         SkillChargeClient.reset();
         ZhoutianChannelView.start(0);
         HanzeFrostView.start(0);
@@ -246,7 +273,7 @@ public final class ClientDataHolder {
         return syncedRemainingTicks(ticks);
     }
 
-    static int syncedRemainingTicks(int ticks) {
+    public static int syncedRemainingTicks(int ticks) {
         LocalPlayer player = Minecraft.getInstance().player;
         int elapsed = player == null ? 0 : Math.max(0, player.tickCount - buffSnapshotTick);
         return Math.max(0, ticks - elapsed);

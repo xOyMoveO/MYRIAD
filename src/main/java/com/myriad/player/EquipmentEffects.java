@@ -24,7 +24,7 @@ public final class EquipmentEffects {
         if (data == null) {
             return;
         }
-        boolean hasJifeng = !com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId()) && hasEquip(data, "jifengxue");
+        boolean hasJifeng = !com.myriad.character.FirstGroupSkills.active(data.getCharacterId()) && hasEquip(data, "jifengxue");
         AttributeInstance ms = player.getAttribute(Attributes.MOVEMENT_SPEED);
         if (ms == null) {
             return;
@@ -48,7 +48,7 @@ public final class EquipmentEffects {
     /** 受伤事件：兽皮足物理伤害减免 6% */
     public static void onIncomingDamage(ServerPlayer victim, DamageContext event) {
         PlayerData data = PlayerDataProvider.get(victim);
-        if (data != null && com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId())) return;
+        if (data != null && com.myriad.character.FirstGroupSkills.active(data.getCharacterId())) return;
         if (data == null || !hasEquip(data, "shoupizu") || event.getAmount() <= 0) {
             return;
         }

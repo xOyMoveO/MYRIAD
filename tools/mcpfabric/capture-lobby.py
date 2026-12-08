@@ -26,7 +26,7 @@ SUPPORT = TOOLS / "firstperson"
 WORLD = "lobby-acceptance"
 PILOT = "MyriadPilot"
 
-# Canonical myriad:lobby coordinates mirrored from com.myriad.game.LobbyMap
+# Canonical myriad:lobby coordinates mirrored from com.myriad.game.lobby.LobbyMap
 SPAWN_POS = (0.5, 65.0, 13.5)
 ASTROLABE_VISUAL = (0.5, 68.8, 0.5)
 ASTROLABE_HITBOX = (0.5, 66.5, 0.5)
@@ -89,7 +89,7 @@ def look_at(cam, target):
 
 
 def lobby_screen_coords(gui_w, gui_h):
-    """Exact button center coordinates matching com.myriad.client.gui.LobbyScreen.init()."""
+    """Exact button center coordinates matching com.myriad.client.gui.lobby.LobbyScreen.init()."""
     panel_w = max(120, min(660, gui_w - 20))
     left = (gui_w - panel_w) // 2
     panel_h = min(235, gui_h - 12)

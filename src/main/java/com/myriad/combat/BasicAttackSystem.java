@@ -1,12 +1,12 @@
 package com.myriad.combat;
 
-import com.myriad.game.TrainingGround;
+import com.myriad.game.training.TrainingGround;
 import com.myriad.game.ModState;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import com.myriad.character.CharacterType;
-import com.myriad.combat.WindWallSystem;
+import com.myriad.combat.effect.WindWallSystem;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;

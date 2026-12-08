@@ -33,7 +33,7 @@ public final class LevelSystem {
         return GameRules.MAX_LEVEL;
     }
     public static int maxLevel(PlayerData data) {
-        return data != null && com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId())
+        return data != null && com.myriad.character.FirstGroupSkills.active(data.getCharacterId())
                 ? 20 : maxLevel(data == null ? null : data.getFaction());
     }
 
@@ -78,8 +78,8 @@ public final class LevelSystem {
             PlayerHealthSystem.recalculate(player);
             player.setHealth(Math.min(healthBefore, player.getMaxHealth()));
             data.setMana((float)Math.min(manaBefore, player.getAttributeValue(com.myriad.registry.ModAttributes.MAX_MANA)));
-            com.myriad.game.MatchMessages.send(player,
-                    com.myriad.game.MatchMessages.Tone.SUCCESS,
+            com.myriad.game.signal.MatchMessages.send(player,
+                    com.myriad.game.signal.MatchMessages.Tone.SUCCESS,
                     Component.translatable("message.myriad.level_up", level));
             data.ensureLevelRewards(level);
             LevelUpPresentation.play(player);
@@ -95,12 +95,12 @@ public final class LevelSystem {
         PlayerData data = PlayerDataProvider.get(player);
         com.myriad.character.CharacterType type = data == null ? null
                 : com.myriad.character.CharacterType.byId(data.getCharacterId());
-        if (data != null && com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId())) {
+        if (data != null && com.myriad.character.FirstGroupSkills.active(data.getCharacterId())) {
             String[] ids = {HP_MODIFIER_ID, AD_MODIFIER_ID, SP_MODIFIER_ID, MP_MODIFIER_ID,
                     AS_MODIFIER_ID, MS_MODIFIER_ID, PD_MODIFIER_ID, MR_MODIFIER_ID};
             for (var attribute : player.getAttributes().getSyncableAttributes())
                 for (String id : ids) attribute.removeModifier(net.minecraft.resources.Identifier.parse(id));
-            com.myriad.character.rework.FirstGroupGrowth.initialize(player, data);
+            com.myriad.character.FirstGroupGrowth.initialize(player, data);
             return;
         }
         double bonus = type == null ? 0.0 : (level - 1);

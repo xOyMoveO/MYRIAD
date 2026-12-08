@@ -1,4 +1,5 @@
 package com.myriad.client.gui;
+import com.myriad.client.gui.choice.FirstGroupScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
@@ -12,7 +13,7 @@ import net.minecraft.resources.Identifier;
 import com.myriad.network.Packets;
 
 import com.myriad.client.ClientDataHolder;
-import com.myriad.game.TacticalSupplySystem;
+import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.network.NetworkSetup;
 import com.myriad.registry.EquipmentRegistry;
 import com.myriad.registry.EquipmentRegistry.EquipDef;
@@ -48,7 +49,7 @@ public class ShopScreen extends Screen {
 
     @Override
     protected void init() {
-        if (com.myriad.character.rework.FirstGroupSkills.active(ClientDataHolder.characterId()))
+        if (com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId()))
             net.minecraft.client.Minecraft.getInstance().setScreenAndShow(new FirstGroupScreen(true));
     }
 
@@ -535,7 +536,7 @@ public class ShopScreen extends Screen {
             gui.item(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD), x + (size - 16) / 2, y + (size - 16) / 2);
             return;
         }
-        if (com.myriad.client.SkillIcon.hasResource("textures/gui/sprites/eq_" + id + ".png")) {
+        if (com.myriad.client.hud.SkillIcon.hasResource("textures/gui/sprites/eq_" + id + ".png")) {
             gui.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
                     Identifier.fromNamespaceAndPath("myriad", "eq_" + id), x, y, size, size);
         } else {

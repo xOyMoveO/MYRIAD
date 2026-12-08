@@ -1,10 +1,12 @@
 package com.myriad.client.gui;
 
-import com.myriad.client.SkillIcon;
+import com.myriad.client.gui.choice.SkillChoiceLayout;
+import com.myriad.client.gui.choice.SkillChoiceTheme;
+import com.myriad.client.hud.SkillIcon;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
-import com.myriad.client.gui.SkillChoiceLayout.Box;
+import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 
 /** Optional resource-pack sprites, with existing artwork and drawn navigation as defaults. */
 public final class CultivationIcons {

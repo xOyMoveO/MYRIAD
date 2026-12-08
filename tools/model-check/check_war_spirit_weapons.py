@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 from compile_war_spirit_weapons import OUT
 from compile_ink_wind_weapons import ASSETS, element_corners
 
-sys.path.insert(0,str(ASSETS.parents[4]/"tools/assets"))
+sys.path.insert(0,str(ASSETS.parents[4]/"tools/assets/models"))
 from render_bbmodel import VIEWS, dot, render
 
 ITEMS = (("chixiao_blade","chixiao_war_dao","CHIXIAO   /   WAR DAO"),

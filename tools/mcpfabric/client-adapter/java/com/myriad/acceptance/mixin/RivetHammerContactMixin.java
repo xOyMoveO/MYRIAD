@@ -2,7 +2,7 @@ package com.myriad.acceptance.mixin;
 
 import com.google.gson.JsonObject;
 import com.myriad.acceptance.MyriadInputBridge;
-import com.myriad.client.firstperson.RivetHammerContact;
+import com.myriad.client.firstperson.heavy.RivetHammerContact;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;

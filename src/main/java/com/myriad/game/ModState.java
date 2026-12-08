@@ -13,9 +13,9 @@ public final class ModState {
     private static boolean enabled = false;
     private static String session = "";
 
-    static String session() { return session; }
+    public static String session() { return session; }
 
-    static void resume(boolean value, String savedSession) {
+    public static void resume(boolean value, String savedSession) {
         enabled = value;
         session = !value ? "" : savedSession.isEmpty() ? java.util.UUID.randomUUID().toString() : savedSession;
     }
@@ -34,7 +34,7 @@ public final class ModState {
         setEnabled(value);
         if (opening) {
             for (var p : server.getPlayerList().getPlayers()) VanillaSession.capture(p);
-            com.myriad.player.PlayerDataProvider.clearModGeneratedState(server);
+            com.myriad.player.PlayerLifecycleSystem.clearModGeneratedState(server);
             ModEntityTracker.clearGenerated(server);
         }
     }

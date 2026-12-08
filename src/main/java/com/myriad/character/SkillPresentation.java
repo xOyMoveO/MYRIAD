@@ -1,5 +1,8 @@
 package com.myriad.character;
 
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.client.particle.ParticleEffects;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModSounds;
@@ -82,7 +85,7 @@ public final class SkillPresentation {
         return ModSounds.foley(style(type).sound);
     }
     public static void hit(ServerPlayer p, LivingEntity target, boolean critical) {
-        if (target instanceof com.myriad.game.DefenseTowerEntity) return;
+        if (target instanceof com.myriad.game.lane.DefenseTowerEntity) return;
         var data = PlayerDataProvider.get(p);
         var type = data == null ? null : CharacterType.byId(data.getCharacterId());
         if (type == null) return;
@@ -95,13 +98,13 @@ public final class SkillPresentation {
         Style s = style(type);
         Vec3 c = target.position().add(0, target.getBbHeight() * .5, 0);
         // Personal confirmation only: no hidden-target position is broadcast to spectators/enemies.
-        if (!com.myriad.game.VisionSystem.canSeePosition(p, c)) return;
+        if (!com.myriad.game.lane.VisionSystem.canSeePosition(p, c)) return;
         Vec3 forward = c.subtract(p.getEyePosition()).normalize();
         Vec3 side = forward.cross(new Vec3(0, 1, 0)).normalize();
         if (side.lengthSqr() < .01) side = new Vec3(1, 0, 0);
         Vec3 up = side.cross(forward).normalize();
-        if(com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId())){
-            var skill=com.myriad.character.rework.FirstGroupSkills.candidates(data.getCharacterId()).get(0);
+        if(com.myriad.character.FirstGroupSkills.active(data.getCharacterId())){
+            var skill=com.myriad.character.FirstGroupSkills.candidates(data.getCharacterId()).get(0);
             com.myriad.character.ability.AbilityVisuals.impact(
                     com.myriad.character.ability.AbilityRuntime.context(p,skill),c);
             return;

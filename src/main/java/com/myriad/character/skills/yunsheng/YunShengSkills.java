@@ -12,10 +12,10 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.Skill;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageCalc.Kind;
-import com.myriad.combat.WindWallSystem;
+import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.PlacementUtil;
+import com.myriad.game.training.PlacementUtil;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
@@ -337,9 +337,9 @@ public final class YunShengSkills extends Skill {
             } else {
                 DamageCalc.dealSkillDamage(owner, target,
                         (float)(320 + (pending.level - 1) * 72 + pending.sp * 2.80), Kind.MAGIC, 3);
-                com.myriad.combat.SilenceSystem.apply(target, 30);
+                com.myriad.combat.effect.SilenceSystem.apply(target, 30);
                 if (target instanceof ServerPlayer silenced)
-                    com.myriad.combat.DeathRecaps.control(owner,silenced,"zhongshengguizong",6,now,30);
+                    com.myriad.combat.effect.DeathRecaps.control(owner,silenced,"zhongshengguizong",6,now,30);
             }
         }
         PULLS.put(owner.getUUID(), new PullState(pending.center, now + 12, pulled));
@@ -364,11 +364,11 @@ public final class YunShengSkills extends Skill {
     }
 
     public static boolean isSilenced(ServerPlayer player) {
-        return com.myriad.combat.SilenceSystem.isSilenced(player);
+        return com.myriad.combat.effect.SilenceSystem.isSilenced(player);
     }
     /** Remove only this target's silence; do not clear its own fields/contracts or allied bonuses. */
     public static void cleanseSilence(ServerPlayer player) {
-        com.myriad.combat.SilenceSystem.cleanse(player);
+        com.myriad.combat.effect.SilenceSystem.cleanse(player);
     }
 
     /** 共鸣只抵消下一次有效伤害，随后立即消耗。 */
@@ -467,7 +467,7 @@ public final class YunShengSkills extends Skill {
                 if (cdr != null) cdr.removeModifier(auraId(ownerId));
             }
         }
-        com.myriad.combat.SilenceSystem.clearFor(ownerId);
+        com.myriad.combat.effect.SilenceSystem.clearFor(ownerId);
         SLOW_IMMUNITY.remove(ownerId);
         RESONANCE.remove(ownerId);
     }

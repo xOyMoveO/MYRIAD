@@ -1,9 +1,9 @@
 package com.myriad.network;
 
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.rework.AttributeSpecializations;
-import com.myriad.game.TrainingMode;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.AttributeSpecializations;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.player.PlayerDataProvider;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -67,7 +67,7 @@ public record ProgressAction(long sequence, String role, String id, int previous
         }
         var node = FirstGroupSkills.byId(id);
         if (node == null || !role.equals(node.role()) || data.skillLevel(id) != previousRank) return false;
-        PlayerDataProvider.upgradeSkill(player, id);
+        com.myriad.character.CharacterActions.upgradeSkill(player, id);
         return data.skillLevel(id) > previousRank;
     }
 }

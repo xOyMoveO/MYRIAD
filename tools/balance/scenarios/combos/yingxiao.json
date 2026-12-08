@@ -32,7 +32,7 @@
   },
   "skills": {
     "g1_yingxiao_n1": {
-      "source": "src/main/java/com/myriad/character/skills/yingxiao/rework/ShadowDaggerSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowDaggerSkill.java",
       "range": 15,
       "events": [
         {
@@ -44,12 +44,12 @@
       ]
     },
     "g1_yingxiao_n2": {
-      "source": "src/main/java/com/myriad/character/skills/yingxiao/rework/ShadowVanishSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowVanishSkill.java",
       "events": [],
       "context": "预置状态按起点约束。隐身及移速期间的净规避单列缺口。"
     },
     "g1_yingxiao_ma": {
-      "source": "src/main/java/com/myriad/character/skills/yingxiao/rework/ShadowAssaultSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowAssaultSkill.java",
       "range": 9,
       "events": [
         {
@@ -67,7 +67,7 @@
       "basicDuringMotion": true
     },
     "g1_yingxiao_mb": {
-      "source": "src/main/java/com/myriad/character/skills/yingxiao/rework/ShadowReturnSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowReturnSkill.java",
       "range": 7,
       "events": [
         {
@@ -88,7 +88,7 @@
       "basicDuringMotion": true
     },
     "g1_yingxiao_ua": {
-      "source": "src/main/java/com/myriad/character/skills/yingxiao/rework/ShadowExecutionSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowExecutionSkill.java",
       "range": 8,
       "events": [
         {
@@ -106,7 +106,7 @@
       "paidWindup": 16
     },
     "g1_yingxiao_ub": {
-      "source": "src/main/java/com/myriad/character/skills/yingxiao/rework/ShadowShieldSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowShieldSkill.java",
       "events": [
         {
           "effect": "shield",

@@ -1,6 +1,6 @@
 package com.myriad.character.ability;
 
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.*;
 
 /** Client-independent rules for ended flight/field instances and queued-frame expiry. */

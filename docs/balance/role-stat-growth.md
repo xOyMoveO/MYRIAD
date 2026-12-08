@@ -8,7 +8,7 @@
 
 ```sh
 bash ./gradlew build
-python tools/balance/check-baseline.py
+python tools/balance/calibration/check-baseline.py
 python tools/fabric/prepare-ci-release.py
 python tools/fabric/run-ci-gametests.py damage_growth balance_damage_support balance_haste \
   balance_control_supply balance_calibration_damage calibration_keheng calibration_qingluo \
@@ -23,9 +23,9 @@ python tools/fabric/run-ci-gametests.py damage_growth balance_damage_support bal
 
 ```sh
 python .agents/skills/myriad-balance/scripts/diff_snapshots.py "$GROWTH_BASELINE" build/balance
-python tools/balance/replay-roster-114.py --baseline "$GROWTH_BASELINE" \
+python tools/balance/replay/replay-roster-114.py --baseline "$GROWTH_BASELINE" \
   --release build/ci-release --output build/balance/roster
-python tools/balance/replay-combat.py --baseline "$GROWTH_BASELINE/balance-snapshot.json" \
+python tools/balance/replay/replay-combat.py --baseline "$GROWTH_BASELINE/balance-snapshot.json" \
   --snapshot build/balance/balance-snapshot.json --logs build/reports/fabric-ci --output build/balance/combat
 ```
 

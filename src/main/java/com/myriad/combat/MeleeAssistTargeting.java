@@ -24,7 +24,7 @@ public final class MeleeAssistTargeting {
     static LivingEntity buffered(net.minecraft.server.level.ServerPlayer player) {
         return pick(player, target -> VanillaMeleeAttack.validTarget(player, target)
                         && player.level().getWorldBorder().isWithinBounds(target.blockPosition())
-                        && (target instanceof com.myriad.game.DefenseTowerEntity || BasicAttackAssist.canAssist(player, target)),
+                        && (target instanceof com.myriad.game.lane.DefenseTowerEntity || BasicAttackAssist.canAssist(player, target)),
                 target -> BasicAttackAssist.canAssist(player, target), BasicAttackAssist.enabled());
     }
 

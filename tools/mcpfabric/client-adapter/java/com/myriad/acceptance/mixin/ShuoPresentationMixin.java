@@ -2,8 +2,8 @@ package com.myriad.acceptance.mixin;
 
 import com.google.gson.JsonObject;
 import com.myriad.acceptance.MyriadInputBridge;
-import com.myriad.client.firstperson.ShuoView;
-import com.myriad.network.ShuoViewPayload;
+import com.myriad.client.firstperson.blade.ShuoView;
+import com.myriad.network.payload.ShuoViewPayload;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
