@@ -24,6 +24,7 @@ import com.myriad.network.payload.TeamSignalsPayload;
 import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.network.payload.TowerAlertPayload;
 import com.myriad.network.payload.TowerLockPayload;
+import com.myriad.network.payload.SupplyUsePayload;
 import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.YikeStatePayload;
@@ -1385,6 +1386,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(ProgressAction.Receipt.TYPE, ProgressAction.Receipt.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ProgressAction.TYPE, ProgressAction.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(UiFeedbackPayload.TYPE, UiFeedbackPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SupplyUsePayload.TYPE, SupplyUsePayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ConfirmPlacementPayload.TYPE, ConfirmPlacementPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(CancelPlacementPayload.TYPE, CancelPlacementPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MagicBulletFirePayload.TYPE, MagicBulletFirePayload.STREAM_CODEC);

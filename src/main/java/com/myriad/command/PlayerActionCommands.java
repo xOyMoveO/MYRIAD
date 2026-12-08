@@ -92,7 +92,50 @@ public final class PlayerActionCommands {
                                 })
                                 .executes(ctx -> TacticalSupplySystem.buy(
                                         ctx.getSource().getPlayerOrException(),
-                                        StringArgumentType.getString(ctx, "id")) ? 1 : 0)));
+                                        StringArgumentType.getString(ctx, "id")) ? 1 : 0)))
+                .then(Commands.literal("preview")
+                        .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                        .executes(ctx -> grantSupplyPreview(ctx.getSource().getPlayerOrException())));
+    }
+
+    /** 实机验收快捷场景：确保可战斗态与已选角色、将 5 种战术补给放入快捷栏 2-6 格（丹药合计 5 瓶不超限），并预设非满血/非满蓝以便直接右键使用。 */
+    private static int grantSupplyPreview(ServerPlayer player) {
+        if (!TrainingGround.canFight(player)) {
+            if (!TrainingGround.enter(player)) {
+                TrainingMode.setEnabled(true);
+            }
+        }
+        PlayerData data = PlayerDataProvider.get(player);
+        if (data != null && (data.getCharacterId() == null || data.getCharacterId().isBlank())) {
+            com.myriad.character.CharacterActions.chooseCharacter(player, CharacterType.byId("shuo"));
+            data = PlayerDataProvider.get(player);
+        }
+        TacticalSupplySystem.clearRegeneration(player);
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            var s = inv.getItem(i);
+            if (s.is(com.myriad.registry.ModItems.BLOOD_PILL.get())
+                    || s.is(com.myriad.registry.ModItems.MANA_PILL.get())
+                    || s.is(com.myriad.registry.ModItems.SPIRIT_SNARE.get())
+                    || s.is(com.myriad.registry.ModItems.SCOUT_TOTEM.get())
+                    || s.is(com.myriad.registry.ModItems.TRUE_SIGHT_CHARM.get())) {
+                inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+        inv.setItem(1, new net.minecraft.world.item.ItemStack(com.myriad.registry.ModItems.BLOOD_PILL.get(), 3));
+        inv.setItem(2, new net.minecraft.world.item.ItemStack(com.myriad.registry.ModItems.MANA_PILL.get(), 2));
+        inv.setItem(3, new net.minecraft.world.item.ItemStack(com.myriad.registry.ModItems.SPIRIT_SNARE.get(), 5));
+        inv.setItem(4, new net.minecraft.world.item.ItemStack(com.myriad.registry.ModItems.SCOUT_TOTEM.get(), 1));
+        inv.setItem(5, new net.minecraft.world.item.ItemStack(com.myriad.registry.ModItems.TRUE_SIGHT_CHARM.get(), 1));
+        inv.setSelectedSlot(1);
+        player.setHealth(Math.max(1f, player.getMaxHealth() * 0.65f));
+        if (data != null) {
+            float maxMana = (float) player.getAttributeValue(com.myriad.registry.ModAttributes.MAX_MANA);
+            data.setMana(maxMana * 0.5f);
+            PlayerDataProvider.syncToClient(player);
+        }
+        player.inventoryMenu.broadcastChanges();
+        return 1;
     }
 
     public static LiteralArgumentBuilder<CommandSourceStack> buildGoldCommand() {

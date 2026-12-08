@@ -50,13 +50,17 @@ public final class PlayerInteractions {
 
     /** 法师手持初始武器右键发射魔法弹，攻速决定发射间隔。 */
     public static void onRightClickItem(Player subject, ItemStack stack) {
+        onRightClickItem(subject, stack, net.minecraft.world.InteractionHand.MAIN_HAND);
+    }
+
+    public static void onRightClickItem(Player subject, ItemStack stack, net.minecraft.world.InteractionHand hand) {
         if (subject.level().isClientSide() || !(subject instanceof ServerPlayer player)) {
             return;
         }
         if (LobbySafety.isLobby(player) || !ModState.isEnabled()) {
             return;
         }
-        if (TacticalSupplySystem.tryUse(player, stack)) {
+        if (TacticalSupplySystem.tryUse(player, stack, hand)) {
             return;
         }
         if (player.isUsingItem()) {
@@ -67,13 +71,17 @@ public final class PlayerInteractions {
 
     /** 准星指向方块时仍允许侦灵图腾按选点规则放置，并阻止方块交互吞掉右键。 */
     public static boolean onRightClickBlock(Player subject, ItemStack stack) {
+        return onRightClickBlock(subject, stack, net.minecraft.world.InteractionHand.MAIN_HAND);
+    }
+
+    public static boolean onRightClickBlock(Player subject, ItemStack stack, net.minecraft.world.InteractionHand hand) {
         if (subject.level().isClientSide()
                 || !(subject instanceof ServerPlayer player)
                 || !ModState.isEnabled()
                 || !stack.is(ModItems.SCOUT_TOTEM.get())) {
             return false;
         }
-        return TacticalSupplySystem.tryUse(player, stack);
+        return TacticalSupplySystem.tryUse(player, stack, hand);
     }
 
     /** 近战允许原版点选攻击，远程仍禁止原版近战包绕过各自的弹体与冷却。 */
