@@ -49,7 +49,7 @@ public final class LaneSystem {
     public static final int TOWERS_PER_LANE = 3;
     public static final double FOUNTAIN_RADIUS = 6.0;
     public static final double FOUNTAIN_RESTORE_RATIO = 0.10;
-    static final int MAGIC_WAVE_PERIOD = 3;
+    public static final int MAGIC_WAVE_PERIOD = 3;
     static final long MINION_PRESSURE_START_TICKS = 16L * 60 * 20;
     static final double MINION_HEALTH_PER_GROWTH_STAGE = .06;
     static final double MINION_ATTACK_PER_GROWTH_STAGE = .10;
@@ -59,19 +59,19 @@ public final class LaneSystem {
     static final int WAVES_PER_GROWTH_STAGE = 4;
     static final int FOUNTAIN_PULSE_TICKS = 20;
     static final int CRYSTAL_HEALTH = 21000;
-    static final int CRYSTAL_ATTACK = 144;
+    public static final int CRYSTAL_ATTACK = 144;
     static final double TOWER_ESCORTED_RADIUS = 12.0;
     static final float TOWER_UNESCORTED_MULTIPLIER = .20F;
     private static final String LANE_ENTITY_TAG = "myriad_lane_entity";
     /** 对局开始后首波兵线的延迟：1 分 10 秒。 */
-    static final long WAVE_INTERVAL = 40L * 20L;
+    public static final long WAVE_INTERVAL = 40L * 20L;
     static final int MELEE_PER_WAVE = 2;
     /** Each faction's wave on a lane may contain at most one siege minion. */
     static final int MAX_SIEGE_PER_LANE_WAVE = 1;
     static final int RANGED_PER_WAVE = 2;
     /** 防御塔从锁定到结算一次攻击的间隔：1.4 秒。 */
     static final long TOWER_LOCK_TICKS = 28L;
-    static final double TOWER_ATTACK_RANGE = DefenseTowerEntity.ATTACK_RANGE;
+    public static final double TOWER_ATTACK_RANGE = DefenseTowerEntity.ATTACK_RANGE;
 
     public enum Lane {
         TOP("top"), MID("mid"), BOTTOM("bottom");
@@ -90,13 +90,13 @@ public final class LaneSystem {
         }
     }
 
-    enum Kind {
+    public enum Kind {
         TOWER, MELEE, RANGED, MAGIC, SIEGE, CRYSTAL;
 
         boolean ranged() { return this == RANGED || this == MAGIC; }
     }
 
-    record TowerKey(Faction faction, Lane lane, int tier) {}
+    public record TowerKey(Faction faction, Lane lane, int tier) {}
 
     public record LayoutLine(String text) {}
 
@@ -199,7 +199,7 @@ public final class LaneSystem {
         state.attackDamage = scaledMinionAttack(state.kind, waveNumber, elapsed, tempo);
     }
 
-    static float scaledMinionHealth(Kind kind, int wave, long elapsed, MatchTempo tempo) {
+    public static float scaledMinionHealth(Kind kind, int wave, long elapsed, MatchTempo tempo) {
         float base = baseHealth(kind);
         if (!tempo.usesCherryV2CombatStats()) {
             return scaledMinionHealth(base, growthStage(wave), elapsed >= LATE_MINION_GROWTH_TICKS);
@@ -234,7 +234,7 @@ public final class LaneSystem {
         return baseAttack(kind) * (1 + stages * .10F) * (late ? 1.6F : 1);
     }
 
-    static float scaledMinionHealth(float base, int stages, boolean late) {
+    public static float scaledMinionHealth(float base, int stages, boolean late) {
         float oldMaximum = base * (1 + stages * .15F) * (late ? 2 : 1);
         return base + (oldMaximum - base) * .40F;
     }
@@ -255,22 +255,22 @@ public final class LaneSystem {
     private static boolean previewLive;
     private static boolean previewTowerTargetsOnly;
 
-    static final class Layout {
-        final Map<Lane, Map<Integer, BlockPos>> paths = new EnumMap<>(Lane.class);
-        final Map<Lane, BlockPos> corners = new EnumMap<>(Lane.class);
-        final java.util.EnumSet<Lane> manual = java.util.EnumSet.noneOf(Lane.class);
-        final Map<BlockPos, Double> radii = new LinkedHashMap<>();
-        final Map<TowerKey, BlockPos> towers = new LinkedHashMap<>();
-        final java.util.EnumSet<Lane> enabled = java.util.EnumSet.allOf(Lane.class);
-        final java.util.SortedSet<Integer> tiers = new java.util.TreeSet<>(List.of(1, 2, 3));
-        final Map<Faction, BlockPos> fountains = new EnumMap<>(Faction.class);
-        final Map<Faction, BlockPos> crystals = new EnumMap<>(Faction.class);
+    public static final class Layout {
+        public final Map<Lane, Map<Integer, BlockPos>> paths = new EnumMap<>(Lane.class);
+        public final Map<Lane, BlockPos> corners = new EnumMap<>(Lane.class);
+        public final java.util.EnumSet<Lane> manual = java.util.EnumSet.noneOf(Lane.class);
+        public final Map<BlockPos, Double> radii = new LinkedHashMap<>();
+        public final Map<TowerKey, BlockPos> towers = new LinkedHashMap<>();
+        public final java.util.EnumSet<Lane> enabled = java.util.EnumSet.allOf(Lane.class);
+        public final java.util.SortedSet<Integer> tiers = new java.util.TreeSet<>(List.of(1, 2, 3));
+        public final Map<Faction, BlockPos> fountains = new EnumMap<>(Faction.class);
+        public final Map<Faction, BlockPos> crystals = new EnumMap<>(Faction.class);
 
-        Layout() {
+        public Layout() {
             for (Lane lane : Lane.values()) paths.put(lane, new LinkedHashMap<>());
         }
 
-        Layout copy() {
+        public Layout copy() {
             Layout next = new Layout();
             next.enabled.clear();
             next.enabled.addAll(enabled);
@@ -289,7 +289,7 @@ public final class LaneSystem {
 
     private static Layout layout = new Layout();
 
-    static void activateLayout(Layout candidate) {
+    public static void activateLayout(Layout candidate) {
         layout = candidate;
     }
 
@@ -546,7 +546,7 @@ public final class LaneSystem {
         nextWaveAt = matchStart + GameManager.combatTempo().firstWaveTicks();
     }
 
-    static float fountainEnemyDamage(float maxHealth) { return Math.max(40, maxHealth * .25F); }
+    public static float fountainEnemyDamage(float maxHealth) { return Math.max(40, maxHealth * .25F); }
 
     /** 阵营泉水：己方玩家处于中心半径 6 格内时，每秒恢复 10% 最大生命与最大法力。 */
     private static void tickFountains(ServerLevel level, GameManager manager) {
@@ -638,7 +638,7 @@ public final class LaneSystem {
         ensureTowerVisual(level, tower, state);
     }
 
-    static float towerHealth(int tier) {
+    public static float towerHealth(int tier) {
         return switch (tier) {
             case 1 -> 8400.0F;
             case 2 -> 11200.0F;
@@ -646,7 +646,7 @@ public final class LaneSystem {
         };
     }
 
-    static float towerAttack(int tier) {
+    public static float towerAttack(int tier) {
         return switch (tier) {
             case 1 -> 72.0F;
             case 2 -> 96.0F;
@@ -654,7 +654,7 @@ public final class LaneSystem {
         };
     }
 
-    static int towerBaseGold(int tier) {
+    public static int towerBaseGold(int tier) {
         return switch (tier) { case 1 -> 150; case 2 -> 250; default -> 400; };
     }
 
@@ -1189,7 +1189,7 @@ public final class LaneSystem {
         return source.distanceToSqr(target)<=normal*normal;
     }
 
-    static boolean platformInReach(Vec3 source,Vec3 building,double radius,double attackReach){
+    public static boolean platformInReach(Vec3 source,Vec3 building,double radius,double attackReach){
         double reach=radius+attackReach;
         return Math.abs(source.y-building.y)<=5&&source.subtract(building).horizontalDistanceSqr()<=reach*reach;
     }
@@ -1321,7 +1321,7 @@ public final class LaneSystem {
     }
 
     /** Anti-hero protection grows smoothly; no hard damage cap and NPC clashes are unaffected. */
-    static float heroDamageMultiplier(long elapsedTicks) {
+    public static float heroDamageMultiplier(long elapsedTicks) {
         double minutes = Math.max(0, elapsedTicks) / 1200.0;
         return (float)(100.0 / (100.0 + Math.min(100.0, 25.0 + minutes * 3.0)));
     }
@@ -1460,7 +1460,7 @@ public final class LaneSystem {
         com.myriad.network.RewardFloatPayload.send(player, minion, gold, xp);
     }
 
-    static int minionBaseGold(Kind kind, MatchTempo tempo) {
+    public static int minionBaseGold(Kind kind, MatchTempo tempo) {
         boolean cherryCurve = tempo.laneRewardBaseline() == MatchTempo.CHERRY_V2;
         return switch (kind) {
             case MAGIC -> cherryCurve ? 40 : 65;
@@ -1469,22 +1469,22 @@ public final class LaneSystem {
         };
     }
 
-    static int minionBaseXp(Kind kind) {
+    public static int minionBaseXp(Kind kind) {
         return kind == Kind.SIEGE ? 50 : kind.ranged() ? 24 : 18;
     }
 
-    static int minionReward(int base, boolean playerKill) {
+    public static int minionReward(int base, boolean playerKill) {
         return minionReward(base, playerKill, false);
     }
 
-    static int minionReward(int base, boolean playerKill, boolean experience) {
+    public static int minionReward(int base, boolean playerKill, boolean experience) {
         GameManager manager = GameManager.get();
         long elapsed = manager == null || manager.getPhase() != GameManager.Phase.PLAYING || server == null
                 ? 0 : Math.max(0, manager.getMatchElapsedTicks(server.overworld().getGameTime()));
         return minionReward(base, playerKill, experience, elapsed, GameManager.combatTempo());
     }
 
-    static int minionReward(int base, boolean playerKill, boolean experience, long elapsed, MatchTempo tempo) {
+    public static int minionReward(int base, boolean playerKill, boolean experience, long elapsed, MatchTempo tempo) {
         if (tempo == MatchTempo.CHERRY_V3 && experience) {
             int sharedXp = minionReward(base, playerKill, true, elapsed, tempo.laneRewardBaseline());
             return tempo.supply().laneXp(sharedXp);
@@ -1592,7 +1592,7 @@ public final class LaneSystem {
     private static boolean usesManualPath(Lane lane){
         return MatchArena.active()==MatchArena.Mode.DUEL&&layout.manual.contains(lane)&&layout.paths.get(lane).size()>=2;
     }
-    static List<BlockPos> orderedPath(Lane lane, Faction faction) {
+    public static List<BlockPos> orderedPath(Lane lane, Faction faction) {
         if (!layout.enabled.contains(lane)) return List.of();
         // Existing arenas keep tower-derived routing unless the 3v3 layout explicitly opts in.
         if (!usesManualPath(lane)&&layout.towers.keySet().stream().anyMatch(k -> k.lane == lane)) {
@@ -1991,7 +1991,7 @@ public final class LaneSystem {
         return root;
     }
 
-    static Layout decodeLayout(JsonObject root, boolean duel) {
+    public static Layout decodeLayout(JsonObject root, boolean duel) {
         Layout layout = new Layout();
         readEnabledLanes(layout, root);
         JsonArray manual = ArenaConfigFile.array(root, "manualPaths");

@@ -29,7 +29,7 @@ public final class MatchProgress {
         } catch(Exception e) { com.myriad.Myriad.LOGGER.error("Unable to save match checkpoint",e); }
     }
 
-    static JsonObject checkpoint() {
+    public static JsonObject checkpoint() {
         var root = new JsonObject();
         root.addProperty("version", 1);
         root.addProperty("enabled", ModState.isEnabled());
@@ -66,7 +66,7 @@ public final class MatchProgress {
         } catch(Exception e) { throw new IllegalStateException("Failed to restore myriad_fabric_match.json; preserve the checkpoint before retrying",e); }
     }
 
-    static void restoreCheckpoint(MinecraftServer server, JsonObject root) {
+    public static void restoreCheckpoint(MinecraftServer server, JsonObject root) {
         if (root.has("arena") && !root.get("arena").getAsString().equals(MatchArena.active().id))
             throw new IllegalStateException("Checkpoint arena does not match available map configuration");
         GameManager.restore(root.get("match"), server);
@@ -93,7 +93,7 @@ public final class MatchProgress {
     }
 
     /** Local/LAN world sessions intentionally do not resume a checkpoint. */
-    static void openHostSession(MinecraftServer server) {
+    public static void openHostSession(MinecraftServer server) {
         ModState.setEnabled(false);
         TrainingMode.setEnabled(false);
         TrainingMode.setNoCooldown(false);
@@ -104,7 +104,7 @@ public final class MatchProgress {
         ModEntityTracker.clearGenerated(server);
     }
 
-    static void endHostSession(MinecraftServer server) {
+    public static void endHostSession(MinecraftServer server) {
         GameManager.create();
         GameManager.get().setServer(server);
         HeroRespawnSystem.clear();

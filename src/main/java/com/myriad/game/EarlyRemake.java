@@ -8,7 +8,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 /** Per-round continuous absences and the exact online roster authorized for one offer. */
-final class EarlyRemake {
+public final class EarlyRemake {
     static final int OPENING_TICKS = 90 * 20;
     static final int QUALIFY_TICKS = 20 * 20 + 1;
     static final int OFFER_TICKS = 20 * 20;
@@ -21,9 +21,9 @@ final class EarlyRemake {
     private long revision;
     private transient View view = View.NONE;
 
-    record View(long readyAt, long offerUntil, String offerId, Faction side, boolean automatic) {
+    public record View(long readyAt, long offerUntil, String offerId, Faction side, boolean automatic) {
         static final View NONE = new View(-1, -1, "", null, false);
-        boolean active() { return readyAt >= 0 || offerUntil >= 0 || automatic; }
+        public boolean active() { return readyAt >= 0 || offerUntil >= 0 || automatic; }
     }
 
     View view() {
@@ -48,7 +48,7 @@ final class EarlyRemake {
         offerId = "";
     }
 
-    View evaluate(UUID round, long now, long start, Map<UUID, Faction> seats, Predicate<UUID> connected, boolean objective) {
+    public View evaluate(UUID round, long now, long start, Map<UUID, Faction> seats, Predicate<UUID> connected, boolean objective) {
         if (objective || now - start >= OPENING_TICKS && since.isEmpty()) {
             since.clear();
             expired.clear();

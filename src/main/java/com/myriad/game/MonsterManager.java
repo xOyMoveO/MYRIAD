@@ -79,8 +79,8 @@ public final class MonsterManager {
         }
     }
 
-    static double growthMultiplier(int generation) { return 1.0 + Math.max(0,generation-2)*.03; }
-    static double initialHealth(MonsterType type, int generation) {
+    public static double growthMultiplier(int generation) { return 1.0 + Math.max(0,generation-2)*.03; }
+    public static double initialHealth(MonsterType type, int generation) {
         return type.healthFor(GameManager.combatTempo()) * growthMultiplier(generation);
     }
     static final long FIRST_BOSS_SPAWN_TICKS = 8L * 60L * 20L;
@@ -89,10 +89,10 @@ public final class MonsterManager {
             MonsterType.AZURE_HORN_GUARDIAN, MonsterType.VERMILION_FLAME_TYRANT,
             MonsterType.GALE_ROC_MATRIARCH, MonsterType.OBSIDIAN_TORTOISE_WARDEN
     );
-    static final long BOSS_BUFF_TICKS = 90L * 20L;
+    public static final long BOSS_BUFF_TICKS = 90L * 20L;
 
     /** 写入存档配置文件的刷新点。type=null 表示大型随机刷新点。 */
-    record SpawnPoint(String id, BlockPos pos, MonsterType type) {
+    public record SpawnPoint(String id, BlockPos pos, MonsterType type) {
         boolean largeRandom() { return type == null; }
     }
 
@@ -600,7 +600,7 @@ public final class MonsterManager {
         return mob.distanceToSqr(target) <= range * range && NpcNavigation.visible(mob, target);
     }
 
-    static boolean crabCanReach(Mob mob, LivingEntity target, int generation) {
+    public static boolean crabCanReach(Mob mob, LivingEntity target, int generation) {
         // Keep the original range gained by later generations, measured from the calibrated shell edge.
         double reach = .8 + MonsterType.CHERRY_RIFT_CRAB.getAttackRange() * (growthMultiplier(generation) - 1);
         return shellGap(mob, target).lengthSqr() <= reach * reach
@@ -820,7 +820,7 @@ public final class MonsterManager {
         return true;
     }
 
-    static void activateSpawns(Map<String, SpawnPoint> next) {
+    public static void activateSpawns(Map<String, SpawnPoint> next) {
         SPAWN_POINTS.clear();
         SPAWN_POINTS.putAll(next);
     }

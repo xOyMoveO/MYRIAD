@@ -224,14 +224,14 @@ public final class MapSystem {
         return true;
     }
 
-    static void activate(Layout next) {
+    public static void activate(Layout next) {
         CORNERS.clear();
         CORNERS.putAll(next.corners());
         backdrop = next.backdrop();
     }
 
-    record Layout(Map<Integer, BlockPos> corners, Identifier backdrop) {
-        Layout edit(int slot, BlockPos pos) {
+    public record Layout(Map<Integer, BlockPos> corners, Identifier backdrop) {
+        public Layout edit(int slot, BlockPos pos) {
             var next = new LinkedHashMap<>(corners);
             BlockPos previous = pos == null ? next.remove(slot) : next.put(slot, pos);
             boolean sameProjection = previous == null ? pos == null : pos != null
@@ -240,7 +240,7 @@ public final class MapSystem {
         }
     }
 
-    static Layout decodeLayout(JsonObject root, boolean duel) {
+    public static Layout decodeLayout(JsonObject root, boolean duel) {
         var corners = new LinkedHashMap<Integer, BlockPos>();
         var rows = ArenaConfigFile.array(root, "corners");
         for (JsonElement element : rows) {

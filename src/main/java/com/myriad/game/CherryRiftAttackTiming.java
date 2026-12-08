@@ -9,17 +9,17 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /** Whole action ticks exported from the attack clips and their Blockbench hit markers. */
-record CherryRiftAttackTiming(int duration, int hit) {
+public record CherryRiftAttackTiming(int duration, int hit) {
     private static final String RESOURCE = "/data/myriad/cherry_rift/attack_timings.json";
     private static final Map<MonsterType, CherryRiftAttackTiming> TIMINGS = load();
 
-    CherryRiftAttackTiming {
+    public CherryRiftAttackTiming {
         if (hit <= 0 || hit >= duration) {
             throw new IllegalArgumentException("The hit marker must lie inside the attack clip");
         }
     }
 
-    static CherryRiftAttackTiming forType(MonsterType type) {
+    public static CherryRiftAttackTiming forType(MonsterType type) {
         return TIMINGS.get(type);
     }
 

@@ -69,7 +69,7 @@ public class GameManager {
     private long matchStartTime = -1;
     private MatchTempo tempo = MatchTempo.STANDARD;
 
-    static MatchTempo combatTempo() {
+    public static MatchTempo combatTempo() {
         return instance != null && instance.phase == Phase.PLAYING && instance.tempo != null
                 ? instance.tempo : MatchTempo.STANDARD;
     }
@@ -294,7 +294,7 @@ public class GameManager {
     public long queueDeadline() { return currentPicker() == null ? -1 : pickDeadlineTick; }
     public long queuePreparationDeadline() { return pickCountdownEndTick; }
 
-    EarlyRemake.View remakeView() {
+    public EarlyRemake.View remakeView() {
         return phase == Phase.PLAYING && isQueuedMatch() ? earlyRemake.view() : EarlyRemake.View.NONE;
     }
 
@@ -781,7 +781,7 @@ public class GameManager {
         }
     }
 
-    static final int PASSIVE_GOLD_INTERVAL_TICKS = 100;
+    public static final int PASSIVE_GOLD_INTERVAL_TICKS = 100;
     static final int PASSIVE_GOLD_BASE = 10;
 
     /** 对局中所有参赛玩家每 5 秒获得经全局收益倍率调整后的金币，死亡等待期间也不会中断。 */

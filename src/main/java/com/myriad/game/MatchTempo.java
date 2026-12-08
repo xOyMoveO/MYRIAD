@@ -3,7 +3,7 @@ package com.myriad.game;
 import com.google.gson.JsonObject;
 
 /** A versioned map choice, frozen at the start of combat and carried by the match checkpoint. */
-enum MatchTempo {
+public enum MatchTempo {
     STANDARD(70, 30, 60, 360),
     CHERRY_V1(35, 20, 40, 240),
     CHERRY_V2(35, 20, 40, 240),
@@ -70,9 +70,9 @@ enum MatchTempo {
 
     Supply supply() { return supply; }
 
-    long firstWaveTicks() { return wave * 20L; }
+    public long firstWaveTicks() { return wave * 20L; }
 
-    long waveIntervalTicks() { return LaneSystem.WAVE_INTERVAL; }
+    public long waveIntervalTicks() { return LaneSystem.WAVE_INTERVAL; }
 
     long veinOpensAfterTicks() { return 60L * 20L; }
 
@@ -85,7 +85,7 @@ enum MatchTempo {
         return seconds * 20L;
     }
 
-    int respawnSeconds(MonsterType type) {
+    public int respawnSeconds(MonsterType type) {
         int original = type.getRespawnSeconds();
         if (!isCherry() || original == 0) return original;
         if (type.isSmallMonster()) return 75;

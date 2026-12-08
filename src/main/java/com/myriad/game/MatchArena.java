@@ -32,7 +32,7 @@ public final class MatchArena {
     private static final String[] CONFIGS = {"myriad_lane_layout.json", "myriad_brush_zones.json",
             "myriad_monster_spawns.json", "myriad_vein_spawns.json", "myriad_minimap.json", "myriad_match_tempo.json"};
     private static MatchTempo selectedTempo = MatchTempo.STANDARD;
-    static MatchTempo selectedTempo() { return active == Mode.DUEL ? selectedTempo : riftTempo(); }
+    public static MatchTempo selectedTempo() { return active == Mode.DUEL ? selectedTempo : riftTempo(); }
     static MatchTempo riftTempo() { return MatchTempo.RIFT_V1; }
     private static Mode active = Mode.RIFT;
     public static Mode active() { return active; }
@@ -100,7 +100,7 @@ public final class MatchArena {
     }
 
     /** Repaired configurations become live as a whole before allocating any player seat. */
-    static boolean refreshReadiness(MinecraftServer server) {
+    public static boolean refreshReadiness(MinecraftServer server) {
         if (active != Mode.DUEL) return true;
         GameManager manager = GameManager.get();
         try {

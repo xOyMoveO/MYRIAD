@@ -31,14 +31,14 @@ public final class MatchAssists {
         }
     }
 
-    record HeroContact(UUID id, String name, int level, long tick) {}
+    public record HeroContact(UUID id, String name, int level, long tick) {}
     private final Map<UUID, HeroContact> lastHealthContact = new HashMap<>();
 
-    void rememberHealthContact(UUID target, HeroContact contact) {
+    public void rememberHealthContact(UUID target, HeroContact contact) {
         lastHealthContact.put(target, contact);
     }
 
-    HeroContact lastHealthContact(UUID target, long now) {
+    public HeroContact lastHealthContact(UUID target, long now) {
         var contact = lastHealthContact.get(target);
         return contact != null && recent(contact.tick(), now, CONTACT_TICKS) ? contact : null;
     }
@@ -106,7 +106,7 @@ public final class MatchAssists {
             ledger.rescue(attacker.getUUID(), shieldOwner, target.getUUID(), now);
     }
 
-    void hit(UUID owner, UUID target, long now, float health, boolean control) {
+    public void hit(UUID owner, UUID target, long now, float health, boolean control) {
         Life life = lives.computeIfAbsent(target, ignored -> new Life());
         life.prune(now);
         life.opponents.put(owner, now);
@@ -115,7 +115,7 @@ public final class MatchAssists {
         if (control) life.controls.put(owner, now);
     }
 
-    void protect(UUID owner, UUID ally, long now) {
+    public void protect(UUID owner, UUID ally, long now) {
         Life life = lives.get(ally);
         if (life == null) return;
         life.prune(now);
@@ -129,7 +129,7 @@ public final class MatchAssists {
         life.rescues.add(new Rescue(owner, ally, now));
     }
 
-    List<UUID> death(UUID victim, UUID killer, float maxHealth, long now, List<UUID> killerTeam) {
+    public List<UUID> death(UUID victim, UUID killer, float maxHealth, long now, List<UUID> killerTeam) {
         List<UUID> credited = List.of();
         Life life = lives.get(victim);
         if (life != null && killer != null) {

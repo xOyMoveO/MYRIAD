@@ -57,7 +57,7 @@ public final class HeroRespawnSystem {
             }
         }
     }
-    static int waitTicks(int heroLevel, boolean respawnRune) {
+    public static int waitTicks(int heroLevel, boolean respawnRune) {
         int level = Math.clamp(heroLevel, 1, 20);
         int ticks = (2 * Math.min(15, level) + 7) * 20 + Math.max(0, level - 15) * 32;
         return respawnRune ? Math.max(20, ticks / 2) : ticks;

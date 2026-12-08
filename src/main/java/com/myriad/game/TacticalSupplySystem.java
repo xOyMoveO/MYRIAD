@@ -266,7 +266,7 @@ public final class TacticalSupplySystem {
         }
     }
 
-    static void tickRegeneration(ServerPlayer player, long now) {
+    public static void tickRegeneration(ServerPlayer player, long now) {
         UUID id = player.getUUID();
         Regeneration health = BLOOD_REMAINING.get(id);
         Regeneration mana = MANA_REMAINING.get(id);

@@ -130,7 +130,7 @@ public final class LobbyMap {
         return true;
     }
 
-    static void clearStructureArea(ServerLevel level) {
+    public static void clearStructureArea(ServerLevel level) {
         var air = Blocks.AIR.defaultBlockState();
         var cursor = new BlockPos.MutableBlockPos();
         int maxX = ORIGIN.getX() + SIZE.getX();

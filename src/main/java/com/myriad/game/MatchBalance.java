@@ -44,7 +44,7 @@ public final class MatchBalance {
         return farmReward(player, base, xp, 1.0);
     }
 
-    static int passiveGoldReward(ServerPlayer player) {
+    public static int passiveGoldReward(ServerPlayer player) {
         int base = GameManager.combatTempo().supply().wage(GameManager.PASSIVE_GOLD_BASE);
         return GlobalBalance.goldIncome(farmReward(player, base,
                 false, PASSIVE_GOLD_CATCH_UP_WEIGHT));

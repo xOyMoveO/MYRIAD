@@ -116,7 +116,7 @@ public final class VisionSystem {
         HEALTH_VIEWERS.removeIf(id -> players.getPlayer(id) == null);
     }
 
-    static EnemyHealthPayload healthSnapshot(ServerPlayer viewer) {
+    public static EnemyHealthPayload healthSnapshot(ServerPlayer viewer) {
         var team = com.myriad.player.PlayerDataProvider.get(viewer).getFaction();
         boolean inTraining = TrainingGround.isTraining(viewer);
         var bars = new ArrayList<EnemyHealthPayload.Entry>();
@@ -291,7 +291,7 @@ public final class VisionSystem {
         return brush != null && !brush.equals(brushAt(observer.position()));
     }
 
-    static boolean visibleToTower(Entity tower, Faction defenders, ServerPlayer target) {
+    public static boolean visibleToTower(Entity tower, Faction defenders, ServerPlayer target) {
         if (!concealedFromNpc(tower, target)) return true;
         if (target.isInvisible()) return false;
         var manager = GameManager.get();
