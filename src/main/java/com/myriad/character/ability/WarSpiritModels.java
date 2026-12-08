@@ -14,11 +14,11 @@ public final class WarSpiritModels {
         return id>=WAR_HD_WAVE_MODEL&&id<=SPIRIT_HD_BEACON_MODEL;
     }
 
-    public static boolean flight(com.myriad.network.AbilityVfxPayload p) {
+    public static boolean flight(com.myriad.network.payload.AbilityVfxPayload p) {
         return p.kind()==AbilityVfxGeometry.FLIGHT&&(p.theme()==8&&p.variant()==5||p.theme()==9&&p.variant()==2);
     }
 
-    public static boolean owns(com.myriad.network.AbilityVfxPayload p) {
+    public static boolean owns(com.myriad.network.payload.AbilityVfxPayload p) {
         return flight(p)||p.theme()==9&&p.variant()==4&&p.kind()==AbilityVfxGeometry.SEAL
                 &&p.angle()==360&&p.radius()>=3&&p.life()>20;
     }

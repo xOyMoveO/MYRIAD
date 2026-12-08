@@ -1,7 +1,7 @@
 package com.myriad.check;
 
 import com.myriad.network.BattleSnapshots;
-import com.myriad.network.MatchTabPayload;
+import com.myriad.network.payload.MatchTabPayload;
 import com.myriad.network.NetworkSetup.MinimapMarker;
 import com.myriad.network.NetworkSetup.MinimapPathPoint;
 import com.myriad.network.NetworkSetup.MinimapSnapshotPayload;

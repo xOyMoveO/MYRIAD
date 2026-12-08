@@ -3,7 +3,7 @@ package com.myriad.game.hero.ranged;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.character.skills.cendu.CenduGeometry;
 import com.myriad.character.skills.cendu.CenduVfx;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 

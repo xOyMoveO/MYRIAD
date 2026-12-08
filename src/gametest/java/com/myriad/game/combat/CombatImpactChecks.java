@@ -4,7 +4,7 @@ import com.myriad.game.ModState;
 import com.google.gson.JsonParser;
 import com.myriad.character.CharacterType;
 import com.myriad.combat.*;
-import com.myriad.network.UiFeedbackPayload;
+import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.player.*;
 import com.myriad.registry.ModSounds;
 import net.minecraft.gametest.framework.GameTestHelper;

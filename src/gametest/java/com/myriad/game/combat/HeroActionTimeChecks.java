@@ -1,19 +1,20 @@
 package com.myriad.game.combat;
+import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.GameTestTicks;
 import com.myriad.game.hero.ranged.KehengChecks;
-import com.myriad.network.CrescentInputPayload.Edge;
+import com.myriad.network.payload.CrescentInputPayload.Edge;
 
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.character.skills.shuo.ShuoCombat;
-import com.myriad.character.skills.sulan.rework.WindEyes;
+import com.myriad.character.skills.sulan.WindEyes;
 import com.myriad.player.*;
 import com.myriad.registry.*;
 import net.minecraft.core.BlockPos;
@@ -69,7 +70,7 @@ public final class HeroActionTimeChecks {
         boolean madeManager=GameManager.get()==null;if(madeManager)GameManager.create();
         ModState.setEnabled(true);TrainingMode.setEnabled(true);TrainingMode.setNoCooldown(false);TrainingMode.setNoMana(false);
         var fs=new ArrayList<Fixture>();boolean[] done={false};
-        Runnable cleanup=()->{for(var f:fs){for(var p:List.of(f.actor,f.target,f.clock)){AbilityRuntime.clear(p);ModShieldSystem.clearFor(p);com.myriad.combat.KnockbackBuffer.clear(p.getUUID());
+        Runnable cleanup=()->{for(var f:fs){for(var p:List.of(f.actor,f.target,f.clock)){AbilityRuntime.clear(p);ModShieldSystem.clearFor(p);com.myriad.combat.effect.KnockbackBuffer.clear(p.getUUID());
                     h.getLevel().getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID());h.getLevel().removePlayerImmediately(p,Entity.RemovalReason.DISCARDED);}
                 f.blocks.forEach((pos,state)->h.getLevel().setBlockAndUpdate(pos,state));}
             ModState.setEnabled(enabled);TrainingMode.setEnabled(training);TrainingMode.setNoCooldown(nc);TrainingMode.setNoMana(nm);if(madeManager)GameManager.destroy();};
@@ -105,7 +106,7 @@ public final class HeroActionTimeChecks {
                                 // Opening damage is already asserted by KehengChecks; equalize health for
                                 // missing-health finishers before comparing only this actor's damage.
                                 f.target.setHealth(10000);f.lastHealth=f.target.getHealth();
-                                if(f.scenario.drawn)ShuoCombat.draw(f.actor,com.myriad.network.ShuoViewPayload.CUT_LEFT,1);
+                                if(f.scenario.drawn)ShuoCombat.draw(f.actor,com.myriad.network.payload.ShuoViewPayload.CUT_LEFT,1);
                                 if(f.scenario.kind.equals("sheath")){h.assertTrue(ShuoCombat.requestSheathe(f.actor),"Actual manual sheathe accepted");f.wasDrawn=true;}
                                 else if(f.scenario.kind.equals("basic")){attackTicker(f.actor,1000);basic(f);}
                                 else cast(f,h);
@@ -118,7 +119,7 @@ public final class HeroActionTimeChecks {
                                 if(f.scenario.kind.equals("cancel")&&!f.cancelled&&!f.hits.isEmpty()){AbilityRuntime.clear(f.actor);f.cancelled=true;}
                                 if(f.scenario.kind.equals("interrupt")&&action==3)PlayerDataProvider.get(f.actor).setBuff("g1_stun",2);
                                 if(f.scenario.kind.equals("interrupt")&&action==4)PlayerDataProvider.get(f.actor).setBuff("g1_stun",0);
-                                if(f.scenario.kind.equals("forced")&&action==3)h.assertTrue(com.myriad.combat.KnockbackBuffer.apply(f.actor,new Vec3(.5,.2,0)),"Real forced impulse is accepted during autonomous leap");
+                                if(f.scenario.kind.equals("forced")&&action==3)h.assertTrue(com.myriad.combat.effect.KnockbackBuffer.apply(f.actor,new Vec3(.5,.2,0)),"Real forced impulse is accepted during autonomous leap");
                                 if(f.scenario.kind.equals("forced")&&action==4)h.assertTrue(!AbilityRuntime.moving(f.actor)&&f.actor.getDeltaMovement().distanceTo(new Vec3(.5,.2,0))<.0001,"Forced displacement cancels local arc without scaling the impulse");
                                 if(f.scenario.kind.equals("boundary")&&f.slow&&action==1){
                                     AbilityRuntime.context(f.clock,FirstGroupSkills.node("keheng",2)).slow(f.actor,.2f,30);
@@ -158,7 +159,7 @@ public final class HeroActionTimeChecks {
             if(dome){
                 double rate=ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime());
                 h.assertTrue(Math.abs(rate-(f.slow?.30:1))<1E-12,"Actual rank-two dome is active before the drawn after-cut");
-                ShuoCombat.draw(f.actor,com.myriad.network.ShuoViewPayload.CUT_LEFT,1);
+                ShuoCombat.draw(f.actor,com.myriad.network.payload.ShuoViewPayload.CUT_LEFT,1);
             }
             cast(f,h);sample(f,0);
         }

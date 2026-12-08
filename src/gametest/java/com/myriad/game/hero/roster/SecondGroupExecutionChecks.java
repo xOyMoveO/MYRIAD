@@ -1,6 +1,6 @@
 package com.myriad.game.hero.roster;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;

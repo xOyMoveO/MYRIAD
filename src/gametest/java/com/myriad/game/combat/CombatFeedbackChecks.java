@@ -1,16 +1,25 @@
 package com.myriad.game.combat;
 
+import com.myriad.combat.effect.ControlStatusSystem;
+import com.myriad.combat.effect.DeathRecaps;
+import com.myriad.combat.effect.SilenceSystem;
+import com.myriad.network.payload.ControlStatusPayload;
+import com.myriad.network.payload.DeathRecapPayload;
+import com.myriad.network.payload.EnemyHealthPayload;
+import com.myriad.network.payload.LuoxiaBowPosePayload;
+import com.myriad.network.payload.TeamSignalRequest;
+import com.myriad.network.payload.TeamSignalsPayload;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
-import com.myriad.game.SignalWheelGeometry;
-import com.myriad.game.TeamSignalTargeting;
-import com.myriad.game.TeamSignals;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.signal.SignalWheelGeometry;
+import com.myriad.game.signal.TeamSignalTargeting;
+import com.myriad.game.signal.TeamSignals;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.balance.DamageGrowthChecks;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.*;
 import com.myriad.network.*;
 import com.myriad.player.*;
@@ -170,7 +179,7 @@ public final class CombatFeedbackChecks {
             var playerFloat = sender.latest(NetworkSetup.DamageFloatPayload.class);
             var hurtFeedback = rival.latest(NetworkSetup.HurtFeedbackPayload.class);
             helper.assertTrue(Math.abs(victim.getHealth() - (start - 15)) < .01F && ModShieldSystem.displayValue(victim) == 0
-                    && playerFloat != null && playerFloat.dmgType() == com.myriad.client.DamageFloater.TYPE_TRUE
+                    && playerFloat != null && playerFloat.dmgType() == com.myriad.client.overlay.DamageFloater.TYPE_TRUE
                     && playerFloat.amount() == 15 && hurtFeedback != null && Math.abs(hurtFeedback.healthDamage() - 15) < .01F,
                     "Partial shield absorption reports actual HP loss (15) to both attacker float and victim hurt feedback");
             nestedNonPlayerDamageFeedback(helper, sender);
@@ -258,8 +267,8 @@ public final class CombatFeedbackChecks {
                     .map(NetworkSetup.DamageFloatPayload.class::cast)
                     .toList();
             helper.assertTrue(floats.size() == 2
-                    && floats.get(0).dmgType() == com.myriad.client.DamageFloater.TYPE_MAGIC && floats.get(0).amount() == 7
-                    && floats.get(1).dmgType() == com.myriad.client.DamageFloater.TYPE_TRUE && floats.get(1).amount() == 20,
+                    && floats.get(0).dmgType() == com.myriad.client.overlay.DamageFloater.TYPE_MAGIC && floats.get(0).amount() == 7
+                    && floats.get(1).dmgType() == com.myriad.client.overlay.DamageFloater.TYPE_TRUE && floats.get(1).amount() == 20,
                     "Nested non-player damage keeps inner MAGIC(7) and outer TRUE(20) feedback attribution: " + floats);
         } finally {
             pig.discard();

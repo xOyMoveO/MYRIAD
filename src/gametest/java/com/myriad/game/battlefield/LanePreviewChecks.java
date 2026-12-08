@@ -1,7 +1,7 @@
 package com.myriad.game.battlefield;
 
-import com.myriad.game.LaneSystem;
-import com.myriad.game.MatchArena;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.ModState;
 import com.myriad.game.match.ArenaFixtureChecks;
 import java.util.ArrayList;

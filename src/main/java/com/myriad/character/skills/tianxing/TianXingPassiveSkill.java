@@ -2,12 +2,12 @@ package com.myriad.character.skills.tianxing;
 
 import com.myriad.character.CharacterType;
 import com.myriad.character.Skill;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageContext;
 import com.myriad.combat.DamageEventSystem;
 import com.myriad.combat.SkillTargets;
-import com.myriad.game.DefenseTowerEntity;
+import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.player.PlayerData;
 import com.myriad.registry.ModAttributes;
 import java.util.Comparator;

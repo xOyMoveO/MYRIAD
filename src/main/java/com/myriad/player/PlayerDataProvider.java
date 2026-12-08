@@ -1,7 +1,7 @@
 package com.myriad.player;
 
-import com.myriad.character.rework.AttributeSpecializations;
-import com.myriad.character.rework.FirstGroupGrowth;
+import com.myriad.character.AttributeSpecializations;
+import com.myriad.character.FirstGroupGrowth;
 
 import java.util.UUID;
 
@@ -28,10 +28,10 @@ import com.myriad.character.Skill;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.GameRules;
-import com.myriad.game.LaneSystem;
-import com.myriad.game.TrainingGround;
-import com.myriad.game.TrainingMode;
-import com.myriad.game.SpiritFlow;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.game.lane.SpiritFlow;
 import com.myriad.network.NetworkSetup;
 import com.myriad.registry.ModAttributes;
 
@@ -347,7 +347,7 @@ public final class PlayerDataProvider {
         PlayerData data = get(player);
         boolean bought = data != null && com.myriad.game.ModState.isEnabled()
                 && com.myriad.player.EquipmentSystem.buy(player, data, equipId);
-        com.myriad.network.UiFeedbackPayload.purchase(player, bought);
+        com.myriad.network.payload.UiFeedbackPayload.purchase(player, bought);
         if (bought) {
             syncToClient(player);
         }
@@ -356,8 +356,8 @@ public final class PlayerDataProvider {
     /** 商店购买消耗品、陷阱或视野饰品。 */
     public static void buySupply(ServerPlayer player, String supplyId) {
         boolean bought = com.myriad.game.ModState.isEnabled()
-                && com.myriad.game.TacticalSupplySystem.buy(player, supplyId);
-        com.myriad.network.UiFeedbackPayload.purchase(player, bought);
+                && com.myriad.game.arena.TacticalSupplySystem.buy(player, supplyId);
+        com.myriad.network.payload.UiFeedbackPayload.purchase(player, bought);
     }
 
     /** 出售装备（返还 70% 价格） */
@@ -384,7 +384,7 @@ public final class PlayerDataProvider {
 
     /** 训练模式 GUI 操作（仅训练模式）：升级、金币、阵营与训练开关。 */
     public static void trainAction(ServerPlayer player, String type, boolean value) {
-        com.myriad.game.TrainingActions.apply(player,type,value);
+        com.myriad.game.training.TrainingActions.apply(player,type,value);
     }
 
     /** 模组开关广播：通知全体并同步客户端状态；关闭时重置全体为原版属性，开启时恢复模组初始属性 */
@@ -425,8 +425,8 @@ public final class PlayerDataProvider {
             teams.put(p.getName().getString(), f == null ? 0 : (f == Faction.GUARDIAN ? 1 : 2));
         }
         com.myriad.network.Packets.sendToPlayer(requester,
-                new NetworkSetup.TeamListPayload(teams, com.myriad.game.MatchArena.active().id,
-                        com.myriad.game.MatchArena.available(server, com.myriad.game.MatchArena.Mode.DUEL)));
+                new NetworkSetup.TeamListPayload(teams, com.myriad.game.arena.MatchArena.active().id,
+                        com.myriad.game.arena.MatchArena.available(server, com.myriad.game.arena.MatchArena.Mode.DUEL)));
     }
 
     public static void broadcastArenaTeams(MinecraftServer server) {
@@ -440,7 +440,7 @@ public final class PlayerDataProvider {
             return;
         }
         MinecraftServer server = admin.level().getServer();
-        var error = com.myriad.game.MatchArena.selectError(server, arenaId);
+        var error = com.myriad.game.arena.MatchArena.selectError(server, arenaId);
         if (error != null) admin.sendSystemMessage(error);
         broadcastArenaTeams(server);
     }

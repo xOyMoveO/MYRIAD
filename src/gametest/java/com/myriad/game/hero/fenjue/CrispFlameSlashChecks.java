@@ -1,6 +1,9 @@
 package com.myriad.game.hero.fenjue;
 
-import com.myriad.character.skills.fenjue.rework.*;
+import com.myriad.character.skills.fenjue.vfx.CrispFlameSlashFrames;
+import com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx;
+import com.myriad.character.skills.fenjue.*;
+import com.myriad.character.skills.fenjue.vfx.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import javax.imageio.ImageIO;

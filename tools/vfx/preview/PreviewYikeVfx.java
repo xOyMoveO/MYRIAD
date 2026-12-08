@@ -4,7 +4,7 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.character.skills.yike.YikeVfx;
 import com.myriad.character.skills.yike.YikeVfxGeometry;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.Vec3;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;

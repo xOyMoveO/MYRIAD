@@ -1,6 +1,6 @@
 package com.myriad.client;
 
-import com.myriad.client.firstperson.ShuoArmModel;
+import com.myriad.client.firstperson.blade.ShuoArmModel;
 
 /** Original player-model vertex and UV assertions, executed on the physical client. */
 public final class ShuoArmClientChecks {

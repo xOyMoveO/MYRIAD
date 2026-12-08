@@ -1,6 +1,6 @@
 package com.myriad.client;
-import com.myriad.client.gui.CharacterChoiceLayout;
-import com.myriad.client.gui.SkillChoiceLayout.Box;
+import com.myriad.client.gui.choice.CharacterChoiceLayout;
+import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 import net.minecraft.gametest.framework.GameTestHelper;
 import java.util.*;
 

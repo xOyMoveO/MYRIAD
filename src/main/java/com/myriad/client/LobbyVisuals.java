@@ -1,7 +1,8 @@
 package com.myriad.client;
 
-import com.myriad.game.LobbyAstrolabeVisual;
-import com.myriad.game.LobbyMap;
+import com.myriad.client.hud.HudLayoutConfig;
+import com.myriad.game.lobby.LobbyAstrolabeVisual;
+import com.myriad.game.lobby.LobbyMap;
 import com.myriad.registry.ModItems;
 import com.myriad.registry.ModParticles;
 import net.minecraft.client.Minecraft;

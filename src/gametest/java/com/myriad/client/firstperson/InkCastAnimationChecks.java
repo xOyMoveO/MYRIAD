@@ -1,13 +1,13 @@
 package com.myriad.client.firstperson;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.xuanchen.rework.InkCastAnimation;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.xuanchen.InkCastAnimation;
 import com.myriad.combat.MagicBullet;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -24,7 +24,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
-import static com.myriad.character.skills.xuanchen.rework.InkCastAnimation.*;
+import static com.myriad.character.skills.xuanchen.InkCastAnimation.*;
 
 public final class InkCastAnimationChecks {
     private record Actor(ServerPlayer player,List<AbilityVfxPayload> visuals) {

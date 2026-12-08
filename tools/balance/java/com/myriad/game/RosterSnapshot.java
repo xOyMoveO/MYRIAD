@@ -1,6 +1,6 @@
 package com.myriad.game;
 
-import com.myriad.character.rework.AttributeSpecializations;
+import com.myriad.character.AttributeSpecializations;
 
 import static com.myriad.game.SnapshotJson.field;
 import static com.myriad.game.SnapshotJson.gap;
@@ -13,8 +13,8 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.luoxia.LastSun;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.character.skills.rivet.TacticalAnchor;

@@ -1,8 +1,8 @@
 package com.myriad.character.skills.yike;
 
 import com.myriad.character.ability.*;
-import com.myriad.game.VisionSystem;
-import com.myriad.network.YikeStatePayload;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.payload.YikeStatePayload;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.server.level.ServerPlayer;
 import com.myriad.network.Packets;

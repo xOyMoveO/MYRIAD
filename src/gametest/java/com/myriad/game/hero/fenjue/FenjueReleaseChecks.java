@@ -1,15 +1,15 @@
 package com.myriad.game.hero.fenjue;
 
 import com.myriad.game.Faction;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.GameTestSounds;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.network.AbilityMotionPayload;
-import com.myriad.network.AbilityVfxPayload;
-import com.myriad.character.skills.fenjue.rework.FlameStepVfx;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.network.payload.AbilityMotionPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.character.skills.fenjue.vfx.FlameStepVfx;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.core.BlockPos;

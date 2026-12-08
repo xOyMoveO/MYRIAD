@@ -1,17 +1,17 @@
 package com.myriad.game.match;
 
-import com.myriad.game.DefenseTowerEntity;
+import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
-import com.myriad.game.MatchAssists;
-import com.myriad.game.MatchBalance;
-import com.myriad.game.MatchProgress;
+import com.myriad.game.arena.MatchAssists;
+import com.myriad.game.arena.MatchBalance;
+import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.network.MatchTabPayload;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.network.payload.MatchTabPayload;
 import com.myriad.network.NetworkSetup;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerData;
@@ -178,7 +178,7 @@ public final class MatchAssistChecks {
         } finally {
             for (var p : players) {
                 server.getPlayerList().getPlayersByUUID().remove(p.getUUID(), p);
-                com.myriad.combat.DeathRecaps.forget(p.getUUID());
+                com.myriad.combat.effect.DeathRecaps.forget(p.getUUID());
                 AbilityRuntime.clear(p);
                 ModShieldSystem.clearFor(p.getUUID());
                 p.discard();
@@ -302,7 +302,7 @@ public final class MatchAssistChecks {
         } finally {
             for (var fixture : players) {
                 byId.remove(fixture.getUUID(), fixture);
-                com.myriad.combat.DeathRecaps.forget(fixture.getUUID());
+                com.myriad.combat.effect.DeathRecaps.forget(fixture.getUUID());
                 fixture.discard();
             }
             HeroRespawnSystem.restore(respawns);

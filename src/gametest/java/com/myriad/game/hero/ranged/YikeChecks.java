@@ -1,12 +1,14 @@
 package com.myriad.game.hero.ranged;
 
-import com.myriad.game.CombatChunks;
-import com.myriad.game.JiarenManager;
+import com.myriad.combat.effect.KnockbackBuffer;
+import com.myriad.combat.effect.SilenceSystem;
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.*;
+import com.myriad.character.*;
 import com.myriad.character.skills.yike.*;
 import com.myriad.combat.*;
 import com.myriad.player.*;
@@ -30,7 +32,7 @@ public final class YikeChecks {
         ServerPlayer p;Villager target;Vec3 origin;ServerLevel level;int index;
         final Map<BlockPos,BlockState> blocks=new HashMap<>();float paid;int shots;long lastShot=-1000;Vec3 aim;
         final List<Integer> muzzleTicks = new ArrayList<>();
-        final List<com.myriad.network.AbilityVfxPayload> visuals=new ArrayList<>();
+        final List<com.myriad.network.payload.AbilityVfxPayload> visuals=new ArrayList<>();
     }
     public static void run(GameTestHelper h){
         boolean enabled=ModState.isEnabled(),training=TrainingMode.isEnabled(),nc=TrainingMode.isNoCooldown(),nm=TrainingMode.isNoMana();
@@ -262,7 +264,7 @@ public final class YikeChecks {
         f.p.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(f.level.getServer(),connection,f.p,net.minecraft.server.network.CommonListenerCookie.createInitial(f.p.getGameProfile(),false)){
             @Override public void send(net.minecraft.network.protocol.Packet<?> packet){
                 if(packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
-                        &&custom.payload() instanceof com.myriad.network.AbilityVfxPayload visual&&visual.owner()==f.p.getId())f.visuals.add(visual);
+                        &&custom.payload() instanceof com.myriad.network.payload.AbilityVfxPayload visual&&visual.owner()==f.p.getId())f.visuals.add(visual);
             }
         };f.p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());f.level.getServer().getPlayerList().getPlayersByUUID().put(f.p.getUUID(),f.p);
         if(Set.of(0,2,13,14,17,30,37,47).contains(i))f.level.players().add(f.p);

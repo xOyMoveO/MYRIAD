@@ -1,16 +1,16 @@
 package com.myriad.game.hero.shuo;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.GameTestSounds;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.shuo.ShuoCombat;
-import com.myriad.network.AbilityMotionPayload;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityMotionPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.network.NetworkSetup;
-import com.myriad.network.ShuoViewPayload;
+import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import io.netty.buffer.Unpooled;

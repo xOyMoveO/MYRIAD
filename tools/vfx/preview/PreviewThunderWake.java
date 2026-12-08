@@ -2,8 +2,8 @@ package com.myriad.tools;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
-import com.myriad.character.skills.tianxing.rework.ThunderVfxGeometry;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.skills.tianxing.ThunderVfxGeometry;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.Vec3;
 import java.awt.*;
 import java.awt.image.BufferedImage;

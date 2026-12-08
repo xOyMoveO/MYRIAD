@@ -1,9 +1,9 @@
 package com.myriad.game.combat;
 
-import com.myriad.client.CombatChatLayout;
-import com.myriad.client.CombatChatTime;
-import com.myriad.client.CombatHudLayout;
-import com.myriad.client.CombatHudLayout.Bounds;
+import com.myriad.client.overlay.CombatChatLayout;
+import com.myriad.client.overlay.CombatChatTime;
+import com.myriad.client.hud.CombatHudLayout;
+import com.myriad.client.hud.CombatHudLayout.Bounds;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.function.BiConsumer;

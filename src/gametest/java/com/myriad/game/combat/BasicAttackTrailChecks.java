@@ -1,5 +1,11 @@
 package com.myriad.game.combat;
 
+import com.myriad.client.firstperson.dagger.NightBasicTrail;
+import com.myriad.client.firstperson.dagger.NightDaggerMotion;
+import com.myriad.client.firstperson.heavy.FlameBasicTrail;
+import com.myriad.client.firstperson.heavy.FlameDaoMotion;
+import com.myriad.client.firstperson.ranged.ThunderBasicTrail;
+import com.myriad.client.firstperson.ranged.ThunderSwordMotion;
 import com.myriad.client.firstperson.*;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import java.util.*;

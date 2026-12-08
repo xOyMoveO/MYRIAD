@@ -4,9 +4,9 @@ import com.myriad.game.hero.vanguard.RivetContactChecks;
 import com.google.gson.JsonParser;
 import com.myriad.character.skills.rivet.RivetWeaponMotion;
 import com.myriad.character.skills.rivet.RivetWeaponRig;
-import com.myriad.client.firstperson.RivetHammerContact;
-import com.myriad.client.firstperson.RivetHammerPrototype;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.client.firstperson.heavy.RivetHammerContact;
+import com.myriad.client.firstperson.heavy.RivetHammerPrototype;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -39,7 +39,7 @@ public final class RivetWeaponGripChecks {
     }
     public static void verifyContactOwnership() {
         var motion = new RivetWeaponMotion();
-        var contact = new com.myriad.client.firstperson.RivetHammerContact();
+        var contact = new com.myriad.client.firstperson.heavy.RivetHammerContact();
         contact.start(380, 384.1, 386);
         var receipt = new AbilityVfxPayload(1, -1, 13, 0, BURST, Vec3.ZERO, Vec3.ZERO,
                 0, 6, 3, 381, true);

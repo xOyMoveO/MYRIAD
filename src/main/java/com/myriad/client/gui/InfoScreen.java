@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.gui.choice.FirstGroupScreen;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,7 +22,7 @@ import com.myriad.network.Packets;
 import com.myriad.character.CharacterType;
 import com.myriad.character.Skill;
 import com.myriad.client.ClientDataHolder;
-import com.myriad.client.SkillIcon;
+import com.myriad.client.hud.SkillIcon;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;
 import com.myriad.registry.ModAttributes;
@@ -83,7 +84,7 @@ public class InfoScreen extends Screen {
         Packets.sendToServer(new NetworkSetup.RequestSyncPayload());
     }
     @Override protected void init() {
-        if (com.myriad.character.rework.FirstGroupSkills.active(ClientDataHolder.characterId()))
+        if (com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId()))
             Minecraft.getInstance().setScreenAndShow(new FirstGroupScreen(false));
     }
 
@@ -141,7 +142,7 @@ public class InfoScreen extends Screen {
         gui.pose().translate(0, -scrollY);
 
         // ---- 皮肤头像（左上角） ----
-        if(!com.myriad.client.CharacterPortrait.draw(gui,CharacterType.byId(ClientDataHolder.characterId()),x,y-12,PORTRAIT_SIZE,1))
+        if(!com.myriad.client.overlay.CharacterPortrait.draw(gui,CharacterType.byId(ClientDataHolder.characterId()),x,y-12,PORTRAIT_SIZE,1))
             PlayerFaceExtractor.extractRenderState(gui, player.getSkin(), x, y - 12, PORTRAIT_SIZE);
 
         // ---- 标题与角色（头像右侧） ----
@@ -333,7 +334,7 @@ public class InfoScreen extends Screen {
         if (equipId.isEmpty()) {
             return;
         }
-        boolean hasTex = com.myriad.client.SkillIcon.hasResource(
+        boolean hasTex = com.myriad.client.hud.SkillIcon.hasResource(
                 "textures/gui/sprites/eq_" + equipId + ".png");
         if (hasTex) {
             gui.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
@@ -562,7 +563,7 @@ public class InfoScreen extends Screen {
         int valueLevel = Math.max(1, level);
         tooltip.add(Component.translatable("screen.myriad.info.skill_section_description")
                 .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFD782)));
-        for (String line : com.myriad.client.SkillTooltipDescriptions.describeLines(skill, valueLevel)) {
+        for (String line : com.myriad.client.hud.SkillTooltipDescriptions.describeLines(skill, valueLevel)) {
             tooltip.add(Component.literal(line)
                     .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFD5EED5)));
         }
@@ -573,7 +574,7 @@ public class InfoScreen extends Screen {
         double ad = attrValue(player, ModAttributes.PHYSICAL_ATTACK);
         double sp = attrValue(player, ModAttributes.SPELL_POWER);
         double bonusAd = Math.max(0.0, ad - type.initialAd());
-        List<String> damageLines = com.myriad.client.SkillTooltipDescriptions.currentDamageLines(
+        List<String> damageLines = com.myriad.client.hud.SkillTooltipDescriptions.currentDamageLines(
                 skill, valueLevel, data.level(), ad, sp, bonusAd, data.maxHealth());
         if (!damageLines.isEmpty()) {
             tooltip.add(Component.translatable("screen.myriad.info.skill_section_values")

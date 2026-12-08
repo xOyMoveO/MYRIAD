@@ -1,9 +1,9 @@
 package com.myriad.game.hero.shuo;
 
 import com.myriad.character.SkillSystem;
-import com.myriad.network.CrescentInputPayload.Edge;
+import com.myriad.network.payload.CrescentInputPayload.Edge;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.shuo.*;
 import com.myriad.player.*;
 import net.minecraft.core.BlockPos;

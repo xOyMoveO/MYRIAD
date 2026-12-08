@@ -1,12 +1,12 @@
 package com.myriad.client.firstperson;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.lingyuan.rework.LingyuanHandCues;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.lingyuan.LingyuanHandCues;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModItems;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -28,7 +28,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
-import static com.myriad.character.skills.lingyuan.rework.LingyuanHandCues.*;
+import static com.myriad.character.skills.lingyuan.LingyuanHandCues.*;
 
 public final class LingyuanHandCueChecks {
     private record Actor(ServerPlayer player,List<AbilityVfxPayload> cues) {

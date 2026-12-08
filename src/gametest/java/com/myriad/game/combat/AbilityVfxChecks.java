@@ -6,7 +6,7 @@ import com.myriad.game.hero.ranged.YikeVisualChecks;
 import com.myriad.game.hero.roster.RosterVfxTuningChecks;
 import com.myriad.game.hero.vanguard.RivetVfxChecks;
 import com.myriad.character.ability.AbilityVfxGeometry;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 

@@ -1,6 +1,6 @@
 package com.myriad.game.hero.fenjue;
 
-import com.myriad.character.skills.fenjue.rework.FlameFissureMesh;
+import com.myriad.character.skills.fenjue.vfx.FlameFissureMesh;
 import com.myriad.client.particle.FlameSurfaceProjection;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import net.minecraft.gametest.framework.GameTestHelper;

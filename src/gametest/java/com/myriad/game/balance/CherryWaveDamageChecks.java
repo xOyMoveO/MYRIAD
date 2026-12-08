@@ -1,13 +1,13 @@
 package com.myriad.game.balance;
 
 import com.myriad.game.Faction;
-import com.myriad.game.LaneSystem;
+import com.myriad.game.lane.LaneSystem;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.player.PlayerDataProvider;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -34,7 +34,7 @@ public final class CherryWaveDamageChecks {
         this.farmer = farmer;
         this.node = node;
         var level = h.getLevel();
-        Class kind = Class.forName("com.myriad.game.LaneSystem$Kind");
+        Class kind = Class.forName("com.myriad.game.lane.LaneSystem$Kind");
         var spawn = LaneSystem.class.getDeclaredMethod("spawnMinion", ServerLevel.class, Faction.class,
                 LaneSystem.Lane.class, List.class, kind, double.class);
         spawn.setAccessible(true);

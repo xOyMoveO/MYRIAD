@@ -1,15 +1,15 @@
 package com.myriad.game.hero.roster;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.balance.DamageGrowthChecks;
 import com.myriad.game.hero.tianxing.ThunderThirdStrikeChecks;
 import com.google.gson.JsonObject;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.tianxing.ThunderCircuit;
 import com.myriad.combat.DamageCalc;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.player.PlayerHealthSystem;

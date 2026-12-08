@@ -1,9 +1,12 @@
 package com.myriad.combat;
 
+import com.myriad.combat.effect.DeathRecaps;
+import com.myriad.combat.effect.KnockbackBuffer;
+import com.myriad.combat.effect.LifestealSystem;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.AttributeSpecializations;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.AttributeSpecializations;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.chixiao.ChiXiaoSkills;
 import com.myriad.character.skills.hanze.HanzeSkills;
 import com.myriad.character.skills.lingyuan.LingYuanSkills;
@@ -14,25 +17,25 @@ import com.myriad.character.skills.sulan.LingFengBiaoJiSkill;
 import com.myriad.character.skills.sulan.SuLanPassiveSkill;
 import com.myriad.character.skills.xuanchen.MoYangHuZhenSkill;
 import com.myriad.character.skills.xuanchen.ZhouTianFuZhenSkill;
-import com.myriad.character.skills.yingxiao.rework.NightAudio;
-import com.myriad.character.skills.yingxiao.rework.NightBasicVisuals;
+import com.myriad.character.skills.yingxiao.NightAudio;
+import com.myriad.character.skills.yingxiao.NightBasicVisuals;
 import com.myriad.character.skills.yingxiao.YingXiaoPassiveSkill;
 import com.myriad.character.skills.tianxing.TianXingPassiveSkill;
-import com.myriad.client.DamageFloater;
+import com.myriad.client.overlay.DamageFloater;
 import com.myriad.game.BaseRules;
-import com.myriad.game.DefenseTowerEntity;
+import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.JiarenManager;
-import com.myriad.game.LaneSystem;
-import com.myriad.game.LobbySafety;
+import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lobby.LobbySafety;
 import com.myriad.game.ModState;
-import com.myriad.game.MonsterManager;
-import com.myriad.game.SpiritFlow;
-import com.myriad.game.TrainingGround;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.lane.SpiritFlow;
+import com.myriad.game.training.TrainingGround;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
-import com.myriad.network.UiFeedbackPayload;
+import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.player.EntityState;
 import com.myriad.player.EquipmentEffects;
 import com.myriad.player.ModShieldSystem;
@@ -146,8 +149,8 @@ public final class DamageEventSystem {
         }
 
         if (event.getAmount() > 0) {
-            com.myriad.game.VisionSystem.revealCombatant(entity);
-            com.myriad.game.VisionSystem.revealCombatant(event.getSource().getEntity());
+            com.myriad.game.lane.VisionSystem.revealCombatant(entity);
+            com.myriad.game.lane.VisionSystem.revealCombatant(event.getSource().getEntity());
         }
         // Second-batch legacy resonance is retired; new protection uses source-isolated mod shields.
         // 溺尸与幻翼仅作为野怪载体，不继承原版日照燃烧及其持续火焰伤害。

@@ -1,7 +1,7 @@
 package com.myriad.character.ability;
 
 import com.myriad.character.Skill;
-import com.myriad.character.rework.FirstGroupGrowth;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.player.PlayerData;
 import net.minecraft.server.level.ServerPlayer;
 

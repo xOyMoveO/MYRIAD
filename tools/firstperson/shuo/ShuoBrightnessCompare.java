@@ -1,4 +1,9 @@
 package com.myriad.tools;
+import com.myriad.client.firstperson.blade.ShuoBladeLight;
+import com.myriad.client.firstperson.blade.ShuoMotion;
+import com.myriad.client.firstperson.blade.ShuoSkillTrail;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.character.skills.shuo.*;
 import com.myriad.client.firstperson.*;
@@ -42,15 +47,15 @@ public final class ShuoBrightnessCompare {
                 var p=ShuoVisuals.basicRecipe(1,Vec3.ZERO,new Vec3(0,0,1),drawn,action,0);
                 compare(mesh(world.invoke(null,p,age,false)),ShuoVfx.build(p,age,false));
             }
-            var motionClass=old.loadClass("com.myriad.client.firstperson.ShuoMotion");
+            var motionClass=old.loadClass("com.myriad.client.firstperson.blade.ShuoMotion");
             var accept=motionClass.getMethod("accept",ShuoViewPayload.class,double.class,double.class,boolean.class);
-            var trail=old.loadClass("com.myriad.client.firstperson.ShuoSkillTrail").getMethod("build",motionClass,double.class,boolean.class);
+            var trail=old.loadClass("com.myriad.client.firstperson.blade.ShuoSkillTrail").getMethod("build",motionClass,double.class,boolean.class);
             for(int action=1;action<=9;action++)for(boolean drawn:new boolean[]{false,true})for(boolean mirror:new boolean[]{false,true}){
                 var m=motionClass.getConstructor().newInstance();var current=new ShuoMotion();var p=new ShuoViewPayload(action,10,100,1);
                 accept.invoke(m,p,100d,0d,drawn);current.accept(p,100,0,drawn);
                 for(int n=0;n<21;n++){double now=100+n*.5;compare(mesh(trail.invoke(null,m,now,mirror)),ShuoSkillTrail.build(current,now,mirror));}
             }
-            var glow=old.loadClass("com.myriad.client.firstperson.ShuoBladeLight").getMethod("build",org.joml.Matrix4f.class,double.class,double.class,float.class,boolean.class);
+            var glow=old.loadClass("com.myriad.client.firstperson.blade.ShuoBladeLight").getMethod("build",org.joml.Matrix4f.class,double.class,double.class,float.class,boolean.class);
             for(float alpha:new float[]{.25f,.5f,.9f})for(double exposed:new double[]{.15,.5,1}){
                 var mat=new org.joml.Matrix4f().translate(0,0,-2);
                 compare(mesh(glow.invoke(null,mat,exposed,2d,alpha,false)),ShuoBladeLight.build(mat,exposed,2,alpha,false));

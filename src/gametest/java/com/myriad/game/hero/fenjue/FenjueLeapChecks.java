@@ -1,16 +1,16 @@
 package com.myriad.game.hero.fenjue;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.GameTestSounds;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.fenjue.rework.HeavenFireSeaSkill;
-import com.myriad.network.FlameSkillViewPayload;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.fenjue.HeavenFireSeaSkill;
+import com.myriad.network.payload.FlameSkillViewPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.core.BlockPos;
@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.*;
 import com.myriad.game.GameTestSounds.PlayedSound;
 import java.util.function.Consumer;
-import static com.myriad.network.FlameSkillViewPayload.*;
+import static com.myriad.network.payload.FlameSkillViewPayload.*;
 
 /** Actual selected/confirmed ultimate, collision-stepped motion and successful-landing-only damage. */
 public final class FenjueLeapChecks {

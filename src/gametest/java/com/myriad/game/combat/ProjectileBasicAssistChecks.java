@@ -1,17 +1,17 @@
 package com.myriad.game.combat;
 
-import com.myriad.game.JiarenManager;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.combat.BasicAttackAssist;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.MagicBullet;
-import com.myriad.combat.WindWallSystem;
+import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;

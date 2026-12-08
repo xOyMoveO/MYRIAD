@@ -1,13 +1,13 @@
 package com.myriad.client;
 
-import com.myriad.game.JiarenManager;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.platform.KeyInput;
 import com.myriad.player.PlayerDataProvider;

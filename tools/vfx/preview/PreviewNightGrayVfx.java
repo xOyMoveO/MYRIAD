@@ -2,7 +2,7 @@ package com.myriad.tools;
 
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.awt.*;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;

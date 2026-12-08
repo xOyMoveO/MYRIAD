@@ -1,4 +1,6 @@
 package com.myriad.tools;
+import com.myriad.client.firstperson.blade.ShuoRig;
+import com.myriad.client.firstperson.blade.ShuoTrail;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.client.firstperson.*;
 import com.myriad.character.skills.shuo.*;

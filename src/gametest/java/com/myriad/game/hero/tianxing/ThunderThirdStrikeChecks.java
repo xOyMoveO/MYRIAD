@@ -1,8 +1,8 @@
 package com.myriad.game.hero.tianxing;
 
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.tianxing.ThunderCircuit;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.core.BlockPos;

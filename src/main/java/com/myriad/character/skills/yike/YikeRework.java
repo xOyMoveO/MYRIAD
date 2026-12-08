@@ -1,7 +1,7 @@
 package com.myriad.character.skills.yike;
 
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.server.level.ServerPlayer;
 

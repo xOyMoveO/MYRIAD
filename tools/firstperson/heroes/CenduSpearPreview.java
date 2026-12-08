@@ -1,8 +1,8 @@
 package com.myriad.tools;
 
 import com.google.gson.GsonBuilder;
-import com.myriad.client.firstperson.CenduSpearPrototype;
-import com.myriad.client.firstperson.CenduSpearPrototype.Move;
+import com.myriad.client.firstperson.dagger.CenduSpearPrototype;
+import com.myriad.client.firstperson.dagger.CenduSpearPrototype.Move;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.GradientPaint;

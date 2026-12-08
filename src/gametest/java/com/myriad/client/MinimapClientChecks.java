@@ -1,8 +1,8 @@
 package com.myriad.client;
 
-import com.myriad.client.MinimapClientState;
-import com.myriad.client.MinimapConfig;
-import com.myriad.client.MinimapOverlay;
+import com.myriad.client.state.MinimapClientState;
+import com.myriad.client.state.MinimapConfig;
+import com.myriad.client.render.MinimapOverlay;
 import com.myriad.client.gui.MinimapPositionScreen;
 import com.myriad.network.NetworkSetup.MinimapBackdropPayload;
 import com.myriad.network.NetworkSetup.MinimapMarker;

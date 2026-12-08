@@ -1,6 +1,6 @@
 package com.myriad.character.skills.shuo;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.*;
 import java.util.*;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;

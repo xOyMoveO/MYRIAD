@@ -1,13 +1,13 @@
 package com.myriad.client;
 
-import com.myriad.game.TacticalSupplySystem;
+import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.character.ability.AbilityFormulaText;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.client.gui.SkillChoiceInteraction;
-import com.myriad.client.gui.SkillChoiceLayout;
-import com.myriad.client.gui.SkillChoiceLayout.Box;
-import com.myriad.client.gui.SkillChoiceTooltipLayout;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.client.gui.choice.SkillChoiceInteraction;
+import com.myriad.client.gui.choice.SkillChoiceLayout;
+import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
+import com.myriad.client.gui.choice.SkillChoiceTooltipLayout;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.InputStreamReader;

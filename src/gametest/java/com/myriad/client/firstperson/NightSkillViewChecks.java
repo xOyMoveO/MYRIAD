@@ -1,11 +1,15 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.dagger.NightDaggerMotion;
+import com.myriad.client.firstperson.dagger.NightDaggerRig;
+import com.myriad.client.firstperson.dagger.NightSkillHandVfx;
+import com.myriad.client.firstperson.dagger.NightSkillMotion;
 import com.myriad.client.firstperson.*;
-import com.myriad.network.NightSkillViewPayload;
+import com.myriad.network.payload.NightSkillViewPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import static com.myriad.network.NightSkillViewPayload.*;
+import static com.myriad.network.payload.NightSkillViewPayload.*;
 
 public final class NightSkillViewChecks {
     public static void verify(GameTestHelper h){

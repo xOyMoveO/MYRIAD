@@ -1,5 +1,11 @@
 package com.myriad.tools;
 
+import com.myriad.client.firstperson.heavy.FlameDaoMotion;
+import com.myriad.client.firstperson.heavy.FlameDaoRig;
+import com.myriad.client.firstperson.heavy.FlameSkillHandVfx;
+import com.myriad.client.firstperson.heavy.FlameSkillMotion;
+import com.myriad.client.firstperson.heavy.FlameSkillRig;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.client.firstperson.*;
 import com.myriad.client.particle.FlameSurfaceProjection;
 import com.myriad.character.ability.AbilityVfxGeometry;
@@ -14,7 +20,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.List;
 import javax.imageio.ImageIO;
-import static com.myriad.network.FlameSkillViewPayload.*;
+import static com.myriad.network.payload.FlameSkillViewPayload.*;
 
 /** Actual production skin, blade, hand curves and VFX. CPU preview, not a game screenshot. */
 public final class FenjueMajorPreview {
@@ -90,7 +96,7 @@ public final class FenjueMajorPreview {
         var depth=new float[640*360];Arrays.fill(depth,Float.NEGATIVE_INFINITY);
         var view=new Matrix4f().lookAt(side?new Vector3f(2.4f,1.8f,-3):new Vector3f(0,1.5f,-2.7f),new Vector3f(0,1,0),new Vector3f(0,1,0));
         NightDaggerPreview.submit(image,depth,terrain,view);NightDaggerPreview.submit(image,depth,dummy,view);
-        var p=com.myriad.character.skills.fenjue.rework.FlameHitVisuals.recipe(1,new Vec3(0,1,-.335),new Vec3(0,0,1),critical,periodic,100);
+        var p=com.myriad.character.skills.fenjue.vfx.FlameHitVisuals.recipe(1,new Vec3(0,1,-.335),new Vec3(0,0,1),critical,periodic,100);
         var mesh=new ArrayList<>(AbilityVfxGeometry.build(p,(float)tick,false));
         mesh.sort(Comparator.comparingDouble(q->view.transformPosition(vec(q.a().add(q.b()).add(q.c()).add(q.d()).scale(.25))).z));
         for(var q:mesh)paint(image,depth,q,view);

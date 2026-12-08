@@ -1,7 +1,7 @@
 package com.myriad.tools;
 
-import com.myriad.client.firstperson.ThunderSwordRig;
-import com.myriad.client.firstperson.ThunderSwordMotion;
+import com.myriad.client.firstperson.ranged.ThunderSwordRig;
+import com.myriad.client.firstperson.ranged.ThunderSwordMotion;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;

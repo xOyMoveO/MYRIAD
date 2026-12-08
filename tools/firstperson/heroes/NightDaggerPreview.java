@@ -2,9 +2,9 @@ package com.myriad.tools;
 
 import com.google.gson.*;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.myriad.client.firstperson.NightDaggerMotion;
-import com.myriad.client.firstperson.NightDaggerRig;
-import com.myriad.client.firstperson.NightDaggerArmModel;
+import com.myriad.client.firstperson.dagger.NightDaggerMotion;
+import com.myriad.client.firstperson.dagger.NightDaggerRig;
+import com.myriad.client.firstperson.dagger.NightDaggerArmModel;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;

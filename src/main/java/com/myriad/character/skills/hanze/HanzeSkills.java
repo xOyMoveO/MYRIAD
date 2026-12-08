@@ -11,13 +11,13 @@ import java.util.UUID;
 import com.mojang.math.Transformation;
 import com.myriad.character.CharacterType;
 import com.myriad.character.Skill;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageContext;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageCalc.Kind;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.PlacementUtil;
+import com.myriad.game.training.PlacementUtil;
 import com.myriad.network.NetworkSetup;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -359,11 +359,11 @@ public final class HanzeSkills extends Skill {
         ServerLevel level = attacker.level();
         long now = level.getGameTime();
         boolean slowed = target.hasEffect(MobEffects.SLOWNESS);
-        boolean frozen = com.myriad.combat.FrozenControlSystem.isFrozenBy(attacker, target, now);
+        boolean frozen = com.myriad.combat.effect.FrozenControlSystem.isFrozenBy(attacker, target, now);
 
         if (frozen) {
             // 冰冻目标受到寒泽下一次伤害时，触发最大生命值 10% 的真实伤害并立即解冻。
-            com.myriad.combat.FrozenControlSystem.cleanse(target.getUUID());
+            com.myriad.combat.effect.FrozenControlSystem.cleanse(target.getUUID());
             target.removeEffect(MobEffects.SLOWNESS);
             FROST_EXECUTION_DAMAGE.add(target.getUUID());
             try {
@@ -392,7 +392,7 @@ public final class HanzeSkills extends Skill {
             // 满层标记与 10 秒触发冷却同步存在，期间持续全亮，冷却结束后一并消失。
             marks.put(target.getUUID(), new FrostMark(4, now + FROST_MARK_TRIGGER_COOLDOWN));
             cooldowns.put(target.getUUID(), now + FROST_MARK_TRIGGER_COOLDOWN);
-            com.myriad.combat.FrozenControlSystem.apply(level, attacker, target, FROST_FREEZE_DURATION);
+            com.myriad.combat.effect.FrozenControlSystem.apply(level, attacker, target, FROST_FREEZE_DURATION);
             level.sendParticles(ParticleTypes.SNOWFLAKE, target.getX(), target.getY() + target.getBbHeight() * .55,
                     target.getZ(), 48, .42, .55, .42, .04);
             level.playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.HANZE_PASSIVE_PROC.get(),
@@ -441,7 +441,7 @@ public final class HanzeSkills extends Skill {
 
     /** Compatibility entry for historical callers; target-only cleanup belongs to the shared service. */
     public static void cleanseFrozen(UUID targetId) {
-        com.myriad.combat.FrozenControlSystem.cleanse(targetId);
+        com.myriad.combat.effect.FrozenControlSystem.cleanse(targetId);
     }
 
     /** 清理退出玩家的临时投射物、领域与被动标记。 */
@@ -455,7 +455,7 @@ public final class HanzeSkills extends Skill {
         PASSIVE_SOUND_UNTIL.remove(playerId);
         FROST_MARKS.remove(playerId);
         FROST_MARK_COOLDOWNS.remove(playerId);
-        com.myriad.combat.FrozenControlSystem.clearFor(playerId);
+        com.myriad.combat.effect.FrozenControlSystem.clearFor(playerId);
         FROST_EXECUTION_DAMAGE.remove(playerId);
     }
 
@@ -546,7 +546,7 @@ public final class HanzeSkills extends Skill {
                 e -> e != player && com.myriad.combat.SkillTargets.alive(e) && !ally(player, e))) {
             DamageCalc.dealSkillDamage(player, enemy, damage, Kind.MAGIC, freeze ? 2 : 3);
             if (freeze) {
-                com.myriad.combat.FrozenControlSystem.apply(level, player, enemy, slowTicks);
+                com.myriad.combat.effect.FrozenControlSystem.apply(level, player, enemy, slowTicks);
             } else {
                 enemy.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, slowTicks, slowAmp, false, false));
             }

@@ -1,8 +1,8 @@
 package com.myriad.tools;
 
-import com.myriad.client.firstperson.FlameDaoMotion;
-import com.myriad.client.firstperson.FlameDaoRig;
-import com.myriad.client.firstperson.NightDaggerArmModel;
+import com.myriad.client.firstperson.heavy.FlameDaoMotion;
+import com.myriad.client.firstperson.heavy.FlameDaoRig;
+import com.myriad.client.firstperson.dagger.NightDaggerArmModel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.builders.CubeDeformation;

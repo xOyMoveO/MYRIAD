@@ -1,13 +1,13 @@
 package com.myriad.game.hero.fenjue;
 
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.GameTestSounds;
 import com.google.gson.JsonParser;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.fenjue.rework.FlameSlashAudio;
-import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.fenjue.FlameSlashAudio;
+import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;

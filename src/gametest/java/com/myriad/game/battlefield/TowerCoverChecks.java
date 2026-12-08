@@ -1,9 +1,9 @@
 package com.myriad.game.battlefield;
 
 import com.myriad.game.GameManager;
-import com.myriad.game.LaneSystem;
-import com.myriad.game.TowerSight;
-import com.myriad.game.VisionSystem;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lane.TowerSight;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.match.ArenaFixtureChecks;
 import com.myriad.combat.DamageCalc;
 import java.util.List;

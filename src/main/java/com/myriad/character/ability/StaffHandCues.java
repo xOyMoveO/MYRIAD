@@ -1,7 +1,7 @@
 package com.myriad.character.ability;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.network.Packets;
 import com.myriad.registry.ModItems;
 import net.minecraft.server.level.ServerPlayer;

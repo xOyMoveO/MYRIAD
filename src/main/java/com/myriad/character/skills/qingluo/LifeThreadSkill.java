@@ -1,0 +1,49 @@
+package com.myriad.character.skills.qingluo;
+
+import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import net.minecraft.world.entity.LivingEntity;
+
+/**
+ * 主要 B E-B：千丝渡厄（单核保 C · 远程抽苞急救）
+ * 为指向的 12 格内友军（无则自身）施加 150 + 42(r-1) + 65%S 护盾 4 秒并维系 4 秒渡厄灵丝
+ * （超过 15 格、隔墙或死亡断丝，每秒治疗 22 + 9(r-1) + 16%S）；
+ * 灵丝期间场上任意己方灵苞绽放时远程传导 60% 盛放治疗与减速/禁锢净化；
+ * 队友血量跌破 30% 时自动隔空引爆最近 1 株灵苞按盛开 80% 急救抬血（每次施法至多 1 次）。
+ */
+public final class LifeThreadSkill extends AbilitySkill {
+    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 150, 42f, .65f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 22, 9f, .16f);
+    public static final double CAST_RANGE = 12.0;
+    public static final double BREAK_RANGE = 15.0;
+    public static final int DURATION_TICKS = 80;
+
+    @Override public java.util.List<SupportAmount> supportAmounts() { return java.util.List.of(SHIELD, HEAL); }
+
+    public LifeThreadSkill(Definition definition) { super(definition); }
+
+    @Override
+    public void release(Cast c) {
+        LivingEntity picked = c.target(CAST_RANGE, true);
+        final LivingEntity ally = picked == null ? c.player : picked;
+        StaffHandCues.release(c, ally == c.player);
+        c.shield(ally, SHIELD.value(c), DURATION_TICKS);
+        SpiritBuds.registerThread(c.player, ally, DURATION_TICKS);
+        double breakSq = BREAK_RANGE * BREAK_RANGE;
+        c.whileActive(DURATION_TICKS, a -> {
+            if (!ally.isAlive() || ally.level() != c.player.level()
+                    || (ally != c.player && (ally.distanceToSqr(c.player) > breakSq || !c.player.hasLineOfSight(ally)))) {
+                SpiritBuds.clearThread(c.player);
+                return false;
+            }
+            if (a > 0 && a % 20 == 0) HerbVisuals.heal(c, ally, HEAL.value(c), .64);
+            if (a % 5 == 0) {
+                AbilityVisuals.emit(c, AbilityVfxGeometry.BEAM,
+                        c.player.position().add(0, .8, 0), ally.position().add(0, .8, 0), .10, 0, 5, false);
+            }
+            return true;
+        }, () -> SpiritBuds.clearThread(c.player));
+    }
+
+    @Override public void present(Cast c) { AbilityVisuals.seal(c, c.player.position(), 1, false); }
+}

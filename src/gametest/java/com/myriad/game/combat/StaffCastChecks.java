@@ -1,13 +1,13 @@
 package com.myriad.game.combat;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.StaffHandCues;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.MagicBullet;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModItems;
 import io.netty.channel.embedded.EmbeddedChannel;

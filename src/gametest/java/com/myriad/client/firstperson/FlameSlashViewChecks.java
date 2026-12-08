@@ -1,8 +1,11 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.heavy.FlameDaoMotion;
+import com.myriad.client.firstperson.heavy.FlameDaoRig;
+import com.myriad.client.firstperson.heavy.FlameSlashMotion;
 import com.myriad.client.firstperson.*;
-import com.myriad.character.skills.fenjue.rework.FlameCrossSlashVfx;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;

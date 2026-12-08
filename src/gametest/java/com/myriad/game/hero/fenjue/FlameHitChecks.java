@@ -1,13 +1,18 @@
 package com.myriad.game.hero.fenjue;
 
-import com.myriad.game.DefenseTowerEntity;
+import com.myriad.character.skills.fenjue.vfx.FlameHitVfx;
+import com.myriad.character.skills.fenjue.vfx.FlameHitVisuals;
+import com.myriad.character.skills.fenjue.vfx.FlameMajorVfx;
+import com.myriad.character.skills.fenjue.vfx.FlameVfxGeometry;
+import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
 import com.myriad.character.SkillPresentation;
 import com.myriad.character.ability.*;
-import com.myriad.character.skills.fenjue.rework.*;
+import com.myriad.character.skills.fenjue.*;
+import com.myriad.character.skills.fenjue.vfx.*;
 import com.myriad.combat.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.*;
 import com.myriad.registry.ModEntities;
 import net.minecraft.core.BlockPos;

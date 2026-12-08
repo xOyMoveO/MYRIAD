@@ -1,7 +1,11 @@
 package com.myriad.tools;
 
+import com.myriad.client.firstperson.dagger.NightDaggerMotion;
+import com.myriad.client.firstperson.dagger.NightDaggerRig;
+import com.myriad.client.firstperson.dagger.NightSkillHandVfx;
+import com.myriad.client.firstperson.dagger.NightSkillMotion;
 import com.myriad.client.firstperson.*;
-import com.myriad.network.NightSkillViewPayload;
+import com.myriad.network.payload.NightSkillViewPayload;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import java.awt.*;
 import java.awt.image.BufferedImage;

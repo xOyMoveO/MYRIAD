@@ -1,5 +1,6 @@
 package com.myriad.combat;
 
+import com.myriad.combat.effect.DeathRecaps;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -140,7 +141,7 @@ public final class DamageCalc {
      * 技能与攻击逻辑统一通过本方法走自定义伤害公式。
      */
     public static Roll dealDamage(LivingEntity attacker, LivingEntity target, float base, Kind kind) {
-        if (target instanceof com.myriad.game.DefenseTowerEntity) return new Roll(0, false);
+        if (target instanceof com.myriad.game.lane.DefenseTowerEntity) return new Roll(0, false);
         return dealTypedDamage(attacker, target, base, kind, false);
     }
 
@@ -177,7 +178,7 @@ public final class DamageCalc {
 
     /** 纯数值伤害（无攻击者，如环境伤害），不触发暴击与吸血 */
     public static float dealDamageTo(LivingEntity target, DamageSource source, float base, Kind kind) {
-        if (target instanceof com.myriad.game.DefenseTowerEntity) return 0;
+        if (target instanceof com.myriad.game.lane.DefenseTowerEntity) return 0;
         float damage = base * (float) mitigation(null, target, kind);
         DeathRecaps.typedHurt(target, source, damage, kind);
         return damage;
@@ -213,7 +214,7 @@ public final class DamageCalc {
 
     /** 大型野怪受到暴击时额外减少 25% 本次暴击伤害。 */
     public static float applyMonsterCritReduction(LivingEntity target, float damage, boolean crit) {
-        com.myriad.game.MonsterType type = com.myriad.game.MonsterManager.typeOf(target);
+        com.myriad.game.arena.MonsterType type = com.myriad.game.arena.MonsterManager.typeOf(target);
         return crit && type != null && type.isLargeBoss() ? damage * .75F : damage;
     }
 
@@ -230,7 +231,7 @@ public final class DamageCalc {
 
     public static double effectiveCritDamage(LivingEntity attacker) {
         if (attacker instanceof net.minecraft.server.level.ServerPlayer p
-                && com.myriad.character.rework.FirstGroupSkills.active(com.myriad.player.PlayerDataProvider.get(p).getCharacterId())) return 150;
+                && com.myriad.character.FirstGroupSkills.active(com.myriad.player.PlayerDataProvider.get(p).getCharacterId())) return 150;
         return Mth.clamp(attr(attacker, ModAttributes.CRIT_DAMAGE), 100, CRIT_DAMAGE_CAP);
     }
 

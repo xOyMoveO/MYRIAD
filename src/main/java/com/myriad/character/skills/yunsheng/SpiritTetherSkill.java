@@ -1,0 +1,179 @@
+package com.myriad.character.skills.yunsheng;
+
+import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+import static com.myriad.combat.DamageCalc.Kind.MAGIC;
+
+/** W 定契索：双源同索（双索合锁触发双铃共振沉默，连满升级 0.9s 二段禁锢）；单人无铃台时自动留 6s 临时回音小铃。 */
+public final class SpiritTetherSkill extends AbilitySkill {
+    public static final double RANGE = 12.0;
+    public static final double MIRROR_RANGE = 10.0;
+    public static final int TETHER_TICKS = 40;
+    public static final int ROOT_TICKS = 12;
+    public static final int RESONANT_END_ROOT_TICKS = 18;
+    public static final float MIRROR_DAMAGE_RATIO = 0.60f;
+    public static final float BEACON_ECHO_RATIO = 0.35f;
+    public static final float SLOW = 0.30f;
+    public static final int SLOW_TICKS = 30;
+
+    private static final AbilityDamageFormula DAMAGE =
+            AbilityDamageFormula.spellPower(MAGIC, 35, 14, 0.28f).segment("skill.myriad.damage.segment.tether", 2);
+
+    public SpiritTetherSkill(Definition definition) {
+        super(definition);
+    }
+
+    @Override
+    public Map<String, Number> descriptionFields(int rank) {
+        return Map.of(
+                "targetRange", RANGE,
+                "mirrorRange", MIRROR_RANGE,
+                "tetherSeconds", TETHER_TICKS / 20.0,
+                "rootSeconds", ROOT_TICKS / 20.0,
+                "resonantRootSeconds", RESONANT_END_ROOT_TICKS / 20.0,
+                "mirrorDamagePercent", Math.round(100 * MIRROR_DAMAGE_RATIO),
+                "tempBellSeconds", CovenantLink.TEMP_BELL_TICKS / 20.0,
+                "slowPercent", Math.round(100 * SLOW),
+                "slowSeconds", SLOW_TICKS / 20.0);
+    }
+
+    @Override
+    public List<AbilityDamageFormula> damageFormulas() {
+        return List.of(DAMAGE);
+    }
+
+    @Override
+    public boolean canRelease(Cast c) {
+        return c.target(RANGE, false) != null;
+    }
+
+    @Override
+    public void release(Cast c) {
+        LivingEntity primary = c.target(RANGE, false);
+        if (primary == null) return;
+        WarSpiritHandCues.cast(c);
+
+        // 先读取当前第二源（在留临时小铃之前，避免单人首次 W 立刻自我触发共振）
+        CovenantLink.SecondarySource secondary = CovenantLink.secondarySource(c.player);
+        Vec3 thirdBeacon = CovenantLink.thirdCornerBeacon(c.player, primary.position());
+
+        c.damage(primary, DAMAGE.value(c), DAMAGE.kind());
+        c.root(primary, ROOT_TICKS, false);
+        thread(c, c.player.position().add(0, 0.8, 0), primary, false);
+        CovenantLink.recordHit(c, primary, CovenantLink.SourceKind.SELF);
+
+        LivingEntity mirrorTarget = null;
+        if (secondary != null) {
+            mirrorTarget = pickMirrorTarget(c, secondary.position(), primary);
+        }
+
+        boolean dualLocked = mirrorTarget == primary;
+        boolean[] resonantEndApplied = {false};
+
+        if (mirrorTarget != null) {
+            LivingEntity mt = mirrorTarget;
+            c.damage(mt, DAMAGE.value(c) * MIRROR_DAMAGE_RATIO, DAMAGE.kind(), false);
+            thread(c, secondary.position().add(0, 0.8, 0), mt, false);
+            CovenantLink.recordHit(c, mt, CovenantLink.SourceKind.MIRROR);
+
+            ServerPlayer anchorAlly = secondary.ally();
+            Vec3 fixedOrigin = secondary.position();
+            c.whileActive(TETHER_TICKS, a -> {
+                Vec3 origin = anchorAlly != null && anchorAlly.isAlive() && anchorAlly.level() == c.player.level()
+                        ? anchorAlly.position() : fixedOrigin;
+                if (!mt.isAlive() || mt.level() != c.player.level()
+                        || mt.position().distanceToSqr(origin) > MIRROR_RANGE * MIRROR_RANGE
+                        || !hasClearSight(c, origin.add(0, 1.0, 0), mt)) {
+                    return false;
+                }
+                if (a < TETHER_TICKS) {
+                    if (a > 0 && a % 5 == 0) thread(c, origin.add(0, 0.8, 0), mt, false);
+                    return true;
+                }
+                c.damage(mt, DAMAGE.value(c) * MIRROR_DAMAGE_RATIO, DAMAGE.kind(), false);
+                if (dualLocked && mt == primary) {
+                    if (!resonantEndApplied[0]) {
+                        resonantEndApplied[0] = true;
+                        c.root(mt, RESONANT_END_ROOT_TICKS, false);
+                    }
+                } else {
+                    c.slow(mt, SLOW, SLOW_TICKS);
+                }
+                thread(c, origin.add(0, 0.8, 0), mt, true);
+                AbilityVisuals.burst(c, mt.position(), 0.9);
+                return false;
+            });
+        }
+
+        if (thirdBeacon != null) {
+            c.damage(primary, DAMAGE.value(c) * BEACON_ECHO_RATIO, DAMAGE.kind(), false);
+            thread(c, thirdBeacon.add(0, 0.8, 0), primary, false);
+            CovenantLink.recordHit(c, primary, CovenantLink.SourceKind.MIRROR);
+        }
+
+        // 单人无契约队友且无 E-A 铃台时，自动在云笙/目标侧 3 格留下 6 秒临时回音小铃
+        if (secondary == null) {
+            Vec3 bellPos = CovenantLink.placeTempBellIfNeeded(c.player, primary.position());
+            if (bellPos != null) {
+                AbilityVisuals.seal(c, bellPos, 1.35, false);
+            }
+        }
+
+        c.whileActive(TETHER_TICKS, a -> {
+            if (!primary.isAlive() || primary.level() != c.player.level()
+                    || primary.distanceToSqr(c.player) > RANGE * RANGE || !c.player.hasLineOfSight(primary)) {
+                return false;
+            }
+            if (a < TETHER_TICKS) {
+                if (a > 0 && a % 5 == 0) thread(c, c.player.position().add(0, 0.8, 0), primary, false);
+                return true;
+            }
+            c.damage(primary, DAMAGE.value(c), DAMAGE.kind());
+            if (dualLocked) {
+                if (!resonantEndApplied[0]) {
+                    resonantEndApplied[0] = true;
+                    c.root(primary, RESONANT_END_ROOT_TICKS, false);
+                }
+            } else {
+                c.slow(primary, SLOW, SLOW_TICKS);
+            }
+            WarSpiritHandCues.follow(c);
+            thread(c, c.player.position().add(0, 0.8, 0), primary, true);
+            AbilityVisuals.burst(c, primary.position(), 1.0);
+            return false;
+        });
+    }
+
+    private static LivingEntity pickMirrorTarget(Cast c, Vec3 origin, LivingEntity primary) {
+        if (primary.position().distanceToSqr(origin) <= MIRROR_RANGE * MIRROR_RANGE
+                && hasClearSight(c, origin.add(0, 1.0, 0), primary)) {
+            return primary;
+        }
+        return c.enemies(origin, MIRROR_RANGE).stream()
+                .filter(c::hero)
+                .filter(e -> hasClearSight(c, origin.add(0, 1.0, 0), e))
+                .min(Comparator.comparingDouble(e -> e.position().distanceToSqr(origin)))
+                .orElse(null);
+    }
+
+    private static boolean hasClearSight(Cast c, Vec3 from, LivingEntity target) {
+        Vec3 to = target.position().add(0, target.getBbHeight() * 0.6, 0);
+        return c.player.level().clip(new ClipContext(from, to,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player)).getType() == HitResult.Type.MISS;
+    }
+
+    private static void thread(Cast c, Vec3 from, LivingEntity t, boolean close) {
+        AbilityVisuals.emit(c, AbilityVfxGeometry.BEAM, from, t.position().add(0, 0.8, 0),
+                0.09, close ? 1 : 0, close ? 8 : 5, false);
+    }
+}

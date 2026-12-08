@@ -1,11 +1,11 @@
 package com.myriad.game.hero.ranged;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.GameTestTicks;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.*;
+import com.myriad.character.*;
 import com.myriad.character.skills.keheng.*;
 import com.myriad.combat.*;
 import com.myriad.player.*;

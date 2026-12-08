@@ -1,6 +1,6 @@
 package com.myriad.game.balance;
 
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.PlayerData;
 import com.mojang.serialization.JsonOps;
 import com.google.gson.JsonParser;

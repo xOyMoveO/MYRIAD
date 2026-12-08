@@ -1,6 +1,6 @@
 package com.myriad.tools;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.myriad.client.firstperson.ShuoHeldView;
+import com.myriad.client.firstperson.blade.ShuoHeldView;
 import com.myriad.character.skills.shuo.ShuoWeaponState;
 import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.player.PlayerModel;

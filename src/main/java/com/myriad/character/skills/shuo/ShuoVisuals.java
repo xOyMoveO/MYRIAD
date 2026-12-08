@@ -1,6 +1,6 @@
 package com.myriad.character.skills.shuo;
-import com.myriad.network.AbilityVfxPayload;
-import com.myriad.game.VisionSystem;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.game.lane.VisionSystem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import com.myriad.network.Packets;
@@ -12,12 +12,12 @@ public final class ShuoVisuals {
     private ShuoVisuals(){}
     public static boolean allowsSkill(int kind){return kind==RETICLE||kind==INVALID;}
     public static AbilityVfxPayload basicRecipe(int owner,Vec3 eyes,Vec3 forward,boolean drawn,long tick){
-        return basicRecipe(owner,eyes,forward,drawn,com.myriad.network.ShuoViewPayload.DRAW,tick);
+        return basicRecipe(owner,eyes,forward,drawn,com.myriad.network.payload.ShuoViewPayload.DRAW,tick);
     }
     public static AbilityVfxPayload basicRecipe(int owner,Vec3 eyes,Vec3 forward,boolean drawn,int action,long tick){
         var f=forward.lengthSqr()<1E-8?new Vec3(0,0,1):forward.normalize();
         var at=eyes.add(f.scale(1.25)).add(0,-.38,0);
-        int variant=!drawn?1:action==com.myriad.network.ShuoViewPayload.BASIC_RISE?2:action==com.myriad.network.ShuoViewPayload.BASIC_SWEEP?3:0;
+        int variant=!drawn?1:action==com.myriad.network.payload.ShuoViewPayload.BASIC_RISE?2:action==com.myriad.network.payload.ShuoViewPayload.BASIC_SWEEP?3:0;
         return new AbilityVfxPayload(owner,-1,10,variant,ARC,at,at.add(f),2.9f,ShuoVfx.BASIC,variant>=2?8:drawn?6:7,tick,false);
     }
     public static void basic(ServerPlayer p,boolean wasDrawn,int action){

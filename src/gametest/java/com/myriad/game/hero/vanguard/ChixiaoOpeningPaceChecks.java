@@ -1,17 +1,17 @@
 package com.myriad.game.hero.vanguard;
 
-import com.myriad.game.CherryRiftMonsterEntity;
-import com.myriad.game.CombatChunks;
+import com.myriad.game.arena.CherryRiftMonsterEntity;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.ModState;
-import com.myriad.game.MonsterManager;
-import com.myriad.game.MonsterType;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.arena.MonsterType;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.GameTestTicks;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;

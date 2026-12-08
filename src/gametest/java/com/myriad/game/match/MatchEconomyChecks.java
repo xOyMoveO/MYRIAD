@@ -5,17 +5,17 @@ import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.GuideBook;
 import com.myriad.game.HeroRespawnSystem;
-import com.myriad.game.MatchBalance;
+import com.myriad.game.arena.MatchBalance;
 import com.myriad.game.ModState;
-import com.myriad.game.TacticalSupplySystem;
-import com.myriad.game.TrainingActions;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.training.TrainingActions;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.combat.CombatRegressionTests;
 import com.myriad.character.CharacterType;
-import com.myriad.character.rework.FirstGroupGrowth;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.client.gui.ShopPurchaseRules;
 import com.myriad.network.ProgressAction;
-import com.myriad.network.UiFeedbackPayload;
+import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.registry.ModItems;
 import com.myriad.player.PlayerDataProvider;
@@ -179,7 +179,7 @@ public final class MatchEconomyChecks {
             for (var fixture : created) {
                 byId.remove(fixture.getUUID(), fixture);
                 BaseRules.logout(fixture);
-                com.myriad.combat.DeathRecaps.forget(fixture.getUUID());
+                com.myriad.combat.effect.DeathRecaps.forget(fixture.getUUID());
                 fixture.discard();
             }
             clock.setGameTime(oldTime);

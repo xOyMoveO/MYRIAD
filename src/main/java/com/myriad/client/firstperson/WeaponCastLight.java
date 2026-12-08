@@ -8,10 +8,10 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /** A short full-bright accent at the rendered weapon attachment, in the same camera space. */
-final class WeaponCastLight {
+public final class WeaponCastLight {
     private WeaponCastLight() {}
 
-    static void submit(HandRenderContext event, Matrix4f model, Vector3f attachment, Vector3f direction,
+    public static void submit(HandRenderContext event, Matrix4f model, Vector3f attachment, Vector3f direction,
                        double age, double lifetime, double length, double width, int color) {
         if (age < 0 || age >= lifetime) return;
         Vec3 at = toVec(model.transformPosition(attachment, new Vector3f()));

@@ -1,13 +1,13 @@
 package com.myriad.game.hero.tianxing;
 
-import com.myriad.game.CombatChunks;
-import com.myriad.game.DefenseTowerEntity;
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.lingyuan.rework.*;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.lingyuan.*;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;

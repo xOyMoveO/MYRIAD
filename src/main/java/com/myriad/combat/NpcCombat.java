@@ -1,5 +1,6 @@
 package com.myriad.combat;
 
+import com.myriad.combat.effect.DeathRecaps;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;

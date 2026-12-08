@@ -4,12 +4,12 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.server.level.ServerPlayer;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
-import com.myriad.network.CrescentInputPayload.Edge;
+import com.myriad.network.payload.CrescentInputPayload.Edge;
 
 /** The accepted recast captures its own press. A later edge cannot change that cut. */
 public final class CrescentGesture {
@@ -67,7 +67,7 @@ public final class CrescentGesture {
             if(AbilityRuntime.controlled(cut.player)){
                 waiting.remove(cut.player);discard(cut.player);
                 CanYueSkill.display(cut,-1,0);
-                ShuoCombat.cue(cut.player,com.myriad.network.ShuoViewPayload.CANCEL,0);
+                ShuoCombat.cue(cut.player,com.myriad.network.payload.ShuoViewPayload.CANCEL,0);
                 return false;
             }
             if(intent==Edge.PRESS && age<6)return true;

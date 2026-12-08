@@ -2,13 +2,13 @@ package com.myriad.game.combat;
 
 import com.myriad.game.Faction;
 import com.myriad.game.FullGameReset;
-import com.myriad.game.MatchBalance;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.arena.MatchBalance;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.combat.WindWallSystem;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -122,8 +122,8 @@ public final class SharedControlChecks {
         Runnable cleanup=()->{
             done[0]=true;
             for(var caster:java.util.List.of(shuo,night)) {
-                com.myriad.combat.SilenceSystem.cleanse(caster);
-                com.myriad.combat.FrozenControlSystem.clearFor(caster.getUUID());
+                com.myriad.combat.effect.SilenceSystem.cleanse(caster);
+                com.myriad.combat.effect.FrozenControlSystem.clearFor(caster.getUUID());
                 AbilityRuntime.clear(caster);caster.discard();
             }
             target.discard();
@@ -132,21 +132,21 @@ public final class SharedControlChecks {
             for(var caster:java.util.List.of(shuo,night)) {
                 var data=PlayerDataProvider.get(caster);var skill=FirstGroupSkills.node(data.getCharacterId(),2);
                 data.setSkillLevel(skill.getId(),1);
-                com.myriad.combat.SilenceSystem.apply(caster,6);SkillSystem.cast(caster,CharacterType.SLOT_Q);
+                com.myriad.combat.effect.SilenceSystem.apply(caster,6);SkillSystem.cast(caster,CharacterType.SLOT_Q);
                 h.assertTrue(data.getMana()==700&&data.getCooldown(skill.getId())==0,"Shared silence blocks actual Shuo and reworked skill inputs without payment");
             }
-            com.myriad.combat.FrozenControlSystem.apply(h.getLevel(),shuo,target,6);
+            com.myriad.combat.effect.FrozenControlSystem.apply(h.getLevel(),shuo,target,6);
         } catch(Throwable failure) { cleanup.run();throw failure; }
         for(int tick=1;tick<=6;tick++) {
             int elapsed=tick;h.runAfterDelay(tick,()->{
                 if(done[0])return;
                 try {
-                    com.myriad.combat.FrozenControlSystem.tick(shuo,h.getLevel());
-                    com.myriad.combat.SilenceSystem.tick(h.getLevel().getGameTime());
-                    if(elapsed==5)h.assertTrue(com.myriad.combat.SilenceSystem.isSilenced(shuo)&&shells(target)==3,
+                    com.myriad.combat.effect.FrozenControlSystem.tick(shuo,h.getLevel());
+                    com.myriad.combat.effect.SilenceSystem.tick(h.getLevel().getGameTime());
+                    if(elapsed==5)h.assertTrue(com.myriad.combat.effect.SilenceSystem.isSilenced(shuo)&&shells(target)==3,
                             "Silence and freeze shells remain present before their real-time deadlines");
                     if(elapsed==6) {
-                        h.assertTrue(!com.myriad.combat.SilenceSystem.isSilenced(shuo)&&!com.myriad.combat.SilenceSystem.isSilenced(night)&&shells(target)==0,
+                        h.assertTrue(!com.myriad.combat.effect.SilenceSystem.isSilenced(shuo)&&!com.myriad.combat.effect.SilenceSystem.isSilenced(night)&&shells(target)==0,
                                 "Silence and freeze shells expire exactly on their real-time deadline");
                         boolean noCd=TrainingMode.isNoCooldown(),noMana=TrainingMode.isNoMana();
                         try {
@@ -169,8 +169,8 @@ public final class SharedControlChecks {
         h.assertTrue(FullGameReset.stale("new", "old") && FullGameReset.stale("new", "")
                 && !FullGameReset.stale("new", "new") && !FullGameReset.stale("", "old"),
                 "Reset generation invalidates old and offline data exactly once");
-        h.assertTrue(com.myriad.network.EnemyHealthPayload.inRange(400)
-                && !com.myriad.network.EnemyHealthPayload.inRange(400.01),"Health display cutoff is exactly twenty blocks");
+        h.assertTrue(com.myriad.network.payload.EnemyHealthPayload.inRange(400)
+                && !com.myriad.network.payload.EnemyHealthPayload.inRange(400.01),"Health display cutoff is exactly twenty blocks");
         h.assertTrue(MatchBalance.towerScale(0,0)==1.0 && Math.abs(MatchBalance.towerScale(24000,4)-4.4)<.000001,
                 "Tower pressure has bounded time and focus scaling");
         h.assertTrue(MatchBalance.killReward(true,0,0,0,0)<MatchBalance.killReward(true,9600,0,0,0)
@@ -203,27 +203,27 @@ public final class SharedControlChecks {
         var d=PlayerDataProvider.get(player);
         d.setSkillLevel(FirstGroupSkills.node("yingxiao",7).getId(),1);
         try {
-            com.myriad.combat.FrozenControlSystem.apply(h.getLevel(),player,player,60);
-            com.myriad.combat.FrozenControlSystem.apply(h.getLevel(),player,other,60);
-            com.myriad.combat.FrozenControlSystem.apply(h.getLevel(),unrelated,unrelated,60);
-            com.myriad.combat.SilenceSystem.apply(player,60);
-            com.myriad.combat.SilenceSystem.apply(other,60);
+            com.myriad.combat.effect.FrozenControlSystem.apply(h.getLevel(),player,player,60);
+            com.myriad.combat.effect.FrozenControlSystem.apply(h.getLevel(),player,other,60);
+            com.myriad.combat.effect.FrozenControlSystem.apply(h.getLevel(),unrelated,unrelated,60);
+            com.myriad.combat.effect.SilenceSystem.apply(player,60);
+            com.myriad.combat.effect.SilenceSystem.apply(other,60);
             h.assertTrue(shells(player)==3&&shells(other)==3,"Freeze creates three visible ice shells per target");
             SkillSystem.cast(player,CharacterType.SLOT_R);
             h.assertTrue(!player.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)&&shells(player)==0,
                     "Real control-break removes the target's shared freeze and all ice shells");
-            h.assertTrue(!com.myriad.combat.SilenceSystem.isSilenced(player)&&com.myriad.combat.SilenceSystem.isSilenced(other),
+            h.assertTrue(!com.myriad.combat.effect.SilenceSystem.isSilenced(player)&&com.myriad.combat.effect.SilenceSystem.isSilenced(other),
                     "Targeted cleanse removes only this player's silence");
             h.assertTrue(other.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)&&shells(other)==3,
                     "Targeted cleanse preserves the caster's freeze on other targets");
-            com.myriad.combat.FrozenControlSystem.clearFor(player.getUUID());
+            com.myriad.combat.effect.FrozenControlSystem.clearFor(player.getUUID());
             h.assertTrue(shells(other)==0&&shells(unrelated)==3,
                     "Owner cleanup removes its frozen shells and preserves unrelated sources");
         } finally {
-            com.myriad.combat.FrozenControlSystem.clearFor(player.getUUID());
-            com.myriad.combat.FrozenControlSystem.clearFor(other.getUUID());
-            com.myriad.combat.FrozenControlSystem.clearFor(unrelated.getUUID());
-            com.myriad.combat.SilenceSystem.cleanse(player);com.myriad.combat.SilenceSystem.cleanse(other);
+            com.myriad.combat.effect.FrozenControlSystem.clearFor(player.getUUID());
+            com.myriad.combat.effect.FrozenControlSystem.clearFor(other.getUUID());
+            com.myriad.combat.effect.FrozenControlSystem.clearFor(unrelated.getUUID());
+            com.myriad.combat.effect.SilenceSystem.cleanse(player);com.myriad.combat.effect.SilenceSystem.cleanse(other);
             AbilityRuntime.clear(player);AbilityRuntime.clear(other);AbilityRuntime.clear(unrelated);
             player.discard();other.discard();unrelated.discard();
         }

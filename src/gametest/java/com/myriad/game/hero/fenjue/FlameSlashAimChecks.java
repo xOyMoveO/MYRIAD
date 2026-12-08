@@ -1,6 +1,9 @@
 package com.myriad.game.hero.fenjue;
 
-import com.myriad.character.skills.fenjue.rework.*;
+import com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx;
+import com.myriad.character.skills.fenjue.vfx.FlameVfxGeometry;
+import com.myriad.character.skills.fenjue.*;
+import com.myriad.character.skills.fenjue.vfx.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -47,8 +50,8 @@ public final class FlameSlashAimChecks {
         h.assertTrue(FlameVfxGeometry.firstPersonOpacity(p,.42f)==1,"Eye-origin slash is not mistakenly faded as if its real geometry touched the camera");
         h.assertTrue(p.life()==14&&FlameCrossSlashVfx.build(p,0,false).isEmpty()&&!FlameCrossSlashVfx.build(p,.8f,false).isEmpty(),"Longer 14-tick appearance/expansion/tail clip grows smoothly from invisible");
         h.assertTrue(FlameCrossSlashVfx.build(p,14,false).isEmpty(),"Longer tail still ends exactly with the recipe");
-        var gesture=new com.myriad.client.firstperson.FlameSlashMotion();
-        h.assertTrue(gesture.accept(p,0,0,new com.myriad.client.firstperson.FlameDaoMotion().frame(0))&&gesture.duration()==8&&!gesture.active(8),"Longer VFX tail does not slow the 8-tick fast double-cut hand motion");
+        var gesture=new com.myriad.client.firstperson.heavy.FlameSlashMotion();
+        h.assertTrue(gesture.accept(p,0,0,new com.myriad.client.firstperson.heavy.FlameDaoMotion().frame(0))&&gesture.duration()==8&&!gesture.active(8),"Longer VFX tail does not slow the 8-tick fast double-cut hand motion");
         for(int sky:new int[]{0,4,15})for(int block:new int[]{0,8,15}){
             int ambient=(sky<<20)|(block<<4),body=FlameCrossSlashVfx.sceneLight(ambient,0xFFFFFF),core=FlameCrossSlashVfx.sceneLight(ambient,0xFFD078);
             h.assertTrue(((body>>20)&15)==sky&&((core>>20)&15)==sky,"World sky lighting is preserved, never forced to fullbright");
@@ -73,10 +76,10 @@ public final class FlameSlashAimChecks {
         h.assertTrue(FlameSlashAim.hitTick(1)-FlameSlashAim.hitTick(0)==4,"Two strokes are 0.2 seconds apart");
         System.out.println("[MYRIAD-FLAME-3D-AIM] PASS: "+directions+" complete yaw/pitch directions, both painted arc sweeps including 6.5-block hits, SAT edge/body/plane exclusions, stable pole roll and VFX budgets");
     }
-    private static double energy(com.myriad.network.AbilityVfxPayload p,float age){
+    private static double energy(com.myriad.network.payload.AbilityVfxPayload p,float age){
         return FlameCrossSlashVfx.build(p,age,false).stream().mapToDouble(q->q.b().subtract(q.a()).cross(q.d().subtract(q.a())).length()*q.alpha()).sum();
     }
-    private static Vec3 head(com.myriad.network.AbilityVfxPayload p,int cut,float age){
+    private static Vec3 head(com.myriad.network.payload.AbilityVfxPayload p,int cut,float age){
         var w=FlameCrossSlashVfx.window(age,cut,p.life());double t=cut==0?w.head():1-w.head();
         var basis=FlameSlashAim.basis(p.to().subtract(p.from()),p.angle());double angle=Math.toRadians(FlameCrossSlashVfx.CUT_ANGLE);
         var diagonal=basis.side().scale(Math.cos(angle)).add(basis.up().scale((cut==0?1:-1)*Math.sin(angle)));

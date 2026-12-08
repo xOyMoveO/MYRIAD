@@ -1,10 +1,11 @@
 package com.myriad.client;
 
+import com.myriad.client.hud.CombatHudState;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.client.CombatHudSkillRules;
-import com.myriad.client.CombatHudState.SkillStatus;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.client.hud.CombatHudSkillRules;
+import com.myriad.client.hud.CombatHudState.SkillStatus;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;
 import io.netty.buffer.Unpooled;
 import java.util.List;

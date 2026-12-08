@@ -1,8 +1,8 @@
 package com.myriad.game.hero.vanguard;
 
 import com.myriad.character.ability.*;
-import com.myriad.character.skills.lingyuan.rework.SwordModelAsset;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.skills.lingyuan.SwordModelAsset;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;

@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.heavy.FlameDaoMotion;
+import com.myriad.client.firstperson.heavy.FlameDaoRig;
 import com.myriad.client.firstperson.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.joml.Matrix4f;

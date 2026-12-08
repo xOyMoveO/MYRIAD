@@ -2,9 +2,9 @@ package com.myriad.client.firstperson;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
-import com.myriad.client.firstperson.ShuoMotion;
-import com.myriad.client.firstperson.ShuoRig;
-import com.myriad.network.ShuoViewPayload;
+import com.myriad.client.firstperson.blade.ShuoMotion;
+import com.myriad.client.firstperson.blade.ShuoRig;
+import com.myriad.network.payload.ShuoViewPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.joml.Intersectionf;
 import org.joml.Matrix4f;
@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import static com.myriad.network.ShuoViewPayload.*;
+import static com.myriad.network.payload.ShuoViewPayload.*;
 
 /** Exercise the actual blade and hollow sheath solids, including an interrupted draw. */
 public final class ShuoScabbardChecks {

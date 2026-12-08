@@ -67,7 +67,7 @@ final class ThousandFeathers extends LuoxiaSkill {
         LuoxiaBow.volley(c, 3, 12, 0, round -> {
             var center = LuoxiaArrow.limitTurn(initial, c.player.getLookAngle(), Math.toRadians(12));
             var roundHits = new HashSet<UUID>();
-            LuoxiaBowPose.skill(c, com.myriad.network.LuoxiaBowPosePayload.Phase.RELEASE, round + 1, center);
+            LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.RELEASE, round + 1, center);
             LuoxiaVfx.shot(c, false, 1f + .09f * round, center, round + 1);
             for (int lane = -1; lane <= 1; lane++) {
                 LuoxiaArrow.launchResolved(c, center.yRot((float)Math.toRadians(lane * 8)), 22, 2,

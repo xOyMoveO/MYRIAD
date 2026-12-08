@@ -2,19 +2,19 @@ package com.myriad.game.battlefield;
 
 import com.myriad.game.FullGameReset;
 import com.myriad.game.GameManager;
-import com.myriad.game.JiarenManager;
-import com.myriad.game.MatchArena;
+import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingActions;
-import com.myriad.game.TrainingGround;
-import com.myriad.game.TrainingGroundMap;
-import com.myriad.game.TrainingMode;
-import com.myriad.game.VisionSystem;
+import com.myriad.game.training.TrainingActions;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingGroundMap;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.game.lane.VisionSystem;
 import com.mojang.authlib.GameProfile;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.MeleeAssistTargeting;
 import com.myriad.combat.SkillTargets;
@@ -98,14 +98,14 @@ public final class TrainingGroundCombatChecks {
                     "Official players cannot enter training or inherit its costs");
 
             enter(check, partner);
-            com.myriad.combat.SilenceSystem.apply(partner, 15);
+            com.myriad.combat.effect.SilenceSystem.apply(partner, 15);
             check.accept(!healthEntry(actor, partner).controls().active(),
                     "An unselected practice player has a health bar without public control icons");
             PlayerDataProvider.chooseCharacter(partner, CharacterType.TIANXING);
-            com.myriad.combat.SilenceSystem.apply(partner, 15);
+            com.myriad.combat.effect.SilenceSystem.apply(partner, 15);
             check.accept(healthEntry(actor, partner).controls().silence() == 15,
                     "A practice observer can see a selected hero's real silence before opting into sparring");
-            com.myriad.combat.SilenceSystem.cleanse(partner);
+            com.myriad.combat.effect.SilenceSystem.cleanse(partner);
             check.accept(!TrainingMode.isNoMana(partner) && !TrainingMode.isNoCooldown(partner) && !TrainingMode.isNoGoldCost(partner),
                     "A second visitor starts with independent practice settings");
             practice.setMana(0);
@@ -267,7 +267,7 @@ public final class TrainingGroundCombatChecks {
         return healthEntry(viewer, target).ally();
     }
 
-    private static com.myriad.network.EnemyHealthPayload.Entry healthEntry(ServerPlayer viewer, ServerPlayer target) {
+    private static com.myriad.network.payload.EnemyHealthPayload.Entry healthEntry(ServerPlayer viewer, ServerPlayer target) {
         return VisionSystem.healthSnapshot(viewer).entries().stream()
                 .filter(entry -> entry.entityId() == target.getId()).findFirst().orElseThrow();
     }

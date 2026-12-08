@@ -1,12 +1,12 @@
 package com.myriad.game.hero.tianxing;
 
 import com.myriad.game.Faction;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.network.ThunderSkillViewPayload;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.player.*;
 import com.myriad.registry.*;
 import net.minecraft.core.BlockPos;
@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
-import static com.myriad.network.ThunderSkillViewPayload.*;
+import static com.myriad.network.payload.ThunderSkillViewPayload.*;
 
 /** Actual selected skill release, not direct calls that bypass costs/charge/target validation. */
 public final class ThunderSkillReleaseChecks {
@@ -130,7 +130,7 @@ public final class ThunderSkillReleaseChecks {
         excluded.add(player(h,origin.add(rotate(new Vec3(0,0,6),index==5)),Faction.GUARDIAN,players,cues,true));
         var tower=h.spawn(ModEntities.DEFENSE_TOWER.get(),new BlockPos(2,6,2));tower.setPos(origin.add(rotate(new Vec3(.5,0,5.5),index==5)));tower.setHealth(1000);excluded.add(tower);
         if(index==2||index==7)for(int x=-9;x<=9;x++)for(int y=0;y<4;y++)set(h,saved,BlockPos.containing(origin.add(x,y,2)),Blocks.STONE.defaultBlockState());
-        if(index==8){var wall=player(h,origin.add(0,0,2),Faction.DESTRUCTION,players,cues,false);var wd=PlayerDataProvider.get(wall);wd.setCharacterId("sulan");com.myriad.combat.WindWallSystem.createWall(wall,wd,80,false);}
+        if(index==8){var wall=player(h,origin.add(0,0,2),Faction.DESTRUCTION,players,cues,false);var wd=PlayerDataProvider.get(wall);wd.setCharacterId("sulan");com.myriad.combat.effect.WindWallSystem.createWall(wall,wd,80,false);}
         float damage=slash(index)?90+28*(rank-1)+.85f*spellPower:242+90*(rank-1)+.8f*bonusAttack;
         return new Fixture(caster,hits,excluded,players,cues,saved,index,damage);
     }
@@ -149,5 +149,5 @@ public final class ThunderSkillReleaseChecks {
     }
     private static void reset(ServerPlayer p,List<ThunderSkillViewPayload> cues){AbilityRuntime.clear(p);var d=PlayerDataProvider.get(p);for(String id:new ArrayList<>(d.getSkillLevels().keySet()))d.setSkillLevel(id,0);cues.clear();}
     private static void set(GameTestHelper h,Map<BlockPos,BlockState> saved,BlockPos at,BlockState state){saved.putIfAbsent(at,h.getLevel().getBlockState(at));h.getLevel().setBlockAndUpdate(at,state);}
-    private static void cleanup(GameTestHelper h,Fixture f){AbilityRuntime.clear(f.caster);for(var p:f.players){AbilityRuntime.clear(p);com.myriad.combat.WindWallSystem.clearFor(p.getUUID());h.getLevel().removePlayerImmediately(p,Entity.RemovalReason.DISCARDED);}f.excluded.stream().filter(t->!(t instanceof ServerPlayer)).forEach(Entity::discard);f.blocks.forEach((at,state)->h.getLevel().setBlockAndUpdate(at,state));}
+    private static void cleanup(GameTestHelper h,Fixture f){AbilityRuntime.clear(f.caster);for(var p:f.players){AbilityRuntime.clear(p);com.myriad.combat.effect.WindWallSystem.clearFor(p.getUUID());h.getLevel().removePlayerImmediately(p,Entity.RemovalReason.DISCARDED);}f.excluded.stream().filter(t->!(t instanceof ServerPlayer)).forEach(Entity::discard);f.blocks.forEach((at,state)->h.getLevel().setBlockAndUpdate(at,state));}
 }

@@ -2,8 +2,8 @@ package com.myriad.game.hero.tianxing;
 
 import com.google.gson.JsonParser;
 import com.myriad.character.ability.*;
-import com.myriad.character.skills.tianxing.rework.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.skills.tianxing.*;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.io.InputStreamReader;
@@ -55,7 +55,7 @@ public final class ThunderProjectileChecks {
             for(float age:new float[]{1,1.5f,2.5f,3})h.assertTrue(AbilityVfxGeometry.build(p,age,low).stream().noneMatch(q->q.material()==THUNDER_PROJECTILE_MODEL),"Never leave a parked solid model after one movement tick");
             h.assertTrue(ThunderProjectileModels.parts(variant==5,low)>12,"Authored multi-part shape, not a single cuboid");cases++;
         }
-        h.assertTrue(com.myriad.character.rework.FirstGroupSkills.node("tianxing",5).displayName().equals("斩雷"),"Branch metadata and HUD name agree");
+        h.assertTrue(com.myriad.character.FirstGroupSkills.node("tianxing",5).displayName().equals("斩雷"),"Branch metadata and HUD name agree");
         System.out.println("[MYRIAD-THUNDER-PROJECTILES] PASS: "+cases+" real full/LOD meshes, +X-to-3D tip, exact source face counts, UV/bounds/area, clean atlas, stale/expiry, actual zh/en charge names");
     }
 }

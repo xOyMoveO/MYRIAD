@@ -1,7 +1,9 @@
 package com.myriad.game.hero.shuo;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.character.ability.*;
 import com.myriad.character.skills.shuo.*;
-import com.myriad.client.firstperson.ShuoRig;
+import com.myriad.client.firstperson.blade.ShuoRig;
 import com.myriad.network.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,8 +54,8 @@ public final class ShuoWorldVfxChecks {
     public static void start(GameTestHelper h){
         var at=Vec3.atBottomCenterOf(h.absolutePos(new net.minecraft.core.BlockPos(45,100,5)));
         var p=ShuoChecks.player(h,at,new ArrayList<>());var observer=observe(h,at.add(8,0,0));
-        var d=com.myriad.player.PlayerDataProvider.get(p);var w=com.myriad.character.rework.FirstGroupSkills.node("shuo",3);
-        d.setSkillLevel(w.getId(),1);d.setSkillLevel(com.myriad.character.rework.FirstGroupSkills.node("shuo",1).getId(),1);
+        var d=com.myriad.player.PlayerDataProvider.get(p);var w=com.myriad.character.FirstGroupSkills.node("shuo",3);
+        d.setSkillLevel(w.getId(),1);d.setSkillLevel(com.myriad.character.FirstGroupSkills.node("shuo",1).getId(),1);
         var enemy=ShuoChecks.target(h,at.add(0,0,2));
         // Let relocated mock targets enter ticking entity sections before the immediate counter query.
         h.runAfterDelay(2,()->{
@@ -65,11 +67,11 @@ public final class ShuoWorldVfxChecks {
             h.assertTrue(signals.containsAll(List.of(ShuoSkillVfx.GUARDING,ShuoSkillVfx.PARRY,ShuoSkillVfx.EMPOWER,ShuoSkillVfx.LEFT,ShuoSkillVfx.CONTACT)),"External parry, empowered draw, counter-cut and effective hit all delivered: "+signals+" target HP="+enemy.getHealth());
         });
         var charged=ShuoChecks.player(h,at.add(0,8,0),new ArrayList<>());var cd=com.myriad.player.PlayerDataProvider.get(charged);
-        var cut=com.myriad.character.rework.FirstGroupSkills.node("shuo",5);cd.setSkillLevel(cut.getId(),1);com.myriad.character.SkillSystem.cast(charged,2);
+        var cut=com.myriad.character.FirstGroupSkills.node("shuo",5);cd.setSkillLevel(cut.getId(),1);com.myriad.character.SkillSystem.cast(charged,2);
         cd.setBuff("g1_stun",1);AbilityRuntime.tick(charged);
         h.assertTrue(observer.packets.stream().anyMatch(v->v.owner()==charged.getId()&&v.kind()==AbilityVfxGeometry.CANCEL&&v.variant()==5&&v.angle()==1),"Interrupted windup explicitly cancels only that skill's world phase");
         var ready=ShuoChecks.player(h,at.add(0,16,0),new ArrayList<>());
-        com.myriad.player.PlayerDataProvider.get(ready).setSkillLevel(com.myriad.character.rework.FirstGroupSkills.node("shuo",0).getId(),1);
+        com.myriad.player.PlayerDataProvider.get(ready).setSkillLevel(com.myriad.character.FirstGroupSkills.node("shuo",0).getId(),1);
         for(int n=1;n<=52;n++){int age=n;h.runAfterDelay(n,()->{
             AbilityRuntime.tick(ready);
             if(age==52){

@@ -1,8 +1,11 @@
 package com.myriad.game.hero.fenjue;
 
+import com.myriad.character.skills.fenjue.vfx.FlameMajorVfx;
+import com.myriad.character.skills.fenjue.vfx.FlameVisualMerge;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
-import com.myriad.character.skills.fenjue.rework.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.skills.fenjue.*;
+import com.myriad.character.skills.fenjue.vfx.*;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;

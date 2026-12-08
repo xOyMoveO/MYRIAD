@@ -1,7 +1,7 @@
 package com.myriad.game.combat;
 
 import com.myriad.character.ability.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
@@ -56,8 +56,8 @@ public final class ElementVfxChecks {
             };
             for(float age:new float[]{0,.5f,life*.5f,life-.01f}){
                 var mesh=AbilityVfxGeometry.build(p,age,false);
-                int budget=com.myriad.character.skills.tianxing.rework.ThunderVfxGeometry.usesProjectileModel(p)
-                        ?com.myriad.character.skills.tianxing.rework.ThunderVfxGeometry.budget(p,false):192;
+                int budget=com.myriad.character.skills.tianxing.ThunderVfxGeometry.usesProjectileModel(p)
+                        ?com.myriad.character.skills.tianxing.ThunderVfxGeometry.budget(p,false):192;
                 h.assertTrue(!mesh.isEmpty()&&mesh.size()<=budget,"Real-life projectile stages remain finite");
                 h.assertTrue(mesh.stream().anyMatch(q->q.material()==solidMaterial
                                 &&q.alpha()>.8*Math.min(1,(life-age)/Math.max(1,life*.25))),
@@ -130,7 +130,7 @@ public final class ElementVfxChecks {
             double tip=body.stream().flatMap(q->java.util.stream.Stream.of(q.a(),q.b(),q.c(),q.d()))
                     .mapToDouble(v->v.dot(heading)).max().orElseThrow();
             h.assertTrue(body.size()==60&&Math.abs(tip-.5)<1e-6,"Positive local Z tip leads real XYZ travel");
-            var wake=com.myriad.character.skills.xuanchen.rework.InkVfxGeometry.wakeForFlight(flight);
+            var wake=com.myriad.character.skills.xuanchen.InkVfxGeometry.wakeForFlight(flight);
             var end=new AbilityVfxPayload(1,-1,3,2,CANCEL,Vec3.ZERO,Vec3.ZERO,0,2,1,100,false,10);
             var lifetime=new AbilityVisualLifetime();lifetime.end(end,100);
             h.assertTrue(lifetime.finished(flight,100)&&!lifetime.finished(wake,100)&&wake.life()==4
@@ -149,7 +149,7 @@ public final class ElementVfxChecks {
                         .mapToDouble(v->v.dot(heading)).max().orElseThrow();
                 h.assertTrue(body.size()==156&&Math.abs(tip-(.5+6*radius*.10))<1E-6,
                         "All 26 cuboids render in either direction, with the +Z ceramic tip leading XYZ travel");
-                var trail=com.myriad.character.skills.sulan.rework.WindVfxGeometry.wakeForFlight(p);
+                var trail=com.myriad.character.skills.sulan.WindVfxGeometry.wakeForFlight(p);
                 var end=new AbilityVfxPayload(1,-1,4,5,CANCEL,Vec3.ZERO,Vec3.ZERO,0,2,1,100,false,19);
                 var lifetime=new AbilityVisualLifetime();lifetime.end(end,100);
                 h.assertTrue(trail.life()==4&&(direction==0||trail.radius()<.18)

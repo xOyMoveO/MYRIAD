@@ -2,9 +2,9 @@ package com.myriad.game.hero.shuo;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.skills.shuo.*;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.SkillSystem;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;

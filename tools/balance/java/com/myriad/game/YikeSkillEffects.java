@@ -8,7 +8,7 @@ import static com.myriad.game.SnapshotJson.source;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.yike.DistantBombardment;
 import com.myriad.character.skills.yike.FixedArtillery;
 import com.myriad.character.skills.yike.MobileArray;

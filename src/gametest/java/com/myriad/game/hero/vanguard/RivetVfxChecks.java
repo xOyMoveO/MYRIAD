@@ -2,7 +2,7 @@ package com.myriad.game.hero.vanguard;
 
 import com.myriad.client.firstperson.RivetWeaponGripChecks;
 import com.myriad.character.ability.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.List;

@@ -2,7 +2,7 @@ package com.myriad.game.hero.ranged;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.skills.keheng.KehengVfx;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.awt.image.BufferedImage;

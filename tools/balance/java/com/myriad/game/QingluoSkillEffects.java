@@ -5,7 +5,7 @@ import static com.myriad.game.SnapshotJson.source;
 
 import com.google.gson.JsonArray;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.skills.qingluo.rework.*;
+import com.myriad.character.skills.qingluo.*;
 import com.myriad.combat.HeroProjectileTuning;
 
 final class QingluoSkillEffects {

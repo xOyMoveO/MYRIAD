@@ -2,9 +2,9 @@ package com.myriad.game.battlefield;
 
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.LaneSystem;
-import com.myriad.game.MatchArena;
-import com.myriad.game.MatchTempo;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.arena.MatchArena;
+import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.ModState;
 import com.google.gson.JsonParser;
 import java.nio.file.Files;

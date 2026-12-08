@@ -3,10 +3,10 @@ package com.myriad.game.match;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
-import com.myriad.game.MatchAssists;
-import com.myriad.game.MatchProgress;
+import com.myriad.game.arena.MatchAssists;
+import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.combat.DamageCalc;
 import com.myriad.player.ModShieldSystem;
@@ -120,7 +120,7 @@ public final class MatchVoidChecks {
         } finally {
             for (var p : players) {
                 server.getPlayerList().getPlayersByUUID().remove(p.getUUID(), p);
-                com.myriad.combat.DeathRecaps.forget(p.getUUID());
+                com.myriad.combat.effect.DeathRecaps.forget(p.getUUID());
                 AbilityRuntime.clear(p);
                 ModShieldSystem.clearFor(p.getUUID());
                 p.discard();

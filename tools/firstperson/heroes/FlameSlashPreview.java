@@ -1,9 +1,12 @@
 package com.myriad.tools;
 
+import com.myriad.client.firstperson.heavy.FlameDaoMotion;
+import com.myriad.client.firstperson.heavy.FlameDaoRig;
+import com.myriad.client.firstperson.heavy.FlameSlashMotion;
 import com.myriad.client.firstperson.*;
-import com.myriad.character.skills.fenjue.rework.FlameCrossSlashVfx;
+import com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
@@ -22,7 +25,7 @@ public final class FlameSlashPreview {
     private static List<NightDaggerPreview.Quad> standing;
     private static final List<NightDaggerPreview.Quad> terrain=new ArrayList<>();
     private static final FlameSlashMotion motion=new FlameSlashMotion();
-    private static final AbilityVfxPayload cue=com.myriad.character.skills.fenjue.rework.FlameSlashAim.recipe(1,new net.minecraft.world.phys.Vec3(0,1.62,0),new net.minecraft.world.phys.Vec3(0,0,1),0,100);
+    private static final AbilityVfxPayload cue=com.myriad.character.skills.fenjue.FlameSlashAim.recipe(1,new net.minecraft.world.phys.Vec3(0,1.62,0),new net.minecraft.world.phys.Vec3(0,0,1),0,100);
     private record Vertex(Vector3f p,float u,float v){Vertex mix(Vertex b,float t){return new Vertex(new Vector3f(p).lerp(b.p,t),u+(b.u-u)*t,v+(b.v-v)*t);}}
     private static BufferedImage draw(double tick,boolean observer){
         return draw(tick,observer,cue);
@@ -34,7 +37,7 @@ public final class FlameSlashPreview {
         var im=new BufferedImage(640,360,BufferedImage.TYPE_INT_RGB);var g=im.createGraphics();
         g.setPaint(new GradientPaint(0,0,new Color(26,39,53),0,360,new Color(67,86,79)));g.fillRect(0,0,640,360);g.dispose();
         var depth=new float[640*360];Arrays.fill(depth,Float.NEGATIVE_INFINITY);
-        var basis=com.myriad.character.skills.fenjue.rework.FlameSlashAim.basis(recipe.to().subtract(recipe.from()),recipe.angle());
+        var basis=com.myriad.character.skills.fenjue.FlameSlashAim.basis(recipe.to().subtract(recipe.from()),recipe.angle());
         var target=sideView?recipe.from().add(basis.forward().scale(4)).add(basis.up().scale(FlameCrossSlashVfx.LIFT)):observer?recipe.from().add(basis.forward().scale(3)):recipe.to();
         var camera=sideView?target.add(basis.side().scale(8)):observer?recipe.from().add(basis.side().scale(-5)).add(basis.up().scale(3)).subtract(basis.forward().scale(5)):recipe.from();
         var view=new Matrix4f().lookAt(vec(camera),vec(target),vec(basis.up()));
@@ -65,7 +68,7 @@ public final class FlameSlashPreview {
         var im=new BufferedImage(640,360,BufferedImage.TYPE_INT_RGB);var g=im.createGraphics();
         g.setColor(new Color(16,25,34));g.fillRect(0,0,640,360);
         g.setColor(new Color(43,58,68));g.drawOval(211,71,218,218);g.drawLine(190,180,450,180);g.drawLine(320,55,320,310);g.dispose();
-        var basis=com.myriad.character.skills.fenjue.rework.FlameSlashAim.basis(cue.to().subtract(cue.from()),cue.angle());
+        var basis=com.myriad.character.skills.fenjue.FlameSlashAim.basis(cue.to().subtract(cue.from()),cue.angle());
         double a=Math.toRadians(FlameCrossSlashVfx.CUT_ANGLE);
         var d=basis.side().scale(Math.cos(a)).add(basis.up().scale(Math.sin(a)));var f=basis.forward();
         var center=FlameCrossSlashVfx.center(cue,0,3.8);
@@ -131,7 +134,7 @@ public final class FlameSlashPreview {
         var pitchSheet=new BufferedImage(1920,720,BufferedImage.TYPE_INT_RGB);var pg=pitchSheet.createGraphics();
         float[] pitches={-65,0,65};
         for(int i=0;i<3;i++){
-            var aimed=com.myriad.character.skills.fenjue.rework.FlameSlashAim.recipe(1,cue.from(),net.minecraft.world.phys.Vec3.directionFromRotation(pitches[i],0),0,100);
+            var aimed=com.myriad.character.skills.fenjue.FlameSlashAim.recipe(1,cue.from(),net.minecraft.world.phys.Vec3.directionFromRotation(pitches[i],0),0,100);
             pg.drawImage(draw(4.5,false,aimed),i*640,0,null);pg.drawImage(draw(4.5,true,aimed),i*640,360,null);
         }
         pg.dispose();ImageIO.write(pitchSheet,"png",out.resolve("flame_full_pitch.png").toFile());

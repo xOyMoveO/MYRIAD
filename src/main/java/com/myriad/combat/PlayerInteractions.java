@@ -2,12 +2,12 @@ package com.myriad.combat;
 
 import com.myriad.character.skills.xuanchen.ChuanSongZhenSkill;
 import com.myriad.character.skills.yike.RefractionPrisms;
-import com.myriad.game.JiarenManager;
-import com.myriad.game.LobbyEntities;
-import com.myriad.game.LobbySafety;
+import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.lobby.LobbyEntities;
+import com.myriad.game.lobby.LobbySafety;
 import com.myriad.game.ModState;
-import com.myriad.game.TacticalSupplySystem;
-import com.myriad.game.TrainingGround;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.training.TrainingGround;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
 import com.myriad.registry.ModItems;

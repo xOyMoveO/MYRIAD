@@ -1,12 +1,12 @@
 package com.myriad.game.hero.yingxiao;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.*;
-import com.myriad.character.skills.yingxiao.rework.*;
-import com.myriad.network.NightSkillViewPayload;
+import com.myriad.character.*;
+import com.myriad.character.skills.yingxiao.*;
+import com.myriad.network.payload.NightSkillViewPayload;
 import com.myriad.player.*;
 import com.myriad.registry.*;
 import net.minecraft.core.BlockPos;
@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
-import static com.myriad.network.NightSkillViewPayload.*;
+import static com.myriad.network.payload.NightSkillViewPayload.*;
 
 /** Actual selected ultimate, server tick timing, teleport, target state, collision and private cues. */
 public final class NightExecutionChecks {
@@ -101,7 +101,7 @@ public final class NightExecutionChecks {
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);target.setHealth(1000);
         target.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(0);level.addNewPlayer(target);
         var d=PlayerDataProvider.get(p);d.setFaction(Faction.GUARDIAN);d.setCharacterId("yingxiao");d.setLevel(20);d.setSkillLevel("g1_yingxiao_ua",1);d.setMana(700);
-        com.myriad.character.rework.FirstGroupGrowth.initialize(p, d);
+        com.myriad.character.FirstGroupGrowth.initialize(p, d);
         p.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(0);p.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);
         p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,new net.minecraft.world.item.ItemStack(ModItems.YINGCI.get()));
         return new Fixture(p,target,origin,floor,cues,targetCues,saved);

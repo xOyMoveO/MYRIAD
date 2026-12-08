@@ -1,14 +1,21 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.network.payload.ThunderSkillViewPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.client.firstperson.ranged.ThunderSkillHandVfx;
+import com.myriad.client.firstperson.ranged.ThunderSkillMotion;
+import com.myriad.client.firstperson.ranged.ThunderSkillRig;
+import com.myriad.client.firstperson.ranged.ThunderSwordMotion;
+import com.myriad.client.firstperson.ranged.ThunderSwordRig;
 import com.myriad.client.firstperson.*;
-import com.myriad.character.skills.tianxing.rework.*;
+import com.myriad.character.skills.tianxing.*;
 import com.myriad.network.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import java.util.*;
-import static com.myriad.network.ThunderSkillViewPayload.*;
+import static com.myriad.network.payload.ThunderSkillViewPayload.*;
 
 public final class ThunderSkillViewChecks {
     public static void verify(GameTestHelper h){

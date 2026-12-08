@@ -1,13 +1,13 @@
 package com.myriad.game.battlefield;
 
-import com.myriad.game.CherryRiftMonsterEntity;
+import com.myriad.game.arena.CherryRiftMonsterEntity;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.MapSystem;
-import com.myriad.game.MatchArena;
+import com.myriad.game.arena.MapSystem;
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.ModState;
-import com.myriad.game.MonsterManager;
-import com.myriad.game.MonsterType;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.arena.MonsterType;
 import com.mojang.authlib.GameProfile;
 import com.myriad.combat.DamageCalc;
 import com.myriad.network.MinimapProjection;

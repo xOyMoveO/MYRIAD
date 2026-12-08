@@ -1,9 +1,16 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.character.skills.fenjue.vfx.FlameStepVfx;
+import com.myriad.character.skills.fenjue.vfx.FlameVfxGeometry;
+import com.myriad.client.firstperson.heavy.FlameDaoMotion;
+import com.myriad.client.firstperson.heavy.FlameDaoRig;
+import com.myriad.client.firstperson.heavy.FlameStepMotion;
+import com.myriad.client.firstperson.heavy.FlameStepTrail;
 import com.myriad.client.firstperson.*;
-import com.myriad.character.skills.fenjue.rework.*;
+import com.myriad.character.skills.fenjue.*;
+import com.myriad.character.skills.fenjue.vfx.*;
 import com.myriad.character.ability.AbilityVfxGeometry;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;

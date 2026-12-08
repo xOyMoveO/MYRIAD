@@ -3,7 +3,7 @@ package com.myriad.combat;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.game.ModState;
-import com.myriad.game.VisionSystem;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.core.component.DataComponents;
@@ -46,7 +46,7 @@ public final class VanillaMeleeAttack {
 
     private static boolean canAct(ServerPlayer player, PlayerData data) {
         if (!ModState.isEnabled() || !usesVanilla(CharacterType.byId(data.getCharacterId()))
-                || !com.myriad.game.TrainingGround.canFight(player) || !player.isAlive() || player.isSpectator()
+                || !com.myriad.game.training.TrainingGround.canFight(player) || !player.isAlive() || player.isSpectator()
                 || !com.myriad.player.InitialLoadout.isInitialWeapon(player.getMainHandItem())) return false;
         InputFailure reason = null;
         if (data.getBuff("g1_stun") > 0) reason = InputFailure.STUN;
@@ -148,8 +148,8 @@ public final class VanillaMeleeAttack {
         STRENGTH.put(player,new Snapshot(target.getUUID(),player.level().getGameTime(),player.getAttackStrengthScale(.5f)));
         com.myriad.character.skills.shuo.ShuoCombat.basic(player);
         com.myriad.character.skills.keheng.KehengBasic.swing(player);
-        com.myriad.character.skills.yingxiao.rework.NightBasicVisuals.swing(player);
-        com.myriad.character.skills.lingyuan.rework.LingyuanHandCues.basic(player,data.getCharacterId());
+        com.myriad.character.skills.yingxiao.NightBasicVisuals.swing(player);
+        com.myriad.character.skills.lingyuan.LingyuanHandCues.basic(player,data.getCharacterId());
         com.myriad.character.ability.WarSpiritHandCues.basic(player,data.getCharacterId(),
                 (int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));
         return true;
@@ -165,7 +165,7 @@ public final class VanillaMeleeAttack {
     }
     public static void clear(UUID player){STRENGTH.keySet().removeIf(p->p.getUUID().equals(player));
         PENDING.keySet().removeIf(p -> p.getUUID().equals(player));
-        com.myriad.character.skills.yingxiao.rework.NightBasicVisuals.clear(player);}
+        com.myriad.character.skills.yingxiao.NightBasicVisuals.clear(player);}
 
     public static void cancelBuffered(ServerPlayer player) { PENDING.remove(player); }
 }

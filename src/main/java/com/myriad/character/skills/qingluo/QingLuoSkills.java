@@ -11,7 +11,7 @@ import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageCalc.Kind;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.PlacementUtil;
+import com.myriad.game.training.PlacementUtil;
 import com.myriad.network.NetworkSetup;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;

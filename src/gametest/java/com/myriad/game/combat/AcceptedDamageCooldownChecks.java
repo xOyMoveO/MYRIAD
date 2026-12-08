@@ -1,8 +1,8 @@
 package com.myriad.game.combat;
 
-import com.myriad.game.JiarenManager;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.player.ModShieldSystem;
 import net.minecraft.gametest.framework.GameTestHelper;

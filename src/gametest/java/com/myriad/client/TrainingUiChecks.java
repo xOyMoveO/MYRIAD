@@ -1,13 +1,14 @@
 package com.myriad.client;
 
+import com.myriad.client.input.DeferredScreenRequest;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingActions;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingActions;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.combat.CombatChatChecks;
 import com.google.gson.JsonParser;
-import com.myriad.client.CombatHudLayout;
-import com.myriad.client.HudLayoutConfig;
-import com.myriad.client.gui.TrainLayout;
+import com.myriad.client.hud.CombatHudLayout;
+import com.myriad.client.hud.HudLayoutConfig;
+import com.myriad.client.gui.lobby.TrainLayout;
 import com.myriad.character.CharacterType;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -71,7 +72,7 @@ public final class TrainingUiChecks {
         try{
             ModState.setEnabled(true);TrainingMode.setEnabled(false);
             PlayerDataProvider.chooseCharacter(p,CharacterType.TIANXING);var data=PlayerDataProvider.get(p);
-            var skill=com.myriad.character.rework.FirstGroupSkills.candidates("tianxing").get(2);
+            var skill=com.myriad.character.FirstGroupSkills.candidates("tianxing").get(2);
             data.setCooldown(skill.getId(),140);
             TrainingActions.apply(p,"refresh",true);
             h.assertTrue(data.getCooldown(skill.getId())==140,"Refresh is rejected outside training");
@@ -133,7 +134,7 @@ public final class TrainingUiChecks {
     }
 
     private static void verifyDeferredOpening(GameTestHelper h){
-        var q=new com.myriad.client.DeferredScreenRequest();Object session=new Object(),world=new Object();
+        var q=new com.myriad.client.input.DeferredScreenRequest();Object session=new Object(),world=new Object();
         int[] opened={0};String[] screen={"chat"};
         q.submit(session,world,()->{opened[0]++;screen[0]="train";});
         h.assertTrue(opened[0]==0,"Command interception must never open inside the chat submit stack");
@@ -152,7 +153,7 @@ public final class TrainingUiChecks {
     }
     private static void verifyAttributePurchases(GameTestHelper h,ServerPlayer player){
         var data=PlayerDataProvider.get(player);
-        var interaction=new com.myriad.client.gui.SkillChoiceInteraction();
+        var interaction=new com.myriad.client.gui.choice.SkillChoiceInteraction();
         String id="g1_attribute_strength";int originalGold=data.getGold();boolean free=TrainingMode.isNoGoldCost();
         TrainingMode.setNoGoldCost(false);data.setGold(20000);
         h.assertTrue(!interaction.select(id,false,true),"Attribute single-click only selects");
@@ -181,8 +182,8 @@ public final class TrainingUiChecks {
                 "Reject a stale quote even when the wallet can pay 432");
         new com.myriad.network.ProgressAction(3, data.getCharacterId(), id, 1, 432).handle(player);
         h.assertTrue(data.getGold() == 8 && data.firstGroupAttribute("strength") == 2, "Explicit new price may settle");
-        for(String key:com.myriad.character.rework.FirstGroupGrowth.ATTRIBUTES)data.setFirstGroupAttribute(key,0);
-        com.myriad.character.rework.FirstGroupGrowth.apply(player,data);data.setGold(originalGold);TrainingMode.setNoGoldCost(free);
+        for(String key:com.myriad.character.FirstGroupGrowth.ATTRIBUTES)data.setFirstGroupAttribute(key,0);
+        com.myriad.character.FirstGroupGrowth.apply(player,data);data.setGold(originalGold);TrainingMode.setNoGoldCost(free);
         System.out.println("[MYRIAD-ATTRIBUTE-ROWS] PASS: double-click purchase, exact payment/synced rank, insufficient gold, and counts above the old limits");
     }
 }

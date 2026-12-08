@@ -1,7 +1,12 @@
 package com.myriad.tools;
 
+import com.myriad.client.firstperson.ranged.ThunderSkillHandVfx;
+import com.myriad.client.firstperson.ranged.ThunderSkillMotion;
+import com.myriad.client.firstperson.ranged.ThunderSkillRig;
+import com.myriad.client.firstperson.ranged.ThunderSwordMotion;
+import com.myriad.client.firstperson.ranged.ThunderSwordRig;
 import com.myriad.client.firstperson.*;
-import com.myriad.network.ThunderSkillViewPayload;
+import com.myriad.network.payload.ThunderSkillViewPayload;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;

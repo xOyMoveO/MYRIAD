@@ -1,10 +1,10 @@
 package com.myriad.game.hero.yingxiao;
 
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.*;
-import com.myriad.network.NightSkillViewPayload;
+import com.myriad.character.*;
+import com.myriad.network.payload.NightSkillViewPayload;
 import com.myriad.player.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;

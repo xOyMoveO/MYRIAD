@@ -1,7 +1,7 @@
 package com.myriad.tools;
 
-import com.myriad.client.firstperson.WarSpiritHandMotion;
-import com.myriad.client.firstperson.WarSpiritHandRig;
+import com.myriad.client.firstperson.hand.WarSpiritHandMotion;
+import com.myriad.client.firstperson.hand.WarSpiritHandRig;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.GradientPaint;

@@ -4,7 +4,7 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.character.skills.rivet.RivetVfx;
 import com.myriad.character.skills.rivet.BreachCharge;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.Vec3;
 import java.nio.file.*;
 import java.util.*;

@@ -4,7 +4,7 @@ import com.myriad.game.combat.HeroActionTimeChecks;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.network.NetworkSetup;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;

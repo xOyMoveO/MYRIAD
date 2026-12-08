@@ -2,11 +2,11 @@ package com.myriad.client;
 
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.LaneSystem;
+import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingGround;
-import com.myriad.game.TrainingGroundMap;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingGroundMap;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.network.BattleSnapshots;
 import com.myriad.network.NetworkSetup;
 import com.myriad.player.PlayerDataProvider;

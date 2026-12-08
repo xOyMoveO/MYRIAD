@@ -1,7 +1,7 @@
 package com.myriad.game.hero.shuo;
 
 import com.myriad.character.skills.shuo.*;
-import com.myriad.network.ShuoViewPayload;
+import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.registry.ModItems;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;

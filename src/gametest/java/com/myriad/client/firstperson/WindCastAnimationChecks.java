@@ -1,14 +1,14 @@
 package com.myriad.client.firstperson;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.ActionTime;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.sulan.rework.WindCastAnimation;
-import com.myriad.character.skills.sulan.rework.WindEyes;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.sulan.WindCastAnimation;
+import com.myriad.character.skills.sulan.WindEyes;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -27,7 +27,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import static com.myriad.character.skills.sulan.rework.WindCastAnimation.*;
+import static com.myriad.character.skills.sulan.WindCastAnimation.*;
 
 public final class WindCastAnimationChecks {
     private record Actor(ServerPlayer player,List<AbilityVfxPayload> packets){

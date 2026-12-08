@@ -1,4 +1,7 @@
 package com.myriad.tools;
+import com.myriad.client.firstperson.blade.ShuoArmModel;
+import com.myriad.client.firstperson.blade.ShuoRig;
+import com.myriad.client.firstperson.dagger.NightDaggerRig;
 import com.myriad.client.firstperson.*;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.awt.*;
@@ -9,7 +12,7 @@ import java.util.List;
 import javax.imageio.ImageIO;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import static com.myriad.network.ShuoViewPayload.*;
+import static com.myriad.network.payload.ShuoViewPayload.*;
 /** Actual exported meshes, UVs, player skin and production rig. Offline projection, NOT game capture. */
 public final class ShuoPreview {
     private static List<NightDaggerPreview.Quad> blade,sheath;

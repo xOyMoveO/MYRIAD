@@ -4,7 +4,7 @@ import com.myriad.client.ClientAssertions;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.myriad.character.skills.shuo.ShuoWeaponState;
-import com.myriad.client.firstperson.ShuoHeldView;
+import com.myriad.client.firstperson.blade.ShuoHeldView;
 import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.client.model.player.PlayerModel;

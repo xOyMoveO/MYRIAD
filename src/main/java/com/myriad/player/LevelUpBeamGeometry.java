@@ -3,7 +3,7 @@ package com.myriad.player;
 import com.myriad.character.ability.AbilityMeshBuilder;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import static com.myriad.character.ability.AbilityMeshBuilder.*;

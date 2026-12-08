@@ -1,13 +1,13 @@
 package com.myriad.game.match;
 
 import com.myriad.game.GameManager;
-import com.myriad.game.LobbyMap;
-import com.myriad.game.LobbySafety;
-import com.myriad.game.LobbySystem;
+import com.myriad.game.lobby.LobbyMap;
+import com.myriad.game.lobby.LobbySafety;
+import com.myriad.game.lobby.LobbySystem;
 import com.myriad.game.ModState;
-import com.myriad.game.QueueLobby;
-import com.myriad.game.TrainingGround;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingMode;
 import com.mojang.authlib.GameProfile;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;

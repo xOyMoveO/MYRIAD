@@ -2,10 +2,10 @@ package com.myriad.game.combat;
 
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityVfxGeometry;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +33,7 @@ public final class LevelUpPresentationChecks {
             h.assertTrue(h.getLevel().players().contains(actor.player),"The subject participates in the actual level player list");
             var d=PlayerDataProvider.get(actor.player);d.setCharacterId("yingxiao");d.setLevel(1);d.setXp(0);d.refundAllSkillPointsForTraining();
             CharacterType.applyInitialAttributes(actor.player,CharacterType.YINGXIAO);
-            com.myriad.character.rework.FirstGroupGrowth.initialize(actor.player,d);
+            com.myriad.character.FirstGroupGrowth.initialize(actor.player,d);
             actor.player.setHealth(100);d.setMana(123);
             viewers.forEach(Viewer::clear);
             LevelSystem.addXp(actor.player,d,LevelSystem.xpToNext(1)+LevelSystem.xpToNext(2));
@@ -60,7 +60,7 @@ public final class LevelUpPresentationChecks {
                     h.assertTrue(q.alpha()>0&&q.alpha()<=1,"Bounded translucent layers");
                     for(var v:List.of(q.a(),q.b(),q.c(),q.d()))
                         h.assertTrue(Double.isFinite(v.x)&&Double.isFinite(v.y)&&Double.isFinite(v.z)
-                                &&com.myriad.character.skills.yingxiao.rework.NightVfxGeometry.bounds(recipe).contains(v),"Finite beam/rings stay inside actual culling bounds");
+                                &&com.myriad.character.skills.yingxiao.NightVfxGeometry.bounds(recipe).contains(v),"Finite beam/rings stay inside actual culling bounds");
                 }
             }
             h.assertTrue(AbilityVfxGeometry.build(recipe,24,false).isEmpty(),"No pillar or particles survive expiry");

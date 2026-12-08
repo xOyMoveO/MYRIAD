@@ -1,19 +1,19 @@
 package com.myriad.game.hero.ranged;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
-import com.myriad.combat.WindWallSystem;
-import com.myriad.network.LuoxiaBowPosePayload;
-import com.myriad.network.LuoxiaBowPosePayload.Phase;
+import com.myriad.combat.effect.WindWallSystem;
+import com.myriad.network.payload.LuoxiaBowPosePayload;
+import com.myriad.network.payload.LuoxiaBowPosePayload.Phase;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;

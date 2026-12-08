@@ -1,6 +1,6 @@
 package com.myriad.client;
 
-import com.myriad.client.firstperson.ShuoBladeLight;
+import com.myriad.client.firstperson.blade.ShuoBladeLight;
 
 /** Original third-person native item display transform assertions. */
 public final class ShuoHeldHookClientChecks {

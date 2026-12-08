@@ -1,13 +1,13 @@
 package com.myriad.game.balance;
 
-import com.myriad.game.CombatChunks;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.training.TrainingMode;
 import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.player.PlayerData;
 import com.myriad.registry.ModAttributes;

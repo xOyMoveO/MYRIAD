@@ -1,11 +1,11 @@
 package com.myriad.game.combat;
 
-import com.myriad.game.JiarenManager;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupGrowth;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.combat.BasicAttackAssist;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.InputFailure;

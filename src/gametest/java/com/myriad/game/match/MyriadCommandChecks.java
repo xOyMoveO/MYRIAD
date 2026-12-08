@@ -2,10 +2,10 @@ package com.myriad.game.match;
 
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.JiarenManager;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.ModState;
-import com.myriad.game.MonsterManager;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.training.TrainingMode;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.myriad.player.PlayerDataProvider;
 import java.util.ArrayList;

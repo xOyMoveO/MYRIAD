@@ -1,7 +1,7 @@
 package com.myriad.game.combat;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.combat.*;
@@ -31,7 +31,7 @@ public final class VanillaMeleeChecks {
             ModState.setEnabled(true);TrainingMode.setEnabled(true);
             var d=PlayerDataProvider.get(p);d.setCharacterId("lingyuan");
             CharacterType.applyInitialAttributes(p,CharacterType.LINGYUAN);
-            com.myriad.character.rework.FirstGroupGrowth.initialize(p,d);
+            com.myriad.character.FirstGroupGrowth.initialize(p,d);
             var weapon=new net.minecraft.world.item.ItemStack(ModItems.LINGYUAN_SWORD.get());
             weapon.set(net.minecraft.core.component.DataComponents.UNBREAKABLE,net.minecraft.util.Unit.INSTANCE);
             p.setItemSlot(EquipmentSlot.MAINHAND,weapon);

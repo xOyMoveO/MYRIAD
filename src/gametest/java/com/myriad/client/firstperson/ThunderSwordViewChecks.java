@@ -1,5 +1,8 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.blade.TianxingSwordPrototype;
+import com.myriad.client.firstperson.ranged.ThunderSwordMotion;
+import com.myriad.client.firstperson.ranged.ThunderSwordRig;
 import com.myriad.client.firstperson.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.joml.Matrix4f;

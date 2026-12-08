@@ -1,7 +1,7 @@
 package com.myriad.game.match;
 
-import com.myriad.game.LobbyMap;
-import com.myriad.game.LobbyStructureExporter;
+import com.myriad.game.lobby.LobbyMap;
+import com.myriad.game.lobby.LobbyStructureExporter;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;

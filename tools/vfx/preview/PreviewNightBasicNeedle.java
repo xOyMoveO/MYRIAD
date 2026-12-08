@@ -2,7 +2,7 @@ package com.myriad.tools;
 
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.awt.*;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;
@@ -44,8 +44,8 @@ public final class PreviewNightBasicNeedle {
     private static List<Quad> mesh(int index,double time,boolean still) {
         float age=still?2:(float)(time*5.99);
         AbilityVfxPayload p;
-        if(index<3)p=com.myriad.character.skills.yingxiao.rework.NightBasicVisuals.swingRecipe(1,new Vec3(-1.15,.43,0),new Vec3(1,0,0),index,100);
-        else if(index==3)p=com.myriad.character.skills.yingxiao.rework.NightBasicVisuals.hitRecipe(1,Vec3.ZERO,new Vec3(1,0,0),100);
+        if(index<3)p=com.myriad.character.skills.yingxiao.NightBasicVisuals.swingRecipe(1,new Vec3(-1.15,.43,0),new Vec3(1,0,0),index,100);
+        else if(index==3)p=com.myriad.character.skills.yingxiao.NightBasicVisuals.hitRecipe(1,Vec3.ZERO,new Vec3(1,0,0),100);
         else {
             Vec3 f=index==5?new Vec3(0,1,0):index==6?new Vec3(.8,-.4,.2).normalize():new Vec3(1,0,0);
             Vec3 from=f.scale(-.7);

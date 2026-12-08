@@ -1,17 +1,17 @@
 package com.myriad.game.hero.casters;
 
 import com.myriad.game.BaseRules;
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.keheng.KehengTimeFields;
-import com.myriad.character.skills.xuanchen.rework.InkPortals;
-import com.myriad.combat.WindWallSystem;
+import com.myriad.character.skills.xuanchen.InkPortals;
+import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
@@ -325,7 +325,7 @@ public final class XuanchenInkPortalChecks {
                 // Deploy W at origin(0,0,0) -> (6,0,2.5); place wall between origin and enemyWallSide to prove portal bypass
                 xuanchen.setPos(origin.x, origin.y, origin.z);
                 castPoint(xuanchen, 3, origin.add(6, 0, 2.5));
-                h.assertTrue(com.myriad.character.skills.xuanchen.rework.InkPortals.hasActivePortal(xuanchen),
+                h.assertTrue(com.myriad.character.skills.xuanchen.InkPortals.hasActivePortal(xuanchen),
                         "W must deploy active portal at t=50; mana=" + PlayerDataProvider.get(xuanchen).getMana()
                                 + " placement=" + PlayerDataProvider.get(xuanchen).getPlacementType());
                 for (int x = 1; x <= 4; x++) {

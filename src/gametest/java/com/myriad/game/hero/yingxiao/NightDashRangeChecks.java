@@ -1,9 +1,9 @@
 package com.myriad.game.hero.yingxiao;
 
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.yingxiao.rework.*;
-import com.myriad.network.AbilityMotionPayload;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.yingxiao.*;
+import com.myriad.network.payload.AbilityMotionPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.core.BlockPos;
@@ -91,7 +91,7 @@ public final class NightDashRangeChecks {
         };
         p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());p.setNoGravity(true);Vec3 origin=Vec3.atBottomCenterOf(floor.above());p.setPos(origin);p.setYRot(0);p.setXRot(index%2==0?89:0);
         var data=PlayerDataProvider.get(p);data.setCharacterId("yingxiao");
-        com.myriad.character.rework.FirstGroupGrowth.initialize(p, data);
+        com.myriad.character.FirstGroupGrowth.initialize(p, data);
         p.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(100);
         var skill=FirstGroupSkills.node("yingxiao",index%2==0?4:5);data.setSkillLevel(skill.getId(),1);
         var c=AbilityRuntime.context(p,skill);Vec3 endpoint=origin.add(0,0,index%2==0?ShadowAssaultSkill.DASH_DISTANCE:ShadowReturnSkill.DASH_DISTANCE);c.point=endpoint;

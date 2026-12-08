@@ -20,15 +20,15 @@ public final class EquipmentSystem {
 
     /** 购买/合成装备：拥有的低阶组件按原价抵消（消耗组件），支付剩余金额 */
     public static boolean buy(ServerPlayer player, PlayerData data, String equipId) {
-        if (com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId())) {
+        if (com.myriad.character.FirstGroupSkills.active(data.getCharacterId())) {
             if (equipId.startsWith("g1_attribute_"))
-                return com.myriad.character.rework.FirstGroupGrowth.buy(player, data, equipId.substring(13));
+                return com.myriad.character.FirstGroupGrowth.buy(player, data, equipId.substring(13));
             player.sendSystemMessage(Component.translatable("message.myriad.g1.equipment_retired"));
             return false;
         }
         if(!com.myriad.game.BaseRules.canBuyEquipment(player)){
-            com.myriad.game.MatchMessages.send(player,
-                    com.myriad.game.MatchMessages.Tone.WARNING,
+            com.myriad.game.signal.MatchMessages.send(player,
+                    com.myriad.game.signal.MatchMessages.Tone.WARNING,
                     Component.translatable("message.myriad.equipment_base_only"));return false;
         }
         EquipDef def = EquipmentRegistry.get(equipId);
@@ -59,8 +59,8 @@ public final class EquipmentSystem {
         if (EquipmentRegistry.isBoots(equipId)) {
             for (String id : data.getEquipmentSlots()) {
                 if (EquipmentRegistry.isBoots(id) && !removeCount.containsKey(id)) {
-                    com.myriad.game.MatchMessages.send(player,
-                            com.myriad.game.MatchMessages.Tone.WARNING,
+                    com.myriad.game.signal.MatchMessages.send(player,
+                            com.myriad.game.signal.MatchMessages.Tone.WARNING,
                             Component.translatable("message.myriad.equip_boots_only_one"));
                     return false;
                 }
@@ -68,10 +68,10 @@ public final class EquipmentSystem {
         }
         int pay = Math.max(0, def.totalPrice() - discount);
         // 训练模式无限金币：不扣金币
-        boolean free = com.myriad.game.TrainingMode.isNoGoldCost(player);
+        boolean free = com.myriad.game.training.TrainingMode.isNoGoldCost(player);
         if (!free && data.getGold() < pay) {
-            com.myriad.game.MatchMessages.send(player,
-                    com.myriad.game.MatchMessages.Tone.WARNING,
+            com.myriad.game.signal.MatchMessages.send(player,
+                    com.myriad.game.signal.MatchMessages.Tone.WARNING,
                     Component.translatable("message.myriad.equip_no_gold"));
             return false;
         }
@@ -87,8 +87,8 @@ public final class EquipmentSystem {
         }
         int slot = data.firstEmptySlot();
         if (slot < 0) {
-            com.myriad.game.MatchMessages.send(player,
-                    com.myriad.game.MatchMessages.Tone.WARNING,
+            com.myriad.game.signal.MatchMessages.send(player,
+                    com.myriad.game.signal.MatchMessages.Tone.WARNING,
                     Component.translatable("message.myriad.equip_full"));
             return false;
         }
@@ -97,8 +97,8 @@ public final class EquipmentSystem {
         }
         data.setEquipmentSlot(slot, equipId);
         apply(player, data);
-        com.myriad.game.MatchMessages.send(player,
-                com.myriad.game.MatchMessages.Tone.SUCCESS, Component.translatable(
+        com.myriad.game.signal.MatchMessages.send(player,
+                com.myriad.game.signal.MatchMessages.Tone.SUCCESS, Component.translatable(
                 removeCount.isEmpty() ? "message.myriad.equip_bought" : "message.myriad.craft_done",
                 Component.translatable(def.nameKey())));
         return true;
@@ -106,14 +106,14 @@ public final class EquipmentSystem {
 
     /** 按当前槽位装备整体重算属性（直接修改 base 值：base 同步可靠，modifier 同步在 26.2 不可靠） */
     public static void apply(ServerPlayer player, PlayerData data) {
-        if (com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId())) {
+        if (com.myriad.character.FirstGroupSkills.active(data.getCharacterId())) {
             for (var attribute : EquipmentRegistry.allStatsAttrs()) {
                 AttributeInstance inst = player.getAttribute(attribute);
                 String key = attribute.value().getDescriptionId();
                 if (inst != null) inst.setBaseValue(inst.getBaseValue() - data.getEquipApplied(key));
             }
             data.resetEquipApplied();
-            com.myriad.character.rework.FirstGroupGrowth.apply(player, data);
+            com.myriad.character.FirstGroupGrowth.apply(player, data);
             return;
         }
         // 1) 计算每属性的新总和：加法求和 / 乘算求和（乘算基于无装备基础值）
@@ -167,7 +167,7 @@ public final class EquipmentSystem {
 
     /** 出售槽位装备：返还总价 70% 并清空槽位 */
     public static boolean sell(ServerPlayer player, PlayerData data, int slot) {
-        if (com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId())) return false;
+        if (com.myriad.character.FirstGroupSkills.active(data.getCharacterId())) return false;
         String equipId = data.getEquipmentSlot(slot);
         EquipDef def = EquipmentRegistry.get(equipId);
         if (equipId.isEmpty() || def == null) {
@@ -176,8 +176,8 @@ public final class EquipmentSystem {
         data.setEquipmentSlot(slot, "");
         data.addWalletGold((int) Math.round(def.totalPrice() * 0.7));
         apply(player, data);
-        com.myriad.game.MatchMessages.send(player,
-                com.myriad.game.MatchMessages.Tone.SUCCESS,
+        com.myriad.game.signal.MatchMessages.send(player,
+                com.myriad.game.signal.MatchMessages.Tone.SUCCESS,
                 Component.translatable("message.myriad.equip_sold",
                         Component.translatable(def.nameKey()), (int) Math.round(def.totalPrice() * 0.7)));
         return true;

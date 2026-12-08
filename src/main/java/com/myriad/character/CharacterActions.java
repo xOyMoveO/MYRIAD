@@ -1,7 +1,7 @@
 package com.myriad.character;
 
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.chixiao.ChiXiaoSkills;
 import com.myriad.character.skills.fenjue.RongYanLaoLongSkill;
 import com.myriad.character.skills.hanze.HanzeSkills;
@@ -12,8 +12,8 @@ import com.myriad.character.skills.yunsheng.YunShengSkills;
 import com.myriad.game.GameManager;
 import com.myriad.game.GameRules;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingGround;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.network.BattleSnapshots;
 import com.myriad.player.EquipmentSystem;
 import com.myriad.player.InitialLoadout;

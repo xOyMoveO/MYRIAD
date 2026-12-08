@@ -1,13 +1,13 @@
 package com.myriad.game.hero.tianxing;
 
 import com.myriad.game.Faction;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.tianxing.ThunderCircuit;
 import com.myriad.player.*;
 import com.myriad.registry.*;
 import net.minecraft.core.BlockPos;

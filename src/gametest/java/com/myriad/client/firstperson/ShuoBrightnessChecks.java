@@ -1,4 +1,5 @@
 package com.myriad.client.firstperson;
+import com.myriad.client.firstperson.blade.ShuoBladeLight;
 import com.myriad.character.skills.shuo.*;
 import com.myriad.client.firstperson.*;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;

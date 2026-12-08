@@ -7,8 +7,8 @@ import static com.myriad.game.SnapshotJson.source;
 
 import com.google.gson.JsonArray;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.skills.hanze.rework.*;
-import com.myriad.character.skills.lingyuan.rework.*;
+import com.myriad.character.skills.hanze.*;
+import com.myriad.character.skills.lingyuan.*;
 import com.myriad.combat.HeroProjectileTuning;
 
 final class SwordFrostSkillEffects {

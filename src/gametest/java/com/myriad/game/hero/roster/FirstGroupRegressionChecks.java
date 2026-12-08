@@ -1,7 +1,7 @@
 package com.myriad.game.hero.roster;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.client.CharacterChoiceUiChecks;
 import com.myriad.client.SkillChoiceUiChecks;
 import com.myriad.client.firstperson.FenjueMajorViewChecks;
@@ -59,8 +59,8 @@ import com.myriad.game.hero.yingxiao.NightSkillReleaseChecks;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.*;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.gametest.framework.GameTestHelper;

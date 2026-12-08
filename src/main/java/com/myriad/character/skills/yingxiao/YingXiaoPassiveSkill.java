@@ -2,7 +2,7 @@ package com.myriad.character.skills.yingxiao;
 
 import com.myriad.character.CharacterType;
 import com.myriad.character.Skill;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageContext;
 import com.myriad.combat.DamageEventSystem;
 import com.myriad.player.PlayerData;
@@ -35,7 +35,7 @@ public class YingXiaoPassiveSkill extends Skill {
       }
       // 暗影猎手：普攻和技能背击统一增加30%，不额外生成伤害事件。
       if (event.getAmount() > 0
-              && !(target instanceof com.myriad.game.DefenseTowerEntity)
+              && !(target instanceof com.myriad.game.lane.DefenseTowerEntity)
               && !DamageEventSystem.isLegacyDamageAlly(attacker, target) && isBehind(attacker, target)) {
          event.setAmount(event.getAmount() * 1.30F);
       }

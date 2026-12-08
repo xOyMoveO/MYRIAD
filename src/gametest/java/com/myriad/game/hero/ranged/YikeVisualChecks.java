@@ -4,7 +4,7 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisualLifetime;
 import com.myriad.character.skills.yike.YikeVfx;
 import com.myriad.character.skills.yike.YikeVfxGeometry;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;

@@ -1,9 +1,9 @@
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.myriad.character.ability.AbilityFormulaText;
-import com.myriad.client.gui.SkillChoiceLayout;
-import com.myriad.client.gui.SkillChoiceLayout.Box;
-import com.myriad.client.gui.SkillChoiceTooltipLayout;
+import com.myriad.client.gui.choice.SkillChoiceLayout;
+import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
+import com.myriad.client.gui.choice.SkillChoiceTooltipLayout;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;

@@ -2,12 +2,12 @@ package com.myriad.game.match;
 
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.LobbyMap;
-import com.myriad.game.LobbySystem;
+import com.myriad.game.lobby.LobbyMap;
+import com.myriad.game.lobby.LobbySystem;
 import com.myriad.game.ModEntityTracker;
 import com.myriad.game.ModState;
-import com.myriad.game.QueueLobby;
-import com.myriad.game.TrainingGround;
+import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.training.TrainingGround;
 import com.myriad.game.VanillaSession;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;

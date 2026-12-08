@@ -1,7 +1,12 @@
 package com.myriad.game.hero.shuo;
 
-import com.myriad.game.CombatChunks;
-import com.myriad.game.TrainingMode;
+import com.myriad.client.firstperson.blade.ShuoArmModel;
+import com.myriad.client.firstperson.blade.ShuoMotion;
+import com.myriad.client.firstperson.blade.ShuoRig;
+import com.myriad.client.firstperson.dagger.NightDaggerRig;
+import com.myriad.network.payload.ShuoViewPayload;
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.client.firstperson.ShuoBladeFollowChecks;
 import com.myriad.client.firstperson.ShuoBrightnessChecks;
 import com.myriad.client.firstperson.ShuoScabbardChecks;
@@ -9,7 +14,7 @@ import com.myriad.game.balance.LastFiveDamageFormulaChecks;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.shuo.*;
 import com.myriad.client.firstperson.*;
 import com.myriad.combat.DamageCalc;

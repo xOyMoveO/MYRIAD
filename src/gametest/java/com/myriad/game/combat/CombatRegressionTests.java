@@ -5,16 +5,16 @@ import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.GameRules;
 import com.myriad.game.HeroRespawnSystem;
-import com.myriad.game.LaneMinionEntity;
-import com.myriad.game.LaneSystem;
-import com.myriad.game.MatchBalance;
-import com.myriad.game.MatchProgress;
-import com.myriad.game.MatchTempo;
+import com.myriad.game.lane.LaneMinionEntity;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.arena.MatchBalance;
+import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.ModState;
-import com.myriad.game.MonsterManager;
-import com.myriad.game.MonsterType;
-import com.myriad.game.NpcNavigation;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.arena.MonsterType;
+import com.myriad.game.lane.NpcNavigation;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.client.HudSyncChecks;
 import com.myriad.client.TrainingUiChecks;
 import com.myriad.client.firstperson.InkCastAnimationChecks;
@@ -287,7 +287,7 @@ public final class CombatRegressionTests {
                 tower.setDeltaMovement(new net.minecraft.world.phys.Vec3(2, 1, 2));
                 helper.assertTrue(!tower.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS)
                         && tower.getDeltaMovement().lengthSqr() == 0
-                        && !com.myriad.combat.KnockbackBuffer.allow(tower),
+                        && !com.myriad.combat.effect.KnockbackBuffer.allow(tower),
                         "Towers must reject skill statuses and forced motion");
 
                 // The following cases construct a three-lane, three-tier map from scratch.

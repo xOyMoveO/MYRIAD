@@ -1,5 +1,21 @@
 package com.myriad.character;
 
+import com.myriad.character.skills.cendu.CenduRework;
+import com.myriad.character.skills.chixiao.ChixiaoRework;
+import com.myriad.character.skills.fenjue.FenjueRework;
+import com.myriad.character.skills.hanze.HanzeRework;
+import com.myriad.character.skills.keheng.KehengRework;
+import com.myriad.character.skills.lingyuan.LingyuanRework;
+import com.myriad.character.skills.luoxia.LuoxiaRework;
+import com.myriad.character.skills.qingluo.QingluoRework;
+import com.myriad.character.skills.rivet.RivetRework;
+import com.myriad.character.skills.shuo.ShuoRework;
+import com.myriad.character.skills.sulan.SulanRework;
+import com.myriad.character.skills.tianxing.TianxingRework;
+import com.myriad.character.skills.xuanchen.XuanchenRework;
+import com.myriad.character.skills.yike.YikeRework;
+import com.myriad.character.skills.yingxiao.YingxiaoRework;
+import com.myriad.character.skills.yunsheng.YunshengRework;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,7 +73,7 @@ public enum CharacterType {
         @Override public double initialManaRegen(){return 4;}
     },
     YINGXIAO("yingxiao", Faction.GUARDIAN, "first_group",
-            com.myriad.character.skills.yingxiao.rework.YingxiaoRework::bind,
+            com.myriad.character.skills.yingxiao.YingxiaoRework::bind,
             new Skill[] { new YingXiaoPassiveSkill() },
             new YingXiSkill(), new HuaYingSkill(), new YingShaSkill(), new LingDunSkill()) {
         @Override public double initialHpRegen() { return 3.5; }
@@ -136,7 +152,7 @@ public enum CharacterType {
     },
 
     TIANXING("tianxing", Faction.DESTRUCTION, "first_group",
-            com.myriad.character.skills.tianxing.rework.TianxingRework::bind,
+            com.myriad.character.skills.tianxing.TianxingRework::bind,
             new Skill[] { new TianXingPassiveSkill() },
             new ShanLeiSkill(), new LeiJieZhanSkill(), new TianLeiHuTiSkill(), new JiuTianShenLeiSkill()) {
         @Override public double initialSp() { return 0.0; }
@@ -227,7 +243,7 @@ public enum CharacterType {
     },
 
     FENJUE("fenjue", Faction.DESTRUCTION, "first_group",
-            com.myriad.character.skills.fenjue.rework.FenjueRework::bind,
+            com.myriad.character.skills.fenjue.FenjueRework::bind,
             new Skill[] { new FenJuePassiveSkill() },
             new LieYanZhanSkill(), new RongYanLaoLongSkill(), new FenJueBaoFaSkill(), new FenTianHuoHaiSkill()) {
         @Override public double initialSp() { return 0.0; }
@@ -319,7 +335,7 @@ public enum CharacterType {
     },
 
     XUANCHEN("xuanchen", Faction.GUARDIAN, "first_group",
-            com.myriad.character.skills.xuanchen.rework.XuanchenRework::bind,
+            com.myriad.character.skills.xuanchen.XuanchenRework::bind,
             new Skill[] { new XuanChenPassiveSkill() },
             new LingFuSkill(), new ChuanSongZhenSkill(), new MoYangHuZhenSkill(), new ZhouTianFuZhenSkill()) {
         @Override
@@ -414,7 +430,7 @@ public enum CharacterType {
     },
 
     SULAN("sulan", Faction.DESTRUCTION, "first_group",
-            com.myriad.character.skills.sulan.rework.SulanRework::bind,
+            com.myriad.character.skills.sulan.SulanRework::bind,
             new Skill[] { new SuLanPassiveSkill() },
             new JiFengTuCiSkill(), new LingFengBiaoJiSkill(), new FengQiangSkill(), new YuFengQianLiSkill()) {
         @Override public double initialSp() { return 0.0; }
@@ -506,7 +522,7 @@ public enum CharacterType {
     },
 
     LINGYUAN("lingyuan", Faction.GUARDIAN, "second_group",
-            com.myriad.character.skills.lingyuan.rework.LingyuanRework::bind,
+            com.myriad.character.skills.lingyuan.LingyuanRework::bind,
             new Skill[] { new LingYuanSkills(LingYuanSkills.Type.PASSIVE) },
             new LingYuanSkills(LingYuanSkills.Type.Q), new LingYuanSkills(LingYuanSkills.Type.W),
             new LingYuanSkills(LingYuanSkills.Type.E), new LingYuanSkills(LingYuanSkills.Type.R)) {
@@ -531,7 +547,7 @@ public enum CharacterType {
     },
 
     HANZE("hanze", Faction.DESTRUCTION, "second_group",
-            com.myriad.character.skills.hanze.rework.HanzeRework::bind,
+            com.myriad.character.skills.hanze.HanzeRework::bind,
             new Skill[] { new HanzeSkills(HanzeSkills.Type.PASSIVE) },
             new HanzeSkills(HanzeSkills.Type.Q), new HanzeSkills(HanzeSkills.Type.W),
             new HanzeSkills(HanzeSkills.Type.E), new HanzeSkills(HanzeSkills.Type.R)) {
@@ -556,7 +572,7 @@ public enum CharacterType {
     },
 
     QINGLUO("qingluo", Faction.GUARDIAN, "second_group",
-            com.myriad.character.skills.qingluo.rework.QingluoRework::bind,
+            com.myriad.character.skills.qingluo.QingluoRework::bind,
             new Skill[] { new QingLuoSkills(QingLuoSkills.Type.PASSIVE) },
             new QingLuoSkills(QingLuoSkills.Type.Q), new QingLuoSkills(QingLuoSkills.Type.W),
             new QingLuoSkills(QingLuoSkills.Type.E), new QingLuoSkills(QingLuoSkills.Type.R)) {
@@ -581,7 +597,7 @@ public enum CharacterType {
     },
 
     CHIXIAO("chixiao", Faction.DESTRUCTION, "second_group",
-            com.myriad.character.skills.chixiao.rework.ChixiaoRework::bind,
+            com.myriad.character.skills.chixiao.ChixiaoRework::bind,
             new Skill[] { new ChiXiaoSkills(ChiXiaoSkills.Type.PASSIVE) },
             new ChiXiaoSkills(ChiXiaoSkills.Type.Q), new ChiXiaoSkills(ChiXiaoSkills.Type.W),
             new ChiXiaoSkills(ChiXiaoSkills.Type.E), new ChiXiaoSkills(ChiXiaoSkills.Type.R)) {
@@ -606,7 +622,7 @@ public enum CharacterType {
     },
 
     YUNSHENG("yunsheng", Faction.GUARDIAN, "second_group",
-            com.myriad.character.skills.yunsheng.rework.YunshengRework::bind,
+            com.myriad.character.skills.yunsheng.YunshengRework::bind,
             new Skill[] { new YunShengSkills(YunShengSkills.Type.PASSIVE) },
             new YunShengSkills(YunShengSkills.Type.Q), new YunShengSkills(YunShengSkills.Type.W),
             new YunShengSkills(YunShengSkills.Type.E), new YunShengSkills(YunShengSkills.Type.R)) {

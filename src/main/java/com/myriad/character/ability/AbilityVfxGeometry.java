@@ -1,6 +1,6 @@
 package com.myriad.character.ability;
 
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,10 +20,10 @@ public final class AbilityVfxGeometry {
     /** Complex closed models have their own budget; other role recipes stay at 192. */
     public static int maxQuads(AbilityVfxPayload p) {
         return p.theme()==5&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL?4096
-                :com.myriad.character.skills.xuanchen.rework.InkVfxGeometry.bannerField(p)?768
+                :com.myriad.character.skills.xuanchen.InkVfxGeometry.bannerField(p)?768
                 :p.kind()==FLIGHT&&FrostHerbLayers.owns(p)?512
                 :WarSpiritModels.flight(p)?320
-                :com.myriad.character.skills.hanze.rework.IceVfxGeometry.usesSpikeModel(p)?512
+                :com.myriad.character.skills.hanze.IceVfxGeometry.usesSpikeModel(p)?512
                 :p.theme()==12&&p.kind()==FLIGHT?512:192;
     }
     private final List<Quad> quads=new ArrayList<>();
@@ -40,26 +40,26 @@ public final class AbilityVfxGeometry {
     }
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
         if(!p.valid()||age<0||age>=p.life())return List.of();
-        if(com.myriad.character.skills.xuanchen.rework.InkCastAnimation.cue(p)
-                ||com.myriad.character.skills.xuanchen.rework.InkCastAnimation.firstPersonCue(p))return List.of();
-        if(com.myriad.character.skills.sulan.rework.WindCastAnimation.cue(p))return List.of();
+        if(com.myriad.character.skills.xuanchen.InkCastAnimation.cue(p)
+                ||com.myriad.character.skills.xuanchen.InkCastAnimation.firstPersonCue(p))return List.of();
+        if(com.myriad.character.skills.sulan.WindCastAnimation.cue(p))return List.of();
         if(StaffHandCues.owns(p))return List.of();
         if(WarSpiritHandCues.owns(p))return List.of();
-        if(com.myriad.character.skills.lingyuan.rework.LingyuanHandCues.owns(p))return List.of();
+        if(com.myriad.character.skills.lingyuan.LingyuanHandCues.owns(p))return List.of();
         if(com.myriad.player.LevelUpBeamGeometry.owns(p))return com.myriad.player.LevelUpBeamGeometry.build(p,age,reduced);
         if(p.theme()==0&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL)
-            return com.myriad.character.skills.yingxiao.rework.NightVfxGeometry.build(p,age,reduced);
+            return com.myriad.character.skills.yingxiao.NightVfxGeometry.build(p,age,reduced);
         if(p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL){
             return switch(p.theme()){
-                case 1->com.myriad.character.skills.tianxing.rework.ThunderVfxGeometry.build(p,age,reduced);
-                case 2->com.myriad.character.skills.fenjue.rework.FlameVfxGeometry.build(p,age,reduced);
-                case 3->com.myriad.character.skills.xuanchen.rework.InkVfxGeometry.build(p,age,reduced);
-                case 4->com.myriad.character.skills.sulan.rework.WindVfxGeometry.build(p,age,reduced);
-                case 5->com.myriad.character.skills.lingyuan.rework.SwordVfxGeometry.build(p,age,reduced);
-                case 6->com.myriad.character.skills.hanze.rework.IceVfxGeometry.build(p,age,reduced);
-                case 7->com.myriad.character.skills.qingluo.rework.HerbVfxGeometry.build(p,age,reduced);
-                case 8->com.myriad.character.skills.chixiao.rework.WarVfxGeometry.build(p,age,reduced);
-                case 9->com.myriad.character.skills.yunsheng.rework.SpiritVfxGeometry.build(p,age,reduced);
+                case 1->com.myriad.character.skills.tianxing.ThunderVfxGeometry.build(p,age,reduced);
+                case 2->com.myriad.character.skills.fenjue.vfx.FlameVfxGeometry.build(p,age,reduced);
+                case 3->com.myriad.character.skills.xuanchen.InkVfxGeometry.build(p,age,reduced);
+                case 4->com.myriad.character.skills.sulan.WindVfxGeometry.build(p,age,reduced);
+                case 5->com.myriad.character.skills.lingyuan.SwordVfxGeometry.build(p,age,reduced);
+                case 6->com.myriad.character.skills.hanze.IceVfxGeometry.build(p,age,reduced);
+                case 7->com.myriad.character.skills.qingluo.HerbVfxGeometry.build(p,age,reduced);
+                case 8->com.myriad.character.skills.chixiao.WarVfxGeometry.build(p,age,reduced);
+                case 9->com.myriad.character.skills.yunsheng.SpiritVfxGeometry.build(p,age,reduced);
                 case 11->com.myriad.character.skills.keheng.KehengVfx.build(p,age,reduced);
                 case 10->com.myriad.character.skills.shuo.ShuoVfx.build(p,age,reduced);
                 case 12->com.myriad.character.skills.yike.YikeVfxGeometry.build(p,age,reduced);

@@ -2,12 +2,12 @@ package com.myriad.game.match;
 
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.LaneSystem;
-import com.myriad.game.MatchArena;
-import com.myriad.game.MatchProgress;
-import com.myriad.game.MatchTeams;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.arena.MatchArena;
+import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.lobby.MatchTeams;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.google.gson.JsonParser;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;

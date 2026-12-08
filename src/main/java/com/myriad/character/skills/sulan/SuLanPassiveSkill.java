@@ -18,7 +18,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 import com.myriad.character.CharacterType;
 import com.myriad.character.Skill;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageContext;
 import com.myriad.player.PlayerData;

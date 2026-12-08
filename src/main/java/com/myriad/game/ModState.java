@@ -13,9 +13,9 @@ public final class ModState {
     private static boolean enabled = false;
     private static String session = "";
 
-    static String session() { return session; }
+    public static String session() { return session; }
 
-    static void resume(boolean value, String savedSession) {
+    public static void resume(boolean value, String savedSession) {
         enabled = value;
         session = !value ? "" : savedSession.isEmpty() ? java.util.UUID.randomUUID().toString() : savedSession;
     }

@@ -1,18 +1,18 @@
 package com.myriad.game.balance;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingActions;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingActions;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.lingyuan.rework.EmbeddedSwords;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.lingyuan.EmbeddedSwords;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
-import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
+import com.myriad.character.skills.tianxing.ThunderCircuit;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.MagicBullet;

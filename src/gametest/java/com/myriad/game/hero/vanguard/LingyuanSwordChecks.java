@@ -1,19 +1,19 @@
 package com.myriad.game.hero.vanguard;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.lingyuan.rework.EmbeddedSwords;
-import com.myriad.character.skills.lingyuan.rework.SwordResonanceSkill;
-import com.myriad.character.skills.lingyuan.rework.ThousandSwordsSkill;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.lingyuan.EmbeddedSwords;
+import com.myriad.character.skills.lingyuan.SwordResonanceSkill;
+import com.myriad.character.skills.lingyuan.ThousandSwordsSkill;
 import com.myriad.combat.DamageCalc;
-import com.myriad.combat.WindWallSystem;
+import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;

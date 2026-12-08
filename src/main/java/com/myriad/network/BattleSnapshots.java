@@ -1,13 +1,14 @@
 package com.myriad.network;
 
+import com.myriad.network.payload.MatchTabPayload;
 import com.myriad.Myriad;
 import com.myriad.character.CharacterType;
-import com.myriad.character.rework.FirstGroupGrowth;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingGround;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.network.NetworkSetup.MinimapSnapshotPayload;
 import com.myriad.network.NetworkSetup.MinimapBackdropPayload;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;

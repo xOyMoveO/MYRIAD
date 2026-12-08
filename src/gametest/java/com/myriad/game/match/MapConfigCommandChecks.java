@@ -2,10 +2,10 @@ package com.myriad.game.match;
 
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.LaneSystem;
+import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
-import com.myriad.game.VisionSystem;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.game.lane.VisionSystem;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
 import java.util.List;

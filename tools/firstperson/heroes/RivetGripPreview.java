@@ -3,9 +3,9 @@ package com.myriad.tools;
 import com.google.gson.GsonBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.character.skills.rivet.RivetWeaponMotion;
-import com.myriad.client.firstperson.NightDaggerRig;
-import com.myriad.client.firstperson.ShuoArmModel;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.client.firstperson.dagger.NightDaggerRig;
+import com.myriad.client.firstperson.blade.ShuoArmModel;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Method;
@@ -66,7 +66,7 @@ public final class RivetGripPreview {
         return arms.computeIfAbsent(slim+"/"+left,key->{
             ModelPart part;
             if(baseline)part=ShuoArmModel.bake(slim,left);
-            else try{part=(ModelPart)Class.forName("com.myriad.client.firstperson.RivetArmModel").getMethod("bake",boolean.class,boolean.class).invoke(null,slim,left);}
+            else try{part=(ModelPart)Class.forName("com.myriad.client.firstperson.heavy.RivetArmModel").getMethod("bake",boolean.class,boolean.class).invoke(null,slim,left);}
             catch(ReflectiveOperationException failure){throw new IllegalStateException("Preview must use the corrected renderer's actual arm mesh",failure);}
             part.resetPose();part.setPos(0,0,0);part.setRotation(0,0,0);
             var result=new ArrayList<NightDaggerPreview.Quad>();

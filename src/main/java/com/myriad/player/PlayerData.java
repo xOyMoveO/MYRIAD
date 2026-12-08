@@ -1,6 +1,6 @@
 package com.myriad.player;
 
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -236,7 +236,7 @@ public class PlayerData {
 
     public void addGold(int amount) {
         addWalletGold(amount);
-        if (amount > 0 && !practiceWallet && !com.myriad.game.TrainingMode.isEnabled())
+        if (amount > 0 && !practiceWallet && !com.myriad.game.training.TrainingMode.isEnabled())
             this.matchGoldEarned = (int)Math.min(Integer.MAX_VALUE, (long)this.matchGoldEarned + amount);
     }
 

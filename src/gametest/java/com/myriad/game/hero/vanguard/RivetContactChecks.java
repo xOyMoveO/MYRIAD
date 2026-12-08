@@ -1,6 +1,6 @@
 package com.myriad.game.hero.vanguard;
 
-import com.myriad.client.firstperson.RivetHammerContact;
+import com.myriad.client.firstperson.heavy.RivetHammerContact;
 
 /** Pure timing checks; callable from the Rivet GameTest and a standalone JVM. */
 public final class RivetContactChecks {

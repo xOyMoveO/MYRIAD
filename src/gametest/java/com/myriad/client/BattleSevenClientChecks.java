@@ -1,15 +1,16 @@
 package com.myriad.client;
 
+import com.myriad.client.state.DeathRecapStore;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
-import com.myriad.game.MatchProgress;
+import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.ModState;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.ClientDataHolder;
-import com.myriad.client.MatchTabOverlay;
+import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.player.PlayerDataProvider;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -168,7 +169,7 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
         client.waitFor(mc -> mc.player.isSpectator() && MatchTabOverlay.players().stream()
                 .anyMatch(row -> row.id().equals(local) && row.respawnTick() >= 0));
         client.waitFor(mc -> {
-            var recap = com.myriad.client.DeathRecapStore.latest();
+            var recap = com.myriad.client.state.DeathRecapStore.latest();
             return recap != null && "".equals(recap.voidKiller());
         });
         server.runOnServer(mc -> {

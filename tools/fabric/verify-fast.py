@@ -191,32 +191,37 @@ def check_protocol_bump(explicit_base: str | None) -> dict:
         }
 
     # Include committed changes since base_ref plus staged/unstaged working-tree edits and untracked Payload files.
-    diff_files_raw = _git_stdout(["diff", "--name-only", base_ref, "--", "src/main/java/com/myriad/network"]) or ""
+    diff_all = _git_stdout(["diff", "-M", "-U0", base_ref, "--", "src/main/java/com/myriad/network"]) or ""
     untracked_raw = _git_stdout([
-        "ls-files", "--others", "--exclude-standard", "--", "src/main/java/com/myriad/network/*Payload.java"
+        "ls-files", "--others", "--exclude-standard", "--", "src/main/java/com/myriad/network/**/*Payload.java", "src/main/java/com/myriad/network/*Payload.java"
     ]) or ""
-    changed_payloads = sorted({
-        line.strip()
-        for line in (diff_files_raw.splitlines() + untracked_raw.splitlines())
-        if line.strip().endswith("Payload.java")
-    })
 
-    wire_changed_payloads: list[str] = []
-    for rel in changed_payloads:
-        if rel in set(untracked_raw.splitlines()):
-            wire_changed_payloads.append(rel)
-            continue
-        diff_text = _git_stdout(["diff", "-U0", base_ref, "--", rel]) or ""
-        changed_code_lines = [
-            line[1:].strip()
-            for line in diff_text.splitlines()
-            if (line.startswith("+") or line.startswith("-"))
-            and not line.startswith("+++")
-            and not line.startswith("---")
-            and not line[1:].strip().startswith(("//", "/*", "*"))
-        ]
-        if any(PAYLOAD_WIRE_RE.search(line) for line in changed_code_lines):
-            wire_changed_payloads.append(rel)
+    wire_changed_payloads: list[str] = sorted(
+        line.strip() for line in untracked_raw.splitlines() if line.strip().endswith("Payload.java")
+    )
+    current_rel: str | None = None
+    per_file_lines: dict[str, list[str]] = {}
+    for line in diff_all.splitlines():
+        if line.startswith("diff --git "):
+            parts = line.split(" ")
+            b_path = parts[-1][2:] if parts[-1].startswith("b/") else parts[-1]
+            current_rel = b_path if b_path.endswith("Payload.java") else None
+            if current_rel:
+                per_file_lines.setdefault(current_rel, [])
+        elif current_rel is not None:
+            if (
+                (line.startswith("+") or line.startswith("-"))
+                and not line.startswith("+++")
+                and not line.startswith("---")
+            ):
+                code = line[1:].strip()
+                if code and not code.startswith(("//", "/*", "*")):
+                    per_file_lines[current_rel].append(code)
+
+    for rel in sorted(per_file_lines):
+        if any(PAYLOAD_WIRE_RE.search(line) for line in per_file_lines[rel]):
+            if rel not in wire_changed_payloads:
+                wire_changed_payloads.append(rel)
 
     if wire_changed_payloads:
         proto_rel = "src/main/java/com/myriad/network/NetworkProtocol.java"

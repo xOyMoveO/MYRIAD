@@ -1,8 +1,8 @@
 package com.myriad.game.combat;
 
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.BlockPos;
@@ -35,7 +35,7 @@ public final class ChargeFlightLifecycleChecks {
                     case 4->{c.skill.release(c);c.skill.present(c);} // Include the actual launch gate, not just flight packets.
                     case 5->{
                         PlayerDataProvider.get(p).setCharacterId("yunsheng");
-                        var crane=FirstGroupSkills.candidates("yunsheng").stream().filter(s->s instanceof com.myriad.character.skills.yunsheng.rework.PaperCraneSkill).findFirst().orElseThrow();
+                        var crane=FirstGroupSkills.candidates("yunsheng").stream().filter(s->s instanceof com.myriad.character.skills.yunsheng.PaperCraneSkill).findFirst().orElseThrow();
                         var cast=AbilityRuntime.context(p,crane);crane.release(cast);
                     }
                     case 6->c.projectile(100,.1,.3,true,false,(t,b)->{});

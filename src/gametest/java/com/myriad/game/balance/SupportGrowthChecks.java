@@ -3,7 +3,7 @@ package com.myriad.game.balance;
 import com.myriad.game.Faction;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill.SupportScaling;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
@@ -92,7 +92,7 @@ public final class SupportGrowthChecks {
         data.setCharacterId("xuanchen");
         var portal = FirstGroupSkills.node("xuanchen", 3);
         data.setSkillLevel(portal.getId(), 5);
-        h.assertTrue(Math.abs(com.myriad.character.skills.xuanchen.rework.PairedPortalSkill.shieldAmount(AbilityRuntime.context(player, portal)) - 184.5) < .01, "Rank-five Ink Portal grants 184.5");
+        h.assertTrue(Math.abs(com.myriad.character.skills.xuanchen.PairedPortalSkill.shieldAmount(AbilityRuntime.context(player, portal)) - 184.5) < .01, "Rank-five Ink Portal grants 184.5");
         ModShieldSystem.clearFor(player);
     }
 }

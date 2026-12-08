@@ -1,14 +1,15 @@
 package com.myriad.game.hero.roster;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.combat.AcceptedDamageCooldownChecks;
 import com.myriad.game.hero.shuo.ShuoPilotChecks;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.*;
-import com.myriad.character.skills.lingyuan.rework.EmbeddedSwords;
-import com.myriad.character.skills.sulan.rework.WindEyes;
+import com.myriad.character.*;
+import com.myriad.character.skills.lingyuan.EmbeddedSwords;
+import com.myriad.character.skills.sulan.WindEyes;
 import com.myriad.network.*;
 import com.myriad.player.*;
 import com.myriad.registry.*;
@@ -127,7 +128,7 @@ public final class RosterBChecks {
         if(shield>0)near(h,ModShieldSystem.value(s.actor),shield,"Exact rank-one S0 shield "+label(s));
         if(s.role.equals("yingxiao")&&s.index==7)h.assertTrue(ModShieldSystem.value(s.actor)==0&&s.actor.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),"Night R-B rework grants 1s short invisibility and zero shield");
         if(s.role.equals("yingxiao")&&s.index==3)h.assertTrue(s.actor.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),"Vanish grants actual invisibility");
-        if(s.role.equals("sulan")&&s.index==4)h.assertTrue(com.myriad.combat.WindWallSystem.firstEnemyHit(s.target,s.origin.add(0,1,0),s.origin.add(0,1,8))!=null,"Barrier branch creates a collision-active wind wall");
+        if(s.role.equals("sulan")&&s.index==4)h.assertTrue(com.myriad.combat.effect.WindWallSystem.firstEnemyHit(s.target,s.origin.add(0,1,0),s.origin.add(0,1,8))!=null,"Barrier branch creates a collision-active wind wall");
         if(s.role.equals("lingyuan")&&s.index==3)near(h,AbilityRuntime.incoming(s.actor,com.myriad.combat.DamageCalc.Kind.MAGIC),.85,"Mantle actual incoming multiplier");
     }
     private static void verifyOutcome(GameTestHelper h,Scene s){
@@ -149,7 +150,7 @@ public final class RosterBChecks {
         var d=PlayerDataProvider.get(s.actor);var cast=AbilityRuntime.context(s.actor,FirstGroupSkills.node(s.role,2));
         if(age==1&&((s.role.equals("yingxiao"))||(s.role.equals("yunsheng")&&s.index==1)))cast.damage(s.target,10,com.myriad.combat.DamageCalc.Kind.PHYSICAL);
         if(age==1&&s.role.equals("hanze")&&s.index==0)cast.slow(s.target,.25f,130);
-        if(age==1&&s.role.equals("hanze")&&s.index==1)com.myriad.character.skills.hanze.rework.FrostShatter.directBrittleFreeze(AbilityRuntime.context(s.actor,FirstGroupSkills.node("hanze",4)),s.target);
+        if(age==1&&s.role.equals("hanze")&&s.index==1)com.myriad.character.skills.hanze.FrostShatter.directBrittleFreeze(AbilityRuntime.context(s.actor,FirstGroupSkills.node("hanze",4)),s.target);
         if(age==1&&s.role.equals("sulan")&&s.index==1){var eye=WindEyes.spawnAt(s.actor,s.origin.add(0,0,2));if(eye!=null)WindEyes.detonate(s.actor,eye.id());}
         if(s.role.equals("sulan")&&s.index==0&&age<=62){s.actor.setOnGround(true);s.actor.setPos(s.origin.add(age%2*.5,0,0));}
         if(s.role.equals("sulan")&&(s.index==0&&age==65||s.index==1&&age==5)||s.role.equals("lingyuan")&&age==15||s.role.equals("hanze")&&s.index==0&&Set.of(1,55,110).contains(age))basic(s);

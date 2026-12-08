@@ -1,6 +1,6 @@
 package com.myriad.character.skills.rivet;
 
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
 
 /** Cosmetic palm-space poses. Preparation is sampled from authoritative progress, never a local timer. */

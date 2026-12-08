@@ -1,15 +1,25 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.network.payload.FlameSkillViewPayload;
+import com.myriad.character.skills.fenjue.vfx.FlameMajorVfx;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.network.payload.SkillChargePayload;
+import com.myriad.client.firstperson.heavy.FlameDaoMotion;
+import com.myriad.client.firstperson.heavy.FlameDaoRig;
+import com.myriad.client.firstperson.heavy.FlameSkillHandVfx;
+import com.myriad.client.firstperson.heavy.FlameSkillMotion;
+import com.myriad.client.firstperson.heavy.FlameSkillRig;
 import com.myriad.client.firstperson.*;
 import com.myriad.client.particle.FlameSurfaceProjection;
 import com.myriad.character.ability.*;
-import com.myriad.character.skills.fenjue.rework.*;
+import com.myriad.character.skills.fenjue.*;
+import com.myriad.character.skills.fenjue.vfx.*;
 import com.myriad.network.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import javax.imageio.ImageIO;
-import static com.myriad.network.FlameSkillViewPayload.*;
+import static com.myriad.network.payload.FlameSkillViewPayload.*;
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 public final class FenjueMajorViewChecks {

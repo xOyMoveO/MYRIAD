@@ -1,8 +1,8 @@
 package com.myriad.game.hero.yingxiao;
 
 import com.myriad.character.ability.*;
-import com.myriad.character.skills.yingxiao.rework.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.skills.yingxiao.*;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.*;
 import javax.imageio.ImageIO;
 import net.minecraft.gametest.framework.GameTestHelper;

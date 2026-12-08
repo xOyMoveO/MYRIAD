@@ -1,11 +1,13 @@
 package com.myriad.game.combat;
 
+import com.myriad.combat.effect.KnockbackBuffer;
+import com.myriad.combat.effect.SilenceSystem;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.lingyuan.rework.EmbeddedSwords;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.lingyuan.EmbeddedSwords;
 import com.myriad.combat.*;
 import com.myriad.player.*;
 import com.myriad.registry.ModAttributes;

@@ -2,11 +2,11 @@ package com.myriad.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
-import com.myriad.client.CombatHudOverlay;
+import com.myriad.client.hud.CombatHudOverlay;
 import com.myriad.client.DpsTracker;
-import com.myriad.client.HudLayoutConfig;
-import com.myriad.client.MinimapConfig;
-import com.myriad.client.MinimapOverlay;
+import com.myriad.client.hud.HudLayoutConfig;
+import com.myriad.client.state.MinimapConfig;
+import com.myriad.client.render.MinimapOverlay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

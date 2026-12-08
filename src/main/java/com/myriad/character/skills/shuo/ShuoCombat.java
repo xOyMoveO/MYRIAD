@@ -1,13 +1,14 @@
 package com.myriad.character.skills.shuo;
+import com.myriad.combat.effect.SilenceSystem;
 import com.myriad.character.CharacterType;
-import com.myriad.network.WeaponPosePayload;
-import com.myriad.network.WeaponPosePayload.Move;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.*;
-import com.myriad.game.DefenseTowerEntity;
-import com.myriad.network.ShuoViewPayload;
+import com.myriad.game.lane.DefenseTowerEntity;
+import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.player.*;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 import com.myriad.network.Packets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
-import static com.myriad.network.ShuoViewPayload.*;
+import static com.myriad.network.payload.ShuoViewPayload.*;
 
 /** Shuo's weapon state only. Each concrete ability retains its own combat formula. */
 public final class ShuoCombat {
@@ -115,7 +116,7 @@ public final class ShuoCombat {
     public static void follow(AbilityRuntime.Cast c,int ticks,Runnable fire){
         var s=state(c.player);s.busy=new ActionTime.Progress(c.now());s.busyTicks=ticks;
         c.actionWhile(ticks,age->{
-            if(c.data.getBuff("g1_stun")>0||c.data.getBuff("g1_root")>0||com.myriad.combat.SilenceSystem.isSilenced(c.player)){
+            if(c.data.getBuff("g1_stun")>0||c.data.getBuff("g1_root")>0||com.myriad.combat.effect.SilenceSystem.isSilenced(c.player)){
                 s.busy=null;cue(c.player,CANCEL,0);return false;
             }
             if(age+1E-9<ticks)return true;s.busy=null;fire.run();return false;

@@ -1,16 +1,16 @@
 package com.myriad.game.balance;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.hero.shuo.ShuoChecks;
 import com.google.gson.Gson;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.MagicBullet;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
@@ -168,7 +168,7 @@ public final class BalanceSwordFrostChecks {
                         if (age == 39) {
                             h.assertTrue(PlayerDataProvider.get(first.player()).getBuff("g1_root") > 11,
                                     "Bastion direct Brittle freeze extends control past tick 39");
-                            h.assertTrue(com.myriad.character.skills.hanze.rework.FrostShatter.isBrittle(frost, first.player()),
+                            h.assertTrue(com.myriad.character.skills.hanze.FrostShatter.isBrittle(frost, first.player()),
                                     "Bastion direct Brittle freeze marks first target Brittle");
                         }
                         if (age == 165) {

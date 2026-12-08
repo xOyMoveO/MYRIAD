@@ -22,7 +22,7 @@ public final class EarlyRemake {
     private transient View view = View.NONE;
 
     public record View(long readyAt, long offerUntil, String offerId, Faction side, boolean automatic) {
-        static final View NONE = new View(-1, -1, "", null, false);
+        public static final View NONE = new View(-1, -1, "", null, false);
         public boolean active() { return readyAt >= 0 || offerUntil >= 0 || automatic; }
     }
 

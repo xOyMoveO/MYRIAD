@@ -1,7 +1,10 @@
 package com.myriad.game;
 
+import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.player.PlayerDataProvider;
-import com.myriad.network.SpectatorTargetPayload;
+import com.myriad.network.payload.SpectatorTargetPayload;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.server.level.ServerPlayer;
 import com.myriad.network.Packets;
@@ -25,7 +28,7 @@ public final class HeroRespawnSystem {
         return waiting == null ? -1 : waiting.until();
     }
 
-    static ServerPlayer followedAlly(ServerPlayer player) {
+    public static ServerPlayer followedAlly(ServerPlayer player) {
         var waiting = WAITING.get(player.getUUID());
         if (waiting == null || !(player.getCamera() instanceof ServerPlayer teammate)
                 || !teammate.getUUID().equals(waiting.target()) || !isEligibleAlly(player, teammate)) return null;
@@ -136,7 +139,7 @@ public final class HeroRespawnSystem {
             player.teleportTo(waiting.point.x, waiting.point.y, waiting.point.z);
             player.setGameMode(GameType.ADVENTURE);
             if (GameManager.get() != null) GameManager.get().assists().newLife(player.getUUID());
-            com.myriad.combat.DeathRecaps.lifeStarted(player.getUUID());
+            com.myriad.combat.effect.DeathRecaps.lifeStarted(player.getUUID());
             com.myriad.combat.DeathEventSystem.beginHeroLife(player.getUUID());
             com.myriad.player.PlayerHealthSystem.fill(player);
             player.clearFire();

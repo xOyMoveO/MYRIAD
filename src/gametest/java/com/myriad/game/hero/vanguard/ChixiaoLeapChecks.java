@@ -1,15 +1,15 @@
 package com.myriad.game.hero.vanguard;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.chixiao.rework.UnreturningLeapSkill;
-import com.myriad.network.LeapStepPayload;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.chixiao.UnreturningLeapSkill;
+import com.myriad.network.payload.LeapStepPayload;
 import com.myriad.player.PlayerDataProvider;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;

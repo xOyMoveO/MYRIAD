@@ -31,7 +31,7 @@ public final class CanYueSkill extends AbilitySkill {
         if(ShuoCombat.drawn(c.player)){
             c.memory().tag="drawn";
             ShuoCombat.windup(c,DRAWN_WINDUP,()->{
-                ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.RETURNING_MOON,8);
+                ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.RETURNING_MOON,8);
                 ShuoVisuals.slash(c,DRAWN_RANGE,140,2);
                 ShuoCombat.cone(c,DRAWN_RANGE,140,DRAWN.value(c),0);
                 ShuoCombat.follow(c,FOLLOW_TICKS,()->ShuoCombat.sheathe(c.player));
@@ -52,18 +52,18 @@ public final class CanYueSkill extends AbilitySkill {
     }
     private void pursue(AbilityRuntime.Cast c,int step) {
         CrescentGesture.discard(c.player);
-        ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.PURSUIT,5);
+        ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.PURSUIT,5);
         c.actionApproach(c.forward(4), 4, 1, () -> {
             if (!AbilityRuntime.controlled(c.player)) strike(c, step);
         }, () -> {
             display(c,-1,0);
-            ShuoCombat.cue(c.player,com.myriad.network.ShuoViewPayload.CANCEL,0);
+            ShuoCombat.cue(c.player,com.myriad.network.payload.ShuoViewPayload.CANCEL,0);
         });
         ShuoVisuals.trackMotion(c,true);
     }
     private void strike(AbilityRuntime.Cast c,int step){
             var m=c.memory();
-            float bonus=ShuoCombat.draw(c.player,com.myriad.network.ShuoViewPayload.MOON_FIRST + step,7);
+            float bonus=ShuoCombat.draw(c.player,com.myriad.network.payload.ShuoViewPayload.MOON_FIRST + step,7);
             ShuoVisuals.slash(c,step==2?LAST_RANGE:FIRST_RANGE,step==2?90:110,step);
             var hits=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),step==2?LAST_RANGE:FIRST_RANGE,step==2?90:110,
                 (step==2?THIRD.value(c):FIRST_TWO.value(c))+bonus,0,step==0?OPENING_SLOW:0,OPENING_SLOW_TICKS);

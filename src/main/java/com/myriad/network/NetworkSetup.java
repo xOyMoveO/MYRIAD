@@ -1,5 +1,32 @@
 package com.myriad.network;
 
+import com.myriad.network.payload.AbilityMotionPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.network.payload.ControlStatusPayload;
+import com.myriad.network.payload.CrescentInputPayload;
+import com.myriad.network.payload.CycleSpectatorPayload;
+import com.myriad.network.payload.DeathRecapPayload;
+import com.myriad.network.payload.EnemyHealthPayload;
+import com.myriad.network.payload.FlameSkillViewPayload;
+import com.myriad.network.payload.KillAnnouncementPayload;
+import com.myriad.network.payload.LeapStepPayload;
+import com.myriad.network.payload.LuoxiaBowInputPayload;
+import com.myriad.network.payload.LuoxiaBowPosePayload;
+import com.myriad.network.payload.MatchTabPayload;
+import com.myriad.network.payload.NightSkillViewPayload;
+import com.myriad.network.payload.NightWindupPayload;
+import com.myriad.network.payload.RewardFloatPayload;
+import com.myriad.network.payload.ShuoViewPayload;
+import com.myriad.network.payload.SkillChargePayload;
+import com.myriad.network.payload.SpectatorTargetPayload;
+import com.myriad.network.payload.TeamSignalRequest;
+import com.myriad.network.payload.TeamSignalsPayload;
+import com.myriad.network.payload.ThunderSkillViewPayload;
+import com.myriad.network.payload.TowerAlertPayload;
+import com.myriad.network.payload.TowerLockPayload;
+import com.myriad.network.payload.UiFeedbackPayload;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.YikeStatePayload;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -1318,8 +1345,8 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(ControlStatusPayload.TYPE, ControlStatusPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TeamSignalRequest.TYPE, TeamSignalRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(TeamSignalRequest.TYPE, (payload, context) -> {
-            if (!com.myriad.game.TeamSignals.request(context.player(), payload))
-                com.myriad.game.TeamSignals.rejected(context.player());
+            if (!com.myriad.game.signal.TeamSignals.request(context.player(), payload))
+                com.myriad.game.signal.TeamSignals.rejected(context.player());
         });
         PayloadTypeRegistry.clientboundPlay().register(RewardFloatPayload.TYPE, RewardFloatPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TowerLockPayload.TYPE, TowerLockPayload.CODEC);
@@ -1386,7 +1413,7 @@ public final class NetworkSetup {
         ServerPlayNetworking.registerGlobalReceiver(RecallPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer p = context.player();
-            com.myriad.game.RecallSystem.request(p);
+            com.myriad.game.lobby.RecallSystem.request(p);
         });
         ServerPlayNetworking.registerGlobalReceiver(CycleSpectatorPayload.TYPE,
                 (payload, context) -> {
@@ -1417,14 +1444,14 @@ public final class NetworkSetup {
                     || !Float.isFinite(payload.magicDefense())) return;
             net.minecraft.world.entity.Entity entity = player.level().getEntity(payload.entityId());
             if (entity instanceof net.minecraft.world.entity.LivingEntity living
-                    && com.myriad.game.JiarenManager.mayEdit(player, living)
+                    && com.myriad.game.arena.JiarenManager.mayEdit(player, living)
                     && player.distanceToSqr(living) <= 36.0) {
-                com.myriad.game.JiarenManager.setDefenses(living,
+                com.myriad.game.arena.JiarenManager.setDefenses(living,
                         payload.physicalDefense(), payload.magicDefense());
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                         "message.myriad.jiaren_defenses_set",
-                        Math.round(com.myriad.game.JiarenManager.physicalDefense(living)),
-                        Math.round(com.myriad.game.JiarenManager.magicDefense(living))));
+                        Math.round(com.myriad.game.arena.JiarenManager.physicalDefense(living)),
+                        Math.round(com.myriad.game.arena.JiarenManager.magicDefense(living))));
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(ConfirmPlacementPayload.TYPE,
@@ -1466,7 +1493,7 @@ public final class NetworkSetup {
         ServerPlayNetworking.registerGlobalReceiver(UpgradeSkillPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            if (!com.myriad.character.rework.FirstGroupSkills.active(PlayerDataProvider.get(player).getCharacterId()))
+            if (!com.myriad.character.FirstGroupSkills.active(PlayerDataProvider.get(player).getCharacterId()))
                 com.myriad.character.CharacterActions.upgradeSkill(player, payload.skillId());
         });
         ServerPlayNetworking.registerGlobalReceiver(SelectArenaPayload.TYPE,
@@ -1497,17 +1524,17 @@ public final class NetworkSetup {
         ServerPlayNetworking.registerGlobalReceiver(RequestMapFacilityEditorPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            com.myriad.game.MapFacilityEditor.open(player);
+            com.myriad.game.arena.MapFacilityEditor.open(player);
         });
         ServerPlayNetworking.registerGlobalReceiver(MapFacilityActionPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            com.myriad.game.MapFacilityEditor.handle(player, payload);
+            com.myriad.game.arena.MapFacilityEditor.handle(player, payload);
         });
         ServerPlayNetworking.registerGlobalReceiver(ShopBuyPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            if (com.myriad.game.TacticalSupplySystem.isSupply(payload.equipId())) {
+            if (com.myriad.game.arena.TacticalSupplySystem.isSupply(payload.equipId())) {
                 PlayerDataProvider.buySupply(player, payload.equipId());
             } else if (!payload.equipId().startsWith(ProgressAction.ATTRIBUTE)) {
                 PlayerDataProvider.buyEquipment(player, payload.equipId());
@@ -1548,7 +1575,7 @@ public final class NetworkSetup {
         if (type == null) {
             return 0;
         }
-        Skill skill = com.myriad.character.rework.FirstGroupSkills.resolve(type, slot, data.getSkillLevels());
+        Skill skill = com.myriad.character.FirstGroupSkills.resolve(type, slot, data.getSkillLevels());
         return skill == null ? 0 : data.getCooldown(skill.getId());
     }
 

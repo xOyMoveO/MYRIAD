@@ -2,15 +2,15 @@ package com.myriad.game.hero.roster;
 
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.hero.shuo.ShuoChecks;
 import com.google.gson.Gson;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;

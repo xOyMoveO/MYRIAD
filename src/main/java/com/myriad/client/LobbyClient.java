@@ -1,11 +1,13 @@
 package com.myriad.client;
 
+import com.myriad.client.gui.choice.CharacterSelectScreen;
+import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.MyriadClient;
-import com.myriad.client.gui.DraftScreen;
-import com.myriad.client.gui.CharacterGuideScreen;
+import com.myriad.client.gui.lobby.DraftScreen;
+import com.myriad.client.gui.choice.CharacterGuideScreen;
 import com.myriad.client.gui.InfoScreen;
-import com.myriad.client.gui.LobbyScreen;
-import com.myriad.client.gui.PickScreen;
+import com.myriad.client.gui.lobby.LobbyScreen;
+import com.myriad.client.gui.lobby.PickScreen;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.Packets;
 import java.util.Arrays;
@@ -23,11 +25,11 @@ public final class LobbyClient {
     private LobbyClient() {}
 
     public static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.RemadePayload.TYPE, (payload, context) ->
+        ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.RemadePayload.TYPE, (payload, context) ->
                 context.client().setScreenAndShow(new LobbyScreen(true)));
         ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.OpenUiPayload.TYPE, (payload, context) -> {
             if (payload.mode() == LobbyNetworking.OpenUiPayload.MODE_COMPENDIUM) {
-                context.client().setScreenAndShow(new com.myriad.client.gui.CharacterSelectScreen(null, true));
+                context.client().setScreenAndShow(new com.myriad.client.gui.choice.CharacterSelectScreen(null, true));
             } else {
                 open();
             }

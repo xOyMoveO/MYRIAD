@@ -1,5 +1,5 @@
 package com.myriad.character.skills.shuo;
-import static com.myriad.network.ShuoViewPayload.*;
+import static com.myriad.network.payload.ShuoViewPayload.*;
 /** Cosmetic sequence only. Neither selects targets nor changes attack timing/damage. */
 public final class ShuoBasicCombo {
     private int next;private double last=Double.NEGATIVE_INFINITY;

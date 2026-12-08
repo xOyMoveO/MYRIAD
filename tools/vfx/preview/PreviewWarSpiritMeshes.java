@@ -1,6 +1,6 @@
 import com.google.gson.*;
 import com.myriad.character.ability.AbilityVfxGeometry;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.Vec3;
 
 import java.awt.image.BufferedImage;

@@ -1,4 +1,10 @@
 package com.myriad.game.hero.shuo;
+import com.myriad.network.payload.ShuoViewPayload;
+import com.myriad.client.firstperson.blade.ShuoMotion;
+import com.myriad.client.firstperson.blade.ShuoRig;
+import com.myriad.client.firstperson.blade.ShuoSkillTrail;
+import com.myriad.client.firstperson.blade.ShuoTrail;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.skills.shuo.*;
 import com.myriad.client.firstperson.*;
@@ -6,7 +12,7 @@ import com.myriad.network.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
-import static com.myriad.network.ShuoViewPayload.*;
+import static com.myriad.network.payload.ShuoViewPayload.*;
 public final class ShuoSlashChecks {
     public static void verify(GameTestHelper h){
         for(int kind=0;kind<=12;kind++){

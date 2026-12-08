@@ -4,7 +4,7 @@ package com.myriad.client.firstperson;
 public final class MeleeStrokeTiming {
     public static final double HIT = .85;
     public static final double END_OF_CUT = 2.35;
-    static final double ENTRY_SAMPLE = .025;
+    public static final double ENTRY_SAMPLE = .025;
 
     private MeleeStrokeTiming() {}
 
@@ -13,7 +13,7 @@ public final class MeleeStrokeTiming {
     }
 
     /** Extrapolation of the previous pose for a short Hermite tangent at the new entry. */
-    static double carry(double elapsed, double span) {
+    public static double carry(double elapsed, double span) {
         double t = Math.clamp(elapsed / span, 0, 1);
         return span / ENTRY_SAMPLE * t * (1 - t) * (1 - t);
     }

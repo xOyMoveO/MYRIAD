@@ -1,15 +1,15 @@
 package com.myriad.game.balance;
 
-import com.myriad.game.LaneSystem;
+import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.ModState;
-import com.myriad.game.TacticalSupplySystem;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.client.CombatHudStateChecks;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.LevelSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;

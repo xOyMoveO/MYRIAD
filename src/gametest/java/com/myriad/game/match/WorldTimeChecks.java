@@ -1,16 +1,16 @@
 package com.myriad.game.match;
 
-import com.myriad.game.CherryRiftAttackTiming;
-import com.myriad.game.CherryRiftMonsterEntity;
+import com.myriad.game.arena.CherryRiftAttackTiming;
+import com.myriad.game.arena.CherryRiftMonsterEntity;
 import com.myriad.game.Faction;
-import com.myriad.game.LaneSystem;
+import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.ModState;
-import com.myriad.game.MonsterManager;
-import com.myriad.game.MonsterType;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.arena.MonsterType;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.GameTestTicks;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.player.*;
 import com.myriad.registry.ModAttributes;
@@ -289,7 +289,7 @@ public final class WorldTimeChecks {
         f.fieldAt(at,.7);f.fieldAt(at,.5);
         var ally=f.arrow(false,at,velocity,f.owner);var enemy=f.arrow(false,at,velocity,f.enemy);var unowned=f.arrow(false,at,velocity,null);
         ally.tick();enemy.tick();unowned.tick();
-        f.h.assertTrue(com.myriad.combat.VanillaArrowTime.rate(enemy)==.5&&com.myriad.combat.VanillaArrowTime.rate(ally)==1,
+        f.h.assertTrue(com.myriad.combat.effect.VanillaArrowTime.rate(enemy)==.5&&com.myriad.combat.effect.VanillaArrowTime.rate(ally)==1,
                 "Fabric synced entity attachment carries each arrow's current server rate");
         near(f,ally.position(),unowned.position(),"Ownerless flight is not assigned a fictional enemy faction");
         near(f,at.add(velocity.scale(.5)),enemy.position(),"Overlapping real fields choose strongest flight rate");
@@ -428,7 +428,7 @@ public final class WorldTimeChecks {
             throw new IllegalStateException("Monster not spawned: "+type);
         }
         @SuppressWarnings({"rawtypes","unchecked"}) Mob minion(String name,Faction faction)throws Exception {
-            Class kind=Class.forName("com.myriad.game.LaneSystem$Kind");
+            Class kind=Class.forName("com.myriad.game.lane.LaneSystem$Kind");
             var method=LaneSystem.class.getDeclaredMethod("spawnMinion",ServerLevel.class,Faction.class,LaneSystem.Lane.class,List.class,kind,double.class);method.setAccessible(true);
             var before=Set.copyOf(states(LaneSystem.class,"UNITS").keySet());
             method.invoke(null,h.getLevel(),faction,LaneSystem.Lane.MID,List.of(BlockPos.containing(origin),BlockPos.containing(origin.add(0,0,25))),Enum.valueOf(kind,name),0d);

@@ -1,8 +1,8 @@
 package com.myriad.game.hero.tianxing;
 
 import com.myriad.character.ability.*;
-import com.myriad.character.skills.tianxing.rework.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.character.skills.tianxing.*;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;

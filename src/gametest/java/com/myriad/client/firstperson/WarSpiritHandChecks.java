@@ -1,17 +1,17 @@
 package com.myriad.client.firstperson;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.google.gson.JsonParser;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.WarSpiritHandCues;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.client.firstperson.WarSpiritHandMotion;
-import com.myriad.client.firstperson.WarSpiritHandRig;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.client.firstperson.hand.WarSpiritHandMotion;
+import com.myriad.client.firstperson.hand.WarSpiritHandRig;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.MagicBullet;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModItems;
 import io.netty.channel.embedded.EmbeddedChannel;

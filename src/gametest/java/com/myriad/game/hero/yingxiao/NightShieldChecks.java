@@ -1,13 +1,13 @@
 package com.myriad.game.hero.yingxiao;
 
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.*;
-import com.myriad.character.skills.yingxiao.rework.ShadowClones;
-import com.myriad.combat.SilenceSystem;
+import com.myriad.character.*;
+import com.myriad.character.skills.yingxiao.ShadowClones;
+import com.myriad.combat.effect.SilenceSystem;
 import com.myriad.player.*;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.gametest.framework.GameTestHelper;

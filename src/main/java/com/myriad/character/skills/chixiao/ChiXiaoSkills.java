@@ -8,13 +8,13 @@ import java.util.UUID;
 
 import com.myriad.character.Skill;
 import com.myriad.character.CharacterType;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageCalc.Kind;
 import com.myriad.combat.DamageContext;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.PlacementUtil;
+import com.myriad.game.training.PlacementUtil;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;

@@ -1,19 +1,19 @@
 package com.myriad.game.balance;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.chixiao.rework.ChixiaoValor;
-import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
-import com.myriad.character.skills.lingyuan.rework.EmbeddedSwords;
-import com.myriad.character.skills.sulan.rework.WindEyes;
-import com.myriad.character.skills.tianxing.rework.ThunderCircuit;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.character.skills.fenjue.FurnaceHeat;
+import com.myriad.character.skills.lingyuan.EmbeddedSwords;
+import com.myriad.character.skills.sulan.WindEyes;
+import com.myriad.character.skills.tianxing.ThunderCircuit;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.MagicBullet;
 import com.myriad.player.PlayerDataProvider;
@@ -232,7 +232,7 @@ public final class CherryFirstTenDamageChecks {
         if (trial.skill.getId().equals("g2_chixiao_pa"))
             ChixiaoValor.setValor(trial.caster, 60);
         if (trial.skill.getId().equals("g2_hanze_pa"))
-            com.myriad.character.skills.hanze.rework.FrostShatter.addStacks(
+            com.myriad.character.skills.hanze.FrostShatter.addStacks(
                     AbilityRuntime.context(trial.caster, FirstGroupSkills.node("hanze", 2)), trial.target, 1);
         if (trial.controlOnly) return;
         var memory = AbilityRuntime.context(trial.caster, trial.skill).memory();

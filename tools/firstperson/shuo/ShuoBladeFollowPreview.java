@@ -1,6 +1,8 @@
 package com.myriad.tools;
+import com.myriad.client.firstperson.blade.ShuoMotion;
+import com.myriad.client.firstperson.blade.ShuoSkillTrail;
 import com.myriad.client.firstperson.*;
-import com.myriad.network.ShuoViewPayload;
+import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import net.minecraft.world.phys.Vec3;
 import javax.imageio.ImageIO;

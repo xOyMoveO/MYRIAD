@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.gui.lobby.LobbyTheme;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.LobbyClient;
 import com.myriad.game.Faction;

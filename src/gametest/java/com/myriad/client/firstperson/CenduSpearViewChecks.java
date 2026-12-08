@@ -2,10 +2,10 @@ package com.myriad.client.firstperson;
 
 import com.google.gson.JsonParser;
 import com.myriad.character.skills.cendu.CenduVfx;
-import com.myriad.client.firstperson.CenduSpearContact;
-import com.myriad.client.firstperson.CenduSpearPrototype;
-import com.myriad.client.firstperson.CenduSpearPrototype.Move;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.client.firstperson.dagger.CenduSpearContact;
+import com.myriad.client.firstperson.dagger.CenduSpearPrototype;
+import com.myriad.client.firstperson.dagger.CenduSpearPrototype.Move;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;

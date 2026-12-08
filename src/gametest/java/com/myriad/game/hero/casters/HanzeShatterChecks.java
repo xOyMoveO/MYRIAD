@@ -1,16 +1,16 @@
 package com.myriad.game.hero.casters;
 
-import com.myriad.game.CombatChunks;
+import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.skills.hanze.rework.FrostShatter;
-import com.myriad.character.skills.hanze.rework.IceBarriers;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.hanze.FrostShatter;
+import com.myriad.character.skills.hanze.IceBarriers;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.MagicBullet;
 import com.myriad.player.ModShieldSystem;

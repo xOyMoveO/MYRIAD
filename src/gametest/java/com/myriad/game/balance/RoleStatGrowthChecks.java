@@ -1,10 +1,10 @@
 package com.myriad.game.balance;
 
-import com.myriad.game.TrainingActions;
-import com.myriad.game.TrainingMode;
+import com.myriad.game.training.TrainingActions;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
-import com.myriad.character.rework.AttributeSpecializations;
-import com.myriad.character.rework.FirstGroupGrowth;
+import com.myriad.character.AttributeSpecializations;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.player.LevelSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;

@@ -1,9 +1,9 @@
 package com.myriad.network;
 
-import com.myriad.character.rework.FirstGroupGrowth;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.character.rework.AttributeSpecializations;
-import com.myriad.game.TrainingMode;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.AttributeSpecializations;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.player.PlayerDataProvider;
 import java.util.Map;
 import java.util.WeakHashMap;

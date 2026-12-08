@@ -4,7 +4,7 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.combat.SkillTargets;
-import com.myriad.game.LaneSystem;
+import com.myriad.game.lane.LaneSystem;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
