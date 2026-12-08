@@ -1,7 +1,7 @@
 package com.myriad.character.skills.keheng;
 
 import com.myriad.character.ability.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.*;
 import java.util.*;
 import static com.myriad.character.ability.AbilityMeshBuilder.*;

@@ -8,8 +8,8 @@ import static com.myriad.game.SnapshotJson.source;
 import com.google.gson.JsonArray;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.skills.xuanchen.rework.*;
-import com.myriad.character.skills.yunsheng.rework.*;
+import com.myriad.character.skills.xuanchen.*;
+import com.myriad.character.skills.yunsheng.*;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.IntStream;
 

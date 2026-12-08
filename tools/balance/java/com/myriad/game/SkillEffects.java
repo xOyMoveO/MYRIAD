@@ -7,6 +7,7 @@ import static com.myriad.game.SnapshotJson.source;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.keheng.BeyondOneSecondSkill;
 import com.myriad.character.skills.keheng.ConstantStepSkill;
@@ -19,7 +20,11 @@ import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.character.skills.keheng.OffbeatStepSkill;
 import com.myriad.character.skills.keheng.TimeTheft;
 import com.myriad.character.skills.luoxia.LastSun;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 
@@ -29,7 +34,95 @@ final class SkillEffects {
     private static final String NONE = "not_timed";
     private static final String FIELD_TARGETS = "在领域内且视线未被遮挡的敌方英雄、普通战场单位及独立敌方弹体，适用免疫检查";
 
+    enum RoleCoverage {
+        DEDICATED("dedicated", "专属导出"),
+        STANDARD("standard", "共用导出"),
+        PENDING("pending", "待补");
+
+        private final String id;
+        private final String label;
+
+        RoleCoverage(String id, String label) {
+            this.id = id;
+            this.label = label;
+        }
+
+        String id() {
+            return id;
+        }
+
+        String label() {
+            return label;
+        }
+    }
+
+    record RoleCoverageEntry(String role, RoleCoverage status) {}
+
+    /**
+     * 显式登记全部可玩角色的平衡导出覆盖状态（与 CharacterType.playableValues() 核对）。
+     * verify-fast.py 直接解析此表，不再以源码 import 或 switch 提及推定覆盖。
+     */
+    static final List<RoleCoverageEntry> ROLE_COVERAGE_ENTRIES = List.of(
+            new RoleCoverageEntry("yingxiao", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("tianxing", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("fenjue", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("xuanchen", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("sulan", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("lingyuan", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("hanze", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("qingluo", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("chixiao", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("yunsheng", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("shuo", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("keheng", RoleCoverage.STANDARD),
+            new RoleCoverageEntry("yike", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("rivet", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("luoxia", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("cendu", RoleCoverage.PENDING)
+    );
+
+    private static final Map<String, RoleCoverage> ROLE_COVERAGE;
+
+    static {
+        var map = new LinkedHashMap<String, RoleCoverage>();
+        for (var entry : ROLE_COVERAGE_ENTRIES) {
+            if (entry.role() == null || entry.role().isBlank() || entry.status() == null) {
+                throw new IllegalStateException("Invalid role coverage entry: " + entry);
+            }
+            if (map.putIfAbsent(entry.role(), entry.status()) != null) {
+                throw new IllegalStateException("Duplicate balance export coverage registration for role: " + entry.role());
+            }
+        }
+        ROLE_COVERAGE = Collections.unmodifiableMap(map);
+    }
+
     private SkillEffects() {}
+
+    static void validateRoleCoverage(CharacterType[] playableRoles) {
+        var playableIds = new LinkedHashSet<String>();
+        for (var role : playableRoles) {
+            String id = role.getId();
+            playableIds.add(id);
+            if (!ROLE_COVERAGE.containsKey(id)) {
+                throw new IllegalStateException(
+                        "Playable role '" + id + "' is missing explicit coverage registration in SkillEffects.ROLE_COVERAGE_ENTRIES");
+            }
+        }
+        for (String registered : ROLE_COVERAGE.keySet()) {
+            if (!playableIds.contains(registered)) {
+                throw new IllegalStateException(
+                        "SkillEffects.ROLE_COVERAGE_ENTRIES contains unknown playable role '" + registered + "'");
+            }
+        }
+    }
+
+    static RoleCoverage coverageOf(String role) {
+        var coverage = ROLE_COVERAGE.get(role);
+        if (coverage == null) {
+            throw new IllegalStateException("Unregistered balance export coverage for role: " + role);
+        }
+        return coverage;
+    }
 
     static String damageCondition(AbilitySkill skill, String id) {
         if (skill.role().equals("tianxing")) return TianxingSkillEffects.damageCondition(skill, id);
@@ -81,6 +174,15 @@ final class SkillEffects {
     }
 
     static void add(JsonArray effects, AbilitySkill skill) {
+        RoleCoverage coverage = coverageOf(skill.role());
+        if (coverage == RoleCoverage.PENDING) {
+            documentUnmapped(effects, skill);
+            return;
+        }
+        if (coverage == RoleCoverage.STANDARD) {
+            addStandard(effects, skill);
+            return;
+        }
         switch (skill.role()) {
             case "tianxing" -> TianxingSkillEffects.add(effects, skill);
             case "yike" -> YikeSkillEffects.add(effects, skill);
@@ -97,7 +199,8 @@ final class SkillEffects {
                 addStandard(effects, skill);
                 LuoxiaSkillEffects.add(effects, skill);
             }
-            default -> addStandard(effects, skill);
+            default -> throw new IllegalStateException(
+                    "Role '" + skill.role() + "' is registered as DEDICATED in SkillEffects.ROLE_COVERAGE_ENTRIES without a dedicated handler");
         }
     }
 

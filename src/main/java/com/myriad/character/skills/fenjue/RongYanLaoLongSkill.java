@@ -5,7 +5,7 @@ import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageCalc.Kind;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.PlacementUtil;
+import com.myriad.game.training.PlacementUtil;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
@@ -283,7 +283,7 @@ public class RongYanLaoLongSkill extends Skill {
       double strength = 0.12 + 0.06 * Math.max(0.0, 4.0 - dist);
       double nx = dist < 0.05 ? 1.0 : dx / dist;
       double nz = dist < 0.05 ? 0.0 : dz / dist;
-      com.myriad.combat.KnockbackBuffer.apply(e,
+      com.myriad.combat.effect.KnockbackBuffer.apply(e,
          new Vec3(nx * strength, Math.max(-0.1, e.getDeltaMovement().y), nz * strength));
    }
 
@@ -291,7 +291,7 @@ public class RongYanLaoLongSkill extends Skill {
       double dist = Math.sqrt(dx * dx + dz * dz);
       double nx = dist < 0.05 ? 1.0 : dx / dist;
       double nz = dist < 0.05 ? 0.0 : dz / dist;
-      com.myriad.combat.KnockbackBuffer.apply(e, new Vec3(nx * strength, 0.3, nz * strength));
+      com.myriad.combat.effect.KnockbackBuffer.apply(e, new Vec3(nx * strength, 0.3, nz * strength));
    }
 
    public static void clearFor(ServerPlayer player) {

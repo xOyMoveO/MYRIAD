@@ -5,17 +5,17 @@ import static com.myriad.game.SnapshotJson.source;
 
 import com.google.gson.JsonArray;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.skills.fenjue.rework.BurningLastStandSkill;
-import com.myriad.character.skills.fenjue.rework.EmberBurnSkill;
-import com.myriad.character.skills.fenjue.rework.FlameArmorSkill;
-import com.myriad.character.skills.fenjue.rework.FlameBurstSkill;
-import com.myriad.character.skills.fenjue.rework.FlameSlashAim;
-import com.myriad.character.skills.fenjue.rework.FlameSlashSkill;
-import com.myriad.character.skills.fenjue.rework.FlameStepSkill;
-import com.myriad.character.skills.fenjue.rework.FlameTrails;
-import com.myriad.character.skills.fenjue.rework.FurnaceHeat;
-import com.myriad.character.skills.fenjue.rework.HeavenFireSeaSkill;
-import com.myriad.character.skills.fenjue.rework.LavaCageSkill;
+import com.myriad.character.skills.fenjue.BurningLastStandSkill;
+import com.myriad.character.skills.fenjue.EmberBurnSkill;
+import com.myriad.character.skills.fenjue.FlameArmorSkill;
+import com.myriad.character.skills.fenjue.FlameBurstSkill;
+import com.myriad.character.skills.fenjue.FlameSlashAim;
+import com.myriad.character.skills.fenjue.FlameSlashSkill;
+import com.myriad.character.skills.fenjue.FlameStepSkill;
+import com.myriad.character.skills.fenjue.vfx.FlameTrails;
+import com.myriad.character.skills.fenjue.FurnaceHeat;
+import com.myriad.character.skills.fenjue.HeavenFireSeaSkill;
+import com.myriad.character.skills.fenjue.LavaCageSkill;
 import java.util.stream.IntStream;
 
 final class FenjueSkillEffects {

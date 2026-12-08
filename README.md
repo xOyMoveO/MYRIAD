@@ -184,7 +184,7 @@ java -version
 
 构建同时输出 `build/balance/balance-snapshot.json` 与覆盖报告。可单独运行 `./gradlew exportBalanceSnapshot` 生成同一快照。使用 `python tools/fabric/prepare-ci-release.py` 生成包含 JAR、快照及双文件 SHA-256 的 `build/ci-release/`。复跑基线样本见[平衡快照说明](docs/balance/snapshot.md)。
 
-下载[角色数值编辑器](tools/balance/role-balance-editor.html)后可直接用浏览器打开，预览角色成长与技能公式，编辑并导出数值草稿。
+下载[角色数值编辑器](tools/balance/calibration/role-balance-editor.html)后可直接用浏览器打开，预览角色成长与技能公式，编辑并导出数值草稿。
 
 樱隙前线 3v3 是角色平衡基准。5v5 共用全部角色、购点价格和商店资格，开战锁定独立的兵线、野区、灵脉、塔赏和工资供给版本。旧对局的检查点续用原版本。全员构筑、战场、模式与少人规则的复跑入口见[全阵容与模式验证](docs/balance/roster-modes.md)。
 

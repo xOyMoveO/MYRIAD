@@ -2,8 +2,8 @@ package com.myriad.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
-import com.myriad.client.MinimapConfig;
-import com.myriad.client.MinimapOverlay;
+import com.myriad.client.state.MinimapConfig;
+import com.myriad.client.render.MinimapOverlay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;

@@ -3,12 +3,12 @@ package com.myriad.combat;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.server.level.ServerPlayer;
-import com.myriad.game.DefenseTowerEntity;
+import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
-import com.myriad.game.JiarenManager;
-import com.myriad.game.LaneSystem;
-import com.myriad.game.TrainingGround;
+import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.training.TrainingGround;
 
 /** Shared ability target filter, also excludes buildings from secondary effects and hit counts. */
 public final class SkillTargets {

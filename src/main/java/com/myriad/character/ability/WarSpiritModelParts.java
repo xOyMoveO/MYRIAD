@@ -1,6 +1,6 @@
 package com.myriad.character.ability;
 
-// From validated Blockbench models. Regenerate via tools/vfx/build_war_spirit_vfx.py.
+// From validated Blockbench models. Regenerate via tools/vfx/models/build_war_spirit_vfx.py.
 final class WarSpiritModelParts {
     private WarSpiritModelParts() {}
     static final float[][] WAVE = {

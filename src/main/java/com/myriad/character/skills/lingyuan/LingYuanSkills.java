@@ -10,8 +10,11 @@ import java.util.UUID;
 
 import com.mojang.math.Transformation;
 import com.myriad.character.Skill;
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageCalc.Kind;
+import com.myriad.combat.DamageContext;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.network.NetworkSetup.DashPayload;
@@ -34,6 +37,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Display.BillboardConstraints;
 import net.minecraft.world.entity.Display.ItemDisplay;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.phys.AABB;
@@ -283,6 +287,22 @@ public final class LingYuanSkills extends Skill {
                 && target != null && com.myriad.combat.SkillTargets.alive(target) && !ally(player, target)) {
             LAST_ATTACK_TARGET.put(player.getUUID(), target.getUUID());
             LAST_ATTACK_TIME.put(player.getUUID(), player.level().getGameTime());
+        }
+    }
+
+    public static void onDamageEvent(DamageContext event, ServerPlayer attacker, LivingEntity target,
+            PlayerData data, boolean skillHit) {
+        if (CharacterType.byId(data.getCharacterId()) != CharacterType.LINGYUAN
+                || FirstGroupSkills.active(data.getCharacterId())
+                || event.getAmount() <= 0 || !target.isAlive()) {
+            return;
+        }
+        rememberAttackTarget(attacker, target);
+        if (event.getSource().is(DamageTypes.PLAYER_ATTACK) && !skillHit) {
+            onBasicAttack(attacker, target, event.getAmount());
+        }
+        if (isFlawed(target)) {
+            event.setAmount(event.getAmount() * 1.15F);
         }
     }
 

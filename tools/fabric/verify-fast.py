@@ -40,8 +40,9 @@ PROTOCOL_VERSION_RE = re.compile(r"\bstatic\s+final\s+int\s+VERSION\s*=\s*(\d+)\
 PAYLOAD_WIRE_RE = re.compile(
     r"\b(?:record|StreamCodec|CODEC|TYPE|Identifier\.parse|write[A-Z]\w*|read[A-Z]\w*|ByteBuf|FriendlyByteBuf)\b"
 )
-# Explicit temporary exemptions for existing roles that still rely on generic snapshot export only.
-PENDING_BALANCE_EXPORT_ROLES: set[str] = {"cendu"}
+ROLE_COVERAGE_ENTRY_RE = re.compile(
+    r'new\s+RoleCoverageEntry\(\s*"([a-z0-9_]+)"\s*,\s*RoleCoverage\.(DEDICATED|STANDARD|PENDING)\s*\)'
+)
 
 
 def run_step(name: str, cmd: list[str]) -> dict:
@@ -104,43 +105,50 @@ def check_script_paths() -> dict:
 def check_balance_role_coverage() -> dict:
     errors: list[str] = []
     char_type_path = ROOT / "src/main/java/com/myriad/character/CharacterType.java"
-    balance_dir = ROOT / "tools/balance/java/com/myriad/game"
-    skill_effects_path = balance_dir / "SkillEffects.java"
+    skill_effects_path = ROOT / "tools/balance/java/com/myriad/game/SkillEffects.java"
 
     roles = CHAR_ENUM_RE.findall(char_type_path.read_text(encoding="utf-8"))
+    role_set = set(roles)
     skill_effects_text = skill_effects_path.read_text(encoding="utf-8")
-    all_balance_text = "\n".join(
-        path.read_text(encoding="utf-8") for path in sorted(balance_dir.glob("*.java"))
-    )
+    entries = ROLE_COVERAGE_ENTRY_RE.findall(skill_effects_text)
 
-    covered: set[str] = set()
-    for role in roles:
-        in_switch = bool(re.search(rf'case\s+[^-]*"{re.escape(role)}"|role\(\)\.equals\("{re.escape(role)}"\)', skill_effects_text))
-        imports_role = bool(re.search(rf"com\.myriad\.character\.skills\.{re.escape(role)}\b", all_balance_text))
-        if in_switch or imports_role:
-            covered.add(role)
+    if not entries:
+        errors.append(
+            "No explicit RoleCoverageEntry registrations found in tools/balance/java/com/myriad/game/SkillEffects.java"
+        )
 
-    for role in roles:
-        if role in PENDING_BALANCE_EXPORT_ROLES:
-            if role in covered:
-                errors.append(
-                    f"PENDING_BALANCE_EXPORT_ROLES contains already-covered role '{role}'; remove it from tools/fabric/verify-fast.py"
-                )
-            continue
-        if role not in covered:
+    registered: dict[str, str] = {}
+    counts_by_status = {"DEDICATED": 0, "STANDARD": 0, "PENDING": 0}
+    for role, status in entries:
+        if role in registered:
             errors.append(
-                f"Character '{role}' is missing explicit balance export coverage in tools/balance/java/com/myriad/game/SkillEffects.java"
+                f"Duplicate balance export coverage registration for role '{role}' in SkillEffects.ROLE_COVERAGE_ENTRIES"
+            )
+            continue
+        registered[role] = status
+        counts_by_status[status] += 1
+
+    for role in roles:
+        if role not in registered:
+            errors.append(
+                f"Playable character '{role}' is missing explicit coverage registration in SkillEffects.ROLE_COVERAGE_ENTRIES"
             )
 
-    stale_pending = sorted(PENDING_BALANCE_EXPORT_ROLES - set(roles))
-    for role in stale_pending:
-        errors.append(f"PENDING_BALANCE_EXPORT_ROLES contains unknown role '{role}'")
+    for role in sorted(set(registered) - role_set):
+        errors.append(
+            f"SkillEffects.ROLE_COVERAGE_ENTRIES contains unknown/stale role '{role}' not declared in CharacterType.java"
+        )
+
+    pending_roles = sorted(role for role, status in registered.items() if status == "PENDING")
+    covered_roles = sum(1 for status in registered.values() if status in ("DEDICATED", "STANDARD"))
 
     return {
         "name": "balance_role_coverage",
         "passed": not errors,
         "checked_roles": len(roles),
-        "covered_roles": len(covered),
+        "covered_roles": covered_roles,
+        "pending_roles": pending_roles,
+        "coverage_by_status": {k.lower(): v for k, v in counts_by_status.items()},
         "errors": errors,
     }
 
@@ -183,32 +191,37 @@ def check_protocol_bump(explicit_base: str | None) -> dict:
         }
 
     # Include committed changes since base_ref plus staged/unstaged working-tree edits and untracked Payload files.
-    diff_files_raw = _git_stdout(["diff", "--name-only", base_ref, "--", "src/main/java/com/myriad/network"]) or ""
+    diff_all = _git_stdout(["diff", "-M", "-U0", base_ref, "--", "src/main/java/com/myriad/network"]) or ""
     untracked_raw = _git_stdout([
-        "ls-files", "--others", "--exclude-standard", "--", "src/main/java/com/myriad/network/*Payload.java"
+        "ls-files", "--others", "--exclude-standard", "--", "src/main/java/com/myriad/network/**/*Payload.java", "src/main/java/com/myriad/network/*Payload.java"
     ]) or ""
-    changed_payloads = sorted({
-        line.strip()
-        for line in (diff_files_raw.splitlines() + untracked_raw.splitlines())
-        if line.strip().endswith("Payload.java")
-    })
 
-    wire_changed_payloads: list[str] = []
-    for rel in changed_payloads:
-        if rel in set(untracked_raw.splitlines()):
-            wire_changed_payloads.append(rel)
-            continue
-        diff_text = _git_stdout(["diff", "-U0", base_ref, "--", rel]) or ""
-        changed_code_lines = [
-            line[1:].strip()
-            for line in diff_text.splitlines()
-            if (line.startswith("+") or line.startswith("-"))
-            and not line.startswith("+++")
-            and not line.startswith("---")
-            and not line[1:].strip().startswith(("//", "/*", "*"))
-        ]
-        if any(PAYLOAD_WIRE_RE.search(line) for line in changed_code_lines):
-            wire_changed_payloads.append(rel)
+    wire_changed_payloads: list[str] = sorted(
+        line.strip() for line in untracked_raw.splitlines() if line.strip().endswith("Payload.java")
+    )
+    current_rel: str | None = None
+    per_file_lines: dict[str, list[str]] = {}
+    for line in diff_all.splitlines():
+        if line.startswith("diff --git "):
+            parts = line.split(" ")
+            b_path = parts[-1][2:] if parts[-1].startswith("b/") else parts[-1]
+            current_rel = b_path if b_path.endswith("Payload.java") else None
+            if current_rel:
+                per_file_lines.setdefault(current_rel, [])
+        elif current_rel is not None:
+            if (
+                (line.startswith("+") or line.startswith("-"))
+                and not line.startswith("+++")
+                and not line.startswith("---")
+            ):
+                code = line[1:].strip()
+                if code and not code.startswith(("//", "/*", "*")):
+                    per_file_lines[current_rel].append(code)
+
+    for rel in sorted(per_file_lines):
+        if any(PAYLOAD_WIRE_RE.search(line) for line in per_file_lines[rel]):
+            if rel not in wire_changed_payloads:
+                wire_changed_payloads.append(rel)
 
     if wire_changed_payloads:
         proto_rel = "src/main/java/com/myriad/network/NetworkProtocol.java"
@@ -240,7 +253,7 @@ def main() -> int:
     args = parser.parse_args()
 
     resource_report = ROOT / "build/reports/resource-audit.json"
-    namespace_cmd = [sys.executable, "tools/check_namespace.py"]
+    namespace_cmd = [sys.executable, "tools/fabric/check_namespace.py"]
     if args.jar:
         namespace_cmd.extend(["--jar", str(args.jar)])
 

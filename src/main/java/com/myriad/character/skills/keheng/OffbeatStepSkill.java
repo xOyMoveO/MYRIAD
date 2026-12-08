@@ -1,8 +1,8 @@
 package com.myriad.character.skills.keheng;
 
 import com.myriad.character.ability.*;
-import com.myriad.network.WeaponPosePayload;
-import com.myriad.network.WeaponPosePayload.Move;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;

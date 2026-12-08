@@ -1,9 +1,11 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.blade.LingyuanHandMotion;
+import com.myriad.client.firstperson.blade.LingyuanHandRig;
 import java.util.HashSet;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.joml.Vector3f;
-import static com.myriad.character.skills.lingyuan.rework.LingyuanHandCues.*;
+import static com.myriad.character.skills.lingyuan.LingyuanHandCues.*;
 
 public final class LingyuanHandChecks {
     public static void verify(GameTestHelper h) {

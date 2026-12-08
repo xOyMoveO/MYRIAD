@@ -28,7 +28,7 @@
 ## 5. 超出 48×48×48 的 `.nbt` 结构导出
 
 - 48³ 体积限制仅存在于原版 `StructureBlockEntity`；服务端直接调用 `StructureTemplate.fillFromWorld(level, origin, size, ...)` + `template.save(new CompoundTag())` + `NbtIo.writeCompressed(tag, path)` 无 48³ 上限。
-- Python 离线生成 `.nbt` 结构可零依赖纯标准库写出（`gzip` + `struct`，参考 `scripts/build_test_structure.py`），统一使用 `python` 命令运行。
+- Python 离线生成 `.nbt` 结构可零依赖纯标准库写出（`gzip` + `struct`，参考 `tools/arena-check/build_test_structure.py`），统一使用 `python` 命令运行。
 
 ## 6. `EntityModel` 与 `ItemDisplay` 坐标系速查
 
@@ -57,7 +57,7 @@ git config core.hooksPath .githooks
 uv run tools/fabric/code-nav.py outline src/main/java/com/myriad/character/ability/AbilityRuntime.java
 
 # 2) 按方法名/内部类名精确提取带行号的实现（支持 Outer.method 与 --sig-only）
-uv run tools/fabric/code-nav.py symbol src/main/java/com/myriad/game/LaneSystem.java tick
+uv run tools/fabric/code-nav.py symbol src/main/java/com/myriad/game/lane/LaneSystem.java tick
 
 # 3) 跨目录仅搜索 AST 定义（排除注释、字符串与调用噪声）
 uv run tools/fabric/code-nav.py find tick src/main/java/com/myriad/game --kind method

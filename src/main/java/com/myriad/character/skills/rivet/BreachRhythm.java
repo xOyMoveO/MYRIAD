@@ -3,7 +3,7 @@ package com.myriad.character.skills.rivet;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.server.level.ServerPlayer;

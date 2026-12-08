@@ -1,7 +1,8 @@
 package com.myriad.player;
 
+import com.myriad.game.training.TrainingMode;
 import com.myriad.game.*;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.registry.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.Holder;

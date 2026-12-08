@@ -4,7 +4,7 @@ import com.mojang.math.Transformation;
 import com.myriad.character.Skill;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageCalc.Kind;
-import com.myriad.combat.WindWallSystem;
+import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.player.PlayerData;

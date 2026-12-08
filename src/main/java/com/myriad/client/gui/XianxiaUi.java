@@ -6,7 +6,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /** 共用的东方玄幻界面底板与装饰，供角色信息与商店界面复用。 */
-final class XianxiaUi {
+public final class XianxiaUi {
     private static final Identifier PANEL_JADE = Identifier.fromNamespaceAndPath("myriad", "ui/panel_jade");
     private static final Identifier HEADER_ORNAMENT = Identifier.fromNamespaceAndPath("myriad", "ui/header_ornament");
     private static final Identifier BUTTON_PURCHASE = Identifier.fromNamespaceAndPath("myriad", "ui/button_purchase");
@@ -17,7 +17,7 @@ final class XianxiaUi {
     private XianxiaUi() {
     }
 
-    static void drawPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height) {
+    public static void drawPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height) {
         gui.fill(x - 2, y - 2, x + width + 2, y + height + 2, 0xE005090D);
         gui.fill(x - 1, y - 1, x + width + 1, y + height + 1, 0xC07F9A8B);
         gui.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_JADE, x, y, width, height);
@@ -32,14 +32,14 @@ final class XianxiaUi {
         }
     }
 
-    static void drawSubPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height) {
+    public static void drawSubPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height) {
         gui.fill(x - 1, y - 1, x + width + 1, y + height + 1, 0xBB4A695E);
         gui.fill(x, y, x + width, y + height, 0xB20A1118);
         gui.fill(x + 1, y + 1, x + width - 1, y + 2, 0x7FA0BDA9);
     }
 
     /** 带东方玄幻像素边框的操作按钮；文字由游戏实时绘制，保证任意 GUI 缩放下仍清晰。 */
-    static void drawActionButton(GuiGraphicsExtractor gui, Font font,
+    public static void drawActionButton(GuiGraphicsExtractor gui, Font font,
             int x, int y, int width, int height, String label, boolean enabled, boolean hover) {
         gui.blitSprite(RenderPipelines.GUI_TEXTURED, BUTTON_PURCHASE,
                 x, y, width, height);
@@ -56,7 +56,7 @@ final class XianxiaUi {
     }
 
     /** 商店品级页签，保留实时文字与选中/悬停状态。 */
-    static void drawTierTab(GuiGraphicsExtractor gui, Font font, int tier,
+    public static void drawTierTab(GuiGraphicsExtractor gui, Font font, int tier,
             int x, int y, int width, int height, String label, boolean selected, boolean hover) {
         Identifier texture = switch (tier) {
             case 2 -> TAB_FINE;

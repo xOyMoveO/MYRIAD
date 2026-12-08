@@ -75,7 +75,7 @@ public final class ModShieldSystem {
             float used = Math.min(left, earliest.remaining);
             // Only the effective layer can earn protection, including highest-only shield families.
             if (used > 0 && hit != null)
-                com.myriad.game.MatchAssists.absorbed(earliest.owner, hit.getEntity(), player);
+                com.myriad.game.arena.MatchAssists.absorbed(earliest.owner, hit.getEntity(), player);
             String group = earliest.group;
             if (group.isEmpty()) {
                 earliest.remaining -= used;

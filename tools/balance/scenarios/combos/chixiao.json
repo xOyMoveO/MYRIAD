@@ -33,7 +33,7 @@
   },
   "skills": {
     "g2_chixiao_n1": {
-      "source": "src/main/java/com/myriad/character/skills/chixiao/rework/MountainCleaveSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/chixiao/MountainCleaveSkill.java",
       "events": [
         {
           "effect": "damage",
@@ -46,7 +46,7 @@
       "range": "range"
     },
     "g2_chixiao_n2": {
-      "source": "src/main/java/com/myriad/character/skills/chixiao/rework/SoulPursuitSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/chixiao/SoulPursuitSkill.java",
       "events": [
         {
           "effect": "damage",
@@ -72,7 +72,7 @@
       "recastWindow": "recast_window"
     },
     "g2_chixiao_ma": {
-      "source": "src/main/java/com/myriad/character/skills/chixiao/rework/CrimsonParrySkill.java",
+      "source": "src/main/java/com/myriad/character/skills/chixiao/CrimsonParrySkill.java",
       "events": [
         {
           "effect": "damage",
@@ -89,7 +89,7 @@
       "range": "range"
     },
     "g2_chixiao_mb": {
-      "source": "src/main/java/com/myriad/character/skills/chixiao/rework/RendingWaveSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/chixiao/RendingWaveSkill.java",
       "events": [
         {
           "effect": "damage",
@@ -107,7 +107,7 @@
       "range": "range"
     },
     "g2_chixiao_ua": {
-      "source": "src/main/java/com/myriad/character/skills/chixiao/rework/UnreturningLeapSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/chixiao/UnreturningLeapSkill.java",
       "events": [
         {
           "kind": "position",
@@ -133,7 +133,7 @@
       "motion": "leap_duration"
     },
     "g2_chixiao_ub": {
-      "source": "src/main/java/com/myriad/character/skills/chixiao/rework/WarBladeSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/chixiao/WarBladeSkill.java",
       "events": [
         {
           "effect": "shield",

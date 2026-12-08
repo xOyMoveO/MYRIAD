@@ -6,7 +6,7 @@
 
 - 局部前向为 **+Y**，前端坐标 `tip_y=64`。运行时按真实相邻位置方向建立三维正交基，俯冲时前端朝下，不是面向相机的平面。
 - 64源单位的比例尺分别映射为0.22、0.62、1.20格，保留普攻、Q、重弹的尺寸级差；不改变碰撞半径、射程或伤害。
-- 生成入口：`python tools/assets/generate_yike_projectiles.py`。它读取规格，调用本地Blockbench skill生成器内嵌贴图，再用 `tools/vfx/compile_roster_projectiles.py` 编译真实六面UV。依赖Pillow及项目本地模型skill。
+- 生成入口：`python tools/assets/weapons/generate_yike_projectiles.py`。它读取规格，调用本地Blockbench skill生成器内嵌贴图，再用 `tools/vfx/models/compile_roster_projectiles.py` 编译真实六面UV。依赖Pillow及项目本地模型skill。
 - 运行时网格：`src/main/resources/assets/myriad/vfx/yike_projectiles_mesh.json`；贴图：`src/main/resources/assets/myriad/textures/particle/vfx/yike_projectiles_atlas.png`。编译网格保留源文件SHA256和轻微灰度逐面明暗，不改变材质色相。
 - `projectile_models_preview.png` 和三个 `*_model_preview.png` 为真实源模型预览，图中统一源单位比例；游戏中的实际尺寸级差、三维朝向、HD饰层和像素尾光见上级 `vfx/yike_projectiles_actual_uv*.png/.gif`。
 

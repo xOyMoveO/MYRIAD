@@ -1,7 +1,7 @@
 package com.myriad.client.firstperson;
 
 import com.myriad.client.ClientDataHolder;
-import com.myriad.client.MeleeAttackBuffer;
+import com.myriad.client.input.MeleeAttackBuffer;
 import com.myriad.client.platform.HandRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -67,7 +67,7 @@ public final class WeaponMicroMotion {
         vertical = nextVertical;
     }
 
-    static void apply(HandRenderContext event, double amplitude, boolean active) {
+    public static void apply(HandRenderContext event, double amplitude, boolean active) {
         var mc = Minecraft.getInstance();
         var player = mc.player;
         if (player == null || !FirstPersonArmVisibility.hidePlayerArms()) return;

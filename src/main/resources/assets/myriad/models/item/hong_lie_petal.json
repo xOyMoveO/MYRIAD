@@ -109,7 +109,7 @@
       ]
     }
   },
-  "credit": "MYRIAD original; art_source/yike/*.spec.json -> tools/assets/generate_yike_weapon.py",
+  "credit": "MYRIAD original; art_source/yike/*.spec.json -> tools/assets/weapons/generate_yike_weapon.py",
   "elements": [
     {
       "name": "hinge",

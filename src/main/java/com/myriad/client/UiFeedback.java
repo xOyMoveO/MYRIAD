@@ -1,9 +1,10 @@
 package com.myriad.client;
 
+import com.myriad.client.gui.ShopScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import com.myriad.registry.ModSounds;
-import com.myriad.network.UiFeedbackPayload.ShopAccess;
+import com.myriad.network.payload.UiFeedbackPayload.ShopAccess;
 
 public final class UiFeedback {
     private static ShopAccess shopAccess = ShopAccess.NONE;

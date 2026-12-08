@@ -1,8 +1,8 @@
 package com.myriad.character.skills.rivet;
 
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.FirstGroupSkills;
-import com.myriad.game.TrainingGround;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.game.training.TrainingGround;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;

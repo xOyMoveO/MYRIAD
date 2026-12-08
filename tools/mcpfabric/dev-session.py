@@ -450,7 +450,7 @@ def join_and_wait_world(client: BridgeClient, world_id: str, procs: dict[str, tu
 
 
 def lobby_button_coords(gui_w: int, gui_h: int, index: int) -> tuple[float, float]:
-    """Exact button center coordinates matching com.myriad.client.gui.LobbyScreen.init()."""
+    """Exact button center coordinates matching com.myriad.client.gui.lobby.LobbyScreen.init()."""
     panel_w = max(120, min(660, gui_w - 20))
     left = (gui_w - panel_w) // 2
     panel_h = min(235, gui_h - 12)

@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.myriad.acceptance.MyriadInputBridge;
 import com.myriad.character.skills.rivet.RivetVfx;
 import com.myriad.client.particle.AbilityMeshParticle;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;

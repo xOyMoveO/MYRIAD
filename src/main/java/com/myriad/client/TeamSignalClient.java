@@ -1,6 +1,8 @@
 package com.myriad.client;
 
-import com.myriad.game.TeamSignalKind;
+import com.myriad.network.payload.TeamSignalRequest;
+import com.myriad.network.payload.TeamSignalsPayload;
+import com.myriad.game.signal.TeamSignalKind;
 import com.myriad.network.*;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -19,8 +21,8 @@ public final class TeamSignalClient {
     public static boolean available(){var mc=Minecraft.getInstance();return ClientDataHolder.modEnabled()&&mc.player!=null&&mc.level!=null
             &&ClientDataHolder.get()!=null&&ClientDataHolder.get().factionId()>0
             &&net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(TeamSignalRequest.TYPE)
-            &&com.myriad.game.TeamSignalRules.allowed(ClientDataHolder.modEnabled(),ClientDataHolder.isTraining(),ClientDataHolder.phase())
-            &&com.myriad.character.rework.FirstGroupSkills.active(ClientDataHolder.characterId())
+            &&com.myriad.game.signal.TeamSignalRules.allowed(ClientDataHolder.modEnabled(),ClientDataHolder.isTraining(),ClientDataHolder.phase())
+            &&com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId())
             &&(mc.player.isAlive()&&!mc.player.isSpectator()||mc.player.isSpectator()
                 &&ClientDataHolder.buffTicks("hero_respawn")>0&&mc.getCameraEntity()!=mc.player);}
     public static void receive(TeamSignalsPayload p){var mc=Minecraft.getInstance();

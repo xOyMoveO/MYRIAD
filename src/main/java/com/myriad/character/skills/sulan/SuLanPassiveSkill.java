@@ -8,16 +8,22 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.LivingEntity;
 
 import com.myriad.character.CharacterType;
 import com.myriad.character.Skill;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.combat.DamageCalc;
+import com.myriad.combat.DamageContext;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
 
 /**
  * 风部·素岚 被动【风行者】：永久获得 15% 移速 + 50% 跳跃高度；
@@ -99,6 +105,29 @@ public class SuLanPassiveSkill extends Skill {
             return true;
         }
         return false;
+    }
+
+    public static void onDamageEvent(DamageContext event, ServerPlayer attacker, LivingEntity target,
+            PlayerData data, boolean skillHit) {
+        if (CharacterType.byId(data.getCharacterId()) != CharacterType.SULAN
+                || FirstGroupSkills.active(data.getCharacterId())
+                || !event.getSource().is(DamageTypes.PLAYER_ATTACK)
+                || skillHit || event.getAmount() <= 0 || !target.isAlive()
+                || !consumeWindStrike(attacker)) {
+            return;
+        }
+        float physicalAttack = (float) attacker.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
+        float windDamage = 12.0F
+                + (0.30F + 0.03F * Math.max(0, data.getLevel() - 1)) * physicalAttack;
+        DamageCalc.dealDamage(attacker, target, windDamage, DamageCalc.Kind.PHYSICAL);
+        if (target.level() instanceof ServerLevel level) {
+            level.sendParticles(ParticleTypes.CLOUD,
+                    target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
+                    16, 0.4, 0.4, 0.4, 0.05);
+            level.sendParticles(ParticleTypes.END_ROD,
+                    target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
+                    8, 0.3, 0.3, 0.3, 0.03);
+        }
     }
 
     private static void applyModifiers(ServerPlayer player) {

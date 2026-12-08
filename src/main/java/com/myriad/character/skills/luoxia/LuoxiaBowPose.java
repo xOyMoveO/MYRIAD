@@ -1,9 +1,9 @@
 package com.myriad.character.skills.luoxia;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.game.VisionSystem;
-import com.myriad.network.LuoxiaBowPosePayload;
-import com.myriad.network.LuoxiaBowPosePayload.Phase;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.payload.LuoxiaBowPosePayload;
+import com.myriad.network.payload.LuoxiaBowPosePayload.Phase;
 import com.myriad.network.Packets;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;

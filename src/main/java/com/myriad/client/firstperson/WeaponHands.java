@@ -1,5 +1,8 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.blade.ShuoRig;
+import com.myriad.client.firstperson.dagger.NightDaggerArmModel;
+import com.myriad.client.firstperson.dagger.NightDaggerRig;
 import com.myriad.client.platform.HandRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
@@ -11,13 +14,13 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /** Place a rigid skin sleeve between the camera-side shoulder and a specified grip. */
-final class WeaponHands {
+public final class WeaponHands {
     private static final ModelPart[] arms=new ModelPart[4];
     private WeaponHands(){}
-    static void draw(HandRenderContext context, boolean left, Vector3f palm) {
+    public static void draw(HandRenderContext context, boolean left, Vector3f palm) {
         draw(context, left, palm, new Vector3f(left ? -.87f : .87f, -.78f, -.12f), 0);
     }
-    static void draw(HandRenderContext context, boolean left, Vector3f palm, Vector3f shoulder, float roll) {
+    public static void draw(HandRenderContext context, boolean left, Vector3f palm, Vector3f shoulder, float roll) {
         if (FirstPersonArmVisibility.hidePlayerArms()) return;
         var player=Minecraft.getInstance().player;
         boolean slim=player.getSkin().model()==PlayerModelType.SLIM;
@@ -36,7 +39,7 @@ final class WeaponHands {
                     player.getSkin().body().texturePath()),context.getPackedLight(),OverlayTexture.NO_OVERLAY,null);
         }finally{stack.popPose();}
     }
-    static void support(HandRenderContext e,boolean mainLeft,Vector3f contact,float weight){
+    public static void support(HandRenderContext e,boolean mainLeft,Vector3f contact,float weight){
         if(weight<=.01f || !Minecraft.getInstance().player.getOffhandItem().isEmpty())return;
         var rest=new Vector3f(mainLeft?.82f:-.82f,-1.15f,-.72f);
         draw(e,!mainLeft,rest.lerp(contact,Math.clamp(weight,0,1)));

@@ -2,7 +2,7 @@ package com.myriad.acceptance.mixin;
 
 import com.google.gson.JsonObject;
 import com.myriad.acceptance.MyriadInputBridge;
-import com.myriad.game.JiarenManager;
+import com.myriad.game.arena.JiarenManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 

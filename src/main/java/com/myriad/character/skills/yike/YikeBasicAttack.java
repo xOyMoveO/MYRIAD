@@ -1,6 +1,6 @@
 package com.myriad.character.skills.yike;
-import com.myriad.network.WeaponPosePayload;
-import com.myriad.network.WeaponPosePayload.Move;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 
 import com.myriad.combat.InputFailure;
 
@@ -9,7 +9,7 @@ import com.myriad.combat.*;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.*;
 import net.minecraft.server.level.ServerPlayer;
-import com.myriad.game.DefenseTowerEntity;
+import com.myriad.game.lane.DefenseTowerEntity;
 import net.minecraft.world.phys.*;
 import java.util.*;
 

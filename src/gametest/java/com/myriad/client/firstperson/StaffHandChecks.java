@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.hand.StaffHandMotion;
+import com.myriad.client.firstperson.hand.StaffHandRig;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.joml.Vector3f;
 import java.util.HashSet;

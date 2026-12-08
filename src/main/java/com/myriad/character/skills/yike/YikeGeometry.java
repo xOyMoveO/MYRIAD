@@ -20,7 +20,7 @@ public final class YikeGeometry {
     public static Vec3 end(Cast c,Vec3 from,Vec3 direction,double range){
         Vec3 to=from.add(direction.normalize().scale(range));
         var wall=c.player.level().clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,c.player));
-        Vec3 wind=com.myriad.combat.WindWallSystem.firstEnemyHit(c.player,from,to);
+        Vec3 wind=com.myriad.combat.effect.WindWallSystem.firstEnemyHit(c.player,from,to);
         if(wall.getType()!=HitResult.Type.MISS)to=wall.getLocation();
         if(wind!=null&&wind.distanceToSqr(from)<to.distanceToSqr(from))to=wind;return to;
     }

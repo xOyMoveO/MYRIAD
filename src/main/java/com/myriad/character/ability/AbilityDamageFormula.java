@@ -1,6 +1,6 @@
 package com.myriad.character.ability;
 
-import com.myriad.character.rework.FirstGroupGrowth;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.combat.DamageCalc.Kind;
 
 /** One repeatable damage segment shared by the authoritative skill and its preview. */

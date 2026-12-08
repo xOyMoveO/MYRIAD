@@ -1,7 +1,8 @@
 package com.myriad.network;
 
+import com.myriad.network.payload.RemadePayload;
 import com.myriad.Myriad;
-import com.myriad.game.QueueLobby;
+import com.myriad.game.lobby.QueueLobby;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;

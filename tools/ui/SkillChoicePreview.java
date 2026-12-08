@@ -1,9 +1,9 @@
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.myriad.character.ability.AbilityFormulaText;
-import com.myriad.client.gui.SkillChoiceLayout;
-import com.myriad.client.gui.SkillChoiceLayout.Box;
-import com.myriad.client.gui.SkillChoiceTooltipLayout;
+import com.myriad.client.gui.choice.SkillChoiceLayout;
+import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
+import com.myriad.client.gui.choice.SkillChoiceTooltipLayout;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -192,9 +192,9 @@ public final class SkillChoicePreview {
             for(var raw:document.getAsJsonArray("skills")){var skill=raw.getAsJsonObject();if(skill.get("role").getAsString().equals(hero))candidates.add(skill);}
         }
         candidates.sort(Comparator.comparingInt(s->s.get("index").getAsInt()));if(candidates.size()!=8)throw new IllegalArgumentException("Unknown hero: "+hero);
-        var map=Pattern.compile("Map.entry\\(\"([^\"]+)\", \"([^\"]+)\"\\)").matcher(Files.readString(project.resolve("src/main/java/com/myriad/client/SkillIcon.java")));
+        var map=Pattern.compile("Map.entry\\(\"([^\"]+)\", \"([^\"]+)\"\\)").matcher(Files.readString(project.resolve("src/main/java/com/myriad/client/hud/SkillIcon.java")));
         while(map.find())icons.put(map.group(1),map.group(2));
-        var priceMap=Pattern.compile("case \\\"([^\\\"]+)\\\" -> new SupplyOffer\\(ModItems\\.[A-Z_]+\\.get\\(\\), (\\d+),").matcher(Files.readString(project.resolve("src/main/java/com/myriad/game/TacticalSupplySystem.java")));
+        var priceMap=Pattern.compile("case \\\"([^\\\"]+)\\\" -> new SupplyOffer\\(ModItems\\.[A-Z_]+\\.get\\(\\), (\\d+),").matcher(Files.readString(project.resolve("src/main/java/com/myriad/game/arena/TacticalSupplySystem.java")));
         while(priceMap.find())prices.put(priceMap.group(1),Integer.parseInt(priceMap.group(2)));
         var background=ImageIO.read(assets.resolve("textures/gui/skill_choice/meridian_hall.png").toFile());
         for(int page=0;page<3;page++)for(int[] size:new int[][]{{640,360},{426,240},{320,180}})render(output,hero,candidates,background,size[0],size[1],page,true,false,false);

@@ -1,13 +1,13 @@
 package com.myriad.combat;
 
 import com.myriad.character.CharacterType;
-import com.myriad.game.DefenseTowerEntity;
-import com.myriad.game.JiarenManager;
-import com.myriad.game.LaneMinionEntity;
-import com.myriad.game.LaneSystem;
-import com.myriad.game.MonsterManager;
-import com.myriad.game.TrainingGround;
-import com.myriad.game.VisionSystem;
+import com.myriad.game.lane.DefenseTowerEntity;
+import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.lane.LaneMinionEntity;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.player.PlayerDataProvider;
 import java.util.Arrays;
 import net.minecraft.server.level.ServerPlayer;

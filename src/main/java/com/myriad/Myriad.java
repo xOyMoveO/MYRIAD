@@ -1,5 +1,27 @@
 package com.myriad;
 
+import com.myriad.combat.effect.VanillaArrowTime;
+import com.myriad.game.VanillaSession;
+import com.myriad.game.arena.CherryRiftMonsterEntity;
+import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.lane.DefenseTowerEntity;
+import com.myriad.game.lane.LaneMinionEntity;
+import com.myriad.game.lobby.LobbyAstrolabeVisual;
+import com.myriad.game.lobby.LobbyEntities;
+import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.network.LobbyNetworking;
+import com.myriad.network.NetworkSetup;
+import com.myriad.player.EntityState;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
+import com.myriad.registry.ModBlocks;
+import com.myriad.registry.ModCreativeTabs;
+import com.myriad.registry.ModEntities;
+import com.myriad.registry.ModItems;
+import com.myriad.registry.ModParticles;
+import com.myriad.registry.ModSounds;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.ModInitializer;
@@ -17,26 +39,26 @@ public final class Myriad implements ModInitializer {
         ModSounds.initialize();
         ModParticles.initialize();
         ModCreativeTabs.initialize();
-        com.myriad.game.CombatChunks.initialize();
-        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.BASE_CRYSTAL.get(),com.myriad.game.DefenseTowerEntity.createAttributes());
-        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.DEFENSE_TOWER.get(),com.myriad.game.DefenseTowerEntity.createAttributes());
-        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.SIEGE_MINION.get(),com.myriad.game.LaneMinionEntity.createAttributes());
-        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.LANE_MINION.get(),com.myriad.game.LaneMinionEntity.createAttributes());
+        com.myriad.game.lane.CombatChunks.initialize();
+        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.BASE_CRYSTAL.get(),com.myriad.game.lane.DefenseTowerEntity.createAttributes());
+        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.DEFENSE_TOWER.get(),com.myriad.game.lane.DefenseTowerEntity.createAttributes());
+        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.SIEGE_MINION.get(),com.myriad.game.lane.LaneMinionEntity.createAttributes());
+        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.LANE_MINION.get(),com.myriad.game.lane.LaneMinionEntity.createAttributes());
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(
-                ModEntities.CHERRY_RIFT_MONSTER.get(), com.myriad.game.CherryRiftMonsterEntity.createAttributes());
+                ModEntities.CHERRY_RIFT_MONSTER.get(), com.myriad.game.arena.CherryRiftMonsterEntity.createAttributes());
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.MODIFY.register(Myriad::onModifyAttributes);
         com.myriad.player.PlayerDataProvider.initialize();
         com.myriad.player.EntityState.initialize();
         com.myriad.game.VanillaSession.initialize();
-        com.myriad.combat.VanillaArrowTime.initialize();
-        com.myriad.game.TrainingGround.initialize();
-        com.myriad.game.JiarenManager.initialize();
+        com.myriad.combat.effect.VanillaArrowTime.initialize();
+        com.myriad.game.training.TrainingGround.initialize();
+        com.myriad.game.arena.JiarenManager.initialize();
         com.myriad.network.NetworkSetup.register();
-        com.myriad.platform.ServerCallbacks.initialize();
+        com.myriad.ServerCallbacks.initialize();
         com.myriad.network.LobbyNetworking.register();
-        com.myriad.game.QueueLobby.initialize();
-        com.myriad.game.LobbyEntities.initialize();
-        com.myriad.game.LobbyAstrolabeVisual.initialize();
+        com.myriad.game.lobby.QueueLobby.initialize();
+        com.myriad.game.lobby.LobbyEntities.initialize();
+        com.myriad.game.lobby.LobbyAstrolabeVisual.initialize();
         Config.load();
     }
 

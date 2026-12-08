@@ -1,8 +1,8 @@
 package com.myriad.character.skills.yike;
 
 import com.myriad.character.ability.*;
-import com.myriad.network.AbilityVfxPayload;
-import com.myriad.game.VisionSystem;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.game.lane.VisionSystem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;

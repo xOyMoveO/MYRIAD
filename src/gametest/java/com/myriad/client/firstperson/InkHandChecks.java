@@ -1,5 +1,8 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.hand.InkHandEffects;
+import com.myriad.client.firstperson.hand.InkHandMotion;
+import com.myriad.client.firstperson.hand.InkHandRig;
 import net.minecraft.gametest.framework.GameTestHelper;
 import org.joml.Vector3f;
 
@@ -7,7 +10,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
-import static com.myriad.character.skills.xuanchen.rework.InkCastAnimation.*;
+import static com.myriad.character.skills.xuanchen.InkCastAnimation.*;
 
 public final class InkHandChecks {
     private InkHandChecks() {}

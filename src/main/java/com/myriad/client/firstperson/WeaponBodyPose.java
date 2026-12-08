@@ -1,10 +1,11 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.ranged.KehengView;
 import com.myriad.client.ClientDataHolder;
-import com.myriad.client.FogOfWarClient;
-import com.myriad.client.YikeClientState;
-import com.myriad.network.WeaponPosePayload;
-import com.myriad.network.WeaponPosePayload.Move;
+import com.myriad.client.render.FogOfWarClient;
+import com.myriad.client.state.YikeClientState;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import com.myriad.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -112,13 +113,13 @@ public final class WeaponBodyPose {
         double blend=smooth((now-t.action.started())/2);
         return t.previous.times(1-blend).plus(frame(t.action,now).times(blend));
     }
-    static float aimingTurn(LivingEntity actor) {
+    public static float aimingTurn(LivingEntity actor) {
         var t=tracks.get(actor.getId());
         if(t==null || t.action==null || t.action.move()!=Move.LINE_READY && t.action.move()!=Move.LINE
                 || frame(t.action,actor.level().getGameTime())==IDLE)return 0;
         return (float)Math.toRadians(Math.clamp(Mth.wrapDegrees(t.action.yaw()-actor.getYRot()),-80,80));
     }
-    static Pose firstPersonRapier(LivingEntity actor,float partial) {
+    public static Pose firstPersonRapier(LivingEntity actor,float partial) {
         var track=tracks.get(actor.getId());
         if (track!=null && valid(track) && track.action!=null && track.action.move()==Move.RAPIER) {
             double now=actor.level().getGameTime()+partial;
@@ -126,17 +127,17 @@ public final class WeaponBodyPose {
         }
         return sample(actor,partial);
     }
-    static Pose firstPersonCannon(LivingEntity actor,float partial) {
+    public static Pose firstPersonCannon(LivingEntity actor,float partial) {
         return sample(actor, partial, true);
     }
 
-    static double cannonShotAge(LivingEntity actor,float partial) {
+    public static double cannonShotAge(LivingEntity actor,float partial) {
         var track = tracks.get(actor.getId());
         return track != null && valid(track) && track.action != null && cannonShot(track.action.move())
                 ? actor.level().getGameTime() + partial - track.action.started() : Double.POSITIVE_INFINITY;
     }
 
-    static double cannonKick(LivingEntity actor, double age) {
+    public static double cannonKick(LivingEntity actor, double age) {
         if (!Double.isFinite(age) || age < 0 || age >= 6) return 0;
         var track = tracks.get(actor.getId());
         if (track == null || track.action == null) return 0;

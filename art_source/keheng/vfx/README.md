@@ -12,6 +12,6 @@
 
 迟针主体来自 `../projectiles/` 中的独立规格和带内嵌贴图模型，通过真实模型面生成。正常档 78 面、LOD 42 面；实体样本到 1 tick 后不再留下悬停本体，旧段尾光维持原 4 tick。终刻贯穿只沿轴向拉长针芯，横截面保持细窄。
 
-预览入口：`tools/vfx/PreviewKehengVfx.java`，共用投影器为 `tools/vfx/PreviewRoleMeshes.java`。先编译项目，再以项目 `sourceSets.main.runtimeClasspath` 编译这两个入口；运行 `com.myriad.tools.PreviewKehengVfx art_source/keheng/vfx` 可重新输出上述文件。
+预览入口：`tools/vfx/preview/PreviewKehengVfx.java`，共用投影器为 `tools/vfx/preview/PreviewRoleMeshes.java`。先编译项目，再以项目 `sourceSets.main.runtimeClasspath` 编译这两个入口；运行 `com.myriad.tools.PreviewKehengVfx art_source/keheng/vfx` 可重新输出上述文件。
 
 运行时短刷新包只延续有限寿命，循环动画取连续世界时间；领域实例、警示已完成时间、针体端点、命中和结束均由相应生产事件提供。预览用于检查这些网格的形状和阶段，不替代客户端视角、多人延迟或真实场景可读性验收。

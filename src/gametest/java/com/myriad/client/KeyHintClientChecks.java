@@ -1,14 +1,19 @@
 package com.myriad.client;
 
+import com.myriad.client.overlay.KeyHintOverlay;
+import com.myriad.client.overlay.MatchTabOverlay;
+import com.myriad.client.render.MinimapOverlay;
+import com.myriad.client.state.MinimapClientState;
+import com.myriad.client.state.MinimapConfig;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
-import com.myriad.client.gui.FirstGroupScreen;
-import com.myriad.client.gui.LobbyScreen;
+import com.myriad.client.gui.choice.FirstGroupScreen;
+import com.myriad.client.gui.lobby.LobbyScreen;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
-import com.myriad.game.QueueLobby;
+import com.myriad.game.lobby.QueueLobby;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;

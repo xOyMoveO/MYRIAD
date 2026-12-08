@@ -6,7 +6,7 @@ were authored specifically for this project from the confirmed Keheng design con
 No third-party source image, recording, font or stock model is incorporated.
 
 Editable weapon source: art_source/keheng/hengke.spec.json, hengke.bbmodel,
-hengke_texture.png and tools/assets/generate_keheng_weapon.py.
+hengke_texture.png and tools/assets/weapons/generate_keheng_weapon.py.
 The weapon uses the project Blockbench asset-spec generator, with the existing
 fine geometry precision retained. Model previews are rendered from the actual model.
 The native item JSON is also editable. The first-person arm uses the existing vanilla

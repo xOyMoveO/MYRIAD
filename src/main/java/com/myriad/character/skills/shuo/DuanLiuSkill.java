@@ -22,24 +22,24 @@ public final class DuanLiuSkill extends AbilitySkill {
     @Override public boolean hasOwnCastSound(){return true;}
     @Override public void release(AbilityRuntime.Cast c){
         if(ShuoCombat.drawn(c.player)){
-            ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.CUT_LEFT,5);
+            ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_LEFT,5);
             ShuoVisuals.slash(c,DRAWN_RANGE,100,0);
             var first=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),DRAWN_RANGE,100,DOUBLE_SLASH.value(c),0,0,0);
             ShuoCombat.follow(c,DRAWN_FOLLOW_TICKS,()->{
-                ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.CUT_RIGHT,5);
+                ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,5);
                 ShuoVisuals.slash(c,DRAWN_RANGE,100,1);
                 var second=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),DRAWN_RANGE,100,DOUBLE_SLASH.value(c),0,0,0);
                 for(var id:second)if(first.contains(id)&&c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t)c.root(t,DRAWN_ROOT_TICKS,false);
             });return;
         }
         ShuoCombat.windup(c,WINDUP_TICKS,()->{
-        float bonus=ShuoCombat.draw(c.player,com.myriad.network.ShuoViewPayload.CUT_LEFT,7);
+        float bonus=ShuoCombat.draw(c.player,com.myriad.network.payload.ShuoViewPayload.CUT_LEFT,7);
         var origin=c.player.position();var facing=c.forward(1);
         ShuoVisuals.rift(c,origin,facing,SHEATHED_RANGE,1.2);
         var first=ShuoCombat.line(c,origin,facing,SHEATHED_RANGE,1.2,OPENING.value(c)+bonus);
         for(var id:first)if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t)c.slow(t,SLOW,SLOW_TICKS);
         ShuoCombat.follow(c,SHEATHED_FOLLOW_TICKS,()->{
-            ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.CUT_RIGHT,5);
+            ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,5);
             ShuoVisuals.rift(c,origin,facing,SHEATHED_RANGE,1.2);
             var second=ShuoCombat.line(c,origin,facing,SHEATHED_RANGE,1.2,RETURN.value(c));
             for(var id:second)if(first.contains(id)&&c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t)c.root(t,SHEATHED_ROOT_TICKS,false);

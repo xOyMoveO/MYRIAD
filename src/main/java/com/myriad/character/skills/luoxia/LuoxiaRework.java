@@ -1,7 +1,7 @@
 package com.myriad.character.skills.luoxia;
 
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModItems;
 import net.minecraft.server.level.ServerPlayer;

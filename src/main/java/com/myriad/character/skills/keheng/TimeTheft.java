@@ -2,13 +2,13 @@ package com.myriad.character.skills.keheng;
 
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.SkillChargeSystem;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.character.skills.shuo.ShuoCombat;
 import com.myriad.character.skills.yike.PrismaticBeam;
 import com.myriad.combat.SkillTargets;
 import com.myriad.combat.VanillaMeleeAttack;
-import com.myriad.game.JiarenManager;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import java.util.HashMap;

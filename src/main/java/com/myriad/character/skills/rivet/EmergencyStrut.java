@@ -1,8 +1,8 @@
 package com.myriad.character.skills.rivet;
 
 import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.rework.AttributeSpecializations;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.AttributeSpecializations;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.SkillTargets;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;

@@ -10,16 +10,16 @@ import net.minecraft.network.codec.StreamDecoder;
 import net.minecraft.network.codec.StreamEncoder;
 
 /** The existing VarInt-sized collection wire format, whose buffer helpers were removed in 26.3. */
-final class PayloadBuffers {
+public final class PayloadBuffers {
     private PayloadBuffers() {}
 
-    static <T> void writeCollection(FriendlyByteBuf buf, Collection<T> values,
+    public static <T> void writeCollection(FriendlyByteBuf buf, Collection<T> values,
             StreamEncoder<? super FriendlyByteBuf, T> encoder) {
         buf.writeVarInt(values.size());
         for (T value : values) encoder.encode(buf, value);
     }
 
-    static <T> List<T> readList(FriendlyByteBuf buf,
+    public static <T> List<T> readList(FriendlyByteBuf buf,
             StreamDecoder<? super FriendlyByteBuf, T> decoder) {
         int size = buf.readVarInt();
         List<T> values = new ArrayList<>(size);
@@ -27,7 +27,7 @@ final class PayloadBuffers {
         return values;
     }
 
-    static <K, V> void writeMap(FriendlyByteBuf buf, Map<K, V> values,
+    public static <K, V> void writeMap(FriendlyByteBuf buf, Map<K, V> values,
             StreamEncoder<? super FriendlyByteBuf, K> keyEncoder,
             StreamEncoder<? super FriendlyByteBuf, V> valueEncoder) {
         buf.writeVarInt(values.size());
@@ -37,7 +37,7 @@ final class PayloadBuffers {
         }
     }
 
-    static <K, V> Map<K, V> readMap(FriendlyByteBuf buf,
+    public static <K, V> Map<K, V> readMap(FriendlyByteBuf buf,
             StreamDecoder<? super FriendlyByteBuf, K> keyDecoder,
             StreamDecoder<? super FriendlyByteBuf, V> valueDecoder) {
         int size = buf.readVarInt();

@@ -1,8 +1,8 @@
 package com.myriad.character.ability;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.network.AbilityVfxPayload;
-import com.myriad.game.VisionSystem;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.Packets;
 import net.minecraft.world.phys.Vec3;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;

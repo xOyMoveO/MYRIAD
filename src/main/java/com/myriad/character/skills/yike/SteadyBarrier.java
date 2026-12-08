@@ -1,9 +1,9 @@
 package com.myriad.character.skills.yike;
-import com.myriad.network.WeaponPosePayload;
-import com.myriad.network.WeaponPosePayload.Move;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 
 import com.myriad.character.ability.*;
-import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.server.level.ServerPlayer;

@@ -15,8 +15,8 @@ public final class GameTestSounds {
     private GameTestSounds() { }
     public record PlayedSound(ServerLevel getLevel, Vec3 getPosition, Holder<SoundEvent> getSound,
             SoundSource getSource, float getOriginalVolume, float getOriginalPitch) { }
-    static void addListener(Consumer<PlayedSound> listener) { LISTENERS.add(listener); }
-    static void removeListener(Consumer<PlayedSound> listener) { LISTENERS.remove(listener); }
+    public static void addListener(Consumer<PlayedSound> listener) { LISTENERS.add(listener); }
+    public static void removeListener(Consumer<PlayedSound> listener) { LISTENERS.remove(listener); }
     public static void played(ServerLevel level, Vec3 position, Holder<SoundEvent> sound,
             SoundSource source, float volume, float pitch) {
         if (LISTENERS.isEmpty()) return;

@@ -43,7 +43,7 @@
   },
   "skills": {
     "g2_yunsheng_n1": {
-      "source": "src/main/java/com/myriad/character/skills/yunsheng/rework/PaperCraneSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yunsheng/PaperCraneSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -71,7 +71,7 @@
       "range": "range"
     },
     "g2_yunsheng_n2": {
-      "source": "src/main/java/com/myriad/character/skills/yunsheng/rework/SpiritTetherSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yunsheng/SpiritTetherSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -90,7 +90,7 @@
       "range": "range"
     },
     "g2_yunsheng_ma": {
-      "source": "src/main/java/com/myriad/character/skills/yunsheng/rework/EchoBeaconSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yunsheng/EchoBeaconSkill.java",
       "events": [
         {
           "kind": "field_contact",
@@ -129,7 +129,7 @@
       "range": "range"
     },
     "g2_yunsheng_mb": {
-      "source": "src/main/java/com/myriad/character/skills/yunsheng/rework/CloudEscortSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yunsheng/CloudEscortSkill.java",
       "events": [
         {
           "kind": "motion_endpoint",
@@ -154,7 +154,7 @@
       "motion": "dash_duration"
     },
     "g2_yunsheng_ua": {
-      "source": "src/main/java/com/myriad/character/skills/yunsheng/rework/ConvergingChorusSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yunsheng/ConvergingChorusSkill.java",
       "events": [
         {
           "kind": "heal",
@@ -187,7 +187,7 @@
       "paidWindup": "windup_duration"
     },
     "g2_yunsheng_ub": {
-      "source": "src/main/java/com/myriad/character/skills/yunsheng/rework/CovenantShelterSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/yunsheng/CovenantShelterSkill.java",
       "events": [
         {
           "kind": "shield",

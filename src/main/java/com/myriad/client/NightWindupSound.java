@@ -1,6 +1,6 @@
 package com.myriad.client;
 
-import com.myriad.network.NightWindupPayload;
+import com.myriad.network.payload.NightWindupPayload;
 import com.myriad.registry.ModSounds.Night;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;

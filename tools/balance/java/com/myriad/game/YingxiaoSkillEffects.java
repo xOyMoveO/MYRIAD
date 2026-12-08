@@ -7,7 +7,7 @@ import static com.myriad.game.SnapshotJson.source;
 
 import com.google.gson.JsonArray;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.skills.yingxiao.rework.*;
+import com.myriad.character.skills.yingxiao.*;
 import java.util.List;
 import java.util.function.IntFunction;
 import java.util.stream.IntStream;

@@ -18,7 +18,6 @@ ROOT_MD_WHITELIST = {
     "AGENTS.md",
     "GLOSSARY.md",
     "CODING_STANDARDS.md",
-    "CHANGELOG.md",
 }
 
 DOCS_TOP_FILES = {
@@ -38,6 +37,7 @@ AGENTS_REQUIRED_FILES = {
 
 FABRIC_REQUIRED_FILES = {
     "README.md",
+    "codebase-map.md",
     "mc26-3-gotchas.md",
     "arena-fixture.md",
     "character-touchpoints.md",
@@ -313,6 +313,55 @@ def check_roster_sync(errors: list[str]) -> dict[str, int]:
     return stats
 
 
+def check_codebase_map(errors: list[str]) -> int:
+    """Verify every directory listed in docs/fabric/codebase-map.md exists on disk."""
+    map_doc = ROOT / "docs/fabric/codebase-map.md"
+    if not map_doc.is_file():
+        return 0
+
+    section_base_re = re.compile(r"^##\s+\d+\.\s+.*?`([^`]+/)`")
+    backtick_re = re.compile(r"`([^`]+)`")
+    current_base: Path | None = None
+    checked = 0
+
+    for lineno, line in enumerate(map_doc.read_text(encoding="utf-8-sig").splitlines(), 1):
+        sec_m = section_base_re.match(line)
+        if sec_m:
+            current_base = ROOT / sec_m.group(1).rstrip("/")
+            if not current_base.is_dir():
+                errors.append(f"docs/fabric/codebase-map.md:{lineno}: 章节根目录不存在 `{sec_m.group(1)}`")
+            continue
+        if line.startswith("## "):
+            current_base = None
+            continue
+        if current_base is None or not line.startswith("|"):
+            continue
+        cols = [c.strip() for c in line.strip("|").split("|")]
+        if not cols or cols[0] in ("子目录", "---") or set(cols[0]) <= {"-", " "}:
+            continue
+        prefix = ""
+        for raw in backtick_re.findall(cols[0]):
+            if raw == ".":
+                continue
+            rel = raw.rstrip("/")
+            if "<" in rel:
+                # Check parent directory before placeholder segment (e.g. character/skills/<id> -> character/skills)
+                rel = rel.split("<", 1)[0].rstrip("/")
+                if not rel:
+                    continue
+            if "/" in rel:
+                prefix = rel.rsplit("/", 1)[0] + "/"
+                candidate = current_base / rel
+            else:
+                candidate = current_base / (prefix + rel) if prefix else current_base / rel
+            checked += 1
+            if not candidate.is_dir():
+                errors.append(
+                    f"docs/fabric/codebase-map.md:{lineno}: 索引目录不存在 `{candidate.relative_to(ROOT)}/`"
+                )
+    return checked
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="Print JSON report to stdout")
@@ -330,6 +379,7 @@ def main() -> int:
     check_balance_dir(errors, warnings)
     check_free_dirs_and_sizes(warnings)
     checked_links = check_links_and_paths(errors)
+    checked_map_dirs = check_codebase_map(errors)
     roster_stats = check_roster_sync(errors)
 
     report = {
@@ -337,6 +387,7 @@ def main() -> int:
         "error_count": len(errors),
         "warning_count": len(warnings),
         "checked_links": checked_links,
+        "checked_map_dirs": checked_map_dirs,
         "roster": roster_stats,
         "errors": errors,
         "warnings": warnings,

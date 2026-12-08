@@ -1,7 +1,7 @@
 package com.myriad.combat;
 
-import com.myriad.game.VisionSystem;
-import com.myriad.network.AbilityVfxPayload;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.network.Packets;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;

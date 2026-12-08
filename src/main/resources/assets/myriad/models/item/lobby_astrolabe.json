@@ -1,6 +1,6 @@
 {
   "format_version": "1.21.11",
-  "credit": "Generated from art_source/lobby/lobby_astrolabe.spec.json via scripts/build_lobby_astrolabe.py",
+  "credit": "Generated from art_source/lobby/lobby_astrolabe.spec.json via tools/assets/models/build_lobby_astrolabe.py",
   "ambientocclusion": false,
   "textures": {
     "0": "myriad:item/lobby_astrolabe",

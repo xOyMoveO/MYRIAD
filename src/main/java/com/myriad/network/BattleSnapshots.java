@@ -1,20 +1,70 @@
 package com.myriad.network;
 
+import com.myriad.network.payload.MatchTabPayload;
+import com.myriad.Myriad;
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.combat.BasicAttackSystem;
+import com.myriad.game.GameManager;
+import com.myriad.game.ModState;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.network.NetworkSetup.MinimapSnapshotPayload;
 import com.myriad.network.NetworkSetup.MinimapBackdropPayload;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;
+import com.myriad.player.LevelSystem;
+import com.myriad.player.PlayerData;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /** Last complete snapshots delivered to this player entity. The cache is never saved or sent. */
 public final class BattleSnapshots {
     // The client considers owner data stale after 12 ticks. Idle heroes still need a fresh heartbeat.
     private static final int HUD_HEARTBEAT = 5;
+    private static final List<Holder<Attribute>> HUD_ATTRIBUTES = List.of(
+            Attributes.MAX_HEALTH,
+            Attributes.MOVEMENT_SPEED,
+            ModAttributes.PHYSICAL_ATTACK,
+            ModAttributes.PHYSICAL_DEFENSE,
+            ModAttributes.MAGIC_RESISTANCE,
+            ModAttributes.ATTACK_SPEED,
+            ModAttributes.SPELL_POWER,
+            ModAttributes.CRIT_CHANCE,
+            ModAttributes.CRIT_DAMAGE,
+            ModAttributes.PHYSICAL_LIFESTEAL,
+            ModAttributes.TENACITY,
+            ModAttributes.FLAT_ARMOR_PEN,
+            ModAttributes.PERCENT_ARMOR_PEN,
+            ModAttributes.FLAT_MAGIC_PEN,
+            ModAttributes.PERCENT_MAGIC_PEN,
+            ModAttributes.MAX_MANA,
+            ModAttributes.MANA_REGEN,
+            ModAttributes.COOLDOWN_REDUCTION,
+            ModAttributes.HEALTH_REGEN,
+            ModAttributes.SPELL_LIFESTEAL);
+
+    // Sample the online roster once per server tick. Explicit requests and authoritative picks
+    // go straight to the current roster, including changes made earlier in the same tick.
+    private static MinecraftServer rosterServer;
+    private static int rosterTick;
+    private static final Map<String, Integer> OCCUPIED_ROLES = new HashMap<>();
+
     private PlayerDataPayload hud;
     private int hudTick;
     private MinimapSnapshotPayload map;
@@ -35,8 +85,137 @@ public final class BattleSnapshots {
                 (oldPlayer, player, alive) -> ((AttachmentTarget)player).removeAttached(type));
     }
 
+    public static void clearRosterCache() {
+        rosterServer = null;
+        OCCUPIED_ROLES.clear();
+    }
+
     public static BattleSnapshots of(ServerPlayer player) {
         return ((AttachmentTarget)player).getAttachedOrCreate(Storage.TYPE);
+    }
+
+    /** Explicit refreshes (login, UI request, or an action) always deliver a complete snapshot. */
+    public static void syncPlayerHud(ServerPlayer player) {
+        syncPlayerHud(player, true);
+    }
+
+    /** 判定当前玩家是否可见活跃对局进度：训练场玩家与排队对局非参赛者不展示对局比分与倒计时。 */
+    public static boolean shouldShowMatch(GameManager manager, boolean inTraining, boolean isParticipant) {
+        return manager != null && !inTraining && (!manager.isQueuedMatch() || isParticipant);
+    }
+
+    /** 构建玩家 HUD 快照并按强制标记与去重策略决定是否下发。 */
+    public static void syncPlayerHud(ServerPlayer player, boolean force) {
+        PlayerData data = PlayerDataProvider.get(player);
+        if (data == null) {
+            Myriad.LOGGER.info("[sync] skip (no data): {}", player.getName().getString());
+            return;
+        }
+        GameManager manager = GameManager.get();
+        boolean showMatch = shouldShowMatch(manager, TrainingGround.isTraining(player),
+                manager != null && manager.isParticipant(player.getUUID()));
+        boolean combatPreparing = manager != null && manager.getPhase() == GameManager.Phase.PICKING
+                && manager.isParticipant(player.getUUID()) && manager.queuePreparationDeadline() >= 0
+                && player.level().getServer().overworld().getGameTime() < manager.queuePreparationDeadline();
+        int xpToNext = LevelSystem.xpToNext(data.getLevel());
+        var delivery = of(player);
+        var previousAttrs = delivery.lastAttributes();
+        var attrs = previousAttrs;
+        double movementRate = FirstGroupGrowth.movementSpeedPerPoint(player);
+        if (!Objects.equals(previousAttrs.get(FirstGroupGrowth.MOVEMENT_SPEED_RATE_KEY), movementRate)) {
+            attrs = new HashMap<>(previousAttrs);
+            attrs.put(FirstGroupGrowth.MOVEMENT_SPEED_RATE_KEY, movementRate);
+        }
+        for (var holder : HUD_ATTRIBUTES) {
+            String key = holder.value().getDescriptionId();
+            // The mod health pool can exceed the vanilla cap.
+            double value = holder == Attributes.MAX_HEALTH
+                    ? data.getModMaxHealth() : player.getAttributeValue(holder);
+            Double old = previousAttrs.get(key);
+            if (old == null || Double.compare(old, value) != 0) {
+                if (attrs == previousAttrs) attrs = new HashMap<>(previousAttrs);
+                attrs.put(key, value);
+            }
+        }
+        var snapshot = new PlayerDataPayload(
+                data.getLevel(),
+                data.getXp(),
+                xpToNext,
+                data.getGold(),
+                data.getMana(),
+                data.getCarrying(),
+                NetworkSetup.factionId(data.getFaction()),
+                showMatch ? manager.getGuardianScore() : 0,
+                showMatch ? manager.getDestructionScore() : 0,
+                NetworkSetup.phaseId(showMatch ? manager.getPhase() : GameManager.Phase.WAITING),
+                data.getCharacterId() == null ? "" : data.getCharacterId(),
+                NetworkSetup.cooldownOf(data, CharacterType.SLOT_Q),
+                NetworkSetup.cooldownOf(data, CharacterType.SLOT_W),
+                NetworkSetup.cooldownOf(data, CharacterType.SLOT_E),
+                NetworkSetup.cooldownOf(data, CharacterType.SLOT_R),
+                NetworkSetup.cooldownOf(data, CharacterType.SLOT_F),
+                TrainingMode.isEnabled(player),
+                TrainingMode.isNoCooldown(player),
+                TrainingMode.isNoGoldCost(player),
+                TrainingMode.isNoMana(player),
+                data.getBuffs(),
+                takenByOthers(player, force),
+                data.getSkillPoints(),
+                data.getPlacementType(),
+                data.getSkillLevels(),
+                data.isChanneling(),
+                data.getChannelTicks(),
+                ModState.isEnabled(),
+                showMatch ? (int) manager.getRemainingTicks(player.level().getGameTime()) : -1,
+                Arrays.asList(data.getEquipmentSlots()),
+                attrs,
+                data.getSwordQi(),
+                data.getFlyingSwords(),
+                BasicAttackSystem.cooldownRemaining(player),
+                BasicAttackSystem.cooldownTotal(player),
+                player.getHealth(),
+                data.getModMaxHealth(),
+                data.getModShield(),
+                LevelSystem.maxLevel(data),
+                player.getId(),
+                player.level().dimension().identifier(),
+                TrainingGround.canFight(player),
+                combatPreparing);
+        if (!delivery.sendHud(snapshot, player.tickCount, force)) return;
+        NetworkSetup.sendToPlayer(player, snapshot);
+        Myriad.LOGGER.debug("[sync] -> {}@{}: lv={} char={} faction={} phase={}",
+                player.getName().getString(), System.identityHashCode(player), data.getLevel(), data.getCharacterId(),
+                data.getFaction(), manager == null ? "-" : manager.getPhase());
+    }
+
+    public static Map<String, Boolean> takenByOthers(ServerPlayer self) {
+        return takenByOthers(self, true);
+    }
+
+    public static Map<String, Boolean> takenByOthers(ServerPlayer self, boolean refresh) {
+        MinecraftServer server = self.level().getServer();
+        if (server == null || TrainingGround.isTraining(self)) return Map.of();
+        GameManager match = GameManager.get();
+        boolean queued = match != null && match.isQueuedMatch();
+        if (refresh || rosterServer != server || rosterTick != server.getTickCount()) {
+            rosterServer = server;
+            rosterTick = server.getTickCount();
+            OCCUPIED_ROLES.clear();
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (TrainingGround.isTraining(player) || queued && !match.isParticipant(player.getUUID())) continue;
+                String role = PlayerDataProvider.get(player).getCharacterId();
+                if (role != null) OCCUPIED_ROLES.merge(role, 1, Integer::sum);
+            }
+        }
+        if (OCCUPIED_ROLES.isEmpty()) return Map.of();
+        boolean countedSelf = server.getPlayerList().getPlayer(self.getUUID()) == self
+                && (!queued || match.isParticipant(self.getUUID()));
+        String ownRole = countedSelf ? PlayerDataProvider.get(self).getCharacterId() : null;
+        Map<String, Boolean> taken = new HashMap<>();
+        OCCUPIED_ROLES.forEach((role, count) -> {
+            if (count > 1 || !role.equals(ownRole)) taken.put(role, true);
+        });
+        return taken;
     }
 
     public java.util.Map<String,Double> lastAttributes() {

@@ -21,7 +21,7 @@ public final class YiShanSkill extends AbilitySkill {
     @Override public boolean canRelease(AbilityRuntime.Cast c){return c.data.getBuff("g1_root")==0;}
     @Override public void release(AbilityRuntime.Cast c){
         if(ShuoCombat.drawn(c.player)){
-            ShuoCombat.cut(c,com.myriad.network.ShuoViewPayload.FLASH,7);
+            ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.FLASH,7);
             float amount=TAILWIND.value(c);
             c.actionDash(c.forward(DRAWN_RANGE),DRAWN_DASH_TICKS,1.0,(t,first)->{if(ShuoCombat.physicalHit(c,t,amount)){ShuoVisuals.hit(c,t);c.slow(t,DRAWN_SLOW,SLOW_TICKS);}},()->{},false,false);
             ShuoVisuals.trackMotion(c,true);
@@ -29,7 +29,7 @@ public final class YiShanSkill extends AbilitySkill {
         }
         ShuoCombat.windup(c,WINDUP_TICKS,()->{
             float opening=DASH.value(c), wound=WOUND.value(c);
-            float bonus=ShuoCombat.draw(c.player,com.myriad.network.ShuoViewPayload.FLASH,9);
+            float bonus=ShuoCombat.draw(c.player,com.myriad.network.payload.ShuoViewPayload.FLASH,9);
             var marked=new java.util.HashSet<java.util.UUID>();
             c.actionDash(c.forward(SHEATHED_RANGE),SHEATHED_DASH_TICKS,1.1,(t,first)->{
                 if(ShuoCombat.physicalHit(c,t,opening+bonus)){marked.add(t.getUUID());ShuoVisuals.hit(c,t);ShuoVisuals.mark(c,t);}

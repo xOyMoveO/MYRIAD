@@ -31,16 +31,16 @@ bash ./gradlew build
 python tools/fabric/prepare-ci-release.py
 python tools/fabric/run-ci-gametests.py balance_roster_114_lane balance_roster_114_camps \
   balance_roster_114_towers mode_supply_rift mode_supply_cherry balance_small_modes
-python tools/balance/replay-roster-114.py --baseline "$ROSTER_BASELINE" \
+python tools/balance/replay/replay-roster-114.py --baseline "$ROSTER_BASELINE" \
   --release build/ci-release --output build/balance/roster
-python tools/balance/replay-battlefield-114.py --baseline "$CHERRY_V2_RELEASE" \
+python tools/balance/replay/replay-battlefield-114.py --baseline "$CHERRY_V2_RELEASE" \
   --release build/ci-release --engine build/reports/fabric-ci --output build/balance/battlefield
-python tools/balance/replay-cherry-114.py --release build/ci-release \
+python tools/balance/replay/replay-cherry-114.py --release build/ci-release \
   --previous-release "$CHERRY_V2_RELEASE" \
   --frozen-battlefield-release "$BATTLEFIELD_BASELINE/paired" \
   --frozen-battlefield "$BATTLEFIELD_BASELINE/battlefield-report.json" \
   --lane-engine build/reports/fabric-ci/balance_roster_114_lane --output build/balance/cherry
-python tools/balance/replay-mode-economy.py --mode 5v5 --baseline "$CHERRY_V2_RELEASE" \
+python tools/balance/replay/replay-mode-economy.py --mode 5v5 --baseline "$CHERRY_V2_RELEASE" \
   --candidate build/ci-release --output build/balance/rift
 ```
 
