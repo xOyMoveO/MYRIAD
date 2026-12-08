@@ -7,16 +7,78 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.LaneSystem;
+import com.myriad.game.MonsterManager;
+import com.myriad.game.MonsterType;
 import com.myriad.game.VisionSystem;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 
-/** 地图配置类 `/myriad` 子命令：`objective`、`lane`、`brush`。 */
+/** 地图与野怪配置类 `/myriad` 子命令：`mob`、`objective`、`lane`、`brush`。 */
 public final class MapConfigCommands {
     private MapConfigCommands() {}
+
+    public static LiteralArgumentBuilder<CommandSourceStack> buildMobCommand() {
+        return Commands.literal("mob")
+                .then(Commands.literal("preview")
+                        .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                        .executes(ctx -> {
+                            int spawned = MonsterManager.previewFixedSpawnPoints(ctx.getSource().getLevel());
+                            ctx.getSource().sendSuccess(() -> Component.translatable(
+                                    "message.myriad.mob_preview", spawned), false);
+                            return spawned;
+                        }))
+                .then(Commands.literal("spawnpoint")
+                        .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                        .then(Commands.literal("set")
+                                .then(Commands.argument("name", StringArgumentType.word())
+                                        .then(Commands.argument("type", StringArgumentType.word())
+                                                .suggests((ctx, builder) -> {
+                                                    for (MonsterType t : MonsterType.values()) {
+                                                        if (t.canUseFixedSpawn()) builder.suggest(t.getId());
+                                                    }
+                                                    return builder.buildFuture();
+                                                })
+                                                .executes(ctx -> configureMonsterSpawnPoint(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "name"),
+                                                        StringArgumentType.getString(ctx, "type"), false)))))
+                        .then(Commands.literal("setlarge")
+                                .then(Commands.argument("name", StringArgumentType.word())
+                                        .executes(ctx -> configureMonsterSpawnPoint(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "name"), null, true))))
+                        .then(Commands.literal("remove")
+                                .then(Commands.argument("name", StringArgumentType.word())
+                                        .suggests((ctx, builder) -> {
+                                            for (var point : MonsterManager.spawnPointInfos()) {
+                                                builder.suggest(point.id());
+                                            }
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(ctx -> removeMonsterSpawnPoint(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "name")))))
+                        .then(Commands.literal("list")
+                                .executes(ctx -> listMonsterSpawnPoints(ctx.getSource()))))
+                .then(Commands.argument("type", StringArgumentType.word())
+                        .suggests((ctx, builder) -> {
+                            for (MonsterType t : MonsterType.values()) {
+                                builder.suggest(t.getId());
+                            }
+                            return builder.buildFuture();
+                        })
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            MonsterType type = MonsterType.byId(StringArgumentType.getString(ctx, "type"));
+                            if (type == null) {
+                                ctx.getSource().sendFailure(Component.translatable("message.myriad.invalid_monster"));
+                                return 0;
+                            }
+                            MonsterManager.spawn((ServerLevel) player.level(), player.blockPosition(), type);
+                            return 1;
+                        }));
+    }
 
     public static LiteralArgumentBuilder<CommandSourceStack> buildObjectiveCommand() {
         var command = Commands.literal("objective")
@@ -279,6 +341,51 @@ public final class MapConfigCommands {
                 : "message.myriad.crystal_set", faction.displayName(),
                 player.getBlockX(), player.getBlockY(), player.getBlockZ()), false);
         return 1;
+    }
+
+    private static int configureMonsterSpawnPoint(CommandSourceStack source, String name, String typeId,
+            boolean largeRandom) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (player.level() != source.getServer().overworld()) {
+            source.sendFailure(Component.translatable("message.myriad.mob_spawnpoint_overworld"));
+            return 0;
+        }
+        MonsterType type = largeRandom ? null : MonsterType.byId(typeId);
+        if (!largeRandom && (type == null || !type.canUseFixedSpawn())) {
+            source.sendFailure(Component.translatable("message.myriad.invalid_monster"));
+            return 0;
+        }
+        if (!MonsterManager.setSpawnPoint(name, player.blockPosition(), type, largeRandom)) {
+            source.sendFailure(Component.translatable("message.myriad.mob_spawnpoint_invalid_name"));
+            return 0;
+        }
+        String shownType = largeRandom ? "large_random" : type.getId();
+        source.sendSuccess(() -> Component.translatable("message.myriad.mob_spawnpoint_set",
+                name, shownType, player.getBlockX(), player.getBlockY(), player.getBlockZ()), false);
+        return 1;
+    }
+
+    private static int removeMonsterSpawnPoint(CommandSourceStack source, String name) {
+        if (!MonsterManager.removeSpawnPoint(name)) {
+            source.sendFailure(Component.translatable("message.myriad.mob_spawnpoint_missing", name));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("message.myriad.mob_spawnpoint_removed", name), false);
+        return 1;
+    }
+
+    private static int listMonsterSpawnPoints(CommandSourceStack source) {
+        var points = MonsterManager.spawnPointInfos();
+        if (points.isEmpty()) {
+            source.sendSuccess(() -> Component.translatable("message.myriad.mob_spawnpoint_empty"), false);
+            return 1;
+        }
+        source.sendSuccess(() -> Component.translatable("message.myriad.mob_spawnpoint_list", points.size()), false);
+        for (var point : points) {
+            source.sendSuccess(() -> Component.literal("- " + point.id() + " [" + point.typeId() + "] "
+                    + point.pos().getX() + " " + point.pos().getY() + " " + point.pos().getZ()), false);
+        }
+        return points.size();
     }
 
     private static int listLaneLayout(CommandSourceStack source) {

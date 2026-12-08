@@ -42,7 +42,7 @@ public final class ServerCallbacks {
                         || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker)
                         || com.myriad.game.TrainingGround.mayInteract(attacker, target)));
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount) -> !PlayerDataProvider.onLivingDeath(entity,source));
-        CommandRegistrationCallback.EVENT.register((dispatcher,context,selection) -> PlayerDataProvider.onRegisterCommands(dispatcher));
+        CommandRegistrationCallback.EVENT.register((dispatcher,context,selection) -> com.myriad.command.MyriadCommands.register(dispatcher));
         AttackEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerDataProvider.onPlayerAttack(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
         UseEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerDataProvider.onEntityInteract(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
         UseItemCallback.EVENT.register((player,level,hand) -> { PlayerDataProvider.onRightClickItem(player,player.getItemInHand(hand));return InteractionResult.PASS; });
