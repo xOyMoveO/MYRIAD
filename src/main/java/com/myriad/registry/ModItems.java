@@ -100,9 +100,6 @@ public final class ModItems {
             "scout_totem", properties -> properties.stacksTo(1));
     public static final java.util.function.Supplier<Item> TRUE_SIGHT_CHARM = registerSimpleItem(
             "true_sight_charm", properties -> properties.stacksTo(1));
-    /** 手持时展开轻量战术示意图，不属于消耗品。 */
-    public static final java.util.function.Supplier<Item> TACTICAL_MAP = registerSimpleItem(
-            "tactical_map", properties -> properties.stacksTo(1));
 
     /** 角色 ID 对应的专属初始武器物品，客户端与服务端共同使用，避免锁定逻辑产生不同物品。 */
     public static Item initialWeaponItem(String characterId) {

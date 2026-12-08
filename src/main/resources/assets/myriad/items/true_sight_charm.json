@@ -1,3 +1,21 @@
 {
-  "model": { "type": "minecraft:model", "model": "myriad:item/true_sight_charm" }
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "myriad:item/true_sight_charm"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "myriad:item/true_sight_charm_3d"
+    }
+  }
 }

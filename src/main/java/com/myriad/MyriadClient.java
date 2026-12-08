@@ -408,6 +408,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void renderWeaponHand(com.myriad.client.platform.HandRenderContext event) {
+        if (com.myriad.client.firstperson.hand.SupplyHandView.render(event)) return;
         if (com.myriad.client.firstperson.ranged.LuoxiaBowView.first(event)) return;
         if (com.myriad.client.firstperson.heavy.RivetWeaponView.render(event)) return;
         if (com.myriad.client.firstperson.dagger.CenduSpearView.render(event)) return;

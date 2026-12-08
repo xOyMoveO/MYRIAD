@@ -528,6 +528,12 @@ def cmd_up(args: argparse.Namespace) -> int:
                 f"tp MyriadPilot {vx:.1f} {vy:.1f} {vz:.1f} {vyaw:.1f} {vpitch:.1f}",
                 preview_cmd,
             ])
+        if args.preview_supplies:
+            setup_cmds.extend([
+                "gamemode survival MyriadPilot",
+                "myriad train enter",
+                "myriad supply preview",
+            ])
         for c in setup_cmds:
             pilot.ensure_active()
             pilot.rpc("command.run", {"command": c})
@@ -547,6 +553,7 @@ def cmd_up(args: argparse.Namespace) -> int:
             "world": args.world,
             "arena": args.arena,
             "previewLane": args.preview_lane,
+            "previewSupplies": args.preview_supplies,
             "dimension": st.get("dimension"),
             "phase": st.get("phase"),
             "modEnabled": st.get("modEnabled"),
@@ -848,6 +855,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("live", "static", "tower"),
         default=None,
         help="(single mode) Position at mid-lane vantage and run `/myriad lane preview [live|static|tower]` after join",
+    )
+    p_up.add_argument(
+        "--preview-supplies",
+        action="store_true",
+        help="Single-mode shortcut: enter training ground and run /myriad supply preview (all 5 usable supplies in hotbar 2-6)",
     )
     p_up.set_defaults(func=cmd_up)
 
