@@ -1,6 +1,10 @@
 ---
 name: minecraft-ai-generate-bbmodel
-description: Generate Minecraft cuboid assets or editable Blockbench .bbmodel files from text, reference images, or asset specs. In MYRIAD, use Blockbench MCP to inspect and refine generated models, then carry approved edits back into the asset spec and regenerate.
+description: >
+  Generate Minecraft 3D cuboid models (held items / 手持模型, props, weapons, buildings, entities)
+  and editable Blockbench .bbmodel sources from text, reference images, or asset specs. Always use
+  before creating or editing any 3D item/prop/entity model in MYRIAD (spec.json -> generate_bbmodel.py
+  -> .bbmodel -> Blockbench MCP or tools/assets/models/render_bbmodel.py preview).
 ---
 
 # Minecraft AI Generate BBModel
