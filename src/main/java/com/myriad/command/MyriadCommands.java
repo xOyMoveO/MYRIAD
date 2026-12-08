@@ -27,6 +27,8 @@ public final class MyriadCommands {
                 .then(PlayerActionCommands.buildCharCommand())
                 .then(PlayerActionCommands.buildTrainCommand())
                 .then(PlayerActionCommands.buildSupplyCommand())
-                .then(PlayerActionCommands.buildGoldCommand()));
+                .then(PlayerActionCommands.buildGoldCommand())
+                // 实机测试与视觉预览类
+                .then(PreviewCommands.buildPreviewCommand()));
     }
 }

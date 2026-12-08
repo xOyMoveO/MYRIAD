@@ -1,13 +1,10 @@
 ---
 name: myriad-firstperson-animation
 description: >
-  Design, implement, polish, and verify weapon-only first-person weapon animations and combat game
-  feel in the 万象（MYRIAD） Fabric mod (com.myriad.client.firstperson, ADR 0009). Synthesizes
-  MYRIAD camera-space kinematics (+X/+Y/-Z, quaternion trajectories, sagittal left-hand mirroring,
-  second-order springs, local hit-stop, procedural micro-motion) with tiered game-feel feedback
-  and numbered combat-animation rules, 30/60/120 fps quantitative gates, and blind A/B visual
-  review. Use when creating, upgrading, or fixing first-person weapon poses, swings, thrusts,
-  bows, hit-stop, camera feedback, or left-hand mirroring in MYRIAD.
+  Design, implement, polish, and verify armless first-person held poses and use/combat animations
+  (第一人称武器与补给手持姿态、使用动作动画、挥砍/顿挫/副手镜像) in MYRIAD (com.myriad.client.firstperson,
+  ADR 0009). Use whenever creating, upgrading, or fixing first-person weapon or supply poses,
+  use animations, swings, thrusts, bows, hit-stop, camera feedback, or left/offhand mirroring.
 ---
 
 # 万象第一人称武器动画 · MYRIAD First-Person Weapon Animation
