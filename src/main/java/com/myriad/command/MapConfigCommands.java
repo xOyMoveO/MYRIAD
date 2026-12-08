@@ -23,14 +23,6 @@ public final class MapConfigCommands {
 
     public static LiteralArgumentBuilder<CommandSourceStack> buildMobCommand() {
         return Commands.literal("mob")
-                .then(Commands.literal("preview")
-                        .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
-                        .executes(ctx -> {
-                            int spawned = MonsterManager.previewFixedSpawnPoints(ctx.getSource().getLevel());
-                            ctx.getSource().sendSuccess(() -> Component.translatable(
-                                    "message.myriad.mob_preview", spawned), false);
-                            return spawned;
-                        }))
                 .then(Commands.literal("spawnpoint")
                         .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
                         .then(Commands.literal("set")
@@ -149,17 +141,6 @@ public final class MapConfigCommands {
             command.then(operation);
         }
         command.then(Commands.literal("list").executes(ctx -> listLaneLayout(ctx.getSource())));
-        command.then(Commands.literal("preview")
-                .executes(ctx -> previewLaneShowcase(ctx.getSource(), true))
-                .then(Commands.literal("live").executes(ctx -> previewLaneShowcase(ctx.getSource(), true)))
-                .then(Commands.literal("static").executes(ctx -> previewLaneShowcase(ctx.getSource(), false)))
-                .then(Commands.literal("tower").executes(ctx -> previewTowerShowcase(ctx.getSource())))
-                .then(Commands.literal("clear").executes(ctx -> {
-                    int removed = LaneSystem.clearPreview(ctx.getSource().getServer().overworld());
-                    ctx.getSource().sendSuccess(() -> Component.translatable(
-                            "message.myriad.lane_preview_cleared", removed), false);
-                    return removed;
-                })));
         return command;
     }
 
@@ -210,27 +191,6 @@ public final class MapConfigCommands {
                     veinName, player.getBlockX(), player.getBlockY(), player.getBlockZ()), false);
         }
         return 1;
-    }
-
-    private static int previewTowerShowcase(CommandSourceStack source) {
-        int spawned = LaneSystem.previewTowerShowcase(source.getLevel());
-        if (spawned <= 0) {
-            source.sendFailure(Component.translatable("message.myriad.lane_preview_unavailable"));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.translatable("message.myriad.lane_preview_tower", spawned), false);
-        return spawned;
-    }
-
-    private static int previewLaneShowcase(CommandSourceStack source, boolean live) {
-        int spawned = LaneSystem.previewShowcase(source.getLevel(), live);
-        if (spawned <= 0) {
-            source.sendFailure(Component.translatable("message.myriad.lane_preview_unavailable"));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.translatable(
-                live ? "message.myriad.lane_preview_live" : "message.myriad.lane_preview_static", spawned), false);
-        return spawned;
     }
 
     private static int configureBrushCorner(CommandSourceStack source, String name, String cornerId)

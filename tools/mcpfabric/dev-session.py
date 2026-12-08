@@ -517,23 +517,31 @@ def cmd_up(args: argparse.Namespace) -> int:
             "weather clear",
             "gamerule minecraft:advance_time false",
         ]
-        if args.preview_lane:
-            vx, vy, vz, vyaw, vpitch = resolve_preview_viewpoint(
-                ROOT / "run-fabric-client" / "saves" / args.world,
-                args.arena,
-            )
-            preview_cmd = "myriad lane preview" if args.preview_lane == "live" else f"myriad lane preview {args.preview_lane}"
-            setup_cmds.extend([
-                "gamemode creative MyriadPilot",
-                f"tp MyriadPilot {vx:.1f} {vy:.1f} {vz:.1f} {vyaw:.1f} {vpitch:.1f}",
-                preview_cmd,
-            ])
-        if args.preview_supplies:
-            setup_cmds.extend([
-                "gamemode survival MyriadPilot",
-                "myriad train enter",
-                "myriad supply preview",
-            ])
+        if args.preview:
+            scene = args.preview
+            if scene in ("lane", "lane:live", "lane:static", "lane:tower"):
+                variant = scene.split(":", 1)[1] if ":" in scene else "live"
+                vx, vy, vz, vyaw, vpitch = resolve_preview_viewpoint(
+                    ROOT / "run-fabric-client" / "saves" / args.world,
+                    args.arena,
+                )
+                preview_cmd = "myriad preview lane" if variant == "live" else f"myriad preview lane {variant}"
+                setup_cmds.extend([
+                    "gamemode creative MyriadPilot",
+                    f"tp MyriadPilot {vx:.1f} {vy:.1f} {vz:.1f} {vyaw:.1f} {vpitch:.1f}",
+                    preview_cmd,
+                ])
+            elif scene == "mobs":
+                setup_cmds.extend([
+                    "gamemode creative MyriadPilot",
+                    "myriad preview mobs",
+                ])
+            elif scene == "supplies":
+                setup_cmds.extend([
+                    "gamemode survival MyriadPilot",
+                    "myriad train enter",
+                    "myriad preview supplies",
+                ])
         for c in setup_cmds:
             pilot.ensure_active()
             pilot.rpc("command.run", {"command": c})
@@ -552,8 +560,7 @@ def cmd_up(args: argparse.Namespace) -> int:
             "mode": "single",
             "world": args.world,
             "arena": args.arena,
-            "previewLane": args.preview_lane,
-            "previewSupplies": args.preview_supplies,
+            "preview": args.preview,
             "dimension": st.get("dimension"),
             "phase": st.get("phase"),
             "modEnabled": st.get("modEnabled"),
@@ -849,17 +856,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_up.add_argument("--skip-prepare", action="store_true", help="Skip asset verification and adapter rebuild")
     p_up.add_argument("--accept-eula", action="store_true", help="Explicitly write eula=true for a brand-new synthetic server")
     p_up.add_argument(
-        "--preview-lane",
-        nargs="?",
-        const="live",
-        choices=("live", "static", "tower"),
+        "--preview",
+        choices=("lane", "lane:live", "lane:static", "lane:tower", "mobs", "supplies"),
         default=None,
-        help="(single mode) Position at mid-lane vantage and run `/myriad lane preview [live|static|tower]` after join",
-    )
-    p_up.add_argument(
-        "--preview-supplies",
-        action="store_true",
-        help="Single-mode shortcut: enter training ground and run /myriad supply preview (all 5 usable supplies in hotbar 2-6)",
+        help="(single mode) Launch directly into a `/myriad preview <scene>` test scene",
     )
     p_up.set_defaults(func=cmd_up)
 
