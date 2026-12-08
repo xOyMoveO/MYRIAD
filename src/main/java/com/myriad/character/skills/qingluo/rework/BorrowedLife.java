@@ -236,7 +236,7 @@ public final class BorrowedLife {
                 ? target.damageSources().playerAttack(killer)
                 : target.damageSources().magic();
         target.setHealth(0.0F);
-        boolean cancelled = PlayerDataProvider.onLivingDeath(target, src);
+        boolean cancelled = com.myriad.combat.DeathEventSystem.onLivingDeath(target, src);
         if (!cancelled) {
             target.die(src);
         }

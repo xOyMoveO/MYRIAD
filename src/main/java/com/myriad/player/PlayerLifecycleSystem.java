@@ -25,6 +25,7 @@ import com.myriad.character.skills.yingxiao.YingShaSkill;
 import com.myriad.character.skills.yunsheng.YunShengSkills;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.DamageEventSystem;
+import com.myriad.combat.DeathEventSystem;
 import com.myriad.combat.FrozenControlSystem;
 import com.myriad.combat.KnockbackBuffer;
 import com.myriad.combat.MagicBullet;
@@ -97,7 +98,7 @@ public final class PlayerLifecycleSystem {
         BaseRules.clear();
         SESSION_PLAYERS.clear();
         DamageEventSystem.clearAll();
-        PlayerDataProvider.clearCombatTracking();
+        DeathEventSystem.clearAll();
         KnockbackBuffer.clearAll();
         MapSystem.shutdown();
         VisionSystem.shutdown();
@@ -173,7 +174,7 @@ public final class PlayerLifecycleSystem {
         Myriad.LOGGER.info("[login] PlayerLoggedInEvent fired for {}",
                 subject.getName().getString());
         if (!(subject instanceof ServerPlayer player)) return;
-        PlayerDataProvider.clearDeathCooldown(player.getUUID());
+        DeathEventSystem.beginHeroLife(player.getUUID());
         TrainingGround.onLogin(player);
         RetiredRuneCleanup.clean(player);
         if (!ModState.isEnabled()) {
@@ -213,7 +214,7 @@ public final class PlayerLifecycleSystem {
             data.resetEquipApplied();
             EquipmentSystem.apply(player, data);
             RetiredRuneCleanup.clean(player);
-            PlayerDataProvider.applyWeaponLock(player, data);
+            InitialLoadout.applyWeaponLock(player, data);
         }
         BattleSnapshots.syncPlayerHud(player, true);
     }
@@ -233,7 +234,7 @@ public final class PlayerLifecycleSystem {
         if (!(subject instanceof ServerPlayer player)) return;
         TrainingGround.onLogout(player);
         AbilityRuntime.clear(player);
-        PlayerDataProvider.clearDeathCooldown(player.getUUID());
+        DeathEventSystem.beginHeroLife(player.getUUID());
         BaseRules.logout(player);
         KnockbackBuffer.clear(player.getUUID());
         TacticalSupplySystem.clearRegeneration(player);
@@ -316,7 +317,7 @@ public final class PlayerLifecycleSystem {
                 EquipmentSystem.apply(serverPlayer, newData);
                 RetiredRuneCleanup.clean(serverPlayer);
                 PlayerHealthSystem.fill(serverPlayer);
-                PlayerDataProvider.applyWeaponLock(serverPlayer, newData);
+                InitialLoadout.applyWeaponLock(serverPlayer, newData);
             } else {
                 CharacterType.applyVanillaAttributes(serverPlayer);
             }

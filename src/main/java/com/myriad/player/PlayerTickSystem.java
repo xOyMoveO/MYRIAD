@@ -76,7 +76,7 @@ public final class PlayerTickSystem {
         if (player.tickCount % 20 == 0) {
             PlayerNames.refresh(player);
         }
-        PlayerDataProvider.applyWeaponLock(player, data);
+        InitialLoadout.applyWeaponLock(player, data);
         if (player.tickCount % 20 == 0) {
             syncVanillaAttackSpeed(player);
         }

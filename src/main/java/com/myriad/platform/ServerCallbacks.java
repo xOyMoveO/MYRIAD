@@ -1,6 +1,7 @@
 package com.myriad.platform;
 
-import com.myriad.player.PlayerDataProvider;
+import com.myriad.combat.DeathEventSystem;
+import com.myriad.combat.PlayerInteractions;
 import com.myriad.player.PlayerLifecycleSystem;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.*;
@@ -42,15 +43,15 @@ public final class ServerCallbacks {
                         && (!com.myriad.game.ModState.isEnabled()
                         || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker)
                         || com.myriad.game.TrainingGround.mayInteract(attacker, target)));
-        ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount) -> !PlayerDataProvider.onLivingDeath(entity,source));
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount) -> !DeathEventSystem.onLivingDeath(entity,source));
         CommandRegistrationCallback.EVENT.register((dispatcher,context,selection) -> com.myriad.command.MyriadCommands.register(dispatcher));
-        AttackEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerDataProvider.onPlayerAttack(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
-        UseEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerDataProvider.onEntityInteract(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
-        UseItemCallback.EVENT.register((player,level,hand) -> { PlayerDataProvider.onRightClickItem(player,player.getItemInHand(hand));return InteractionResult.PASS; });
+        AttackEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerInteractions.onPlayerAttack(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
+        UseEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerInteractions.onEntityInteract(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
+        UseItemCallback.EVENT.register((player,level,hand) -> { PlayerInteractions.onRightClickItem(player,player.getItemInHand(hand));return InteractionResult.PASS; });
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> com.myriad.game.LobbySafety.allowBlockBreak(level, player));
         UseBlockCallback.EVENT.register((player,level,hand,hit) -> {
             var lobbyResult = com.myriad.game.LobbySafety.allowBlockUse(player, level, hand);
-            return lobbyResult != InteractionResult.PASS ? lobbyResult : (PlayerDataProvider.onRightClickBlock(player,player.getItemInHand(hand))?InteractionResult.FAIL:InteractionResult.PASS);
+            return lobbyResult != InteractionResult.PASS ? lobbyResult : (PlayerInteractions.onRightClickBlock(player,player.getItemInHand(hand))?InteractionResult.FAIL:InteractionResult.PASS);
         });
     }
     public static void beforePlayer(net.minecraft.server.level.ServerPlayer player) {

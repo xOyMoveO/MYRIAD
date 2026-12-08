@@ -14,6 +14,6 @@ public abstract class PlayerSwapMixin {
     @Shadow public ServerPlayer player;
     @Inject(method="handlePlayerAction",at=@At("HEAD"),cancellable=true)
     private void myriad$swap(ServerboundPlayerActionPacket packet,CallbackInfo ci) {
-        if(packet.getAction()==ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND && com.myriad.player.PlayerDataProvider.onSwapHands(player,player.getMainHandItem()))ci.cancel();
+        if(packet.getAction()==ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND && com.myriad.player.InitialLoadout.onSwapHands(player,player.getMainHandItem()))ci.cancel();
     }
 }

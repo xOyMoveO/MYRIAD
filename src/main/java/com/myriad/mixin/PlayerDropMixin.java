@@ -14,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PlayerDropMixin {
     @Inject(method="drop",at=@At("RETURN"),cancellable=true)
     private void myriad$drop(ItemStack stack,boolean random,Prediction prediction,CallbackInfoReturnable<ItemEntity> cir) {
-        if((Object)this instanceof Player player && !player.level().isClientSide() && cir.getReturnValue()!=null && com.myriad.player.PlayerDataProvider.onItemToss(player,cir.getReturnValue()))cir.setReturnValue(null);
+        if((Object)this instanceof Player player && !player.level().isClientSide() && cir.getReturnValue()!=null && com.myriad.player.InitialLoadout.onItemToss(player,cir.getReturnValue()))cir.setReturnValue(null);
     }
 }

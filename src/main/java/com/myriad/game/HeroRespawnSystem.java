@@ -137,7 +137,7 @@ public final class HeroRespawnSystem {
             player.setGameMode(GameType.ADVENTURE);
             if (GameManager.get() != null) GameManager.get().assists().newLife(player.getUUID());
             com.myriad.combat.DeathRecaps.lifeStarted(player.getUUID());
-            PlayerDataProvider.beginHeroLife(player.getUUID());
+            com.myriad.combat.DeathEventSystem.beginHeroLife(player.getUUID());
             com.myriad.player.PlayerHealthSystem.fill(player);
             player.clearFire();
             player.resetFallDistance();

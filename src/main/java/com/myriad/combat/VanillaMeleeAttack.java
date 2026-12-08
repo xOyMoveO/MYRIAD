@@ -47,7 +47,7 @@ public final class VanillaMeleeAttack {
     private static boolean canAct(ServerPlayer player, PlayerData data) {
         if (!ModState.isEnabled() || !usesVanilla(CharacterType.byId(data.getCharacterId()))
                 || !com.myriad.game.TrainingGround.canFight(player) || !player.isAlive() || player.isSpectator()
-                || !PlayerDataProvider.isInitialWeapon(player.getMainHandItem())) return false;
+                || !com.myriad.player.InitialLoadout.isInitialWeapon(player.getMainHandItem())) return false;
         InputFailure reason = null;
         if (data.getBuff("g1_stun") > 0) reason = InputFailure.STUN;
         else if (AbilityRuntime.channeling(player) || com.myriad.character.ability.SkillChargeSystem.active(player))

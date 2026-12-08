@@ -54,7 +54,7 @@ public final class PlayerActionCommands {
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
                             CharacterType type = CharacterType.byId(StringArgumentType.getString(ctx, "id"));
-                            PlayerDataProvider.chooseCharacter(player, type);
+                            com.myriad.character.CharacterActions.chooseCharacter(player, type);
                             return 1;
                         }));
     }

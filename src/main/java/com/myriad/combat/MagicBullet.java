@@ -89,7 +89,7 @@ public final class MagicBullet {
         if (!com.myriad.game.ModState.isEnabled()) {
             return;
         }
-        if (!PlayerDataProvider.isInitialWeapon(held)) {
+        if (!com.myriad.player.InitialLoadout.isInitialWeapon(held)) {
             return;
         }
         if (!isMage(player) || !BasicAttackSystem.canAttackNow(player, PlayerDataProvider.get(player))) {

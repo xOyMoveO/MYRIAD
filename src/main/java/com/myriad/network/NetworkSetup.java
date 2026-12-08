@@ -378,7 +378,7 @@ public final class NetworkSetup {
 
     /** UI and received messages share the same ID validation as the character command. */
     public static void handleChooseCharacter(ServerPlayer player, ChooseCharacterPayload payload) {
-        PlayerDataProvider.chooseCharacter(player, CharacterType.byId(payload.characterId()));
+        com.myriad.character.CharacterActions.chooseCharacter(player, CharacterType.byId(payload.characterId()));
     }
 
     /** 客户端选择职业请求 */
@@ -1430,12 +1430,12 @@ public final class NetworkSetup {
         ServerPlayNetworking.registerGlobalReceiver(ConfirmPlacementPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            PlayerDataProvider.confirmPlacement(player);
+            com.myriad.character.CharacterActions.confirmPlacement(player);
         });
         ServerPlayNetworking.registerGlobalReceiver(CancelPlacementPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            PlayerDataProvider.cancelPlacement(player);
+            com.myriad.character.CharacterActions.cancelPlacement(player);
         });
         ServerPlayNetworking.registerGlobalReceiver(MagicBulletFirePayload.TYPE,
                 (payload, context) -> {
@@ -1467,7 +1467,7 @@ public final class NetworkSetup {
                 (payload, context) -> {
             ServerPlayer player = context.player();
             if (!com.myriad.character.rework.FirstGroupSkills.active(PlayerDataProvider.get(player).getCharacterId()))
-                PlayerDataProvider.upgradeSkill(player, payload.skillId());
+                com.myriad.character.CharacterActions.upgradeSkill(player, payload.skillId());
         });
         ServerPlayNetworking.registerGlobalReceiver(SelectArenaPayload.TYPE,
                 (payload, context) -> {

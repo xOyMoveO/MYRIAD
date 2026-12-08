@@ -438,7 +438,7 @@ public class GameManager {
             PlayerDataProvider.get(player).grantOpeningPurse();
             player.setGameMode(GameType.ADVENTURE);
             // 中途加入：清空背包其余物品，仅保留初始武器
-            PlayerDataProvider.resetInitialInventory(player);
+            com.myriad.player.InitialLoadout.resetInitialInventory(player);
         }
         PlayerData data = PlayerDataProvider.get(player);
         if (data != null && faction != null) {
@@ -640,7 +640,7 @@ public class GameManager {
         PlayerData data = PlayerDataProvider.get(player);
         data.setCharacterId(type.getId());
         data.setSkillPoints(Math.max(1, data.getSkillPoints()));
-        PlayerDataProvider.applyChosenCharacter(player, data);
+        com.myriad.character.CharacterActions.applyChosenCharacter(player, data);
         PlayerDataProvider.syncToClient(player);
     }
 

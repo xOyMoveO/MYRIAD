@@ -233,7 +233,7 @@ public final class TrainingGround {
             var data = state.read("hero", PlayerData.CODEC).orElseGet(PlayerData::new);
             PlayerDataProvider.set(player, data);
             float originalMana = data.getMana();
-            PlayerDataProvider.applyChosenCharacter(player, data);
+            com.myriad.character.CharacterActions.applyChosenCharacter(player, data);
             data.setMana(originalMana);
             player.getInventory().clearContent();
             state.read("items", ItemStack.OPTIONAL_CODEC.listOf(), ops).ifPresent(items -> {

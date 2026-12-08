@@ -67,7 +67,7 @@ public record ProgressAction(long sequence, String role, String id, int previous
         }
         var node = FirstGroupSkills.byId(id);
         if (node == null || !role.equals(node.role()) || data.skillLevel(id) != previousRank) return false;
-        PlayerDataProvider.upgradeSkill(player, id);
+        com.myriad.character.CharacterActions.upgradeSkill(player, id);
         return data.skillLevel(id) > previousRank;
     }
 }

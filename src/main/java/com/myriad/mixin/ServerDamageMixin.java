@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.myriad.combat.DamageContext;
 import com.myriad.combat.DamageEventSystem;
-import com.myriad.player.PlayerDataProvider;
+import com.myriad.combat.DeathEventSystem;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -19,7 +19,7 @@ public abstract class ServerDamageMixin {
     @Inject(method = "onBelowWorld", at = @At("HEAD"), cancellable = true)
     private void myriad$matchVoid(CallbackInfo ci) {
         if ((Object) this instanceof ServerPlayer player
-                && PlayerDataProvider.onMatchVoid(player)) ci.cancel();
+                && DeathEventSystem.onMatchVoid(player)) ci.cancel();
     }
 
     @WrapMethod(method="actuallyHurt")
