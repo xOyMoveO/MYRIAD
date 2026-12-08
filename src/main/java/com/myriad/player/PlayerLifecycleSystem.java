@@ -24,6 +24,7 @@ import com.myriad.character.skills.xuanchen.ZhouTianFuZhenSkill;
 import com.myriad.character.skills.yingxiao.YingShaSkill;
 import com.myriad.character.skills.yunsheng.YunShengSkills;
 import com.myriad.combat.BasicAttackSystem;
+import com.myriad.combat.DamageEventSystem;
 import com.myriad.combat.FrozenControlSystem;
 import com.myriad.combat.KnockbackBuffer;
 import com.myriad.combat.MagicBullet;
@@ -95,6 +96,7 @@ public final class PlayerLifecycleSystem {
         AbilityRuntime.clearAll();
         BaseRules.clear();
         SESSION_PLAYERS.clear();
+        DamageEventSystem.clearAll();
         PlayerDataProvider.clearCombatTracking();
         KnockbackBuffer.clearAll();
         MapSystem.shutdown();
@@ -246,7 +248,7 @@ public final class PlayerLifecycleSystem {
     public static void clearModGeneratedState(MinecraftServer server) {
         AbilityRuntime.clearAll();
         RecallSystem.clear();
-        PlayerDataProvider.clearPendingDamageFloats();
+        DamageEventSystem.clearAll();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             clearMatchPlayerState(player);
         }
@@ -260,7 +262,7 @@ public final class PlayerLifecycleSystem {
     public static void clearMatchPlayerState(ServerPlayer player) {
         AbilityRuntime.clear(player);
         RecallSystem.cancel(player);
-        PlayerDataProvider.clearPendingDamageFloats(player.getUUID());
+        DamageEventSystem.clearFor(player.getUUID());
         clearSkillStates(player);
         ModShieldSystem.clearFor(player);
     }

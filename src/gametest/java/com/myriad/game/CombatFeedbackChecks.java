@@ -51,7 +51,8 @@ final class CombatFeedbackChecks {
         player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
         var addon = net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl.getAddon(player.connection);
         var channels = (Set<net.minecraft.resources.Identifier>)field(addon.getClass().getSuperclass(), "sendableChannels").get(addon);
-        channels.addAll(List.of(TeamSignalsPayload.TYPE.id(), DeathRecapPayload.TYPE.id(), ControlStatusPayload.TYPE.id()));
+        channels.addAll(List.of(TeamSignalsPayload.TYPE.id(), DeathRecapPayload.TYPE.id(), ControlStatusPayload.TYPE.id(),
+                NetworkSetup.DamageFloatPayload.TYPE.id(), NetworkSetup.HurtFeedbackPayload.TYPE.id()));
         var data = PlayerDataProvider.get(player);
         data.setFaction(faction);
         data.setCharacterId(role);
@@ -148,9 +149,22 @@ final class CombatFeedbackChecks {
             wire(helper, new EnemyHealthPayload(victim.level().dimension().identifier(), 7,
                     List.of(new EnemyHealthPayload.Entry(victim.getId(), victim.getUUID(), victim.getHealth(),
                             victim.getMaxHealth(), false, 50F, new EnemyHealthPayload.Controls(3, 17, 42)))), EnemyHealthPayload.CODEC);
+            sender.packets.clear();
+            rival.packets.clear();
             float start = victim.getHealth();
             cast.damage(victim, 20, DamageCalc.Kind.TRUE);
-            helper.assertTrue(victim.getHealth() == start && ModShieldSystem.displayValue(victim) == 30, "Fully absorbed hit consumes only shield");
+            helper.assertTrue(victim.getHealth() == start && ModShieldSystem.displayValue(victim) == 30
+                    && sender.latest(NetworkSetup.DamageFloatPayload.class) == null,
+                    "Fully absorbed hit consumes only shield and emits no HP damage float");
+            victim.damageCooldownTime = 0;
+            cast.damage(victim, 45, DamageCalc.Kind.TRUE);
+            var playerFloat = sender.latest(NetworkSetup.DamageFloatPayload.class);
+            var hurtFeedback = rival.latest(NetworkSetup.HurtFeedbackPayload.class);
+            helper.assertTrue(Math.abs(victim.getHealth() - (start - 15)) < .01F && ModShieldSystem.displayValue(victim) == 0
+                    && playerFloat != null && playerFloat.dmgType() == com.myriad.client.DamageFloater.TYPE_TRUE
+                    && playerFloat.amount() == 15 && hurtFeedback != null && Math.abs(hurtFeedback.healthDamage() - 15) < .01F,
+                    "Partial shield absorption reports actual HP loss (15) to both attacker float and victim hurt feedback");
+            nestedNonPlayerDamageFeedback(helper, sender);
             victim.damageCooldownTime = 0;
             cast.damage(victim, 100000, DamageCalc.Kind.TRUE);
             DeathRecaps.tick(server);
@@ -206,6 +220,41 @@ final class CombatFeedbackChecks {
         helper.assertTrue(attacker.particles.contains(ParticleTypes.HEART) && observer.particles.contains(ParticleTypes.HEART),
                 "An explicit healing heart still reaches both recipients while combat is active");
         matchTarget.discard();
+    }
+
+    private static void nestedNonPlayerDamageFeedback(GameTestHelper helper, Viewer attacker) {
+        attacker.packets.clear();
+        var level = helper.getLevel();
+        var pos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 2, 4)));
+        var pig = new net.minecraft.world.entity.animal.pig.Pig(net.minecraft.world.entity.EntityTypes.PIG, level) {
+            private boolean nestedTriggered;
+            @Override public void setHealth(float health) {
+                if (!nestedTriggered && health < getHealth()) {
+                    nestedTriggered = true;
+                    this.damageCooldownTime = 0;
+                    DamageCalc.dealDamage(attacker.player, this, 7, DamageCalc.Kind.MAGIC);
+                }
+                super.setHealth(health);
+            }
+        };
+        pig.setNoAi(true);
+        pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+        pig.setHealth(100);
+        pig.setPos(pos.x, pos.y, pos.z);
+        level.addFreshEntity(pig);
+        try {
+            DamageCalc.dealDamage(attacker.player, pig, 20, DamageCalc.Kind.TRUE);
+            var floats = attacker.packets.stream()
+                    .filter(NetworkSetup.DamageFloatPayload.class::isInstance)
+                    .map(NetworkSetup.DamageFloatPayload.class::cast)
+                    .toList();
+            helper.assertTrue(floats.size() == 2
+                    && floats.get(0).dmgType() == com.myriad.client.DamageFloater.TYPE_MAGIC && floats.get(0).amount() == 7
+                    && floats.get(1).dmgType() == com.myriad.client.DamageFloater.TYPE_TRUE && floats.get(1).amount() == 20,
+                    "Nested non-player damage keeps inner MAGIC(7) and outer TRUE(20) feedback attribution: " + floats);
+        } finally {
+            pig.discard();
+        }
     }
 
     private static net.minecraft.world.entity.animal.pig.Pig particleTarget(GameTestHelper helper, BlockPos pos) {

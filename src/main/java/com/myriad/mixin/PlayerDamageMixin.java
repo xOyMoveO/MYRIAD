@@ -5,7 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.myriad.game.TrainingGround;
 import com.myriad.combat.DamageContext;
-import com.myriad.player.PlayerDataProvider;
+import com.myriad.combat.DamageEventSystem;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -34,12 +34,12 @@ public abstract class PlayerDamageMixin {
         LivingEntity entity=(LivingEntity)(Object)this;
         var transaction=new DamageContext(entity,source,amount);
         com.myriad.combat.DeathRecaps.incoming(transaction);
-        PlayerDataProvider.onIncomingDamage(transaction);
+        DamageEventSystem.onIncomingDamage(transaction);
         float before=entity.getHealth();
         if(!transaction.isCanceled()&&transaction.getAmount()>0)original.call(level,source,transaction.getAmount());
         float lost = Math.max(0, before - entity.getHealth());
         com.myriad.game.MatchAssists.healthLost(source.getEntity(), entity, lost);
         com.myriad.combat.DeathRecaps.afterHealth(transaction, lost);
-        PlayerDataProvider.onDamageApplied(transaction,lost);
+        DamageEventSystem.onDamageApplied(transaction,lost);
     }
 }
