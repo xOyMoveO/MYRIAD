@@ -80,7 +80,7 @@ public final class MonsterManager {
     }
 
     static double growthMultiplier(int generation) { return 1.0 + Math.max(0,generation-2)*.03; }
-    private static double initialHealth(MonsterType type, int generation) {
+    static double initialHealth(MonsterType type, int generation) {
         return type.healthFor(GameManager.combatTempo()) * growthMultiplier(generation);
     }
     static final long FIRST_BOSS_SPAWN_TICKS = 8L * 60L * 20L;

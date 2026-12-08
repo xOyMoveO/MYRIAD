@@ -9,7 +9,10 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.mojang.math.Transformation;
+import com.myriad.character.CharacterType;
 import com.myriad.character.Skill;
+import com.myriad.character.rework.FirstGroupSkills;
+import com.myriad.combat.DamageContext;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageCalc.Kind;
 import com.myriad.game.Faction;
@@ -399,6 +402,15 @@ public final class HanzeSkills extends Skill {
             marks.put(target.getUUID(), new FrostMark(stacks, now + FROST_MARK_DURATION));
         }
         return slowed ? 1.15F : 1.0F;
+    }
+
+    public static void onDamageEvent(DamageContext event, ServerPlayer attacker, LivingEntity target,
+            PlayerData data, boolean skillHit) {
+        if (CharacterType.byId(data.getCharacterId()) == CharacterType.HANZE
+                && !FirstGroupSkills.active(data.getCharacterId())
+                && event.getAmount() > 0 && target.isAlive()) {
+            event.setAmount(event.getAmount() * onFrostDomainDamage(attacker, target));
+        }
     }
 
     /** 仅向寒泽本人发送四格寒霜标记：灰色为空层，青色为已叠加层。 */

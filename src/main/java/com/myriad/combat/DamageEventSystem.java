@@ -16,6 +16,8 @@ import com.myriad.character.skills.xuanchen.MoYangHuZhenSkill;
 import com.myriad.character.skills.xuanchen.ZhouTianFuZhenSkill;
 import com.myriad.character.skills.yingxiao.rework.NightAudio;
 import com.myriad.character.skills.yingxiao.rework.NightBasicVisuals;
+import com.myriad.character.skills.yingxiao.YingXiaoPassiveSkill;
+import com.myriad.character.skills.tianxing.TianXingPassiveSkill;
 import com.myriad.client.DamageFloater;
 import com.myriad.game.BaseRules;
 import com.myriad.game.DefenseTowerEntity;
@@ -38,7 +40,7 @@ import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.Arrays;
-import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -51,12 +53,25 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * 集中编排伤害进入（Incoming）、护盾吸收、独立生命池结算、实际扣血后处理与伤害/命中反馈。
  */
 public final class DamageEventSystem {
+    @FunctionalInterface
+    private interface LegacyDamageHook {
+        void apply(DamageContext event, ServerPlayer attacker, LivingEntity target,
+                PlayerData attackerData, boolean skillHit);
+    }
+
+    private static final List<LegacyDamageHook> LEGACY_DAMAGE_HOOKS = List.of(
+            YingXiaoPassiveSkill::onDamageEvent,
+            TianXingPassiveSkill::onDamageEvent,
+            SuLanPassiveSkill::onDamageEvent,
+            HanzeSkills::onDamageEvent,
+            LingYuanSkills::onDamageEvent,
+            ChiXiaoSkills::onDamageEvent);
+
     /** Incoming 阶段记录颜色/暴击，Post 阶段按真正生命损失发送飘字。按 DamageContext 绑定以隔离嵌套伤害。 */
     private static final Map<DamageContext, PendingDamageFloat> PENDING_DAMAGE_FLOATS = new WeakHashMap<>();
 
@@ -286,97 +301,8 @@ public final class DamageEventSystem {
             PlayerData attackerData = PlayerDataProvider.get(attacker);
             if (attackerData != null) {
                 attackerData.setLastCombatGameTime(gameTime);
-                if (CharacterType.byId(attackerData.getCharacterId()) == CharacterType.YINGXIAO
-                        && !FirstGroupSkills.active(attackerData.getCharacterId())) {
-                    // 暗影猎手：普攻和技能背击统一增加30%，不额外生成伤害事件。
-                    if (event.getAmount() > 0
-                            && !(entity instanceof DefenseTowerEntity)
-                            && !isAlly(attacker, entity) && isBehind(attacker, entity)) {
-                        event.setAmount(event.getAmount() * 1.30f);
-                    }
-                    // 保留化影命中破隐，但移除旧被动的150%破隐增伤。
-                    if (attackerData.isStealthBonus() && attacker.hasEffect(MobEffects.INVISIBILITY)) {
-                        attackerData.setStealthBonus(false);
-                        attacker.removeEffect(MobEffects.INVISIBILITY);
-                        attacker.removeEffect(MobEffects.SPEED);
-                    }
-                }
-                // 天刑被动【雷殛之体】：保留雷电附伤和连锁溅射，每第三次普攻追加物攻百分比真实伤害。
-                if (CharacterType.byId(attackerData.getCharacterId()) == CharacterType.TIANXING
-                        && !FirstGroupSkills.active(attackerData.getCharacterId())
-                        && event.getSource().is(DamageTypes.PLAYER_ATTACK)
-                        && !skillHit && event.getAmount() > 0 && entity.isAlive()) {
-                    float adNow = (float) attacker.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
-                    float normalDamage = event.getAmount();
-                    DamageCalc.dealDamage(attacker, entity, 3.0F + .25F * adNow, DamageCalc.Kind.MAGIC);
-                    ServerLevel lightningLevel = attacker.level();
-                    lightningLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                            entity.getX(), entity.getY() + entity.getBbHeight() * .6, entity.getZ(),
-                            12, .3, .3, .3, .1);
-                    LivingEntity splashTarget = lightningLevel.getEntitiesOfClass(LivingEntity.class,
-                            entity.getBoundingBox().inflate(3, 2, 3),
-                            other -> other != entity && other != attacker
-                                    && SkillTargets.alive(other)
-                                    && !isAlly(attacker, other)
-                                    && !(other instanceof DefenseTowerEntity)
-                                    && other.distanceToSqr(entity) <= 9).stream()
-                            .min(Comparator.comparingDouble(other -> other.distanceToSqr(entity)))
-                            .orElse(null);
-                    if (splashTarget != null) {
-                        DamageCalc.dealDamage(attacker, splashTarget, normalDamage * .10F, DamageCalc.Kind.MAGIC);
-                        spawnChainLightning(lightningLevel,
-                                entity.position().add(0, entity.getBbHeight() * .6, 0),
-                                splashTarget.position().add(0, splashTarget.getBbHeight() * .6, 0));
-                    }
-                    int cnt = attackerData.getPassiveAttackCount() + 1;
-                    attackerData.setPassiveAttackCount(cnt);
-                    if (cnt % 3 == 0 && entity.isAlive()) {
-                        // 3% + 角色等级%的物攻真实伤害：1级为4%，15级为18%。
-                        float trueDamage = adNow * (0.03f + Math.max(1, attackerData.getLevel()) * 0.01f);
-                        DamageCalc.dealDamage(attacker, entity, trueDamage, DamageCalc.Kind.TRUE);
-                    }
-                }
-                // 素岚被动【风灵】：移动 100 格后，下次普攻附带风系伤害（12 + 成长攻击力倍率）
-                if (CharacterType.byId(attackerData.getCharacterId()) == CharacterType.SULAN
-                        && !FirstGroupSkills.active(attackerData.getCharacterId())
-                        && event.getSource().is(DamageTypes.PLAYER_ATTACK)
-                        && !skillHit && event.getAmount() > 0 && entity.isAlive()
-                        && SuLanPassiveSkill.consumeWindStrike(attacker)) {
-                    float adNow = (float) attacker.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
-                    float wind = 12.0f + (0.30f + 0.03f * Math.max(0, attackerData.getLevel() - 1)) * adNow;
-                    DamageCalc.dealDamage(attacker, entity, wind, DamageCalc.Kind.PHYSICAL);
-                    if (entity.level() instanceof ServerLevel sLevel) {
-                        sLevel.sendParticles(ParticleTypes.CLOUD,
-                                entity.getX(), entity.getY() + entity.getBbHeight() * 0.6, entity.getZ(),
-                                16, 0.4, 0.4, 0.4, 0.05);
-                        sLevel.sendParticles(ParticleTypes.END_ROD,
-                                entity.getX(), entity.getY() + entity.getBbHeight() * 0.6, entity.getZ(),
-                                8, 0.3, 0.3, 0.3, 0.03);
-                    }
-                }
-                // 寒泽被动【霜寒领域】：每次伤害叠一层寒霜；4 层冰冻；减速增伤与冰冻处决。
-                if (CharacterType.byId(attackerData.getCharacterId()) == CharacterType.HANZE
-                        && !FirstGroupSkills.active(attackerData.getCharacterId())
-                        && event.getAmount() > 0 && entity.isAlive()) {
-                    event.setAmount(event.getAmount() * HanzeSkills.onFrostDomainDamage(attacker, entity));
-                }
-                // 凌渊【剑心通明】：普通攻击获得剑罡；【破绽】使凌渊伤害提高 15%。
-                if (CharacterType.byId(attackerData.getCharacterId()) == CharacterType.LINGYUAN
-                        && !FirstGroupSkills.active(attackerData.getCharacterId())
-                        && event.getAmount() > 0 && entity.isAlive()) {
-                    LingYuanSkills.rememberAttackTarget(attacker, entity);
-                    if (event.getSource().is(DamageTypes.PLAYER_ATTACK) && !skillHit) {
-                        LingYuanSkills.onBasicAttack(attacker, entity, event.getAmount());
-                    }
-                    if (LingYuanSkills.isFlawed(entity)) {
-                        event.setAmount(event.getAmount() * 1.15F);
-                    }
-                }
-                // 赤霄【破阵战意】：对同一敌方英雄的连续有效伤害叠层。
-                if (CharacterType.byId(attackerData.getCharacterId()) == CharacterType.CHIXIAO
-                        && !FirstGroupSkills.active(attackerData.getCharacterId())
-                        && event.getAmount() > 0 && entity.isAlive()) {
-                    ChiXiaoSkills.onDamageDealt(attacker, entity);
+                for (LegacyDamageHook hook : LEGACY_DAMAGE_HOOKS) {
+                    hook.apply(event, attacker, entity, attackerData, skillHit);
                 }
             }
             // 素岚【灵风标记】：目标受到伤害 +10%（普攻与技能均生效）
@@ -543,68 +469,18 @@ public final class DamageEventSystem {
         return true;
     }
 
-    /** 攻击者是否在目标背后 */
-    private static boolean isBehind(LivingEntity attacker, LivingEntity target) {
-        Vec3 toAttacker = attacker.position().subtract(target.position());
-        double dist = toAttacker.horizontalDistanceSqr();
-        if (dist < 1.0E-4) {
-            return false;
-        }
-        // 使用水平朝向，避免目标抬头低头或双方高度差改变背击判定。
-        Vec3 look = Vec3.directionFromRotation(0, target.getYRot());
-        return look.x * toAttacker.x + look.z * toAttacker.z < -1.0E-6;
-    }
-
-    /** 阵营判定：玩家、兵线单位和防御塔均遵守阵营友军规则。 */
-    private static boolean isAlly(ServerPlayer caster, LivingEntity other) {
-        if (TrainingGround.isTraining(caster))
+    /** Legacy character damage hooks share the previous match and training ally rules. */
+    public static boolean isLegacyDamageAlly(ServerPlayer caster, LivingEntity other) {
+        if (TrainingGround.isTraining(caster)) {
             return SkillTargets.ally(caster, other);
+        }
         GameManager manager = GameManager.get();
         if (manager == null) {
             return false;
         }
-        Faction a = manager.factionOf(caster);
-        Faction b = LaneSystem.factionOf(other);
-        return a != null && a == b;
+        Faction attackerFaction = manager.factionOf(caster);
+        Faction targetFaction = LaneSystem.factionOf(other);
+        return attackerFaction != null && attackerFaction == targetFaction;
     }
 
-    /** 连锁闪电：在被攻击者与被溅射者之间生成一条粗壮曲折的白蓝闪电 */
-    private static void spawnChainLightning(ServerLevel level, Vec3 from, Vec3 to) {
-        int segments = 8;
-        Vec3[] pts = new Vec3[segments + 1];
-        pts[0] = from;
-        pts[segments] = to;
-        double lateral = Math.max(0.3, from.distanceTo(to) * 0.15);
-        for (int i = 1; i < segments; i++) {
-            Vec3 base = from.lerp(to, (double) i / segments);
-            double bend = (level.getRandom().nextDouble() * 2.0 - 1.0) * lateral;
-            double angle = level.getRandom().nextDouble() * Math.PI * 2.0;
-            pts[i] = base.add(Math.cos(angle) * bend, 0, Math.sin(angle) * bend);
-        }
-        for (int i = 0; i < segments; i++) {
-            Vec3 a = pts[i];
-            Vec3 b = pts[i + 1];
-            Vec3 seg = b.subtract(a);
-            Vec3 right = new Vec3(-seg.z, 0, seg.x);
-            if (right.lengthSqr() < 0.001) {
-                right = new Vec3(0, 0, 1);
-            } else {
-                right = right.normalize();
-            }
-            int n = Math.max(1, (int) Math.ceil(a.distanceTo(b) / 0.3));
-            for (int k = 0; k <= n; k++) {
-                Vec3 p = a.lerp(b, (double) k / n);
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                        p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0.005);
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                        p.x + right.x * 0.25, p.y, p.z + right.z * 0.25, 1, 0, 0, 0, 0);
-                if (k % 3 == 0) {
-                    level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0, 0, 0, 0);
-                }
-                if (k % 4 == 0) {
-                    level.sendParticles(ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0, 0, 0, 0);
-                }
-            }
-        }
-    }
 }

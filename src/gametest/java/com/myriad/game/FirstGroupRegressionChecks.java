@@ -84,6 +84,11 @@ final class FirstGroupRegressionChecks {
                 var ranks = new HashMap<String,Integer>();
                 for (var skill : skills) {
                     h.assertTrue(classes.add(skill.getClass()), "Each skill needs its own concrete implementation");
+                    String rolePackage = "com.myriad.character.skills." + role;
+                    String implementationPackage = skill.getClass().getPackageName();
+                    h.assertTrue(implementationPackage.equals(rolePackage) || implementationPackage.startsWith(rolePackage + "."),
+                            "Role " + role + " bound skill " + skill.getId() + " from " + declaredRole.skillDefinitionPath()
+                                    + " to an implementation outside its role: " + skill.getClass().getName());
                     h.assertTrue(declaredRole.skillDefinitionPath().equals(FirstGroupSkills.definitionResource(skill.getId())),
                             "Skill definition source must match CharacterType declaration: " + skill.getId());
                     h.assertTrue(FirstGroupSkills.learnError(role, ranks, 20, 20, skill.getId()) == null,

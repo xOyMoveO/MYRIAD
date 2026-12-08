@@ -78,7 +78,8 @@ public final class FirstGroupSkills {
                                             + " does not match declared CharacterType source " + roleType.skillDefinitionPath());
                         }
                         AbilitySkill node = roleType.bindSkill(definition);
-                        if (node == null || !role.equals(node.role()) || node.index() < 0 || node.index() > 7
+                        if (node == null || !id.equals(node.getId()) || !role.equals(node.role())
+                                || node.index() != index || index < 0 || index > 7
                                 || BY_ID.putIfAbsent(node.getId(), node) != null) {
                             String boundId = node == null ? "null" : node.getId();
                             String boundRole = node == null ? "null" : node.role();

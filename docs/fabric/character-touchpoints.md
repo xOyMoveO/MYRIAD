@@ -21,7 +21,7 @@
 
 | # | 触点 | 权威路径 | 关键约束 |
 | --- | --- | --- | --- |
-| 9 | 角色枚举与选角入口 | `src/main/java/com/myriad/character/CharacterType.java`、`PlayerDataProvider.java` | 注册唯一内部 ID、显示名、成长配置与技能槽绑定；确认选角、训练场、图鉴、界枢均可见且离场清理完整 |
+| 9 | 角色枚举与选角入口 | `src/main/java/com/myriad/character/CharacterType.java`、`CharacterActions.java` | 注册唯一内部 ID、显示名、成长配置与技能槽绑定；确认选角、训练场、图鉴、界枢均可见且离场清理完整 |
 | 10 | 模型、贴图、图标与音效 | `src/main/resources/assets/myriad/`（`models/`、`items/`、`textures/`、`sounds.json`） | 参考 `.agents/skills/myriad-character/SKILL.md` 及建模、图标、音效、纯无手第一人称专项技能；交付前过 `audit-resources.py` |
 | 11 | 平衡注册覆盖 | `tools/balance/java/com/myriad/game/SkillEffects.java` | 新增角色必须有显式效果导出覆盖（由 `verify-fast.py` 校验） |
 | 12 | 公开文档与阵容同步 | `README.md`、`docs/协作开发与内部命名.md`、`CHANGELOG.md` | 同步 16+ 角色表与简要特性，跑 `validate_docs.py` 确保代码与文档角色清单零漂移 |
@@ -34,9 +34,10 @@
   - 独立弹体追踪/缓时/擦弹：`rg -n "registerProjectile|trackArrow|projectileRate|shatterProjectile" src/main/java/com/myriad/character/ability/AbilityRuntime.java`
   - 控制/净化/施法态：`rg -n "cleanseControls|cleanseSlows|winding\(|moving\(|controlled\(" src/main/java/com/myriad/character/ability/AbilityRuntime.java`
   - 命中与伤害回调：`rg -n "modifyDamage|public static void hit\(|onDamageTaken|onHeroKilled" src/main/java/com/myriad/character/ability/AbilityRuntime.java`
-- **`PlayerData.java` / `PlayerDataProvider.java`（~670 / ~2,900 行）**：
-  - 同步计数器与 Buff：`rg -n "syncedCounter|buffTicks|syncToClient" src/main/java/com/myriad/player/`
-  - 选角/升级/生命周期清理：`rg -n "chooseCharacter|upgradeSkill|clearMatchPlayerState|onPlayerLoggedOut" src/main/java/com/myriad/player/PlayerDataProvider.java`
+- **玩家数据、选角和生命周期**：
+  - 状态与 HUD 同步：`PlayerData`、`BattleSnapshots`
+  - 选角与升级：`CharacterActions.chooseCharacter`、`CharacterActions.upgradeSkill`
+  - 对局状态清理与退出：`PlayerLifecycleSystem.clearMatchPlayerState`、`PlayerLifecycleSystem.onPlayerLoggedOut`
 - **`zh_cn.json` / `en_us.json`（各 ~2,000 行）**：始终先 `rg -n "<hero_id>|<skill_prefix>" src/main/resources/assets/myriad/lang/` 获取精确行号，再分段读写。
 
 ## 3. 受影响汇总 GameTest 快速定位

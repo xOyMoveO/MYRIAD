@@ -7,8 +7,11 @@ import java.util.ArrayList;
 import java.util.UUID;
 
 import com.myriad.character.Skill;
+import com.myriad.character.CharacterType;
+import com.myriad.character.rework.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DamageCalc.Kind;
+import com.myriad.combat.DamageContext;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.PlacementUtil;
@@ -219,6 +222,15 @@ public final class ChiXiaoSkills extends Skill {
         attacker.level().playSound(null, attacker.getX(), attacker.getY() + .7, attacker.getZ(),
                 intent.stacks >= 3 ? SoundEvents.ANVIL_LAND : SoundEvents.IRON_STEP,
                 SoundSource.PLAYERS, intent.stacks >= 3 ? .55F : .32F, .82F + intent.stacks * .12F);
+    }
+
+    public static void onDamageEvent(DamageContext event, ServerPlayer attacker, LivingEntity target,
+            PlayerData data, boolean skillHit) {
+        if (CharacterType.byId(data.getCharacterId()) == CharacterType.CHIXIAO
+                && !FirstGroupSkills.active(data.getCharacterId())
+                && event.getAmount() > 0 && target.isAlive()) {
+            onDamageDealt(attacker, target);
+        }
     }
 
     /** 招架仅减伤正面攻击；成功挡下敌方英雄伤害时立即反击。 */

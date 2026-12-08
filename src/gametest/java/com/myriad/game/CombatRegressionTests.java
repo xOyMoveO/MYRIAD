@@ -656,6 +656,14 @@ public final class CombatRegressionTests {
         return layout;
     }
 
+    private static com.google.gson.JsonObject siegeState(com.google.gson.JsonObject snapshot, LaneMinionEntity siege) {
+        return snapshot.getAsJsonArray("units").asList().stream()
+                .map(com.google.gson.JsonElement::getAsJsonObject)
+                .filter(unit -> unit.get("kind").getAsString().equals("SIEGE")
+                        && unit.get("position").equals(MatchProgress.JSON.toJsonTree(siege.position())))
+                .findFirst().orElseThrow();
+    }
+
     private static void verifySiegeAndGrowth(GameTestHelper helper,net.minecraft.server.level.ServerPlayer player,BlockPos a) {
         var level=helper.getLevel();
         var levelData=(net.minecraft.world.level.storage.ServerLevelData)level.getLevelData();
@@ -717,14 +725,26 @@ public final class CombatRegressionTests {
             var enemyHit=level.getEntitiesOfClass(LaneMinionEntity.class,searchBox,
                     m->m.isAlive()&&LaneSystem.factionOf(m)==Faction.DESTRUCTION).stream().findFirst().orElseThrow();
             NpcCombat.hit(siegeMob,enemyHit,1120,DamageCalc.Kind.TRUE);
-            levelData.setGameTime(start+24000);
+            long fourthWaveAt = LaneSystem.snapshot().get("nextWave").getAsLong();
+            levelData.setGameTime(fourthWaveAt);
             LaneSystem.tick(level);
-            var grownSiege=LaneSystem.snapshot().getAsJsonArray("units").asList().stream()
-                    .map(com.google.gson.JsonElement::getAsJsonObject)
-                    .filter(u->u.get("kind").getAsString().equals("SIEGE")).findFirst().orElseThrow();
-            helper.assertTrue(grownSiege.get("maxHealth").getAsFloat()>2240F
-                            && grownSiege.get("attackDamage").getAsFloat()>63F,
-                    "20-minute siege spike must scale health and damage");
+            long fifthWaveAt = LaneSystem.snapshot().get("nextWave").getAsLong();
+            levelData.setGameTime(fifthWaveAt);
+            LaneSystem.tick(level);
+            var fifthWave = LaneSystem.snapshot();
+            helper.assertTrue(fifthWave.get("wave").getAsInt() == 5,
+                    "The fixture must reach the first growth stage through real waves");
+            var grownSiege = siegeState(fifthWave, siegeMob);
+            helper.assertTrue(Math.abs(grownSiege.get("maxHealth").getAsFloat() - 2374.4F) < .01F
+                            && Math.abs(grownSiege.get("health").getAsFloat() - 1187.2F) < .01F,
+                    "Wave 5 reduced growth preserves current health ratio");
+
+            levelData.setGameTime(start + 24000);
+            LaneSystem.tick(level);
+            var lateSiege = siegeState(LaneSystem.snapshot(), siegeMob);
+            helper.assertTrue(Math.abs(lateSiege.get("maxHealth").getAsFloat() - 3404.8F) < .01F
+                            && Math.abs(lateSiege.get("attackDamage").getAsFloat() - 110.88F) < .01F,
+                    "20-minute siege spike must scale health and damage by the expected amounts");
 
             var second=com.myriad.registry.ModEntities.SIEGE_MINION.get().create(level,net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
             level.addFreshEntity(second);
@@ -748,6 +768,10 @@ public final class CombatRegressionTests {
             helper.assertTrue(MonsterManager.growthMultiplier(0)==1 && MonsterManager.growthMultiplier(2)==1
                     && Math.abs(MonsterManager.growthMultiplier(3)-1.03)<.0001 && Math.abs(MonsterManager.growthMultiplier(4)-1.06)<.0001,
                     "Monster growth starts at the third respawn and adds three percent each time");
+            helper.assertTrue(Math.abs(MonsterManager.initialHealth(MonsterType.FROST_HARE, 0) - 770) < .01,
+                    "Ordinary monster must use its declared effective health");
+            helper.assertTrue(Math.abs(MonsterManager.initialHealth(MonsterType.AZURE_HORN_GUARDIAN, 0) - 10080) < .01,
+                    "Epic monster must use its declared effective health");
             helper.assertTrue(Math.abs(LaneSystem.heroDamageMultiplier(0) - .8F) < .001F,
                     "Opening minions must reduce hero damage by 20 percent");
             helper.assertTrue(LaneSystem.heroDamageMultiplier(24000) < .55F
