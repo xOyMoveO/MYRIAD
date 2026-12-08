@@ -159,7 +159,7 @@ def preview(rows, target, font):
 
 def audit(jar, baseline=None, size=256):
     defs=definitions()
-    java=(ROOT/"src/main/java/com/myriad/client/SkillIcon.java").read_text("utf-8")
+    java=(ROOT/"src/main/java/com/myriad/client/hud/SkillIcon.java").read_text("utf-8")
     mapping=dict(re.findall(r'Map.entry\("([^"]+)", "([^"]+)"\)',java))
     expected={}
     for role, skills in defs.items():

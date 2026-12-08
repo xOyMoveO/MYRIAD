@@ -39,11 +39,11 @@ description: 开发、调试、构建或验证《万象 MYRIAD》（Minecraft 26
 
 | 要改的内容 | 首选入口 |
 | --- | --- |
-| 角色登记、技能绑定、分支与加点 | `character/CharacterType.java`、`character/rework/FirstGroupSkills.java`、`src/main/resources/data/myriad/role_rework/` |
+| 角色登记、技能绑定、分支与加点 | `character/CharacterType.java`、`character/FirstGroupSkills.java`、`src/main/resources/data/myriad/role_rework/` |
 | 单个技能、施法、选点与位移 | `character/skills/<角色ID>/`、`character/ability/AbilityRuntime.java`、`AbilityTargeting.java`、`ActionTime.java` |
-| 成长、购点、普攻、伤害与护盾 | `character/rework/FirstGroupGrowth.java`、`player/LevelSystem.java`、`combat/VanillaMeleeAttack.java`、`MagicBullet.java`、`DamageCalc.java`、`player/ModShieldSystem.java` |
+| 成长、购点、普攻、伤害与护盾 | `character/FirstGroupGrowth.java`、`player/LevelSystem.java`、`combat/VanillaMeleeAttack.java`、`MagicBullet.java`、`DamageCalc.java`、`player/ModShieldSystem.java` |
 | 对局、地图、兵线、玩家状态 | `game/GameManager.java`、`MatchArena.java`、`LaneSystem.java`、`player/PlayerDataProvider.java` |
-| UI、第一人称与资源 | `client/gui/`、`client/HudOverlay.java`、`MyriadClient.java`、`client/firstperson/`、`src/main/resources/assets/myriad/` |
+| UI、第一人称与资源 | `client/gui/`、`client/hud/HudOverlay.java`、`MyriadClient.java`、`client/firstperson/`、`src/main/resources/assets/myriad/` |
 
 - `FirstGroupSkills` 为历史类名，实际覆盖全部 15 名正式角色；修改具体技能前，先核对实际绑定关系，再改对应角色的独立技能类，避免误改退役或未调用的旧类。
 - 15 角色 ID 对照表、核心文档索引与常用命令速查见 [架构与索引参考](references/architecture.md)。

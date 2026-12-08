@@ -1,6 +1,6 @@
 package com.myriad.character.skills.xuanchen;
 
-// Generated from validated Blockbench models by tools/vfx/build_mochen_models.py.
+// Generated from validated Blockbench models by tools/vfx/models/build_mochen_models.py.
 final class InkModelParts {
     private InkModelParts() {}
     static final double[][] DART = {

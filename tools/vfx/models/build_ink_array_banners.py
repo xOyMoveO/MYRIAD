@@ -9,7 +9,7 @@ from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[3]
 ART = ROOT / "art_source/mochen-array-banners"
-JAVA = ROOT / "src/main/java/com/myriad/character/skills/xuanchen/rework/InkBannerParts.java"
+JAVA = ROOT / "src/main/java/com/myriad/character/skills/xuanchen/InkBannerParts.java"
 TEX = ROOT / "src/main/resources/assets/myriad/textures/particle/vfx/ink_banner_model.png"
 MATERIALS = ("inkwood", "brass", "parchment", "jadecloth")
 SIDES = ("north","south","down","up","west","east")
@@ -143,7 +143,7 @@ def main():
         subject = canvas.crop(tile)
         board.paste(subject,(i*560+(560-subject.width)//2,568-subject.height))
     board.save(args.preview/"ink-array-banners.png")
-    JAVA.write_text("package com.myriad.character.skills.xuanchen.rework;\n\n"
+    JAVA.write_text("package com.myriad.character.skills.xuanchen;\n\n"
                     "// Generated from the validated models by tools/vfx/models/build_ink_array_banners.py.\n"
                     "final class InkBannerParts {\n    private InkBannerParts() {}\n"
                     +"\n".join(data)+"\n}\n",encoding="utf-8")

@@ -52,5 +52,5 @@
 python tools/fabric/prepare-ci-release.py
 
 # 命名空间旧标识审计
-python tools/check_namespace.py --jar build/libs/myriad-0.1.0-no-arms.jar
+python tools/fabric/check_namespace.py --jar build/libs/myriad-0.1.0-no-arms.jar
 ```

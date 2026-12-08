@@ -1,6 +1,6 @@
 package com.myriad.character.skills.sulan;
 
-// Generated from the validated Blockbench source by tools/vfx/build_sulan_windblade.py.
+// Generated from the validated Blockbench source by tools/vfx/models/build_sulan_windblade.py.
 final class WindBladeModelParts {
     private WindBladeModelParts() {}
     static final float[][] PARTS = {

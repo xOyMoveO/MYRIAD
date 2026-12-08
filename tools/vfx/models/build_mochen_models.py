@@ -8,7 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 ART = ROOT / "art_source/mochen-vfx"
 RES = ROOT / "src/main/resources/assets/myriad/textures/particle/vfx"
-JAVA = ROOT / "src/main/java/com/myriad/character/skills/xuanchen/rework/InkModelParts.java"
+JAVA = ROOT / "src/main/java/com/myriad/character/skills/xuanchen/InkModelParts.java"
 NAMES = ("paper", "inkwood", "brass", "jade")
 FACES = ("north", "south", "east", "west", "up", "down")
 COLORS = ("#edd6ae", "#343035", "#ab7641", "#467f74")
@@ -113,7 +113,7 @@ def main():
         java_data.append(f"    static final double[][] {name.upper()} = {{\n" + ",\n".join(rows) + "\n    };")
         subprocess.run([sys.executable, str(ROOT/"tools/assets/models/render_bbmodel.py"),
                         str(model_path), str(args.preview/f"{name}.png")], check=True)
-    JAVA.write_text("package com.myriad.character.skills.xuanchen.rework;\n\n"
+    JAVA.write_text("package com.myriad.character.skills.xuanchen;\n\n"
                     "// Generated from validated Blockbench models by tools/vfx/models/build_mochen_models.py.\n"
                     "final class InkModelParts {\n    private InkModelParts() {}\n"
                     + "\n".join(java_data) + "\n}\n", encoding="utf-8")

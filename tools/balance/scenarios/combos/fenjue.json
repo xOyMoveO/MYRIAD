@@ -33,7 +33,7 @@
   },
   "skills": {
     "g1_fenjue_n1": {
-      "source": "src/main/java/com/myriad/character/skills/fenjue/rework/FlameSlashSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/fenjue/FlameSlashSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -55,7 +55,7 @@
       "range": 7
     },
     "g1_fenjue_n2": {
-      "source": "src/main/java/com/myriad/character/skills/fenjue/rework/FlameStepSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/fenjue/FlameStepSkill.java",
       "events": [
         {
           "kind": "dash_hit",
@@ -68,7 +68,7 @@
       "motion": "dash_duration"
     },
     "g1_fenjue_ma": {
-      "source": "src/main/java/com/myriad/character/skills/fenjue/rework/LavaCageSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/fenjue/LavaCageSkill.java",
       "events": [
         {
           "kind": "lava_field",
@@ -79,7 +79,7 @@
       "point": true
     },
     "g1_fenjue_mb": {
-      "source": "src/main/java/com/myriad/character/skills/fenjue/rework/FlameBurstSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/fenjue/FlameBurstSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -92,7 +92,7 @@
       "range": "radius"
     },
     "g1_fenjue_ua": {
-      "source": "src/main/java/com/myriad/character/skills/fenjue/rework/HeavenFireSeaSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/fenjue/HeavenFireSeaSkill.java",
       "events": [
         {
           "kind": "fire_sea",
@@ -105,7 +105,7 @@
       "motion": "leap_duration"
     },
     "g1_fenjue_ub": {
-      "source": "src/main/java/com/myriad/character/skills/fenjue/rework/FlameArmorSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/fenjue/FlameArmorSkill.java",
       "events": [
         {
           "kind": "shield",

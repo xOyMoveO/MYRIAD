@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 1 | 技能实现与私有状态 | `src/main/java/com/myriad/character/skills/<id>/` | 角色私有运行态（分身、印记、门、棱镜、领域等）放角色包独立类，不在 `PlayerData` / `AbilityRuntime` 堆叠角色专属字段与大分支；并在 `AbilityRuntime.clear(ServerPlayer)` / `clearAll()` 挂接清理 |
 | 2 | 技能注册与数据定义 | `src/main/resources/data/myriad/role_rework/*.json`、`FirstGroupSkills.java`、`FirstGroupGrowth.java` | 8 候选技能（Q/W 固定，被动/E/R 二选一）ID、消耗、冷却与服务端实现严格同源 |
-| 3 | HUD 副资源状态栏 | `src/main/java/com/myriad/client/CombatHudRoleStatus.java` | 通过注册表按角色 ID 接入，仅展示本角色相关实时状态，避免在无关状态外溢 |
+| 3 | HUD 副资源状态栏 | `src/main/java/com/myriad/client/hud/CombatHudRoleStatus.java` | 通过注册表按角色 ID 接入，仅展示本角色相关实时状态，避免在无关状态外溢 |
 | 4 | 技能文案与介绍卡 | `src/main/resources/assets/myriad/lang/zh_cn.json`、`en_us.json`、`SkillTooltipDescriptions.java`、`assets/myriad/skill_choice/metrics.json` | 数值、冷却与条件与服务端结算公式同源，清干净旧技能文案与 `GLOSSARY.md` 禁用旧术语 |
 | 5 | 视觉与减动效兼容 | `src/main/java/com/myriad/client/particle/AbilityMeshParticle.java`、`AbilityVfxGeometry.java` | 所有角色粒子主题默认响应 `LobbyClient.reducedMotion()`；自定义渲染与几何路径须覆盖 `reduced=true` 简化分支 |
 | 6 | 网络包与协议版本 | `src/main/java/com/myriad/network/*Payload.java`、`NetworkProtocol.java` | 凡新增或修改 `*Payload.java` 字段/`TYPE`/`CODEC`，必须同步递增 `NetworkProtocol.VERSION` 并更新 `README.md` 协议版本号 |

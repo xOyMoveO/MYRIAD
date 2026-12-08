@@ -33,7 +33,7 @@
   },
   "skills": {
     "g1_sulan_n1": {
-      "source": "src/main/java/com/myriad/character/skills/sulan/rework/GaleThrustSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/sulan/GaleThrustSkill.java",
       "events": [
         {
           "kind": "dash_hit",
@@ -46,7 +46,7 @@
       "motion": "dash_duration"
     },
     "g1_sulan_n2": {
-      "source": "src/main/java/com/myriad/character/skills/sulan/rework/SpiritWindMarkSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/sulan/SpiritWindMarkSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -61,11 +61,11 @@
       "range": "range"
     },
     "g1_sulan_ma": {
-      "source": "src/main/java/com/myriad/character/skills/sulan/rework/WindBarrierSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/sulan/WindBarrierSkill.java",
       "events": []
     },
     "g1_sulan_mb": {
-      "source": "src/main/java/com/myriad/character/skills/sulan/rework/ReturningWindBladeSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/sulan/ReturningWindBladeSkill.java",
       "events": [
         {
           "kind": "returning_blade",
@@ -75,7 +75,7 @@
       "range": "range"
     },
     "g1_sulan_ua": {
-      "source": "src/main/java/com/myriad/character/skills/sulan/rework/ThousandWindDashSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/sulan/ThousandWindDashSkill.java",
       "events": [
         {
           "kind": "stop_dash",
@@ -87,7 +87,7 @@
       "motion": "dash_duration"
     },
     "g1_sulan_ub": {
-      "source": "src/main/java/com/myriad/character/skills/sulan/rework/WindDomainSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/sulan/WindDomainSkill.java",
       "events": [
         {
           "kind": "damage",

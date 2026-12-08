@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# Canonical coordinates mirrored from com.myriad.game.LobbyMap
+# Canonical coordinates mirrored from com.myriad.game.lobby.LobbyMap
 ORIGIN_X, ORIGIN_Y, ORIGIN_Z = -55, 32, -55
 SIZE_X, SIZE_Y, SIZE_Z = 110, 64, 110
 DECK_Y = 64

@@ -10,4 +10,4 @@
 
 轮廓采用短鼻棱柱光子弹、固定三翼准直片、直角测距标记、分段电子环及透明钴蓝盾板。真实相邻端点尾流、已截断光束长度、原阶段时序和实例生命周期由原生产链继续提供。
 
-预览入口为 `tools/vfx/PreviewYikeVfx.java`，调用生产 `YikeVfxGeometry.build`，通过 `PreviewRoleMeshes` 离线投影。它使用可复现的示例参数展示实际网格，不是游戏截图。以项目 `sourceSets.main.runtimeClasspath` 编译两个预览入口，再运行 `com.myriad.tools.PreviewYikeVfx art_source/yike/vfx` 即可重新生成。
+预览入口为 `tools/vfx/preview/PreviewYikeVfx.java`，调用生产 `YikeVfxGeometry.build`，通过 `PreviewRoleMeshes` 离线投影。它使用可复现的示例参数展示实际网格，不是游戏截图。以项目 `sourceSets.main.runtimeClasspath` 编译两个预览入口，再运行 `com.myriad.tools.PreviewYikeVfx art_source/yike/vfx` 即可重新生成。

@@ -65,7 +65,7 @@
 
 ## 编辑资源
 
-- [Blockbench 模型](../../art_source/cherry-rift-frontline/)内嵌像素贴图和 `move`、`attack` 两段动画。包含庭园野怪 `dusk_fox`、`frost_hare`、`jade_beast`，工业野怪 `heavy_walker`、`scout_bot`，以及首领 `rift_crab`。在仓库根目录运行 `python tools/export_cherry_rift_animations.py` 可导出游戏动画与命中时点，加 `--check` 可验证导出文件。
+- [Blockbench 模型](../../art_source/cherry-rift-frontline/)内嵌像素贴图和 `move`、`attack` 两段动画。包含庭园野怪 `dusk_fox`、`frost_hare`、`jade_beast`，工业野怪 `heavy_walker`、`scout_bot`，以及首领 `rift_crab`。在仓库根目录运行 `python tools/arena-check/export_cherry_rift_animations.py` 可导出游戏动画与命中时点，加 `--check` 可验证导出文件。
 - [地图资源包](resource-pack/)保留 Minecraft 26.3 读取的物品定义、几何和贴图。地图自带的 `resourcepacks/resources.zip` 对应这份资源包。
 - [复活泉数据包](datapack/)保存了存档内的数据包源码。编辑后，将目录内容压缩成 `cherry_rift_fountains.zip`，确保 `pack.mcmeta` 位于压缩包根目录，替换存档副本 `datapacks/` 下的同名文件。
 

@@ -32,7 +32,7 @@
   },
   "skills": {
     "g2_qingluo_n1": {
-      "source": "src/main/java/com/myriad/character/skills/qingluo/rework/VerdantDewSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/qingluo/VerdantDewSkill.java",
       "range": 12,
       "events": [
         {
@@ -44,7 +44,7 @@
       ]
     },
     "g2_qingluo_n2": {
-      "source": "src/main/java/com/myriad/character/skills/qingluo/rework/BriarSeedSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/qingluo/BriarSeedSkill.java",
       "range": 15,
       "events": [
         {
@@ -57,7 +57,7 @@
       ]
     },
     "g2_qingluo_ma": {
-      "source": "src/main/java/com/myriad/character/skills/qingluo/rework/HeartPillArraySkill.java",
+      "source": "src/main/java/com/myriad/character/skills/qingluo/HeartPillArraySkill.java",
       "range": 14,
       "events": [
         {
@@ -99,7 +99,7 @@
       "point": true
     },
     "g2_qingluo_mb": {
-      "source": "src/main/java/com/myriad/character/skills/qingluo/rework/LifeThreadSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/qingluo/LifeThreadSkill.java",
       "range": 12,
       "events": [
         {
@@ -136,7 +136,7 @@
       ]
     },
     "g2_qingluo_ua": {
-      "source": "src/main/java/com/myriad/character/skills/qingluo/rework/SpringGroveSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/qingluo/SpringGroveSkill.java",
       "range": 14,
       "events": [
         {
@@ -179,7 +179,7 @@
       "point": true
     },
     "g2_qingluo_ub": {
-      "source": "src/main/java/com/myriad/character/skills/qingluo/rework/JadeCanopySkill.java",
+      "source": "src/main/java/com/myriad/character/skills/qingluo/JadeCanopySkill.java",
       "range": 8,
       "events": [
         {

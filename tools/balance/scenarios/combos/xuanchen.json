@@ -42,7 +42,7 @@
   },
   "skills": {
     "g1_xuanchen_n1": {
-      "source": "src/main/java/com/myriad/character/skills/xuanchen/rework/SpiritBindSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/xuanchen/SpiritBindSkill.java",
       "events": [
         {
           "kind": "damage",
@@ -55,7 +55,7 @@
       "range": "range"
     },
     "g1_xuanchen_n2": {
-      "source": "src/main/java/com/myriad/character/skills/xuanchen/rework/InkShieldSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/xuanchen/InkShieldSkill.java",
       "events": [
         {
           "kind": "shield",
@@ -66,7 +66,7 @@
       ]
     },
     "g1_xuanchen_ma": {
-      "source": "src/main/java/com/myriad/character/skills/xuanchen/rework/PairedPortalSkill.java",
+      "source": "src/main/java/com/myriad/character/skills/xuanchen/PairedPortalSkill.java",
       "events": [
         {
           "kind": "portal_ready"
@@ -76,7 +76,7 @@
       "range": "range"
     },
     "g1_xuanchen_mb": {
-      "source": "src/main/java/com/myriad/character/skills/xuanchen/rework/InkProtectionArraySkill.java",
+      "source": "src/main/java/com/myriad/character/skills/xuanchen/InkProtectionArraySkill.java",
       "events": [
         {
           "kind": "shield",
@@ -125,7 +125,7 @@
       "range": "range"
     },
     "g1_xuanchen_ua": {
-      "source": "src/main/java/com/myriad/character/skills/xuanchen/rework/HeavenCoverArraySkill.java",
+      "source": "src/main/java/com/myriad/character/skills/xuanchen/HeavenCoverArraySkill.java",
       "events": [
         {
           "kind": "guard",
@@ -174,7 +174,7 @@
       "paidWindup": "windup_duration"
     },
     "g1_xuanchen_ub": {
-      "source": "src/main/java/com/myriad/character/skills/xuanchen/rework/SealedBoundarySkill.java",
+      "source": "src/main/java/com/myriad/character/skills/xuanchen/SealedBoundarySkill.java",
       "events": [
         {
           "kind": "field_contact",

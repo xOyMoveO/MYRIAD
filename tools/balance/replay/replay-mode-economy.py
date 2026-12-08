@@ -718,7 +718,7 @@ def markdown(report, args):
             "三级提醒只供策划判断。人工值可以正常保存、构建、试玩、合并及发布。"
             f" [顺逆风决议]({reference['economyDecision']}) · [实施票]({reference['scope']})",
             "", "## 复跑", "", code * 3 + "sh"]
-    command = ["python tools/balance/replay-mode-economy.py --mode 5v5",
+    command = ["python tools/balance/replay/replay-mode-economy.py --mode 5v5",
                f"  --baseline {quote(str(args.baseline))}", f"  --candidate {quote(str(args.candidate))}",
                f"  --scenario {quote(str(args.scenario))}", f"  --output {quote(str(args.output))}"]
     out += [line + " " + chr(92) for line in command[:-1]] + [command[-1], code * 3, ""]

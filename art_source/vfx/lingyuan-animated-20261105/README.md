@@ -13,7 +13,7 @@
 ## 源文件与规范化
 
 - `raw/*_selected.png`为选用的生成源图；旧v1为迭代参考，不在游戏中加载。生成图为1774×887，通过整张最近邻校正为1776×888，再按已知4×2网格等分。
-- `tools/vfx/prepare_lingyuan_flipbooks.py`只做确定性图集规范化与打包：统一移除alpha<8的近乎不可见边缘杂点，保留alpha8..254的半透明；每套8帧共用同一个居中缩放，不独立裁切或对齐每帧。原始生成图不覆盖。最终每格至少12px全透明边缘。
+- `tools/vfx/textures/prepare_lingyuan_flipbooks.py`只做确定性图集规范化与打包：统一移除alpha<8的近乎不可见边缘杂点，保留alpha8..254的半透明；每套8帧共用同一个居中缩放，不独立裁切或对齐每帧。原始生成图不覆盖。最终每格至少12px全透明边缘。
 - `accepted/frames/`为单帧；`accepted/frames.json`记录行列、支点、时长、每帧范围与SHA256；`accepted/*.gif`为素材播放预览，`accepted/contact-sheet.png`为深色、白色、草地色和紫色四底检查板。
 - 游戏实际几何离线预览在`E:/mod/outputs/lingyuan-flipbooks-20261105`。动态图使用服务端测试实际导出的Quad和UV、固定镜头和固定比例；不是Minecraft客户端录像。飞剑栏目将位置固定以检查连续短包的纹理相位，命中栏目播放后留出8tick空白再重播。
 - 构建和专项：`build/lingyuan-flipbooks-final-20261105.log`；6图集48帧、透明边缘、循环/一次性UV、跨包相位、月牙朝向、既有角色/motion/持续伤害检查通过。未自动安装，未进行客户端/多人/FPS验收。

@@ -32,7 +32,7 @@
 
 ```sh
 ./gradlew build
-python tools/balance/check-baseline.py
+python tools/balance/calibration/check-baseline.py
 python tools/fabric/prepare-ci-release.py
 ./gradlew exportBalanceSnapshot --rerun
 ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:damage_growth

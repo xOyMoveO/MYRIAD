@@ -36,7 +36,7 @@ GRAPH_PREFIX = "data/myriad/role_rework/"
 # The assertions exercise rejection of every retired ID; they provide no skills.
 ALLOWED_SOURCE_CONTENT = {
     "tools/fabric/check_retired_roster.py": "audit vocabulary",
-    "src/gametest/java/com/myriad/game/RosterRetirementChecks.java": "retired-ID rejection assertions",
+    "src/gametest/java/com/myriad/game/hero/roster/RosterRetirementChecks.java": "retired-ID rejection assertions",
 }
 
 

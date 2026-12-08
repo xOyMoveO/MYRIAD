@@ -86,7 +86,7 @@ For a MYRIAD skill projectile or other VFX model, first read the project [layere
    when Blockbench MCP is available. Inspect the generated copy, refine it, and capture
    comparable views. Carry approved edits into the existing spec and regenerate with
    the asset's own generator. If MCP is unavailable, use the offline renderer at
-   `tools/assets/render_bbmodel.py` for the preview and report its source.
+   `tools/assets/models/render_bbmodel.py` for the preview and report its source.
 
 ## The asset spec (what the AI fills in)
 

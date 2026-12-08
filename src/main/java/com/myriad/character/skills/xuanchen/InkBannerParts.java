@@ -1,6 +1,6 @@
 package com.myriad.character.skills.xuanchen;
 
-// Generated from the validated models by tools/vfx/build_ink_array_banners.py.
+// Generated from the validated models by tools/vfx/models/build_ink_array_banners.py.
 final class InkBannerParts {
     private InkBannerParts() {}
     static final double[][] HEAVEN = {

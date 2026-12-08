@@ -1259,7 +1259,7 @@ def markdown(report):
                 "- 纯防守参考为 4 分钟相对差收窄 10%–30% 和 8 分钟 20%–45%。单次有效终结参考缩差 25%–55%，可争夺线同时需要核心等级差及购点差各至多一。",
                 "- 二阶塔为决议测试用固定合成塔位。樱隙地图快照登记中路一阶、三阶塔。推进保护投影使用公开的约 15% 一波塔血锚点及场景给定压力，没有碰撞、英雄对塔节拍或真实破塔测量。",
                 "- 固定交锋为输入。路线、输出、塔前兵线及团战胜率需要后续引擎、真人样本。复活档位来自快照，死后保留工资及离线席位规则在账本逐事件重放。",
-                "- 独立离线入口为 tools/balance/replay-economy.py。服务器、购买界面及真人 3v3 的证据应与本报告分别引用。",
+                "- 独立离线入口为 tools/balance/replay/replay-economy.py。服务器、购买界面及真人 3v3 的证据应与本报告分别引用。",
                 ""])
     return "\n".join(out)
 
@@ -1359,7 +1359,7 @@ def v2_markdown(report):
     if not selected:
         out.extend(["四项正式值待策划确认。", ""])
     out.extend(["## 复跑", "", "从仓库根目录传入联验发行目录、新构建发行目录及联验战场对照。", "", "```sh",
-                "python tools/balance/replay-economy.py \\",
+                "python tools/balance/replay/replay-economy.py \\",
                 "  --scenario tools/balance/scenarios/economy-cherry-v2.json \\",
                 "  --baseline /release/cherry-v2-reference \\",
                 "  --candidate /release/cherry-v2-retest \\",

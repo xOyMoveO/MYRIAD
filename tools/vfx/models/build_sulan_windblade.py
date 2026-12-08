@@ -10,7 +10,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[3]
 ART = ROOT / "art_source/sulan-windblade"
 TEX = ROOT / "src/main/resources/assets/myriad/textures/particle/vfx/wind_hd_wing_model.png"
-JAVA = ROOT / "src/main/java/com/myriad/character/skills/sulan/rework/WindBladeModelParts.java"
+JAVA = ROOT / "src/main/java/com/myriad/character/skills/sulan/WindBladeModelParts.java"
 MATERIALS = ("celadon", "ivory", "jade", "brass")
 SIDES = ("north", "south", "east", "west", "up", "down")
 
@@ -89,7 +89,7 @@ def main():
                                for axis in range(3)],el)
                     for i in range(8)]
         lines.append("        new float[]{"+", ".join([str(cell),*(f"{n:.5f}f" for v in vertices for n in v)])+"}")
-    JAVA.write_text("package com.myriad.character.skills.sulan.rework;\n\n"
+    JAVA.write_text("package com.myriad.character.skills.sulan;\n\n"
                     "// Generated from the validated Blockbench source by tools/vfx/models/build_sulan_windblade.py.\n"
                     "final class WindBladeModelParts {\n    private WindBladeModelParts() {}\n"
                     "    static final float[][] PARTS = {\n"+",\n".join(lines)+"\n    };\n}\n",encoding="utf-8")

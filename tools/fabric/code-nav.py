@@ -10,7 +10,7 @@
 
 Usage (via uv, zero repo venv setup):
     uv run tools/fabric/code-nav.py outline src/main/java/com/myriad/character/ability/AbilityRuntime.java
-    uv run tools/fabric/code-nav.py symbol src/main/java/com/myriad/game/LaneSystem.java tick
+    uv run tools/fabric/code-nav.py symbol src/main/java/com/myriad/game/lane/LaneSystem.java tick
     uv run tools/fabric/code-nav.py find tick src/main/java/com/myriad/game
     uv run tools/fabric/code-nav.py mc MouseHandler
     uv run tools/fabric/code-nav.py mc net.minecraft.client.MouseHandler --member turnPlayer --code
