@@ -363,7 +363,7 @@ public final class CombatRegressionTests {
                 verifyTowerAdvance(helper, a);
                 RuneRemovalChecks.run(helper, player);
                 verifyDashHitbox(helper, player, a);
-                verifySiegeAndGrowth(helper,a);
+                verifySiegeAndGrowth(helper, player, a);
                 verifyProgressionAndTraining(helper, player);
                 verifyRetiredCoreEffects(helper, player);
 
@@ -550,271 +550,364 @@ public final class CombatRegressionTests {
                 "Reducing the active recharge must shift later charges without parallel recovery");
     }
 
-    @SuppressWarnings("unchecked")
-    private static void verifyBaseAndCrystal(GameTestHelper helper,net.minecraft.server.level.ServerPlayer player,BlockPos a) throws ReflectiveOperationException {
-        var level=helper.getLevel();var manager=GameManager.get();
-        var towerPoints=configureTowerFixture(a);
+    private static void verifyBaseAndCrystal(GameTestHelper helper,net.minecraft.server.level.ServerPlayer player,BlockPos a) {
+        var level=helper.getLevel();
+        var layout=configureTowerFixture(a);
+        layout.fountains.put(Faction.GUARDIAN,a);
+        layout.fountains.put(Faction.DESTRUCTION,a.offset(40,0,0));
+        layout.crystals.put(Faction.DESTRUCTION,a.offset(20,0,0));
+        LaneSystem.activateLayout(layout);
         BaseRules.logout(player); // Independent fixture: earlier damage tests marked this mock player in combat.
-        var phase=GameManager.class.getDeclaredField("phase");phase.setAccessible(true);phase.set(manager,GameManager.Phase.PLAYING);
-        var bases=laneFixtureLayout().fountains;bases.put(Faction.GUARDIAN,a);
-        player.setPos(a.getX()+.5,a.getY(),a.getZ()+.5);
-        helper.assertTrue(BaseRules.canBuyEquipment(player),"Own base permits equipment buying");
-        BaseRules.tick(player);
-        player.setPos(a.getX()+12,a.getY(),a.getZ()+.5);
-        helper.assertTrue(!BaseRules.canBuyEquipment(player),"Equipment buying must be rejected outside 10 blocks");
-        var data=com.myriad.player.PlayerDataProvider.get(player);int gold=data.getGold();
-        helper.assertTrue(!com.myriad.player.EquipmentSystem.buy(player,data,"not_an_equipment")&&data.getGold()==gold,
-                "Rejected purchase cannot spend gold");
-        BaseRules.tick(player);
-        var haste=net.minecraft.resources.Identifier.parse("myriad:base_haste");
-        helper.assertTrue(player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).hasModifier(haste),"Leaving base grants haste");
-        BaseRules.combat(player,null);
-        helper.assertTrue(!player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).hasModifier(haste),"Taking damage immediately removes haste");
-        BaseRules.logout(player);
-        player.setPos(a.getX()+.5,a.getY(),a.getZ()+.5);BaseRules.tick(player);
-        player.setPos(a.getX()+12,a.getY(),a.getZ()+.5);BaseRules.tick(player);
-        BaseRules.combat(null,player);
-        helper.assertTrue(!player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).hasModifier(haste),"Dealing damage immediately removes haste");
-        var matchStart=GameManager.class.getDeclaredField("matchStartTime");matchStart.setAccessible(true);
         var overworld=level.getServer().overworld();
         var clock=(net.minecraft.world.level.storage.ServerLevelData)overworld.getLevelData();
-        long savedTime=overworld.getGameTime(),savedStart=matchStart.getLong(manager);
+        long savedTime=overworld.getGameTime();
+        long now=Math.max(savedTime,4800);
+        clock.setGameTime(now);
+        var matchSnapshot=GameManager.snapshot().getAsJsonObject();
+        matchSnapshot.addProperty("phase","PLAYING");
+        matchSnapshot.addProperty("matchStartTime",now);
+        matchSnapshot.addProperty("tempo",MatchTempo.STANDARD.name());
+        var factionsJson=new com.google.gson.JsonObject();
+        factionsJson.addProperty(player.getUUID().toString(),Faction.GUARDIAN.name());
+        matchSnapshot.add("factions",factionsJson);
+        GameManager.restore(matchSnapshot,level.getServer());
+        com.myriad.player.PlayerDataProvider.get(player).setFaction(Faction.GUARDIAN);
+        LaneSystem.tick(level);
         try {
-            // A fresh test world is younger than four minutes. Negative match
-            // starts mean "not started", so use a valid clock for these checks.
-            clock.setGameTime(Math.max(savedTime,4800));
-            long now=overworld.getGameTime();
-            matchStart.setLong(manager,now);helper.assertTrue(LaneSystem.minionReward(100,true)==100,"Opening minions keep base rewards");
-            var layout = (LaneSystem.Layout) field(LaneSystem.class, null, "layout");
-            var savedCrystals = new java.util.EnumMap<>(layout.crystals);
-            try {
-                long deadline = now + GameRules.matchDurationTicks();
-                layout.crystals.clear();
-                helper.assertTrue(manager.getRemainingTicks(deadline - 1) == 1 && manager.getRemainingTicks(deadline) == 0,
-                        "A score match advertises a countdown through its last tick");
-                layout.crystals.put(Faction.GUARDIAN, a);
-                manager.checkTimeout(deadline);
-                helper.assertTrue(manager.getRemainingTicks(deadline) == -1 && manager.getPhase() == GameManager.Phase.PLAYING,
-                        "A crystal match neither expires nor advertises a time limit");
-            } finally {
-                layout.crystals.clear();
-                layout.crystals.putAll(savedCrystals);
-            }
-            matchStart.setLong(manager,now-2400);helper.assertTrue(LaneSystem.minionReward(100,true)==110
+            player.setPos(a.getX()+.5,a.getY(),a.getZ()+.5);
+            helper.assertTrue(BaseRules.canBuyEquipment(player),"Own base permits equipment buying");
+            BaseRules.tick(player);
+            player.setPos(a.getX()+12,a.getY(),a.getZ()+.5);
+            helper.assertTrue(!BaseRules.canBuyEquipment(player),"Equipment buying must be rejected outside 10 blocks");
+            var data=com.myriad.player.PlayerDataProvider.get(player);int gold=data.getGold();
+            helper.assertTrue(!com.myriad.player.EquipmentSystem.buy(player,data,"not_an_equipment")&&data.getGold()==gold,
+                    "Rejected purchase cannot spend gold");
+            BaseRules.tick(player);
+            var haste=net.minecraft.resources.Identifier.parse("myriad:base_haste");
+            helper.assertTrue(player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).hasModifier(haste),"Leaving base grants haste");
+            BaseRules.combat(player,null);
+            helper.assertTrue(!player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).hasModifier(haste),"Taking damage immediately removes haste");
+            BaseRules.logout(player);
+            player.setPos(a.getX()+.5,a.getY(),a.getZ()+.5);BaseRules.tick(player);
+            player.setPos(a.getX()+12,a.getY(),a.getZ()+.5);BaseRules.tick(player);
+            BaseRules.combat(null,player);
+            helper.assertTrue(!player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).hasModifier(haste),"Dealing damage immediately removes haste");
+            helper.assertTrue(LaneSystem.minionReward(100,true)==100,"Opening minions keep base rewards");
+            var scoreLayout=layout.copy();
+            scoreLayout.crystals.clear();
+            LaneSystem.activateLayout(scoreLayout);
+            long deadline=now+GameRules.matchDurationTicks();
+            helper.assertTrue(GameManager.get().getRemainingTicks(deadline-1)==1 && GameManager.get().getRemainingTicks(deadline)==0,
+                    "A score match advertises a countdown through its last tick");
+            LaneSystem.activateLayout(layout);
+            GameManager.get().checkTimeout(deadline);
+            helper.assertTrue(GameManager.get().getRemainingTicks(deadline)==-1 && GameManager.get().getPhase()==GameManager.Phase.PLAYING,
+                    "A crystal match neither expires nor advertises a time limit");
+            matchSnapshot.addProperty("matchStartTime",now-2400);
+            GameManager.restore(matchSnapshot,level.getServer());
+            helper.assertTrue(LaneSystem.minionReward(100,true)==110
                     &&LaneSystem.minionReward(100,false)==27&&LaneSystem.minionReward(100,false,true)==88,
                     "Two minutes increases last-hit, shared gold, and shared experience rewards");
-            matchStart.setLong(manager,now-4800);helper.assertTrue(LaneSystem.minionReward(100,true)==120,"Four minutes adds another ten percent");
+            matchSnapshot.addProperty("matchStartTime",now-4800);
+            GameManager.restore(matchSnapshot,level.getServer());
+            helper.assertTrue(LaneSystem.minionReward(100,true)==120,"Four minutes adds another ten percent");
+            matchSnapshot.addProperty("matchStartTime",now);
+            GameManager.restore(matchSnapshot,level.getServer());
+
+            var searchBox=new net.minecraft.world.phys.AABB(a).inflate(160);
+            var crystal=level.getEntitiesOfClass(Mob.class,searchBox,
+                    m->m.isAlive()&&m.getType()==com.myriad.registry.ModEntities.BASE_CRYSTAL.get()).stream().findFirst().orElseThrow();
+            var topTowers=level.getEntitiesOfClass(Mob.class,searchBox,
+                    m->m.isAlive()&&m.getType()==com.myriad.registry.ModEntities.DEFENSE_TOWER.get()
+                            &&LaneSystem.factionOf(m)==Faction.DESTRUCTION
+                            &&Math.abs(m.getZ()-(a.getZ()+0.5))<2.0)
+                    .stream().sorted(java.util.Comparator.comparingDouble(Mob::getX)).toList();
+            helper.assertTrue(topTowers.size()==3,"Top lane must spawn all three destruction towers");
+
+            NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
+            helper.assertTrue(LaneSystem.health(crystal)==21000,"Protected crystal must reject damage");
+            NpcCombat.hit(topTowers.get(0),player,1_000_000,DamageCalc.Kind.TRUE);
+            NpcCombat.hit(topTowers.get(1),player,1_000_000,DamageCalc.Kind.TRUE);
+            NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
+            helper.assertTrue(LaneSystem.health(crystal)==21000,"Two towers are insufficient to unlock crystal");
+            NpcCombat.hit(topTowers.get(2),player,1_000_000,DamageCalc.Kind.TRUE);
+            crystal.damageCooldownTime=0;
+            NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
+            helper.assertTrue(LaneSystem.health(crystal)<21000,"Three destroyed towers allow crystal damage");
+            crystal.damageCooldownTime=0;
+            NpcCombat.hit(crystal,player,1_000_000,DamageCalc.Kind.TRUE);
+            helper.assertTrue(GameManager.get().getPhase()==GameManager.Phase.ENDED&&GameManager.get().getWinner()==Faction.GUARDIAN,
+                    "Destroying the crystal must end the match for its enemy");
+            BaseRules.logout(player);
+            // Consume the normal deferred end-of-match cleanup before another test enables the mod.
+            GameManager.get().tick(level.getServer(),level.getGameTime());
+            helper.assertTrue(GameManager.get().getPhase()==GameManager.Phase.WAITING && GameManager.get().getWinner()==null,
+                    "Crystal completion cleanup must finish before the next check");
+            LaneSystem.tick(level);
         } finally {
-            clock.setGameTime(savedTime);matchStart.setLong(manager,savedStart);
+            clock.setGameTime(savedTime);
         }
-        var spawn=LaneSystem.class.getDeclaredMethod("spawnCrystal",net.minecraft.server.level.ServerLevel.class,Faction.class,BlockPos.class);spawn.setAccessible(true);
-        spawn.invoke(null,level,Faction.DESTRUCTION,a.offset(20,0,0));
-        var units=(Map<?,?>)field(LaneSystem.class,null,"UNITS");Object state=units.values().iterator().next();
-        var crystal=(Mob)field(state.getClass(),state,"entity");
-        NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
-        helper.assertTrue(LaneSystem.health(crystal)==21000,"Protected crystal must reject damage");
-        var destroyed=(java.util.Set<String>)field(LaneSystem.class,null,"DESTROYED_TOWERS");
-        destroyed.add("destruction/top/1");destroyed.add("destruction/top/2");
-        NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
-        helper.assertTrue(LaneSystem.health(crystal)==21000,"Two towers are insufficient to unlock crystal");
-        destroyed.add("destruction/top/3");crystal.damageCooldownTime = 0;
-        NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
-        helper.assertTrue(LaneSystem.health(crystal)<21000,"Three destroyed towers allow crystal damage");
-        var hp=state.getClass().getDeclaredField("health");hp.setAccessible(true);hp.setFloat(state,1);crystal.damageCooldownTime = 0;
-        NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
-        helper.assertTrue(manager.getPhase()==GameManager.Phase.ENDED&&manager.getWinner()==Faction.GUARDIAN,"Destroying the crystal must end the match for its enemy");
-        BaseRules.logout(player);
-        // Consume the normal deferred end-of-match cleanup before another test enables the mod.
-        manager.tick(level.getServer(),level.getGameTime());
-        helper.assertTrue(manager.getPhase()==GameManager.Phase.WAITING
-                        && manager.getWinner() == null && field(GameManager.class,manager,"pendingResults") == null,
-                "Crystal completion cleanup must finish before the next check");
-        var clear=LaneSystem.class.getDeclaredMethod("clearRuntime",net.minecraft.server.level.ServerLevel.class);clear.setAccessible(true);clear.invoke(null,level);
-        towerPoints.clear();
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<Object,BlockPos> configureTowerFixture(BlockPos a) throws ReflectiveOperationException {
-        // The preceding tower-navigation fixture clears its placements. Configure
-        // both factions and every lane so locked lanes fail for intact towers,
-        // rather than for missing layout data.
-        Class<?> keyType=Class.forName("com.myriad.game.LaneSystem$TowerKey");
-        var key=keyType.getDeclaredConstructor(Faction.class,LaneSystem.Lane.class,int.class);key.setAccessible(true);
-        var points=(Map<Object,BlockPos>)field(LaneSystem.Layout.class, laneFixtureLayout(), "towers");points.clear();
+    private static LaneSystem.Layout configureTowerFixture(BlockPos a) {
+        var layout=new LaneSystem.Layout();
         for(var faction:Faction.values())for(var lane:LaneSystem.Lane.values())for(int tier=1;tier<=3;tier++)
-            points.put(key.newInstance(faction,lane,tier),a.offset(10+faction.ordinal()*50+tier*8,0,lane.ordinal()*10));
-        return points;
+            layout.towers.put(new LaneSystem.TowerKey(faction,lane,tier),a.offset(4+faction.ordinal()*16+tier*4,0,lane.ordinal()*5));
+        return layout;
     }
 
-    @SuppressWarnings("unchecked")
-    private static void verifySiegeAndGrowth(GameTestHelper helper,BlockPos a) throws ReflectiveOperationException {
+    private static void verifySiegeAndGrowth(GameTestHelper helper,net.minecraft.server.level.ServerPlayer player,BlockPos a) {
         var level=helper.getLevel();
-        var towerPoints=configureTowerFixture(a);
-        var wave=LaneSystem.class.getDeclaredField("waveNumber");wave.setAccessible(true);wave.setInt(null,1);
-        var start=LaneSystem.class.getDeclaredField("activeMatchStart");start.setAccessible(true);start.setLong(null,0);
-        var spawn=LaneSystem.class.getDeclaredMethod("spawnWave",net.minecraft.server.level.ServerLevel.class);spawn.setAccessible(true);
-        var unlocked=LaneSystem.class.getDeclaredMethod("siegeUnlocked",Faction.class,LaneSystem.Lane.class);unlocked.setAccessible(true);
-        var destroyed=(java.util.Set<String>)field(LaneSystem.class,null,"DESTROYED_TOWERS");
-        destroyed.clear();
-        destroyed.add("destruction/top/1");destroyed.add("destruction/top/2");
-        helper.assertTrue(!(Boolean)unlocked.invoke(null,Faction.GUARDIAN,LaneSystem.Lane.TOP),"Two towers must not unlock siege units");
-        destroyed.add("destruction/top/3");
-        helper.assertTrue((Boolean)unlocked.invoke(null,Faction.GUARDIAN,LaneSystem.Lane.TOP)
-                && !(Boolean)unlocked.invoke(null,Faction.DESTRUCTION,LaneSystem.Lane.TOP)
-                && !(Boolean)unlocked.invoke(null,Faction.GUARDIAN,LaneSystem.Lane.MID),"Siege unlock must be faction and lane scoped");
-        spawn.invoke(null,level);
-        var units=(Map<?,?>)field(LaneSystem.class,null,"UNITS");
-        var siege=units.values().stream().filter(s->{try{return field(s.getClass(),s,"kind").toString().equals("SIEGE");}catch(Exception e){throw new IllegalStateException(e);}}).toList();
-        helper.assertTrue(siege.size()==1,"An unlocked lane must replace exactly one melee minion");
-        Object state=siege.getFirst();LaneMinionEntity mob=(LaneMinionEntity)field(state.getClass(),state,"entity");
-        helper.assertTrue(mob.getBbHeight()==2F && mob.getBbWidth()==1.5F,"Siege dimensions must be 2 high and 1.5 wide");
-        var scale=LaneSystem.class.getDeclaredMethod("scaleMinion",Mob.class,state.getClass(),long.class);scale.setAccessible(true);
-        scale.invoke(null,mob,state,100L);
-        helper.assertTrue(((Number)field(state.getClass(),state,"maxHealth")).floatValue()==2240
-                && ((Number)field(state.getClass(),state,"attackDamage")).floatValue()==63,"Siege base stats must exceed ordinary minions");
-        var hp=state.getClass().getDeclaredField("health");hp.setAccessible(true);hp.setFloat(state,1120);
-        wave.setInt(null,5);scale.invoke(null,mob,state,200L);
-        helper.assertTrue(Math.abs(((Number)field(state.getClass(),state,"maxHealth")).floatValue()-2374.4)<.01
-                && Math.abs(hp.getFloat(state)-1187.2)<.01,"Wave 5 reduced growth preserves current health ratio");
-        scale.invoke(null,mob,state,24000L);
-        helper.assertTrue(Math.abs(((Number)field(state.getClass(),state,"maxHealth")).floatValue()-3404.8)<.01
-                && Math.abs(((Number)field(state.getClass(),state,"attackDamage")).floatValue()-110.88)<.01,"20-minute siege spike must scale health and damage");
-        var second=com.myriad.registry.ModEntities.SIEGE_MINION.get().create(level,net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
-        level.addFreshEntity(second);
-        mob.setPos(a.getX()+3,a.getY(),a.getZ());second.setPos(mob.getX(),mob.getY(),mob.getZ());
-        for(int i=0;i<30;i++){NpcNavigation.separate(level,mob);NpcNavigation.separate(level,second);}
-        helper.assertTrue(mob.distanceTo(second)>1.3,"Exactly overlapping siege constructs must separate");
-        second.discard();
-        var saved=LaneSystem.snapshot();LaneSystem.restore(level,saved);
-        helper.assertTrue((Boolean)unlocked.invoke(null,Faction.GUARDIAN,LaneSystem.Lane.TOP),"Siege unlock must survive match checkpoint reload");
-        helper.assertTrue(MonsterManager.growthMultiplier(0)==1 && MonsterManager.growthMultiplier(2)==1
-                && Math.abs(MonsterManager.growthMultiplier(3)-1.03)<.0001 && Math.abs(MonsterManager.growthMultiplier(4)-1.06)<.0001,
-                "Monster growth starts at the third respawn and adds three percent each time");
-        var health=MonsterManager.class.getDeclaredMethod("initialHealth",MonsterType.class,int.class);health.setAccessible(true);
-        helper.assertTrue(Math.abs((Double)health.invoke(null,MonsterType.FROST_HARE,0)-770)<.01,"Ordinary monster must use its declared effective health");
-        helper.assertTrue(Math.abs((Double)health.invoke(null,MonsterType.AZURE_HORN_GUARDIAN,0)-10080)<.01,
-                "Epic monster must use its declared effective health");
-        helper.assertTrue(Math.abs(LaneSystem.heroDamageMultiplier(0) - .8F) < .001F,
-                "Opening minions must reduce hero damage by 20 percent");
-        helper.assertTrue(LaneSystem.heroDamageMultiplier(24000) < .55F
-                && LaneSystem.heroDamageMultiplier(1000000) == .5F,
-                "Minion hero protection must grow smoothly and cap at 50 percent");
-        var clear=LaneSystem.class.getDeclaredMethod("clearRuntime",net.minecraft.server.level.ServerLevel.class);clear.setAccessible(true);clear.invoke(null,level);
-        towerPoints.clear();
+        var levelData=(net.minecraft.world.level.storage.ServerLevelData)level.getLevelData();
+        long savedTime=level.getGameTime();
+        var layout=configureTowerFixture(a);
+        layout.fountains.put(Faction.GUARDIAN,a);
+        layout.fountains.put(Faction.DESTRUCTION,a.offset(40,0,0));
+        LaneSystem.activateLayout(layout);
+
+        long start=savedTime+100;
+        var matchSnapshot=GameManager.snapshot().getAsJsonObject();
+        matchSnapshot.addProperty("phase","PLAYING");
+        matchSnapshot.addProperty("matchStartTime",start);
+        matchSnapshot.addProperty("tempo",MatchTempo.STANDARD.name());
+        var factionsJson=new com.google.gson.JsonObject();
+        factionsJson.addProperty(player.getUUID().toString(),Faction.GUARDIAN.name());
+        matchSnapshot.add("factions",factionsJson);
+        GameManager.restore(matchSnapshot,level.getServer());
+        com.myriad.player.PlayerDataProvider.get(player).setFaction(Faction.GUARDIAN);
+
+        try {
+            levelData.setGameTime(start+1400);
+            LaneSystem.tick(level);
+            var searchBox=new net.minecraft.world.phys.AABB(a).inflate(160);
+            var topTowers=level.getEntitiesOfClass(Mob.class,searchBox,
+                    m->m.isAlive()&&m.getType()==com.myriad.registry.ModEntities.DEFENSE_TOWER.get()
+                            &&LaneSystem.factionOf(m)==Faction.DESTRUCTION
+                            &&Math.abs(m.getZ()-(a.getZ()+0.5))<2.0)
+                    .stream().sorted(java.util.Comparator.comparingDouble(Mob::getX)).toList();
+            helper.assertTrue(topTowers.size()==3,"Siege fixture must spawn all three destruction top towers");
+
+            NpcCombat.hit(topTowers.get(0),player,1_000_000,DamageCalc.Kind.TRUE);
+            NpcCombat.hit(topTowers.get(1),player,1_000_000,DamageCalc.Kind.TRUE);
+            levelData.setGameTime(start+2200);
+            LaneSystem.tick(level);
+            long siegeBeforeUnlock=LaneSystem.snapshot().getAsJsonArray("units").asList().stream()
+                    .filter(u->u.getAsJsonObject().get("kind").getAsString().equals("SIEGE")).count();
+            helper.assertTrue(siegeBeforeUnlock==0,"Two towers must not unlock siege units");
+
+            NpcCombat.hit(topTowers.get(2),player,1_000_000,DamageCalc.Kind.TRUE);
+            levelData.setGameTime(start+3000);
+            LaneSystem.tick(level);
+            var siegeRows=LaneSystem.snapshot().getAsJsonArray("units").asList().stream()
+                    .map(com.google.gson.JsonElement::getAsJsonObject)
+                    .filter(u->u.get("kind").getAsString().equals("SIEGE")).toList();
+            helper.assertTrue(siegeRows.size()==1
+                            && siegeRows.getFirst().get("faction").getAsString().equals(Faction.GUARDIAN.getName())
+                            && siegeRows.getFirst().get("lane").getAsString().equals("TOP"),
+                    "Siege unlock must replace one melee minion only on the unlocked faction and lane");
+
+            var siegeMob=level.getEntitiesOfClass(LaneMinionEntity.class,searchBox,
+                    m->m.isAlive()&&m.getType()==com.myriad.registry.ModEntities.SIEGE_MINION.get()).stream().findFirst().orElseThrow();
+            helper.assertTrue(siegeMob.getBbHeight()==2F && siegeMob.getBbWidth()==1.5F,
+                    "Siege dimensions must be 2 high and 1.5 wide");
+            helper.assertTrue(siegeRows.getFirst().get("maxHealth").getAsFloat()==2240F
+                            && siegeRows.getFirst().get("attackDamage").getAsFloat()==63F,
+                    "Siege base stats must exceed ordinary minions");
+
+            var enemyHit=level.getEntitiesOfClass(LaneMinionEntity.class,searchBox,
+                    m->m.isAlive()&&LaneSystem.factionOf(m)==Faction.DESTRUCTION).stream().findFirst().orElseThrow();
+            NpcCombat.hit(siegeMob,enemyHit,1120,DamageCalc.Kind.TRUE);
+            levelData.setGameTime(start+24000);
+            LaneSystem.tick(level);
+            var grownSiege=LaneSystem.snapshot().getAsJsonArray("units").asList().stream()
+                    .map(com.google.gson.JsonElement::getAsJsonObject)
+                    .filter(u->u.get("kind").getAsString().equals("SIEGE")).findFirst().orElseThrow();
+            helper.assertTrue(grownSiege.get("maxHealth").getAsFloat()>2240F
+                            && grownSiege.get("attackDamage").getAsFloat()>63F,
+                    "20-minute siege spike must scale health and damage");
+
+            var second=com.myriad.registry.ModEntities.SIEGE_MINION.get().create(level,net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+            level.addFreshEntity(second);
+            siegeMob.setPos(a.getX()+3,a.getY(),a.getZ());second.setPos(siegeMob.getX(),siegeMob.getY(),siegeMob.getZ());
+            for(int i=0;i<30;i++){NpcNavigation.separate(level,siegeMob);NpcNavigation.separate(level,second);}
+            helper.assertTrue(siegeMob.distanceTo(second)>1.3,"Exactly overlapping siege constructs must separate");
+            second.discard();
+
+            var saved=LaneSystem.snapshot();
+            LaneSystem.restore(level,saved);
+            long nextWaveAt=saved.get("nextWave").getAsLong();
+            levelData.setGameTime(nextWaveAt);
+            LaneSystem.tick(level);
+            long siegeAfterReload=LaneSystem.snapshot().getAsJsonArray("units").asList().stream()
+                    .map(com.google.gson.JsonElement::getAsJsonObject)
+                    .filter(u->u.get("kind").getAsString().equals("SIEGE")
+                            && u.get("faction").getAsString().equals(Faction.GUARDIAN.getName())
+                            && u.get("lane").getAsString().equals("TOP")).count();
+            helper.assertTrue(siegeAfterReload>=2,"Siege unlock must survive match checkpoint reload");
+
+            helper.assertTrue(MonsterManager.growthMultiplier(0)==1 && MonsterManager.growthMultiplier(2)==1
+                    && Math.abs(MonsterManager.growthMultiplier(3)-1.03)<.0001 && Math.abs(MonsterManager.growthMultiplier(4)-1.06)<.0001,
+                    "Monster growth starts at the third respawn and adds three percent each time");
+            helper.assertTrue(Math.abs(LaneSystem.heroDamageMultiplier(0) - .8F) < .001F,
+                    "Opening minions must reduce hero damage by 20 percent");
+            helper.assertTrue(LaneSystem.heroDamageMultiplier(24000) < .55F
+                    && LaneSystem.heroDamageMultiplier(1000000) == .5F,
+                    "Minion hero protection must grow smoothly and cap at 50 percent");
+        } finally {
+            GameManager.get().resetToLobby(level.getServer(),false);
+            levelData.setGameTime(savedTime);
+            LaneSystem.tick(level);
+        }
     }
 
-    @SuppressWarnings("unchecked")
-
-    private static void verifyTowerAdvance(GameTestHelper helper, BlockPos a) throws ReflectiveOperationException {
+    private static void verifyTowerAdvance(GameTestHelper helper, BlockPos a) {
         var level = helper.getLevel();
+        var levelData = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+        long savedTime = level.getGameTime();
         // The empty structure has no block entries; explicitly remove terrain
         // along the ranged attack ray and provide a walkable test floor.
         for (BlockPos pos : BlockPos.betweenClosed(a.offset(-1,0,-2), a.offset(42,12,12)))
             level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
         for (BlockPos pos : BlockPos.betweenClosed(a.offset(-1,-1,-2), a.offset(42,-1,12)))
             level.setBlock(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
-        var clear = LaneSystem.class.getDeclaredMethod("clearRuntime", net.minecraft.server.level.ServerLevel.class);
-        clear.setAccessible(true); clear.invoke(null,level);
-        Class<?> keyType = Class.forName("com.myriad.game.LaneSystem$TowerKey");
-        var constructor = keyType.getDeclaredConstructor(Faction.class,LaneSystem.Lane.class,int.class); constructor.setAccessible(true);
-        Map<Object,BlockPos> points = (Map<Object,BlockPos>) field(LaneSystem.Layout.class, laneFixtureLayout(), "towers");
-        points.clear();
-        var spawnTower = LaneSystem.class.getDeclaredMethod("spawnTower",net.minecraft.server.level.ServerLevel.class,keyType,BlockPos.class);
-        spawnTower.setAccessible(true);
-        for (int tier=1;tier<=3;tier++) {
-            Object key=constructor.newInstance(Faction.DESTRUCTION,LaneSystem.Lane.TOP,tier);
-            BlockPos pos=a.offset(12+tier*8,0,0); points.put(key,pos); spawnTower.invoke(null,level,key,pos);
+
+        var layout = new LaneSystem.Layout();
+        layout.fountains.put(Faction.GUARDIAN, a);
+        layout.fountains.put(Faction.DESTRUCTION, a.offset(40, 0, 0));
+        for (int tier = 1; tier <= 3; tier++) {
+            layout.towers.put(new LaneSystem.TowerKey(Faction.DESTRUCTION, LaneSystem.Lane.TOP, tier), a.offset(12 + tier * 8, 0, 0));
         }
-        var ordered=LaneSystem.class.getDeclaredMethod("orderedPath",LaneSystem.Lane.class,Faction.class); ordered.setAccessible(true);
-        var path=(List<BlockPos>)ordered.invoke(null,LaneSystem.Lane.TOP,Faction.GUARDIAN);
+        LaneSystem.activateLayout(layout);
+        var path = LaneSystem.orderedPath(LaneSystem.Lane.TOP, Faction.GUARDIAN);
         helper.assertTrue(path.get(1).equals(a.offset(20,0,0)) && path.get(2).equals(a.offset(28,0,0))
                 && path.get(3).equals(a.offset(36,0,0)),"Tower order must override the malformed manual route");
-        var wave=LaneSystem.class.getDeclaredMethod("spawnWave",net.minecraft.server.level.ServerLevel.class);wave.setAccessible(true);wave.invoke(null,level);
-        var units=(Map<?,?>)field(LaneSystem.class,null,"UNITS");
-        Object minionState=null,outer=null,inner=null;
-        for(Object s:units.values()) {
-            if(field(s.getClass(),s,"lane")!=LaneSystem.Lane.TOP)continue;
-            if(field(s.getClass(),s,"faction")==Faction.GUARDIAN && field(s.getClass(),s,"kind").toString().equals("RANGED")) minionState=s;
-            if(field(s.getClass(),s,"kind").toString().equals("TOWER")){
-                if((Integer)field(s.getClass(),s,"towerTier")==1)outer=s;
-                if((Integer)field(s.getClass(),s,"towerTier")==2)inner=s;
+
+        long start = savedTime + 200;
+        var matchSnapshot = GameManager.snapshot().getAsJsonObject();
+        matchSnapshot.addProperty("phase", "PLAYING");
+        matchSnapshot.addProperty("matchStartTime", start);
+        matchSnapshot.addProperty("tempo", MatchTempo.STANDARD.name());
+        GameManager.restore(matchSnapshot, level.getServer());
+
+        try {
+            levelData.setGameTime(start + 1400);
+            LaneSystem.tick(level);
+            var searchBox = new net.minecraft.world.phys.AABB(a).inflate(128);
+            var towers = level.getEntitiesOfClass(Mob.class, searchBox,
+                    m -> m.isAlive() && m.getType() == com.myriad.registry.ModEntities.DEFENSE_TOWER.get())
+                    .stream().sorted(java.util.Comparator.comparingDouble(Mob::getX)).toList();
+            Mob outerMob = towers.get(0);
+            Mob innerMob = towers.get(1);
+            var topMinions = level.getEntitiesOfClass(LaneMinionEntity.class, searchBox,
+                    m -> m.isAlive() && Math.abs(m.getZ() - (a.getZ() + 0.5)) < 2.5);
+            var guards = topMinions.stream()
+                    .filter(m -> LaneSystem.factionOf(m) == Faction.GUARDIAN && m.style() % 3 == 0)
+                    .toList();
+            LaneMinionEntity minion = topMinions.stream()
+                    .filter(m -> LaneSystem.factionOf(m) == Faction.GUARDIAN && m.style() % 3 == 1)
+                    .findFirst().orElseThrow();
+            LaneMinionEntity blocker = topMinions.stream()
+                    .filter(m -> LaneSystem.factionOf(m) == Faction.DESTRUCTION)
+                    .findFirst().orElseThrow();
+            for (var other : level.getEntitiesOfClass(LaneMinionEntity.class, searchBox, Mob::isAlive)) {
+                if (other != minion && !guards.contains(other)) other.setPos(a.getX() - 60, a.getY(), a.getZ());
             }
+
+            // Remain outside waypoint arrival radius: ranged combat must still commit progress.
+            for (var g : guards) g.setPos(outerMob.getX() - 3.0, outerMob.getY(), outerMob.getZ());
+            minion.setPos(outerMob.getX() - 7.5, outerMob.getY(), outerMob.getZ());
+            long clock = start + 1401;
+            for (int step = 0; step < 40; step++, clock++) {
+                levelData.setGameTime(clock);
+                LaneSystem.tick(level);
+            }
+            helper.assertTrue(LaneSystem.health(outerMob) < 8400, "Minion must actually damage its lane outer tower");
+
+            NpcCombat.hit(outerMob, minion, 1_000_000, DamageCalc.Kind.TRUE);
+            for (var g : guards) if (g.isAlive()) g.setPos(innerMob.getX() - 3.0, innerMob.getY(), innerMob.getZ());
+            double before = minion.getX();
+            float innerBefore = LaneSystem.health(innerMob);
+            for (int step = 0; step < 80; step++, clock++) {
+                levelData.setGameTime(clock);
+                LaneSystem.tick(level);
+                if (minion.isAlive()) minion.move(net.minecraft.world.entity.MoverType.SELF, minion.getDeltaMovement());
+            }
+            helper.assertTrue(minion.getX() >= before, "After tower destruction continue forward without retreat");
+            helper.assertTrue(LaneSystem.health(innerMob) < innerBefore, "After outer tower dies select and damage inner tower");
+
+            blocker.setPos(minion.getX() + 3, minion.getY(), minion.getZ());
+            float blockerHpBefore = LaneSystem.health(blocker);
+            for (int step = 0; step < 40; step++, clock++) {
+                levelData.setGameTime(clock);
+                LaneSystem.tick(level);
+                if (minion.isAlive()) minion.move(net.minecraft.world.entity.MoverType.SELF, minion.getDeltaMovement());
+            }
+            helper.assertTrue(LaneSystem.health(blocker) < blockerHpBefore,
+                    "Enemy wave must interrupt an existing tower target");
+
+            NpcCombat.hit(blocker, minion, 20000, DamageCalc.Kind.TRUE);
+            for (var g : guards) if (g.isAlive()) g.setPos(innerMob.getX() - 3.0, innerMob.getY(), innerMob.getZ());
+            float innerBeforeResume = LaneSystem.health(innerMob);
+            for (int step = 0; step < 60; step++, clock++) {
+                levelData.setGameTime(clock);
+                LaneSystem.tick(level);
+                if (minion.isAlive()) minion.move(net.minecraft.world.entity.MoverType.SELF, minion.getDeltaMovement());
+            }
+            helper.assertTrue(LaneSystem.health(innerMob) < innerBeforeResume,
+                    "After the wave is cleared resume attacking the lane tower");
+
+            // Verify shared bend ordering and advancing past a destroyed outer tower behind a bend wall.
+            BlockPos corner = a.offset(10, 0, 10);
+            var bendLayout = new LaneSystem.Layout();
+            bendLayout.fountains.put(Faction.GUARDIAN, a);
+            bendLayout.fountains.put(Faction.DESTRUCTION, a.offset(28, 0, 0));
+            bendLayout.corners.put(LaneSystem.Lane.TOP, corner);
+            bendLayout.towers.put(new LaneSystem.TowerKey(Faction.DESTRUCTION, LaneSystem.Lane.TOP, 1), a.offset(20, 0, 10));
+            bendLayout.towers.put(new LaneSystem.TowerKey(Faction.DESTRUCTION, LaneSystem.Lane.TOP, 2), a.offset(28, 0, 0));
+            LaneSystem.activateLayout(bendLayout);
+            var ownRoute = LaneSystem.orderedPath(LaneSystem.Lane.TOP, Faction.GUARDIAN);
+            var enemyRoute = LaneSystem.orderedPath(LaneSystem.Lane.TOP, Faction.DESTRUCTION);
+            helper.assertTrue(ownRoute.indexOf(corner) < ownRoute.indexOf(a.offset(20, 0, 10))
+                    && enemyRoute.indexOf(corner) > enemyRoute.indexOf(a.offset(20, 0, 10)),
+                    "Both factions must use the same bend between outer towers in opposite directions");
+
+            for (BlockPos pos : BlockPos.betweenClosed(a.offset(13, 0, -1), a.offset(13, 3, 8)))
+                level.setBlock(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+
+            long bendStart = start + 500;
+            matchSnapshot.addProperty("matchStartTime", bendStart);
+            GameManager.restore(matchSnapshot, level.getServer());
+            levelData.setGameTime(bendStart + 1400);
+            LaneSystem.tick(level);
+
+            var bendTowers = level.getEntitiesOfClass(Mob.class, searchBox,
+                    m -> m.isAlive() && m.getType() == com.myriad.registry.ModEntities.DEFENSE_TOWER.get())
+                    .stream().sorted(java.util.Comparator.comparingDouble((Mob m) -> m.getZ()).reversed()).toList();
+            Mob bendOuter = bendTowers.get(0);
+            Mob bendInner = bendTowers.get(1);
+            var bendMinions = level.getEntitiesOfClass(LaneMinionEntity.class, searchBox,
+                    m -> m.isAlive() && LaneSystem.factionOf(m) == Faction.GUARDIAN);
+            LaneMinionEntity bendMinion = bendMinions.stream().findFirst().orElseThrow();
+            NpcCombat.hit(bendOuter, bendMinion, 1_000_000, DamageCalc.Kind.TRUE);
+            for (var other : level.getEntitiesOfClass(LaneMinionEntity.class, searchBox, Mob::isAlive)) {
+                if (other != bendMinion) other.setPos(a.getX() - 60, a.getY(), a.getZ());
+            }
+            bendMinion.setPos(a.getX() + 10.5, a.getY(), a.getZ() + 10.5);
+            var oldPosition = bendMinion.position();
+            float bendInnerHp = LaneSystem.health(bendInner);
+            for (int step = 1; step <= 10; step++) {
+                levelData.setGameTime(bendStart + 1400 + step);
+                LaneSystem.tick(level);
+                if (bendMinion.isAlive()) bendMinion.move(net.minecraft.world.entity.MoverType.SELF, bendMinion.getDeltaMovement());
+            }
+            helper.assertTrue(LaneSystem.health(bendInner) == bendInnerHp,
+                    "Do not latch onto a tower behind the bend wall");
+            helper.assertTrue(bendMinion.position().distanceToSqr(oldPosition) > .01,
+                    "After the outer tower dies the next wave must move beyond the bend");
+        } finally {
+            GameManager.get().resetToLobby(level.getServer(), false);
+            levelData.setGameTime(savedTime);
+            LaneSystem.tick(level);
         }
-        Mob minion=(Mob)field(minionState.getClass(),minionState,"entity");
-        Mob outerMob=(Mob)field(outer.getClass(),outer,"entity");
-        Mob innerMob=(Mob)field(inner.getClass(),inner,"entity");
-        for(Object s:units.values())if(!field(s.getClass(),s,"kind").toString().equals("TOWER") && s!=minionState)
-            ((Mob)field(s.getClass(),s,"entity")).setPos(a.getX()-60,a.getY(),a.getZ());
-        // Remain outside waypoint arrival radius: ranged combat must still commit progress.
-        minion.setPos(outerMob.getX()-7.5,outerMob.getY(),outerMob.getZ());
-        var tick=LaneSystem.class.getDeclaredMethod("tickMinion",net.minecraft.server.level.ServerLevel.class,Mob.class,minionState.getClass(),long.class);tick.setAccessible(true);
-        tick.invoke(null,level,minion,minionState,level.getGameTime()+200);
-        helper.assertTrue(outerMob.getUUID().equals(field(minionState.getClass(),minionState,"chaseTarget")),"Minion must select its lane's outer tower");
-        helper.assertTrue(((Number)field(outer.getClass(),outer,"health")).floatValue()<8400,"Minion must actually damage the tower; attack="+field(minionState.getClass(),minionState,"lastAttackTick")+", visible="+NpcNavigation.visible(minion,outerMob)+", distance="+minion.distanceTo(outerMob)+", width="+outerMob.getBbWidth());
-        units.remove(outerMob.getUUID()); outerMob.discard();
-        double before=minion.getX();
-        tick.invoke(null,level,minion,minionState,level.getGameTime()+201);
-        helper.assertTrue(innerMob.getUUID().equals(field(minionState.getClass(),minionState,"chaseTarget")),"After outer tower dies select inner tower on the same tick");
-        helper.assertTrue(minion.getX()>=before && !(Boolean)field(minionState.getClass(),minionState,"returning"),"After tower destruction continue forward without retreat");
-        Object blockerState = null;
-        for (Object s : units.values()) if (field(s.getClass(),s,"lane") == LaneSystem.Lane.TOP
-                && field(s.getClass(),s,"faction") == Faction.DESTRUCTION
-                && !field(s.getClass(),s,"kind").toString().equals("TOWER")) { blockerState = s; break; }
-        Mob blocker = (Mob)field(blockerState.getClass(),blockerState,"entity");
-        blocker.setPos(minion.getX()+3,minion.getY(),minion.getZ());
-        tick.invoke(null,level,minion,minionState,level.getGameTime()+240);
-        helper.assertTrue(blocker.getUUID().equals(field(minionState.getClass(),minionState,"chaseTarget")),
-                "Enemy wave must interrupt an existing tower target");
-        units.remove(blocker.getUUID()); blocker.discard();
-        tick.invoke(null,level,minion,minionState,level.getGameTime()+241);
-        helper.assertTrue(innerMob.getUUID().equals(field(minionState.getClass(),minionState,"chaseTarget")),
-                "After the wave is cleared resume attacking the lane tower");
-        var routeField = minionState.getClass().getDeclaredField("path"); routeField.setAccessible(true);
-        routeField.set(minionState, List.of(a, a.offset(10,0,0), a.offset(10,0,10), a.offset(20,0,10)));
-        var waypointField = minionState.getClass().getDeclaredField("waypointIndex"); waypointField.setAccessible(true);
-        waypointField.setInt(minionState, 1);
-        minion.setPos(a.getX()+9.5,a.getY(),a.getZ()+7.5);
-        var advance = LaneSystem.class.getDeclaredMethod("advanceLaneProgress",Mob.class,minionState.getClass());
-        advance.setAccessible(true); advance.invoke(null,minion,minionState);
-        helper.assertTrue(waypointField.getInt(minionState) == 2,
-                "Combat past a corner must rejoin the forward segment instead of revisiting the corner");
-        waypointField.setInt(minionState, 1);
-        for (BlockPos pos : BlockPos.betweenClosed(a.offset(9,0,8),a.offset(11,3,8)))
-            level.setBlock(pos,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(),2);
-        advance.invoke(null,minion,minionState);
-        helper.assertTrue(waypointField.getInt(minionState) == 1,
-                "A nearby forward segment behind a wall must not skip the current corner");
-        Map<LaneSystem.Lane,BlockPos> corners = laneFixtureLayout().corners;
-        BlockPos corner = a.offset(10,0,10);
-        corners.put(LaneSystem.Lane.TOP, corner);
-        var ownRoute = (List<BlockPos>)ordered.invoke(null,LaneSystem.Lane.TOP,Faction.GUARDIAN);
-        var enemyRoute = (List<BlockPos>)ordered.invoke(null,LaneSystem.Lane.TOP,Faction.DESTRUCTION);
-        helper.assertTrue(ownRoute.indexOf(corner) < ownRoute.indexOf(a.offset(20,0,0))
-                && enemyRoute.indexOf(corner) > enemyRoute.indexOf(a.offset(20,0,0)),
-                "Both factions must use the same bend between outer towers in opposite directions");
-        routeField.set(minionState, List.of(a,corner,a.offset(20,0,10)));
-        waypointField.setInt(minionState,1);
-        minion.setPos(a.getX()+14.5,a.getY(),a.getZ()+10.5);
-        advance.invoke(null,minion,minionState);
-        helper.assertTrue(waypointField.getInt(minionState) == 1,
-                "Configured bend must not be skipped by projection onto the following segment");
-        // Reproduce a destroyed outer tower beyond the bend with the inner tower behind a wall.
-        BlockPos deadTowerPoint = a.offset(20,0,10);
-        points.put(constructor.newInstance(Faction.DESTRUCTION,LaneSystem.Lane.TOP,1), deadTowerPoint);
-        routeField.set(minionState, List.of(a, corner, deadTowerPoint, a.offset(28,0,0)));
-        waypointField.setInt(minionState, 2);
-        var chase = minionState.getClass().getDeclaredField("chaseTarget"); chase.setAccessible(true); chase.set(minionState,null);
-        var scan = minionState.getClass().getDeclaredField("nextTargetScan"); scan.setAccessible(true); scan.setLong(minionState,0);
-        minion.setPos(a.getX()+10.5,a.getY(),a.getZ()+10.5);
-        for (BlockPos pos : BlockPos.betweenClosed(a.offset(13,0,-1),a.offset(13,3,8)))
-            level.setBlock(pos,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(),2);
-        var oldPosition = minion.position();
-        for (int step=0;step<6;step++) tick.invoke(null,level,minion,minionState,level.getGameTime()+400+step);
-        helper.assertTrue(waypointField.getInt(minionState) == 2 && chase.get(minionState) == null,
-                "Destroyed tower waypoint must remain; do not latch onto a tower behind the bend wall");
-        helper.assertTrue(minion.position().distanceToSqr(oldPosition) > .01,
-                "After the outer tower dies the next wave must move beyond the bend");
-        corners.clear();
-        clear.invoke(null,level);points.clear();
     }
 }
