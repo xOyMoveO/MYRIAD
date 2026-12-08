@@ -10,7 +10,6 @@
 | [AGENTS.md](../AGENTS.md) | Agent 协作约定、分支流程与导航指针 |
 | [GLOSSARY.md](../GLOSSARY.md) | 万象游戏领域术语表（单上下文，仅收录游戏领域概念） |
 | [CODING_STANDARDS.md](../CODING_STANDARDS.md) | `/code-review` 审阅标准（仅记录无法机械化的判断准则） |
-| [CHANGELOG.md](../CHANGELOG.md) | 面向玩家与维护者的更新记录 |
 
 ## `docs/` 顶层固定入口
 

@@ -24,7 +24,7 @@
 | 9 | 角色枚举与选角入口 | `src/main/java/com/myriad/character/CharacterType.java`、`CharacterActions.java` | 注册唯一内部 ID、显示名、成长配置与技能槽绑定；确认选角、训练场、图鉴、界枢均可见且离场清理完整 |
 | 10 | 模型、贴图、图标与音效 | `src/main/resources/assets/myriad/`（`models/`、`items/`、`textures/`、`sounds.json`） | 参考 `.agents/skills/myriad-character/SKILL.md` 及建模、图标、音效、纯无手第一人称专项技能；交付前过 `audit-resources.py` |
 | 11 | 平衡注册覆盖 | `tools/balance/java/com/myriad/game/SkillEffects.java` | 新增角色必须有显式效果导出覆盖（由 `verify-fast.py` 校验） |
-| 12 | 公开文档与阵容同步 | `README.md`、`docs/协作开发与内部命名.md`、`CHANGELOG.md` | 同步 16+ 角色表与简要特性，跑 `validate_docs.py` 确保代码与文档角色清单零漂移 |
+| 12 | 公开文档与阵容同步 | `README.md`、`docs/协作开发与内部命名.md` | 同步 16+ 角色表与简要特性，跑 `validate_docs.py` 确保代码与文档角色清单零漂移 |
 
 ## 2. 共享大文件按需定位索引（先 `rg -n`，勿整本通读）
 

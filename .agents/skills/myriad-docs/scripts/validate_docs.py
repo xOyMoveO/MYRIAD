@@ -18,7 +18,6 @@ ROOT_MD_WHITELIST = {
     "AGENTS.md",
     "GLOSSARY.md",
     "CODING_STANDARDS.md",
-    "CHANGELOG.md",
 }
 
 DOCS_TOP_FILES = {
