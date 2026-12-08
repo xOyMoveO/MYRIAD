@@ -1,61 +1,103 @@
 package com.myriad.game;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 
 /** Regression checks for LaneSystem preview display uniqueness and stale-entity cleanup. */
 final class LanePreviewChecks {
     private LanePreviewChecks() { }
 
     static void run(GameTestHelper helper) {
-        ServerLevel overworld = helper.getLevel().getServer().overworld();
-        var suite = new ArenaFixtureChecks.Suite(helper.getLevel().getServer());
+        var server = helper.getLevel().getServer();
+        ServerLevel overworld = server.overworld();
+        var suite = new ArenaFixtureChecks.Suite(server);
         try {
             suite.install();
             ModState.setEnabled(true);
-            MatchArena.select(helper.getLevel().getServer(), "3v3");
-            LaneSystem.initialize(helper.getLevel().getServer());
+            MatchArena.select(server, "3v3");
+            LaneSystem.initialize(server);
 
-            // 1) Live lane preview must suppress static layout displays so no building stacks two ItemDisplays
+            // 1) Repeated preview openings must suppress static layout displays and avoid duplicate ItemDisplays
             int spawnedLive = LaneSystem.previewShowcase(overworld, true);
             helper.assertTrue(spawnedLive >= 14, "3v3 live preview spawns towers, crystals, and 4 minion types per side");
             assertNoDuplicateDisplays(helper, overworld, "live preview");
+
+            int retriggeredLive = LaneSystem.previewShowcase(overworld, true);
+            helper.assertTrue(retriggeredLive >= 14, "Repeating live preview keeps spawning full showcase cleanly");
+            assertNoDuplicateDisplays(helper, overworld, "repeated live preview");
 
             // 2) Tower combat preview must also keep unique building displays and spawn stationary targets
             int spawnedTower = LaneSystem.previewTowerShowcase(overworld);
             helper.assertTrue(spawnedTower >= 10, "3v3 tower preview spawns buildings and mid-lane target dummies");
             assertNoDuplicateDisplays(helper, overworld, "tower preview");
 
-            // 3) clearPreview must remove stale lane entities even if volatile previewActive was reset
-            var activeField = LaneSystem.class.getDeclaredField("previewActive");
-            activeField.setAccessible(true);
-            activeField.setBoolean(null, false);
-            Display.ItemDisplay orphan = BuildingVisuals.tower(overworld, new Vec3(336.5, 64.0, 64.5), Faction.GUARDIAN, 1);
-            helper.assertTrue(orphan != null, "Orphan lane display created");
-            orphan.addTag("myriad_lane_entity");
-
-            int cleared = LaneSystem.clearPreview(overworld);
-            helper.assertTrue(cleared > 0, "clearPreview removes stale lane entities even when previewActive=false");
+            int clearedNormal = LaneSystem.clearPreview(overworld);
+            helper.assertTrue(clearedNormal > 0, "Normal clearPreview removes active preview entities");
             helper.assertTrue(countTagged(overworld, "myriad_lane_entity") == 0,
-                    "No myriad_lane_entity remains after clearPreview");
+                    "No myriad_lane_entity remains after normal clearPreview");
+            helper.assertTrue(countTagged(overworld, "myriad_building_layout") > 0,
+                    "Static layout displays restore in WAITING after normal clearPreview");
 
-            // 4) After clearPreview returns to WAITING, static layout displays reconcile cleanly without duplicates
+            // 3) Simulate lost in-memory preview state via shutdown + initialize, then verify stale-entity cleanup
+            int previewed = LaneSystem.previewShowcase(overworld, true);
+            helper.assertTrue(previewed >= 14, "Preview before lifecycle reset spawns lane entities");
+            List<UUID> staleIds = collectTaggedIds(overworld, "myriad_lane_entity");
+            helper.assertTrue(!staleIds.isEmpty(), "Preview must leave tagged lane entities to track across reset");
+
+            LaneSystem.shutdown();
+            LaneSystem.initialize(server);
+
+            for (UUID id : staleIds) {
+                Entity remaining = overworld.getEntity(id);
+                helper.assertTrue(remaining != null && !remaining.isRemoved(),
+                        "Stale lane entity " + id + " must still exist in world before clearPreview");
+            }
+
+            int clearedStale = LaneSystem.clearPreview(overworld);
+            helper.assertTrue(clearedStale >= staleIds.size(),
+                    "clearPreview removes stale lane entities after lifecycle reset");
+            for (UUID id : staleIds) {
+                Entity after = overworld.getEntity(id);
+                helper.assertTrue(after == null || after.isRemoved(),
+                        "Stale lane entity UUID " + id + " must be removed after clearPreview");
+            }
+            helper.assertTrue(countTagged(overworld, "myriad_lane_entity") == 0,
+                    "No myriad_lane_entity remains after stale cleanup");
+
+            // 4) After cleanup returns to WAITING, static layout restores and preview can be opened again cleanly
             int layoutDisplays = countTagged(overworld, "myriad_building_layout");
             helper.assertTrue(layoutDisplays > 0, "Static layout displays restore in WAITING after clearPreview");
+
+            int reopened = LaneSystem.previewShowcase(overworld, false);
+            helper.assertTrue(reopened >= 14, "Preview can be reopened cleanly after stale cleanup");
+            assertNoDuplicateDisplays(helper, overworld, "reopened preview");
             helper.succeed();
         } catch (Exception ex) {
             throw new RuntimeException("LanePreviewChecks failed", ex);
         } finally {
             LaneSystem.clearPreview(overworld);
+            LaneSystem.initialize(server);
             suite.removePlayers();
             ModState.setEnabled(false);
         }
+    }
+
+    private static List<UUID> collectTaggedIds(ServerLevel level, String tag) {
+        List<UUID> ids = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity != null && !entity.isRemoved() && entity.entityTags().contains(tag)) {
+                ids.add(entity.getUUID());
+            }
+        }
+        return ids;
     }
 
     private static void assertNoDuplicateDisplays(GameTestHelper helper, ServerLevel level, String label) {
