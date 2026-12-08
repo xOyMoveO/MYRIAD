@@ -54,6 +54,7 @@ public final class CombatRegressionTests {
         register("mode_supply_cherry", ModeSupplyChecks::cherry);
         register("mode_supply_rift", ModeSupplyChecks::rift);
         register("myriad_commands", MyriadCommandChecks::run);
+        register("player_tick", PlayerTickChecks::run);
         register("rift_crab_minimap", RiftCrabMinimapChecks::run);
         register("tower_cover", TowerCoverChecks::run);
         register("training_ui", TrainingUiChecks::run);

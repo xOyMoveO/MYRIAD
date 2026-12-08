@@ -577,58 +577,6 @@ public final class PlayerDataProvider {
 
     public static final double AZURE_HORN_ATTACK_BONUS = .15;
 
-    /** 四只大型野怪的阵营共享增益；属性修饰器在到期时自动移除。 */
-    private static void applyBossBuffs(ServerPlayer player, PlayerData data) {
-        long now = player.level().getGameTime();
-        applyTimedModifier(player, ModAttributes.PHYSICAL_ATTACK, "myriad:buff_azure_horn_attack",
-                AZURE_HORN_ATTACK_BONUS, data.getAzureHornUntil() > now);
-        applyTimedModifier(player, ModAttributes.SPELL_POWER, "myriad:buff_vermilion_flame_spell",
-                0.15, data.getVermilionFlameUntil() > now);
-        applyTimedModifier(player, Attributes.MOVEMENT_SPEED, "myriad:buff_gale_roc_speed",
-                0.15, data.getGaleRocUntil() > now);
-        applyTimedModifier(player, Attributes.MOVEMENT_SPEED, "myriad:buff_gold_wind_speed",
-                0.10, data.getGoldWindUntil() > now);
-        applyTimedModifier(player, ModAttributes.ATTACK_SPEED, "myriad:buff_gale_roc_attack_speed",
-                0.20, data.getGaleRocUntil() > now);
-        applyTimedFlatModifier(player, ModAttributes.MANA_REGEN, "myriad:buff_spring_well_mana_regen",
-                8.0, data.getSpringWellUntil() > now);
-        if (data.getAzureHornUntil() > now) data.setBuff("azure_horn", (int) (data.getAzureHornUntil() - now)); else data.setBuff("azure_horn", 0);
-        if (data.getVermilionFlameUntil() > now) data.setBuff("vermilion_flame", (int) (data.getVermilionFlameUntil() - now)); else data.setBuff("vermilion_flame", 0);
-        if (data.getGaleRocUntil() > now) data.setBuff("gale_roc", (int) (data.getGaleRocUntil() - now)); else data.setBuff("gale_roc", 0);
-        if (data.getGoldWindUntil() > now) data.setBuff("gold_wind", (int) (data.getGoldWindUntil() - now)); else data.setBuff("gold_wind", 0);
-        if (data.getSpringWellUntil() > now) data.setBuff("spring_well", (int) (data.getSpringWellUntil() - now)); else data.setBuff("spring_well", 0);
-        if (data.getObsidianTortoiseUntil() > now) {
-            data.setBuff("obsidian_tortoise", (int) (data.getObsidianTortoiseUntil() - now));
-            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.RESISTANCE, 25, 0, false, false, true));
-        } else data.setBuff("obsidian_tortoise", 0);
-    }
-
-    private static void applyTimedModifier(ServerPlayer player,
-            net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
-            String idText, double amount, boolean active) {
-        AttributeInstance instance = player.getAttribute(attribute);
-        if (instance == null) return;
-        Identifier id = Identifier.parse(idText);
-        if (active && !instance.hasModifier(id)) {
-            instance.addTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-        } else if (!active && instance.hasModifier(id)) {
-            instance.removeModifier(id);
-        }
-    }
-
-    private static void applyTimedFlatModifier(ServerPlayer player,
-            net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
-            String idText, double amount, boolean active) {
-        AttributeInstance instance = player.getAttribute(attribute);
-        if (instance == null) return;
-        Identifier id = Identifier.parse(idText);
-        if (active && !instance.hasModifier(id)) {
-            instance.addTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
-        } else if (!active && instance.hasModifier(id)) {
-            instance.removeModifier(id);
-        }
-    }
-
     public static void onPlayerLoggedOut(Player subject) {
         if (subject instanceof ServerPlayer player) {
             TrainingGround.onLogout(player);
@@ -748,11 +696,8 @@ public final class PlayerDataProvider {
         }
     }
 
-    // ---- 每 tick 逻辑：法力回复 + 技能冷却 + 脱战被动 + 灵源汲取/携带 ----
+    // ---- 每 tick 逻辑常量与回复计算（逐刻编排已收拢至 PlayerTickSystem） ----
 
-    /** 影刹脱战移速加成的修饰符 id */
-    private static final net.minecraft.resources.Identifier OUT_OF_COMBAT_SPEED =
-            Identifier.fromNamespaceAndPath(Myriad.MODID, "yingxiao_out_of_combat_speed");
     /** 脱离战斗 5 秒判定 */
     public static final int COMBAT_WINDOW_TICKS = 100;
     /** “生命恢复”属性在战斗状态下仅保留10%，技能治疗、吸血与泉水不走该倍率。 */
@@ -775,17 +720,13 @@ public final class PlayerDataProvider {
         return seconds >= Integer.MAX_VALUE / 20L ? Integer.MAX_VALUE : (int)(seconds * 20L);
     }
 
-    private static boolean isInCombat(ServerPlayer player, PlayerData data) {
-        return isInCombat(player.level().getGameTime(), data.getLastCombatGameTime());
-    }
-
     public static boolean isInCombat(long now, long lastCombatTick) {
         return lastCombatTick >= 0 && now - lastCombatTick <= COMBAT_WINDOW_TICKS;
     }
 
     /** 每个角色的初始武器（无法破坏）：物品栏第一格锁定，无法移动/拖动
      *  墨尘/寒泽=木棒法器，其他角色使用对应的近战初始武器。 */
-    private static void applyWeaponLock(ServerPlayer player, PlayerData data) {
+    static void applyWeaponLock(ServerPlayer player, PlayerData data) {
         if (data.getCharacterId() == null || !com.myriad.game.ModState.isEnabled()) {
             return;
         }
@@ -981,175 +922,8 @@ public final class PlayerDataProvider {
                 && stack.has(net.minecraft.core.component.DataComponents.UNBREAKABLE);
     }
 
-    /** 玩家脚下生成一圈粒子光环（buff 显示用） */
-    private static void spawnBuffRing(ServerPlayer player,
-            net.minecraft.core.particles.ParticleOptions particle, int unusedColor) {
-        if (!(player.level() instanceof net.minecraft.server.level.ServerLevel level)) {
-            return;
-        }
-        double x = player.getX();
-        double y = player.getY() + 0.15;
-        double z = player.getZ();
-        for (int i = 0; i < 24; i++) {
-            double angle = Math.PI * 2.0 * i / 24.0;
-            level.sendParticles(particle, x + Math.cos(angle) * 1.3, y, z + Math.sin(angle) * 1.3,
-                    1, 0, 0, 0, 0);
-        }
-    }
-
     public static void onPlayerTick(Player subject) {
-        if (!(subject instanceof ServerPlayer player)) {
-            return;
-        }
-        if (!com.myriad.game.ModState.isEnabled()) return;
-        if (player.tickCount % 20 == 0) {
-            player.getFoodData().setFoodLevel(20);
-            player.getFoodData().setSaturation(20);
-            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SATURATION, -1, 0, false, false));
-            LevelSystem.addXp(player, get(player), 0);
-            com.myriad.game.MatchReminders.tick(player);
-        }
-        if (com.myriad.game.HeroRespawnSystem.tick(player)) {
-            syncToClient(player, false);
-            return;
-        }
-        PlayerData data = get(player);
-        if (data == null) {
-            return;
-        }
-        FirstGroupGrowth.refreshMovementSpeed(player, data);
-        if (com.myriad.game.ModState.isEnabled()) ModShieldSystem.tick(player);
-        // 法力回复
-        if (player.tickCount % 20 == 0) {
-            double regen = player.getAttributeValue(ModAttributes.MANA_REGEN);
-            double max = player.getAttributeValue(ModAttributes.MAX_MANA);
-            data.setMana((float) Math.min(max, data.getMana() + regen));
-            // 灵石灌顶：脱战 +10 法力回复、+20% 冷却缩减（90 秒）
-            long nowTick = player.level().getGameTime();
-            if (nowTick < data.getSpiritRuneUntil()) {
-                AttributeInstance cdr = player.getAttribute(ModAttributes.COOLDOWN_REDUCTION);
-                if (cdr != null) {
-                    net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.parse("myriad:buff_spirit_cdr");
-                    if (!cdr.hasModifier(id)) {
-                        cdr.addTransientModifier(new AttributeModifier(
-                                id, 20.0, AttributeModifier.Operation.ADD_VALUE));
-                    }
-                }
-                boolean inCombat2 = isInCombat(player, data);
-                if (!inCombat2 && player.getHealth() > 0) {
-                    double maxManaNow = player.getAttributeValue(ModAttributes.MAX_MANA);
-                    data.setMana((float) Math.min(maxManaNow, data.getMana() + 10));
-                }
-                // 右侧 buff 显示（剩余秒）
-                if (player.tickCount % 20 == 0) {
-                    data.setBuff("spirit_rune", (int) (data.getSpiritRuneUntil() - nowTick));
-                    // 脚下蓝色光环（粒子圈）
-                    spawnBuffRing(player, net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, 0xFF55AAFF);
-                }
-            } else {
-                AttributeInstance cdr = player.getAttribute(ModAttributes.COOLDOWN_REDUCTION);
-                if (cdr != null) {
-                    cdr.removeModifier(net.minecraft.resources.Identifier.parse("myriad:buff_spirit_cdr"));
-                }
-                data.setBuff("spirit_rune", 0);
-            }
-        // 荒古灌顶：攻击减速（90 秒），右侧 buff 显示
-        if (nowTick < data.getBeastRuneUntil()) {
-            if (player.tickCount % 20 == 0) {
-                data.setBuff("beast_rune", (int) (data.getBeastRuneUntil() - nowTick));
-                // 脚下红色光环（粒子圈）
-                spawnBuffRing(player, net.minecraft.core.particles.ParticleTypes.FLAME, 0xFFFF5555);
-            }
-        } else {
-            data.setBuff("beast_rune", 0);
-        }
-        // 生命回复：以整数脉冲结算。脱战100%，战斗中10%；技能治疗、吸血和泉水不受影响。
-        double hpRegen = player.getAttributeValue(ModAttributes.HEALTH_REGEN);
-        if (isInCombat(player, data)) hpRegen *= IN_COMBAT_HEALTH_REGEN_MULTIPLIER;
-        int regenInterval = healthRegenPulseTicks(hpRegen);
-        if (hpRegen > 0 && regenInterval != Integer.MAX_VALUE && player.tickCount % regenInterval == 0
-                && player.getHealth() < player.getMaxHealth()) {
-            float before = player.getHealth();
-            int pulse = healthRegenPulseAmount(hpRegen);
-            com.myriad.combat.CombatTelemetry.heal(player,
-                    Math.min(pulse, player.getMaxHealth() - before), "regeneration");
-            int actual = Math.max(0, (int)Math.ceil(player.getHealth() - before));
-            if (actual > 0) com.myriad.network.Packets.sendToPlayer(player,
-                    new NetworkSetup.HealFloatPayload(actual));
-        }
-        }
-        // 技能冷却递减
-        applyBossBuffs(player, data);
-        data.tickCooldowns();
-        // 技能附加效果时长递减；本 tick 结束时统一同步 HUD。
-        data.tickBuffs();
-        // 清理旧版暗影猎手的脱战加速（包括热更新及切换角色后残留的修饰符）。
-        AttributeInstance shadowSpeed = player.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (shadowSpeed != null && shadowSpeed.hasModifier(OUT_OF_COMBAT_SPEED)) {
-            shadowSpeed.removeModifier(OUT_OF_COMBAT_SPEED);
-        }
-        // Tab 原版名称无需逐 tick 重建；自定义 HUD 数据在本方法末尾逐 tick 同步。
-        if (player.tickCount % 20 == 0) {
-            com.myriad.player.PlayerNames.refresh(player);
-        }
-        // 初始武器锁定（每 tick 强制恢复，无法移动/丢弃）
-        applyWeaponLock(player, data);
-        // 原版攻击速度同步模组攻速（移除物品 modifier，实际攻击频率 = 模组攻速值）
-        if (player.tickCount % 20 == 0) {
-            AttributeInstance vanillaAs = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
-            if (vanillaAs != null) {
-                for (net.minecraft.world.entity.ai.attributes.AttributeModifier m
-                        : new java.util.ArrayList<>(vanillaAs.getModifiers())) {
-                    vanillaAs.removeModifier(m.id());
-                }
-                vanillaAs.setBaseValue(player.getAttributeValue(ModAttributes.ATTACK_SPEED));
-            }
-        }
-
-        // 装备特殊机制（疾风靴脱战移速）
-        com.myriad.player.EquipmentEffects.tick(player);
-        com.myriad.character.ability.AbilityRuntime.tick(player);
-        com.myriad.combat.WindWallSystem.tick(player, data);
-        com.myriad.combat.SilenceSystem.tick(player.level().getGameTime());
-        com.myriad.combat.FrozenControlSystem.tick(player, player.level());
-        if (!com.myriad.character.rework.FirstGroupSkills.active(data.getCharacterId())) {
-        // 影袭冲刺推进
-        com.myriad.character.skills.yingxiao.YingXiSkill.tickDash(player, data);
-        // 影杀飞刀推进
-        com.myriad.character.skills.yingxiao.YingShaSkill.tickDagger(player, data);
-        // 天刑技能推进（闪雷攻速buff / 雷劫斩蓄力 / 天雷护体脉冲 / 九天神雷落雷）
-        com.myriad.character.skills.tianxing.ShanLeiSkill.tick(player, data);
-        com.myriad.character.skills.tianxing.LeiJieZhanSkill.tick(player, data);
-        com.myriad.character.skills.tianxing.TianLeiHuTiSkill.tick(player, data);
-        com.myriad.character.skills.tianxing.JiuTianShenLeiSkill.tick(player, data);
-        // 墨尘技能推进（灵缚锁链 / 传送阵 / 墨灵护阵布阵与阵法 / 周天覆阵）
-        com.myriad.character.skills.xuanchen.LingFuSkill.tickChain(player, data);
-        com.myriad.character.skills.xuanchen.ChuanSongZhenSkill.tick(player, data);
-        com.myriad.character.skills.xuanchen.MoYangHuZhenSkill.tick(player, data);
-        com.myriad.character.skills.xuanchen.ZhouTianFuZhenSkill.tick(player, data);
-        // 焚诀技能推进（横扫烈焰斩 / 灼烧 / 熔岩牢笼火墙与布阵 / 焚天火海 / 焚诀爆发蓄力 / 被动焚天战意）
-        com.myriad.character.skills.fenjue.LieYanZhanSkill.tick(player, data);
-        com.myriad.character.skills.fenjue.RongYanLaoLongSkill.tick(player, data);
-        com.myriad.character.skills.fenjue.FenTianHuoHaiSkill.tick(player, data);
-        com.myriad.character.skills.fenjue.FenJueBaoFaSkill.tick(player, data);
-        com.myriad.character.skills.fenjue.FenJuePassiveSkill.tick(player, data);
-        // 素岚技能推进（风行者被动 / 疾风突刺 / 灵风标记 / 风墙 / 御风千里）
-        com.myriad.character.skills.sulan.SuLanPassiveSkill.tick(player, data);
-        com.myriad.character.skills.sulan.JiFengTuCiSkill.tick(player, data);
-        com.myriad.character.skills.sulan.LingFengBiaoJiSkill.tick(player, data);
-        com.myriad.character.skills.sulan.YuFengQianLiSkill.tick(player, data);
-        com.myriad.character.skills.lingyuan.LingYuanSkills.tick(player, data);
-        com.myriad.character.skills.hanze.HanzeSkills.tick(player, data);
-        com.myriad.character.skills.qingluo.QingLuoSkills.tick(player, data);
-        com.myriad.character.skills.chixiao.ChiXiaoSkills.tick(player, data);
-        com.myriad.character.skills.yunsheng.YunShengSkills.tick(player, data);
-        }
-
-        // 法师魔法弹推进
-        com.myriad.combat.MagicBullet.tickBullets(player, data);
-        SpiritFlow.tick(player);
-        // 所有角色资源、技能窗口、冷却、生命、法力、金币与 HUD 计数均在逻辑推进后逐 tick 校正。
-        syncToClient(player, false);
+        PlayerTickSystem.tick(subject);
     }
 
     // ---- 传送阵交互（墨尘 W：队友右键传送） ----
