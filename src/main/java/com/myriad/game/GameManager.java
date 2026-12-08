@@ -411,7 +411,7 @@ public class GameManager {
             earlyRemake.reconnect(player.getUUID());
         if (pendingRoundReset.remove(player.getUUID())) {
             if (ModState.isEnabled()) {
-                PlayerDataProvider.resetForHostSession(player);
+                com.myriad.player.PlayerLifecycleSystem.resetForHostSession(player);
                 player.setGameMode(GameType.ADVENTURE);
                 LobbySystem.teleportToLobby(player);
             } else {
@@ -588,8 +588,8 @@ public class GameManager {
     }
 
     private PlayerData resetQueuePlayer(ServerPlayer player, Faction faction) {
-        PlayerDataProvider.clearMatchPlayerState(player);
-        PlayerDataProvider.resetForHostSession(player);
+        com.myriad.player.PlayerLifecycleSystem.clearMatchPlayerState(player);
+        com.myriad.player.PlayerLifecycleSystem.resetForHostSession(player);
         PlayerData data = PlayerDataProvider.get(player);
         if (isQueuedMatch()) data.beginQueueRound(queueRound);
         data.setFaction(faction);
@@ -1480,7 +1480,7 @@ public class GameManager {
         loadSpiritVeinSpawns();
         winner = null;
         for (ServerPlayer player : participants) {
-            PlayerDataProvider.clearMatchPlayerState(player);
+            com.myriad.player.PlayerLifecycleSystem.clearMatchPlayerState(player);
             BaseRules.logout(player);
         }
         TacticalSupplySystem.clearFor(isQueuedMatch() ? queueRoster : factions.keySet());
@@ -1506,7 +1506,7 @@ public class GameManager {
         for (ServerPlayer player : participants) {
             pendingRoundReset.remove(player.getUUID());
             player.setCamera(player);
-            PlayerDataProvider.resetForHostSession(player);
+            com.myriad.player.PlayerLifecycleSystem.resetForHostSession(player);
             player.closeContainer();
             player.setGameMode(GameType.ADVENTURE);
             com.myriad.network.Packets.sendToPlayer(player,

@@ -100,7 +100,7 @@ public final class MatchProgress {
         TrainingMode.setNoGoldCost(false);
         TrainingMode.setNoMana(false);
         HeroRespawnSystem.clear();
-        com.myriad.player.PlayerDataProvider.clearModGeneratedState(server);
+        com.myriad.player.PlayerLifecycleSystem.clearModGeneratedState(server);
         ModEntityTracker.clearGenerated(server);
     }
 

@@ -48,6 +48,23 @@ public final class PlayerDataProvider {
     public static final net.fabricmc.fabric.api.attachment.v1.AttachmentType<PlayerData> PLAYER_DATA =
             net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry.create(Identifier.parse("myriad:player_data"), b -> b.initializer(PlayerData::new).persistent(PlayerData.CODEC));
 
+    static void clearCombatTracking() {
+        PENDING_DAMAGE_FLOATS.clear();
+        LAST_PLAYER_DEATH_EVENT.clear();
+    }
+
+    static void clearPendingDamageFloats() {
+        PENDING_DAMAGE_FLOATS.clear();
+    }
+
+    static void clearPendingDamageFloats(UUID playerId) {
+        PENDING_DAMAGE_FLOATS.remove(playerId);
+    }
+
+    static void clearDeathCooldown(UUID playerId) {
+        LAST_PLAYER_DEATH_EVENT.remove(playerId);
+    }
+
     /** Incoming 阶段记录颜色/暴击，Post 阶段按真正生命损失发送飘字。队列兼容伤害事件内的嵌套伤害。 */
     private static final java.util.Map<UUID, java.util.ArrayDeque<PendingDamageFloat>> PENDING_DAMAGE_FLOATS =
             new java.util.HashMap<>();
@@ -373,75 +390,26 @@ public final class PlayerDataProvider {
 
     // ---- 对局生命周期 ----
 
+    // ---- 服务端与玩家生命周期（编排已收拢至 PlayerLifecycleSystem） ----
+
     public static void onServerStarting(MinecraftServer server) {
-        SESSION_PLAYERS.clear();
-        GameManager.create();
-        com.myriad.game.MatchArena.initialize(server);
+        PlayerLifecycleSystem.onServerStarting(server);
     }
 
-    /** Fabric STARTING precedes levels and the player list; map/runtime binding needs both. */
     public static void onServerStarted(MinecraftServer server) {
-        GameManager.get().setServer(server);
-        com.myriad.game.MonsterManager.initialize(server);
-        com.myriad.game.LaneSystem.initialize(server);
-        com.myriad.game.VisionSystem.initialize(server);
-        com.myriad.game.MapSystem.initialize(server);
-        com.myriad.game.MatchProgress.load(server);
+        PlayerLifecycleSystem.onServerStarted(server);
     }
 
     public static void onServerStopping(MinecraftServer server) {
-        TrainingGround.closeAll(server);
-        com.myriad.game.MatchProgress.onServerStopping(server);
+        PlayerLifecycleSystem.onServerStopping(server);
     }
 
     public static void onServerStopped(MinecraftServer server) {
-        com.myriad.network.BattleSnapshots.clearRosterCache();
-        com.myriad.character.ability.AbilityRuntime.clearAll();
-        com.myriad.game.BaseRules.clear();
-        SESSION_PLAYERS.clear();
-        PENDING_DAMAGE_FLOATS.clear();
-        LAST_PLAYER_DEATH_EVENT.clear();
-        com.myriad.combat.KnockbackBuffer.clearAll();
-        com.myriad.game.MapSystem.shutdown();
-        com.myriad.game.VisionSystem.shutdown();
-        com.myriad.game.LaneSystem.shutdown();
-        com.myriad.game.MonsterManager.shutdown();
-        com.myriad.game.MatchArena.shutdown();
-        GameManager.destroy();
-        com.myriad.game.HeroRespawnSystem.clear();
-        com.myriad.game.LobbyEntities.clear();
-        com.myriad.game.ModState.setEnabled(false);
-        com.myriad.game.TrainingMode.setEnabled(false);
-        com.myriad.game.TrainingMode.setNoCooldown(false);
-        com.myriad.game.TrainingMode.setNoGoldCost(false);
-        com.myriad.game.TrainingMode.setNoMana(false);
+        PlayerLifecycleSystem.onServerStopped(server);
     }
 
-    /** 服务端每 tick：对局状态、选人轮次与野怪重生。 */
     public static void onServerTick(MinecraftServer server) {
-        com.myriad.character.ability.AbilityRuntime.cleanup();
-        if (server.overworld().getGameTime() % 20 == 0) com.myriad.game.MatchTeams.sync(server);
-        var distances = server.getPlayerList();
-        if (com.myriad.game.ModState.isEnabled()) {
-            if (distances.getViewDistance() != 10) distances.setViewDistance(10);
-            if (distances.getSimulationDistance() != 8) distances.setSimulationDistance(8);
-        }
-        if (com.myriad.game.ModState.isEnabled()) TrainingGround.tick(server);
-        com.myriad.game.LobbyEntities.tick(server);
-        for(ServerPlayer player:server.getPlayerList().getPlayers())com.myriad.game.BaseRules.tick(player);
-        GameManager manager = GameManager.get();
-        if (manager != null && com.myriad.game.ModState.isEnabled()) {
-            com.myriad.network.MatchTabPayload.sync(server);
-            manager.tick(server, server.overworld().getGameTime());
-            manager.checkTimeout(server.overworld().getGameTime());
-            com.myriad.game.MonsterManager.tick(server.overworld());
-            com.myriad.game.LaneSystem.tick(server.overworld());
-            com.myriad.game.MapSystem.tick(server.overworld());
-            com.myriad.game.TacticalSupplySystem.tick(server.overworld());
-        }
-        // 即使模组刚被关闭也要继续发送一次“关闭迷雾”，避免客户端保留旧可见列表。
-        if (manager != null) com.myriad.game.VisionSystem.tick(server.overworld());
-        if (server.overworld().getGameTime() % 200 == 0) com.myriad.game.MatchProgress.save(server);
+        PlayerLifecycleSystem.onServerTick(server);
     }
 
     // ---- Tab 列表：阵营前缀 + K/D + 当局进行时间 ----
@@ -482,218 +450,32 @@ public final class PlayerDataProvider {
         return display;
     }
 
-    // ---- 玩家加入/离开 ----
+    // ---- 玩家加入/离开（委托给 PlayerLifecycleSystem） ----
 
-    private static final java.util.Set<UUID> SESSION_PLAYERS = new java.util.HashSet<>();
-
-    /** Reset every participant once per hosted world session, including late joiners. */
     public static void resetForHostSession(ServerPlayer player) {
-        com.myriad.player.EntityState.data(player).remove("myriad_deaths_without_kill");
-        com.myriad.player.EntityState.data(player).remove("myriad_last_hero");
-        com.myriad.player.EntityState.data(player).remove("myriad_last_hero_at");
-
-        com.myriad.player.EntityState.data(player).remove("myriad_hawk_ready");
-        com.myriad.player.EntityState.data(player).remove("myriad_chill_until");
-        com.myriad.player.EntityState.data(player).remove("myriad_corrode_until");
-        com.myriad.player.EntityState.data(player).remove("myriad_fear_until");
-        set(player, new PlayerData());
-        player.getInventory().clearContent();
-        player.containerMenu.setCarried(net.minecraft.world.item.ItemStack.EMPTY);
-        player.removeAllEffects();
-        player.setAbsorptionAmount(0);
-        player.clearFire();
-        player.resetFallDistance();
-        player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-        player.experienceLevel = 0;
-        player.totalExperience = 0;
-        player.experienceProgress = 0;
-        CharacterType.applyVanillaAttributes(player);
-        player.setHealth(player.getMaxHealth());
-        player.getFoodData().setFoodLevel(20);
-        player.getFoodData().setSaturation(5);
-        com.myriad.player.PlayerNames.refresh(player);
+        PlayerLifecycleSystem.resetForHostSession(player);
     }
 
     public static void onPlayerLoggedIn(Player subject) {
-        Myriad.LOGGER.info("[login] PlayerLoggedInEvent fired for {}",
-                subject.getName().getString());
-        if (subject instanceof ServerPlayer player) {
-            LAST_PLAYER_DEATH_EVENT.remove(player.getUUID());
-            TrainingGround.onLogin(player);
-            RetiredRuneCleanup.clean(player);
-            if (!com.myriad.game.ModState.isEnabled()) {
-                com.myriad.game.VanillaSession.restore(player);
-                com.myriad.game.FullGameReset.onLogin(player);
-                if (GameManager.get() != null) GameManager.get().onPlayerJoin(player);
-                syncToClient(player);
-                return;
-            }
-            com.myriad.game.VanillaSession.capture(player);
-            com.myriad.game.FullGameReset.onLogin(player);
-            if (!player.level().getServer().isDedicatedServer() && SESSION_PLAYERS.add(player.getUUID())
-                    && (GameManager.get() == null || GameManager.get().getPhase() == GameManager.Phase.WAITING)) {
-                resetForHostSession(player);
-            }
-            GameManager manager = GameManager.get();
-            if (manager != null) {
-                manager.onPlayerJoin(player);
-            }
-            if (shouldAutoRouteToLobbyOnLogin(player, manager)) {
-                com.myriad.game.LobbySystem.teleportToLobby(player);
-            }
-            PlayerData data = get(player);
-            if (data != null) {
-                data.ensureLevelRewards(data.getLevel());
-            }
-            if (com.myriad.game.ModState.isEnabled()) {
-                CharacterType.applyInitialAttributes(player,
-                        CharacterType.byId(data == null ? null : data.getCharacterId()));
-            } else {
-                // 模组关闭：重置为原版基础属性
-                CharacterType.applyVanillaAttributes(player);
-            }
-            // 先重置基础属性（会清 modifier），再应用角色成长 + 装备加成
-            if (data != null) {
-                LevelSystem.applyLevelAttributes(player, data.getLevel());
-                data.resetEquipApplied();
-                com.myriad.player.EquipmentSystem.apply(player, data);
-                RetiredRuneCleanup.clean(player);
-                applyWeaponLock(player, data);
-            }
-            syncToClient(player);
-        }
-    }
-
-    private static boolean shouldAutoRouteToLobbyOnLogin(ServerPlayer player, GameManager manager) {
-        if (TrainingGround.isTraining(player) || player.isCreative() || player.isSpectator()) {
-            return false;
-        }
-        if (manager != null && manager.isParticipant(player.getUUID())
-                && manager.getPhase() != GameManager.Phase.WAITING) {
-            return false;
-        }
-        return true;
+        PlayerLifecycleSystem.onPlayerLoggedIn(subject);
     }
 
     public static final double AZURE_HORN_ATTACK_BONUS = .15;
 
     public static void onPlayerLoggedOut(Player subject) {
-        if (subject instanceof ServerPlayer player) {
-            TrainingGround.onLogout(player);
-            com.myriad.character.ability.AbilityRuntime.clear(player);
-            LAST_PLAYER_DEATH_EVENT.remove(player.getUUID());
-            com.myriad.game.BaseRules.logout(player);
-            com.myriad.combat.KnockbackBuffer.clear(player.getUUID());
-            com.myriad.game.TacticalSupplySystem.clearRegeneration(player);
-            com.myriad.character.skills.yingxiao.YingShaSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.tianxing.LeiJieZhanSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.xuanchen.LingFuSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.xuanchen.ChuanSongZhenSkill.clearFor(player.getUUID());
-            com.myriad.combat.MagicBullet.clearFor(player.getUUID());
-            com.myriad.combat.BasicAttackSystem.clearFor(player.getUUID());
-            com.myriad.character.skills.xuanchen.MoYangHuZhenSkill.clearFor(player);
-            com.myriad.character.skills.xuanchen.ZhouTianFuZhenSkill.clearFor(player);
-            com.myriad.character.skills.fenjue.LieYanZhanSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.fenjue.RongYanLaoLongSkill.clearFor(player);
-            com.myriad.character.skills.fenjue.FenTianHuoHaiSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.fenjue.FenJueBaoFaSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.fenjue.FenJuePassiveSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.sulan.SuLanPassiveSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.sulan.JiFengTuCiSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.sulan.LingFengBiaoJiSkill.clearFor(player.getUUID());
-            com.myriad.combat.WindWallSystem.clearFor(player.getUUID());
-            com.myriad.combat.SilenceSystem.clearFor(player.getUUID());
-            com.myriad.combat.FrozenControlSystem.clearFor(player.getUUID());
-            com.myriad.character.skills.sulan.YuFengQianLiSkill.clearFor(player.getUUID());
-            com.myriad.character.skills.hanze.HanzeSkills.clearFor(player.getUUID());
-            com.myriad.character.skills.qingluo.QingLuoSkills.clearFor(player.getUUID());
-            com.myriad.character.skills.chixiao.ChiXiaoSkills.clearFor(player.getUUID());
-            com.myriad.character.skills.yunsheng.YunShengSkills.clearFor(player);
-
-            ModShieldSystem.clearFor(player.getUUID());
-            if (GameManager.get() != null) {
-                GameManager.get().onPlayerQuit(player);
-            }
-        }
+        PlayerLifecycleSystem.onPlayerLoggedOut(subject);
     }
 
-    /** 模组重新开启前清除在线玩家的临时技能状态；实体本身由 ModEntityTracker 统一回收。 */
     public static void clearModGeneratedState(net.minecraft.server.MinecraftServer server) {
-        com.myriad.character.ability.AbilityRuntime.clearAll();
-        com.myriad.game.RecallSystem.clear();
-
-        PENDING_DAMAGE_FLOATS.clear();
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            clearMatchPlayerState(player);
-        }
-        ModShieldSystem.clearAll();
-        com.myriad.game.MonsterManager.clearGenerated(server);
-        com.myriad.game.JiarenManager.clearGenerated(server);
-        com.myriad.game.TacticalSupplySystem.clear();
+        PlayerLifecycleSystem.clearModGeneratedState(server);
     }
 
-    /** Clear one participant without touching other matches or training players. */
     public static void clearMatchPlayerState(ServerPlayer player) {
-        com.myriad.character.ability.AbilityRuntime.clear(player);
-        com.myriad.game.RecallSystem.cancel(player);
-        PENDING_DAMAGE_FLOATS.remove(player.getUUID());
-        UUID id = player.getUUID();
-        com.myriad.character.skills.yingxiao.YingShaSkill.clearFor(id);
-        com.myriad.character.skills.tianxing.LeiJieZhanSkill.clearFor(id);
-        com.myriad.character.skills.xuanchen.LingFuSkill.clearFor(id);
-        com.myriad.character.skills.xuanchen.ChuanSongZhenSkill.clearFor(id);
-        com.myriad.combat.MagicBullet.clearFor(id);
-        com.myriad.combat.BasicAttackSystem.clearFor(id);
-        com.myriad.character.skills.xuanchen.MoYangHuZhenSkill.clearFor(player);
-        com.myriad.character.skills.xuanchen.ZhouTianFuZhenSkill.clearFor(player);
-        com.myriad.character.skills.fenjue.LieYanZhanSkill.clearFor(id);
-        com.myriad.character.skills.fenjue.RongYanLaoLongSkill.clearFor(player);
-        com.myriad.character.skills.fenjue.FenTianHuoHaiSkill.clearFor(id);
-        com.myriad.character.skills.fenjue.FenJueBaoFaSkill.clearFor(id);
-        com.myriad.character.skills.fenjue.FenJuePassiveSkill.clearFor(id);
-        com.myriad.character.skills.sulan.SuLanPassiveSkill.clearFor(id);
-        com.myriad.character.skills.sulan.JiFengTuCiSkill.clearFor(id);
-        com.myriad.character.skills.sulan.LingFengBiaoJiSkill.clearFor(id);
-        com.myriad.combat.WindWallSystem.clearFor(id);
-        com.myriad.combat.SilenceSystem.clearFor(id);
-        com.myriad.combat.FrozenControlSystem.clearFor(id);
-        com.myriad.character.skills.sulan.YuFengQianLiSkill.clearFor(id);
-        com.myriad.character.skills.hanze.HanzeSkills.clearFor(id);
-        com.myriad.character.skills.lingyuan.LingYuanSkills.clearFor(id);
-        com.myriad.character.skills.qingluo.QingLuoSkills.clearFor(id);
-        com.myriad.character.skills.chixiao.ChiXiaoSkills.clearFor(id);
-        com.myriad.character.skills.yunsheng.YunShengSkills.clearFor(player);
-
-        ModShieldSystem.clearFor(player);
+        PlayerLifecycleSystem.clearMatchPlayerState(player);
     }
 
-    /** 玩家重生（实体克隆）时复制全部数据（装备/技能等级/冷却等），并重建属性加成 */
     public static void onPlayerClone(Player original, Player newPlayer) {
-        PlayerData oldData = get(original);
-        PlayerData newData = get(newPlayer);
-        if (oldData == null || newData == null) {
-            return;
-        }
-        newData.copyStateFrom(oldData);
-        Myriad.LOGGER.info("[clone] {} data copied (faction={}, char={}, equips={})",
-                newPlayer.getName().getString(), oldData.getFaction(), oldData.getCharacterId(),
-                oldData.getEquipmentSlots().length);
-        if (newPlayer instanceof ServerPlayer serverPlayer) {
-            if (com.myriad.game.ModState.isEnabled() && newData.getCharacterId() != null) {
-                CharacterType.applyInitialAttributes(serverPlayer,
-                        CharacterType.byId(newData.getCharacterId()));
-                LevelSystem.applyLevelAttributes(serverPlayer, newData.getLevel());
-                newData.resetEquipApplied();
-                com.myriad.player.EquipmentSystem.apply(serverPlayer, newData);
-                RetiredRuneCleanup.clean(serverPlayer);
-                PlayerHealthSystem.fill(serverPlayer);
-                applyWeaponLock(serverPlayer, newData);
-            } else {
-                CharacterType.applyVanillaAttributes(serverPlayer);
-            }
-            syncToClient(serverPlayer);
-            com.myriad.player.PlayerNames.refresh(serverPlayer);
-        }
+        PlayerLifecycleSystem.onPlayerClone(original, newPlayer);
     }
 
     // ---- 每 tick 逻辑常量与回复计算（逐刻编排已收拢至 PlayerTickSystem） ----

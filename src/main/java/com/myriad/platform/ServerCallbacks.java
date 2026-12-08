@@ -1,6 +1,7 @@
 package com.myriad.platform;
 
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.player.PlayerLifecycleSystem;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.*;
 import net.fabricmc.fabric.api.event.lifecycle.v1.*;
@@ -11,12 +12,12 @@ import net.minecraft.world.InteractionResult;
 public final class ServerCallbacks {
     private ServerCallbacks() { }
     public static void initialize() {
-        ServerLifecycleEvents.SERVER_STARTING.register(PlayerDataProvider::onServerStarting);
-        ServerLifecycleEvents.SERVER_STARTED.register(PlayerDataProvider::onServerStarted);
-        ServerLifecycleEvents.SERVER_STOPPING.register(PlayerDataProvider::onServerStopping);
-        ServerLifecycleEvents.SERVER_STOPPED.register(PlayerDataProvider::onServerStopped);
+        ServerLifecycleEvents.SERVER_STARTING.register(PlayerLifecycleSystem::onServerStarting);
+        ServerLifecycleEvents.SERVER_STARTED.register(PlayerLifecycleSystem::onServerStarted);
+        ServerLifecycleEvents.SERVER_STOPPING.register(PlayerLifecycleSystem::onServerStopping);
+        ServerLifecycleEvents.SERVER_STOPPED.register(PlayerLifecycleSystem::onServerStopped);
         ServerTickEvents.START_SERVER_TICK.register(com.myriad.character.skills.keheng.KehengTimeFields::clock);
-        ServerTickEvents.END_SERVER_TICK.register(PlayerDataProvider::onServerTick);
+        ServerTickEvents.END_SERVER_TICK.register(PlayerLifecycleSystem::onServerTick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.game.LobbySafety::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.game.TeamSignals::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.ControlStatusSystem::tick);
@@ -30,9 +31,9 @@ public final class ServerCallbacks {
             com.myriad.combat.ControlStatusSystem.forget(player.getUUID());
             com.myriad.combat.DeathRecaps.forget(player.getUUID());
         });
-        ServerPlayerEvents.JOIN.register(PlayerDataProvider::onPlayerLoggedIn);
-        ServerPlayerEvents.LEAVE.register(player -> { PlayerDataProvider.onPlayerLoggedOut(player);com.myriad.character.ability.SkillChargeSystem.logout(player); });
-        ServerPlayerEvents.COPY_FROM.register((original,player,alive) -> PlayerDataProvider.onPlayerClone(original,player));
+        ServerPlayerEvents.JOIN.register(PlayerLifecycleSystem::onPlayerLoggedIn);
+        ServerPlayerEvents.LEAVE.register(player -> { PlayerLifecycleSystem.onPlayerLoggedOut(player);com.myriad.character.ability.SkillChargeSystem.logout(player); });
+        ServerPlayerEvents.COPY_FROM.register((original,player,alive) -> PlayerLifecycleSystem.onPlayerClone(original,player));
         ServerEntityEvents.ALLOW_LOAD.register(com.myriad.game.ModEntityTracker::allowLoad);
         ServerEntityEvents.ENTITY_LOAD.register(com.myriad.player.RetiredRuneCleanup::onJoin);
         // Disallow an unconsented impact before vanilla applies hurt feedback, fire or immunity frames.
