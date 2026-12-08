@@ -212,25 +212,29 @@ public final class CombatRegressionTests {
 
                 // The following cases construct a three-lane, three-tier map from scratch.
                 // A previous case may have persisted a two-tier profile or crystal positions.
-                LaneSystem.activateLayout(new LaneSystem.Layout());
-                Map<LaneSystem.Lane, Map<Integer, BlockPos>> paths = laneFixtureLayout().paths;
-                Map<Faction, BlockPos> bases = laneFixtureLayout().fountains;
-                bases.put(Faction.GUARDIAN, a);
-                bases.put(Faction.DESTRUCTION, a.offset(30, 0, 0));
-                for (var lane : LaneSystem.Lane.values()) {
-                    paths.get(lane).clear();
-                    paths.get(lane).put(1, a.offset(0, 0, lane.ordinal()*5));
-                    paths.get(lane).put(2, a.offset(30, 0, lane.ordinal()*5));
-                    paths.get(lane).put(3, a.offset(0, 0, lane.ordinal()*5));
+                var levelData = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+                long originalTime = level.getGameTime();
+                if (GameManager.get().getPhase() != GameManager.Phase.WAITING) {
+                    GameManager.get().resetToLobby(level.getServer(), false);
                 }
-                var ordered = LaneSystem.class.getDeclaredMethod("orderedPath", LaneSystem.Lane.class, Faction.class);
-                ordered.setAccessible(true);
-                var reversed = (List<BlockPos>) ordered.invoke(null, LaneSystem.Lane.TOP, Faction.DESTRUCTION);
-                helper.assertTrue(reversed.size() == 2 && reversed.getFirst().equals(a.offset(30, 0, 0)), "Looped route must spawn from opposite bases");
-                var saved = new java.util.HashMap<>(paths.get(LaneSystem.Lane.TOP));
-                paths.get(LaneSystem.Lane.TOP).clear();
-                helper.assertTrue(((List<?>) ordered.invoke(null, LaneSystem.Lane.TOP, Faction.DESTRUCTION)).size() == 4, "Fallback route must reverse without immutable-list crash");
-                paths.get(LaneSystem.Lane.TOP).putAll(saved);
+                var layout = new LaneSystem.Layout();
+                layout.fountains.put(Faction.GUARDIAN, a);
+                layout.fountains.put(Faction.DESTRUCTION, a.offset(30, 0, 0));
+                for (var lane : LaneSystem.Lane.values()) {
+                    int z = lane.ordinal() * 5;
+                    layout.paths.get(lane).put(1, a.offset(0, 0, z));
+                    layout.paths.get(lane).put(2, a.offset(30, 0, z));
+                    layout.paths.get(lane).put(3, a.offset(0, 0, z));
+                }
+                LaneSystem.activateLayout(layout);
+                var reversed = LaneSystem.orderedPath(LaneSystem.Lane.TOP, Faction.DESTRUCTION);
+                helper.assertTrue(reversed.size() == 2 && reversed.getFirst().equals(a.offset(30, 0, 0)),
+                        "Looped route must spawn from opposite bases");
+                var savedTop = new java.util.LinkedHashMap<>(layout.paths.get(LaneSystem.Lane.TOP));
+                layout.paths.get(LaneSystem.Lane.TOP).clear();
+                helper.assertTrue(LaneSystem.orderedPath(LaneSystem.Lane.TOP, Faction.DESTRUCTION).size() == 4,
+                        "Fallback route must reverse without immutable-list crash");
+                layout.paths.get(LaneSystem.Lane.TOP).putAll(savedTop);
                 helper.assertTrue(MatchTempo.STANDARD.firstWaveTicks() == 1400L
                         && MatchTempo.CHERRY_V1.firstWaveTicks() == 700L, "Both map profiles retain their first wave delay");
                 helper.assertTrue(Math.abs(MatchBalance.towerScale(0, 1) - 1.30) < .0001
@@ -260,78 +264,115 @@ public final class CombatRegressionTests {
                 helper.assertTrue(com.myriad.player.PlayerDataProvider.healthRegenPulseAmount(.04) == 1
                         && com.myriad.player.PlayerDataProvider.healthRegenPulseTicks(.04) == 500,
                         "Sub-one five-second regeneration must convert to the seconds needed to heal one health");
-                var wave = LaneSystem.class.getDeclaredField("waveNumber"); wave.setAccessible(true);
-                var spawn = LaneSystem.class.getDeclaredMethod("spawnWave", net.minecraft.server.level.ServerLevel.class);
-                spawn.setAccessible(true);
-                Map<?, ?> units = (Map<?, ?>) field(LaneSystem.class, null, "UNITS");
-                for (int i = 1; i <= 3; i++) {
-                    wave.setInt(null, i); spawn.invoke(null, level);
-                    helper.assertTrue(units.size() == i*24, "Each wave must spawn 4 minions for each of 6 team-lanes");
+                for (BlockPos pos : BlockPos.betweenClosed(a.offset(-2, -1, -2), a.offset(45, -1, 14))) {
+                    level.setBlock(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
                 }
+                for (BlockPos pos : BlockPos.betweenClosed(a.offset(-2, 0, -2), a.offset(45, 4, 14))) {
+                    level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                }
+                long matchStart = originalTime;
+                var matchSnapshot = GameManager.snapshot().getAsJsonObject();
+                matchSnapshot.addProperty("phase", "PLAYING");
+                matchSnapshot.addProperty("matchStartTime", matchStart);
+                matchSnapshot.addProperty("tempo", MatchTempo.STANDARD.name());
+                GameManager.restore(matchSnapshot, level.getServer());
+
+                levelData.setGameTime(matchStart + 1399);
+                LaneSystem.tick(level);
+                helper.assertTrue(LaneSystem.snapshot().get("wave").getAsInt() == 0,
+                        "No wave must spawn before the first wave tick");
+
+                levelData.setGameTime(matchStart + 1400);
+                LaneSystem.tick(level);
+                helper.assertTrue(LaneSystem.snapshot().get("wave").getAsInt() == 1
+                                && LaneSystem.snapshot().getAsJsonArray("units").size() == 24,
+                        "First wave must spawn 4 minions for each of 6 team-lanes");
+
+                levelData.setGameTime(matchStart + 2199);
+                LaneSystem.tick(level);
+                helper.assertTrue(LaneSystem.snapshot().get("wave").getAsInt() == 1,
+                        "Second wave must wait for the 800-tick interval");
+
+                levelData.setGameTime(matchStart + 2200);
+                LaneSystem.tick(level);
+                var wave2 = LaneSystem.snapshot();
+                helper.assertTrue(wave2.get("wave").getAsInt() == 2
+                                && wave2.getAsJsonArray("units").size() == 48
+                                && wave2.get("nextWave").getAsLong() - (matchStart + 2200) == 800L,
+                        "Wave interval must be 40 seconds (800 ticks)");
+
+                levelData.setGameTime(matchStart + 3000);
+                LaneSystem.tick(level);
+                var wave3 = LaneSystem.snapshot();
+                var wave3Units = wave3.getAsJsonArray("units");
+                helper.assertTrue(wave3.get("wave").getAsInt() == 3 && wave3Units.size() == 72,
+                        "Three waves must produce 72 live minions");
                 long magic = 0, melee = 0;
-                for (Object state : units.values()) {
-                    String kind = field(state.getClass(), state, "kind").toString();
+                for (var entry : wave3Units) {
+                    String kind = entry.getAsJsonObject().get("kind").getAsString();
                     if (kind.equals("MAGIC")) magic++;
                     if (kind.equals("MELEE")) melee++;
                 }
                 helper.assertTrue(magic == 6 && melee == 36, "Wave 3 replaces exactly one ranged per team-lane");
-                helper.runAfterDelay(25, () -> {
-                    try {
-                    for (Mob monster : monsters) helper.assertTrue(monster.isAlive() && !monster.isRemoved(), "Monster disappeared after ticking");
-                    helper.assertTrue(units.size() == 72, "Minions disappeared after ticking");
-                    for (Object id : units.keySet()) {
-                        Entity entity = level.getEntity((java.util.UUID) id);
-                        helper.assertTrue(entity instanceof LaneMinionEntity, "Custom minion missing (must not be iron golem)");
-                    }
-                    Object own = units.values().stream().filter(s -> {
-                        try { return field(s.getClass(), s, "faction") == Faction.GUARDIAN; }
-                        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
-                    }).findFirst().orElseThrow();
-                    Object other = units.values().stream().filter(s -> {
-                        try { return field(s.getClass(), s, "faction") == Faction.DESTRUCTION
-                                && field(s.getClass(), s, "lane") == field(own.getClass(), own, "lane"); }
-                        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
-                    }).findFirst().orElseThrow();
-                    Mob ownMob = (Mob) field(own.getClass(), own, "entity");
-                    Mob enemy = (Mob) field(other.getClass(), other, "entity");
-                    // The UUID map can select any lane; keep the encounter on that unit's route.
-                    var combatLane = (LaneSystem.Lane) field(own.getClass(), own, "lane");
-                    BlockPos encounter = a.offset(0, 0, combatLane.ordinal()*5);
-                    ownMob.setPos(encounter.getX()+.5, encounter.getY(), encounter.getZ()+.5);
-                    enemy.setPos(encounter.getX()+4.5, encounter.getY(), encounter.getZ()+.5);
-                    var tick = LaneSystem.class.getDeclaredMethod("tickMinion", net.minecraft.server.level.ServerLevel.class, Mob.class, own.getClass(), long.class);
-                    tick.setAccessible(true);
-                    tick.invoke(null, level, ownMob, own, level.getGameTime()+100);
-                    helper.assertTrue(field(own.getClass(), own, "chaseTarget") != null,
-                            "Minion must acquire a nearby enemy; source=" + ownMob.position()
-                            + " enemy=" + enemy.position() + " alive=" + enemy.isAlive()
-                            + " visible=" + NpcNavigation.visible(ownMob, enemy)
-                            + " queryContainsEnemy=" + level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
-                                    ownMob.getBoundingBox().inflate(12)).contains(enemy)
-                            + " nextScan=" + field(own.getClass(), own, "nextTargetScan")
-                            + " now=" + (level.getGameTime()+100)
-                            + " path=" + field(own.getClass(), own, "path"));
-                    enemy.setPos(encounter.getX()+40, encounter.getY(), encounter.getZ());
-                    tick.invoke(null, level, ownMob, own, level.getGameTime()+101);
-                    helper.assertTrue(!(Boolean) field(own.getClass(), own, "returning"), "Lost target must not force a retreat");
-                    helper.assertTrue(!enemy.getUUID().equals(field(own.getClass(), own, "chaseTarget")), "Escaped target must be dropped");
-                    helper.assertTrue(((Long) field(LaneSystem.class, null, "WAVE_INTERVAL")) == 800L, "Wave interval must be 40 seconds");
-                    verifyPersistence(helper, player);
-                    verifyTowerAdvance(helper, a);
-                    RuneRemovalChecks.run(helper, player);
-                    verifyDashHitbox(helper, player, a);
-                    verifySiegeAndGrowth(helper,a);
-                    verifyProgressionAndTraining(helper, player);
-                    verifyRetiredCoreEffects(helper, player);
 
-                    verifyBaseAndCrystal(helper,player,a);
-                    ModState.setEnabled(false);
-                    var tabName = com.myriad.player.PlayerDataProvider.tabListName(player);
-                    helper.assertTrue(tabName == null,
-                            "Disabled mod must leave tab names to vanilla scoreboard formatting");
-                    helper.succeed();
-                    } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
-                });
+                for (int step = 1; step <= 25; step++) {
+                    levelData.setGameTime(matchStart + 3000 + step);
+                    LaneSystem.tick(level);
+                }
+                for (Mob monster : monsters) helper.assertTrue(monster.isAlive() && !monster.isRemoved(), "Monster disappeared after ticking");
+                helper.assertTrue(LaneSystem.snapshot().getAsJsonArray("units").size() == 72, "Minions disappeared after ticking");
+                var laneBox = new net.minecraft.world.phys.AABB(a).inflate(128);
+                var liveMinions = level.getEntitiesOfClass(LaneMinionEntity.class, laneBox, Mob::isAlive);
+                helper.assertTrue(liveMinions.size() == 72, "All 72 custom LaneMinionEntity instances must remain alive");
+
+                var topMinions = liveMinions.stream()
+                        .filter(m -> Math.abs(m.getZ() - (a.getZ() + 0.5)) < 2.5)
+                        .toList();
+                var ownMob = topMinions.stream()
+                        .filter(m -> LaneSystem.factionOf(m) == Faction.GUARDIAN)
+                        .findFirst().orElseThrow();
+                var enemy = topMinions.stream()
+                        .filter(m -> LaneSystem.factionOf(m) == Faction.DESTRUCTION)
+                        .findFirst().orElseThrow();
+                for (var other : topMinions) {
+                    if (other != ownMob && other != enemy) other.setPos(a.getX() - 40, a.getY(), a.getZ() + 0.5);
+                }
+                ownMob.setPos(a.getX() + 0.5, a.getY(), a.getZ() + 0.5);
+                enemy.setPos(a.getX() + 4.5, a.getY(), a.getZ() + 0.5);
+                float enemyHpBefore = LaneSystem.health(enemy);
+                for (int step = 26; step <= 70; step++) {
+                    levelData.setGameTime(matchStart + 3000 + step);
+                    LaneSystem.tick(level);
+                }
+                helper.assertTrue(LaneSystem.health(enemy) < enemyHpBefore,
+                        "Minion must acquire and damage a nearby enemy");
+                enemy.setPos(a.getX() + 40.5, a.getY(), a.getZ() + 0.5);
+                float enemyHpAtEscape = LaneSystem.health(enemy);
+                double ownXBefore = ownMob.getX();
+                for (int step = 71; step <= 80; step++) {
+                    levelData.setGameTime(matchStart + 3000 + step);
+                    LaneSystem.tick(level);
+                }
+                helper.assertTrue(LaneSystem.health(enemy) == enemyHpAtEscape,
+                        "Escaped target must be dropped without further attacks");
+                helper.assertTrue(ownMob.getX() >= ownXBefore,
+                        "Lost target must continue forward without retreating");
+                levelData.setGameTime(originalTime);
+
+                verifyPersistence(helper, player);
+                verifyTowerAdvance(helper, a);
+                RuneRemovalChecks.run(helper, player);
+                verifyDashHitbox(helper, player, a);
+                verifySiegeAndGrowth(helper,a);
+                verifyProgressionAndTraining(helper, player);
+                verifyRetiredCoreEffects(helper, player);
+
+                verifyBaseAndCrystal(helper,player,a);
+                ModState.setEnabled(false);
+                var tabName = com.myriad.player.PlayerDataProvider.tabListName(player);
+                helper.assertTrue(tabName == null,
+                        "Disabled mod must leave tab names to vanilla scoreboard formatting");
+                helper.succeed();
             } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         });
     }
@@ -453,13 +494,26 @@ public final class CombatRegressionTests {
         var lanes = com.google.gson.JsonParser.parseString(MatchProgress.JSON.toJson(LaneSystem.snapshot())).getAsJsonObject();
         lanes.getAsJsonArray("units").get(0).getAsJsonObject().addProperty("health", 17);
         LaneSystem.restore(helper.getLevel(),lanes);
-        var units = (Map<?,?>) field(LaneSystem.class,null,"UNITS");
-        helper.assertTrue(units.size() == 72 && (Integer) field(LaneSystem.class,null,"waveNumber") == 3,
+        var restoredLanes = LaneSystem.snapshot();
+        helper.assertTrue(restoredLanes.getAsJsonArray("units").size() == 72
+                        && restoredLanes.get("wave").getAsInt() == 3,
                 "World reload must restore all minions and wave number without duplicate spawning");
-        helper.assertTrue(units.values().stream().anyMatch(s -> {
-            try { return ((Number) field(s.getClass(),s,"health")).doubleValue() == 17; }
-            catch(ReflectiveOperationException e) { throw new IllegalStateException(e); }
-        }), "Damaged minion health must survive world reload");
+        boolean foundDamaged = false;
+        for (var entry : restoredLanes.getAsJsonArray("units")) {
+            if (entry.getAsJsonObject().get("health").getAsDouble() == 17.0) {
+                foundDamaged = true;
+                break;
+            }
+        }
+        helper.assertTrue(foundDamaged, "Damaged minion health must survive world reload");
+        var levelData = (net.minecraft.world.level.storage.ServerLevelData) helper.getLevel().getLevelData();
+        long prevTime = helper.getLevel().getGameTime();
+        levelData.setGameTime(restoredLanes.get("nextWave").getAsLong() - 1);
+        LaneSystem.tick(helper.getLevel());
+        helper.assertTrue(LaneSystem.snapshot().get("wave").getAsInt() == 3
+                        && LaneSystem.snapshot().getAsJsonArray("units").size() == 72,
+                "Ticking before nextWave after restore must not duplicate spawns");
+        levelData.setGameTime(prevTime);
         var monsters = com.google.gson.JsonParser.parseString(MatchProgress.JSON.toJson(MonsterManager.snapshot())).getAsJsonObject();
         MonsterManager.restore(helper.getLevel(),monsters);
         helper.assertTrue(((Map<?,?>)field(MonsterManager.class,null,"STATES")).size() == 2,

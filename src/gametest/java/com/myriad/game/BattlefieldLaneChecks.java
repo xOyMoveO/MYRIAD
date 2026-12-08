@@ -436,6 +436,20 @@ final class BattlefieldLaneChecks {
         LaneSystem.restore(level, lanes);
         suite.check(GameManager.combatTempo() == tempo && LaneSystem.snapshot().get("nextWave").equals(lanes.get("nextWave")),
                 "restoring the match and lane state keeps the locked profile and wave deadline");
+        long secondWaveAt = lanes.get("nextWave").getAsLong();
+        suite.clock(secondWaveAt - 1);
+        LaneSystem.tick(level);
+        suite.check(LaneSystem.snapshot().get("wave").getAsInt() == 1,
+                "no second wave before the 800-tick interval");
+        suite.clock(secondWaveAt);
+        LaneSystem.tick(level);
+        var secondWave = LaneSystem.snapshot();
+        suite.check(secondWave.get("wave").getAsInt() == 2
+                        && secondWave.get("nextWave").getAsLong() == secondWaveAt + 800L,
+                "second wave spawns at +800 ticks and schedules the next absolute deadline");
+        GameManager.restore(match, suite.server);
+        LaneSystem.restore(level, lanes);
+        suite.clock(start + 700);
         var row = sample("checkpoint", tempo, 700);
         row.addProperty("configuredProfileAfterChange", MatchArena.selectedTempo().name());
         row.addProperty("restoredProfile", GameManager.combatTempo().name());
