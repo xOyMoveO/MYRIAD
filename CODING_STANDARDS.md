@@ -35,3 +35,8 @@
 
 - 创建或更新 PR 前，核对根目录 `README.md` 与当前分支实际命令、配置及术语（`GLOSSARY.md`）一致；公开文档不含个人本机路径或临时 PR 状态。
 - 自动化测试与截图报告必须严格区分「客观通过」与「待人工验收」，不得代签视觉、听感、手感或平衡结论。
+
+## 7. 目录粒度与文件落位
+
+- 新增源码、GameTest 或工具脚本必须落入对应子域目录（详见 `docs/fabric/codebase-map.md`），不向顶层大包（如 `client/`、`game/`、`tools/` 根）回堆，也不新建顶层 `scripts/` 或角色 `rework/` 子包。
+- 审阅目录增减时按内聚度而非机械阈值判断：目录超过 ~20 个文件且职责已分化时要求按子域拆分；高度内聚包（如 `network/payload/`、单角色技能包）与可扩展/框架隔离目录（如 `item/`、`command/`、`gametest/mixin/`）不强行拆合；新增或重命名目录须同步更新 `docs/fabric/codebase-map.md`。

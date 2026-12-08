@@ -35,18 +35,10 @@ description: 开发、调试、构建或验证《万象 MYRIAD》（Minecraft 26
 
 ## 首选代码入口与专项路由
 
-以下 Java 路径均相对 `src/main/java/com/myriad/`：
-
-| 要改的内容 | 首选入口 |
-| --- | --- |
-| 角色登记、技能绑定、分支与加点 | `character/CharacterType.java`、`character/FirstGroupSkills.java`、`src/main/resources/data/myriad/role_rework/` |
-| 单个技能、施法、选点与位移 | `character/skills/<角色ID>/`、`character/ability/AbilityRuntime.java`、`AbilityTargeting.java`、`ActionTime.java` |
-| 成长、购点、普攻、伤害与护盾 | `character/FirstGroupGrowth.java`、`player/LevelSystem.java`、`combat/VanillaMeleeAttack.java`、`MagicBullet.java`、`DamageCalc.java`、`player/ModShieldSystem.java` |
-| 对局、地图、兵线、玩家状态 | `game/GameManager.java`、`MatchArena.java`、`LaneSystem.java`、`player/PlayerDataProvider.java` |
-| UI、第一人称与资源 | `client/gui/`、`client/hud/HudOverlay.java`、`MyriadClient.java`、`client/firstperson/`、`src/main/resources/assets/myriad/` |
-
-- `FirstGroupSkills` 为历史类名，实际覆盖全部 15 名正式角色；修改具体技能前，先核对实际绑定关系，再改对应角色的独立技能类，避免误改退役或未调用的旧类。
-- 15 角色 ID 对照表、核心文档索引与常用命令速查见 [架构与索引参考](references/architecture.md)。
+- **全仓目录索引与文件落位规范**：按功能查主源码、GameTest、工具目录，或决定新文件/子包落位，统一查阅 [codebase-map.md](../../../docs/fabric/codebase-map.md)。
+- **角色修改必检触点**：新增或重做角色前先读 [character-touchpoints.md](../../../docs/fabric/character-touchpoints.md)。
+- `FirstGroupSkills` 为历史类名，实际覆盖全部现役角色；修改具体技能前，先核对实际绑定关系，再改对应角色的独立技能类，避免误改未调用的旧类。
+- 角色 ID 对照表、核心文档索引与常用命令速查见 [架构与索引参考](references/architecture.md)。
 - 按专项领域继续路由：
   - 数值、快照与平衡评审：使用 `myriad-balance` 技能（入口见 [snapshot.md](../../../docs/balance/snapshot.md)、[roster-modes.md](../../../docs/balance/roster-modes.md)）。
   - 音效与技能图标：使用 `myriad-audio` 与 `myriad-skill-icons`。

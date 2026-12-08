@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | `docs/agents/` | Agent 工作流配置 | 固定保留 `domain.md`、`issue-tracker.md`、`triage-labels.md` |
 | `docs/adr/` | 架构决策记录 | 必须为 `NNNN-<slug>.md`、四位序号唯一且含一级标题 |
-| `docs/fabric/` | Fabric 26.3 工程常青手册 | 固定保留 `README.md`、`mc26-3-gotchas.md`、`arena-fixture.md`、`character-touchpoints.md` |
+| `docs/fabric/` | Fabric 26.3 工程常青手册 | 固定保留 `README.md`、`codebase-map.md`、`mc26-3-gotchas.md`、`arena-fixture.md`、`character-touchpoints.md` |
 | `docs/balance/` | 数值平衡契约与快照（半严格） | 必须保留 7 份核心契约文档，其余平衡专题 `.md` 可按需增删 |
 
 ## 命名自由子目录

@@ -13,7 +13,7 @@
 | 3 | HUD 副资源状态栏 | `src/main/java/com/myriad/client/hud/CombatHudRoleStatus.java` | 通过注册表按角色 ID 接入，仅展示本角色相关实时状态，避免在无关状态外溢 |
 | 4 | 技能文案与介绍卡 | `src/main/resources/assets/myriad/lang/zh_cn.json`、`en_us.json`、`SkillTooltipDescriptions.java`、`assets/myriad/skill_choice/metrics.json` | 数值、冷却与条件与服务端结算公式同源，清干净旧技能文案与 `GLOSSARY.md` 禁用旧术语 |
 | 5 | 视觉与减动效兼容 | `src/main/java/com/myriad/client/particle/AbilityMeshParticle.java`、`AbilityVfxGeometry.java` | 所有角色粒子主题默认响应 `LobbyClient.reducedMotion()`；自定义渲染与几何路径须覆盖 `reduced=true` 简化分支 |
-| 6 | 网络包与协议版本 | `src/main/java/com/myriad/network/*Payload.java`、`NetworkProtocol.java` | 凡新增或修改 `*Payload.java` 字段/`TYPE`/`CODEC`，必须同步递增 `NetworkProtocol.VERSION` 并更新 `README.md` 协议版本号 |
+| 6 | 网络包与协议版本 | `src/main/java/com/myriad/network/payload/*Payload.java`、`NetworkProtocol.java` | 凡新增或修改 `*Payload.java` 字段/`TYPE`/`CODEC`，必须同步递增 `NetworkProtocol.VERSION` 并更新 `README.md` 协议版本号 |
 | 7 | 数值平衡快照导出 | `tools/balance/java/com/myriad/game/SkillEffects.java`、`*SkillEffects.java`、`RosterSnapshot.java` | 角色技能或核心机制变更后同步平衡导出实现，并跑 `bash ./gradlew --offline exportBalanceSnapshot` 核对输出 |
 | 8 | 专项与汇总 GameTest | `src/gametest/java/com/myriad/game/`、`src/gametest/resources/data/myriad/test_instance/*.json` | 补齐角色机制专项（覆盖正反例 + 风墙/刻衡缓时/墙体/死亡换角重开断线清理），再按第 3 节按需同步受影响的汇总回归测试 |
 

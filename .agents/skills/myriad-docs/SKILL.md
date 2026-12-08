@@ -22,7 +22,7 @@ description: 在《万象 MYRIAD》仓库中新增、移动、重命名、清理
 - **`docs/` 顶层**：仅允许 `docs/README.md`（总索引）与 `docs/协作开发与内部命名.md`（开发者总入口），以及下文列出的 9 个命名子目录。
 - **`docs/agents/`**（Matt skills 契约，禁止增删或改名）：固定保留 `domain.md`、`issue-tracker.md`、`triage-labels.md`。
 - **`docs/adr/`**（Matt `domain-modeling` 架构决策记录）：文件名必须为 `NNNN-<kebab-case>.md`，四位序号全局唯一且文件含一级标题 `# ...`；遵循极简 `ADR-FORMAT`，仅在满足“改造成本高 + 缺上下文易困惑 + 存在真实权衡”三条件时新增。
-- **`docs/fabric/`**：固定保留 `README.md`、`mc26-3-gotchas.md`、`arena-fixture.md`、`character-touchpoints.md` 四份常青工程手册。
+- **`docs/fabric/`**：固定保留 `README.md`、`codebase-map.md`、`mc26-3-gotchas.md`、`arena-fixture.md`、`character-touchpoints.md` 五份常青工程手册。
 - **`docs/balance/`**（半严格区）：必须保留 7 份核心契约（`snapshot.md`、`roster-modes.md`、`combat-rules.md`、`economy-runtime.md`、`role-stat-growth.md`、`calibration-3v3.md`、`implementation-handoff.md`）；其余平衡专题 `.md` 可按需增删，禁止在其中放非 Markdown 文件或日期化交接流水。
 
 ### 命名自由区（目录名固定，内部自由放置）
@@ -52,7 +52,7 @@ python .agents/skills/myriad-docs/scripts/validate_docs.py
 ```
 
 该脚本同时已接入 `python tools/fabric/verify-fast.py`。检查范围：
-- **ERROR（阻断）**：根目录与 `docs/` 顶层白名单、严格子目录固定文件与命名、ADR 序号唯一性与标题、半严格区 `docs/balance/` 核心文件与交接名约束、全仓 Markdown 相对链接完整性、`docs/协作开发与内部命名.md` 与 `CharacterType.java`/`role_rework/*.json` 角色事实一致性、个人本机路径泄漏。
+- **ERROR（阻断）**：根目录与 `docs/` 顶层白名单、严格子目录固定文件与命名、ADR 序号唯一性与标题、半严格区 `docs/balance/` 核心文件与交接名约束、全仓 Markdown 相对链接完整性、`docs/fabric/codebase-map.md` 目录路径真实性、`docs/协作开发与内部命名.md` 与 `CharacterType.java`/`role_rework/*.json` 角色事实一致性、个人本机路径泄漏。
 - **WARN（提示）**：自由区/平衡区出现带日期的疑似一次性过程文件名、`docs/` 单文件超过 10 MB、ADR 序号跳号。收到 `WARN` 时逐条核对是否应清理或瘦身，再决定留存。
 
 ## 4. 主动演进本技能
