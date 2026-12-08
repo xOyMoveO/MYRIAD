@@ -45,6 +45,7 @@ public final class CombatRegressionTests {
         register("combat_feedback", CombatFeedbackChecks::run);
         register("combat_regression", CombatRegressionTests::run);
         register("faction_identity", FactionIdentityChecks::run);
+        register("hud_sync", HudSyncChecks::run);
         register("lane_preview", LanePreviewChecks::run);
         register("map_config_commands", MapConfigCommandChecks::run);
         register("match_assists", MatchAssistChecks::run);

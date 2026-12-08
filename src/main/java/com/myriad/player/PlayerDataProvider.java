@@ -104,150 +104,17 @@ public final class PlayerDataProvider {
         ((net.fabricmc.fabric.api.attachment.v1.AttachmentTarget) player).setAttached(PLAYER_DATA, state);
     }
 
-    private static final java.util.List<net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute>> HUD_ATTRIBUTES =
-            java.util.List.of(
-                    net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH,
-                    net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,
-                    com.myriad.registry.ModAttributes.PHYSICAL_ATTACK,
-                    com.myriad.registry.ModAttributes.PHYSICAL_DEFENSE,
-                    com.myriad.registry.ModAttributes.MAGIC_RESISTANCE,
-                    com.myriad.registry.ModAttributes.ATTACK_SPEED,
-                    com.myriad.registry.ModAttributes.SPELL_POWER,
-                    com.myriad.registry.ModAttributes.CRIT_CHANCE,
-                    com.myriad.registry.ModAttributes.CRIT_DAMAGE,
-                    com.myriad.registry.ModAttributes.PHYSICAL_LIFESTEAL,
-                    com.myriad.registry.ModAttributes.TENACITY,
-                    com.myriad.registry.ModAttributes.FLAT_ARMOR_PEN,
-                    com.myriad.registry.ModAttributes.PERCENT_ARMOR_PEN,
-                    com.myriad.registry.ModAttributes.FLAT_MAGIC_PEN,
-                    com.myriad.registry.ModAttributes.PERCENT_MAGIC_PEN,
-                    com.myriad.registry.ModAttributes.MAX_MANA,
-                    com.myriad.registry.ModAttributes.MANA_REGEN,
-                    com.myriad.registry.ModAttributes.COOLDOWN_REDUCTION,
-                    com.myriad.registry.ModAttributes.HEALTH_REGEN,
-                    com.myriad.registry.ModAttributes.SPELL_LIFESTEAL);
-
     /** Explicit refreshes (login, UI request, or an action) always deliver a complete snapshot. */
     public static void syncToClient(ServerPlayer player) {
-        syncToClient(player, true);
+        com.myriad.network.BattleSnapshots.syncPlayerHud(player, true);
     }
 
     private static void syncToClient(ServerPlayer player, boolean force) {
-        PlayerData data = get(player);
-        if (data == null) {
-            Myriad.LOGGER.info("[sync] skip (no data): {}", player.getName().getString());
-            return;
-        }
-        GameManager manager = GameManager.get();
-        boolean showMatch = manager != null && !TrainingGround.isTraining(player)
-                && (!manager.isQueuedMatch() || manager.isParticipant(player.getUUID()));
-        boolean combatPreparing = manager != null && manager.getPhase() == GameManager.Phase.PICKING
-                && manager.isParticipant(player.getUUID()) && manager.queuePreparationDeadline() >= 0
-                && player.level().getServer().overworld().getGameTime() < manager.queuePreparationDeadline();
-        int xpToNext = LevelSystem.xpToNext(data.getLevel());
-        var delivery = com.myriad.network.BattleSnapshots.of(player);
-        var previousAttrs = delivery.lastAttributes();
-        var attrs = previousAttrs;
-        double movementRate = FirstGroupGrowth.movementSpeedPerPoint(player);
-        if (!java.util.Objects.equals(previousAttrs.get(FirstGroupGrowth.MOVEMENT_SPEED_RATE_KEY), movementRate)) {
-            attrs = new java.util.HashMap<>(previousAttrs);
-            attrs.put(FirstGroupGrowth.MOVEMENT_SPEED_RATE_KEY, movementRate);
-        }
-        for (var holder : HUD_ATTRIBUTES) {
-            String key = holder.value().getDescriptionId();
-            // The mod health pool can exceed the vanilla cap.
-            double value = holder == net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH
-                    ? data.getModMaxHealth() : player.getAttributeValue(holder);
-            Double old = previousAttrs.get(key);
-            if (old == null || Double.compare(old, value) != 0) {
-                if (attrs == previousAttrs) attrs = new java.util.HashMap<>(previousAttrs);
-                attrs.put(key, value);
-            }
-        }
-        var snapshot = new NetworkSetup.PlayerDataPayload(
-                data.getLevel(),
-                data.getXp(),
-                xpToNext,
-                data.getGold(),
-                data.getMana(),
-                data.getCarrying(),
-                NetworkSetup.factionId(data.getFaction()),
-                showMatch ? manager.getGuardianScore() : 0,
-                showMatch ? manager.getDestructionScore() : 0,
-                NetworkSetup.phaseId(showMatch ? manager.getPhase() : GameManager.Phase.WAITING),
-                data.getCharacterId() == null ? "" : data.getCharacterId(),
-                NetworkSetup.cooldownOf(data, CharacterType.SLOT_Q),
-                NetworkSetup.cooldownOf(data, CharacterType.SLOT_W),
-                NetworkSetup.cooldownOf(data, CharacterType.SLOT_E),
-                NetworkSetup.cooldownOf(data, CharacterType.SLOT_R),
-                NetworkSetup.cooldownOf(data, CharacterType.SLOT_F),
-                TrainingMode.isEnabled(player),
-                TrainingMode.isNoCooldown(player),
-                TrainingMode.isNoGoldCost(player),
-                TrainingMode.isNoMana(player),
-                data.getBuffs(),
-                takenByOthers(player, force),
-                data.getSkillPoints(),
-                data.getPlacementType(),
-                data.getSkillLevels(),
-                data.isChanneling(),
-                data.getChannelTicks(),
-                com.myriad.game.ModState.isEnabled(),
-                showMatch ? (int) manager.getRemainingTicks(player.level().getGameTime()) : -1,
-                java.util.Arrays.asList(data.getEquipmentSlots()),
-                attrs,
-                data.getSwordQi(),
-                data.getFlyingSwords(),
-                com.myriad.combat.BasicAttackSystem.cooldownRemaining(player),
-                com.myriad.combat.BasicAttackSystem.cooldownTotal(player),
-                player.getHealth(),
-                data.getModMaxHealth(),
-                data.getModShield(),
-                LevelSystem.maxLevel(data),
-                player.getId(),
-                player.level().dimension().identifier(),
-                TrainingGround.canFight(player),
-                combatPreparing);
-        if (!delivery.sendHud(snapshot, player.tickCount, force)) return;
-        NetworkSetup.sendToPlayer(player, snapshot);
-        Myriad.LOGGER.debug("[sync] -> {}@{}: lv={} char={} faction={} phase={}",
-                player.getName().getString(), System.identityHashCode(player), data.getLevel(), data.getCharacterId(),
-                data.getFaction(), manager == null ? "-" : manager.getPhase());
+        com.myriad.network.BattleSnapshots.syncPlayerHud(player, force);
     }
-
-    // Sample the online roster once per server tick. Explicit requests and authoritative picks
-    // go straight to the current roster, including changes made earlier in the same tick.
-    private static MinecraftServer rosterServer;
-    private static int rosterTick;
-    private static final java.util.Map<String,Integer> occupiedRoles = new java.util.HashMap<>();
 
     public static java.util.Map<String,Boolean> takenByOthers(ServerPlayer self) {
-        return takenByOthers(self, true);
-    }
-
-    private static java.util.Map<String,Boolean> takenByOthers(ServerPlayer self, boolean refresh) {
-        MinecraftServer server = self.level().getServer();
-        if (server == null || TrainingGround.isTraining(self)) return java.util.Map.of();
-        GameManager match = GameManager.get();
-        boolean queued = match != null && match.isQueuedMatch();
-        if (refresh || rosterServer != server || rosterTick != server.getTickCount()) {
-            rosterServer = server;
-            rosterTick = server.getTickCount();
-            occupiedRoles.clear();
-            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (TrainingGround.isTraining(player) || queued && !match.isParticipant(player.getUUID())) continue;
-                String role = get(player).getCharacterId();
-                if (role != null) occupiedRoles.merge(role, 1, Integer::sum);
-            }
-        }
-        if (occupiedRoles.isEmpty()) return java.util.Map.of();
-        boolean countedSelf = server.getPlayerList().getPlayer(self.getUUID()) == self && (!queued || match.isParticipant(self.getUUID()));
-        String ownRole = countedSelf ? get(self).getCharacterId() : null;
-        java.util.Map<String,Boolean> taken = new java.util.HashMap<>();
-        occupiedRoles.forEach((role, count) -> {
-            if (count > 1 || !role.equals(ownRole)) taken.put(role, true);
-        });
-        return taken;
+        return com.myriad.network.BattleSnapshots.takenByOthers(self, true);
     }
 
     /** 选择角色（UI 与 /myriad char 命令共用）：每个角色仅一人可选，校验后设置并同步 */
@@ -528,8 +395,7 @@ public final class PlayerDataProvider {
     }
 
     public static void onServerStopped(MinecraftServer server) {
-        rosterServer = null;
-        occupiedRoles.clear();
+        com.myriad.network.BattleSnapshots.clearRosterCache();
         com.myriad.character.ability.AbilityRuntime.clearAll();
         com.myriad.game.BaseRules.clear();
         SESSION_PLAYERS.clear();
