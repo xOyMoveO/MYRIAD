@@ -11,7 +11,7 @@ import java.util.List;
 
 /** Its reward is consumed only by a real basic-attack damage event, after the ordinary critical. */
 public final class BreachRhythm extends RivetSkill {
-    public static final int WINDOW_TICKS = 80, RECOVERY_TICKS = 100, MAJOR_REFUND_TICKS = 40;
+    public static final int WINDOW_TICKS = 80, RECOVERY_TICKS = 100, MAJOR_REFUND_TICKS = 40, ANCHOR_REFUND_TICKS = 30;
     private static final AbilityDamageFormula BONUS = AbilityDamageFormula.physicalFromSpell(22.5f, 9.6f, .25f, .25f);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
@@ -42,6 +42,8 @@ public final class BreachRhythm extends RivetSkill {
         RivetVfx.rhythmHit(c, hit.target());
         var major = FirstGroupSkills.resolve(CharacterType.byId(c.data.getCharacterId()), 2, c.data.getSkillLevels());
         if (major != null) c.data.setCooldown(major.getId(), Math.max(0, c.data.getCooldown(major.getId()) - MAJOR_REFUND_TICKS));
+        var anchor = FirstGroupSkills.node("rivet", 3);
+        if (anchor != null) c.data.setCooldown(anchor.getId(), Math.max(0, c.data.getCooldown(anchor.getId()) - ANCHOR_REFUND_TICKS));
         PlayerDataProvider.syncToClient(c.player);
     }
 }

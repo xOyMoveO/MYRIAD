@@ -85,7 +85,8 @@ public final class PlayerInteractions {
             return false;
         }
         if (subject instanceof ServerPlayer player && target instanceof Interaction interaction
-                && RefractionPrisms.onInteractionAttack(player, interaction)) {
+                && (com.myriad.character.skills.rivet.RivetBarricades.onInteractionAttack(player, interaction)
+                        || RefractionPrisms.onInteractionAttack(player, interaction))) {
             return true;
         }
         return subject instanceof ServerPlayer player && !(target instanceof Interaction)

@@ -35,10 +35,11 @@ public final class EmergencyStrut extends RivetSkill {
             targets.add(target);
             RivetVfx.shield(c, target, .75);
         }
-        var anchor = TacticalAnchor.anchor(c.player);
-        if (anchor != null && c.player.position().distanceToSqr(anchor.point()) <= ANCHOR_RADIUS * ANCHOR_RADIUS + .0001) {
+        if (TacticalAnchor.nearAnchor(c.player, ANCHOR_RADIUS)) {
             var w = FirstGroupSkills.node("rivet", 3);
             if (w != null) c.data.setCooldown(w.getId(), Math.max(0, c.data.getCooldown(w.getId()) - ANCHOR_REFUND_TICKS));
+            RivetBarricades.refreshDurability(c.player);
+            RivetInertia.grantShieldCrush(c.player);
         }
         PlayerDataProvider.syncToClient(c.player);
     }

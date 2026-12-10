@@ -20,6 +20,7 @@ final class CombatHudRoleStatus {
 
     /** Role HUD providers ordered alphabetically by character ID to minimize merge conflicts. */
     private static final Map<String, Function<CombatHudState.Snapshot, List<Row>>> PROVIDERS = Map.ofEntries(
+            Map.entry("cendu", CombatHudRoleStatus::cendu),
             Map.entry("chixiao", CombatHudRoleStatus::chixiao),
             Map.entry("fenjue", state -> fenjue()),
             Map.entry("hanze", CombatHudRoleStatus::hanze),
@@ -51,6 +52,32 @@ final class CombatHudRoleStatus {
                 && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
                 ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
                           .append(" · ").append(label("ready")), AMBER)) : List.of();
+    }
+
+    private static List<Row> cendu(CombatHudState.Snapshot state) {
+        int crest = Math.clamp(ClientDataHolder.syncedCounter("g1_cendu_crest"), 0, 3);
+        var buffs = ClientDataHolder.buffs();
+        int crestTime = buffs.getOrDefault("g1_cendu_crest_time", 0);
+        int tipWindow = buffs.getOrDefault("g1_cendu_tip_window", 0);
+        int pbCd = buffs.getOrDefault("g1_cendu_pb_cd", 0);
+
+        var rows = new ArrayList<Row>(3);
+        if (crest >= 3) {
+            rows.add(new Row(label("cendu_crest_full", secondsWithUnit(crestTime)), AMBER, 1.0F));
+        } else if (crest > 0) {
+            rows.add(new Row(label("cendu_crest", crest, secondsWithUnit(crestTime)), CYAN, crest / 3F));
+        } else {
+            rows.add(new Row(label("cendu_crest_empty"), 0xFFC0C9CD, 0F));
+        }
+        if (tipWindow > 0) {
+            rows.add(new Row(label("cendu_tip_window", secondsWithUnit(tipWindow)), AMBER,
+                    Math.clamp(tipWindow / 50F, 0F, 1F)));
+        }
+        var passive = state.passive();
+        if (passive != null && passive.rank() > 0 && "cendu_brace_shore".equals(passive.skill().getId()) && pbCd > 0) {
+            rows.add(new Row(label("cendu_pb_cd", secondsWithUnit(pbCd)), 0xFFC0C9CD));
+        }
+        return rows;
     }
 
     private static List<Row> fenjue() {
@@ -251,15 +278,34 @@ final class CombatHudRoleStatus {
     }
 
     private static List<Row> anchor(boolean preparing) {
-        if (ClientDataHolder.syncedCounter("g1_rivet_anchor_active") <= 0) {
-            return List.of(new Row(Component.translatable("hud.myriad.rivet.no_anchor"), CYAN));
-        }
+        var rows = new ArrayList<Row>(3);
         var buffs = ClientDataHolder.buffs();
-        int recovery = buffs.getOrDefault("g1_rivet_anchor_recovery", 0);
-        var text = label("anchor_lifetime", secondsWithUnit(buffs.getOrDefault("g1_rivet_anchor_remaining", 0)));
-        var strike = preparing ? label("anchor_disabled")
-                : recovery > 0 ? label("anchor_recovery", secondsWithUnit(recovery)) : label("anchor_ready");
-        return List.of(new Row(text.append(" · ").append(strike), preparing || recovery > 0 ? AMBER : CYAN));
+        if (ClientDataHolder.syncedCounter("g1_rivet_anchor_active") <= 0) {
+            rows.add(new Row(Component.translatable("hud.myriad.rivet.no_anchor"), CYAN));
+        } else {
+            int recovery = buffs.getOrDefault("g1_rivet_anchor_recovery", 0);
+            int remaining = buffs.getOrDefault("g1_rivet_anchor_remaining", 0);
+            var strike = preparing ? label("anchor_disabled")
+                    : recovery > 0 ? label("anchor_recovery", secondsWithUnit(recovery)) : label("anchor_ready");
+            if (ClientDataHolder.syncedCounter("g1_rivet_barricade") > 0) {
+                int hp = Math.clamp(3 - ClientDataHolder.syncedCounter("g1_rivet_barricade_hits"), 0, 3);
+                var text = label("rivet_barricade", secondsWithUnit(remaining), hp);
+                rows.add(new Row(text.append(" · ").append(strike), preparing || recovery > 0 ? AMBER : CYAN));
+            } else {
+                var text = label("anchor_lifetime", secondsWithUnit(remaining));
+                rows.add(new Row(text.append(" · ").append(strike), preparing || recovery > 0 ? AMBER : CYAN));
+            }
+        }
+        int inertia = buffs.getOrDefault("g1_rivet_inertia", 0);
+        if (inertia > 0) {
+            rows.add(new Row(label("rivet_inertia", secondsWithUnit(inertia)), AMBER,
+                    Math.clamp(inertia / 24F, 0F, 1F)));
+        }
+        int shieldCrush = buffs.getOrDefault("g1_rivet_shield_crush", 0);
+        if (shieldCrush > 0) {
+            rows.add(new Row(label("rivet_shield_crush", secondsWithUnit(shieldCrush)), AMBER));
+        }
+        return rows;
     }
 
     private static List<Row> shuo(CombatHudState.Slot passive) {

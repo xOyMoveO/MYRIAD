@@ -432,6 +432,10 @@ public class HudOverlay implements HudElement {
                     || entry.getKey().startsWith("skill_charge_") || entry.getKey().startsWith("g1_attribute_")
                     || entry.getKey().startsWith("g1_keheng_")
                     || entry.getKey().startsWith("g1_root/") || entry.getKey().startsWith("g1_rivet_anchor_")
+                    || entry.getKey().equals("g1_rivet_barricade") || entry.getKey().equals("g1_rivet_barricade_hits")
+                    || entry.getKey().equals("g1_rivet_inertia") || entry.getKey().equals("g1_rivet_shield_crush")
+                    || entry.getKey().equals("g1_cendu_crest") || entry.getKey().equals("g1_cendu_crest_time")
+                    || entry.getKey().equals("g1_cendu_tip_window") || entry.getKey().equals("g1_cendu_pb_cd")
                     || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("g1_luoxia_") || entry.getKey().startsWith("g1_yike_")
                     || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")
                     || entry.getKey().equals("hero_respawn") || entry.getKey().equals("recall") || entry.getKey().endsWith("_recast")
@@ -465,7 +469,8 @@ public class HudOverlay implements HudElement {
     private static final java.util.Map<String, String> BUFF_ICON_SKILLS = java.util.Map.of(
             "yufengqianli_buff", "yufengqianli",
             "fentianhuohai_ad", "fentianhuohai",
-            "g1_rivet_rhythm", "rivet_breach_rhythm");
+            "g1_rivet_rhythm", "rivet_breach_rhythm",
+            "g1_cendu_shred", "cendu_break_tide");
 
     private Skill buffSkill(CharacterType type, String buffId) {
         var ability = com.myriad.character.FirstGroupSkills.byId(buffId);
