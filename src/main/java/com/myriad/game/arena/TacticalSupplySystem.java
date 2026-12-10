@@ -34,10 +34,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import com.myriad.network.payload.SupplyUsePayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import com.myriad.registry.ModItems;
+import net.minecraft.world.InteractionHand;
 
 /** 对局消耗品、陷阱与视野饰品。所有探测与触发均由服务端判定。 */
 public final class TacticalSupplySystem {
@@ -172,6 +174,10 @@ public final class TacticalSupplySystem {
     }
 
     public static boolean tryUse(ServerPlayer player, ItemStack stack) {
+        return tryUse(player, stack, InteractionHand.MAIN_HAND);
+    }
+
+    public static boolean tryUse(ServerPlayer player, ItemStack stack, InteractionHand hand) {
         if (stack == null || stack.isEmpty()) return false;
         if (!stack.is(ModItems.BLOOD_PILL.get()) && !stack.is(ModItems.MANA_PILL.get())
                 && !stack.is(ModItems.SPIRIT_SNARE.get()) && !stack.is(ModItems.SCOUT_TOTEM.get())
@@ -191,6 +197,7 @@ public final class TacticalSupplySystem {
             BLOOD_REMAINING.put(player.getUUID(), Regeneration.start(player.level().getGameTime(),BLOOD_DURATION));
             data.setBuff("blood_pill", BLOOD_DURATION);
             consume(player, stack);
+            notifyUsed(player, hand, SupplyUsePayload.BLOOD_PILL);
             playUse(player, ParticleTypes.HEART);
             player.sendSystemMessage(bloodText("message.myriad.blood_pill_used"));
             return true;
@@ -204,6 +211,7 @@ public final class TacticalSupplySystem {
             MANA_REMAINING.put(player.getUUID(), Regeneration.start(player.level().getGameTime(),MANA_DURATION));
             data.setBuff("mana_pill", MANA_DURATION);
             consume(player, stack);
+            notifyUsed(player, hand, SupplyUsePayload.MANA_PILL);
             playUse(player, ParticleTypes.ENCHANT);
             player.sendSystemMessage(manaText("message.myriad.mana_pill_used"));
             return true;
@@ -211,6 +219,7 @@ public final class TacticalSupplySystem {
         if (stack.is(ModItems.TRUE_SIGHT_CHARM.get())) {
             TRUE_SIGHT_UNTIL.put(player.getUUID(), player.level().getGameTime() + TRUE_SIGHT_DURATION);
             consume(player, stack);
+            notifyUsed(player, hand, SupplyUsePayload.TRUE_SIGHT_CHARM);
             player.sendSystemMessage(Component.translatable("message.myriad.true_sight_active"));
             return true;
         }
@@ -226,6 +235,7 @@ public final class TacticalSupplySystem {
             limitOwned(player.getUUID(), Kind.WARD, 1);
             DEPLOYABLES.add(spawnDeployable(player.level(), player, faction, pos, Kind.WARD, WARD_DURATION));
             consume(player, stack);
+            notifyUsed(player, hand, SupplyUsePayload.SCOUT_TOTEM);
             player.sendSystemMessage(Component.translatable("message.myriad.scout_totem_placed"));
             return true;
         }
@@ -234,8 +244,15 @@ public final class TacticalSupplySystem {
         }
         DEPLOYABLES.add(spawnDeployable(player.level(), player, faction, pos, Kind.TRAP, TRAP_DURATION));
         consume(player, stack);
+        notifyUsed(player, hand, SupplyUsePayload.SPIRIT_SNARE);
         player.sendSystemMessage(Component.translatable("message.myriad.spirit_snare_placed"));
         return true;
+    }
+
+    private static void notifyUsed(ServerPlayer player, InteractionHand hand, int kind) {
+        InteractionHand activeHand = hand == null ? InteractionHand.MAIN_HAND : hand;
+        player.swing(activeHand, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+        SupplyUsePayload.send(player, kind, activeHand == InteractionHand.OFF_HAND);
     }
 
     public static void tick(ServerLevel level) {
@@ -387,8 +404,9 @@ public final class TacticalSupplySystem {
             display.getSlot(0).set(new ItemStack(kind == Kind.WARD
                     ? ModItems.SCOUT_TOTEM.get() : ModItems.SPIRIT_SNARE.get()));
             display.setItemTransform(ItemDisplayContext.FIXED);
-            display.setBillboardConstraints(BillboardConstraints.CENTER);
-            display.setPos(pos.x, pos.y + (kind == Kind.WARD ? 0.7 : 0.2), pos.z);
+            display.setBillboardConstraints(BillboardConstraints.FIXED);
+            display.setYRot(owner.getYRot());
+            display.setPos(pos.x, pos.y + (kind == Kind.WARD ? 0.50 : 0.505), pos.z);
             level.addFreshEntity(ModEntityTracker.markGenerated(display));
         }
         return new Deployable(level, owner.getUUID(), faction, pos, level.getGameTime() + duration, kind, display);

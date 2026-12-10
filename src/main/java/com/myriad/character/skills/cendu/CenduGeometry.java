@@ -92,13 +92,15 @@ public final class CenduGeometry {
         Vec3 to = p.to();
         double halfLength = from.distanceTo(to) / 2;
         double width = p.radius() * (1.05 + .58 * ease);
+        boolean crestWave = p.angle() == CenduVfx.CREST_WAVE;
+        if (crestWave) width *= 1.45;
         Vec3 mid = from.lerp(to, .5);
         double flash = heroFlash(g.progress);
         // Crossed 3D piercing lance planes so thrust reads clearly in 1st- and 3rd-person.
         g.frame(mid, f, localUp, halfLength, width * 1.18, CENDU_EDGE, frame, .98 * (1 - .20 * g.progress));
         g.frame(mid, f, right, halfLength, width * .76, CENDU_EDGE, frame, .84 * (1 - .28 * g.progress));
-        g.line(from.lerp(to, .26), to, localUp, width * .32, IVORY, .96 * (1 - .62 * g.progress));
-        g.frame(mid, f, localUp, halfLength, width * 1.65, CENDU_GLOW_LINE, frame, WARM_LIGHT, .34 * (1 - .55 * g.progress));
+        g.line(from.lerp(to, .26), to, localUp, width * .32, crestWave ? TEAL : IVORY, .96 * (1 - .62 * g.progress));
+        g.frame(mid, f, localUp, halfLength, width * 1.65, CENDU_GLOW_LINE, frame, crestWave ? TIDE_LIGHT : WARM_LIGHT, .34 * (1 - .55 * g.progress));
         g.frame(to, right, localUp, width * 1.35, width * 1.12, CENDU_GLOW_BURST, frame, IVORY, .44 * flash);
         if (!g.reduced) {
             // Coaxial tidal shock-ring positioned forward near the strike (strictly inside [from, to]).

@@ -78,7 +78,7 @@ final class SkillEffects {
             new RoleCoverageEntry("yike", RoleCoverage.DEDICATED),
             new RoleCoverageEntry("rivet", RoleCoverage.DEDICATED),
             new RoleCoverageEntry("luoxia", RoleCoverage.DEDICATED),
-            new RoleCoverageEntry("cendu", RoleCoverage.PENDING)
+            new RoleCoverageEntry("cendu", RoleCoverage.DEDICATED)
     );
 
     private static final Map<String, RoleCoverage> ROLE_COVERAGE;
@@ -128,6 +128,7 @@ final class SkillEffects {
         if (skill.role().equals("tianxing")) return TianxingSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("yike")) return YikeSkillEffects.damageCondition(skill);
         if (skill.role().equals("rivet")) return RivetSkillEffects.damageCondition(skill, id);
+        if (skill.role().equals("cendu")) return CenduSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("shuo")) return ShuoSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("chixiao")) return ChixiaoSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("lingyuan") || skill.role().equals("hanze")) {
@@ -155,6 +156,7 @@ final class SkillEffects {
     static String supportCondition(AbilitySkill skill) {
         if (skill.role().equals("yike")) return YikeSkillEffects.supportCondition(skill);
         if (skill.role().equals("rivet")) return RivetSkillEffects.supportCondition(skill);
+        if (skill.role().equals("cendu")) return CenduSkillEffects.supportCondition(skill);
         if (skill.role().equals("shuo")) return ShuoSkillEffects.supportCondition(skill);
         if (skill.role().equals("chixiao")) return ChixiaoSkillEffects.supportCondition(skill);
         if (skill.role().equals("lingyuan") || skill.role().equals("hanze")) {
@@ -187,6 +189,7 @@ final class SkillEffects {
             case "tianxing" -> TianxingSkillEffects.add(effects, skill);
             case "yike" -> YikeSkillEffects.add(effects, skill);
             case "rivet" -> RivetSkillEffects.add(effects, skill);
+            case "cendu" -> CenduSkillEffects.add(effects, skill);
             case "shuo" -> ShuoSkillEffects.add(effects, skill);
             case "chixiao" -> ChixiaoSkillEffects.add(effects, skill);
             case "lingyuan", "hanze" -> SwordFrostSkillEffects.add(effects, skill);
@@ -345,7 +348,7 @@ final class SkillEffects {
                 "成功设下地面预警后由场地独立推进", "on_cast_commit", REAL);
     }
 
-    private static <T> List<T> rankValues(AbilitySkill skill, IntFunction<T> values) {
+    static <T> List<T> rankValues(AbilitySkill skill, IntFunction<T> values) {
         return IntStream.rangeClosed(1, skill.maxRank()).mapToObj(values).toList();
     }
 

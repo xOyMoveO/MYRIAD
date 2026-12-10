@@ -1,3 +1,21 @@
 {
-  "model": { "type": "minecraft:model", "model": "myriad:item/scout_totem" }
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "myriad:item/scout_totem"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "myriad:item/scout_totem_3d"
+    }
+  }
 }

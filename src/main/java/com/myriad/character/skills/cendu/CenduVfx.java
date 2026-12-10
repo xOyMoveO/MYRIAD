@@ -14,7 +14,7 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 /** Visual cues follow the same contacts and clipped paths used by Cendu's skills. */
 public final class CenduVfx {
     public static final int THEME = 15;
-    public static final int TIP = 1, BASIC = 2, LOCKED = 3, BRACED = 4;
+    public static final int TIP = 1, BASIC = 2, LOCKED = 3, BRACED = 4, CREST_WAVE = 5;
 
     private CenduVfx() {}
 
@@ -42,6 +42,21 @@ public final class CenduVfx {
     static void refund(Cast c) {
         Vec3 at = c.player.position().add(0, .12, 0);
         AbilityVisuals.emit(c, SEAL, at, at.add(SpearCombat.aimFlat(c)), .8, 0, 9, false);
+    }
+
+    static void perfectLine(Cast c, Vec3 heading, double radius) {
+        Vec3 at = c.player.position().add(0, .12, 0);
+        AbilityVisuals.emit(c, SEAL, at, at.add(heading), radius, 0, 12, false);
+    }
+
+    static void crestWave(Cast c, Vec3 from, Vec3 to, double width) {
+        AbilityVisuals.emit(c, BEAM, from, to, width, CREST_WAVE, 9, false);
+    }
+
+    static void guardIntercept(Cast c, LivingEntity mover) {
+        impact(c, mover, mover.getBoundingBox().getCenter(), true);
+        refund(c);
+        SpearCombat.sound(c, net.minecraft.sounds.SoundEvents.ANVIL_LAND, .35f, 1.45f);
     }
 
     public static void basicHit(ServerPlayer player, LivingEntity target) {

@@ -129,6 +129,10 @@ final class LuoxiaArrow {
             boolean stopsAtPrism(Vec3 from, Vec3 to) {
                 Vec3 contact = basic ? RefractionPrisms.onBasicSegment(c.player, from, to, radius, clock)
                         : RefractionPrisms.onSkillSegment(c, from, to, radius);
+                if (contact == null) {
+                    contact = basic ? com.myriad.character.skills.rivet.RivetBarricades.onBasicSegment(c.player, from, to, radius, clock)
+                            : com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(c, from, to, radius);
+                }
                 if (contact == null || piercing) return false;
                 LuoxiaVfx.wake(c, pos, contact, shape, lane, sweetSpot);
                 finish();

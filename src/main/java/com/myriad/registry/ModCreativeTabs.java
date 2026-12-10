@@ -31,7 +31,6 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.SPIRIT_SNARE.get());
                         output.accept(ModItems.SCOUT_TOTEM.get());
                         output.accept(ModItems.TRUE_SIGHT_CHARM.get());
-                        output.accept(ModItems.TACTICAL_MAP.get());
                         output.accept(ModItems.SHUO_SWORD.get());
                         output.accept(ModItems.SHUO_SCABBARD.get());
                     })

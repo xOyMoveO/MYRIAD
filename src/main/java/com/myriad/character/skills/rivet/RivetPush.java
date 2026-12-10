@@ -23,18 +23,23 @@ public final class RivetPush {
     private static final List<Root> ROOTS = new ArrayList<>();
     private record Push(AbilityRuntime.Cast cast, LivingEntity target, long token) { }
     private record LastWall(net.minecraft.world.level.Level level, long time) { }
-    private record Step(Vec3 velocity, boolean wall, boolean valid) { }
+    private record Step(Vec3 velocity, boolean wall, boolean valid, RivetBarricades.Barricade barricade, boolean guardrail) { }
     private static final Map<UUID, Push> PUSHES = new HashMap<>();
     private static final Map<UUID, LastWall> LAST_WALL = new HashMap<>();
     private RivetPush() { }
 
     /** Reuse the bounded impulse without offering an anchor or wall-hit bonus. */
     public static void displace(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance) {
-        start(c, target, direction, distance, 0, 0, 0, false);
+        start(c, target, direction, distance, 0, 0, 0, false, false);
     }
 
     static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
                       float wallDamage, int rootTicks, int anchorRootTicks, boolean hammer) {
+        start(c, target, direction, distance, wallDamage, rootTicks, anchorRootTicks, hammer, false);
+    }
+
+    static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
+                      float wallDamage, int rootTicks, int anchorRootTicks, boolean hammer, boolean inertia) {
         if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return;
         Vec3 flat = direction.multiply(1, 0, 1).normalize();
         if (flat.lengthSqr() < .01) return;
@@ -75,16 +80,18 @@ public final class RivetPush {
             // A final contact probe awards a wall reached on the exact distance boundary,
             // without moving the body beyond its two-block budget.
             double stepLength = completed ? .02 : Math.min(left, budget / 6 * rate);
-            Step step = sweep(target, flat.scale(stepLength));
+            Step step = sweep(c, target, flat.scale(stepLength));
             if (!step.valid()) { finish.run(); return false; }
-            boolean touchingSide = Math.abs(flat.x * stepLength) > .005 && Math.abs(step.velocity().x) < .005
+            boolean touchingSide = step.barricade() != null || step.guardrail()
+                    || Math.abs(flat.x * stepLength) > .005 && Math.abs(step.velocity().x) < .005
                     || Math.abs(flat.z * stepLength) > .005 && Math.abs(step.velocity().z) < .005;
             // A clipped partial step reaches the surface first. A side blocked at zero is real contact,
             // including diagonal walls where the other axis could otherwise keep sliding along the wall.
             if (step.wall() && touchingSide) {
                 if ((hammer || wallDamage > 0 || rootTicks > 0 || anchorRootTicks > 0)
                         && c.now() - start <= HAMMER_WALL_WINDOW_TICKS) {
-                    wallHit(c, target, flat, wallDamage, rootTicks, anchorRootTicks, hammer);
+                    wallHit(c, target, flat, wallDamage, rootTicks, anchorRootTicks, rootTicks, hammer, inertia,
+                            step.barricade(), step.guardrail());
                 }
                 finish.run(); return false;
             }
@@ -105,7 +112,7 @@ public final class RivetPush {
 
     /** One lease for the whole charge, not a new impulse, damage or control every tick. */
     static AbilityRuntime.DashEscort escort(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction,
-                                            float wallDamage, int rootTicks, int anchorRootTicks) {
+                                            float wallDamage, int rootTicks, int anchorRootTicks, int barricadeRootTicks) {
         if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return null;
         Vec3 flat = direction.multiply(1, 0, 1).normalize();
         var lease = new Push(c, target, KnockbackBuffer.beginIndependent(target));
@@ -121,7 +128,7 @@ public final class RivetPush {
             }
             @Override public Vec3 limit(Vec3 requested) {
                 if (!valid()) return null;
-                Step step = sweep(target, requested);
+                Step step = sweep(c, target, requested);
                 if (!step.valid()) return null;
                 double fraction = 1;
                 if (Math.abs(requested.x) > 1E-7) fraction = Math.min(fraction, Math.abs(step.velocity().x / requested.x));
@@ -129,7 +136,7 @@ public final class RivetPush {
                 return requested.scale(Math.clamp(fraction, 0, 1) * EmergencyStrut.knockbackMultiplier(target));
             }
             @Override public void move(Vec3 movement) {
-                Step step = sweep(target, movement);
+                Step step = sweep(c, target, movement);
                 Vec3 v = step.velocity();
                 if (Math.abs(v.y) < .00001) v = new Vec3(v.x, target.getDeltaMovement().y, v.z);
                 if (v.horizontalDistanceSqr() > 0) com.myriad.game.arena.MatchAssists.controlled(c.player, target);
@@ -140,28 +147,46 @@ public final class RivetPush {
                 boolean live = valid();finished = true;
                 if (!PUSHES.remove(target.getUUID(), lease)) return;
                 // A final probe catches a wall at the exact distance boundary, never a floor/landing.
-                Step probe = live && contactAllowed ? sweep(target, flat.scale(.02)) : null;
+                Step probe = live && contactAllowed ? sweep(c, target, flat.scale(.02)) : null;
                 if (probe != null && probe.valid() && probe.wall()
-                        && (Math.abs(flat.x) > .01 && Math.abs(probe.velocity().x) < .005
+                        && (probe.barricade() != null || probe.guardrail()
+                        || Math.abs(flat.x) > .01 && Math.abs(probe.velocity().x) < .005
                         || Math.abs(flat.z) > .01 && Math.abs(probe.velocity().z) < .005))
-                    wallHit(c, target, flat, wallDamage, rootTicks, anchorRootTicks, false);
+                    wallHit(c, target, flat, wallDamage, rootTicks, anchorRootTicks, barricadeRootTicks, false, false,
+                            probe.barricade(), probe.guardrail());
                 if (KnockbackBuffer.impulseToken(target) == lease.token()) stop(target);
             }
         };
     }
 
     private static void wallHit(AbilityRuntime.Cast c, LivingEntity target, Vec3 flat, float damage,
-                                int rootTicks, int anchorRootTicks, boolean hammer) {
+                                int rootTicks, int anchorRootTicks, int barricadeRootTicks,
+                                boolean hammer, boolean inertia,
+                                RivetBarricades.Barricade barricade, boolean guardrail) {
         Vec3 contact = wallPoint(target, flat);
-        boolean anchored = TacticalAnchor.consumeStrike(c.player, contact);
+        boolean ownBarricade = barricade != null && barricade.ownerId.equals(c.player.getUUID());
+        boolean anchored = TacticalAnchor.consumeStrike(c.player, contact, barricade, guardrail);
         c.damage(target, damage, DamageCalc.Kind.PHYSICAL, false);
         LastWall last = LAST_WALL.get(target.getUUID());
-        int duration = anchored ? anchorRootTicks : rootTicks;
+        int duration = (!hammer && ownBarricade) ? barricadeRootTicks : (anchored ? anchorRootTicks : rootTicks);
         if (last != null && last.level() == target.level() && c.now() - last.time() < WALL_ROOT_DR_TICKS) duration = Math.max(1, duration / 2);
         LAST_WALL.put(target.getUUID(), new LastWall(target.level(), c.now()));
         root(c, target, duration);
-        if (hammer) BreachRhythm.wallHit(c.player);
+        if (anchored) StationArmor.onAnchorStrike(c.player);
+        BreachRhythm.wallHit(c.player);
         RivetVfx.wall(c, contact, flat, anchored);
+
+        boolean inHoldZone = guardrail || HoldProtocol.contains(c.player, contact) || HoldProtocol.contains(c.player, target.position());
+        float shockwaveMultiplier = 0f;
+        if (!hammer && ownBarricade) {
+            RivetBarricades.shatter(c, barricade);
+            shockwaveMultiplier = 2.0f;
+        } else if ((hammer && inertia) || inHoldZone) {
+            shockwaveMultiplier = 1.0f;
+        }
+        if (shockwaveMultiplier > 0f) {
+            ImpactHammer.triggerShockwave(c, contact, shockwaveMultiplier);
+        }
     }
 
     private static Vec3 wallPoint(LivingEntity target, Vec3 direction) {
@@ -171,14 +196,22 @@ public final class RivetPush {
         return center.add(direction.scale(edge + .015));
     }
 
-    private static Step sweep(LivingEntity target, Vec3 desired) {
+    private static Step sweep(AbilityRuntime.Cast c, LivingEntity target, Vec3 desired) {
         Vec3 endpoint = target.position().add(desired);
         if (!target.level().hasChunkAt(BlockPos.containing(endpoint))
-                || !target.level().getWorldBorder().isWithinBounds(BlockPos.containing(endpoint))) return new Step(Vec3.ZERO, false, false);
+                || !target.level().getWorldBorder().isWithinBounds(BlockPos.containing(endpoint))) return new Step(Vec3.ZERO, false, false, null, false);
+        RivetBarricades.SweepHit barricadeHit = RivetBarricades.sweepWall(target, desired);
+        if (barricadeHit != null) {
+            return new Step(barricadeHit.clippedVelocity(), true, true, barricadeHit.barricade(), false);
+        }
+        Vec3 guardrailClipped = HoldProtocol.guardrailSweep(c.player, target, desired);
+        if (guardrailClipped != null) {
+            return new Step(guardrailClipped, true, true, null, true);
+        }
         var box = target.getBoundingBox();
         Vec3 clipped = Entity.collideBoundingBox(target, desired, box, target.level(), List.of());
         boolean blocked = clipped.horizontalDistanceSqr() + 1E-7 < desired.horizontalDistanceSqr();
-        if (!blocked) return new Step(clipped, false, true);
+        if (!blocked) return new Step(clipped, false, true, null, false);
         boolean grounded = target.onGround() || !target.level().noCollision(target, box.move(0, -.04, 0));
         if (grounded && target.maxUpStep() > 0) {
             var heights = new TreeSet<Double>();
@@ -193,10 +226,10 @@ public final class RivetPush {
                 Vec3 across = Entity.collideBoundingBox(target, desired, box.move(up), target.level(), List.of());
                 if (across.horizontalDistanceSqr() + 1E-7 < desired.horizontalDistanceSqr()) continue;
                 Vec3 down = Entity.collideBoundingBox(target, new Vec3(0, -rise, 0), box.move(up).move(across), target.level(), List.of());
-                return new Step(new Vec3(across.x, rise + down.y, across.z), false, true);
+                return new Step(new Vec3(across.x, rise + down.y, across.z), false, true, null, false);
             }
         }
-        return new Step(clipped, true, true);
+        return new Step(clipped, true, true, null, false);
     }
 
     private static void send(LivingEntity target, Vec3 velocity, Vec3 destination) {
@@ -219,6 +252,9 @@ public final class RivetPush {
         if (target instanceof ServerPlayer player) Packets.sendToPlayer(player,
                 new NetworkSetup.DashPayload(0, (float) v.y, 0, -1));
     }
+    private static net.minecraft.resources.Identifier rootModifierId(UUID ownerId) {
+        return net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad", "rivet_wall_root_" + ownerId);
+    }
     private static void root(AbilityRuntime.Cast c, LivingEntity target, int ticks) {
         double tenacity = target instanceof ServerPlayer
                 ? Math.clamp(target.getAttributeValue(com.myriad.registry.ModAttributes.TENACITY), 0, 60) / 100 : 0;
@@ -230,7 +266,13 @@ public final class RivetPush {
         if (ControlStatusSystem.laterExpiry(current, until) == current) return;
         ROOTS.removeIf(root -> root.target() == target && root.key().equals(key));
         ROOTS.add(new Root(c, target, until, key));
-        c.slow(target, 1, ticks);
+        var speed = target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        if (speed != null) {
+            var id = rootModifierId(c.player.getUUID());
+            speed.removeModifier(id);
+            speed.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                    id, -1.0, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
         if (target instanceof ServerPlayer player) {
             com.myriad.player.PlayerDataProvider.get(player).setBuff(key, duration);
             com.myriad.game.arena.MatchAssists.controlled(c.player, player);
@@ -238,15 +280,23 @@ public final class RivetPush {
             com.myriad.player.PlayerDataProvider.syncToClient(player);
         }
     }
+    private static void pruneExpiredRoots() {
+        for (var root : new ArrayList<>(ROOTS)) {
+            if (!root.target().isAlive() || root.target().isRemoved()
+                    || root.target().level().getGameTime() >= root.until()) {
+                removeRoot(root);
+            }
+        }
+    }
     /** Authoritative source-aggregated remaining root; also used by managed NPC navigation. */
     public static int rootRemaining(LivingEntity target) {
+        pruneExpiredRoots();
         return ROOTS.stream().filter(root -> root.target() == target)
                 .mapToInt(root -> (int) Math.max(0, root.until() - target.level().getGameTime())).max().orElse(0);
     }
     /** Managed NoAI navigation respects forced motion and roots while attacks keep their own clock. */
     public static boolean autonomousMovementBlocked(LivingEntity target) {
-        ROOTS.removeIf(root -> !root.target().isAlive() || root.target().isRemoved()
-                || root.target().level().getGameTime() >= root.until());
+        pruneExpiredRoots();
         return PUSHES.containsKey(target.getUUID()) || rootRemaining(target) > 0;
     }
     private static void removeRoot(Root root) {
@@ -255,8 +305,7 @@ public final class RivetPush {
             com.myriad.player.PlayerDataProvider.syncToClient(target);
         }
         var speed = root.target().getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
-        if (speed != null) speed.removeModifier(net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad",
-                "ability_slow_" + root.cast().skill.getId() + "_" + root.cast().player.getUUID()));
+        if (speed != null) speed.removeModifier(rootModifierId(root.cast().player.getUUID()));
         ROOTS.remove(root);
     }
     /** Cleanse received controls without touching this actor's own anchor, zones or protection. */

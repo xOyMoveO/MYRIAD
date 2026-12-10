@@ -28,7 +28,7 @@ public final class RivetVfxChecks {
                 h.assertTrue(!mesh.isEmpty()&&mesh.size()<=192,"Industrial stage stays within its real mesh budget");
                 for(var quad:mesh){h.assertTrue(quad.alpha()>0&&quad.alpha()<=1&&quad.material()>=0&&quad.material()<=AbilityVfxMaterials.MAX,"Industrial stage has finite alpha and registered material");
                     for(var point:List.of(quad.a(),quad.b(),quad.c(),quad.d()))h.assertTrue(Double.isFinite(point.x)&&Double.isFinite(point.y)&&Double.isFinite(point.z)&&point.distanceToSqr(payload.from())<400,"Industrial stage contains only finite bounded vertices");}
-                if(kind==AbilityVfxGeometry.WALL||kind==AbilityVfxGeometry.ARC||kind==AbilityVfxGeometry.CHARGE&&branch==2)
+                if(kind==AbilityVfxGeometry.WALL&&payload.radius()<1f||kind==AbilityVfxGeometry.ARC||kind==AbilityVfxGeometry.CHARGE&&branch==2)
                     h.assertTrue(mesh.stream().anyMatch(q->q.material()==AbilityVfxMaterials.RIVET_MODEL),"Actual industrial 3D body emits model faces");
                 frames++;
             }
@@ -118,6 +118,13 @@ public final class RivetVfxChecks {
                 "Interrupted or missing preparation expires to rest without a fabricated release");
         motion.accept(recipe(2,AbilityVfxGeometry.ARC,110,7,121),121);
         h.assertTrue(!motion.sample(123,0,false).equals(com.myriad.character.skills.rivet.RivetWeaponMotion.IDLE),"Committed release starts its own swing");
+        var barricade=new AbilityVfxPayload(1,-1,13,com.myriad.character.skills.rivet.RivetVfx.BARRICADE_VARIANT,
+                AbilityVfxGeometry.WALL,Vec3.ZERO,new Vec3(0,0,-1),1.5f,1,6,100,false);
+        var shockwave=new AbilityVfxPayload(1,-1,13,com.myriad.character.skills.rivet.RivetVfx.SHOCKWAVE_VARIANT,
+                AbilityVfxGeometry.SEAL,Vec3.ZERO,new Vec3(0,1,0),3f,1,10,100,false);
+        h.assertTrue(!AbilityVfxGeometry.build(barricade,2,false).isEmpty()&&!AbilityVfxGeometry.build(shockwave,2,false).isEmpty()
+                &&AbilityVfxGeometry.build(barricade,6,false).isEmpty()&&AbilityVfxGeometry.build(shockwave,10,false).isEmpty(),
+                "Steel Nail Barricade and shockwave cues render within bounds and expire cleanly");
         motion.accept(recipe(2,AbilityVfxGeometry.CANCEL,1,1,123),123);
         h.assertTrue(motion.sample(123,0,false).equals(com.myriad.character.skills.rivet.RivetWeaponMotion.IDLE),"Actual skill cancellation clears its held pose");
         for(int i=0;i<=120;i++){

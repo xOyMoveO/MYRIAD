@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 
 /**
- * 初始武器与阵营战图的锁定、补回、丢弃与换手拦截。
+ * 初始武器的锁定、补回、丢弃与换手拦截。
  */
 public final class InitialLoadout {
     private InitialLoadout() { }
@@ -51,19 +51,6 @@ public final class InitialLoadout {
             slot0.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
             slot0.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
         }
-        ensureTacticalMap(player);
-    }
-
-    /** 阵营战图是对局基础工具：可自由换手，但丢失后会自动补回。 */
-    private static void ensureTacticalMap(ServerPlayer player) {
-        Inventory inv = player.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            if (inv.getItem(i).is(ModItems.TACTICAL_MAP.get())) return;
-        }
-        if (player.getOffhandItem().is(ModItems.TACTICAL_MAP.get())) return;
-        ItemStack map = new ItemStack(ModItems.TACTICAL_MAP.get());
-        if (inv.getItem(8).isEmpty()) inv.setItem(8, map);
-        else if (!inv.add(map)) player.drop(map, false, Prediction.SERVER_ONLY);
     }
 
     /** 专属初始武器模型，无法破坏；名字/颜色按角色区分。 */
@@ -138,14 +125,13 @@ public final class InitialLoadout {
                 .withStyle(ChatFormatting.BOLD);
     }
 
-    /** 开局重置初始物品：仅保留初始武器和不可消耗的阵营战图。 */
+    /** 开局重置初始物品：仅保留初始武器。 */
     public static void resetInitialInventory(ServerPlayer player) {
         Inventory inv = player.getInventory();
         for (int i = 1; i < inv.getContainerSize(); i++) {
             inv.setItem(i, ItemStack.EMPTY);
         }
         inv.setItem(0, initialWeapon(PlayerDataProvider.get(player)));
-        inv.setItem(8, new ItemStack(ModItems.TACTICAL_MAP.get()));
     }
 
     /** 锁定初始武器：禁止 Q 键/扔出（打开物品栏或热键均无法丢弃） */
@@ -154,23 +140,6 @@ public final class InitialLoadout {
             return false;
         }
         ItemStack stack = item.getItem();
-        if (stack.is(ModItems.TACTICAL_MAP.get())) {
-            item.discard();
-            Inventory inv = actor.getInventory();
-            boolean alreadyHasMap = actor.getOffhandItem().is(ModItems.TACTICAL_MAP.get());
-            for (int i = 0; i < inv.getContainerSize() && !alreadyHasMap; i++) {
-                alreadyHasMap = inv.getItem(i).is(ModItems.TACTICAL_MAP.get());
-            }
-            if (!alreadyHasMap) {
-                if (inv.getItem(8).isEmpty()) inv.setItem(8, stack);
-                else if (!inv.add(stack)) {
-                    ItemStack displaced = inv.getItem(8);
-                    inv.setItem(8, stack);
-                    actor.drop(displaced, false, Prediction.SERVER_ONLY);
-                }
-            }
-            return true;
-        }
         if (!isInitialWeapon(stack)) {
             return false;
         }

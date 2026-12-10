@@ -137,7 +137,10 @@ public final class RivetWeaponView {
         }
         double weaponTime = CONTACT.animationTime(time);
         var pose = HAMMER.item(weaponTime,left,CONTACT.vibration(time));
-        var skillPose = SKILLS.sample(time,0,ClientDataHolder.buffTicks("g1_rivet_rhythm") > 0 && !HAMMER.active(weaponTime));
+        boolean energized = ClientDataHolder.buffTicks("g1_rivet_rhythm") > 0
+                || ClientDataHolder.buffTicks("g1_rivet_inertia") > 0
+                || ClientDataHolder.buffTicks("g1_rivet_shield_crush") > 0;
+        var skillPose = SKILLS.sample(time,0,energized && !HAMMER.active(weaponTime));
         if (!skillPose.equals(RivetWeaponMotion.IDLE)) {
             // Express existing skill offsets relative to the original rest frame.
             pose.mul(RivetWeaponRig.item(RivetWeaponMotion.IDLE,left).invert())

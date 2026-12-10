@@ -11,12 +11,13 @@ description: 在万象 Fabric 项目中启动隔离测试游戏（单人模型/�
 
 按任务目标二选一，优先使用一站式编排脚本 `tools/mcpfabric/dev-session.py`（参数见 `--help`），不要手工串联多步启停或盲等：
 
-1. **单人展示 / 模型・特效・兵线预览（1 个 JVM，最快）**：
+1. **单人展示 / 模型・特效・兵线・补给预览（1 个 JVM，最快）**：
    ```sh
-   python tools/mcpfabric/dev-session.py up --mode single --arena 3v3 --preview-lane
-   python tools/mcpfabric/dev-session.py up --mode single --arena 5v5 --fresh --preview-lane tower --restart
+   python tools/mcpfabric/dev-session.py up --mode single --arena 3v3 --preview lane
+   python tools/mcpfabric/dev-session.py up --mode single --arena 5v5 --fresh --preview lane:tower --restart
+   python tools/mcpfabric/dev-session.py up --mode single --preview supplies --restart
    ```
-   自动复用或初始化合成单人世界、核验共享资源、编译适配、禁用失焦暂停与新手教程、切创造模式并传送到中路俯视点，再运行 `/myriad lane preview [live|static|tower]`（`tower` 在中路各阶塔与水晶前放静止耐打标靶演示塔攻；切 `--arena` 时加 `--fresh` 清旧存档残留；迭代看效果直接走 `up --restart` 复用内置编译，交付或 PR 前再跑完整 `./gradlew build`）。不要为了看模型、动画或单人效果去拉起 3 个 JVM。
+   自动复用或初始化合成单人世界、核验共享资源、编译适配、禁用失焦暂停与新手教程，并运行对应的 `/myriad preview <lane|mobs|supplies>` 场景（`lane:tower` 在中路各阶塔与水晶前放静止耐打标靶演示塔攻；`supplies` 进入训练场并给齐 5 种可直接使用的补给；切 `--arena` 时加 `--fresh` 清旧存档残留；迭代看效果直接走 `up --restart` 复用内置编译，交付或 PR 前再跑完整 `./gradlew build`）。不要为了看模型、动画或单人效果去拉起 3 个 JVM。
 2. **真实联机 / 完整对局验收（独立服 + `pilot` + `observer`）**：
    ```sh
    python tools/mcpfabric/dev-session.py up --mode duo --arena 3v3

@@ -10,7 +10,7 @@ import java.util.*;
 public final class StationArmor extends RivetSkill {
     public static final double ANCHOR_RADIUS = 4;
     public static final int GROUNDED_TICKS = 40, LEAVE_TICKS = 40, BREAK_RECOVERY_TICKS = 200;
-    public static final float RETURN_SHIELD_FRACTION = .2f;
+    public static final float RETURN_SHIELD_FRACTION = .2f, STRIKE_RESTORE_FRACTION = .5f;
     private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 68, 21.6f, .4f);
 
     @Override public java.util.List<SupportAmount> supportAmounts() { return java.util.List.of(SHIELD); }
@@ -28,8 +28,7 @@ public final class StationArmor extends RivetSkill {
         var state = STATES.computeIfAbsent(c.player.getUUID(), ignored -> new State());
         if (state.last == c.now()) return;
         state.last = c.now();
-        var anchor = TacticalAnchor.anchor(c.player);
-        boolean inside = anchor != null && c.player.position().distanceToSqr(anchor.point()) <= ANCHOR_RADIUS * ANCHOR_RADIUS + .0001;
+        boolean inside = TacticalAnchor.nearAnchor(c.player, ANCHOR_RADIUS);
         if (!inside) {
             if (state.outside < 0) state.outside = c.now();
             if (c.now() - state.outside >= LEAVE_TICKS) {
@@ -55,6 +54,20 @@ public final class StationArmor extends RivetSkill {
             state.effectiveLeave = false;
             RivetVfx.shield(c, c.player, .5);
         }
+    }
+    /** Called when Rivet triggers an anchor strike during a wall slam; restores 50% of full Station Armor shield. */
+    public static void onAnchorStrike(ServerPlayer player) {
+        var skill = com.myriad.character.FirstGroupSkills.node("rivet", 0);
+        if (skill == null || com.myriad.player.PlayerDataProvider.get(player).skillLevel(skill.getId()) <= 0) return;
+        var c = AbilityRuntime.context(player, skill);
+        float full = SHIELD.value(c);
+        float current = ModShieldSystem.sourceValue(player, source(player));
+        float restored = Math.min(full, current + full * STRIKE_RESTORE_FRACTION);
+        ModShieldSystem.grantMaxSource(player, source(player), restored, Integer.MAX_VALUE);
+        var state = STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
+        state.initialized = true;
+        state.effectiveLeave = false;
+        RivetVfx.shield(c, player, .7);
     }
     /** Called only when real damage consumes this exact source, never on expiry or lifecycle removal. */
     public static void shieldBroken(LivingEntity target, String source) {

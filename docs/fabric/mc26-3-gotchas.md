@@ -38,12 +38,12 @@
 
 ## 7. 本地快速确定性检查
 
-提交或送审前先跑本地快检（不改变 CI 仅 `build` 的边界）：
+提交或送审前**统一优先运行总入口 `verify-fast.py`**（一次性覆盖资源审计、命名空间、文档校验、模型共面、术语、脚本路径、角色覆盖与协议号递增，无需手工分头调用各子脚本；不改变 CI 仅 `build` 的边界）：
 
 ```sh
-python tools/fabric/verify-fast.py
+uv run python tools/fabric/verify-fast.py
 # 附带发行 JAR 审计时：
-python tools/fabric/verify-fast.py --jar build/libs/myriad-0.1.0-no-arms.jar
+uv run python tools/fabric/verify-fast.py --jar build/libs/myriad-0.1.0-no-arms.jar
 # 启用本地提交前自动快检护栏（每次 commit 自动运行 verify-fast.py）：
 git config core.hooksPath .githooks
 ```

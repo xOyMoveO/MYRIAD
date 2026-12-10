@@ -1,0 +1,119 @@
+package com.myriad.character.skills.rivet;
+
+import com.myriad.player.PlayerData;
+import com.myriad.player.PlayerDataProvider;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 铆钉【惯性重锤】与【护盾重压】状态管理。
+ */
+public final class RivetInertia {
+    public static final int INERTIA_TICKS = 24;
+    public static final int SHIELD_CRUSH_TICKS = 120;
+    public static final float SHIELD_CRUSH_RATIO = 0.35f;
+
+    public static final String BUFF_INERTIA = "g1_rivet_inertia";
+    public static final String BUFF_SHIELD_CRUSH = "g1_rivet_shield_crush";
+
+    private static final class State {
+        boolean towing;
+        long inertiaUntil;
+        long shieldCrushUntil;
+        boolean syncedInertia;
+        boolean syncedShieldCrush;
+    }
+
+    private static final Map<UUID, State> STATES = new HashMap<>();
+
+    private RivetInertia() {}
+
+    private static State state(ServerPlayer player) {
+        return STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
+    }
+
+    public static void beginTow(ServerPlayer player) {
+        if (player == null) return;
+        State s = state(player);
+        s.towing = true;
+        s.inertiaUntil = Math.max(s.inertiaUntil, player.level().getGameTime() + INERTIA_TICKS);
+        sync(player, s);
+    }
+
+    public static void endTow(ServerPlayer player, boolean grantAfterWindow) {
+        if (player == null) return;
+        State s = STATES.get(player.getUUID());
+        if (s == null || !s.towing) return;
+        s.towing = false;
+        s.inertiaUntil = grantAfterWindow ? player.level().getGameTime() + INERTIA_TICKS : 0;
+        sync(player, s);
+    }
+
+    public static boolean isTowing(ServerPlayer player) {
+        if (player == null) return false;
+        State s = STATES.get(player.getUUID());
+        return s != null && s.towing;
+    }
+
+    public static boolean hasInertia(ServerPlayer player) {
+        if (player == null) return false;
+        State s = STATES.get(player.getUUID());
+        return s != null && (s.towing || player.level().getGameTime() < s.inertiaUntil);
+    }
+
+    public static void grantShieldCrush(ServerPlayer player) {
+        if (player == null) return;
+        State s = state(player);
+        s.shieldCrushUntil = player.level().getGameTime() + SHIELD_CRUSH_TICKS;
+        sync(player, s);
+    }
+
+    public static boolean consumeShieldCrush(ServerPlayer player) {
+        if (player == null) return false;
+        State s = STATES.get(player.getUUID());
+        if (s == null) return false;
+        long now = player.level().getGameTime();
+        if (now >= s.shieldCrushUntil) return false;
+        s.shieldCrushUntil = 0;
+        sync(player, s);
+        return true;
+    }
+
+    public static void tick(ServerPlayer player) {
+        if (player == null) return;
+        State s = STATES.get(player.getUUID());
+        if (s == null) return;
+        sync(player, s);
+    }
+
+    private static void sync(ServerPlayer player, State s) {
+        long now = player.level().getGameTime();
+        int inertia = s.towing ? INERTIA_TICKS : (int) Math.max(0, s.inertiaUntil - now);
+        int crush = (int) Math.max(0, s.shieldCrushUntil - now);
+        PlayerData data = PlayerDataProvider.get(player);
+        data.setBuff(BUFF_INERTIA, inertia);
+        data.setBuff(BUFF_SHIELD_CRUSH, crush);
+        boolean inActive = inertia > 0;
+        boolean crActive = crush > 0;
+        if (s.syncedInertia != inActive || s.syncedShieldCrush != crActive) {
+            s.syncedInertia = inActive;
+            s.syncedShieldCrush = crActive;
+            if (player.connection != null) PlayerDataProvider.syncToClient(player);
+        }
+    }
+
+    public static void clear(ServerPlayer player) {
+        if (player == null) return;
+        STATES.remove(player.getUUID());
+        PlayerData data = PlayerDataProvider.get(player);
+        data.setBuff(BUFF_INERTIA, 0);
+        data.setBuff(BUFF_SHIELD_CRUSH, 0);
+    }
+
+    public static void clearAll() {
+        STATES.clear();
+    }
+}
