@@ -2,10 +2,10 @@ package com.myriad.character.skills.shuo;
 import com.myriad.character.ability.*;
 import java.util.List;
 public final class CanYueSkill extends AbilitySkill {
-    public static final double DRAWN_RANGE = 5, FIRST_RANGE = 4, LAST_RANGE = 4.5;
+    public static final double DRAWN_RANGE = 5, FIRST_RANGE = 4, LAST_RANGE = 4.5, CHASE_RANGE = 4, EMPOWERED_CHASE_RANGE = 5.5;
     public static final int DRAWN_WINDUP = 6, SHEATHED_WINDUP = 4, RECAST_WINDOW = 40,
             FINAL_ROOT_TICKS = 10, OPENING_SLOW_TICKS = 20, FOLLOW_TICKS = 6;
-    public static final float OPENING_SLOW = .25f;
+    public static final float OPENING_SLOW = .25f, EMPOWERED_THIRD_MARK_RATIO = .35f;
     private static final AbilityDamageFormula DRAWN = AbilityDamageFormula.physicalFromSpell(280, 112.5f, 1.35f, .80f)
             .segment("skill.myriad.damage.moon_final", 1);
     private static final AbilityDamageFormula FIRST_TWO = AbilityDamageFormula.physicalFromSpell(100, 46, .60f, .80f * 2 / 7)
@@ -39,13 +39,14 @@ public final class CanYueSkill extends AbilitySkill {
         }
         c.memory().tag="sheathed";cut(c);
     }
-    @Override public boolean recastAvailable(AbilityRuntime.Cast c){return c.memory().tag.equals("sheathed")&&c.memory().count>0&&c.memory().count<3&&c.memory().until>c.now();}
+    @Override public boolean recastAvailable(AbilityRuntime.Cast c){return (c.memory().tag.equals("sheathed")||c.memory().tag.equals("sheathed_empowered"))&&c.memory().count>0&&c.memory().count<3&&c.memory().until>c.now();}
     @Override public void recast(AbilityRuntime.Cast c){cut(c);}
     private void cut(AbilityRuntime.Cast c){
         var m=c.memory();int step=m.count++;m.until=0;c.buff(getId()+"_recast",0);
         var gesture = step > 0 ? CrescentGesture.accepted(c.player) : null;
         display(c, step, 24);
-        ShuoCombat.windup(c,SHEATHED_WINDUP,()->{
+        int windup = step == 0 ? ShuoCombat.effectiveWindup(c.player, SHEATHED_WINDUP) : SHEATHED_WINDUP;
+        ShuoCombat.windup(c,windup,()->{
             if(gesture==null) strike(c,step);
             else gesture.decide(c,chase->{if(chase) pursue(c,step); else strike(c,step);});
         });
@@ -53,7 +54,8 @@ public final class CanYueSkill extends AbilitySkill {
     private void pursue(AbilityRuntime.Cast c,int step) {
         CrescentGesture.discard(c.player);
         ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.PURSUIT,5);
-        c.actionApproach(c.forward(4), 4, 1, () -> {
+        double chaseRange = c.memory().tag.equals("sheathed_empowered") ? EMPOWERED_CHASE_RANGE : CHASE_RANGE;
+        c.actionApproach(c.forward(chaseRange), 4, 1, () -> {
             if (!AbilityRuntime.controlled(c.player)) strike(c, step);
         }, () -> {
             display(c,-1,0);
@@ -63,13 +65,19 @@ public final class CanYueSkill extends AbilitySkill {
     }
     private void strike(AbilityRuntime.Cast c,int step){
             var m=c.memory();
-            float bonus=ShuoCombat.draw(c.player,com.myriad.network.payload.ShuoViewPayload.MOON_FIRST + step,7);
+            var draw=ShuoCombat.drawEx(c.player,com.myriad.network.payload.ShuoViewPayload.MOON_FIRST + step,7);
+            if(step==0&&draw.empowered())m.tag="sheathed_empowered";
+            boolean empoweredCombo=m.tag.equals("sheathed_empowered");
             ShuoVisuals.slash(c,step==2?LAST_RANGE:FIRST_RANGE,step==2?90:110,step);
+            float baseDamage=step==2?THIRD.value(c):FIRST_TWO.value(c);
             var hits=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),step==2?LAST_RANGE:FIRST_RANGE,step==2?90:110,
-                (step==2?THIRD.value(c):FIRST_TWO.value(c))+bonus,0,step==0?OPENING_SLOW:0,OPENING_SLOW_TICKS);
+                baseDamage+draw.bonus(),0,step==0?OPENING_SLOW:0,OPENING_SLOW_TICKS);
             for(var id:hits){
                 long prior=m.targets.getOrDefault(id,0L);
-                if(step==2&&prior==3&&c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t)c.root(t,FINAL_ROOT_TICKS,false);
+                if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
+                    if(step==2&&prior==3)c.root(t,FINAL_ROOT_TICKS,false);
+                    if(step==2&&empoweredCombo)ShuoBladeMarks.apply(c,t,baseDamage*EMPOWERED_THIRD_MARK_RATIO,0,0);
+                }
                 m.targets.put(id,prior|(1L<<step));
             }
             display(c, step+1, step==2?6:40);

@@ -25,16 +25,43 @@ public final class ShuoCombat {
     private static final WeakHashMap<ServerPlayer,State> STATES=new WeakHashMap<>();
     private static final AtomicInteger SEQUENCE=new AtomicInteger();
     public static final int GUARD_TICKS = 7, COUNTER_WINDOW_TICKS = 80, RIPOSTE_READY_TICKS = 140;
+    public static final int FOLLOWUP_WINDOW_TICKS = 50;
+    public static final float EMPOWERED_WINDUP_SCALE = .50f;
     public static final int GAUGE_MAX = 100, GAUGE_PER_TICK = 2, SHEATHE_TICKS = 8;
     public static final double GUARD_HALF_ANGLE_DEGREES = 65;
     public static final float JIANQIE_PARRY_COOLDOWN_REDUCTION = .50f;
-    private static final class State {final ShuoBasicCombo combo=new ShuoBasicCombo();boolean drawn,charging;ActionTime.Progress sheath,busy;int busyTicks;long guardUntil,riposteUntil,lastTick=-1,bonusTick=-1;int gauge,chargeSkill=-1;float basicBonus;Object level;}
+    public static final String HUD_FOLLOWUP_KEY = "g1_shuo_followup";
+    public record DrawResult(float bonus, boolean empowered) {}
+    private static final class State {final ShuoBasicCombo combo=new ShuoBasicCombo();boolean drawn,charging;ActionTime.Progress sheath,busy;int busyTicks;long guardUntil,riposteUntil,followupUntil,lastTick=-1,bonusTick=-1;int gauge,chargeSkill=-1;float basicBonus;Object level;}
     private ShuoCombat(){}
     private static State state(ServerPlayer p){var s=STATES.computeIfAbsent(p,k->new State());if(s.level!=p.level()){s=new State();s.level=p.level();STATES.put(p,s);}return s;}
     public static boolean isShuo(ServerPlayer p){return "shuo".equals(PlayerDataProvider.get(p).getCharacterId());}
     public static boolean blocked(ServerPlayer p){if(!isShuo(p))return false;var s=state(p);advance(p,s);return CrescentGesture.waiting(p)||s.charging||s.sheath!=null||s.busy!=null||AbilityRuntime.moving(p);}
     public static boolean drawn(ServerPlayer p){return state(p).drawn;}
     public static int gauge(ServerPlayer p){return state(p).gauge;}
+    public static boolean inFollowupWindow(ServerPlayer p){var s=state(p);return s.followupUntil>p.level().getGameTime();}
+    public static boolean hasEmpoweredDraw(ServerPlayer p){
+        var s=state(p);if(s.drawn)return false;
+        var d=PlayerDataProvider.get(p);var passive=FirstGroupSkills.selected("shuo",0,d.getSkillLevels());
+        if(passive==null||d.skillLevel(passive.getId())<=0)return false;
+        if(passive instanceof CangFengSkill)return s.gauge>=GAUGE_MAX;
+        return passive instanceof JianQieSkill&&s.riposteUntil>p.level().getGameTime();
+    }
+    public static int effectiveWindup(ServerPlayer p,int baseTicks){
+        if(baseTicks<=0)return 0;
+        if(inFollowupWindow(p))return 0;
+        if(hasEmpoweredDraw(p))return Math.max(1,Math.round(baseTicks*EMPOWERED_WINDUP_SCALE));
+        return baseTicks;
+    }
+    public static void addGauge(ServerPlayer p,int amount){
+        if(!isShuo(p)||amount<=0)return;
+        var d=PlayerDataProvider.get(p);
+        if(d.skillLevel("shuo_cangfeng")<=0)return;
+        var s=state(p);if(s.drawn)return;
+        int old=s.gauge;s.gauge=Math.min(GAUGE_MAX,s.gauge+amount);
+        if(old<GAUGE_MAX&&s.gauge==GAUGE_MAX)ShuoVisuals.body(p,0,ShuoSkillVfx.READY,12);
+        d.setBuff("g1_shuo_gauge",s.gauge);
+    }
     public static void cue(ServerPlayer p,int action,int ticks){int token=SEQUENCE.updateAndGet(v->v==Integer.MAX_VALUE?1:v+1);Packets.sendToPlayer(p,new ShuoViewPayload(action,ticks,p.level().getGameTime(),token));
         var move=switch(action){
             case MOON_FIRST -> Move.FIRST; case MOON_SECOND -> Move.SECOND; case MOON_THIRD -> Move.THIRD;
@@ -46,48 +73,82 @@ public final class ShuoCombat {
     }
     public static void clear(ServerPlayer p){
         CrescentGesture.clear(p);
+        ShuoBladeMarks.clear(p);
         ShuoWeaponState.sync(p,false);
         if(STATES.remove(p)!=null&&p.connection!=null)cue(p,CANCEL,0);
-        var d=PlayerDataProvider.get(p);for(String key:List.of("g1_shuo_drawn","g1_shuo_gauge","g1_shuo_ready","g1_shuo_sheathing","shuo_qiaofan_recast","shuo_canyue_recast","g1_shuo_moon_0","g1_shuo_moon_1","g1_shuo_moon_2","g1_shuo_moon_3"))d.setBuff(key,0);
+        var d=PlayerDataProvider.get(p);for(String key:List.of("g1_shuo_drawn","g1_shuo_gauge","g1_shuo_ready","g1_shuo_sheathing",HUD_FOLLOWUP_KEY,ShuoBladeMarks.HUD_COUNT_KEY,"shuo_qiaofan_recast","shuo_canyue_recast","g1_shuo_moon_0","g1_shuo_moon_1","g1_shuo_moon_2","g1_shuo_moon_3"))d.setBuff(key,0);
     }
     public static void tick(ServerPlayer p){if(!isShuo(p))return;
         var s=state(p);long now=p.level().getGameTime();
         advance(p,s);
         if(s.charging&&!AbilityRuntime.channeling(p)){s.charging=false;s.busy=null;ShuoVisuals.cancel(p,s.chargeSkill);s.chargeSkill=-1;cue(p,CANCEL,0);}
-        if(PlayerDataProvider.get(p).getBuff("g1_stun")>0){if(s.guardUntil>now)ShuoVisuals.cancel(p,3);s.guardUntil=0;s.riposteUntil=0;}
+        if(PlayerDataProvider.get(p).getBuff("g1_stun")>0){if(s.guardUntil>now)ShuoVisuals.cancel(p,3);s.guardUntil=0;s.riposteUntil=0;s.followupUntil=0;if(s.sheath!=null){s.sheath=null;cue(p,CANCEL,0);}}
         if(s.guardUntil>now)ShuoVisuals.guard(p);
+        ShuoBladeMarks.tick(p);
         var d=PlayerDataProvider.get(p);d.setBuff("g1_shuo_drawn",s.drawn?2:0);d.setBuff("g1_shuo_gauge",s.gauge);
         ShuoWeaponState.sync(p,s.drawn);
         d.setBuff("g1_shuo_sheathing",s.sheath==null?0:Math.max(1,(int)Math.ceil((SHEATHE_TICKS-s.sheath.completed())/ActionTime.multiplier(p.getUUID(),now))));d.setBuff("g1_shuo_ready",s.riposteUntil>now?2:0);
+        d.setBuff(HUD_FOLLOWUP_KEY,s.followupUntil>now?(int)Math.min(Integer.MAX_VALUE,s.followupUntil-now):0);
     }
     private static void advance(ServerPlayer p,State s){long now=p.level().getGameTime();double rate=ActionTime.multiplier(p.getUUID(),now);
         if(s.busy!=null&&s.busy.advance(now,rate,s.busyTicks))s.busy=null;
-        if(s.sheath!=null&&s.sheath.advance(now,rate,SHEATHE_TICKS)){s.sheath=null;s.drawn=false;s.gauge=0;ShuoAudio.play(p,"sheathe");}}
+        if(s.sheath!=null&&s.sheath.advance(now,rate,SHEATHE_TICKS)){s.sheath=null;s.drawn=false;s.gauge=0;ShuoAudio.play(p,"sheathe");ShuoBladeMarks.detonateAll(p,true);}}
     public static void chargeEdge(ServerPlayer p){var s=state(p);long now=p.level().getGameTime();if(s.lastTick==now)return;s.lastTick=now;
         if(!s.drawn&&!blocked(p)){int old=s.gauge;s.gauge=Math.min(GAUGE_MAX,s.gauge+GAUGE_PER_TICK);if(old<GAUGE_MAX&&s.gauge==GAUGE_MAX)ShuoVisuals.body(p,0,ShuoSkillVfx.READY,12);}
         PlayerDataProvider.get(p).setBuff("g1_shuo_gauge",s.gauge);
     }
     public static void windup(AbilityRuntime.Cast c,int ticks,Runnable fire){
+        if(ticks<=0){fire.run();return;}
         var s=state(c.player);s.charging=true;
         s.chargeSkill=c.skill.index();ShuoVisuals.charge(c,ticks);
         cue(c.player,CHARGE,ticks);ShuoAudio.play(c.player,"charge");
         c.windup(ticks,0,()->{s.charging=false;s.chargeSkill=-1;ShuoVisuals.cancel(c.player,c.skill.index());fire.run();});
     }
-    public static float draw(ServerPlayer p,int action,int ticks){
-        var s=state(p);float bonus=0;int passiveIndex=-1;var d=PlayerDataProvider.get(p);long now=p.level().getGameTime();
+    public static float draw(ServerPlayer p,int action,int ticks){return drawEx(p,action,ticks).bonus();}
+    public static DrawResult drawEx(ServerPlayer p,int action,int ticks){
+        var s=state(p);float bonus=0;boolean empowered=false;int passiveIndex=-1;var d=PlayerDataProvider.get(p);long now=p.level().getGameTime();
         if(!s.drawn){var passive=FirstGroupSkills.selected("shuo",0,d.getSkillLevels());int r=passive==null?0:d.skillLevel(passive.getId());
             if(r>0){
                 passiveIndex=passive.index();
                 double attack=p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
                 double bonusAttack=FirstGroupGrowth.bonusPhysicalAttack(CharacterType.SHUO,attack);
-                if(passive instanceof CangFengSkill)bonus=CangFengSkill.BONUS.value(r,attack,0,bonusAttack,0)*s.gauge/GAUGE_MAX;
-                else if(s.riposteUntil>now)bonus=JianQieSkill.BONUS.value(r,attack,0,bonusAttack,0);
+                if(passive instanceof CangFengSkill){
+                    bonus=CangFengSkill.BONUS.value(r,attack,0,bonusAttack,0)*s.gauge/GAUGE_MAX;
+                    empowered=s.gauge>=GAUGE_MAX;
+                }else if(s.riposteUntil>now){
+                    bonus=JianQieSkill.BONUS.value(r,attack,0,bonusAttack,0);
+                    empowered=true;
+                }
             }}
-        s.drawn=true;s.charging=false;s.sheath=null;s.gauge=0;s.riposteUntil=0;
+        s.drawn=true;s.charging=false;s.sheath=null;s.gauge=0;s.riposteUntil=0;s.followupUntil=0;
         ShuoWeaponState.sync(p,true);
-        s.guardUntil=0;d.setBuff("g1_shuo_drawn",2);
+        s.guardUntil=0;d.setBuff("g1_shuo_drawn",2);d.setBuff(HUD_FOLLOWUP_KEY,0);
         if(!basicAction(action))s.combo.reset();
-        cue(p,action,ticks);if(action < MOON_FIRST || action > MOON_THIRD)ShuoAudio.play(p,"draw");if(bonus>0)ShuoVisuals.body(p,passiveIndex,ShuoSkillVfx.EMPOWER,8);return bonus;
+        cue(p,action,ticks);if(action < MOON_FIRST || action > MOON_THIRD)ShuoAudio.play(p,"draw");if(bonus>0||empowered)ShuoVisuals.body(p,Math.max(0,passiveIndex),ShuoSkillVfx.EMPOWER,8);return new DrawResult(bonus,empowered);
+    }
+    /** 鞘返二段反击结算：命中后瞬速归鞘保留满势/见切并刷新追拔窗口，挥空则正常进入出鞘态。 */
+    public static void completeCounter(ServerPlayer p,int action,int ticks,boolean hit){
+        var s=state(p);var d=PlayerDataProvider.get(p);long now=p.level().getGameTime();
+        s.guardUntil=0;s.charging=false;s.sheath=null;s.combo.reset();
+        if(hit){
+            s.drawn=false;
+            s.followupUntil=now+FOLLOWUP_WINDOW_TICKS;
+            ShuoWeaponState.sync(p,false);
+            d.setBuff("g1_shuo_drawn",0);
+            d.setBuff(HUD_FOLLOWUP_KEY,FOLLOWUP_WINDOW_TICKS);
+            cue(p,action,ticks);
+            ShuoAudio.play(p,"sheathe");
+            ShuoBladeMarks.detonateAll(p,true);
+        }else{
+            s.drawn=true;s.gauge=0;s.riposteUntil=0;s.followupUntil=0;
+            ShuoWeaponState.sync(p,true);
+            d.setBuff("g1_shuo_drawn",2);
+            d.setBuff("g1_shuo_gauge",0);
+            d.setBuff("g1_shuo_ready",0);
+            d.setBuff(HUD_FOLLOWUP_KEY,0);
+            cue(p,action,ticks);
+            ShuoAudio.play(p,"draw");
+        }
     }
     public static void basic(ServerPlayer p){if(!isShuo(p))return;var s=state(p);boolean wasDrawn=s.drawn;
         int action=s.combo.select(p.level().getGameTime(),wasDrawn);s.basicBonus=draw(p,action,9);s.bonusTick=p.level().getGameTime();
@@ -128,11 +189,12 @@ public final class ShuoCombat {
         if(s.guardUntil<=now||PlayerDataProvider.get(p).getBuff("g1_stun")>0||!(source.getEntity() instanceof LivingEntity enemy)||enemy instanceof DefenseTowerEntity||!SkillTargets.enemy(p,enemy))return false;
         Vec3 toward=enemy.position().subtract(p.position()).multiply(1,0,1).normalize();
         Vec3 facing=p.getLookAngle().multiply(1,0,1).normalize();if(toward.dot(facing)<Math.cos(Math.toRadians(GUARD_HALF_ANGLE_DEGREES)))return false;
-        s.guardUntil=0;s.riposteUntil=now+RIPOSTE_READY_TICKS;
+        s.guardUntil=0;s.riposteUntil=now+RIPOSTE_READY_TICKS;s.followupUntil=now+FOLLOWUP_WINDOW_TICKS;
         ShuoVisuals.cancel(p,3);ShuoVisuals.body(p,3,ShuoSkillVfx.PARRY,8);
         var skill=FirstGroupSkills.byId("shuo_qiaofan");AbilityRuntime.context(p,skill).memory().until=now+COUNTER_WINDOW_TICKS;
         var data=PlayerDataProvider.get(p);
         data.setBuff("shuo_qiaofan_recast",COUNTER_WINDOW_TICKS);
+        data.setBuff(HUD_FOLLOWUP_KEY,FOLLOWUP_WINDOW_TICKS);
         if(data.skillLevel("shuo_jianqie")>0){
             int cd=data.getCooldown("shuo_qiaofan");
             if(cd>0)data.setCooldown("shuo_qiaofan",cd/2);
@@ -147,6 +209,21 @@ public final class ShuoCombat {
         float before=target.getHealth()+ModShieldSystem.value(target);
         c.damage(target,amount,DamageCalc.Kind.PHYSICAL);
         return target.getHealth()+ModShieldSystem.value(target)<before;
+    }
+    /** 按 DamageCalc 护甲公式补偿无视一定比例目标护甲后的物理伤害。 */
+    public static boolean physicalHitArmorPen(AbilityRuntime.Cast c,LivingEntity target,float amount,float ignoreArmorRatio){
+        float adjusted=amount;
+        if(ignoreArmorRatio>0&&target!=null){
+            double armor=DamageCalc.defenseValue(target,DamageCalc.Kind.PHYSICAL);
+            double pctPen=Math.clamp(c.player.getAttributeValue(ModAttributes.PERCENT_ARMOR_PEN),0,45);
+            double flatPen=c.player.getAttributeValue(ModAttributes.FLAT_ARMOR_PEN);
+            double effNormal=Math.max(armor*(1.0-pctPen/100.0)-flatPen,0.0);
+            double effPierce=Math.max(armor*(1.0-ignoreArmorRatio)*(1.0-pctPen/100.0)-flatPen,0.0);
+            double mNormal=100.0/(100.0+effNormal);
+            double mPierce=100.0/(100.0+effPierce);
+            if(mNormal>0&&mPierce>mNormal)adjusted=(float)(amount*(mPierce/mNormal));
+        }
+        return physicalHit(c,target,adjusted);
     }
     public static void cone(AbilityRuntime.Cast c,double range,double degrees,float amount,int stun,float slow,int slowTicks){
         coneAt(c,c.player.position(),c.forward(1),range,degrees,amount,stun,slow,slowTicks);
