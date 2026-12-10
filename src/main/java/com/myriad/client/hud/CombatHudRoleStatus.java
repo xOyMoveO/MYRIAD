@@ -269,17 +269,28 @@ final class CombatHudRoleStatus {
                 : ClientDataHolder.isChanneling() ? label("shuo_charging")
                 : drawn ? label("shuo_drawn", Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage())
                 : label("shuo_sheathed");
+        var rows = new ArrayList<Row>(4);
+        rows.add(new Row(stance, CYAN));
         int gauge = Math.clamp(ClientDataHolder.syncedCounter("g1_shuo_gauge"), 0, 100);
         if (passive != null && passive.rank() > 0 && passive.skill() instanceof
                 com.myriad.character.ability.AbilitySkill ability) {
             if (ability.index() == 0) {
-                return List.of(new Row(stance, CYAN), new Row(label("shuo_edge", gauge), CYAN, gauge / 100F));
-            }
-            if (ClientDataHolder.syncedCounter("g1_shuo_ready") > 0) {
-                return List.of(new Row(stance, CYAN), new Row(label("shuo_counter"), AMBER));
+                rows.add(gauge >= 100
+                        ? new Row(label("shuo_edge_full"), AMBER, 1.0F)
+                        : new Row(label("shuo_edge", gauge), CYAN, gauge / 100F));
+            } else if (ClientDataHolder.syncedCounter("g1_shuo_ready") > 0) {
+                rows.add(new Row(label("shuo_counter"), AMBER));
             }
         }
-        return List.of(new Row(stance, CYAN));
+        int followup = buffs.getOrDefault(com.myriad.character.skills.shuo.ShuoCombat.HUD_FOLLOWUP_KEY, 0);
+        if (followup > 0) {
+            rows.add(new Row(label("shuo_followup", secondsWithUnit(followup)), AMBER));
+        }
+        int marks = ClientDataHolder.syncedCounter(com.myriad.character.skills.shuo.ShuoBladeMarks.HUD_COUNT_KEY);
+        if (marks > 0) {
+            rows.add(new Row(label("shuo_marks", marks), AMBER));
+        }
+        return rows;
     }
 
     private static List<Row> yike(CombatHudState.Snapshot state) {

@@ -3,8 +3,8 @@ import com.myriad.character.ability.*;
 import java.util.List;
 public final class DuanLiuSkill extends AbilitySkill {
     public static final double SHEATHED_RANGE = 7, DRAWN_RANGE = 3.5;
-    public static final int WINDUP_TICKS = 9, SHEATHED_FOLLOW_TICKS = 6, DRAWN_FOLLOW_TICKS = 4,
-            SHEATHED_ROOT_TICKS = 8, DRAWN_ROOT_TICKS = 6, SLOW_TICKS = 20;
+    public static final int WINDUP_TICKS = 9, SHEATHED_FOLLOW_TICKS = 6, EMPOWERED_FOLLOW_TICKS = 4, DRAWN_FOLLOW_TICKS = 4,
+            SHEATHED_ROOT_TICKS = 8, DRAWN_ROOT_TICKS = 6, SLOW_TICKS = 20, EMPOWERED_SILENCE_TICKS = 10;
     public static final float SLOW = .35f;
     private static final AbilityDamageFormula SHEATHED = AbilityDamageFormula.physicalFromSpell(110, 27.5f, .85f, .50f);
     private static final AbilityDamageFormula DOUBLE_SLASH = AbilityDamageFormula.physicalFromSpell(45, 12.5f, .35f, .25f)
@@ -32,17 +32,22 @@ public final class DuanLiuSkill extends AbilitySkill {
                 for(var id:second)if(first.contains(id)&&c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t)c.root(t,DRAWN_ROOT_TICKS,false);
             });return;
         }
-        ShuoCombat.windup(c,WINDUP_TICKS,()->{
-        float bonus=ShuoCombat.draw(c.player,com.myriad.network.payload.ShuoViewPayload.CUT_LEFT,7);
+        int windup=ShuoCombat.effectiveWindup(c.player,WINDUP_TICKS);
+        ShuoCombat.windup(c,windup,()->{
+        var draw=ShuoCombat.drawEx(c.player,com.myriad.network.payload.ShuoViewPayload.CUT_LEFT,7);
         var origin=c.player.position();var facing=c.forward(1);
         ShuoVisuals.rift(c,origin,facing,SHEATHED_RANGE,1.2);
-        var first=ShuoCombat.line(c,origin,facing,SHEATHED_RANGE,1.2,OPENING.value(c)+bonus);
+        var first=ShuoCombat.line(c,origin,facing,SHEATHED_RANGE,1.2,OPENING.value(c)+draw.bonus());
         for(var id:first)if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t)c.slow(t,SLOW,SLOW_TICKS);
-        ShuoCombat.follow(c,SHEATHED_FOLLOW_TICKS,()->{
+        int followTicks=draw.empowered()?EMPOWERED_FOLLOW_TICKS:SHEATHED_FOLLOW_TICKS;
+        ShuoCombat.follow(c,followTicks,()->{
             ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,5);
             ShuoVisuals.rift(c,origin,facing,SHEATHED_RANGE,1.2);
             var second=ShuoCombat.line(c,origin,facing,SHEATHED_RANGE,1.2,RETURN.value(c));
-            for(var id:second)if(first.contains(id)&&c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t)c.root(t,SHEATHED_ROOT_TICKS,false);
+            for(var id:second)if(first.contains(id)&&c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
+                c.root(t,SHEATHED_ROOT_TICKS,false);
+                if(draw.empowered())com.myriad.combat.effect.SilenceSystem.apply(t,EMPOWERED_SILENCE_TICKS);
+            }
         });
     });}
 }

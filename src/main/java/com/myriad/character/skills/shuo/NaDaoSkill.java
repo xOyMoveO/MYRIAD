@@ -4,7 +4,8 @@ import java.util.List;
 public final class NaDaoSkill extends AbilitySkill {
     public static final double RETREAT_RANGE = 3, CUT_RANGE = 3;
     public static final int RETREAT_TICKS = 6, RECOVERY_TICKS = 8, RETURN_TICKS = 7, SLOW_TICKS = 20, HASTE_TICKS = 30;
-    public static final float SLOW = .30f, HASTE = .20f;
+    public static final int SHEATHED_GAUGE_BONUS = 35;
+    public static final float SLOW = .30f, HASTE = .20f, MARK_RATIO = .50f;
     private static final AbilityDamageFormula OPENING = AbilityDamageFormula.bonusPhysical(40.2f, 30f, .60f)
             .segment("skill.myriad.damage.opening_slash", 1);
     private static final AbilityDamageFormula RETURN = AbilityDamageFormula.bonusPhysical(26.8f, 20f, .70f)
@@ -30,12 +31,17 @@ public final class NaDaoSkill extends AbilitySkill {
                 if(AbilityRuntime.controlled(c.player)){ShuoVisuals.cancel(c.player,index());return false;}
                 if(age<RETURN_TICKS)return true;
                 ShuoVisuals.slashAt(c,origin,facing,CUT_RANGE,90,0);
-                ShuoCombat.coneAt(c,origin,facing,CUT_RANGE,90,RETURN.value(c),0,SLOW,SLOW_TICKS);return false;
+                float returnDamage=RETURN.value(c);
+                var returnHits=ShuoCombat.coneAt(c,origin,facing,CUT_RANGE,90,returnDamage,0,SLOW,SLOW_TICKS);
+                for(var id:returnHits)if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
+                    ShuoBladeMarks.apply(c,t,returnDamage*MARK_RATIO,0,0);
+                }
+                return false;
             });
         }
         var forward=c.forward(1);var side=new net.minecraft.world.phys.Vec3(forward.z,0,-forward.x);
         var delta=forward.scale(-.9).add(side.scale(.4358899)).normalize().scale(RETREAT_RANGE);
-        c.actionDash(delta,RETREAT_TICKS,.2,(t,first)->{},()->{if(exposed)ShuoCombat.sheathe(c.player);else if(!AbilityRuntime.controlled(c.player))c.haste(HASTE,HASTE_TICKS);},false,false);
+        c.actionDash(delta,RETREAT_TICKS,.2,(t,first)->{},()->{if(exposed)ShuoCombat.sheathe(c.player);else if(!AbilityRuntime.controlled(c.player)){c.haste(HASTE,HASTE_TICKS);ShuoCombat.addGauge(c.player,SHEATHED_GAUGE_BONUS);}},false,false);
         ShuoVisuals.trackMotion(c,exposed);
     }
 }

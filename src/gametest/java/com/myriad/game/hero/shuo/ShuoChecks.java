@@ -279,8 +279,8 @@ public final class ShuoChecks {
                     if(i==2&&(age==6||age==13)){var s=FirstGroupSkills.node("shuo",7);h.assertTrue(s.recastAvailable(AbilityRuntime.context(p,s)),"Manual combo window exists");s.recast(AbilityRuntime.context(p,s));}
                     if(i==2&&age==20)h.assertTrue(Math.abs(f.target.getHealth()-577)<.05,"Three manual cuts 118 + 118 + 187; no hidden repeated hits");
                     if(i==3&&age==5)h.assertTrue(p.position().distanceTo(f.origin)<1E-7,"Dash does not teleport during windup");
-                    if(i==3&&age==14)h.assertTrue(p.position().distanceTo(f.endpoint)<.001&&Math.abs(f.target.getHealth()-928.6)<.05,"8-block bounded dash, initial 60% wound damage");
-                    if(i==3&&age==20)h.assertTrue(Math.abs(f.target.getHealth()-881)<.05,"Blade wound bursts once for remaining 40%");
+                    if(i==3&&age==14){h.assertTrue(p.position().distanceTo(f.endpoint)<.001&&Math.abs(f.target.getHealth()-928.6)<.05,"8-block bounded dash, initial 60% wound damage");ShuoCombat.requestSheathe(p);}
+                    if(i==3&&age==23)h.assertTrue(Math.abs(f.target.getHealth()-871.48)<.1,"Blade wound detonates on sheathe lock with +20% bonus");
                     if(i==4&&age==22)h.assertTrue(f.target.getHealth()==1000,"Ultimate marks without premature damage");
                     if(i==4&&age==34)h.assertTrue(Math.abs(f.target.getHealth()-632)<.05&&!ShuoCombat.drawn(p),"Ultimate detonates 368 once after completed resheath");
                     if(i==5&&age==34)h.assertTrue(f.target.getHealth()==1000&&!AbilityRuntime.channeling(p),"Brief windup control interruption cancels damage permanently");

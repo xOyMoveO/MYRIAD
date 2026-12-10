@@ -161,11 +161,14 @@ public final class ShuoPilotChecks {
                         AbilityRuntime.tick(player);
                         if (age == 5) h.assertTrue(player.position().equals(origin) && target.getHealth() == 1000,
                                 "Five completed action ticks cannot move or deal early damage");
-                        if (age == 14) h.assertTrue(player.position().distanceTo(origin.add(0, 0, 8)) < .001
-                                && Math.abs(target.getHealth() - 928.6) < .05,
-                                "Eight-block collision-stepped dash deals the original 60 percent split of the 119 zero-purchase total once");
-                        if (age == 20) h.assertTrue(Math.abs(target.getHealth() - 881) < .05,
-                                "Delayed wound deals the remaining 40 percent exactly once");
+                        if (age == 14) {
+                            h.assertTrue(player.position().distanceTo(origin.add(0, 0, 8)) < .001
+                                    && Math.abs(target.getHealth() - 928.6) < .05,
+                                    "Eight-block collision-stepped dash deals the original 60 percent split of the 119 zero-purchase total once");
+                            ShuoCombat.requestSheathe(player);
+                        }
+                        if (age == 23) h.assertTrue(Math.abs(target.getHealth() - 871.48) < .1,
+                                "Blade mark detonates on sheathe lock with +20% bonus");
                         if (age == 25) {
                             h.assertTrue(packets.stream().anyMatch(ShuoViewPayload.class::isInstance)
                                     && packets.stream().anyMatch(AbilityMotionPayload.class::isInstance)

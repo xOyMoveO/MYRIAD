@@ -63,6 +63,7 @@ import com.myriad.game.hero.roster.RosterDeliveryChecks;
 import com.myriad.game.hero.roster.ShuoChixiaoBalanceChecks;
 import com.myriad.game.hero.roster.SulanFenjueBalanceChecks;
 import com.myriad.game.hero.roster.TianxingBalanceChecks;
+import com.myriad.game.hero.shuo.ShuoIaidoReworkChecks;
 import com.myriad.game.hero.shuo.ShuoPilotChecks;
 import com.myriad.game.hero.tianxing.TianxingCircuitChecks;
 import com.myriad.game.hero.vanguard.ChixiaoLeapChecks;
@@ -162,6 +163,7 @@ public final class CombatRegressionTests {
         register("roster_b", RosterBChecks::run);
         register("roster_delivery", RosterDeliveryChecks::run);
         register("shuo_pilot", ShuoPilotChecks::run);
+        register("shuo_iaido_rework", ShuoIaidoReworkChecks::run);
         register("sulan_wind_eye", SulanWindEyeChecks::run);
         register("tianxing_circuit", TianxingCircuitChecks::run);
         register("xuanchen_ink_portals", XuanchenInkPortalChecks::run);
