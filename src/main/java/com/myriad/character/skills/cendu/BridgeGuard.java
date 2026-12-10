@@ -12,13 +12,15 @@ import java.util.List;
 
 import static com.myriad.character.ability.AbilityVfxGeometry.BEAM;
 
-final class BridgeGuard extends CenduSkill {
+public final class BridgeGuard extends CenduSkill {
+    public static final int GUARD_TICKS = 15, WINDUP_TICKS = 5, STUN_TICKS = 16, CREST_GAIN = 2;
+    public static final double STRIP_NEAR = 2.5, STRIP_FAR = 4.5;
     private static final AbilityDamageFormula DAMAGE = AbilityDamageFormula.bonusPhysical(85, 17, .35f);
-    private static final AABB STRIP = new AABB(-.55, -.22, 2.5, .55, 1.88, 4.5);
+    private static final AABB STRIP = new AABB(-.55, -.22, STRIP_NEAR, .55, 1.88, STRIP_FAR);
 
     BridgeGuard(Definition definition) { super(definition); }
     @Override public List<AbilityDamageFormula> damageFormulas() { return List.of(DAMAGE); }
-    @Override public int commitWindupTicks() { return 5; }
+    @Override public int commitWindupTicks() { return WINDUP_TICKS; }
 
     @Override public void windupPose(Cast c, boolean winding) {
         if (!winding) AbilityVisuals.cancelSkill(c);
@@ -40,7 +42,7 @@ final class BridgeGuard extends CenduSkill {
         c.memory().point = forward;
         Vec3 side = new Vec3(forward.z, 0, -forward.x);
         SpearCombat.sound(c, SoundEvents.SHIELD_BLOCK.value(), .42f, 1.22f);
-        c.guardGroundDash(15, (mover, step) -> {
+        c.guardGroundDash(GUARD_TICKS, (mover, step) -> {
             if (!CenduRework.holdsSpear(c.player) || !SkillTargets.enemy(c.player, mover)) return false;
             var center = mover.position().add(0, mover.getBbHeight() * .5, 0);
             var offset = center.subtract(base);
@@ -49,6 +51,9 @@ final class BridgeGuard extends CenduSkill {
             if (STRIP.contains(from) || STRIP.clip(from, to).isEmpty() || !c.player.hasLineOfSight(mover)) return false;
             c.cancelCast();
             SpearCombat.hit(c, mover, DAMAGE, true);
+            c.root(mover, STUN_TICKS, true);
+            CenduTideCrests.onBridgeGuardIntercept(c.player);
+            CenduVfx.guardIntercept(c, mover);
             MatchAssists.controlled(c.player, mover);
             return true;
         });

@@ -114,6 +114,7 @@ public final class VanillaMeleeAttack {
         var weapon = player.getMainHandItem();
         // Fabric invokes AttackEntityCallback at Player.attack, including for this entry point.
         if (target == null) {
+            if (com.myriad.character.skills.rivet.RivetBarricades.tryMeleeHit(player)) return;
             if (com.myriad.character.skills.yike.RefractionPrisms.tryMeleeHit(player)) return;
             InputFailure.ATTACK_TARGET.send(player);
             return;

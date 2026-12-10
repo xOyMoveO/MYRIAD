@@ -83,6 +83,8 @@ public abstract class AbilitySkill extends Skill {
     public boolean needsPoint(){return false;}
     /** Server-side opt-in: delay payment/release by this many local action ticks. Existing skills pay immediately. */
     public int commitWindupTicks(){return 0;}
+    public int commitWindupTicks(ServerPlayer player){return commitWindupTicks();}
+    public boolean canCastDuringMotion(AbilityRuntime.Cast c){return false;}
     public int inputRecoveryTicks(){return 3;}
     public float windupWalkFactor(AbilityRuntime.Cast c){return 0;}
     public boolean cooldownReady(AbilityRuntime.Cast c){return c.data.getCooldown(getId())<=0;}

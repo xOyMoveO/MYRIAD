@@ -17,6 +17,7 @@ public final class TowCable extends RivetSkill {
         c.memory().until = 0;
         c.data.setBuff("rivet_tow_cable_recast", 0);
         c.stopMotion();
+        RivetInertia.endTow(c.player, true);
         RivetVfx.cableEnd(c);
     }
     private Vec3 destination(AbilityRuntime.Cast c) {
@@ -26,7 +27,7 @@ public final class TowCable extends RivetSkill {
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player));
         if (hit.getType() != HitResult.Type.MISS && hit.getLocation().distanceToSqr(anchor.point()) > .01) return null;
         // Align the actor's chest with the attachment rather than putting their feet into its wall.
-        Vec3 delta = anchor.point().add(Vec3.atLowerCornerOf(anchor.normal().getUnitVec3i()).scale(.45))
+        Vec3 delta = anchor.point().add(anchor.normalVec().scale(.45))
                 .add(0, -c.player.getBbHeight() * .55, 0).subtract(c.player.position());
         double length = delta.length();
         if (length < .1) return null;
@@ -50,11 +51,13 @@ public final class TowCable extends RivetSkill {
         if (to == null) return;
         var anchor = TacticalAnchor.anchor(c.player);
         c.memory().until = Long.MAX_VALUE;
+        RivetInertia.beginTow(c.player);
         RivetVfx.cable(c, c.player.getEyePosition(), anchor.point());
         c.actionDash(to.subtract(c.player.position()), MOTION_TICKS, .05, (target, first) -> { },
                 () -> {
                     c.memory().until = 0;
                     c.data.setBuff("rivet_tow_cable_recast", 0);
+                    RivetInertia.endTow(c.player, true);
                 }, false, false);
         c.data.setBuff("rivet_tow_cable_recast", AbilityRuntime.motionRemaining(c.player));
         c.whileActive(2400, age -> {
@@ -63,6 +66,7 @@ public final class TowCable extends RivetSkill {
                 RivetVfx.cableEnd(c);
                 c.memory().until = 0;
                 c.data.setBuff("rivet_tow_cable_recast", 0);
+                RivetInertia.endTow(c.player, true);
                 return false;
             }
             c.data.setBuff("rivet_tow_cable_recast", Math.max(1, AbilityRuntime.motionRemaining(c.player)));

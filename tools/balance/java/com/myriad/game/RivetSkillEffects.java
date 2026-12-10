@@ -13,6 +13,8 @@ import com.myriad.character.skills.rivet.BreachRhythm;
 import com.myriad.character.skills.rivet.EmergencyStrut;
 import com.myriad.character.skills.rivet.HoldProtocol;
 import com.myriad.character.skills.rivet.ImpactHammer;
+import com.myriad.character.skills.rivet.RivetBarricades;
+import com.myriad.character.skills.rivet.RivetInertia;
 import com.myriad.character.skills.rivet.RivetPush;
 import com.myriad.character.skills.rivet.StationArmor;
 import com.myriad.character.skills.rivet.TacticalAnchor;
@@ -29,10 +31,12 @@ final class RivetSkillEffects {
 
     static String damageCondition(AbilitySkill skill, String id) {
         return switch (skill) {
-            case BreachRhythm ignored -> "冲击锤实际撞墙并获得强化后，窗口内下一次普通攻击直接有效命中";
-            case ImpactHammer ignored -> id.equals("wall_collision")
-                    ? "准星附近首敌被冲击锤有效击退，且在撞墙奖励窗口内实际撞墙"
-                    : "锤击扇区内的合法敌方单位";
+            case BreachRhythm ignored -> "冲击锤或破城冲击实际撞墙（含钢钉路障）并获得强化后，窗口内下一次普通攻击直接有效命中";
+            case ImpactHammer ignored -> switch (id) {
+                case "wall_collision" -> "准星附近首敌被冲击锤有效击退，且在撞墙奖励窗口内实际撞墙；带【护盾重压】按当前护盾35%附加撞墙伤";
+                case "anchor_shockwave" -> "【惯性重锤】撞墙/钢钉路障或固守协议阵内壁咚时，以撞击点为中心释放半径 3 格震波（破城撞碎路障为双倍）";
+                default -> "锤击扇区内的合法敌方单位";
+            };
             case BreachCharge ignored -> id.equals("wall_collision")
                     ? "被带行的首名敌人在本次冲锋中实际撞墙"
                     : "完成蓄力冲锋后首次有效接触敌人，撞墙段另算";
@@ -62,24 +66,34 @@ final class RivetSkillEffects {
                         "此来源护盾被实际来伤耗尽", "on_shield_exhausted", REAL);
                 add(effects, skill, "return_fraction", "shield_ratio", StationArmor.RETURN_SHIELD_FRACTION, "ratio", "RETURN_SHIELD_FRACTION",
                         "持续离阵后回阵并累计接地，按当时满盾值取强刷新", "on_shield_grant", NONE);
+                add(effects, skill, "strike_restore_fraction", "shield_ratio", StationArmor.STRIKE_RESTORE_FRACTION, "ratio", "STRIKE_RESTORE_FRACTION",
+                        "敌人在锚点或钢钉路障旁被壁咚触发【锚击】时，立即补回驻地护盾比例", "on_anchor_strike", NONE);
                 inapplicable(effects, skill, "damage", "control", "heal");
             }
             case BreachRhythm ignored -> {
                 add(effects, skill, "bonus_window", "timing", BreachRhythm.WINDOW_TICKS, "ticks", "WINDOW_TICKS",
-                        "冲击锤在有效窗口内实际撞墙，且被动恢复完毕", "on_hammer_wall_hit", REAL);
+                        "冲击锤或破城冲击在有效窗口内实际撞墙，且被动恢复完毕", "on_wall_hit", REAL);
                 add(effects, skill, "internal_cooldown", "timing", BreachRhythm.RECOVERY_TICKS, "ticks", "RECOVERY_TICKS",
-                        "墙击已触发被动", "on_hammer_wall_hit", REAL);
+                        "墙击已触发被动", "on_wall_hit", REAL);
                 add(effects, skill, "major_refund", "cooldown_refund", BreachRhythm.MAJOR_REFUND_TICKS, "ticks", "MAJOR_REFUND_TICKS",
                         "下一次直接普通攻击有效命中，归属已选 E，余量最低为零", "on_effective_basic", REAL);
+                add(effects, skill, "anchor_refund", "cooldown_refund", BreachRhythm.ANCHOR_REFUND_TICKS, "ticks", "ANCHOR_REFUND_TICKS",
+                        "下一次直接普通攻击有效命中，额外返还 W 战术锚点剩余冷却", "on_effective_basic", REAL);
                 inapplicable(effects, skill, "control", "shield", "heal");
             }
             case ImpactHammer ignored -> {
                 add(effects, skill, "hit_range", "range", ImpactHammer.HIT_RANGE, "blocks", "HIT_RANGE",
                         "扇区内敌方单位，判身体碰撞箱", "on_cast_commit", NONE);
                 add(effects, skill, "push", "displacement", ImpactHammer.PUSH_DISTANCE, "blocks", "PUSH_DISTANCE",
-                        "准星附近首敌有效受击，且无固守区域延长；碰撞和推移减免可截断", "on_effective_hit", NONE);
-                add(effects, skill, "protocol_push", "displacement", ImpactHammer.ANCHORED_PUSH_DISTANCE, "blocks", "ANCHORED_PUSH_DISTANCE",
-                        "准星附近首敌有效受击且在施法者固守区域内", "on_effective_hit", NONE);
+                        "准星附近首敌有效受击，且无惯性或固守区域延长；碰撞和推移减免可截断", "on_effective_hit", NONE);
+                add(effects, skill, "inertia_push", "displacement", ImpactHammer.INERTIA_PUSH_DISTANCE, "blocks", "INERTIA_PUSH_DISTANCE",
+                        "在【惯性重锤】窗口内命中时的基础击退距离", "on_effective_hit", NONE);
+                add(effects, skill, "shockwave_radius", "range", ImpactHammer.SHOCKWAVE_RADIUS, "blocks", "SHOCKWAVE_RADIUS",
+                        "【锚击震波】触发半径", "on_wall_collision", NONE);
+                add(effects, skill, "shockwave_slow", "movement_slow", ImpactHammer.SHOCKWAVE_SLOW, "ratio", "SHOCKWAVE_SLOW",
+                        "【锚击震波】附加减速比例", "on_shockwave_hit", NONE);
+                add(effects, skill, "shockwave_slow_duration", "control_duration", ImpactHammer.SHOCKWAVE_SLOW_TICKS, "ticks", "SHOCKWAVE_SLOW_TICKS",
+                        "【锚击震波】减速时长", "on_shockwave_hit", REAL);
                 effects.add(effect(skill, "wall_window", "timing", field(RivetPush.HAMMER_WALL_WINDOW_TICKS, "ticks",
                         source(RivetPush.class, "HAMMER_WALL_WINDOW_TICKS"), "实际侧墙碰撞可在窗口内追加伤害与控制",
                         "on_primary_push_start", REAL)));
@@ -88,15 +102,21 @@ final class RivetSkillEffects {
             }
             case TacticalAnchor ignored -> {
                 add(effects, skill, "placement_range", "range", TacticalAnchor.PLACEMENT_RANGE, "blocks", "PLACEMENT_RANGE",
-                        "准星命中已加载且边界内的实体方块侧面，依附形状有效", "on_cast_request", NONE);
+                        "准星命中已加载且边界内的实体方块侧面（墙面锚点）或开阔地面（钢钉路障）", "on_cast_request", NONE);
                 add(effects, skill, "anchor_lifetime", "timing", TacticalAnchor.LIFETIME_TICKS, "ticks", "LIFETIME_TICKS",
-                        "新部署或替换锚点时起算；支撑被破坏则移除，支撑区块未加载时停用", "on_placement_commit", REAL);
+                        "墙面锚点持续时长；支撑被破坏则移除，支撑区块未加载时停用", "on_placement_commit", REAL);
+                effects.add(effect(skill, "barricade_lifetime", "timing", field(RivetBarricades.LIFETIME_TICKS, "ticks",
+                        source(RivetBarricades.class, "LIFETIME_TICKS"), "指地立起的【钢钉路障】持续时长",
+                        "on_placement_commit", REAL)));
+                effects.add(effect(skill, "barricade_hits_to_break", "trigger", field(RivetBarricades.MAX_HITS, "hits",
+                        source(RivetBarricades.class, "MAX_HITS"), "敌方普攻或技能命中路障击碎次数",
+                        "on_barricade_hit", NONE)));
                 add(effects, skill, "strike_radius", "range", TacticalAnchor.STRIKE_RADIUS, "blocks", "STRIKE_RADIUS",
                         "正式战斗中撞墙触点与该来源可用锚点的距离", "on_wall_collision", NONE);
                 add(effects, skill, "strike_recovery", "timing", TacticalAnchor.STRIKE_RECOVERY_TICKS, "ticks", "STRIKE_RECOVERY_TICKS",
                         "锚击有效触发才开始，换锚不重置", "on_anchor_strike", REAL);
                 effects.add(effect(skill, "preparation_mana", "cost", field(0, "mana", source(AbilityRuntime.class, "preparationFor"),
-                        "选角后的准备期且墙面有效；锚击要等正式战斗", "on_placement_commit", NONE)));
+                        "选角后的准备期且墙面/地面有效；锚击要等正式战斗", "on_placement_commit", NONE)));
                 inapplicable(effects, skill, "damage", "control", "shield", "heal");
             }
             case EmergencyStrut ignored -> {
@@ -107,22 +127,28 @@ final class RivetSkillEffects {
                 add(effects, skill, "self_knockback_factor", "displacement_ratio", EmergencyStrut.KNOCKBACK_FACTOR, "ratio", "KNOCKBACK_FACTOR",
                         "仅施法者在撑架持续时间内受到击退", "on_knockback", NONE);
                 add(effects, skill, "anchor_radius", "range", EmergencyStrut.ANCHOR_RADIUS, "blocks", "ANCHOR_RADIUS",
-                        "施法点与自己有效锚点之间的距离", "on_cast_commit", NONE);
+                        "施法点与自己有效锚点或钢钉路障之间的距离", "on_cast_commit", NONE);
                 add(effects, skill, "anchor_refund", "cooldown_refund", EmergencyStrut.ANCHOR_REFUND_TICKS, "ticks", "ANCHOR_REFUND_TICKS",
-                        "施放时在锚点返还范围内，W 剩余冷却最低为零", "on_cast_commit", REAL);
+                        "施放时在锚点/路障返还范围内，W 剩余冷却最低为零，并刷新路障耐久", "on_cast_commit", REAL);
+                effects.add(effect(skill, "shield_crush_ratio", "damage_multiplier", field(RivetInertia.SHIELD_CRUSH_RATIO, "ratio",
+                        source(RivetInertia.class, "SHIELD_CRUSH_RATIO"), "近锚/路障施放赋予下次冲击锤按当前护盾值附加撞墙物理伤害比例",
+                        "on_cast_commit", NONE)));
                 inapplicable(effects, skill, "damage", "control", "heal");
             }
             case TowCable ignored -> {
                 add(effects, skill, "anchor_range", "range", TowCable.RANGE, "blocks", "RANGE", TOW_TARGET, "on_cast_request", NONE);
                 add(effects, skill, "motion_duration", "displacement_duration", TowCable.MOTION_TICKS, "ticks", "MOTION_TICKS",
-                        "沿合法路径牵引自身，重按、路径受阻或锚点失效提前结束", "on_cast_commit", ACTION);
+                        "沿合法路径牵引自身，滑行中允许直接按 Q 冲击锤", "on_cast_commit", ACTION);
+                effects.add(effect(skill, "inertia_window", "timing", field(RivetInertia.INERTIA_TICKS, "ticks",
+                        source(RivetInertia.class, "INERTIA_TICKS"), "滑行中及落地/松索后进入【惯性重锤】窗口时长",
+                        "on_tow_end", REAL)));
                 inapplicable(effects, skill, "damage", "control", "shield", "heal");
             }
             case HoldProtocol ignored -> {
                 add(effects, skill, "anchor_range", "range", HoldProtocol.ANCHOR_RANGE, "blocks", "ANCHOR_RANGE",
                         "以当前自身有效锚点为中心锁定区域", "on_cast_request", NONE);
                 add(effects, skill, "zone_radius", "range", HoldProtocol.ZONE_RADIUS, "blocks", "ZONE_RADIUS",
-                        "锁圈后换锚或支撑损毁不移动区域", "inside_zone", NONE);
+                        "外沿强化为可触发锚击的【加固护栏】，阵内壁咚引动共振震波", "inside_zone", NONE);
                 add(effects, skill, "zone_duration", "shield_duration", HoldProtocol.ZONE_TICKS, "ticks", "ZONE_TICKS",
                         "从施法提交到区域结束，自盾在施法者首次入区时取剩余时间", "on_cast_commit", REAL);
                 add(effects, skill, "incoming_damage_factor", "damage_reduction_ratio", HoldProtocol.INCOMING_DAMAGE_FACTOR, "ratio", "INCOMING_DAMAGE_FACTOR",
@@ -134,8 +160,12 @@ final class RivetSkillEffects {
             case BreachCharge ignored -> {
                 add(effects, skill, "dash_range", "displacement", BreachCharge.DISTANCE, "blocks", "DISTANCE",
                         "完成蓄力后开始，地形和中断可缩短；首位有效命中者受带行", "on_cast_commit", NONE);
+                add(effects, skill, "inertia_windup", "windup", BreachCharge.INERTIA_WINDUP_TICKS, "ticks", "INERTIA_WINDUP_TICKS",
+                        "【惯性重锤】窗口内蓄力前摇缩短至 0.35 秒", "on_cast_request", ACTION);
                 add(effects, skill, "motion_duration", "displacement_duration", BreachCharge.MOTION_TICKS, "ticks", "MOTION_TICKS",
                         "受行动缓时影响的冲锋进度，碰撞或中断可提前结束", "on_cast_commit", ACTION);
+                add(effects, skill, "barricade_root", "control_duration", BreachCharge.BARRICADE_ROOT_TICKS, "ticks", "BARRICADE_ROOT_TICKS",
+                        "顶撞到己方【钢钉路障】时震碎路障触发双倍震波并禁锢", "on_barricade_shatter", REAL);
                 wallRoots(effects, skill, BreachCharge.WALL_ROOT_TICKS, BreachCharge.ANCHOR_ROOT_TICKS);
                 inapplicable(effects, skill, "shield", "heal");
             }

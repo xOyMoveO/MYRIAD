@@ -242,6 +242,9 @@ public final class CenduSpearView {
             double hitAge = CONTACT.impactAge(time);
             if (hitAge >= 0) {
                 submitContactGlint(event, CenduSpearPrototype.spearTip(item), left ? -1 : 1, hitAge);
+            } else if (ClientDataHolder.syncedCounter("g1_cendu_crest") >= 3
+                    || ClientDataHolder.buffTicks("g1_cendu_tip_window") > 0) {
+                submitTipAura(event, CenduSpearPrototype.spearTip(item), left ? -1 : 1, time);
             }
         } finally {
             stack.popPose();
@@ -260,6 +263,20 @@ public final class CenduSpearView {
             int color = (i & 1) == 0 ? 0x97F3ED : 0xF4D58D;
             glintLine(quads, origin.add(ray.scale(age * 0.8)), origin.add(ray.scale(age * 0.8 + 1.2)),
                     0.006, color, fade);
+        }
+        AttackTrailRenderer.submit(event, quads);
+    }
+
+    private static void submitTipAura(HandRenderContext event, Vector3f tip, int side, double time) {
+        var origin = new Vec3(tip.x, tip.y, tip.z);
+        var quads = new ArrayList<Quad>();
+        boolean tipWin = ClientDataHolder.buffTicks("g1_cendu_tip_window") > 0;
+        double pulse = 0.55 + 0.30 * Math.sin(time * 0.45);
+        int color = tipWin ? 0xF4D58D : 0x81F0E8;
+        for (int i = 0; i < 4; i++) {
+            double a = time * 0.14 + i * Math.PI * 0.5;
+            var ray = new Vec3(side * Math.cos(a), Math.sin(a), -0.18).scale(0.022);
+            glintLine(quads, origin.add(ray.scale(0.35)), origin.add(ray.scale(1.15)), 0.0045, color, pulse);
         }
         AttackTrailRenderer.submit(event, quads);
     }

@@ -10,9 +10,12 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.cendu.CenduTideCrests;
 import com.myriad.character.skills.cendu.CenduVfx;
 import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
 import com.myriad.registry.ModItems;
 import java.util.ArrayList;
 import java.util.function.Consumer;
@@ -94,7 +97,7 @@ public final class CenduChecks {
             TrainingMode.setNoCooldown(cooldown);
             ModState.setEnabled(enabled);
         };
-        for (int tick = 1; tick <= 113; tick++) {
+        for (int tick = 1; tick <= 165; tick++) {
             final int age = tick;
             h.runAfterDelay(tick, () -> {
                 if (finished[0]) return;
@@ -117,9 +120,10 @@ public final class CenduChecks {
                     if (age == 13) {
                         float loss = life - JiarenManager.hp(target.getUUID());
                         int remaining = data.getCooldown(graph.get(3).getId());
-                        h.assertTrue(data.getMana() == 630 && loss > 0 && remaining <= 188,
+                        h.assertTrue(data.getMana() == 630 && loss > 0 && remaining <= 188
+                                        && CenduTideCrests.crests(p) == 2,
                                 "Buffered Q: mana=" + data.getMana() + ", damage=" + loss + ", W cooldown=" + remaining
-                                        + ", attacker=" + p.position() + ", target=" + target.position());
+                                        + ", crests=" + CenduTideCrests.crests(p));
                         p.setPos(origin);
                         data.setCooldown(graph.get(3).getId(), 0);
                         data.setCooldown(graph.get(2).getId(), 0);
@@ -154,8 +158,10 @@ public final class CenduChecks {
                     }
                     if (age == 41) {
                         h.assertTrue(Math.abs(p.getX() - (origin.x - 3)) < .07
-                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 105) < .1,
-                                "Sidestep thrusts from its stop along the new yaw and pitch");
+                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 105) < .1
+                                        && CenduTideCrests.crests(p) == 3
+                                        && data.getCooldown(graph.get(5).getId()) <= 130,
+                                "Sidestep tip hit lands along redirected aim, caps crests at 3, and refunds 30% cooldown");
                         var beams = vfxPackets.stream().filter(packet -> packet.theme() == CenduVfx.THEME
                                 && packet.variant() == 5 && packet.kind() == AbilityVfxGeometry.BEAM).toList();
                         h.assertTrue(beams.size() == 1 && Math.abs(beams.getFirst().from().x - p.getX()) < .07
@@ -169,18 +175,26 @@ public final class CenduChecks {
                         p.setPos(origin);
                         target.setPos(origin.add(0, 0, 4));
                         data.setSkillLevel(graph.get(7).getId(), 1);
+                        data.setCooldown(graph.get(2).getId(), 110);
                         before[0] = JiarenManager.hp(target.getUUID());
                         SkillSystem.cast(p, CharacterType.SLOT_R);
                     }
                     if (age == 70) {
                         double travel = p.getZ() - origin.z;
+                        double loss = before[0] - JiarenManager.hp(target.getUUID());
+                        double defense = target.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE);
                         h.assertTrue(travel > 3 && travel < 3.8
-                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 175) < .1,
-                                "Break Tide stops on the first hero body and lands one thrust, travel=" + travel);
+                                        && loss > 175
+                                        && CenduTideCrests.crests(p) == 0
+                                        && data.getCooldown(graph.get(2).getId()) <= 56
+                                        && defense < 44.5,
+                                "Empowered Break Tide consumes 3 crests, pierces with armor shred, and refunds 50% Q cd: loss="
+                                        + loss + ", qCd=" + data.getCooldown(graph.get(2).getId()) + ", def=" + defense);
                         p.setPos(origin);
                         target.setPos(origin.add(4, 0, 6));
                         data.setSkillLevel(graph.get(5).getId(), 0);
                         data.setSkillLevel(graph.get(4).getId(), 1);
+                        data.setCooldown(graph.get(2).getId(), 90);
                         SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
                     if (age == 78) {
@@ -189,27 +203,66 @@ public final class CenduChecks {
                         dash.actionGroundDash(new Vec3(0, 0, -4), 5, false, false,
                                 ignored -> { throw new AssertionError("Intercepted dash must not arrive"); });
                         h.assertTrue(!AbilityRuntime.moving(charger) && !AbilityRuntime.channeling(p)
-                                        && Math.abs(charger.getZ() - (origin.z + 5)) < .01,
-                                "A live guard stops an incoming dash and immediately exits its stance");
+                                        && Math.abs(charger.getZ() - (origin.z + 5)) < .01
+                                        && PlayerDataProvider.get(charger).getBuff("g1_stun") > 0
+                                        && CenduTideCrests.crests(p) == 2
+                                        && data.getCooldown(graph.get(2).getId()) == 0
+                                        && CenduTideCrests.hasTipWindow(p),
+                                "Bridge Guard stuns dasher, adds +2 crests, resets Q, and opens Guaranteed Tip window");
+                        target.setPos(origin.add(0, 0, 1.8));
+                        before[0] = JiarenManager.hp(target.getUUID());
+                        SkillSystem.cast(p, CharacterType.SLOT_Q);
+                        h.assertTrue(Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 105) < .1
+                                        && CenduTideCrests.crests(p) == 3,
+                                "Q in Guaranteed Tip window skips windup, counts as tip at close range, and reaches 3 crests");
                     }
                     if (age == 83) {
+                        data.setCooldown(graph.get(2).getId(), 0);
+                        target.setPos(origin.add(0, 0, 2.2));
+                        before[0] = JiarenManager.hp(target.getUUID());
+                        SkillSystem.cast(p, CharacterType.SLOT_Q);
+                    }
+                    if (age == 90) {
+                        double qLoss = before[0] - JiarenManager.hp(target.getUUID());
+                        h.assertTrue(qLoss > 106 && CenduTideCrests.crests(p) == 0,
+                                "Full-crest Q triggers Tide-Split Wave and consumes crests, qLoss=" + qLoss);
                         data.setSkillLevel(graph.get(7).getId(), 0);
                         data.setSkillLevel(graph.get(6).getId(), 1);
-                        charger.setPos(origin.add(0, 0, 7));
-                        target.setPos(origin.add(0, 0, 4.35));
+                        data.setMana(700);
+                        target.setPos(origin.add(0, 0, 2.2));
+                        CenduTideCrests.add(p, 3);
                         before[0] = JiarenManager.hp(target.getUUID());
                         SkillSystem.cast(p, CharacterType.SLOT_R);
                     }
-                    if (age == 112) {
-                        double push = target.getZ() - origin.z - 4.35;
-                        h.assertTrue(push > 1.2 && push <= 1.42
+                    if (age == 120) {
+                        double dist = target.position().subtract(p.position()).multiply(1, 0, 1).length();
+                        h.assertTrue(Math.abs(dist - 4.0) < .2
                                         && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 145) < .1,
-                                "Outer sweep deals damage and pushes within its budget, push=" + push);
+                                "Empowered Close Crossing sets swept hero onto the 4.0-block tip line, dist=" + dist);
+                        // Verify Brace Shore (P-B) close-range inverse tide and empowered shield (+30%).
+                        data.setSkillLevel(graph.get(0).getId(), 0);
+                        data.setSkillLevel(graph.get(1).getId(), 1);
+                        data.setCooldown(graph.get(2).getId(), 0);
+                        data.setMana(700);
+                        target.setPos(origin.add(0, 0, 1.5));
+                        SkillSystem.cast(p, CharacterType.SLOT_Q);
+                    }
+                    if (age == 126) {
+                        h.assertTrue(ModShieldSystem.value(p) > 50 && CenduTideCrests.crests(p) == 1,
+                                "Brace Shore grants shield and +1 Inverse Tide crest on shaft hit: shield="
+                                        + ModShieldSystem.value(p) + ", crests=" + CenduTideCrests.crests(p));
+                        CenduTideCrests.add(p, 2);
+                        data.setCooldown(graph.get(2).getId(), 0);
+                        SkillSystem.cast(p, CharacterType.SLOT_Q);
+                    }
+                    if (age == 133) {
+                        h.assertTrue(ModShieldSystem.value(p) >= 67,
+                                "Full-crest release refreshes Brace Shore shield with +30% bonus, shield=" + ModShieldSystem.value(p));
                         PlayerDataProvider.chooseCharacter(p, CharacterType.CHIXIAO);
                         h.assertTrue(Math.abs(p.entityInteractionRange() - 3.0) < .001,
                                 "Changing roles clears the spear's extended melee range");
                     }
-                    if (age == 113) {
+                    if (age == 165) {
                         finished[0] = true;
                         cleanup.run();
                         h.succeed();

@@ -10,7 +10,7 @@ import java.util.*;
 
 /** The fixed region survives anchor replacement and terrain destruction, but belongs to its caster's lifecycle. */
 public final class HoldProtocol extends RivetSkill {
-    public static final double ANCHOR_RANGE = 10, ZONE_RADIUS = 4, INCOMING_DAMAGE_FACTOR = .85;
+    public static final double ANCHOR_RANGE = 10, ZONE_RADIUS = 4, INCOMING_DAMAGE_FACTOR = .85, HAMMER_EXTENSION_FACTOR = 1.25;
     public static final int ZONE_TICKS = 120;
     private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 142, 62.5f, .6f);
 
@@ -50,6 +50,36 @@ public final class HoldProtocol extends RivetSkill {
     public static boolean extendsHammer(ServerPlayer owner, LivingEntity enemy) {
         var zone = ZONES.get(owner.getUUID());
         return zone != null && owner.level().getGameTime() < zone.until && contains(zone, enemy);
+    }
+    public static boolean contains(ServerPlayer owner, Vec3 point) {
+        var zone = ZONES.get(owner.getUUID());
+        return zone != null && owner.level().getGameTime() < zone.until
+                && point.distanceToSqr(zone.center) <= ZONE_RADIUS * ZONE_RADIUS + .0001;
+    }
+    /** Reinforced perimeter guardrail: blocks pushed enemies exiting from inside an active Hold Protocol zone. */
+    public static Vec3 guardrailSweep(ServerPlayer owner, LivingEntity target, Vec3 desired) {
+        var zone = ZONES.get(owner.getUUID());
+        if (zone == null || owner.level().getGameTime() >= zone.until || target.level() != zone.cast.player.level()) {
+            return null;
+        }
+        if (target.getY() >= zone.center.y + 3.0 || target.getY() + target.getBbHeight() <= zone.center.y - 1.5) {
+            return null;
+        }
+        Vec3 flatDesired = desired.multiply(1, 0, 1);
+        double a = flatDesired.lengthSqr();
+        if (a < 1e-10) return null;
+        Vec3 relFrom = target.position().subtract(zone.center).multiply(1, 0, 1);
+        Vec3 relTo = relFrom.add(flatDesired);
+        double boundary = Math.max(0.5, ZONE_RADIUS - target.getBbWidth() * 0.5 - 0.05);
+        if (relFrom.length() > ZONE_RADIUS + 0.15) return null;
+        if (relTo.lengthSqr() <= relFrom.lengthSqr() || relTo.length() < boundary) return null;
+        double cVal = relFrom.lengthSqr() - boundary * boundary;
+        if (cVal >= 0) return Vec3.ZERO;
+        double b = 2.0 * relFrom.dot(flatDesired);
+        double disc = b * b - 4.0 * a * cVal;
+        if (disc < 0) return null;
+        double t = Math.clamp((-b + Math.sqrt(disc)) / (2.0 * a), 0.0, 1.0);
+        return desired.scale(t);
     }
     public static void tick(ServerPlayer player) {
         var zone = ZONES.get(player.getUUID());

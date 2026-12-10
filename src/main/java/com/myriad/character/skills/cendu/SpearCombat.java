@@ -32,7 +32,7 @@ final class SpearCombat {
                 ClipContext.Fluid.NONE, c.player)).getLocation();
     }
 
-    static void thrust(Cast c, Vec3 aim, double range, AbilityDamageFormula outer,
+    static Vec3 thrust(Cast c, Vec3 aim, double range, AbilityDamageFormula outer,
             boolean pierceMinions, Consumer<Contact> direct, LivingEntity body) {
         Vec3 from = c.player.getEyePosition().add(0, -.12, 0);
         Vec3 end = reach(c, from, from.add(aim.scale(range)));
@@ -58,14 +58,37 @@ final class SpearCombat {
                 break;
             }
         }
+        Vec3 barricadeHit = com.myriad.character.skills.rivet.RivetBarricades.onSkillLine(c, from, end, RADIUS);
+        if (barricadeHit != null && barricadeHit.distanceToSqr(from) < end.distanceToSqr(from)) {
+            end = barricadeHit;
+        }
         CenduVfx.thrust(c, from, end);
         sound(c, SoundEvents.TRIDENT_THROW.value(), .48f, 1.34f);
+        return end;
+    }
+
+    static Vec3 pierceLine(Cast c, Vec3 from, Vec3 aim, double range, double radius, Consumer<Contact> onHit) {
+        Vec3 dir = aim.lengthSqr() < 1e-8 ? aimFlat(c) : aim.normalize();
+        Vec3 end = reach(c, from, from.add(dir.scale(range)));
+        var hits = c.player.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(radius),
+                target -> SkillTargets.enemy(c.player, target)).stream()
+                .map(target -> contact(c, target, from, end, radius))
+                .filter(java.util.Objects::nonNull)
+                .sorted(Comparator.comparingDouble(Contact::distance)).toList();
+        for (var hit : hits) {
+            onHit.accept(hit);
+        }
+        return end;
     }
 
     private static Contact contact(Cast c, LivingEntity target, Vec3 from, Vec3 end) {
+        return contact(c, target, from, end, RADIUS);
+    }
+
+    private static Contact contact(Cast c, LivingEntity target, Vec3 from, Vec3 end, double radius) {
         var box = target.getBoundingBox();
-        Vec3 hit = box.inflate(RADIUS).contains(from) && c.player.hasLineOfSight(target) ? from
-                : AbilityTargeting.unobstructedHit(c.player, box, from, end, RADIUS).orElse(null);
+        Vec3 hit = box.inflate(radius).contains(from) && c.player.hasLineOfSight(target) ? from
+                : AbilityTargeting.unobstructedHit(c.player, box, from, end, radius).orElse(null);
         return hit == null ? null : new Contact(target, hit, hit.distanceTo(from));
     }
 

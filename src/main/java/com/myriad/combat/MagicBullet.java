@@ -215,8 +215,10 @@ public final class MagicBullet {
                     SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6f, 1.1f);
             return true;
         }
-        if (hit == null && com.myriad.character.skills.yike.RefractionPrisms.onBasicSegment(
-                caster, b.pos, next, HIT_RADIUS, b.flight) != null) {
+        if (hit == null && (com.myriad.character.skills.yike.RefractionPrisms.onBasicSegment(
+                caster, b.pos, next, HIT_RADIUS, b.flight) != null
+                || com.myriad.character.skills.rivet.RivetBarricades.onBasicSegment(
+                        caster, b.pos, next, HIT_RADIUS, b.flight) != null)) {
             if (b.visualId > 0) MagicBulletVisuals.sample(caster, b.visualTheme, b.visualId, b.pos, next);
             return true;
         }

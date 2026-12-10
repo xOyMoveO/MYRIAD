@@ -21,12 +21,16 @@ public final class RivetRework {
     }
     public static void tick(ServerPlayer player) {
         if (!"rivet".equals(com.myriad.player.PlayerDataProvider.get(player).getCharacterId())) return;
+        RivetBarricades.tick(player);
         TacticalAnchor.tick(player);
         HoldProtocol.tick(player);
+        RivetInertia.tick(player);
     }
     public static void clear(ServerPlayer player) {
+        RivetBarricades.clear(player);
         TacticalAnchor.clear(player);
         com.myriad.player.PlayerDataProvider.get(player).setBuff("rivet_tow_cable_recast", 0);
+        RivetInertia.clear(player);
         RivetPush.clear(player);
         StationArmor.clear(player);
         EmergencyStrut.clear(player);
