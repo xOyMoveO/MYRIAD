@@ -41,6 +41,8 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.lane.VisionSystem;
 
 public final class CombatFeedbackChecks {
     private record Viewer(ServerPlayer player, List<CustomPacketPayload> packets, List<ParticleOptions> particles) {
@@ -111,6 +113,7 @@ public final class CombatFeedbackChecks {
                 online.getPlayersByUUID().put(item.player.getUUID(), item.player);
             }
             var sender = fixtures.get(0); var ally = fixtures.get(1); var rival = fixtures.get(2);
+            checkOverhead(helper, sender.player, rival.player);
             var origin = sender.player.getEyePosition();
             var point = TeamSignalTargeting.end(origin, new Vec3(0, 0, 1));
             helper.assertTrue(SignalWheelGeometry.sector(0,0) == -1, "Center cancels the signal wheel");
@@ -164,9 +167,22 @@ public final class CombatFeedbackChecks {
             ModShieldSystem.grant(victim, "feedback-test", 50, 200);
             helper.assertTrue(ModShieldSystem.displayValue(victim) == 50 && EnemyHealthPayload.shieldPixels(.1F, 2000, 60) == 1
                     && EnemyHealthPayload.shieldPixels(5000, 2000, 60) == 60, "Remaining shield is readable and sized safely");
-            wire(helper, new EnemyHealthPayload(victim.level().dimension().identifier(), 7,
-                    List.of(new EnemyHealthPayload.Entry(victim.getId(), victim.getUUID(), victim.getHealth(),
-                            victim.getMaxHealth(), false, 50F, new EnemyHealthPayload.Controls(3, 17, 42)))), EnemyHealthPayload.CODEC);
+            var overflow = new EnemyHealthPayload.Entry(victim.getId(), victim.getUUID(), 900, 1000, false, 400,
+                    new EnemyHealthPayload.Controls(3,17,42), EnemyHealthPayload.Kind.HERO, 12,
+                    EnemyHealthPayload.Resource.OVERHEAT, 100, EnemyHealthPayload.IMMUNE);
+            helper.assertTrue(overflow.capacity() == 1300 && EnemyHealthPayload.shieldPixels(400, overflow.capacity(), 130) == 40,
+                    "Health and overflow shield must use the same denominator");
+            var entries = new java.util.ArrayList<EnemyHealthPayload.Entry>();
+            entries.add(overflow);
+            for (var kind : EnemyHealthPayload.Kind.values()) {
+                int limit = kind == EnemyHealthPayload.Kind.MINION || kind == EnemyHealthPayload.Kind.MONSTER ? 24 : 40;
+                helper.assertTrue(kind.visible(limit*limit) && !kind.visible(limit*limit+.01), "Exact range for " + kind);
+                entries.add(new EnemyHealthPayload.Entry(victim.getId(), victim.getUUID(), 40, 665, false, 0,
+                        EnemyHealthPayload.Controls.NONE, kind, 0, EnemyHealthPayload.Resource.NONE, 0,
+                        kind == EnemyHealthPayload.Kind.MINION ? EnemyHealthPayload.LAST_HIT : 0));
+            }
+            wire(helper, new EnemyHealthPayload(victim.level().dimension().identifier(), 7, entries), EnemyHealthPayload.CODEC);
+            wire(helper, new com.myriad.network.payload.HealthPreviewPayload(), com.myriad.network.payload.HealthPreviewPayload.CODEC);
             sender.packets.clear();
             rival.packets.clear();
             float start = victim.getHealth();
@@ -281,6 +297,30 @@ public final class CombatFeedbackChecks {
         pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
         pig.setHealth(100);
         return pig;
+    }
+
+    private static void checkOverhead(GameTestHelper helper, ServerPlayer viewer, ServerPlayer rival) {
+        var initial = VisionSystem.healthSnapshot(viewer);
+        helper.assertTrue(initial.entries().stream().anyMatch(e -> e.playerId().equals(viewer.getUUID())
+                && e.ally() && e.kind() == EnemyHealthPayload.Kind.HERO), "Third person uses the owner's sample");
+        helper.assertTrue(initial.entries().stream().anyMatch(e -> e.playerId().equals(rival.getUUID())
+                && !e.ally() && e.resource() == EnemyHealthPayload.Resource.HEAT), "Fenjue uses heat instead of mana");
+        JiarenManager.create(viewer);
+        try {
+            var dummy = VisionSystem.healthSnapshot(viewer).entries().stream()
+                    .filter(e -> e.kind() == EnemyHealthPayload.Kind.DUMMY).findFirst().orElseThrow();
+            var entity = (net.minecraft.world.entity.LivingEntity)helper.getLevel().getEntity(dummy.entityId());
+            helper.assertTrue(dummy.maximum() == JiarenManager.MAX_HP && entity.getHealth() == 20, "Independent practice health");
+            JiarenManager.damage(entity, 231);
+            helper.assertTrue(VisionSystem.healthSnapshot(viewer).entries().stream().anyMatch(e ->
+                    e.entityId() == dummy.entityId() && e.health() == JiarenManager.MAX_HP - 231), "Live practice health");
+            var hp = JiarenManager.hp(entity.getUUID());
+            float estimate = com.myriad.combat.LastHitEstimate.damage(viewer, entity);
+            helper.assertTrue(estimate > 0 && estimate == com.myriad.combat.LastHitEstimate.damage(viewer,entity)
+                    && hp == JiarenManager.hp(entity.getUUID()), "Estimates do not roll or attack");
+        } finally {
+            JiarenManager.removeNearby(viewer);
+        }
     }
 
     private static <T> void wire(GameTestHelper helper, T value, net.minecraft.network.codec.StreamCodec<FriendlyByteBuf,T> codec) {

@@ -265,6 +265,7 @@ public final class LaneSystem {
     private static boolean layoutActive;
     private static boolean runtimeNeedsCleanup;
     private static boolean previewActive;
+    static boolean previewActive() { return previewActive; }
     private static boolean previewLive;
     private static boolean previewTowerTargetsOnly;
 

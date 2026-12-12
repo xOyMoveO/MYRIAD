@@ -68,6 +68,17 @@ public final class LuoxiaBow {
         return ACTIVE_SHOT.get();
     }
 
+    public static float previewBasicDamage(ServerPlayer p, LivingEntity target, float attack) {
+        var state = STATES.get(p);
+        if (state == null || state.draw == null || state.level != p.level()) return attack;
+        int rank = LuoxiaRework.rank(p, 1);
+        boolean full = rank > 0 && state.draw.completed() + 1E-9 >= SteadyDusk.FULL_TICKS;
+        boolean sweet = inSweetSpot(p);
+        float raw = attack * (full ? SteadyDusk.multiplier(rank) : 1f) * (sweet ? SWEET_SPOT_DAMAGE_MULTIPLIER : 1f);
+        return full && sweet ? raw + SteadyDusk.executeBonus(target, SteadyDusk.SWEET_SPOT_MISSING_HP_PCT,
+                SteadyDusk.MONSTER_EXECUTE_CAP) : raw;
+    }
+
     public static boolean drawing(ServerPlayer p) {
         var state = STATES.get(p);
         return state != null && state.draw != null;

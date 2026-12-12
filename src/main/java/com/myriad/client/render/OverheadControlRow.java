@@ -76,10 +76,7 @@ final class OverheadControlRow {
     private final List<Bounds> plates = new ArrayList<>();
     private final List<Candidate> rows = new ArrayList<>();
 
-    void protect(int x, int y, float scale, int textWidth, int bottom) {
-        float halfWidth = Math.max(31, (textWidth + 2) / 2f);
-        plates.add(new Bounds(x-halfWidth*scale, y-21*scale, x+halfWidth*scale, y+bottom*scale));
-    }
+    void protect(Bounds bounds) { plates.add(bounds); }
 
     void offer(int id, float distance, int x, int y, float scale, float hudScale, Controls controls, float age) {
         float pixels = SIZE * scale * hudScale;

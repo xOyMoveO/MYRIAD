@@ -105,11 +105,11 @@ public final class ShuoCombat {
         c.windup(ticks,0,()->{s.charging=false;s.chargeSkill=-1;ShuoVisuals.cancel(c.player,c.skill.index());fire.run();});
     }
     public static float draw(ServerPlayer p,int action,int ticks){return drawEx(p,action,ticks).bonus();}
-    public static DrawResult drawEx(ServerPlayer p,int action,int ticks){
-        var s=state(p);float bonus=0;boolean empowered=false;int passiveIndex=-1;var d=PlayerDataProvider.get(p);long now=p.level().getGameTime();
+    public static float previewDrawBonus(ServerPlayer p) { return pendingDraw(p).bonus(); }
+    private static DrawResult pendingDraw(ServerPlayer p){
+        var s=state(p);float bonus=0;boolean empowered=false;var d=PlayerDataProvider.get(p);long now=p.level().getGameTime();
         if(!s.drawn){var passive=FirstGroupSkills.selected("shuo",0,d.getSkillLevels());int r=passive==null?0:d.skillLevel(passive.getId());
             if(r>0){
-                passiveIndex=passive.index();
                 double attack=p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
                 double bonusAttack=FirstGroupGrowth.bonusPhysicalAttack(CharacterType.SHUO,attack);
                 if(passive instanceof CangFengSkill){
@@ -120,11 +120,18 @@ public final class ShuoCombat {
                     empowered=true;
                 }
             }}
+        return new DrawResult(bonus,empowered);
+    }
+    public static DrawResult drawEx(ServerPlayer p,int action,int ticks){
+        var s=state(p);var d=PlayerDataProvider.get(p);
+        var result=pendingDraw(p);
+        var passive=FirstGroupSkills.selected("shuo",0,d.getSkillLevels());
+        int passiveIndex=passive==null?-1:passive.index();
         s.drawn=true;s.charging=false;s.sheath=null;s.gauge=0;s.riposteUntil=0;s.followupUntil=0;
         ShuoWeaponState.sync(p,true);
         s.guardUntil=0;d.setBuff("g1_shuo_drawn",2);d.setBuff(HUD_FOLLOWUP_KEY,0);
         if(!basicAction(action))s.combo.reset();
-        cue(p,action,ticks);if(action < MOON_FIRST || action > MOON_THIRD)ShuoAudio.play(p,"draw");if(bonus>0||empowered)ShuoVisuals.body(p,Math.max(0,passiveIndex),ShuoSkillVfx.EMPOWER,8);return new DrawResult(bonus,empowered);
+        cue(p,action,ticks);if(action < MOON_FIRST || action > MOON_THIRD)ShuoAudio.play(p,"draw");if(result.bonus()>0||result.empowered())ShuoVisuals.body(p,Math.max(0,passiveIndex),ShuoSkillVfx.EMPOWER,8);return result;
     }
     /** 鞘返二段反击结算：命中后瞬速归鞘保留满势/见切并刷新追拔窗口，挥空则正常进入出鞘态。 */
     public static void completeCounter(ServerPlayer p,int action,int ticks,boolean hit){

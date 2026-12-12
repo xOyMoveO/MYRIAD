@@ -18,8 +18,24 @@ public record EnemyHealthPayload(Identifier dimension, long sequence, List<Entry
         public boolean active() { return stun > 0 || silence > 0 || root > 0; }
     }
 
+    public enum Kind {
+        HERO(12,40), BOSS(20,40), DUMMY(12,40), MONSTER(12,24), MINION(12,24);
+        public final int full, limit;
+        Kind(int full, int limit) { this.full = full; this.limit = limit; }
+        public boolean visible(double squared) { return squared <= limit * limit; }
+    }
+
+    public enum Resource { NONE, MANA, HEAT, OVERHEAT }
+    public static final int IMMUNE = 1, UNTARGETABLE = 2, LAST_HIT = 4, PROTECTED = 8;
+
     public record Entry(int entityId, UUID playerId, float health, float maximum, boolean ally, float shield,
-                        Controls controls) {
+                        Controls controls, Kind kind, int level, Resource resource, int percent, int flags) {
+        public Entry(int id, UUID uuid, float hp, float max, boolean ally, float shield, Controls controls) {
+            this(id, uuid, hp, max, ally, shield, controls, Kind.HERO, 0, Resource.NONE, 0, 0);
+        }
+        public boolean has(int flag) { return (flags & flag) != 0; }
+        public float capacity() { return Math.max(1, Math.max(maximum, health + shield)); }
+
         private static Entry read(FriendlyByteBuf buf) {
             int id = buf.readVarInt();
             UUID player = buf.readUUID();
@@ -28,7 +44,9 @@ public record EnemyHealthPayload(Identifier dimension, long sequence, List<Entry
             float shield = buf.readFloat();
             Controls controls = buf.readBoolean() ? new Controls(ControlStatusPayload.readTicks(buf),
                     ControlStatusPayload.readTicks(buf), ControlStatusPayload.readTicks(buf)) : Controls.NONE;
-            return new Entry(id, player, health, maximum, ally, shield, controls);
+            return new Entry(id, player, health, maximum, ally, shield, controls,
+                    buf.readEnum(Kind.class), buf.readUnsignedByte(), buf.readEnum(Resource.class),
+                    buf.readUnsignedByte(), buf.readUnsignedByte());
         }
 
         private void write(FriendlyByteBuf buf) {
@@ -44,6 +62,11 @@ public record EnemyHealthPayload(Identifier dimension, long sequence, List<Entry
                 buf.writeVarInt(controls.silence);
                 buf.writeVarInt(controls.root);
             }
+            buf.writeEnum(kind);
+            buf.writeByte(level);
+            buf.writeEnum(resource);
+            buf.writeByte(percent);
+            buf.writeByte(flags);
         }
     }
 
