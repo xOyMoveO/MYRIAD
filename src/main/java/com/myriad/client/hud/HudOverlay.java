@@ -18,7 +18,6 @@ import com.myriad.client.overlay.RewardFloater;
 import com.myriad.client.overlay.TowerAlertOverlay;
 import com.myriad.client.render.EnemyHealthBars;
 import com.myriad.client.render.MinimapOverlay;
-import com.myriad.client.render.MinionHealthBars;
 import com.myriad.client.state.DeathRecapStore;
 import com.myriad.client.state.LobbyHudPolicy;
 import com.myriad.client.state.MinimapClientState;
@@ -196,7 +195,6 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.WORLD_BARS, () -> {
             float partialTick = delta.getGameTimeDeltaPartialTick(false);
             EnemyHealthBars.render(gui, font, partialTick);
-            MinionHealthBars.render(gui, font, partialTick);
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
     }
@@ -342,6 +340,10 @@ public class HudOverlay implements HudElement {
             targetMagicDefense = 0;
             return;
         }
+        var sample = EnemyHealthBars.visible(living);
+        boolean managed = EnemyHealthBars.managed(living);
+        if (managed && (sample == null || sample.kind() != com.myriad.network.payload.EnemyHealthPayload.Kind.BOSS
+                && sample.kind() != com.myriad.network.payload.EnemyHealthPayload.Kind.DUMMY)) return;
         float health = living.getHealth();
         float max = living.getMaxHealth();
         // 假人：使用 mod 同步的血量显示
@@ -349,9 +351,17 @@ public class HudOverlay implements HudElement {
             health = targetModHp;
             max = targetModMaxHp > 0 ? targetModMaxHp : max;
         }
+        if (sample != null) {
+            health = sample.health();
+            max = sample.maximum();
+        }
         double targetDistance = living.position().distanceTo(Minecraft.getInstance().gameRenderer.mainCamera().position());
         if (Minecraft.getInstance().player == null || !com.myriad.network.payload.EnemyHealthPayload.inRange(
                 Minecraft.getInstance().player.distanceToSqr(living))) return;
+        if (sample != null && sample.kind() == com.myriad.network.payload.EnemyHealthPayload.Kind.BOSS) {
+            EnemyHealthBars.drawBoss(gui, font, sample, living.getName().getString());
+            return;
+        }
         boolean compactTarget = targetDistance > 12;
         int cx = Minecraft.getInstance().getWindow().getGuiScaledWidth() / 2;
         int y = 10;

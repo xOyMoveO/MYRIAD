@@ -30,12 +30,12 @@
 | `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`） |
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端 |
 | `client/hud/` | 主战斗 HUD、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
-| `client/overlay/` | 小地图、战斗聊天、血条、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
+| `client/overlay/` | 小地图、战斗聊天、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
 | `client/gui/` | 商店、训练、设置、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、队伍管理与角色图鉴界面 |
 | `client/gui/choice/` | 技能选择、提示卡与首组/分支界面布局与主题 |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器 |
-| `client/render/` | 大厅星盘/星云、小兵/樱谷野怪渲染器及角色专属客户端视图 |
+| `client/render/` | [头顶血条](../design/overhead-health-bars.md)与动态预览、大厅星盘/星云、小兵/樱谷野怪渲染器及角色专属客户端视图 |
 | `client/state/` | 客户端只读状态存储（死亡回放、结算、DPS、充能与角色态） |
 | `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |

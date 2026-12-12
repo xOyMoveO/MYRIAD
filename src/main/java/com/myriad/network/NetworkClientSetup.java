@@ -5,6 +5,7 @@ import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.network.payload.ControlStatusPayload;
 import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.EnemyHealthPayload;
+import com.myriad.network.payload.HealthPreviewPayload;
 import com.myriad.network.payload.FlameSkillViewPayload;
 import com.myriad.network.payload.KillAnnouncementPayload;
 import com.myriad.network.payload.LeapStepPayload;
@@ -92,6 +93,8 @@ final class NetworkClientSetup {
                 (payload, context) -> com.myriad.client.state.DeathRecapStore.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(ControlStatusPayload.TYPE,
                 (payload, context) -> com.myriad.client.overlay.ControlStatusOverlay.receive(payload));
+        ClientPlayNetworking.registerGlobalReceiver(HealthPreviewPayload.TYPE, (payload, context) ->
+                net.minecraft.client.Minecraft.getInstance().setScreenAndShow(new com.myriad.client.render.HealthPreviewScreen()));
         ClientPlayNetworking.registerGlobalReceiver(EnemyHealthPayload.TYPE,
                 (payload, context) -> com.myriad.client.render.EnemyHealthBars.update(payload));
         ClientPlayNetworking.registerGlobalReceiver(RewardFloatPayload.TYPE,
