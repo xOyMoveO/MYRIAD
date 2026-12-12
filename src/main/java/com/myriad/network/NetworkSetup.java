@@ -7,6 +7,7 @@ import com.myriad.network.payload.CrescentInputPayload;
 import com.myriad.network.payload.CycleSpectatorPayload;
 import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.EnemyHealthPayload;
+import com.myriad.network.payload.HealthPreviewPayload;
 import com.myriad.network.payload.FlameSkillViewPayload;
 import com.myriad.network.payload.KillAnnouncementPayload;
 import com.myriad.network.payload.LeapStepPayload;
@@ -1340,6 +1341,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(SpectatorTargetPayload.TYPE, SpectatorTargetPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(KillAnnouncementPayload.TYPE, KillAnnouncementPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MatchTabPayload.TYPE, MatchTabPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(HealthPreviewPayload.TYPE, HealthPreviewPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(EnemyHealthPayload.TYPE, EnemyHealthPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TeamSignalsPayload.TYPE, TeamSignalsPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(DeathRecapPayload.TYPE, DeathRecapPayload.CODEC);

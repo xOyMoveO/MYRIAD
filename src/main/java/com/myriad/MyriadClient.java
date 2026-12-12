@@ -443,6 +443,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return false;
         if (!com.myriad.client.ClientDataHolder.modEnabled()) return false;
+        if (com.myriad.client.render.EnemyHealthBars.managed(target)
+                || target instanceof net.minecraft.world.entity.player.Player
+                && com.myriad.client.render.EnemyHealthBars.visible(target) != null) return true;
         if (!(target instanceof net.minecraft.world.entity.player.Player)
                 && target instanceof net.minecraft.world.entity.LivingEntity && target.hasCustomName()
                 && target.getCustomName().getString().matches(".*[0-9]+\\s*/\\s*[0-9]+.*")

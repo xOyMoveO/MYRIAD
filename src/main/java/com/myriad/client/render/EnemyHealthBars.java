@@ -7,17 +7,20 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.Vec3;
 
-/** 固定世界观感的英雄头顶血条；随观察距离缩放，敌军遵守战争迷雾。 */
+import com.myriad.network.payload.EnemyHealthPayload.Entry;
+import com.myriad.network.payload.EnemyHealthPayload.Kind;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.world.entity.Entity;
+
 public final class EnemyHealthBars {
-    private static final int BAR_WIDTH = 60;
-    private static final int BAR_HEIGHT = 6;
-    /** 8 格内保持完整可读尺寸，之后按距离自然缩小，模拟贴在目标头顶的世界标牌。 */
-    private static final float FULL_SIZE_DISTANCE = 8.0F;
-    private static final float MINIMUM_SCALE = 0.10F;
-    private static final int ENEMY_EMPTY = 0xEE491F29;
-    private static final int ENEMY_FILL = 0xFFEF5661;
-    private static final int ALLY_EMPTY = 0xEE173D2A;
-    private static final int ALLY_FILL = 0xFF55D985;
+    private static final Map<UUID, HealthPlate.Motion> motion = new HashMap<>();
+    private static final Map<Integer, Entry> samples = new HashMap<>();
     private static EnemyHealthPayload snapshot;
     private static net.minecraft.client.multiplayer.ClientLevel world;
     private static net.minecraft.client.player.LocalPlayer observer;
@@ -26,6 +29,8 @@ public final class EnemyHealthBars {
 
     public static void reset() {
         snapshot = null;
+        motion.clear();
+        samples.clear();
         world = null;
         observer = null;
     }
@@ -43,66 +48,151 @@ public final class EnemyHealthBars {
             reset();
             return;
         }
+        if (world != mc.level || observer != mc.player) reset();
+        if (payload.entries().isEmpty() || mc.player.tickCount - receivedTick > 20) motion.clear();
+        samples.clear();
+        for (var entry : payload.entries()) samples.put(entry.entityId(), entry);
         world = mc.level;
         observer = mc.player;
         receivedTick = observer.tickCount;
         snapshot = payload;
     }
-    public static void render(GuiGraphicsExtractor gui, Font font, float partialTick) {
+
+    public static boolean managed(Entity target) {
+        if (target instanceof com.myriad.game.lane.LaneMinionEntity) return true;
+        var custom = target.getCustomName();
+        if (custom == null) return false;
+        if (custom.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text)
+            return text.getKey().startsWith("monster.myriad.") || text.getKey().equals("entity.myriad.jiaren");
+        return target instanceof net.minecraft.world.entity.npc.villager.Villager && custom.getString().equals("友方灵偶");
+    }
+
+    public static void drawBoss(GuiGraphicsExtractor gui, Font font, Entry e, String name) {
+        gui.pose().pushMatrix();
+        gui.pose().translate(Minecraft.getInstance().getWindow().getGuiScaledWidth()/2,22);
+        HealthPlate.draw(gui,font,e,name,HealthPlate.number(e,true),false,false,
+                motion.getOrDefault(e.playerId(),new HealthPlate.Motion()),net.minecraft.util.Util.getMillis());
+        gui.pose().popMatrix();
+    }
+
+    public static Entry visible(Entity target) {
         var mc = Minecraft.getInstance();
-        boolean respawnSpectator = ClientDataHolder.buffTicks("hero_respawn") > 0;
-        if (snapshot == null || !ClientDataHolder.modEnabled() || mc.player == null || mc.player != observer || mc.level != world
-                || mc.player.tickCount - receivedTick > 20 || mc.player.isSpectator() && !respawnSpectator) return;
+        if (snapshot == null || world != mc.level || observer == null || observer != mc.player
+                || observer.tickCount - receivedTick > 20 || !target.isAlive() || target.isSpectator()) return null;
+        Entry e = samples.get(target.getId());
+        if (e == null || !target.getUUID().equals(e.playerId()) || e.health() <= 0) return null;
+        var eye = observer.isSpectator() ? mc.getCameraEntity() : observer;
+        if (!(eye instanceof net.minecraft.world.entity.player.Player viewer) || viewer.isSpectator()
+                || !viewer.isAlive() || !e.kind().visible(viewer.distanceToSqr(target))) return null;
+        if (target == viewer) return !mc.options.getCameraType().isFirstPerson()
+                && HealthOptions.enabled(HealthOptions.Toggle.SELF) ? e : null;
+        if (target.isInvisibleTo(viewer) || !viewer.hasLineOfSight(target)) return null;
+        if (e.kind() == Kind.HERO && !FogOfWarClient.shouldRenderPlayer(target.getId())) return null;
+        return e;
+    }
+
+    private record Plate(Entry e, String name, int x, int y, float distance, boolean focus, boolean self) {}
+    private record Placement(int x, int y, float scale, String name, String number, boolean compact,
+                             OverheadControlRow.Bounds bounds) {}
+
+    private static Placement place(Plate p, Font font, List<Placement> taken, HealthBarViewport viewport) {
+        var kind = p.e.kind();
+        boolean far = p.distance > kind.full && !p.focus;
+        float scale = HealthOptions.scale() * .01f * (far ? Math.max(.55f, kind.full / p.distance) : 1);
+        for (int mode=0; mode<=2; mode++) {
+            boolean compact = far || mode == 2;
+            String name = kind == Kind.MINION || (compact && kind != Kind.BOSS && kind != Kind.HERO) ? "" : p.name;
+            String number = mode != 0 || far && kind != Kind.BOSS ? "" : HealthPlate.number(p.e, p.focus);
+            int top = name.isEmpty() && number.isEmpty() ? 3
+                    : name.isEmpty() || number.isEmpty() || kind == Kind.BOSS ? 13 : 23;
+            int text = (Math.max(font.width(name), font.width(number)) + 1) / 2 + 2;
+            int half = HealthPlate.width(kind) / 2;
+            int edge = kind == Kind.BOSS ? 8 : 2;
+            int left = Math.max(text, half + (kind == Kind.HERO && !compact ? 18 : edge));
+            boolean shieldIcon = p.e.has(EnemyHealthPayload.IMMUNE | EnemyHealthPayload.PROTECTED);
+            int right = Math.max(text, half + (shieldIcon ? 12 : edge));
+            Integer x = viewport.center(p.x, left, right, scale, mode == 2);
+            if (x == null) continue;
+            for (int offset : new int[]{0,-8,8,-16,16,-24}) {
+                int y = p.y + Math.round(offset*scale);
+                var bounds = new OverheadControlRow.Bounds(x-left*scale,y-top*scale,x+right*scale,
+                        y+(kind == Kind.MINION ? 7 : 14)*scale);
+                if (bounds.top()<viewport.top() || bounds.bottom()>viewport.bottom()) continue;
+                if (taken.stream().noneMatch(other -> other.bounds.overlaps(bounds)))
+                    return new Placement(x,y,scale,name,number,compact,bounds);
+            }
+        }
+        return null;
+    }
+
+    public static void render(GuiGraphicsExtractor gui, Font font, float partialTick) {
+        if (snapshot == null || snapshot.entries().isEmpty() || !ClientDataHolder.modEnabled()) return;
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.level != world || mc.player != observer) return;
         int width = mc.getWindow().getGuiScaledWidth(), height = mc.getWindow().getGuiScaledHeight();
         var camera = mc.gameRenderer.mainCamera();
-        float age = Math.max(0, mc.player.tickCount - receivedTick + partialTick);
-        var rows = new OverheadControlRow();
-        for (var entry : snapshot.entries()) {
-            if (!(mc.level.getEntity(entry.entityId()) instanceof net.minecraft.world.entity.player.Player target)
-                    || target == mc.player || !target.getUUID().equals(entry.playerId())
-                    || !target.isAlive() || target.isSpectator() || target.isInvisibleTo(mc.player)
-                    || !FogOfWarClient.shouldRenderPlayer(target.getId()) || !mc.player.hasLineOfSight(target)) continue;
-            Vec3 head = target.getPosition(partialTick).add(0, target.getBbHeight() + .35, 0);
-            if (head.subtract(camera.position()).dot(new Vec3(camera.forwardVector())) <= 0) continue;
-            var point = mc.gameRenderer.projectPointToScreen(head);
-            int x = (int)((point.x + 1) * .5 * width), y = (int)((1 - point.y) * .5 * height);
-            if (x < 0 || x > width || y < 28 || y > height) continue;
-            float distance = (float) Math.sqrt(head.distanceToSqr(camera.position()));
-            float scale = Math.clamp(FULL_SIZE_DISTANCE / Math.max(FULL_SIZE_DISTANCE, distance),
-                    MINIMUM_SCALE, 1.0F);
-            float fraction = Math.clamp(entry.health() / Math.max(1, entry.maximum()), 0, 1);
-            int emptyColor = entry.ally() ? ALLY_EMPTY : ENEMY_EMPTY;
-            int fillColor = entry.ally() ? ALLY_FILL : ENEMY_FILL;
-            var health = net.minecraft.network.chat.Component.literal(Math.max(0, Math.round(entry.health())) + " / " + Math.round(entry.maximum()));
-            if (entry.shield() > 0) health.append(net.minecraft.network.chat.Component.translatable("hud.myriad.overhead_shield",
-                    Math.max(1, Math.round(entry.shield()))).withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xA1EEFF)));
+        float age = Math.max(0,observer.tickCount - receivedTick + partialTick);
+        long now = net.minecraft.util.Util.getMillis();
+        var eye = mc.getCameraEntity();
+        if (eye == null) return;
+        // Vanilla entity picking stops at interaction reach. Extend the HUD ray only, without changing targeting.
+        Vec3 origin = eye.getEyePosition(partialTick);
+        Vec3 end = origin.add(eye.getViewVector(partialTick).scale(40));
+        var block = world.clip(new net.minecraft.world.level.ClipContext(origin, end,
+                net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, eye));
+        end = block.getLocation();
+        Entity focused = mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit ? hit.getEntity() : null;
+        boolean fixedFocus = focused != null;
+        double nearest = Double.POSITIVE_INFINITY;
+        var plates = new ArrayList<Plate>();
+        var seen = new HashSet<UUID>();
+        for (Entry e : snapshot.entries()) {
+            var target = world.getEntity(e.entityId());
+            if (target == null || visible(target) == null) continue;
+            Vec3 head = target.getPosition(partialTick).add(0, target.getBbHeight() + .30, 0);
+            Vec3 offset = head.subtract(camera.position());
+            if (offset.dot(new Vec3(camera.forwardVector())) <= 0) continue;
+            var pt = mc.gameRenderer.projectPointToScreen(head);
+            int x = (int)((pt.x+1)*width*.5), y = (int)((1-pt.y)*height*.5);
+            if (x<0 || x>width || y<0 || y>height) continue;
+            if (!fixedFocus && target != eye) {
+                var contact = target.getBoundingBox().clip(origin, end);
+                if (contact.isPresent() && origin.distanceToSqr(contact.get()) < nearest) {
+                    nearest = origin.distanceToSqr(contact.get());
+                    focused = target;
+                }
+            }
             String name = target.getName().getString();
-            int nameColor = entry.ally() ? 0xFF72E69A : 0xFFFF8088;
-            rows.protect(x, y, scale, Math.max(font.width(name), font.width(health)), entry.shield() > 0 ? 12 : 7);
-            boolean cameraCanSee = !respawnSpectator || entry.ally()
-                    || mc.getCameraEntity() instanceof net.minecraft.world.entity.player.Player teammate
-                    && teammate != mc.player && teammate.isAlive() && !teammate.isSpectator()
-                    && !target.isInvisibleTo(teammate) && teammate.hasLineOfSight(target);
-            if (cameraCanSee && EnemyHealthPayload.inRange(mc.player.distanceToSqr(target))) {
-                rows.offer(entry.entityId(), distance, x, y, scale, gui.pose().m00(), entry.controls(), age);
+            plates.add(new Plate(e,name,x,y,eye.distanceTo(target),false,target==observer));
+            seen.add(e.playerId());
+            motion.computeIfAbsent(e.playerId(), k -> new HealthPlate.Motion()).update(e,now);
+        }
+        motion.keySet().retainAll(seen);
+        if (focused != null) {
+            int id = focused.getId();
+            plates.replaceAll(p -> p.e.entityId() == id ? new Plate(p.e,p.name,p.x,p.y,p.distance,true,p.self) : p);
+        }
+        plates.sort(Comparator.comparingInt((Plate p) -> p.focus ? -1 : p.e.kind().ordinal())
+                .thenComparingDouble(Plate::distance).thenComparingInt(p -> p.e.entityId()));
+        var taken = new ArrayList<Placement>();
+        var controls = new OverheadControlRow();
+        var pose = gui.pose();
+        var viewport = HealthBarViewport.of(width,height,pose.m00(),pose.m11(),pose.m20(),pose.m21());
+        for (Plate p : plates) {
+            Placement slot = place(p,font,taken,viewport);
+            if (slot == null) continue;
+            taken.add(slot);
+            controls.protect(slot.bounds);
+            if (p.e.controls().active() && EnemyHealthPayload.inRange(p.distance*p.distance)) {
+                controls.offer(p.e.entityId(),p.distance,slot.x,slot.y - Math.round(slot.scale*2),
+                        slot.scale,gui.pose().m00(),p.e.controls(),age);
             }
             gui.pose().pushMatrix();
-            gui.pose().translate(x, y);
-            gui.pose().scale(scale);
-            int left = -BAR_WIDTH / 2;
-            gui.fill(left - 1, -1, left + BAR_WIDTH + 1, BAR_HEIGHT + 1, 0xEE11151B);
-            gui.fill(left, 0, left + BAR_WIDTH, BAR_HEIGHT, emptyColor);
-            gui.fill(left, 0, left + Math.round(BAR_WIDTH * fraction), BAR_HEIGHT, fillColor);
-            int shieldWidth = EnemyHealthPayload.shieldPixels(entry.shield(), entry.maximum(), BAR_WIDTH);
-            if (shieldWidth > 0) {
-                gui.fill(left - 1, BAR_HEIGHT + 1, left + BAR_WIDTH + 1, BAR_HEIGHT + 6, 0xEE11151B);
-                gui.fill(left, BAR_HEIGHT + 2, left + BAR_WIDTH, BAR_HEIGHT + 5, 0xFF203E50);
-                gui.fill(left, BAR_HEIGHT + 2, left + shieldWidth, BAR_HEIGHT + 5, 0xFF76D9FF);
-            }
-            gui.text(font, name, -font.width(name) / 2, -21, nameColor);
-            gui.text(font, health, -font.width(health) / 2, -11, 0xFFFFFFFF);
+            gui.pose().translate(slot.x,slot.y);
+            gui.pose().scale(slot.scale);
+            HealthPlate.draw(gui,font,p.e,slot.name,slot.number,p.self,slot.compact,motion.get(p.e.playerId()),now);
             gui.pose().popMatrix();
         }
-        rows.draw(gui, width, height, age);
+        controls.draw(gui,width,height,age);
     }
 }

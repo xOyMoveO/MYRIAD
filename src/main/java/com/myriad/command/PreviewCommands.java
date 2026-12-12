@@ -18,13 +18,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.item.ItemStack;
 
-/** 实机测试与视觉预览统一入口：`/myriad preview <lane|mobs|supplies>`。 */
+/** 实机测试与视觉预览统一入口：`/myriad preview <lane|mobs|supplies|health>`。 */
 public final class PreviewCommands {
     private PreviewCommands() {}
 
     public static LiteralArgumentBuilder<CommandSourceStack> buildPreviewCommand() {
         return Commands.literal("preview")
                 .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                .then(Commands.literal("health").executes(ctx -> {
+                    com.myriad.network.Packets.sendToPlayer(ctx.getSource().getPlayerOrException(),
+                            new com.myriad.network.payload.HealthPreviewPayload());
+                    return 1;
+                }))
                 .then(Commands.literal("lane")
                         .executes(ctx -> previewLaneShowcase(ctx.getSource(), true))
                         .then(Commands.literal("live").executes(ctx -> previewLaneShowcase(ctx.getSource(), true)))

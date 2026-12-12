@@ -114,6 +114,11 @@ public final class VisionSystem {
             if (active && (participant || TrainingMode.isEnabled(viewer))) {
                 Packets.sendToPlayer(viewer, healthSnapshot(viewer));
                 HEALTH_VIEWERS.add(viewer.getUUID());
+            } else if (ModState.isEnabled() && LaneSystem.previewActive() && level == level.getServer().overworld()) {
+                var preview = new ArrayList<EnemyHealthPayload.Entry>();
+                OverheadSamples.nearby(viewer, preview);
+                Packets.sendToPlayer(viewer, healthSample(viewer, preview));
+                HEALTH_VIEWERS.add(viewer.getUUID());
             } else if (HEALTH_VIEWERS.remove(viewer.getUUID())) {
                 Packets.sendToPlayer(viewer, healthSample(viewer, List.of()));
             }
@@ -144,22 +149,26 @@ public final class VisionSystem {
         if (team != null && viewer.isAlive() && (!viewer.isSpectator() || HeroRespawnSystem.isWaiting(viewer))) {
             for (ServerPlayer target : viewer.level().players()) {
                 var targetData = com.myriad.player.PlayerDataProvider.get(target);
-                if (target == viewer || targetData.getFaction() == null || !TrainingGround.canFight(target)
+                if (target == viewer) {
+                    if (!viewer.isSpectator() && FirstGroupSkills.active(targetData.getCharacterId()))
+                        bars.add(OverheadSamples.hero(viewer, target, true, ControlStatusSystem.controls(target)));
+                    continue;
+                }
+                if (!EnemyHealthPayload.Kind.HERO.visible(viewer.distanceToSqr(target)) || targetData.getFaction() == null || !TrainingGround.canFight(target)
                         || !target.isAlive() || target.isSpectator()
                         || target.isInvisibleTo(viewer) || !viewer.hasLineOfSight(target)) continue;
                 boolean ally = inTraining ? !SkillTargets.hostile(viewer, target) : team == targetData.getFaction();
-                if (!ally && !canSee(viewer, target)) continue;
+                if (!ally && (!canSee(viewer, target) || !maySeeControls(viewer, target, false))) continue;
                 Controls controls = Controls.NONE;
                 if (FirstGroupSkills.active(targetData.getCharacterId())
                         && EnemyHealthPayload.inRange(viewer.distanceToSqr(target))
                         && maySeeControls(viewer, target, ally)) {
                     controls = ControlStatusSystem.controls(target);
                 }
-                bars.add(new EnemyHealthPayload.Entry(target.getId(), target.getUUID(),
-                        target.getHealth(), targetData.getModMaxHealth(), ally,
-                        com.myriad.player.ModShieldSystem.displayValue(target), controls));
+                bars.add(OverheadSamples.hero(viewer, target, ally, controls));
             }
         }
+        OverheadSamples.nearby(viewer, bars);
         return healthSample(viewer, bars);
     }
 
