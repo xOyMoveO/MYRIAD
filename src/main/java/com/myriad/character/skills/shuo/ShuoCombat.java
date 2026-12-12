@@ -24,6 +24,7 @@ import static com.myriad.network.payload.ShuoViewPayload.*;
 public final class ShuoCombat {
     private static final WeakHashMap<ServerPlayer,State> STATES=new WeakHashMap<>();
     private static final AtomicInteger SEQUENCE=new AtomicInteger();
+    public static final int INPUT_TICKS = 3;
     public static final int GUARD_TICKS = 7, COUNTER_WINDOW_TICKS = 80, RIPOSTE_READY_TICKS = 140;
     public static final int FOLLOWUP_WINDOW_TICKS = 50, PERFECT_FOLLOWUP = 60, PERFECT_TICKS = 3;
     public static final int PERFECT_GAUGE=50, GUARD_GAUGE=30, GRAZE_GAUGE=15, FULL_MOON_GAUGE=30, CANCEL_COOLDOWN=30;
@@ -39,8 +40,9 @@ public final class ShuoCombat {
         final ShuoBasicCombo combo=new ShuoBasicCombo();
         boolean drawn,charging,perfect,moonFlash,lastEmpowered;
         net.minecraft.world.phys.AABB vacated;
-        AbilitySkill queued;
-        long queueExpiry;
+        Pending queued;
+        long counterHit = -100;
+        int windupTicks;
         ActionTime.Progress sheath,busy;
         int busyTicks,sheathTicks,moonReward;
         Runnable afterLock;
@@ -53,11 +55,58 @@ public final class ShuoCombat {
     private static State state(ServerPlayer p){var s=STATES.computeIfAbsent(p,k->new State());if(s.level!=p.level()){s=new State();s.level=p.level();STATES.put(p,s);}return s;}
     public static boolean isShuo(ServerPlayer p){return "shuo".equals(PlayerDataProvider.get(p).getCharacterId());}
     public static boolean blocked(ServerPlayer p){if(!isShuo(p))return false;var s=state(p);advance(p,s);return CrescentGesture.waiting(p)||s.charging||s.sheath!=null||s.busy!=null||AbilityRuntime.moving(p);}
-    public static boolean buffer(AbilityRuntime.Cast c){
-        if(!isShuo(c.player)||interrupted(c.player))return false;
-        var s=state(c.player);
-        if(s.sheath==null||s.sheathTicks-s.sheath.completed()>3*ActionTime.multiplier(c.player.getUUID(),c.now()))return false;
-        s.queued=c.skill;s.queueExpiry=c.now()+3;return true;
+
+    private record Pending(AbilitySkill skill, CrescentGesture gesture, long ready, long expires, boolean recast) {}
+
+    /** Only the first two prepared cuts open another link. The opener can be accelerated. */
+    public static boolean buffer(AbilityRuntime.Cast c, boolean affordable, long ready) {
+        if (!isShuo(c.player) || interrupted(c.player)) return false;
+        var s = state(c.player);
+        double window = INPUT_TICKS * ActionTime.multiplier(c.player.getUUID(), c.now());
+        var cut = AbilityRuntime.winding(c.player);
+        boolean recast = false;
+        if (s.sheath != null) {
+            if (s.sheathTicks - s.sheath.completed() > window) return false;
+        } else if (cut != null && cut.skill instanceof CanYueSkill && cut.memory().tag.startsWith("sheathed")
+                && cut.memory().count <= 2 && s.windupTicks * (1 - cut.windupProgress()) <= window) {
+            recast = c.skill == cut.skill;
+        } else return false;
+        if (!recast && !affordable) return false;
+        reserve(c, recast ? c.now() : ready, recast);
+        return true;
+    }
+
+    public static boolean bufferCounter(AbilityRuntime.Cast c, long ready) {
+        if (!isShuo(c.player) || interrupted(c.player) || c.now() - state(c.player).counterHit >= INPUT_TICKS
+                || ready > c.now() + INPUT_TICKS) return false;
+        reserve(c, ready, false);
+        return true;
+    }
+
+    private static void reserve(AbilityRuntime.Cast c, long ready, boolean recast) {
+        var gesture = c.skill instanceof CanYueSkill ? CrescentGesture.accepted(c.player) : null;
+        state(c.player).queued = new Pending(c.skill, gesture, ready, c.now() + INPUT_TICKS, recast);
+    }
+
+    public static void discardInput(ServerPlayer p) {
+        var s = STATES.get(p);
+        if (s != null) s.queued = null;
+    }
+
+    private static void releaseInput(ServerPlayer p, State s, long now) {
+        var next = s.queued;
+        if (next == null) return;
+        if (interrupted(p) || now > next.expires || !AbilityRuntime.valid(p)) {
+            s.queued = null;
+            return;
+        }
+        if (now < next.ready || s.sheath != null || s.charging || CrescentGesture.waiting(p)) return;
+        s.queued = null;
+        var data = PlayerDataProvider.get(p);
+        if (FirstGroupSkills.resolve(CharacterType.SHUO, next.skill.slot(), data.getSkillLevels()) != next.skill) return;
+        if (next.recast && !next.skill.recastAvailable(AbilityRuntime.context(p, next.skill))) return;
+        if (next.gesture != null) next.gesture.cast(p);
+        else com.myriad.character.SkillSystem.cast(p, next.skill.slot());
     }
     public static boolean drawn(ServerPlayer p){return state(p).drawn;}
     static boolean lastDrawEmpowered(ServerPlayer p){return state(p).lastEmpowered;}
@@ -110,13 +159,7 @@ public final class ShuoCombat {
         if(s.guardUntil==now&&now>0){ShuoVisuals.cancel(p,3);cue(p,CANCEL,0);s.guardUntil=0;}
         if(!s.charging&&!AbilityRuntime.moving(p)&&s.afterLock==null)PlayerDataProvider.get(p).setBuff("g1_shuo_eclipse",0);
         ShuoBladeMarks.tick(p);
-        if(s.queued!=null){
-            if(interrupted(p)||now>s.queueExpiry)s.queued=null;
-            else if(s.sheath==null){
-                var next=s.queued;s.queued=null;
-                AbilityRuntime.request(p,PlayerDataProvider.get(p),next);
-            }
-        }
+        releaseInput(p,s,now);
         var d=PlayerDataProvider.get(p);d.setBuff("g1_shuo_drawn",s.drawn?2:0);d.setBuff("g1_shuo_gauge",s.gauge);
         ShuoWeaponState.sync(p,s.drawn);
         d.setBuff("g1_shuo_sheathing",s.sheath==null?0:Math.max(1,(int)Math.ceil((s.sheathTicks-s.sheath.completed())/ActionTime.multiplier(p.getUUID(),now))));d.setBuff("g1_shuo_ready",(int)Math.max(0,s.riposteUntil-now));
@@ -158,7 +201,7 @@ public final class ShuoCombat {
     }
     public static void windup(AbilityRuntime.Cast c,int ticks,Runnable fire){
         if(ticks<=0){fire.run();return;}
-        var s=state(c.player);s.charging=true;
+        var s=state(c.player);s.charging=true;s.windupTicks=ticks;
         s.chargeSkill=c.skill.index();
         ShuoVisuals.charge(c,Math.min(120,(int)Math.ceil(ticks/ActionTime.multiplier(c.player.getUUID(),c.now()))));
         if(s.chargeSkill>=4&&s.chargeSkill<=6)c.whileActive(120,age->{
@@ -207,6 +250,7 @@ public final class ShuoCombat {
     public static void completeCounter(ServerPlayer p,int action,int ticks,boolean hit){
         var s=state(p);var d=PlayerDataProvider.get(p);long now=p.level().getGameTime();
         s.guardUntil=0;s.charging=false;s.sheath=null;s.combo.reset();
+        s.counterHit=hit?now:-100;
         if(hit){
             s.drawn=false;
             s.followupUntil=now+followupTicks(p);
@@ -227,7 +271,7 @@ public final class ShuoCombat {
             ShuoAudio.play(p,"draw");
         }
     }
-    public static void basic(ServerPlayer p){if(!isShuo(p))return;var s=state(p);boolean wasDrawn=s.drawn;
+    public static void basic(ServerPlayer p){if(!isShuo(p))return;var s=state(p);s.queued=null;boolean wasDrawn=s.drawn;
         int action=s.combo.select(p.level().getGameTime(),wasDrawn);s.moonFlash=!wasDrawn&&s.gauge==GAUGE_MAX;
         s.basicBonus=draw(p,action,s.moonFlash?6:9);s.bonusTick=p.level().getGameTime();
         ShuoAudio.play(p,!wasDrawn?"draw":switch(action){
@@ -270,7 +314,7 @@ public final class ShuoCombat {
     public static void sheathe(ServerPlayer p){sheathe(p,SHEATHE_TICKS,null);}
     static void sheathe(ServerPlayer p,int ticks,Runnable afterLock){if(!AbilityRuntime.valid(p)||!isShuo(p))return;var s=state(p);var moon=AbilityRuntime.context(p,FirstGroupSkills.node("shuo",7));
         moon.memory().until=0;moon.memory().count=0;moon.memory().targets.clear();
-        moon.buff("shuo_canyue_recast",0);CanYueSkill.display(moon,-1,0);CrescentGesture.discard(p);
+        moon.buff("shuo_canyue_recast",0);CanYueSkill.display(moon,-1,0);discardInput(p);
         s.sheathTicks=ticks;s.afterLock=afterLock;s.charging=false;s.sheath=new ActionTime.Progress(p.level().getGameTime());s.busy=null;
         ShuoVisuals.body(p,2,ShuoSkillVfx.SHEATHING,ticks);
         s.combo.reset();

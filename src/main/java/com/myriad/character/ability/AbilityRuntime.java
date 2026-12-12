@@ -1,5 +1,6 @@
 package com.myriad.character.ability;
 
+import com.myriad.character.skills.shuo.ShuoCombat;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.combat.effect.FrozenControlSystem;
@@ -356,8 +357,9 @@ public final class AbilityRuntime {
         if(!skill.canCastWhileControlled() && control != null){control.send(p);return null;}
         if(!TrainingMode.isEnabled(p)&&!learned(d,skill)){InputFailure.UNLEARNED.send(p);return null;}
         Cast c=context(p,skill);Owner o=c.owner;
-        if(com.myriad.character.skills.shuo.ShuoCombat.blocked(p)){
-            if(resourceFailure(c)==null&&com.myriad.character.skills.shuo.ShuoCombat.buffer(c))return null;
+        long ready = o.lastCast + skill.inputRecoveryTicks();
+        if(ShuoCombat.blocked(p)){
+            if(ShuoCombat.buffer(c, resourceFailure(c)==null, ready))return null;
             InputFailure.LINK.send(p);return null;
         }
         if(skill.recastAvailable(c)&&(!SkillChargeSystem.active(p)||skill.recastDuringChannel())){
@@ -365,6 +367,7 @@ public final class AbilityRuntime {
                 if(d.getBuff("g1_root")>0&&!skill.recastWhileRooted()){InputFailure.ROOT.send(p);return null;}
                 if(moving(p)&&!skill.recastWhileMoving()){InputFailure.LINK.send(p);return null;}
             }
+            ShuoCombat.discardInput(p);
             skill.recast(c);SkillPresentation.cast(p,skill);PlayerDataProvider.syncToClient(p);return null;}
         if(o.preparing!=null&&skill.interruptPreparation(c))o.preparing.cancelCast();
         boolean parallel=o.preparing!=null&&skill.castsDuringWindup(c);
@@ -373,7 +376,11 @@ public final class AbilityRuntime {
             boolean controlBreak=skill.canCastWhileControlled()&&controlled(p);
             if(o.preparing!=null||o.channelUntil>c.now()){InputFailure.CHANNEL.send(p);return null;}
             if(moving(p)&&resourceFailure(c)==null&&skill.bufferDuringMotion(c))return null;
-            if(!controlBreak&&((moving(p)&&!skill.canCastDuringMotion(c))||c.now()-o.lastCast<skill.inputRecoveryTicks())){InputFailure.LINK.send(p);return null;}
+            if (!controlBreak && moving(p) && !skill.canCastDuringMotion(c)) {InputFailure.LINK.send(p);return null;}
+            if (!controlBreak && c.now() < ready) {
+                if (skill.role().equals("shuo") && !moving(p) && resourceFailure(c)==null && ShuoCombat.bufferCounter(c, ready)) return null;
+                InputFailure.LINK.send(p);return null;
+            }
         }else if(moving(p)){InputFailure.LINK.send(p);return null;}
         var resource = resourceFailure(c);
         if(resource!=null){resource.send(p);return null;}
@@ -401,12 +408,13 @@ public final class AbilityRuntime {
         c.point=c.point(skill.pointRange(c));if(c.point==null){InputFailure.POINT.send(p);return;}
         begin(c,o.pendingWindup);
     }
-    public static void cancel(ServerPlayer p){var o=owner(p);if(o.preparing!=null)o.preparing.cancelCast();if(o.winding!=null)o.winding.cancelCast();
+    public static void cancel(ServerPlayer p){ShuoCombat.discardInput(p);var o=owner(p);if(o.preparing!=null)o.preparing.cancelCast();if(o.winding!=null)o.winding.cancelCast();
         var selected=FirstGroupSkills.byId(o.pending);if(selected!=null)selected.selectionPose(context(p,selected),false);
         o.pending="";PlayerDataProvider.get(p).setPlacementType(0);PlayerDataProvider.syncToClient(p);}
     private static void begin(Cast c,int windupTicks){
         if(!c.skill.canRelease(c)){c.skill.releaseRejection(c).send(c.player);c.phase=Phase.CANCELLED;return;}
         boolean parallel=windupTicks==0&&c.owner.preparing!=null&&c.skill.castsDuringWindup(c);
+        ShuoCombat.discardInput(c.player);
         c.owner.pending="";if(!parallel&&!c.skill.skipsInputRecovery())c.owner.lastCast=c.now();c.castToken=++c.owner.castToken;c.data.setPlacementType(0);
         c.accepted=true;c.parallel=parallel;if(!parallel)c.owner.preparing=c;
         c.skill.preparing(c);

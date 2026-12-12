@@ -22,11 +22,11 @@ public final class CanYueSkill extends AbilitySkill {
         for (int i = 0; i <= 3; i++) c.buff("g1_shuo_moon_" + i, i == completed ? ticks : 0);
     }
     @Override public void windupPose(AbilityRuntime.Cast c, boolean winding) {
-        if (!winding) { CrescentGesture.discard(c.player); display(c, -1, 0); }
+        if (!winding) { ShuoCombat.discardInput(c.player); display(c, -1, 0); }
     }
     @Override public boolean hasOwnCastSound(){return true;}
     @Override public void release(AbilityRuntime.Cast c){
-        CrescentGesture.discard(c.player);
+        ShuoCombat.discardInput(c.player);
         c.memory().count=0;c.memory().until=0;c.memory().targets.clear();c.buff(getId()+"_recast",0);
         if(ShuoCombat.drawn(c.player)){
             c.memory().tag="drawn";
@@ -52,7 +52,7 @@ public final class CanYueSkill extends AbilitySkill {
         });
     }
     private void pursue(AbilityRuntime.Cast c,int step) {
-        CrescentGesture.discard(c.player);
+        ShuoCombat.discardInput(c.player);
         ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.PURSUIT,5);
         double chaseRange = c.memory().tag.equals("sheathed_empowered") ? EMPOWERED_CHASE_RANGE : CHASE_RANGE;
         c.actionApproach(c.forward(chaseRange), 4, 1, () -> {
@@ -86,6 +86,6 @@ public final class CanYueSkill extends AbilitySkill {
             if(step==2){m.count=0;m.targets.clear();ShuoCombat.follow(c,FOLLOW_TICKS,()->ShuoCombat.sheathe(c.player));}
             else {m.until=c.now()+RECAST_WINDOW;c.buff(getId()+"_recast",RECAST_WINDOW);long window=m.until;
                 c.later(RECAST_WINDOW + 1,false,()->{if(m.until==window&&m.count>0){m.count=0;m.until=0;m.targets.clear();c.buff(getId()+"_recast",0);ShuoCombat.sheathe(c.player);}});
-                CrescentGesture.consume(c);}
+            }
     }
 }
