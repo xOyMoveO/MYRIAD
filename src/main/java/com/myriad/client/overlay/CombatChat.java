@@ -42,13 +42,8 @@ public final class CombatChat {
         var element = HudLayoutConfig.Element.MINIMAP;
         var config = HudLayoutConfig.state(element);
         if (data == null || !data.configured() || !config.visible()) return null;
-        int size = MinimapOverlay.SIZE;
-        float x = config.x() * width + config.scale() * (MinimapConfig.x(width, size) - element.defaultX() * width);
-        float y = config.y() * height + config.scale() * (MinimapConfig.y(height, size) - element.defaultY() * height);
-        int left = (int)Math.floor(x);
-        int top = (int)Math.floor(y);
-        return new Bounds(left, top, (int)Math.ceil(x + size * config.scale()) - left,
-                (int)Math.ceil(y + size * config.scale()) - top);
+        var map = MinimapConfig.bounds(width,height);
+        return new Bounds(map.x(),map.y(),map.w(),map.h());
     }
 
     public static void drawInput(GuiGraphicsExtractor gui, CombatChatLayout layout, boolean focused) {

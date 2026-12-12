@@ -69,7 +69,8 @@ public final class DpsTracker {
             y = combat.bounds().y() - CombatHudLayout.GAP - drawnHeight;
             if (y < 0) return null;
         }
-        return new CombatHudLayout.Bounds(x, y, drawnWidth, drawnHeight);
+        return new CombatHudLayout.Bounds(Math.clamp(x,0,Math.max(0,width-drawnWidth)),
+                Math.clamp(y,0,Math.max(0,height-drawnHeight)),drawnWidth,drawnHeight);
     }
 
     private static int prepare(Minecraft mc) {

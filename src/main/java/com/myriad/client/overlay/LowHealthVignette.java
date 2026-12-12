@@ -49,7 +49,7 @@ public final class LowHealthVignette {
         phase = (phase + (now - lastFrame) * 1E-9 / period) % 1.0;
         lastFrame = now;
         double amount = client.options.hideLightningFlash().get() ? .55 : .5 - .5 * Math.cos(Math.TAU * phase);
-        int alpha = (int) Math.round(122 * amount);
+        int alpha = (int) Math.round(122 * amount * com.myriad.client.state.ClientPreferences.Option.VIGNETTE.value() / 100.0);
         if (alpha == 0) return;
         int width = gui.guiWidth(), height = gui.guiHeight();
         int depth = Math.max(1, Math.min(width, height) / 5);

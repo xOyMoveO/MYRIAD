@@ -105,6 +105,19 @@ public final class CombatHudOverlay {
     private record Panel(Layout layout, Snapshot state, List<CombatHudRoleStatus.Row> roleRows,
                          List<Component> controls) {}
 
+    public static void drawEditor(GuiGraphicsExtractor gui, Font font) {
+        var state = CombatHudState.current();
+        var layout = preview(gui.guiWidth(),gui.guiHeight());
+        if (layout == null) return;
+        gui.pose().pushMatrix();
+        gui.pose().translate(layout.bounds().x(),layout.bounds().y());
+        gui.pose().scale(layout.scale());
+        drawPanel(gui,font,layout,state==null?CombatHudState.editorExample():state,
+                state==null?List.of():CombatHudRoleStatus.rows(state),state==null?List.of():controlRows(state),
+                SkillIcon.hasResource(CombatHudSkin.PATH));
+        gui.pose().popMatrix();
+    }
+
     public static Layout preview(int width, int height) {
         var state = CombatHudState.current();
         return layout(width, height, HudLayoutConfig.state(HudLayoutConfig.Element.COMBAT), state,

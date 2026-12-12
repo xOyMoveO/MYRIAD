@@ -41,6 +41,7 @@ public final class DamageFloater {
             return;
         }
         DpsTracker.record(amount);
+        if (!com.myriad.client.state.ClientPreferences.Option.DAMAGE.on()) return;
         int screenX = -1;
         int screenY = -1;
         try {

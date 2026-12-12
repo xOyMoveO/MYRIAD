@@ -26,6 +26,9 @@ public final class HealFloater {
         if (mc.player == null) {
             return;
         }
+        if (!com.myriad.client.state.ClientPreferences.Option.HEAL.on()
+                || !com.myriad.client.hud.HudLayoutConfig.state(com.myriad.client.hud.HudLayoutConfig.Element.FLOATERS).visible()) return;
+        entries.removeIf(e -> mc.player.tickCount-e.bornTick() >= LIFETIME_TICKS);
         entries.add(new HealEntry(amount, mc.player.tickCount));
     }
 

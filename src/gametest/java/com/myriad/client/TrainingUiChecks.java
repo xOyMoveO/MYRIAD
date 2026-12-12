@@ -24,6 +24,7 @@ public final class TrainingUiChecks {
         CombatHudStateChecks.run(h);
         CombatChatChecks.verify(h::assertTrue);
         verifyHudMigration(h);
+        ClientPreferencesChecks.run(h);
         int states=0;
         for(var size:new int[][]{{320,180},{320,240},{427,240},{576,344},{854,480},{960,540}}){
             var train=TrainLayout.create(size[0],size[1],9999);
