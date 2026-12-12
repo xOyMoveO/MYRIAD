@@ -26,6 +26,12 @@ public final class CombatStatsPanel {
         EVENTS.clear();
     }
 
+    public static int height() {
+        long sources=EVENTS.stream().filter(e->e.kind==com.myriad.combat.CombatTelemetry.HEAL)
+                .map(Entry::source).distinct().limit(6).count();
+        return 10+11*(5+(int)sources);
+    }
+
     public static void render(GuiGraphicsExtractor gui, Font font) {
         long now = System.currentTimeMillis();
         prune(now);

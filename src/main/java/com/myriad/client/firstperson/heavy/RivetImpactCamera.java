@@ -48,7 +48,7 @@ public final class RivetImpactCamera {
         }
         double now = mc.level.getGameTime() + (double) mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         RivetWeaponView.updateImpactCamera(now);
-        float roll = rollDegrees(now - impactStart);
+        float roll = rollDegrees(now - impactStart) * com.myriad.client.state.ClientPreferences.Option.CAMERA.value() / 100f;
         if (roll != 0) {
             stack.rotateDegrees(Axis.ZP, mc.player.getMainArm() == HumanoidArm.LEFT ? -roll : roll);
         }

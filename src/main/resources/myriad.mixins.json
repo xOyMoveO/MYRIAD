@@ -19,6 +19,7 @@
     "common.ServerConnectionTickMixin"
   ],
   "client": [
+    "client.MyriadOptionsMixin",
     "client.ClientInputAccessor",
     "client.GuiGraphicsExtractorAccessor",
     "client.PlayerTabOverlayMixin",

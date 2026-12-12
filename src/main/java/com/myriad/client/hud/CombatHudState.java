@@ -52,6 +52,18 @@ public final class CombatHudState {
                 && FirstGroupSkills.active(data.characterId());
     }
 
+    static Snapshot editorExample() {
+        var slots = new ArrayList<Slot>();
+        for (int i=0;i<4;i++) {
+            var skill = FirstGroupSkills.node("tianxing",new int[]{2,3,4,6}[i]);
+            slots.add(new Slot(i,skill,1,BINDINGS.get(i).getTranslatedKeyMessage(),
+                    i==1 ? SkillStatus.COOLDOWN : SkillStatus.READY,i==1?46:0,0,-1,0,0));
+        }
+        var passive = new Slot(-1,FirstGroupSkills.node("tianxing",0),2,Component.empty(),SkillStatus.PASSIVE,0,0,-1,0,0);
+        return new Snapshot(CharacterType.TIANXING,1510,2000,180,320,500,false,6,180,300,false,
+                820,0,slots,passive,new Attack(.75f,false,5),false,ControlStatusPayload.empty());
+    }
+
     public static Snapshot current() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;

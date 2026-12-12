@@ -130,27 +130,31 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(p.theme()==12&&(p.angle()==com.myriad.character.skills.yike.YikeVfx.MUZZLE
                 ||p.angle()==com.myriad.character.skills.yike.YikeVfx.LAST_MUZZLE))
             com.myriad.client.state.YikeClientState.onMuzzle(p.owner(),p.started());
-        // Keep a short, purely planar record of each received thunder flight segment.
-        // It is not a FLIGHT body: new samples/end signals still kill the model immediately,
-        // while this absolute-TTL wake dissipates in 0.30/0.35s. Owner/skill epochs clear both.
-        var wake=com.myriad.character.skills.tianxing.ThunderVfxGeometry.wakeForFlight(p);
-        if(wake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(wake,mc.level.getGameTime()))
-            mc.particleEngine.add(new AbilityMeshParticle(mc.level,wake));
-        var chronometricWake=com.myriad.character.skills.keheng.KehengVfx.wakeForFlight(p);
-        if(chronometricWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(chronometricWake,mc.level.getGameTime()))
-            mc.particleEngine.add(new AbilityMeshParticle(mc.level,chronometricWake));
-        var rainbowWake=com.myriad.character.skills.yike.YikeVfxGeometry.wakeForFlight(p);
-        if(rainbowWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(rainbowWake,mc.level.getGameTime()))
-            mc.particleEngine.add(new AbilityMeshParticle(mc.level,rainbowWake));
-        var frostHerbWake=FrostHerbLayers.wakeForFlight(p);
-        if(frostHerbWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(frostHerbWake,mc.level.getGameTime()))
-            mc.particleEngine.add(new AbilityMeshParticle(mc.level,frostHerbWake));
-        var inkWake=com.myriad.character.skills.xuanchen.InkVfxGeometry.wakeForFlight(p);
-        if(inkWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(inkWake,mc.level.getGameTime()))
-            mc.particleEngine.add(new AbilityMeshParticle(mc.level,inkWake));
-        var windWake=com.myriad.character.skills.sulan.WindVfxGeometry.wakeForFlight(p);
-        if(windWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(windWake,mc.level.getGameTime()))
-            mc.particleEngine.add(new AbilityMeshParticle(mc.level,windWake));
+        // Thin only supplementary wakes. Primary telegraphs, projectiles and status cues are unconditional.
+        int density = com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
+        if (density == 2 || (density == 1 && (p.started() & 1L) == 0)) {
+            // Keep a short, purely planar record of each received thunder flight segment.
+            // It is not a FLIGHT body: new samples/end signals still kill the model immediately,
+            // while this absolute-TTL wake dissipates in 0.30/0.35s. Owner/skill epochs clear both.
+            var wake=com.myriad.character.skills.tianxing.ThunderVfxGeometry.wakeForFlight(p);
+            if(wake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(wake,mc.level.getGameTime()))
+                mc.particleEngine.add(new AbilityMeshParticle(mc.level,wake));
+            var chronometricWake=com.myriad.character.skills.keheng.KehengVfx.wakeForFlight(p);
+            if(chronometricWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(chronometricWake,mc.level.getGameTime()))
+                mc.particleEngine.add(new AbilityMeshParticle(mc.level,chronometricWake));
+            var rainbowWake=com.myriad.character.skills.yike.YikeVfxGeometry.wakeForFlight(p);
+            if(rainbowWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(rainbowWake,mc.level.getGameTime()))
+                mc.particleEngine.add(new AbilityMeshParticle(mc.level,rainbowWake));
+            var frostHerbWake=FrostHerbLayers.wakeForFlight(p);
+            if(frostHerbWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(frostHerbWake,mc.level.getGameTime()))
+                mc.particleEngine.add(new AbilityMeshParticle(mc.level,frostHerbWake));
+            var inkWake=com.myriad.character.skills.xuanchen.InkVfxGeometry.wakeForFlight(p);
+            if(inkWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(inkWake,mc.level.getGameTime()))
+                mc.particleEngine.add(new AbilityMeshParticle(mc.level,inkWake));
+            var windWake=com.myriad.character.skills.sulan.WindVfxGeometry.wakeForFlight(p);
+            if(windWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(windWake,mc.level.getGameTime()))
+                mc.particleEngine.add(new AbilityMeshParticle(mc.level,windWake));
+        }
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
     public static void reset(){epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}

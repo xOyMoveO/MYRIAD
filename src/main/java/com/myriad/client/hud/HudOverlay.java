@@ -4,6 +4,7 @@ import com.myriad.client.ClientDataHolder;
 import com.myriad.client.CombatImpactAudio;
 import com.myriad.client.DpsTracker;
 import com.myriad.client.HitFeedback;
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.RespawnSpectatorView;
 import com.myriad.client.TeamSignalClient;
@@ -103,6 +104,7 @@ public class HudOverlay implements HudElement {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, DeltaTracker delta) {
+        if (Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.HudEditorScreen) return;
         boolean inLobby = LobbyHudPolicy.isInLobby();
         if (inLobby) {
             renderLobbyHud(gui);
@@ -112,7 +114,7 @@ public class HudOverlay implements HudElement {
             return;
         }
         long nowMs = System.currentTimeMillis();
-        if (nowMs < hurtFeedbackUntil && com.myriad.client.overlay.LowHealthVignette.currentRatio() < 0) {
+        if (Option.HURT.on() && nowMs < hurtFeedbackUntil && (Option.VIGNETTE.value()==0 || com.myriad.client.overlay.LowHealthVignette.currentRatio() < 0)) {
             float remaining = (hurtFeedbackUntil - nowMs) / 320.0F;
             int alpha = Math.clamp(Math.round(255.0F * hurtFeedbackStrength * remaining), 0, 180);
             int width = Minecraft.getInstance().getWindow().getGuiScaledWidth();
@@ -181,21 +183,18 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TARGET, () -> renderTargetHealth(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.OBJECTIVE, () -> renderVeinStatus(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> {
-            KillAnnouncementOverlay.render(gui, font);
+            if (Option.KILLS.on()) KillAnnouncementOverlay.render(gui, font);
             TowerAlertOverlay.render(gui, font);
         });
         DpsTracker.render(gui, font, combatLayout);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.COMBAT_STATS,
                 () -> CombatStatsPanel.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.FLOATERS, () -> {
-            HealFloater.render(gui, font);
-            DamageFloater.render(gui, font, delta.getGameTimeDeltaPartialTick(false));
+            if (Option.HEAL.on()) HealFloater.render(gui, font);
+            if (Option.DAMAGE.on()) DamageFloater.render(gui, font, delta.getGameTimeDeltaPartialTick(false));
             RewardFloater.render(gui, font);
         });
-        HudLayoutConfig.render(gui, HudLayoutConfig.Element.WORLD_BARS, () -> {
-            float partialTick = delta.getGameTimeDeltaPartialTick(false);
-            EnemyHealthBars.render(gui, font, partialTick);
-        });
+        EnemyHealthBars.render(gui,font,delta.getGameTimeDeltaPartialTick(false));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
     }
 
@@ -418,14 +417,7 @@ public class HudOverlay implements HudElement {
         int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
         int sh = Minecraft.getInstance().getWindow().getGuiScaledHeight();
         int x = sw - 6;
-        int y = 6;
-        if (MinimapClientState.configured() && MinimapOverlay.isHeld()) {
-            int mapX = MinimapConfig.x(sw, MinimapOverlay.SIZE);
-            int mapY = MinimapConfig.y(sh, MinimapOverlay.SIZE);
-            if (mapX + MinimapOverlay.SIZE >= sw - 150 && mapY < 80) {
-                y = mapY + MinimapOverlay.SIZE + 6;
-            }
-        }
+        int y = HudGeometry.buffsY(sw,sh);
         CharacterType type = CharacterType.byId(ClientDataHolder.get().characterId());
         for (java.util.Map.Entry<String, Integer> entry : buffs.entrySet()) {
             if ("chixiao_passive".equals(entry.getKey()) || "sulan_passive_ready".equals(entry.getKey())

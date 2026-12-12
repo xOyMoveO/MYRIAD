@@ -56,17 +56,10 @@ public final class SettingsScreen extends Screen {
                     GameRules.DEFAULT_MATCH_DURATION_SECONDS, editable && duration != GameRules.DEFAULT_MATCH_DURATION_SECONDS);
             y += 24;
         }
-        addRenderableWidget(Button.builder(Component.translatable("screen.myriad.minimap_position.open"), b ->
-                Minecraft.getInstance().setScreenAndShow(new MinimapPositionScreen(this))).bounds(x, y, w, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("screen.myriad.hud_editor.open"), b ->
-                Minecraft.getInstance().setScreenAndShow(new HudEditorScreen(this))).bounds(x, y + 24, w / 2 - 2, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("health.myriad.settings"), b ->
-                Minecraft.getInstance().setScreenAndShow(new HealthSettingsScreen(this)))
-                .bounds(x + w / 2 + 2, y + 24, w - w / 2 - 2, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("screen.myriad.map_editor.open"), b ->
-                Packets.sendToServer(new NetworkSetup.RequestMapFacilityEditorPayload())).bounds(x, y + 48, w, 20).build());
+                Packets.sendToServer(new NetworkSetup.RequestMapFacilityEditorPayload())).bounds(x, y, w, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("lobby.myriad.arena.title"), b ->
-                Minecraft.getInstance().setScreenAndShow(new TeamManageScreen())).bounds(x, y + 72, w, 20).build());
+                Minecraft.getInstance().setScreenAndShow(new TeamManageScreen())).bounds(x, y + 24, w, 20).build());
     }
 
     private void durationButton(int x, int y, int w, Component label, int seconds, boolean enabled) {

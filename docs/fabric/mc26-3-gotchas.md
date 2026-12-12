@@ -16,6 +16,7 @@
 ## 3. 客户端命令拦截清单
 
 - `MyriadClient.allowCommand`（通过 `ClientSendMessageEvents.ALLOW_COMMAND`）会在客户端本地吞掉匹配的 `/myriad ...` 命令，使其不会发往服务端。
+- `/myriad settings` 打开服务器管理，服务端命令树为其提供补全。个人选项从原版「选项 → 万象设置」进入，无需联机。
 - 新增或修改 `/myriad` 服务端命令前，先核对 `MyriadClient.allowCommand` 是否拦截了同名命令或前缀。
 
 ## 4. 自定义维度测试接缝

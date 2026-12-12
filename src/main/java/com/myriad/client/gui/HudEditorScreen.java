@@ -1,274 +1,253 @@
 package com.myriad.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-
-import com.myriad.client.hud.CombatHudOverlay;
 import com.myriad.client.DpsTracker;
-import com.myriad.client.hud.HudLayoutConfig;
-import com.myriad.client.state.MinimapConfig;
-import com.myriad.client.render.MinimapOverlay;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
+import com.myriad.client.hud.*;
+import com.myriad.client.hud.HudLayoutConfig.Element;
+import com.myriad.client.hud.HudLayoutConfig.State;
+import com.myriad.client.hud.HudGeometry.Box;
+import com.myriad.client.state.ClientPreferences;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import static com.myriad.client.gui.ClientOptionsScreen.text;
 
-/** 可视化 HUD 编辑器：左键拖动，滚轮缩放，右键切换显隐。 */
 public final class HudEditorScreen extends Screen {
+    private static final List<Element> EDITABLE = Arrays.stream(Element.values()).filter(e -> e!=Element.WORLD_BARS).toList();
     private final Screen parent;
-    private HudLayoutConfig.Element selected = HudLayoutConfig.Element.COMBAT;
-    private HudLayoutConfig.Element dragging;
-    private double dragOffsetX;
-    private double dragOffsetY;
+    private final HudHistory history=new HudHistory();
+    private Element selected=Element.COMBAT;
+    private Map<Element,State> beforeDrag;
+    private boolean expanded;
+    private int first, rows, guideX=-1,guideY=-1;
+    private double dx,dy;
 
     public HudEditorScreen(Screen parent) {
         super(Component.translatable("screen.myriad.hud_editor.title"));
-        this.parent = parent;
+        this.parent=parent;
     }
 
-    @Override
-    protected void init() {
-        int y = height - 27;
-        int buttonW = Math.min(96, Math.max(58, (width - 30) / 4));
-        int totalW = buttonW * 4 + 18;
-        int startX = (width - totalW) / 2;
-        addRenderableWidget(Button.builder(Component.translatable("screen.myriad.hud_editor.reset_one"), button -> {
-                    HudLayoutConfig.reset(selected);
-                    rebuild();
-                })
-                .bounds(startX, y, buttonW, 20).build());
-        addRenderableWidget(Button.builder(visibilityLabel(), button -> {
-                    var state = HudLayoutConfig.state(selected);
-                    HudLayoutConfig.set(selected, state.x(), state.y(), state.scale(), !state.visible());
-                    rebuild();
-                }).bounds(startX + buttonW + 6, y, buttonW, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("screen.myriad.hud_editor.reset_all"), button -> {
-                    HudLayoutConfig.resetAll();
-                    rebuild();
-                })
-                .bounds(startX + (buttonW + 6) * 2, y, buttonW, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
-                .bounds(startX + (buttonW + 6) * 3, y, buttonW, 20).build());
+    private Button add(Component title,int x,int y,int w,int h,Runnable action) {
+        return addRenderableWidget(Button.builder(title,b->action.run()).bounds(x,y,w,h).build());
     }
 
-    private Component visibilityLabel() {
-        return Component.translatable(HudLayoutConfig.state(selected).visible()
-                ? "screen.myriad.hud_editor.visible_short"
-                : "screen.myriad.hud_editor.hidden_short");
-    }
-
-    private void rebuild() {
+    @Override protected void init() {
         clearWidgets();
+        int panel=Math.min(136,width/3+10);
+        rows=Math.min(EDITABLE.size(),Math.max(1,(height-85)/16));
+        first=Math.clamp(first,0,EDITABLE.size()-rows);
+        add(text(expanded?"collapse":"components"),5,4,panel,18,()->{ expanded=!expanded;init(); });
+        if (expanded) {
+            for (int i=0;i<rows;i++) {
+                Element e=EDITABLE.get(first+i);
+                String prefix=(e==selected?"› ":"")+(HudLayoutConfig.state(e).visible()?"● ":"○ ");
+                add(Component.literal(prefix+font.plainSubstrByWidth(label(e).getString(),panel-24)),
+                        5,25+16*i,panel,15,()->{selected=e;init();});
+            }
+            if (rows<EDITABLE.size()) {
+                add(Component.literal("▲"),5,26+16*rows,panel/2,14,()->{first--;init();}).active=first>0;
+                add(Component.literal("▼"),5+panel/2,26+16*rows,panel/2,14,()->{first++;init();}).active=first+rows<EDITABLE.size();
+            }
+        }
+        int x=width-6;
+        for (boolean redo : new boolean[]{true,false}) {
+            x-=48;
+            add(text(redo?"redo":"undo"),x,4,46,18,()->step(redo)).active=history.available(redo);
+        }
+        add(Component.literal("+"),x-23,4,21,18,()->scale(.05f));
+        add(Component.literal("−"),x-46,4,21,18,()->scale(-.05f));
+        int w=Math.min(100,(width-18)/4), left=(width-4*w-9)/2, y=height-23;
+        add(text(HudLayoutConfig.state(selected).visible()?"hide":"show"),left,y,w,19,()->edit(()->HudLayoutConfig.toggle(selected)));
+        add(text("reset_one"),left+w+3,y,w,19,()->edit(()->HudLayoutConfig.reset(selected)));
+        add(text("hud_reset"),left+2*w+6,y,w,19,()->minecraft.gui.setScreen(new ConfirmScreen(ok->{
+            if (ok) edit(HudLayoutConfig::resetAll);
+            minecraft.gui.setScreen(this);
+        },text("hud_reset"),text("hud_reset.confirm"))));
+        add(Component.translatable("gui.done"),left+3*w+9,y,w,19,this::onClose);
+    }
+
+    private Component label(Element e) { return Component.translatable("screen.myriad.hud_editor.element."+e.id()); }
+    private void edit(Runnable change) {
+        var prefs=ClientPreferences.get();
+        var old=prefs.snapshot();
+        change.run();
+        history.record(old,prefs.snapshot());
         init();
     }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (super.mouseClicked(event, doubleClick)) return true;
-        HudLayoutConfig.Element hit = elementAt(event.x(), event.y());
-        if (hit == null) return false;
-        selected = hit;
-        if (event.buttonInfo().button() == InputConstants.MOUSE_BUTTON_RIGHT) {
-            var state = HudLayoutConfig.state(hit);
-            HudLayoutConfig.set(hit, state.x(), state.y(), state.scale(), !state.visible());
-            rebuild();
-            return true;
-        }
-        if (event.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            var state = HudLayoutConfig.state(hit);
-            rebuild();
-            dragging = hit;
-            if (hit == HudLayoutConfig.Element.COMBAT) {
-                PreviewRect preview = rect(hit);
-                dragOffsetX = event.x() - preview.x;
-                dragOffsetY = event.y() - preview.y - preview.h;
-            } else {
-                dragOffsetX = event.x() - state.x() * width;
-                dragOffsetY = event.y() - state.y() * height;
-            }
-            setDragging(true);
-            return true;
-        }
-        return false;
+    private void step(boolean redo) {
+        var prefs=ClientPreferences.get();
+        if (history.available(redo)) prefs.restore(history.step(prefs.snapshot(),redo));
+        init();
     }
+    private void scale(float amount) {
+        var s=HudLayoutConfig.state(selected);
+        edit(()->HudLayoutConfig.set(selected,s.x(),s.y(),s.scale()+amount,s.visible()));
+    }
+    private void finishDrag() {
+        if (beforeDrag==null) return;
+        history.record(beforeDrag,ClientPreferences.get().snapshot());
+        HudLayoutConfig.saveNow();
+        beforeDrag=null;
+        guideX=guideY=-1;
+        setDragging(false);
+    }
+    @Override public void removed() { finishDrag(); }
+    @Override public void onClose() { finishDrag(); minecraft.gui.setScreen(parent); }
 
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
-        if (dragging == null || event.buttonInfo().button() != InputConstants.MOUSE_BUTTON_LEFT) {
-            return super.mouseDragged(event, deltaX, deltaY);
+    private Box rect(Element e) {
+        var s=HudLayoutConfig.state(e);
+        if (e!=Element.COMBAT && e!=Element.DPS) return HudGeometry.at(e,s,width,height);
+        var panel=CombatHudOverlay.preview(width,height);
+        if (e==Element.COMBAT) {
+            if (panel==null) return new Box(0,0,0,0,1);
+            var b=panel.bounds();
+            return new Box(b.x(),b.y(),b.width(),b.height(),panel.scale());
         }
-        var state = HudLayoutConfig.state(dragging);
-        float x = (float)((event.x() - dragOffsetX) / Math.max(1, width));
-        float y = (float)((event.y() - dragOffsetY) / Math.max(1, height));
-        HudLayoutConfig.setTransient(dragging, x, y, state.scale(), state.visible());
-        return true;
+        var b=DpsTracker.position(width,height,90,HudLayoutConfig.state(Element.COMBAT).visible()?panel:null,s);
+        if (b==null) b=DpsTracker.position(width,height,90,null,s);
+        return new Box(b.x(),b.y(),b.width(),b.height(),s.scale());
     }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        if (dragging != null && event.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            dragging = null;
-            setDragging(false);
-            HudLayoutConfig.saveNow();
-            return true;
-        }
-        return super.mouseReleased(event);
+    private static boolean contains(Box b,double x,double y) {
+        return x>=b.x() && x<b.x()+b.w() && y>=b.y() && y<b.y()+b.h();
     }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
-        HudLayoutConfig.Element hit = elementAt(mouseX, mouseY);
-        if (hit != null) selected = hit;
-        if (deltaY == 0) return super.mouseScrolled(mouseX, mouseY, deltaX, deltaY);
-        var state = HudLayoutConfig.state(selected);
-        HudLayoutConfig.set(selected, state.x(), state.y(), state.scale() + (deltaY > 0 ? .05F : -.05F), state.visible());
-        rebuild();
-        return true;
-    }
-
-    private HudLayoutConfig.Element elementAt(double mouseX, double mouseY) {
-        if (contains(rect(HudLayoutConfig.Element.COMBAT), mouseX, mouseY)) return HudLayoutConfig.Element.COMBAT;
-        HudLayoutConfig.Element[] elements = HudLayoutConfig.Element.values();
-        for (int i = elements.length - 1; i >= 0; i--) {
-            PreviewRect rect = rect(elements[i]);
-            if (contains(rect, mouseX, mouseY)) return elements[i];
+    private Element hit(double x,double y) {
+        if (contains(rect(selected),x,y)) return selected;
+        for (var e : EDITABLE.reversed()) {
+            if (e!=Element.TAB && HudLayoutConfig.state(e).visible() && contains(rect(e),x,y)) return e;
         }
         return null;
     }
-
-    private static boolean contains(PreviewRect rect, double x, double y) {
-        return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
-    }
-
-    private PreviewRect rect(HudLayoutConfig.Element element) {
-        var state = HudLayoutConfig.state(element);
-        if (element == HudLayoutConfig.Element.COMBAT || element == HudLayoutConfig.Element.DPS) {
-            var layout = CombatHudOverlay.preview(width, height);
-            if (element == HudLayoutConfig.Element.COMBAT) {
-                if (layout == null) return new PreviewRect(0, 0, 0, 0);
-                var bounds = layout.bounds();
-                return new PreviewRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
-            }
-            var bounds = DpsTracker.position(width, height, 90,
-                    HudLayoutConfig.state(HudLayoutConfig.Element.COMBAT).visible() ? layout : null, state);
-            if (bounds == null) return new PreviewRect(0, 0, 0, 0);
-            return new PreviewRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    @Override public boolean mouseClicked(MouseButtonEvent event,boolean twice) {
+        if (super.mouseClicked(event,twice)) return true;
+        var e=hit(event.x(),event.y());
+        if (e==null) return false;
+        selected=e;
+        if (event.buttonInfo().button()==InputConstants.MOUSE_BUTTON_RIGHT) {
+            edit(()->HudLayoutConfig.toggle(e));
+            return true;
         }
-        BaseRect base = defaultRect(element);
-        float defaultAnchorX = element.defaultX() * width;
-        float defaultAnchorY = element.defaultY() * height;
-        float targetAnchorX = state.x() * width;
-        float targetAnchorY = state.y() * height;
-        // 与 HudLayoutConfig.render 完全一致：先平移到目标锚点，再以该锚点缩放原始 HUD。
-        float transformScale = state.scale();
-        int x = Math.round(targetAnchorX + (base.x - defaultAnchorX) * transformScale);
-        int y = Math.round(targetAnchorY + (base.y - defaultAnchorY) * transformScale);
-        int w = Math.max(1, Math.round(base.w * transformScale));
-        int h = Math.max(1, Math.round(base.h * transformScale));
-        return new PreviewRect(x, y, w, h);
+        if (event.buttonInfo().button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
+        var b=rect(e);
+        dx=event.x()-b.x(); dy=event.y()-b.y();
+        beforeDrag=ClientPreferences.get().snapshot();
+        init();
+        setDragging(true);
+        return true;
     }
-
-    /** 每个 HUD 在未经过 HudLayoutConfig 变换前的实际默认绘制边界。 */
-    private BaseRect defaultRect(HudLayoutConfig.Element element) {
-        float fit = Math.min(1.0F, width / 427.0F);
-        float centerX = width * .5F;
-        float centerY = height * .5F;
-        return switch (element) {
-            case INFO -> new BaseRect(6 * fit, 6 * fit, 148 * fit, 25 * fit);
-            case COMBAT, DPS -> throw new IllegalArgumentException(element.id());
-            case MINIMAP -> new BaseRect(
-                    MinimapConfig.x(width, MinimapOverlay.SIZE),
-                    MinimapConfig.y(height, MinimapOverlay.SIZE),
-                    MinimapOverlay.SIZE, MinimapOverlay.SIZE);
-            case BUFFS -> new BaseRect(width - 150, 6, 144, 60);
-            case TARGET -> new BaseRect(centerX - 90, 9, 180, 35);
-            case OBJECTIVE -> new BaseRect(centerX - 91, 9, 182, 43);
-            case ANNOUNCEMENTS -> new BaseRect(centerX - 112, height * .12F - 18, 224, 38);
-            case PROMPTS -> new BaseRect(centerX - 87, centerY - 33, 174, 97);
-            case COMBAT_STATS -> new BaseRect(width - 162, 88, 154, 76);
-            case FEEDBACK -> new BaseRect(centerX - 14, centerY - 14, 28, 28);
-            // 世界飘字和头顶血条会跟随投影目标；这里显示其默认参考区域。
-            case FLOATERS -> new BaseRect(centerX - 54, height * .75F - 22, 108, 44);
-            case WORLD_BARS -> new BaseRect(centerX - 38, centerY - 17, 76, 34);
-            case TAB -> {
-                float tabHeight = 116;
-                float scale = Math.min(1.0F, Math.min((width - 16) / 480.0F,
-                        (height - 24) / tabHeight));
-                yield new BaseRect((width - 480 * scale) * .5F, 12 * scale,
-                        480 * scale, tabHeight * scale);
+    private int snap(int start,int size,boolean horizontal) {
+        int limit=horizontal?width:height;
+        int best=5, result=start, guide=-1;
+        for (int i=-1;i<EDITABLE.size();i++) {
+            int a=0,b=limit;
+            if (i>=0) {
+                var e=EDITABLE.get(i);
+                if (e==selected || e==Element.TAB || !HudLayoutConfig.state(e).visible()) continue;
+                var box=rect(e);
+                a=horizontal?box.x():box.y();
+                b=a+(horizontal?box.w():box.h());
             }
-        };
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        gui.fill(0, 0, width, height, 0xB0080D14);
-        for (int x = 0; x < width; x += 20) gui.fill(x, 27, x + 1, height - 33, 0x182A5868);
-        for (int y = 27; y < height - 33; y += 20) gui.fill(0, y, width, y + 1, 0x182A5868);
-
-        Font font = Minecraft.getInstance().font;
-        HudLayoutConfig.Element hovered = elementAt(mouseX, mouseY);
-        for (HudLayoutConfig.Element element : HudLayoutConfig.Element.values()) {
-            if (element != HudLayoutConfig.Element.COMBAT) {
-                drawPreview(gui, font, element, element == selected, element == hovered);
+            for (int edge : new int[]{a,(a+b)/2,b}) for (int offset : new int[]{0,size/2,size}) {
+                int gap=Math.abs(edge-offset-start);
+                if (gap<best) { best=gap;result=edge-offset;guide=edge; }
             }
         }
-
-        drawPreview(gui, font, HudLayoutConfig.Element.COMBAT,
-                selected == HudLayoutConfig.Element.COMBAT, hovered == HudLayoutConfig.Element.COMBAT);
-
-        Component title = Component.translatable("screen.myriad.hud_editor.title");
-        gui.text(font, title, 8, 7, 0xFFFFE5A1);
-        var state = HudLayoutConfig.state(selected);
-        Component values = Component.translatable("screen.myriad.hud_editor.values",
-                Math.round(state.x() * 100), Math.round(state.y() * 100), Math.round(state.scale() * 100));
-        gui.text(font, values, width - font.width(values) - 8, 7, 0xFFD4E7EE);
-        Component hint = Component.translatable("screen.myriad.hud_editor.drag_hint");
-        gui.text(font, hint, (width - font.width(hint)) / 2, 18, 0xFF93D8E8);
-        // 控件最后绘制，避免位于屏幕底部的真实 HUD 边界盖住按钮。
-        super.extractRenderState(gui, mouseX, mouseY, partialTick);
+        if (horizontal) guideX=guide; else guideY=guide;
+        return result;
+    }
+    private void move(int x,int y,boolean snap) {
+        var b=rect(selected);
+        var s=HudLayoutConfig.state(selected);
+        guideX=guideY=-1;
+        if (snap) { x=snap(x,b.w(),true); y=snap(y,b.h(),false); }
+        x=Math.clamp(x,0,Math.max(0,width-b.w()));
+        y=Math.clamp(y,0,Math.max(0,height-b.h()));
+        float ax,ay;
+        if (selected==Element.COMBAT) {
+            ax=x/(float)width; ay=(y+b.h())/(float)height;
+        } else if (selected==Element.MINIMAP) {
+            ax=(x-6f)/Math.max(1,width-b.w()-12); ay=(y-6f)/Math.max(1,height-b.h()-12);
+        } else {
+            float bx=4,by=height-21;
+            if (selected!=Element.DPS) {
+                var base=HudGeometry.base(selected,width,height);
+                bx=base.x(); by=base.y();
+            }
+            ax=(x-(bx-selected.defaultX()*width)*b.scale())/width;
+            ay=(y-(by-selected.defaultY()*height)*b.scale())/height;
+        }
+        HudLayoutConfig.setTransient(selected,ax,ay,s.scale(),s.visible());
+    }
+    @Override public boolean mouseDragged(MouseButtonEvent e,double deltaX,double deltaY) {
+        if (beforeDrag==null) return super.mouseDragged(e,deltaX,deltaY);
+        move((int)Math.round(e.x()-dx),(int)Math.round(e.y()-dy),!e.hasShiftDown());
+        return true;
+    }
+    @Override public boolean mouseReleased(MouseButtonEvent e) {
+        if (beforeDrag==null) return super.mouseReleased(e);
+        finishDrag();init();return true;
+    }
+    @Override public boolean mouseScrolled(double x,double y,double sx,double sy) {
+        if (sy==0 || beforeDrag!=null) return false;
+        if (expanded && x<145) { first+=sy>0?-1:1;init();return true; }
+        var e=hit(x,y);
+        if (e!=null) selected=e;
+        scale(sy>0?.05f:-.05f);
+        return true;
+    }
+    @Override public boolean keyPressed(KeyEvent event) {
+        if (beforeDrag==null) {
+            if ((event.hasControlDownWithQuirk() || event.hasControlDown()) && event.shortcutKey()=='z') {
+                step(event.hasShiftDown());return true;
+            }
+            int x=event.isLeft()?-1:event.isRight()?1:0, y=event.isUp()?-1:event.isDown()?1:0;
+            if (x!=0 || y!=0) {
+                var b=rect(selected);
+                edit(()->{move(b.x()+x,b.y()+y,false);HudLayoutConfig.saveNow();});
+                return true;
+            }
+        }
+        return super.keyPressed(event);
     }
 
-    private void drawPreview(GuiGraphicsExtractor gui, Font font, HudLayoutConfig.Element element,
-            boolean selectedNow, boolean hovered) {
-        PreviewRect rect = rect(element);
-        if (rect.w == 0 || rect.h == 0) return;
-        var state = HudLayoutConfig.state(element);
-        int fill = state.visible() ? (selectedNow ? 0xAA17384A : hovered ? 0x99304B57 : 0x78202D36) : 0x783B2026;
-        int border = selectedNow ? 0xFFFFD66B : hovered ? 0xFF63E5FF : state.visible() ? 0xFF668C9D : 0xFFB95A65;
-        gui.fill(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, fill);
-        gui.fill(rect.x, rect.y, rect.x + rect.w, rect.y + 1, border);
-        gui.fill(rect.x, rect.y + rect.h - 1, rect.x + rect.w, rect.y + rect.h, border);
-        gui.fill(rect.x, rect.y, rect.x + 1, rect.y + rect.h, border);
-        gui.fill(rect.x + rect.w - 1, rect.y, rect.x + rect.w, rect.y + rect.h, border);
-        if (rect.w >= 12 && rect.h >= 12) {
-            gui.fill(rect.x + 5, rect.y + rect.h - 7, rect.x + rect.w - 5, rect.y + rect.h - 4,
-                    state.visible() ? 0xCC4FC8DD : 0x886B3A40);
-        }
-        String label = Component.translatable("screen.myriad.hud_editor.element." + element.id()).getString();
-        while (font.width(label) > rect.w - 8 && label.length() > 2) {
-            label = label.substring(0, label.length() - 2) + "…";
-        }
-        if (rect.w >= 18 && rect.h >= 14) {
-            gui.text(font, label, rect.x + 4, rect.y + 4, state.visible() ? 0xFFFFFFFF : 0xFFFF9AA4);
-        }
-        String scale = Math.round(state.scale() * 100) + "%";
-        if (rect.w >= font.width(scale) + 8 && rect.h >= 30) {
-            gui.text(font, scale, rect.x + rect.w - font.width(scale) - 4,
-                    rect.y + rect.h - 18, 0xFFC6DCE5);
-        }
+    @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float dt) {
+        if (minecraft.level==null) super.extractBackground(g,x,y,dt);
+        g.fill(0,0,width,height,0x75081018);
     }
-
-    @Override
-    public void onClose() {
-        if (dragging != null) HudLayoutConfig.saveNow();
-        Minecraft.getInstance().setScreenAndShow(parent);
+    @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
+        for (var e : EDITABLE) {
+            if (e!=selected && e!=Element.TAB && HudLayoutConfig.state(e).visible()) draw(g,e,false);
+        }
+        draw(g,selected,true);
+        if (guideX>=0) g.fill(guideX,0,guideX+1,height,0xff71ecff);
+        if (guideY>=0) g.fill(0,guideY,width,guideY+1,0xff71ecff);
+        if (beforeDrag!=null) return;
+        g.fill(0,0,width,25,0xba0a111a);
+        g.fill(0,height-40,width,height,0xcf0a111a);
+        if (expanded) g.fill(0,22,Math.min(136,width/3+10)+10,26+16*rows+(rows<EDITABLE.size()?16:0),0xde0a111a);
+        var b=rect(selected);
+        String status=label(selected).getString()+"  "+b.x()+", "+b.y()+"   "+Math.round(HudLayoutConfig.state(selected).scale()*100)+"%";
+        g.centeredText(font,status,width/2,height-36,0xffffda87);
+        if (width>480) g.centeredText(font,text("gestures"),width/2,10,0xffdeefff);
+        super.extractRenderState(g,mx,my,dt);
     }
-
-    @Override public boolean isPauseScreen() { return false; }
-
-    private record PreviewRect(int x, int y, int w, int h) { }
-    private record BaseRect(float x, float y, float w, float h) { }
+    private void draw(GuiGraphicsExtractor g,Element e,boolean active) {
+        var b=rect(e);
+        if (b.w()<=0 || b.h()<=0) return;
+        HudSamples.draw(g,font,e,b);
+        int c=active?0xffffce67:0x6673bbd6;
+        if (!HudLayoutConfig.state(e).visible()) {
+            g.fill(b.x(),b.y(),b.x()+b.w(),b.y()+b.h(),0x99101010);
+            c=0xffff8383;
+        }
+        int x=b.x(),y=b.y(),r=x+b.w(),bottom=y+b.h();
+        g.fill(x,y,r,y+1,c);g.fill(x,bottom-1,r,bottom,c);
+        g.fill(x,y,x+1,bottom,c);g.fill(r-1,y,r,bottom,c);
+    }
 }

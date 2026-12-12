@@ -39,10 +39,7 @@ public final class MinimapOverlay {
     public static void render(GuiGraphicsExtractor gui, Font font) {
         NetworkSetup.MinimapSnapshotPayload data = MinimapClientState.snapshot();
         if (data == null || !data.configured()) return;
-        Minecraft minecraft = Minecraft.getInstance();
-        int x = MinimapConfig.x(minecraft.getWindow().getGuiScaledWidth(), SIZE);
-        int y = MinimapConfig.y(minecraft.getWindow().getGuiScaledHeight(), SIZE);
-        renderAt(gui, font, x, y, data, MinimapClientState.backdrop());
+        renderAt(gui, font, 0, 0, data, MinimapClientState.backdrop());
     }
 
     public static boolean isHeld() {

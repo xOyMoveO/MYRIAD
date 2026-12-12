@@ -28,8 +28,25 @@ public final class MatchTabOverlay {
     }
     public static void render(GuiGraphicsExtractor gui, Font font) {
         if (!active()) return;
+        draw(gui,font,snapshotLevel == Minecraft.getInstance().level ? snapshot : null);
+    }
+    public static void preview(GuiGraphicsExtractor gui, Font font) {
+        if (!players().isEmpty()) { draw(gui,font,snapshot); return; }
+        draw(gui,font,new MatchTabPayload(7440,0,List.of(
+                new MatchTabPayload.Entry(new java.util.UUID(0,1),"Aster","tianxing",1,6,2,1,4,820,-1),
+                new MatchTabPayload.Entry(new java.util.UUID(0,2),"Echo","shuo",2,6,1,2,3,780,-1))));
+    }
+    public static int panelHeight() {
+        int left=0,right=0,waiting=0;
+        for (var e : players()) {
+            if (e.faction()==1) left++;
+            else if (e.faction()==2) right++;
+            else waiting++;
+        }
+        return 66+Math.max(1,Math.max(left,right))*25+waiting*12;
+    }
+    private static void draw(GuiGraphicsExtractor gui,Font font,MatchTabPayload data) {
         var mc = Minecraft.getInstance();
-        var data = snapshotLevel == mc.level ? snapshot : null;
         List<MatchTabPayload.Entry> entries = data == null ? List.of() : data.players();
         var left = entries.stream().filter(e -> e.faction() == 1).sorted(Comparator.comparing(MatchTabPayload.Entry::name)).toList();
         var right = entries.stream().filter(e -> e.faction() == 2).sorted(Comparator.comparing(MatchTabPayload.Entry::name)).toList();

@@ -1,82 +1,27 @@
 package com.myriad.client.state;
 
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.myriad.Myriad;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import com.myriad.client.hud.HudGeometry;
+import com.myriad.client.hud.HudLayoutConfig;
 import net.minecraft.client.Minecraft;
+import static com.myriad.client.hud.HudLayoutConfig.Element.MINIMAP;
 
-/** 客户端本地小地图位置配置；使用可用屏幕区域的归一化坐标适配分辨率变化。 */
+/** The map has a single position, expressed as a fraction of its available travel. */
 public final class MinimapConfig {
     private MinimapConfig() {}
-
-    private static final int MARGIN = 6;
-    private static boolean loaded;
-    private static float horizontal = 1.0F;
-    private static float vertical = 0.0F;
-
-    public static int x(int screenWidth, int mapSize) {
-        ensureLoaded();
-        int available = Math.max(0, screenWidth - mapSize - MARGIN * 2);
-        return MARGIN + Math.round(available * horizontal);
+    public static HudGeometry.Box bounds(int width,int height) {
+        return HudGeometry.at(MINIMAP,HudLayoutConfig.state(MINIMAP),width,height);
     }
-
-    public static int y(int screenHeight, int mapSize) {
-        ensureLoaded();
-        int available = Math.max(0, screenHeight - mapSize - MARGIN * 2);
-        return MARGIN + Math.round(available * vertical);
+    public static int x(int width,int size) {
+        return bounds(width,Minecraft.getInstance().getWindow().getGuiScaledHeight()).x();
     }
-
-    public static void placeAt(int centerX, int centerY, int screenWidth, int screenHeight, int mapSize) {
-        int availableX = Math.max(1, screenWidth - mapSize - MARGIN * 2);
-        int availableY = Math.max(1, screenHeight - mapSize - MARGIN * 2);
-        horizontal = clamp((centerX - mapSize * 0.5F - MARGIN) / availableX);
-        vertical = clamp((centerY - mapSize * 0.5F - MARGIN) / availableY);
-        save();
+    public static int y(int height,int size) {
+        return bounds(Minecraft.getInstance().getWindow().getGuiScaledWidth(),height).y();
     }
-
-    public static void reset() {
-        horizontal = 1.0F;
-        vertical = 0.0F;
-        loaded = true;
-        save();
+    public static void placeAt(int cx,int cy,int width,int height,int size) {
+        var b=bounds(width,height);
+        var s=HudLayoutConfig.state(MINIMAP);
+        HudLayoutConfig.set(MINIMAP,(cx-b.w()/2f-6)/Math.max(1,width-b.w()-12),
+                (cy-b.h()/2f-6)/Math.max(1,height-b.h()-12),s.scale(),s.visible());
     }
-
-    private static void ensureLoaded() {
-        if (loaded) return;
-        loaded = true;
-        Path path = path();
-        if (!Files.isRegularFile(path)) return;
-        try {
-            JsonObject json = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
-            horizontal = clamp(json.has("horizontal") ? json.get("horizontal").getAsFloat() : 1.0F);
-            vertical = clamp(json.has("vertical") ? json.get("vertical").getAsFloat() : 0.0F);
-        } catch (Exception e) {
-            Myriad.LOGGER.warn("[minimap] failed to load client position", e);
-        }
-    }
-
-    private static void save() {
-        JsonObject json = new JsonObject();
-        json.addProperty("horizontal", horizontal);
-        json.addProperty("vertical", vertical);
-        try {
-            Files.createDirectories(path().getParent());
-            Files.writeString(path(), new GsonBuilder().setPrettyPrinting().create().toJson(json));
-        } catch (IOException e) {
-            Myriad.LOGGER.warn("[minimap] failed to save client position", e);
-        }
-    }
-
-    private static float clamp(float value) {
-        return Math.max(0.0F, Math.min(1.0F, value));
-    }
-
-    private static Path path() {
-        return Minecraft.getInstance().gameDirectory.toPath().resolve("config")
-                .resolve("myriad_minimap.json");
-    }
+    public static void reset() { HudLayoutConfig.reset(MINIMAP); }
 }

@@ -10,6 +10,8 @@ public final class MyriadCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("myriad")
+                // The local GUI intercepts this exact alias. The server tree provides completion.
+                .then(Commands.literal("settings").executes(ctx -> 1))
                 // 配置类
                 .then(MapConfigCommands.buildMobCommand())
                 .then(MapConfigCommands.buildObjectiveCommand())

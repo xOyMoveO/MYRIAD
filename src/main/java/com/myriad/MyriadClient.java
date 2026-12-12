@@ -23,7 +23,6 @@ import com.myriad.client.firstperson.ranged.LuoxiaBowView;
 import com.myriad.client.firstperson.ranged.ThunderSwordView;
 import com.myriad.client.firstperson.ranged.YikeWeaponView;
 import com.myriad.client.gui.HudEditorScreen;
-import com.myriad.client.gui.MinimapPositionScreen;
 import com.myriad.client.gui.SettingsScreen;
 import com.myriad.client.gui.ShopScreen;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
@@ -615,7 +614,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         float target = fovFast ? 1.08f : 1.0f;
         fovCurrent += (target - fovCurrent) * 0.25f;
         if (Math.abs(fovCurrent - target) < .001f) fovCurrent = target;
-        return fov * fovCurrent;
+        return fov * (1 + (fovCurrent - 1) * com.myriad.client.state.ClientPreferences.Option.CAMERA.value() / 100f);
     }
 
     private static void onRegisterGuiLayers() {
@@ -661,8 +660,6 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             case "myriad lobby panel" -> (com.myriad.client.ClientDataHolder.modEnabled()
                     || com.myriad.client.LobbyClient.snapshot() != null) ? com.myriad.client.LobbyClient::open : null;
             case "myriad settings" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.SettingsScreen());
-            case "myriad minimap" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.MinimapPositionScreen(null));
-            case "myriad hud" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.HudEditorScreen(null));
             case "myriad results" -> com.myriad.client.state.MatchResultsStore::open;
             case "myriad recap" -> com.myriad.client.state.DeathRecapStore::open;
             case "myriad shop" -> com.myriad.client.ClientDataHolder.modEnabled()

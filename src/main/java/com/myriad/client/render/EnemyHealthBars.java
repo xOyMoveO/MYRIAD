@@ -175,10 +175,17 @@ public final class EnemyHealthBars {
         plates.sort(Comparator.comparingInt((Plate p) -> p.focus ? -1 : p.e.kind().ordinal())
                 .thenComparingDouble(Plate::distance).thenComparingInt(p -> p.e.entityId()));
         var taken = new ArrayList<Placement>();
+        boolean showBars = com.myriad.client.hud.HudLayoutConfig.state(
+                com.myriad.client.hud.HudLayoutConfig.Element.WORLD_BARS).visible();
         var controls = new OverheadControlRow();
         var pose = gui.pose();
         var viewport = HealthBarViewport.of(width,height,pose.m00(),pose.m11(),pose.m20(),pose.m21());
         for (Plate p : plates) {
+            if (!showBars) {
+                if (p.e.controls().active() && EnemyHealthPayload.inRange(p.distance*p.distance))
+                    controls.offer(p.e.entityId(),p.distance,p.x,p.y+19,1,pose.m00(),p.e.controls(),age);
+                continue;
+            }
             Placement slot = place(p,font,taken,viewport);
             if (slot == null) continue;
             taken.add(slot);
