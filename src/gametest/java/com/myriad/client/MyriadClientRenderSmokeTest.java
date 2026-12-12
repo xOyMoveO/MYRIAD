@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Objective render-frame smoke test for real Fabric 26.3 client GPU passes.
  * Loads an isolated singleplayer world and renders live frames in the overworld plus
- * every registered {@code myriad:*} custom dimension to catch RenderPass, SkyRenderer,
+ * every registered MYRIAD custom dimension to catch RenderPass, SkyRenderer,
  * or HUD mixin crashes early. Does not certify subjective visual quality.
  */
 @SuppressWarnings("UnstableApiUsage")
@@ -39,12 +39,14 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
 
             List<ResourceKey<Level>> customDimensions = singleplayer.getServer().computeOnServer(server ->
                 server.levelKeys().stream()
-                    .filter(key -> Myriad.MODID.equals(key.identifier().getNamespace()))
+                    .filter(key -> Myriad.REALM_MODID.equals(key.identifier().getNamespace())
+                            || Myriad.MODID.equals(key.identifier().getNamespace())
+                            || "minecraft:myriad".equals(key.identifier().toString()))
                     .sorted(Comparator.comparing(key -> key.identifier().toString()))
                     .toList()
             );
             if (customDimensions.isEmpty()) {
-                throw new AssertionError("Expected at least one registered myriad:* custom dimension");
+                throw new AssertionError("Expected at least one registered MYRIAD custom dimension");
             }
 
             for (ResourceKey<Level> dimension : customDimensions) {
@@ -66,11 +68,45 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                 context.waitFor(mc -> mc.level != null && mc.level.dimension().equals(dimension));
                 context.waitTicks(FRAMES_PER_DIMENSION);
                 renderedDimensions.add(dimension.identifier().toString());
+                if (dimension.equals(com.myriad.game.training.TrainingGroundMap.KEY)) {
+                    captureShuo(context,singleplayer);
+                }
             }
         }
 
         writeReport(renderedDimensions);
         System.out.println("[MYRIAD-CLIENT-RENDER-SMOKE] PASS: dimensions=" + renderedDimensions);
+    }
+
+    /** Disposable integrated world, server-authored poses. No simulated input or damage acceptance. */
+    private static void captureShuo(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        var server=singleplayer.getServer();
+        server.runOnServer(s->{
+            var player=s.getPlayerList().getPlayers().getFirst();
+            com.myriad.game.ModState.setEnabled(true,s);
+            if(!com.myriad.game.training.TrainingGround.enter(player))throw new AssertionError("Training unavailable");
+            com.myriad.character.CharacterActions.chooseCharacter(player,com.myriad.character.CharacterType.SHUO);
+            player.getInventory().setSelectedSlot(0);
+        });
+        context.waitFor(mc->mc.player!=null && "shuo".equals(ClientDataHolder.characterId())
+                && mc.player.getMainHandItem().is(com.myriad.registry.ModItems.SHUO_SWORD.get()));
+        context.runOnClient(mc->mc.setScreenAndShow(null));
+        context.waitTicks(20);
+        context.takeScreenshot("shuo-sheathed");
+        server.runOnServer(s->com.myriad.character.skills.shuo.ShuoCombat.basic(s.getPlayerList().getPlayers().getFirst()));
+        context.waitTicks(4);
+        context.takeScreenshot("shuo-draw");
+        context.waitTicks(12);
+        context.takeScreenshot("shuo-drawn");
+        context.runOnClient(mc->mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        context.waitTicks(5);
+        context.takeScreenshot("shuo-third");
+        context.runOnClient(mc->mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        server.runOnServer(s->com.myriad.character.skills.shuo.ShuoCombat.sheathe(s.getPlayerList().getPlayers().getFirst()));
+        context.waitTicks(5);
+        context.takeScreenshot("shuo-return");
+        context.waitTicks(5);
+        context.takeScreenshot("shuo-lock");
     }
 
     private static void writeReport(List<String> renderedDimensions) {

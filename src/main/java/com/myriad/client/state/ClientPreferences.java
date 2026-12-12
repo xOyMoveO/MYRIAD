@@ -17,7 +17,9 @@ public final class ClientPreferences {
     public enum Option {
         ANIMATIONS(0), NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
         HEALTH_SCALE(1,100,70,150), DAMAGE(1), HEAL(1), KILLS(1),
-        HURT(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,2);
+        HURT(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,3),
+        FOV(2,100,0,100), WEAPON_MOTION(2), DIM(2), FLASH_LIMIT(2,0,0,1),
+        OWN_SKILLS(2,100,0,100), OTHER_FX(2,100,0,100), HIT_STOP(2);
         public final int page, initial, min, max;
         Option(int page) { this(page,1,0,1); }
         Option(int page,int initial,int min,int max) {

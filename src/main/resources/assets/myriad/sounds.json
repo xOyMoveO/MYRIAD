@@ -891,5 +891,237 @@
         "volume": 1
       }
     ]
+  },
+  "shuo_cut_down": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/cut_down_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/cut_down_2",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/cut_down_3",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_cut_rise": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/cut_rise_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/cut_rise_2",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/cut_rise_3",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_cut_sweep": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/cut_sweep_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/cut_sweep_2",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/cut_sweep_3",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_cut_return": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/cut_return_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/cut_return_2",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/cut_return_3",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_step": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/step_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/step_2",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_graze": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/graze_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/graze_2",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_perfect": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/perfect_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/perfect_2",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_break_arrow": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/break_arrow_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/break_arrow_2",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_mark": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/mark_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/mark_2",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_burst": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/burst_1",
+        "attenuation_distance": 18
+      },
+      {
+        "name": "myriad:skill/shuo/burst_2",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_ready": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/ready_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_pursuit": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/pursuit_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_flash": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/flash_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_reverse": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/reverse_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_interrupt": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/interrupt_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_silent": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/silent_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_finish": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/finish_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_kill": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/kill_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_moon_1": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/moon_1_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_moon_2": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/moon_2_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_moon_3": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/moon_3_1",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "shuo_friction": {
+    "sounds": [
+      {
+        "name": "myriad:skill/shuo/friction_1",
+        "attenuation_distance": 18
+      }
+    ]
   }
 }

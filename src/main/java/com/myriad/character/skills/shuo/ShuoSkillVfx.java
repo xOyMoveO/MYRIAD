@@ -54,6 +54,14 @@ public final class ShuoSkillVfx {
             g.quads.addAll(ShuoSlashMesh.build(at.add(f.scale(r*.43)).add(0,.12,0),ribbonSide,
                 f.scale(.58).add(up.scale(.82)),Math.sin(span*.5)*r*.72,r*.30,t,low));
         }else if(signal==CHARGING){
+            if(p.variant()>=4&&p.variant()<=6){
+                double length=p.from().distanceTo(p.to());
+                var center=at.add(f.scale(length*.5)).add(0,.075,0);
+                if(length>.02)for(int edge=-1;edge<=1;edge++){
+                    g.panel(center.add(side.scale(edge*p.radius())),f,side,length*.5,edge==0?.035:.019,
+                        0,edge==0?0xF4FAFF:0x86CFFF,.55f+.35f*t);
+                }
+            }
             double rise=.20+t*.75;int n=low?2:4;
             for(int i=0;i<n;i++){
                 double a=i*Math.PI*2/n+t*.55;Vec3 radial=side.scale(Math.cos(a)).add(f.scale(Math.sin(a)));
@@ -79,11 +87,35 @@ public final class ShuoSkillVfx {
             g.panel(center,along,side,length*.5,p.radius(),SHUO_STREAM,0xBDDFFF,fade*.7f);
             if(!low)g.panel(center.add(up.subtract(along.scale(up.dot(along))).scale(.12)),along,up,length*.5,.18,SHUO_STREAM,0xFFFFFF,fade*.85f);
         }else if(signal==MARK){
+            if(p.personal()){
+                int layers=p.variant()+1;
+                double scale=(p.radius()%1)*.85;
+                int tint=p.radius()>=1?0xFFE7AB:0x86CFFF;
+                for(int i=0;i<Math.min(3,layers);i++){
+                    var axis=side.add(up.scale(i==0?.9:i==1?-.9:0));
+                    g.panel(at,axis,up,scale,.12,SHUO_STREAM,tint,.95f);
+                }
+                if(layers==4){
+                    g.panel(at,side,up,scale,scale,SHUO_GUARD,0x101322,.76f);
+                    for(int i=0;i<16;i++){
+                        double a=i*Math.PI/8;
+                        var radial=side.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                        g.panel(at.add(radial.scale(scale)),side.scale(-Math.sin(a)).add(up.scale(Math.cos(a))),radial,
+                                scale*.21,.025,0,tint,.96f);
+                    }
+                }
+                return List.copyOf(g.quads);
+            }
             double pulse=.65+.12*Math.sin(age*.55);
             g.panel(at,side.add(up.scale(.9)),up.subtract(side.scale(.9)),.64,.35,SHUO_STREAM,0xD9EBFF,fade*(float)pulse);
             if(!low)g.panel(at.add(f.scale(.025)),side.subtract(up.scale(.9)),up.add(side.scale(.9)),.53,.28,SHUO_STREAM,0x7C95AA,fade*.38f);
         }else if(signal==PARRY){
-            g.panel(at,side,up,1.25,1.15,SHUO_GUARD,0xFFFFFF,fade);
+            g.panel(at,side,up,1.25,1.15,SHUO_GUARD,p.life()==4?0xFFE7AB:0xFFFFFF,fade);
+            if(p.life()==4&&!low)for(int i=0;i<9;i++){
+                double a=i*Math.TAU/9;
+                var radial=side.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                g.panel(at.add(radial.scale(.18+t)).add(f.scale(t*.66)),radial,f,.14,.045,SHUO_STREAM,0xFFF7DC,fade);
+            }
             g.star(at.add(f.scale(.05)),side,up,.35+t*.65,fade);
         }else if(signal==SHEATHING){
             // No early explosion: tighten to the throat, then a tiny metallic glint near completion.

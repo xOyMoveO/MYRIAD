@@ -66,7 +66,7 @@ public final class ClientOptionsScreen extends Screen {
             String key=item.key();
             var o=item.option();
             var hint=Tooltip.create(text(key+".hint"));
-            if (o!=null && o.max>2) {
+            if (o!=null && o.max>3) {
                 var slider=new AbstractSliderButton(left,y,half,20,text(key,o.value()),(o.value()-o.min)/(double)(o.max-o.min)) {
                     private int percent() { return o.min+(int)Math.round(value*(o.max-o.min)); }
                     @Override protected void updateMessage() { setMessage(text(key,percent())); }
@@ -83,7 +83,7 @@ public final class ClientOptionsScreen extends Screen {
                 if (key.equals("editor")) { minecraft.gui.setScreen(new HudEditorScreen(this)); return; }
                 if (key.equals("hud_reset")) { confirm(key, HudLayoutConfig::resetAll); return; }
                 if (item.element()!=null) HudLayoutConfig.toggle(item.element());
-                else if (o==Option.EFFECTS) o.set((o.value()+1)%3);
+                else if (o==Option.EFFECTS) o.set((o.value()+1)%(o.max+1));
                 else o.toggle();
                 init();
             }).setTooltip(hint);

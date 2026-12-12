@@ -72,14 +72,16 @@ public final class CanYueSkill extends AbilitySkill {
             float baseDamage=step==2?THIRD.value(c):FIRST_TWO.value(c);
             var hits=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),step==2?LAST_RANGE:FIRST_RANGE,step==2?90:110,
                 baseDamage+draw.bonus(),0,step==0?OPENING_SLOW:0,OPENING_SLOW_TICKS);
+            boolean fullMoon=false;
             for(var id:hits){
                 long prior=m.targets.getOrDefault(id,0L);
                 if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
-                    if(step==2&&prior==3)c.root(t,FINAL_ROOT_TICKS,false);
+                    if(step==2&&prior==3){c.root(t,FINAL_ROOT_TICKS,false);fullMoon|=c.hero(t);}
                     if(step==2&&empoweredCombo)ShuoBladeMarks.apply(c,t,baseDamage*EMPOWERED_THIRD_MARK_RATIO,0,0);
                 }
                 m.targets.put(id,prior|(1L<<step));
             }
+            if(fullMoon)ShuoCombat.fullMoon(c);
             display(c, step+1, step==2?6:40);
             if(step==2){m.count=0;m.targets.clear();ShuoCombat.follow(c,FOLLOW_TICKS,()->ShuoCombat.sheathe(c.player));}
             else {m.until=c.now()+RECAST_WINDOW;c.buff(getId()+"_recast",RECAST_WINDOW);long window=m.until;

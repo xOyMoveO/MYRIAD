@@ -5,7 +5,7 @@ public final class DuanLiuSkill extends AbilitySkill {
     public static final double SHEATHED_RANGE = 7, DRAWN_RANGE = 3.5;
     public static final int WINDUP_TICKS = 9, SHEATHED_FOLLOW_TICKS = 6, EMPOWERED_FOLLOW_TICKS = 4, DRAWN_FOLLOW_TICKS = 4,
             SHEATHED_ROOT_TICKS = 8, DRAWN_ROOT_TICKS = 6, SLOW_TICKS = 20, EMPOWERED_SILENCE_TICKS = 10;
-    public static final float SLOW = .35f;
+    public static final float SLOW = .35f, BREAK_REFUND=.25f, BREAK_HASTE=.15f;
     private static final AbilityDamageFormula SHEATHED = AbilityDamageFormula.physicalFromSpell(110, 27.5f, .85f, .50f);
     private static final AbilityDamageFormula DOUBLE_SLASH = AbilityDamageFormula.physicalFromSpell(45, 12.5f, .35f, .25f)
             .segment("skill.myriad.damage.double_slash", 2);
@@ -29,7 +29,10 @@ public final class DuanLiuSkill extends AbilitySkill {
                 ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,5);
                 ShuoVisuals.slash(c,DRAWN_RANGE,100,1);
                 var second=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),DRAWN_RANGE,100,DOUBLE_SLASH.value(c),0,0,0);
-                for(var id:second)if(first.contains(id)&&c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t)c.root(t,DRAWN_ROOT_TICKS,false);
+                for(var id:second)if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
+                    if(first.contains(id))c.root(t,DRAWN_ROOT_TICKS,false);
+                    if(ShuoBladeMarks.countOnTarget(c.player,id)>0)ShuoVisuals.contact(c.player,index(),t,.92f);
+                }
             });return;
         }
         int windup=ShuoCombat.effectiveWindup(c.player,WINDUP_TICKS);
@@ -44,9 +47,21 @@ public final class DuanLiuSkill extends AbilitySkill {
             ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,5);
             ShuoVisuals.rift(c,origin,facing,SHEATHED_RANGE,1.2);
             var second=ShuoCombat.line(c,origin,facing,SHEATHED_RANGE,1.2,RETURN.value(c));
+            boolean broken=false;
             for(var id:second)if(first.contains(id)&&c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
                 c.root(t,SHEATHED_ROOT_TICKS,false);
-                if(draw.empowered())com.myriad.combat.effect.SilenceSystem.apply(t,EMPOWERED_SILENCE_TICKS);
+                if(draw.empowered()){
+                    if(t instanceof net.minecraft.server.level.ServerPlayer enemy && AbilityRuntime.channeling(enemy)){
+                        AbilityRuntime.cancel(enemy);
+                        broken |= !AbilityRuntime.channeling(enemy);
+                    }
+                    com.myriad.combat.effect.SilenceSystem.apply(t,EMPOWERED_SILENCE_TICKS);
+                }
+            }
+            if(broken){
+                ShuoCombat.refund(c.player,getId(),BREAK_REFUND);
+                c.haste(BREAK_HASTE,40);ShuoAudio.play(c.player,"interrupt");
+                ShuoVisuals.body(c.player,index(),ShuoSkillVfx.EMPOWER,7);
             }
         });
     });}

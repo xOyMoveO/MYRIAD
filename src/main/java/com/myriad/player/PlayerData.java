@@ -418,7 +418,7 @@ public class PlayerData {
             "g1_rivet_barricade", "g1_rivet_barricade_hits", "g1_cendu_crest",
             "g2_yunsheng_covenant_state", "g1_luoxia_chase_stacks", "g1_xuanchen_refract_ready",
             "g1_yingxiao_clones", "g1_yingxiao_clone_cap", "g1_yingxiao_mark_stored", "g1_yingxiao_mark_backstab",
-            "g1_yike_prisms", "g1_yike_marks");
+            "g1_yike_prisms", "g1_yike_marks", "g1_shuo_gauge", "g1_shuo_marks");
 
     /** 技能附加效果剩余刻数 */
     public int getBuff(String skillId) {

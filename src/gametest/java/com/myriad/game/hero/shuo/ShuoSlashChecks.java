@@ -49,9 +49,9 @@ public final class ShuoSlashChecks {
             for(var q:mesh)for(var v:List.of(q.a(),q.b(),q.c(),q.d()))h.assertTrue(v.z<-.1&&Double.isFinite(v.x)&&Double.isFinite(v.y),"No camera-plane crossing or NaN");
         }
         var combo=new ShuoBasicCombo();
-        int[] sequence={ShuoViewPayload.DRAW,ShuoViewPayload.BASIC_RISE,ShuoViewPayload.BASIC_SWEEP,ShuoViewPayload.DRAW};
-        for(int i=0;i<sequence.length;i++)h.assertTrue(combo.select(i*32,i!=0)==sequence[i],"Three cosmetic attacks cycle even at a slow attack speed");
-        h.assertTrue(combo.select(200,true)==ShuoViewPayload.DRAW,"Three-second idle resets chain");
+        int[] sequence={ShuoViewPayload.DRAW,ShuoViewPayload.DRAW,ShuoViewPayload.BASIC_RISE,ShuoViewPayload.BASIC_SWEEP,ShuoViewPayload.BASIC_RETURN,ShuoViewPayload.DRAW};
+        for(int i=0;i<sequence.length;i++)h.assertTrue(combo.select(i*32,i!=0)==sequence[i],"Four cosmetic attacks cycle even at a slow attack speed");
+        h.assertTrue(combo.select(221,true)==ShuoViewPayload.DRAW,"Three-second idle resets chain");
         h.assertTrue(combo.select(201,false)==ShuoViewPayload.DRAW,"Sheathed attack always draws instead of playing an exposed cut");
         combo.confirm(ShuoViewPayload.BASIC_RISE,202);h.assertTrue(combo.select(203,true)==ShuoViewPayload.BASIC_SWEEP,"Server confirmation repairs prediction order");
         combo.reset();h.assertTrue(combo.select(204,true)==ShuoViewPayload.DRAW,"Lifecycle reset clears sequence");
@@ -61,7 +61,7 @@ public final class ShuoSlashChecks {
         motion.basic(32,true);h.assertTrue(motion.action(32)==ShuoViewPayload.BASIC_RISE,"Second local click uses rising cut");
         motion.accept(new ShuoViewPayload(ShuoViewPayload.BASIC_SWEEP,9,32,2),33,1,true);
         h.assertTrue(motion.action(33)==ShuoViewPayload.BASIC_SWEEP&&Math.abs(motion.progress(33)-1.0/9)<1E-6,"Authoritative variant corrects misprediction without duplicate animation");
-        motion.basic(64,true);h.assertTrue(motion.action(64)==ShuoViewPayload.DRAW,"Corrected sequence continues at authoritative next cut");
+        motion.basic(64,true);h.assertTrue(motion.action(64)==ShuoViewPayload.BASIC_RETURN,"Corrected sequence continues at authoritative next cut");
         for(int action:new int[]{ShuoViewPayload.BASIC_RISE,ShuoViewPayload.BASIC_SWEEP}){
             var previous=ShuoRig.frame(action,0,true);
             for(int n=1;n<=400;n++){

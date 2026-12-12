@@ -45,7 +45,7 @@ public final class ShuoMiniReworkChecks {
                             h.assertTrue(ShuoCombat.parry(p,p.damageSources().mobAttack(f.t),com.myriad.combat.DamageCalc.Kind.PHYSICAL),"Actual guard opens manual counter");
                             SkillSystem.cast(p,1);
                             h.assertTrue(Math.abs(ModShieldSystem.value(p)-(i==5?57.5:0))<.01,"Counter shield requires an effective hit, fixture="+i+" shield="+ModShieldSystem.value(p)+" hp="+f.t.getHealth());
-                            h.assertTrue(Math.abs(f.t.getHealth()-(i==5?938:1000))<.01,"Counter reach excludes out-of-range target");
+                            h.assertTrue(Math.abs(f.t.getHealth()-(i==5?928.7:1000))<.01,"Counter reach excludes out-of-range target");
                         }
                     }
                     if(i==0&&age==5)f.t.setPos(f.origin.add(0,0,10));
@@ -58,7 +58,7 @@ public final class ShuoMiniReworkChecks {
                     if(i==2&&age==12)CrescentGesture.input(p,9,Edge.HOLD);
                     if(i==4&&age==13)AbilityRuntime.clear(p); // Remove an already scheduled wound burst.
                     if(AbilityRuntime.moving(p)){
-                        var end=i==0?f.origin.add(.4358899*3,0,-.9*3):f.origin.add(0,0,i==2?4:i==3?15:8);
+                        var end=i==0?f.origin.add(0,0,-3):f.origin.add(0,0,i==2?4:i==3?15:8);
                         p.move(MoverType.SELF,AbilityTargeting.clampPrediction(p.position(),end,p.getDeltaMovement()));
                     }
                     AbilityRuntime.tick(p);

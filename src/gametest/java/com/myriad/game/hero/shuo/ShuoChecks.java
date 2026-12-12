@@ -199,9 +199,9 @@ public final class ShuoChecks {
         var basicCues=new ArrayList<ShuoViewPayload>();var basicPlayer=player(h,p.position().add(5,0,0),basicCues);
         try{
             float health=enemy.getHealth();double mana=PlayerDataProvider.get(basicPlayer).getMana();
-            for(int expected:new int[]{ShuoViewPayload.DRAW,ShuoViewPayload.BASIC_RISE,ShuoViewPayload.BASIC_SWEEP,ShuoViewPayload.DRAW}){
+            for(int expected:new int[]{ShuoViewPayload.DRAW,ShuoViewPayload.DRAW,ShuoViewPayload.BASIC_RISE,ShuoViewPayload.BASIC_SWEEP,ShuoViewPayload.BASIC_RETURN,ShuoViewPayload.DRAW}){
                 ShuoCombat.basic(basicPlayer);
-                h.assertTrue(basicCues.getLast().action()==expected&&basicCues.getLast().ticks()==9,"Production server basic path confirms all three variants with unchanged cosmetic duration");
+                h.assertTrue(basicCues.getLast().action()==expected&&basicCues.getLast().ticks()==9,"Production server basic path confirms all four variants with unchanged cosmetic duration");
             }
             h.assertTrue(enemy.getHealth()==health&&PlayerDataProvider.get(basicPlayer).getMana()==mana,"Cosmetic combo adds no independent damage or mana payment");
             ShuoCombat.clear(basicPlayer);ShuoCombat.basic(basicPlayer);
@@ -217,8 +217,8 @@ public final class ShuoChecks {
             h.assertTrue(!ShuoCombat.parry(p,p.damageSources().fall(),DamageCalc.Kind.PHYSICAL),"Environment not guarded");
             h.assertTrue(ShuoCombat.parry(p,physical,DamageCalc.Kind.PHYSICAL)&&!ShuoCombat.parry(p,physical,DamageCalc.Kind.PHYSICAL),"One frontal nontrue hit only");
             double mana=d.getMana();SkillSystem.cast(p,1);
-            h.assertTrue(d.getMana()==mana&&!w.recastAvailable(c)&&Math.abs(enemy.getHealth()-938)<.05,"Manual counter gives exactly 62 damage, no repeated payment; actual HP="+enemy.getHealth());
-            h.assertTrue(Math.abs(ModShieldSystem.value(p)-57.5)<.05,"Landed counter grants its separately sourced two-second shield");
+            h.assertTrue(d.getMana()==mana&&!w.recastAvailable(c)&&Math.abs(enemy.getHealth()-928.7)<.05,"Manual counter gives exactly 71.3 perfect damage, no repeated payment; actual HP="+enemy.getHealth());
+            h.assertTrue(Math.abs(ModShieldSystem.value(p)-57.5)<.05,"Landed counter grants its separately sourced three-second shield");
             ModShieldSystem.clearFor(p); // Isolate the next incoming-damage fixture from the new counter shield.
             AbilityRuntime.clear(p);d.setBuff("g1_stun",0);ShuoCombat.guard(AbilityRuntime.context(p,w));
             ModShieldSystem.grant(p,"shuo_test",500,100);p.damageCooldownTime = 0;
@@ -235,7 +235,7 @@ public final class ShuoChecks {
             AbilityRuntime.clear(p);d.setBuff("g1_stun",0);d.setSkillLevel(FirstGroupSkills.node("shuo",0).getId(),0);
             d.setSkillLevel("shuo_jianqie",1);d.setCooldown(w.getId(),0);d.setMana(700);SkillSystem.cast(p,1);
             enemy.setPos(p.position().add(0,0,2));
-            h.assertTrue(ShuoCombat.parry(p,physical,DamageCalc.Kind.PHYSICAL)&&d.getCooldown(w.getId())==130,"JianQie parry halves Sheath Reversal cooldown");
+            h.assertTrue(ShuoCombat.parry(p,physical,DamageCalc.Kind.PHYSICAL)&&d.getCooldown(w.getId())==91,"Perfect JianQie parry refunds 65% of Sheath Reversal cooldown");
             d.setSkillLevel("shuo_jianqie",0);
         }finally{AbilityRuntime.clear(p);ModShieldSystem.clearFor(p);p.discard();enemy.discard();TrainingMode.setNoCooldown(nc);TrainingMode.setNoMana(nm);}
     }
