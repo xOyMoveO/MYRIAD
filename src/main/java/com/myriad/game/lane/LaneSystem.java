@@ -1308,11 +1308,7 @@ public final class LaneSystem {
             return true;
         }
         float amount = Math.max(0.0F, event.getAmount());
-        if (!state.tower() && source.getEntity() instanceof ServerPlayer) {
-            GameManager manager = GameManager.get();
-            long elapsed = manager == null ? 0 : manager.getMatchElapsedTicks(target.level().getGameTime());
-            amount *= heroDamageMultiplier(elapsed);
-        }
+        if (source.getEntity() instanceof ServerPlayer) amount = applyMinionProtection(target, amount);
         // 无己方兵线进入塔下时保留 80% 反偷塔减伤，让兵线成为主要推进条件。
         if (state.tower() && source.getEntity() instanceof ServerPlayer
                 && !hasMinionNear(target, attacker, TOWER_ESCORTED_RADIUS)) {
@@ -1334,6 +1330,15 @@ public final class LaneSystem {
         }
         event.setAmount(state.health <= 0 ? 2048.0F : 0.0F);
         return true;
+    }
+
+    /** Shared by the final health deduction and the observer's last-hit estimate. */
+    public static float applyMinionProtection(LivingEntity target, float damage) {
+        UnitState state = UNITS.get(target.getUUID());
+        if (state == null || state.tower()) return damage;
+        GameManager manager = GameManager.get();
+        long elapsed = manager == null ? 0 : manager.getMatchElapsedTicks(target.level().getGameTime());
+        return damage * heroDamageMultiplier(elapsed);
     }
 
     /** Anti-hero protection grows smoothly; no hard damage cap and NPC clashes are unaffected. */

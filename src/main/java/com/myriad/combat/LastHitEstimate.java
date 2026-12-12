@@ -15,6 +15,7 @@ import com.myriad.character.skills.rivet.HoldProtocol;
 import com.myriad.character.skills.shuo.ShuoCombat;
 import com.myriad.character.skills.sulan.LingFengBiaoJiSkill;
 import com.myriad.character.skills.sulan.WindComboBladeSkill;
+import com.myriad.game.lane.LaneSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.server.level.ServerPlayer;
@@ -70,6 +71,7 @@ public final class LastHitEstimate {
                 bonus += DamageCalc.applyMitigation(player,target,formula.value(cast),formula.kind());
             }
         }
-        return (float)((base + bonus) * HoldProtocol.incoming(target) * (LingFengBiaoJiSkill.isMarked(target) ? 1.1 : 1));
+        float damage = (float)((base + bonus) * HoldProtocol.incoming(target) * (LingFengBiaoJiSkill.isMarked(target) ? 1.1 : 1));
+        return LaneSystem.applyMinionProtection(target, damage);
     }
 }

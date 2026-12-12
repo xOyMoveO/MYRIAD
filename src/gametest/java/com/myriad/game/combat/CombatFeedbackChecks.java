@@ -42,7 +42,12 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import com.myriad.game.arena.JiarenManager;
+import com.myriad.client.render.DamageTrail;
+import com.myriad.client.render.HealthBarViewport;
 import com.myriad.game.lane.VisionSystem;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lane.LaneMinionEntity;
+import com.myriad.registry.ModAttributes;
 
 public final class CombatFeedbackChecks {
     private record Viewer(ServerPlayer player, List<CustomPacketPayload> packets, List<ParticleOptions> particles) {
@@ -113,6 +118,7 @@ public final class CombatFeedbackChecks {
                 online.getPlayersByUUID().put(item.player.getUUID(), item.player);
             }
             var sender = fixtures.get(0); var ally = fixtures.get(1); var rival = fixtures.get(2);
+            checkPlateMath(helper);
             checkOverhead(helper, sender.player, rival.player);
             var origin = sender.player.getEyePosition();
             var point = TeamSignalTargeting.end(origin, new Vec3(0, 0, 1));
@@ -141,6 +147,7 @@ public final class CombatFeedbackChecks {
 
             phase.set(GameManager.get(), GameManager.Phase.PLAYING);
             attackParticles(helper, sender, ally);
+            checkLastHit(helper, sender.player);
             var victim = rival.player;
             var data = PlayerDataProvider.get(victim);
             var cast = AbilityRuntime.context(sender.player, FirstGroupSkills.node("tianxing", 2));
@@ -297,6 +304,84 @@ public final class CombatFeedbackChecks {
         pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
         pig.setHealth(100);
         return pig;
+    }
+
+    private static void checkPlateMath(GameTestHelper helper) {
+        var screen = HealthBarViewport.of(320, 180, 1, 1, 0, 0);
+        helper.assertTrue(screen.center(20,56,40,1.5f,false) == null,
+                "An overflowing 150% level frame must request a simpler layout");
+        for (float scale : new float[]{.7f, 1, 1.5f}) {
+            for (int anchor : new int[]{0,20,160,300,320}) {
+                var x = screen.center(anchor,40,40,scale,true);
+                helper.assertTrue(x != null && x-40*scale >= 0 && x+40*scale <= 320,
+                        "Compact plates fit both edges at scale " + scale);
+            }
+        }
+        var moved = HealthBarViewport.of(320,180,1.25f,1.25f,-40,-20);
+        helper.assertTrue(moved.center(100,56,40,1.5f,false) == 116
+                && moved.center(240,56,40,1.5f,false) == 228
+                && moved.center(160,100,100,1.5f,true) == null,
+                "HUD transforms constrain both sides, including oversized labels");
+
+        var trail = new DamageTrail();
+        trail.hit(1000,0);
+        helper.assertTrue(trail.value(900,150) == 1000 && trail.value(900,300) == 950
+                && trail.value(900,450) == 900, "A single hit holds 150 ms and chases 300 ms");
+        trail.clear();
+        float hp = 1000, last = hp;
+        for (long now=0; now<=900; now+=100) {
+            float edge = trail.value(hp,now);
+            trail.hit(hp,now);
+            hp -= 50;
+            helper.assertTrue(Math.abs(trail.value(hp,now)-edge)<.001f && (now<200 || edge<last),
+                    "Repeated hits keep the moving trail continuous at " + now);
+            last = edge;
+        }
+        helper.assertTrue(trail.value(hp,1200)==hp, "After the last hit there is no second hold");
+        trail.hit(hp,1300);
+        helper.assertTrue(trail.value(hp-50,1450)==hp, "A new burst gets its own hold");
+        trail.clear();
+        helper.assertTrue(trail.value(hp-25,1450)==hp-25, "Healing clears the old trail");
+    }
+
+    private static void checkLastHit(GameTestHelper helper, ServerPlayer hero) throws ReflectiveOperationException {
+        var level = helper.getLevel();
+        var pos = hero.blockPosition().east(2);
+        var spawn = LaneSystem.class.getDeclaredMethod("spawnMinion", net.minecraft.server.level.ServerLevel.class,
+                Faction.class, LaneSystem.Lane.class, List.class, LaneSystem.Kind.class, double.class);
+        spawn.setAccessible(true);
+        spawn.invoke(null,level,Faction.DESTRUCTION,LaneSystem.Lane.MID,List.of(pos,pos.south()),LaneSystem.Kind.MELEE,0d);
+        var minion = level.getEntitiesOfClass(LaneMinionEntity.class,hero.getBoundingBox().inflate(4)).getFirst();
+        var attack = hero.getAttribute(ModAttributes.PHYSICAL_ATTACK);
+        var crit = hero.getAttribute(ModAttributes.CRIT_CHANCE);
+        double oldAttack = attack.getBaseValue(), oldCrit = crit.getBaseValue();
+        try {
+            attack.setBaseValue(100);
+            crit.setBaseValue(0);
+            minion.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(0);
+            var units = (Map<?,?>)field(LaneSystem.class,"UNITS").get(null);
+            var state = units.get(minion.getUUID());
+            field(state.getClass(),"health").setFloat(state,90);
+            var before = minionBar(hero,minion);
+            DamageGrowthChecks.swing(hero,minion);
+            float left = LaneSystem.health(minion);
+            helper.assertTrue(left > 0 && left < 90 && !before.has(EnemyHealthPayload.LAST_HIT),
+                    "Nonlethal full basic must not light up: HP 90 -> " + left + ", flags=" + before.flags());
+            minion.damageCooldownTime = 0;
+            helper.assertTrue(minionBar(hero,minion).has(EnemyHealthPayload.LAST_HIT), "Second swing must light up");
+            DamageGrowthChecks.swing(hero,minion);
+            helper.assertTrue(!minion.isAlive() || LaneSystem.health(minion) <= 0, "Highlighted full basic must kill");
+        } finally {
+            attack.setBaseValue(oldAttack);
+            crit.setBaseValue(oldCrit);
+            LaneSystem.onDeath(minion,null,true);
+            minion.discard();
+        }
+    }
+
+    private static EnemyHealthPayload.Entry minionBar(ServerPlayer hero,LaneMinionEntity minion) {
+        return VisionSystem.healthSnapshot(hero).entries().stream()
+                .filter(e -> e.entityId() == minion.getId()).findFirst().orElseThrow();
     }
 
     private static void checkOverhead(GameTestHelper helper, ServerPlayer viewer, ServerPlayer rival) {

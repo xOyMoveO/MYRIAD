@@ -92,10 +92,10 @@ public final class EnemyHealthBars {
     }
 
     private record Plate(Entry e, String name, int x, int y, float distance, boolean focus, boolean self) {}
-    private record Placement(Plate plate, int y, float scale, String name, String number, boolean compact,
+    private record Placement(int x, int y, float scale, String name, String number, boolean compact,
                              OverheadControlRow.Bounds bounds) {}
 
-    private static Placement place(Plate p, Font font, List<Placement> taken, int width, int height) {
+    private static Placement place(Plate p, Font font, List<Placement> taken, HealthBarViewport viewport) {
         var kind = p.e.kind();
         boolean far = p.distance > kind.full && !p.focus;
         float scale = HealthOptions.scale() * .01f * (far ? Math.max(.55f, kind.full / p.distance) : 1);
@@ -105,15 +105,21 @@ public final class EnemyHealthBars {
             String number = mode != 0 || far && kind != Kind.BOSS ? "" : HealthPlate.number(p.e, p.focus);
             int top = name.isEmpty() && number.isEmpty() ? 3
                     : name.isEmpty() || number.isEmpty() || kind == Kind.BOSS ? 13 : 23;
-            int half = Math.max(HealthPlate.width(kind)/2 + (kind == Kind.HERO ? 18 : 8),
-                    Math.max(font.width(name),font.width(number))/2 + 2);
+            int text = (Math.max(font.width(name), font.width(number)) + 1) / 2 + 2;
+            int half = HealthPlate.width(kind) / 2;
+            int edge = kind == Kind.BOSS ? 8 : 2;
+            int left = Math.max(text, half + (kind == Kind.HERO && !compact ? 18 : edge));
+            boolean shieldIcon = p.e.has(EnemyHealthPayload.IMMUNE | EnemyHealthPayload.PROTECTED);
+            int right = Math.max(text, half + (shieldIcon ? 12 : edge));
+            Integer x = viewport.center(p.x, left, right, scale, mode == 2);
+            if (x == null) continue;
             for (int offset : new int[]{0,-8,8,-16,16,-24}) {
                 int y = p.y + Math.round(offset*scale);
-                var bounds = new OverheadControlRow.Bounds(p.x-half*scale,y-top*scale,p.x+half*scale,
+                var bounds = new OverheadControlRow.Bounds(x-left*scale,y-top*scale,x+right*scale,
                         y+(kind == Kind.MINION ? 7 : 14)*scale);
-                if (bounds.top()<0 || bounds.bottom()>height || p.x<0 || p.x>width) continue;
+                if (bounds.top()<viewport.top() || bounds.bottom()>viewport.bottom()) continue;
                 if (taken.stream().noneMatch(other -> other.bounds.overlaps(bounds)))
-                    return new Placement(p,y,scale,name,number,compact,bounds);
+                    return new Placement(x,y,scale,name,number,compact,bounds);
             }
         }
         return null;
@@ -170,17 +176,19 @@ public final class EnemyHealthBars {
                 .thenComparingDouble(Plate::distance).thenComparingInt(p -> p.e.entityId()));
         var taken = new ArrayList<Placement>();
         var controls = new OverheadControlRow();
+        var pose = gui.pose();
+        var viewport = HealthBarViewport.of(width,height,pose.m00(),pose.m11(),pose.m20(),pose.m21());
         for (Plate p : plates) {
-            Placement slot = place(p,font,taken,width,height);
+            Placement slot = place(p,font,taken,viewport);
             if (slot == null) continue;
             taken.add(slot);
             controls.protect(slot.bounds);
             if (p.e.controls().active() && EnemyHealthPayload.inRange(p.distance*p.distance)) {
-                controls.offer(p.e.entityId(),p.distance,p.x,slot.y - Math.round(slot.scale*2),
+                controls.offer(p.e.entityId(),p.distance,slot.x,slot.y - Math.round(slot.scale*2),
                         slot.scale,gui.pose().m00(),p.e.controls(),age);
             }
             gui.pose().pushMatrix();
-            gui.pose().translate(p.x,slot.y);
+            gui.pose().translate(slot.x,slot.y);
             gui.pose().scale(slot.scale);
             HealthPlate.draw(gui,font,p.e,slot.name,slot.number,p.self,slot.compact,motion.get(p.e.playerId()),now);
             gui.pose().popMatrix();

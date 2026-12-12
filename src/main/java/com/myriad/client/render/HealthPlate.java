@@ -13,19 +13,16 @@ import static com.myriad.network.payload.EnemyHealthPayload.*;
 final class HealthPlate {
     private HealthPlate() {}
     static final class Motion {
-        float previous = -1, from, healedFrom, shield, broken;
-        long hurtAt, healAt, brokenAt;
-        float trail(float hp, long now) {
-            return Math.max(hp, hp + (from - hp) * Math.clamp((hurtAt + 450 - now) / 300f, 0, 1));
-        }
+        final DamageTrail trail = new DamageTrail();
+        float previous = -1, healedFrom, shield, broken;
+        long healAt, brokenAt;
         void update(Entry e, long now) {
             if (previous > e.health()) {
-                from = trail(previous, now);
-                hurtAt = now;
+                trail.hit(previous, now);
             } else if (previous >= 0 && previous < e.health()) {
                 healedFrom = previous;
                 healAt = now;
-                from = 0;
+                trail.clear();
             }
             if (shield > 0 && e.shield() == 0) {
                 broken = shield;
@@ -77,7 +74,7 @@ final class HealthPlate {
         if (immune || marked || (hero || boss) && !compact) g.fill(l-1,-1,r+1,h+1,metal);
         g.fill(l,0,r,h,tone(0x29303a,faded));
         if (HealthOptions.enabled(Toggle.TRAIL)) {
-            int trail = Math.min(r, l + Math.round(motion.trail(e.health(),now)*unit));
+            int trail = Math.min(r, l + Math.round(motion.trail.value(e.health(),now)*unit));
             if (trail > end) g.fill(end,0,trail,h,tone(0xffeee0,faded));
         }
         g.fill(l,0,end,h,fill);
