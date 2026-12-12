@@ -95,9 +95,9 @@ public class YuFengQianLiSkill extends Skill {
     @Override
     public String levelEffects(int level) {
         int dmg = 31 + 16 * (level - 1);
-        return "Lv." + level + "：蓄力1秒后快速冲刺 " + (BASE_RANGE + level - 1)
-                + " 格（撞人立即停下），遇敌或冲刺结束触发旋转击（半径2格，伤害 " + dmg
-                  + "+" + (60 + 20 * (level - 1)) + "%攻击力 并减速2秒）；结束后移速+30%持续3秒";
+        return "Lv." + level + "：蓄力1秒后快速冲刺" + (BASE_RANGE + level - 1)
+                + "格（撞人立即停下），遇敌或冲刺结束触发旋转击（半径2格，伤害" + dmg
+                  + "+" + (60 + 20 * (level - 1)) + "%攻击力并减速2秒）；结束后移速+30%，持续3秒";
     }
 
     @Override

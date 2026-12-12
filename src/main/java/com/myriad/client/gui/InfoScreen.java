@@ -157,21 +157,21 @@ public class InfoScreen extends Screen {
 
         // ---- 等级 / 经验 / 金币 / 法力 ----
         if (data == null) {
-            gui.text(font, "等级: -  经验: -/-", x, y, TEXT_COLOR);
+            gui.text(font, "等级：-  经验：-/-", x, y, TEXT_COLOR);
             y += LINE_HEIGHT;
-            gui.text(font, Component.literal("金币: ").append(Component.literal("-").withStyle(
+            gui.text(font, Component.literal("金币：").append(Component.literal("-").withStyle(
                             net.minecraft.network.chat.Style.EMPTY.withColor(GOLD_COLOR)))
-                            .append(Component.literal("  法力: ")).append(Component.literal("-").withStyle(
+                            .append(Component.literal("  法力：")).append(Component.literal("-").withStyle(
                             net.minecraft.network.chat.Style.EMPTY.withColor(MANA_COLOR))),
                     x, y, TEXT_COLOR);
         } else {
-            gui.text(font, "等级: " + data.level()
-                    + "  经验: " + data.xp() + "/" + data.xpToNext(), x, y, TEXT_COLOR);
+            gui.text(font, "等级：" + data.level()
+                    + "  经验：" + data.xp() + "/" + data.xpToNext(), x, y, TEXT_COLOR);
             y += LINE_HEIGHT;
             int maxMana = (int) attrValue(player, ModAttributes.MAX_MANA);
-            gui.text(font, Component.literal("金币: ").append(Component.literal(String.valueOf(data.gold()))
+            gui.text(font, Component.literal("金币：").append(Component.literal(String.valueOf(data.gold()))
                             .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(GOLD_COLOR)))
-                            .append(Component.literal("  法力: ")).append(Component.literal(
+                            .append(Component.literal("  法力：")).append(Component.literal(
                             data.mana() + "/" + maxMana).withStyle(
                             net.minecraft.network.chat.Style.EMPTY.withColor(MANA_COLOR))),
                     x, y, TEXT_COLOR);
@@ -186,8 +186,8 @@ public class InfoScreen extends Screen {
 
         // ---- 技能（被动 + 主动，逐行可悬停查看介绍，点击技能行升级） ----
         if (!characterName.isEmpty()) {
-            String pts = data == null ? "技能点: -"
-                    : "技能点: " + data.skillPoints();
+            String pts = data == null ? "技能点：-"
+                    : "技能点：" + data.skillPoints();
             String skillTitle = "── 技能 ──（" + pts + "）";
             gui.text(font, Component.literal(skillTitle).withStyle(net.minecraft.ChatFormatting.BOLD),
                     (int) (this.width / 2 / s) - font.width(skillTitle) / 2, y, SECTION_COLOR);
@@ -198,7 +198,7 @@ public class InfoScreen extends Screen {
 
         // ---- 对局（仅对局期数据） ----
         if (hasMatch()) {
-            gui.text(font, Component.literal("阵营: " + ClientDataHolder.factionName())
+            gui.text(font, Component.literal("阵营：" + ClientDataHolder.factionName())
                             .withStyle(net.minecraft.ChatFormatting.BOLD),
                     x, y, SECTION_COLOR);
             y += LINE_HEIGHT;
@@ -213,7 +213,7 @@ public class InfoScreen extends Screen {
 
         // ---- 底部提示（固定不随滚动，不被裁剪） ----
         if (data == null) {
-            gui.text(font, Component.literal("未收到服务器同步数据：请确认在装有本模组的服务器/单人世界中游玩")
+            gui.text(font, Component.literal("未收到服务器同步数据：请确认已在装有万象模组的服务器或单人世界中游玩。")
                             .withStyle(net.minecraft.ChatFormatting.BOLD),
                     x, this.height - 40, WARN_COLOR);
         }
@@ -268,7 +268,7 @@ public class InfoScreen extends Screen {
                         java.util.List<net.minecraft.network.chat.Component> tooltip = new ArrayList<>();
                         tooltip.add(Component.translatable(def.nameKey())
                                 .withStyle(net.minecraft.ChatFormatting.BOLD));
-                        tooltip.add(Component.literal("售价: " + Math.round(def.totalPrice() * 0.7) + " 金币（右键出售）")
+                        tooltip.add(Component.literal("售价：" + Math.round(def.totalPrice() * 0.7) + "金币（右键出售）")
                                 .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFD700)));
                         def.stats().forEach((attr, stat) -> {
                             String attrName = Component.translatable(attr.value().getDescriptionId()).getString();
