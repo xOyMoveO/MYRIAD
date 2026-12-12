@@ -355,12 +355,17 @@ public class GameManager {
     }
 
     public boolean isMatchHero(ServerPlayer player) {
-        return ModState.isEnabled() && phase == Phase.PLAYING && player.level() == player.level().getServer().overworld()
+        return ModState.isActiveFor(player) && phase == Phase.PLAYING
+                && MatchArena.isArenaLevel(player.level())
                 && isParticipant(player.getUUID()) && !TrainingMode.isEnabled(player)
                 && com.myriad.character.FirstGroupSkills.active(PlayerDataProvider.get(player).getCharacterId());
     }
 
     private boolean countsForMatch(ServerPlayer player) {
+        if (com.myriad.integration.RealmSession.isManaged()
+                && !com.myriad.integration.RealmSession.isMember(player.getUUID())) {
+            return false;
+        }
         return isQueuedMatch() ? factions.containsKey(player.getUUID()) : !TrainingGround.isTraining(player);
     }
 
@@ -426,7 +431,7 @@ public class GameManager {
         if (phase == Phase.PLAYING && isQueuedMatch() && isParticipant(player.getUUID()))
             earlyRemake.reconnect(player.getUUID());
         if (pendingRoundReset.remove(player.getUUID())) {
-            if (ModState.isEnabled()) {
+            if (ModState.isActiveFor(player)) {
                 com.myriad.player.PlayerLifecycleSystem.resetForHostSession(player);
                 player.setGameMode(GameType.ADVENTURE);
                 LobbySystem.teleportToLobby(player);
@@ -435,9 +440,12 @@ public class GameManager {
                 PlayerDataProvider.set(player, new PlayerData());
             }
         }
-        if (ModState.isEnabled() && phase == Phase.WAITING) GuideBook.give(player);
+        if (ModState.isActiveFor(player) && phase == Phase.WAITING) GuideBook.give(player);
         Faction faction = factions.get(player.getUUID());
-        if (TrainingGround.isTraining(player) || isQueuedMatch() && faction == null) return;
+        if (TrainingGround.isTraining(player)
+                || (com.myriad.integration.RealmSession.isManaged()
+                    && !com.myriad.integration.RealmSession.isMember(player.getUUID()))
+                || (isQueuedMatch() && faction == null)) return;
         if (faction == null && phase == Phase.PLAYING) {
             // 对局中途加入：补人数较少的阵营。
             long guardianCount = factions.values().stream().filter(f -> f == Faction.GUARDIAN).count();
@@ -473,7 +481,7 @@ public class GameManager {
                 if (!locked.isEmpty() && !locked.equals(data.getCharacterId())) applyPick(player, CharacterType.byId(locked));
                 if (phase == Phase.PLAYING) {
                     data.grantOpeningPurse();
-                    if (ModState.isEnabled()) claimOfflineHeroRewards(player, data);
+                    if (ModState.isActiveFor(player)) claimOfflineHeroRewards(player, data);
                 }
             }
             data.setFaction(faction);
@@ -481,7 +489,7 @@ public class GameManager {
             if (invalidatedPreselection.remove(player.getUUID())) notifyPreselectionTaken(player);
             if ((phase == Phase.PLAYING || phase == Phase.PICKING && pickCountdownEndTick >= 0)
                     && pendingPreparationBase.remove(player.getUUID())) {
-                LaneSystem.teleportPlayersToBases(server.overworld(), List.of(player));
+                LaneSystem.teleportPlayersToBases(MatchArena.arenaLevel(server), List.of(player));
                 player.setGameMode(GameType.ADVENTURE);
                 // An offline participant also missed finishPicking's starting purse.
                 if (phase == Phase.PLAYING && !isQueuedMatch()) data.grantOpeningPurse();
@@ -529,7 +537,8 @@ public class GameManager {
         queueRound = UUID.randomUUID();
         if (mode == MatchArena.Mode.DUEL) MonsterManager.resetArenaRuntime(server);
         else MonsterManager.reloadArena(server);
-        JiarenManager.clearGenerated(server.overworld());
+        var arena = MatchArena.arenaLevel(server);
+        if (arena != null) JiarenManager.clearGenerated(arena);
         for (ServerPlayer player : players) {
             TrainingGround.leaveForMatch(player);
             queueRoster.add(player.getUUID());
@@ -713,7 +722,7 @@ public class GameManager {
     private void preparePlayers(MinecraftServer server) {
         List<ServerPlayer> players = matchPlayers();
         pendingPreparationBase.addAll(factions.keySet());
-        LaneSystem.teleportPlayersToBases(server.overworld(),players);
+        LaneSystem.teleportPlayersToBases(MatchArena.arenaLevel(server), players);
         for(ServerPlayer player:players){
             pendingPreparationBase.remove(player.getUUID());
             if(player.gameMode.getGameModeForPlayer()!=GameType.ADVENTURE)player.setGameMode(GameType.ADVENTURE);
@@ -868,7 +877,7 @@ public class GameManager {
         List<ServerPlayer> players = matchPlayers();
         // 正常选角已在准备期开始时传送，开战保留这十秒内的站位和锚点。
         // 无选角顺序的极端开局仍沿用直接就位。
-        if (pickOrder.isEmpty()) LaneSystem.teleportPlayersToBases(server.overworld(), players);
+        if (pickOrder.isEmpty()) LaneSystem.teleportPlayersToBases(MatchArena.arenaLevel(server), players);
         for (ServerPlayer player : players) PlayerDataProvider.get(player).grantOpeningPurse();
         economyRoster();
         // 地图编辑和训练时玩家可能处于创造/旁观模式；正式对局统一使用冒险模式，
@@ -1171,11 +1180,12 @@ public class GameManager {
             syncSpiritVeinHud(server, false);
             return;
         }
+        var arena = MatchArena.arenaLevel(server);
         for (Map.Entry<Integer, SpiritVein> entry : spiritVeins.entrySet()) {
             SpiritVein vein = entry.getValue();
             int guardian = 0, destruction = 0;
             for (ServerPlayer player : matchPlayers()) {
-                if (!player.isAlive() || player.isSpectator() || player.level() != server.overworld()
+                if (!player.isAlive() || player.isSpectator() || player.level() != arena
                         || player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(vein.pos))
                                 > vein.radius() * vein.radius()) continue;
                 Faction faction = factionOf(player);
@@ -1213,7 +1223,7 @@ public class GameManager {
                     vein.progress = vein.owner == Faction.GUARDIAN ? vein.captureTicks() : -vein.captureTicks();
                 }
             }
-            if (gameTime % 10 == 0) spawnSpiritVeinCircle(server.overworld(), vein, gameTime);
+            if (gameTime % 10 == 0 && arena != null) spawnSpiritVeinCircle(arena, vein, gameTime);
             Faction newOwner = vein.progress >= vein.captureTicks() ? Faction.GUARDIAN
                     : vein.progress <= -vein.captureTicks() ? Faction.DESTRUCTION : null;
             if (newOwner != null && newOwner != vein.owner) {
@@ -1275,10 +1285,11 @@ public class GameManager {
 
     /** 向每名玩家同步其当前所在灵脉；范围外发送隐藏状态，避免 HUD 残留。 */
     private void syncSpiritVeinHud(MinecraftServer server, boolean available) {
+        var arena = MatchArena.arenaLevel(server);
         for (ServerPlayer player : matchPlayers()) {
             Map.Entry<Integer, SpiritVein> current = null;
             double nearest = Double.MAX_VALUE;
-            if (available && player.isAlive() && player.level() == server.overworld()) {
+            if (available && player.isAlive() && player.level() == arena) {
                 for (Map.Entry<Integer, SpiritVein> entry : spiritVeins.entrySet()) {
                     SpiritVein vein = entry.getValue();
                     double distance = player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(vein.pos));
@@ -1483,7 +1494,16 @@ public class GameManager {
     /** Administrative reset includes online visitors and waiting players, even during a locked round. */
     void resetAllToLobby(MinecraftServer server) {
         pendingResults = null;
-        resetToLobby(server, true, List.copyOf(server.getPlayerList().getPlayers()));
+        List<ServerPlayer> targets = com.myriad.integration.RealmSession.isManaged()
+                ? com.myriad.integration.RealmSession.onlineMembers(server)
+                : List.copyOf(server.getPlayerList().getPlayers());
+        resetToLobby(server, true, targets);
+    }
+
+    /** Resets match objectives and arena runtime when closing a Zero Realm session without teleporting to Myriad lobby. */
+    public void resetAllForRealmClose(MinecraftServer server) {
+        pendingResults = null;
+        resetToLobby(server, false, List.of());
     }
 
     private void resetToLobby(MinecraftServer server, boolean teleport, List<ServerPlayer> participants) {
@@ -1501,9 +1521,12 @@ public class GameManager {
         }
         TacticalSupplySystem.clearFor(isQueuedMatch() ? queueRoster : factions.keySet());
         MonsterManager.reloadArena(server);
-        JiarenManager.clearGenerated(server.overworld());
-        ModEntityTracker.clearGenerated(server.overworld());
-        LaneSystem.tick(server.overworld());
+        var arena = MatchArena.arenaLevel(server);
+        if (arena != null) {
+            JiarenManager.clearGenerated(arena);
+            ModEntityTracker.clearGenerated(arena);
+            LaneSystem.tick(arena);
+        }
         pickOrder.clear(); pendingPreparationBase.clear(); charPicks.clear(); heroDamage.clear(); damageTaken.clear(); healingReceived.clear();
         pickIndex = 0; pickDeadlineTick = -1; pickCountdownEndTick = -1;
         matchStartTime = -1; matchEndTime = -1; guardianScore = 0; destructionScore = 0;
@@ -1532,7 +1555,7 @@ public class GameManager {
                             1, "", "", "", -1, -1, java.util.Map.of(), java.util.Map.of()));
             if (teleport) LobbySystem.teleportToLobby(player);
         }
-        VisionSystem.tick(server.overworld());
+        if (arena != null) VisionSystem.tick(arena);
         syncAll();
         com.myriad.network.payload.MatchTabPayload.sync(server);
         MatchProgress.save(server);

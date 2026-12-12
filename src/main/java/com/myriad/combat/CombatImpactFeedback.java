@@ -18,7 +18,7 @@ public final class CombatImpactFeedback {
 
     public static void confirmed(ServerPlayer attacker,LivingEntity target,int damageType,boolean critical,
                                  boolean periodic,float effective,boolean shield,String abilitySource){
-        if(!ModState.isEnabled()||!Float.isFinite(effective)||effective<=0||target==attacker
+        if(!ModState.isActiveFor(attacker)||!Float.isFinite(effective)||effective<=0||target==attacker
                 ||!SkillTargets.hostile(attacker,target))return;
         var role=CharacterType.byId(PlayerDataProvider.get(attacker).getCharacterId());
         if(role==null)return;

@@ -83,6 +83,17 @@ public final class VisionSystem {
         HEALTH_VIEWERS.clear();
     }
 
+    public static void clearPlayer(ServerPlayer player) {
+        if (player == null) return;
+        REVEALED_UNTIL.remove(player.getUUID());
+        if (LAST_VISIBLE.remove(player.getUUID()) != null) {
+            send(player, false, Set.of());
+        }
+        if (HEALTH_VIEWERS.remove(player.getUUID())) {
+            Packets.sendToPlayer(player, healthSample(player, List.of()));
+        }
+    }
+
     public static void shutdown() {
         server = null;
         BRUSHES.clear();
@@ -92,14 +103,15 @@ public final class VisionSystem {
     }
 
     public static void tick(ServerLevel level) {
-        if (level.getGameTime() % SYNC_INTERVAL_TICKS != 0) return;
+        if (level == null || level.getGameTime() % SYNC_INTERVAL_TICKS != 0) return;
         GameManager manager = GameManager.get();
         boolean match = manager != null && manager.getPhase() == GameManager.Phase.PLAYING && ModState.isEnabled();
         long now = level.getGameTime();
         REVEALED_UNTIL.entrySet().removeIf(entry -> entry.getValue() <= now);
         for (ServerPlayer viewer : level.players()) {
-            boolean participant = match && manager.isParticipant(viewer.getUUID()) && !TrainingMode.isEnabled(viewer);
-            if (ModState.isEnabled() && (participant || TrainingMode.isEnabled(viewer))) {
+            boolean active = ModState.isActiveFor(viewer);
+            boolean participant = active && match && manager.isParticipant(viewer.getUUID()) && !TrainingMode.isEnabled(viewer);
+            if (active && (participant || TrainingMode.isEnabled(viewer))) {
                 Packets.sendToPlayer(viewer, healthSnapshot(viewer));
                 HEALTH_VIEWERS.add(viewer.getUUID());
             } else if (HEALTH_VIEWERS.remove(viewer.getUUID())) {
@@ -174,7 +186,7 @@ public final class VisionSystem {
         if (viewer.level() != targetPlayer.level()) return false;
         GameManager manager = GameManager.get();
         if (TrainingMode.isEnabled(viewer) || manager == null || manager.getPhase() != GameManager.Phase.PLAYING
-                || !ModState.isEnabled() || !manager.isParticipant(viewer.getUUID())) return true;
+                || !ModState.isActiveFor(viewer) || !manager.isParticipant(viewer.getUUID())) return true;
         if (!manager.isParticipant(targetPlayer.getUUID())) return false;
         if (HeroRespawnSystem.isWaiting(viewer)) {
             Faction team = manager.factionOf(viewer);
@@ -228,7 +240,7 @@ public final class VisionSystem {
         if (viewer == null || position == null) return false;
         GameManager manager = GameManager.get();
         if (TrainingMode.isEnabled(viewer) || manager == null || manager.getPhase() != GameManager.Phase.PLAYING
-                || !ModState.isEnabled() || !manager.isParticipant(viewer.getUUID())) return true;
+                || !ModState.isActiveFor(viewer) || !manager.isParticipant(viewer.getUUID())) return true;
         if (viewer.isSpectator()) return true;
         Faction team = manager.factionOf(viewer);
         if (viewer.isAlive() && !viewer.isSpectator() && personalCanSeePosition(viewer, position)) return true;

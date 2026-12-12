@@ -1,8 +1,11 @@
 package com.myriad.game;
 
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.lobby.LobbyEntities;
 import com.myriad.game.lobby.LobbyMap;
+import com.myriad.game.training.TrainingGroundMap;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
 /** 为模组临时实体添加持久标记，并在新一局开启前统一回收。 */
@@ -23,8 +26,22 @@ public final class ModEntityTracker {
 
     /** 清除所有维度中由仙凡劫生成的实体；玩家及未标记的原版实体不会受影响。 */
     public static int clearGenerated(MinecraftServer server) {
+        if (com.myriad.integration.RealmSession.isManaged()) {
+            return clearMyriadDimensions(server);
+        }
         int removed = 0;
-        for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) removed += clearGenerated(level);
+        for (ServerLevel level : server.getAllLevels()) removed += clearGenerated(level);
+        return removed;
+    }
+
+    /** Clears generated Myriad entities only in Myriad-owned dimensions without touching overworld. */
+    public static int clearMyriadDimensions(MinecraftServer server) {
+        if (server == null) return 0;
+        int removed = 0;
+        for (var key : java.util.List.of(LobbyMap.KEY, TrainingGroundMap.KEY, MatchArena.ARENA_3V3_KEY)) {
+            ServerLevel level = server.getLevel(key);
+            if (level != null) removed += clearGenerated(level);
+        }
         return removed;
     }
 

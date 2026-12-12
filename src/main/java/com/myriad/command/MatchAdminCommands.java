@@ -107,9 +107,16 @@ public final class MatchAdminCommands {
                         return 1;
                     }
                     var server = ctx.getSource().getServer();
+                    if (com.myriad.integration.RealmSession.isManaged()) {
+                        com.myriad.integration.RealmSession.closeAllByAdmin(server);
+                        server.getPlayerList().broadcastSystemMessage(
+                                Component.translatable("message.myriad.mod_disabled_broadcast"), false);
+                        return 1;
+                    }
                     TrainingGround.closeAll(server);
                     ModState.setEnabled(false);
-                    LaneSystem.clearPreview(server.overworld());
+                    var arena = MatchArena.arenaLevel(server);
+                    if (arena != null) LaneSystem.clearPreview(arena);
                     if (GameManager.get() != null) GameManager.get().resetToLobby(server, false);
                     QueueLobby.reset(server);
                     TrainingMode.setEnabled(false);

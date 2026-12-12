@@ -29,7 +29,7 @@ public final class SkillSystem {
     public static void cast(ServerPlayer player, int slot) {
         com.myriad.game.lobby.RecallSystem.cancel(player);
         if (player.isSpectator() || !player.isAlive()) return;
-        if (!com.myriad.game.ModState.isEnabled()) {
+        if (!com.myriad.game.ModState.isActiveFor(player)) {
             player.sendSystemMessage(Component.translatable("message.myriad.mod_off"));
             return;
         }

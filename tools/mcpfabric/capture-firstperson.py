@@ -178,7 +178,7 @@ class Client:
         time.sleep(1.3)
 
     def validate(self, frame, role, dark=False, drawn=False):
-        expected = {"name": PILOT, "character": role, "dimension": "myriad:training_ground", "training": True,
+        expected = {"name": PILOT, "character": role, "dimension": "six_myriad:training_ground", "training": True,
                     "modEnabled": True, "screen": "none", "camera": "FIRST_PERSON", "fov": 70,
                     "mainArm": "RIGHT", "mainItem": "myriad:" + ROLES[role][1], "offhandEmpty": True,
                     "skin": BASELINE_SKIN}

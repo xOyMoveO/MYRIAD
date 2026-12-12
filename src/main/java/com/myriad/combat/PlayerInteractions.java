@@ -57,7 +57,7 @@ public final class PlayerInteractions {
         if (subject.level().isClientSide() || !(subject instanceof ServerPlayer player)) {
             return;
         }
-        if (LobbySafety.isLobby(player) || !ModState.isEnabled()) {
+        if (LobbySafety.isLobby(player) || !ModState.isActiveFor(player)) {
             return;
         }
         if (TacticalSupplySystem.tryUse(player, stack, hand)) {
@@ -77,7 +77,7 @@ public final class PlayerInteractions {
     public static boolean onRightClickBlock(Player subject, ItemStack stack, net.minecraft.world.InteractionHand hand) {
         if (subject.level().isClientSide()
                 || !(subject instanceof ServerPlayer player)
-                || !ModState.isEnabled()
+                || !ModState.isActiveFor(player)
                 || !stack.is(ModItems.SCOUT_TOTEM.get())) {
             return false;
         }
@@ -89,7 +89,7 @@ public final class PlayerInteractions {
         if (LobbySafety.blockAttack(subject, target)) {
             return true;
         }
-        if (!ModState.isEnabled()) {
+        if (subject instanceof ServerPlayer player ? !ModState.isActiveFor(player) : !ModState.isEnabled()) {
             return false;
         }
         if (subject instanceof ServerPlayer player && target instanceof Interaction interaction

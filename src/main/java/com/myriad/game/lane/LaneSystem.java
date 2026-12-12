@@ -314,7 +314,8 @@ public final class LaneSystem {
     }
 
     public static void resetArenaRuntime(MinecraftServer minecraftServer) {
-        clearRuntime(minecraftServer.overworld());
+        var arena = MatchArena.arenaLevel(minecraftServer);
+        if (arena != null) clearRuntime(arena);
         activeMatchStart = Long.MIN_VALUE;
         runtimeNeedsCleanup = true;
     }
@@ -336,7 +337,7 @@ public final class LaneSystem {
         GameManager manager = GameManager.get();
         if (!ModState.isEnabled() || manager == null
                 || manager.getPhase() != GameManager.Phase.WAITING
-                || level != level.getServer().overworld()) {
+                || !MatchArena.isArenaLevel(level)) {
             return 0;
         }
         clearRuntime(level);
@@ -377,7 +378,7 @@ public final class LaneSystem {
         GameManager manager = GameManager.get();
         if (!ModState.isEnabled() || manager == null
                 || manager.getPhase() != GameManager.Phase.WAITING
-                || level != level.getServer().overworld()) {
+                || !MatchArena.isArenaLevel(level)) {
             return 0;
         }
         clearRuntime(level);
@@ -1410,11 +1411,14 @@ public final class LaneSystem {
             if (!administrativeRemoval && GameManager.get() != null) GameManager.get().recordTowerFall(entity.level().getGameTime());
             DESTROYED_TOWERS.add(towerId(state.faction,state.lane,state.towerTier));
             if (server != null) {
-                for (ServerPlayer player : server.overworld().players()) {
-                    if (GameManager.get().isParticipant(player.getUUID()) && factionOf(player) == state.faction) {
-                        com.myriad.network.Packets.sendToPlayer(player,
-                                new com.myriad.network.payload.TowerAlertPayload(
-                                        state.lane.id, state.towerTier));
+                var arena = MatchArena.arenaLevel(server);
+                if (arena != null) {
+                    for (ServerPlayer player : arena.players()) {
+                        if (GameManager.get().isParticipant(player.getUUID()) && factionOf(player) == state.faction) {
+                            com.myriad.network.Packets.sendToPlayer(player,
+                                    new com.myriad.network.payload.TowerAlertPayload(
+                                            state.lane.id, state.towerTier));
+                        }
                     }
                 }
             }
@@ -1438,7 +1442,7 @@ public final class LaneSystem {
         var match = GameManager.get();
         if (match == null) return;
         boolean queuedBattle = match.isQueuedMatch() && match.getPhase() == GameManager.Phase.PLAYING
-                && level == level.getServer().overworld();
+                && MatchArena.isArenaLevel(level);
         ServerPlayer finisher = source instanceof ServerPlayer player ? player : null;
         if (finisher != null) {
             if (finisher.level() != level || !level.players().contains(finisher) || factionOf(finisher) == null
@@ -1569,8 +1573,10 @@ public final class LaneSystem {
 
     private static void grantTeamGold(Faction faction, int amount, LivingEntity victim) {
         if (server == null) return;
+        var arena = MatchArena.arenaLevel(server);
+        if (arena == null) return;
         GameManager manager = GameManager.get();
-        for (ServerPlayer player : server.overworld().players()) {
+        for (ServerPlayer player : arena.players()) {
             if (manager == null || !manager.isParticipant(player.getUUID()) || manager.factionOf(player) != faction) continue;
             PlayerData data = PlayerDataProvider.get(player);
             if (data != null) {
@@ -1722,14 +1728,16 @@ public final class LaneSystem {
     public static boolean setCrystalPoint(Faction faction, BlockPos pos) {
         if (!canEdit() || faction == null || pos == null) return false;
         if (!editLayout(next -> forgetPlatform(next, next.crystals.put(faction, pos.immutable()),pos))) return false;
-        syncBuildingLayout(server.overworld());
+        var arena = MatchArena.arenaLevel(server);
+        if (arena != null) syncBuildingLayout(arena);
         return true;
     }
 
     public static boolean clearCrystalPoint(Faction faction) {
         if (!canEdit() || faction == null) return false;
         if (!editLayout(next -> forgetPlatform(next, next.crystals.remove(faction),null))) return false;
-        syncBuildingLayout(server.overworld());
+        var arena = MatchArena.arenaLevel(server);
+        if (arena != null) syncBuildingLayout(arena);
         return true;
     }
 
@@ -1931,8 +1939,12 @@ public final class LaneSystem {
 
     private static void broadcast(MatchMessages.Tone tone, Component message) {
         if (server == null) return;
+        var arena = MatchArena.arenaLevel(server);
+        if (arena == null) return;
         GameManager manager = GameManager.get();
-        for (ServerPlayer player : server.overworld().players()) {
+        for (ServerPlayer player : arena.players()) {
+            if (com.myriad.integration.RealmSession.isManaged()
+                    && !com.myriad.integration.RealmSession.isMember(player.getUUID())) continue;
             if (manager == null || !manager.isQueuedMatch() || manager.isParticipant(player.getUUID()))
                 MatchMessages.send(player, tone, message);
         }

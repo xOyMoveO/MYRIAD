@@ -3,6 +3,7 @@ package com.myriad.game.lobby;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModEntityTracker;
 import com.myriad.game.training.TrainingGround;
+import com.myriad.integration.RealmSession;
 import com.mojang.math.Transformation;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.Packets;
@@ -57,6 +58,8 @@ public final class LobbyEntities {
     public static final String TAG_COMPENDIUM_HOLOGRAM = "myriad_lobby_compendium_hologram";
     public static final String TAG_NW_PLAQUE = "myriad_lobby_nw_plaque";
     public static final String TAG_NE_PLAQUE = "myriad_lobby_ne_plaque";
+    public static final String TAG_REALM_EXIT_INTERACTION = "myriad_lobby_realm_exit_interaction";
+    public static final String TAG_REALM_EXIT_HOLOGRAM = "myriad_lobby_realm_exit_hologram";
 
     public record ExtensionAnchor(String id, String tag, Vec3 position) {}
 
@@ -76,7 +79,7 @@ public final class LobbyEntities {
 
     private static final List<Vec3> ENTITY_ANCHORS = List.of(
             LobbyMap.ASTROLABE_VISUAL_POS, LobbyMap.TRAINING_ANCHOR, LobbyMap.COMPENDIUM_ANCHOR,
-            LobbyMap.NW_PLATFORM_ANCHOR, LobbyMap.NE_PLATFORM_ANCHOR);
+            LobbyMap.NW_PLATFORM_ANCHOR, LobbyMap.NE_PLATFORM_ANCHOR, LobbyMap.REALM_EXIT_ANCHOR);
 
     private static final Map<String, UUID> trackedIds = new HashMap<>();
     private static final Map<UUID, Long> clickCooldownUntil = new HashMap<>();
@@ -137,6 +140,12 @@ public final class LobbyEntities {
         if (target.entityTags().contains(TAG_TRAINING_INTERACTION)) {
             clickCooldownUntil.put(player.getUUID(), now + INTERACT_DEBOUNCE_TICKS);
             enterTrainingFromLobby(player, now);
+            return true;
+        }
+        if (target.entityTags().contains(TAG_REALM_EXIT_INTERACTION)) {
+            clickCooldownUntil.put(player.getUUID(), now + INTERACT_DEBOUNCE_TICKS);
+            playVanillaSound(player, SoundEvents.AMETHYST_BLOCK_CHIME, 0.7F, 0.9F);
+            RealmSession.exitPlayer(player);
             return true;
         }
         return false;
@@ -213,6 +222,9 @@ public final class LobbyEntities {
         spawnRingParticles(lobby, LobbyMap.TRAINING_ANCHOR, 1.75, 8, ParticleTypes.HAPPY_VILLAGER, now);
         spawnRingParticles(lobby, LobbyMap.TRAINING_ANCHOR, 1.35, 4, ParticleTypes.END_ROD, now);
         spawnRingParticles(lobby, LobbyMap.COMPENDIUM_ANCHOR, 1.25, 4, ParticleTypes.END_ROD, now);
+        if (RealmSession.isManaged()) {
+            spawnRingParticles(lobby, LobbyMap.REALM_EXIT_ANCHOR, 1.15, 4, ParticleTypes.PORTAL, now);
+        }
     }
 
     private static void spawnRingParticles(ServerLevel lobby, Vec3 center, double radius, int count,
@@ -294,6 +306,30 @@ public final class LobbyEntities {
         ensureRole(level, TAG_NE_PLAQUE,
                 () -> spawnHologram(level, TAG_NE_PLAQUE, LobbyMap.NE_PLATFORM_ANCHOR.add(0.0, 2.8, 0.0),
                         anchorLabel("lobby.myriad.entity.view_ne.title", "lobby.myriad.entity.view_reserved"), 200));
+        if (RealmSession.isManaged()) {
+            ensureRole(level, TAG_REALM_EXIT_INTERACTION,
+                    () -> spawnInteraction(level, TAG_REALM_EXIT_INTERACTION, LobbyMap.REALM_EXIT_ANCHOR,
+                            ANCHOR_HITBOX_WIDTH, ANCHOR_HITBOX_HEIGHT));
+            ensureRole(level, TAG_REALM_EXIT_HOLOGRAM,
+                    () -> spawnHologram(level, TAG_REALM_EXIT_HOLOGRAM, LobbyMap.REALM_EXIT_ANCHOR.add(0.0, 3.0, 0.0),
+                            anchorLabel("lobby.myriad.entity.realm_exit.title", "lobby.myriad.entity.realm_exit.hint"), 200));
+        } else {
+            discardRole(level, TAG_REALM_EXIT_INTERACTION);
+            discardRole(level, TAG_REALM_EXIT_HOLOGRAM);
+        }
+    }
+
+    private static void discardRole(ServerLevel level, String tag) {
+        UUID existingId = trackedIds.remove(tag);
+        if (existingId != null) {
+            Entity existing = level.getEntity(existingId);
+            if (existing != null && !existing.isRemoved()) existing.discard();
+        }
+        for (Entity entity : level.getAllEntities()) {
+            if (!entity.isRemoved() && entity.entityTags().contains(tag)) {
+                entity.discard();
+            }
+        }
     }
 
     private static <T extends Entity> T ensureRole(ServerLevel level, String tag, java.util.function.Supplier<T> spawner) {

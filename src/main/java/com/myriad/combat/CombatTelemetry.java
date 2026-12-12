@@ -29,7 +29,7 @@ public final class CombatTelemetry {
 
     /** 在 LivingHealEvent 完成所有治疗倍率修正后调用。 */
     public static void recordHeal(ServerPlayer player, float requestedAmount) {
-        if (!ModState.isEnabled() || player.level().isClientSide() || requestedAmount <= 0) return;
+        if (!ModState.isActiveFor(player) || player.level().isClientSide() || requestedAmount <= 0) return;
         float actual = Math.min(requestedAmount, Math.max(0, player.getMaxHealth() - player.getHealth()));
         if (actual <= 0) return;
         if (com.myriad.game.GameManager.get() != null)
@@ -39,7 +39,7 @@ public final class CombatTelemetry {
     }
 
     public static void recordDamage(ServerPlayer victim, float actualDamage, Entity source) {
-        if (!ModState.isEnabled() || victim.level().isClientSide() || actualDamage <= 0) return;
+        if (!ModState.isActiveFor(victim) || victim.level().isClientSide() || actualDamage <= 0) return;
         if (com.myriad.game.GameManager.get() != null)
             com.myriad.game.GameManager.get().recordDamageTaken(victim, actualDamage);
         int kind = source instanceof ServerPlayer ? DAMAGE_PLAYER : DAMAGE_NON_PLAYER;

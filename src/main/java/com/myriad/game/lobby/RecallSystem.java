@@ -19,8 +19,8 @@ public final class RecallSystem {
     private static final Map<UUID, Channel> CHANNELS = new HashMap<>();
     private RecallSystem() { }
     private static boolean eligible(ServerPlayer p) {
-        return p.isAlive() && !p.isSpectator() && !p.isPassenger() && ModState.isEnabled()
-                && p.level() == p.level().getServer().overworld()
+        return p.isAlive() && !p.isSpectator() && !p.isPassenger() && ModState.isActiveFor(p)
+                && com.myriad.game.arena.MatchArena.isArenaLevel(p.level())
                 && TrainingGround.canFight(p)
                 && com.myriad.character.CharacterType.byId(PlayerDataProvider.get(p).getCharacterId()) != null;
     }

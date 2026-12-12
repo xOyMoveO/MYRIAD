@@ -57,7 +57,7 @@ public final class MatchBalance {
     private static int farmReward(ServerPlayer player, int base, boolean xp, double catchUpWeight) {
         if (catchUpWeight == 0) return base;
         var match = GameManager.get();
-        if (!ModState.isEnabled() || match == null || match.getPhase() != GameManager.Phase.PLAYING
+        if (!ModState.isActiveFor(player) || match == null || match.getPhase() != GameManager.Phase.PLAYING
                 || TrainingMode.isEnabled(player)) return base;
         double bonus = match.farmBonus(player, xp);
         return (int) Math.round(base * (1 + bonus * catchUpWeight));

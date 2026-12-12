@@ -23,12 +23,13 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.Vec3;
 
-/** Canonical coordinates and versioned structure lifecycle for the built-in myriad:lobby dimension. */
+/** Canonical coordinates and versioned structure lifecycle for the built-in minecraft:myriad lobby dimension. */
 public final class LobbyMap {
-    public static final Identifier ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "lobby");
+    public static final Identifier ID = Identifier.withDefaultNamespace("myriad");
     public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, ID);
-    public static final ResourceKey<DimensionType> DIMENSION_TYPE = ResourceKey.create(Registries.DIMENSION_TYPE, ID);
-    public static final Identifier STRUCTURE_ID = ID;
+    public static final ResourceKey<DimensionType> DIMENSION_TYPE = ResourceKey.create(
+            Registries.DIMENSION_TYPE, Identifier.fromNamespaceAndPath(Myriad.MODID, "lobby"));
+    public static final Identifier STRUCTURE_ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "lobby");
     public static final int STRUCTURE_VERSION = 2;
 
     public static final BlockPos ORIGIN = new BlockPos(-55, 32, -55);
@@ -40,6 +41,7 @@ public final class LobbyMap {
     public static final float SPAWN_YAW = 180.0F;
     public static final float SPAWN_PITCH = 0.0F;
     public static final double VOID_FALL_Y = 48.0;
+    public static final Vec3 REALM_EXIT_ANCHOR = new Vec3(0.5, 65.0, 16.5);
 
     public static final BlockPos ASTROLABE_BASE = new BlockPos(0, 65, 0);
     public static final Vec3 ASTROLABE_VISUAL_POS = new Vec3(0.5, 68.5, 0.5);

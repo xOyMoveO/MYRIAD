@@ -1,10 +1,12 @@
 package com.myriad.game.arena;
 
 import com.myriad.game.BaseRules;
+import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lobby.QueueLobby;
+import com.myriad.integration.RealmSession;
 import com.google.gson.JsonParser;
 import com.myriad.Myriad;
 import java.nio.file.Files;
@@ -15,8 +17,14 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.io.IOException;
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 
 /** Two arenas in one world. The original root configs remain the legacy 5v5 arena. */
@@ -33,6 +41,8 @@ public final class MatchArena {
             return null;
         }
     }
+    public static final Identifier ARENA_3V3_ID = Identifier.fromNamespaceAndPath(Myriad.REALM_MODID, "arena_3v3");
+    public static final ResourceKey<Level> ARENA_3V3_KEY = ResourceKey.create(Registries.DIMENSION, ARENA_3V3_ID);
     private static final String SELECTION = "myriad_arena_selection.json";
     private static final String[] CONFIGS = {"myriad_lane_layout.json", "myriad_brush_zones.json",
             "myriad_monster_spawns.json", "myriad_vein_spawns.json", "myriad_minimap.json", "myriad_match_tempo.json"};
@@ -40,8 +50,73 @@ public final class MatchArena {
     public static MatchTempo selectedTempo() { return active == Mode.DUEL ? selectedTempo : riftTempo(); }
     public static MatchTempo riftTempo() { return MatchTempo.RIFT_V1; }
     private static Mode active = Mode.RIFT;
+    private static ResourceKey<Level> configuredDimension;
     public static Mode active() { return active; }
-    public static void shutdown() { active = Mode.RIFT; }
+    public static void shutdown() { active = Mode.RIFT; configuredDimension = null; }
+
+    /** Resolves the authoritative battleground level for the active arena and mode. */
+    public static ServerLevel arenaLevel(MinecraftServer server) {
+        if (server == null) return null;
+        if (configuredDimension != null) {
+            ServerLevel explicit = server.getLevel(configuredDimension);
+            if (explicit != null) return explicit;
+        }
+        if (active == Mode.DUEL) {
+            ServerLevel arena3v3 = server.getLevel(ARENA_3V3_KEY);
+            if (RealmSession.isManaged()) {
+                return arena3v3;
+            }
+            if (arena3v3 != null && !hasConfiguredTerrain(server.overworld()) && hasConfiguredTerrain(arena3v3)) {
+                return arena3v3;
+            }
+        }
+        return server.overworld();
+    }
+
+    public static boolean isArenaLevel(ServerLevel level) {
+        return level != null && level == arenaLevel(level.getServer());
+    }
+
+    /** Strict validation for Zero Realm entry: requires six_myriad:arena_3v3, 3v3 configs, and solid base terrain. */
+    public static String validateZeroRealmArena(MinecraftServer server) {
+        if (server == null) return "server unavailable";
+        ServerLevel arena = server.getLevel(ARENA_3V3_KEY);
+        if (arena == null) return ARENA_3V3_ID.toString();
+        Path world = server.getWorldPath(LevelResource.ROOT);
+        Profile profile;
+        try {
+            profile = Profile.read(world, Mode.DUEL);
+        } catch (IOException e) {
+            return "myriad_arenas/3v3/" + e.getMessage();
+        }
+        for (Faction faction : Faction.values()) {
+            BlockPos spawn = profile.lanes().fountains.getOrDefault(faction, profile.lanes().crystals.get(faction));
+            if (spawn == null) {
+                return "myriad_arenas/3v3/myriad_lane_layout.json (missing " + faction.getName() + " fountain/crystal)";
+            }
+            if (!hasSolidSupport(arena, spawn)) {
+                return ARENA_3V3_ID + " (void at " + faction.getName() + " spawn "
+                        + spawn.getX() + "," + spawn.getY() + "," + spawn.getZ() + ")";
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasConfiguredTerrain(ServerLevel level) {
+        if (level == null) return false;
+        BlockPos g = LaneSystem.respawnPoint(Faction.GUARDIAN);
+        BlockPos d = LaneSystem.respawnPoint(Faction.DESTRUCTION);
+        return g != null && d != null && hasSolidSupport(level, g) && hasSolidSupport(level, d);
+    }
+
+    public static boolean hasSolidSupport(ServerLevel level, BlockPos pos) {
+        if (level == null || pos == null) return false;
+        level.getChunk(pos);
+        for (int dy = 1; dy <= 6; dy++) {
+            if (!level.getBlockState(pos.below(dy)).isAir()) return true;
+        }
+        return false;
+    }
 
     public static Path configuration(Path world, Mode mode, String file) {
         // Only enum values choose directories, never client-supplied paths. The shared lobby is not routed.
@@ -119,11 +194,17 @@ public final class MatchArena {
 
     public static void initialize(MinecraftServer server) {
         active = Mode.RIFT;
+        configuredDimension = null;
         selectedTempo = MatchTempo.STANDARD;
         var path = server.getWorldPath(LevelResource.ROOT).resolve(SELECTION);
         if (!Files.isRegularFile(path)) return;
         try {
-            Mode saved = Mode.byId(JsonParser.parseString(Files.readString(path)).getAsJsonObject().get("mode").getAsString());
+            var root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            if (root.has("dimension") && root.get("dimension").isJsonPrimitive()) {
+                Identifier dimId = Identifier.tryParse(root.get("dimension").getAsString());
+                if (dimId != null) configuredDimension = ResourceKey.create(Registries.DIMENSION, dimId);
+            }
+            Mode saved = Mode.byId(root.get("mode").getAsString());
             if (saved == Mode.DUEL) {
                 selectedTempo = Profile.read(server.getWorldPath(LevelResource.ROOT), saved).tempo();
                 active = saved;
@@ -163,7 +244,7 @@ public final class MatchArena {
             BaseRules.clear();
         }
         profile.activate(manager);
-        MapSystem.tick(server.overworld());
+        MapSystem.tick(arenaLevel(server));
         MatchProgress.save(server);
         QueueLobby.arenaSelected(server);
         return null;

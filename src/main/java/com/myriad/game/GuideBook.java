@@ -8,7 +8,7 @@ import net.minecraft.server.network.Filterable;
 import net.minecraft.world.item.component.WrittenBookContent;
 public final class GuideBook {
     public static void give(ServerPlayer player) {
-        if (!ModState.isEnabled()) return;
+        if (!ModState.isActiveFor(player)) return;
         var pages = new java.util.ArrayList<Filterable<Component>>();
         for (int page = 1; page <= 10; page++) pages.add(Filterable.passThrough(Component.translatable("guide.myriad.page" + page)));
         var content = new WrittenBookContent(Filterable.passThrough("MYRIAD Guide"), "MYRIAD", 0, pages, true);

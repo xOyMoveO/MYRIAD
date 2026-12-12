@@ -73,7 +73,7 @@ public final class MapFacilityEditor {
     private static boolean canEdit(ServerPlayer player, boolean notify) {
         boolean admin = player.permissions().hasPermission(Permissions.COMMANDS_MODERATOR);
         boolean overworld = player.level().getServer() != null
-                && player.level() == player.level().getServer().overworld();
+                && MatchArena.isArenaLevel(player.level());
         GameManager manager = GameManager.get();
         boolean waiting = manager != null && manager.getPhase() == GameManager.Phase.WAITING;
         if (admin && overworld && waiting) return true;

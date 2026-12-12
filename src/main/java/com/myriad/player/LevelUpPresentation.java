@@ -31,7 +31,7 @@ public final class LevelUpPresentation {
                 com.myriad.character.ability.AbilityVfxGeometry.PILLAR,at,at.add(0,4.8,0),.65f,358,LIFE,p.level().getGameTime(),false);
     }
     public static void play(ServerPlayer player){
-        if(!ModState.isEnabled()||!player.isAlive()||player.isSpectator()
+        if(!ModState.isActiveFor(player)||!player.isAlive()||player.isSpectator()
                 ||com.myriad.character.CharacterType.byId(PlayerDataProvider.get(player).getCharacterId())==null)return;
         var packet=recipe(player);long seed=player.getRandom().nextLong();
         for(var viewer:player.level().players())if(recipient(player,viewer))send(player,viewer,packet,seed);

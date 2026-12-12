@@ -287,7 +287,7 @@ public final class MapConfigCommands {
             return 0;
         }
         ServerPlayer player = source.getPlayerOrException();
-        if (player.level() != source.getServer().overworld()) {
+        if (!com.myriad.game.arena.MatchArena.isArenaLevel(player.level())) {
             source.sendFailure(Component.translatable("message.myriad.building_overworld_only"));
             return 0;
         }
@@ -306,7 +306,7 @@ public final class MapConfigCommands {
     private static int configureMonsterSpawnPoint(CommandSourceStack source, String name, String typeId,
             boolean largeRandom) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
-        if (player.level() != source.getServer().overworld()) {
+        if (!com.myriad.game.arena.MatchArena.isArenaLevel(player.level())) {
             source.sendFailure(Component.translatable("message.myriad.mob_spawnpoint_overworld"));
             return 0;
         }

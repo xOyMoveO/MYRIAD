@@ -86,7 +86,7 @@ public final class MagicBullet {
 
     /** 右键尝试发射魔法弹（初始武器 + 法师 + 攻速冷却） */
     public static void tryFire(ServerPlayer player, net.minecraft.world.item.ItemStack held) {
-        if (!com.myriad.game.ModState.isEnabled()) {
+        if (!com.myriad.game.ModState.isActiveFor(player)) {
             return;
         }
         if (!com.myriad.player.InitialLoadout.isInitialWeapon(held)) {

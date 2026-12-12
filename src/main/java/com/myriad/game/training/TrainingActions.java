@@ -20,7 +20,7 @@ public final class TrainingActions {
     private TrainingActions() {}
 
     public static void apply(ServerPlayer player, String action, boolean value) {
-        if (!ModState.isEnabled()) {
+        if (!ModState.isActiveFor(player)) {
             player.sendSystemMessage(Component.translatable("screen.myriad.train.require_mod"));
             return;
         }

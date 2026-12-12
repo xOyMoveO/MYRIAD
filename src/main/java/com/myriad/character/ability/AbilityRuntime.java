@@ -198,7 +198,7 @@ public final class AbilityRuntime {
         for(var owner:new ArrayList<>(OWNERS.values()))if(!valid(owner.player)||owner.level!=owner.player.level()||!Objects.equals(PlayerDataProvider.get(owner.player).getCharacterId(),owner.role))clear(owner.player);
     }
     public static boolean valid(ServerPlayer p){
-        return ModState.isEnabled()&&p.isAlive()&&!p.isRemoved()&&!p.isSpectator()
+        return ModState.isActiveFor(p)&&p.isAlive()&&!p.isRemoved()&&!p.isSpectator()
                 &&(TrainingGround.canFight(p)||GameManager.get()!=null&&GameManager.get().preservesPreparedState(p));
     }
     /** Preparation is a strict exception for the free tactical anchor, never a general cast bypass. */

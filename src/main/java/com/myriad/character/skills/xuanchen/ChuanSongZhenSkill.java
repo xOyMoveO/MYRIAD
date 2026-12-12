@@ -357,7 +357,7 @@ public class ChuanSongZhenSkill extends Skill {
    }
 
    public static void onInteract(ServerPlayer player, ArmorStand stand) {
-      if (ModState.isEnabled()) {
+      if (ModState.isActiveFor(player)) {
          if (!ZhouTianFuZhenSkill.isChanneling(player)) {
             UUID standId = stand.getUUID();
             UUID owner = null;

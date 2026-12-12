@@ -49,7 +49,8 @@ public final class LobbyNetworking {
                            boolean participant, boolean training, long queueToken, long pickToken,
                            String preselected, boolean queuedMatch, boolean sparring, long proposalToken,
                            List<Seat> seats, String picker, int pickSeconds, int preparationSeconds,
-                           int remakeWaitSeconds, int remakeOfferSeconds, String remakeOfferId)
+                           int remakeWaitSeconds, int remakeOfferSeconds, String remakeOfferId,
+                           boolean realmManaged)
             implements CustomPacketPayload {
         public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "lobby_state_v2"));
         public static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC =
@@ -80,6 +81,7 @@ public final class LobbyNetworking {
             buf.writeVarInt(remakeWaitSeconds);
             buf.writeVarInt(remakeOfferSeconds);
             buf.writeUtf(remakeOfferId, 64);
+            buf.writeBoolean(realmManaged);
         }
 
         private static Snapshot read(FriendlyByteBuf buf) {
@@ -88,7 +90,7 @@ public final class LobbyNetworking {
                     buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readLong(),
                     buf.readLong(), buf.readUtf(64), buf.readBoolean(), buf.readBoolean(), buf.readLong(),
                     readSeats(buf), buf.readUtf(36), buf.readVarInt(), buf.readVarInt(),
-                    buf.readVarInt(), buf.readVarInt(), buf.readUtf(64));
+                    buf.readVarInt(), buf.readVarInt(), buf.readUtf(64), buf.readBoolean());
         }
 
         private static List<Seat> readSeats(FriendlyByteBuf buf) {

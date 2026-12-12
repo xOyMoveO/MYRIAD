@@ -121,8 +121,7 @@ public final class PlayerDataProvider {
 
     public static Component tabListName(Player subject) {
         // A null custom name lets vanilla apply the current scoreboard team's color/prefix.
-        if (!com.myriad.game.ModState.isEnabled()) return null;
-        if (!(subject instanceof ServerPlayer player)) {
+        if (!(subject instanceof ServerPlayer player) || !com.myriad.game.ModState.isActiveFor(player)) {
             return null;
         }
         PlayerData data = get(player);
@@ -345,7 +344,7 @@ public final class PlayerDataProvider {
     /** 商店购买装备 */
     public static void buyEquipment(ServerPlayer player, String equipId) {
         PlayerData data = get(player);
-        boolean bought = data != null && com.myriad.game.ModState.isEnabled()
+        boolean bought = data != null && com.myriad.game.ModState.isActiveFor(player)
                 && com.myriad.player.EquipmentSystem.buy(player, data, equipId);
         com.myriad.network.payload.UiFeedbackPayload.purchase(player, bought);
         if (bought) {
@@ -355,7 +354,7 @@ public final class PlayerDataProvider {
 
     /** 商店购买消耗品、陷阱或视野饰品。 */
     public static void buySupply(ServerPlayer player, String supplyId) {
-        boolean bought = com.myriad.game.ModState.isEnabled()
+        boolean bought = com.myriad.game.ModState.isActiveFor(player)
                 && com.myriad.game.arena.TacticalSupplySystem.buy(player, supplyId);
         com.myriad.network.payload.UiFeedbackPayload.purchase(player, bought);
     }
@@ -363,7 +362,7 @@ public final class PlayerDataProvider {
     /** 出售装备（返还 70% 价格） */
     public static void sellEquipment(ServerPlayer player, int slot) {
         PlayerData data = get(player);
-        if (data == null || !com.myriad.game.ModState.isEnabled()) {
+        if (data == null || !com.myriad.game.ModState.isActiveFor(player)) {
             return;
         }
         if (com.myriad.player.EquipmentSystem.sell(player, data, slot)) {
@@ -374,7 +373,7 @@ public final class PlayerDataProvider {
     /** 合成装备（组件原价抵消） */
     public static void craftEquipment(ServerPlayer player, String equipId) {
         PlayerData data = get(player);
-        if (data == null || !com.myriad.game.ModState.isEnabled()) {
+        if (data == null || !com.myriad.game.ModState.isActiveFor(player)) {
             return;
         }
         if (com.myriad.player.EquipmentSystem.buy(player, data, equipId)) {

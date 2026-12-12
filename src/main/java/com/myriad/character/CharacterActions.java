@@ -34,7 +34,7 @@ public final class CharacterActions {
 
     /** 选择角色（UI 与 /myriad char 命令共用）：每个角色仅一人可选，校验后设置并同步 */
     public static void chooseCharacter(ServerPlayer player, CharacterType type) {
-        if (!ModState.isEnabled()) {
+        if (!ModState.isActiveFor(player)) {
             player.sendSystemMessage(Component.translatable("message.myriad.mod_off"));
             return;
         }
@@ -84,7 +84,7 @@ public final class CharacterActions {
     /** 选择角色后应用角色专属初始属性（并重算成长/装备），供选角流程复用 */
     public static void applyChosenCharacter(ServerPlayer player, PlayerData data) {
         CharacterType type = CharacterType.byId(data.getCharacterId());
-        if (type == null || !ModState.isEnabled()) {
+        if (type == null || !ModState.isActiveFor(player)) {
             return;
         }
         CharacterType.applyInitialAttributes(player, type);
@@ -101,7 +101,7 @@ public final class CharacterActions {
      * 小技能最高 4 级；大招在角色 4/8/12 级解锁升级，最高 3 级；
      * 单个技能等级不能超过其他技能等级之和（防止只加一个技能）。 */
     public static void upgradeSkill(ServerPlayer player, String skillId) {
-        if (!ModState.isEnabled()) {
+        if (!ModState.isActiveFor(player)) {
             return;
         }
         PlayerData data = PlayerDataProvider.get(player);

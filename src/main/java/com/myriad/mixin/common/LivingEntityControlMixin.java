@@ -16,7 +16,7 @@ public abstract class LivingEntityControlMixin {
     @ModifyVariable(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
             at = @At("HEAD"), argsOnly = true)
     private MobEffectInstance myriad$tenacity(MobEffectInstance effect) {
-        if (!ModState.isEnabled() || !((Object)this instanceof ServerPlayer player) || effect.isInfiniteDuration()
+        if (!((Object)this instanceof ServerPlayer player) || !ModState.isActiveFor(player) || effect.isInfiniteDuration()
                 || !(effect.is(MobEffects.SLOWNESS) || effect.is(MobEffects.BLINDNESS)
                 || effect.is(MobEffects.LEVITATION) || effect.is(MobEffects.MINING_FATIGUE))) return effect;
         double reduction = Math.clamp(player.getAttributeValue(ModAttributes.TENACITY), 0, 60) / 100;

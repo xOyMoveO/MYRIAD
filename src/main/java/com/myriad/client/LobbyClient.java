@@ -35,10 +35,18 @@ public final class LobbyClient {
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.Snapshot.TYPE, (snapshot, context) -> {
-            boolean wasDraft = drafting();
-            current = snapshot;
             var mc = context.client();
             var screen = mc.gui.screen();
+            if ("realm_clear".equals(snapshot.reason())) {
+                current = null;
+                openDraftWhenReady = false;
+                if (screen instanceof LobbyScreen || screen instanceof com.myriad.client.gui.lobby.TrainScreen) {
+                    mc.setScreenAndShow(null);
+                }
+                return;
+            }
+            boolean wasDraft = drafting();
+            current = snapshot;
             if (drafting() && !wasDraft) {
                 openDraftWhenReady = true;
                 openDraftIfReady(mc);

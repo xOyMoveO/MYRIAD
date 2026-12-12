@@ -30,6 +30,7 @@ import com.myriad.registry.*;
 
 public final class Myriad implements ModInitializer {
     public static final String MODID="myriad";
+    public static final String REALM_MODID = "six_myriad";
     public static final Logger LOGGER=LogUtils.getLogger();
     @Override public void onInitialize() {
         ModBlocks.initialize();

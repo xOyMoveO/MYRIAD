@@ -4,7 +4,7 @@ plugins {
 }
 version = project.mod_version
 group = project.mod_group_id
-base { archivesName = project.mod_id }
+base { archivesName = project.mod_name }
 repositories { mavenCentral() }
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -25,7 +25,7 @@ configurations {
 }
 loom {
     mods {
-        myriad { sourceSet sourceSets.main }
+        six_myriad { sourceSet sourceSets.main }
         if (providers.gradleProperty('myriadGameTests').isPresent()) {
             myriad_gametest { sourceSet sourceSets.gametest }
         }
@@ -98,7 +98,7 @@ tasks.withType(ProcessResources).configureEach {
     inputs.property 'mod_license', project.mod_license
     filesMatching('fabric.mod.json') { expand version: project.version, mod_license: project.mod_license }
 }
-tasks.named('jar') { archiveClassifier.set('no-arms') }
+tasks.named('jar') { archiveFileName = "${project.mod_name}.jar" }
 tasks.named('processResources') { from('LICENSE') }
 tasks.named('sourcesJar') { from('LICENSE') }
 

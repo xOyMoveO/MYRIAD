@@ -71,6 +71,8 @@ public final class ArenaFixtureChecks implements ModInitializer {
     private static MinecraftServer pendingDedicated;
     private static int trainingWarmupTicks;
     private static boolean trainingForcedChunk;
+    private static int zeroRealmWarmupTicks;
+    private static boolean zeroRealmForcedChunks;
     @Override public void onInitialize() {
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:arena_fixture"), ArenaFixtureChecks::run);
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:early_remake"), EarlyRemakeChecks::run);
@@ -114,6 +116,37 @@ public final class ArenaFixtureChecks implements ModInitializer {
                         LobbyInteractionChecks.run(server, suite::check);
                         LobbyStructureChecks.run(server, suite::check);
                     }
+                    case "zero-realm" -> {
+                        var coreChunk = net.minecraft.world.level.ChunkPos.containing(
+                                net.minecraft.core.BlockPos.containing(com.myriad.integration.RealmSession.CORE_POS));
+                        var overworld = server.overworld();
+                        var lobby = server.getLevel(com.myriad.game.lobby.LobbyMap.KEY);
+                        var lobbyExitChunk = net.minecraft.world.level.ChunkPos.containing(
+                                net.minecraft.core.BlockPos.containing(com.myriad.game.lobby.LobbyMap.REALM_EXIT_ANCHOR));
+                        var lobbyCenterChunk = net.minecraft.world.level.ChunkPos.containing(
+                                net.minecraft.core.BlockPos.containing(com.myriad.game.lobby.LobbyMap.ASTROLABE_VISUAL_POS));
+                        if (zeroRealmWarmupTicks++ == 0) {
+                            zeroRealmForcedChunks = overworld.setChunkForced(coreChunk.x(), coreChunk.z(), true);
+                            if (lobby != null) {
+                                for (int cx = -1; cx <= 1; cx++) {
+                                    for (int cz = -1; cz <= 1; cz++) {
+                                        lobby.setChunkForced(cx, cz, true);
+                                    }
+                                }
+                            }
+                        }
+                        boolean lobbyReady = lobby != null
+                                && lobby.areEntitiesActuallyLoadedAndTicking(lobbyCenterChunk)
+                                && lobby.areEntitiesActuallyLoadedAndTicking(lobbyExitChunk);
+                        if (!overworld.areEntitiesActuallyLoadedAndTicking(coreChunk) || !lobbyReady) {
+                            if (zeroRealmWarmupTicks > 300) {
+                                throw new IllegalStateException("Zero Realm warmup chunks did not become entity ticking");
+                            }
+                            pendingDedicated = server;
+                            return;
+                        }
+                        ZeroRealmChecks.run(server, suite::check);
+                    }
                     case "write" -> {
                         suite.scenarios();
                         suite.begin(System.getProperty("myriad.arenaFixtureMode","3v3"));
@@ -142,8 +175,23 @@ public final class ArenaFixtureChecks implements ModInitializer {
                         var chunk = net.minecraft.world.level.ChunkPos.containing(TrainingGroundMap.SPAWN);
                         server.getLevel(TrainingGroundMap.KEY).setChunkForced(chunk.x(), chunk.z(), false);
                     }
+                    if (zeroRealmForcedChunks) {
+                        var coreChunk = net.minecraft.world.level.ChunkPos.containing(
+                                net.minecraft.core.BlockPos.containing(com.myriad.integration.RealmSession.CORE_POS));
+                        server.overworld().setChunkForced(coreChunk.x(), coreChunk.z(), false);
+                        var lobby = server.getLevel(com.myriad.game.lobby.LobbyMap.KEY);
+                        if (lobby != null) {
+                            for (int cx = -1; cx <= 1; cx++) {
+                                for (int cz = -1; cz <= 1; cz++) {
+                                    lobby.setChunkForced(cx, cz, false);
+                                }
+                            }
+                        }
+                    }
                     trainingWarmupTicks = 0;
                     trainingForcedChunk = false;
+                    zeroRealmWarmupTicks = 0;
+                    zeroRealmForcedChunks = false;
                     suite.removePlayers();
                     server.halt(false);
                 }

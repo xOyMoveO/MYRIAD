@@ -8,7 +8,7 @@ public final class CombatHealingEvents {
     private CombatHealingEvents() { }
 
     public static void heal(net.minecraft.world.entity.LivingEntity subject, float amount) {
-        if (ModState.isEnabled() && subject instanceof ServerPlayer player)
+        if (subject instanceof ServerPlayer player && ModState.isActiveFor(player))
             CombatTelemetry.recordHeal(player, amount);
     }
 }

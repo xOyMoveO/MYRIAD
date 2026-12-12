@@ -42,7 +42,10 @@ import com.myriad.game.lobby.LobbyEntities;
 import com.myriad.game.lobby.LobbySystem;
 import com.myriad.game.arena.MapSystem;
 import com.myriad.game.arena.MatchArena;
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchProgress;
+import com.myriad.integration.RealmSession;
+import net.minecraft.server.level.ServerLevel;
 import com.myriad.game.lobby.MatchTeams;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MonsterManager;
@@ -80,11 +83,13 @@ public final class PlayerLifecycleSystem {
     /** Fabric STARTING precedes levels and the player list; map/runtime binding needs both. */
     public static void onServerStarted(MinecraftServer server) {
         GameManager.get().setServer(server);
+        RealmSession.load(server);
         MonsterManager.initialize(server);
         LaneSystem.initialize(server);
         VisionSystem.initialize(server);
         MapSystem.initialize(server);
         MatchProgress.load(server);
+        RealmSession.reconcileAfterCheckpoint(server);
     }
 
     public static void onServerStopping(MinecraftServer server) {
@@ -97,6 +102,7 @@ public final class PlayerLifecycleSystem {
         AbilityRuntime.clearAll();
         BaseRules.clear();
         SESSION_PLAYERS.clear();
+        RealmSession.clearRuntime();
         DamageEventSystem.clearAll();
         DeathEventSystem.clearAll();
         KnockbackBuffer.clearAll();
@@ -118,27 +124,35 @@ public final class PlayerLifecycleSystem {
     /** 服务端每 tick：对局状态、选人轮次与野怪重生。 */
     public static void onServerTick(MinecraftServer server) {
         AbilityRuntime.cleanup();
+        boolean managedRealm = RealmSession.isManaged();
         if (server.overworld().getGameTime() % 20 == 0) MatchTeams.sync(server);
-        var distances = server.getPlayerList();
-        if (ModState.isEnabled()) {
+        if (!managedRealm && ModState.isEnabled()) {
+            var distances = server.getPlayerList();
             if (distances.getViewDistance() != 10) distances.setViewDistance(10);
             if (distances.getSimulationDistance() != 8) distances.setSimulationDistance(8);
         }
         if (ModState.isEnabled()) TrainingGround.tick(server);
         LobbyEntities.tick(server);
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) BaseRules.tick(player);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!managedRealm || ModState.isActiveFor(player)) {
+                BaseRules.tick(player);
+            }
+        }
         GameManager manager = GameManager.get();
-        if (manager != null && ModState.isEnabled()) {
+        ServerLevel arena = MatchArena.arenaLevel(server);
+        if (manager != null && ModState.isEnabled() && arena != null) {
             MatchTabPayload.sync(server);
             manager.tick(server, server.overworld().getGameTime());
             manager.checkTimeout(server.overworld().getGameTime());
-            MonsterManager.tick(server.overworld());
-            LaneSystem.tick(server.overworld());
-            MapSystem.tick(server.overworld());
-            TacticalSupplySystem.tick(server.overworld());
+            MonsterManager.tick(arena);
+            LaneSystem.tick(arena);
+            MapSystem.tick(arena);
+            TacticalSupplySystem.tick(arena);
         }
         // 即使模组刚被关闭也要继续发送一次“关闭迷雾”，避免客户端保留旧可见列表。
-        if (manager != null) VisionSystem.tick(server.overworld());
+        if (manager != null && arena != null && (!managedRealm || ModState.isEnabled())) {
+            VisionSystem.tick(arena);
+        }
         if (server.overworld().getGameTime() % 200 == 0) MatchProgress.save(server);
     }
 
@@ -174,9 +188,26 @@ public final class PlayerLifecycleSystem {
         Myriad.LOGGER.info("[login] PlayerLoggedInEvent fired for {}",
                 subject.getName().getString());
         if (!(subject instanceof ServerPlayer player)) return;
+        MinecraftServer server = player.level().getServer();
         DeathEventSystem.beginHeroLife(player.getUUID());
-        TrainingGround.onLogin(player);
         RetiredRuneCleanup.clean(player);
+
+        if (RealmSession.isRealmHost(server)) {
+            if (!ModState.isEnabled() || !RealmSession.isMember(player.getUUID())) {
+                if (RealmSession.consumePendingRestore(server, player.getUUID())
+                        || VanillaSession.hasSnapshot(player)
+                        || TrainingGround.hasSnapshot(player)
+                        || RealmSession.isInMyriadDimension(player)) {
+                    RealmSession.completePendingExit(player);
+                } else {
+                    FullGameReset.markSynced(player);
+                    BattleSnapshots.syncPlayerHud(player, true);
+                }
+                return;
+            }
+        }
+
+        TrainingGround.onLogin(player);
         if (!ModState.isEnabled()) {
             VanillaSession.restore(player);
             FullGameReset.onLogin(player);
@@ -186,7 +217,7 @@ public final class PlayerLifecycleSystem {
         }
         VanillaSession.capture(player);
         FullGameReset.onLogin(player);
-        if (!player.level().getServer().isDedicatedServer() && SESSION_PLAYERS.add(player.getUUID())
+        if (!RealmSession.isManaged() && !server.isDedicatedServer() && SESSION_PLAYERS.add(player.getUUID())
                 && (GameManager.get() == null || GameManager.get().getPhase() == GameManager.Phase.WAITING)) {
             resetForHostSession(player);
         }
@@ -194,14 +225,16 @@ public final class PlayerLifecycleSystem {
         if (manager != null) {
             manager.onPlayerJoin(player);
         }
-        if (shouldAutoRouteToLobbyOnLogin(player, manager)) {
+        if (HeroRespawnSystem.isWaiting(player)) {
+            HeroRespawnSystem.onReconnect(player);
+        } else if (shouldAutoRouteToLobbyOnLogin(player, manager)) {
             LobbySystem.teleportToLobby(player);
         }
         PlayerData data = PlayerDataProvider.get(player);
         if (data != null) {
             data.ensureLevelRewards(data.getLevel());
         }
-        if (ModState.isEnabled()) {
+        if (ModState.isActiveFor(player)) {
             CharacterType.applyInitialAttributes(player,
                     CharacterType.byId(data == null ? null : data.getCharacterId()));
         } else {
@@ -214,12 +247,17 @@ public final class PlayerLifecycleSystem {
             data.resetEquipApplied();
             EquipmentSystem.apply(player, data);
             RetiredRuneCleanup.clean(player);
-            InitialLoadout.applyWeaponLock(player, data);
+            if (!HeroRespawnSystem.isWaiting(player)) {
+                InitialLoadout.applyWeaponLock(player, data);
+            }
         }
         BattleSnapshots.syncPlayerHud(player, true);
     }
 
     private static boolean shouldAutoRouteToLobbyOnLogin(ServerPlayer player, GameManager manager) {
+        if (RealmSession.isManaged() && !RealmSession.isMember(player.getUUID())) {
+            return false;
+        }
         if (TrainingGround.isTraining(player) || player.isCreative() || player.isSpectator()) {
             return false;
         }
@@ -243,6 +281,7 @@ public final class PlayerLifecycleSystem {
         if (GameManager.get() != null) {
             GameManager.get().onPlayerQuit(player);
         }
+        RealmSession.onPlayerDisconnect(player);
     }
 
     /** 模组重新开启前清除在线玩家的临时技能状态；实体本身由 ModEntityTracker 统一回收。 */
@@ -251,7 +290,9 @@ public final class PlayerLifecycleSystem {
         RecallSystem.clear();
         DamageEventSystem.clearAll();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            clearMatchPlayerState(player);
+            if (!RealmSession.isManaged() || RealmSession.isMember(player.getUUID())) {
+                clearMatchPlayerState(player);
+            }
         }
         ModShieldSystem.clearAll();
         MonsterManager.clearGenerated(server);
@@ -309,7 +350,7 @@ public final class PlayerLifecycleSystem {
                 newPlayer.getName().getString(), oldData.getFaction(), oldData.getCharacterId(),
                 oldData.getEquipmentSlots().length);
         if (newPlayer instanceof ServerPlayer serverPlayer) {
-            if (ModState.isEnabled() && newData.getCharacterId() != null) {
+            if (ModState.isActiveFor(serverPlayer) && newData.getCharacterId() != null) {
                 CharacterType.applyInitialAttributes(serverPlayer,
                         CharacterType.byId(newData.getCharacterId()));
                 LevelSystem.applyLevelAttributes(serverPlayer, newData.getLevel());

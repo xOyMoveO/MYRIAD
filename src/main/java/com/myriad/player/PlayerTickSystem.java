@@ -48,7 +48,7 @@ public final class PlayerTickSystem {
         if (!(subject instanceof ServerPlayer player)) {
             return;
         }
-        if (!ModState.isEnabled()) {
+        if (!ModState.isActiveFor(player)) {
             return;
         }
         if (player.tickCount % 20 == 0) {
@@ -63,7 +63,7 @@ public final class PlayerTickSystem {
             return;
         }
         FirstGroupGrowth.refreshMovementSpeed(player, data);
-        if (ModState.isEnabled()) {
+        if (ModState.isActiveFor(player)) {
             ModShieldSystem.tick(player);
         }
         if (player.tickCount % 20 == 0) {

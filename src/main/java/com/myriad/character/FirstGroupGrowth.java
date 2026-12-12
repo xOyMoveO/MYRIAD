@@ -261,7 +261,7 @@ public final class FirstGroupGrowth {
         return pair[0]+pair[1]*Math.clamp(level-1,0,19);
     }
     public static boolean buy(ServerPlayer p,PlayerData d,String key){
-        if(!com.myriad.game.ModState.isEnabled()||!FirstGroupSkills.active(d.getCharacterId())||!ATTRIBUTES.contains(key))return false;
+        if(!com.myriad.game.ModState.isActiveFor(p)||!FirstGroupSkills.active(d.getCharacterId())||!ATTRIBUTES.contains(key))return false;
         if(!BaseRules.canBuyAttributes(p))return false;
         int rank=d.firstGroupAttribute(key);
         boolean free=TrainingMode.isNoGoldCost(p);

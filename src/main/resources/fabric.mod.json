@@ -1,14 +1,18 @@
 {
   "schemaVersion": 1,
-  "id": "myriad",
+  "id": "six_myriad",
   "version": "${version}",
-  "name": "MYRIAD",
+  "name": "6_myriad",
   "description": "万象",
   "license": "${mod_license}",
   "environment": "*",
   "entrypoints": {
     "main": ["com.myriad.Myriad"],
-    "client": ["com.myriad.MyriadClient"]
+    "client": ["com.myriad.MyriadClient"],
+    "zero_realm:connect/myriad": ["com.myriad.integration.RealmConnector"],
+    "zero_realm:server_game_active": ["com.myriad.integration.RealmParticipation"],
+    "zero_realm:client_game_active": ["com.myriad.client.integration.RealmClientParticipation"],
+    "zero_realm:server_game_reconnect": ["com.myriad.integration.RealmReconnect"]
   },
   "mixins": ["myriad.mixins.json"],
   "depends": {

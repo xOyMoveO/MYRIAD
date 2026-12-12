@@ -29,7 +29,7 @@ public final class SpiritFlow {
 
     /** 玩家右键灵源核心 */
     public static void startChannel(ServerPlayer player) {
-        if (!com.myriad.game.ModState.isEnabled()) {
+        if (!com.myriad.game.ModState.isActiveFor(player)) {
             return;
         }
         PlayerData data = PlayerDataProvider.get(player);
@@ -57,7 +57,7 @@ public final class SpiritFlow {
 
     /** 每 tick 推进汲取/维护携带状态 */
     public static void tick(ServerPlayer player) {
-        if (!com.myriad.game.ModState.isEnabled()) {
+        if (!com.myriad.game.ModState.isActiveFor(player)) {
             return;
         }
         PlayerData data = PlayerDataProvider.get(player);
@@ -120,7 +120,7 @@ public final class SpiritFlow {
 
     /** 玩家在己方传送阵交付灵源 */
     public static void deliver(ServerPlayer player) {
-        if (!com.myriad.game.ModState.isEnabled()) {
+        if (!com.myriad.game.ModState.isActiveFor(player)) {
             return;
         }
         PlayerData data = PlayerDataProvider.get(player);
