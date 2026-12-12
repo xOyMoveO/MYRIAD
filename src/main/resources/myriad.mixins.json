@@ -23,6 +23,7 @@
     "client.ClientInputAccessor",
     "client.GuiGraphicsExtractorAccessor",
     "client.PlayerTabOverlayMixin",
+    "client.ShuoSoundMixin",
     "client.ShuoHeldLightMixin",
     "client.ClientAttackTimeMixin",
     "client.YikeArmPoseMixin",

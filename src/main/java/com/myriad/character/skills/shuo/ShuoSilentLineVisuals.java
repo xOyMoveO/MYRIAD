@@ -34,7 +34,7 @@ public final class ShuoSilentLineVisuals {
         cast.whileActive(240,age->{
             if(finished)return false;
             if(lastRefresh==cast.now())return true;lastRefresh=cast.now();
-            if(cast.data.getBuff("g1_stun")>0||cast.data.getBuff("g1_root")>0||!holding&&!AbilityRuntime.moving(cast.player)){
+            if(ShuoCombat.interrupted(cast.player)||!holding&&!AbilityRuntime.moving(cast.player)){
                 stop();ShuoVisuals.cancel(cast.player,cast.skill.index());return false;
             }
             if(!holding)sample();

@@ -113,7 +113,7 @@ public final class ShuoWorldVfxChecks {
             var f=ShuoRig.frame(action,.5,false);var blade=ShuoRig.blade(f,mirror);var sheath=ShuoRig.sheath(f,mirror);
             h.assertTrue(Math.abs(f.sheathAxis().x)>.99&&Math.abs(f.sheathAxis().y)<.05&&Math.abs(f.mouth().y)<.15,"Closed guard lies horizontally at the center, not low-left idle");
             var throat=blade.transformPosition(new Vector3f(0,ShuoRig.MODEL_GRIP_TO_MOUTH,0));
-            h.assertTrue(throat.distance(sheath.transformPosition(new Vector3f()))<1E-6&&ShuoRig.showMainHand(f,false),"Horizontal guard keeps blade seated and gripping hand attached");
+            h.assertTrue(Math.abs(throat.distance(sheath.transformPosition(new Vector3f()))-.50)<.03,"Horizontal guard exposes about one third of the blade");
         }
         for(String name:List.of("shuo_guard_hd","shuo_stream_hd","shuo_impact_hd"))try(var in=ShuoWorldVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/"+name+".png")){
             var image=ImageIO.read(in);h.assertTrue(image.getColorModel().hasAlpha()&&image.getWidth()>=1536&&image.getHeight()>=1024,"Native-resolution alpha masters, not enlarged low-resolution sprites");

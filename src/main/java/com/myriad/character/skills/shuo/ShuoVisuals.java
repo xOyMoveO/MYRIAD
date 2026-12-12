@@ -17,7 +17,7 @@ public final class ShuoVisuals {
     public static AbilityVfxPayload basicRecipe(int owner,Vec3 eyes,Vec3 forward,boolean drawn,int action,long tick){
         var f=forward.lengthSqr()<1E-8?new Vec3(0,0,1):forward.normalize();
         var at=eyes.add(f.scale(1.25)).add(0,-.38,0);
-        int variant=!drawn?1:action==com.myriad.network.payload.ShuoViewPayload.BASIC_RISE?2:action==com.myriad.network.payload.ShuoViewPayload.BASIC_SWEEP?3:0;
+        int variant=!drawn?1:action==com.myriad.network.payload.ShuoViewPayload.BASIC_RISE?2:action==com.myriad.network.payload.ShuoViewPayload.BASIC_SWEEP?3:action==com.myriad.network.payload.ShuoViewPayload.BASIC_RETURN?4:0;
         return new AbilityVfxPayload(owner,-1,10,variant,ARC,at,at.add(f),2.9f,ShuoVfx.BASIC,variant>=2?8:drawn?6:7,tick,false);
     }
     public static void basic(ServerPlayer p,boolean wasDrawn,int action){
@@ -46,7 +46,17 @@ public final class ShuoVisuals {
         for(var viewer:p.level().players())Packets.sendToPlayer(viewer,packet);
     }
     public static void charge(AbilityRuntime.Cast c,int ticks){
-        var at=c.player.position();send(c.player,recipe(c.player.getId(),c.player.getId(),c.skill.index(),ShuoSkillVfx.CHARGING,at,at.add(c.forward(1)),1,ticks,c.now()));
+        var at=c.player.position();
+        double distance=switch(c.skill.index()){
+            case 4->ShuoCombat.hasEmpoweredDraw(c.player)?10:8;
+            case 5->7;case 6->15;default->1;
+        };
+        var start=at.add(0,.9,0);
+        var clipped=c.player.level().clip(new net.minecraft.world.level.ClipContext(start,start.add(c.forward(distance)),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,c.player));
+        var end=clipped.getLocation().add(0,-.9,0);
+        float width=switch(c.skill.index()){case 4->1.1f;case 5->1.2f;case 6->1.3f;default->1;};
+        send(c.player,recipe(c.player.getId(),c.player.getId(),c.skill.index(),ShuoSkillVfx.CHARGING,at,end,width,ticks,c.now()));
     }
     public static void guard(ServerPlayer p){
         var at=p.position().add(0,1.05,0);var f=p.getLookAngle().multiply(1,0,1).normalize();
@@ -68,6 +78,13 @@ public final class ShuoVisuals {
     public static void contact(ServerPlayer p,int index,LivingEntity target,float size){
         var at=target.position().add(0,target.getBbHeight()*.55,0);
         send(p,recipe(p.getId(),-1,index,ShuoSkillVfx.CONTACT,at,at.add(p.getLookAngle()),size,7,p.level().getGameTime()));
+    }
+    static void wounds(ServerPlayer p,LivingEntity target,int count,boolean gold,int remaining){
+        var at=target.position().add(0,target.getBbHeight()*.58,0);
+        var axis=p.position().subtract(target.position()).multiply(1,0,1).normalize();
+        var packet=new AbilityVfxPayload(p.getId(),target.getId(),10,count-1,SHIELD,at,at.add(axis),
+                (gold?1:0)+Math.min(10,remaining)*.08f,ShuoSkillVfx.MARK,Math.min(3,remaining),p.level().getGameTime(),true);
+        Packets.sendToPlayer(p,packet);
     }
     public static void mark(AbilityRuntime.Cast c,LivingEntity target){
         var at=target.position().add(0,target.getBbHeight()*.55,0);

@@ -28,7 +28,7 @@ public final class NaDaoSkill extends AbilitySkill {
             ShuoCombat.cone(c,CUT_RANGE,90,OPENING.value(c),0);
             // The after-cut stays where the retreat began; moving out is real counterplay.
             c.actionWhile(RETURN_TICKS,age->{
-                if(AbilityRuntime.controlled(c.player)){ShuoVisuals.cancel(c.player,index());return false;}
+                if(ShuoCombat.interrupted(c.player)){ShuoVisuals.cancel(c.player,index());return false;}
                 if(age<RETURN_TICKS)return true;
                 ShuoVisuals.slashAt(c,origin,facing,CUT_RANGE,90,0);
                 float returnDamage=RETURN.value(c);
@@ -40,8 +40,12 @@ public final class NaDaoSkill extends AbilitySkill {
             });
         }
         var forward=c.forward(1);var side=new net.minecraft.world.phys.Vec3(forward.z,0,-forward.x);
-        var delta=forward.scale(-.9).add(side.scale(.4358899)).normalize().scale(RETREAT_RANGE);
-        c.actionDash(delta,RETREAT_TICKS,.2,(t,first)->{},()->{if(exposed)ShuoCombat.sheathe(c.player);else if(!AbilityRuntime.controlled(c.player)){c.haste(HASTE,HASTE_TICKS);ShuoCombat.addGauge(c.player,SHEATHED_GAUGE_BONUS);}},false,false);
+        var input=c.player.getLastClientInput();
+        int lateral=(input.left()?1:0)-(input.right()?1:0);
+        boolean advance=input.forward()&&!input.backward();
+        var delta=advance ? forward.scale(1.5) : forward.scale(input.backward()||lateral==0?-1:0)
+                .add(side.scale(lateral)).normalize().scale(RETREAT_RANGE);
+        c.actionDash(delta,RETREAT_TICKS,.2,(t,first)->{},()->{if(exposed&&!ShuoCombat.interrupted(c.player))ShuoCombat.sheathe(c.player);else if(!exposed&&!ShuoCombat.interrupted(c.player)){c.haste(HASTE,HASTE_TICKS);ShuoCombat.addGauge(c.player,SHEATHED_GAUGE_BONUS);}},false,false);
         ShuoVisuals.trackMotion(c,exposed);
     }
 }

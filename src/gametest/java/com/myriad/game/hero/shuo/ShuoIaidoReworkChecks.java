@@ -116,6 +116,12 @@ public final class ShuoIaidoReworkChecks {
         var t5 = ShuoChecks.target(h, o5.add(0, 0, 5.0));
         players.add(p5); targets.add(t5); origins.add(o5);
 
+        var cancel=ShuoChecks.player(h,o5.add(0,10,0),new ArrayList<>());
+        var cancelData=PlayerDataProvider.get(cancel);
+        cancelData.setSkillLevel("shuo_cangfeng",1);
+        cancelData.setSkillLevel("shuo_duanliu",1);
+        players.add(cancel);
+        origins.add(cancel.position());
         float[] a0AfterDash = {0};
         float[] a4AfterThird = {0};
         boolean[] done = {false};
@@ -138,6 +144,17 @@ public final class ShuoIaidoReworkChecks {
             h.runAfterDelay(n, () -> {
                 if (done[0]) return;
                 try {
+                    if(age==2){
+                        ShuoCombat.addGauge(cancel,100);
+                        SkillSystem.cast(cancel,2);
+                        h.assertTrue(AbilityRuntime.channeling(cancel)&&cancelData.getMana()==620,"Paid empowered windup opens");
+                        h.assertTrue(ShuoCombat.requestSheathe(cancel)&&!ShuoCombat.requestSheathe(cancel),
+                                "Right-click cancels the charge exactly once");
+                        h.assertTrue(cancelData.getMana()==700 && cancelData.getCooldown("shuo_duanliu")==30
+                                && ShuoCombat.hasEmpoweredDraw(cancel),"Cancel refunds E, retains full Edge and sets 30 ticks");
+                    }
+                    if(age==10)h.assertTrue(!ShuoCombat.drawn(cancel)&&!AbilityRuntime.channeling(cancel),
+                            "Cancelled charge cannot fire later");
                     // Arena 0: tick 2 潜步 Q (+35 刀势), 然后补满 100 刀势在 tick 15 放满势一闪
                     if (age == 2) {
                         SkillSystem.cast(p0, 0); // Q 收鞘潜步
@@ -170,6 +187,7 @@ public final class ShuoIaidoReworkChecks {
                         SkillSystem.cast(p1, 1); // W 鞘返
                         h.assertTrue(ShuoCombat.parry(p1, p1.damageSources().mobAttack(t1), DamageCalc.Kind.PHYSICAL),
                                 "Parry should succeed");
+                        h.assertTrue(d1.getBuff(ShuoCombat.HUD_FOLLOWUP_KEY)==60,"Perfect guard opens three seconds of pursuit");
                         h.assertTrue(ShuoCombat.inFollowupWindow(p1), "Parry must open zero-windup follow-up window");
                         SkillSystem.cast(p1, 1); // W 二段反击命中
                         h.assertTrue(!ShuoCombat.drawn(p1), "Landed counter must immediately resheathe");
@@ -201,16 +219,22 @@ public final class ShuoIaidoReworkChecks {
                     // Arena 3: 满势无声一线（护甲 100，半血 500 -> 1.20x 斩杀 + 无视 25% 护甲）
                     if (age == 2) {
                         ShuoCombat.addGauge(p3, 100);
+                        // Synthetic pre-existing wound. Armor 100 halves the 120 lock burst to 60.
+                        ShuoBladeMarks.apply(AbilityRuntime.context(p3, FirstGroupSkills.node("shuo", 4)), t3, 100, 0, 0);
                         h.assertTrue(ShuoCombat.effectiveWindup(p3, WuShengSkill.WINDUP_TICKS) == 7,
                                 "Empowered WuSheng windup must halve to 7 ticks");
                         SkillSystem.cast(p3, 3);
                     }
+                    if (age == 24) {
+                        h.assertTrue(t3.getHealth() == 500 && ShuoCombat.drawn(p3) && ShuoBladeMarks.count(p3) == 1,
+                                "Silent Line must skip ordinary eight-tick lock, hp=" + t3.getHealth());
+                    }
                     if (age == 30) {
-                        // 基础伤害 368 + 藏锋满势 52 = 420；50% 缺血满势 1.20x = 504；
-                        // 护甲 100 无视 25% 后有效护甲 75 -> 减免 100/175 = 0.571428 -> 预期伤害 288.0（未穿甲仅 252.0）
+                        // 基础伤害 368 + 藏锋满势 52 = 420；56% 缺血满势 1.224x = 514.08；
+                        // 护甲 100 无视 25% 后有效护甲 75 -> 减免 100/175 = 0.571428 -> 预期伤害 293.76，加上普通刀痕 60
                         float actualDamage = 500f - t3.getHealth();
-                        h.assertTrue(Math.abs(actualDamage - 288.0f) < 1.0f,
-                                "Empowered WuSheng must apply 40%-cap execute and 25% armor ignore: expected ~288, actual=" + actualDamage);
+                        h.assertTrue(Math.abs(actualDamage - 353.76f) < 1.0f,
+                                "Empowered WuSheng must apply 40%-cap execute and 25% armor ignore: expected ~353.76, actual=" + actualDamage);
                     }
 
                     // Arena 4: 满势残月三式（验证 5.5 格追斩与末斩月痕随收尾归鞘引爆）
@@ -261,7 +285,7 @@ public final class ShuoIaidoReworkChecks {
                         var p = players.get(i);
                         if (AbilityRuntime.moving(p)) {
                             Vec3 end = switch (i) {
-                                case 0 -> age < 12 ? origins.get(0).add(.4358899 * 3, 0, -.9 * 3) : origins.get(0).add(0, 0, 10);
+                                case 0 -> age < 12 ? origins.get(0).add(0, 0, -3) : origins.get(0).add(0, 0, 10);
                                 case 3 -> origins.get(3).add(0, 0, 15);
                                 case 4 -> origins.get(4).add(0, 0, 5.5);
                                 case 5 -> origins.get(5).add(0, 0, 8);
@@ -273,6 +297,13 @@ public final class ShuoIaidoReworkChecks {
                     }
 
                     if (age == 90) {
+                        var cast = AbilityRuntime.context(p0, FirstGroupSkills.node("shuo", 4));
+                        float before = t0.getHealth();
+                        for(int amount : new int[]{10,20,30,40,50}) ShuoBladeMarks.apply(cast,t0,amount,0,0);
+                        h.assertTrue(Math.abs(before-t0.getHealth()-10)<.01 && ShuoBladeMarks.count(p0)==4,
+                                "Fifth mark settles oldest at base damage");
+                        h.assertTrue(ShuoBladeMarks.detonateAll(p0,true)==4 && Math.abs(before-t0.getHealth()-178)<.1
+                                && ShuoBladeMarks.detonateAll(p0,true)==0,"Only remaining four marks receive lock bonus once");
                         // 清理验证
                         ShuoBladeMarks.apply(AbilityRuntime.context(p0, FirstGroupSkills.node("shuo", 4)), t0, 50, 0, 0);
                         h.assertTrue(ShuoBladeMarks.count(p0) == 1, "Mark applied before clear");

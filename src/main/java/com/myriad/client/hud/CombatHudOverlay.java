@@ -63,7 +63,57 @@ public final class CombatHudOverlay {
         drawPanel(gui, font, layout, panel.state(), panel.roleRows(), panel.controls(), skin);
         gui.pose().popMatrix();
         drawBlinkLanding(gui, panel.state());
+        if("shuo".equals(ClientDataHolder.characterId())) drawEclipse(gui,font);
         return layout;
+    }
+
+    private record Wound(int count,long end){}
+    private static final java.util.Map<Integer,Wound> WOUNDS=new java.util.HashMap<>();
+    public static void clearWounds(){WOUNDS.clear();}
+    public static void wound(int target,int count,long end){
+        WOUNDS.put(target,new Wound(count,end));
+    }
+    private static void drawEclipse(GuiGraphicsExtractor gui,Font font){
+        var mc=Minecraft.getInstance();
+        long now=mc.level.getGameTime();
+        WOUNDS.values().removeIf(w->w.end()<=now);
+        int quality=com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
+        if(quality>0 && com.myriad.client.state.ClientPreferences.Option.DIM.on()
+                && ClientDataHolder.buffTicks("g1_shuo_eclipse")>0){
+            int w=gui.guiWidth(),h=gui.guiHeight();
+            for(int i=0;i<Math.min(w,h)/7;i++){
+                int alpha=(int)(quality*35*(1-i*7.0/Math.min(w,h)));
+                gui.outline(i,i,w-2*i,h-2*i,(alpha<<24)|0x101322);
+            }
+        }
+        int total=ClientDataHolder.syncedCounter("g1_shuo_marks");
+        int target=mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                ? Math.min(total,WOUNDS.getOrDefault(hit.getEntity().getId(),new Wound(0,0)).count()):0;
+        int gauge=ClientDataHolder.syncedCounter("g1_shuo_gauge");
+        int ready=ClientDataHolder.buffTicks("g1_shuo_ready");
+        int follow=ClientDataHolder.buffTicks("g1_shuo_followup");
+        int counter=ClientDataHolder.buffTicks("shuo_qiaofan_recast");
+        int moon=ClientDataHolder.buffTicks("shuo_canyue_recast");
+        if(total+gauge+ready+follow+counter+moon==0)return;
+        int x=gui.guiWidth()/2,y=gui.guiHeight()/2+23;
+        int color=gauge>=100||ready>0?0xFFFFE7AB:0xFF86CFFF;
+        for(int i=0;i<24;i++){
+            int px=x+RING_X[i],py=y+RING_Y[i];
+            gui.fill(px,py,px+1,py+1,i<24*(ready>0?ready/140f:gauge/100f)?color:0x99334675);
+            if(i*60<follow*24){
+                px+=RING_X[i]/2;py+=RING_Y[i]/2;
+                gui.fill(px,py,px+1,py+1,follow<=10&&now%4<2?0xFFFFFFFF:0xFFFFE7AB);
+            }
+        }
+        if(ready+gauge>0)gui.text(font,ready>0?seconds(ready):gauge+"%",x+12,y-4,color);
+        if(total>0){
+            String marks="×"+target+"  +"+(total-target);
+            gui.text(font,marks,x-12-font.width(marks),y-4,0xFFF4FAFF);
+        }
+        if(moon>0||counter>0){
+            String window=counter>0?"W "+seconds(counter):"R "+(ClientDataHolder.buffTicks("g1_shuo_moon_2")>0?"Ⅱ":"Ⅰ")+" → "+seconds(moon);
+            gui.centeredText(font,window,x,y+12,0xFFFFE7AB);
+        }
     }
 
     private static void drawBlinkLanding(GuiGraphicsExtractor gui, Snapshot state) {
@@ -366,6 +416,19 @@ public final class CombatHudOverlay {
                     SLOT - 2 * borderInset, SLOT - 2 * borderInset, READY);
         }
 
+        if(slot!=null&&slot.skill().getId().startsWith("shuo_")&&slot.status()!=SkillStatus.LOCKED){
+            if(slot.cooldownTicks()>0){
+                int full=Math.max(1,slot.skill().getCooldownTicks(slot.rank()));
+                int covered=Math.clamp((int)Math.ceil((SLOT-2)*slot.cooldownTicks()/(double)full),1,SLOT-2);
+                gui.fill(x+1,y+SLOT-1-covered,x+SLOT-1,y+SLOT-1,0x55222B4A);
+            }
+            if(ClientDataHolder.syncedCounter("g1_shuo_gauge")==100||ClientDataHolder.buffTicks("g1_shuo_ready")>0)
+                border(gui,x,y,SLOT,SLOT,0xFFFFE7AB);
+            if(ClientDataHolder.buffTicks("g1_shuo_followup")>0){
+                int spark=x+1+(int)(Minecraft.getInstance().level.getGameTime()%(SLOT-5));
+                gui.fill(spark,y,spark+4,y+2,0xFFF4FAFF);
+            }
+        }
         if (slot != null && "shuo_canyue".equals(slot.skill().getId())) {
             for (int stage = 0; stage <= 3; stage++) {
                 if (ClientDataHolder.buffTicks("g1_shuo_moon_" + stage) <= 0) continue;

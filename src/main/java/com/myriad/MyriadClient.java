@@ -89,6 +89,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static final KeyMapping KEY_DEATH_RECAP =
             new KeyMapping("key.myriad.death_recap", InputConstants.KEY_J, KEY_CATEGORY);
 
+    public static final KeyMapping KEY_INSPECT = new KeyMapping("key.myriad.inspect", InputConstants.KEY_V, KEY_CATEGORY);
     public static final KeyMapping KEY_SKILL_Q =
             new KeyMapping("key.myriad.skill_q", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
     public static final KeyMapping KEY_SKILL_W =
@@ -614,7 +615,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         float target = fovFast ? 1.08f : 1.0f;
         fovCurrent += (target - fovCurrent) * 0.25f;
         if (Math.abs(fovCurrent - target) < .001f) fovCurrent = target;
-        return fov * (1 + (fovCurrent - 1) * com.myriad.client.state.ClientPreferences.Option.CAMERA.value() / 100f);
+        return fov * (1 + (fovCurrent - 1) * com.myriad.client.state.ClientPreferences.Option.FOV.value() / 100f);
     }
 
     private static void onRegisterGuiLayers() {
@@ -646,7 +647,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
+                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }
 

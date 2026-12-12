@@ -356,7 +356,10 @@ public final class AbilityRuntime {
         if(!skill.canCastWhileControlled() && control != null){control.send(p);return null;}
         if(!TrainingMode.isEnabled(p)&&!learned(d,skill)){InputFailure.UNLEARNED.send(p);return null;}
         Cast c=context(p,skill);Owner o=c.owner;
-        if(com.myriad.character.skills.shuo.ShuoCombat.blocked(p)){InputFailure.LINK.send(p);return null;}
+        if(com.myriad.character.skills.shuo.ShuoCombat.blocked(p)){
+            if(resourceFailure(c)==null&&com.myriad.character.skills.shuo.ShuoCombat.buffer(c))return null;
+            InputFailure.LINK.send(p);return null;
+        }
         if(skill.recastAvailable(c)&&(!SkillChargeSystem.active(p)||skill.recastDuringChannel())){
             if(!skill.role().equals("keheng")){
                 if(d.getBuff("g1_root")>0&&!skill.recastWhileRooted()){InputFailure.ROOT.send(p);return null;}
@@ -998,6 +1001,8 @@ public final class AbilityRuntime {
                         AbilityVisuals.flight(Cast.this,pos,barricadeHit,age,back,visual);
                         return finish(false);
                     }
+                    if(!pierce&&!returning&&!segment.blocked()&&actionId!=null)
+                        com.myriad.character.skills.shuo.ShuoCombat.missedSegment(player,pos,end,padding);
                     AbilityVisuals.flight(Cast.this,pos,end,age,back,visual);traveled+=pos.distanceTo(end);pos=end;
                     if(actionId!=null)updateProjectilePosition(actionId,pos);
                     if(segment.windBlocked()){segment.showWindIntercept();skill.projectileBlockedByWind(Cast.this,end);}

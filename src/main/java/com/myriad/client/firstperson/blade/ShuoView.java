@@ -1,30 +1,33 @@
 package com.myriad.client.firstperson.blade;
 
 import com.myriad.client.firstperson.AttackTrailRenderer;
-import com.myriad.client.firstperson.FirstPersonArmVisibility;
 import com.myriad.client.firstperson.WeaponMicroMotion;
-import com.myriad.client.firstperson.dagger.NightDaggerRig;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.RespawnSpectatorView;
 import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.registry.ModItems;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.player.PlayerModelPart;
-import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.HitResult;
 import com.myriad.client.platform.AttackInput;
 import com.myriad.client.platform.HandRenderContext;
 import org.joml.Matrix4f;
 
-/** Shuo only: visible skin hands share the item's actual grip matrices. No third-person rig. */
+/** Shuo only: handless first-person pair with shared grip and scabbard motion. */
 public final class ShuoView {
     private static final ShuoMotion MOTION=new ShuoMotion();
-    private static final net.minecraft.client.model.geom.ModelPart[] ARMS=new net.minecraft.client.model.geom.ModelPart[4];
+    private static double inspectStart=-1000,impact=-1000;
+    private static long lastImpact=-1;
+    public static void contact(long stamp){
+        var mc=Minecraft.getInstance();
+        if(!enabled(mc)||stamp<=lastImpact||mc.level.getGameTime()-stamp>2)return;
+        double now=mc.player.tickCount;
+        if(!MOTION.active(now)||now-MOTION.started()<1||MOTION.action(now)==ShuoViewPayload.SHEATHE)return;
+        lastImpact=stamp;
+        impact=now;
+    }
     private static Object owner,world;private static boolean predictedDrawn;
     private ShuoView(){}
     private static boolean enabled(Minecraft mc){return mc.player!=null&&mc.level!=null&&ClientDataHolder.modEnabled()
@@ -34,7 +37,7 @@ public final class ShuoView {
         &&mc.player.getMainHandItem().is(ModItems.SHUO_SWORD.get());}
     private static boolean menu(Minecraft mc){return mc.gui.screen()!=null||mc.player.isUsingItem()||mc.gameMode!=null&&mc.gameMode.isDestroying();}
     private static boolean drawn(){return ClientDataHolder.syncedCounter("g1_shuo_drawn")>0;}
-    public static void reset(){MOTION.reset();owner=world=null;predictedDrawn=false;}
+    public static void reset(){impact=inspectStart=-1000;lastImpact=-1;MOTION.reset();owner=world=null;predictedDrawn=false;}
     private static void check(Minecraft mc){if(owner!=mc.player||world!=mc.level){reset();owner=mc.player;world=mc.level;}}
     public static void receive(ShuoViewPayload p){var mc=Minecraft.getInstance();if(!enabled(mc)||menu(mc))return;check(mc);
         double now=mc.player.tickCount;boolean old=drawn()||predictedDrawn;
@@ -44,7 +47,13 @@ public final class ShuoView {
         }
     }
     public static void tick(){var mc=Minecraft.getInstance();if(!enabled(mc)||menu(mc)){reset();return;}check(mc);
-        if(!MOTION.active(mc.player.tickCount))predictedDrawn=drawn();
+        boolean inspect=com.myriad.MyriadClient.KEY_INSPECT.consumeClick();
+        if(MOTION.active(mc.player.tickCount)||mc.options.keyAttack.isDown()||mc.options.keyUse.isDown()
+                ||mc.player.isSprinting()||ClientDataHolder.buffTicks("g1_stun")>0)inspectStart=-1000;
+        else {
+            predictedDrawn=drawn();
+            if(inspect)inspectStart=mc.player.tickCount;
+        }
     }
     public static void onAttack(AttackInput e){var mc=Minecraft.getInstance();
         if(!e.isAttack()||e.isCanceled()||!e.shouldSwingHand()||!enabled(mc)||menu(mc)||ClientDataHolder.isChanneling()
@@ -59,33 +68,40 @@ public final class ShuoView {
         boolean free=mc.player.getOffhandItem().isEmpty();
         if(e.getHand()==InteractionHand.OFF_HAND){if(free)e.setCanceled(true);return free;}
         if (!e.getItemStack().is(ModItems.SHUO_SWORD.get())) return false;
-        double now=mc.player.tickCount+e.getPartialTick();boolean held=drawn()||predictedDrawn;var f=MOTION.frame(now,held);
-        WeaponMicroMotion.apply(e,.57,MOTION.active(now));
-        boolean mirror=mc.player.getMainArm()==HumanoidArm.LEFT,slim=mc.player.getSkin().model()==PlayerModelType.SLIM;
+        double now=mc.player.tickCount+e.getPartialTick();boolean held=drawn()||predictedDrawn;
+        if(impact>=MOTION.started()&&now>=impact&&now<impact+3&&com.myriad.client.state.ClientPreferences.Option.HIT_STOP.on())
+            now-=Math.min(now-impact,impact+3-now)*.8;
+        var f=MOTION.frame(now,held);
+        double elapsed=now-inspectStart;
+        if(!MOTION.active(now)&&elapsed>=0&&elapsed<44){
+            float lift=(float)Math.sin(Math.PI*elapsed/44);
+            if(!held)f=ShuoRig.guided(ShuoViewPayload.CHARGE,.5f*lift);
+            else {
+                var axis=new org.joml.Vector3f(f.axis()).lerp(new org.joml.Vector3f(-1,.09f,-.18f),lift).normalize();
+                f=new ShuoRig.Frame(new org.joml.Vector3f(f.palm()).add(0,.31f*lift,-.27f*lift),axis,
+                    new org.joml.Vector3f(f.edge()).rotateAxis(lift*2.5f,axis.x,axis.y,axis.z),f.mouth(),f.sheathAxis(),lift,f.action(),-1);
+            }
+        } else if(!held&&!MOTION.active(now)&&ClientDataHolder.syncedCounter("g1_shuo_gauge")>=100)
+            f=ShuoRig.guided(ShuoViewPayload.CHARGE,.065f);
+        if(com.myriad.client.state.ClientPreferences.Option.WEAPON_MOTION.on())
+            WeaponMicroMotion.apply(e,.57,MOTION.active(now));
+        boolean mirror=mc.player.getMainArm()==HumanoidArm.LEFT;
         var stack=e.getPoseStack();stack.pushPose();
         try {
         if(!free){
             // Keep the closed pair on the weapon side when the other hand carries a real item.
             stack.translate(ShuoRig.occupiedOffset(f,mirror),0,0);
         }
-        if(free && ShuoRig.showSupportHand(f,held))arm(e,ShuoRig.hand(f,true,mirror),slim,!mirror);
-        if(!free || ShuoRig.showMainHand(f,held))arm(e,free?ShuoRig.hand(f,false,mirror):ShuoRig.occupiedHand(f,mirror),slim,mirror);
-        if(free || ShuoRig.showSupportHand(f,held)) item(e,ShuoRig.sheath(f,mirror),ModItems.SHUO_SCABBARD.get().getDefaultInstance());
-        item(e,ShuoRig.blade(f,mirror),e.getItemStack());
+        item(e,ShuoRig.sheath(f,mirror),ModItems.SHUO_SCABBARD.get().getDefaultInstance());
+        var blade=ShuoRig.blade(f,mirror);
+        item(e,blade,e.getItemStack());
+        if(!MOTION.active(now) && (elapsed>=0&&elapsed<44 || now%157<9 || !held))
+            AttackTrailRenderer.submit(e,ShuoBladeLight.build(blade,ShuoBladeLight.exposure(f),now/12,.5f,true));
         AttackTrailRenderer.submit(e,ShuoTrail.build(MOTION,now,held,mirror,!free));
         AttackTrailRenderer.submit(e,ShuoSkillTrail.build(MOTION,now,mirror));
         } finally {stack.popPose();}
         e.setCanceled(true);return true;
     }
-    private static void arm(HandRenderContext e,Matrix4f hand,boolean slim,boolean left){
-        if (FirstPersonArmVisibility.hidePlayerArms()) return;
-        var mc=Minecraft.getInstance();int i=(slim?2:0)+(left?1:0);
-        if(ARMS[i]==null)ARMS[i]=ShuoArmModel.bakeForShuo(slim,left);var model=ARMS[i];
-        model.resetPose();model.setPos(0,0,0);model.setRotation(0,0,0);model.visible=true;
-        model.getChild(left?"left_sleeve":"right_sleeve").visible=mc.player.isModelPartShown(left?PlayerModelPart.LEFT_SLEEVE:PlayerModelPart.RIGHT_SLEEVE);
-        var stack=e.getPoseStack();stack.pushPose();try{stack.mulPose(new Matrix4f(hand).mul(NightDaggerRig.arm(slim,left)));
-            e.getSubmitNodeCollector().submitModelPart(model,stack,RenderTypes.entityTranslucent(mc.player.getSkin().body().texturePath()),e.getPackedLight(),OverlayTexture.NO_OVERLAY,null);
-        }finally{stack.popPose();}}
     private static void item(HandRenderContext e,Matrix4f at,net.minecraft.world.item.ItemStack item){var mc=Minecraft.getInstance();var stack=e.getPoseStack();stack.pushPose();try{
         stack.mulPose(at);com.myriad.client.platform.ClientItemRenderer.submit(mc.player,item,ItemDisplayContext.NONE,stack,e.getSubmitNodeCollector(),e.getPackedLight());
     }finally{stack.popPose();}}

@@ -21,13 +21,14 @@ public final class WuShengSkill extends AbilitySkill {
         if(ShuoCombat.drawn(c.player)){
             ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.FLASH,8);
             c.actionDash(c.forward(DRAWN_DASH_RANGE),DRAWN_DASH_TICKS,1.0,(t,first)->{},()->{
-                if(c.data.getBuff("g1_stun")>0||c.data.getBuff("g1_root")>0)return;
+                if(ShuoCombat.interrupted(c.player))return;
                 ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_DOWN,8);
                 ShuoVisuals.slash(c,DRAWN_CUT_RANGE,120,2);
                 ShuoCombat.cone(c,DRAWN_CUT_RANGE,120,DRAWN.value(c),DRAWN_STUN_TICKS);
             },false,false);ShuoVisuals.trackMotion(c,true);return;
         }
         int windup=ShuoCombat.effectiveWindup(c.player,WINDUP_TICKS);
+        c.buff("g1_shuo_eclipse",windup+MARK_DASH_TICKS+MARK_DELAY);
         ShuoCombat.windup(c,windup,()->{
         var draw=ShuoCombat.drawEx(c.player,com.myriad.network.payload.ShuoViewPayload.FLASH,10);
         float damage=SHEATHED.value(c)+draw.bonus();
@@ -36,23 +37,21 @@ public final class WuShengSkill extends AbilitySkill {
         var targets=new HashSet<java.util.UUID>();
         var line=new ShuoSilentLineVisuals(c);
         c.actionDash(c.forward(MARK_DASH_RANGE),MARK_DASH_TICKS,1.3,(t,first)->{targets.add(t.getUUID());ShuoVisuals.mark(c,t);},()->{
-            if(c.data.getBuff("g1_stun")>0||c.data.getBuff("g1_root")>0){line.stop();ShuoVisuals.cancel(c.player,index());return;}
+            if(ShuoCombat.interrupted(c.player)){line.stop();ShuoVisuals.cancel(c.player,index());return;}
             line.hold();
-            ShuoCombat.sheathe(c.player);
-            c.actionWhile(MARK_DELAY,age->{
-                if(c.data.getBuff("g1_stun")>0||c.data.getBuff("g1_root")>0){line.stop();ShuoVisuals.cancel(c.player,index());return false;}
-                if(age<MARK_DELAY)return true;
+            ShuoCombat.sheathe(c.player,MARK_DELAY,()->{
                 ShuoVisuals.cancel(c.player,index());
                 line.cut();
+                boolean killed=false;ShuoAudio.play(c.player,"finish");
                 for(var id:targets)if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t&&c.enemy(t)){
                     float finalDamage=damage*executionScale(t.getHealth(),t.getMaxHealth(),missingScale);
                     boolean hit=empowered
                             ?ShuoCombat.physicalHitArmorPen(c,t,finalDamage,EMPOWERED_IGNORE_ARMOR)
                             :ShuoCombat.physicalHit(c,t,finalDamage);
+                    if(hit&&!t.isAlive()&&c.hero(t))killed=true;
                     if(hit)ShuoVisuals.contact(c.player,index(),t,1.1f);
                 }
-                ShuoBladeMarks.detonateAll(c.player,true);
-                return false;
+                if(killed){ShuoAudio.play(c.player,"kill");ShuoVisuals.body(c.player,6,ShuoSkillVfx.READY,10);}
             });
         },false,false);
         line.start();

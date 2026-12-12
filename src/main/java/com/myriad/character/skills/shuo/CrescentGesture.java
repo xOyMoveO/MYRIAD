@@ -39,10 +39,10 @@ public final class CrescentGesture {
         var press = new CrescentGesture(sequence, now);
         latest.put(player, press);
         var cut = AbilityRuntime.winding(player);
-        if (cut != null && cut.skill instanceof CanYueSkill && cut.memory().tag.equals("sheathed")
+        if (cut != null && cut.skill instanceof CanYueSkill && cut.memory().tag.startsWith("sheathed")
                 && cut.memory().count <= 2 && !AbilityRuntime.controlled(player)
                 && 4 * (1 - cut.windupProgress()) <= 3 * ActionTime.multiplier(player.getUUID(), now)) {
-            buffered.putIfAbsent(player, new Buffered(cut, press));
+            buffered.put(player, new Buffered(cut, press));
             return;
         }
         press.cast(player);

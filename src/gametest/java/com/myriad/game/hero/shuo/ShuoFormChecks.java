@@ -25,7 +25,7 @@ public final class ShuoFormChecks {
             if(drawn)ShuoCombat.draw(p,ShuoViewPayload.DRAW,9);
             var target=ShuoChecks.target(h,at.add(0,0,node==4?2.5:node==6&&drawn?8:2.5));
             var forward=new Vec3(0,0,1);
-            Vec3 end=node==2?at.add(.4358899*3,0,-.9*3):node==4?at.add(forward.scale(drawn?6:8)):node==6?at.add(forward.scale(drawn?6:15)):at;
+            Vec3 end=node==2?at.add(0,0,-3):node==4?at.add(forward.scale(drawn?6:8)):node==6?at.add(forward.scale(drawn?6:15)):at;
             var observer=ShuoWorldVfxChecks.observe(h,at.add(8,0,0));
             SkillSystem.cast(p,skill.slot());
             h.assertTrue(Math.abs(d.getMana()-(700-skill.getManaCost()))<.001&&d.getCooldown(skill.getId())==skill.getCooldownTicks(1),"Both stances pay the same one skill cost and cooldown");
@@ -62,7 +62,7 @@ public final class ShuoFormChecks {
                     if(f.node==5&&!f.drawn&&age==8)h.assertTrue(f.target.getHealth()==1000,"Sheathed cone retains its nine-tick windup");
                     if(age==34){
                         ShuoWorldVfxChecks.form(h,f.observer,p,f.node,f.drawn);
-                        float expected=switch(f.node){case 2->f.drawn?933:1000;case 3->f.drawn?921.5f:1000;case 4->f.drawn?918.5f:881;case 5->f.drawn?889:864.5f;case 6->f.drawn?724:632;case 7->f.drawn?679.5f:577;default->throw new IllegalStateException();};
+                        float expected=switch(f.node){case 2->f.drawn?916.92f:1000;case 3->f.drawn?921.5f:1000;case 4->f.drawn?918.5f:928.6f;case 5->f.drawn?889:864.5f;case 6->f.drawn?724:632;case 7->f.drawn?679.5f:577;default->throw new IllegalStateException();};
                         h.assertTrue(Math.abs(f.target.getHealth()-expected)<.05,"Exact dual-form damage, node="+f.node+" drawn="+f.drawn+" expected="+expected+" actual="+f.target.getHealth());
                         if(f.node==2||f.node==4||f.node==6)h.assertTrue(p.position().distanceTo(f.end)<.001,"Stance-specific bounded motion distance, node="+f.node+" drawn="+f.drawn);
                         if(f.node==2||f.node==7||f.node==6&&!f.drawn)h.assertTrue(!ShuoCombat.drawn(p),"Resheathing forms finish sheathed");

@@ -13,7 +13,8 @@ public final class ShuoMotion {
     public void reset(){partialSheathe=-1;action=CANCEL;token=0;start=duration=0;fromDrawn=false;entry=null;combo.reset();}
     public boolean accept(ShuoViewPayload p,double now,double elapsed,boolean drawn){
         if(!p.valid()||p.token()<=token)return false;token=p.token();
-        combo.confirm(p.action(),now-elapsed);
+        if(p.action()==DRAW && (!drawn || active(now)&&action==DRAW&&!fromDrawn))combo.reset();
+        else combo.confirm(p.action(),now-elapsed);
         // An acknowledgement can arrive during the long low return, after the server cue has expired.
         if (basicAction(p.action()) && basicAction(action) && (active(now) || pendingSweep(now))
                 && Math.abs(now-start-elapsed)<3) { action=p.action(); return true; }
@@ -55,6 +56,8 @@ public final class ShuoMotion {
                 return ShuoRig.guided(SHEATHE,partialSheathe*(1-ShuoRig.ease(progress(now))));
             boolean basic=basicAction(action);
             double p=progress(now);
+            if(action==SHEATHE && duration==10)
+                p=p<.2?0:p<.5?(p-.2)*.35/.3:p<.8?.35+(p-.5)*1.5:p;
             if (basic) p=MeleeStrokeTiming.path(now-start,hitPath(),endPath(),duration);
             var pose=ShuoRig.frame(action,p,fromDrawn);
             if (!fromDrawn && (basic || action==MOON_FIRST || action==FLASH || action==CUT_LEFT

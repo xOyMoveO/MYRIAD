@@ -75,7 +75,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         com.myriad.client.firstperson.dagger.CenduSpearView.receive(p);
         if (com.myriad.character.skills.rivet.RivetVfx.basicContact(p)) return;
         if(p.kind()==AbilityVfxGeometry.CANCEL){
-            com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
+            if(p.theme()==10 && p.personal() && p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.MARK)
+            com.myriad.client.hud.CombatHudOverlay.wound(p.anchor(),p.variant()+1,p.started()+p.life());
+        if(p.theme()==10&&p.owner()==mc.player.getId()&&p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CONTACT)
+            com.myriad.client.firstperson.blade.ShuoView.contact(p.started());
+        com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
             if(p.angle()==0){
                 com.myriad.client.firstperson.hand.InkFlagView.clearOwner(p.owner());
                 com.myriad.client.firstperson.hand.WindBladeView.clearOwner(p.owner());
@@ -126,13 +130,19 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(mc.player.position().distanceToSqr(p.from())>Math.pow(80+p.radius(),2))return;
         FLIGHTS.prune(mc.level.getGameTime());
         if(com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())||FLIGHTS.finished(p,mc.level.getGameTime()))return;
+        if(p.theme()==10 && p.personal() && p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.MARK)
+            com.myriad.client.hud.CombatHudOverlay.wound(p.anchor(),p.variant()+1,p.started()+p.life());
+        if(p.theme()==10&&p.owner()==mc.player.getId()&&p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CONTACT)
+            com.myriad.client.firstperson.blade.ShuoView.contact(p.started());
         com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
         if(p.theme()==12&&(p.angle()==com.myriad.character.skills.yike.YikeVfx.MUZZLE
                 ||p.angle()==com.myriad.character.skills.yike.YikeVfx.LAST_MUZZLE))
             com.myriad.client.state.YikeClientState.onMuzzle(p.owner(),p.started());
         // Thin only supplementary wakes. Primary telegraphs, projectiles and status cues are unconditional.
         int density = com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
-        if (density == 2 || (density == 1 && (p.started() & 1L) == 0)) {
+        int percentage=switch(density){case 0->10;case 1->35;case 2->70;default->100;};
+        if(p.owner()!=mc.player.getId())percentage=percentage*com.myriad.client.state.ClientPreferences.Option.OTHER_FX.value()/100;
+        if (Math.floorMod(p.started()*37+p.owner()*13L,100)<percentage) {
             // Keep a short, purely planar record of each received thunder flight segment.
             // It is not a FLIGHT body: new samples/end signals still kill the model immediately,
             // while this absolute-TTL wake dissipates in 0.30/0.35s. Owner/skill epochs clear both.
@@ -157,7 +167,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
-    public static void reset(){epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
+    public static void reset(){com.myriad.client.hud.CombatHudOverlay.clearWounds();epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
     public static void registerGroup(){ParticleGroupRegistry.register(GROUP,Group::new);}
     @Override public ParticleRenderType getGroup(){return GROUP;}
     @Override protected Layer getLayer(){return Layer.TRANSLUCENT;}
@@ -195,6 +205,12 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 distance,
                 com.myriad.client.LobbyClient.reducedMotion());
         boolean cendu=recipe.theme()==CenduVfx.THEME;
+        if(recipe.theme()==10){
+            int quality=com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
+            reduced|=quality<=1||distance>24||mesh.remaining()<256;
+            if(recipe.personal()&&recipe.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.MARK
+                    &&(level.getEntity(recipe.anchor())==null||!mc.player.hasLineOfSight(level.getEntity(recipe.anchor()))))return;
+        }
         if(cendu)reduced|=mesh.remaining()<CenduGeometry.BUDGET;
         boolean thunderModel=com.myriad.character.skills.tianxing.ThunderVfxGeometry.usesProjectileModel(recipe);
         boolean rosterModel=com.myriad.character.skills.keheng.KehengVfx.usesProjectileModel(recipe)
@@ -233,6 +249,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 &&mc.getCameraEntity()==mc.player&&mc.getCameraEntity().getId()==recipe.owner())return;
         if(com.myriad.character.skills.shuo.ShuoSkillVfx.ownerHidden(recipe)&&mc.options.getCameraType().isFirstPerson()
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())return;
+        if(recipe.theme()==10&&com.myriad.client.state.ClientPreferences.Option.FLASH_LIMIT.on()
+                &&recipe.kind()==AbilityVfxGeometry.BURST)near*=.45f;
         AbilityVfxPayload displayed=recipe;var anchor=level.getEntity(recipe.anchor());
         if(anchor!=null){var offset=anchor.getPosition(partial).subtract(anchorOrigin);
             displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),

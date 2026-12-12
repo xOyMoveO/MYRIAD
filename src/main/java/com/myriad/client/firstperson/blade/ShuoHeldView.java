@@ -27,9 +27,23 @@ public final class ShuoHeldView {
         var mc=Minecraft.getInstance();
         if(mc.level==null||!ClientDataHolder.modEnabled()||!(state instanceof AvatarRenderState avatar)||state.isInvisible||avatar.isSpectator)return false;
         var main=state.getMainHandItemStack();
-        if(!main.is(ModItems.SHUO_SWORD.get())||ShuoWeaponState.drawn(main))return false;
+        if(!main.is(ModItems.SHUO_SWORD.get()))return false;
         if(!(mc.level.getEntity(avatar.id) instanceof LivingEntity entity))return false;
         if(!FogOfWarClient.shouldRenderPlayer(avatar.id)&&(mc.player==null||mc.player.getId()!=avatar.id))return true;
+        if(ShuoWeaponState.drawn(main)){
+            if(arm==state.mainArm){
+                stack.pushPose();
+                try{
+                    float side=arm==HumanoidArm.RIGHT?1:-1;
+                    stack.translate(.29*side,.72,.03);
+                    stack.rotate(Axis.XP.rotationDegrees(68+(float)Math.sin(state.ageInTicks*.32)*3));
+                    stack.rotate(Axis.ZP.rotationDegrees(8*side));
+                    ClientItemRenderer.submit(entity,ModItems.SHUO_SCABBARD.get().getDefaultInstance(),
+                            ItemDisplayContext.NONE,stack,collector,light);
+                }finally{stack.popPose();}
+            }
+            return false;
+        }
         // A real offhand object must not overlap the closed sword in the same left fist.
         // Change its visual hand only; no equipment or inventory mutation is performed.
         if(arm!=state.mainArm){

@@ -228,6 +228,7 @@ public final class MagicBullet {
             return true;
         }
         if(b.visualId>0)MagicBulletVisuals.sample(caster,b.visualTheme,b.visualId,b.pos,next);
+        com.myriad.character.skills.shuo.ShuoCombat.missedSegment(caster,b.pos,next,HIT_RADIUS);
         b.traveled += step;
         if (b.traveled >= maxRange(b.characterId)) {
             if(b.visualId==0)
