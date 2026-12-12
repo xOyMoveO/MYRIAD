@@ -21,6 +21,7 @@
 | `game/lobby/` | 大厅系统、匹配队列、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
 | `game/signal/` | 团队信号规则、目标、轮盘几何与回城 |
+| `integration/` | 次元之界（Zero Realm）接入会话、核心校验、参与态、重连与退出恢复 |
 | `command/` | `/myriad` 命令树（地图配置、对局管理、玩家动作） |
 | `item/` | 自定义武器物品类（`GuixiaBowItem`、`ShuoSwordItem` 等） |
 | `registry/` | 物品、方块、实体、属性、粒子、音效、装备与创造标签注册 |
@@ -29,6 +30,7 @@
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
 | `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`） |
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端 |
+| `client/integration/` | 次元之界客户端参与态入口（仅客户端环境加载） |
 | `client/hud/` | 主战斗 HUD、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 小地图、战斗聊天、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
 | `client/gui/` | 商店、训练、设置、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |

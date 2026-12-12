@@ -29,13 +29,20 @@ for path in files:
             if not package or not package[1].startswith("com.myriad"):
                 errors.append("Unexpected package: " + rel)
 properties = (root / "gradle.properties").read_text()
-for expected in ("mod_id=myriad", "mod_group_id=com.myriad"):
+for expected in ("mod_id=six_myriad", "mod_name=6_myriad", "mod_group_id=com.myriad"):
     if expected not in properties:
         errors.append("Missing property: " + expected)
 if args.jar:
     with zipfile.ZipFile(args.jar) as jar:
         names = jar.namelist()
         for required in ("com/myriad/Myriad.class", "com/myriad/MyriadClient.class",
+                         "com/myriad/integration/RealmConnector.class",
+                         "com/myriad/integration/RealmParticipation.class",
+                         "com/myriad/integration/RealmReconnect.class",
+                         "com/myriad/client/integration/RealmClientParticipation.class",
+                         "data/minecraft/dimension/myriad.json",
+                         "data/six_myriad/dimension/training_ground.json",
+                         "data/six_myriad/dimension/arena_3v3.json",
                          "myriad.mixins.json", "assets/myriad/lang/zh_cn.json",
                          "data/myriad/role_rework/shuo.json", "data/myriad/role_rework/rivet.json"):
             if required not in names:
@@ -47,8 +54,15 @@ if args.jar:
                 if old.encode() in jar.read(name).lower():
                     errors.append("Old JAR identifier: " + name)
         metadata = json.loads(jar.read("fabric.mod.json"))
-        if metadata.get("id") != "myriad" or metadata.get("entrypoints") != {
-                "main": ["com.myriad.Myriad"], "client": ["com.myriad.MyriadClient"]}:
+        expected_entrypoints = {
+            "main": ["com.myriad.Myriad"],
+            "client": ["com.myriad.MyriadClient"],
+            "zero_realm:connect/myriad": ["com.myriad.integration.RealmConnector"],
+            "zero_realm:server_game_active": ["com.myriad.integration.RealmParticipation"],
+            "zero_realm:client_game_active": ["com.myriad.client.integration.RealmClientParticipation"],
+            "zero_realm:server_game_reconnect": ["com.myriad.integration.RealmReconnect"],
+        }
+        if metadata.get("id") != "six_myriad" or metadata.get("name") != "6_myriad" or metadata.get("entrypoints") != expected_entrypoints:
             errors.append("Wrong Fabric identity or entrypoints")
         if metadata.get("depends", {}).get("minecraft") != "=26.3":
             errors.append("Wrong Fabric Minecraft target")

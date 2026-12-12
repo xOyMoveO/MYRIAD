@@ -86,7 +86,7 @@ public final class TrainingGround {
     }
 
     public static boolean canFight(ServerPlayer player) {
-        if (!ModState.isEnabled() || LobbySafety.isLobby(player)) return false;
+        if (!ModState.isActiveFor(player) || LobbySafety.isLobby(player)) return false;
         if (TrainingMode.isEnabled(player)) return true;
         var match = GameManager.get();
         return match != null && match.getPhase() == GameManager.Phase.PLAYING
@@ -96,6 +96,8 @@ public final class TrainingGround {
     /** Apply at target selection and again at impact, as either player can leave or revoke consent. */
     public static boolean mayInteract(ServerPlayer actor, LivingEntity target) {
         if (LobbySafety.isLobby(actor) || actor.level() != target.level()) return false;
+        if (!ModState.isActiveFor(actor)) return false;
+        if (target instanceof ServerPlayer other && !ModState.isActiveFor(other)) return false;
         if (!isTraining(actor.level())) {
             var match = GameManager.get();
             if (target instanceof ServerPlayer other && match != null && match.isQueuedMatch())
@@ -109,7 +111,7 @@ public final class TrainingGround {
     }
 
     public static boolean enter(ServerPlayer player) {
-        if (!ModState.isEnabled()) return false;
+        if (!ModState.isActiveFor(player)) return false;
         if (isTraining(player)) return true;
         var match = GameManager.get();
         if (match != null && match.isParticipant(player.getUUID())) {
@@ -152,7 +154,21 @@ public final class TrainingGround {
 
     public static void leaveForMatch(ServerPlayer player) {
         // The draft is still in the lobby dimension and owns the next state/navigation updates.
-        restore(player);
+        restore(player, false);
+    }
+
+    /** Leaves training and restores pre-training state without teleporting (used when exiting to Zero Realm). */
+    public static void leaveWithoutTeleport(ServerPlayer player) {
+        restore(player, false);
+    }
+
+    public static void discardSnapshot(ServerPlayer player) {
+        if (player == null) return;
+        visitors.remove(player.getUUID());
+        ((AttachmentTarget) player).removeAttached(SPARRING);
+        JiarenManager.clearOwned(player);
+        TacticalSupplySystem.clearPlayer(player);
+        EntityState.data(player).remove(BEFORE_TRAINING);
     }
 
     public static void onLogin(ServerPlayer player) {
@@ -186,8 +202,8 @@ public final class TrainingGround {
         VisionSystem.tick(level);
     }
 
-    private static boolean hasSnapshot(ServerPlayer player) {
-        return EntityState.data(player).contains(BEFORE_TRAINING);
+    public static boolean hasSnapshot(ServerPlayer player) {
+        return player != null && EntityState.data(player).contains(BEFORE_TRAINING);
     }
 
     private static CompoundTag snapshot(ServerPlayer player) {
@@ -218,6 +234,10 @@ public final class TrainingGround {
     }
 
     private static boolean restore(ServerPlayer player) {
+        return restore(player, true);
+    }
+
+    private static boolean restore(ServerPlayer player, boolean teleportToLobby) {
         var tag = EntityState.data(player);
         var previous = tag.getCompound(BEFORE_TRAINING);
         if (previous.isEmpty() && !isTraining(player.level())) return false;
@@ -260,7 +280,7 @@ public final class TrainingGround {
             player.experienceProgress = state.getFloatOr("progress", 0);
         }
         tag.remove(BEFORE_TRAINING);
-        LobbySystem.teleportToLobby(player);
+        if (teleportToLobby) LobbySystem.teleportToLobby(player);
         player.containerMenu.broadcastChanges();
         return true;
     }

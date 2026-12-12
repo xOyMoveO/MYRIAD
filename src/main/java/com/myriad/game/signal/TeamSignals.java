@@ -34,7 +34,7 @@ public final class TeamSignals {
         if(previous==null||now<previous||now-previous>=20){FEEDBACK.put(p.getUUID(),now);
             p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("signal.myriad.rejected"),true);}}
     private static boolean playing(ServerPlayer player){
-        return ModState.isEnabled() && TrainingGround.canFight(player);
+        return ModState.isActiveFor(player) && TrainingGround.canFight(player);
     }
     private static Faction teamOf(ServerPlayer p){return TrainingMode.isEnabled(p)?PlayerDataProvider.get(p).getFaction()
             :GameManager.get()==null?null:GameManager.get().factionOf(p);}

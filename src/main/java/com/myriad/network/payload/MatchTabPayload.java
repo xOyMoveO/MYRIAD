@@ -45,10 +45,14 @@ public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> pl
                         NetworkSetup.factionId(gm.queueFaction(id)), 0, gm.killsOf(id), gm.deathsOf(id), gm.assists().total(id), 0, offlineRespawnTick(gm, id, now));
             }).toList();
         } else {
-            entries = server.getPlayerList().getPlayers().stream().map(p -> entry(p, gm)).toList();
+            entries = server.getPlayerList().getPlayers().stream()
+                    .filter(com.myriad.game.ModState::isActiveFor)
+                    .map(p -> entry(p, gm)).toList();
         }
         var packet = new MatchTabPayload(gm == null ? -1 : gm.getMatchElapsedTicks(now), now, entries);
         for (var player : server.getPlayerList().getPlayers()) {
+            if (com.myriad.integration.RealmSession.isManaged()
+                    && !com.myriad.integration.RealmSession.isMember(player.getUUID())) continue;
             if (gm != null && gm.isQueuedMatch() && !gm.isParticipant(player.getUUID())) continue;
             if (BattleSnapshots.of(player).sendTab(packet)) Packets.sendToPlayer(player, packet);
         }

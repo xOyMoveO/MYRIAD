@@ -52,14 +52,19 @@ public abstract class ArrowActionTimeMixin extends Projectile {
             original.call();return;
         }
         double rate;
+        boolean modActive = !level().isClientSide() && ModState.isEnabled()
+                && (!com.myriad.integration.RealmSession.isManaged()
+                || (getOwner() instanceof net.minecraft.server.level.ServerPlayer sp && ModState.isActiveFor(sp))
+                || (level() instanceof net.minecraft.server.level.ServerLevel sl
+                && (com.myriad.game.arena.MatchArena.isArenaLevel(sl) || com.myriad.game.training.TrainingGround.isTraining(sl))));
         if(level().isClientSide())rate=com.myriad.combat.effect.VanillaArrowTime.rate(this);
         else {
-            rate=ModState.isEnabled()?KehengTimeFields.projectileRate(getOwner(),position(),level().getGameTime()):1;
+            rate=modActive?KehengTimeFields.projectileRate(getOwner(),position(),level().getGameTime()):1;
             if(com.myriad.combat.effect.VanillaArrowTime.rate(this)!=rate)com.myriad.combat.effect.VanillaArrowTime.rate(this,rate);
-            if(ModState.isEnabled())com.myriad.character.ability.AbilityRuntime.trackArrow((AbstractArrow)(Object)this);
+            if(modActive)com.myriad.character.ability.AbilityRuntime.trackArrow((AbstractArrow)(Object)this);
         }
         // Vanilla has no airborne TTL. These are MYRIAD's explicit flight budgets, not its in-ground life.
-        if(!level().isClientSide()&&ModState.isEnabled()){
+        if(modActive){
             myriad$flightAge+=rate;
             if(++myriad$realFlightAge>=VanillaArrowTime.REAL_FLIGHT_TICKS||myriad$flightAge>=VanillaArrowTime.FLIGHT_TICKS){discard();return;}
         }

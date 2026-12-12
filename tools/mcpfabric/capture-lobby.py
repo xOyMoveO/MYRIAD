@@ -218,7 +218,7 @@ class Client:
         self.set_gamemode("adventure")
         self.command("myriad mod on")
         wait_for("mod enabled", lambda: self.state().get("modEnabled"), 20)
-        wait_for("myriad:lobby dimension", lambda: self.state().get("dimension") == "myriad:lobby", 40)
+        wait_for("minecraft:myriad dimension", lambda: self.state().get("dimension") == "minecraft:myriad", 40)
 
         def world_visible():
             screen = self.rpc("screen.get")
@@ -367,7 +367,7 @@ class Client:
         # --- Check A: HUD suppression in myriad:lobby ---
         self.move_camera(SPAWN_POS[0], SPAWN_POS[1], SPAWN_POS[2], 180.0, -4.0, settle=0.8)
         s_lobby = self.state()
-        assert_true(s_lobby["dimension"] == "myriad:lobby", "player in myriad:lobby")
+        assert_true(s_lobby["dimension"] == "minecraft:myriad", "player in minecraft:myriad")
         assert_true(s_lobby["combatHudHidden"] is True, "combatHudHidden == true in lobby")
         assert_true(s_lobby["vanillaStatusSuppressed"] is True, "vanillaStatusSuppressed == true in lobby")
         assert_true(s_lobby["combatHudActive"] is False, "combatHudActive == false in lobby")
@@ -556,8 +556,8 @@ class Client:
         self.action("myriad.input", kind="mouse", button=1)
         entered_train = wait_for_state(
             self,
-            "transition into myriad:training_ground",
-            lambda st: st.get("dimension") == "myriad:training_ground" and st.get("training"),
+            "transition into six_myriad:training_ground",
+            lambda st: st.get("dimension") == "six_myriad:training_ground" and st.get("training"),
             20,
         )
         wait_for(
@@ -568,14 +568,14 @@ class Client:
         time.sleep(1.0)
         train_state = self.state()
         assert_true(train_state["combatHudHidden"] is False, "combatHudHidden becomes false outside lobby")
-        self.capture_raw("13_training_ground_arrival.png", "经西南训练场入口直达 myriad:training_ground 实机画面")
+        self.capture_raw("13_training_ground_arrival.png", "经西南训练场入口直达 six_myriad:training_ground 实机画面")
 
-        # Return cleanly to myriad:lobby via /myriad train leave
+        # Return cleanly to minecraft:myriad via /myriad train leave
         self.command("myriad train leave")
         returned_lobby = wait_for_state(
             self,
-            "return to myriad:lobby",
-            lambda st: st.get("dimension") == "myriad:lobby" and not st.get("training"),
+            "return to minecraft:myriad",
+            lambda st: st.get("dimension") == "minecraft:myriad" and not st.get("training"),
             20,
         )
         checks["training_ground_entry"] = {

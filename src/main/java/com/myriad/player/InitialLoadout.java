@@ -24,7 +24,7 @@ public final class InitialLoadout {
     private InitialLoadout() { }
 
     public static void applyWeaponLock(ServerPlayer player, PlayerData data) {
-        if (data.getCharacterId() == null || !ModState.isEnabled()) {
+        if (data.getCharacterId() == null || !ModState.isActiveFor(player)) {
             return;
         }
         ItemStack weapon = initialWeapon(data);
@@ -136,7 +136,7 @@ public final class InitialLoadout {
 
     /** 锁定初始武器：禁止 Q 键/扔出（打开物品栏或热键均无法丢弃） */
     public static boolean onItemToss(Player actor, ItemEntity item) {
-        if (!ModState.isEnabled()) {
+        if (!ModState.isActiveFor(actor)) {
             return false;
         }
         ItemStack stack = item.getItem();
@@ -157,7 +157,7 @@ public final class InitialLoadout {
 
     /** F 键交换前由服务端拦截：专属初始武器不可进入副手。 */
     public static boolean onSwapHands(LivingEntity subject, ItemStack toOffhand) {
-        if (!ModState.isEnabled() || !(subject instanceof ServerPlayer)) {
+        if (!(subject instanceof ServerPlayer player) || !ModState.isActiveFor(player)) {
             return false;
         }
         return isInitialWeapon(toOffhand);

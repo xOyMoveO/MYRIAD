@@ -20,7 +20,7 @@ public final class NightBasicVisuals {
     public static final int STAB=301,HAMMER=302,CUT=303,HIT=304;
     private NightBasicVisuals(){}
     public static boolean eligible(ServerPlayer p){
-        return ModState.isEnabled()&&p.isAlive()&&!p.isSpectator()
+        return ModState.isActiveFor(p)&&p.isAlive()&&!p.isSpectator()
                 &&"yingxiao".equals(PlayerDataProvider.get(p).getCharacterId())
                 &&p.getMainHandItem().is(ModItems.YINGCI.get());
     }

@@ -403,7 +403,7 @@ public final class MonsterManager {
     public static int previewFixedSpawnPoints(ServerLevel level) {
         GameManager manager = GameManager.get();
         if (!ModState.isEnabled() || !TrainingMode.isEnabled() || manager == null
-                || manager.getPhase() != GameManager.Phase.WAITING || level != level.getServer().overworld()) return 0;
+                || manager.getPhase() != GameManager.Phase.WAITING || !MatchArena.isArenaLevel(level)) return 0;
         int spawned = 0;
         for (SpawnPoint point : SPAWN_POINTS.values()) {
             if (!point.largeRandom() && isPointFree(point.id())
@@ -765,7 +765,8 @@ public final class MonsterManager {
     }
 
     public static void resetArenaRuntime(net.minecraft.server.MinecraftServer minecraftServer) {
-        clearRuntime(minecraftServer.overworld());
+        var arena = MatchArena.arenaLevel(minecraftServer);
+        if (arena != null) clearRuntime(arena);
         SPAWN_GENERATIONS.clear();
         INITIAL_SPAWNED_POINTS.clear();
         nextBossSpawnAt = Long.MAX_VALUE;

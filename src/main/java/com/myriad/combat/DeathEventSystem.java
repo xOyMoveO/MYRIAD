@@ -78,6 +78,7 @@ public final class DeathEventSystem {
             return true;
         }
         if (subject instanceof ServerPlayer player) {
+            if (!ModState.isActiveFor(player)) return false;
             if (HeroRespawnSystem.isWaiting(player)) return true;
             if (!matchVoid && BorrowedLife.interceptLethal(
                     player, source, creditedKiller(player, source.getEntity()))) {
@@ -155,6 +156,7 @@ public final class DeathEventSystem {
         // 焚诀被动【焚天战意】：每击杀一名敌方玩家，回复自身 30% 已损失生命值
         if (source.getEntity() instanceof ServerPlayer killer
                 && subject instanceof ServerPlayer victim
+                && ModState.isActiveFor(killer) && ModState.isActiveFor(victim)
                 && CharacterType.byId(PlayerDataProvider.get(killer).getCharacterId()) == CharacterType.FENJUE
                 && !FirstGroupSkills.active(PlayerDataProvider.get(killer).getCharacterId())) {
             GameManager mgr = GameManager.get();

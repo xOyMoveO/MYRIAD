@@ -1,6 +1,8 @@
 package com.myriad.game;
 
+import com.myriad.integration.RealmSession;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * 仙凡劫模组全局开关（/myriad mod on|off|status）。
@@ -24,8 +26,24 @@ public final class ModState {
         return enabled;
     }
 
+    /** Per-player active gate: in Zero Realm sessions, only joined Myriad members are active. */
+    public static boolean isActiveFor(Player player) {
+        if (!enabled || player == null) return false;
+        return !RealmSession.isManaged() || RealmSession.isMember(player.getUUID());
+    }
+
     public static void setEnabled(boolean value) {
         if (enabled != value) resume(value, "");
+    }
+
+    /** Opens a managed session without capturing unrelated online players (used by Zero Realm entry). */
+    public static void openManagedSession(MinecraftServer server) {
+        boolean opening = !enabled;
+        setEnabled(true);
+        if (opening && server != null) {
+            com.myriad.player.PlayerLifecycleSystem.clearModGeneratedState(server);
+            ModEntityTracker.clearMyriadDimensions(server);
+        }
     }
 
     /** 开启新一轮模组玩法前，先回收上一轮遗留的临时实体与服务端技能状态。 */

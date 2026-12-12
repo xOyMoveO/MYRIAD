@@ -142,21 +142,21 @@ public final class LobbyVisualsClientChecks {
         // Queue status, 15s short-handed proposal countdown, and early remake notice all resolve cleanly in lobby.
         var queuedSnapshot = new LobbyNetworking.Snapshot(
                 "3v3", "3v3", 2, 6, 1, 5, -1, "", true, false, false,
-                1L, 0L, "", false, false, 0L, List.of(), "", -1, -1, -1, -1, "");
+                1L, 0L, "", false, false, 0L, List.of(), "", -1, -1, -1, -1, "", false);
         Component queuedBanner = LobbyHudPolicy.resolveNotice(true, queuedSnapshot, -1, "");
         h.assertTrue(matchesTranslatable(queuedBanner, "lobby.myriad.queue_hud", 2, 6),
                 "Lobby HUD resolves active queue status banner when player is queued in myriad:lobby");
 
         var proposalSnapshot = new LobbyNetworking.Snapshot(
                 "3v3", "3v3", 4, 6, 1, 20, 15, "", true, false, false,
-                1L, 0L, "", false, false, 2L, List.of(), "", -1, -1, -1, -1, "");
+                1L, 0L, "", false, false, 2L, List.of(), "", -1, -1, -1, -1, "", false);
         Component proposalBanner = LobbyHudPolicy.resolveNotice(true, proposalSnapshot, -1, "");
         h.assertTrue(matchesTranslatable(proposalBanner, "lobby.myriad.proposal_hud", 15),
                 "Lobby HUD preserves 15s short-handed start proposal countdown banner");
 
         var remakeSnapshot = new LobbyNetworking.Snapshot(
                 "3v3", "", 0, 6, 0, 0, -1, "", false, false, false,
-                1L, 0L, "", false, false, 0L, List.of(), "", -1, -1, -1, 20, "remake-1");
+                1L, 0L, "", false, false, 0L, List.of(), "", -1, -1, -1, 20, "remake-1", false);
         Component remakeBanner = LobbyHudPolicy.resolveNotice(true, remakeSnapshot, -1, "");
         h.assertTrue(matchesTranslatable(remakeBanner, "lobby.myriad.remake.available", 20),
                 "Lobby HUD preserves early remake notice banner");

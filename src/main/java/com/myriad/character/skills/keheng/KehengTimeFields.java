@@ -294,6 +294,7 @@ public final class KehengTimeFields {
     /** Only match-owned ordinary combatants consume NPC action time; structures and all four large bosses do not. */
     private static boolean susceptibleNpc(LivingEntity target){
         if(!ModState.isEnabled()||!target.isAlive()||LaneSystem.isTower(target))return false;
+        if(com.myriad.integration.RealmSession.isManaged()&&target instanceof ServerPlayer sp&&!ModState.isActiveFor(sp))return false;
         var type=MonsterManager.typeOf(target);
         return type==null?LaneSystem.isManaged(target):!type.isLargeBoss();
     }
@@ -315,7 +316,7 @@ public final class KehengTimeFields {
 
     /** 列出当前正处于指定刻衡自身缓时域内、且受缓时减速的敌方独立弹体。 */
     public static List<AbilityRuntime.ProjectileSnapshot> slowedEnemyProjectiles(ServerPlayer keheng, long now) {
-        if (keheng == null || !ModState.isEnabled() || FIELDS.isEmpty()) return List.of();
+        if (keheng == null || !ModState.isActiveFor(keheng) || FIELDS.isEmpty()) return List.of();
         var level = keheng.level();
         var projectiles = AbilityRuntime.trackedProjectiles(level);
         if (projectiles.isEmpty()) return List.of();
@@ -331,7 +332,7 @@ public final class KehengTimeFields {
 
     /** 列出处于指定领域内的敌方独立弹体（含刚到期瞬间待斩爆的弹体）。 */
     public static List<AbilityRuntime.ProjectileSnapshot> enemyProjectilesInField(Field f) {
-        if (f == null || f.removed || !ModState.isEnabled()) return List.of();
+        if (f == null || f.removed || !ModState.isActiveFor(f.cast.player)) return List.of();
         ServerPlayer keheng = f.cast.player;
         var projectiles = AbilityRuntime.trackedProjectiles(keheng.level());
         if (projectiles.isEmpty()) return List.of();
@@ -411,5 +412,5 @@ public final class KehengTimeFields {
         var attr=p.getAttribute(Attributes.MOVEMENT_SPEED);if(attr!=null)attr.removeModifier(MOVE);ACTORS.remove(p.getUUID());
     }
     public static void clock(net.minecraft.server.MinecraftServer server){for(var level:server.getAllLevels())tick(level);}
-    public static void movement(net.minecraft.world.entity.player.Player subject){if(subject instanceof ServerPlayer p&&ModState.isEnabled())refreshActor(p);}
+    public static void movement(net.minecraft.world.entity.player.Player subject){if(subject instanceof ServerPlayer p&&ModState.isActiveFor(p))refreshActor(p);}
 }

@@ -87,7 +87,9 @@ public final class LobbySafety {
 
     public static void tick(MinecraftServer server) {
         if (server == null) return;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+        ServerLevel lobby = server.getLevel(LobbyMap.KEY);
+        if (lobby == null || lobby.players().isEmpty()) return;
+        for (ServerPlayer player : java.util.List.copyOf(lobby.players())) {
             tickPlayer(player);
         }
     }

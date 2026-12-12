@@ -36,7 +36,8 @@ public final class PreviewCommands {
                         .then(Commands.literal("static").executes(ctx -> previewLaneShowcase(ctx.getSource(), false)))
                         .then(Commands.literal("tower").executes(ctx -> previewTowerShowcase(ctx.getSource())))
                         .then(Commands.literal("clear").executes(ctx -> {
-                            int removed = LaneSystem.clearPreview(ctx.getSource().getServer().overworld());
+                            var arena = com.myriad.game.arena.MatchArena.arenaLevel(ctx.getSource().getServer());
+                            int removed = arena == null ? 0 : LaneSystem.clearPreview(arena);
                             ctx.getSource().sendSuccess(() -> Component.translatable(
                                     "message.myriad.lane_preview_cleared", removed), false);
                             return removed;

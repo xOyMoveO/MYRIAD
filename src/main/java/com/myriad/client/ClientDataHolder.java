@@ -79,11 +79,13 @@ public final class ClientDataHolder {
             DashController.start(0, 0, 0, 0);
             com.myriad.client.render.FogOfWarClient.update(false, java.util.List.of());
             var mc = Minecraft.getInstance();
-            if (mc.gui.screen() != null && !(mc.gui.screen() instanceof com.myriad.client.gui.lobby.LobbyScreen)
-                    && !(mc.gui.screen() instanceof com.myriad.client.gui.lobby.TrainScreen)
+            boolean allowLobbyPreview = LobbyClient.snapshot() != null;
+            if (mc.gui.screen() != null
+                    && !(allowLobbyPreview && mc.gui.screen() instanceof com.myriad.client.gui.lobby.LobbyScreen)
+                    && !(allowLobbyPreview && mc.gui.screen() instanceof com.myriad.client.gui.lobby.TrainScreen)
                     && !(mc.gui.screen() instanceof com.myriad.client.gui.choice.CharacterSelectScreen)
                     && !(mc.gui.screen() instanceof com.myriad.client.gui.choice.CharacterGuideScreen guide && guide.isChoosePreview())
-                    && mc.gui.screen().getClass().getPackageName().equals("com.myriad.client.gui"))
+                    && mc.gui.screen().getClass().getPackageName().startsWith("com.myriad.client.gui"))
                 mc.setScreenAndShow(null);
         }
         Minecraft mc = Minecraft.getInstance();
@@ -163,6 +165,12 @@ public final class ClientDataHolder {
 
     public static boolean inGame() {
         return data != null && Minecraft.getInstance().player != null;
+    }
+
+    /** True only when the local player is actively owned by Myriad in the current world/session. */
+    public static boolean isParticipantActive() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.player != null && mc.level != null && modEnabled();
     }
 
     public static String factionName() {

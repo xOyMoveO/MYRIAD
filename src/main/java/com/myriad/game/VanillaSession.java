@@ -1,5 +1,6 @@
 package com.myriad.game;
 
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.lobby.LobbyMap;
 import com.myriad.game.training.TrainingGroundMap;
 import com.mojang.serialization.Codec;
@@ -107,7 +108,13 @@ public final class VanillaSession {
     public static void initialize() {}
 
     private static boolean isSpecialDimension(ResourceKey<Level> dimension) {
-        return LobbyMap.KEY.equals(dimension) || TrainingGroundMap.KEY.equals(dimension);
+        return LobbyMap.KEY.equals(dimension)
+                || TrainingGroundMap.KEY.equals(dimension)
+                || MatchArena.ARENA_3V3_KEY.equals(dimension);
+    }
+
+    public static boolean hasSnapshot(ServerPlayer player) {
+        return player != null && ((AttachmentTarget) player).getAttached(SAVED) != null;
     }
 
     public static void capture(ServerPlayer player) {
@@ -142,12 +149,21 @@ public final class VanillaSession {
     }
 
     public static void restore(ServerPlayer player) {
+        restore(player, true);
+    }
+
+    /** Restores vanilla inventory/effects/attributes/gamemode/team, optionally skipping origin teleport. */
+    public static void restoreWithoutTeleport(ServerPlayer player) {
+        restore(player, false);
+    }
+
+    private static void restore(ServerPlayer player, boolean teleportToOrigin) {
         Origin preLobby = readPreLobbyOrigin(player);
         com.myriad.player.EntityState.data(player).remove(BEFORE_LOBBY_KEY);
         var target = (AttachmentTarget) player;
         Snapshot saved = target.getAttached(SAVED);
         if (saved == null) {
-            if (LobbyMap.isLobby(player.level())) {
+            if (teleportToOrigin && LobbyMap.isLobby(player.level())) {
                 teleportToOrigin(player, preLobby, true);
             }
             return;
@@ -176,7 +192,9 @@ public final class VanillaSession {
         player.containerMenu.broadcastChanges();
         PlayerNames.refresh(player);
         target.removeAttached(SAVED);
-        teleportToOrigin(player, saved.origin(), LobbyMap.isLobby(player.level()));
+        if (teleportToOrigin) {
+            teleportToOrigin(player, saved.origin(), LobbyMap.isLobby(player.level()));
+        }
     }
 
     private static Origin readPreLobbyOrigin(ServerPlayer player) {

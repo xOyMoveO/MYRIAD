@@ -1,11 +1,14 @@
 package com.myriad.game;
 
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.training.TrainingGround;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.network.payload.SpectatorTargetPayload;
 import com.myriad.registry.ModAttributes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import com.myriad.network.Packets;
 import net.minecraft.world.level.GameType;
@@ -70,12 +73,36 @@ public final class HeroRespawnSystem {
         begin(player, false);
     }
 
+    private static ServerLevel respawnLevel(ServerPlayer player) {
+        var server = player.level().getServer();
+        if (TrainingGround.isTraining(player)) return player.level();
+        ServerLevel arena = MatchArena.arenaLevel(server);
+        return arena != null ? arena : player.level();
+    }
+
+    /** Ensures a reconnecting player waiting for respawn is placed in the arena dimension as spectator. */
+    public static void onReconnect(ServerPlayer player) {
+        Waiting waiting = WAITING.get(player.getUUID());
+        if (waiting == null) return;
+        ServerLevel arena = respawnLevel(player);
+        if (player.level() != arena) {
+            player.teleportTo(arena, waiting.point.x, waiting.point.y, waiting.point.z,
+                    java.util.Set.of(), player.getYRot(), player.getXRot(), true);
+        } else {
+            player.teleportTo(waiting.point.x, waiting.point.y, waiting.point.z);
+        }
+        player.setDeltaMovement(Vec3.ZERO);
+        player.resetFallDistance();
+        player.setGameMode(GameType.SPECTATOR);
+        selectFirstTarget(player, true);
+    }
+
     public static void begin(ServerPlayer player, boolean fromVoid) {
         var data = PlayerDataProvider.get(player);
         var fountain = LaneSystem.fountainPoint(data.getFaction());
         if (fountain == null && fromVoid) {
             fountain = LaneSystem.respawnPoint(data.getFaction());
-            if (fountain == null) fountain = player.level().getRespawnData().pos();
+            if (fountain == null) fountain = respawnLevel(player).getRespawnData().pos();
         }
         Vec3 point = fountain == null ? player.position() : Vec3.atBottomCenterOf(fountain).add(0, 1, 0);
         boolean respawnRune = data.getBuff("rune_realm_respawn") > 0;
@@ -90,7 +117,13 @@ public final class HeroRespawnSystem {
             player.setDeltaMovement(Vec3.ZERO);
             player.resetFallDistance();
         }
-        player.teleportTo(point.x, point.y, point.z);
+        ServerLevel targetLevel = respawnLevel(player);
+        if (player.level() != targetLevel) {
+            player.teleportTo(targetLevel, point.x, point.y, point.z,
+                    java.util.Set.of(), player.getYRot(), player.getXRot(), true);
+        } else {
+            player.teleportTo(point.x, point.y, point.z);
+        }
         data.setBuff("hero_respawn", ticks);
         PlayerDataProvider.syncToClient(player);
         selectFirstTarget(player, true);
@@ -120,8 +153,13 @@ public final class HeroRespawnSystem {
         if (waiting == null) return false;
         var data = PlayerDataProvider.get(player);
         long remaining = waiting.until - player.level().getServer().overworld().getGameTime();
-        boolean active = ModState.isEnabled() && (TrainingMode.isEnabled(player)
+        boolean active = ModState.isActiveFor(player) && (TrainingMode.isEnabled(player)
                 || GameManager.get() != null && GameManager.get().getPhase() == GameManager.Phase.PLAYING);
+        ServerLevel arena = respawnLevel(player);
+        if (active && player.level() != arena) {
+            player.teleportTo(arena, waiting.point.x, waiting.point.y, waiting.point.z,
+                    java.util.Set.of(), player.getYRot(), player.getXRot(), true);
+        }
         ServerPlayer ally = waiting.target == null ? null : player.level().getServer().getPlayerList().getPlayer(waiting.target);
         if (!isEligibleAlly(player, ally)) ally = null;
         if (ally == null) {
@@ -136,7 +174,12 @@ public final class HeroRespawnSystem {
             WAITING.remove(player.getUUID());
             player.setCamera(player);
             Packets.sendToPlayer(player, new SpectatorTargetPayload(false, ""));
-            player.teleportTo(waiting.point.x, waiting.point.y, waiting.point.z);
+            if (player.level() != arena) {
+                player.teleportTo(arena, waiting.point.x, waiting.point.y, waiting.point.z,
+                        java.util.Set.of(), player.getYRot(), player.getXRot(), true);
+            } else {
+                player.teleportTo(waiting.point.x, waiting.point.y, waiting.point.z);
+            }
             player.setGameMode(GameType.ADVENTURE);
             if (GameManager.get() != null) GameManager.get().assists().newLife(player.getUUID());
             com.myriad.combat.effect.DeathRecaps.lifeStarted(player.getUUID());

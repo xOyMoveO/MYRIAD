@@ -48,7 +48,7 @@ public final class LevelSystem {
      * 增加经验，处理升级、属性加成和技能点。
      */
     public static void addXp(ServerPlayer player, PlayerData data, int amount) {
-        if (!com.myriad.game.ModState.isEnabled() || amount < 0) {
+        if (!com.myriad.game.ModState.isActiveFor(player) || amount < 0) {
             return;
         }
         Faction faction = data.getFaction();

@@ -13,8 +13,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 
 /** The bundled court is placed once in its own dimension, before the first arrival. */
 public final class TrainingGroundMap {
-    private static final Identifier MAP = Identifier.fromNamespaceAndPath(Myriad.MODID, "training_ground");
-    public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, MAP);
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(Myriad.REALM_MODID, "training_ground");
+    public static final Identifier STRUCTURE_ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "training_ground");
+    public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, ID);
     public static final BlockPos SPAWN = new BlockPos(0, 65, 0);
     private static final BlockPos ORIGIN = new BlockPos(-36, 64, -8);
     private static final BlockPos COMPLETED = SPAWN.below(2);
@@ -24,14 +25,14 @@ public final class TrainingGroundMap {
     public static boolean prepare(ServerLevel level) {
         if (level == null || !level.dimension().equals(KEY)) return false;
         if (level.getBlockState(COMPLETED).is(Blocks.LODESTONE)) return true;
-        var template = level.getServer().getStructureTemplateManager().get(MAP);
+        var template = level.getServer().getStructureTemplateManager().get(STRUCTURE_ID);
         if (template.isEmpty()) {
-            Myriad.LOGGER.error("Missing training ground structure {}", MAP);
+            Myriad.LOGGER.error("Missing training ground structure {}", STRUCTURE_ID);
             return false;
         }
         var settings = new StructurePlaceSettings().setIgnoreEntities(true).setKnownShape(true);
         if (!template.get().placeInWorld(level, ORIGIN, ORIGIN, settings, level.getRandom(), Block.UPDATE_CLIENTS)) {
-            Myriad.LOGGER.error("Could not place training ground structure {}", MAP);
+            Myriad.LOGGER.error("Could not place training ground structure {}", STRUCTURE_ID);
             return false;
         }
         level.setBlockAndUpdate(COMPLETED, Blocks.LODESTONE.defaultBlockState());

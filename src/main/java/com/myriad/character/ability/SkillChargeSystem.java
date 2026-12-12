@@ -25,7 +25,7 @@ public final class SkillChargeSystem {
     }
     public static void start(ServerPlayer p,String skill,int ticks,float walkFactor){
         walkFactor=Float.isFinite(walkFactor)?Math.clamp(walkFactor,0,1):0;
-        clear(p);if(ticks<=0||!ModState.isEnabled())return;
+        clear(p);if(ticks<=0||!ModState.isActiveFor(p))return;
         long now=p.level().getGameTime();
         var sample = new SkillChargePayload(skill, ticks, now, walkFactor);
         ACTIVE.put(p.getUUID(), new Charge(p, PlayerDataProvider.get(p).getCharacterId(), p.level(), skill, ticks, now+ticks, walkFactor, sample));
@@ -50,7 +50,7 @@ public final class SkillChargeSystem {
     }
     public static boolean active(ServerPlayer p){
         Charge c=ACTIVE.get(p.getUUID());return c!=null&&c.player==p&&c.level==p.level()&&c.until>p.level().getGameTime()
-                &&p.isAlive()&&!p.isSpectator()&&ModState.isEnabled()
+                &&p.isAlive()&&!p.isSpectator()&&ModState.isActiveFor(p)
                 &&java.util.Objects.equals(c.role,PlayerDataProvider.get(p).getCharacterId());
     }
     public record View(String skill, int ticks, float walkFactor) {}

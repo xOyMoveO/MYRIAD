@@ -125,6 +125,16 @@ public final class DamageEventSystem {
                         target.getX(), target.getY() + target.getBbHeight() * .8, target.getZ()));
     }
 
+    private static boolean isMyriadContext(LivingEntity subject, net.minecraft.world.entity.Entity source) {
+        if (!ModState.isEnabled()) return false;
+        if (!com.myriad.integration.RealmSession.isManaged()) return true;
+        if (subject instanceof ServerPlayer sp && ModState.isActiveFor(sp)) return true;
+        net.minecraft.world.entity.Entity owner = source instanceof net.minecraft.world.entity.projectile.Projectile proj ? proj.getOwner() : source;
+        if (owner instanceof ServerPlayer ap && ModState.isActiveFor(ap)) return true;
+        return MonsterManager.isMonster(subject) || LaneSystem.isManaged(subject)
+                || JiarenManager.isJiaren(subject.getUUID());
+    }
+
     public static void onIncomingDamage(DamageContext event) {
         if (event.getEntity().level().isClientSide()) {
             return;
@@ -132,10 +142,10 @@ public final class DamageEventSystem {
         if (LobbySafety.cancelIncomingDamage(event)) {
             return;
         }
-        if (!ModState.isEnabled()) {
+        LivingEntity entity = event.getEntity();
+        if (!isMyriadContext(entity, event.getSource().getEntity())) {
             return;
         }
-        LivingEntity entity = event.getEntity();
         if (event.getSource().getEntity() instanceof ServerPlayer source
                 && !TrainingGround.mayInteract(source, entity)) {
             event.setAmount(0.0F);
@@ -436,12 +446,12 @@ public final class DamageEventSystem {
     public static void onDamageApplied(DamageContext transaction, float damage) {
         LivingEntity subject = transaction.getEntity();
         var source = transaction.getSource();
+        if (subject.level().isClientSide() || !isMyriadContext(subject, source.getEntity())) return;
         // 原版默认受击无敌帧较长，会吞掉高频技能与攻速收益；模组对局统一缩短为 3 tick。
-        if (!subject.level().isClientSide() && ModState.isEnabled() && damage > 0) {
+        if (damage > 0) {
             subject.damageCooldownTime = 3;
+            BaseRules.combat(subject, source.getEntity());
         }
-        if (damage > 0) BaseRules.combat(subject, source.getEntity());
-        if (subject.level().isClientSide() || !ModState.isEnabled()) return;
         LivingEntity entity = subject;
         if (entity instanceof ServerPlayer victimPlayer) {
             if (damage > 0 && !TrainingGround.isTraining(victimPlayer) && source.getEntity() instanceof ServerPlayer attacker)
@@ -469,6 +479,12 @@ public final class DamageEventSystem {
      */
     public static boolean blockVanillaKnockback(LivingEntity subject) {
         if (!ModState.isEnabled() || subject.level().isClientSide()) return false;
+        if (com.myriad.integration.RealmSession.isManaged()) {
+            return (subject instanceof ServerPlayer sp && ModState.isActiveFor(sp))
+                    || MonsterManager.isMonster(subject)
+                    || LaneSystem.isManaged(subject)
+                    || JiarenManager.isJiaren(subject.getUUID());
+        }
         return true;
     }
 

@@ -18,8 +18,8 @@ public final class LobbyScreen extends Screen {
     private final boolean afterRemake;
     private String shownOffer = "";
     private final List<Button> actions = new ArrayList<>();
-    private boolean queued, training, showProposal;
-    private Button main, propose, train;
+    private boolean queued, training, showProposal, realmManaged;
+    private Button main, propose, train, exitRealm;
     private int scroll, maximum;
     private String previewArena = "";
     private Identifier previewTexture;
@@ -41,6 +41,7 @@ public final class LobbyScreen extends Screen {
         queued = s != null && s.position() > 0;
         training = s != null && s.training();
         showProposal = queued && s.capacity() == 6;
+        realmManaged = s != null && s.realmManaged();
         wide = width >= 310;
         panelWidth = Math.max(120, Math.min(660, width - 20));
         left = (width-panelWidth)/2;
@@ -64,6 +65,7 @@ public final class LobbyScreen extends Screen {
             else LobbyClient.send("train", "");
         });
         action("guide", () -> Minecraft.getInstance().setScreenAndShow(new CharacterSelectScreen(this,true)));
+        exitRealm = realmManaged ? action("exit_realm", () -> LobbyClient.send("exit_realm", "")) : null;
         addRenderableWidget(LobbyTheme.button(left+12,footer,motionW,19,motionLabel(),b -> {
             HudLayoutConfig.toggleMenuAnimations();
             b.setMessage(motionLabel());
@@ -93,6 +95,7 @@ public final class LobbyScreen extends Screen {
             previewTexture = Minecraft.getInstance().getResourceManager().getResource(resource).isPresent() ? resource : null;
         }
         if (((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
+                || ((s != null && s.realmManaged()) != realmManaged)
                 || !shownOffer.equals(s == null ? "" : s.remakeOfferId())
                 || (queued && (s.capacity()==6) != showProposal)) {
             boolean enteredTraining = s != null && s.training() && !training;
@@ -107,6 +110,7 @@ public final class LobbyScreen extends Screen {
         main.active = s != null && (queued || !s.participant() && !"disabled".equals(s.reason()));
         train.active = s != null && !s.participant() && !"disabled".equals(s.reason());
         if (propose != null) propose.active = s.canPropose();
+        if (exitRealm != null) exitRealm.active = s != null && !s.participant();
         // With a narrow viewport the summary follows the actions. Both scroll as one.
         int textWidth = wide ? panelWidth-actionWidth-48 : panelWidth-42;
         int summaryH = mapHeight()+9;

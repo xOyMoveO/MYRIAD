@@ -31,7 +31,7 @@ public final class ControlStatusSystem {
 
     public static ControlStatusPayload snapshot(ServerPlayer p) {
         var d = PlayerDataProvider.get(p);
-        if (!ModState.isEnabled() || !p.isAlive() || p.isSpectator() || !FirstGroupSkills.active(d.getCharacterId()))
+        if (!ModState.isActiveFor(p) || !p.isAlive() || p.isSpectator() || !FirstGroupSkills.active(d.getCharacterId()))
             return ControlStatusPayload.empty();
         var charge = SkillChargeSystem.view(p);
         var controls = controls(p);

@@ -57,7 +57,7 @@ public final class MatchAssists {
     private static GameManager match(ServerPlayer player) {
         GameManager manager = GameManager.get();
         return manager != null && manager.isQueuedMatch() && manager.getPhase() == GameManager.Phase.PLAYING
-                && ModState.isEnabled() && !TrainingMode.isEnabled(player) && manager.isParticipant(player.getUUID())
+                && ModState.isActiveFor(player) && !TrainingMode.isEnabled(player) && manager.isParticipant(player.getUUID())
                 && !player.isSpectator() && !HeroRespawnSystem.isWaiting(player) ? manager : null;
     }
 

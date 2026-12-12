@@ -26,7 +26,7 @@ public final class RetiredRuneCleanup {
         ModShieldSystem.removeRetiredRuneSources(entity);
         if (entity instanceof ServerPlayer player) {
             PlayerDataProvider.get(player).discardRetiredRuneBuffs();
-            if (changed && ModState.isEnabled()) PlayerHealthSystem.recalculate(player);
+            if (changed && ModState.isActiveFor(player)) PlayerHealthSystem.recalculate(player);
         }
     }
 

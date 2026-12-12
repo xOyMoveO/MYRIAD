@@ -19,7 +19,7 @@ public final class FlameHitVisuals {
     private static final WeakHashMap<ServerPlayer,Cadence> CADENCES=new WeakHashMap<>();
     private FlameHitVisuals(){}
     public static boolean eligible(ServerPlayer p,LivingEntity target,float effective){
-        return ModState.isEnabled()&&p.isAlive()&&!p.isSpectator()&&Float.isFinite(effective)&&effective>0
+        return ModState.isActiveFor(p)&&p.isAlive()&&!p.isSpectator()&&Float.isFinite(effective)&&effective>0
                 &&"fenjue".equals(PlayerDataProvider.get(p).getCharacterId())&&p.level()==target.level()
                 &&!(target instanceof DefenseTowerEntity)&&SkillTargets.hostile(p,target);
     }

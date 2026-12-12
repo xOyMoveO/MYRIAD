@@ -6,6 +6,7 @@ import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.training.TrainingGround;
+import com.myriad.integration.RealmSession;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.Packets;
 import java.util.ArrayList;
@@ -118,6 +119,23 @@ public final class QueueLobby {
         return null;
     }
 
+    public static void removeMember(UUID id) {
+        if (id == null) return;
+        leave(id);
+        actionTokens.remove(id);
+        lastSent.remove(id);
+    }
+
+    public static void clearClient(ServerPlayer player) {
+        if (player == null) return;
+        UUID id = player.getUUID();
+        actionTokens.remove(id);
+        lastSent.remove(id);
+        Packets.sendToPlayer(player, new LobbyNetworking.Snapshot(
+                "", "", 0, 0, 0, 0, -1, "realm_clear",
+                false, false, false, 0, 0, "", false, false, 0,
+                List.of(), "", -1, -1, -1, -1, "", false));
+    }
     private static void onDisconnect(ServerPlayer player) {
         UUID id = player.getUUID();
         leave(id);
@@ -200,7 +218,9 @@ public final class QueueLobby {
         boolean clockChanged = second != publishedSecond;
         boolean draftChanged = turn != publishedTurn || preparation != publishedPreparation;
         if (lobbyChanged || phase != publishedPhase) {
-            for (ServerPlayer player : server.getPlayerList().getPlayers()) sendChanged(player);
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (!RealmSession.isManaged() || RealmSession.isMember(player.getUUID())) sendChanged(player);
+            }
         } else {
             if (clockChanged) {
                 for (Line queue : lines.values()) {
@@ -227,6 +247,7 @@ public final class QueueLobby {
     }
 
     private static void sendOnline(MinecraftServer server, UUID id) {
+        if (RealmSession.isManaged() && !RealmSession.isMember(id)) return;
         ServerPlayer player = server.getPlayerList().getPlayer(id);
         if (player != null) sendChanged(player);
     }
@@ -308,7 +329,7 @@ public final class QueueLobby {
             return;
         }
         MinecraftServer server = player.level().getServer();
-        if (!ModState.isEnabled() || GameManager.get() == null) {
+        if (!ModState.isActiveFor(player) || GameManager.get() == null) {
             sync(player);
             return;
         }
@@ -319,6 +340,12 @@ public final class QueueLobby {
         if (deadline >= 0 && now >= deadline) tick(server);
         var before = snapshot(player);
         switch (request.action()) {
+            case "exit_realm" -> {
+                if (RealmSession.isManaged() && RealmSession.isMember(player.getUUID())) {
+                    RealmSession.exitPlayer(player);
+                    return;
+                }
+            }
             case "preselect", "lock" -> {
                 if (before.queuedMatch() && before.participant() && request.token() == before.pickToken()
                         && manager.getPhase() == GameManager.Phase.PICKING) {
@@ -378,7 +405,7 @@ public final class QueueLobby {
 
     public static LobbyNetworking.Snapshot snapshot(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
-        boolean enabled = ModState.isEnabled();
+        boolean enabled = ModState.isActiveFor(player);
         if (enabled) ensureMode(server);
         MatchArena.Mode active = MatchArena.active();
         UUID id = player.getUUID();
@@ -418,7 +445,7 @@ public final class QueueLobby {
                 draft ? secondsRemaining(manager.queueDeadline(), now) : -1,
                 draft ? secondsRemaining(manager.queuePreparationDeadline(), now) : -1,
                 Math.min(20, secondsRemaining(remake.readyAt(), now)), secondsRemaining(remake.offerUntil(), now),
-                canRemake ? remake.offerId() : "");
+                canRemake ? remake.offerId() : "", RealmSession.isManaged() && RealmSession.isMember(id));
     }
 
     private static List<LobbyNetworking.Seat> draftSeats(GameManager manager) {
@@ -435,6 +462,12 @@ public final class QueueLobby {
     }
 
     public static void sync(ServerPlayer player) {
+        if (player == null) return;
+        MinecraftServer server = player.level().getServer();
+        if (RealmSession.isRealmHost(server) && (!ModState.isEnabled() || !RealmSession.isMember(player.getUUID()))) {
+            clearClient(player);
+            return;
+        }
         send(player, snapshot(player));
     }
 

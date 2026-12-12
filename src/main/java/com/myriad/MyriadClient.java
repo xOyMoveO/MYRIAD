@@ -656,15 +656,19 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         Minecraft mc=Minecraft.getInstance();
         if(mc.player==null)return true;
         Runnable open=switch(command.strip()) {
-            case "myriad choose" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.choice.CharacterSelectScreen());
-            case "myriad lobby panel" -> com.myriad.client.LobbyClient::open;
+            case "myriad choose" -> com.myriad.client.ClientDataHolder.modEnabled()
+                    ? ()->mc.setScreenAndShow(new com.myriad.client.gui.choice.CharacterSelectScreen()) : null;
+            case "myriad lobby panel" -> (com.myriad.client.ClientDataHolder.modEnabled()
+                    || com.myriad.client.LobbyClient.snapshot() != null) ? com.myriad.client.LobbyClient::open : null;
             case "myriad settings" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.SettingsScreen());
             case "myriad minimap" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.MinimapPositionScreen(null));
             case "myriad hud" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.HudEditorScreen(null));
             case "myriad results" -> com.myriad.client.state.MatchResultsStore::open;
             case "myriad recap" -> com.myriad.client.state.DeathRecapStore::open;
-            case "myriad shop" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.ShopScreen());
-            case "myriad train" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.lobby.TrainScreen());
+            case "myriad shop" -> com.myriad.client.ClientDataHolder.modEnabled()
+                    ? ()->mc.setScreenAndShow(new com.myriad.client.gui.ShopScreen()) : null;
+            case "myriad train" -> com.myriad.client.ClientDataHolder.modEnabled()
+                    ? ()->mc.setScreenAndShow(new com.myriad.client.gui.lobby.TrainScreen()) : null;
             default -> null;
         };
         if(open==null){if(command.strip().equals("myriad wind_test")){playWind1Test();return false;}return true;}
@@ -713,8 +717,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (event.matches(KEY_LOBBY) && Minecraft.getInstance().gui.screen() == null) {
-            com.myriad.client.LobbyClient.open();
-            return;
+            if (com.myriad.client.ClientDataHolder.modEnabled()
+                    || com.myriad.client.LobbyClient.snapshot() != null) {
+                com.myriad.client.LobbyClient.open();
+                return;
+            }
         }
         // 初始武器锁定：选中槽 0 时抢先消费丢弃键（无法丢弃影刺）
         net.minecraft.client.player.LocalPlayer lp = Minecraft.getInstance().player;

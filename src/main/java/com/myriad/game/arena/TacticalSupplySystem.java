@@ -110,7 +110,7 @@ public final class TacticalSupplySystem {
     public static boolean buy(ServerPlayer player, String id) {
         PlayerData data = PlayerDataProvider.get(player);
         if (data == null || !BaseRules.canBuySupplies(player)) {
-            if (data != null && ModState.isEnabled())
+            if (data != null && ModState.isActiveFor(player))
                 player.sendSystemMessage(Component.translatable("message.myriad.shop_base_only"));
             return false;
         }

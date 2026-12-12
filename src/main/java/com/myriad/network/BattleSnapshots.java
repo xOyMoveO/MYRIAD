@@ -111,10 +111,11 @@ public final class BattleSnapshots {
             Myriad.LOGGER.info("[sync] skip (no data): {}", player.getName().getString());
             return;
         }
+        boolean activeForPlayer = ModState.isActiveFor(player);
         GameManager manager = GameManager.get();
-        boolean showMatch = shouldShowMatch(manager, TrainingGround.isTraining(player),
+        boolean showMatch = activeForPlayer && shouldShowMatch(manager, TrainingGround.isTraining(player),
                 manager != null && manager.isParticipant(player.getUUID()));
-        boolean combatPreparing = manager != null && manager.getPhase() == GameManager.Phase.PICKING
+        boolean combatPreparing = activeForPlayer && manager != null && manager.getPhase() == GameManager.Phase.PICKING
                 && manager.isParticipant(player.getUUID()) && manager.queuePreparationDeadline() >= 0
                 && player.level().getServer().overworld().getGameTime() < manager.queuePreparationDeadline();
         int xpToNext = LevelSystem.xpToNext(data.getLevel());
@@ -165,7 +166,7 @@ public final class BattleSnapshots {
                 data.getSkillLevels(),
                 data.isChanneling(),
                 data.getChannelTicks(),
-                ModState.isEnabled(),
+                activeForPlayer,
                 showMatch ? (int) manager.getRemainingTicks(player.level().getGameTime()) : -1,
                 Arrays.asList(data.getEquipmentSlots()),
                 attrs,
@@ -194,7 +195,7 @@ public final class BattleSnapshots {
 
     public static Map<String, Boolean> takenByOthers(ServerPlayer self, boolean refresh) {
         MinecraftServer server = self.level().getServer();
-        if (server == null || TrainingGround.isTraining(self)) return Map.of();
+        if (server == null || !ModState.isActiveFor(self) || TrainingGround.isTraining(self)) return Map.of();
         GameManager match = GameManager.get();
         boolean queued = match != null && match.isQueuedMatch();
         if (refresh || rosterServer != server || rosterTick != server.getTickCount()) {

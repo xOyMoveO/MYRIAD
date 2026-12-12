@@ -3,6 +3,7 @@ import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.scores.Team;
 import net.minecraft.world.scores.TeamColor;
 public final class MatchTeams {
@@ -10,7 +11,8 @@ public final class MatchTeams {
         if (!ModState.isEnabled()) return;
         var scoreboard = server.getScoreboard();
         for (var player : server.getPlayerList().getPlayers()) {
-            var faction = ModState.isEnabled() && GameManager.get() != null ? GameManager.get().factionOf(player) : null;
+            if (!ModState.isActiveFor(player)) continue;
+            var faction = GameManager.get() != null ? GameManager.get().factionOf(player) : null;
             var old = scoreboard.getPlayersTeam(player.getScoreboardName());
             if (faction == null) {
                 if (old != null && old.getName().startsWith("myriad_team_")) scoreboard.removePlayerFromTeam(player.getScoreboardName());
@@ -25,6 +27,15 @@ public final class MatchTeams {
             team.setColor(java.util.Optional.of(faction == Faction.GUARDIAN ? TeamColor.BLUE : TeamColor.RED));
             team.setDisplayName(faction.displayName());
             if (old != team) scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
+        }
+    }
+
+    public static void removePlayer(MinecraftServer server, ServerPlayer player) {
+        if (server == null || player == null) return;
+        var scoreboard = server.getScoreboard();
+        var old = scoreboard.getPlayersTeam(player.getScoreboardName());
+        if (old != null && old.getName().startsWith("myriad_team_")) {
+            scoreboard.removePlayerFromTeam(player.getScoreboardName());
         }
     }
 }

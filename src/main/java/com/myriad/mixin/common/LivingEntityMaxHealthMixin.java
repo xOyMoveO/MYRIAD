@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LivingEntityMaxHealthMixin {
     @Inject(method = "getMaxHealth", at = @At("HEAD"), cancellable = true)
     private void myriad$useModPlayerMaxHealth(CallbackInfoReturnable<Float> cir) {
-        if ((Object)this instanceof ServerPlayer player && ModState.isEnabled()) {
+        if ((Object)this instanceof ServerPlayer player && ModState.isActiveFor(player)) {
             PlayerData data = PlayerDataProvider.get(player);
             if (data != null && data.isModHealthInitialized() && data.getModMaxHealth() > 0.0F) {
                 cir.setReturnValue(data.getModMaxHealth());

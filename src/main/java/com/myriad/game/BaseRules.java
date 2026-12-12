@@ -1,4 +1,5 @@
 package com.myriad.game;
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.RecallSystem;
 import com.myriad.game.training.TrainingGround;
@@ -24,11 +25,11 @@ public final class BaseRules {
     }
 
     private static boolean inside(ServerPlayer player, BlockPos base) {
-        return player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD && base != null
+        return MatchArena.isArenaLevel(player.level()) && base != null
                 && player.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(base)) <= SHOP_RADIUS * SHOP_RADIUS;
     }
     public static boolean canBuyEquipment(ServerPlayer player){
-        if(!ModState.isEnabled())return false;
+        if(!ModState.isActiveFor(player))return false;
         if(TrainingMode.isEnabled(player))return true;
         var match=GameManager.get();
         return match!=null && match.isParticipant(player.getUUID())
@@ -53,7 +54,7 @@ public final class BaseRules {
             s.shopAccess = access;
             UiFeedbackPayload.shopAccess(player, access);
         }
-        boolean active=ModState.isEnabled() && !TrainingGround.isTraining(player) && TrainingGround.canFight(player);
+        boolean active=ModState.isActiveFor(player) && !TrainingGround.isTraining(player) && TrainingGround.canFight(player);
         if(active&&s.inside&&!inside&&now>=s.combatUntil&&player.isAlive()&&!player.isSpectator())s.until=now+160;
         s.inside=inside;
         if(!active||!player.isAlive()||player.isSpectator()||now>=s.until)stop(player,s);

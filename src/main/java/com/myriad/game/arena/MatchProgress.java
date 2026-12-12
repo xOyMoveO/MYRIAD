@@ -82,8 +82,11 @@ public final class MatchProgress {
         TrainingMode.setNoGoldCost(root.has("noGoldCost") && root.get("noGoldCost").getAsBoolean());
         TrainingMode.setNoMana(root.has("noMana") && root.get("noMana").getAsBoolean());
         if (ModState.isEnabled() && GameManager.get().getPhase() == GameManager.Phase.PLAYING) {
-            LaneSystem.restore(server.overworld(), root.getAsJsonObject("lanes"));
-            MonsterManager.restore(server.overworld(), root.getAsJsonObject("monsters"));
+            net.minecraft.server.level.ServerLevel arena = MatchArena.arenaLevel(server);
+            if (arena != null) {
+                LaneSystem.restore(arena, root.getAsJsonObject("lanes"));
+                MonsterManager.restore(arena, root.getAsJsonObject("monsters"));
+            }
             HeroRespawnSystem.restore(root.get("respawns"));
         }
     }
@@ -114,6 +117,7 @@ public final class MatchProgress {
         GameManager.create();
         GameManager.get().setServer(server);
         HeroRespawnSystem.clear();
-        LaneSystem.tick(server.overworld());
+        net.minecraft.server.level.ServerLevel arena = MatchArena.arenaLevel(server);
+        if (arena != null) LaneSystem.tick(arena);
     }
 }

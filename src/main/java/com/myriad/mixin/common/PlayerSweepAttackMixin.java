@@ -13,7 +13,9 @@ public abstract class PlayerSweepAttackMixin {
     @Inject(method = "isSweepAttack", at = @At("HEAD"), cancellable = true)
     private void myriad$disableVanillaSweep(boolean fullStrengthAttack, boolean criticalAttack,
             boolean knockbackAttack, CallbackInfoReturnable<Boolean> callback) {
-        if (ModState.isEnabled()) {
+        if ((Object)this instanceof net.minecraft.server.level.ServerPlayer player) {
+            if (ModState.isActiveFor(player)) callback.setReturnValue(false);
+        } else if (ModState.isEnabled() && !com.myriad.integration.RealmSession.isManaged()) {
             callback.setReturnValue(false);
         }
     }

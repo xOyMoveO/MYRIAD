@@ -50,11 +50,19 @@ public final class ServerCallbacks {
         ServerEntityEvents.ALLOW_LOAD.register(com.myriad.game.ModEntityTracker::allowLoad);
         ServerEntityEvents.ENTITY_LOAD.register(com.myriad.player.RetiredRuneCleanup::onJoin);
         // Disallow an unconsented impact before vanilla applies hurt feedback, fire or immunity frames.
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register((target, source, amount) ->
-                com.myriad.game.lobby.LobbySafety.allowDamage(target, source)
-                        && (!com.myriad.game.ModState.isEnabled()
-                        || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker)
-                        || com.myriad.game.training.TrainingGround.mayInteract(attacker, target)));
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((target, source, amount) -> {
+            if (!com.myriad.game.lobby.LobbySafety.allowDamage(target, source)) return false;
+            if (!com.myriad.game.ModState.isEnabled()) return true;
+            if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker) {
+                if (target instanceof net.minecraft.server.level.ServerPlayer victim
+                        && com.myriad.game.ModState.isActiveFor(attacker) != com.myriad.game.ModState.isActiveFor(victim)) {
+                    return false;
+                }
+                if (!com.myriad.game.ModState.isActiveFor(attacker)) return true;
+                return com.myriad.game.training.TrainingGround.mayInteract(attacker, target);
+            }
+            return true;
+        });
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount) -> !DeathEventSystem.onLivingDeath(entity,source));
         CommandRegistrationCallback.EVENT.register((dispatcher,context,selection) -> com.myriad.command.MyriadCommands.register(dispatcher));
         AttackEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerInteractions.onPlayerAttack(player,target)?InteractionResult.FAIL:InteractionResult.PASS);

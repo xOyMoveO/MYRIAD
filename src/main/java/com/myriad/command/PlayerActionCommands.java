@@ -80,6 +80,12 @@ public final class PlayerActionCommands {
                 });
     }
 
+    public static LiteralArgumentBuilder<CommandSourceStack> buildExitCommand() {
+        return Commands.literal("exit")
+                .executes(ctx -> com.myriad.integration.RealmSession.exitPlayer(
+                        ctx.getSource().getPlayerOrException()) ? 1 : 0);
+    }
+
     public static LiteralArgumentBuilder<CommandSourceStack> buildSupplyCommand() {
         return Commands.literal("supply")
                 .then(Commands.literal("buy")

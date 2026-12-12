@@ -21,7 +21,8 @@ public final class LobbySystem {
     private LobbySystem() {}
 
     public static boolean hasCustomLobbyOverride(MinecraftServer server) {
-        return server != null && readCustomOverride(server) != null;
+        return server != null && !com.myriad.integration.RealmSession.isManaged()
+                && readCustomOverride(server) != null;
     }
 
     public static boolean isInBuiltinLobby(Entity entity) {
@@ -35,7 +36,7 @@ public final class LobbySystem {
     public static boolean teleportToLobby(ServerPlayer p) {
         var server = p.level().getServer();
         GuideBook.give(p);
-        OverridePos override = readCustomOverride(server);
+        OverridePos override = com.myriad.integration.RealmSession.isManaged() ? null : readCustomOverride(server);
         if (override != null) {
             p.setCamera(p);
             p.setDeltaMovement(Vec3.ZERO);

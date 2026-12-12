@@ -45,7 +45,9 @@ public final class FullGameReset {
         GameManager.get().resetAllToLobby(server);
         QueueLobby.reset(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            com.myriad.player.EntityState.data(player).putString(KEY, generation);
+            if (ModState.isActiveFor(player)) {
+                com.myriad.player.EntityState.data(player).putString(KEY, generation);
+            }
         }
         server.getPlayerList().saveAll();
         MatchProgress.save(server);
@@ -53,13 +55,29 @@ public final class FullGameReset {
     public static boolean stale(String generation, String applied) {
         return !generation.isBlank() && !generation.equals(applied);
     }
+    public static void markSynced(ServerPlayer player) {
+        if (player == null || player.level().getServer() == null) return;
+        Path file = path(player.level().getServer());
+        if (!Files.isRegularFile(file)) return;
+        try {
+            String generation = Files.readString(file).trim();
+            if (!generation.isBlank()) {
+                com.myriad.player.EntityState.data(player).putString(KEY, generation);
+            }
+        } catch (IOException ignored) { }
+    }
     public static void onLogin(ServerPlayer player) {
+        if (com.myriad.integration.RealmSession.isManaged()
+                && !com.myriad.integration.RealmSession.isMember(player.getUUID())) {
+            markSynced(player);
+            return;
+        }
         Path file = path(player.level().getServer());
         if (!Files.isRegularFile(file)) return;
         try {
             String generation = Files.readString(file).trim();
             if (!stale(generation, com.myriad.player.EntityState.data(player).getStringOr(KEY, ""))) return;
-            if (ModState.isEnabled()) {
+            if (ModState.isActiveFor(player)) {
                 PlayerLifecycleSystem.resetForHostSession(player);
                 player.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
                 LobbySystem.teleportToLobby(player);

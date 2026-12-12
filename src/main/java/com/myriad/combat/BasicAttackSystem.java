@@ -37,7 +37,7 @@ public final class BasicAttackSystem {
             com.myriad.character.skills.luoxia.LuoxiaBow.input(attacker, targetId);
             return;
         }
-        if (!ModState.isEnabled()) return;
+        if (!ModState.isActiveFor(attacker)) return;
         PlayerData data = PlayerDataProvider.get(attacker);
         if (data == null || data.getCharacterId() == null || data.getCharacterId().isBlank()) return;
         if (!(attacker.level() instanceof ServerLevel level)) return;
