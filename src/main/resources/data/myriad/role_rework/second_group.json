@@ -156,7 +156,7 @@
       "cooldowns": [
         160
       ],
-      "description": "每0.2秒射出一枚冰锥，共3枚（射程15格、可被风墙挡），每枚造成28＋10(r－1)＋22%S魔法伤害、减速25%持续1.2秒并叠1层寒霜。第3枚「重霜冰锥」命中脆化冰雕或自家冰墙时立刻触发碎冰爆裂（周围4.5格/冰墙5格）。",
+      "description": "每0.2秒射出一枚冰锥，共3枚（射程15格、可被风墙拦截），每枚造成28＋10(r－1)＋22%S魔法伤害、减速25%持续1.2秒并叠1层寒霜。第3枚「重霜冰锥」命中脆化冰雕或己方冰墙时立刻触发碎冰爆裂（周围4.5格/冰墙5格）。",
       "iconAlias": "bingzhuishu"
     },
     {
@@ -170,7 +170,7 @@
       "cooldowns": [
         260
       ],
-      "description": "12格内选点垂直朝向筑起宽5×高3格实体冰墙（存活4.5秒，阻挡敌方行走与地面突进、友军可穿），使墙周3格敌人减速25%持续1.5秒并叠1层寒霜；自身获得{support0}霜盾持续4秒。自家冰墙可被重击轰碎炸出5格碎冰（+2层寒霜）。",
+      "description": "12格内选点垂直朝向筑起宽5×高3格实体冰墙（存活4.5秒，阻挡敌方行走与地面突进、友军可穿），使墙周3格敌人减速25%持续1.5秒并叠1层寒霜；自身获得{support0}霜盾持续4秒。己方冰墙可被重击轰碎炸出5格碎冰（+2层寒霜）。",
       "iconAlias": "shuangdun"
     },
     {
@@ -184,7 +184,7 @@
       "cooldowns": [
         360
       ],
-      "description": "14格内选点蓄力0.85秒后在半径4.5格引发极寒冰爆，造成115＋30(r－1)＋68%S魔法伤害并直接冻成脆化冰雕（禁锢1.2秒+脆化2.5秒；已脆化则先碎冰再刷新冻结）。若覆盖自家冰墙/冰垒，先轰碎屏障并将半径扩至6格。",
+      "description": "14格内选点蓄力0.85秒后在半径4.5格引发极寒冰爆，造成115＋30(r－1)＋68%S魔法伤害并直接冻成脆化冰雕（禁锢1.2秒+脆化2.5秒；已脆化则先碎冰再刷新冻结）。若覆盖己方冰墙/冰垒，先轰碎屏障并将半径扩至6格。",
       "iconAlias": "jueduilingdu"
     },
     {
@@ -198,7 +198,7 @@
       "cooldowns": [
         200
       ],
-      "description": "射出18格贯穿冰棱（可被风墙挡），造成82＋26(r－1)＋52%S魔法伤害、减速40%持续2秒并叠1层寒霜。命中脆化冰雕时伤害翻倍并向身后60°/6格喷射65%碎冰霰弹（+2层寒霜）；射穿自家冰墙则轰碎并炸出6×7格95＋30(r－1)＋60%S超级霰弹。",
+      "description": "射出18格贯穿冰棱（可被风墙拦截），造成82＋26(r－1)＋52%S魔法伤害、减速40%持续2秒并叠1层寒霜。命中脆化冰雕时伤害翻倍并向身后60°/6格喷射65%碎冰霰弹（+2层寒霜）；射穿己方冰墙则轰碎并炸出6×7格95＋30(r－1)＋60%S强化碎冰霰弹。",
       "iconAlias": "jueduilingdu"
     },
     {
@@ -214,7 +214,7 @@
         1200,
         1000
       ],
-      "description": "14格内选点展开半径7格冰域持续5秒，每秒造成48＋26(r－1)＋24%S魔法伤害、减速35%并每跳叠1层寒霜。1.5秒后可二段主动引爆（或结束时自动触发），同时轰碎域内全部脆化冰雕与自家冰墙（多重溅射按45%递减）。",
+      "description": "14格内选点展开半径7格冰域持续5秒，每秒造成48＋26(r－1)＋24%S魔法伤害、减速35%并每跳叠1层寒霜。1.5秒后可二段主动引爆（或结束时自动触发），同时轰碎域内全部脆化冰雕与己方冰墙（多重溅射按45%递减）。",
       "iconAlias": "qianlibingfeng"
     },
     {
@@ -272,7 +272,7 @@
       "cooldowns": [
         150
       ],
-      "description": "准星指向14格内己方灵苞时，射出玉露瞬间催熟并原地绽放（4.5格群奶、净化减速/禁锢、加速与敌方0.8秒禁锢）且返还2秒冷却；否则治疗12格内友军（无则自身）{support0}并加速15%持续1.5秒，使受疗目标3.5格内初生灵苞+50%成长进度。",
+      "description": "准星指向14格内己方灵苞时，射出玉露瞬间催熟并原地绽放（4.5格群体治疗、净化减速/禁锢、加速与敌方0.8秒禁锢）且返还2秒冷却；否则治疗12格内友军（无则自身）{support0}并加速15%持续1.5秒，使受疗目标3.5格内初生灵苞+50%成长进度。",
       "iconAlias": "qingtengyu"
     },
     {
@@ -476,7 +476,7 @@
       "cooldowns": [
         0
       ],
-      "description": "朝{linkRange}格内契约队友移动时常驻+{chaseHastePercent}%移速。触发双铃共振，或同一友军在{windowSeconds}秒内受到{supportCount}次有效治疗/护盾（间隔≥{minimumInterval}秒，每目标冷却{procSeconds}秒）时，同时为该目标与契约队友（或自身）赋予{support0}护盾{shieldSeconds}秒并加速{hastePercent}%持续{hasteSeconds}秒。",
+      "description": "朝{linkRange}格内契约队友移动时常驻+{chaseHastePercent}%移速。触发双铃共振，或同一友军在{windowSeconds}秒内受到{supportCount}次有效治疗或护盾（间隔≥{minimumInterval}秒，每目标冷却{procSeconds}秒）时，同时为该目标与契约队友（或自身）施加{support0}护盾，持续{shieldSeconds}秒，并加速{hastePercent}%，持续{hasteSeconds}秒。",
       "iconAlias": "yunsheng_passive"
     },
     {
@@ -490,7 +490,7 @@
       "cooldowns": [
         0
       ],
-      "description": "直接有效命中敌方英雄（冷却{procSeconds}秒）或触发双铃共振时，在自身与契约队友（或回音铃台）各自周围{allyRange}格同步奏响共鸣波，为可见友军回复{support0}生命并加速{hastePercent}%持续{hasteSeconds}秒。每次双铃共振额外返还纸鹤传音与定契索当前冷却各{refundSeconds}秒。",
+      "description": "直接有效命中敌方英雄（冷却{procSeconds}秒）或触发双铃共振时，在自身与契约队友（或回音铃台）各自周围{allyRange}格同步奏响共鸣波，为可见友军回复{support0}生命并加速{hastePercent}%，持续{hasteSeconds}秒。每次双铃共振还会返还纸鹤传音与定契索当前冷却各{refundSeconds}秒。",
       "iconAlias": "yunsheng_passive"
     },
     {
@@ -504,7 +504,7 @@
       "cooldowns": [
         160
       ],
-      "description": "指向{targetRange}格内友方英雄自动缔结灵契并相向放鹤：友军获{support0}治疗并回复{manaRestore}法力，回程鹤为自身回复{returnHealPercent}%治疗量。指向敌人时，本体与契约队友（或铃台）同步左右弧线齐射双鹤（主鹤魔法伤害并减速{slowPercent}%持续{slowSeconds}秒，镜像鹤{mirrorDamagePercent}%伤害），双鹤同中触发双铃共振沉默。地形或风墙可拦截。",
+      "description": "指向{targetRange}格内友方英雄时，自动缔结灵契并相向放鹤：友军获得{support0}治疗并回复{manaRestore}法力，回程鹤为自身回复{returnHealPercent}%治疗量。指向敌人时，自身与契约队友（或铃台）同步沿左右弧线齐射双鹤：主鹤造成魔法伤害并减速{slowPercent}%，持续{slowSeconds}秒；镜像鹤造成{mirrorDamagePercent}%伤害。双鹤同时命中触发双铃共振沉默；纸鹤会被地形与风墙拦截。",
       "iconAlias": "zhihechuanyin"
     },
     {
@@ -518,7 +518,7 @@
       "cooldowns": [
         240
       ],
-      "description": "锁定{targetRange}格内可见敌人造成魔法伤害并禁锢{rootSeconds}秒，维持{tetherSeconds}秒连线（连满触发二段同额伤害与{slowPercent}%减速{slowSeconds}秒）。契约队友或铃台同步向{mirrorRange}格内敌军射出{mirrorDamagePercent}%伤害镜像索，双索合锁同一目标触发双铃共振沉默且连满升级为{resonantRootSeconds}秒禁锢；无契约队友且无铃台时自动留下一座{tempBellSeconds}秒临时回音小铃。",
+      "description": "锁定{targetRange}格内可见敌人，造成魔法伤害并禁锢{rootSeconds}秒，同时维持{tetherSeconds}秒连线；连满时触发二段同额伤害与{slowPercent}%减速，持续{slowSeconds}秒。契约队友或铃台会同步向{mirrorRange}格内敌军射出{mirrorDamagePercent}%伤害的镜像索，双索合锁同一目标触发双铃共振沉默，且连满升级为{resonantRootSeconds}秒禁锢；若无契约队友也无铃台，则在原地留下一座存续{tempBellSeconds}秒的临时回音小铃。",
       "iconAlias": "dingqisuo"
     },
     {
@@ -532,7 +532,7 @@
       "cooldowns": [
         300
       ],
-      "description": "在{pointRange}格内部署半径{radius}格的回音铃台持续{fieldSeconds}秒，每秒为阵内友军刷新{support0}护盾{shieldSeconds}秒，敌方首次踏入受魔法伤害并减速{slowPercent}%持续{slowSeconds}秒。铃台可同步释放纸鹤与定契索（已有契约队友且距目标≤{echoRange}格时补发35%第三角余波）；契约队友入阵享+{allyHastePercent}%移速与+{allyShieldBonusPercent}%护盾。",
+      "description": "在{pointRange}格内部署半径{radius}格的回音铃台，存续{fieldSeconds}秒：每秒为阵内友军刷新{support0}护盾（持续{shieldSeconds}秒），敌方首次踏入受魔法伤害并减速{slowPercent}%，持续{slowSeconds}秒。铃台可同步释放纸鹤与定契索（已有契约队友且距目标≤{echoRange}格时补发35%第三角余波）；契约队友入阵可享+{allyHastePercent}%移速与+{allyShieldBonusPercent}%护盾。",
       "iconAlias": "huiyinjiebiao"
     },
     {
@@ -546,7 +546,7 @@
       "cooldowns": [
         260
       ],
-      "description": "常规滑行{pointRange}格，若目标点落在{covenantRange}格内契约队友身边则射程延至{covenantRange}格飞身赴援。落地在云笙落点与契约队友周围{radius}格同步爆开{support0}护盾{shieldSeconds}秒与{hastePercent}%加速{hasteSeconds}秒；两圈重叠护盾额外+{overlapBonusPercent}%并净化双方减速。",
+      "description": "常规滑行{pointRange}格；若目标点落在{covenantRange}格内契约队友身旁，则射程延至{covenantRange}格飞身赴援。落地时在云笙落点与契约队友周围{radius}格同步爆开{support0}护盾（持续{shieldSeconds}秒）与{hastePercent}%加速（持续{hasteSeconds}秒）；两圈重叠时护盾额外+{overlapBonusPercent}%，并净化双方减速。",
       "iconAlias": "huiyinjiebiao"
     },
     {
@@ -562,7 +562,7 @@
         1300,
         1100
       ],
-      "description": "在{pointRange}格内选点，原地摇铃引导{windupSeconds}秒（受控打断），展开两座半径{radius}格的回响域持续{fieldSeconds}秒（每秒治疗友军{support0}并对敌造成魔法伤害，共{pulseCount}轮）：主域固定选点，镜像子域跟随契约队友移动。双域重叠区每跳效果+{overlapBonusPercent}%，且敌方英雄首次踏入重叠区触发双铃共振{silenceSeconds}秒群体沉默。",
+      "description": "在{pointRange}格内选点，原地摇铃引导{windupSeconds}秒（受控打断），随后展开两座半径{radius}格的回响域，持续{fieldSeconds}秒，每秒治疗友军{support0}并对敌造成魔法伤害（共{pulseCount}轮）：主域固定于选点，镜像子域跟随契约队友移动。双域重叠区每跳效果+{overlapBonusPercent}%，敌方英雄首次踏入重叠区还会触发双铃共振，造成{silenceSeconds}秒群体沉默。",
       "iconAlias": "zhongshengguizong"
     },
     {
@@ -578,7 +578,7 @@
         1300,
         1100
       ],
-      "description": "在自身与契约队友各自周围{allyRange}格同步爆出{support0}护盾{shieldSeconds}秒与{hastePercent}%加速{hasteSeconds}秒。{recastSeconds}秒内可免蓝发动二段：在{pullSeconds}秒内将18格内契约队友云光牵引至身旁脱险，净化双方减速与禁锢并刷新{recastShieldSeconds}秒同心护盾；无可用契约队友则自身向面朝方向滑撤{retreatRange}格并刷新护盾。",
+      "description": "在自身与契约队友各自周围{allyRange}格同步爆出{support0}护盾（持续{shieldSeconds}秒）与{hastePercent}%加速（持续{hasteSeconds}秒）。{recastSeconds}秒内可免蓝发动二段：在{pullSeconds}秒内将18格内契约队友以云光牵引至身旁脱险，净化双方减速与禁锢并刷新{recastShieldSeconds}秒同心护盾；若无可用契约队友，则自身向面朝方向滑撤{retreatRange}格并刷新护盾。",
       "iconAlias": "zhongshengguizong"
     }
   ]

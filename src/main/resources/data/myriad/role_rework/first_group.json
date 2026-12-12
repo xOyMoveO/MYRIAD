@@ -272,7 +272,7 @@
       "cooldowns": [
         120
       ],
-      "description": "产热+25。向前方交叉斩出两道烈焰刀光（最远约7格，两段相隔0.2秒），每段造成物理伤害；出手后转向不改变刀路且不穿墙。红刃态（≥50）自动追加第3道贯穿10格的炽炎裂地波并减速25%（1.2秒）。扫过己方流焰路径或熔岩焦径时瞬间导火引爆整条路径并消耗之。",
+      "description": "产热+25。向前方交叉斩出两道烈焰刀光（最远约7格，两段间隔0.2秒），每段造成物理伤害；出手后转向不改变刀路且不穿墙。红刃态（≥50炉温）自动追加第3道贯穿10格的炽炎裂地波并减速25%，持续1.2秒。刀光扫过己方流焰路径或熔岩焦径时，会瞬间导火引爆并将其消耗。",
       "iconAlias": "lieyanzhan"
     },
     {
@@ -346,7 +346,7 @@
         1500,
         1300
       ],
-      "description": "为自身披上持续5秒的{support0}赤焰护盾，存续期间每秒对周围3.5格敌人造成物理伤害并减速20%（最多4跳，破盾即止）。常态（<50）施放直接将炉温推升至50进入红刃态；红刃态或过热态施放立刻解除过热、护盾提高30%，并将炉温锁定在完美红刃75持续5秒，期间Q/W/E均享红刃质变且绝不过热。",
+      "description": "为自身披上持续5秒的{support0}赤焰护盾，存续期间每秒对周围3.5格敌人造成物理伤害并减速20%（最多4跳，破盾即止）。常态（<50炉温）施放直接将炉温推升至50进入红刃态；红刃态或过热态施放立刻解除过热、护盾提高30%，并将炉温锁定在75红刃态持续5秒，期间Q/W/E均享红刃强化且不会过热。",
       "iconAlias": "fenjuebaofa"
     },
     {
@@ -360,7 +360,7 @@
       "cooldowns": [
         200
       ],
-      "description": "主动技能提交或友军英雄穿行「墨门」时，为自身周围{allyRange}格或任一墨门出口{portalAllyRange}格内可见友方英雄中生命比例最低者提供{support0}护盾，持续{shieldSeconds}秒（无可护目标则保护自己），内置冷却{procSeconds}秒；穿门技能命中敌方英雄时缩短当前剩余内置冷却{portalHitReduceSeconds}秒。",
+      "description": "施放主动技能或友军英雄穿行「墨门」时，为自身周围{allyRange}格或任一墨门出口{portalAllyRange}格内生命比例最低的可见友方英雄提供{support0}护盾，持续{shieldSeconds}秒（无可护目标则保护自己），内置冷却{procSeconds}秒；穿门技能命中敌方英雄时，缩短当前剩余内置冷却{portalHitReduceSeconds}秒。",
       "iconAlias": "xuanchen_passive"
     },
     {
@@ -420,7 +420,7 @@
       "cooldowns": [
         220
       ],
-      "description": "经{windupSeconds}秒蓄势后在0.4秒内朝准星连射{shots}枚玄墨法矢（射程{range}格、穿透小兵、命中首个敌方英雄或撞墙时在半径{blastRadius}格爆裂造成魔法伤害，同目标后续法矢按{repeatPercent}%递减）。射入己方墨门的法矢依次从另一端门齐射折出，每枚刷新{range}格射程、弹速+25%、伤害+25%；全中{shots}枚穿门法矢立刻减速目标{slowPercent}%，持续{slowSeconds}秒。",
+      "description": "经{windupSeconds}秒蓄势后在0.4秒内朝准星连射{shots}枚玄墨法矢（射程{range}格、穿透小兵、命中首个敌方英雄或撞墙时在半径{blastRadius}格爆裂造成魔法伤害，同目标后续法矢按{repeatPercent}%递减）。射入己方「墨门」的法矢依次从另一端门齐射折出，每枚刷新{range}格射程、弹速+25%、伤害+25%；全中{shots}枚穿门法矢立刻减速目标{slowPercent}%，持续{slowSeconds}秒。",
       "iconAlias": "molinghufu"
     },
     {
@@ -450,7 +450,7 @@
         1800,
         1600
       ],
-      "description": "提交扣费后在原地引导{windupSeconds}秒（可被眩晕、沉默或强制位移打断），成阵后以自身位置展开半径{radius}格大阵持续{fieldSeconds}秒：可见友军获得{guardPercent}%非真实伤害减免，敌军减速{slowPercent}%并承受共{pulseCount}轮魔法伤害。成阵时将己方「墨门」延寿至大阵结束，每轮脉冲同时以两端墨门为视线圆心各释放一次{portalPulseRadius}格{portalPulsePercent}%伤害共振脉冲（同轮重叠衰减{overlapDiminishPercent}%）。",
+      "description": "施放耗蓝后原地引导{windupSeconds}秒（可被眩晕、沉默或强制位移打断），成阵后以自身为中心展开半径{radius}格的大阵，持续{fieldSeconds}秒：可见友军获得{guardPercent}%非真实伤害减免，敌军减速{slowPercent}%并承受共{pulseCount}轮魔法伤害。成阵时将己方「墨门」延寿至大阵结束，每轮脉冲同时以两端墨门为视线圆心，各释放一次半径{portalPulseRadius}格、{portalPulsePercent}%伤害的共振脉冲（同轮重叠衰减{overlapDiminishPercent}%）。",
       "iconAlias": "zhoutianfuzhen"
     },
     {

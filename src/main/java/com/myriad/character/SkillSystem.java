@@ -93,7 +93,7 @@ public final class SkillSystem {
         // 法力（训练模式无限蓝开关开启时跳过）
         boolean swordUser = type == CharacterType.LINGYUAN;
         if (swordUser && slot == CharacterType.SLOT_R && data.getFlyingSwords() <= 0) {
-            player.sendSystemMessage(Component.literal("至少需要 1 把飞剑才能施展万剑归宗"));
+            player.sendSystemMessage(Component.literal("至少需要1把飞剑才能施展万剑归宗"));
             return;
         }
         if (swordUser && slot == CharacterType.SLOT_W && data.getFlyingSwords() < 3) {
@@ -102,7 +102,7 @@ public final class SkillSystem {
         }
         if (type == CharacterType.QINGLUO && slot == CharacterType.SLOT_E
                 && !com.myriad.character.skills.qingluo.QingLuoSkills.hasLinkTarget(player)) {
-            player.sendSystemMessage(Component.literal("请面朝18格内的友方英雄施放牵丝夺厄"));
+            player.sendSystemMessage(Component.literal("请面朝18格内的友方英雄施放牵丝渡厄"));
             return;
         }
         if (type == CharacterType.YUNSHENG
