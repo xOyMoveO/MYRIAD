@@ -1,11 +1,12 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.DeathRecapPayload.*;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -13,12 +14,18 @@ import net.minecraft.network.chat.Component;
 public final class DeathRecapScreen extends Screen {
     private final DeathRecapPayload recap;
     private int scroll, maximum;
+    private int panelX, panelY, panelW, panelH;
+    private final long openedAtMs = MenuMotion.nowMs();
     private record Line(Component text, int color) {}
     private record Key(Source source, int kind) {}
     public DeathRecapScreen(DeathRecapPayload recap) { super(Component.translatable("recap.myriad.title")); this.recap = recap; }
     @Override protected void init() {
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-                .bounds(width / 2 - 55, height - 26, 110, 20).build());
+        panelW = Math.max(180, Math.min(480, width - 24));
+        panelH = Math.max(150, Math.min(308, height - 24));
+        panelX = (width - panelW) / 2;
+        panelY = (height - panelH) / 2;
+        addRenderableWidget(LobbyTheme.button(panelX + (panelW - 104) / 2, panelY + panelH - 27, 104, 19,
+                Component.translatable("gui.done"), b -> onClose()));
     }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void onClose() { Minecraft.getInstance().setScreenAndShow(null); }
@@ -83,27 +90,29 @@ public final class DeathRecapScreen extends Screen {
         return lines;
     }
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        gui.fill(0, 0, width, height, 0xEF070E18);
-        gui.text(font, title, (width - font.width(title)) / 2, 11, 0xFFFFD48B);
-        int panelWidth = Math.max(20, Math.min(600, width - 20)), left = (width - panelWidth) / 2;
-        int top = 31, bottom = Math.max(top + 1, height - 34), wrap = Math.max(1, panelWidth - 22);
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
+        LobbyTheme.panel(gui, false, panelX, panelY, panelW, panelH);
+        LobbyTheme.header(gui, font, panelX, panelY, panelW, title, null, LobbyTheme.GOLD);
+        int left = panelX + 10, top = panelY + 30;
+        int innerW = Math.max(20, panelW - 20);
+        int bottom = Math.max(top + 16, panelY + panelH - 35);
+        int wrap = Math.max(1, innerW - 20);
         var paragraphs = lines();
         var wrapped = paragraphs.stream().map(l -> font.split(l.text, wrap)).toList();
         int total = wrapped.stream().mapToInt(p -> p.size() * 12 + 7).sum();
-        maximum = Math.max(0, total - (bottom - top)); scroll = Math.clamp(scroll, 0, maximum);
-        gui.fill(left, top, left + panelWidth, bottom, 0xC51A2633);
-        gui.enableScissor(left, top, left + panelWidth, bottom);
-        int y = top + 2 - scroll;
+        int viewportH = Math.max(1, bottom - top - 8);
+        maximum = Math.max(0, total - viewportH); scroll = Math.clamp(scroll, 0, maximum);
+        LobbyTheme.subpanel(gui, left, top, innerW, bottom - top, false);
+        gui.enableScissor(left + 3, top + 3, left + innerW - 7, bottom - 3);
+        int y = top + 5 - scroll;
         for (int i = 0; i < paragraphs.size(); i++) {
             for (var text : wrapped.get(i)) { gui.text(font, text, left + 8, y, paragraphs.get(i).color); y += 12; }
             y += 7;
         }
         gui.disableScissor();
-        if (maximum > 0) {
-            int h = bottom - top, thumb = Math.max(8, h * h / Math.max(h, total));
-            int y0 = top + (h - thumb) * scroll / maximum;
-            gui.fill(left + panelWidth - 4, y0, left + panelWidth - 2, y0 + thumb, 0xFF6DA6BE);
-        }
+        LobbyTheme.scrollbar(gui, left + innerW - 5, top + 4, bottom - top - 8, scroll, maximum, viewportH);
+        LobbyTheme.divider(gui, panelX + 10, panelY + panelH - 31, panelW - 20);
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
+        LobbyTheme.endFloating(gui);
     }
 }

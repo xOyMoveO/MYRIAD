@@ -1,91 +1,76 @@
 package com.myriad.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.myriad.character.CharacterType;
+import com.myriad.character.Skill;
+import com.myriad.client.ClientDataHolder;
 import com.myriad.client.gui.choice.FirstGroupScreen;
+import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
+import com.myriad.client.gui.choice.SkillChoiceTheme;
+import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.hud.SkillIcon;
+import com.myriad.client.overlay.CharacterPortrait;
+import com.myriad.network.NetworkSetup;
+import com.myriad.network.NetworkSetup.PlayerDataPayload;
+import com.myriad.network.Packets;
+import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;
 import java.util.List;
-
-import com.mojang.blaze3d.platform.InputConstants;
-
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.ItemStack;
-import com.myriad.network.Packets;
-
-import com.myriad.character.CharacterType;
-import com.myriad.character.Skill;
-import com.myriad.client.ClientDataHolder;
-import com.myriad.client.hud.SkillIcon;
-import com.myriad.network.NetworkSetup;
-import com.myriad.network.NetworkSetup.PlayerDataPayload;
-import com.myriad.registry.ModAttributes;
 
 /**
  * 个人信息界面（C 键打开）：
- * 皮肤头像 / 角色 / 等级经验金币法力 / 装备 / 全部属性 / 技能冷却 / 对局数据。
- * 未开局也可打开；显示当前角色成长、装备、战斗属性、技能和阵营。
- * 打开时向服务端请求一次同步；若服务端未装模组（无同步数据）则显示提示而非空白。
+ * 玄石青铜鎏金浮窗展示头像 / 角色 / 生命法力经验条 / 6 格雕饰装备槽 / 18 项双列属性 / 技能卡片 / 对局阵营。
+ * 已选定新制角色时自动切换至 {@link FirstGroupScreen}；未选角或兼容模式使用本面板。
  */
 public class InfoScreen extends Screen {
-    private static final int PANEL_COLOR = 0xC00F0F1A;
-    private static final int TITLE_COLOR = 0xFFFFFFFF;
-    private static final int TEXT_COLOR = 0xFFE0E0E0;
-    private static final int SECTION_COLOR = 0xFF55FFFF;
-    private static final int HIGHLIGHT_COLOR = 0xFFFFFF55;
-    private static final int WARN_COLOR = 0xFFFF5555;
-    private static final int GOLD_COLOR = 0xFFFFD700;
-    private static final int MANA_COLOR = 0xFF55AAFF;
+    private static final int CONTENT_WIDTH = 408;
     private static final int LINE_HEIGHT = 12;
-    private static final int COL2_X = 270;
-    private static final int PORTRAIT_SIZE = 40;
-    /** 界面适配基准尺寸（1280x720 @ guiScale 3）：宽高任一不足即整体收缩 */
-    private static final float FIT_REF_WIDTH = 427.0f;
-    private static final float FIT_REF_HEIGHT = 240.0f;
+    private static final int WARN_COLOR = 0xFFFF6E6E;
+    private static final int GOLD_COLOR = SkillChoiceTheme.GOLD_COIN;
+    private static final int MANA_COLOR = 0xFF6AB8FF;
 
-    /** 适配玩家界面尺寸的缩放因子（同时考虑宽与高，保证内容完整显示） */
-    private static float fitScale(int width, int height) {
-        return Math.min(1.0f, Math.min(width / FIT_REF_WIDTH, height / FIT_REF_HEIGHT));
-    }
-
-    /** 最近一帧鼠标屏幕坐标与缩放（供悬停检测换算） */
-    private int lastMouseX = 0;
-    private int lastMouseY = 0;
+    private long openedAtMs;
+    private int lastMouseX;
+    private int lastMouseY;
     private float lastScale = 1.0f;
-    /** 内容纵向滚动（内容超出视口时可滚，保证全部内容可达） */
-    private int scrollY = 0;
-    /** 本帧内容底部（内容坐标），用于计算滚动上限 */
-    private int contentBottom = 0;
+    private int lastViewX;
+    private int lastViewY;
+    private int lastViewH = 180;
+    private int scrollY;
+    private int contentBottom;
+    private Box closeRect = new Box(0, 0, 0, 0);
 
-    private float fitScaleValue() {
-        return lastScale;
-    }
-
-    /** 最大可滚动距离（内容坐标） */
-    private int maxScroll() {
-        int viewH = (int) ((this.height - 48) / this.fitScaleValue());
-        return Math.max(0, contentBottom - viewH);
-    }
-
-    private void scrollBy(int delta) {
-        scrollY = Math.max(0, Math.min(maxScroll(), scrollY - delta * 16));
-    }
+    /** 装备槽点击区域（内容坐标 x, y, w, h, slot），右键出售用 */
+    private final List<int[]> equipRects = new ArrayList<>();
+    /** 技能卡片点击区域（内容坐标 x, y, w, h, slot），左键升级用 */
+    private final List<int[]> skillRects = new ArrayList<>();
 
     public InfoScreen() {
         super(Component.translatable("screen.myriad.info.title"));
         com.myriad.Myriad.LOGGER.info("[info-screen] opened (player={})",
-                net.minecraft.client.Minecraft.getInstance().player != null);
+                Minecraft.getInstance().player != null);
         Packets.sendToServer(new NetworkSetup.RequestSyncPayload());
     }
-    @Override protected void init() {
-        if (com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId()))
+
+    @Override
+    protected void init() {
+        openedAtMs = MenuMotion.nowMs();
+        if (com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId())) {
             Minecraft.getInstance().setScreenAndShow(new FirstGroupScreen(false));
+        }
     }
 
     @Override
@@ -102,6 +87,15 @@ public class InfoScreen extends Screen {
         return super.keyPressed(event);
     }
 
+    private int maxScroll() {
+        int viewContentH = Math.max(1, Math.round(lastViewH / Math.max(0.25f, lastScale)));
+        return Math.max(0, contentBottom - viewContentH);
+    }
+
+    private void scrollBy(int delta) {
+        scrollY = Math.clamp(scrollY - delta * 18, 0, maxScroll());
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
@@ -111,183 +105,487 @@ public class InfoScreen extends Screen {
         }
         Font font = Minecraft.getInstance().font;
         PlayerDataPayload data = ClientDataHolder.get();
-        int x = 30;
-        int y = 26;
-        XianxiaUi.drawPanel(gui, x - 10, y - 14, this.width - x - 20, this.height - y - 26);
 
-        // 内容整体适配界面尺寸（同时考虑宽与高；超出部分可滚动查看）
-        float s = fitScale(this.width, this.height);
+        int panelW = Math.min(448, Math.max(248, this.width - 32));
+        int panelH = Math.min(288, Math.max(176, this.height - 26));
+        int panelX = (this.width - panelW) / 2;
+        int panelY = (this.height - panelH) / 2;
+
+        LobbyTheme.beginFloating(gui, openedAtMs, this.width, this.height);
+        LobbyTheme.panel(gui, false, panelX, panelY, panelW, panelH);
+
+        // ---- 顶部雕饰栏 ----
+        int closeSize = 15;
+        closeRect = new Box(panelX + panelW - 10 - closeSize, panelY + 7, closeSize, closeSize);
+        int headerRight = closeRect.x() - 6;
+        gui.fill(panelX + 10, panelY + 9, panelX + 12, panelY + 18, LobbyTheme.GOLD);
+        gui.fill(panelX + 10, panelY + 16, panelX + 12, panelY + 18, LobbyTheme.JADE);
+        gui.fill(panelX + 13, panelY + 12, panelX + 14, panelY + 14, 0xCCFFF2C0);
+        gui.text(font, Component.translatable("screen.myriad.info.title").withStyle(ChatFormatting.BOLD),
+                panelX + 17, panelY + 10, SkillChoiceTheme.GOLD_BRIGHT);
+
+        if (hasMatch()) {
+            String faction = ClientDataHolder.factionName();
+            if (!faction.isEmpty()) {
+                LobbyTheme.pill(gui, font, headerRight, panelY + 8, Component.literal(faction), LobbyTheme.JADE);
+            }
+        }
+        boolean closeHover = closeRect.contains(mouseX, mouseY);
+        SkillChoiceTheme.panelButton(gui, font, closeRect, "×", true, closeHover, false);
+        LobbyTheme.divider(gui, panelX + 10, panelY + 24, panelW - 20);
+
+        // ---- 滚动内容视口 ----
+        int viewX = panelX + 12;
+        int viewY = panelY + 29;
+        int footerH = data == null ? 30 : 20;
+        int viewW = Math.max(80, panelW - 28);
+        int viewH = Math.max(40, panelH - 33 - footerH);
+        float s = Math.min(1.0f, viewW / (float) CONTENT_WIDTH);
+
         this.lastScale = s;
         this.lastMouseX = mouseX;
         this.lastMouseY = mouseY;
-        int mouseSX = (int) (mouseX / s);
-        int mouseSY = (int) (mouseY / s);
-        int mouseSYScroll = mouseSY + scrollY;
-        // 用上一帧内容高度夹取滚动量，保证不会滚出底部
-        int maxScr = Math.max(0, contentBottom - (int) ((this.height - 48) / s));
+        this.lastViewX = viewX;
+        this.lastViewY = viewY;
+        this.lastViewH = viewH;
+
+        int viewContentH = Math.max(1, Math.round(viewH / s));
+        int maxScr = Math.max(0, contentBottom - viewContentH);
         if (scrollY > maxScr) {
             scrollY = maxScr;
         }
-        // 内容裁剪区（内容坐标，enableScissor 会按当前 pose 变换到屏幕坐标）
-        int clipL = (int) ((x - 10) / s);
-        int clipT = (int) (6 / s);
-        int clipR = (int) ((this.width - 30) / s);
-        int clipB = (int) ((this.height - 44) / s);
 
+        boolean inView = mouseX >= viewX && mouseX < viewX + viewW && mouseY >= viewY && mouseY < viewY + viewH;
+        int mouseCX = inView ? Math.round((mouseX - viewX) / s) : -10000;
+        int mouseCY = inView ? Math.round((mouseY - viewY) / s) + scrollY : -10000;
+
+        gui.enableScissor(viewX, viewY, viewX + viewW, viewY + viewH);
         gui.pose().pushMatrix();
+        gui.pose().translate(viewX, viewY);
         gui.pose().scale(s);
-        gui.enableScissor(clipL, clipT, clipR, clipB);
-
-
         gui.pose().translate(0, -scrollY);
 
-        // ---- 皮肤头像（左上角） ----
-        if(!com.myriad.client.overlay.CharacterPortrait.draw(gui,CharacterType.byId(ClientDataHolder.characterId()),x,y-12,PORTRAIT_SIZE,1))
-            PlayerFaceExtractor.extractRenderState(gui, player.getSkin(), x, y - 12, PORTRAIT_SIZE);
+        int y = 2;
+        y = drawProfileCard(gui, font, player, data, y);
+        y += 8;
+        y = drawEquipment(gui, font, y, mouseCX, mouseCY, mouseX, mouseY);
+        y += 8;
+        y = drawAttributes(gui, font, player, y, mouseCX, mouseCY);
+        y += 8;
 
-        // ---- 标题与角色（头像右侧） ----
-        int tx = x + PORTRAIT_SIZE + 8;
-        gui.text(font, Component.translatable("screen.myriad.info.title").withStyle(net.minecraft.ChatFormatting.BOLD),
-                tx, y, TITLE_COLOR);
-        y += LINE_HEIGHT;
         String characterName = characterName();
-        gui.text(font, Component.literal("角色: " + characterName).withStyle(net.minecraft.ChatFormatting.BOLD),
-                tx, y, characterName.isEmpty() ? TEXT_COLOR : SECTION_COLOR);
-        y += LINE_HEIGHT + 4;
-
-        // ---- 等级 / 经验 / 金币 / 法力 ----
-        if (data == null) {
-            gui.text(font, "等级: -  经验: -/-", x, y, TEXT_COLOR);
-            y += LINE_HEIGHT;
-            gui.text(font, Component.literal("金币: ").append(Component.literal("-").withStyle(
-                            net.minecraft.network.chat.Style.EMPTY.withColor(GOLD_COLOR)))
-                            .append(Component.literal("  法力: ")).append(Component.literal("-").withStyle(
-                            net.minecraft.network.chat.Style.EMPTY.withColor(MANA_COLOR))),
-                    x, y, TEXT_COLOR);
-        } else {
-            gui.text(font, "等级: " + data.level()
-                    + "  经验: " + data.xp() + "/" + data.xpToNext(), x, y, TEXT_COLOR);
-            y += LINE_HEIGHT;
-            int maxMana = (int) attrValue(player, ModAttributes.MAX_MANA);
-            gui.text(font, Component.literal("金币: ").append(Component.literal(String.valueOf(data.gold()))
-                            .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(GOLD_COLOR)))
-                            .append(Component.literal("  法力: ")).append(Component.literal(
-                            data.mana() + "/" + maxMana).withStyle(
-                            net.minecraft.network.chat.Style.EMPTY.withColor(MANA_COLOR))),
-                    x, y, TEXT_COLOR);
-        }
-        y += LINE_HEIGHT + 4;
-
-        // ---- 装备（独立装备栏 6 槽） ----
-        y = drawEquipment(gui, font, x, y);
-
-        // ---- 属性 ----
-        y = drawAttributes(gui, font, player, x, y);
-
-        // ---- 技能（被动 + 主动，逐行可悬停查看介绍，点击技能行升级） ----
         if (!characterName.isEmpty()) {
-            String pts = data == null ? "技能点: -"
-                    : "技能点: " + data.skillPoints();
-            String skillTitle = "── 技能 ──（" + pts + "）";
-            gui.text(font, Component.literal(skillTitle).withStyle(net.minecraft.ChatFormatting.BOLD),
-                    (int) (this.width / 2 / s) - font.width(skillTitle) / 2, y, SECTION_COLOR);
-            y += LINE_HEIGHT;
-            y = drawPassives(gui, font, x, y, mouseSX, mouseSYScroll, mouseX, mouseY);
-            y = drawSkills(gui, font, x, y, mouseSX, mouseSYScroll, mouseX, mouseY);
+            y = drawSkillSection(gui, font, data, y, mouseCX, mouseCY, mouseX, mouseY);
+            y += 6;
         }
 
-        // ---- 对局（仅对局期数据） ----
         if (hasMatch()) {
-            gui.text(font, Component.literal("阵营: " + ClientDataHolder.factionName())
-                            .withStyle(net.minecraft.ChatFormatting.BOLD),
-                    x, y, SECTION_COLOR);
-            y += LINE_HEIGHT;
-            gui.text(font, Component.translatable("hud.myriad.destroy_crystal"), x, y, SECTION_COLOR);
-            y += LINE_HEIGHT;
+            y = drawMatchCard(gui, font, y);
+            y += 4;
         }
 
-        contentBottom = y;
-
+        contentBottom = y + 4;
         gui.pose().popMatrix();
         gui.disableScissor();
 
-        // ---- 底部提示（固定不随滚动，不被裁剪） ----
+        // ---- 右侧雕饰滚动条 ----
+        int postMaxScr = maxScroll();
+        if (postMaxScr > 0) {
+            LobbyTheme.scrollbar(gui, panelX + panelW - 11, viewY, viewH, scrollY, postMaxScr, viewContentH);
+        }
+
+        // ---- 底部固定提示栏 ----
+        int footerY = panelY + panelH - footerH;
+        gui.fill(panelX + 12, footerY, panelX + panelW - 12, footerY + 1, 0x55C4A068);
         if (data == null) {
-            gui.text(font, Component.literal("未收到服务器同步数据：请确认在装有本模组的服务器/单人世界中游玩")
-                            .withStyle(net.minecraft.ChatFormatting.BOLD),
-                    x, this.height - 40, WARN_COLOR);
+            String warn = font.plainSubstrByWidth("未收到服务器同步数据：请确认在装有本模组的服务器/单人世界中游玩", panelW - 24);
+            gui.text(font, warn, panelX + 12, footerY + 4, WARN_COLOR);
+            gui.text(font, Component.translatable("screen.myriad.info.hint"),
+                    panelX + 12, footerY + 16, LobbyTheme.MUTED);
+        } else {
+            Component hint = Component.translatable("screen.myriad.info.hint");
+            int hx = panelX + (panelW - font.width(hint)) / 2;
+            gui.text(font, hint, Math.max(panelX + 12, hx), footerY + 6, LobbyTheme.MUTED);
         }
-        gui.text(font, Component.translatable("screen.myriad.info.hint"), x, this.height - 22, 0xFF808080);
+
+        LobbyTheme.endFloating(gui);
     }
 
-    private boolean hasMatch() {
-        return ClientDataHolder.phase() == com.myriad.game.GameManager.Phase.PLAYING
-                || ClientDataHolder.phase() == com.myriad.game.GameManager.Phase.ENDED;
-    }
+    private int drawProfileCard(GuiGraphicsExtractor gui, Font font, LocalPlayer player, PlayerDataPayload data, int y) {
+        int cardH = 60;
+        LobbyTheme.subpanel(gui, 0, y, CONTENT_WIDTH, cardH, false);
 
-    private String characterName() {
+        // 左侧鎏金玉框头像徽章
+        Box portraitBox = new Box(8, y + 8, 44, 44);
+        SkillChoiceTheme.iconFrame(gui, portraitBox, true, false);
         CharacterType type = CharacterType.byId(ClientDataHolder.characterId());
-        return type == null ? "" : Component.translatable(type.nameKey()).getString();
+        if (!CharacterPortrait.draw(gui, type, portraitBox.x() + 2, portraitBox.y() + 2, 40, 1f)) {
+            PlayerFaceExtractor.extractRenderState(gui, player.getSkin(),
+                    portraitBox.x() + 2, portraitBox.y() + 2, 40);
+        }
+
+        // 右上：角色名 + 等级 / 金币 / 技能点徽章
+        int tx = 60;
+        String charName = characterName();
+        String roleText = charName.isEmpty() ? player.getName().getString() : charName;
+        gui.text(font, Component.literal(roleText).withStyle(ChatFormatting.BOLD),
+                tx, y + 8, charName.isEmpty() ? LobbyTheme.TEXT : SkillChoiceTheme.GOLD_BRIGHT);
+        int pillX = tx + font.width(roleText) + 8;
+        if (data == null) {
+            SkillChoiceTheme.pill(gui, font, pillX, y + 7, "未同步", LobbyTheme.MUTED, false);
+        } else {
+            pillX += SkillChoiceTheme.pill(gui, font, pillX, y + 7, "Lv." + data.level(), LobbyTheme.JADE, false) + 4;
+            pillX += SkillChoiceTheme.pill(gui, font, pillX, y + 7, data.gold() + " 金币", GOLD_COLOR, false) + 4;
+            boolean hasSp = data.skillPoints() > 0;
+            if (pillX + 52 <= CONTENT_WIDTH - 6) {
+                SkillChoiceTheme.pill(gui, font, pillX, y + 7, "技能点 " + data.skillPoints(),
+                        hasSp ? SkillChoiceTheme.GOLD_BRIGHT : LobbyTheme.MUTED, hasSp);
+            }
+        }
+
+        // 右下：生命 / 法力 / 经验三条斜角微进度条
+        double hp = data != null ? data.health() : player.getHealth();
+        double maxHp = data != null && data.maxHealth() > 0 ? data.maxHealth() : Math.max(1.0, attrValue(player, Attributes.MAX_HEALTH));
+        double mp = data != null ? data.mana() : 0.0;
+        double maxMp = Math.max(1.0, attrValue(player, ModAttributes.MAX_MANA));
+        int xp = data != null ? data.xp() : 0;
+        int xpNext = data != null ? Math.max(1, data.xpToNext()) : 1;
+
+        int barLeft = tx;
+        int halfW = (CONTENT_WIDTH - barLeft - 14) / 2;
+        drawLabeledBar(gui, font, barLeft, y + 23, halfW, "生命",
+                Math.round(hp) + "/" + Math.round(maxHp),
+                (float) (hp / Math.max(1.0, maxHp)), SkillChoiceTheme.HP_FILL, SkillChoiceTheme.HP_HI);
+        drawLabeledBar(gui, font, barLeft + halfW + 8, y + 23, halfW, "法力",
+                data == null ? "-" : Math.round(mp) + "/" + Math.round(maxMp),
+                data == null ? 0f : (float) (mp / maxMp), SkillChoiceTheme.MANA_FILL, SkillChoiceTheme.MANA_HI);
+        drawLabeledBar(gui, font, barLeft, y + 41, CONTENT_WIDTH - barLeft - 6, "经验",
+                data == null ? "-/-" : xp + "/" + data.xpToNext(),
+                data == null ? 0f : xp / (float) xpNext, 0xFF3E9C8B, 0xFF9AF0D6);
+
+        return y + cardH;
     }
 
-    /** 独立装备栏（6 槽）：图标在上、名字在下，悬停查看属性，右键出售（70% 价格） */
-    private int drawEquipment(GuiGraphicsExtractor gui, Font font, int x, int y) {
-        int centerX = (int) (this.width / 2 / this.fitScaleValue());
-        String title = "── 装备 ──（右键出售）";
-        gui.text(font, Component.literal(title).withStyle(net.minecraft.ChatFormatting.BOLD),
-                centerX - font.width(title) / 2, y, SECTION_COLOR);
-        y += LINE_HEIGHT;
-        java.util.List<String> slots = com.myriad.client.ClientDataHolder.equipment();
-        if (slots.isEmpty()) {
-            gui.text(font, "（未同步）", x, y, TEXT_COLOR);
-            return y + LINE_HEIGHT;
+    private void drawLabeledBar(GuiGraphicsExtractor gui, Font font, int x, int y, int w,
+            String label, String value, float ratio, int fill, int hi) {
+        gui.text(font, label, x, y, LobbyTheme.MUTED);
+        int vw = font.width(value);
+        gui.text(font, value, x + w - vw, y, LobbyTheme.TEXT);
+        SkillChoiceTheme.progressBar(gui, x, y + 10, w, 5, ratio, fill, hi);
+    }
+
+    private int drawSectionTitle(GuiGraphicsExtractor gui, Font font, String title, String suffix, int y) {
+        int tw = font.width(title);
+        int sw = suffix.isEmpty() ? 0 : font.width(suffix) + 6;
+        int totalW = tw + sw + 14;
+        int mid = CONTENT_WIDTH / 2;
+        int leftEnd = Math.max(4, mid - totalW / 2 - 6);
+        int rightStart = Math.min(CONTENT_WIDTH - 4, mid + totalW / 2 + 6);
+        if (leftEnd > 8) {
+            gui.fill(4, y + 4, leftEnd, y + 5, 0x6EC4A068);
+            gui.fill(4, y + 5, leftEnd, y + 6, 0x70060C10);
         }
-        int slotSize = 32;
-        int gap = 10;
-        int mouseSX = (int) (this.lastMouseX / this.fitScaleValue());
-        int mouseSY = (int) (this.lastMouseY / this.fitScaleValue()) + scrollY;
+        if (rightStart < CONTENT_WIDTH - 8) {
+            gui.fill(rightStart, y + 4, CONTENT_WIDTH - 4, y + 5, 0x6EC4A068);
+            gui.fill(rightStart, y + 5, CONTENT_WIDTH - 4, y + 6, 0x70060C10);
+        }
+        int sx = mid - totalW / 2;
+        SkillChoiceTheme.diamond(gui, sx + 2, y + 4, LobbyTheme.GOLD);
+        gui.text(font, Component.literal(title).withStyle(ChatFormatting.BOLD), sx + 8, y, SkillChoiceTheme.GOLD_BRIGHT);
+        if (!suffix.isEmpty()) {
+            gui.text(font, suffix, sx + 8 + tw + 6, y, LobbyTheme.MUTED);
+        }
+        SkillChoiceTheme.diamond(gui, sx + totalW - 2, y + 4, LobbyTheme.GOLD);
+        return y + 13;
+    }
+
+    /** 独立装备栏（6 槽）：玄石青铜雕饰槽位 + 空槽菱纹 + 悬停高光与属性浮卡 + 右键出售 */
+    private int drawEquipment(GuiGraphicsExtractor gui, Font font, int y,
+            int mouseCX, int mouseCY, int mouseX, int mouseY) {
+        y = drawSectionTitle(gui, font, "装备栏", "右键出售", y);
+        List<String> slots = ClientDataHolder.equipment();
+        if (slots.isEmpty()) {
+            LobbyTheme.subpanel(gui, 0, y, CONTENT_WIDTH, 22, false);
+            String msg = "（等待服务器同步装备数据）";
+            gui.text(font, msg, (CONTENT_WIDTH - font.width(msg)) / 2, y + 7, LobbyTheme.MUTED);
+            return y + 24;
+        }
+        int slotSize = 36;
+        int gap = 12;
+        int panelH = slotSize + 22;
+        LobbyTheme.subpanel(gui, 0, y, CONTENT_WIDTH, panelH, false);
         equipRects.clear();
-        // 整行居中（内容坐标系面板中心）
         int totalW = slots.size() * slotSize + (slots.size() - 1) * gap;
-        int startX = centerX - totalW / 2;
+        int startX = (CONTENT_WIDTH - totalW) / 2;
+        int sy = y + 6;
         for (int i = 0; i < slots.size(); i++) {
             String equipId = slots.get(i);
             int sx = startX + i * (slotSize + gap);
-            int sy = y;
-            drawEquipIcon(gui, font, sx, sy, slotSize, equipId);
-            String name = equipId.isEmpty() ? "空" : Component.translatable(
-                    "equipment.myriad." + equipId).getString();
-            gui.text(font, name, sx + (slotSize - font.width(name)) / 2, sy + slotSize + 2, TEXT_COLOR);
-            equipRects.add(new int[] { sx, sy, slotSize, slotSize + 16, i });
-            // 悬停查看属性
-            if (!equipId.isEmpty()) {
-                com.myriad.registry.EquipmentRegistry.EquipDef def =
-                        com.myriad.registry.EquipmentRegistry.get(equipId);
+            boolean empty = equipId.isEmpty();
+            boolean hover = mouseCX >= sx && mouseCX <= sx + slotSize && mouseCY >= sy && mouseCY <= sy + slotSize + 13;
+            Box slotBox = new Box(sx, sy, slotSize, slotSize);
+            SkillChoiceTheme.iconFrame(gui, slotBox, !empty || hover, empty && !hover);
+            if (hover && !empty) {
+                gui.fill(sx + 2, sy + 2, sx + slotSize - 2, sy + slotSize - 2, 0x22FFF2BC);
+            }
+            if (empty) {
+                SkillChoiceTheme.diamond(gui, sx + slotSize / 2, sy + slotSize / 2, 0x664A6A6E);
+            } else {
+                drawEquipIcon(gui, font, sx + 2, sy + 2, slotSize - 4, equipId);
+            }
+            String name = empty ? "空" : Component.translatable("equipment.myriad." + equipId).getString();
+            String fitted = font.width(name) > slotSize + 10
+                    ? font.plainSubstrByWidth(name, slotSize + 4) + "…" : name;
+            gui.text(font, fitted, sx + (slotSize - font.width(fitted)) / 2, sy + slotSize + 3,
+                    empty ? LobbyTheme.MUTED : (hover ? SkillChoiceTheme.GOLD_BRIGHT : LobbyTheme.TEXT));
+            equipRects.add(new int[] { sx, sy, slotSize, slotSize + 14, i });
+
+            if (!empty && hover) {
+                var def = com.myriad.registry.EquipmentRegistry.get(equipId);
                 if (def != null) {
-                    if (mouseSX >= sx && mouseSX <= sx + slotSize && mouseSY >= sy && mouseSY <= sy + slotSize + 16) {
-                        java.util.List<net.minecraft.network.chat.Component> tooltip = new ArrayList<>();
-                        tooltip.add(Component.translatable(def.nameKey())
-                                .withStyle(net.minecraft.ChatFormatting.BOLD));
-                        tooltip.add(Component.literal("售价: " + Math.round(def.totalPrice() * 0.7) + " 金币（右键出售）")
-                                .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFD700)));
-                        def.stats().forEach((attr, stat) -> {
-                            String attrName = Component.translatable(attr.value().getDescriptionId()).getString();
-                            boolean pct = stat.operation()
-                                    == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
-                            tooltip.add(Component.literal(attrName + (pct
-                                    ? " +" + Math.round(stat.amount() * 100) + "%"
-                                    : " +" + Math.round(stat.amount()))));
-                        });
-                        gui.setComponentTooltipForNextFrame(font, tooltip, (int) this.lastMouseX, (int) this.lastMouseY);
-                    }
+                    List<Component> tooltip = new ArrayList<>();
+                    tooltip.add(Component.translatable(def.nameKey()).withStyle(ChatFormatting.BOLD));
+                    tooltip.add(Component.literal("售价: " + Math.round(def.totalPrice() * 0.7) + " 金币（右键出售）")
+                            .withStyle(Style.EMPTY.withColor(GOLD_COLOR)));
+                    def.stats().forEach((attr, stat) -> {
+                        String attrName = Component.translatable(attr.value().getDescriptionId()).getString();
+                        boolean pct = stat.operation()
+                                == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
+                        tooltip.add(Component.literal(attrName + (pct
+                                ? " +" + Math.round(stat.amount() * 100) + "%"
+                                : " +" + Math.round(stat.amount()))));
+                    });
+                    gui.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
                 }
             }
         }
-        return y + slotSize + 16 + LINE_HEIGHT;
+        return y + panelH;
     }
 
-    /** 装备槽点击区域（x, y, w, h, slot），右键出售用 */
-    private final List<int[]> equipRects = new ArrayList<>();
+    private int drawAttributes(GuiGraphicsExtractor gui, Font font, LocalPlayer player, int y,
+            int mouseCX, int mouseCY) {
+        y = drawSectionTitle(gui, font, "战斗属性", "", y);
+        List<Object[]> rows = new ArrayList<>();
+        rows.add(new Object[] { attrName(player, Attributes.MAX_HEALTH),
+                fmt(attrValue(player, Attributes.MAX_HEALTH)), 0xFFFF8686, "max_health" });
+        rows.add(new Object[] { attrName(player, ModAttributes.PHYSICAL_DEFENSE),
+                fmt(attrValue(player, ModAttributes.PHYSICAL_DEFENSE)), 0xFFD0D8DC, "physical_defense" });
+        rows.add(new Object[] { attrName(player, ModAttributes.PHYSICAL_ATTACK),
+                fmt(attrValue(player, ModAttributes.PHYSICAL_ATTACK)), GOLD_COLOR, "physical_attack" });
+        rows.add(new Object[] { attrName(player, ModAttributes.ATTACK_SPEED),
+                fmt(attrValue(player, ModAttributes.ATTACK_SPEED)), 0xFFFFB566, "attack_speed" });
+        rows.add(new Object[] { "移动速度",
+                fmt(attrValue(player, Attributes.MOVEMENT_SPEED) / 0.1 * 100) + "%", 0xFF88E8A8, "movement_speed" });
+        rows.add(new Object[] { attrName(player, ModAttributes.SPELL_POWER),
+                fmt(attrValue(player, ModAttributes.SPELL_POWER)), 0xFF7FB8FF, "spell_power" });
+        rows.add(new Object[] { attrName(player, ModAttributes.MAGIC_RESISTANCE),
+                fmt(attrValue(player, ModAttributes.MAGIC_RESISTANCE)), 0xFFB09CFF, "magic_resistance" });
+        rows.add(new Object[] { attrName(player, ModAttributes.CRIT_CHANCE),
+                fmt(attrValue(player, ModAttributes.CRIT_CHANCE)) + "%", 0xFFFFB566, "crit_chance" });
+        rows.add(new Object[] { attrName(player, ModAttributes.CRIT_DAMAGE),
+                fmt(attrValue(player, ModAttributes.CRIT_DAMAGE)) + "%", 0xFFFFB566, "crit_damage" });
+        rows.add(new Object[] { attrName(player, ModAttributes.PHYSICAL_LIFESTEAL),
+                fmt(attrValue(player, ModAttributes.PHYSICAL_LIFESTEAL)) + "%", 0xFFFF7A7A, "physical_lifesteal" });
+        rows.add(new Object[] { attrName(player, ModAttributes.SPELL_LIFESTEAL),
+                fmt(attrValue(player, ModAttributes.SPELL_LIFESTEAL)) + "%", 0xFFFF7A7A, "spell_lifesteal" });
+        rows.add(new Object[] { attrName(player, ModAttributes.TENACITY),
+                fmt(attrValue(player, ModAttributes.TENACITY)) + "%", 0xFFB09CFF, "tenacity" });
+        rows.add(new Object[] { "物理穿透",
+                fmt(attrValue(player, ModAttributes.FLAT_ARMOR_PEN))
+                        + " (" + fmt(attrValue(player, ModAttributes.PERCENT_ARMOR_PEN)) + "%)", GOLD_COLOR, "armor_pen" });
+        rows.add(new Object[] { "法术穿透",
+                fmt(attrValue(player, ModAttributes.FLAT_MAGIC_PEN))
+                        + " (" + fmt(attrValue(player, ModAttributes.PERCENT_MAGIC_PEN)) + "%)", 0xFF7FB8FF, "magic_pen" });
+        rows.add(new Object[] { attrName(player, ModAttributes.MAX_MANA),
+                fmt(attrValue(player, ModAttributes.MAX_MANA)), MANA_COLOR, "max_mana" });
+        rows.add(new Object[] { attrName(player, ModAttributes.MANA_REGEN),
+                fmt(attrValue(player, ModAttributes.MANA_REGEN)) + "/s", MANA_COLOR, "mana_regen" });
+        rows.add(new Object[] { attrName(player, ModAttributes.COOLDOWN_REDUCTION),
+                fmt(attrValue(player, ModAttributes.COOLDOWN_REDUCTION)) + "%", 0xFF88E8A8, "cooldown_reduction" });
+        rows.add(new Object[] { attrName(player, ModAttributes.HEALTH_REGEN),
+                healthRegenText(attrValue(player, ModAttributes.HEALTH_REGEN)), 0xFFFF7A7A, "health_regen" });
+
+        int rowStep = 17;
+        int numRows = (rows.size() + 1) / 2;
+        int panelH = numRows * rowStep + 10;
+        LobbyTheme.subpanel(gui, 0, y, CONTENT_WIDTH, panelH, false);
+        int colW = (CONTENT_WIDTH - 22) / 2;
+        int col1X = 7;
+        int col2X = col1X + colW + 8;
+        // 中缝微光纵线
+        gui.fill(col1X + colW + 3, y + 6, col1X + colW + 4, y + panelH - 6, 0x3EC4A068);
+
+        for (int i = 0; i < rows.size(); i++) {
+            Object[] row = rows.get(i);
+            int rx = (i % 2 == 0) ? col1X : col2X;
+            int ry = y + 5 + (i / 2) * rowStep;
+            boolean hovered = mouseCX >= rx && mouseCX < rx + colW && mouseCY >= ry && mouseCY < ry + rowStep - 1;
+            if (hovered) {
+                MenuMotion.drawRowHoverGlow(gui, rx, ry, colW, rowStep - 1, (Integer) row[2]);
+            } else if (((i / 2) & 1) == 1) {
+                gui.fill(rx, ry, rx + colW, ry + rowStep - 1, 0x20071218);
+            }
+            AttributeIcons.draw(gui, rx + 2, ry, (String) row[3]);
+            String label = (String) row[0];
+            String value = (String) row[1];
+            int valW = font.width(value);
+            int maxLabelW = Math.max(20, colW - 24 - valW);
+            String fittedLabel = font.plainSubstrByWidth(label, maxLabelW);
+            gui.text(font, fittedLabel, rx + 21, ry + 4, hovered ? SkillChoiceTheme.GOLD_BRIGHT : LobbyTheme.TEXT);
+            gui.text(font, value, rx + colW - 4 - valW, ry + 4, (Integer) row[2]);
+        }
+        return y + panelH;
+    }
+
+    private int drawSkillSection(GuiGraphicsExtractor gui, Font font, PlayerDataPayload data, int y,
+            int mouseCX, int mouseCY, int mouseX, int mouseY) {
+        String pts = data == null ? "技能点: -" : "技能点 " + data.skillPoints();
+        y = drawSectionTitle(gui, font, "技能", pts, y);
+        y = drawPassives(gui, font, y, mouseCX, mouseCY, mouseX, mouseY);
+        y = drawSkills(gui, font, y, mouseCX, mouseCY, mouseX, mouseY);
+        return y;
+    }
+
+    /** 被动技能条（玄玉横条，悬停查看介绍与实时数值） */
+    private int drawPassives(GuiGraphicsExtractor gui, Font font, int y,
+            int mouseCX, int mouseCY, int mouseX, int mouseY) {
+        CharacterType type = CharacterType.byId(ClientDataHolder.characterId());
+        if (type == null) {
+            return y;
+        }
+        for (Skill passive : type.passives()) {
+            String name = Component.translatable(passive.nameKey()).getString();
+            String resource = Component.translatable("screen.myriad.info.skill_passive_resource").getString();
+            String label = Component.translatable("screen.myriad.info.skill_passive", name, resource).getString();
+            int barW = Math.min(CONTENT_WIDTH, font.width(label) + 34);
+            int px = (CONTENT_WIDTH - barW) / 2;
+            int barH = 18;
+            boolean hover = mouseCX >= px && mouseCX <= px + barW && mouseCY >= y && mouseCY <= y + barH;
+            LobbyTheme.subpanel(gui, px, y, barW, barH, hover);
+            if (hover) {
+                MenuMotion.drawRowHoverGlow(gui, px, y, barW, barH, LobbyTheme.JADE);
+            }
+            SkillIcon.draw(gui, font, px + 5, y + 3, 12, passive, false, true, "P");
+            gui.text(font, Component.literal(label).withStyle(ChatFormatting.BOLD)
+                    .withStyle(Style.EMPTY.withColor(hover ? SkillChoiceTheme.GOLD_BRIGHT : LobbyTheme.JADE)),
+                    px + 22, y + 5, LobbyTheme.JADE);
+            if (hover) {
+                List<Component> tooltip = new ArrayList<>();
+                tooltip.add(Component.translatable(passive.nameKey()).withStyle(ChatFormatting.BOLD));
+                addSkillDescriptionAndDamage(tooltip, type, passive, 1);
+                tooltip.add(Component.translatable("screen.myriad.info.skill_passive_resource")
+                        .withStyle(Style.EMPTY.withColor(MANA_COLOR)));
+                gui.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+            }
+            y += barH + 4;
+        }
+        return y;
+    }
+
+    /** 主动技能卡片（2:1 雕饰卡片，点击升级，悬停查看详情） */
+    private int drawSkills(GuiGraphicsExtractor gui, Font font, int y,
+            int mouseCX, int mouseCY, int mouseX, int mouseY) {
+        CharacterType type = CharacterType.byId(ClientDataHolder.characterId());
+        if (type == null) {
+            return y;
+        }
+        PlayerDataPayload data = ClientDataHolder.get();
+        skillRects.clear();
+        String[] keyLabels = { "①", "②", "③", "④", "⑤" };
+        int iconSize = 22;
+        int cardH = 38;
+        int gap = 8;
+        List<Skill> skills = new ArrayList<>();
+        int[] slots = new int[CharacterType.SKILL_SLOTS];
+        for (int slot = 0; slot < CharacterType.SKILL_SLOTS; slot++) {
+            Skill s = type.skill(slot);
+            if (s != null) {
+                slots[skills.size()] = slot;
+                skills.add(s);
+            }
+        }
+        if (skills.isEmpty()) {
+            return y;
+        }
+        int cols = skills.size();
+        int cardW = Math.min(130, (CONTENT_WIDTH - (cols - 1) * gap) / cols);
+        int totalW = cols * cardW + (cols - 1) * gap;
+        int startX = (CONTENT_WIDTH - totalW) / 2;
+        int cardY = y + 2;
+        boolean hasPoints = data != null && data.skillPoints() > 0;
+
+        for (int i = 0; i < skills.size(); i++) {
+            Skill skill = skills.get(i);
+            int slot = slots[i];
+            int lv = data == null ? 0 : data.skillLevels().getOrDefault(skill.getId(), 0);
+            boolean ultimate = skill.isUltimate();
+            String name = Component.translatable(skill.nameKey()).getString();
+            String lvLabel = lv <= 0 ? "未学习" : "Lv." + lv + (hasPoints ? " [+1]" : "");
+            String resourceLabel = skillResourceLabel(type, skill, lv);
+
+            int cardX = startX + i * (cardW + gap);
+            boolean hover = mouseCX >= cardX && mouseCX <= cardX + cardW && mouseCY >= cardY && mouseCY <= cardY + cardH;
+            Box cardBox = new Box(cardX, cardY, cardW, cardH);
+            SkillChoiceTheme.card(gui, cardBox, ultimate && lv > 0, lv > 0, false, hover);
+
+            Box iconBox = new Box(cardX + 5, cardY + (cardH - iconSize) / 2, iconSize, iconSize);
+            SkillChoiceTheme.iconFrame(gui, iconBox, ultimate || lv > 0, lv <= 0 && !hover);
+            SkillIcon.draw(gui, font, iconBox.x() + 2, iconBox.y() + 2, iconSize - 4, skill, ultimate, true, keyLabels[slot]);
+
+            int textX = iconBox.right() + 5;
+            int textW = Math.max(12, cardBox.right() - 5 - textX);
+            String fitName = font.plainSubstrByWidth(name, textW);
+            String fitLv = font.plainSubstrByWidth(lvLabel, textW);
+            String fitRes = font.plainSubstrByWidth(resourceLabel, textW);
+            gui.text(font, Component.literal(fitName).withStyle(ChatFormatting.BOLD),
+                    textX, cardY + 5, ultimate ? GOLD_COLOR : (hover ? SkillChoiceTheme.GOLD_BRIGHT : LobbyTheme.TEXT));
+            gui.text(font, fitLv, textX, cardY + 15,
+                    lv <= 0 ? LobbyTheme.MUTED : (ultimate ? GOLD_COLOR : LobbyTheme.JADE));
+            gui.text(font, fitRes, textX, cardY + 25, MANA_COLOR);
+
+            if (hasPoints) {
+                float pulse = MenuMotion.breath(i * 0.8);
+                int a = Math.round(0x88 + pulse * 0x77);
+                SkillChoiceTheme.diamond(gui, cardBox.right() - 6, cardY + 6,
+                        (a << 24) | (SkillChoiceTheme.GOLD_BRIGHT & 0x00FFFFFF));
+            }
+
+            skillRects.add(new int[] { cardX, cardY, cardW, cardH, slot });
+            if (hover) {
+                List<Component> tooltip = new ArrayList<>();
+                tooltip.add(Component.translatable(skill.nameKey()).withStyle(ChatFormatting.BOLD));
+                addSkillDescriptionAndDamage(tooltip, type, skill, lv);
+                tooltip.add(skillResourceTooltip(type, skill, lv));
+                if (lv <= 0) {
+                    tooltip.add(Component.literal("未学习：加点后即可释放")
+                            .withStyle(Style.EMPTY.withColor(0xFFE0E0E0)));
+                }
+                tooltip.add(Component.literal("点击该卡片升级，消耗技能点（大招需达到对应等级）")
+                        .withStyle(Style.EMPTY.withColor(0xFF9EB3B6)));
+                if (ultimate) {
+                    int[] gates = com.myriad.game.GameRules.ULTIMATE_GATES;
+                    int next = lv + 1;
+                    int need = next < gates.length ? gates[next] : Integer.MAX_VALUE;
+                    if (need < Integer.MAX_VALUE) {
+                        tooltip.add(Component.literal("升到 Lv." + next + " 需角色等级达到 " + need)
+                                .withStyle(Style.EMPTY.withColor(0xFFFFB74D)));
+                    }
+                }
+                gui.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+            }
+        }
+        return cardY + cardH;
+    }
+
+    private int drawMatchCard(GuiGraphicsExtractor gui, Font font, int y) {
+        int h = 26;
+        LobbyTheme.subpanel(gui, 0, y, CONTENT_WIDTH, h, false);
+        String fac = "阵营: " + ClientDataHolder.factionName();
+        gui.text(font, Component.literal(fac).withStyle(ChatFormatting.BOLD), 10, y + 9, LobbyTheme.JADE);
+        Component goal = Component.translatable("hud.myriad.destroy_crystal");
+        gui.text(font, goal, CONTENT_WIDTH - 10 - font.width(goal), y + 9, SkillChoiceTheme.GOLD);
+        return y + h;
+    }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
@@ -299,10 +597,15 @@ public class InfoScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        float s = fitScaleValue();
-        int mx = (int) (event.x() / s);
-        int my = (int) (event.y() / s) + scrollY;
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT
+                && closeRect.contains(event.x(), event.y())) {
+            onClose();
+            return true;
+        }
+        float s = Math.max(0.25f, lastScale);
+        int mx = Math.round((float) (event.x() - lastViewX) / s);
+        int my = Math.round((float) (event.y() - lastViewY) / s) + scrollY;
         if (event.buttonInfo().button() == InputConstants.MOUSE_BUTTON_RIGHT && !equipRects.isEmpty()) {
             for (int[] rect : equipRects) {
                 if (mx >= rect[0] && mx <= rect[0] + rect[2] && my >= rect[1] && my <= rect[1] + rect[3]) {
@@ -318,8 +621,7 @@ public class InfoScreen extends Screen {
                     if (mx >= rect[0] && mx <= rect[0] + rect[2] && my >= rect[1] && my <= rect[1] + rect[3]) {
                         Skill skill = type.skill(rect[4]);
                         if (skill != null) {
-                            Packets.sendToServer(
-                                    new NetworkSetup.UpgradeSkillPayload(skill.getId()));
+                            Packets.sendToServer(new NetworkSetup.UpgradeSkillPayload(skill.getId()));
                             return true;
                         }
                     }
@@ -329,13 +631,21 @@ public class InfoScreen extends Screen {
         return super.mouseClicked(event, doubleClick);
     }
 
-    /** 装备图标槽：贴图 textures/gui/sprites/eq_<id>.png 存在则渲染，否则占位框 + 首字 */
+    private boolean hasMatch() {
+        return ClientDataHolder.phase() == com.myriad.game.GameManager.Phase.PLAYING
+                || ClientDataHolder.phase() == com.myriad.game.GameManager.Phase.ENDED;
+    }
+
+    private String characterName() {
+        CharacterType type = CharacterType.byId(ClientDataHolder.characterId());
+        return type == null ? "" : Component.translatable(type.nameKey()).getString();
+    }
+
     private void drawEquipIcon(GuiGraphicsExtractor gui, Font font, int x, int y, int size, String equipId) {
         if (equipId.isEmpty()) {
             return;
         }
-        boolean hasTex = com.myriad.client.hud.SkillIcon.hasResource(
-                "textures/gui/sprites/eq_" + equipId + ".png");
+        boolean hasTex = SkillIcon.hasResource("textures/gui/sprites/eq_" + equipId + ".png");
         if (hasTex) {
             gui.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
                     net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad", "eq_" + equipId),
@@ -349,68 +659,6 @@ public class InfoScreen extends Screen {
         }
     }
 
-    private static String itemName(ItemStack stack) {
-        return stack.isEmpty() ? "—" : stack.getHoverName().getString();
-    }
-
-    private int drawAttributes(GuiGraphicsExtractor gui, Font font, LocalPlayer player, int x, int y) {
-        // 标题居中于两列属性区域（内容坐标系）
-        int areaCenter = (x + COL2_X + 160) / 2;
-        String title = "── 属性 ──";
-        gui.text(font, Component.literal(title).withStyle(net.minecraft.ChatFormatting.BOLD),
-                areaCenter - font.width(title) / 2, y, SECTION_COLOR);
-        y += LINE_HEIGHT;
-        List<Object[]> rows = new ArrayList<>();
-        rows.add(new Object[] { attrName(player, Attributes.MAX_HEALTH),
-                fmt(attrValue(player, Attributes.MAX_HEALTH)), 0xFFFF7F7F, "max_health" });
-        rows.add(new Object[] { attrName(player, ModAttributes.PHYSICAL_DEFENSE),
-                fmt(attrValue(player, ModAttributes.PHYSICAL_DEFENSE)), 0xFFBFBFBF, "physical_defense" });
-        rows.add(new Object[] { attrName(player, ModAttributes.PHYSICAL_ATTACK),
-                fmt(attrValue(player, ModAttributes.PHYSICAL_ATTACK)), 0xFFFFD700, "physical_attack" });
-        rows.add(new Object[] { attrName(player, ModAttributes.ATTACK_SPEED),
-                fmt(attrValue(player, ModAttributes.ATTACK_SPEED)), 0xFFFFAA55, "attack_speed" });
-        rows.add(new Object[] { "移动速度",
-                fmt(attrValue(player, Attributes.MOVEMENT_SPEED) / 0.1 * 100) + "%", 0xFF7FFF7F, "movement_speed" });
-        rows.add(new Object[] { attrName(player, ModAttributes.SPELL_POWER),
-                fmt(attrValue(player, ModAttributes.SPELL_POWER)), 0xFF7FB8FF, "spell_power" });
-        rows.add(new Object[] { attrName(player, ModAttributes.MAGIC_RESISTANCE),
-                fmt(attrValue(player, ModAttributes.MAGIC_RESISTANCE)), 0xFF9F8FFF, "magic_resistance" });
-        rows.add(new Object[] { attrName(player, ModAttributes.CRIT_CHANCE),
-                fmt(attrValue(player, ModAttributes.CRIT_CHANCE)) + "%", 0xFFFFAA55, "crit_chance" });
-        rows.add(new Object[] { attrName(player, ModAttributes.CRIT_DAMAGE),
-                fmt(attrValue(player, ModAttributes.CRIT_DAMAGE)) + "%", 0xFFFFAA55, "crit_damage" });
-        rows.add(new Object[] { attrName(player, ModAttributes.PHYSICAL_LIFESTEAL),
-                fmt(attrValue(player, ModAttributes.PHYSICAL_LIFESTEAL)) + "%", 0xFFFF6B6B, "physical_lifesteal" });
-        rows.add(new Object[] { attrName(player, ModAttributes.SPELL_LIFESTEAL),
-                fmt(attrValue(player, ModAttributes.SPELL_LIFESTEAL)) + "%", 0xFFFF6B6B, "spell_lifesteal" });
-        rows.add(new Object[] { attrName(player, ModAttributes.TENACITY),
-                fmt(attrValue(player, ModAttributes.TENACITY)) + "%", 0xFF9F8FFF, "tenacity" });
-        rows.add(new Object[] { "物理穿透",
-                fmt(attrValue(player, ModAttributes.FLAT_ARMOR_PEN))
-                        + " (" + fmt(attrValue(player, ModAttributes.PERCENT_ARMOR_PEN)) + "%)", 0xFFFFD700, "armor_pen" });
-        rows.add(new Object[] { "法术穿透",
-                fmt(attrValue(player, ModAttributes.FLAT_MAGIC_PEN))
-                        + " (" + fmt(attrValue(player, ModAttributes.PERCENT_MAGIC_PEN)) + "%)", 0xFF7FB8FF, "magic_pen" });
-        rows.add(new Object[] { attrName(player, ModAttributes.MAX_MANA),
-                fmt(attrValue(player, ModAttributes.MAX_MANA)), MANA_COLOR, "max_mana" });
-        rows.add(new Object[] { attrName(player, ModAttributes.MANA_REGEN),
-                fmt(attrValue(player, ModAttributes.MANA_REGEN)) + "/s", MANA_COLOR, "mana_regen" });
-        rows.add(new Object[] { attrName(player, ModAttributes.COOLDOWN_REDUCTION),
-                fmt(attrValue(player, ModAttributes.COOLDOWN_REDUCTION)) + "%", 0xFF7FFF7F, "cooldown_reduction" });
-        rows.add(new Object[] { attrName(player, ModAttributes.HEALTH_REGEN),
-                healthRegenText(attrValue(player, ModAttributes.HEALTH_REGEN)), 0xFFFF6B6B, "health_regen" });
-        for (int i = 0; i < rows.size(); i++) {
-            Object[] row = rows.get(i);
-            int rowX = i % 2 == 0 ? x : COL2_X;
-            int rowY = y + (i / 2) * LINE_HEIGHT;
-            AttributeIcons.draw(gui, rowX, rowY - 3, (String) row[3]);
-            gui.text(font, Component.literal(row[0] + ": ").append(Component.literal((String) row[1]).withStyle(
-                            net.minecraft.network.chat.Style.EMPTY.withColor((Integer) row[2]))),
-                    rowX + 19, rowY, TEXT_COLOR);
-        }
-        return y + ((rows.size() + 1) / 2) * LINE_HEIGHT;
-    }
-
     private static String healthRegenText(double healthPerSecond) {
         int amount = com.myriad.player.PlayerDataProvider.healthRegenPulseAmount(healthPerSecond);
         int ticks = com.myriad.player.PlayerDataProvider.healthRegenPulseTicks(healthPerSecond);
@@ -418,13 +666,14 @@ public class InfoScreen extends Screen {
         return amount + "/" + Math.max(1, ticks / 20) + "s";
     }
 
-    private static String attrName(LocalPlayer player, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> holder) {
+    private static String attrName(LocalPlayer player,
+            net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> holder) {
         return Component.translatable(holder.value().getDescriptionId()).getString();
     }
 
-    /** 属性值：优先服务端快照（装备/成长权威），未同步回退本地玩家 */
-    private static double attrValue(LocalPlayer player, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> holder) {
-        double snap = com.myriad.client.ClientDataHolder.attrValue(holder.value().getDescriptionId());
+    private static double attrValue(LocalPlayer player,
+            net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> holder) {
+        double snap = ClientDataHolder.attrValue(holder.value().getDescriptionId());
         return Double.isNaN(snap) ? player.getAttributeValue(holder) : snap;
     }
 
@@ -432,140 +681,12 @@ public class InfoScreen extends Screen {
         return String.format("%.1f", value);
     }
 
-    /** 被动技能逐行显示（标为被动，悬停查看介绍） */
-    private int drawPassives(GuiGraphicsExtractor gui, Font font, int x, int y,
-            int mouseSX, int mouseSY, int mouseX, int mouseY) {
-        CharacterType type = CharacterType.byId(ClientDataHolder.characterId());
-        if (type == null) {
-            return y;
-        }
-        for (Skill passive : type.passives()) {
-            String name = Component.translatable(passive.nameKey()).getString();
-            String resource = Component.translatable("screen.myriad.info.skill_passive_resource").getString();
-            String label = Component.translatable("screen.myriad.info.skill_passive", name, resource).getString();
-            int centerX = (int) (this.width / 2 / this.fitScaleValue());
-            int px = centerX - (16 + font.width(label)) / 2;
-            SkillIcon.draw(gui, font, px, y, 12, passive, false, true, "P");
-            gui.text(font, Component.literal(label).withStyle(net.minecraft.ChatFormatting.BOLD)
-                            .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFF55FFFF)),
-                    px + 16, y, TEXT_COLOR);
-            if (mouseSX >= px && mouseSX <= px + 16 + font.width(label) && mouseSY >= y && mouseSY <= y + LINE_HEIGHT) {
-                java.util.List<Component> tooltip = new ArrayList<>();
-                tooltip.add(Component.translatable(passive.nameKey()).withStyle(net.minecraft.ChatFormatting.BOLD));
-                addSkillDescriptionAndDamage(tooltip, type, passive, 1);
-                tooltip.add(Component.translatable("screen.myriad.info.skill_passive_resource")
-                        .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(MANA_COLOR)));
-                gui.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
-            }
-            y += LINE_HEIGHT;
-        }
-        return y;
-    }
-
-    /** 技能行点击区域（x, y, w, h, slot），extractRenderState 时重建 */
-    private final List<int[]> skillRects = new ArrayList<>();
-
-    /** 技能卡片（横向居中排列）：图标槽 + 名称 + Lv/升级标记，点击卡片升级 */
-    private int drawSkills(GuiGraphicsExtractor gui, Font font, int x, int y,
-            int mouseSX, int mouseSY, int mouseX, int mouseY) {
-        CharacterType type = CharacterType.byId(ClientDataHolder.characterId());
-        if (type == null) {
-            return y;
-        }
-        PlayerDataPayload data = ClientDataHolder.get();
-        skillRects.clear();
-        String[] keyLabels = { "①", "②", "③", "④", "⑤" };
-        int iconSize = 18;
-        int cardH = 31;
-        int gap = 10;
-        // 收集本角色全部主动技能（保留槽位）
-        java.util.List<Skill> skills = new java.util.ArrayList<>();
-        int[] slots = new int[CharacterType.SKILL_SLOTS];
-        for (int slot = 0; slot < CharacterType.SKILL_SLOTS; slot++) {
-            Skill s = type.skill(slot);
-            if (s != null) {
-                slots[skills.size()] = slot;
-                skills.add(s);
-            }
-        }
-        if (skills.isEmpty()) {
-            return y;
-        }
-        // 先算每张卡片宽度，整行居中
-        int[] cardWs = new int[skills.size()];
-        int totalW = 0;
-        for (int i = 0; i < skills.size(); i++) {
-            int lv = data == null ? 0 : data.skillLevels().getOrDefault(skills.get(i).getId(), 0);
-            String name = Component.translatable(skills.get(i).nameKey()).getString();
-            String lvLabel = lv <= 0 ? "未学习" : "Lv." + lv + " [+1]";
-            String resourceLabel = skillResourceLabel(type, skills.get(i), lv);
-            int cardW = iconSize + 8 + Math.max(font.width(name), Math.max(font.width(lvLabel),
-                    font.width(resourceLabel))) + 2;
-            cardWs[i] = cardW;
-            totalW += cardW + (i < skills.size() - 1 ? gap : 0);
-        }
-        int centerX = (int) (this.width / 2 / this.fitScaleValue());
-        int startX = centerX - totalW / 2;
-        // 与上方被动图标保持间距，向下偏移一点
-        int cardY = y + 4;
-        int cardX = startX;
-        for (int i = 0; i < skills.size(); i++) {
-            Skill skill = skills.get(i);
-            int slot = slots[i];
-            int lv = data == null ? 0 : data.skillLevels().getOrDefault(skill.getId(), 0);
-            boolean ultimate = skill.isUltimate();
-            String name = Component.translatable(skill.nameKey()).getString();
-            String lvLabel = lv <= 0 ? "未学习" : "Lv." + lv + " [+1]";
-            String resourceLabel = skillResourceLabel(type, skill, lv);
-            int cardW = cardWs[i];
-            gui.fill(cardX, cardY, cardX + cardW, cardY + cardH, 0x66000000);
-            SkillIcon.draw(gui, font, cardX + 1, cardY + 1, iconSize, skill, ultimate, true, keyLabels[slot]);
-            gui.text(font, Component.literal(name).withStyle(net.minecraft.ChatFormatting.BOLD),
-                    cardX + iconSize + 6, cardY,
-                    ultimate ? GOLD_COLOR : TEXT_COLOR);
-            gui.text(font, Component.literal(lvLabel)
-                            .withStyle(net.minecraft.network.chat.Style.EMPTY
-                                    .withColor(lv <= 0 ? 0xFF9E9E9E
-                                            : (ultimate ? GOLD_COLOR : 0xFF55FFFF))),
-                    cardX + iconSize + 6, cardY + 9, TEXT_COLOR);
-            gui.text(font, Component.literal(resourceLabel)
-                            .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(MANA_COLOR)),
-                    cardX + iconSize + 6, cardY + 19, MANA_COLOR);
-            skillRects.add(new int[] { cardX, cardY, cardW, cardH, slot });
-            List<Component> tooltip = new ArrayList<>();
-            tooltip.add(Component.translatable(skill.nameKey()).withStyle(net.minecraft.ChatFormatting.BOLD));
-            addSkillDescriptionAndDamage(tooltip, type, skill, lv);
-            tooltip.add(skillResourceTooltip(type, skill, lv));
-            if (lv <= 0) {
-                tooltip.add(Component.literal("未学习：加点后即可释放")
-                        .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFE0E0E0)));
-            }
-            tooltip.add(Component.literal("点击该卡片升级，消耗技能点（大招需达到对应等级）")
-                    .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFF808080)));
-            if (ultimate) {
-                int[] gates = com.myriad.game.GameRules.ULTIMATE_GATES;
-                int next = lv + 1;
-                int need = next < gates.length ? gates[next] : Integer.MAX_VALUE;
-                if (need < Integer.MAX_VALUE) {
-                    tooltip.add(Component.literal("升到 Lv." + next + " 需角色等级达到 " + need)
-                            .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFB74D)));
-                }
-            }
-            if (mouseSX >= cardX && mouseSX <= cardX + cardW && mouseSY >= cardY && mouseSY <= cardY + cardH) {
-                gui.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
-            }
-            cardX += cardW + gap;
-        }
-        return cardY + cardH;
-    }
-
     private void addSkillDescriptionAndDamage(List<Component> tooltip, CharacterType type, Skill skill, int level) {
         int valueLevel = Math.max(1, level);
         tooltip.add(Component.translatable("screen.myriad.info.skill_section_description")
-                .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFD782)));
+                .withStyle(Style.EMPTY.withColor(0xFFFFD782)));
         for (String line : com.myriad.client.hud.SkillTooltipDescriptions.describeLines(skill, valueLevel)) {
-            tooltip.add(Component.literal(line)
-                    .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFD5EED5)));
+            tooltip.add(Component.literal(line).withStyle(Style.EMPTY.withColor(0xFFD5EED5)));
         }
 
         LocalPlayer player = Minecraft.getInstance().player;
@@ -578,15 +699,13 @@ public class InfoScreen extends Screen {
                 skill, valueLevel, data.level(), ad, sp, bonusAd, data.maxHealth());
         if (!damageLines.isEmpty()) {
             tooltip.add(Component.translatable("screen.myriad.info.skill_section_values")
-                    .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFD782)));
+                    .withStyle(Style.EMPTY.withColor(0xFFFFD782)));
         }
         for (String line : damageLines) {
-            tooltip.add(Component.literal(line)
-                    .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFC766)));
+            tooltip.add(Component.literal(line).withStyle(Style.EMPTY.withColor(0xFFFFC766)));
         }
     }
 
-    /** 当前技能等级的蓝耗、基础CD与按玩家冷却缩减计算后的实际CD。 */
     private String skillResourceLabel(CharacterType type, Skill skill, int level) {
         int valueLevel = Math.max(1, level);
         float mana = type == CharacterType.LINGYUAN ? 0.0F : skill.getManaCost();
@@ -603,7 +722,7 @@ public class InfoScreen extends Screen {
         double effectiveSeconds = effectiveCooldownTicks(skill, valueLevel) / 20.0;
         return Component.translatable("screen.myriad.info.skill_resource_detail",
                         valueLevel, formatMana(mana), formatSeconds(baseSeconds), formatSeconds(effectiveSeconds))
-                .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(MANA_COLOR));
+                .withStyle(Style.EMPTY.withColor(MANA_COLOR));
     }
 
     private int effectiveCooldownTicks(Skill skill, int level) {
@@ -611,7 +730,7 @@ public class InfoScreen extends Screen {
         double cdr = Math.clamp(ClientDataHolder.attrValue(
                 ModAttributes.COOLDOWN_REDUCTION.value().getDescriptionId()), 0.0, 60.0);
         if (Double.isNaN(cdr)) cdr = 0.0;
-        return Math.max(1, (int)(skill.getCooldownTicks(level) * (1.0 - cdr / 100.0)));
+        return Math.max(1, (int) (skill.getCooldownTicks(level) * (1.0 - cdr / 100.0)));
     }
 
     private static String formatMana(float mana) {

@@ -93,7 +93,7 @@ public final class ZeroRealmChecks {
         overworld.addFreshEntity(core);
         RealmSession.setCoreGameId(server, core, 0);
 
-        // Prepare 3v3 arena configs + solid fountain terrain in six_myriad:arena_3v3.
+        // Prepare 3v3 arena configs + solid fountain terrain in minecraft:arena_3v3.
         Path arenaDir = world.resolve("myriad_arenas/3v3");
         Files.createDirectories(arenaDir);
         Path fixture3v3 = Path.of("src/gametest/resources/arena-fixture/myriad_arenas/3v3");
@@ -126,11 +126,11 @@ public final class ZeroRealmChecks {
             check.accept(!RealmSession.isManaged() && !ModState.isEnabled()
                             && RealmSession.readCoreGameId(server, core) == 0
                             && playerA.level() == overworld && !active.test(playerA),
-                    "Missing terrain in six_myriad:arena_3v3 rejects entry cleanly without mutating core or player");
+                    "Missing terrain in minecraft:arena_3v3 rejects entry cleanly without mutating core or player");
 
             // Place solid support blocks at fixture 3v3 guardian (264, 64, 72) & destruction (408, 64, 72) fountains.
             ServerLevel arena3v3 = server.getLevel(MatchArena.ARENA_3V3_KEY);
-            check.accept(arena3v3 != null, "six_myriad:arena_3v3 dimension is loaded");
+            check.accept(arena3v3 != null, "minecraft:arena_3v3 dimension is loaded");
             placePlatform(arena3v3, 264, 64, 72);
             placePlatform(arena3v3, 408, 64, 72);
 
@@ -182,7 +182,7 @@ public final class ZeroRealmChecks {
             // 5. Player B enters training ground and disconnects while WAITING (last online member) -> releases core (0).
             check.accept(TrainingGround.enter(playerB) && TrainingGround.isTraining(playerB)
                             && playerB.level().dimension().equals(TrainingGroundMap.KEY),
-                    "Player B enters six_myriad:training_ground");
+                    "Player B enters minecraft:training_ground");
             disconnectPlayer(server, playerB);
             check.accept(!RealmSession.isManaged() && !ModState.isEnabled()
                             && RealmSession.readCoreGameId(server, core) == 0,
@@ -217,7 +217,7 @@ public final class ZeroRealmChecks {
             }
             check.accept(gm.getPhase() == GameManager.Phase.PLAYING
                             && playerA.level() == arena3v3 && playerB.level() == arena3v3,
-                    "Active match places participants inside six_myriad:arena_3v3");
+                    "Active match places participants inside minecraft:arena_3v3");
 
             // Mid-match joiner C allowed in lobby; active participant A blocked from /myriad exit.
             connector.accept(playerC);
@@ -239,7 +239,7 @@ public final class ZeroRealmChecks {
             boolean claimedA = reconnect.test(playerA);
             check.accept(claimedA && active.test(playerA) && playerA.level() == arena3v3
                             && playerA.isSpectator() && HeroRespawnSystem.isWaiting(playerA),
-                    "Reconnecting during respawn wait returns true and keeps spectator wait in six_myriad:arena_3v3");
+                    "Reconnecting during respawn wait returns true and keeps spectator wait in minecraft:arena_3v3");
 
             // Finish match & exit both -> core returns to 0.
             gm.resetToLobby(server, true);

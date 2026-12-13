@@ -1,5 +1,7 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.state.ClientPreferences;
@@ -18,97 +20,166 @@ import net.minecraft.network.chat.Component;
 public final class ClientOptionsScreen extends Screen {
     private final Screen parent;
     private int page, offset, maxOffset;
+    private int panelLeft, panelTop, panelW, panelH;
 
     public ClientOptionsScreen(Screen parent) {
         super(text("title"));
         this.parent = parent;
     }
-    static Component text(String key,Object... args) {
-        return Component.translatable("myriad.options."+key,args);
+
+    static Component text(String key, Object... args) {
+        return Component.translatable("myriad.options." + key, args);
     }
+
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
-    private Button button(Component label,int x,int y,int w,Runnable action) {
-        return addRenderableWidget(Button.builder(label,b -> action.run()).bounds(x,y,w,20).build());
+
+    private Button button(Component label, int x, int y, int w, boolean primary, Runnable action) {
+        return addRenderableWidget(primary
+                ? LobbyTheme.primaryButton(x, y, w, 20, label, b -> action.run())
+                : LobbyTheme.button(x, y, w, 20, label, b -> action.run()));
     }
+
     private static Component toggle(String key, boolean on) {
-        return text(key,Component.translatable(on ? "options.on" : "options.off"));
+        return text(key, Component.translatable(on ? "options.on" : "options.off"));
     }
+
     private record Item(String key, Option option, Element element) {}
+
     private List<Item> items() {
         var list = new ArrayList<Item>();
-        if (page==0) {
-            list.add(new Item("editor",null,null));
-            list.add(new Item("hud_reset",null,null));
-            list.add(new Item("minimap",null,Element.MINIMAP));
-            list.add(new Item("stats",null,Element.COMBAT_STATS));
-            list.add(new Item("dps",null,Element.DPS));
+        if (page == 0) {
+            list.add(new Item("editor", null, null));
+            list.add(new Item("hud_reset", null, null));
+            list.add(new Item("minimap", null, Element.MINIMAP));
+            list.add(new Item("team", null, Element.TEAM));
+            list.add(new Item("stats", null, Element.COMBAT_STATS));
+            list.add(new Item("dps", null, Element.DPS));
         }
-        if (page==1) list.add(new Item("bars",null,Element.WORLD_BARS));
-        if (page==2) list.add(new Item("hit",null,Element.FEEDBACK));
-        for (var o : Option.values()) if (o.page==page)
-            list.add(new Item(o.name().toLowerCase(Locale.ROOT),o,null));
+        if (page == 1) list.add(new Item("bars", null, Element.WORLD_BARS));
+        if (page == 2) list.add(new Item("hit", null, Element.FEEDBACK));
+        for (var o : Option.values()) {
+            if (o.page == page) list.add(new Item(o.name().toLowerCase(Locale.ROOT), o, null));
+        }
         return list;
     }
+
     @Override protected void init() {
         clearWidgets();
-        int w=Math.min(360,width-12), x=(width-w)/2, third=(w-8)/3, half=(w-4)/2;
-        for (int i=0;i<3;i++) {
-            int tab=i;
-            button(text("page"+i),x+i*(third+4),25,third,()->{ page=tab;offset=0;init(); }).active=i!=page;
+        panelW = Math.min(392, width - 16);
+        panelH = Math.min(284, Math.max(150, height - 16));
+        panelLeft = (width - panelW) / 2;
+        panelTop = (height - panelH) / 2;
+
+        int w = panelW - 24;
+        int x = panelLeft + 12;
+        int third = (w - 8) / 3;
+        int half = (w - 4) / 2;
+
+        int tabY = panelTop + 31;
+        for (int i = 0; i < 3; i++) {
+            int tab = i;
+            boolean activeTab = i == page;
+            addRenderableWidget(LobbyTheme.tabButton(x + i * (third + 4), tabY, third, 20, text("page" + i),
+                    activeTab, b -> {
+                        page = tab;
+                        offset = 0;
+                        init();
+                    }));
         }
-        var items=items();
-        int rows=Math.max(1,(height-98)/24);
-        maxOffset=Math.max(0,(items.size()+1)/2-rows);
-        offset=Math.clamp(offset,0,maxOffset);
-        for (int i=0; i<rows*2 && i+offset*2<items.size();i++) {
-            Item item=items.get(i+offset*2);
-            int left=x+(i%2)*(half+4),y=52+i/2*24;
-            String key=item.key();
-            var o=item.option();
-            var hint=Tooltip.create(text(key+".hint"));
-            if (o!=null && o.max>3) {
-                var slider=new AbstractSliderButton(left,y,half,20,text(key,o.value()),(o.value()-o.min)/(double)(o.max-o.min)) {
-                    private int percent() { return o.min+(int)Math.round(value*(o.max-o.min)); }
-                    @Override protected void updateMessage() { setMessage(text(key,percent())); }
-                    @Override protected void applyValue() { if (o.value()!=percent()) o.set(percent()); }
-                };
+        var items = items();
+        int bodyTop = tabY + 26;
+        int bodyBottom = panelTop + panelH - 36;
+        int rows = Math.max(1, (bodyBottom - bodyTop) / 24);
+        maxOffset = Math.max(0, (items.size() + 1) / 2 - rows);
+        offset = Math.clamp(offset, 0, maxOffset);
+
+        for (int i = 0; i < rows * 2 && i + offset * 2 < items.size(); i++) {
+            Item item = items.get(i + offset * 2);
+            int left = x + (i % 2) * (half + 4);
+            int y = bodyTop + (i / 2) * 24;
+            String key = item.key();
+            var o = item.option();
+            var hint = Tooltip.create(text(key + ".hint"));
+            if (o != null && o.max > 3) {
+                var slider = new StyledSlider(left, y, half, 20, o, key);
                 slider.setTooltip(hint);
                 addRenderableWidget(slider);
                 continue;
             }
-            Component label=item.element()!=null ? toggle(key,HudLayoutConfig.state(item.element()).visible())
-                    : o==Option.EFFECTS ? text(key,text("quality"+o.value()))
-                    : o!=null ? toggle(key,o.on()) : text(key);
-            button(label,left,y,half,()->{
+            Component label = item.element() != null ? toggle(key, HudLayoutConfig.state(item.element()).visible())
+                    : o == Option.EFFECTS ? text(key, text("quality" + o.value()))
+                    : o != null ? toggle(key, o.on()) : text(key);
+            button(label, left, y, half, key.equals("editor"), () -> {
                 if (key.equals("editor")) { minecraft.gui.setScreen(new HudEditorScreen(this)); return; }
                 if (key.equals("hud_reset")) { confirm(key, HudLayoutConfig::resetAll); return; }
-                if (item.element()!=null) HudLayoutConfig.toggle(item.element());
-                else if (o==Option.EFFECTS) o.set((o.value()+1)%(o.max+1));
+                if (item.element() != null) HudLayoutConfig.toggle(item.element());
+                else if (o == Option.EFFECTS) o.set((o.value() + 1) % (o.max + 1));
                 else o.toggle();
                 init();
             }).setTooltip(hint);
         }
-        button(text("reset_page"),x,height-26,third,()->confirm("reset_page",()->ClientPreferences.get().resetPage(page)));
-        button(text("reset_all"),x+third+4,height-26,third,()->confirm("reset_all",ClientPreferences.get()::resetAll));
-        button(Component.translatable("gui.done"),x+2*(third+4),height-26,third,this::onClose);
+
+        int footerY = panelTop + panelH - 27;
+        button(text("reset_page"), x, footerY, third, false,
+                () -> confirm("reset_page", () -> ClientPreferences.get().resetPage(page)));
+        button(text("reset_all"), x + third + 4, footerY, third, false,
+                () -> confirm("reset_all", ClientPreferences.get()::resetAll));
+        button(Component.translatable("gui.done"), x + 2 * (third + 4), footerY, third, true, this::onClose);
     }
 
-    private void confirm(String key,Runnable action) {
+    private void confirm(String key, Runnable action) {
         minecraft.gui.setScreen(new ConfirmScreen(ok -> {
             if (ok) action.run();
             minecraft.gui.setScreen(this);
-        },text(key),text(key+".confirm")));
+        }, text(key), text(key + ".confirm")));
     }
-    @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
-        if (maxOffset==0 || dy==0) return super.mouseScrolled(x,y,dx,dy);
-        offset+=dy>0?-1:1;
+
+    @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (maxOffset == 0 || dy == 0) return super.mouseScrolled(x, y, dx, dy);
+        offset += dy > 0 ? -1 : 1;
         init();
         return true;
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor gui,int mx,int my,float dt) {
-        super.extractRenderState(gui,mx,my,dt);
-        gui.centeredText(font,title,width/2,9,0xffffffff);
-        if (ClientPreferences.get().failed()) gui.centeredText(font,text("failed"),width/2,height-39,0xffff8787);
-        else if (maxOffset>0) gui.centeredText(font,text("scroll",offset+1,maxOffset+1),width/2,height-39,0xffdddddd);
+
+    private final long openedAtMs = MenuMotion.nowMs();
+
+    @Override public void extractRenderState(GuiGraphicsExtractor gui, int mx, int my, float dt) {
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
+        LobbyTheme.panel(gui, false, panelLeft, panelTop, panelW, panelH);
+        Component badge = ClientPreferences.get().failed() ? text("failed")
+                : maxOffset > 0 ? text("scroll", offset + 1, maxOffset + 1) : null;
+        int badgeColor = ClientPreferences.get().failed() ? LobbyTheme.CRIMSON : LobbyTheme.MUTED;
+        LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, title, badge, badgeColor);
+        LobbyTheme.divider(gui, panelLeft + 10, panelTop + panelH - 32, panelW - 20);
+        super.extractRenderState(gui, mx, my, dt);
+        LobbyTheme.endFloating(gui);
+    }
+
+    private final class StyledSlider extends AbstractSliderButton {
+        private final Option option;
+        private final String key;
+
+        StyledSlider(int x, int y, int w, int h, Option option, String key) {
+            super(x, y, w, h, text(key, option.value()), (option.value() - option.min) / (double) (option.max - option.min));
+            this.option = option;
+            this.key = key;
+        }
+
+        private int percent() { return option.min + (int) Math.round(value * (option.max - option.min)); }
+        @Override protected void updateMessage() { setMessage(text(key, percent())); }
+        @Override protected void applyValue() { if (option.value() != percent()) option.set(percent()); }
+
+        @Override public void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
+            int sx = getX(), sy = getY(), sw = getWidth(), sh = getHeight();
+            boolean hot = active && isHoveredOrFocused();
+            LobbyTheme.subpanel(g, sx, sy, sw, sh, hot);
+            int trackY = sy + (sh - 10) / 2;
+            LobbyTheme.sliderTrack(g, sx + 3, trackY, sw - 6, 10, value);
+            int thumbX = sx + 3 + (int) Math.round(value * Math.max(0, sw - 14));
+            LobbyTheme.sliderThumb(g, thumbX, sy + (sh - 16) / 2, hot);
+            String line = font.plainSubstrByWidth(getMessage().getString(), Math.max(1, sw - 10));
+            g.text(font, line, sx + (sw - font.width(line)) / 2, sy + (sh - 8) / 2,
+                    hot ? LobbyTheme.GOLD : LobbyTheme.TEXT);
+        }
     }
 }

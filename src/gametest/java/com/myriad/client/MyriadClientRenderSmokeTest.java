@@ -41,7 +41,9 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                 server.levelKeys().stream()
                     .filter(key -> Myriad.REALM_MODID.equals(key.identifier().getNamespace())
                             || Myriad.MODID.equals(key.identifier().getNamespace())
-                            || "minecraft:myriad".equals(key.identifier().toString()))
+                            || com.myriad.game.lobby.LobbyMap.KEY.equals(key)
+                            || com.myriad.game.arena.MatchArena.ARENA_3V3_KEY.equals(key)
+                            || com.myriad.game.training.TrainingGroundMap.KEY.equals(key))
                     .sorted(Comparator.comparing(key -> key.identifier().toString()))
                     .toList()
             );

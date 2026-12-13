@@ -18,6 +18,8 @@ import com.myriad.client.hud.SkillHoverDetails;
 import com.myriad.client.hud.SkillTooltipDescriptions;
 import com.myriad.client.UiFeedback;
 import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
+import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
@@ -55,6 +57,9 @@ public final class FirstGroupScreen extends Screen {
     private NetworkSetup.PlayerDataPayload displayedSnapshot;
     private Object supplySnapshot;
     private long supplySubmitted;
+    private long openedAtMs;
+    private long lastActionFlashMs;
+    private String lastActionFlashId = "";
 
     public static SkillChoiceInteraction.SubmissionGate progressGate() {
         PROGRESS.connect(net.minecraft.client.Minecraft.getInstance().getConnection());
@@ -80,6 +85,7 @@ public final class FirstGroupScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
 
     @Override protected void init() {
+        openedAtMs = MenuMotion.nowMs();
         actions.clear();
         draggingContent = activationHeld = false;
         lastClicked = "";
@@ -167,6 +173,8 @@ public final class FirstGroupScreen extends Screen {
     }
 
     private boolean perform(Action action, boolean twice, boolean keyboard) {
+        lastActionFlashId = action.id;
+        lastActionFlashMs = MenuMotion.nowMs();
         switch (action.kind) {
             case CLOSE -> onClose();
             case PAGE -> {
@@ -361,7 +369,8 @@ public final class FirstGroupScreen extends Screen {
             boolean selected, SkillChoiceLayout layout, int mx, int my) {
         var b = action.box;
         boolean hover = action.content ? layout.canHit(b, mx, my) : b.contains(mx, my);
-        SkillChoiceTheme.panelButton(g, font, b, label, enabled, hover || focused.equals(action.id), selected);
+        long flash = action.id.equals(lastActionFlashId) ? lastActionFlashMs : 0L;
+        SkillChoiceTheme.panelButton(g, font, b, label, enabled, hover || focused.equals(action.id), selected, flash);
         actions.add(action);
     }
 
@@ -397,18 +406,13 @@ public final class FirstGroupScreen extends Screen {
         var panel = layout.panel();
         var header = layout.headerText();
         var view = layout.viewport();
-        backdrop(g, layout);
+        g.fill(0, 0, width, height, MenuMotion.scrimColor(openedAtMs));
+        g.pose().pushMatrix();
+        float dy = MenuMotion.openOffsetY(openedAtMs);
+        if (dy > 0.05f) g.pose().translate(0f, dy);
+        backdrop(g, layout, openedAtMs);
         g.nextStratum();
-        textIn(g, data == null ? getTitle().getString() : getTitle().getString() + " · " + text("character.myriad." + role),
-                header.x(), layout.titleY(), header.w(), GOLD);
-        if (data != null) {
-            String status = text("screen.myriad.g1.status", data.level(), data.skillPoints(), data.gold());
-            if (font.width(status) > header.w()) status = text("screen.myriad.g1.status_compact", data.level(), data.skillPoints(), data.gold());
-            textIn(g, status, header.x(), layout.statusY(), header.w(), JADE);
-            offer("vitals", header, () -> List.of(text("screen.myriad.g1.vitals", Math.round(data.health()),
-                            Math.round(data.maxHealth()), AbilityFormulaText.amount(data.mana()))),
-                    mx, my, null);
-        }
+        drawHeader(g, layout, header, data, mx, my);
         SkillChoiceTheme.divider(g, header.x(), panel.right() - (header.x() - panel.x()), layout.headerDividerY(), 0xFF52837B);
         drawTabs(g, layout, mx, my);
         g.enableScissor(view.x(), view.y(), view.right(), view.bottom());
@@ -426,6 +430,7 @@ public final class FirstGroupScreen extends Screen {
             else drawSelected(g, layout, mx, my);
         }
         button(g, new Action(layout.close(), "close", ActionKind.CLOSE, false), "×", true, false, layout, mx, my);
+        g.pose().popMatrix();
         if (hoveredSkill == null) {
             drawTooltip(g);
         } else {
@@ -435,22 +440,115 @@ public final class FirstGroupScreen extends Screen {
         }
     }
 
+    private void drawHeader(GuiGraphicsExtractor g, SkillChoiceLayout layout, Box header,
+            NetworkSetup.PlayerDataPayload data, int mx, int my) {
+        int tx = header.x();
+        int tw = header.w();
+        boolean showPortrait = data != null && tw >= 160 && header.h() >= 20;
+        if (showPortrait) {
+            Box frame = new Box(header.x(), layout.titleY(), 20, 20);
+            SkillChoiceTheme.iconFrame(g, frame, true, false);
+            CharacterPortrait.draw(g, CharacterType.byId(role), frame.x() + 2, frame.y() + 2, 16, 1f);
+            tx += 25;
+            tw -= 25;
+        } else if (tw >= 40) {
+            SkillChoiceTheme.diamond(g, tx + 3, layout.titleY() + 4, GOLD);
+            tx += 9;
+            tw -= 9;
+        }
+        if (data == null) {
+            textIn(g, getTitle().getString(), tx, layout.titleY(), tw, GOLD_BRIGHT);
+            return;
+        }
+        String baseTitle = getTitle().getString();
+        String heroName = text("character.myriad." + role);
+        String combined = baseTitle + " · " + heroName;
+        if (font.width(combined) <= tw) {
+            g.text(font, baseTitle, tx, layout.titleY(), GOLD_BRIGHT);
+            int sepX = tx + font.width(baseTitle);
+            g.text(font, " · ", sepX, layout.titleY(), MUTED);
+            g.text(font, heroName, sepX + font.width(" · "), layout.titleY(), JADE);
+        } else {
+            textIn(g, combined, tx, layout.titleY(), tw, GOLD_BRIGHT);
+        }
+
+        String compact = text("screen.myriad.g1.status_compact", data.level(), data.skillPoints(), data.gold());
+        String[] parts = compact.split(" · ");
+        String lvLabel = parts.length >= 1 ? parts[0] : "Lv." + data.level() + "/20";
+        String spLabel = parts.length >= 2 ? parts[1] : String.valueOf(data.skillPoints());
+        String goldLabel = parts.length >= 3 ? parts[2] : data.gold() + "G";
+        int pillsNeeded = (font.width(lvLabel) + 10) + (font.width(spLabel) + 17) + (font.width(goldLabel) + 10) + 10;
+        int sy = layout.statusY() - 1;
+        if (tw >= pillsNeeded) {
+            int cx = tx;
+            cx += SkillChoiceTheme.pill(g, font, cx, sy, lvLabel, JADE, false) + 4;
+            boolean hasPts = data.skillPoints() > 0;
+            cx += SkillChoiceTheme.pill(g, font, cx, sy, spLabel, hasPts ? GOLD_BRIGHT : MUTED, hasPts) + 4;
+            cx += SkillChoiceTheme.pill(g, font, cx, sy, goldLabel, GOLD_COIN, false) + 6;
+            int rem = tx + tw - cx;
+            if (rem >= 76) {
+                int barW = Math.min(86, rem);
+                float hpRatio = data.maxHealth() > 0 ? (float) (data.health() / data.maxHealth()) : 0f;
+                float mpMax = Math.max(1f, (float) Math.max(data.mana(), 100.0));
+                if (minecraft != null && minecraft.player != null) {
+                    double attrMp = ClientDataHolder.attrValue(
+                            com.myriad.registry.ModAttributes.MAX_MANA.value().getDescriptionId());
+                    if (!Double.isNaN(attrMp) && attrMp > 0) mpMax = (float) attrMp;
+                }
+                SkillChoiceTheme.progressBar(g, cx, sy + 1, barW, 4, hpRatio, HP_FILL, HP_HI);
+                SkillChoiceTheme.progressBar(g, cx, sy + 6, barW, 4, (float) (data.mana() / mpMax), MANA_FILL, MANA_HI);
+            }
+        } else {
+            String status = text("screen.myriad.g1.status", data.level(), data.skillPoints(), data.gold());
+            if (font.width(status) > tw) status = text("screen.myriad.g1.status_compact", data.level(), data.skillPoints(), data.gold());
+            textIn(g, status, tx, layout.statusY(), tw, JADE);
+        }
+        offer("vitals", header, () -> List.of(text("screen.myriad.g1.vitals", Math.round(data.health()),
+                        Math.round(data.maxHealth()), AbilityFormulaText.amount(data.mana()))),
+                mx, my, null);
+    }
+
     private void drawTabs(GuiGraphicsExtractor g, SkillChoiceLayout layout, int mx, int my) {
         var body = layout.body();
         if (!layout.topTabs()) {
             int x = layout.navigationDividerX();
-            g.fill(x, body.y() + 3, x + 1, body.bottom() - 3, 0xFF395E58);
+            g.fill(x, body.y() + 4, x + 1, body.bottom() - 4, 0x70C6A268);
+            g.fill(x + 1, body.y() + 4, x + 2, body.bottom() - 4, 0x80070F14);
+            SkillChoiceTheme.diamond(g, x, body.y() + 3, GOLD);
+            SkillChoiceTheme.diamond(g, x, body.bottom() - 4, GOLD);
         }
         for (int i = 0; i < TABS.length; i++) {
             var b = layout.tab(i);
             String label = text(TAB_LABELS[i]);
-            button(g, new Action(b, "page:" + i, ActionKind.PAGE, false), b.h() >= 30 ? "" : label, true, page == i, layout, mx, my);
+            String actionId = "page:" + i;
+            boolean active = page == i;
+            boolean hover = b.contains(mx, my) || focused.equals(actionId);
+            SkillChoiceTheme.tab(g, b, active, hover);
+            actions.add(new Action(b, actionId, ActionKind.PAGE, false));
             if (b.h() >= 30) {
                 int size = Math.min(16, b.h() - 20);
-                int x = b.x() + (b.w() - size) / 2;
-                CultivationIcons.navigation(g, TABS[i], new Box(x, b.y() + 4, size, size), page == i ? GOLD : JADE);
+                int ix = b.x() + (b.w() - size) / 2;
+                int iy = b.y() + 4;
+                if (active) {
+                    float pulse = MenuMotion.breath(i * 0.9);
+                    int glowA = Math.round(0x20 + pulse * 0x24);
+                    g.fill(ix - 1, iy - 1, ix + size + 1, iy + size + 1, (glowA << 24) | 0x00F3D492);
+                }
+                CultivationIcons.navigation(g, TABS[i], new Box(ix, iy, size, size), active ? GOLD_BRIGHT : JADE);
                 String fitted = fit(label, b.w() - 6);
-                g.text(font, fitted, b.x() + (b.w() - font.width(fitted)) / 2, b.bottom() - 12, page == i ? GOLD : JADE);
+                int labelColor = active ? GOLD_BRIGHT : hover ? JADE : TEXT;
+                g.text(font, fitted, b.x() + (b.w() - font.width(fitted)) / 2, b.bottom() - 12, labelColor);
+            } else {
+                String fitted = fit(label, b.w() - (b.w() >= 48 ? 20 : 8));
+                int textW = font.width(fitted);
+                if (b.w() >= 48) {
+                    int totalW = 12 + 3 + textW;
+                    int sx = b.x() + (b.w() - totalW) / 2;
+                    CultivationIcons.navigation(g, TABS[i], new Box(sx, b.y() + (b.h() - 12) / 2, 12, 12), active ? GOLD_BRIGHT : JADE);
+                    g.text(font, fitted, sx + 15, b.y() + (b.h() - font.lineHeight) / 2, active ? GOLD_BRIGHT : hover ? JADE : TEXT);
+                } else {
+                    g.text(font, fitted, b.x() + (b.w() - textW) / 2, b.y() + (b.h() - font.lineHeight) / 2, active ? GOLD_BRIGHT : hover ? JADE : TEXT);
+                }
             }
             int index = i;
             if (font.width(label) > b.w() - 8) offer("nav:" + i, b, () -> List.of(text(TAB_LABELS[index])), mx, my, null);
@@ -467,11 +565,21 @@ public final class FirstGroupScreen extends Screen {
             int group = first / 2;
             Box category = layout.category(group);
             if (category.overlaps(view)) {
+                int accent = switch (group) {
+                    case 3 -> GOLD_BRIGHT;
+                    case 2 -> JADE;
+                    case 0 -> GOLD;
+                    default -> 0xFF72C6DC;
+                };
+                g.fill(category.x(), category.y() + 2, category.right(), category.bottom() - 2, 0x7A09171E);
+                g.fill(category.x(), category.y() + 2, category.x() + 2, category.bottom() - 2, accent);
+                g.fill(category.x() + 2, category.y() + 2, category.right(), category.y() + 3, 0x4488A69E);
+                g.fill(category.x() + 2, category.bottom() - 3, category.right(), category.bottom() - 2, 0x55060C10);
                 String name = groupName(GROUPS[group]);
                 String rule = text(group == 1 ? "screen.myriad.g1.both_short" : "screen.myriad.g1.one_short");
                 int y = category.y() + (category.h() - 2 * LINE_HEIGHT) / 2;
-                textIn(g, name, category.x() + 4, y, category.w() - 6, GOLD);
-                textIn(g, rule, category.x() + 4, y + LINE_HEIGHT, category.w() - 6, MUTED);
+                textIn(g, name, category.x() + 6, y, category.w() - 8, accent);
+                textIn(g, rule, category.x() + 6, y + LINE_HEIGHT, category.w() - 8, MUTED);
             }
             for (int index = first; index <= first + 1; index++) {
                 var skill = candidates.get(index);
@@ -481,24 +589,53 @@ public final class FirstGroupScreen extends Screen {
                 int rank = data.skillLevels().getOrDefault(skill.getId(), 0);
                 int other = FirstGroupSkills.opposite(index);
                 boolean locked = other >= 0 && data.skillLevels().getOrDefault(candidates.get(other).getId(), 0) > 0;
+                boolean selected = selection.selected().equals(skill.getId());
                 boolean hovered = layout.canHit(b, mx, my);
-                card(g, b, selection.selected().equals(skill.getId()), rank > 0, locked, hovered || focused.equals(skill.getId()));
+                boolean upgradeable = !locked && error(skill.getId()) == null;
+                card(g, b, selected, rank > 0, locked, hovered || focused.equals(skill.getId()));
                 Box icon = layout.skillIcon(index);
                 int size = icon.w(), iconX = icon.x(), iconY = icon.y();
-                SkillIcon.drawArtwork(g, font, iconX, iconY, size, skill);
+                SkillChoiceTheme.iconFrame(g, icon, rank > 0 || selected, locked);
+                int inset = size >= 18 ? 2 : 1;
+                SkillIcon.drawArtwork(g, font, iconX + inset, iconY + inset, Math.max(1, size - inset * 2), skill);
                 if (other >= 0 && size >= 14) {
                     String branch = (index & 1) == 0 ? "A" : "B";
-                    g.fill(iconX, iconY, iconX + 9, iconY + 9, 0xF0091921);
-                    g.text(font, branch, iconX + 2, iconY, GOLD);
+                    int badgeEdge = locked ? 0xFF42545B : (rank > 0 || selected ? GOLD : 0xFF6FA89E);
+                    g.fill(iconX, iconY, iconX + 10, iconY + 10, badgeEdge);
+                    g.fill(iconX + 1, iconY + 1, iconX + 9, iconY + 9, 0xF409171E);
+                    g.text(font, branch, iconX + 2, iconY + 1, locked ? MUTED : GOLD_BRIGHT);
+                }
+                if (upgradeable && b.w() >= 48) {
+                    float pulse = MenuMotion.breath(index * 0.7);
+                    int dotA = Math.round(0x8A + pulse * 0x75);
+                    int dx = b.right() - 7, dy = b.y() + 5;
+                    SkillChoiceTheme.diamond(g, dx, dy, (dotA << 24) | (GOLD_BRIGHT & 0x00FFFFFF));
                 }
                 int start = iconX + size + 5;
-                int textWidth = b.right() - 4 - start;
+                int textWidth = b.right() - 5 - start;
                 if (textWidth > 0) {
-                    if (b.h() >= 35) wrapped(g, SkillTooltipDescriptions.abilityName(skill), new Box(start, b.y() + 1, textWidth, b.h() - 11), 2, locked ? MUTED : GOLD);
-                    else textIn(g, SkillTooltipDescriptions.abilityName(skill), start, b.y() + 4, textWidth, locked ? MUTED : GOLD);
-                    textIn(g, locked ? text("screen.myriad.g1.locked") : skill.isPassive() && !data.buffs().containsKey("g1_legacy_skill_budget")
-                            ? SkillHoverDetails.passiveStatus(rank, data.level()) : rank + "/" + skill.maxRank(),
-                            start, b.bottom() - 11, textWidth, locked ? MUTED : JADE);
+                    int nameLimit = upgradeable ? Math.max(8, textWidth - 9) : textWidth;
+                    if (b.h() >= 35) wrapped(g, SkillTooltipDescriptions.abilityName(skill), new Box(start, b.y() + 2, nameLimit, b.h() - 12), 2, locked ? MUTED : (selected ? GOLD_BRIGHT : GOLD));
+                    else textIn(g, SkillTooltipDescriptions.abilityName(skill), start, b.y() + 4, nameLimit, locked ? MUTED : (selected ? GOLD_BRIGHT : GOLD));
+                    String rankText = locked ? text("screen.myriad.g1.locked") : skill.isPassive() && !data.buffs().containsKey("g1_legacy_skill_budget")
+                            ? SkillHoverDetails.passiveStatus(rank, data.level()) : rank + "/" + skill.maxRank();
+                    int rankW = font.width(rankText);
+                    textIn(g, rankText, start, b.bottom() - 11, textWidth, locked ? MUTED : (rank >= skill.maxRank() ? GOLD_BRIGHT : JADE));
+                    int maxRank = skill.maxRank();
+                    if (!locked && maxRank > 0 && maxRank <= 7) {
+                        int pipStep = 5;
+                        int pipsW = maxRank * pipStep - 1;
+                        if (rankW + pipsW + 8 <= textWidth) {
+                            int px = b.right() - 5 - pipsW;
+                            int py = b.bottom() - 8;
+                            for (int p = 0; p < maxRank; p++) {
+                                boolean lit = p < rank;
+                                g.fill(px + p * pipStep, py, px + p * pipStep + 4, py + 3, 0xFF071015);
+                                g.fill(px + p * pipStep + 1, py + 1, px + p * pipStep + 3, py + 2,
+                                        lit ? (selected || rank >= maxRank ? GOLD_BRIGHT : JADE) : 0xFF284148);
+                            }
+                        }
+                    }
                 }
                 if (layout.canHit(icon, mx, my)) hoveredSkill = skill;
             }
@@ -585,7 +722,12 @@ public final class FirstGroupScreen extends Screen {
 
     private void drawAttributes(GuiGraphicsExtractor g, SkillChoiceLayout layout, int mx, int my) {
         var view = layout.viewport();
-        textIn(g, text("screen.myriad.g1.attribute_budget_compact", attributeTotal()), view.x() + 4, view.y() + 4 - scroll, view.w() - 8, GOLD);
+        int bannerY = view.y() + 1 - scroll;
+        g.fill(view.x(), bannerY, view.right(), bannerY + 17, 0x860A1820);
+        g.fill(view.x(), bannerY, view.right(), bannerY + 1, 0x58C6A268);
+        g.fill(view.x(), bannerY + 16, view.right(), bannerY + 17, 0x66060D12);
+        SkillChoiceTheme.diamond(g, view.x() + 7, bannerY + 8, GOLD);
+        textIn(g, text("screen.myriad.g1.attribute_budget_compact", attributeTotal()), view.x() + 15, bannerY + 4, view.w() - 20, GOLD_BRIGHT);
         for (int i = 0; i < FirstGroupGrowth.ATTRIBUTES.size(); i++) {
             String key = FirstGroupGrowth.ATTRIBUTES.get(i);
             String id = ATTRIBUTE_PREFIX + key;
@@ -595,15 +737,16 @@ public final class FirstGroupScreen extends Screen {
             if (!row.overlaps(view)) continue;
             int rank = ClientDataHolder.syncedCounter(id);
             boolean selected = selection.selected().equals(id);
-            boolean hovered = layout.canHit(icon, mx, my);
-            card(g, row, selected, false, false, hovered || focused.equals(id));
-            CultivationIcons.attribute(g, key, icon);
+            boolean hovered = layout.canHit(icon, mx, my) || layout.canHit(row, mx, my);
+            card(g, row, selected, rank > 0, false, hovered || focused.equals(id));
+            SkillChoiceTheme.iconFrame(g, icon, rank > 0 || selected, false);
+            CultivationIcons.attribute(g, key, icon.inset(icon.w() >= 18 ? 2 : 1));
             var details = layout.attributeDetails(i, scroll);
             String name = text("screen.myriad.g1.attribute." + key);
             String acquired = text("screen.myriad.g1.attribute_rank", rank);
             int acquiredWidth = font.width(acquired);
             boolean sameLine = font.width(name) + acquiredWidth + 14 <= details.w();
-            textIn(g, name, details.x(), details.y() + 1, details.w(), GOLD);
+            textIn(g, name, details.x(), details.y() + 1, details.w(), selected ? GOLD_BRIGHT : GOLD);
             int lineY = details.y() + LINE_HEIGHT;
             if (sameLine) textIn(g, acquired, details.right() - acquiredWidth, details.y() + 1, acquiredWidth, JADE);
             else {
@@ -615,10 +758,16 @@ public final class FirstGroupScreen extends Screen {
             int reserved = showSpecializations ? 17 : 0;
             int quoteLines = Math.max(1, (details.bottom() - reserved - lineY + 2) / LINE_HEIGHT);
             String quote = nextAttributePrice(key, rank);
-            wrapped(g, quote, new Box(details.x(), lineY, details.w(), quoteLines * LINE_HEIGHT), quoteLines, GOLD);
+            wrapped(g, quote, new Box(details.x(), lineY, details.w(), quoteLines * LINE_HEIGHT), quoteLines, GOLD_COIN);
             if (!showSpecializations && sameLine && quoteLines > 1 && font.width(quote) <= details.w()) {
                 String detail = attributeDetail(key, rank);
-                if (!detail.isEmpty()) textIn(g, detail, details.x(), details.bottom() - font.lineHeight, details.w(), MUTED);
+                if (!detail.isEmpty()) {
+                    textIn(g, detail, details.x(), details.bottom() - font.lineHeight, details.w(), MUTED);
+                } else if (!options.isEmpty() && details.h() >= 38) {
+                    int barW = Math.min(116, details.w() - 4);
+                    float ratio = Math.clamp(rank / (float) Math.max(1, AttributeSpecializations.UNLOCK_RANK), 0f, 1f);
+                    SkillChoiceTheme.progressBar(g, details.x(), details.bottom() - 6, barW, 4, ratio, 0xFF3E9C8B, 0xFF9AF0D6);
+                }
             }
             if (showSpecializations) {
                 int chosen = ClientDataHolder.syncedCounter(AttributeSpecializations.COUNTER_PREFIX + key);
@@ -651,11 +800,15 @@ public final class FirstGroupScreen extends Screen {
                 actions.add(action);
                 continue;
             }
-            plate(g, row, 0xFF315854, INK);
-            CultivationIcons.supply(g, id, new Box(row.x() + 5, row.y() + 5, 20, 20));
-            int titleX = row.x() + 31;
-            wrapped(g, text("item.myriad." + id), new Box(titleX, row.y(), Math.max(1, buy.x() - titleX - 5), row.h()), 2, GOLD);
-            button(g, action, text("screen.myriad.g1.buy", supplyCost(id)), error(id) == null, false, layout, mx, my);
+            boolean affordable = error(id) == null;
+            boolean rowHover = layout.canHit(row, mx, my);
+            card(g, row, false, false, !affordable, rowHover);
+            Box iconBox = new Box(row.x() + 5, row.y() + 4, 22, 22);
+            SkillChoiceTheme.iconFrame(g, iconBox, affordable, !affordable);
+            CultivationIcons.supply(g, id, iconBox.inset(2));
+            int titleX = row.x() + 33;
+            wrapped(g, text("item.myriad." + id), new Box(titleX, row.y(), Math.max(1, buy.x() - titleX - 5), row.h()), 2, affordable ? GOLD_BRIGHT : MUTED);
+            button(g, action, text("screen.myriad.g1.buy", supplyCost(id)), affordable, affordable && rowHover, layout, mx, my);
             offer(id + ":supply", row, () -> {
                 var lines = new ArrayList<String>();
                 lines.add(text("item.myriad." + id));
@@ -756,13 +909,17 @@ public final class FirstGroupScreen extends Screen {
         tooltipScroll = tooltipLayout.scroll();
         var box = tooltipLayout.box();
         g.nextStratum();
-        plate(g, box, GOLD, 0xFF081A21);
+        SkillChoiceTheme.tooltipPanel(g, box);
         g.nextStratum();
         g.enableScissor(box.x() + 2, box.y() + 2, box.right() - 2, box.bottom() - 2);
         int end = Math.min(wrapped.size(), tooltipScroll + tooltipLayout.visibleLines());
         for (int i = tooltipScroll; i < end; i++) {
             var line = wrapped.get(i);
-            g.text(font, line.text, box.x() + 7, box.y() + 6 + (i - tooltipScroll) * SkillChoiceTooltipLayout.LINE_HEIGHT, line.color);
+            int ly = box.y() + 6 + (i - tooltipScroll) * SkillChoiceTooltipLayout.LINE_HEIGHT;
+            g.text(font, line.text, box.x() + 7, ly, line.color);
+            if (i == 0 && tooltipScroll == 0 && end > 1) {
+                g.fill(box.x() + 7, ly + 10, box.right() - 7, ly + 11, 0x56C8A268);
+            }
         }
         if (tooltipLayout.maximum() > 0) {
             textIn(g, text("screen.myriad.g1.tooltip_scroll", tooltipScroll + 1, end, wrapped.size()),
