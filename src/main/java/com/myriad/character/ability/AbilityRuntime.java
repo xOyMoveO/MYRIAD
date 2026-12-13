@@ -609,7 +609,10 @@ public final class AbilityRuntime {
         if(damage>0&&!basic&&!(target instanceof DefenseTowerEntity)){
             var receipt=SOURCE.get();if(receipt!=null&&receipt.skill.equals(source))receipt.confirmed=true;
         }
-        if(!valid(p)||damage<=0||!direct||target instanceof DefenseTowerEntity)return;
+        if(!valid(p)||damage<=0||!direct)return;
+        if(basic && ShuoCombat.isShuo(p))
+            com.myriad.character.skills.shuo.ShuoVisuals.contact(p,0,target,.64f);
+        if(target instanceof DefenseTowerEntity)return;
         if (basic) {
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);
             com.myriad.character.skills.rivet.RivetVfx.basicContact(p);

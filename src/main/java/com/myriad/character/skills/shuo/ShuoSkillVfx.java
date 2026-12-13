@@ -9,6 +9,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class ShuoSkillVfx {
     public static final int CHARGING=301,LEFT=302,RIGHT=303,DOWN=304,TRACE=305,CHASE=306,
         GUARDING=307,MARK=308,CONTACT=309,PARRY=310,SHEATHING=311,READY=312,EMPOWER=313,RIFT=314;
+    public static final int ECHO=319,CROWN=320,SPLIT=321,FINISH=322,STONE=323,SHIELD_HIT=325,CHAIN=326;
     public static final int MAX_QUADS=160;
     private ShuoSkillVfx(){}
     public static boolean owns(AbilityVfxPayload p){
@@ -16,12 +17,12 @@ public final class ShuoSkillVfx {
         return switch((int)p.angle()){
             case CHARGING->p.kind()==CHARGE;case LEFT,RIGHT,DOWN->p.kind()==ARC;
             case TRACE,CHASE,RIFT->p.kind()==BEAM;case ShuoSilentLineVfx.SEAM,ShuoSilentLineVfx.CUT->ShuoSilentLineVfx.owns(p);case GUARDING,MARK->p.kind()==SHIELD;
-            case CONTACT,PARRY,SHEATHING,READY,EMPOWER,ShuoDashVfx.DEPART,ShuoDashVfx.ARRIVE->p.kind()==BURST;default->false;
+            case ECHO,CROWN,SPLIT,FINISH,STONE,SHIELD_HIT,CONTACT,PARRY,SHEATHING,READY,EMPOWER,ShuoDashVfx.DEPART,ShuoDashVfx.ARRIVE->p.kind()==BURST;default->false;
         };
     }
     public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(Math.max(ShuoSilentLineVfx.owns(p)?2.5:2,p.radius()+1));}
-    /** The caster sees the same world effects, including when looking through their own eyes. */
-    public static boolean ownerHidden(AbilityVfxPayload p){return false;}
+    /** Only the external silhouette is suppressed inside the owner camera. */
+    public static boolean ownerHidden(AbilityVfxPayload p){return p.theme()==10 && p.angle()==ECHO;}
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean low){
         if(!owns(p)||!Float.isFinite(age)||age<0||age>=p.life())return List.of();
         if(ShuoSilentLineVfx.owns(p))return ShuoSilentLineVfx.build(p,age,low);
@@ -30,7 +31,62 @@ public final class ShuoSkillVfx {
         Vec3 f=p.to().subtract(p.from()).multiply(1,0,1).normalize();if(f.lengthSqr()<.001)f=new Vec3(0,0,1);
         Vec3 side=new Vec3(f.z,0,-f.x),up=new Vec3(0,1,0),at=p.from();
         int signal=(int)p.angle();
-        if(signal>=LEFT&&signal<=DOWN){
+        if(signal==ECHO){
+            if(low){
+                g.panel(at.add(0,.18,0),up,side,.53,.17,SHUO_STREAM,0x86CFFF,fade*.25f);
+                g.panel(at.add(f.scale(.4)),f,up,.58,.022,0,0xF4FAFF,fade*.5f);
+                return List.copyOf(g.quads);
+            }
+            // Articulated translucent volumes follow the actual dash tangent, including its hip mount.
+            double phase=p.radius(),swing=(phase-.5)*2;
+            float alpha=.28f*fade*(1-t);
+            var hip=at.add(0,-.14,0);
+            var shoulder=hip.add(f.scale(.38-.22*phase)).add(0,.52,0);
+            var head=shoulder.add(f.scale(.09)).add(0,.27,0);
+            var wrist=shoulder.add(f.scale(.51)).add(side.scale(swing*.46)).add(0,-.22+.14*phase,0);
+            g.limb(hip,shoulder,side,.23,.12,0x334675,alpha);
+            g.limb(head.add(0,-.19,0),head.add(0,.19,0),side,.19,.19,0x86CFFF,alpha);
+            g.limb(shoulder.add(side.scale(.29)),wrist,side,.095,.095,0x86CFFF,alpha);
+            g.limb(shoulder.subtract(side.scale(.29)),hip.subtract(side.scale(.29)),side,.09,.09,0x334675,alpha);
+            for(int sign:new int[]{-1,1}){
+                var thigh=hip.add(side.scale(sign*.12));
+                var knee=thigh.add(f.scale(.17+sign*.24)).add(0,-.31,0);
+                var foot=thigh.add(f.scale(sign*.39-.19)).add(0,-.73,0);
+                g.limb(thigh,knee,side,.105,.105,0x334675,alpha);
+                g.limb(knee,foot,side,.096,.096,0x86CFFF,alpha);
+            }
+            var mouth=hip.subtract(side.scale(.31));
+            g.limb(mouth,mouth.subtract(f.scale(.94)).add(0,-.24,0),up,.035,.034,0x101322,alpha*2);
+            var tip=wrist.add(f.scale(.7)).add(side.scale(.82*swing)).add(0,.45-.65*phase,0);
+            g.limb(wrist,tip,up,.025,.012,0xF4FAFF,alpha*2);
+        }else if(signal==CROWN||signal==SPLIT||signal==FINISH){
+            double split=signal==CROWN?0:t*.46;
+            var center=at.add(0,.56+t*.16,0);
+            int n=low?12:24;
+            for(int i=0;i<n;i++){
+                double a=Math.TAU*i/n,b=Math.TAU*(i+1)/n;
+                var o=center.add(0,(i<n/2?1:-1)*split,0);
+                var x=side.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                var y=side.scale(Math.cos(b)).add(up.scale(Math.sin(b)));
+                g.quad(o.add(x.scale(.01)),o.add(x.scale(.54)),o.add(y.scale(.54)),o.add(y.scale(.01)),0,0x101322,fade*.83f,0,1,0,1);
+                double outer=i<n/2&&i%2==0?.66:.57;
+                g.quad(o.add(x.scale(.54)),o.add(x.scale(outer)),o.add(y.scale(.57)),o.add(y.scale(.54)),0,0xFFE7AB,fade,0,1,0,1);
+            }
+            if(split>0)g.panel(center,side,up,1.7,.065,SHUO_STREAM,0xFFF7DC,fade);
+        }else if(signal==SHIELD_HIT){
+            for(int i=0;i<16;i++){
+                double a=i*Math.TAU/16;
+                var radial=side.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                g.panel(at.add(radial.scale(.16+.55*t)),f.cross(radial),radial,.04+.12*t,.026,0,0x86CFFF,fade);
+            }
+        }else if(signal==STONE||signal==CONTACT&&p.radius()<=.3f){
+            for(int i=0;i<(signal==STONE?7:3);i++){
+                double a=i*2.4;
+                var d=side.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                var pos=at.add(d.scale(.08+t*.48)).add(0,signal==STONE?-.24*t*t:0,0);
+                g.panel(pos,d,f.cross(d),signal==STONE?.052:.11,.024,0,signal==STONE?0xB9AA99:0x86CFFF,fade*.65f);
+            }
+        }else if(signal>=LEFT&&signal<=DOWN){
             double degrees=Math.clamp(p.from().distanceTo(p.to())*30,20,160),span=Math.toRadians(degrees),r=p.radius();
             // Sweep the authored image across the actual forward sector, bounded by its real reach.
             double head=Math.min(1,t/.42),tail=Math.max(0,(t-.55)/.45);int n=low?8:16;
@@ -48,6 +104,16 @@ public final class ShuoSkillVfx {
             Vec3 tip=at.add(f.scale(Math.cos(a)*r*.65)).add(side.scale(Math.sin(a)*r*.65));
             g.panel(tip.add(0,.12,0),side.add(up.scale(signal==DOWN?.9:.22)),up,r*.25,.30,SHUO_STREAM,0xDBF4FF,fade*.72f);
             if(signal==DOWN)g.star(at.add(f.scale(r*.55)),side,up,.55+.35*t,fade*.62f);
+            if(signal==DOWN && p.variant()==6){
+                var ground=at.add(0,-.85,0);
+                for(int i=0;i<(low?3:7);i++){
+                    double theta=(i/(low?2d:6d)-.5)*span;
+                    var dir=f.scale(Math.cos(theta)).add(side.scale(Math.sin(theta)));
+                    double reach=r*(.72+.23*Math.cos(i*3.1))*Math.min(1,t*3);
+                    g.panel(ground.add(dir.scale(reach*.5)),dir,up.cross(dir),reach*.5,.056,SHUO_STREAM,0x86CFFF,fade);
+                    g.panel(ground.add(dir.scale(reach)),up,dir,.35*(1-t),.11,SHUO_STREAM,0xF4FAFF,fade);
+                }
+            }
             // A tilted, authored blade sheet stays readable beside the player as well as above.
             // It remains within the actual forward reach; the horizontal sector still shows width.
             var ribbonSide=side.add(up.scale(signal==RIGHT?-.42:signal==DOWN?.06:.42));
@@ -130,6 +196,18 @@ public final class ShuoSkillVfx {
     private static final class Mesh {
         final List<Quad> quads=new ArrayList<>();final boolean low;
         Mesh(boolean low){this.low=low;}
+        void limb(Vec3 a,Vec3 b,Vec3 reference,double w,double h,int color,float alpha){
+            var axis=b.subtract(a).normalize();
+            var z=axis.cross(reference).normalize();
+            var x=z.cross(axis).scale(w);
+            z=z.scale(h);
+            Vec3[] corners={x.add(z),z.subtract(x),x.add(z).scale(-1),x.subtract(z)};
+            for(int i=0;i<4;i++){
+                var p=corners[i];var q=corners[(i+1)%4];
+                quad(a.add(p),b.add(p),b.add(q),a.add(q),0,color,alpha,0,1,0,1);
+            }
+            quad(b.add(corners[0]),b.add(corners[1]),b.add(corners[2]),b.add(corners[3]),0,color,alpha,0,1,0,1);
+        }
         void panel(Vec3 at,Vec3 right,Vec3 up,double w,double h,int material,int rgb,float alpha){
             var r=right.normalize();var u=up.subtract(r.scale(up.dot(r))).normalize();if(r.lengthSqr()<.1||u.lengthSqr()<.1)return;
             r=r.scale(w);u=u.scale(h);quad(at.subtract(r).subtract(u),at.add(r).subtract(u),at.add(r).add(u),at.subtract(r).add(u),material,rgb,alpha,0,1,0,1);

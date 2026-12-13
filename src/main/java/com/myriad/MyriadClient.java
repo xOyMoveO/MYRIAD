@@ -140,6 +140,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
+            com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.LobbyVisuals.tick(client);
             com.myriad.client.render.BuildingAnimations.tick(client);

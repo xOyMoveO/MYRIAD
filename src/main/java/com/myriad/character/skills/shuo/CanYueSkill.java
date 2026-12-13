@@ -70,12 +70,19 @@ public final class CanYueSkill extends AbilitySkill {
             boolean empoweredCombo=m.tag.equals("sheathed_empowered");
             ShuoVisuals.slash(c,step==2?LAST_RANGE:FIRST_RANGE,step==2?90:110,step);
             float baseDamage=step==2?THIRD.value(c):FIRST_TWO.value(c);
+            c.buff("g1_shuo_moon_gold",empoweredCombo?(step==2?6:46):0);
             var hits=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),step==2?LAST_RANGE:FIRST_RANGE,step==2?90:110,
                 baseDamage+draw.bonus(),0,step==0?OPENING_SLOW:0,OPENING_SLOW_TICKS);
             boolean fullMoon=false;
             for(var id:hits){
                 long prior=m.targets.getOrDefault(id,0L);
                 if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
+                    if(prior==(1L<<step)-1){
+                        var at=t.getBoundingBox().getCenter();
+                        com.myriad.network.Packets.sendToPlayer(c.player,new com.myriad.network.payload.AbilityVfxPayload(
+                                c.player.getId(),t.getId(),10,step,AbilityVfxGeometry.SHIELD,at,at,0,
+                                ShuoSkillVfx.CHAIN,step==2?6:40,c.now(),true));
+                    }
                     if(step==2&&prior==3){c.root(t,FINAL_ROOT_TICKS,false);fullMoon|=c.hero(t);}
                     if(step==2&&empoweredCombo)ShuoBladeMarks.apply(c,t,baseDamage*EMPOWERED_THIRD_MARK_RATIO,0,0);
                 }

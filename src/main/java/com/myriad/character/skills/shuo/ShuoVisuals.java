@@ -75,7 +75,13 @@ public final class ShuoVisuals {
         send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoSkillVfx.RIFT,at,at.add(forward.normalize().scale(length)),(float)width,6,c.now()));
     }
     public static void hit(AbilityRuntime.Cast c,LivingEntity t){contact(c.player,c.skill.index(),t,.60f);}
+    static void impact(ServerPlayer p,LivingEntity target,int signal){
+        var at=target.getBoundingBox().getCenter();
+        send(p,recipe(p.getId(),-1,0,signal,at,at.add(p.getLookAngle()),.55f,5,p.level().getGameTime()));
+    }
     public static void contact(ServerPlayer p,int index,LivingEntity target,float size){
+        if(target instanceof com.myriad.game.lane.DefenseTowerEntity){impact(p,target,ShuoSkillVfx.STONE);return;}
+        if(!(target instanceof ServerPlayer))size=.28f;
         var at=target.position().add(0,target.getBbHeight()*.55,0);
         send(p,recipe(p.getId(),-1,index,ShuoSkillVfx.CONTACT,at,at.add(p.getLookAngle()),size,7,p.level().getGameTime()));
     }
@@ -98,6 +104,7 @@ public final class ShuoVisuals {
     public static void trackMotion(AbilityRuntime.Cast c,boolean exposed){
         if(!AbilityRuntime.moving(c.player))return;
         final Vec3[] previous={c.player.position()};
+        final int[] echoes={0};
         final Vec3[] direction={Vec3.ZERO};final boolean[] started={false};
         c.whileActive(24,age->{
             if(c.data.getBuff("g1_stun")>0||c.data.getBuff("g1_root")>0)return false;
@@ -109,6 +116,12 @@ public final class ShuoVisuals {
                 float width=c.skill.index()==2?.55f:c.skill.index()==6?1.05f:.85f;
                 if(!started[0]){
                     send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoDashVfx.DEPART,from,from.add(direction[0]),width,7,c.now()));started[0]=true;
+                }
+                boolean enhanced=c.skill.index()==4 && !exposed && ShuoCombat.lastDrawEmpowered(c.player);
+                int count=enhanced?3:2;
+                if(c.skill.index()!=6 && c.skill.index()!=2 && echoes[0]<count && age>=1+echoes[0]*(enhanced?1:2)){
+                    send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoSkillVfx.ECHO,from,
+                            from.add(direction[0]),echoes[0]++/(float)(count-1),6,c.now()));
                 }
                 // Only measured movement is drawn; a blocked dash never paints a path through the wall.
                 send(c.player,recipe(c.player.getId(),-1,c.skill.index(),exposed?ShuoSkillVfx.CHASE:ShuoSkillVfx.TRACE,

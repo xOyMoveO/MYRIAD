@@ -93,8 +93,8 @@ public final class ShuoChecks {
         var mouth=sheathTransform.transformPosition(new Vector3f());var tail=sheathTransform.transformPosition(new Vector3f(0,ShuoRig.MODEL_SHEATH_LENGTH,0));
         float slope=(float)Math.tan(Math.toRadians(35));float m=mouth.y-mouth.z*slope,t=tail.y-tail.z*slope;
         float visible=m/(m-t);
-        h.assertTrue(sheathed.sheathAxis().y<-.95&&sheathed.sheathAxis().x<-.1&&sheathed.mouth().x<-.22,"Scabbard is near-vertical, gently tilted and low-left clear of the HUD");
-        h.assertTrue(visible>.27&&visible<.38,"At the default 70-degree view only about one third of the real sheath is visible: "+visible);
+        h.assertTrue(sheathed.sheathAxis().x<-.9 && sheathed.palm().x>mouth.x+.29 && sheathed.palm().y<-.33,"Hilt points right under the crosshair");
+        h.assertTrue(visible>.6&&visible<.9,"Vertical viewport leaves the diagonal sheath clear of the hotbar: "+visible);
         var idle=ShuoRig.frame(ShuoViewPayload.CANCEL,0,true);var held=ShuoRig.blade(idle,false);
         var grip=held.transformPosition(new Vector3f());var tip=held.transformPosition(new Vector3f(0,ShuoRig.MODEL_GRIP_TO_TIP,0));
         h.assertTrue(grip.x>.4f&&grip.y<-.5f&&tip.y>grip.y+1.4f&&tip.y < -tip.z*slope&&tip.x>grip.x&&tip.x<grip.x+.45f&&tip.x< -tip.z*slope*16/9,"Reference stance: low-right hilt, poised upright-forward blade inside frame");
@@ -140,6 +140,11 @@ public final class ShuoChecks {
         var motion=new ShuoMotion();h.assertTrue(motion.accept(new ShuoViewPayload(0,9,0,1),10,0,false),"Confirmed cue accepted");
         h.assertTrue(!motion.accept(new ShuoViewPayload(0,9,0,1),10,0,false),"Duplicate token ignored");
         h.assertTrue(!motion.active(20),"Absolute cosmetic TTL ends");
+        var late=new ShuoMotion();
+        late.accept(new ShuoViewPayload(ShuoViewPayload.DRAW,9,20,10),20,0,false);
+        late.accept(new ShuoViewPayload(ShuoViewPayload.CANCEL,0,21,11),21,0,false);
+        h.assertTrue(!late.accept(new ShuoViewPayload(ShuoViewPayload.DRAW,9,20,10),22,2,false)
+                && !late.active(22),"Out-of-order receipt cannot resurrect a cancelled motion");
         h.assertTrue(ShuoRig.showMainHand(motion.frame(20,true),true),"Hand remains on drawn hilt after the attack timeline expires");
         h.assertTrue(!ShuoRig.showMainHand(motion.frame(20,false),false),"Hand disappears once idle state is sheathed");
         h.assertTrue(motion.accept(new ShuoViewPayload(10,0,0,2),20,0,false)&&!motion.active(20),"Cancellation is immediate");

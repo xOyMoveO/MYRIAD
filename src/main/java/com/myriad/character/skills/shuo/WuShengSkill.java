@@ -35,23 +35,21 @@ public final class WuShengSkill extends AbilitySkill {
         boolean empowered=draw.empowered();
         float missingScale=empowered?EMPOWERED_MISSING_HP_SCALE:MISSING_HP_SCALE;
         var targets=new HashSet<java.util.UUID>();
-        var line=new ShuoSilentLineVisuals(c);
+        var line=new ShuoSilentLineVisuals(c,empowered);
         c.actionDash(c.forward(MARK_DASH_RANGE),MARK_DASH_TICKS,1.3,(t,first)->{targets.add(t.getUUID());ShuoVisuals.mark(c,t);},()->{
             if(ShuoCombat.interrupted(c.player)){line.stop();ShuoVisuals.cancel(c.player,index());return;}
             line.hold();
             ShuoCombat.sheathe(c.player,MARK_DELAY,()->{
                 ShuoVisuals.cancel(c.player,index());
                 line.cut();
-                boolean killed=false;ShuoAudio.play(c.player,"finish");
+                ShuoAudio.play(c.player,"finish");
                 for(var id:targets)if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t&&c.enemy(t)){
                     float finalDamage=damage*executionScale(t.getHealth(),t.getMaxHealth(),missingScale);
                     boolean hit=empowered
                             ?ShuoCombat.physicalHitArmorPen(c,t,finalDamage,EMPOWERED_IGNORE_ARMOR)
                             :ShuoCombat.physicalHit(c,t,finalDamage);
-                    if(hit&&!t.isAlive()&&c.hero(t))killed=true;
                     if(hit)ShuoVisuals.contact(c.player,index(),t,1.1f);
                 }
-                if(killed){ShuoAudio.play(c.player,"kill");ShuoVisuals.body(c.player,6,ShuoSkillVfx.READY,10);}
             });
         },false,false);
         line.start();

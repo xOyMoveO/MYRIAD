@@ -19,14 +19,16 @@ import org.joml.Matrix4f;
 public final class ShuoView {
     private static final ShuoMotion MOTION=new ShuoMotion();
     private static double inspectStart=-1000,impact=-1000;
-    private static long lastImpact=-1;
+    private static long lastImpact=-1, stampFloor=-1;
+    private static float sprint, priorSprint;
     public static void contact(long stamp){
         var mc=Minecraft.getInstance();
-        if(!enabled(mc)||stamp<=lastImpact||mc.level.getGameTime()-stamp>2)return;
+        if(!enabled(mc)||stamp<=lastImpact||stamp<stampFloor||mc.level.getGameTime()-stamp>2)return;
         double now=mc.player.tickCount;
-        if(!MOTION.active(now)||now-MOTION.started()<1||MOTION.action(now)==ShuoViewPayload.SHEATHE)return;
+        if(!MOTION.active(now)||MOTION.progress(now)>.76||MOTION.action(now)==ShuoViewPayload.SHEATHE
+                ||MOTION.action(now)==ShuoViewPayload.CHARGE)return;
         lastImpact=stamp;
-        impact=now;
+        impact=Math.max(now,MOTION.started()+.6);
     }
     private static Object owner,world;private static boolean predictedDrawn;
     private ShuoView(){}
@@ -37,16 +39,21 @@ public final class ShuoView {
         &&mc.player.getMainHandItem().is(ModItems.SHUO_SWORD.get());}
     private static boolean menu(Minecraft mc){return mc.gui.screen()!=null||mc.player.isUsingItem()||mc.gameMode!=null&&mc.gameMode.isDestroying();}
     private static boolean drawn(){return ClientDataHolder.syncedCounter("g1_shuo_drawn")>0;}
-    public static void reset(){impact=inspectStart=-1000;lastImpact=-1;MOTION.reset();owner=world=null;predictedDrawn=false;}
+    public static void reset(){impact=inspectStart=-1000;lastImpact=stampFloor=-1;sprint=priorSprint=0;MOTION.reset();owner=world=null;predictedDrawn=false;}
     private static void check(Minecraft mc){if(owner!=mc.player||world!=mc.level){reset();owner=mc.player;world=mc.level;}}
     public static void receive(ShuoViewPayload p){var mc=Minecraft.getInstance();if(!enabled(mc)||menu(mc))return;check(mc);
         double now=mc.player.tickCount;boolean old=drawn()||predictedDrawn;
         if(MOTION.accept(p,now,Math.max(0,mc.level.getGameTime()-p.started()),old)){
+            stampFloor=Math.max(stampFloor,p.started());
+            if(p.action()==ShuoViewPayload.CANCEL)impact=-1000;
             if(ShuoViewPayload.moonCut(p.action())||ShuoViewPayload.basicAction(p.action())||p.action()==ShuoViewPayload.FLASH||p.action()>=ShuoViewPayload.CUT_LEFT&&p.action()<=ShuoViewPayload.CUT_DOWN)predictedDrawn=true;
             if(p.action()==ShuoViewPayload.CANCEL)predictedDrawn=drawn();
         }
     }
     public static void tick(){var mc=Minecraft.getInstance();if(!enabled(mc)||menu(mc)){reset();return;}check(mc);
+        if(ClientDataHolder.buffTicks("g1_stun")>0){reset();return;}
+        priorSprint=sprint;
+        sprint+=((mc.player.isSprinting()?1f:0f)-sprint)*.38f;
         boolean inspect=com.myriad.MyriadClient.KEY_INSPECT.consumeClick();
         if(MOTION.active(mc.player.tickCount)||mc.options.keyAttack.isDown()||mc.options.keyUse.isDown()
                 ||mc.player.isSprinting()||ClientDataHolder.buffTicks("g1_stun")>0)inspectStart=-1000;
@@ -61,7 +68,9 @@ public final class ShuoView {
             ||!e.isMeleeAssist()&&mc.hitResult!=null&&mc.hitResult.getType()==HitResult.Type.BLOCK)return;
         check(mc);
         double now=mc.player.tickCount;
+        double previous=MOTION.started();
         MOTION.basic(now,now+1,drawn()||predictedDrawn,mc.player.getCurrentItemAttackStrengthDelay());
+        if(previous!=MOTION.started()){stampFloor=mc.level.getGameTime();impact=-1000;}
     }
     public static boolean render(HandRenderContext e){var mc=Minecraft.getInstance();if(!enabled(mc)){reset();return false;}
         if(e.isCanceled()||menu(mc))return false;check(mc);
@@ -82,17 +91,26 @@ public final class ShuoView {
                     new org.joml.Vector3f(f.edge()).rotateAxis(lift*2.5f,axis.x,axis.y,axis.z),f.mouth(),f.sheathAxis(),lift,f.action(),-1);
             }
         } else if(!held&&!MOTION.active(now)&&ClientDataHolder.syncedCounter("g1_shuo_gauge")>=100)
-            f=ShuoRig.guided(ShuoViewPayload.CHARGE,.065f);
+            f=ShuoRig.frame(ShuoViewPayload.CHARGE,1,false);
         if(com.myriad.client.state.ClientPreferences.Option.WEAPON_MOTION.on())
             WeaponMicroMotion.apply(e,.57,MOTION.active(now));
         boolean mirror=mc.player.getMainArm()==HumanoidArm.LEFT;
         var stack=e.getPoseStack();stack.pushPose();
         try {
+        float run=priorSprint+(sprint-priorSprint)*e.getPartialTick();
+        if(!MOTION.active(now)&&com.myriad.client.state.ClientPreferences.Option.WEAPON_MOTION.on()){
+            stack.translate((mirror?-1:1)*(held?.105:-.05)*run,-.11*run,.04*run);
+            stack.rotate(com.mojang.math.Axis.ZP.rotationDegrees((mirror?1:-1)*run*(held?20:4)));
+        }
         if(!free){
             // Keep the closed pair on the weapon side when the other hand carries a real item.
             stack.translate(ShuoRig.occupiedOffset(f,mirror),0,0);
         }
         item(e,ShuoRig.sheath(f,mirror),ModItems.SHUO_SCABBARD.get().getDefaultInstance());
+        boolean finish=ClientDataHolder.buffTicks("g1_shuo_finish")>0;
+        if((finish||ClientDataHolder.buffTicks("g1_shuo_eclipse")>0)
+                &&com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()>0)
+            AttackTrailRenderer.submit(e,ShuoBladeLight.inlay(ShuoRig.sheath(f,mirror),now*.88,finish));
         var blade=ShuoRig.blade(f,mirror);
         item(e,blade,e.getItemStack());
         if(!MOTION.active(now) && (elapsed>=0&&elapsed<44 || now%157<9 || !held))

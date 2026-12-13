@@ -63,20 +63,26 @@ public final class CombatHudOverlay {
         drawPanel(gui, font, layout, panel.state(), panel.roleRows(), panel.controls(), skin);
         gui.pose().popMatrix();
         drawBlinkLanding(gui, panel.state());
-        if("shuo".equals(ClientDataHolder.characterId())) drawEclipse(gui,font);
+        if("shuo".equals(ClientDataHolder.characterId())) drawEclipse(gui,font,layout.bounds());
         return layout;
     }
 
     private record Wound(int count,long end){}
     private static final java.util.Map<Integer,Wound> WOUNDS=new java.util.HashMap<>();
-    public static void clearWounds(){WOUNDS.clear();}
+    private static final java.util.Map<Integer,Wound> CHAINS=new java.util.HashMap<>();
+    public static void clearWounds(){WOUNDS.clear();CHAINS.clear();}
+    public static void chain(int target,int count,long end){
+        if(count==1) CHAINS.values().removeIf(old->old.end()!=end);
+        CHAINS.put(target,new Wound(count,end));
+    }
     public static void wound(int target,int count,long end){
         WOUNDS.put(target,new Wound(count,end));
     }
-    private static void drawEclipse(GuiGraphicsExtractor gui,Font font){
+    private static void drawEclipse(GuiGraphicsExtractor gui,Font font,Bounds panel){
         var mc=Minecraft.getInstance();
         long now=mc.level.getGameTime();
         WOUNDS.values().removeIf(w->w.end()<=now);
+        CHAINS.values().removeIf(w->w.end()<=now);
         int quality=com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
         if(quality>0 && com.myriad.client.state.ClientPreferences.Option.DIM.on()
                 && ClientDataHolder.buffTicks("g1_shuo_eclipse")>0){
@@ -94,12 +100,23 @@ public final class CombatHudOverlay {
         int follow=ClientDataHolder.buffTicks("g1_shuo_followup");
         int counter=ClientDataHolder.buffTicks("shuo_qiaofan_recast");
         int moon=ClientDataHolder.buffTicks("shuo_canyue_recast");
-        if(total+gauge+ready+follow+counter+moon==0)return;
+        int stage=0;
+        for(int i=1;i<=3;i++)if(ClientDataHolder.buffTicks("g1_shuo_moon_"+i)>0)stage=i;
+        if(stage==0)CHAINS.clear();
+        int linked=mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                ? CHAINS.getOrDefault(hit.getEntity().getId(),new Wound(0,0)).count():0;
+        int recent=ClientDataHolder.buffTicks("g1_shuo_recent");
+        if(total+gauge+ready+follow+counter+moon+stage==0)return;
         int x=gui.guiWidth()/2,y=gui.guiHeight()/2+23;
+        if(panel.x()<x+44 && panel.right()>x-44 && panel.y()<y+25 && panel.bottom()>y-10)
+            y=gui.guiHeight()/2-36;
+        int alpha=total+ready+follow+counter+moon+stage>0?255:Math.min(255,Math.max(0,recent)*16);
+        if(alpha==0)return;
         int color=gauge>=100||ready>0?0xFFFFE7AB:0xFF86CFFF;
+        color=(alpha<<24)|(color&0xFFFFFF);
         for(int i=0;i<24;i++){
             int px=x+RING_X[i],py=y+RING_Y[i];
-            gui.fill(px,py,px+1,py+1,i<24*(ready>0?ready/140f:gauge/100f)?color:0x99334675);
+            gui.fill(px,py,px+1,py+1,i<24*(ready>0?ready/140f:gauge/100f)?color:((alpha*3/5)<<24)|0x334675);
             if(i*60<follow*24){
                 px+=RING_X[i]/2;py+=RING_Y[i]/2;
                 gui.fill(px,py,px+1,py+1,follow<=10&&now%4<2?0xFFFFFFFF:0xFFFFE7AB);
@@ -110,9 +127,14 @@ public final class CombatHudOverlay {
             String marks="×"+target+"  +"+(total-target);
             gui.text(font,marks,x-12-font.width(marks),y-4,0xFFF4FAFF);
         }
-        if(moon>0||counter>0){
-            String window=counter>0?"W "+seconds(counter):"R "+(ClientDataHolder.buffTicks("g1_shuo_moon_2")>0?"Ⅱ":"Ⅰ")+" → "+seconds(moon);
-            gui.centeredText(font,window,x,y+12,0xFFFFE7AB);
+        if(linked>0)for(int i=0;i<linked;i++)gui.fill(x-5+i*4,y-1,x-3+i*4,y+2,0xFFFFF7DC);
+        if(stage>0||counter>0||moon>0){
+            boolean empowered=ClientDataHolder.buffTicks("g1_shuo_moon_gold")>0;
+            String window=counter>0?"W "+seconds(counter):"R "+stage+"/3"+(moon>0?" ↑ "+seconds(moon):"");
+            int half=font.width(window)/2+4;
+            gui.fill(x-half,y+10,x+half,y+22,0xA0101322);
+            if(empowered)gui.outline(x-half,y+10,half*2,12,0xFFFFE7AB);
+            gui.centeredText(font,window,x,y+12,empowered?0xFFFFE7AB:0xFFF4FAFF);
         }
     }
 
@@ -177,6 +199,12 @@ public final class CombatHudOverlay {
 
     private static Layout layout(int width, int height, HudLayoutConfig.State config, Snapshot state,
                                  int roleRows, int controls) {
+        // Leave the lower-left grip visible in a small viewport. Custom anchors always win.
+        if(state!=null && state.character()==com.myriad.character.CharacterType.SHUO
+                && config.x()==0 && config.y()==1 && width<560 && config.scale()==1){
+            float scale=Math.clamp((width*.27f-CombatHudLayout.GAP)/CombatHudLayout.COMPACT_WIDTH,.54f,.8f);
+            return CombatHudLayout.at(width,height,0,1,scale,roleRows,controls,hasCharges(state),hotbar(width,height));
+        }
         return CombatHudLayout.at(width, height, config.x(), config.y(), config.scale(),
                 roleRows, controls, hasCharges(state), hotbar(width, height));
     }

@@ -75,11 +75,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         com.myriad.client.firstperson.dagger.CenduSpearView.receive(p);
         if (com.myriad.character.skills.rivet.RivetVfx.basicContact(p)) return;
         if(p.kind()==AbilityVfxGeometry.CANCEL){
-            if(p.theme()==10 && p.personal() && p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.MARK)
-            com.myriad.client.hud.CombatHudOverlay.wound(p.anchor(),p.variant()+1,p.started()+p.life());
-        if(p.theme()==10&&p.owner()==mc.player.getId()&&p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CONTACT)
-            com.myriad.client.firstperson.blade.ShuoView.contact(p.started());
-        com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
+            com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
             if(p.angle()==0){
                 com.myriad.client.firstperson.hand.InkFlagView.clearOwner(p.owner());
                 com.myriad.client.firstperson.hand.WindBladeView.clearOwner(p.owner());
@@ -121,6 +117,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 com.myriad.client.firstperson.hand.WindBladeView.receive(p);
             return;
         }
+        if(p.theme()==10 && p.personal() && p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CHAIN){
+            com.myriad.client.hud.CombatHudOverlay.chain(p.anchor(),p.variant()+1,p.started()+p.life());
+            return;
+        }
         if(sprites==null)return;
         if(!p.personal()&&!FogOfWarClient.shouldRenderPlayer(p.owner())
                 &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(p)&&p.owner()==mc.player.getId())
@@ -132,7 +132,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())||FLIGHTS.finished(p,mc.level.getGameTime()))return;
         if(p.theme()==10 && p.personal() && p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.MARK)
             com.myriad.client.hud.CombatHudOverlay.wound(p.anchor(),p.variant()+1,p.started()+p.life());
-        if(p.theme()==10&&p.owner()==mc.player.getId()&&p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CONTACT)
+        if(p.theme()==10&&p.owner()==mc.player.getId()&&p.radius()>.3f&&p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CONTACT)
             com.myriad.client.firstperson.blade.ShuoView.contact(p.started());
         com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
         if(p.theme()==12&&(p.angle()==com.myriad.character.skills.yike.YikeVfx.MUZZLE
@@ -142,6 +142,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         int density = com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
         int percentage=switch(density){case 0->10;case 1->35;case 2->70;default->100;};
         if(p.owner()!=mc.player.getId())percentage=percentage*com.myriad.client.state.ClientPreferences.Option.OTHER_FX.value()/100;
+        if(p.theme()==10 && p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.ECHO){
+            if(p.owner()!=mc.player.getId() && com.myriad.client.state.ClientPreferences.Option.OTHER_FX.value()==0)return;
+            if(density<=1 && (p.variant()==6?p.radius()!=.5f:p.radius()!=0))return;
+        }
         if (Math.floorMod(p.started()*37+p.owner()*13L,100)<percentage) {
             // Keep a short, purely planar record of each received thunder flight segment.
             // It is not a FLIGHT body: new samples/end signals still kill the model immediately,
@@ -257,6 +261,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                     recipe.from().add(offset),recipe.to().add(offset),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());}
         float visualAge=Math.max(0,age-1+partial);
         var geometry=AbilityVfxGeometry.build(displayed,visualAge,reduced);
+        boolean warning=recipe.theme()==10 && recipe.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CHARGING
+                && recipe.owner()!=mc.player.getId();
+        boolean friendly=warning && level.getEntity(recipe.owner()) instanceof net.minecraft.world.entity.player.Player caster
+                && mc.player.isAlliedTo(caster);
         boolean heldRivet=recipe.theme()==13&&mc.options.getCameraType().isFirstPerson()&&mc.getCameraEntity()==mc.player
                 &&mc.player.getId()==recipe.owner()&&"rivet".equals(ClientDataHolder.characterId())
                 &&mc.player.getMainHandItem().is(com.myriad.registry.ModItems.RIVET_HAMMER.get());
@@ -275,6 +283,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         boolean majorFlame=com.myriad.character.skills.fenjue.vfx.FlameMajorVfx.owns(recipe);
         for(var original:geometry){
             var q=original;
+            if(warning && q.material()==0 && q.color()!=0xFFFFFF){
+                q=new AbilityVfxGeometry.Quad(q.a(),q.b(),q.c(),q.d(),friendly?0x86CFFF:0xFF554F,
+                        q.alpha()*(friendly?.55f:1),q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV());
+            }
             if(majorFlame&&(com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material())
                     ||q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_HD_FIRE&&recipe.kind()!=AbilityVfxGeometry.SHIELD&&recipe.kind()!=AbilityVfxGeometry.TRAIL)){
                 q=flameSurface.project(q,level,displayed.from().y,com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material()));

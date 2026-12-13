@@ -41,7 +41,8 @@ public final class ShuoCombat {
         boolean drawn,charging,perfect,moonFlash,lastEmpowered;
         net.minecraft.world.phys.AABB vacated;
         Pending queued;
-        long counterHit = -100;
+        long counterHit = -100, lastAction = -1, lastFinisher = -100;
+        boolean readyPose;
         int windupTicks;
         ActionTime.Progress sheath,busy;
         int busyTicks,sheathTicks,moonReward;
@@ -134,11 +135,34 @@ public final class ShuoCombat {
         if(old<GAUGE_MAX&&s.gauge==GAUGE_MAX){ShuoVisuals.body(p,0,ShuoSkillVfx.READY,12);ShuoAudio.play(p,"ready");}
         d.setBuff("g1_shuo_gauge",s.gauge);
     }
+    public static void introduce(ServerPlayer p) {
+        state(p).lastAction = p.level().getGameTime();
+        WeaponPosePayload.play(p, Move.IAI_PICK, 32);
+    }
+    static void finisher(ServerPlayer p) {
+        var s = state(p);
+        long now = p.level().getGameTime();
+        if (now - s.lastFinisher < 10) return;
+        s.lastFinisher = now;
+        ShuoAudio.play(p,"kill");
+        ShuoVisuals.body(p,6,ShuoSkillVfx.FINISH,10);
+        WeaponPosePayload.play(p,Move.IAI_FINISH,18);
+        PlayerDataProvider.get(p).setBuff("g1_shuo_finish",12);
+    }
     public static void cue(ServerPlayer p,int action,int ticks){int token=SEQUENCE.updateAndGet(v->v==Integer.MAX_VALUE?1:v+1);Packets.sendToPlayer(p,new ShuoViewPayload(action,ticks,p.level().getGameTime(),token));
+        var s=state(p);
+        s.lastAction=p.level().getGameTime();
+        s.readyPose=false;
         var move=switch(action){
             case MOON_FIRST -> Move.FIRST; case MOON_SECOND -> Move.SECOND; case MOON_THIRD -> Move.THIRD;
             case RETURNING_MOON -> Move.FINAL; case PURSUIT -> Move.PURSUE; case SHEATHE -> Move.SHEATHE;
-            case CANCEL -> Move.RELAX; case CHARGE -> state(p).chargeSkill==7?Move.MOON_READY:null;
+            case CANCEL -> Move.RELAX; case CHARGE -> Move.MOON_READY;
+            case GUARD,COUNTER -> Move.IAI_GUARD;
+            case RETREAT,FLASH -> Move.IAI_DASH;
+            case DRAW,CUT_DOWN -> Move.IAI_LOW;
+            case CUT_LEFT,BASIC_RETURN -> Move.IAI_BACK;
+            case BASIC_RISE -> Move.IAI_RISE;
+            case CUT_RIGHT,BASIC_SWEEP -> Move.IAI_SWEEP;
             default -> null;
         };
         if(move!=null)WeaponPosePayload.play(p,move,action==MOON_FIRST||action==MOON_SECOND?40:Math.max(3,ticks));
@@ -147,8 +171,9 @@ public final class ShuoCombat {
         CrescentGesture.clear(p);
         ShuoBladeMarks.clear(p);
         ShuoWeaponState.sync(p,false);
-        if(STATES.remove(p)!=null&&p.connection!=null)cue(p,CANCEL,0);
-        var d=PlayerDataProvider.get(p);for(String key:List.of("g1_shuo_eclipse","g1_shuo_drawn","g1_shuo_gauge","g1_shuo_ready","g1_shuo_sheathing",HUD_FOLLOWUP_KEY,ShuoBladeMarks.HUD_COUNT_KEY,"shuo_qiaofan_recast","shuo_canyue_recast","g1_shuo_moon_0","g1_shuo_moon_1","g1_shuo_moon_2","g1_shuo_moon_3"))d.setBuff(key,0);
+        if(STATES.containsKey(p)&&p.connection!=null)cue(p,CANCEL,0);
+        STATES.remove(p);
+        var d=PlayerDataProvider.get(p);for(String key:List.of("g1_shuo_finish","g1_shuo_moon_gold","g1_shuo_recent","g1_shuo_eclipse","g1_shuo_drawn","g1_shuo_gauge","g1_shuo_ready","g1_shuo_sheathing",HUD_FOLLOWUP_KEY,ShuoBladeMarks.HUD_COUNT_KEY,"shuo_qiaofan_recast","shuo_canyue_recast","g1_shuo_moon_0","g1_shuo_moon_1","g1_shuo_moon_2","g1_shuo_moon_3"))d.setBuff(key,0);
     }
     public static void tick(ServerPlayer p){if(!isShuo(p))return;
         var s=state(p);long now=p.level().getGameTime();
@@ -157,10 +182,27 @@ public final class ShuoCombat {
         if(PlayerDataProvider.get(p).getBuff("g1_stun")>0){if(s.guardUntil>now)ShuoVisuals.cancel(p,3);s.guardUntil=0;s.riposteUntil=0;s.followupUntil=0;closeCounter(p);if(s.sheath!=null){s.sheath=null;cue(p,CANCEL,0);}}
         if(s.guardUntil>now)ShuoVisuals.guard(p);
         if(s.guardUntil==now&&now>0){ShuoVisuals.cancel(p,3);cue(p,CANCEL,0);s.guardUntil=0;}
-        if(!s.charging&&!AbilityRuntime.moving(p)&&s.afterLock==null)PlayerDataProvider.get(p).setBuff("g1_shuo_eclipse",0);
+        if (s.chargeSkill==6 || s.afterLock!=null || AbilityRuntime.moving(p) && PlayerDataProvider.get(p).getBuff("g1_shuo_eclipse")>0)
+            PlayerDataProvider.get(p).setBuff("g1_shuo_eclipse",4);
+        else PlayerDataProvider.get(p).setBuff("g1_shuo_eclipse",0);
         ShuoBladeMarks.tick(p);
         releaseInput(p,s,now);
         var d=PlayerDataProvider.get(p);d.setBuff("g1_shuo_drawn",s.drawn?2:0);d.setBuff("g1_shuo_gauge",s.gauge);
+        if (s.lastAction < 0) {
+            s.lastAction=now;
+            WeaponPosePayload.play(p, Move.IAI_SPAWN, 18);
+        }
+        boolean combat=PlayerDataProvider.isInCombat(now,d.getLastCombatGameTime());
+        boolean ready=hasEmpoweredDraw(p);
+        if (now-s.lastAction>=260 && !combat && !interrupted(p) && !blocked(p) && !p.isSprinting()) {
+            WeaponPosePayload.play(p,Move.IAI_WATCH,44);
+            s.lastAction=now;
+            s.readyPose=false;
+        } else if (ready && !s.readyPose && now-s.lastAction>12 && !blocked(p)) {
+            WeaponPosePayload.play(p,Move.IAI_READY,240);
+            s.readyPose=true;
+        } else if (!ready) s.readyPose=false;
+        if(combat||now-s.lastAction<20||s.charging||s.sheath!=null) d.setBuff("g1_shuo_recent",40);
         ShuoWeaponState.sync(p,s.drawn);
         d.setBuff("g1_shuo_sheathing",s.sheath==null?0:Math.max(1,(int)Math.ceil((s.sheathTicks-s.sheath.completed())/ActionTime.multiplier(p.getUUID(),now))));d.setBuff("g1_shuo_ready",(int)Math.max(0,s.riposteUntil-now));
         d.setBuff(HUD_FOLLOWUP_KEY,s.followupUntil>now?(int)Math.min(Integer.MAX_VALUE,s.followupUntil-now):0);
@@ -314,7 +356,7 @@ public final class ShuoCombat {
     public static void sheathe(ServerPlayer p){sheathe(p,SHEATHE_TICKS,null);}
     static void sheathe(ServerPlayer p,int ticks,Runnable afterLock){if(!AbilityRuntime.valid(p)||!isShuo(p))return;var s=state(p);var moon=AbilityRuntime.context(p,FirstGroupSkills.node("shuo",7));
         moon.memory().until=0;moon.memory().count=0;moon.memory().targets.clear();
-        moon.buff("shuo_canyue_recast",0);CanYueSkill.display(moon,-1,0);discardInput(p);
+        moon.buff("g1_shuo_moon_gold",0);moon.buff("shuo_canyue_recast",0);CanYueSkill.display(moon,-1,0);discardInput(p);
         s.sheathTicks=ticks;s.afterLock=afterLock;s.charging=false;s.sheath=new ActionTime.Progress(p.level().getGameTime());s.busy=null;
         ShuoVisuals.body(p,2,ShuoSkillVfx.SHEATHING,ticks);
         s.combo.reset();
@@ -384,9 +426,17 @@ public final class ShuoCombat {
     }
     /** A visual hit requires effective health/shield loss; invulnerability is not an impact. */
     public static boolean physicalHit(AbilityRuntime.Cast c,LivingEntity target,float amount){
-        float before=target.getHealth()+ModShieldSystem.value(target);
-        c.damage(target,amount,DamageCalc.Kind.PHYSICAL);
-        return target.getHealth()+ModShieldSystem.value(target)<before;
+        float shield=ModShieldSystem.value(target);
+        float before=target.getHealth()+shield;
+        boolean hero=c.skill.isUltimate() && target instanceof ServerPlayer victim && target.isAlive() && c.enemy(target)
+                && !com.myriad.game.HeroRespawnSystem.isWaiting(victim);
+        boolean dummy=com.myriad.game.arena.JiarenManager.isJiaren(target.getUUID());
+        float tracked=dummy?com.myriad.game.arena.JiarenManager.hp(target.getUUID()):0;
+        boolean confirmed=c.damage(target,amount,DamageCalc.Kind.PHYSICAL);
+        if(shield>ModShieldSystem.value(target)) ShuoVisuals.impact(c.player,target,ShuoSkillVfx.SHIELD_HIT);
+        if(hero && (!target.isAlive() || com.myriad.game.HeroRespawnSystem.isWaiting((ServerPlayer)target)))finisher(c.player);
+        return confirmed || target.getHealth()+ModShieldSystem.value(target)<before
+                || dummy && tracked!=com.myriad.game.arena.JiarenManager.hp(target.getUUID());
     }
     /** 按 DamageCalc 护甲公式补偿无视一定比例目标护甲后的物理伤害。 */
     public static boolean physicalHitArmorPen(AbilityRuntime.Cast c,LivingEntity target,float amount,float ignoreArmorRatio){

@@ -24,6 +24,7 @@
     "client.GuiGraphicsExtractorAccessor",
     "client.PlayerTabOverlayMixin",
     "client.ShuoSoundMixin",
+    "client.ShuoAmbienceMixin",
     "client.ShuoHeldLightMixin",
     "client.ClientAttackTimeMixin",
     "client.YikeArmPoseMixin",
