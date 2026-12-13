@@ -41,4 +41,12 @@ public final class ModParticles {
     /** Wind1 Effekseer 风场的小型旋涡精灵。 */
     public static final java.util.function.Supplier<SimpleParticleType> WIND1_SMALL =
             register("wind1_small", () -> net.fabricmc.fabric.api.particle.v1.FabricParticleTypes.simple());
+
+    /** 击中溅血主液滴粒子（4 帧非对称像素水滴）。 */
+    public static final java.util.function.Supplier<SimpleParticleType> BLOOD_DROP =
+            register("blood_drop", () -> net.fabricmc.fabric.api.particle.v1.FabricParticleTypes.simple());
+
+    /** 击中溅血短命血雾粒子（2 帧非对称深红雾团）。 */
+    public static final java.util.function.Supplier<SimpleParticleType> BLOOD_MIST =
+            register("blood_mist", () -> net.fabricmc.fabric.api.particle.v1.FabricParticleTypes.simple());
 }

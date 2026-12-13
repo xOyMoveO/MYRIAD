@@ -75,7 +75,7 @@ final class ClientPreferencesChecks {
             h.assertTrue(Files.readString(backup).equals("{broken") && !recovered.failed()
                     && recovered.value(Option.ANIMATIONS)==1,"Damaged file is retained and defaults replace it");
         }
-        for (var e : new Element[]{Element.MINIMAP,Element.TARGET,Element.ANNOUNCEMENTS,Element.PROMPTS,Element.FLOATERS})
+        for (var e : new Element[]{Element.MINIMAP,Element.TEAM,Element.TARGET,Element.ANNOUNCEMENTS,Element.PROMPTS,Element.FLOATERS})
             for (float pos:new float[]{0,1}) for (float scale:new float[]{.5f,1,2}) {
                 var box=HudGeometry.at(e,new State(pos,pos,scale,true),320,180);
                 h.assertTrue(box.x()>=0 && box.y()>=0 && box.x()+box.w()<=320 && box.y()+box.h()<=180,

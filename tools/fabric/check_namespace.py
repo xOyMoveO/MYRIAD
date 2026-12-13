@@ -41,8 +41,8 @@ if args.jar:
                          "com/myriad/integration/RealmReconnect.class",
                          "com/myriad/client/integration/RealmClientParticipation.class",
                          "data/minecraft/dimension/myriad.json",
-                         "data/six_myriad/dimension/training_ground.json",
-                         "data/six_myriad/dimension/arena_3v3.json",
+                         "data/minecraft/dimension/training_ground.json",
+                         "data/minecraft/dimension/arena_3v3.json",
                          "myriad.mixins.json", "assets/myriad/lang/zh_cn.json",
                          "data/myriad/role_rework/shuo.json", "data/myriad/role_rework/rivet.json"):
             if required not in names:

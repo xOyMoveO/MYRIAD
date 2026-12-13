@@ -35,7 +35,7 @@ public final class HudEditorScreen extends Screen {
     }
 
     private Button add(Component title,int x,int y,int w,int h,Runnable action) {
-        return addRenderableWidget(Button.builder(title,b->action.run()).bounds(x,y,w,h).build());
+        return addRenderableWidget(com.myriad.client.gui.lobby.LobbyTheme.button(x,y,w,h,title,b->action.run()));
     }
 
     @Override protected void init() {

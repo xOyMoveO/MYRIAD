@@ -84,10 +84,12 @@ public final class DamageEventSystem {
 
     public static void clearAll() {
         PENDING_DAMAGE_FLOATS.clear();
+        HitBloodVisuals.clearAll();
     }
 
     public static void clearFor(UUID playerId) {
         PENDING_DAMAGE_FLOATS.entrySet().removeIf(entry -> entry.getKey().getEntity().getUUID().equals(playerId));
+        HitBloodVisuals.clearFor(playerId);
     }
 
     private static PendingDamageFloat pollDamageFloat(DamageContext transaction) {
@@ -101,6 +103,7 @@ public final class DamageEventSystem {
         // Confirm the primary contact before on-hit passives can recursively deal secondary damage.
         CombatImpactFeedback.confirmed(attacker, target, pending.type(), pending.crit(),
                 pending.skill() && !pending.direct(), actualDamage, false, pending.abilitySource());
+        emitHitBlood(attacker, target, actualDamage, pending.crit(), pending.skill() && !pending.direct());
         if (!pending.skill()) NightBasicVisuals.confirmed(attacker, target);
         if (target instanceof ServerPlayer victim && attacker != victim && !TrainingGround.isTraining(attacker)
                 && GameManager.get() != null
@@ -470,7 +473,35 @@ public final class DamageEventSystem {
                 || LaneSystem.isManaged(entity)
                 || JiarenManager.isJiaren(entity.getUUID())) return;
 
-        sendActualDamageFloat(entity, pollDamageFloat(transaction), damage);
+        PendingDamageFloat pending = pollDamageFloat(transaction);
+        if (pending != null) {
+            sendActualDamageFloat(entity, pending, damage);
+        } else if (damage > 0.0F) {
+            emitHitBlood(source.getEntity(), entity, damage, false, false);
+        }
+    }
+
+    private static void emitHitBlood(net.minecraft.world.entity.Entity source, LivingEntity target,
+                                     float actualDamage, boolean critical, boolean periodic) {
+        if (actualDamage <= 0.0F) {
+            return;
+        }
+        float maxHp;
+        boolean fatal;
+        if (MonsterManager.isMonster(target)) {
+            maxHp = MonsterManager.modMaxHealth(target);
+            fatal = MonsterManager.modHealth(target) <= 0.01F;
+        } else if (LaneSystem.isManaged(target)) {
+            maxHp = Math.max(target.getMaxHealth(), LaneSystem.maxHealth(target));
+            fatal = LaneSystem.health(target) <= 0.01F;
+        } else if (JiarenManager.isJiaren(target.getUUID())) {
+            maxHp = JiarenManager.MAX_HP;
+            fatal = false;
+        } else {
+            maxHp = target.getMaxHealth();
+            fatal = !target.isAlive() || target.getHealth() <= 0.01F;
+        }
+        HitBloodVisuals.emit(source, target, actualDamage, maxHp, critical, periodic, fatal);
     }
 
     /**

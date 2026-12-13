@@ -6,6 +6,7 @@ import com.myriad.client.hud.CombatHudOverlay;
 import com.myriad.client.hud.HudGeometry.Box;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
+import com.myriad.client.hud.TeamHudOverlay;
 import com.myriad.client.overlay.CombatStatsPanel;
 import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.render.MinimapOverlay;
@@ -19,6 +20,7 @@ final class HudSamples {
     static void draw(GuiGraphicsExtractor g,Font f,Element e,Box b) {
         switch(e) {
             case COMBAT -> CombatHudOverlay.drawEditor(g,f);
+            case TEAM -> HudLayoutConfig.transform(g,e,()->TeamHudOverlay.preview(g,f));
             case MINIMAP -> HudLayoutConfig.transform(g,e,()->MinimapOverlay.renderPreview(g,f,0,0));
             case TAB -> HudLayoutConfig.transform(g,e,()->MatchTabOverlay.preview(g,f));
             case COMBAT_STATS -> HudLayoutConfig.transform(g,e,()->CombatStatsPanel.render(g,f));

@@ -1,6 +1,7 @@
 package com.myriad.network;
 
 import com.myriad.network.payload.MatchTabPayload;
+import com.myriad.network.payload.TeamStatusPayload;
 import com.myriad.Myriad;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
@@ -70,6 +71,8 @@ public final class BattleSnapshots {
     private MinimapSnapshotPayload map;
     private MinimapBackdropPayload mapBackdrop;
     private MatchTabPayload tab;
+    private TeamStatusPayload team;
+    private int teamTick;
 
     private static class Storage {
         static final AttachmentType<BattleSnapshots> TYPE = AttachmentRegistry.create(
@@ -254,6 +257,73 @@ public final class BattleSnapshots {
                 && next.players().stream().noneMatch(row ->
                         row.respawnSeconds(next.serverTick()) != row.respawnSeconds(tab.serverTick()))) return false;
         tab = next;
+        return true;
+    }
+
+    public boolean sendTeam(TeamStatusPayload next, int tick) {
+        if (team != null) {
+            if (next.members().isEmpty() && team.members().isEmpty()) return false;
+            boolean urgent = teamUrgentChange(team, next);
+            if (!urgent) {
+                if (tick >= teamTick && tick - teamTick < 2) return false;
+                if (teamQuietEqual(team, next) && tick >= teamTick && tick - teamTick < 20) return false;
+            }
+        }
+        team = next;
+        teamTick = tick;
+        return true;
+    }
+
+    private static boolean teamUrgentChange(TeamStatusPayload prev, TeamStatusPayload next) {
+        var oldList = prev.members();
+        var newList = next.members();
+        if (oldList.size() != newList.size()) return true;
+        for (int i = 0; i < oldList.size(); i++) {
+            var a = oldList.get(i);
+            var b = newList.get(i);
+            if (!a.id().equals(b.id()) || !a.name().equals(b.name())
+                    || !a.characterId().equals(b.characterId())
+                    || a.level() != b.level()
+                    || a.online() != b.online()
+                    || a.respawnTick() != b.respawnTick()
+                    || a.ultState() != b.ultState()
+                    || !a.ultimateSkillId().equals(b.ultimateSkillId())
+                    || a.resource() != b.resource()
+                    || a.controlFlags() != b.controlFlags()
+                    || a.isDead(prev.serverTick()) != b.isDead(next.serverTick())) {
+                return true;
+            }
+            // Immediate push on meaningful HP/shield drop or spike (>= 2% of maxHealth or shield break/gain)
+            float hpJump = Math.max(10F, b.maxHealth() * 0.02F);
+            if (Math.abs(a.health() - b.health()) >= hpJump
+                    || (a.shield() > 0) != (b.shield() > 0)
+                    || Math.abs(a.shield() - b.shield()) >= hpJump) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean teamQuietEqual(TeamStatusPayload prev, TeamStatusPayload next) {
+        var oldList = prev.members();
+        var newList = next.members();
+        if (oldList.size() != newList.size()) return false;
+        for (int i = 0; i < oldList.size(); i++) {
+            var a = oldList.get(i);
+            var b = newList.get(i);
+            if (Math.round(a.health()) != Math.round(b.health())
+                    || Math.round(a.maxHealth()) != Math.round(b.maxHealth())
+                    || Math.round(a.shield()) != Math.round(b.shield())
+                    || Math.round(a.resourceValue()) != Math.round(b.resourceValue())
+                    || Math.round(a.resourceMax()) != Math.round(b.resourceMax())
+                    || a.respawnSeconds(prev.serverTick()) != b.respawnSeconds(next.serverTick())) {
+                return false;
+            }
+            // Also refresh if cooldown/active timer was refreshed upwards (e.g. CDR reset or recast)
+            if (b.ultCooldownTicks() > a.ultCooldownTicks() || b.ultActiveTicks() > a.ultActiveTicks()) {
+                return false;
+            }
+        }
         return true;
     }
 
