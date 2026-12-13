@@ -1,4 +1,7 @@
 {
+  "texture": {
+    "blur": false
+  },
   "gui": {
     "scaling": {
       "type": "nine_slice",

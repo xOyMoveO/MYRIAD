@@ -51,10 +51,11 @@ public final class DraftScreen extends Screen {
         }
         int lockWidth = Math.min(110, Math.max(56, width / 5));
         int guideWidth = Math.min(92, lockWidth);
-        confirm = action(width - lockWidth - 6, height - 25, lockWidth, "lobby.myriad.draft.lock", b -> {
+        confirm = addRenderableWidget(LobbyTheme.primaryButton(width - lockWidth - 6, height - 25, lockWidth, 20,
+                Component.translatable("lobby.myriad.draft.lock"), b -> {
             Snapshot s = LobbyClient.snapshot();
             if (canLock(s)) LobbyClient.send("lock", s.preselected());
-        });
+        }));
         guide = action(width - lockWidth - guideWidth - 10, height - 25, guideWidth, "lobby.myriad.draft.guide", b -> {
             var s = LobbyClient.snapshot();
             var role = s == null ? null : CharacterType.byId(s.preselected());
@@ -62,10 +63,10 @@ public final class DraftScreen extends Screen {
         });
         action(6, height - 25, Math.min(80, width / 5), "gui.back", b -> onClose());
         if (maxOffset() > 0) {
-            previous = addRenderableWidget(Button.builder(Component.literal("▲"), b -> scroll(-1))
-                    .bounds(width / 2 - 22, bottom() - 2, 20, 13).build());
-            next = addRenderableWidget(Button.builder(Component.literal("▼"), b -> scroll(1))
-                    .bounds(width / 2 + 2, bottom() - 2, 20, 13).build());
+            previous = addRenderableWidget(LobbyTheme.button(width / 2 - 22, bottom() - 2, 20, 13,
+                    Component.literal("▲"), b -> scroll(-1)));
+            next = addRenderableWidget(LobbyTheme.button(width / 2 + 2, bottom() - 2, 20, 13,
+                    Component.literal("▼"), b -> scroll(1)));
         } else previous = next = null;
         updateButtons(LobbyClient.snapshot());
     }

@@ -1,13 +1,12 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.network.NetworkSetup;
-
+import com.myriad.network.Packets;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import com.myriad.network.Packets;
 
 /** 训练假人双防设置：右键假人打开，提交后由服务端校验实体、距离和 0~1000 范围。 */
 public final class JiarenSettingsScreen extends Screen {
@@ -16,6 +15,7 @@ public final class JiarenSettingsScreen extends Screen {
     private final float initialMagic;
     private EditBox physicalBox;
     private EditBox magicBox;
+    private int panelLeft, panelTop, panelW, panelH;
 
     public JiarenSettingsScreen(int entityId, float physicalDefense, float magicDefense) {
         super(Component.translatable("screen.myriad.jiaren_settings.title"));
@@ -25,30 +25,35 @@ public final class JiarenSettingsScreen extends Screen {
     }
 
     @Override protected void init() {
-        int cx = width / 2;
-        int top = height / 2 - 62;
-        physicalBox = numericBox(cx - 12, top + 22, initialPhysical);
-        magicBox = numericBox(cx - 12, top + 48, initialMagic);
+        panelW = 248;
+        panelH = 160;
+        panelLeft = (width - panelW) / 2;
+        panelTop = (height - panelH) / 2;
+        int cx = panelLeft + panelW / 2;
+
+        physicalBox = numericBox(cx - 10, panelTop + 36, initialPhysical);
+        magicBox = numericBox(cx - 10, panelTop + 60, initialMagic);
         addRenderableWidget(physicalBox);
         addRenderableWidget(magicBox);
 
         int[] presets = {0, 50, 100, 200};
         for (int i = 0; i < presets.length; i++) {
             int value = presets[i];
-            addRenderableWidget(Button.builder(Component.literal(String.valueOf(value)), button -> {
+            addRenderableWidget(LobbyTheme.button(panelLeft + 16 + i * 55, panelTop + 98, 51, 18,
+                    Component.literal(String.valueOf(value)), button -> {
                         physicalBox.setValue(String.valueOf(value));
                         magicBox.setValue(String.valueOf(value));
-                    }).bounds(cx - 100 + i * 51, top + 76, 47, 18).build());
+                    }));
         }
-        addRenderableWidget(Button.builder(Component.translatable("gui.myriad.save"), button -> save())
-                .bounds(cx - 78, top + 104, 74, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.myriad.cancel"), button -> onClose())
-                .bounds(cx + 4, top + 104, 74, 20).build());
+        addRenderableWidget(LobbyTheme.primaryButton(cx - 82, panelTop + panelH - 27, 78, 19,
+                Component.translatable("gui.myriad.save"), button -> save()));
+        addRenderableWidget(LobbyTheme.button(cx + 4, panelTop + panelH - 27, 78, 19,
+                Component.translatable("gui.myriad.cancel"), button -> onClose()));
         setInitialFocus(physicalBox);
     }
 
     private EditBox numericBox(int x, int y, float value) {
-        EditBox box = new EditBox(font, x, y, 112, 18, Component.empty());
+        EditBox box = new EditBox(font, x, y, 110, 18, Component.empty());
         box.setMaxLength(7);
         box.setValue(format(value));
         return box;
@@ -74,15 +79,18 @@ public final class JiarenSettingsScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
 
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        int cx = width / 2;
-        int top = height / 2 - 62;
-        gui.fill(cx - 118, top - 12, cx + 118, top + 132, 0xE0101824);
-        gui.fill(cx - 118, top - 12, cx + 118, top - 10, 0xFF5ADDD4);
+        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.panel(gui, false, panelLeft, panelTop, panelW, panelH);
+        LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, getTitle(), null, 0);
+        LobbyTheme.subpanel(gui, panelLeft + 12, panelTop + 31, panelW - 24, 52, false);
+        LobbyTheme.divider(gui, panelLeft + 10, panelTop + panelH - 32, panelW - 20);
+
+        gui.text(font, Component.translatable("attribute.myriad.physical_defense"),
+                panelLeft + 20, panelTop + 41, 0xFFE6C282);
+        gui.text(font, Component.translatable("attribute.myriad.magic_resistance"),
+                panelLeft + 20, panelTop + 65, 0xFF8CCBFF);
+        gui.text(font, Component.translatable("screen.myriad.jiaren_settings.presets"),
+                panelLeft + 16, panelTop + 87, LobbyTheme.MUTED);
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
-        String title = getTitle().getString();
-        gui.text(font, title, cx - font.width(title) / 2, top, 0xFF8EFFF4);
-        gui.text(font, Component.translatable("attribute.myriad.physical_defense"), cx - 100, top + 27, 0xFFE4C28B);
-        gui.text(font, Component.translatable("attribute.myriad.magic_resistance"), cx - 100, top + 53, 0xFF8CCBFF);
-        gui.text(font, Component.translatable("screen.myriad.jiaren_settings.presets"), cx - 100, top + 67, 0xFF9AA8B8);
     }
 }

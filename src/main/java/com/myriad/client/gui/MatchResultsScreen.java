@@ -27,6 +27,7 @@ public final class MatchResultsScreen extends Screen {
     private final MatchResultsPayload results;
     private List<Row> rows = List.of();
     private List<FormattedCharSequence> summary = List.of();
+    private int panelX, panelY, outerW, panelH;
     private int left, panelWidth, top, bottom, lineStep, scroll, maximum;
 
     public MatchResultsScreen(MatchResultsPayload results) {
@@ -35,28 +36,33 @@ public final class MatchResultsScreen extends Screen {
     }
 
     @Override protected void init() {
-        panelWidth = Math.max(1, Math.min(620, width - 20));
-        left = (width - panelWidth) / 2;
-        int wrap = Math.max(1, panelWidth - 16);
+        outerW = Math.max(200, Math.min(548, width - 24));
+        panelH = Math.max(160, Math.min(316, height - 24));
+        panelX = (width - outerW) / 2;
+        panelY = (height - panelH) / 2;
+        panelWidth = Math.max(20, outerW - 20);
+        left = panelX + 10;
+        int wrap = Math.max(1, panelWidth - 22);
         lineStep = font.lineHeight + 3;
         int minutes = results.durationSeconds() / 60;
         int seconds = results.durationSeconds() % 60;
         var winner = Faction.byId(results.winner());
         Component summaryText = winner == null ? Component.translatable("screen.myriad.match_results.draw", minutes, seconds)
                 : Component.translatable("screen.myriad.match_results.summary", winner.displayName(), minutes, seconds);
-        summary = font.split(summaryText, panelWidth);
-        top = 30 + summary.size() * lineStep;
-        bottom = Math.max(top + 1, height - 34);
+        summary = font.split(summaryText, panelWidth - 4);
+        top = panelY + 30 + summary.size() * lineStep + 4;
+        bottom = Math.max(top + 16, panelY + panelH - 35);
 
         rows = wrapRows(results.entries(), font, wrap);
-        int contentHeight = 4 + rows.stream().mapToInt(row -> row.height(lineStep)).sum();
-        maximum = Math.max(0, contentHeight - (bottom - top));
+        int contentHeight = 6 + rows.stream().mapToInt(row -> row.height(lineStep)).sum();
+        maximum = Math.max(0, contentHeight - Math.max(1, bottom - top - 6));
         scroll = Math.clamp(scroll, 0, maximum);
 
-        int w = Math.min(112, (width - 18) / 2);
-        addRenderableWidget(LobbyTheme.button(width / 2 - w - 2, height - 27, w, 20,
+        int w = Math.min(112, (panelWidth - 8) / 2);
+        int btnY = panelY + panelH - 27;
+        addRenderableWidget(LobbyTheme.button(width / 2 - w - 3, btnY, w, 19,
                 Component.translatable("lobby.myriad.results.lobby"), b -> LobbyClient.openLobby()));
-        addRenderableWidget(LobbyTheme.button(width / 2 + 2, height - 27, w, 20,
+        addRenderableWidget(LobbyTheme.primaryButton(width / 2 + 3, btnY, w, 19,
                 Component.translatable("lobby.myriad.results.requeue"), b -> {
                     LobbyClient.send("requeue", "");
                     LobbyClient.openLobby();
@@ -107,39 +113,38 @@ public final class MatchResultsScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        gui.fill(0, 0, width, height, 0xED08111C);
-        gui.centeredText(font, title, width / 2, 10, 0xFFFFD77A);
-        int y = 24;
+        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.panel(gui, false, panelX, panelY, outerW, panelH);
+        LobbyTheme.header(gui, font, panelX, panelY, outerW, title, null, LobbyTheme.GOLD);
+        int y = panelY + 30;
         for (var line : summary) {
-            gui.centeredText(font, line, width / 2, y, 0xFFE6F1F5);
+            gui.centeredText(font, line, width / 2, y, LobbyTheme.TEXT);
             y += lineStep;
         }
-        gui.enableScissor(left, top, left + panelWidth, bottom);
-        y = top + 2 - scroll;
+        LobbyTheme.subpanel(gui, left, top, panelWidth, bottom - top, false);
+        gui.enableScissor(left + 3, top + 3, left + panelWidth - 7, bottom - 3);
+        y = top + 4 - scroll;
         for (Row row : rows) {
             int rowHeight = row.height(lineStep);
             if (y >= bottom) break;
             if (y + rowHeight > top) {
-                gui.fill(left, y, left + panelWidth, y + rowHeight - 2, row.background());
+                gui.fill(left + 4, y, left + panelWidth - 8, y + rowHeight - 2, row.background());
                 int lineY = y + 4;
                 for (var line : row.heading()) {
-                    gui.text(font, line, left + 7, lineY, row.textColor());
+                    gui.text(font, line, left + 9, lineY, row.textColor());
                     lineY += lineStep;
                 }
                 for (var line : row.detail()) {
-                    gui.text(font, line, left + 7, lineY, 0xFFBFD4DE);
+                    gui.text(font, line, left + 9, lineY, LobbyTheme.MUTED);
                     lineY += lineStep;
                 }
             }
             y += rowHeight;
         }
         gui.disableScissor();
-        if (maximum > 0) {
-            int h = bottom - top;
-            int thumb = Math.clamp(h * h / (h + maximum), Math.min(8, h), h);
-            int thumbY = top + (h - thumb) * scroll / maximum;
-            gui.fill(left + panelWidth - 4, thumbY, left + panelWidth - 2, thumbY + thumb, 0xFF789EAF);
-        }
+        LobbyTheme.scrollbar(gui, left + panelWidth - 5, top + 4, bottom - top - 8, scroll, maximum,
+                Math.max(1, bottom - top - 6));
+        LobbyTheme.divider(gui, panelX + 10, panelY + panelH - 31, outerW - 20);
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
     }
 }

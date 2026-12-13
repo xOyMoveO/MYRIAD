@@ -1,25 +1,40 @@
 package com.myriad.client.gui.lobby;
 
-import com.myriad.client.gui.choice.SkillChoiceLayout;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** Translucent glass styling, not framebuffer blur/refraction. */
+/** 训练面板材质辅助：复用万象玄石古青铜像素九宫格与分类色条。 */
 final class TrainingGlass {
-    static final int TEXT=0xFFF1FAFF,MUTED=0xFFA5BACB,ACCENT=0xFF91E4F5;
-    static void round(GuiGraphicsExtractor g,Box b,int radius,int color){
-        int r=Math.max(0,Math.min(radius,Math.min(b.w(),b.h())/2));
-        for(int y=0;y<b.h();y++){
-            double dy=y<r?r-y-.5:y>=b.h()-r?y-(b.h()-r)+.5:0;
-            int inset=dy==0?0:(int)Math.ceil(r-Math.sqrt(Math.max(0,r*r-dy*dy)));
-            g.fill(b.x()+inset,b.y()+y,b.right()-inset,b.y()+y+1,color);
-        }
+    static final int TEXT = LobbyTheme.TEXT;
+    static final int MUTED = LobbyTheme.MUTED;
+    static final int ACCENT = LobbyTheme.JADE;
+    static final int GOLD = LobbyTheme.GOLD;
+
+    private TrainingGlass() {}
+
+    static void panel(GuiGraphicsExtractor g, Box b) {
+        LobbyTheme.panel(g, false, b.x(), b.y(), b.w(), b.h());
     }
-    static void surface(GuiGraphicsExtractor g,Box b,int radius,boolean hover,boolean panel){
-        round(g,new Box(b.x(),b.y()+2,b.w(),b.h()),radius,panel?0x50000614:0x26000614);
-        round(g,b,radius,hover?0xB8C4EEFF:0x6589B5CC);
-        round(g,new Box(b.x()+1,b.y()+1,b.w()-2,b.h()-2),Math.max(0,radius-1),panel?0xD0132235:hover?0xB834566B:0x98223B50);
-        g.fill(b.x()+radius,b.y()+1,b.right()-radius,b.y()+2,hover?0xC5F2FFFF:0x88D8EFFF);
-        g.fill(b.x()+radius,b.y()+2,b.right()-radius,b.y()+Math.min(5,b.h()-1),0x163ECFEF);
+
+    static void rowSurface(GuiGraphicsExtractor g, Box b, boolean hover, int accentColor) {
+        LobbyTheme.subpanel(g, b.x(), b.y(), b.w(), b.h(), hover);
+        int strip = hover ? accentColor : (0xCC << 24) | (accentColor & 0x00FFFFFF);
+        g.fill(b.x() + 3, b.y() + 4, b.x() + 5, b.bottom() - 4, strip);
+    }
+
+    static int categoryAccent(int row) {
+        return switch (row) {
+            case 0 -> 0xFFE5C272;          // 训练场出入（鎏金）
+            case 1, 7, 8 -> 0xFFD4A34A;    // 等级与金币成长（琥珀金）
+            case 2, 3, 11 -> 0xFF5EC99F;   // 冷却/生命/法力即时恢复（碧玉）
+            case 4, 5, 6 -> 0xFF76CFE0;    // 无冷却/无限蓝/无限金开关（青霄）
+            case 9 -> com.myriad.game.Faction.GUARDIAN.argb();
+            case 10 -> com.myriad.game.Faction.DESTRUCTION.argb();
+            default -> 0xFFB594DE;         // 假人、切磋与切换练习角色（星紫）
+        };
+    }
+
+    static boolean hasGroupBreakAfter(int row) {
+        return row == 0 || row == 3 || row == 6 || row == 8 || row == 11;
     }
 }

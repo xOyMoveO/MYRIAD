@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.TeamManageScreen;
 import com.myriad.game.GameRules;
 import com.myriad.network.NetworkSetup;
@@ -8,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -16,7 +16,7 @@ import net.minecraft.util.FormattedCharSequence;
 public final class SettingsScreen extends Screen {
     private Map<String, Integer> settings;
     private List<FormattedCharSequence> ruleLines = List.of();
-    private int durationY;
+    private int panelLeft, panelTop, panelW, panelH, contentX, contentW, ruleY, durationY, infoBottom;
 
     public SettingsScreen() {
         super(Component.translatable("screen.myriad.settings.title"));
@@ -38,51 +38,62 @@ public final class SettingsScreen extends Screen {
 
     private void layout() {
         clearWidgets();
-        int w = Math.max(1, Math.min(340, width - 16));
-        int x = (width - w) / 2;
+        panelW = Math.max(180, Math.min(368, width - 24));
+        contentW = panelW - 28;
         Integer duration = settings == null ? null : settings.get("matchDuration");
         Component rule = settings == null ? Component.translatable("lobby.myriad.sync")
                 : Component.translatable(duration == null ? "screen.myriad.settings.crystal_rule" : "screen.myriad.settings.timed_rule");
-        ruleLines = font.split(rule, w);
-        int y = 26 + ruleLines.size() * (font.lineHeight + 1) + 5;
-        durationY = y;
+        ruleLines = font.split(rule, Math.max(24, contentW - 14));
+        int infoH = 12 + ruleLines.size() * (font.lineHeight + 2) + (duration != null ? 26 : 4);
+        panelH = Math.min(height - 20, 34 + infoH + 10 + 48 + 26);
+        panelLeft = (width - panelW) / 2;
+        panelTop = (height - panelH) / 2;
+        contentX = panelLeft + 14;
+        ruleY = panelTop + 38;
+        durationY = ruleY + ruleLines.size() * (font.lineHeight + 2) + 5;
+        infoBottom = panelTop + 32 + infoH;
+
         if (duration != null) {
             boolean editable = settings.getOrDefault("editable", 0) != 0;
-            int resetW = Math.max(40, font.width(Component.translatable("controls.reset")) + 10);
-            int controlsX = x + w - resetW - 52;
-            durationButton(controlsX, y, 23, Component.literal("−"), duration - 60, editable && duration > 60);
-            durationButton(controlsX + 26, y, 23, Component.literal("+"), duration + 60, editable && duration < 7200);
-            durationButton(controlsX + 52, y, resetW, Component.translatable("controls.reset"),
+            int resetW = Math.max(40, font.width(Component.translatable("controls.reset")) + 12);
+            int controlsX = contentX + contentW - 7 - resetW - 52;
+            durationButton(controlsX, durationY, 23, Component.literal("−"), duration - 60, editable && duration > 60);
+            durationButton(controlsX + 26, durationY, 23, Component.literal("+"), duration + 60, editable && duration < 7200);
+            durationButton(controlsX + 52, durationY, resetW, Component.translatable("controls.reset"),
                     GameRules.DEFAULT_MATCH_DURATION_SECONDS, editable && duration != GameRules.DEFAULT_MATCH_DURATION_SECONDS);
-            y += 24;
         }
-        addRenderableWidget(Button.builder(Component.translatable("screen.myriad.map_editor.open"), b ->
-                Packets.sendToServer(new NetworkSetup.RequestMapFacilityEditorPayload())).bounds(x, y, w, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("lobby.myriad.arena.title"), b ->
-                Minecraft.getInstance().setScreenAndShow(new TeamManageScreen())).bounds(x, y + 24, w, 20).build());
+        int btnY = infoBottom + 8;
+        addRenderableWidget(LobbyTheme.button(contentX, btnY, contentW, 20,
+                Component.translatable("screen.myriad.map_editor.open"),
+                b -> Packets.sendToServer(new NetworkSetup.RequestMapFacilityEditorPayload())));
+        addRenderableWidget(LobbyTheme.button(contentX, btnY + 24, contentW, 20,
+                Component.translatable("lobby.myriad.arena.title"),
+                b -> Minecraft.getInstance().setScreenAndShow(new TeamManageScreen())));
     }
 
     private void durationButton(int x, int y, int w, Component label, int seconds, boolean enabled) {
-        var button = addRenderableWidget(Button.builder(label, b ->
-                Packets.sendToServer(new NetworkSetup.UpdateSettingPayload("matchDuration", seconds)))
-                .bounds(x, y, w, 18).build());
+        var button = addRenderableWidget(LobbyTheme.button(x, y, w, 18, label,
+                b -> Packets.sendToServer(new NetworkSetup.UpdateSettingPayload("matchDuration", seconds))));
         button.active = enabled;
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(gui, mouseX, mouseY, partialTick);
-        gui.centeredText(font, title, width / 2, 8, 0xFF55FFFF);
-        int w = Math.max(1, Math.min(340, width - 16));
-        int x = (width - w) / 2;
-        int y = 26;
+        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.panel(gui, false, panelLeft, panelTop, panelW, panelH);
+        LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, title, null, 0);
+        LobbyTheme.subpanel(gui, contentX, panelTop + 32, contentW, Math.max(20, infoBottom - (panelTop + 32)), false);
+
+        int y = ruleY;
         for (var line : ruleLines) {
-            gui.text(font, line, x, y, 0xFFE0E0E0);
-            y += font.lineHeight + 1;
+            gui.text(font, line, contentX + 7, y, LobbyTheme.TEXT);
+            y += font.lineHeight + 2;
         }
         if (settings != null && settings.containsKey("matchDuration")) {
             gui.text(font, Component.translatable("screen.myriad.settings.duration", settings.get("matchDuration")),
-                    x, durationY + 5, 0xFFE0E0E0);
+                    contentX + 7, durationY + 5, LobbyTheme.GOLD);
         }
-        gui.centeredText(font, Component.translatable("screen.myriad.settings.hint"), width / 2, height - 18, 0xFFAAAAAA);
+        super.extractRenderState(gui, mouseX, mouseY, partialTick);
+        gui.centeredText(font, Component.translatable("screen.myriad.settings.hint"),
+                panelLeft + panelW / 2, panelTop + panelH - 16, LobbyTheme.MUTED);
     }
 }
