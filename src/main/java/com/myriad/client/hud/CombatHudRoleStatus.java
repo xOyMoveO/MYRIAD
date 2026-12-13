@@ -301,6 +301,23 @@ final class CombatHudRoleStatus {
             rows.add(new Row(label("rivet_inertia", secondsWithUnit(inertia)), AMBER,
                     Math.clamp(inertia / 24F, 0F, 1F)));
         }
+        int qCharge = buffs.getOrDefault("g1_rivet_q_charge", 0);
+        if (qCharge > 0) {
+            rows.add(new Row(label("rivet_q_charge", qCharge), AMBER,
+                    Math.clamp(qCharge / 100F, 0F, 1F)));
+        }
+        int reclaim = buffs.getOrDefault("g1_rivet_reclaim", 0);
+        if (reclaim > 0) {
+            rows.add(new Row(label("rivet_reclaim", secondsWithUnit(reclaim)), CYAN,
+                    Math.clamp(1F - reclaim / 7F, 0F, 1F)));
+        }
+        int rhythm = buffs.getOrDefault("g1_rivet_rhythm", 0);
+        if (rhythm > 0) {
+            boolean precision = buffs.getOrDefault("g1_rivet_precision_rhythm", 0) > 0;
+            rows.add(new Row(label(precision ? "rivet_precision_rhythm" : "rivet_rhythm", secondsWithUnit(rhythm)),
+                    precision ? AMBER : CYAN,
+                    Math.clamp(rhythm / (precision ? 100F : 80F), 0F, 1F)));
+        }
         int shieldCrush = buffs.getOrDefault("g1_rivet_shield_crush", 0);
         if (shieldCrush > 0) {
             rows.add(new Row(label("rivet_shield_crush", secondsWithUnit(shieldCrush)), AMBER));

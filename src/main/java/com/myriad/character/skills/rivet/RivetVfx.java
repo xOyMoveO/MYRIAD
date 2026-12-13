@@ -15,8 +15,11 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Industrial solids, staged high-resolution layers and sparse pixel sparks; never a combat instruction. */
 public final class RivetVfx {
-    public static final int THEME=13,STEEL=0x9CAFB5,AMBER=0xEBAF4C,CYAN=0x70D8E0,DARK=0x35464F;
-    public static final int WALL_HIT=0,ANCHOR_HIT=1,CHARGE_HIT=2,ANCHOR_SET=3,ANCHOR_END=4,RHYTHM_HIT=5,BARRICADE_SHATTER=6;
+    public static final int THEME=13,STEEL=0x9CAFB5,AMBER=0xEBAF4C,CYAN=0x70D8E0,DARK=0x35464F,
+            ORANGE=0xFF812B,HOT_WHITE=0xFFF4D6,ALERT_RED=0xE74732,WOOD_BROWN=0x9E7348,DIRT_TAN=0x8B7355;
+    public static final int WALL_HIT=0,ANCHOR_HIT=1,CHARGE_HIT=2,ANCHOR_SET=3,ANCHOR_END=4,RHYTHM_HIT=5,BARRICADE_SHATTER=6,
+            PERFECT_ANCHOR_HIT=7,PRECISION_RHYTHM_HIT=8,BARRICADE_EXPIRE=9,BARRICADE_RETRACT=10,BARRICADE_BREAK=11;
+    public static final int WALL_HIT_METAL=12,WALL_HIT_WOOD=13,WALL_HIT_DIRT=14,WALL_HIT_ICE=15,WALL_HIT_BARRICADE=16;
     public static final int BARRICADE_VARIANT=3,SHOCKWAVE_VARIANT=2;
     private static final RosterProjectileModels MODELS=RosterProjectileModels.load("rivet_models_mesh.json");
     private RivetVfx(){}
@@ -28,17 +31,38 @@ public final class RivetVfx {
         return a.theme()==THEME&&b.theme()==THEME&&a.owner()==b.owner()&&a.variant()==b.variant()&&a.kind()==b.kind()
                 &&((a.kind()==WALL&&Math.abs(a.radius()-b.radius())<.05)||a.kind()==CHARGE||a.kind()==BEAM||a.kind()==SEAL||a.kind()==SHIELD&&a.anchor()==b.anchor());
     }
-    public static boolean usesModel(AbilityVfxPayload p){return p.theme()==THEME&&(p.kind()==WALL&&p.radius()<1f||p.kind()==ARC||p.kind()==CHARGE&&p.variant()==2);}
+    public static boolean usesModel(AbilityVfxPayload p){return p.theme()==THEME&&(p.kind()==WALL||p.kind()==ARC||p.kind()==CHARGE&&p.variant()==2||isPreviewModel(p));}
+    public static boolean isPreviewModel(AbilityVfxPayload p){return p.theme()==THEME&&p.personal()&&p.variant()==BARRICADE_VARIANT&&(p.kind()==RETICLE||p.kind()==INVALID);}
     public static void barricade(Cast c,Vec3 groundCenter,Vec3 normal,int hitsTaken){
-        world(c,BARRICADE_VARIANT,WALL,groundCenter,groundCenter.add(normal),RivetBarricades.HALF_WIDTH,hitsTaken,6);
+        barricade(c, groundCenter, normal, hitsTaken, TacticalAnchor.anchorState(c.player));
+    }
+    public static void barricade(Cast c,Vec3 groundCenter,Vec3 normal,int hitsTaken,int anchorState){
+        int encoded = Math.clamp(hitsTaken, 0, 3) + Math.clamp(anchorState, 0, 2) * 10;
+        world(c,BARRICADE_VARIANT,WALL,groundCenter,groundCenter.add(normal),RivetBarricades.HALF_WIDTH,encoded,6);
     }
     public static void barricadeClear(Cast c){
         var p=new AbilityVfxPayload(c.player.getId(),-1,THEME,BARRICADE_VARIANT,CANCEL,Vec3.ZERO,Vec3.ZERO,0,1,1,c.now(),false);
         for(var viewer:c.player.level().players())Packets.sendToPlayer(viewer,p);
     }
+    public static void barricadeRemoved(Cast c,Vec3 center,Vec3 normal,RivetBarricades.RemovalReason reason){
+        int stage = switch (reason) {
+            case EXPIRED -> BARRICADE_EXPIRE;
+            case REPLACED, RECLAIMED, CLEARED -> BARRICADE_RETRACT;
+            case ENEMY_BROKEN -> BARRICADE_BREAK;
+            case BREACH_SHATTERED -> BARRICADE_SHATTER;
+        };
+        if (reason == RivetBarricades.RemovalReason.BREACH_SHATTERED) {
+            RivetAudio.playAt(c.player, center, "anchor_hit", 0.78f, 1.15f);
+        } else if (reason == RivetBarricades.RemovalReason.ENEMY_BROKEN) {
+            RivetAudio.playAt(c.player, center, "wall_hit", 0.65f, 0.85f);
+        } else {
+            RivetAudio.playAt(c.player, center, "anchor", 0.40f, 0.90f);
+        }
+        action(c, BURST, center, center.add(normal), reason == RivetBarricades.RemovalReason.BREACH_SHATTERED ? 1.45 : 1.1,
+                stage, reason == RivetBarricades.RemovalReason.BREACH_SHATTERED ? 14 : 9);
+    }
     public static void barricadeShatter(Cast c,Vec3 center,Vec3 normal){
-        RivetAudio.playAt(c.player,center,"anchor_hit");
-        action(c,BURST,center,center.add(normal),1.3,BARRICADE_SHATTER,12);
+        barricadeRemoved(c, center, normal, RivetBarricades.RemovalReason.BREACH_SHATTERED);
     }
     public static void shockwave(Cast c,Vec3 center,double radius,boolean doubled){
         RivetAudio.playAt(c.player,center,"anchor_hit");
@@ -72,6 +96,10 @@ public final class RivetVfx {
         com.myriad.network.Packets.sendToPlayer(p,new AbilityVfxPayload(p.getId(),-1,THEME,surface,BURST,
                 at,at,0,BASIC_CONTACT,3,p.level().getGameTime(),true));
     }
+    public static void hammerCharge(Cast c, float progress) {
+        action(c, CHARGE, c.player.position(), c.player.position().add(c.forward(3.0 + 0.5 * progress)),
+                3.0 + 0.5 * progress, progress, 3);
+    }
     public static void hammerWindup(Cast c){
         RivetAudio.play(c.player,"hammer_lift");
         c.whileActive(2400,age->{if(!AbilityRuntime.preparingSkill(c.player).equals(c.skill.getId()))return false;
@@ -82,12 +110,15 @@ public final class RivetVfx {
         action(c,ARC,c.player.position(),c.player.position().add(c.forward(3)),3,110,7);
     }
     public static void anchor(Cast c,Vec3 point,Vec3 normal,boolean ready){
+        anchor(c, point, normal, ready ? 1 : 0);
+    }
+    public static void anchor(Cast c,Vec3 point,Vec3 normal,int state){
         var memory=c.memory("anchor_visual");
         if(memory.point==null||memory.point.distanceToSqr(point)>.0001||c.now()-memory.last>8){
             RivetAudio.playAt(c.player,point,"anchor");world(c,BURST,point,point.add(normal),.55,ANCHOR_SET,10);
         }
         memory.point=point;memory.lastPosition=normal;memory.last=c.now();
-        world(c,WALL,point,point.add(normal),.38,ready?1:0,5);
+        world(c,WALL,point,point.add(normal),.38,state,5);
     }
     public static void anchorInactive(ServerPlayer player){
         var skill=com.myriad.character.FirstGroupSkills.node("rivet",3);if(skill==null)return;
@@ -96,9 +127,27 @@ public final class RivetVfx {
             world(c,BURST,memory.point,memory.point.add(memory.lastPosition),.45,ANCHOR_END,7);memory.point=null;}
     }
     public static void wall(Cast c,Vec3 point,Vec3 direction,boolean anchored){
-        RivetAudio.playAt(c.player,point,anchored?"anchor_hit":"wall_hit");
-        // Contact plane follows the committed push, even if the owner has turned since the hit.
-        action(c,BURST,point,point.add(direction),anchored?.9:.6,anchored?ANCHOR_HIT:WALL_HIT,anchored?14:11);
+        wall(c, point, direction, anchored ? TacticalAnchor.StrikeResult.ANCHOR : TacticalAnchor.StrikeResult.NONE,
+                RivetPush.WallMaterial.STONE);
+    }
+    public static void wall(Cast c,Vec3 point,Vec3 direction,TacticalAnchor.StrikeResult strike,RivetPush.WallMaterial material){
+        RivetAudio.wallHit(c.player, point, material, strike);
+        int stage = switch (strike) {
+            case PERFECT -> PERFECT_ANCHOR_HIT;
+            case ANCHOR -> ANCHOR_HIT;
+            case NONE -> switch (material) {
+                case METAL -> WALL_HIT_METAL;
+                case WOOD -> WALL_HIT_WOOD;
+                case DIRT -> WALL_HIT_DIRT;
+                case ICE -> WALL_HIT_ICE;
+                case BARRICADE -> WALL_HIT_BARRICADE;
+                case STONE -> WALL_HIT;
+            };
+        };
+        double rad = strike == TacticalAnchor.StrikeResult.PERFECT ? 1.0
+                : strike == TacticalAnchor.StrikeResult.ANCHOR ? 0.9 : 0.6;
+        int life = strike == TacticalAnchor.StrikeResult.NONE ? 11 : 14;
+        action(c,BURST,point,point.add(direction),rad,stage,life);
     }
     public static void shield(Cast c,LivingEntity target,double radius){
         RivetAudio.playAt(c.player,target.position(),"strut");
@@ -114,7 +163,11 @@ public final class RivetVfx {
         action(c,BEAM,c.player.getEyePosition(),memory.point,.045,1,6);memory.point=null;
     }
     public static void rhythmHit(Cast c,LivingEntity target){
-        action(c,BURST,target.getBoundingBox().getCenter(),target.getBoundingBox().getCenter().add(c.forward(1)),.52,RHYTHM_HIT,8);
+        rhythmHit(c, target, false);
+    }
+    public static void rhythmHit(Cast c,LivingEntity target,boolean precision){
+        action(c,BURST,target.getBoundingBox().getCenter(),target.getBoundingBox().getCenter().add(c.forward(1)),
+                precision ? 0.85 : .52, precision ? PRECISION_RHYTHM_HIT : RHYTHM_HIT, precision ? 10 : 8);
     }
     public static void field(Cast c,Vec3 center,int ticks){
         RivetAudio.playAt(c.player,center,"protocol");
@@ -148,6 +201,13 @@ public final class RivetVfx {
         g.quad(p.subtract(x).subtract(y),p.subtract(x).add(y),q.subtract(x).add(y),q.subtract(x).subtract(y),DARK,alpha,0);
         g.quad(p.add(x).subtract(y),q.add(x).subtract(y),q.add(x).add(y),p.add(x).add(y),rgb,alpha,0);
     }
+    private static void previewRing(AbilityMeshBuilder g,Vec3 center,double radius,double width,int color,double alpha,int segs){
+        for(int i=0;i<segs;i++){
+            double a0=Math.TAU*i/segs,a1=Math.TAU*(i+1)/segs;
+            g.line(center.add(Math.cos(a0)*radius,0,Math.sin(a0)*radius),
+                    center.add(Math.cos(a1)*radius,0,Math.sin(a1)*radius),UP,width,color,alpha);
+        }
+    }
     /** Four open corners read as a mechanical clamp without painting an opaque targeting disc. */
     private static void brackets(AbilityMeshBuilder g,Vec3 at,Vec3 right,Vec3 up,Vec3 normal,double radius,double arm,int color,double alpha){
         for(int x:new int[]{-1,1})for(int y:new int[]{-1,1}){
@@ -180,28 +240,67 @@ public final class RivetVfx {
         switch(p.kind()){
             case WALL->{
                 if(p.radius()>1.0f){
-                    int hits=(int)p.angle();
+                    int encoded=(int)p.angle();
+                    int hits=encoded%10;
+                    int anchorState=encoded>=10?encoded/10:1;
+                    String model=reduced?"barricade_lod":"barricade";
+                    Vec3 rightAxis=d.cross(UP);
+                    if(rightAxis.lengthSqr()<1e-6)rightAxis=s; else rightAxis=rightAxis.normalize();
+                    double scale=2.8;
+                    Vec3 tip=at.add(0,MODELS.tipOffset(model,scale),0);
+                    MODELS.appendOriented(solids,model,tip,UP,rightAxis,scale,RIVET_MODEL,1);
                     double hw=p.radius(),hh=RivetBarricades.HEIGHT*.5,hd=RivetBarricades.HALF_DEPTH;
                     Vec3 mid=at.add(0,hh,0);
-                    int plateColor=hits>=2?AMBER:STEEL;
-                    box(g,mid,s,UP,d,hw,hh,hd,plateColor,.82);
-                    g.plane(mid.add(d.scale(hd+.02)),s,UP,hw*.95,hh*.92,RIVET_HD_FRICTION,hits>=1?AMBER:CYAN,.42);
-                    for(int i=-1;i<=1;i++){
-                        Vec3 post=at.add(s.scale(i*1.1));
-                        box(g,post.add(0,hh,0),s,UP,d,.08,hh+.08,hd+.05,DARK,.95);
-                        g.line(post.add(0,RivetBarricades.HEIGHT,0),post.add(0,RivetBarricades.HEIGHT+.28,0).add(d.scale(.15)),s,.04,AMBER,.92);
+                    // Three top status lights: 3 white (intact), 2 amber (damaged), 1 pulsing red (critical)
+                    int remaining=Math.clamp(3-hits,1,3);
+                    int lampColor=hits==0?HOT_WHITE:hits==1?AMBER:ALERT_RED;
+                    double lampAlpha=hits>=2?.65+.30*Math.sin((p.started()+age)*.45):.92;
+                    for(int i=0;i<remaining;i++){
+                        double ox=(i-1)*0.95;
+                        Vec3 lp=at.add(rightAxis.scale(ox)).add(0,RivetBarricades.HEIGHT+.09,0);
+                        g.plane(lp,rightAxis,d,.22,.14,KEHENG_HD_SPARK,lampColor,lampAlpha);
                     }
-                    brackets(g,mid.add(d.scale(hd+.04)),s,UP,d,hw*.85,.25,hits>=2?AMBER:CYAN,.85);
+                    // Built-in central front anchor socket status indicator (ready / recovery / tow-latched)
+                    Vec3 socketCenter=at.add(0,1.15,0).add(d.scale(hd+.08));
+                    boolean latched=anchorState>=2,ready=anchorState==1;
+                    int aColor=latched?HOT_WHITE:(ready?CYAN:AMBER);
+                    brackets(g,socketCenter,rightAxis,UP,d,latched?.20:.30,.09,aColor,.90);
+                    if(latched){
+                        g.plane(socketCenter,rightAxis,UP,.19,.19,YIKE_HD_RING,CYAN,.95);
+                    }else if(!ready){
+                        double spin=(p.started()+age)*.09;
+                        Vec3 lug=socketCenter.add(rightAxis.scale(Math.cos(spin)*.30)).add(0,Math.sin(spin)*.30,0);
+                        g.plane(lug,rightAxis,UP,.035,.035,KEHENG_HD_SPARK,AMBER,.92);
+                    }else for(int i=0;i<4;i++){
+                        double a=i*Math.PI/2;
+                        Vec3 lug=socketCenter.add(rightAxis.scale(Math.cos(a)*.29)).add(0,Math.sin(a)*.29,0);
+                        g.plane(lug,rightAxis,UP,.025,.025,KEHENG_HD_SPARK,CYAN,.88);
+                    }
+                    // Damage visual cue overlay: dent/crack at hits>=1, heavy sparks & red alert brackets at hits>=2
+                    if(hits>=1){
+                        g.plane(mid.add(d.scale(hd+.03)),rightAxis,UP,hw*.85,hh*.75,RIVET_HD_FRICTION,hits>=2?ALERT_RED:AMBER,hits>=2?.62:.38);
+                    }
+                    brackets(g,mid.add(d.scale(hd+.05)),rightAxis,UP,d,hw*.88,.24,hits==0?CYAN:hits==1?AMBER:ALERT_RED,.88);
+                    if(!reduced&&hits>=2)g.sparks(mid.add(d.scale(hd+.06)),.42,ALERT_RED);
                     break;
                 }
                 // Mesh +Y is the wall-normal. The back plate sits beyond the real wall face.
                 String model=reduced?"anchor_lod":"anchor";double tip=MODELS.tipOffset(model,1.2)+.015;
                 MODELS.append(solids,model,at.add(d.scale(tip)),d,1.2,RIVET_MODEL,1);
-                Vec3 center=at.add(d.scale(tip+.03));int color=p.angle()>0?CYAN:AMBER;
+                Vec3 center=at.add(d.scale(tip+.03));
+                int anchorState=(int)p.angle();
+                boolean latched=anchorState>=2;
+                boolean ready=anchorState==1;
+                int color=latched?HOT_WHITE:(ready?CYAN:AMBER);
                 double pulse=.68+.16*Math.sin((p.started()+age)*.12);
-                brackets(g,center,s,v,d,.35,.11,color,p.angle()>0?.85:pulse*.55);
-                g.plane(center.add(v.scale(.12)),s,v,.10,.025,RIVET_HD_FRICTION,color,.85);
-                if(p.angle()==0){
+                double bracketRadius=latched?.22:.35;
+                brackets(g,center,s,v,d,bracketRadius,.11,color,ready||latched?.92:pulse*.55);
+                g.plane(center.add(v.scale(.12)),s,v,.10,.025,RIVET_HD_FRICTION,latched?CYAN:color,.88);
+                if(latched){
+                    // Contracted tow-latch ring + central magnetic cyan lock pulse.
+                    g.plane(center,s,v,.20,.20,YIKE_HD_RING,CYAN,.95);
+                    g.plane(center,s,v,.09,.09,KEHENG_HD_SPARK,HOT_WHITE,.95);
+                }else if(!ready){
                     // One amber moving lug denotes recovery; ready has four stationary cyan lugs.
                     double spin=(p.started()+age)*.09;
                     Vec3 lug=center.add(s.scale(Math.cos(spin)*.36)).add(v.scale(Math.sin(spin)*.36));
@@ -330,6 +429,54 @@ public final class RivetVfx {
                     double r=stage==ANCHOR_SET?.7-.33*smooth(t):.35+.25*t;
                     brackets(g,at.add(d.scale(.41)),s,v,d,r,.15,stage==ANCHOR_SET?CYAN:AMBER,.85*fade);
                     if(age<4)g.plane(at.add(d.scale(.43)),s,v,.20+.2*t,.20+.2*t,RIVET_HD_COMPRESSION,STEEL,.65*fade);
+                }else if(stage==PERFECT_ANCHOR_HIT){
+                    // White-cyan double ring + radial steel lock spikes + intense central piston flash.
+                    double spread=.40+.75*smooth(t);
+                    g.plane(at.subtract(d.scale(.03)),s,v,spread*.95,spread*.95,YIKE_HD_RING,CYAN,.95*fade);
+                    g.plane(at.subtract(d.scale(.06)),s,v,spread*.62,spread*.62,YIKE_HD_RING,HOT_WHITE,.98*fade);
+                    brackets(g,at.subtract(d.scale(.08)),s,v,d,.95-.48*smooth(t),.24,HOT_WHITE,.95*fade);
+                    for(int i=0;i<(reduced?4:8);i++){
+                        double a=i*Math.PI*2/(reduced?4:8);Vec3 f=s.scale(Math.cos(a)).add(v.scale(Math.sin(a)));
+                        g.line(at.add(f.scale(.15)).subtract(d.scale(.10)),at.add(f.scale(.58+.25*t)).subtract(d.scale(.10)),d,.038,i%2==0?HOT_WHITE:CYAN,.92*fade);
+                    }
+                    if(!reduced&&age<7)g.sparks(at.subtract(d.scale(.12)),.75,CYAN);
+                }else if(stage==PRECISION_RHYTHM_HIT){
+                    // Orange-white double ring for Precision Breach empowered basic + 2-block pressure wave.
+                    double spread=.55+1.35*smooth(t);
+                    g.ring(at.add(0,-.4,0),spread,.075,ORANGE,.95*fade);
+                    g.ring(at.add(0,-.32,0),spread*.65,.055,HOT_WHITE,.95*fade);
+                    g.plane(at.subtract(d.scale(.04)),s,v,.45+.35*t,.45+.35*t,RIVET_HD_COMPRESSION,ORANGE,.92*fade);
+                    if(!reduced&&age<6)g.sparks(at,.65,HOT_WHITE);
+                }else if(stage==BARRICADE_EXPIRE){
+                    // Folding downward collapse.
+                    double drop=smooth(t)*.95;
+                    box(g,at.add(0,-drop,0),s,UP,d,1.35*(1-.2*t),.45*(1-.4*t),.22,STEEL,.72*fade);
+                    brackets(g,at.add(0,-drop*.5,0),s,UP,d,1.1*(1-.3*t),.18,DARK,.75*fade);
+                }else if(stage==BARRICADE_RETRACT){
+                    // Compact cyan-steel retraction on replacement or reclaim.
+                    double shrink=1-.65*smooth(t);
+                    brackets(g,at,s,UP,d,1.25*shrink,.22,CYAN,.88*fade);
+                    g.plane(at,s,UP,.95*shrink,.75*shrink,RIVET_HD_COMPRESSION,CYAN,.70*fade);
+                }else if(stage==BARRICADE_BREAK){
+                    // Structural crumble on 3rd enemy hit.
+                    double spread=.45+.85*smooth(t);
+                    for(int i=-1;i<=1;i++){
+                        Vec3 shard=at.add(s.scale(i*(.55+.45*t))).add(0,-.35*t*t,0).add(d.scale(.18*t));
+                        box(g,shard,s,UP,d,.32,.26,.09,i==0?ALERT_RED:STEEL,.82*fade);
+                    }
+                    g.plane(at,s,UP,spread,spread*.7,RIVET_HD_FRICTION,AMBER,.75*fade);
+                    if(!reduced&&age<6)g.sparks(at,.65,ALERT_RED);
+                }else if(stage==BARRICADE_SHATTER){
+                    // High-pressure explosive burst on R-B carrying enemy through own barricade.
+                    double spread=.65+1.45*smooth(t);
+                    g.plane(at,s,UP,spread,spread,YIKE_HD_RING,CYAN,.95*fade);
+                    g.plane(at.add(d.scale(.05)),s,UP,spread*.72,spread*.72,RIVET_HD_COMPRESSION,ORANGE,.95*fade);
+                    g.ring(at.add(0,-.6,0),spread*1.25,.08,HOT_WHITE,.92*fade);
+                    for(int sign:new int[]{-1,1}){
+                        Vec3 plate=at.add(s.scale(sign*(.65+1.2*t))).add(d.scale(.55*t)).add(0,.25*t-.35*t*t,0);
+                        box(g,plate,s,UP,d,.45,.55,.10,STEEL,.88*fade);
+                    }
+                    if(!reduced&&age<8)g.sparks(at,.95,ORANGE);
                 }else if(stage==ANCHOR_HIT){
                     // Compression first, four jaws close next, then a separate cyan lock flash.
                     double close=smooth((age-1)/4),r=.92-.45*close;
@@ -346,19 +493,69 @@ public final class RivetVfx {
                     if(age<7)g.sparks(at.subtract(d.scale(.12)),.65,AMBER);
                 }else{
                     boolean charge=stage==CHARGE_HIT,rhythm=stage==RHYTHM_HIT;
+                    int primaryCol=switch(stage){
+                        case WALL_HIT_METAL->HOT_WHITE;
+                        case WALL_HIT_ICE->CYAN;
+                        case WALL_HIT_WOOD->WOOD_BROWN;
+                        case WALL_HIT_DIRT->DIRT_TAN;
+                        case WALL_HIT_BARRICADE->ORANGE;
+                        default->rhythm?ORANGE:AMBER;
+                    };
+                    int secondaryCol=switch(stage){
+                        case WALL_HIT_METAL->ORANGE;
+                        case WALL_HIT_ICE->HOT_WHITE;
+                        case WALL_HIT_WOOD->AMBER;
+                        case WALL_HIT_DIRT->DARK;
+                        case WALL_HIT_BARRICADE->STEEL;
+                        default->STEEL;
+                    };
                     double spread=(charge?.50:.30)+(charge?.75:.50)*smooth(t);
                     // Dark contact dent, sharp HD compression, then hard-edged radial splinters.
                     g.plane(at.subtract(d.scale(.025)),s,v,spread*.85,spread*.85,SHUO_IMPACT,DARK,.9*fade);
-                    if(age<5)g.plane(at.subtract(d.scale(.045)),s,v,spread,spread,RIVET_HD_COMPRESSION,rhythm?CYAN:AMBER,.95*fade);
+                    if(age<5)g.plane(at.subtract(d.scale(.045)),s,v,spread,spread,RIVET_HD_COMPRESSION,primaryCol,.95*fade);
                     int n=reduced?5:8;
                     for(int i=0;i<n;i++){
                         double a=i*Math.PI*2/n+.16;Vec3 f=s.scale(Math.cos(a)).add(v.scale(Math.sin(a)));
                         Vec3 start=at.add(f.scale(spread*.40)).subtract(d.scale(.06+.10*t));
                         Vec3 stop=at.add(f.scale(spread*(1.1+.3*t))).subtract(d.scale(.06+.22*t));
-                        g.line(start,stop,d,i%2==0?.04:.025,i%2==0?STEEL:AMBER,.88*fade);
+                        g.line(start,stop,d,i%2==0?.04:.025,i%2==0?secondaryCol:primaryCol,.88*fade);
                     }
                     if(charge)brackets(g,at.subtract(d.scale(.08)),s,v,d,.50+.30*t,.19,AMBER,.85*fade);
-                    if(!reduced&&age<6)g.sparks(at.subtract(d.scale(.1)),p.radius()*.65,AMBER);
+                    if(!reduced&&age<6)g.sparks(at.subtract(d.scale(.1)),p.radius()*.65,primaryCol);
+                }
+            }
+            case RETICLE, INVALID -> {
+                if(p.variant()!=BARRICADE_VARIANT)break;
+                boolean valid=p.kind()==RETICLE;
+                int tint=valid?CYAN:ALERT_RED;
+                boolean showStation=p.angle()>0.5f;
+                if(p.radius()>1.0f){
+                    String model=reduced?"barricade_lod":"barricade";
+                    Vec3 rightAxis=d.cross(UP);
+                    if(rightAxis.lengthSqr()<1e-6)rightAxis=s; else rightAxis=rightAxis.normalize();
+                    double scale=2.8;
+                    Vec3 tip=at.add(0,MODELS.tipOffset(model,scale),0);
+                    var raw=new ArrayList<Quad>();
+                    MODELS.appendOriented(raw,model,tip,UP,rightAxis,scale,RIVET_MODEL,.52f);
+                    for(var q:raw){
+                        solids.add(new Quad(q.a(),q.b(),q.c(),q.d(),tint,.46f,q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV()));
+                    }
+                    Vec3 mid=at.add(0,RivetBarricades.HEIGHT*.5,0);
+                    brackets(g,mid.add(d.scale(RivetBarricades.HALF_DEPTH+.06)),rightAxis,UP,d,RivetBarricades.HALF_WIDTH*.92,.28,tint,.92);
+                    Vec3 anchorFloor=at.add(d.scale(RivetBarricades.HALF_DEPTH+.035)).add(0,.06,0);
+                    previewRing(g,anchorFloor,TacticalAnchor.STRIKE_RADIUS,.045,tint,.88,14);
+                    if(showStation)previewRing(g,anchorFloor,4.0,.04,valid?AMBER:ALERT_RED,.65,18);
+                }else{
+                    String model=reduced?"anchor_lod":"anchor";
+                    double tipOff=MODELS.tipOffset(model,1.2)+.015;
+                    var raw=new ArrayList<Quad>();
+                    MODELS.append(raw,model,at.add(d.scale(tipOff)),d,1.2,RIVET_MODEL,.58f);
+                    for(var q:raw){
+                        solids.add(new Quad(q.a(),q.b(),q.c(),q.d(),tint,.52f,q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV()));
+                    }
+                    brackets(g,at.add(d.scale(tipOff+.04)),s,v,d,.36,.12,tint,.92);
+                    previewRing(g,at.add(0,.06,0),TacticalAnchor.STRIKE_RADIUS,.045,tint,.88,16);
+                    if(showStation)previewRing(g,at.add(0,.06,0),4.0,.04,valid?AMBER:ALERT_RED,.65,24);
                 }
             }
             default->{}

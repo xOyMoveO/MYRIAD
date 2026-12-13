@@ -104,6 +104,7 @@ public final class RivetWeaponView {
 
     public static void receive(AbilityVfxPayload p) {
         var mc = Minecraft.getInstance();
+        com.myriad.client.input.RivetInput.trackOwnDeviceVfx(mc, p);
         if (!enabled(mc) || p.owner() != mc.player.getId()) return;
         checkOwner(mc);
         double time = now(mc);

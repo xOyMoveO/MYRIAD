@@ -73,19 +73,43 @@ final class RivetSkillEffects {
             case BreachRhythm ignored -> {
                 add(effects, skill, "bonus_window", "timing", BreachRhythm.WINDOW_TICKS, "ticks", "WINDOW_TICKS",
                         "冲击锤或破城冲击在有效窗口内实际撞墙，且被动恢复完毕", "on_wall_hit", REAL);
+                add(effects, skill, "precision_window", "timing", BreachRhythm.PRECISION_WINDOW_TICKS, "ticks", "PRECISION_WINDOW_TICKS",
+                        "撞上本人钢钉路障且锚击成功时升级为【精准破阵】的强化窗口", "on_wall_hit", REAL);
                 add(effects, skill, "internal_cooldown", "timing", BreachRhythm.RECOVERY_TICKS, "ticks", "RECOVERY_TICKS",
                         "墙击已触发被动", "on_wall_hit", REAL);
                 add(effects, skill, "major_refund", "cooldown_refund", BreachRhythm.MAJOR_REFUND_TICKS, "ticks", "MAJOR_REFUND_TICKS",
                         "下一次直接普通攻击有效命中，归属已选 E，余量最低为零", "on_effective_basic", REAL);
                 add(effects, skill, "anchor_refund", "cooldown_refund", BreachRhythm.ANCHOR_REFUND_TICKS, "ticks", "ANCHOR_REFUND_TICKS",
                         "下一次直接普通攻击有效命中，额外返还 W 战术锚点剩余冷却", "on_effective_basic", REAL);
+                add(effects, skill, "precision_major_refund", "cooldown_refund", BreachRhythm.PRECISION_MAJOR_REFUND_TICKS, "ticks", "PRECISION_MAJOR_REFUND_TICKS",
+                        "【精准破阵】直接普攻命中返还已选 E 剩余冷却", "on_effective_basic", REAL);
+                add(effects, skill, "precision_anchor_refund", "cooldown_refund", BreachRhythm.PRECISION_ANCHOR_REFUND_TICKS, "ticks", "PRECISION_ANCHOR_REFUND_TICKS",
+                        "【精准破阵】直接普攻命中返还 W 剩余冷却", "on_effective_basic", REAL);
+                add(effects, skill, "precision_wave_radius", "range", BreachRhythm.PRECISION_WAVE_RADIUS, "blocks", "PRECISION_WAVE_RADIUS",
+                        "【精准破阵】主目标外压力波扫描半径（仅限可达其他敌人）", "on_effective_basic", NONE);
+                add(effects, skill, "precision_wave_ratio", "damage_multiplier", BreachRhythm.PRECISION_WAVE_RATIO, "ratio", "PRECISION_WAVE_RATIO",
+                        "【精准破阵】压力波对可达他敌造成的被动附伤比例（无控制、不暴击、不递归）", "on_effective_basic", NONE);
                 inapplicable(effects, skill, "control", "shield", "heal");
             }
             case ImpactHammer ignored -> {
                 add(effects, skill, "hit_range", "range", ImpactHammer.HIT_RANGE, "blocks", "HIT_RANGE",
-                        "扇区内敌方单位，判身体碰撞箱", "on_cast_commit", NONE);
+                        "快按扇区内敌方单位，判身体碰撞箱", "on_cast_commit", NONE);
+                add(effects, skill, "max_charge_hit_range", "range", ImpactHammer.MAX_CHARGE_HIT_RANGE, "blocks", "MAX_CHARGE_HIT_RANGE",
+                        "满蓄（0.8秒）扇区挥击距离", "on_cast_commit", NONE);
+                add(effects, skill, "max_charge_ticks", "timing", ImpactHammer.MAX_CHARGE_TICKS, "ticks", "MAX_CHARGE_TICKS",
+                        "长按连续蓄压至自动释放时长（与惯性互斥，硬控打断）", "on_charge_start", REAL);
+                add(effects, skill, "charge_slow_ratio", "movement_slow", ImpactHammer.CHARGE_SLOW_RATIO, "ratio", "CHARGE_SLOW_RATIO",
+                        "蓄力期间自身移速减速比例", "during_charge", NONE);
+                add(effects, skill, "full_charge_direct_bonus", "damage_multiplier", ImpactHammer.FULL_CHARGE_DIRECT_BONUS, "ratio", "FULL_CHARGE_DIRECT_BONUS",
+                        "满蓄直伤增幅比例", "on_cast_commit", NONE);
+                add(effects, skill, "full_charge_wall_bonus", "damage_multiplier", ImpactHammer.FULL_CHARGE_WALL_BONUS, "ratio", "FULL_CHARGE_WALL_BONUS",
+                        "满蓄基础墙伤增幅比例（与完美锚击加算，仅作用基础墙伤）", "on_wall_collision", NONE);
+                add(effects, skill, "perfect_wall_bonus", "damage_multiplier", ImpactHammer.PERFECT_WALL_BONUS, "ratio", "PERFECT_WALL_BONUS",
+                        "完美锚击基础墙伤增幅比例（与满蓄加算，仅作用基础墙伤）", "on_wall_collision", NONE);
                 add(effects, skill, "push", "displacement", ImpactHammer.PUSH_DISTANCE, "blocks", "PUSH_DISTANCE",
-                        "准星附近首敌有效受击，且无惯性或固守区域延长；碰撞和推移减免可截断", "on_effective_hit", NONE);
+                        "准星附近首敌有效受击，且无蓄压、惯性或固守区域延长；碰撞和推移减免可截断", "on_effective_hit", NONE);
+                add(effects, skill, "max_charge_push", "displacement", ImpactHammer.MAX_CHARGE_PUSH_DISTANCE, "blocks", "MAX_CHARGE_PUSH_DISTANCE",
+                        "满蓄（0.8秒）基础击退距离", "on_effective_hit", NONE);
                 add(effects, skill, "inertia_push", "displacement", ImpactHammer.INERTIA_PUSH_DISTANCE, "blocks", "INERTIA_PUSH_DISTANCE",
                         "在【惯性重锤】窗口内命中时的基础击退距离", "on_effective_hit", NONE);
                 add(effects, skill, "shockwave_radius", "range", ImpactHammer.SHOCKWAVE_RADIUS, "blocks", "SHOCKWAVE_RADIUS",
@@ -113,8 +137,18 @@ final class RivetSkillEffects {
                         "on_barricade_hit", NONE)));
                 add(effects, skill, "strike_radius", "range", TacticalAnchor.STRIKE_RADIUS, "blocks", "STRIKE_RADIUS",
                         "正式战斗中撞墙触点与该来源可用锚点的距离", "on_wall_collision", NONE);
+                add(effects, skill, "perfect_strike_radius", "range", TacticalAnchor.PERFECT_STRIKE_RADIUS, "blocks", "PERFECT_STRIKE_RADIUS",
+                        "锚击就绪且撞墙触点距真实锚心半径内优先触发【完美锚击】", "on_wall_collision", NONE);
                 add(effects, skill, "strike_recovery", "timing", TacticalAnchor.STRIKE_RECOVERY_TICKS, "ticks", "STRIKE_RECOVERY_TICKS",
-                        "锚击有效触发才开始，换锚不重置", "on_anchor_strike", REAL);
+                        "普通锚击有效触发才开始，换锚不重置", "on_anchor_strike", REAL);
+                add(effects, skill, "perfect_strike_recovery", "timing", TacticalAnchor.PERFECT_STRIKE_RECOVERY_TICKS, "ticks", "PERFECT_STRIKE_RECOVERY_TICKS",
+                        "【完美锚击】将本次锚击恢复缩短至 4 秒，换锚不重置", "on_anchor_strike", REAL);
+                add(effects, skill, "reclaim_ticks", "timing", TacticalAnchor.RECLAIM_TICKS, "ticks", "RECLAIM_TICKS",
+                        "蹲伏 W 锁定 8 格内可见自有装置回收耗时（冷却中亦可启动）", "on_reclaim_start", REAL);
+                add(effects, skill, "barricade_reclaim_lock", "timing", TacticalAnchor.BARRICADE_RECLAIM_LOCK_TICKS, "ticks", "BARRICADE_RECLAIM_LOCK_TICKS",
+                        "钢钉路障部署首秒禁止回收", "on_placement_commit", REAL);
+                add(effects, skill, "reclaim_cooldown_refund_ratio", "cooldown_refund", TacticalAnchor.RECLAIM_COOLDOWN_REFUND_RATIO, "ratio", "RECLAIM_COOLDOWN_REFUND_RATIO",
+                        "成功回收返还当前 W 剩余冷却比例，不退蓝不重置锚击", "on_reclaim_complete", REAL);
                 effects.add(effect(skill, "preparation_mana", "cost", field(0, "mana", source(AbilityRuntime.class, "preparationFor"),
                         "选角后的准备期且墙面/地面有效；锚击要等正式战斗", "on_placement_commit", NONE)));
                 inapplicable(effects, skill, "damage", "control", "shield", "heal");

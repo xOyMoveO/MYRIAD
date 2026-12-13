@@ -85,6 +85,13 @@ public final class YikeProjectiles {
             }
             boolean refracted = refractions[0] > 0;
             RefractionPrisms.onSkillSegment(c,from,contact.orElse(next),padding);
+            Vec3 barricadeHit = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(c, from, contact.orElse(next), padding);
+            if (barricadeHit != null) {
+                YikeVfx.flight(c, from, barricadeHit, false, visual);
+                explodeShell(c, barricadeHit, curRadius[0], curDamage[0], refracted, stanceShot);
+                finish(c, visual, flight);
+                return false;
+            }
             if(contact.isPresent()){next=contact.get();YikeVfx.flight(c,from,next,false,visual);explodeShell(c,next,curRadius[0],curDamage[0],refracted,stanceShot);finish(c,visual,flight);return false;}
             if(segment.windBlocked()){segment.showWindIntercept();finish(c,visual,flight);YikeVfx.event(c,"dissipate",next,next,.25f,4);return false;}
             YikeVfx.flight(c,from,next,false,visual);distance[0]+=from.distanceTo(next);pos[0]=next;
@@ -195,6 +202,14 @@ public final class YikeProjectiles {
                 }
             }
             RefractionPrisms.onSkillSegment(c, from, hitPos != null ? hitPos : next, padding);
+            Vec3 barricadeHit = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(
+                    c, from, hitPos != null ? hitPos : next, padding);
+            if (barricadeHit != null) {
+                YikeVfx.flight(c, from, barricadeHit, false, visual);
+                YikeVfx.event(c, "dissipate", barricadeHit, barricadeHit, 0.25f, 4);
+                finish(c, visual, flight);
+                return false;
+            }
             if (hitTarget != null) {
                 YikeVfx.flight(c, from, hitPos, false, visual);
                 damageShrapnelTarget(c, hitTarget, mainDamage, shrapnelHits);
@@ -247,6 +262,7 @@ public final class YikeProjectiles {
             }
         });
         RefractionPrisms.onSkillArea(c,center,radius);
+        com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(c, center, center, radius);
         if(refracted && hitHero[0]){
             if(stanceShot) SteadyBarrier.onRefractedStanceHit(c, true);
             YikeStance.onRefractedHit(c.player);
@@ -258,6 +274,7 @@ public final class YikeProjectiles {
     private static void explode(Cast c,Vec3 center,double radius,float damage,boolean heavy){
         for(var t:YikeGeometry.sphere(c,center,radius))c.damage(t,damage,DamageCalc.Kind.MAGIC);
         RefractionPrisms.onSkillArea(c,center,radius);
+        com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(c, center, center, radius);
         YikeVfx.event(c,heavy?"heavy_impact":"impact",center,center,(float)radius,heavy?14:8);
         YikeAudio.play(c.player,heavy?"heavy_impact":"impact",center,heavy?.9f:.6f,1);
     }

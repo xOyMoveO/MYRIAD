@@ -40,6 +40,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             return new AABB(p.from(),p.to()).inflate(3);
         if(com.myriad.character.skills.xuanchen.InkVfxGeometry.portalFrame(p))
             return new AABB(p.from().add(-1.7,-.12,-1.7),p.from().add(1.7,2.58,1.7));
+        if(p.theme()==13&&p.radius()>1.0f&&(p.kind()==AbilityVfxGeometry.WALL
+                ||p.kind()==AbilityVfxGeometry.RETICLE||p.kind()==AbilityVfxGeometry.INVALID))
+            return new AABB(p.from().add(-4.2,-.5,-4.2),p.from().add(4.2,3.4,4.2));
         if(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(p))return com.myriad.character.skills.shuo.ShuoSkillVfx.bounds(p);
         if(p.theme()==0)return com.myriad.character.skills.yingxiao.NightVfxGeometry.bounds(p);
         if(p.theme()==1)return com.myriad.character.skills.tianxing.ThunderVfxGeometry.bounds(p);
@@ -204,7 +207,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ||com.myriad.character.skills.xuanchen.InkVfxGeometry.usesModel(recipe)
                 ||com.myriad.character.skills.rivet.RivetVfx.usesModel(recipe)
                 ||com.myriad.character.ability.WarSpiritModels.owns(recipe);
-        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&!recipe.personal()){
+        boolean rivetPreview=com.myriad.character.skills.rivet.RivetVfx.isPreviewModel(recipe);
+        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
             int budget=recipe.theme()==5?4096:thunderModel?1200:recipe.theme()==12?512:
                     com.myriad.character.ability.WarSpiritModels.flight(recipe)?320:192;
             if(mesh.remaining()<(recipe.theme()==5?256:thunderModel?320:64))return;
@@ -246,7 +250,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             geometry=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,geometry);
         if(recipe.theme()==3||recipe.theme()==4||FrostHerbLayers.owns(recipe)||recipe.theme()==8||recipe.theme()==9||recipe.theme()==11||recipe.theme()==12||recipe.theme()==13||com.myriad.player.LevelUpBeamGeometry.owns(recipe)
                 ||cendu||com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe))mesh.sortTranslucent();
-        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&!recipe.personal()){
+        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
             if(!mesh.addModelBatch(geometry,camera.position(),sprites,near)&&!reduced){
                 var fallback=AbilityVfxGeometry.build(displayed,visualAge,true);
                 if(heldRivet)fallback=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,fallback);
@@ -340,7 +344,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         &&old.recipe.owner()==incoming.recipe.owner()&&old.recipe.variant()==incoming.recipe.variant()
                         &&old.recipe.to().distanceToSqr(incoming.recipe.from())<1E-8;
                     if(contiguous)old.remove();return contiguous;});
-            if(!incoming.recipe.personal()&&incoming.recipe.kind()==AbilityVfxGeometry.WALL)
+            if(!incoming.recipe.personal()&&incoming.recipe.kind()==AbilityVfxGeometry.WALL&&incoming.recipe.theme()!=13)
                 particles.removeIf(old->{boolean same=old.recipe.owner()==incoming.recipe.owner()
                         &&old.recipe.variant()==incoming.recipe.variant()&&old.recipe.kind()==AbilityVfxGeometry.WALL;
                     if(same)old.remove();return same;});

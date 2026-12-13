@@ -97,6 +97,14 @@ public final class DelayedNeedleSkill extends KehengSkill {
                     finish.run();
                     return false;
                 }
+                Vec3 barricadeHit = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(
+                        c, launchEye, muzzle.end(), padding);
+                if (barricadeHit != null) {
+                    AbilityVisuals.flight(c, launchEye, barricadeHit, stepIndex[0], false, visual);
+                    finish.run();
+                    AbilityVisuals.dissipate(c, barricadeHit);
+                    return false;
+                }
                 if (muzzle.blocked()) {
                     if (muzzle.windBlocked()) {
                         muzzle.showWindIntercept();
@@ -154,6 +162,14 @@ public final class DelayedNeedleSkill extends KehengSkill {
             if (prism != null) {
                 AbilityVisuals.flight(c, pos[0], prism, stepIndex[0], false, visual);
                 finish.run();
+                return false;
+            }
+            Vec3 barricadeHit = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(
+                    c, pos[0], targets.isEmpty() ? end : targets.getFirst().point(), padding);
+            if (barricadeHit != null) {
+                AbilityVisuals.flight(c, pos[0], barricadeHit, stepIndex[0], false, visual);
+                finish.run();
+                AbilityVisuals.dissipate(c, barricadeHit);
                 return false;
             }
             if (!targets.isEmpty()) {

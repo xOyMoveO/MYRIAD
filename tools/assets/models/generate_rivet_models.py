@@ -26,7 +26,7 @@ ASSET = ROOT / "src/main/resources/assets/myriad"
 sys.path.insert(0, str(ROOT / "tools/vfx/models"))
 from compile_roster_projectiles import compile_models
 
-NAMES = ("pack", "hammer", "anchor", "hammer_lod", "anchor_lod")
+NAMES = ("pack", "hammer", "anchor", "hammer_lod", "anchor_lod", "barricade", "barricade_lod")
 DISPLAY = {
     "thirdperson_righthand": {"rotation": [0, 90, -12], "translation": [0, 0, 0], "scale": [.88, .88, .88]},
     "thirdperson_lefthand": {"rotation": [0, -90, 12], "translation": [0, 0, 0], "scale": [.88, .88, .88]},
@@ -235,6 +235,8 @@ def main():
         write(ASSET/f"items/{key}.json", {"model":{"type":"minecraft:model","model":"myriad:item/"+key}})
     for view in ("front", "side", "rear"):
         render(models["hammer"], SOURCE/f"hammer_{view}.png", view=view, size=(540,720), background="#101c27")
+    for view in ("front", "side"):
+        render(models["barricade"], SOURCE/f"barricade_{view}.png", view=view, size=(720,540), background="#101c27")
     runtime=runtime_item(models["hammer"])
     # Export moving assemblies with the same origin as the inventory mesh.
     groups = {}
@@ -277,7 +279,7 @@ def main():
             mesh["source_sha256"]=hashlib.sha256((SOURCE/(key+".bbmodel")).read_bytes()).hexdigest()
             count=len(mesh["faces"])
             print(f"Rivet {key}: {mesh['parts']} cuboids, {count} exposed faces, tip_y={mesh['tip_y']}")
-            assert count <= (136 if key=="hammer"else 160 if key=="anchor"else 112),(key,count)
+            assert count <= (136 if key=="hammer"else 160 if key in ("anchor","barricade")else 112),(key,count)
         target.write_text(json.dumps(result,separators=(",",":"))+"\n")
     print("OK: shared opaque atlas, exact source geometry, embedded PNG, visible-face cache, normal item binding")
 

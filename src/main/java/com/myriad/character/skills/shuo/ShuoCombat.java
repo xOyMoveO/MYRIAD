@@ -244,6 +244,7 @@ public final class ShuoCombat {
             hits.add(target.getUUID());if(stun>0)c.root(target,stun,true);
             ShuoVisuals.hit(c,target);if(slow>0)c.slow(target,slow,slowTicks);
         }
+        com.myriad.character.skills.rivet.RivetBarricades.onSkillCone(c, origin, facing, range, degrees);
         ShuoAudio.play(c.player,"slash");return hits;
     }
     public static boolean clearCut(AbilityRuntime.Cast c,Vec3 origin,LivingEntity target){
@@ -254,6 +255,7 @@ public final class ShuoCombat {
     /** Target geometry and the visible strip use the same finite length and half-width. */
     public static Set<UUID> line(AbilityRuntime.Cast c,Vec3 origin,Vec3 facing,double length,double width,float amount){
         var hits=new HashSet<UUID>();var a=origin.add(0,.9,0);var b=a.add(facing.normalize().scale(length));
+        com.myriad.character.skills.rivet.RivetBarricades.onSkillLine(c, a, b, width);
         var axis=facing.normalize();var side=new Vec3(axis.z,0,-axis.x);
         for(var t:c.player.level().getEntitiesOfClass(LivingEntity.class,new net.minecraft.world.phys.AABB(a,b).inflate(width,1,width),
                 t->!(t instanceof DefenseTowerEntity)&&c.enemy(t))){
