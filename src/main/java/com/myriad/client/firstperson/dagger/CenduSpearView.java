@@ -131,8 +131,8 @@ public final class CenduSpearView {
         }
         if (!usable(mc) || ClientDataHolder.buffTicks("g1_stun") > 0) return;
         if (p.kind() == BURST) {
-            if (p.angle() == CenduVfx.BASIC) {
-                CONTACT.receiveBasic(p.started(), time);
+            if (CenduVfx.basic(p.angle())) {
+                CONTACT.receiveBasic(p.started(), time,p.angle());
                 return;
             }
             if (p.variant() == 4) {
@@ -143,7 +143,7 @@ public final class CenduSpearView {
                 return;
             }
             if (p.variant() == 2 || p.variant() == 5 || p.variant() == 6 || p.variant() == 7) {
-                CONTACT.receiveSkill(p.variant(), p.angle() == CenduVfx.TIP, p.started(), time);
+                CONTACT.receiveSkill(p.variant(), p.angle() == CenduVfx.TIP || p.angle()==CenduVfx.PERFECT, p.started(), time);
             }
             return;
         }
@@ -184,6 +184,7 @@ public final class CenduSpearView {
             return;
         }
         if (p.kind() == BEAM) {
+            if (p.angle()==CenduVfx.PREVIEW || p.angle()==CenduVfx.CREST_WAVE) return;
             if (p.variant() == 4) {
                 if (PROTOTYPE.move() != Move.BRACE) {
                     CONTACT.cancel();

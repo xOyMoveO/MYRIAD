@@ -28,12 +28,12 @@ public final class SidestepThrust extends CenduSkill {
 
     private void thrustFromCurrentView(Cast c) {
         if (!canRelease(c) || c.data.getBuff("g1_stun") > 0) return;
-        Vec3 from = c.player.getEyePosition().add(0, -.12, 0);
         SpearCombat.thrust(c, c.player.getLookAngle(), THRUST_RANGE, DAMAGE, false, hit -> {
-            boolean tip = Math.max(hit.distance(), hit.target().getBoundingBox().getCenter().distanceTo(from)) >= TIP_START;
-            if (!SpearCombat.hit(c, hit, DAMAGE, tip) || !c.hero(hit.target())) return;
+            var zone=TideRange.thrust(hit.distance(),true,false);
+            boolean tip=zone!=TideRange.Zone.SHAFT;
+            if (!SpearCombat.hit(c, hit, DAMAGE, zone) || !c.hero(hit.target())) return;
             if (tip) {
-                CenduTideCrests.onTipHit(c, hit.target(), true, CREST_GAIN);
+                CenduTideCrests.onTipHit(c, hit.target(), true, CREST_GAIN,zone==TideRange.Zone.PERFECT);
                 int remaining = c.data.getCooldown(getId());
                 if (remaining > 0) {
                     c.data.setCooldown(getId(), Math.max(0, remaining - Math.round(remaining * TIP_COOLDOWN_REFUND)));

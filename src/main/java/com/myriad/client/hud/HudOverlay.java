@@ -173,6 +173,7 @@ public class HudOverlay implements HudElement {
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BUFFS, () -> renderBuffs(gui, font));
+        com.myriad.client.input.TideInput.draw(gui,font);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.PROMPTS, () -> {
             renderPlacementHint(gui, font);
             renderHeroRespawn(gui, font);

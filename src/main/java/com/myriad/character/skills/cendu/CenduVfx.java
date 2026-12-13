@@ -15,17 +15,54 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 public final class CenduVfx {
     public static final int THEME = 15;
     public static final int TIP = 1, BASIC = 2, LOCKED = 3, BRACED = 4, CREST_WAVE = 5;
+    public static final int PERFECT=6, BASIC_TIP=7, BASIC_PERFECT=8, BASIC_SHAFT=9, PREVIEW=10,
+            SHIELD_HIT=11, SHIELD_BREAK=12;
+    public static boolean basic(float stage) {
+        return stage==BASIC || stage==BASIC_TIP || stage==BASIC_PERFECT || stage==BASIC_SHAFT;
+    }
 
     private CenduVfx() {}
 
     /** A short visible-only lease covers spectators entering range during a full crest. */
-    static void crestPose(ServerPlayer player, boolean full) {
+    static void crestPose(ServerPlayer player, int count) {
         Cast cast = AbilityRuntime.context(player, FirstGroupSkills.node(CenduRework.ID, 0));
-        AbilityVisuals.following(cast, SEAL, player, Vec3.ZERO, 0, full ? 1 : 0, 15);
+        AbilityVisuals.following(cast, SEAL, player, Vec3.ZERO, 0, count, 15);
     }
 
     public static boolean crestPose(com.myriad.network.payload.AbilityVfxPayload p) {
         return p.theme()==THEME && p.variant()==0 && p.kind()==SEAL && p.owner()==p.anchor() && p.radius()==0;
+    }
+
+    public static final int HINT=20;
+    public static boolean hint(com.myriad.network.payload.AbilityVfxPayload p) {
+        return p.theme()==THEME && p.kind()==SEAL && p.personal() && p.angle()>=HINT
+                && p.angle()<HINT+TideRange.Zone.values().length;
+    }
+
+    static void aim(ServerPlayer p) {
+        if (!CenduRework.holdsSpear(p)) return;
+        boolean q=MeasureTide.ID.equals(AbilityRuntime.preparingSkill(p));
+        var c=AbilityRuntime.context(p,FirstGroupSkills.node(CenduRework.ID,2));
+        var start=p.getEyePosition().add(0,q?-.12:0,0);
+        var aim=q && c.memory("input").until==0 && c.memory().point!=null ? c.memory().point : p.getLookAngle();
+        var end=SpearCombat.limit(c,start,start.add(aim.scale(q?MeasureTide.RANGE:TideRange.REACH)),q?.4:0,false);
+        double nearest=Double.POSITIVE_INFINITY;
+        for (var target:p.level().getEntitiesOfClass(LivingEntity.class,new net.minecraft.world.phys.AABB(start,end).inflate(.45),
+                t -> t!=p && t.isAlive() && !t.isSpectator() && !t.isInvisibleTo(p)
+                        && com.myriad.game.lane.VisionSystem.canSee(p,t) && com.myriad.combat.SkillTargets.enemy(p,t))) {
+            if (q && target instanceof com.myriad.game.lane.LaneMinionEntity) continue;
+            var hit=q ? TideRange.surface(p,target.getBoundingBox(),start,end,.4) : TideRange.basicPoint(p,target);
+            if (hit==null || !q && !TideRange.first(p,target)) continue;
+            nearest=Math.min(nearest,start.distanceTo(hit));
+        }
+        var zone=q ? TideRange.thrust(nearest,false,CenduTideCrests.empowered(c)||CenduTideCrests.hasTipWindow(p))
+                : TideRange.basic(nearest,CenduTideCrests.hasTipWindow(p));
+        var memory=c.memory("hint");
+        if (memory.count!=zone.ordinal()+1 || zone!=TideRange.Zone.MISS && c.now()>=memory.until) {
+            memory.count=zone.ordinal()+1;
+            memory.until=c.now()+4;
+            AbilityVisuals.emit(c,SEAL,start,start,0,HINT+zone.ordinal(),6,true);
+        }
     }
 
     static void charge(Cast c, Vec3 aim, double size, int life) {
@@ -69,12 +106,25 @@ public final class CenduVfx {
         SpearCombat.sound(c, net.minecraft.sounds.SoundEvents.ANVIL_LAND, .35f, 1.45f);
     }
 
-    public static void basicHit(ServerPlayer player, LivingEntity target) {
-        if (!CenduRework.holdsSpear(player)) return;
-        Cast c = AbilityRuntime.context(player, FirstGroupSkills.node(CenduRework.ID, 2));
-        Vec3 center = target.getBoundingBox().getCenter();
-        Vec3 forward = center.subtract(player.getEyePosition()).normalize();
-        Vec3 contact = center.subtract(forward.scale(target.getBbWidth() * .38));
-        AbilityVisuals.emit(c, BURST, contact, contact.add(forward), .28, BASIC, 6, false);
+    static void shieldHit(Cast c,boolean broken) {
+        Vec3 at=c.player.position().add(0,.8,0);
+        AbilityVisuals.emit(c,BURST,at,at.add(c.forward(1)),broken?.85:.35,broken?SHIELD_BREAK:SHIELD_HIT,7,false);
+    }
+
+    static void contact(Cast c,LivingEntity target,Vec3 point,TideRange.Zone zone,boolean basic) {
+        int stage=switch(zone) {
+            case PERFECT -> basic ? BASIC_PERFECT : PERFECT;
+            case TIP -> basic ? BASIC_TIP : TIP;
+            case SHAFT -> basic ? BASIC_SHAFT : 0;
+            default -> BASIC;
+        };
+        boolean tip=zone==TideRange.Zone.PERFECT || zone==TideRange.Zone.TIP;
+        var heading=point.subtract(c.player.getEyePosition()).normalize();
+        AbilityVisuals.emit(c,BURST,point,point.add(heading),tip?.54:.32,stage,tip?10:7,false);
+        if (zone==TideRange.Zone.PERFECT)
+            SpearCombat.sound(c,net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,.8f,1.52f);
+        else if (zone==TideRange.Zone.SHAFT)
+            SpearCombat.sound(c,net.minecraft.sounds.SoundEvents.WOOD_HIT,.65f,.64f);
+        else if (tip) SpearCombat.sound(c,net.minecraft.sounds.SoundEvents.TRIDENT_HIT,.52f,1.45f);
     }
 }

@@ -139,7 +139,9 @@ public final class VanillaMeleeAttack {
 
     public static boolean prepare(ServerPlayer player,Entity raw){
         if(!canStrike(player))return false;
-        if(!(raw instanceof LivingEntity target)||!validTarget(player, target)){
+        if(!(raw instanceof LivingEntity target)||!validTarget(player, target)
+                || com.myriad.character.skills.cendu.CenduRework.holdsSpear(player)
+                    && !com.myriad.character.skills.cendu.TideRange.first(player,target)){
             InputFailure.ATTACK_TARGET.send(player);
             return false;
         }

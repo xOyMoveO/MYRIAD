@@ -16,6 +16,7 @@ import com.myriad.character.skills.cendu.KeepDistance;
 import com.myriad.character.skills.cendu.MeasureTide;
 import com.myriad.character.skills.cendu.SidestepThrust;
 import com.myriad.character.skills.cendu.YieldShore;
+import com.myriad.character.skills.cendu.TideRange;
 
 final class CenduSkillEffects {
     private static final String REAL = "real_tick";
@@ -51,6 +52,30 @@ final class CenduSkillEffects {
     static void add(JsonArray effects, AbilitySkill skill) {
         switch (skill) {
             case KeepDistance ignored -> {
+                add(effects, skill, "normal", "range", TideRange.NORMAL, "blocks",
+                        TideRange.class, "NORMAL", "普攻普通起点", "on_effect", NONE);
+                add(effects, skill, "tip", "range", TideRange.TIP, "blocks",
+                        TideRange.class, "TIP", "普攻尖起点", "on_effect", NONE);
+                add(effects, skill, "perfect", "range", TideRange.PERFECT, "blocks",
+                        TideRange.class, "PERFECT", "普攻完美起点", "on_effect", NONE);
+                add(effects, skill, "perfect_end", "range", TideRange.PERFECT_END, "blocks",
+                        TideRange.class, "PERFECT_END", "普攻完美终点", "on_effect", NONE);
+                add(effects, skill, "reach", "range", TideRange.REACH, "blocks",
+                        TideRange.class, "REACH", "普攻最远接触", "on_effect", NONE);
+                add(effects, skill, "shaft_scale", "damage_ratio", TideRange.SHAFT_SCALE, "ratio",
+                        TideRange.class, "SHAFT_SCALE", "普攻杆伤", "on_effect", NONE);
+                add(effects, skill, "tip_scale", "damage_ratio", TideRange.TIP_SCALE, "ratio",
+                        TideRange.class, "TIP_SCALE", "普攻尖伤", "on_effect", NONE);
+                add(effects, skill, "decay_step", "timing", CenduTideCrests.DECAY_STEP, "ticks",
+                        CenduTideCrests.class, "DECAY_STEP", "逐层退潮间隔", "on_effect", REAL);
+                add(effects, skill, "basic_interval", "timing", CenduTideCrests.BASIC_INTERVAL, "ticks",
+                        CenduTideCrests.class, "BASIC_INTERVAL", "普攻尖叠层与返还共用间隔", "on_effect", REAL);
+                add(effects, skill, "step_interval", "timing", CenduTideCrests.STEP_INTERVAL, "ticks",
+                        CenduTideCrests.class, "STEP_INTERVAL", "踏浪间隔", "on_effect", REAL);
+                add(effects, skill, "step_haste", "movement_haste", CenduTideCrests.STEP_HASTE, "ratio",
+                        CenduTideCrests.class, "STEP_HASTE", "完美加速", "on_effect", NONE);
+                add(effects, skill, "step_duration", "timing", CenduTideCrests.STEP_DURATION, "ticks",
+                        CenduTideCrests.class, "STEP_DURATION", "踏浪时长", "on_effect", REAL);
                 add(effects, skill, "max_crests", "trigger", CenduTideCrests.MAX_CRESTS, "stack",
                         CenduTideCrests.class, "MAX_CRESTS", "任意技能矛尖命中敌方英雄叠 +1 层潮峰", "on_tip_hit", NONE);
                 add(effects, skill, "crest_duration", "timing", CenduTideCrests.CREST_DURATION_TICKS, "ticks",
@@ -65,15 +90,37 @@ final class CenduSkillEffects {
                 inapplicable(effects, skill, "damage", "control", "shield", "heal");
             }
             case BraceShore ignored -> {
+                add(effects, skill, "basic_scale", "shield_ratio", BraceShore.BASIC_SCALE, "ratio",
+                        BraceShore.class, "BASIC_SCALE", "普攻盾量", "on_effect", NONE);
+                add(effects, skill, "shock_interval", "timing", BraceShore.SHOCK_INTERVAL, "ticks",
+                        BraceShore.class, "SHOCK_INTERVAL", "反震间隔", "on_effect", REAL);
+                add(effects, skill, "shock_duration", "control_duration", BraceShore.SHOCK_DURATION, "ticks",
+                        BraceShore.class, "SHOCK_DURATION", "反震减速时间", "on_effect", REAL);
+                add(effects, skill, "shock_slow", "movement_slow", BraceShore.SHOCK_SLOW, "ratio",
+                        BraceShore.class, "SHOCK_SLOW", "反震减速", "on_effect", NONE);
+                add(effects, skill, "shock_radius", "range", BraceShore.SHOCK_RADIUS, "blocks",
+                        BraceShore.class, "SHOCK_RADIUS", "反震半径", "on_effect", NONE);
                 add(effects, skill, "shield_duration", "shield_duration", BraceShore.SHIELD_TICKS, "ticks",
                         BraceShore.class, "SHIELD_TICKS", "矛杆命中或满峰刷新护盾持续时间", "on_shield_grant", REAL);
                 add(effects, skill, "inverse_tide_icd", "timing", CenduTideCrests.PB_ICD_TICKS, "ticks",
                         CenduTideCrests.class, "PB_ICD_TICKS", "矛杆命中贴身敌方英雄叠【逆潮】的内置间隔", "on_shaft_hit", REAL);
                 add(effects, skill, "empowered_shield_scale", "shield_ratio", CenduTideCrests.PB_EMPOWERED_SHIELD_SCALE, "ratio",
                         CenduTideCrests.class, "PB_EMPOWERED_SHIELD_SCALE", "触发满峰【裂潮破阵】刷新护盾的倍率", "on_full_surge", NONE);
-                inapplicable(effects, skill, "damage", "control", "heal");
+                inapplicable(effects, skill, "damage", "heal");
             }
             case MeasureTide ignored -> {
+                add(effects, skill, "perfect_start", "range", MeasureTide.PERFECT_START, "blocks",
+                        MeasureTide.class, "PERFECT_START", "完美起点", "on_effect", NONE);
+                add(effects, skill, "perfect_end", "range", MeasureTide.PERFECT_END, "blocks",
+                        MeasureTide.class, "PERFECT_END", "完美终点", "on_effect", NONE);
+                add(effects, skill, "wave_range", "range", MeasureTide.WAVE_RANGE, "blocks",
+                        MeasureTide.class, "WAVE_RANGE", "贯穿波长", "on_effect", NONE);
+                add(effects, skill, "wave_radius", "range", MeasureTide.WAVE_RADIUS, "blocks",
+                        MeasureTide.class, "WAVE_RADIUS", "贯穿波半径", "on_effect", NONE);
+                add(effects, skill, "hold_ticks", "timing", MeasureTide.HOLD_TICKS, "ticks",
+                        MeasureTide.class, "HOLD_TICKS", "最长持矛", "on_effect", ACTION);
+                add(effects, skill, "walk", "movement_speed", MeasureTide.WALK, "ratio",
+                        MeasureTide.class, "WALK", "持矛移速系数", "on_effect", NONE);
                 own(effects, skill, "windup", "windup", MeasureTide.WINDUP_TICKS, "ticks", "WINDUP_TICKS", "常规抬手前摇（必中矛尖窗内为 0）", ACTION);
                 own(effects, skill, "range", "range", MeasureTide.RANGE, "blocks", "RANGE", "直刺射程", NONE);
                 own(effects, skill, "tip_start", "range", MeasureTide.TIP_START, "blocks", "TIP_START", "常规矛尖起算距离", NONE);

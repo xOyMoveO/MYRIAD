@@ -69,6 +69,18 @@ final class CenduDetails {
                 node=end;
             }
         }
+        int countCrests=CenduMotion.crests(p);
+        if (frame.full() && CenduMotion.surge(p)<1) {
+            float y=-1.3f+2.64f*CenduMotion.surge(p);
+            strip(q,at(item,0,y,0),at(item,0,y+.16f,0),down.scale(.055*scale),0xFFF8DF,.94f);
+        }
+        if (distance<28) for (int i=0;i<countCrests;i++) {
+            float y=.78f+i*.103f;
+            strip(q,at(item,-.068f,y,-.065f),at(item,.068f,y+.03f,-.065f),
+                    down.scale(.014*scale),i==2?0xFFB66E:0x81F0E8,
+                    p==net.minecraft.client.Minecraft.getInstance().player &&
+                    com.myriad.client.ClientDataHolder.buffTicks("g1_cendu_crest_time")<=20 ? .42f:.95f);
+        }
         if (distance<14) water(q,item,frame,down,scale);
         AttackTrailRenderer.submit(stack,out,q);
     }
@@ -84,8 +96,8 @@ final class CenduDetails {
             boolean base = !f.full() && (f.cue()==Cue.PLANT || f.cue()==Cue.WIN);
             boolean shed = watch && f.age()>35 || f.cue()==Cue.KILL;
             var center=at(m,0,base?-1.39f:1.04f,0);
-            for(int i=0;i<10;i++) {
-                double a=f.clock()*.24+i*Math.PI/5;
+            for(int i=0;i<6;i++) {
+                double a=f.clock()*.24+i*Math.PI/3;
                 double t=(f.age()*.09+i*.17)%1;
                 double r=scale*(base?.12+.55*t:.13);
                 var bead=center.add(r*Math.cos(a),0,r*Math.sin(a));

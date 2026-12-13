@@ -90,7 +90,34 @@ public final class CenduClientChecks implements FabricClientGameTest {
             client.waitForScreen(InventoryScreen.class);
             client.takeScreenshot("cendu-spear-inventory");
             client.runOnClient(mc -> mc.setScreenAndShow(null));
-            server.runOnServer(mc -> mc.overworld().getEntity(fixture.dummy()).setPos(fixture.dummyPosition()));
+            for (int i=0;i<4;i++) {
+                double distance=new double[]{1.8,2.8,3.4,3.95}[i];
+                server.runOnServer(mc -> {
+                    var dummy=mc.overworld().getEntity(fixture.dummy());
+                    dummy.setPos(origin.add(0,0,distance+dummy.getBbWidth()*.5));
+                });
+                client.waitTicks(7);
+                client.takeScreenshot("tide-range-"+i);
+            }
+            client.runOnClient(mc -> MyriadClient.KEY_SKILL_Q.setDown(true));
+            press(client,InputConstants.KEY_U,'u');
+            client.waitTicks(10);
+            client.takeScreenshot("tide-hold");
+            client.runOnClient(mc -> {
+                var mouse=new com.myriad.client.platform.MouseInput(InputConstants.MOUSE_BUTTON_RIGHT,InputConstants.PRESS);
+                MyriadClient.onMouseButton(mouse);
+                MyriadClient.KEY_SKILL_Q.setDown(false);
+                if (!mouse.isCanceled()) throw new AssertionError("Right click did not cancel the held spear");
+            });
+            client.waitTicks(5);
+            server.runOnServer(mc -> {
+                var player=mc.getPlayerList().getPlayers().getFirst();
+                if (com.myriad.character.ability.AbilityRuntime.channeling(player)
+                        || PlayerDataProvider.get(player).getCooldown("cendu_measure_tide")!=0
+                        || JiarenManager.hp(fixture.dummy())!=JiarenManager.MAX_HP)
+                    throw new AssertionError("Cancelled Q charged or dealt damage");
+                mc.overworld().getEntity(fixture.dummy()).setPos(fixture.dummyPosition());
+            });
             client.waitTicks(2);
             press(client, InputConstants.KEY_O, 'o');
             try {

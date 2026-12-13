@@ -407,6 +407,8 @@ public final class AbilityRuntime {
         c.owner.pending="";if(!parallel&&!c.skill.skipsInputRecovery())c.owner.lastCast=c.now();c.castToken=++c.owner.castToken;c.data.setPlacementType(0);
         c.accepted=true;c.parallel=parallel;if(!parallel)c.owner.preparing=c;
         c.skill.preparing(c);
+        if (c.skill instanceof com.myriad.character.skills.cendu.MeasureTide && windupTicks>0)
+            windupTicks=com.myriad.character.skills.cendu.MeasureTide.duration(c,windupTicks);
         if(windupTicks>0)c.windup(windupTicks,c.skill.windupWalkFactor(c),c::commit);
         else c.commit();
     }
@@ -602,7 +604,6 @@ public final class AbilityRuntime {
         if (basic) {
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);
             com.myriad.character.skills.rivet.RivetVfx.basicContact(p);
-            com.myriad.character.skills.cendu.CenduVfx.basicHit(p,target);
             com.myriad.character.skills.cendu.CenduTideCrests.onBasicHit(p,target);
             com.myriad.character.skills.fenjue.FurnaceHeat.onBasicHit(p,target);
             com.myriad.character.skills.luoxia.LuoxiaBow.onConfirmedBasicHit(p,target);
@@ -845,7 +846,10 @@ public final class AbilityRuntime {
                 public boolean tick(long time){
                     if(owner.channelToken!=expected||phase==Phase.CANCELLED){cancel();return false;}
                     double rate=ActionTime.multiplier(player.getUUID(),time);
-                    boolean finished=progress.advance(time,rate,ticks);windupProgress=(float)(progress.completed()/ticks);
+                    boolean finished=progress.advance(time,rate,ticks);
+                    if (!finished && skill instanceof com.myriad.character.skills.cendu.MeasureTide && !committed)
+                        finished=com.myriad.character.skills.cendu.MeasureTide.released(Cast.this,progress.completed());
+                    windupProgress=(float)(progress.completed()/ticks);
                     if(finished){
                         if(owner.winding==Cast.this)owner.winding=null;
                         owner.channelUntil=0;buff("g1_channel",0);SkillChargeSystem.clear(player);

@@ -26,7 +26,7 @@ public final class BreakTide extends CrossingUltimate {
     @Override public boolean canRelease(Cast c) { return super.canRelease(c) && c.data.getBuff("g1_root") <= 0; }
 
     @Override void preview(Cast c, Vec3 heading) {
-        boolean empowered = CenduTideCrests.isFull(c.player);
+        boolean empowered = CenduTideCrests.empowered(c);
         double total = DASH_RANGE + (empowered ? SHOCKWAVE_RANGE : THRUST_RANGE);
         var from = c.player.position().add(0, .12, 0);
         AbilityVisuals.emit(c, BEAM,

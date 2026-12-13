@@ -2,9 +2,8 @@ package com.myriad.character.skills.cendu;
 
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.combat.SkillTargets;
-import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lane.LaneMinionEntity;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -32,10 +31,27 @@ final class SpearCombat {
                 ClipContext.Fluid.NONE, c.player)).getLocation();
     }
 
+    static Vec3 blocker(net.minecraft.server.level.ServerPlayer p, Vec3 from, Vec3 end, double radius) {
+        var ice=com.myriad.character.skills.hanze.IceBarriers.firstEnemyContact(p,from,end,radius);
+        var barricade=com.myriad.character.skills.rivet.RivetBarricades.firstEnemyContact(p,from,end,radius);
+        return ice==null || barricade!=null && barricade.distanceToSqr(from)<ice.distanceToSqr(from) ? barricade : ice;
+    }
+
+    static Vec3 limit(Cast c, Vec3 from, Vec3 end, double radius, boolean wave) {
+        end=reach(c,from,end);
+        var obstacle=blocker(c.player,from,end,radius);
+        if (obstacle!=null) end=obstacle;
+        if (wave) {
+            var wind=com.myriad.combat.effect.WindWallSystem.firstEnemyHit(c.player,from,end);
+            if (wind!=null) end=wind;
+        }
+        return end;
+    }
+
     static Vec3 thrust(Cast c, Vec3 aim, double range, AbilityDamageFormula outer,
             boolean pierceMinions, Consumer<Contact> direct, LivingEntity body) {
         Vec3 from = c.player.getEyePosition().add(0, -.12, 0);
-        Vec3 end = reach(c, from, from.add(aim.scale(range)));
+        Vec3 end = limit(c, from, from.add(aim.normalize().scale(range)),RADIUS,false);
         if (body != null && c.hero(body) && c.enemy(body)
                 && body.getBoundingBox().inflate(.16).intersects(c.player.getBoundingBox())) {
             end = body.getBoundingBox().getCenter();
@@ -48,7 +64,7 @@ final class SpearCombat {
                     .filter(java.util.Objects::nonNull)
                     .sorted(Comparator.comparingDouble(Contact::distance)).toList();
             for (var hit : hits) {
-                if (pierceMinions && LaneSystem.isManaged(hit.target())) {
+                if (pierceMinions && hit.target() instanceof LaneMinionEntity) {
                     if (c.damage(hit.target(), outer.value(c) * .5f, outer.kind()))
                         CenduVfx.impact(c, hit.target(), hit.point(), false);
                     continue;
@@ -69,7 +85,7 @@ final class SpearCombat {
 
     static Vec3 pierceLine(Cast c, Vec3 from, Vec3 aim, double range, double radius, Consumer<Contact> onHit) {
         Vec3 dir = aim.lengthSqr() < 1e-8 ? aimFlat(c) : aim.normalize();
-        Vec3 end = reach(c, from, from.add(dir.scale(range)));
+        Vec3 end = limit(c, from, from.add(dir.scale(range)),radius,true);
         var hits = c.player.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(radius),
                 target -> SkillTargets.enemy(c.player, target)).stream()
                 .map(target -> contact(c, target, from, end, radius))
@@ -87,8 +103,8 @@ final class SpearCombat {
 
     private static Contact contact(Cast c, LivingEntity target, Vec3 from, Vec3 end, double radius) {
         var box = target.getBoundingBox();
-        Vec3 hit = box.inflate(radius).contains(from) && c.player.hasLineOfSight(target) ? from
-                : AbilityTargeting.unobstructedHit(c.player, box, from, end, radius).orElse(null);
+        Vec3 hit = TideRange.surface(c.player,box,from,end,radius);
+        if (hit!=null && blocker(c.player,from,hit,radius)!=null) return null;
         return hit == null ? null : new Contact(target, hit, hit.distanceTo(from));
     }
 
@@ -97,10 +113,15 @@ final class SpearCombat {
     }
 
     static boolean hit(Cast c, Contact hit, AbilityDamageFormula formula, boolean tip) {
-        LivingEntity target = hit.target();
+        return hit(c,hit,formula,tip ? TideRange.Zone.TIP : TideRange.Zone.SHAFT);
+    }
+
+    static boolean hit(Cast c, Contact hit, AbilityDamageFormula formula, TideRange.Zone zone) {
+        LivingEntity target=hit.target();
+
         if (!c.damage(target, formula.value(c), formula.kind())) return false;
-        CenduVfx.impact(c, target, hit.point(), tip);
-        sound(c, tip ? SoundEvents.TRIDENT_HIT : SoundEvents.PLAYER_ATTACK_WEAK, .43f, tip ? 1.52f : .95f);
+        CenduVfx.contact(c,target,hit.point(),zone,false);
+
         return true;
     }
 

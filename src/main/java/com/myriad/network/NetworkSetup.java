@@ -4,6 +4,7 @@ import com.myriad.network.payload.AbilityMotionPayload;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.network.payload.ControlStatusPayload;
 import com.myriad.network.payload.CrescentInputPayload;
+import com.myriad.network.payload.TideInputPayload;
 import com.myriad.network.payload.CycleSpectatorPayload;
 import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.EnemyHealthPayload;
@@ -1358,6 +1359,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(VeinStatusPayload.TYPE, VeinStatusPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FogVisibilityPayload.TYPE, FogVisibilityPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(RequestSyncPayload.TYPE, RequestSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(TideInputPayload.TYPE,TideInputPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(CrescentInputPayload.TYPE, CrescentInputPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(CastSkillPayload.TYPE, CastSkillPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ChooseCharacterPayload.TYPE, ChooseCharacterPayload.STREAM_CODEC);
@@ -1429,6 +1431,8 @@ public final class NetworkSetup {
             ServerPlayer player = context.player();
             PlayerDataProvider.syncToClient(player);
         });
+        ServerPlayNetworking.registerGlobalReceiver(TideInputPayload.TYPE,(input,ctx) ->
+                com.myriad.character.skills.cendu.MeasureTide.input(ctx.player(),input));
         ServerPlayNetworking.registerGlobalReceiver(CrescentInputPayload.TYPE, (input, context) ->
                 com.myriad.character.skills.shuo.CrescentGesture.input(context.player(), input.gesture(), input.edge()));
         ServerPlayNetworking.registerGlobalReceiver(CastSkillPayload.TYPE,

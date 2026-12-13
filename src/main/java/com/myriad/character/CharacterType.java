@@ -928,7 +928,7 @@ public enum CharacterType {
             var id = net.minecraft.resources.Identifier.parse("myriad:cendu_spear_reach");
             reach.removeModifier(id);
             if (type == CENDU) reach.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
-                    id, .6, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+                    id, com.myriad.character.skills.cendu.TideRange.REACH - 3, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
         }
         // 只重置模组相关属性（原版交互/生存属性如触及距离、挖掘速度等保持注册默认）
         java.util.List<net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute>> resetList =

@@ -23,7 +23,7 @@ public final class CloseCrossing extends CrossingUltimate {
     @Override public int commitWindupTicks() { return WINDUP_TICKS; }
 
     @Override void preview(Cast c, Vec3 heading) {
-        boolean empowered = CenduTideCrests.isFull(c.player);
+        boolean empowered = CenduTideCrests.empowered(c);
         double reach = empowered ? EMPOWERED_REACH : REACH;
         double degrees = empowered ? EMPOWERED_DEGREES : DEGREES;
         Vec3 from = c.player.position().add(0, .07, 0);
@@ -49,12 +49,13 @@ public final class CloseCrossing extends CrossingUltimate {
             if (range > reach || direction.lengthSqr() < 1e-6 || direction.normalize().dot(heading) < cos) continue;
             boolean edge = range >= EDGE;
             boolean tip = empowered || edge;
-            if (!SpearCombat.hit(c, target, DAMAGE, tip)) continue;
+            if (!TideRange.clear(c.player,from,nearest) || SpearCombat.blocker(c.player,from,nearest,0)!=null
+                    || !SpearCombat.hit(c, new SpearCombat.Contact(target,nearest,range), DAMAGE, tip)) continue;
             if (empowered) {
                 c.slow(target, EMPOWERED_SLOW, EMPOWERED_SLOW_TICKS);
                 if (c.hero(target)) {
                     if (tipHero == null) tipHero = target;
-                    double centerDist = direction.length();
+                    double centerDist = range;
                     Vec3 radial = centerDist < 1e-4 ? heading : direction.normalize();
                     if (centerDist < PERFECT_TIP_LINE - 0.05) {
                         RivetPush.displace(c, target, radial, PERFECT_TIP_LINE - centerDist);

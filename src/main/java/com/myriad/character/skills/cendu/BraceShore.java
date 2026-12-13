@@ -9,9 +9,35 @@ public final class BraceShore extends CenduSkill {
 
     BraceShore(Definition definition) { super(definition); }
     @Override public List<SupportAmount> supportAmounts() { return List.of(SHIELD); }
-    @Override public void release(Cast c) { c.shield(c.player, SHIELD.value(c), SHIELD_TICKS); }
+    public static final float BASIC_SCALE=.60f, SHOCK_SLOW=.20f;
+    public static final int SHOCK_INTERVAL=80, SHOCK_DURATION=15;
+    public static final double SHOCK_RADIUS=2.5;
+
+    @Override public void release(Cast c) { grant(c,1); }
+
+    void grant(Cast c,float scale) {
+        var band=c.memory("bands");
+        if (scale>1) band.until=c.now()+SHIELD_TICKS;
+        c.shield(c.player,SHIELD.value(c)*scale,SHIELD_TICKS,()->{}, source -> {
+            boolean broken=!c.ownShield(c.player);
+            if (broken) band.until=0;
+            CenduVfx.shieldHit(c,broken);
+            if (!broken || source==null || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer enemy)
+                    || !com.myriad.combat.SkillTargets.hostile(c.player,enemy) || !CenduTideCrests.shockReady(c)) return;
+            for (var target:c.enemies(c.player.position(),SHOCK_RADIUS))
+                if (target.distanceToSqr(c.player)<=SHOCK_RADIUS*SHOCK_RADIUS) c.slow(target,SHOCK_SLOW,SHOCK_DURATION);
+            CenduVfx.perfectLine(c,c.forward(1),SHOCK_RADIUS);
+        });
+        int serial=++band.count;
+        c.whileActive(SHIELD_TICKS,age -> {
+            if (serial!=band.count || !c.ownShield(c.player)) return false;
+            if (age%4==0) com.myriad.character.ability.AbilityVisuals.following(c,
+                    com.myriad.character.ability.AbilityVfxGeometry.SHIELD,c.player,.65,c.now()<band.until?3:2,5);
+            return true;
+        });
+    }
 
     void grantEmpowered(Cast c) {
-        c.shield(c.player, SHIELD.value(c) * CenduTideCrests.PB_EMPOWERED_SHIELD_SCALE, SHIELD_TICKS);
+        grant(c,CenduTideCrests.PB_EMPOWERED_SHIELD_SCALE);
     }
 }

@@ -34,6 +34,12 @@ public final class CenduMotion {
     private static final WeakHashMap<Player,CenduMotion> tracks = new WeakHashMap<>();
     private Cue cue = Cue.REST;
     private long fullUntil;
+    private int crestCount;
+    private long joined=Long.MIN_VALUE;
+    static float surge(Player p) {
+        var t=track(p);
+        return t.joined==Long.MIN_VALUE ? 1 : Math.clamp((p.level().getGameTime()-t.joined)/10f,0,1);
+    }
     private int start, length, idle, combo, previous = -100, lastTick = -1, pendingKill = -100;
     private float speed, lateral, retreat, stop, land, turn, ready, point, close;
     private boolean grounded, swinging;
@@ -61,7 +67,7 @@ public final class CenduMotion {
         var t = track(p);
         if (t.previous == p.tickCount) return t.cue == Cue.SHORT;
         double d = p == Minecraft.getInstance().player ? distance(Minecraft.getInstance()) : -1;
-        boolean shortGrip = d > 0 && d < 1.65;
+        boolean shortGrip = d > 0 && d < com.myriad.character.skills.cendu.TideRange.NORMAL;
         t.combo = p.tickCount - t.previous <= Math.max(22,p.getCurrentItemAttackStrengthDelay()+10)
                 && t.cue != Cue.SHORT ? (t.combo+1)%4 : 0;
         t.previous = p.tickCount;
@@ -95,14 +101,18 @@ public final class CenduMotion {
         if (v.theme()!=CenduVfx.THEME) return;
         var t = track(p);
         if (CenduVfx.crestPose(v)) {
-            t.fullUntil=v.angle()==1 ? v.started()+v.life() : 0;
+            if (v.angle()==3 && t.crestCount<3) t.joined=v.started();
+            t.crestCount=(int)v.angle();
+            t.fullUntil=v.started()+v.life();
             return;
         }
-        if (v.kind()==BURST && v.angle()==CenduVfx.BASIC && p!=mc.player) {
-            if (v.from().distanceTo(p.getEyePosition())<1.65)
+        if (v.kind()==BURST && CenduVfx.basic(v.angle()) && p!=mc.player) {
+            if (v.from().distanceTo(p.getEyePosition())<com.myriad.character.skills.cendu.TideRange.NORMAL)
                 t.begin(Cue.SHORT,p.tickCount,10);
             return;
         }
+        if (v.kind()==TRAIL && v.variant()==0) return;
+        if (v.kind()==BEAM && (v.angle()==CenduVfx.PREVIEW || v.angle()==CenduVfx.CREST_WAVE)) return;
         Cue next = switch(v.kind()) {
             case CHARGE -> Cue.CHARGE;
             case ARC -> v.life()>3 ? Cue.SWEEP : Cue.CHARGE;
@@ -154,8 +164,8 @@ public final class CenduMotion {
         swinging = p.isSwinging();
         double d = local ? distance(mc) : -1;
         ready += ((d>0 ? 1:0)-ready)*.38f;
-        point += ((d>=2.6 ? 1:0)-point)*.38f;
-        close += ((d>0 && d<1.65 ? 1:0)-close)*.38f;
+        point += ((d>=com.myriad.character.skills.cendu.TideRange.TIP ? 1:0)-point)*.38f;
+        close += ((d>0 && d<com.myriad.character.skills.cendu.TideRange.NORMAL ? 1:0)-close)*.38f;
         if (first && cue==Cue.REST) begin(Cue.PICK,n,18);
         if (n>=start+length) {
             if (cue==Cue.PICK) begin(Cue.PLANT,n,22);
@@ -177,14 +187,18 @@ public final class CenduMotion {
             begin(Cue.WIN,n,100);
         if (cue==Cue.REST && ++idle>=120) begin(Cue.WATCH,n,60);
     }
+    static int crests(Player p) {
+        var t=track(p);
+        return p==Minecraft.getInstance().player ? ClientDataHolder.syncedCounter("g1_cendu_crest")
+                : p.level().getGameTime()<t.fullUntil ? t.crestCount : 0;
+    }
     static Frame frame(Player p,float partial) {
         var t=track(p);
         float age = (p.tickCount-t.start)+partial;
         float u = Math.clamp(age/Math.max(1,t.length),0,1);
         float w = Math.min(1,Math.min(u*4,(1-u)*3));
         w = w*w*(3-2*w);
-        boolean full = p==Minecraft.getInstance().player ? ClientDataHolder.syncedCounter("g1_cendu_crest")>=3
-                : p.level().getGameTime()<t.fullUntil;
+        boolean full=crests(p)>=3;
         return new Frame(t.cue,age,w,t.speed,t.lateral,t.retreat,t.stop,t.land,t.turn,full,p.tickCount+partial);
     }
     static void stance(Player p, Frame frame, CenduSpearPrototype proto) {

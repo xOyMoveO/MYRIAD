@@ -71,6 +71,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
     public static void receive(AbilityVfxPayload p) {
         var mc=Minecraft.getInstance();
         if(!p.valid())return;
+        if (com.myriad.character.skills.cendu.CenduVfx.hint(p)) {
+            com.myriad.client.input.TideInput.hint(p);
+            return;
+        }
         com.myriad.client.firstperson.heavy.RivetWeaponView.receive(p);
         com.myriad.client.firstperson.dagger.CenduSpearView.receive(p);
         if (com.myriad.character.skills.cendu.CenduVfx.crestPose(p)) return;

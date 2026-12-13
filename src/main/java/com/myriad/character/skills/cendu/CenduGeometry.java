@@ -38,7 +38,8 @@ public final class CenduGeometry {
         switch (p.kind()) {
             case CHARGE -> charge(mesh, p, forward, frame);
             case BEAM -> {
-                if (p.variant() == 4) guard(mesh, p, forward);
+                if (p.angle()==CenduVfx.PREVIEW) preview(mesh,p,forward);
+                else if (p.variant() == 4) guard(mesh, p, forward);
                 else if (p.angle() == CenduVfx.LOCKED) lineWarning(mesh, p, forward);
                 else thrust(mesh, p, forward, frame);
             }
@@ -83,6 +84,17 @@ public final class CenduGeometry {
         }
     }
 
+    private static void preview(AbilityMeshBuilder g,AbilityVfxPayload p,Vec3 f) {
+        double length=p.from().distanceTo(p.to());
+        Vec3 right=side(f),up=right.cross(f).normalize();
+        Vec3 start=p.from().add(f.scale(Math.min(.35,length)));
+        Vec3 split=p.from().add(f.scale(Math.min(length,MeasureTide.TIP_START)));
+        if (length>.35) g.line(start,split,up,.018,IVORY,.8);
+        if (length>MeasureTide.TIP_START) g.line(split,p.to(),up,.035,TEAL,.94);
+        for (double at:new double[]{MeasureTide.PERFECT_START,MeasureTide.PERFECT_END})
+            if (length>=at) g.frame(p.from().add(f.scale(at)),right,up,.24,.24,CENDU_RIM,1,COPPER,.96);
+    }
+
     private static void thrust(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, int frame) {
         double length = p.from().distanceTo(p.to());
         if (length < .025) return;
@@ -93,7 +105,22 @@ public final class CenduGeometry {
         double halfLength = from.distanceTo(to) / 2;
         double width = p.radius() * (1.05 + .58 * ease);
         boolean crestWave = p.angle() == CenduVfx.CREST_WAVE;
-        if (crestWave) width *= 1.45;
+        if (crestWave) {
+            width*=1.45;
+            for (int i=1;i<=3;i++) {
+                var bead=from.lerp(to,i*.25);
+                g.frame(bead,right,localUp,width*1.3,width*1.3,CENDU_RIM,frame,i==3?COPPER:TEAL,.88);
+            }
+            Vec3 last=from;
+            for (int i=1;i<=12;i++) {
+                double angle=i*Math.PI/3+g.age*.5;
+                Vec3 next=from.lerp(to,i/12.).add(right.scale(width*.68*Math.sin(angle)))
+                        .add(localUp.scale(width*.68*Math.cos(angle)));
+                g.line(last,next,localUp,.045,TEAL,.75);
+                last=next;
+            }
+            g.frame(to,right,localUp,width*1.75,width*.9,CENDU_WAKE,frame,IVORY,.92);
+        }
         Vec3 mid = from.lerp(to, .5);
         double flash = heroFlash(g.progress);
         // Crossed 3D piercing lance planes so thrust reads clearly in 1st- and 3rd-person.
@@ -320,7 +347,20 @@ public final class CenduGeometry {
 
     private static void impact(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, int frame) {
         Vec3 center = p.from(), right = side(f), localUp = right.cross(f).normalize();
-        boolean tip = p.angle() == CenduVfx.TIP, basic = p.angle() == CenduVfx.BASIC;
+        boolean perfect=p.angle()==CenduVfx.PERFECT || p.angle()==CenduVfx.BASIC_PERFECT;
+        boolean tip=perfect || p.angle()==CenduVfx.TIP || p.angle()==CenduVfx.BASIC_TIP;
+        boolean basic=CenduVfx.basic(p.angle());
+        if (perfect) {
+            for (int i=0;i<2;i++) {
+                double r=.17+i*.15+.25*g.progress;
+                g.frame(center,right,localUp,r,r,CENDU_RIM,frame,i==0?COPPER:TEAL,.98);
+            }
+            Vec3[] points={right,localUp,right.scale(-1),localUp.scale(-1)};
+            for (int i=0;i<4;i++) g.line(center.add(points[i].scale(.27)),center.add(points[(i+1)%4].scale(.27)),f,.035,COPPER,1);
+        }
+        if (tip) g.line(center.subtract(f.scale(.62)),center,localUp,.024,IVORY,.92);
+        if (p.angle()==CenduVfx.BASIC_SHAFT || p.angle()==0 || p.angle()==CenduVfx.SHIELD_BREAK)
+            for (int side:new int[]{-1,1}) g.line(center,center.add(right.scale(side*.52)).add(0,.18,0),f,.057,TEAL,.88);
         double ease = easeOutQuart(g.progress);
         double size = p.radius() * (.68 + .68 * ease);
         double flash = heroFlash(g.progress);
@@ -383,6 +423,8 @@ public final class CenduGeometry {
         g.frame(center, X, Z, radius, radius, CENDU_RIM, frame, .90);
         g.frame(center.add(0, .016, 0), X, Z, radius * 1.20, radius * 1.20, CENDU_GLOW_RIM, frame, TIDE_LIGHT, .36);
         g.ring(center.add(0, .024, 0), radius * .86, .036, TEAL, .86);
+        g.ring(center.add(0,.52,0),radius*.8,.038,TEAL,.78);
+        if (p.angle()==3) g.ring(center.add(0,.94,0),radius*.74,.044,COPPER,.92);
         if (!g.reduced) {
             double spin = ((p.started() + g.age) * .12) % (Math.PI * 2);
             for (int i = 0; i < 3; i++) {

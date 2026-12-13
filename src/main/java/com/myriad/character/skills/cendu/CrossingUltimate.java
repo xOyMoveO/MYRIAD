@@ -8,6 +8,7 @@ abstract class CrossingUltimate extends CenduSkill {
     CrossingUltimate(Definition definition) { super(definition); }
 
     @Override public void preparing(Cast c) {
+        CenduTideCrests.lock(c);
         c.memory().point = null;
         CenduVfx.charge(c, SpearCombat.aimFlat(c), .36, commitWindupTicks() - 1);
     }
