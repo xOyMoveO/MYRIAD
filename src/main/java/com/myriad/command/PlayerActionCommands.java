@@ -39,6 +39,11 @@ public final class PlayerActionCommands {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     JiarenManager.removeNearby(player);
                     return 1;
+                }))
+                .then(Commands.literal("clear").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    JiarenManager.removeOwned(player);
+                    return 1;
                 }));
     }
 

@@ -160,11 +160,38 @@ public final class TrainingGroundCombatChecks {
                     "An owned attack dummy can take over a grazing click and another owner's dummy preserves the block");
             TrainingActions.apply(partner, "remove_dummy", true);
             check.accept(dummy.isAlive(), "A visitor cannot remove another player's nearby dummy");
+            TrainingActions.apply(partner, "dummy", true);
+            TrainingActions.apply(partner, "dummy", true);
+            TrainingActions.apply(partner, "friendly_dummy", true);
+            TrainingActions.apply(partner, "friendly_dummy", true);
+            var partnerDummies = partner.level().getEntitiesOfClass(Villager.class, partner.getBoundingBox().inflate(8),
+                    v -> JiarenManager.isJiaren(v.getUUID()) && JiarenManager.ownedBy(partner, v));
+            check.accept(partnerDummies.size() == 4
+                            && partnerDummies.stream().filter(v -> JiarenManager.isFriendlyDummy(partner, v)).count() == 2
+                            && partnerDummies.stream().filter(v -> !JiarenManager.isFriendlyDummy(partner, v)).count() == 2,
+                    "A training ground visitor can spawn multiple enemy and friendly dummies simultaneously");
+            var farDummy = partnerDummies.getFirst();
+            farDummy.setPos(partner.getX() + 10, partner.getY(), partner.getZ());
+            for (int extra = 0; extra < JiarenManager.MAX_PRACTICE_DUMMIES; extra++) {
+                TrainingActions.apply(partner, "dummy", true);
+            }
+            var cappedDummies = partner.level().getEntitiesOfClass(Villager.class, partner.getBoundingBox().inflate(32),
+                    v -> JiarenManager.isJiaren(v.getUUID()) && JiarenManager.ownedBy(partner, v));
+            check.accept(cappedDummies.size() == JiarenManager.MAX_PRACTICE_DUMMIES,
+                    "Training ground caps each visitor's total dummies at MAX_PRACTICE_DUMMIES");
+            TrainingActions.apply(partner, "clear_owned_dummies", true);
+            check.accept(cappedDummies.stream().noneMatch(Entity::isAlive) && !farDummy.isAlive() && dummy.isAlive(),
+                    "One-click owned clear removes all of the visitor's near/far dummies without touching another player's dummy");
+            TrainingActions.apply(actor, "friendly_dummy", true);
+            var actorDummies = actor.level().getEntitiesOfClass(Villager.class, actor.getBoundingBox().inflate(8),
+                    v -> JiarenManager.isJiaren(v.getUUID()) && JiarenManager.ownedBy(actor, v));
+            check.accept(actorDummies.size() == 2, "Another visitor can also keep multiple dummies active");
 
             manager.resetToLobby(server, true);
             check.accept(TrainingGround.isTraining(actor) && TrainingGround.isTraining(partner)
                     && TrainingMode.isNoCooldown(actor) && dummy.isAlive(), "Ending a match preserves unrelated practice sessions");
-            check.accept(TrainingGround.leave(actor) && actor.level() == server.overworld() && !dummy.isAlive()
+            check.accept(TrainingGround.leave(actor) && actor.level() == server.overworld()
+                    && actorDummies.stream().noneMatch(Entity::isAlive)
                     && PlayerDataProvider.get(actor).getGold() == 137 && !TrainingMode.isNoCooldown(actor),
                     "Leaving restores the original wallet and retires temporary options and dummies");
             check.accept(TrainingGround.isTraining(partner), "Another visitor remains in practice");
@@ -172,10 +199,13 @@ public final class TrainingGroundCombatChecks {
             TrainingActions.apply(partner, "nomana", true);
             TrainingActions.apply(partner, "sparring", true);
             TrainingActions.apply(partner, "dummy", true);
-            var partnerDummy = partner.level().getEntitiesOfClass(Villager.class, partner.getBoundingBox().inflate(6),
-                    v -> JiarenManager.isJiaren(v.getUUID()) && JiarenManager.ownedBy(partner, v)).getFirst();
+            TrainingActions.apply(partner, "friendly_dummy", true);
+            var partnerLogoutDummies = partner.level().getEntitiesOfClass(Villager.class, partner.getBoundingBox().inflate(6),
+                    v -> JiarenManager.isJiaren(v.getUUID()) && JiarenManager.ownedBy(partner, v));
             PlayerDataProvider.onPlayerLoggedOut(partner);
-            check.accept(!TrainingGround.isTraining(partner) && !partnerDummy.isAlive(), "Disconnect immediately removes session and owned dummy");
+            check.accept(!TrainingGround.isTraining(partner) && partnerLogoutDummies.size() == 2
+                    && partnerLogoutDummies.stream().noneMatch(Entity::isAlive),
+                    "Disconnect immediately removes session and all owned dummies");
             PlayerDataProvider.onPlayerLoggedIn(partner);
             check.accept(partner.level() == server.overworld() && PlayerDataProvider.get(partner).getGold() == 213
                     && "shuo".equals(PlayerDataProvider.get(partner).getCharacterId())
