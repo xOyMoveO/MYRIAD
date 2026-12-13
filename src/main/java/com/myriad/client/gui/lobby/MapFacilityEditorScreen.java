@@ -41,6 +41,7 @@ public final class MapFacilityEditorScreen extends Screen {
     private int listTop;
     private int visibleRows;
     private boolean selectingArena;
+    private final long openedAtMs = MenuMotion.nowMs();
 
     private MapFacilityEditorScreen(List<NetworkSetup.MapFacilityEntry> entries) {
         super(Component.translatable("screen.myriad.map_editor.title"));
@@ -245,7 +246,7 @@ public final class MapFacilityEditorScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelX, panelY, panelW, panelH);
         Component arenaTitle = Component.translatable("screen.myriad.map_editor.arena_title",
                 Component.translatable("arena.myriad." + arenaId()));
@@ -266,6 +267,9 @@ public final class MapFacilityEditorScreen extends Screen {
             boolean hover = mouseX >= panelX + 10 && mouseX < panelX + 10 + rowW
                     && mouseY >= y && mouseY < y + ROW_H - 3;
             LobbyTheme.subpanel(gui, panelX + 10, y, rowW, ROW_H - 3, hover);
+            if (hover) {
+                MenuMotion.drawRowHoverGlow(gui, panelX + 10, y, rowW, ROW_H - 3, LobbyTheme.GOLD);
+            }
             NetworkSetup.MapFacilityEntry entry = shown.get(i);
             gui.text(font, rowTitle(entry), panelX + 16, y + 4, LobbyTheme.GOLD);
             gui.text(font, rowPosition(entry), panelX + 16, y + 16,
@@ -282,6 +286,7 @@ public final class MapFacilityEditorScreen extends Screen {
         }
         gui.text(font, Component.translatable("screen.myriad.map_editor.hint"),
                 panelX + 12, panelY + panelH - 42, 0xFF7D939C);
+        LobbyTheme.endFloating(gui);
     }
 
     private Component summary() {

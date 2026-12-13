@@ -26,6 +26,7 @@ public final class LobbyScreen extends Screen {
     private Component keyConflict;
     private int left, top, panelWidth, panelHeight, bodyHeight, actionWidth;
     private boolean wide;
+    private final long openedAtMs = MenuMotion.nowMs();
 
     public LobbyScreen() { this(false); }
     public LobbyScreen(boolean afterRemake) {
@@ -176,8 +177,8 @@ public final class LobbyScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
-        // 半透明压暗背景，保持万象主菜单为悬浮居中面板而非全屏遮挡
-        LobbyTheme.scrim(g, width, height);
+        // 半透明压暗背景 + 丝滑上浮入场，保持万象主菜单为悬浮居中面板而非全屏遮挡
+        LobbyTheme.beginFloating(g, openedAtMs, width, height);
         LobbyTheme.panel(g, false, left, top, panelWidth, panelHeight);
 
         var s = LobbyClient.snapshot();
@@ -218,6 +219,7 @@ public final class LobbyScreen extends Screen {
         // 底部分隔线（内置于主面板，按钮不再悬空）
         LobbyTheme.divider(g, left + 10, top + panelHeight - 31, panelWidth - 20);
         super.extractRenderState(g, mx, my, partial);
+        LobbyTheme.endFloating(g);
     }
 
     private void drawMap(GuiGraphicsExtractor g, String arena, int x, int y, int w, int h) {
@@ -236,6 +238,10 @@ public final class LobbyScreen extends Screen {
                     g.fill(a, far, b, far + 1, 0xFF64796F); g.fill(a, far, a + 1, near, 0xFF64796F);
                     g.fill(a, near, b, near + 1, 0xFF64796F); g.fill(b, far, b + 1, near, 0xFF64796F);
                 }
+                float pulse = MenuMotion.breath(0.0);
+                int haloA = Math.round(0x28 + pulse * 0x48);
+                g.fill(a - 4, near - 4, a + 5, near + 5, (haloA << 24) | 0x0085C8E1);
+                g.fill(b - 4, far - 4, b + 5, far + 5, (haloA << 24) | 0x00E18E74);
                 g.fill(a - 2, near - 2, a + 3, near + 3, 0xFF85C8E1);
                 g.fill(b - 2, far - 2, b + 3, far + 3, 0xFFE18E74);
             }

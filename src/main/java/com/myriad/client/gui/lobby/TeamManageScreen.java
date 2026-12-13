@@ -14,6 +14,7 @@ public final class TeamManageScreen extends Screen {
     private String selected;
     private boolean duelAvailable;
     private int panelLeft, panelTop, panelW, panelH;
+    private final long openedAtMs = MenuMotion.nowMs();
 
     public TeamManageScreen() {
         super(Component.translatable("lobby.myriad.arena.title"));
@@ -61,11 +62,12 @@ public final class TeamManageScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float partial) {
-        LobbyTheme.scrim(g, width, height);
+        LobbyTheme.beginFloating(g, openedAtMs, width, height);
         LobbyTheme.panel(g, false, panelLeft, panelTop, panelW, panelH);
         Component badge = selected != null ? Component.translatable("arena.myriad." + selected) : null;
         LobbyTheme.header(g, font, panelLeft, panelTop, panelW, title, badge, LobbyTheme.JADE);
         LobbyTheme.divider(g, panelLeft + 10, panelTop + panelH - 32, panelW - 20);
         super.extractRenderState(g, x, y, partial);
+        LobbyTheme.endFloating(g);
     }
 }

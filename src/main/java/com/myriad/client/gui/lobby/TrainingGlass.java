@@ -3,38 +3,45 @@ package com.myriad.client.gui.lobby;
 import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** 训练面板材质辅助：复用万象玄石古青铜像素九宫格与分类色条。 */
+/** 训练面板玄石青铜渲染辅助（共享 2:1 雕刻九宫格面板与分类色条内嵌行底板 + 悬停流光）。 */
 final class TrainingGlass {
     static final int TEXT = LobbyTheme.TEXT;
     static final int MUTED = LobbyTheme.MUTED;
-    static final int ACCENT = LobbyTheme.JADE;
-    static final int GOLD = LobbyTheme.GOLD;
+    static final int ACCENT_GROUND = 0xFFE8C87A;
+    static final int ACCENT_GROWTH = 0xFFDCA462;
+    static final int ACCENT_RECOVERY = 0xFF72CFAF;
+    static final int ACCENT_TOGGLE = 0xFF62C4CC;
+    static final int ACCENT_FACTION = 0xFF88B4D8;
+    static final int ACCENT_SPARRING = 0xFFB896DC;
 
     private TrainingGlass() {}
 
-    static void panel(GuiGraphicsExtractor g, Box b) {
-        LobbyTheme.panel(g, false, b.x(), b.y(), b.w(), b.h());
+    static void panel(GuiGraphicsExtractor g, Box p) {
+        LobbyTheme.panel(g, false, p.x(), p.y(), p.w(), p.h());
     }
 
-    static void rowSurface(GuiGraphicsExtractor g, Box b, boolean hover, int accentColor) {
-        LobbyTheme.subpanel(g, b.x(), b.y(), b.w(), b.h(), hover);
-        int strip = hover ? accentColor : (0xCC << 24) | (accentColor & 0x00FFFFFF);
-        g.fill(b.x() + 3, b.y() + 4, b.x() + 5, b.bottom() - 4, strip);
+    static void rowSurface(GuiGraphicsExtractor g, Box r, boolean hovered, int accent) {
+        LobbyTheme.subpanel(g, r.x(), r.y(), r.w(), r.h(), hovered);
+        if (hovered) {
+            MenuMotion.drawRowHoverGlow(g, r.x(), r.y(), r.w(), r.h(), accent);
+        }
+        int barColor = hovered ? accent : ((0xA8 << 24) | (accent & 0x00FFFFFF));
+        g.fill(r.x() + 2, r.y() + 4, r.x() + 4, r.bottom() - 4, barColor);
+        if (hovered) {
+            g.fill(r.x() + 2, r.y() + 4, r.x() + 4, r.y() + 6, 0xFFFFF4CC);
+        }
     }
 
-    static int categoryAccent(int row) {
-        return switch (row) {
-            case 0 -> 0xFFE5C272;          // 训练场出入（鎏金）
-            case 1, 7, 8 -> 0xFFD4A34A;    // 等级与金币成长（琥珀金）
-            case 2, 3, 11 -> 0xFF5EC99F;   // 冷却/生命/法力即时恢复（碧玉）
-            case 4, 5, 6 -> 0xFF76CFE0;    // 无冷却/无限蓝/无限金开关（青霄）
-            case 9 -> com.myriad.game.Faction.GUARDIAN.argb();
-            case 10 -> com.myriad.game.Faction.DESTRUCTION.argb();
-            default -> 0xFFB594DE;         // 假人、切磋与切换练习角色（星紫）
-        };
+    static int categoryAccent(int rowIndex) {
+        if (rowIndex == 0) return ACCENT_GROUND;
+        if (rowIndex <= 4) return ACCENT_GROWTH;
+        if (rowIndex <= 6) return ACCENT_RECOVERY;
+        if (rowIndex <= 10) return ACCENT_TOGGLE;
+        if (rowIndex <= 12) return ACCENT_FACTION;
+        return ACCENT_SPARRING;
     }
 
-    static boolean hasGroupBreakAfter(int row) {
-        return row == 0 || row == 3 || row == 6 || row == 8 || row == 11;
+    static boolean hasGroupBreakAfter(int rowIndex) {
+        return rowIndex == 0 || rowIndex == 4 || rowIndex == 6 || rowIndex == 10 || rowIndex == 12;
     }
 }

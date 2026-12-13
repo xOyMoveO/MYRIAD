@@ -19,6 +19,7 @@ import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 /** 服务端同步的训练模式悬浮控制面板：左侧分类项名，右侧玄石古铜操作键与拨动开关。 */
 public final class TrainScreen extends Screen {
     private final Screen parent;
+    private final long openedAtMs = MenuMotion.nowMs();
     private int scroll, level = 1;
     private boolean inside;
     private final List<Control> controls = new ArrayList<>();
@@ -159,7 +160,7 @@ public final class TrainScreen extends Screen {
         var p = l.panel();
         var v = l.viewport();
 
-        LobbyTheme.scrim(g, width, height);
+        LobbyTheme.beginFloating(g, openedAtMs, width, height);
         TrainingGlass.panel(g, p);
 
         var data = ClientDataHolder.get();
@@ -207,15 +208,22 @@ public final class TrainScreen extends Screen {
         g.text(font, font.plainSubstrByWidth(label("scroll").getString(), Math.max(0, p.w() - 106)),
                 p.x() + 13, p.bottom() - 19, TrainingGlass.MUTED);
         super.extractRenderState(g, mx, my, partial);
+        LobbyTheme.endFloating(g);
     }
 
     private final class TrainControlButton extends Button {
         final BooleanSupplier state;
         boolean primary;
         int textColor = TrainingGlass.TEXT;
+        private float hoverLevel;
+        private long lastFrameMs;
+        private long clickFlashMs;
 
         TrainControlButton(Component label, BooleanSupplier state, boolean primary, OnPress press) {
-            super(0, 0, 1, 18, label, press, DEFAULT_NARRATION);
+            super(0, 0, 1, 18, label, btn -> {
+                ((TrainControlButton) btn).clickFlashMs = MenuMotion.nowMs();
+                press.onPress(btn);
+            }, DEFAULT_NARRATION);
             this.state = state;
             this.primary = primary;
         }
@@ -228,16 +236,23 @@ public final class TrainScreen extends Screen {
         @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
             int bx = getX(), by = getY(), bw = getWidth(), bh = getHeight();
             boolean hot = active && isHoveredOrFocused();
+            long now = MenuMotion.nowMs();
+            float dt = lastFrameMs == 0L ? 0.016f : Math.clamp((now - lastFrameMs) / 1000f, 0.001f, 0.1f);
+            lastFrameMs = now;
+            hoverLevel = MenuMotion.reducedMotion() ? (hot ? 1f : 0f)
+                    : hoverLevel + ((hot ? 1f : 0f) - hoverLevel) * Math.min(1f, dt * 14f);
+
             if (state != null) {
                 boolean on = state.getAsBoolean();
                 LobbyTheme.subpanel(g, bx, by, bw, bh, hot);
-                LobbyTheme.toggle(g, bx + bw - 27, by + (bh - 12) / 2, on, active);
+                LobbyTheme.toggleAnimated(g, bx + bw - 29, by + (bh - 13) / 2, on, active, this);
                 Component stateText = Component.translatable(on ? "options.on" : "options.off");
                 int color = !active ? TrainingGlass.MUTED : on ? LobbyTheme.JADE : TrainingGlass.MUTED;
                 g.text(font, stateText, bx + 6, by + (bh - 8) / 2, color);
             } else {
                 LobbyTheme.drawButtonSurface(g, bx, by, bw, bh, active, hot, primary);
-                String text = font.plainSubstrByWidth(getMessage().getString(), Math.max(1, bw - 6));
+                MenuMotion.drawButtonFx(g, bx, by, bw, bh, active, primary, hoverLevel, clickFlashMs);
+                String text = font.plainSubstrByWidth(getMessage().getString(), Math.max(1, bw - 8));
                 int color = !active ? TrainingGlass.MUTED
                         : hot ? LobbyTheme.GOLD
                         : (primary && textColor == TrainingGlass.TEXT ? 0xFFFAFAD2 : textColor);

@@ -1,6 +1,7 @@
 package com.myriad.client.gui.choice;
 import com.myriad.client.gui.lobby.DraftScreen;
 import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.gui.lobby.PickScreen;
 import com.myriad.character.CharacterType;
 import net.minecraft.client.gui.screens.Screen;
@@ -13,6 +14,7 @@ public final class CharacterGuideScreen extends Screen {
     private final CharacterType type;
     private int scroll, maximum;
     private int panelX, panelY, panelW, panelH;
+    private final long openedAtMs = MenuMotion.nowMs();
     public CharacterGuideScreen(Screen parent, CharacterType type) {
         super(Component.translatable(type.nameKey())); this.parent = parent; this.type = type;
     }
@@ -36,7 +38,7 @@ public final class CharacterGuideScreen extends Screen {
         scroll = Math.clamp(scroll-(int)(dy*24),0,maximum); return true;
     }
     @Override public void extractRenderState(GuiGraphicsExtractor gui,int mx,int my,float partial) {
-        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelX, panelY, panelW, panelH);
         LobbyTheme.subpanel(gui, panelX + 10, panelY + 8, 36, 36, false);
         com.myriad.client.overlay.CharacterPortrait.draw(gui, type, panelX + 12, panelY + 10, 32, 1);
@@ -86,5 +88,6 @@ public final class CharacterGuideScreen extends Screen {
         LobbyTheme.scrollbar(gui, boxX + boxW - 5, boxY + 4, boxBottom - boxY - 8, scroll, maximum, viewportH);
         LobbyTheme.divider(gui, panelX + 10, panelY + panelH - 31, panelW - 20);
         super.extractRenderState(gui,mx,my,partial);
+        LobbyTheme.endFloating(gui);
     }
 }

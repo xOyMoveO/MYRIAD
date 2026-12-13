@@ -1,6 +1,7 @@
 package com.myriad.client.gui;
 
 import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.state.ClientPreferences;
@@ -141,8 +142,10 @@ public final class ClientOptionsScreen extends Screen {
         return true;
     }
 
+    private final long openedAtMs = MenuMotion.nowMs();
+
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mx, int my, float dt) {
-        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelLeft, panelTop, panelW, panelH);
         Component badge = ClientPreferences.get().failed() ? text("failed")
                 : maxOffset > 0 ? text("scroll", offset + 1, maxOffset + 1) : null;
@@ -150,6 +153,7 @@ public final class ClientOptionsScreen extends Screen {
         LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, title, badge, badgeColor);
         LobbyTheme.divider(gui, panelLeft + 10, panelTop + panelH - 32, panelW - 20);
         super.extractRenderState(gui, mx, my, dt);
+        LobbyTheme.endFloating(gui);
     }
 
     private final class StyledSlider extends AbstractSliderButton {

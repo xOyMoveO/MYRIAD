@@ -1,6 +1,7 @@
 package com.myriad.client.gui;
 
 import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.LobbyClient;
 import com.myriad.game.Faction;
@@ -28,6 +29,7 @@ public final class MatchResultsScreen extends Screen {
     private List<Row> rows = List.of();
     private List<FormattedCharSequence> summary = List.of();
     private int panelX, panelY, outerW, panelH;
+    private final long openedAtMs = MenuMotion.nowMs();
     private int left, panelWidth, top, bottom, lineStep, scroll, maximum;
 
     public MatchResultsScreen(MatchResultsPayload results) {
@@ -113,7 +115,7 @@ public final class MatchResultsScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelX, panelY, outerW, panelH);
         LobbyTheme.header(gui, font, panelX, panelY, outerW, title, null, LobbyTheme.GOLD);
         int y = panelY + 30;
@@ -146,5 +148,6 @@ public final class MatchResultsScreen extends Screen {
                 Math.max(1, bottom - top - 6));
         LobbyTheme.divider(gui, panelX + 10, panelY + panelH - 31, outerW - 20);
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
+        LobbyTheme.endFloating(gui);
     }
 }

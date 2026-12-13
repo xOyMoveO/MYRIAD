@@ -1,6 +1,7 @@
 package com.myriad.client.gui;
 
 import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.gui.lobby.TeamManageScreen;
 import com.myriad.game.GameRules;
 import com.myriad.network.NetworkSetup;
@@ -77,8 +78,10 @@ public final class SettingsScreen extends Screen {
         button.active = enabled;
     }
 
+    private final long openedAtMs = MenuMotion.nowMs();
+
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelLeft, panelTop, panelW, panelH);
         LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, title, null, 0);
         LobbyTheme.subpanel(gui, contentX, panelTop + 32, contentW, Math.max(20, infoBottom - (panelTop + 32)), false);
@@ -95,5 +98,6 @@ public final class SettingsScreen extends Screen {
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
         gui.centeredText(font, Component.translatable("screen.myriad.settings.hint"),
                 panelLeft + panelW / 2, panelTop + panelH - 16, LobbyTheme.MUTED);
+        LobbyTheme.endFloating(gui);
     }
 }

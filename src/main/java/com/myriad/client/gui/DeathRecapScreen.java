@@ -1,6 +1,7 @@
 package com.myriad.client.gui;
 
 import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.DeathRecapPayload.*;
 import java.util.*;
@@ -14,6 +15,7 @@ public final class DeathRecapScreen extends Screen {
     private final DeathRecapPayload recap;
     private int scroll, maximum;
     private int panelX, panelY, panelW, panelH;
+    private final long openedAtMs = MenuMotion.nowMs();
     private record Line(Component text, int color) {}
     private record Key(Source source, int kind) {}
     public DeathRecapScreen(DeathRecapPayload recap) { super(Component.translatable("recap.myriad.title")); this.recap = recap; }
@@ -88,7 +90,7 @@ public final class DeathRecapScreen extends Screen {
         return lines;
     }
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelX, panelY, panelW, panelH);
         LobbyTheme.header(gui, font, panelX, panelY, panelW, title, null, LobbyTheme.GOLD);
         int left = panelX + 10, top = panelY + 30;
@@ -111,5 +113,6 @@ public final class DeathRecapScreen extends Screen {
         LobbyTheme.scrollbar(gui, left + innerW - 5, top + 4, bottom - top - 8, scroll, maximum, viewportH);
         LobbyTheme.divider(gui, panelX + 10, panelY + panelH - 31, panelW - 20);
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
+        LobbyTheme.endFloating(gui);
     }
 }

@@ -1,6 +1,7 @@
 package com.myriad.client.gui;
 
 import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -78,8 +79,10 @@ public final class JiarenSettingsScreen extends Screen {
 
     @Override public boolean isPauseScreen() { return false; }
 
+    private final long openedAtMs = MenuMotion.nowMs();
+
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        LobbyTheme.scrim(gui, width, height);
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelLeft, panelTop, panelW, panelH);
         LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, getTitle(), null, 0);
         LobbyTheme.subpanel(gui, panelLeft + 12, panelTop + 31, panelW - 24, 52, false);
@@ -92,5 +95,6 @@ public final class JiarenSettingsScreen extends Screen {
         gui.text(font, Component.translatable("screen.myriad.jiaren_settings.presets"),
                 panelLeft + 16, panelTop + 87, LobbyTheme.MUTED);
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
+        LobbyTheme.endFloating(gui);
     }
 }
