@@ -13,6 +13,12 @@
 
 静态图可用 `python tools/assets/models/render_bbmodel.py art_source/cendu/liangchao_spear.bbmodel art_source/cendu/isometric.png --view isometric` 复现。动作对照使用 `tools/firstperson/heroes/CenduSpearPreview.java` 在 70 度视场投影静态模型，展示休息位、四刺、短握、架渡和技能极限姿态。动态穗、微动和水光需查看客户端。
 
+## 实机抓拍
+
+[左主手](client/0001_cendu-rest-LEFT.png) · [右主手](client/0002_cendu-rest-RIGHT.png) · [第三人称正面](client/0003_cendu-THIRD_PERSON_FRONT.png) · [背面](client/0004_cendu-THIRD_PERSON_BACK.png) · [满峰观潮](client/0010_cendu-watch-water.png) · [四刺空挥循环](client/cendu-cycle.mp4)
+
+[其余客户端截图](client/)包含四刺与技能节点。视频将隔离世界的 28 张无声截图以每秒 10 帧播放三遍，供对比动作阶段。截图可能跨越多个游戏刻。
+
 ## 实机复验
 
 1. `./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu` 覆盖镜像、动作打断、接触窗口、服务端技能与消耗。
