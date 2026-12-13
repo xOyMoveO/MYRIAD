@@ -4,7 +4,7 @@
 
 固定工具链：Minecraft **26.3**、Fabric Loader **0.20.1**、Fabric API **0.166.2+26.3**、Loom **1.18.4**、Gradle Wrapper **9.7.0**、Java **25**（版本以根目录 `gradle.properties` 为准）。官方参考见 [Fabric 26.3 示例](https://github.com/FabricMC/fabric-example-mod/tree/26.3) 与 [Loom 1.18.4 元数据](https://maven.fabricmc.net/net/fabricmc/fabric-loom/1.18.4/fabric-loom-1.18.4.module)。
 
-以下为按改动范围选用的复现入口；GitHub CI（`.github/workflows/build.yml`）仅运行 `bash ./gradlew build`。
+以下为按改动范围选用的复现入口。GitHub CI 的检查范围见下方「GitHub Build CI 与本地提交前护栏」。
 
 ```sh
 java -version
@@ -46,7 +46,10 @@ bash ./gradlew runServer
 
 ## GitHub Build CI 与本地提交前护栏
 
-`.github/workflows/build.yml` 在 push / pull_request 时使用 JDK 25 与仓库 Gradle Wrapper，仅执行 `bash ./gradlew build`。Gradle 自身的正常 `check` 依赖保持不变；CI 不另跑 GameTest，也不设置额外发行审计或附件上传步骤。
+PR 和推送到 `main` 时，`.github/workflows/build.yml` 并行运行两个任务。同一 PR 有新运行时自动取消旧运行，`main` 上的运行互不取消。
+
+- `build` 使用 JDK 25 执行 `bash ./gradlew build`，保留 Gradle 默认检查和 GameTest 编译，不启动测试服。
+- `Quick Checks` 运行 `python3 tools/fabric/audit-resources.py --quick`，检查模型、物品、粒子和音效引用，以及相关 JSON、翻译键和占位符。跳过音频解码和历史音频比对。资源错误会导致任务失败。`python3 .agents/skills/myriad-docs/scripts/validate_docs.py` 的失败只产生警告，详情见 Check documentation 步骤。
 
 本地提交前可通过仓库自带的 `.githooks/pre-commit` 自动执行约 3–4 秒的 `python3 tools/fabric/verify-fast.py`：
 
@@ -73,7 +76,7 @@ python tools/fabric/run-ci-gametests.py --offline roster_a roster_b arena_fixtur
 
 ## 本地发行核对
 
-需要发行审计时，可在构建成功后运行 `python tools/fabric/prepare-ci-release.py`，仅在本机 `build/ci-release/` 生成生产 JAR、同名 SHA256 与 `release.json`，不上传或发布。该脚本名称保留既有兼容入口；当前 CI 只做 build。资源引用、语言占位符与全部音频解码审计使用 `python tools/fabric/audit-resources.py`（需要已有 ffmpeg）。
+需要发行审计时，可在构建成功后运行 `python tools/fabric/prepare-ci-release.py`，仅在本机 `build/ci-release/` 生成生产 JAR、同名 SHA256 与 `release.json`，不上传或发布。该脚本名称保留既有兼容入口；CI 不执行发行审计。资源引用、语言占位符与全部音频解码审计使用 `python tools/fabric/audit-resources.py`（需要已有 ffmpeg）。
 
 
 ## 可选离线开发工具

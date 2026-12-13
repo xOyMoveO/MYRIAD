@@ -209,7 +209,7 @@ java -version
 
 开发客户端和服务器分别使用项目目录下的 `run-fabric-client/`、`run-fabric-server/`。服务端仍需确认 EULA 并配置端口、白名单与管理员。
 
-[GitHub Build](.github/workflows/build.yml) 在 push 和 pull request 时使用 JDK 25 执行构建，不自动运行游戏内测试、上传 JAR 附件或创建 Release。
+[GitHub Build](.github/workflows/build.yml) 在 PR 和推送到 `main` 时并行执行 JDK 25 构建与资源快检，文档问题仅告警。CI 不自动运行游戏内测试、上传 JAR 附件或创建 Release。
 
 ## 参与项目
 
