@@ -6,7 +6,6 @@ import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.character.skills.cendu.CenduVfx;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.RespawnSpectatorView;
-import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.platform.HandRenderContext;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.registry.ModItems;
@@ -15,7 +14,6 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -83,6 +81,7 @@ public final class CenduSpearView {
     }
 
     public static void tick() {
+        CenduMotion.tick(Minecraft.getInstance());
         var mc = Minecraft.getInstance();
         if (!enabled(mc)) {
             if (owner != null) reset();
@@ -107,13 +106,14 @@ public final class CenduSpearView {
         checkOwner(mc);
         double time = now(mc);
         double oldTime = CONTACT.animationTime(time);
-        PROTOTYPE.attack(time, mc.player.getCurrentItemAttackStrengthDelay(), oldTime);
+        PROTOTYPE.attack(time, mc.player.getCurrentItemAttackStrengthDelay(), oldTime, CenduMotion.attack(mc.player));
         CONTACT.start(-1, time, PROTOTYPE.contactOpen(), PROTOTYPE.contactClose());
         equipPending = false;
     }
 
     public static void receive(AbilityVfxPayload p) {
         var mc = Minecraft.getInstance();
+        CenduMotion.receive(p);
         boolean cancelOwner = p.kind() == CANCEL && p.angle() == 0;
         if ((p.theme() != CenduVfx.THEME && !cancelOwner) || !enabled(mc) || p.owner() != mc.player.getId()) return;
         if (com.myriad.character.ability.AbilityVisualLifetime.expired(p, mc.level.getGameTime())) return;
@@ -153,6 +153,7 @@ public final class CenduSpearView {
                 case 7 -> Move.CHARGE_RUSH;
                 default -> Move.CHARGE_Q;
             };
+            CONTACT.cancel();
             PROTOTYPE.startMove(chargeMove, p.variant(), time, oldTime);
             equipPending = false;
             return;
@@ -164,6 +165,7 @@ public final class CenduSpearView {
                 default -> Move.STEP_RUSH;
             };
             if (PROTOTYPE.move() != stepMove || !PROTOTYPE.active(oldTime)) {
+                CONTACT.cancel();
                 PROTOTYPE.startMove(stepMove, p.variant(), time, oldTime);
                 equipPending = false;
             }
@@ -175,6 +177,7 @@ public final class CenduSpearView {
                 CONTACT.start(6, time, PROTOTYPE.contactOpen(), PROTOTYPE.contactClose());
                 equipPending = false;
             } else if (PROTOTYPE.move() != Move.SWEEP && PROTOTYPE.move() != Move.CHARGE_SWEEP) {
+                CONTACT.cancel();
                 PROTOTYPE.startMove(Move.CHARGE_SWEEP, 6, time, oldTime);
                 equipPending = false;
             }
@@ -183,11 +186,13 @@ public final class CenduSpearView {
         if (p.kind() == BEAM) {
             if (p.variant() == 4) {
                 if (PROTOTYPE.move() != Move.BRACE) {
+                    CONTACT.cancel();
                     PROTOTYPE.startMove(Move.BRACE, 4, time, oldTime);
                     equipPending = false;
                 }
             } else if (p.angle() == CenduVfx.LOCKED) {
                 if (PROTOTYPE.move() != Move.CHARGE_RUSH) {
+                    CONTACT.cancel();
                     PROTOTYPE.startMove(Move.CHARGE_RUSH, p.variant(), time, oldTime);
                     equipPending = false;
                 }
@@ -230,15 +235,18 @@ public final class CenduSpearView {
         stack.pushPose();
         try {
             WeaponMicroMotion.apply(event, 0.56, active);
+            var frame = CenduMotion.frame(mc.player,event.getPartialTick());
+            CenduMotion.stance(mc.player,frame,PROTOTYPE);
             Matrix4f item = PROTOTYPE.item(weaponTime, left, CONTACT.vibration(time));
-            stack.pushPose();
-            try {
-                stack.mulPose(item);
-                ClientItemRenderer.submit(mc.player, event.getItemStack(), ItemDisplayContext.NONE, stack,
-                        event.getSubmitNodeCollector(), event.getPackedLight());
-            } finally {
-                stack.popPose();
-            }
+            float weight = (float)PROTOTYPE.microWeight(weaponTime);
+            int side = left ? -1 : 1;
+            float clearance = mc.player.getOffhandItem().isEmpty() ? 0 : side*.065f;
+            float run = mc.player.isSprinting() ? frame.speed() : 0;
+            item.translateLocal(clearance + weight*.038f*frame.lateral(),
+                    weight*(.04f*run-.06f*frame.land()),-weight*(.085f*frame.stop()+.06f*frame.retreat()));
+            item.rotateLocalY(weight*(.09f*frame.turn()-.04f*frame.lateral()));
+            CenduDetails.submit(mc.player,event.getItemStack(),stack,event.getSubmitNodeCollector(),
+                    event.getPackedLight(),item,frame,true,0);
             double hitAge = CONTACT.impactAge(time);
             if (hitAge >= 0) {
                 submitContactGlint(event, CenduSpearPrototype.spearTip(item), left ? -1 : 1, hitAge);

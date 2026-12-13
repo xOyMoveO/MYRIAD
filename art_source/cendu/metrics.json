@@ -1,0 +1,125 @@
+{
+  "provenance": "Actual liangchao_spear cuboid mesh + CenduSpearPrototype matrices at 70deg HUD FOV (offline CPU projection).",
+  "panels": {
+    "1. REST (Right)": {
+      "hand": "right",
+      "visiblePixels": 5279,
+      "crosshairPixels": 0,
+      "nearestVertexZ": -0.29943758,
+      "leftMirrorMaxError": 0.0,
+      "itemDeterminant": 0.103823006
+    },
+    "2. REST (Left Mirror)": {
+      "hand": "left",
+      "visiblePixels": 5279,
+      "crosshairPixels": 0,
+      "nearestVertexZ": -0.29943758,
+      "leftMirrorMaxError": 0.0,
+      "itemDeterminant": 0.103823006
+    },
+    "3. Basic 0 Thrust Apex": {
+      "hand": "right",
+      "visiblePixels": 4366,
+      "crosshairPixels": 234,
+      "nearestVertexZ": -0.49311545,
+      "leftMirrorMaxError": 0.0,
+      "itemDeterminant": 0.10382301
+    },
+    "4. Basic 1 Rising Thrust": {
+      "hand": "right",
+      "visiblePixels": 3946,
+      "crosshairPixels": 391,
+      "nearestVertexZ": -0.51545316,
+      "leftMirrorMaxError": 0.0,
+      "itemDeterminant": 0.10382299
+    },
+    "5. W Retreat -\u003e Q Charge": {
+      "hand": "right",
+      "visiblePixels": 5493,
+      "crosshairPixels": 0,
+      "nearestVertexZ": -0.26137182,
+      "leftMirrorMaxError": 0.0,
+      "itemDeterminant": 0.10382299
+    },
+    "6. Q Thrust Release": {
+      "hand": "right",
+      "visiblePixels": 3467,
+      "crosshairPixels": 319,
+      "nearestVertexZ": -0.58452886,
+      "leftMirrorMaxError": 1.4901161E-8,
+      "itemDeterminant": 0.10382302
+    },
+    "7. E-A Brace Guard": {
+      "hand": "right",
+      "visiblePixels": 7105,
+      "crosshairPixels": 0,
+      "nearestVertexZ": -0.5436702,
+      "leftMirrorMaxError": 3.332001E-8,
+      "itemDeterminant": 0.103822984
+    },
+    "8. E-A Intercept Check": {
+      "hand": "right",
+      "visiblePixels": 5525,
+      "crosshairPixels": 1268,
+      "nearestVertexZ": -0.65316015,
+      "leftMirrorMaxError": 2.9802322E-8,
+      "itemDeterminant": 0.10382301
+    },
+    "9. R-A Sweep Mid": {
+      "hand": "right",
+      "visiblePixels": 2417,
+      "crosshairPixels": 16,
+      "nearestVertexZ": -0.54734546,
+      "leftMirrorMaxError": 2.9802322E-8,
+      "itemDeterminant": 0.10382301
+    },
+    "10. R-A Low Recovery": {
+      "hand": "right",
+      "visiblePixels": 1545,
+      "crosshairPixels": 0,
+      "nearestVertexZ": -0.44010404,
+      "leftMirrorMaxError": 0.0,
+      "itemDeterminant": 0.10382302
+    },
+    "11. Side thrust": {
+      "hand": "right",
+      "visiblePixels": 4984,
+      "crosshairPixels": 520,
+      "nearestVertexZ": -0.5267525,
+      "leftMirrorMaxError": 1.4901161E-8,
+      "itemDeterminant": 0.10382296
+    },
+    "12. Heavy thrust": {
+      "hand": "right",
+      "visiblePixels": 2600,
+      "crosshairPixels": 353,
+      "nearestVertexZ": -0.7183571,
+      "leftMirrorMaxError": 0.0,
+      "itemDeterminant": 0.10382301
+    },
+    "13. Short guard": {
+      "hand": "right",
+      "visiblePixels": 7105,
+      "crosshairPixels": 0,
+      "nearestVertexZ": -0.5436703,
+      "leftMirrorMaxError": 2.9802322E-8,
+      "itemDeterminant": 0.103822924
+    },
+    "14. Short push": {
+      "hand": "right",
+      "visiblePixels": 4172,
+      "crosshairPixels": 1418,
+      "nearestVertexZ": -1.0279825,
+      "leftMirrorMaxError": 0.0,
+      "itemDeterminant": 0.10382294
+    },
+    "15. Short recovery": {
+      "hand": "right",
+      "visiblePixels": 7686,
+      "crosshairPixels": 0,
+      "nearestVertexZ": -0.55505615,
+      "leftMirrorMaxError": 1.4901161E-8,
+      "itemDeterminant": 0.103823006
+    }
+  }
+}

@@ -17,6 +17,9 @@ public final class CenduSpearPrototype {
     public enum Move {
         BASIC_0(false),
         BASIC_1(false),
+        BASIC_2(false),
+        BASIC_3(false),
+        SHORT(false),
         CHARGE_Q(true),
         CHARGE_SWEEP(true),
         CHARGE_RUSH(true),
@@ -116,7 +119,7 @@ public final class CenduSpearPrototype {
     private static final Vector3f FORWARD = v(0f, 0f, -1f);
 
     // 3/4 resting silhouette: sea-glass inlay and bronze wave hooks legible in lower-right, crosshair open.
-    static final Pose REST = guard(v(0.52f, -0.32f, -0.80f), v(-0.42f, 0.46f, -0.78f), v(0.88f, 0.16f, -0.44f));
+    static final Pose REST = guard(v(0.52f, -0.36f, -0.86f), v(-0.42f, 0.36f, -0.84f), v(0.88f, 0.16f, -0.44f));
 
     // Low-arc recovery waypoints matching Tianxing's below-crosshair path.
     private static final Pose LEFT_GUARD = guard(v(-0.54f, -0.52f, -1.05f), v(-0.78f, 0.18f, -0.60f), v(-0.22f, -0.95f, 0.22f));
@@ -141,6 +144,24 @@ public final class CenduSpearPrototype {
             guard(v(0.42f, -0.45f, -0.94f), v(-0.24f, 0.22f, -0.94f), v(0.82f, 0.36f, -0.44f)),
             LOW_RIGHT,
             1.5, 2.3, 2.8, 7.5, 0.54, 0.036);
+
+    private static final ThrustDef DEF_BASIC_2 = new ThrustDef(
+            guard(v(.72f,-.31f,-.88f), v(-.65f,.18f,-.74f), v(.27f,.92f,-.3f)),
+            guard(v(.36f,-.18f,-1.09f), v(-.51f,.17f,-.84f), v(.28f,.91f,-.23f)),
+            guard(v(.29f,-.27f,-.99f), v(-.43f,.12f,-.89f), v(.58f,.72f,-.4f)),
+            LOW_RIGHT, 1.6,2,2.4,7,.55,.034);
+    private static final ThrustDef DEF_BASIC_3 = new ThrustDef(
+            guard(v(.49f,-.55f,-.86f), v(-.35f,.48f,-.8f), v(.91f,.3f,-.24f)),
+            guard(v(.18f,-.32f,-1.32f), v(-.21f,.38f,-.9f), v(.97f,.12f,-.21f)),
+            guard(v(.32f,-.49f,-1.09f), v(-.22f,.29f,-.91f), v(.8f,.44f,-.32f)),
+            LOW_RIGHT, 2.2,2.1,3.4,8,.6,.065);
+    private static final ThrustDef DEF_SHORT = new ThrustDef(
+            BRACE_POSE,
+            guard(v(.27f,-.14f,-1.19f), v(-.95f,.19f,-.21f), v(.2f,.96f,.1f)),
+            guard(v(.41f,-.34f,-.8f), v(-.9f,.26f,-.34f), v(.24f,.92f,-.2f)),
+            LOW_RIGHT, 1.2,1.7,2,5,.48,.018);
+    private static final ThrustDef[] CUTS = {DEF_BASIC_0, DEF_BASIC_1, DEF_BASIC_2, DEF_BASIC_3};
+    private static final Move[] CHAIN = {Move.BASIC_0, Move.BASIC_1, Move.BASIC_2, Move.BASIC_3};
 
     private static final ThrustDef DEF_SKILL_THRUST = new ThrustDef(
             HOLD_Q_POSE,
@@ -196,7 +217,7 @@ public final class CenduSpearPrototype {
         variant = 0;
         basicCombo = 0;
         initialEquipDrop = 0;
-        entry = REST;
+        stance = entry = REST;
         entryVelocity.zero();
         spin.zero();
     }
@@ -221,7 +242,7 @@ public final class CenduSpearPrototype {
     public double contactOpen() {
         if (move == null) return Double.POSITIVE_INFINITY;
         return switch (move) {
-            case BASIC_0, BASIC_1 -> start + windup + strike * 0.25;
+            case BASIC_0, BASIC_1, BASIC_2, BASIC_3, SHORT -> start + windup + strike * 0.25;
             case SKILL_THRUST, BREAK_THRUST, INTERCEPT -> start + windup + strike * 0.20;
             case SWEEP -> start + windup + strike * 0.30;
             default -> Double.POSITIVE_INFINITY;
@@ -231,7 +252,7 @@ public final class CenduSpearPrototype {
     public double contactClose() {
         if (move == null) return Double.NEGATIVE_INFINITY;
         return switch (move) {
-            case BASIC_0, BASIC_1 -> start + windup + strike + 1.2;
+            case BASIC_0, BASIC_1, BASIC_2, BASIC_3, SHORT -> start + windup + strike + 1.2;
             case SKILL_THRUST, BREAK_THRUST, INTERCEPT -> start + windup + strike + 1.5;
             case SWEEP -> start + windup + strike + 1.8;
             default -> Double.NEGATIVE_INFINITY;
@@ -258,14 +279,18 @@ public final class CenduSpearPrototype {
     }
 
     public void attack(double now, double cadence, double oldWeaponTime) {
-        if (!Double.isFinite(now) || move != null && move.ordinal() <= 1 && now == start) return;
-        boolean chained = (move == Move.BASIC_0 || move == Move.BASIC_1) && now >= start && now <= chainEnd;
-        basicCombo = chained ? 1 - basicCombo : 0;
+        attack(now, cadence, oldWeaponTime, false);
+    }
+
+    public void attack(double now, double cadence, double oldWeaponTime, boolean close) {
+        if (!Double.isFinite(now) || (move == CHAIN[basicCombo] || move == Move.SHORT) && now == start) return;
+        boolean chained = move == CHAIN[basicCombo] && now >= start && now <= chainEnd;
+        basicCombo = chained ? (basicCombo + 1) % CHAIN.length : 0;
         double interval = Double.isFinite(cadence) ? Math.clamp(cadence, 1, 72) : 20;
         double compression = Math.min(1, interval / 10.0);
-        ThrustDef def = basicCombo == 0 ? DEF_BASIC_0 : DEF_BASIC_1;
+        ThrustDef def = close ? DEF_SHORT : CUTS[basicCombo];
         captureEntry(oldWeaponTime);
-        move = basicCombo == 0 ? Move.BASIC_0 : Move.BASIC_1;
+        move = close ? Move.SHORT : CHAIN[basicCombo];
         variant = 0;
         start = now;
         windup = def.windupTicks * compression;
@@ -277,8 +302,8 @@ public final class CenduSpearPrototype {
 
     public void startMove(Move next, int moveVariant, double now, double oldWeaponTime) {
         if (next == null || !Double.isFinite(now)) return;
-        if (next == Move.BASIC_0 || next == Move.BASIC_1) {
-            attack(now, 20, oldWeaponTime);
+        if (next == Move.SHORT || java.util.Arrays.asList(CHAIN).contains(next)) {
+            attack(now, 20, oldWeaponTime, next == Move.SHORT);
             return;
         }
         if (next == Move.RELEASE_HOLD) {
@@ -399,7 +424,7 @@ public final class CenduSpearPrototype {
             return over.toward(def.follow, ease(after / follow));
         }
         double back = (after - follow) / Math.max(1e-6, recover);
-        return quad(def.follow, def.recovery, REST, ease(back));
+        return quad(def.follow, def.recovery, stance, ease(back));
     }
 
     private Pose sampleStep(Pose holdPose, double age) {
@@ -411,7 +436,7 @@ public final class CenduSpearPrototype {
                     new Quaternionf(holdPose.rotation));
             return shift;
         }
-        return quad(holdPose, LOW_RIGHT, REST, ease((after - strike) / Math.max(1e-6, recover)));
+        return quad(holdPose, LOW_RIGHT, stance, ease((after - strike) / Math.max(1e-6, recover)));
     }
 
     private Pose sampleSweep(double age) {
@@ -429,7 +454,7 @@ public final class CenduSpearPrototype {
             return DEF_SWEEP.at(1.0 + overshoot).toward(LEFT_GUARD, ease(release / follow));
         }
         double back = (release - follow) / Math.max(1e-6, recover);
-        return cubic(LEFT_GUARD, LOW_CENTRE, LOW_RIGHT, REST, ease(back));
+        return cubic(LEFT_GUARD, LOW_CENTRE, LOW_RIGHT, stance, ease(back));
     }
 
     private Pose sampleHold(Pose target, double age, boolean allowTremor) {
@@ -441,12 +466,26 @@ public final class CenduSpearPrototype {
         return new Pose(new Vector3f(target.grip).add(tx, ty, 0), new Quaternionf(target.rotation));
     }
 
+    private Pose stance = REST;
+    private static final Pose POINT = guard(v(.45f,-.28f,-.95f),v(-.43f,.31f,-.86f),v(.88f,.23f,-.42f));
+    private static final Pose WATCH = guard(v(.17f,-.24f,-.92f),v(-.96f,.18f,-.2f),v(.19f,.95f,-.1f));
+
+    public void stance(float ready, float point, float close, float crest, float watch, float roll) {
+        var raised = REST.toward(HOLD_Q_POSE, .54 * ready + .34 * crest);
+        var normal = raised.toward(POINT, point).toward(BRACE_POSE, close * .82);
+        var display = new Pose(WATCH.grip, new Quaternionf(WATCH.rotation).rotateY(roll));
+        stance = normal.toward(display, watch);
+    }
+
     private Pose pose(double now) {
-        if (!active(now)) return REST;
+        if (!active(now)) return stance;
         double age = now - start;
         return switch (move) {
             case BASIC_0 -> sampleThrust(DEF_BASIC_0, age);
             case BASIC_1 -> sampleThrust(DEF_BASIC_1, age);
+            case BASIC_2 -> sampleThrust(DEF_BASIC_2, age);
+            case BASIC_3 -> sampleThrust(DEF_BASIC_3, age);
+            case SHORT -> sampleThrust(DEF_SHORT, age);
             case SKILL_THRUST -> sampleThrust(DEF_SKILL_THRUST, age);
             case BREAK_THRUST -> sampleThrust(DEF_BREAK_THRUST, age);
             case INTERCEPT -> sampleThrust(DEF_INTERCEPT, age);
@@ -458,7 +497,7 @@ public final class CenduSpearPrototype {
             case CHARGE_RUSH -> sampleHold(HOLD_RUSH_POSE, age, true);
             case BRACE -> sampleHold(BRACE_POSE, age, false);
             case SWEEP -> sampleSweep(age);
-            case RELEASE_HOLD -> hermiteInto(REST, age, recover);
+            case RELEASE_HOLD -> hermiteInto(stance, age, recover);
         };
     }
 

@@ -186,6 +186,16 @@ public final class CenduSpearViewChecks {
     public static void verify(GameTestHelper h) {
         verifyContactFence();
         verifyThirdPersonGrip(h);
+        var kit = new CenduSpearPrototype();
+        for (int step=0;step<=60;step++) {
+            float weight = Math.min(1,Math.min(step/15f,(60-step)/20f));
+            kit.stance(0,0,0,1,weight,1.9f*(float)Math.sin(step*.079)*weight);
+            var right = kit.item(step,false);
+            var left = kit.item(step,true);
+            var tip = CenduSpearPrototype.spearTip(right);
+            h.assertTrue(CenduSpearPrototype.spearTip(left).distance(-tip.x,tip.y,tip.z)<1e-5f,
+                    "Watch mirror at "+step);
+        }
         var vertices = spearVertices();
         var anchors = List.of(
                 new Vector3f(8f, -14.5f, 8f),    // pommel_tip
@@ -206,12 +216,13 @@ public final class CenduSpearViewChecks {
 
         int totalSamples = 0;
 
-        // 1. Alternating basic attack chain BASIC_0 -> BASIC_1 -> REST
+        // 1. Four distinct strikes and interruptible short grip
         double cadence = 20.0;
-        for (int cut = 0; cut < 2; cut++) {
+        for (int cut = 0; cut < 4; cut++) {
             double start = 100.0 + cut * cadence;
             var before = proto.item(start, false);
             proto.attack(start, cadence, start);
+            h.assertTrue(proto.move() == Move.valueOf("BASIC_" + cut), "Unexpected thrust " + cut);
             h.assertTrue(proto.item(start, false).equals(before, 1e-4f),
                     "Chained basic attack " + cut + " must inherit prior pose without jump");
             for (int fps : new int[]{30, 60, 120}) {
@@ -224,6 +235,16 @@ public final class CenduSpearViewChecks {
         }
         h.assertTrue(proto.item(proto.settledAt(), false).equals(rest, 1e-5f),
                 "Uninterrupted basic combo must settle back to REST");
+
+        proto.stance(0,0,0,1,1,1.6f);
+        var watch = proto.item(177, false);
+        proto.attack(177, 20, 177, true);
+        h.assertTrue(proto.move() == Move.SHORT && proto.item(177,false).equals(watch,1e-5f),
+                "Watch interrupts directly into short grip");
+        proto.stance(1,0,1,1,0,0);
+        for (int i=0;i<=72;i++) checkFrame(h,proto,vertices,anchors,177+i/6.0,"SHORT");
+        proto.reset();
+        h.assertTrue(proto.item(192,false).equals(rest,1e-5f), "Reset clears short grip and watch");
 
         // 2. W Retreat -> Q Charge -> Q Thrust Release
         proto.reset();

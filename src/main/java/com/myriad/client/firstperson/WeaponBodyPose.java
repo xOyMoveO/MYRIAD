@@ -192,6 +192,10 @@ public final class WeaponBodyPose {
         if(level==null || !(state instanceof AvatarRenderState avatar) || state.isInvisible || avatar.isSpectator
                 || !(level.getEntity(avatar.id) instanceof LivingEntity actor) || !visible(actor))return;
         var held=actor.getMainHandItem();
+        if (held.is(ModItems.LIANGCHAO_SPEAR.get())) {
+            com.myriad.client.firstperson.dagger.CenduHeldView.pose(model,state);
+            return;
+        }
         if(!(held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
         var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
         boolean left=state.mainArm==HumanoidArm.LEFT;

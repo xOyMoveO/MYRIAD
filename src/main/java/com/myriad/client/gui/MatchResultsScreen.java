@@ -109,6 +109,11 @@ public final class MatchResultsScreen extends Screen {
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
         gui.fill(0, 0, width, height, 0xED08111C);
         gui.centeredText(font, title, width / 2, 10, 0xFFFFD77A);
+        var player=Minecraft.getInstance().player;
+        if (player!=null && width>font.width(title)+110 && results.entries().stream().anyMatch(e ->
+                e.character().equals("cendu") && e.faction().equals(results.winner())
+                && e.name().equals(player.getGameProfile().name())))
+            CenduEmblem.draw(gui,width/2+font.width(title)/2+20,13,17,true);
         int y = 24;
         for (var line : summary) {
             gui.centeredText(font, line, width / 2, y, 0xFFE6F1F5);

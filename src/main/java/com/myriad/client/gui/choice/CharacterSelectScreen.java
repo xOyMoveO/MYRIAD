@@ -106,13 +106,15 @@ public final class CharacterSelectScreen extends Screen {
         super.extractRenderState(g,mx,my,partial);
     }
     private void drawDetails(GuiGraphicsExtractor g,CharacterType role,SkillChoiceLayout.Box b,int mx,int my){
-        fit(g,Component.translatable(role.nameKey()).getString(),b.x()+9,b.y()+10,b.w()-18,GOLD);
+        boolean tide=role==CharacterType.CENDU && b.w()>=135;
+        if (tide) com.myriad.client.gui.CenduEmblem.draw(g,b.right()-27,b.y()+17,25,false);
+        fit(g,Component.translatable(role.nameKey()).getString(),b.x()+9,b.y()+10,b.w()-(tide?54:18),GOLD);
         String state=browseOnly?"lobby.myriad.guide_details":ClientDataHolder.get()==null?"screen.myriad.choose.syncing"
                 :!ClientDataHolder.modEnabled()?"screen.myriad.choose.require_mod"
                 :role.getId().equals(current)?"screen.myriad.choose.current"
                 :available(role.getId())?"screen.myriad.choose.preview":"screen.myriad.choose.occupied";
         var status=Component.translatable(state);
-        fit(g,status.getString(),b.x()+9,b.y()+25,b.w()-18,canConfirm()?JADE:MUTED);
+        fit(g,status.getString(),b.x()+9,b.y()+25,b.w()-(tide?54:18),canConfirm()?JADE:MUTED);
         if(mx>=b.x()+9&&mx<b.right()-9&&my>=b.y()+25&&my<b.y()+39)
             g.setComponentTooltipForNextFrame(font,List.of(status),mx,my);
         g.fill(b.x()+8,b.y()+39,b.right()-8,b.y()+40,0xFF385C65);

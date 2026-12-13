@@ -39,12 +39,14 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
 
             List<ResourceKey<Level>> customDimensions = singleplayer.getServer().computeOnServer(server ->
                 server.levelKeys().stream()
-                    .filter(key -> Myriad.MODID.equals(key.identifier().getNamespace()))
+                    .filter(key -> Myriad.MODID.equals(key.identifier().getNamespace())
+                            || Myriad.REALM_MODID.equals(key.identifier().getNamespace())
+                            || key.identifier().toString().equals("minecraft:myriad"))
                     .sorted(Comparator.comparing(key -> key.identifier().toString()))
                     .toList()
             );
             if (customDimensions.isEmpty()) {
-                throw new AssertionError("Expected at least one registered myriad:* custom dimension");
+                throw new AssertionError("Expected at least one registered MYRIAD dimension");
             }
 
             for (ResourceKey<Level> dimension : customDimensions) {

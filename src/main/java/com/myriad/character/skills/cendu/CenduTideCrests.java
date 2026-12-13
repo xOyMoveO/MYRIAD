@@ -44,6 +44,7 @@ public final class CenduTideCrests {
             Identifier.fromNamespaceAndPath("myriad", "cendu_break_tide_shred");
 
     private static final class State {
+        long lastPose = Long.MIN_VALUE;
         int crests;
         long crestUntil;
         long tipWindowUntil;
@@ -301,6 +302,11 @@ public final class CenduTideCrests {
         data.setBuff(BUFF_TIP_WINDOW, tipWin);
         data.setBuff(BUFF_PB_CD, pbCd);
 
+        boolean full = crests >= MAX_CRESTS;
+        if (full != (s.syncedCrests >= MAX_CRESTS) || full && now % 10 == 0 && s.lastPose != now) {
+            CenduVfx.crestPose(player, full);
+            s.lastPose = now;
+        }
         boolean tipActive = tipWin > 0;
         boolean pbActive = pbCd > 0;
         if (s.syncedCrests != crests || s.syncedTipWindow != tipActive || s.syncedPbCd != pbActive) {

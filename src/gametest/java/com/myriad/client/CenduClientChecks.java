@@ -45,13 +45,47 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 MyriadClient.KEY_SKILL_W.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_O));
                 MyriadClient.KEY_SKILL_Q.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_U));
                 KeyMapping.resetMapping();
+                mc.options.guiScale().set(1);
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
                 mc.player.setYRot(0);
                 mc.player.setXRot(0);
                 mc.gui.hud.getChat().clearMessages(true);
             });
             client.waitTicks(8);
+            client.waitTicks(36);
             client.takeScreenshot("cendu-spear-first-person");
+            var original=client.computeOnClient(mc -> mc.player.getMainArm());
+            try {
+                for (var arm : net.minecraft.world.entity.HumanoidArm.values()) {
+                    client.runOnClient(mc -> mc.player.setMainArm(arm));
+                    client.waitFor(mc -> mc.player.getMainArm()==arm,80);
+                    client.waitTicks(5);
+                    client.takeScreenshot("cendu-rest-"+arm.name());
+                }
+            } finally {
+                client.runOnClient(mc -> mc.player.setMainArm(original));
+            }
+            for (var camera : new CameraType[]{CameraType.THIRD_PERSON_FRONT,CameraType.THIRD_PERSON_BACK}) {
+                client.runOnClient(mc -> mc.options.setCameraType(camera));
+                client.waitTicks(5);
+                client.takeScreenshot("cendu-"+camera.name());
+            }
+            client.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+            client.waitTicks(5);
+            for (int cut=1;cut<=4;cut++) {
+                client.runOnClient(com.myriad.client.firstperson.dagger.CenduSpearView::attack);
+                client.waitTicks(4);
+                client.takeScreenshot("cendu-thrust-"+cut);
+                client.waitTicks(10);
+            }
+            client.waitTicks(120);
+            server.runOnServer(mc -> com.myriad.character.skills.cendu.CenduTideCrests.add(
+                    mc.getPlayerList().getPlayers().getFirst(),3));
+            client.waitTicks(19);
+            client.takeScreenshot("cendu-watch-roll");
+            client.waitTicks(18);
+            client.takeScreenshot("cendu-watch-water");
+            client.waitTicks(105);
             client.runOnClient(mc -> mc.setScreenAndShow(new InventoryScreen(mc.player)));
             client.waitForScreen(InventoryScreen.class);
             client.takeScreenshot("cendu-spear-inventory");
@@ -137,6 +171,20 @@ public final class CenduClientChecks implements FabricClientGameTest {
             });
             client.waitTicks(22);
             client.takeScreenshot("cendu-spear-third-person");
+            client.runOnClient(mc -> {
+                mc.gui.hud.toggle();
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.player.setXRot(0);
+            });
+            client.waitTicks(6);
+            // An isolated animation loop. Attack prediction only, no synthetic hit receipts.
+            for (int i=0;i<4;i++) {
+                client.runOnClient(com.myriad.client.firstperson.dagger.CenduSpearView::attack);
+                for (int j=0;j<7;j++) {
+                    client.waitTicks(2);
+                    client.takeScreenshot("cendu-cycle-"+(i*7+j));
+                }
+            }
             System.out.println("[MYRIAD-CENDU-CLIENT] PASS: skill input, queued Q, exact stop, spear-tip damage");
         }
     }

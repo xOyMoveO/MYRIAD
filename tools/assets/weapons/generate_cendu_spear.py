@@ -97,7 +97,8 @@ def validate_model(model, texture):
             if not all(-16 <= a < b <= 32 for a, b in zip(cube["from"], cube["to"])):
                 raise ValueError(f"Invalid Java item bounds for {cube['name']}")
             for side, face in cube["faces"].items():
-                if alpha.crop(face["uv"]).getextrema() != (255, 255):
+                opacity = 174 if cube["name"].startswith(("glass_", "drop_")) else 255
+                if alpha.crop(face["uv"]).getextrema() != (opacity, opacity):
                     raise ValueError(f"Unpainted UV on {cube['name']}.{side}")
 
 
@@ -150,6 +151,23 @@ def main():
     item = export_item(model)
     MODEL.write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8", newline="\n")
     ITEM.write_text(json.dumps(item, indent=2) + "\n", encoding="utf-8", newline="\n")
+    # In-hand meshes replace the static strands with animated ribbons.
+    for level in ("held", "mid", "far"):
+        def keep(name):
+            if name.startswith(("silk_", "thread_")):
+                return False
+            if level == "held":
+                return True
+            if level == "mid":
+                return not name.startswith(("drop_", "neck_ring", "bevel_", "tide_tab", "breaker_"))
+            return name.startswith(("blade_panel", "tip_", "glass_spine", "knot_")) or name in {
+                "shaft", "grip", "neck", "crown", "blade_root", "wave_left_crest", "wave_right_crest", "pommel_ridge"}
+        variant = NAME + "_" + level
+        mesh = dict(item, elements=[e for e in item["elements"] if keep(e["name"])])
+        validate_model(dict(model, elements=[e for e in model["elements"] if keep(e["name"])]), texture)
+        ITEM.with_stem(variant).write_text(json.dumps(mesh, indent=2) + "\n", encoding="utf-8", newline="\n")
+        definition = {"model": {"type": "minecraft:model", "model": "myriad:item/" + variant}}
+        (ASSETS / "items" / (variant + ".json")).write_text(json.dumps(definition) + "\n", encoding="utf-8", newline="\n")
     TEXTURE.write_bytes(texture)
     print(f"{NAME}: {len(item['elements'])} connected textured cuboids, grip covers the held origin")
 

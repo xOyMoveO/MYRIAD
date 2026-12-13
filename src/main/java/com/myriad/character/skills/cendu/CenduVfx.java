@@ -18,6 +18,16 @@ public final class CenduVfx {
 
     private CenduVfx() {}
 
+    /** A short visible-only lease covers spectators entering range during a full crest. */
+    static void crestPose(ServerPlayer player, boolean full) {
+        Cast cast = AbilityRuntime.context(player, FirstGroupSkills.node(CenduRework.ID, 0));
+        AbilityVisuals.following(cast, SEAL, player, Vec3.ZERO, 0, full ? 1 : 0, 15);
+    }
+
+    public static boolean crestPose(com.myriad.network.payload.AbilityVfxPayload p) {
+        return p.theme()==THEME && p.variant()==0 && p.kind()==SEAL && p.owner()==p.anchor() && p.radius()==0;
+    }
+
     static void charge(Cast c, Vec3 aim, double size, int life) {
         Vec3 facing = aim.normalize();
         Vec3 side = facing.cross(new Vec3(0, 1, 0)).normalize();

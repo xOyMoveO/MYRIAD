@@ -73,6 +73,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(!p.valid())return;
         com.myriad.client.firstperson.heavy.RivetWeaponView.receive(p);
         com.myriad.client.firstperson.dagger.CenduSpearView.receive(p);
+        if (com.myriad.character.skills.cendu.CenduVfx.crestPose(p)) return;
         if (com.myriad.character.skills.rivet.RivetVfx.basicContact(p)) return;
         if(p.kind()==AbilityVfxGeometry.CANCEL){
             com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);

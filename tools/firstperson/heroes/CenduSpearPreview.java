@@ -32,9 +32,9 @@ public final class CenduSpearPreview {
 
     private static Panel samplePanel(String label, Move setupMove, int variant, double holdOffset, boolean showLeft) {
         var proto = new CenduSpearPrototype();
-        if (setupMove == Move.BASIC_0 || setupMove == Move.BASIC_1) {
-            if (setupMove == Move.BASIC_1) {
-                proto.attack(80.0, 20.0, 80.0);
+        if (setupMove != null && setupMove.name().startsWith("BASIC_")) {
+            for (int i = setupMove.ordinal(); i > 0; i--) {
+                proto.attack(100-i*20, 20.0, 100-i*20);
             }
             proto.attack(100.0, 20.0, 100.0);
             double t = 100.0 + holdOffset;
@@ -149,11 +149,16 @@ public final class CenduSpearPreview {
                 samplePanel("7. E-A Brace Guard", Move.BRACE, 4, 3.5, false),
                 samplePanel("8. E-A Intercept Check", Move.INTERCEPT, 4, 2.1, false),
                 samplePanel("9. R-A Sweep Mid", Move.SWEEP, 6, 3.0, false),
-                samplePanel("10. R-A Low Recovery", Move.SWEEP, 6, 11.0, false)
+                samplePanel("10. R-A Low Recovery", Move.SWEEP, 6, 11.0, false),
+                samplePanel("11. Side thrust", Move.BASIC_2, 0, 3.6, false),
+                samplePanel("12. Heavy thrust", Move.BASIC_3, 0, 4.3, false),
+                samplePanel("13. Short guard", Move.SHORT, 0, 1.2, false),
+                samplePanel("14. Short push", Move.SHORT, 0, 2.9, false),
+                samplePanel("15. Short recovery", Move.SHORT, 0, 4.9, false)
         );
 
         var metrics = new LinkedHashMap<String, Object>();
-        var sheet = new BufferedImage(W * 5, H * 2, BufferedImage.TYPE_INT_RGB);
+        var sheet = new BufferedImage(W * 5, H * 3, BufferedImage.TYPE_INT_RGB);
         Graphics2D sg = sheet.createGraphics();
         for (int i = 0; i < panels.size(); i++) {
             var frame = renderPanel(panels.get(i), mesh, metrics);
@@ -167,6 +172,6 @@ public final class CenduSpearPreview {
         summary.put("panels", metrics);
         Files.writeString(out.resolve("metrics.json"),
                 new GsonBuilder().setPrettyPrinting().create().toJson(summary) + "\n");
-        System.out.println("[MYRIAD-CENDU-SPEAR-PREVIEW] PASS: 10 panels rendered to " + out.resolve("cendu_spear_motion.png"));
+        System.out.println("[MYRIAD-CENDU-SPEAR-PREVIEW] PASS: 15 panels rendered to " + out.resolve("cendu_spear_motion.png"));
     }
 }
