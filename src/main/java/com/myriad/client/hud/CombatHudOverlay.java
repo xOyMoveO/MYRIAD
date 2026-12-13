@@ -2,6 +2,9 @@ package com.myriad.client.hud;
 
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.overlay.CharacterPortrait;
+import com.myriad.client.render.HealthBarFx;
+import com.myriad.client.render.HealthBarMotion;
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.LuoxiaPoseClient;
 import static com.myriad.client.hud.CombatHudLayout.GAP;
 import static com.myriad.client.hud.CombatHudLayout.SLOT;
@@ -37,6 +40,11 @@ public final class CombatHudOverlay {
     private static final int SLOT_GAP = SLOT_STEP - SLOT;
     private static final int[] RING_X = new int[24];
     private static final int[] RING_Y = new int[24];
+    private static final HealthBarMotion SELF_HEALTH_MOTION = new HealthBarMotion();
+
+    public static void resetMotion() {
+        SELF_HEALTH_MOTION.clear();
+    }
 
     static {
         for (int point = 0; point < RING_X.length; point++) {
@@ -60,7 +68,7 @@ public final class CombatHudOverlay {
         gui.pose().pushMatrix();
         gui.pose().translate(layout.bounds().x(), layout.bounds().y());
         gui.pose().scale(layout.scale());
-        drawPanel(gui, font, layout, panel.state(), panel.roleRows(), panel.controls(), skin);
+        drawPanel(gui, font, layout, panel.state(), panel.roleRows(), panel.controls(), skin, true);
         gui.pose().popMatrix();
         drawBlinkLanding(gui, panel.state());
         return layout;
@@ -114,7 +122,7 @@ public final class CombatHudOverlay {
         gui.pose().scale(layout.scale());
         drawPanel(gui,font,layout,state==null?CombatHudState.editorExample():state,
                 state==null?List.of():CombatHudRoleStatus.rows(state),state==null?List.of():controlRows(state),
-                SkillIcon.hasResource(CombatHudSkin.PATH));
+                SkillIcon.hasResource(CombatHudSkin.PATH),false);
         gui.pose().popMatrix();
     }
 
@@ -154,7 +162,8 @@ public final class CombatHudOverlay {
     }
 
     private static void drawPanel(GuiGraphicsExtractor gui, Font font, Layout layout, Snapshot state,
-                                  List<CombatHudRoleStatus.Row> roleRows, List<Component> controls, boolean skin) {
+                                  List<CombatHudRoleStatus.Row> roleRows, List<Component> controls, boolean skin,
+                                  boolean live) {
         int right = layout.width() - GAP;
         if (skin) CombatHudSkin.PANEL.frame(gui, layout.width(), layout.height());
         else {
@@ -181,7 +190,7 @@ public final class CombatHudOverlay {
             centered(gui, font, level.getString(), GAP, 43, 34, WHITE);
         }
 
-        drawHealth(gui, font, state, x, right, skin);
+        drawHealth(gui, font, state, x, right, skin, live);
         var mana = state.unlimitedMana() ? label("mana_infinite")
                 : label("mana", AbilityFormulaText.amount(state.mana()), Math.round(state.maxMana()));
         int levelX = right - font.width(level) - 2;
@@ -246,36 +255,83 @@ public final class CombatHudOverlay {
     }
 
     private static void drawHealth(GuiGraphicsExtractor gui, Font font, Snapshot state, int x, int right,
-                                   boolean skin) {
+                                   boolean skin, boolean live) {
         int width = right - x;
-        track(gui, skin, CombatHudSkin.HEALTH, x, GAP, width, 13, state.health() / state.maxHealth(), LIFE);
+        long nowMs = net.minecraft.util.Util.getMillis();
+        boolean trailOn = Option.TRAIL.on();
+        if (live) {
+            SELF_HEALTH_MOTION.sample(state.health(), state.maxHealth(), state.shield(), nowMs);
+        }
+        int shakeX = live && trailOn && Option.ANIMATIONS.on()
+                ? SELF_HEALTH_MOTION.shakeOffsetPx(nowMs, 2.0F) : 0;
+        int bx = x + shakeX;
+        int bRight = right + shakeX;
+        if (skin) CombatHudSkin.HEALTH.track(gui, bx, GAP, width, 13);
+        else gui.fill(bx, GAP, bRight, GAP + 13, 0xFF0E1920);
+
+        int interior = width - 2;
+        int innerX = bx + 1;
+        int innerY = GAP + 1;
+        int innerH = 11;
+        float maxHp = Math.max(1.0F, state.maxHealth());
+        int filled = length(interior, state.health() / maxHp);
+        int hpEnd = innerX + filled;
+        float flash = live && trailOn ? SELF_HEALTH_MOTION.flashAlpha(nowMs) : 0.0F;
+        if (live && trailOn) {
+            float trailHp = SELF_HEALTH_MOTION.trailValue(state.health(), nowMs);
+            int trailPx = length(interior, trailHp / maxHp);
+            int trailEnd = Math.min(innerX + interior, innerX + trailPx);
+            if (trailEnd > hpEnd) {
+                HealthBarFx.drawDamageTrail(gui, innerX, innerY, innerH, hpEnd, trailEnd, flash, false);
+            }
+        }
+        if (filled > 0) {
+            gui.fill(innerX, innerY, hpEnd, innerY + innerH, LIFE);
+            gui.fill(innerX, innerY, hpEnd, innerY + 1, 0x44FFFFFF);
+            gui.fill(innerX, innerY + innerH - 1, hpEnd, innerY + innerH, 0x44000000);
+        }
+        if (live && trailOn) {
+            float healAlpha = SELF_HEALTH_MOTION.healAlpha(nowMs);
+            if (healAlpha > 0.0F && SELF_HEALTH_MOTION.healedFrom() < state.health()) {
+                int healX = innerX + length(interior, SELF_HEALTH_MOTION.healedFrom() / maxHp);
+                HealthBarFx.drawHealPulse(gui, innerX, innerY, innerH, healX, hpEnd, healAlpha, false);
+            }
+        }
         long hp = (long)Math.ceil(state.health());
         long max = (long)Math.ceil(state.maxHealth());
-        int shieldLeft = right;
+        int shieldLeft = bRight;
         if (state.shield() > 0) {
-            int interior = width - 2;
-            int filled = length(interior, state.health() / state.maxHealth());
             int shieldWidth = Math.min(interior - filled,
-                    Math.max(1, length(interior, state.shield() / state.maxHealth())));
-            int shieldX = x + 1 + filled;
+                    Math.max(1, length(interior, state.shield() / maxHp)));
+            int shieldX = innerX + filled;
             if (shieldWidth > 0) {
-                if (skin) CombatHudSkin.SHIELD.shield(gui, shieldX, GAP + 1, shieldWidth, 11);
+                if (skin) CombatHudSkin.SHIELD.shield(gui, shieldX, innerY, shieldWidth, innerH);
                 else {
-                    gui.fill(shieldX, GAP + 1, shieldX + shieldWidth, GAP + 12, 0xFFC28E35);
-                    for (int row = 0; row < 11; row++) {
+                    gui.fill(shieldX, innerY, shieldX + shieldWidth, innerY + innerH, 0xFFC28E35);
+                    for (int row = 0; row < innerH; row++) {
                         for (int col = Math.floorMod(-row, 5); col < shieldWidth; col += 5) {
-                            gui.fill(shieldX + col, GAP + 1 + row, shieldX + col + 1, GAP + 2 + row, 0xFFEAC775);
+                            gui.fill(shieldX + col, innerY + row, shieldX + col + 1, innerY + 1 + row, 0xFFEAC775);
                         }
                     }
                 }
             }
             var value = label("shield", (long)Math.ceil(state.shield()));
-            shieldLeft = right - 3 - font.width(value);
+            shieldLeft = bRight - 3 - font.width(value);
             gui.text(font, value, shieldLeft, GAP + 3, AMBER);
+        } else if (live && trailOn) {
+            float shRem = SELF_HEALTH_MOTION.shieldBreakRemaining(nowMs);
+            if (shRem > 0.0F) {
+                float brokenPx = interior * (SELF_HEALTH_MOTION.brokenShield() / maxHp);
+                HealthBarFx.drawShieldBreak(gui, innerY, innerH, hpEnd, innerX + interior, brokenPx, shRem);
+            }
+        }
+        if (flash > 0.25F) {
+            int rimA = Math.clamp(Math.round(135 * flash), 0, 160);
+            gui.fill(bx, GAP, bRight, GAP + 1, (rimA << 24) | 0xFFF3D2);
         }
         var value = label("health", hp, max);
-        if (x + 3 + font.width(value) + 4 > shieldLeft) value = Component.literal(hp + " / " + max);
-        gui.text(font, value, x + 3, GAP + 3, WHITE);
+        if (bx + 3 + font.width(value) + 4 > shieldLeft) value = Component.literal(hp + " / " + max);
+        gui.text(font, value, bx + 3, GAP + 3, WHITE);
     }
 
     private static void drawXp(GuiGraphicsExtractor gui, Font font, Snapshot state, Layout layout, boolean skin) {

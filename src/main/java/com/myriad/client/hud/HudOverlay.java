@@ -18,6 +18,8 @@ import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.overlay.RewardFloater;
 import com.myriad.client.overlay.TowerAlertOverlay;
 import com.myriad.client.render.EnemyHealthBars;
+import com.myriad.client.render.HealthBarFx;
+import com.myriad.client.render.HealthBarMotion;
 import com.myriad.client.render.MinimapOverlay;
 import com.myriad.client.state.DeathRecapStore;
 import com.myriad.client.state.LobbyHudPolicy;
@@ -54,6 +56,13 @@ public class HudOverlay implements HudElement {
     private static float targetModMaxHp = -1;
     private static float targetPhysicalDefense = 0;
     private static float targetMagicDefense = 0;
+    private static final HealthBarMotion TARGET_MOTION = new HealthBarMotion();
+    private static int targetMotionEntity = -1;
+
+    public static void resetTargetMotion() {
+        TARGET_MOTION.clear();
+        targetMotionEntity = -1;
+    }
     private static NetworkSetup.VeinStatusPayload veinStatus =
             new NetworkSetup.VeinStatusPayload(false, 0, false, 0, 0, 0, 1);
 
@@ -67,6 +76,10 @@ public class HudOverlay implements HudElement {
         targetExpireTime = System.currentTimeMillis() + TARGET_DISPLAY_MS;
         targetPhysicalDefense = Math.max(0, physicalDefense);
         targetMagicDefense = Math.max(0, magicDefense);
+        if (entityId != targetMotionEntity) {
+            TARGET_MOTION.clear();
+            targetMotionEntity = entityId;
+        }
         if (entityId != targetModHpEntity) {
             targetModHpEntity = -1;
             targetModHp = -1;
@@ -171,6 +184,7 @@ public class HudOverlay implements HudElement {
             }
             gui.pose().popMatrix();
         });
+        HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BUFFS, () -> renderBuffs(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.PROMPTS, () -> {
@@ -317,6 +331,7 @@ public class HudOverlay implements HudElement {
             targetModMaxHp = -1;
             targetPhysicalDefense = 0;
             targetMagicDefense = 0;
+            resetTargetMotion();
             return;
         }
         net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
@@ -367,14 +382,31 @@ public class HudOverlay implements HudElement {
         String text = compactTarget ? living.getName().getString() : living.getName().getString()
                 + " 生命: " + String.format("%.0f", health) + "/" + String.format("%.0f", max);
         gui.text(font, text, cx - font.width(text) / 2, y, 0xFFFFFFFF);
+        long nowMs = net.minecraft.util.Util.getMillis();
+        if (targetMotionEntity != entity.getId()) {
+            TARGET_MOTION.clear();
+            targetMotionEntity = entity.getId();
+        }
+        TARGET_MOTION.sample(health, max, sample == null ? 0.0F : sample.shield(), nowMs);
+        boolean trailOn = Option.TRAIL.on();
+        int shakeX = trailOn && Option.ANIMATIONS.on() && !compactTarget
+                ? TARGET_MOTION.shakeOffsetPx(nowMs, 1.8F) : 0;
         int w = (int) Math.round(140 * Math.clamp(12.0 / Math.max(12.0, targetDistance), .45, 1.0));
         int h = compactTarget ? 3 : 6;
-        int bx = cx - w / 2;
+        int bx = cx - w / 2 + shakeX;
         int by = y + 10;
         gui.fill(bx - 1, by - 1, bx + w + 1, by + h + 1, 0xFF000000);
         gui.fill(bx, by, bx + w, by + h, 0x88000000);
         float ratio = max <= 0 ? 0 : health / max;
         int fillW = (int) (w * Math.min(1.0f, Math.max(0.0f, ratio)));
+        float flash = trailOn ? TARGET_MOTION.flashAlpha(nowMs) : 0.0F;
+        if (trailOn && max > 0) {
+            float trailHp = TARGET_MOTION.trailValue(health, nowMs);
+            int trailW = Math.min(w, Math.round(w * Math.clamp(trailHp / max, 0.0F, 1.0F)));
+            if (trailW > fillW) {
+                HealthBarFx.drawDamageTrail(gui, bx, by, h, bx + fillW, bx + trailW, flash, false);
+            }
+        }
         int color = 0xFF55FF55;
         if (ratio < 0.5f) {
             color = 0xFFFFFF55;
@@ -384,6 +416,17 @@ public class HudOverlay implements HudElement {
         }
         if (fillW > 0) {
             gui.fill(bx, by, bx + fillW, by + h, color);
+            if (h >= 4) {
+                gui.fill(bx, by, bx + fillW, by + 1, 0x44FFFFFF);
+                gui.fill(bx, by + h - 1, bx + fillW, by + h, 0x44000000);
+            }
+        }
+        if (trailOn && max > 0) {
+            float healAlpha = TARGET_MOTION.healAlpha(nowMs);
+            if (healAlpha > 0.0F && TARGET_MOTION.healedFrom() < health) {
+                int healX = bx + Math.round(w * Math.clamp(TARGET_MOTION.healedFrom() / max, 0.0F, 1.0F));
+                HealthBarFx.drawHealPulse(gui, bx, by, h, healX, bx + fillW, healAlpha, false);
+            }
         }
         if (compactTarget) return;
         String physical = "物防: " + Math.round(targetPhysicalDefense);

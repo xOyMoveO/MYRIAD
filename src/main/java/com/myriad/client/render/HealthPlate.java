@@ -1,5 +1,6 @@
 package com.myriad.client.render;
 
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.network.payload.EnemyHealthPayload.Entry;
 import com.myriad.network.payload.EnemyHealthPayload.Kind;
 import com.myriad.network.payload.EnemyHealthPayload.Resource;
@@ -13,23 +14,9 @@ import static com.myriad.network.payload.EnemyHealthPayload.*;
 final class HealthPlate {
     private HealthPlate() {}
     static final class Motion {
-        final DamageTrail trail = new DamageTrail();
-        float previous = -1, healedFrom, shield, broken;
-        long healAt, brokenAt;
+        final HealthBarMotion anim = new HealthBarMotion();
         void update(Entry e, long now) {
-            if (previous > e.health()) {
-                trail.hit(previous, now);
-            } else if (previous >= 0 && previous < e.health()) {
-                healedFrom = previous;
-                healAt = now;
-                trail.clear();
-            }
-            if (shield > 0 && e.shield() == 0) {
-                broken = shield;
-                brokenAt = now;
-            }
-            previous = e.health();
-            shield = e.shield();
+            anim.sample(e.health(), e.maximum(), e.shield(), now);
         }
     }
 
@@ -60,7 +47,10 @@ final class HealthPlate {
         boolean marked = e.has(LAST_HIT) && HealthOptions.enabled(Toggle.LAST_HIT);
         boolean immune = e.has(IMMUNE | PROTECTED);
         boolean faded = e.has(UNTARGETABLE);
-        int w = width(e.kind()), l = -w/2, r = w/2;
+        boolean trailOn = HealthOptions.enabled(Toggle.TRAIL);
+        int shakeX = trailOn && Option.ANIMATIONS.on() && !compact
+                ? motion.anim.shakeOffsetPx(now, boss ? 2.0F : 1.5F) : 0;
+        int w = width(e.kind()), l = -w/2 + shakeX, r = w/2 + shakeX;
         int h = boss ? 11 : hero || e.kind() == Kind.DUMMY ? 7 : e.kind() == Kind.MINION ? 4 : 5;
         int ink = tone(0x101720, faded), metal = tone(immune || marked ? 0xffeb86 : 0xc39860, faded);
         int fill = tone(marked ? 0xff962d : boss ? 0xffc139 : e.kind() == Kind.MONSTER ? 0xe9982d
@@ -73,16 +63,20 @@ final class HealthPlate {
         g.fill(l-2,-2,r+2,h+2,ink);
         if (immune || marked || (hero || boss) && !compact) g.fill(l-1,-1,r+1,h+1,metal);
         g.fill(l,0,r,h,tone(0x29303a,faded));
-        if (HealthOptions.enabled(Toggle.TRAIL)) {
-            int trail = Math.min(r, l + Math.round(motion.trail.value(e.health(),now)*unit));
-            if (trail > end) g.fill(end,0,trail,h,tone(0xffeee0,faded));
+        float flash = trailOn ? motion.anim.flashAlpha(now) : 0.0F;
+        if (trailOn) {
+            int trail = Math.min(r, l + Math.round(motion.anim.trailValue(e.health(), now) * unit));
+            if (trail > end) {
+                HealthBarFx.drawDamageTrail(g, l, 0, h, end, trail, flash, faded);
+            }
         }
         g.fill(l,0,end,h,fill);
         g.fill(l,0,end,1,0x55ffffff);
         g.fill(l,h-1,end,h,0x44000000);
-        if (motion.healAt > 0 && now - motion.healAt < 230 && motion.healedFrom < e.health()) {
-            int x = l + Math.round(motion.healedFrom * unit);
-            if (x < end) g.fill(x,0,end,h,0x996aff82);
+        float healAlpha = motion.anim.healAlpha(now);
+        if (healAlpha > 0.0F && motion.anim.healedFrom() < e.health()) {
+            int x = l + Math.round(motion.anim.healedFrom() * unit);
+            HealthBarFx.drawHealPulse(g, l, 0, h, x, end, healAlpha, faded);
         }
         if (!compact && (hero || e.kind() == Kind.DUMMY)) {
             int step = 250;
@@ -97,9 +91,15 @@ final class HealthPlate {
             g.fill(end,0,right,h,tone(0x73daff,faded));
             for (int y=0; y<h; y++) for (int x=end+(h-y)%5; x<right; x+=5)
                 g.fill(x,y,Math.min(right,x+2),y+1,tone(0xe8ffff,faded));
-        } else if (now - motion.brokenAt < 140 && motion.broken > 0) {
-            int length = Math.min(w,Math.round(motion.broken*unit*(1-(now-motion.brokenAt)/140f)));
-            if (length > 0) g.fill(Math.min(end,r-length),0,Math.min(r,end+length),h,0x88a7f6ff);
+        } else {
+            float shRem = motion.anim.shieldBreakRemaining(now);
+            if (shRem > 0.0F) {
+                HealthBarFx.drawShieldBreak(g, 0, h, end, r, Math.min(w, motion.anim.brokenShield() * unit), shRem);
+            }
+        }
+        if (flash > 0.30F && !faded && (hero || boss || e.kind() == Kind.DUMMY)) {
+            int rimA = Math.clamp(Math.round(130 * flash), 0, 155);
+            g.fill(l - 1, -1, r + 1, 0, (rimA << 24) | 0xFFF2CC);
         }
         if (hero && e.level() > 0 && !compact) {
             g.fill(l-17,-3,l,h+3,ink);

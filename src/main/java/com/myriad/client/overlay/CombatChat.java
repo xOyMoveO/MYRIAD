@@ -4,6 +4,7 @@ import com.myriad.client.hud.CombatHudLayout;
 import com.myriad.client.hud.CombatHudOverlay;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.SkillIcon;
+import com.myriad.client.hud.TeamHudOverlay;
 import com.myriad.client.render.MinimapOverlay;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.client.state.MinimapConfig;
@@ -32,7 +33,8 @@ public final class CombatChat {
         int vanillaHeight = ChatComponent.getHeight((focused ? options.chatHeightFocused() : options.chatHeightUnfocused()).get());
         int vanillaWidth = ChatComponent.getWidth(options.chatWidth().get());
         return CombatChatLayout.create(width, height, hud, CombatHudOverlay.hotbar(width, height),
-                minimap(width, height), focused, mc.gui.chatListener().queueSize() > 0L,
+                minimap(width, height), TeamHudOverlay.activeBounds(width, height),
+                focused, mc.gui.chatListener().queueSize() > 0L,
                 focused && mc.player.chatAbilities().hasAnyRestrictions(), vanillaWidth,
                 vanillaHeight / lineHeight, options.chatScale().get().floatValue(), lineHeight);
     }

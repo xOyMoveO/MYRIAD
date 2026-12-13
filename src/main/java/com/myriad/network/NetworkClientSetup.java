@@ -6,11 +6,13 @@ import com.myriad.network.payload.ControlStatusPayload;
 import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.EnemyHealthPayload;
 import com.myriad.network.payload.HealthPreviewPayload;
+import com.myriad.network.payload.HitBloodPayload;
 import com.myriad.network.payload.FlameSkillViewPayload;
 import com.myriad.network.payload.KillAnnouncementPayload;
 import com.myriad.network.payload.LeapStepPayload;
 import com.myriad.network.payload.LuoxiaBowPosePayload;
 import com.myriad.network.payload.MatchTabPayload;
+import com.myriad.network.payload.TeamStatusPayload;
 import com.myriad.network.payload.NightSkillViewPayload;
 import com.myriad.network.payload.NightWindupPayload;
 import com.myriad.network.payload.RewardFloatPayload;
@@ -87,6 +89,10 @@ final class NetworkClientSetup {
                 payload.victimName(), payload.multiKill()));
         ClientPlayNetworking.registerGlobalReceiver(MatchTabPayload.TYPE,
                 (payload, context) -> com.myriad.client.overlay.MatchTabOverlay.update(payload));
+        ClientPlayNetworking.registerGlobalReceiver(TeamStatusPayload.TYPE,
+                (payload, context) -> com.myriad.client.hud.TeamHudOverlay.update(payload));
+        ClientPlayNetworking.registerGlobalReceiver(HitBloodPayload.TYPE,
+                (payload, context) -> com.myriad.client.particle.HitBloodEffect.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(TeamSignalsPayload.TYPE,
                 (payload, context) -> com.myriad.client.TeamSignalClient.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(DeathRecapPayload.TYPE,

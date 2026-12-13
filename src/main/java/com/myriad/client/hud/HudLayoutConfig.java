@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public final class HudLayoutConfig {
     public enum Element {
         INFO("info", .02F, .04F, true),
+        TEAM("team", .02F, .14F, true),
         COMBAT("combat", 0F, 1F, true),
         MINIMAP("minimap", 1F, 0F, true),
         BUFFS("buffs", .96F, .08F, true),

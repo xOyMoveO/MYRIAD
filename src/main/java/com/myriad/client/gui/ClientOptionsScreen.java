@@ -40,6 +40,7 @@ public final class ClientOptionsScreen extends Screen {
             list.add(new Item("editor",null,null));
             list.add(new Item("hud_reset",null,null));
             list.add(new Item("minimap",null,Element.MINIMAP));
+            list.add(new Item("team",null,Element.TEAM));
             list.add(new Item("stats",null,Element.COMBAT_STATS));
             list.add(new Item("dps",null,Element.DPS));
         }
