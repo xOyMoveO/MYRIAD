@@ -26,14 +26,25 @@ public final class HealthBarFx {
             return;
         }
         float f = Math.clamp(flash, 0.0F, 1.0F);
-        int baseRgb = lerpRgb(0xF0A066, 0xFFFDF2, f);
-        int topRgb = lerpRgb(0xFFD9B2, 0xFFFFFF, f);
         int alpha = faded ? 0x88 : 0xFF;
+        int trailW = trailEnd - hpEnd;
 
-        gui.fill(hpEnd, top, trailEnd, top + height, (alpha << 24) | baseRgb);
-        if (height >= 3) {
-            gui.fill(hpEnd, top, trailEnd, top + 1, ((faded ? 0x66 : 0xCC) << 24) | topRgb);
-            gui.fill(hpEnd, top + height - 1, trailEnd, top + height, faded ? 0x33000000 : 0x55220808);
+        if (HealthBarSkin.available()) {
+            HealthBarSkin.drawFillTinted(gui, HealthBarSkin.Fill.DAMAGE_TRAIL,
+                    hpEnd, top, trailW, height, HealthBarSkin.tintAlpha(alpha));
+            if (f > 0.05F) {
+                int flashAlpha = Math.clamp(Math.round(alpha * f), 0, 255);
+                HealthBarSkin.drawFillTinted(gui, HealthBarSkin.Fill.DAMAGE_FLASH,
+                        hpEnd, top, trailW, height, HealthBarSkin.tintAlpha(flashAlpha));
+            }
+        } else {
+            int baseRgb = lerpRgb(0xF0A066, 0xFFFDF2, f);
+            int topRgb = lerpRgb(0xFFD9B2, 0xFFFFFF, f);
+            gui.fill(hpEnd, top, trailEnd, top + height, (alpha << 24) | baseRgb);
+            if (height >= 3) {
+                gui.fill(hpEnd, top, trailEnd, top + 1, ((faded ? 0x66 : 0xCC) << 24) | topRgb);
+                gui.fill(hpEnd, top + height - 1, trailEnd, top + height, faded ? 0x33000000 : 0x55220808);
+            }
         }
         // 在当前血量与掉血残影交界处绘制 1px 高亮切割线，强化瞬时读数分离感。
         int seamAlpha = Math.clamp(Math.round((faded ? 130 : 235) * (0.65F + 0.35F * f)), 0, 255);
@@ -59,8 +70,13 @@ public final class HealthBarFx {
         if (hpEnd <= x0) {
             return;
         }
-        int a = Math.clamp(Math.round((faded ? 90 : 175) * healAlpha), 0, 200);
-        gui.fill(x0, top, hpEnd, top + height, (a << 24) | 0x7AFF9A);
+        int a = Math.clamp(Math.round((faded ? 105 : 210) * healAlpha), 0, 225);
+        if (HealthBarSkin.available()) {
+            HealthBarSkin.drawFillTinted(gui, HealthBarSkin.Fill.HEAL_PULSE,
+                    x0, top, hpEnd - x0, height, HealthBarSkin.tintAlpha(a));
+        } else {
+            gui.fill(x0, top, hpEnd, top + height, (a << 24) | 0x7AFF9A);
+        }
         if (height >= 3) {
             int topA = Math.clamp(Math.round((faded ? 110 : 210) * healAlpha), 0, 220);
             gui.fill(x0, top, hpEnd, top + 1, (topA << 24) | 0xDCFFE4);

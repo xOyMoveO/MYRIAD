@@ -391,12 +391,25 @@ public class HudOverlay implements HudElement {
         boolean trailOn = Option.TRAIL.on();
         int shakeX = trailOn && Option.ANIMATIONS.on() && !compactTarget
                 ? TARGET_MOTION.shakeOffsetPx(nowMs, 1.8F) : 0;
+        boolean barSkin = com.myriad.client.render.HealthBarSkin.available();
         int w = (int) Math.round(140 * Math.clamp(12.0 / Math.max(12.0, targetDistance), .45, 1.0));
-        int h = compactTarget ? 3 : 6;
+        int h = compactTarget ? (barSkin ? 2 : 3) : 6;
         int bx = cx - w / 2 + shakeX;
         int by = y + 10;
-        gui.fill(bx - 1, by - 1, bx + w + 1, by + h + 1, 0xFF000000);
-        gui.fill(bx, by, bx + w, by + h, 0x88000000);
+        if (barSkin) {
+            if (compactTarget) {
+                com.myriad.client.render.HealthBarSkin.drawFrame(gui,
+                        com.myriad.client.render.HealthBarSkin.Frame.SLIM_RES, bx - 1, by - 1, w + 2, h + 2, false);
+            } else {
+                com.myriad.client.render.HealthBarSkin.drawFrame(gui,
+                        com.myriad.client.render.HealthBarSkin.Frame.TARGET, bx - 2, by - 2, w + 4, h + 4, false);
+                com.myriad.client.render.HealthBarSkin.drawTargetCapLeft(gui, bx - 9, by - 2, 8, h + 4);
+                com.myriad.client.render.HealthBarSkin.drawTargetCapRight(gui, bx + w + 1, by - 2, 8, h + 4);
+            }
+        } else {
+            gui.fill(bx - 1, by - 1, bx + w + 1, by + h + 1, 0xFF000000);
+            gui.fill(bx, by, bx + w, by + h, 0x88000000);
+        }
         float ratio = max <= 0 ? 0 : health / max;
         int fillW = (int) (w * Math.min(1.0f, Math.max(0.0f, ratio)));
         float flash = trailOn ? TARGET_MOTION.flashAlpha(nowMs) : 0.0F;
@@ -407,18 +420,28 @@ public class HudOverlay implements HudElement {
                 HealthBarFx.drawDamageTrail(gui, bx, by, h, bx + fillW, bx + trailW, flash, false);
             }
         }
-        int color = 0xFF55FF55;
-        if (ratio < 0.5f) {
-            color = 0xFFFFFF55;
-        }
-        if (ratio < 0.25f) {
-            color = 0xFFFF5555;
-        }
         if (fillW > 0) {
-            gui.fill(bx, by, bx + fillW, by + h, color);
-            if (h >= 4) {
-                gui.fill(bx, by, bx + fillW, by + 1, 0x44FFFFFF);
-                gui.fill(bx, by + h - 1, bx + fillW, by + h, 0x44000000);
+            if (barSkin) {
+                var fillKind = ratio < 0.25f ? com.myriad.client.render.HealthBarSkin.Fill.LOW_HP
+                        : ratio < 0.5f ? com.myriad.client.render.HealthBarSkin.Fill.TARGET_MID
+                        : com.myriad.client.render.HealthBarSkin.Fill.ALLY;
+                com.myriad.client.render.HealthBarSkin.drawFill(gui, fillKind, bx, by, fillW, h, false);
+                if (!compactTarget && fillW > 2 && fillW < w) {
+                    gui.fill(bx + fillW - 1, by, bx + fillW, by + h, 0x48FFFDF0);
+                }
+            } else {
+                int color = 0xFF55FF55;
+                if (ratio < 0.5f) {
+                    color = 0xFFFFFF55;
+                }
+                if (ratio < 0.25f) {
+                    color = 0xFFFF5555;
+                }
+                gui.fill(bx, by, bx + fillW, by + h, color);
+                if (h >= 4) {
+                    gui.fill(bx, by, bx + fillW, by + 1, 0x44FFFFFF);
+                    gui.fill(bx, by + h - 1, bx + fillW, by + h, 0x44000000);
+                }
             }
         }
         if (trailOn && max > 0) {
@@ -434,8 +457,8 @@ public class HudOverlay implements HudElement {
         int gap = 14;
         int defenseWidth = font.width(physical) + gap + font.width(magic);
         int defenseX = cx - defenseWidth / 2;
-        gui.text(font, physical, defenseX, by + h + 3, 0xFFE6BF7A);
-        gui.text(font, magic, defenseX + font.width(physical) + gap, by + h + 3, 0xFF78C9FF);
+        gui.text(font, physical, defenseX, by + h + 4, 0xFFE6BF7A);
+        gui.text(font, magic, defenseX + font.width(physical) + gap, by + h + 4, 0xFF78C9FF);
     }
 
     /** 屏幕中央：墨尘布阵提示（左键释放 / 右键取消） */

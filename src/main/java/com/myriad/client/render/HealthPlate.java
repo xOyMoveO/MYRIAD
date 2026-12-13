@@ -59,10 +59,23 @@ final class HealthPlate {
         int hp = Math.clamp(Math.round(e.health() * unit), 1, w);
         int shield = shieldPixels(e.shield(), e.capacity(), w);
         if (shield > 0) hp = Math.min(hp, w-1);
+        boolean barSkin = HealthBarSkin.available();
         int end = l + hp;
-        g.fill(l-2,-2,r+2,h+2,ink);
-        if (immune || marked || (hero || boss) && !compact) g.fill(l-1,-1,r+1,h+1,metal);
-        g.fill(l,0,r,h,tone(0x29303a,faded));
+        if (barSkin) {
+            HealthBarSkin.Frame frame = boss ? HealthBarSkin.Frame.BOSS
+                    : hero ? (immune || marked ? HealthBarSkin.Frame.HERO_GOLD
+                            : compact ? HealthBarSkin.Frame.HERO_STONE : HealthBarSkin.Frame.HERO)
+                    : e.kind() == Kind.DUMMY ? (immune || marked ? HealthBarSkin.Frame.HERO_GOLD
+                            : HealthBarSkin.Frame.HERO_STONE)
+                    : e.kind() == Kind.MONSTER ? (immune || marked ? HealthBarSkin.Frame.HERO_GOLD
+                            : HealthBarSkin.Frame.MONSTER)
+                    : marked ? HealthBarSkin.Frame.MINION_EXECUTE : HealthBarSkin.Frame.MINION;
+            HealthBarSkin.drawFrame(g, frame, l - 2, -2, w + 4, h + 4, faded);
+        } else {
+            g.fill(l-2,-2,r+2,h+2,ink);
+            if (immune || marked || (hero || boss) && !compact) g.fill(l-1,-1,r+1,h+1,metal);
+            g.fill(l,0,r,h,tone(0x29303a,faded));
+        }
         float flash = trailOn ? motion.anim.flashAlpha(now) : 0.0F;
         if (trailOn) {
             int trail = Math.min(r, l + Math.round(motion.anim.trailValue(e.health(), now) * unit));
@@ -70,9 +83,21 @@ final class HealthPlate {
                 HealthBarFx.drawDamageTrail(g, l, 0, h, end, trail, flash, faded);
             }
         }
-        g.fill(l,0,end,h,fill);
-        g.fill(l,0,end,1,0x55ffffff);
-        g.fill(l,h-1,end,h,0x44000000);
+        if (barSkin) {
+            HealthBarSkin.Fill fillKind = marked ? HealthBarSkin.Fill.LAST_HIT
+                    : boss ? HealthBarSkin.Fill.BOSS
+                    : e.kind() == Kind.MONSTER ? HealthBarSkin.Fill.MONSTER
+                    : self ? HealthBarSkin.Fill.SELF
+                    : e.ally() ? HealthBarSkin.Fill.ALLY : HealthBarSkin.Fill.ENEMY;
+            HealthBarSkin.drawFill(g, fillKind, l, 0, hp, h, faded);
+            if (hp > 2 && hp < w && shield == 0 && !faded && h >= 4) {
+                g.fill(end - 1, 0, end, h, 0x50FFFDF0);
+            }
+        } else {
+            g.fill(l,0,end,h,fill);
+            g.fill(l,0,end,1,0x55ffffff);
+            g.fill(l,h-1,end,h,0x44000000);
+        }
         float healAlpha = motion.anim.healAlpha(now);
         if (healAlpha > 0.0F && motion.anim.healedFrom() < e.health()) {
             int x = l + Math.round(motion.anim.healedFrom() * unit);
@@ -83,14 +108,27 @@ final class HealthPlate {
             while (step * unit < 3 && step < 1000000) step *= 2;
             for (int value = step; value < Math.min(e.health(), 1000000); value += step) {
                 int x = l + Math.round(value * unit);
-                if (x < end) g.fill(x,0,x+1,value % 1000 == 0 ? h : h/2,0xaa142331);
+                if (x < end) {
+                    boolean major = value % 1000 == 0;
+                    g.fill(x, 0, x + 1, major ? h : h / 2, major ? 0xC80B141C : 0xAA0E1924);
+                    if (major && !faded && x + 1 < end) {
+                        g.fill(x + 1, 1, x + 2, h - 1, 0x2EFFFFFF);
+                    }
+                }
             }
         }
         if (shield > 0) {
             int right = Math.min(r,end+shield);
-            g.fill(end,0,right,h,tone(0x73daff,faded));
-            for (int y=0; y<h; y++) for (int x=end+(h-y)%5; x<right; x+=5)
-                g.fill(x,y,Math.min(right,x+2),y+1,tone(0xe8ffff,faded));
+            if (barSkin) {
+                HealthBarSkin.drawShield(g, HealthBarSkin.Shield.CYAN, end, 0, right - end, h, faded);
+                if (right > end) {
+                    g.fill(end, 0, end + 1, h, (faded ? 0x66 : 0xDD) << 24 | 0xE8FFFF);
+                }
+            } else {
+                g.fill(end,0,right,h,tone(0x73daff,faded));
+                for (int y=0; y<h; y++) for (int x=end+(h-y)%5; x<right; x+=5)
+                    g.fill(x,y,Math.min(right,x+2),y+1,tone(0xe8ffff,faded));
+            }
         } else {
             float shRem = motion.anim.shieldBreakRemaining(now);
             if (shRem > 0.0F) {
@@ -102,33 +140,58 @@ final class HealthPlate {
             g.fill(l - 1, -1, r + 1, 0, (rimA << 24) | 0xFFF2CC);
         }
         if (hero && e.level() > 0 && !compact) {
-            g.fill(l-17,-3,l,h+3,ink);
-            g.fill(l-16,-2,l-1,h+2,metal);
-            g.fill(l-15,-1,l-2,h+1,ink);
+            if (barSkin) {
+                HealthBarSkin.drawLevelBadge(g, l - 18, -3, 18, h + 6, immune || marked, faded);
+            } else {
+                g.fill(l-17,-3,l,h+3,ink);
+                g.fill(l-16,-2,l-1,h+2,metal);
+                g.fill(l-15,-1,l-2,h+1,ink);
+            }
             g.centeredText(font,Integer.toString(e.level()),l-9,0,tone(0xffffff,faded));
             if (e.resource() != Resource.NONE && HealthOptions.enabled(Toggle.RESOURCE)) {
-                g.fill(l-1,h+2,r+1,h+6,ink);
-                int color = switch(e.resource()) {
-                    case HEAT -> 0xff902c;
-                    case OVERHEAT -> 0xff3948;
-                    default -> 0x46b8ff;
-                };
                 int pixels = Math.round(e.percent()*w/100f);
-                if (pixels > 0) g.fill(l,h+3,l+pixels,h+5,tone(color,faded));
+                if (barSkin) {
+                    HealthBarSkin.drawFrame(g, HealthBarSkin.Frame.SLIM_RES, l - 1, h + 2, w + 2, 4, faded);
+                    if (pixels > 0) {
+                        HealthBarSkin.Fill resFill = switch (e.resource()) {
+                            case HEAT -> HealthBarSkin.Fill.HEAT;
+                            case OVERHEAT -> HealthBarSkin.Fill.OVERHEAT;
+                            default -> HealthBarSkin.Fill.MANA;
+                        };
+                        HealthBarSkin.drawFill(g, resFill, l, h + 3, pixels, 2, faded);
+                    }
+                } else {
+                    g.fill(l-1,h+2,r+1,h+6,ink);
+                    int color = switch(e.resource()) {
+                        case HEAT -> 0xff902c;
+                        case OVERHEAT -> 0xff3948;
+                        default -> 0x46b8ff;
+                    };
+                    if (pixels > 0) g.fill(l,h+3,l+pixels,h+5,tone(color,faded));
+                }
             }
         }
         if (immune) {
-            g.fill(r+3,-2,r+12,5,ink);
-            g.fill(r+4,-1,r+11,4,metal);
-            g.fill(r+5,4,r+10,6,metal);
-            g.fill(r+7,6,r+8,7,metal);
+            if (barSkin) {
+                HealthBarSkin.drawImmuneShield(g, r + 2, -2, 10, faded);
+            } else {
+                g.fill(r+3,-2,r+12,5,ink);
+                g.fill(r+4,-1,r+11,4,metal);
+                g.fill(r+5,4,r+10,6,metal);
+                g.fill(r+7,6,r+8,7,metal);
+            }
         }
         if (boss && !compact) {
-            for (int cx : new int[]{l,r}) for (int y=-6; y<=6; y++) {
-                int d = 6-Math.abs(y);
-                g.fill(cx-d-1,y+5,cx+d+2,y+6,ink);
-                g.fill(cx-d,y+5,cx+d+1,y+6,metal);
-                if (d>=2) g.fill(cx-d+2,y+5,cx+d-1,y+6,y<0?0xffeca5ff:0xffa751e4);
+            if (barSkin) {
+                HealthBarSkin.drawBossCapLeft(g, l - 8, -3, 15, 17, faded);
+                HealthBarSkin.drawBossCapRight(g, r - 7, -3, 15, 17, faded);
+            } else {
+                for (int cx : new int[]{l,r}) for (int y=-6; y<=6; y++) {
+                    int d = 6-Math.abs(y);
+                    g.fill(cx-d-1,y+5,cx+d+2,y+6,ink);
+                    g.fill(cx-d,y+5,cx+d+1,y+6,metal);
+                    if (d>=2) g.fill(cx-d+2,y+5,cx+d-1,y+6,y<0?0xffeca5ff:0xffa751e4);
+                }
             }
         }
         int white = tone(0xffffff,faded);

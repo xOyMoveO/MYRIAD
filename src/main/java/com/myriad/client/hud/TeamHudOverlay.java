@@ -9,6 +9,7 @@ import com.myriad.client.hud.CombatHudLayout.Bounds;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.client.render.HealthBarFx;
 import com.myriad.client.render.HealthBarMotion;
+import com.myriad.client.render.HealthBarSkin;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.LobbyHudPolicy;
 import com.myriad.network.payload.EnemyHealthPayload.Resource;
@@ -190,11 +191,19 @@ public final class TeamHudOverlay {
         boolean inactive = offline || dead;
         boolean lowHp = !inactive && m.maxHealth() > 0 && (m.health() / m.maxHealth()) < 0.25F;
 
-        gui.fill(0, y, WIDTH, y + CARD_HEIGHT, inactive ? BG_DEAD : BG_ALIVE);
-        int frameColor = spectated ? BORDER_SPECTATE
-                : lowHp ? BORDER_LOW_HP
-                : inactive ? BORDER_DEAD : BORDER_NORMAL;
-        border(gui, 0, y, WIDTH, CARD_HEIGHT, frameColor);
+        boolean barSkin = HealthBarSkin.available();
+        if (skin) {
+            CombatHudSkin.Slice cardSlice = spectated ? CombatHudSkin.TEAM_SPECTATE
+                    : lowHp ? CombatHudSkin.TEAM_LOW_HP
+                    : inactive ? CombatHudSkin.TEAM_DEAD : CombatHudSkin.TEAM_PANEL;
+            cardSlice.teamFrame(gui, 0, y, WIDTH, CARD_HEIGHT);
+        } else {
+            gui.fill(0, y, WIDTH, y + CARD_HEIGHT, inactive ? BG_DEAD : BG_ALIVE);
+            int frameColor = spectated ? BORDER_SPECTATE
+                    : lowHp ? BORDER_LOW_HP
+                    : inactive ? BORDER_DEAD : BORDER_NORMAL;
+            border(gui, 0, y, WIDTH, CARD_HEIGHT, frameColor);
+        }
 
         // 1. Portrait (24x24) at (2, y + 2)
         int px = 2;
@@ -206,7 +215,7 @@ public final class TeamHudOverlay {
                     : firstGlyph(Component.translatable("character.myriad." + role.getId()).getString());
             centered(gui, font, fallback, px, py + 8, PORTRAIT, inactive ? TEXT_DEAD : TEXT_PRIMARY);
         }
-        if (skin && !inactive) CombatHudSkin.PORTRAIT.draw(gui, px, py, PORTRAIT, PORTRAIT);
+        if (skin && !inactive) CombatHudSkin.PORTRAIT.frame9(gui, px, py, PORTRAIT, PORTRAIT);
         else border(gui, px, py, PORTRAIT, PORTRAIT, inactive ? 0xFF566066 : GOLD);
 
         if (dead) {
@@ -235,11 +244,15 @@ public final class TeamHudOverlay {
             gui.text(font, lvText, BAR_X + BAR_W - lvWidth, y + 2, dead ? RESPAWN_COLOR : TEXT_DIM);
         }
 
-        // HP bar: y + 13 .. y + 20 (7px tall: 1px dark frame + 5px fill)
+        // HP bar: y + 13 .. y + 20 (7px tall: 1px metallic bezel + 5px fill)
         int hpY = y + 13;
         int hpH = 7;
-        gui.fill(BAR_X, hpY, BAR_X + BAR_W, hpY + hpH, 0xFF0E171E);
-        border(gui, BAR_X, hpY, BAR_W, hpH, 0x66A99B7C);
+        if (barSkin) {
+            HealthBarSkin.drawFrame(gui, HealthBarSkin.Frame.TEAM_HP, BAR_X, hpY, BAR_W, hpH, inactive);
+        } else {
+            gui.fill(BAR_X, hpY, BAR_X + BAR_W, hpY + hpH, 0xFF0E171E);
+            border(gui, BAR_X, hpY, BAR_W, hpH, 0x66A99B7C);
+        }
         int innerX = BAR_X + 1;
         int innerY = hpY + 1;
         int innerW = BAR_W - 2;
@@ -261,8 +274,13 @@ public final class TeamHudOverlay {
                 }
             }
             if (hpW > 0) {
-                gui.fill(innerX, innerY, hpEnd, innerY + innerH, lowHp ? HP_LOW : HP_ALLY);
-                gui.fill(innerX, innerY, hpEnd, innerY + 1, 0x44FFFFFF);
+                if (barSkin) {
+                    HealthBarSkin.drawFill(gui, lowHp ? HealthBarSkin.Fill.LOW_HP : HealthBarSkin.Fill.ALLY,
+                            innerX, innerY, hpW, innerH, false);
+                } else {
+                    gui.fill(innerX, innerY, hpEnd, innerY + innerH, lowHp ? HP_LOW : HP_ALLY);
+                    gui.fill(innerX, innerY, hpEnd, innerY + 1, 0x44FFFFFF);
+                }
             }
             if (motion != null && trailOn) {
                 float healAlpha = motion.healAlpha(nowMs);
@@ -275,10 +293,16 @@ public final class TeamHudOverlay {
                 int shStart = hpEnd;
                 int shEnd = Math.min(innerX + innerW, shStart + shieldW);
                 if (shEnd > shStart) {
-                    gui.fill(shStart, innerY, shEnd, innerY + innerH, SHIELD_BASE);
-                    for (int row = 0; row < innerH; row++) {
-                        for (int col = shStart + Math.floorMod(innerH - row, 5); col < shEnd; col += 5) {
-                            gui.fill(col, innerY + row, Math.min(shEnd, col + 2), innerY + row + 1, SHIELD_STRIPE);
+                    if (barSkin) {
+                        HealthBarSkin.drawShield(gui, HealthBarSkin.Shield.CYAN,
+                                shStart, innerY, shEnd - shStart, innerH, false);
+                        gui.fill(shStart, innerY, shStart + 1, innerY + innerH, 0xDDE8FFFF);
+                    } else {
+                        gui.fill(shStart, innerY, shEnd, innerY + innerH, SHIELD_BASE);
+                        for (int row = 0; row < innerH; row++) {
+                            for (int col = shStart + Math.floorMod(innerH - row, 5); col < shEnd; col += 5) {
+                                gui.fill(col, innerY + row, Math.min(shEnd, col + 2), innerY + row + 1, SHIELD_STRIPE);
+                            }
                         }
                     }
                 }
@@ -302,16 +326,26 @@ public final class TeamHudOverlay {
         // Resource bar: y + 22 .. y + 26 (4px tall, bottom-aligned with portrait)
         if (m.resource() != Resource.NONE && m.resourceMax() > 0) {
             int resY = y + 22;
-            gui.fill(BAR_X, resY, BAR_X + BAR_W, resY + 4, 0xFF0E161D);
+            if (barSkin) HealthBarSkin.drawFrame(gui, HealthBarSkin.Frame.SLIM_RES, BAR_X, resY, BAR_W, 4, inactive);
+            else gui.fill(BAR_X, resY, BAR_X + BAR_W, resY + 4, 0xFF0E161D);
             if (!inactive && m.resourceValue() > 0) {
                 float frac = Math.clamp(m.resourceValue() / m.resourceMax(), 0F, 1F);
                 int fillW = Math.clamp(Math.round((BAR_W - 2) * frac), 1, BAR_W - 2);
-                int color = switch (m.resource()) {
-                    case HEAT -> HEAT_COLOR;
-                    case OVERHEAT -> OVERHEAT_COLOR;
-                    default -> MANA_COLOR;
-                };
-                gui.fill(BAR_X + 1, resY + 1, BAR_X + 1 + fillW, resY + 3, color);
+                if (barSkin) {
+                    HealthBarSkin.Fill resFill = switch (m.resource()) {
+                        case HEAT -> HealthBarSkin.Fill.HEAT;
+                        case OVERHEAT -> HealthBarSkin.Fill.OVERHEAT;
+                        default -> HealthBarSkin.Fill.MANA;
+                    };
+                    HealthBarSkin.drawFill(gui, resFill, BAR_X + 1, resY + 1, fillW, 2, false);
+                } else {
+                    int color = switch (m.resource()) {
+                        case HEAT -> HEAT_COLOR;
+                        case OVERHEAT -> OVERHEAT_COLOR;
+                        default -> MANA_COLOR;
+                    };
+                    gui.fill(BAR_X + 1, resY + 1, BAR_X + 1 + fillW, resY + 3, color);
+                }
             }
         }
 
@@ -326,7 +360,7 @@ public final class TeamHudOverlay {
         if (ultSkill != null) {
             SkillIcon.drawArtwork(gui, font, x + 1, y + 1, ULT_SIZE - 2, ultSkill);
         }
-        if (skin) CombatHudSkin.ULTIMATE.draw(gui, x, y, ULT_SIZE, ULT_SIZE);
+        if (skin) CombatHudSkin.ULTIMATE.frame9(gui, x, y, ULT_SIZE, ULT_SIZE);
         else border(gui, x, y, ULT_SIZE, ULT_SIZE, GOLD_ULT);
 
         UltState state = m.ultState();
@@ -347,7 +381,7 @@ public final class TeamHudOverlay {
             }
             case READY -> {
                 if (!inactive) {
-                    if (skin) CombatHudSkin.READY.draw(gui, x + 1, y + 1, ULT_SIZE - 2, ULT_SIZE - 2);
+                    if (skin) CombatHudSkin.READY.frame9(gui, x + 1, y + 1, ULT_SIZE - 2, ULT_SIZE - 2);
                     else border(gui, x + 1, y + 1, ULT_SIZE - 2, ULT_SIZE - 2, READY_COLOR);
                     // Bright emerald corner dot for instant peripheral readability
                     gui.fill(x + ULT_SIZE - 4, y - 1, x + ULT_SIZE + 1, y + 4, 0xFF0D161C);
