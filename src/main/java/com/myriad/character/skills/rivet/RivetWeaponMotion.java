@@ -77,7 +77,14 @@ public final class RivetWeaponMotion {
         else if(p.kind()==ARC&&p.variant()==2)next=HAMMER_SWING;
         else if(p.kind()==BEAM&&p.variant()==5)next=p.angle()>0?TOW_RELEASE:TOW;
         else if(p.kind()==TRAIL&&p.variant()==7)next=CHARGE_RUN;
-        else if(p.kind()==SHIELD&&p.anchor()==p.owner())next=p.variant()==6?PROTOCOL:BRACE;
+        else if(p.kind()==SHIELD&&p.anchor()==p.owner()){
+            // Station Armor refreshes every five ticks. Only active shields take the grip.
+            next=switch(p.variant()){
+                case 4 -> BRACE;
+                case 6 -> PROTOCOL;
+                default -> NONE;
+            };
+        }
         else if(p.kind()==BURST){
             if(p.variant()==3&&p.angle()==RivetVfx.ANCHOR_SET)next=ANCHOR;
             else if(p.variant()==1&&p.angle()==RivetVfx.RHYTHM_HIT)next=RHYTHM;
