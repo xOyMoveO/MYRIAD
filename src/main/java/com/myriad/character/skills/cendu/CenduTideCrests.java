@@ -95,11 +95,16 @@ public final class CenduTideCrests {
         if (s.crests==MAX_CRESTS) s.locked=cast;
     }
 
-    static boolean empowered(Cast c) { return state(c.player).locked==c; }
+    static boolean empowered(Cast c) {
+        var locked=state(c.player).locked;
+        // HUD samples use a new context for the current cast. Never infer a lock from stack count.
+        return locked!=null && locked.phase()!=AbilityRuntime.Phase.CANCELLED
+                && locked.skill==c.skill && locked.castId()==c.castId();
+    }
 
     /** Evasion is independent of the follow-up strike, but repeated samples of one motion pay once. */
     public static void dodge(ServerPlayer player,long motionId,int amount) {
-        if (!isCendu(player) || state(player).lastDodge==motionId) return;
+        if (!isCendu(player) || amount<=0 || state(player).lastDodge>=motionId) return;
         state(player).lastDodge=motionId;
         add(player,amount);
     }
@@ -144,7 +149,7 @@ public final class CenduTideCrests {
 
     /** 消耗满峰（3层）触发【裂潮破阵】与被动满峰加成；若未满峰返回 false。 */
     public static boolean consumeFull(Cast c) {
-        if (c == null || c.player == null || !empowered(c)) return false;
+        if (c == null || c.player == null || state(c.player).locked!=c) return false;
         State s = state(c.player);
         s.locked=null;
         s.crests = 0;

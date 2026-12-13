@@ -55,12 +55,11 @@ public final class CloseCrossing extends CrossingUltimate {
                 c.slow(target, EMPOWERED_SLOW, EMPOWERED_SLOW_TICKS);
                 if (c.hero(target)) {
                     if (tipHero == null) tipHero = target;
-                    double centerDist = range;
-                    Vec3 radial = centerDist < 1e-4 ? heading : direction.normalize();
-                    if (centerDist < PERFECT_TIP_LINE - 0.05) {
-                        RivetPush.displace(c, target, radial, PERFECT_TIP_LINE - centerDist);
-                    } else if (centerDist > PERFECT_TIP_LINE + 0.05) {
-                        RivetPush.displace(c, target, radial.scale(-1), centerDist - PERFECT_TIP_LINE);
+                    Vec3 radial = range < 1e-4 ? heading : direction.normalize();
+                    if (range < PERFECT_TIP_LINE - 0.05) {
+                        RivetPush.displace(c, target, radial, PERFECT_TIP_LINE - range);
+                    } else if (range > PERFECT_TIP_LINE + 0.05) {
+                        RivetPush.displace(c, target, radial.scale(-1), range - PERFECT_TIP_LINE);
                     }
                 }
             } else if (c.hero(target)) {

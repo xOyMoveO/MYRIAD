@@ -52,6 +52,9 @@ final class CenduSkillEffects {
     static void add(JsonArray effects, AbilitySkill skill) {
         switch (skill) {
             case KeepDistance ignored -> {
+                own(effects, skill, "basic_refund", "cooldown_refund", KeepDistance.BASIC_REFUND, "ratio", "BASIC_REFUND", "普攻尖返还系数", NONE);
+                own(effects, skill, "basic_perfect_refund", "cooldown_refund", KeepDistance.BASIC_PERFECT, "ratio", "BASIC_PERFECT", "普攻完美返还系数", NONE);
+                own(effects, skill, "skill_perfect_refund", "cooldown_refund", KeepDistance.SKILL_PERFECT, "ratio", "SKILL_PERFECT", "技能完美返还系数", NONE);
                 add(effects, skill, "normal", "range", TideRange.NORMAL, "blocks",
                         TideRange.class, "NORMAL", "普攻普通起点", "on_effect", NONE);
                 add(effects, skill, "tip", "range", TideRange.TIP, "blocks",
@@ -143,6 +146,8 @@ final class CenduSkillEffects {
                 inapplicable(effects, skill, "shield", "heal");
             }
             case SidestepThrust ignored -> {
+                add(effects, skill, "perfect_start", "range", TideRange.SIDE_PERFECT, "blocks", TideRange.class, "SIDE_PERFECT", "完美起点", "on_effect", NONE);
+                add(effects, skill, "perfect_end", "range", TideRange.SIDE_PERFECT_END, "blocks", TideRange.class, "SIDE_PERFECT_END", "完美终点", "on_effect", NONE);
                 own(effects, skill, "sidestep_range", "displacement", SidestepThrust.STEP_RANGE, "blocks", "STEP_RANGE", "侧滑距离", ACTION);
                 own(effects, skill, "thrust_range", "range", SidestepThrust.THRUST_RANGE, "blocks", "THRUST_RANGE", "停步后直刺射程", NONE);
                 own(effects, skill, "tip_start", "range", SidestepThrust.TIP_START, "blocks", "TIP_START", "矛尖起算距离", NONE);

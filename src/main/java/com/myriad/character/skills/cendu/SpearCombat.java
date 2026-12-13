@@ -53,6 +53,7 @@ final class SpearCombat {
         Vec3 from = c.player.getEyePosition().add(0, -.12, 0);
         Vec3 end = limit(c, from, from.add(aim.normalize().scale(range)),RADIUS,false);
         if (body != null && c.hero(body) && c.enemy(body)
+                && blocker(c.player,from,body.getBoundingBox().getCenter(),RADIUS)==null
                 && body.getBoundingBox().inflate(.16).intersects(c.player.getBoundingBox())) {
             end = body.getBoundingBox().getCenter();
             direct.accept(new Contact(body, end, 0));

@@ -51,8 +51,10 @@ public final class CenduVfx {
                 t -> t!=p && t.isAlive() && !t.isSpectator() && !t.isInvisibleTo(p)
                         && com.myriad.game.lane.VisionSystem.canSee(p,t) && com.myriad.combat.SkillTargets.enemy(p,t))) {
             if (q && target instanceof com.myriad.game.lane.LaneMinionEntity) continue;
+            if (target instanceof net.minecraft.world.entity.player.Player hero && hero.isCreative()) continue;
             var hit=q ? TideRange.surface(p,target.getBoundingBox(),start,end,.4) : TideRange.basicPoint(p,target);
-            if (hit==null || !q && !TideRange.first(p,target)) continue;
+            if (hit==null || (q ? SpearCombat.blocker(p,start,hit,.4)!=null
+                    : !p.hasLineOfSight(target) || !TideRange.first(p,target))) continue;
             nearest=Math.min(nearest,start.distanceTo(hit));
         }
         var zone=q ? TideRange.thrust(nearest,false,CenduTideCrests.empowered(c)||CenduTideCrests.hasTipWindow(p))

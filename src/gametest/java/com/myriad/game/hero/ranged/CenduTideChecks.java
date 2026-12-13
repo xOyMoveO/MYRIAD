@@ -82,6 +82,7 @@ public final class CenduTideChecks {
         var dummy=level.getEntitiesOfClass(Villager.class,new AABB(origin,origin.add(0,2,6)).inflate(2),
                 v->JiarenManager.isJiaren(v.getUUID())).getFirst();
         dummy.setNoGravity(true);
+        Villager[] extra={null};
         var minion=new com.myriad.game.lane.LaneMinionEntity(com.myriad.registry.ModEntities.LANE_MINION.get(),level);
         minion.configure(com.myriad.game.Faction.DESTRUCTION,0);
         minion.setNoGravity(true);
@@ -97,6 +98,7 @@ public final class CenduTideChecks {
             RivetBarricades.remove(other,false);
             WindWallSystem.clearFor(other.getUUID());
             minion.discard();
+            if (extra[0]!=null) extra[0].discard();
             dummy.discard();
             for(var hero:new ServerPlayer[]{p,other}) {
                 AbilityRuntime.clear(hero);
@@ -108,7 +110,7 @@ public final class CenduTideChecks {
             TrainingMode.setNoCooldown(noCd);
             ModState.setEnabled(enabled);
         };
-        for(int tick=1;tick<=338;tick++) {
+        for(int tick=1;tick<=365;tick++) {
             int age=tick;
             h.runAfterDelay(age,()->{
                 if(done[0]) return;
@@ -256,11 +258,38 @@ public final class CenduTideChecks {
                         case 332 -> {
                             float loss=hp[0]-JiarenManager.hp(dummy.getUUID());
                             float minionLoss=minion.getMaxHealth()-minion.getHealth();
-                            h.assertTrue(loss>104.9 && loss<105.1 && minionLoss>0 && CenduTideCrests.crests(p)==1,
+                            h.assertTrue(loss>104.9 && loss<105.1 && Math.abs(minionLoss-37.5)<.1 && CenduTideCrests.crests(p)==1,
                                     "One tip reward after minion: "+loss+" minion="+minionLoss+" crests="+CenduTideCrests.crests(p));
                             System.out.println("[TIDE-PIERCE] hero="+loss+" minion="+minionLoss+" crests=1");
                         }
-                        case 338 -> { cleanup.run(); h.succeed(); }
+                        case 338 -> {
+                            minion.discard();
+                            at(p,dummy,4.1);
+                            JiarenManager.create(p);
+                            var front=level.getEntitiesOfClass(Villager.class,new AABB(origin,origin.add(0,2,6)).inflate(2),
+                                    v->v!=dummy && JiarenManager.isJiaren(v.getUUID())).getFirst();
+                            extra[0]=front;
+                            front.setNoGravity(true);
+                            at(p,front,3.45);
+                            hp[0]=JiarenManager.hp(dummy.getUUID());
+                            data.setCooldown(q.getId(),0);
+                            SkillSystem.cast(p,CharacterType.SLOT_Q);
+                        }
+                        case 344 -> {
+                            h.assertTrue(JiarenManager.hp(dummy.getUUID())==hp[0] && CenduTideCrests.crests(p)==2,
+                                    "Front dummy stops physical thrust before second hero");
+                            CenduTideCrests.clear(p);
+                            at(p,extra[0],3.75);
+                            data.setSkillLevel(skills.get(6).getId(),1);
+                            data.setMana(700);
+                            SkillSystem.cast(p,CharacterType.SLOT_R);
+                        }
+                        case 358 -> {
+                            h.assertTrue(CenduTideCrests.crests(p)==1 && hp[0]>JiarenManager.hp(dummy.getUUID()),
+                                    "Sweep rewards the outer contact");
+                            System.out.println("[TIDE-MULTI] physical stopped by front, two outer targets, crests=1");
+                        }
+                        case 365 -> { cleanup.run(); h.succeed(); }
                     }
                 } catch(Throwable error) { cleanup.run(); throw error; }
             });

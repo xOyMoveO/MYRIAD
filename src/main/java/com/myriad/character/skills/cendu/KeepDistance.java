@@ -4,6 +4,7 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import java.util.Map;
 
 public final class KeepDistance extends CenduSkill {
+    public static final float BASIC_REFUND=.5f, BASIC_PERFECT=.75f, SKILL_PERFECT=1.25f;
     public static final int BASE_REFUND_TICKS = 12, RANK_REFUND_TICKS = 4;
     KeepDistance(Definition definition) { super(definition); }
 
@@ -16,7 +17,8 @@ public final class KeepDistance extends CenduSkill {
     static void refund(Cast c,boolean basic,boolean perfect) {
         int remaining = c.data.getCooldown(YieldShore.ID);
         if (remaining <= 0) return;
-        c.data.setCooldown(YieldShore.ID, Math.max(0, remaining - Math.round(refund(c.rank)*(basic ? (perfect?.75f:.5f) : (perfect?1.25f:1)))));
+        float factor=basic ? (perfect ? BASIC_PERFECT : BASIC_REFUND) : (perfect ? SKILL_PERFECT : 1);
+        c.data.setCooldown(YieldShore.ID, Math.max(0, remaining - Math.round(refund(c.rank)*factor)));
         CenduVfx.refund(c);
     }
 }

@@ -13,6 +13,7 @@ public final class TideRange {
     public enum Zone { SHAFT, NORMAL, TIP, PERFECT, MISS }
     public static final double NORMAL=2.5, TIP=3.2, PERFECT=3.6, PERFECT_END=4, REACH=4.2;
     public static final float SHAFT_SCALE=.90f, TIP_SCALE=1.15f;
+    public static final double SIDE_PERFECT=3.6, SIDE_PERFECT_END=4.1;
     private static final double EPS=1e-7;
     private TideRange() {}
 
@@ -25,8 +26,8 @@ public final class TideRange {
 
     public static Zone thrust(double distance, boolean side, boolean forced) {
         double start=side ? SidestepThrust.TIP_START : MeasureTide.TIP_START;
-        double low=side ? 3.6 : MeasureTide.PERFECT_START;
-        double high=side ? 4.1 : MeasureTide.PERFECT_END;
+        double low=side ? SIDE_PERFECT : MeasureTide.PERFECT_START;
+        double high=side ? SIDE_PERFECT_END : MeasureTide.PERFECT_END;
         if (!Double.isFinite(distance) || distance<0 || distance>(side ? SidestepThrust.THRUST_RANGE : MeasureTide.RANGE)+EPS)
             return Zone.MISS;
         if (distance>=low-EPS && distance<=high+EPS) return Zone.PERFECT;
