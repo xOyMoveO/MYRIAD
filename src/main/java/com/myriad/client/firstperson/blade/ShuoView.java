@@ -21,6 +21,17 @@ public final class ShuoView {
     private static double inspectStart=-1000,impact=-1000;
     private static long lastImpact=-1, stampFloor=-1;
     private static float sprint, priorSprint;
+    private static double cameraStart=-1000;
+    private static float strength;
+    public static void applyImpact(com.mojang.blaze3d.vertex.PoseStack pose) {
+        var mc=Minecraft.getInstance();
+        if(!enabled(mc)||menu(mc)||com.myriad.client.LobbyClient.reducedMotion())return;
+        double age=mc.player.tickCount+mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)-cameraStart;
+        if(age<=0||age>=3)return;
+        double envelope=Math.sin(Math.PI*age/3)*(1-age/3);
+        float roll=(float)(envelope*strength*com.myriad.client.state.ClientPreferences.Option.CAMERA.value()/100);
+        pose.rotateDegrees(com.mojang.math.Axis.ZP,mc.player.getMainArm()==HumanoidArm.LEFT?-roll:roll);
+    }
     public static void contact(long stamp){
         var mc=Minecraft.getInstance();
         if(!enabled(mc)||stamp<=lastImpact||stamp<stampFloor||mc.level.getGameTime()-stamp>2)return;
@@ -29,6 +40,8 @@ public final class ShuoView {
                 ||MOTION.action(now)==ShuoViewPayload.CHARGE)return;
         lastImpact=stamp;
         impact=Math.max(now,MOTION.started()+.6);
+        cameraStart=impact;
+        strength=ShuoViewPayload.basicAction(MOTION.action(now))?.24f:.48f;
     }
     private static Object owner,world;private static boolean predictedDrawn;
     private ShuoView(){}
@@ -39,14 +52,19 @@ public final class ShuoView {
         &&mc.player.getMainHandItem().is(ModItems.SHUO_SWORD.get());}
     private static boolean menu(Minecraft mc){return mc.gui.screen()!=null||mc.player.isUsingItem()||mc.gameMode!=null&&mc.gameMode.isDestroying();}
     private static boolean drawn(){return ClientDataHolder.syncedCounter("g1_shuo_drawn")>0;}
-    public static void reset(){impact=inspectStart=-1000;lastImpact=stampFloor=-1;sprint=priorSprint=0;MOTION.reset();owner=world=null;predictedDrawn=false;}
+    public static void reset(){cameraStart=impact=inspectStart=-1000;lastImpact=stampFloor=-1;sprint=priorSprint=0;MOTION.reset();owner=world=null;predictedDrawn=false;}
     private static void check(Minecraft mc){if(owner!=mc.player||world!=mc.level){reset();owner=mc.player;world=mc.level;}}
     public static void receive(ShuoViewPayload p){var mc=Minecraft.getInstance();if(!enabled(mc)||menu(mc))return;check(mc);
         double now=mc.player.tickCount;boolean old=drawn()||predictedDrawn;
         if(MOTION.accept(p,now,Math.max(0,mc.level.getGameTime()-p.started()),old)){
             stampFloor=Math.max(stampFloor,p.started());
-            if(p.action()==ShuoViewPayload.CANCEL)impact=-1000;
+            cameraStart=impact=-1000;
+            if(p.action()==ShuoViewPayload.COUNTER||p.action()==ShuoViewPayload.RIPOSTE){
+                cameraStart=now;
+                strength=.52f;
+            }
             if(ShuoViewPayload.moonCut(p.action())||ShuoViewPayload.basicAction(p.action())||p.action()==ShuoViewPayload.FLASH||p.action()>=ShuoViewPayload.CUT_LEFT&&p.action()<=ShuoViewPayload.CUT_DOWN)predictedDrawn=true;
+            if(p.action()==ShuoViewPayload.RIPOSTE)predictedDrawn=false;
             if(p.action()==ShuoViewPayload.CANCEL)predictedDrawn=drawn();
         }
     }
@@ -108,12 +126,14 @@ public final class ShuoView {
         }
         item(e,ShuoRig.sheath(f,mirror),ModItems.SHUO_SCABBARD.get().getDefaultInstance());
         boolean finish=ClientDataHolder.buffTicks("g1_shuo_finish")>0;
-        if((finish||ClientDataHolder.buffTicks("g1_shuo_eclipse")>0)
+        int edge=ClientDataHolder.syncedCounter("g1_shuo_gauge");
+        boolean glimpse=elapsed>=0 && elapsed<44;
+        if((finish||ClientDataHolder.buffTicks("g1_shuo_eclipse")>0||!held&&edge>=25)
                 &&com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()>0)
-            AttackTrailRenderer.submit(e,ShuoBladeLight.inlay(ShuoRig.sheath(f,mirror),now*.88,finish));
+            AttackTrailRenderer.submit(e,ShuoBladeLight.inlay(ShuoRig.sheath(f,mirror),now*.88,finish,ClientDataHolder.buffTicks("g1_shuo_eclipse")>0?100:edge));
         var blade=ShuoRig.blade(f,mirror);
         item(e,blade,e.getItemStack());
-        if(!MOTION.active(now) && (elapsed>=0&&elapsed<44 || now%157<9 || !held))
+        if(!MOTION.active(now) && (glimpse || now%157<9 || !held))
             AttackTrailRenderer.submit(e,ShuoBladeLight.build(blade,ShuoBladeLight.exposure(f),now/12,.5f,true));
         AttackTrailRenderer.submit(e,ShuoTrail.build(MOTION,now,held,mirror,!free));
         AttackTrailRenderer.submit(e,ShuoSkillTrail.build(MOTION,now,mirror));

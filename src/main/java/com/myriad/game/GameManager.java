@@ -1432,9 +1432,11 @@ public class GameManager {
             OfflineStats last = offlineStats.getOrDefault(id, new OfflineStats(1, 0, 0));
             Faction faction = player == null ? queueFaction(id) : factionOf(player);
             String character = data == null ? queuePickedRole(id) : data.getCharacterId();
-            if (winner != null && faction == winner && "shuo".equals(character) && player != null && player.isAlive())
+            if (winner != null && faction == winner && "shuo".equals(character) && player != null && player.isAlive() && !player.isSpectator()){
+                com.myriad.character.skills.shuo.ShuoVisuals.body(player,7,com.myriad.character.skills.shuo.ShuoSkillVfx.RISE,42);
                 com.myriad.network.payload.WeaponPosePayload.play(player,
                         com.myriad.network.payload.WeaponPosePayload.Move.IAI_WIN, 48);
+            }
             resultEntries.add(new com.myriad.network.NetworkSetup.MatchResultEntry(
                     player == null ? queueName(id) : player.getName().getString(),
                     faction == null ? "" : faction.getName(), character == null ? "" : character,

@@ -13,12 +13,13 @@ public final class ShuoMotion {
     public void reset(){partialSheathe=-1;action=CANCEL;token=0;start=duration=0;fromDrawn=false;entry=null;combo.reset();}
     public boolean accept(ShuoViewPayload p,double now,double elapsed,boolean drawn){
         if(!p.valid()||p.token()<=token)return false;token=p.token();
+        if(p.action()!=CANCEL && elapsed>=p.ticks())return false;
         if(p.action()==DRAW && (!drawn || active(now)&&action==DRAW&&!fromDrawn))combo.reset();
         else combo.confirm(p.action(),now-elapsed);
         // An acknowledgement can arrive during the long low return, after the server cue has expired.
         if (basicAction(p.action()) && basicAction(action) && (active(now) || pendingSweep(now))
                 && Math.abs(now-start-elapsed)<3) { action=p.action(); return true; }
-        if(p.action()==CANCEL || elapsed>=p.ticks()){
+        if(p.action()==CANCEL){
             entry=frame(now,drawn);
             action=CANCEL;start=now;duration=0;
             return p.action()==CANCEL;

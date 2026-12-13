@@ -26,7 +26,7 @@ public final class ShuoRig {
         return !drawn || f.action==SHEATHE || f.action!=CANCEL && f.axis.dot(f.sheathAxis)>.98f;
     }
     public static boolean showMainHand(Frame f,boolean drawn){return drawn||switch(f.action){
-        case DRAW,BASIC_RISE,BASIC_SWEEP,BASIC_RETURN,FLASH,CUT_LEFT,CUT_RIGHT,CUT_DOWN,GUARD,COUNTER -> true;
+        case DRAW,BASIC_RISE,BASIC_SWEEP,BASIC_RETURN,FLASH,CUT_LEFT,CUT_RIGHT,CUT_DOWN,GUARD,COUNTER,RIPOSTE -> true;
         default -> false;
     };}
     private static Vector3f v(float x,float y,float z){return new Vector3f(x,y,z);}
@@ -63,6 +63,11 @@ public final class ShuoRig {
     }
 
     public static Frame frame(int action,double p,boolean drawn){
+        if(action==RIPOSTE){
+            // One uninterrupted movement from the guard, through the cut, back to the throat.
+            var pose=p<.58 ? frame(CUT_LEFT,p/.58,false) : frame(SHEATHE,(p-.58)/.42,true);
+            return new Frame(pose.palm,pose.axis,pose.edge,pose.mouth,pose.sheathAxis,pose.flash,RIPOSTE,pose.slashProgress);
+        }
         var mouth=new Vector3f(DOCK);
         boolean drawing=!drawn && (action==DRAW || action==FLASH || action==CUT_LEFT ||
                 action==CUT_RIGHT || action==CUT_DOWN || action==MOON_FIRST);

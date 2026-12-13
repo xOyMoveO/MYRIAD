@@ -41,7 +41,10 @@ public final class DuanLiuSkill extends AbilitySkill {
         var origin=c.player.position();var facing=c.forward(1);
         ShuoVisuals.rift(c,origin,facing,SHEATHED_RANGE,1.2);
         var first=ShuoCombat.line(c,origin,facing,SHEATHED_RANGE,1.2,OPENING.value(c)+draw.bonus());
-        for(var id:first)if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t)c.slow(t,SLOW,SLOW_TICKS);
+        for(var id:first)if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
+            c.slow(t,SLOW,SLOW_TICKS);
+            ShuoVisuals.impact(c.player,t,ShuoSkillVfx.HALF_MARK);
+        }
         int followTicks=draw.empowered()?EMPOWERED_FOLLOW_TICKS:SHEATHED_FOLLOW_TICKS;
         ShuoCombat.follow(c,followTicks,()->{
             ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,5);
@@ -49,6 +52,7 @@ public final class DuanLiuSkill extends AbilitySkill {
             var second=ShuoCombat.line(c,origin,facing,SHEATHED_RANGE,1.2,RETURN.value(c));
             boolean broken=false;
             for(var id:second)if(first.contains(id)&&c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
+                ShuoVisuals.impact(c.player,t,ShuoSkillVfx.CROSS_MARK);
                 c.root(t,SHEATHED_ROOT_TICKS,false);
                 if(draw.empowered()){
                     if(t instanceof net.minecraft.server.level.ServerPlayer enemy && AbilityRuntime.channeling(enemy)){

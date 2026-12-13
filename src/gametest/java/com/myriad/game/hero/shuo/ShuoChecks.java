@@ -61,7 +61,7 @@ public final class ShuoChecks {
         h.assertTrue(java.util.Arrays.equals(CharacterType.values(),new CharacterType[]{CharacterType.YIKE,CharacterType.YINGXIAO,CharacterType.TIANXING,CharacterType.FENJUE,CharacterType.XUANCHEN,CharacterType.SULAN,CharacterType.LINGYUAN,CharacterType.HANZE,CharacterType.QINGLUO,CharacterType.CHIXIAO,CharacterType.YUNSHENG,CharacterType.KEHENG,CharacterType.SHUO,CharacterType.RIVET,CharacterType.LUOXIA,CharacterType.CENDU}),"All existing enum ordinals remain unchanged and Cendu is appended");
         int poses=0;for(int action=0;action<=ShuoViewPayload.MAX_ACTION;action++)for(int n=0;n<=100;n++)for(boolean drawn:new boolean[]{false,true})for(boolean mirror:new boolean[]{false,true})for(boolean slim:new boolean[]{false,true}){
             var f=ShuoRig.frame(action,n/100.0,drawn);var blade=ShuoRig.blade(f,mirror);var scabbard=ShuoRig.sheath(f,mirror);
-            boolean attacking=ShuoViewPayload.basicAction(action)||action==ShuoViewPayload.FLASH||action==ShuoViewPayload.CUT_LEFT||action==ShuoViewPayload.CUT_RIGHT||action==ShuoViewPayload.CUT_DOWN||action==ShuoViewPayload.GUARD||action==ShuoViewPayload.COUNTER;
+            boolean attacking=ShuoViewPayload.basicAction(action)||action==ShuoViewPayload.FLASH||action==ShuoViewPayload.CUT_LEFT||action==ShuoViewPayload.CUT_RIGHT||action==ShuoViewPayload.CUT_DOWN||action==ShuoViewPayload.GUARD||action==ShuoViewPayload.COUNTER||action==ShuoViewPayload.RIPOSTE;
             h.assertTrue(ShuoRig.showMainHand(f,drawn)==(drawn||attacking),"Drawn blade always has a gripping hand; sheathed idle leaves the hilt hand free");
             var oldFrame=ShuoRig.basis(f.palm(),f.axis(),f.edge(),mirror);
             for(var radial:List.of(new Vector3f(1,0,0),new Vector3f(0,0,1))){
@@ -140,6 +140,11 @@ public final class ShuoChecks {
         var motion=new ShuoMotion();h.assertTrue(motion.accept(new ShuoViewPayload(0,9,0,1),10,0,false),"Confirmed cue accepted");
         h.assertTrue(!motion.accept(new ShuoViewPayload(0,9,0,1),10,0,false),"Duplicate token ignored");
         h.assertTrue(!motion.active(20),"Absolute cosmetic TTL ends");
+        var predicted=new ShuoMotion();
+        predicted.basic(21,true);
+        h.assertTrue(!predicted.accept(new ShuoViewPayload(ShuoViewPayload.DRAW,6,11,6),22,11,true)
+                && predicted.active(22) && predicted.started()==21,
+                "Expired receipt cannot erase a more recent predicted swing");
         var late=new ShuoMotion();
         late.accept(new ShuoViewPayload(ShuoViewPayload.DRAW,9,20,10),20,0,false);
         late.accept(new ShuoViewPayload(ShuoViewPayload.CANCEL,0,21,11),21,0,false);

@@ -20,7 +20,7 @@ public record WeaponPosePayload(int owner, Move move, long started, int duration
         FOLLOW_READY, FOLLOW, CLOSE_FIELD, DROP_FIELD, DOME, LINE_READY, LINE, RELAX,
         MOON_READY, PURSUE, FIRST, SECOND, THIRD, FINAL, SHEATHE,
         IAI_LOW, IAI_GUARD, IAI_DASH, IAI_BACK, IAI_RISE, IAI_SWEEP, IAI_READY,
-        IAI_PICK, IAI_SPAWN, IAI_WATCH, IAI_FINISH, IAI_WIN;
+        IAI_PICK, IAI_SPAWN, IAI_WATCH, IAI_FINISH, IAI_WIN, IAI_RIPOSTE;
         public boolean accent() { return this==MARK_TICK || this==CALIBRATE || this==BARRIER || this==ECHO || this==FIELD_SHIELD; }
     }
 

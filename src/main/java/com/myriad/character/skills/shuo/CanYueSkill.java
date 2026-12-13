@@ -19,10 +19,11 @@ public final class CanYueSkill extends AbilitySkill {
 
     public CanYueSkill(Definition d){super(d);}
     static void display(AbilityRuntime.Cast c, int completed, int ticks) {
+        if(completed<0)c.buff("g1_shuo_moon_gold",0);
         for (int i = 0; i <= 3; i++) c.buff("g1_shuo_moon_" + i, i == completed ? ticks : 0);
     }
     @Override public void windupPose(AbilityRuntime.Cast c, boolean winding) {
-        if (!winding) { ShuoCombat.discardInput(c.player); display(c, -1, 0); }
+        if (!winding) { CrescentGesture.cancel(c.player); ShuoCombat.discardInput(c.player); display(c, -1, 0); }
     }
     @Override public boolean hasOwnCastSound(){return true;}
     @Override public void release(AbilityRuntime.Cast c){
@@ -43,7 +44,7 @@ public final class CanYueSkill extends AbilitySkill {
     @Override public void recast(AbilityRuntime.Cast c){cut(c);}
     private void cut(AbilityRuntime.Cast c){
         var m=c.memory();int step=m.count++;m.until=0;c.buff(getId()+"_recast",0);
-        var gesture = step > 0 ? CrescentGesture.accepted(c.player) : null;
+        var gesture = step > 0 ? CrescentGesture.prepare(c.player) : null;
         display(c, step, 24);
         int windup = step == 0 ? ShuoCombat.effectiveWindup(c.player, SHEATHED_WINDUP) : SHEATHED_WINDUP;
         ShuoCombat.windup(c,windup,()->{

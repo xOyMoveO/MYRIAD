@@ -162,6 +162,7 @@ public final class CombatRegressionTests {
         register("roster_a", RosterAChecks::run);
         register("roster_b", RosterBChecks::run);
         register("roster_delivery", RosterDeliveryChecks::run);
+        register("shuo_sequences", com.myriad.game.hero.shuo.ShuoSequenceChecks::run);
         register("shuo_eclipse", com.myriad.game.hero.shuo.ShuoEclipseChecks::run);
         register("shuo_pilot", ShuoPilotChecks::run);
         register("shuo_iaido_rework", ShuoIaidoReworkChecks::run);

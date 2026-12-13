@@ -60,6 +60,7 @@ public final class WeaponBodyPose {
         if(level==null || !(level.getEntity(p.owner()) instanceof LivingEntity actor) || !visible(actor)
                 || !ClientDataHolder.modEnabled() || level.getGameTime()-p.started()>p.duration()/Math.max(.1f,p.rate()))return;
         var t=tracks.get(p.owner());
+        if(t!=null && t.entity==actor && t.action!=null && p.started()<t.action.started())return;
         if(t==null || t.entity!=actor || !valid(t)){t=new Track(actor);tracks.put(p.owner(),t);}
         if(p.move().accent()){t.accent=p;return;}
         if(p.move()==Move.FOLLOW){t.field=p;return;}
@@ -108,6 +109,8 @@ public final class WeaponBodyPose {
             case IAI_READY -> new Pose(.31f,.49f,-.27f,0,.34f,.34f).times(smooth(t*32));
             case IAI_GUARD -> new Pose(1.06f,.73f,-.5f,.21f,.94f,.42f).times(smooth(t*5)*(1-smooth((t-.76)*4.2)));
             case IAI_DASH -> new Pose(-.7f,-.36f,.32f,-.8f,.5f,1.32f).times(beat);
+            case IAI_RIPOSTE -> new Pose(.86f,(float)(.94-1.92*smooth(t/.48)),-.5f,.8f,.58f,.65f)
+                    .times(1-smooth((t-.52)/.48));
             case IAI_LOW,IAI_RISE,IAI_BACK,IAI_SWEEP -> {
                 float side=p.move()==Move.IAI_BACK||p.move()==Move.IAI_RISE?-1:1;
                 float slice=(float)smooth((t-.08)/.42);
@@ -216,7 +219,8 @@ public final class WeaponBodyPose {
         return (float)switch(cue.move()){
             case IAI_GUARD -> .3*smooth(t/.2)*(1-smooth((t-.75)/.25));
             case IAI_PICK, IAI_WIN, IAI_WATCH, IAI_FINISH -> smooth(t/.24)*(1-smooth((t-.66)/.34));
-            case SHEATHE -> 1-smooth((t-.35)/.5);
+            case IAI_RIPOSTE -> (.3+.7*smooth(t/.19))*(1-smooth((t-.54)/.42));
+            case SHEATHE -> cue.duration()==10 ? 1-smooth((t-.5)/.3) : 1-smooth((t-.35)/.45);
             default -> -1;
         };
     }

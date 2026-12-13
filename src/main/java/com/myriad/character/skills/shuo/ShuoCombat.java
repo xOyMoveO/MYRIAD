@@ -89,6 +89,14 @@ public final class ShuoCombat {
         state(c.player).queued = new Pending(c.skill, gesture, ready, c.now() + INPUT_TICKS, recast);
     }
 
+    public static void cancelInput(ServerPlayer p) {
+        discardInput(p);
+        if(CrescentGesture.waiting(p)){
+            CrescentGesture.cancel(p);
+            CanYueSkill.display(AbilityRuntime.context(p,FirstGroupSkills.node("shuo",7)),-1,0);
+            cue(p,CANCEL,0);
+        }
+    }
     public static void discardInput(ServerPlayer p) {
         var s = STATES.get(p);
         if (s != null) s.queued = null;
@@ -158,6 +166,7 @@ public final class ShuoCombat {
             case RETURNING_MOON -> Move.FINAL; case PURSUIT -> Move.PURSUE; case SHEATHE -> Move.SHEATHE;
             case CANCEL -> Move.RELAX; case CHARGE -> Move.MOON_READY;
             case GUARD,COUNTER -> Move.IAI_GUARD;
+            case RIPOSTE -> Move.IAI_RIPOSTE;
             case RETREAT,FLASH -> Move.IAI_DASH;
             case DRAW,CUT_DOWN -> Move.IAI_LOW;
             case CUT_LEFT,BASIC_RETURN -> Move.IAI_BACK;
@@ -173,7 +182,7 @@ public final class ShuoCombat {
         ShuoWeaponState.sync(p,false);
         if(STATES.containsKey(p)&&p.connection!=null)cue(p,CANCEL,0);
         STATES.remove(p);
-        var d=PlayerDataProvider.get(p);for(String key:List.of("g1_shuo_finish","g1_shuo_moon_gold","g1_shuo_recent","g1_shuo_eclipse","g1_shuo_drawn","g1_shuo_gauge","g1_shuo_ready","g1_shuo_sheathing",HUD_FOLLOWUP_KEY,ShuoBladeMarks.HUD_COUNT_KEY,"shuo_qiaofan_recast","shuo_canyue_recast","g1_shuo_moon_0","g1_shuo_moon_1","g1_shuo_moon_2","g1_shuo_moon_3"))d.setBuff(key,0);
+        var d=PlayerDataProvider.get(p);for(String key:List.of("g1_shuo_perfect","g1_shuo_finish","g1_shuo_moon_gold","g1_shuo_recent","g1_shuo_eclipse","g1_shuo_drawn","g1_shuo_gauge","g1_shuo_ready","g1_shuo_sheathing",HUD_FOLLOWUP_KEY,ShuoBladeMarks.HUD_COUNT_KEY,"shuo_qiaofan_recast","shuo_canyue_recast","g1_shuo_moon_0","g1_shuo_moon_1","g1_shuo_moon_2","g1_shuo_moon_3"))d.setBuff(key,0);
     }
     public static void tick(ServerPlayer p){if(!isShuo(p))return;
         var s=state(p);long now=p.level().getGameTime();
@@ -205,6 +214,7 @@ public final class ShuoCombat {
         if(combat||now-s.lastAction<20||s.charging||s.sheath!=null) d.setBuff("g1_shuo_recent",40);
         ShuoWeaponState.sync(p,s.drawn);
         d.setBuff("g1_shuo_sheathing",s.sheath==null?0:Math.max(1,(int)Math.ceil((s.sheathTicks-s.sheath.completed())/ActionTime.multiplier(p.getUUID(),now))));d.setBuff("g1_shuo_ready",(int)Math.max(0,s.riposteUntil-now));
+        d.setBuff("g1_shuo_perfect",s.perfect && s.followupUntil>now?(int)(s.followupUntil-now):0);
         d.setBuff(HUD_FOLLOWUP_KEY,s.followupUntil>now?(int)Math.min(Integer.MAX_VALUE,s.followupUntil-now):0);
     }
     private static void advance(ServerPlayer p,State s){long now=p.level().getGameTime();double rate=ActionTime.multiplier(p.getUUID(),now);
@@ -282,7 +292,7 @@ public final class ShuoCombat {
         int passiveIndex=passive==null?-1:passive.index();
         s.drawn=true;s.charging=false;s.sheath=null;s.gauge=0;s.riposteUntil=0;s.followupUntil=0;
         ShuoWeaponState.sync(p,true);
-        s.guardUntil=0;closeCounter(p);d.setBuff("g1_shuo_ready",0);d.setBuff("g1_shuo_gauge",0);d.setBuff("g1_shuo_drawn",2);d.setBuff(HUD_FOLLOWUP_KEY,0);
+        s.guardUntil=0;closeCounter(p);d.setBuff("g1_shuo_perfect",0);d.setBuff("g1_shuo_ready",0);d.setBuff("g1_shuo_gauge",0);d.setBuff("g1_shuo_drawn",2);d.setBuff(HUD_FOLLOWUP_KEY,0);
         if(!basicAction(action))s.combo.reset();
         cue(p,action,ticks);if(action>=MOON_FIRST && action<=MOON_THIRD)ShuoAudio.play(p,"moon_"+(action-MOON_FIRST+1));
         else if(!basicAction(action))ShuoAudio.play(p,action==FLASH?"flash":"draw");
@@ -298,8 +308,9 @@ public final class ShuoCombat {
             s.followupUntil=now+followupTicks(p);
             ShuoWeaponState.sync(p,false);
             d.setBuff("g1_shuo_drawn",0);
+            d.setBuff("g1_shuo_perfect",s.perfect?PERFECT_FOLLOWUP:0);
             d.setBuff(HUD_FOLLOWUP_KEY,followupTicks(p));
-            cue(p,action,ticks);
+            cue(p,RIPOSTE,ticks);
             ShuoVisuals.body(p,3,ShuoSkillVfx.EMPOWER,6);ShuoAudio.play(p,"pursuit");ShuoAudio.play(p,"sheathe");
             ShuoBladeMarks.detonateAll(p,true);
         }else{
@@ -308,6 +319,7 @@ public final class ShuoCombat {
             d.setBuff("g1_shuo_drawn",2);
             d.setBuff("g1_shuo_gauge",0);
             d.setBuff("g1_shuo_ready",0);
+            d.setBuff("g1_shuo_perfect",0);
             d.setBuff(HUD_FOLLOWUP_KEY,0);
             cue(p,action,ticks);
             ShuoAudio.play(p,"draw");
@@ -325,6 +337,10 @@ public final class ShuoCombat {
         var s=state(hit.player());if(s.bonusTick!=hit.player().level().getGameTime()||s.basicBonus<=0)return;
         float amount=s.basicBonus;s.basicBonus=0;
         if(s.moonFlash && passive instanceof CangFengSkill){
+            var facing=hit.player().getLookAngle().multiply(1,0,1).normalize();
+            var at=hit.target().getBoundingBox().getCenter().add(facing.scale(.43));
+            ShuoVisuals.send(hit.player(),ShuoVisuals.recipe(hit.player().getId(),-1,0,ShuoSkillVfx.FLASH_CUT,
+                    at,at.add(facing),.65f,3,hit.player().level().getGameTime()));
             ShuoBladeMarks.apply(AbilityRuntime.context(hit.player(),passive),hit.target(),
                     (float)hit.player().getAttributeValue(ModAttributes.PHYSICAL_ATTACK)*MOON_FLASH,0,0);
         }
@@ -411,10 +427,14 @@ public final class ShuoCombat {
         s.riposteUntil=PlayerDataProvider.get(p).skillLevel("shuo_jianqie")>0?now+RIPOSTE_READY_TICKS:0;
         s.followupUntil=now+followupTicks(p);
         addGauge(p,s.perfect?PERFECT_GAUGE:GUARD_GAUGE);
-        ShuoVisuals.cancel(p,3);ShuoVisuals.body(p,3,ShuoSkillVfx.PARRY,s.perfect?4:8);
+        ShuoVisuals.cancel(p,3);
+        var impact=p.position().add(0,1.05,0).add(toward.scale(.9));
+        ShuoVisuals.send(p,ShuoVisuals.recipe(p.getId(),p.getId(),3,ShuoSkillVfx.PARRY,
+                impact,impact.add(toward),.6f,s.perfect?4:8,now));
         var skill=FirstGroupSkills.byId("shuo_qiaofan");AbilityRuntime.context(p,skill).memory().until=now+COUNTER_WINDOW_TICKS;
         var data=PlayerDataProvider.get(p);
         data.setBuff("shuo_qiaofan_recast",COUNTER_WINDOW_TICKS);
+        data.setBuff("g1_shuo_perfect",s.perfect?PERFECT_FOLLOWUP:0);
         data.setBuff(HUD_FOLLOWUP_KEY,followupTicks(p));
         if(data.skillLevel("shuo_jianqie")>0){
             refund(p,"shuo_qiaofan",s.perfect?PERFECT_REFUND:JIANQIE_PARRY_COOLDOWN_REDUCTION);
@@ -433,7 +453,7 @@ public final class ShuoCombat {
         boolean dummy=com.myriad.game.arena.JiarenManager.isJiaren(target.getUUID());
         float tracked=dummy?com.myriad.game.arena.JiarenManager.hp(target.getUUID()):0;
         boolean confirmed=c.damage(target,amount,DamageCalc.Kind.PHYSICAL);
-        if(shield>ModShieldSystem.value(target)) ShuoVisuals.impact(c.player,target,ShuoSkillVfx.SHIELD_HIT);
+
         if(hero && (!target.isAlive() || com.myriad.game.HeroRespawnSystem.isWaiting((ServerPlayer)target)))finisher(c.player);
         return confirmed || target.getHealth()+ModShieldSystem.value(target)<before
                 || dummy && tracked!=com.myriad.game.arena.JiarenManager.hp(target.getUUID());

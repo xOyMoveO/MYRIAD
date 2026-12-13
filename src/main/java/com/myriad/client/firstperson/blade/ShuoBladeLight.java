@@ -51,17 +51,18 @@ public final class ShuoBladeLight {
         }
         return List.copyOf(out);
     }
-    public static List<Quad> inlay(Matrix4f sheath,double phase,boolean finish) {
+    public static List<Quad> inlay(Matrix4f sheath,double phase,boolean finish,int edge) {
         var out=new ArrayList<Quad>();
-        for(int i=0;i<7;i++){
+        int lit=finish?7:Math.clamp(edge*7/100,1,7);
+        for(int i=0;i<lit;i++){
             float y=.025f+i*.048f;
             var a=sheath.transformPosition(new Vector3f(0,y,0));
             var b=sheath.transformPosition(new Vector3f(0,y+.034f,0));
             var x=sheath.transformDirection(new Vector3f(.064f,0,0));
             var p=new Vec3(a.x,a.y,a.z);var q=new Vec3(b.x,b.y,b.z);
             var w=new Vec3(x.x,x.y,x.z);
-            float glow=finish?.84f:(float)(.19+.15*Math.cos(phase-i*.72));
-            panel(out,p.subtract(w),q.subtract(w),q.add(w),p.add(w),77,finish?0xFFE7AB:0x86CFFF,glow,true,0,1,0,1);
+            float glow=finish?.84f:(float)((.19+.15*Math.cos(phase-i*.72))*Math.clamp(edge/70f,.28f,1));
+            panel(out,p.subtract(w),q.subtract(w),q.add(w),p.add(w),77,finish||edge==100?0xFFE7AB:0x86CFFF,glow,true,0,1,0,1);
         }
         return out;
     }

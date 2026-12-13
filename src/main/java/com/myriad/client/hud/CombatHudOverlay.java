@@ -98,6 +98,9 @@ public final class CombatHudOverlay {
         int gauge=ClientDataHolder.syncedCounter("g1_shuo_gauge");
         int ready=ClientDataHolder.buffTicks("g1_shuo_ready");
         int follow=ClientDataHolder.buffTicks("g1_shuo_followup");
+        int followTotal=ClientDataHolder.buffTicks("g1_shuo_perfect")>0
+                ?com.myriad.character.skills.shuo.ShuoCombat.PERFECT_FOLLOWUP
+                :com.myriad.character.skills.shuo.ShuoCombat.FOLLOWUP_WINDOW_TICKS;
         int counter=ClientDataHolder.buffTicks("shuo_qiaofan_recast");
         int moon=ClientDataHolder.buffTicks("shuo_canyue_recast");
         int stage=0;
@@ -117,7 +120,7 @@ public final class CombatHudOverlay {
         for(int i=0;i<24;i++){
             int px=x+RING_X[i],py=y+RING_Y[i];
             gui.fill(px,py,px+1,py+1,i<24*(ready>0?ready/140f:gauge/100f)?color:((alpha*3/5)<<24)|0x334675);
-            if(i*60<follow*24){
+            if(i*followTotal<follow*24){
                 px+=RING_X[i]/2;py+=RING_Y[i]/2;
                 gui.fill(px,py,px+1,py+1,follow<=10&&now%4<2?0xFFFFFFFF:0xFFFFE7AB);
             }
@@ -127,7 +130,7 @@ public final class CombatHudOverlay {
             String marks="×"+target+"  +"+(total-target);
             gui.text(font,marks,x-12-font.width(marks),y-4,0xFFF4FAFF);
         }
-        if(linked>0)for(int i=0;i<linked;i++)gui.fill(x-5+i*4,y-1,x-3+i*4,y+2,0xFFFFF7DC);
+        if(linked>0 && linked==stage)for(int i=0;i<linked;i++)gui.fill(x-5+i*4,y-1,x-3+i*4,y+2,0xFFFFF7DC);
         if(stage>0||counter>0||moon>0){
             boolean empowered=ClientDataHolder.buffTicks("g1_shuo_moon_gold")>0;
             String window=counter>0?"W "+seconds(counter):"R "+stage+"/3"+(moon>0?" ↑ "+seconds(moon):"");

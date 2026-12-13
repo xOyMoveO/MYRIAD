@@ -156,6 +156,8 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
             if(com.myriad.client.state.ShuoAmbience.gain(net.minecraft.sounds.SoundSource.PLAYERS)!=1)
                 throw new AssertionError("Combat warnings were attenuated");
         });
+        if("1".equals(System.getenv("MYRIAD_SHUO_CAPTURE")))
+            ShuoCaptureChecks.record(context,singleplayer);
         // A cap is only a request. Record actual engine measurements separately for each run.
         var samples=new ArrayList<String>();
         samples.add("requested_fps,client_tick,reported_fps,frame_ns");

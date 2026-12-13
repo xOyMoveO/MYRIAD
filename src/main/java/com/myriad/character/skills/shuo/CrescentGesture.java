@@ -13,6 +13,8 @@ import com.myriad.network.payload.CrescentInputPayload.Edge;
 /** The accepted recast captures its own press. A later edge cannot change that cut. */
 public final class CrescentGesture {
     private static final WeakHashMap<ServerPlayer, CrescentGesture> latest = new WeakHashMap<>();
+    // A buffered third press must not steal the delayed release edge of the second.
+    private static final WeakHashMap<ServerPlayer,CrescentGesture> prepared = new WeakHashMap<>();
     private final int sequence;
     private final long pressed;
     private Edge intent = Edge.PRESS;
@@ -27,7 +29,9 @@ public final class CrescentGesture {
         var prior = latest.get(player);
         long now = player.level().getGameTime();
         if (edge != Edge.PRESS) {
-            if (prior != null && prior.sequence == sequence && prior.intent==Edge.PRESS) prior.intent=edge;
+            var active=prepared.get(player);
+            var match=active!=null && active.sequence==sequence?active:prior;
+            if(match!=null && match.sequence==sequence && match.intent==Edge.PRESS)match.intent=edge;
             return;
         }
         var data = PlayerDataProvider.get(player);
@@ -47,25 +51,34 @@ public final class CrescentGesture {
         var press = latest.get(player);
         return press != null && press.accepting ? press : null;
     }
+    static CrescentGesture prepare(ServerPlayer player) {
+        var press=accepted(player);
+        if(press!=null)prepared.put(player,press);
+        return press;
+    }
+    static void cancel(ServerPlayer player) {
+        prepared.remove(player);
+        waiting.remove(player);
+    }
     static boolean waiting(ServerPlayer player) {return waiting.containsKey(player);}
     void decide(AbilityRuntime.Cast cut, Consumer<Boolean> release) {
-        if(intent!=Edge.PRESS){release.accept(intent==Edge.HOLD && cut.now()-pressed>=3);return;}
+        if(intent!=Edge.PRESS){prepared.remove(cut.player);release.accept(intent==Edge.HOLD && cut.now()-pressed>=3);return;}
         // Only an outstanding edge can delay a prepared cut. Do not infer a long press
         // from packet silence or start a second windup when the gesture finally arrives.
         waiting.put(cut.player,this);
         cut.whileActive(6,age->{
             if(waiting.get(cut.player)!=this)return false;
             if(AbilityRuntime.controlled(cut.player)){
-                waiting.remove(cut.player);ShuoCombat.discardInput(cut.player);
+                cancel(cut.player);ShuoCombat.discardInput(cut.player);
                 CanYueSkill.display(cut,-1,0);
                 ShuoCombat.cue(cut.player,com.myriad.network.payload.ShuoViewPayload.CANCEL,0);
                 return false;
             }
             if(intent==Edge.PRESS && age<6)return true;
-            waiting.remove(cut.player);
+            cancel(cut.player);
             release.accept(intent==Edge.HOLD && cut.now()-pressed>=3);
             return false;
         });
     }
-    static void clear(ServerPlayer player) { latest.remove(player); waiting.remove(player); }
+    static void clear(ServerPlayer player) { latest.remove(player); cancel(player); }
 }

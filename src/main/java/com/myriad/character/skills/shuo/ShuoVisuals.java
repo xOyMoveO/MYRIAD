@@ -27,7 +27,7 @@ public final class ShuoVisuals {
     }
     /** New authored skill recipes bypass the retired generic theme-10 effects deliberately. */
     public static AbilityVfxPayload recipe(int owner,int anchor,int index,int signal,Vec3 from,Vec3 to,float radius,int life,long now){
-        int kind=switch(signal){case ShuoSkillVfx.CHARGING->CHARGE;case ShuoSkillVfx.LEFT,ShuoSkillVfx.RIGHT,ShuoSkillVfx.DOWN->ARC;
+        int kind=switch(signal){case ShuoSkillVfx.CHARGING,ShuoSkillVfx.ALLY_CHARGE->CHARGE;case ShuoSkillVfx.LEFT,ShuoSkillVfx.RIGHT,ShuoSkillVfx.DOWN->ARC;
             case ShuoSkillVfx.TRACE,ShuoSkillVfx.CHASE,ShuoSkillVfx.RIFT->BEAM;case ShuoSkillVfx.GUARDING,ShuoSkillVfx.MARK->SHIELD;default->BURST;};
         return new AbilityVfxPayload(owner,anchor,10,index,kind,from,to,radius,signal,life,now,false);
     }
@@ -37,7 +37,12 @@ public final class ShuoVisuals {
             if(viewer.position().distanceToSqr(packet.from())>Math.pow(48+packet.radius(),2))continue;
             if(viewer!=p&&(!VisionSystem.canSee(viewer,p)||!VisionSystem.canSeePosition(viewer,packet.from())))continue;
             if(packet.anchor()>=0&&p.level().getEntity(packet.anchor()) instanceof LivingEntity t&&!VisionSystem.canSee(viewer,t))continue;
-            Packets.sendToPlayer(viewer,packet);
+            if(packet.angle()==ShuoSkillVfx.CHARGING && viewer!=p && com.myriad.combat.SkillTargets.ally(p,viewer)){
+                // Vanilla scoreboard teams do not represent the shared roster or training opponents.
+                Packets.sendToPlayer(viewer,new AbilityVfxPayload(packet.owner(),packet.anchor(),packet.theme(),
+                        packet.variant(),packet.kind(),packet.from(),packet.to(),packet.radius(),
+                        ShuoSkillVfx.ALLY_CHARGE,packet.life(),packet.started(),false));
+            }else Packets.sendToPlayer(viewer,packet);
         }
     }
     public static void cancel(ServerPlayer p,int index){
@@ -75,7 +80,7 @@ public final class ShuoVisuals {
         send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoSkillVfx.RIFT,at,at.add(forward.normalize().scale(length)),(float)width,6,c.now()));
     }
     public static void hit(AbilityRuntime.Cast c,LivingEntity t){contact(c.player,c.skill.index(),t,.60f);}
-    static void impact(ServerPlayer p,LivingEntity target,int signal){
+    public static void impact(ServerPlayer p,LivingEntity target,int signal){
         var at=target.getBoundingBox().getCenter();
         send(p,recipe(p.getId(),-1,0,signal,at,at.add(p.getLookAngle()),.55f,5,p.level().getGameTime()));
     }
@@ -103,6 +108,8 @@ public final class ShuoVisuals {
     }
     public static void trackMotion(AbilityRuntime.Cast c,boolean exposed){
         if(!AbilityRuntime.moving(c.player))return;
+        final boolean gold=c.skill.index()==2 ? ShuoCombat.hasEmpoweredDraw(c.player)
+                : c.skill.index()==4 && !exposed && ShuoCombat.lastDrawEmpowered(c.player);
         final Vec3[] previous={c.player.position()};
         final int[] echoes={0};
         final Vec3[] direction={Vec3.ZERO};final boolean[] started={false};
@@ -117,7 +124,8 @@ public final class ShuoVisuals {
                 if(!started[0]){
                     send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoDashVfx.DEPART,from,from.add(direction[0]),width,7,c.now()));started[0]=true;
                 }
-                boolean enhanced=c.skill.index()==4 && !exposed && ShuoCombat.lastDrawEmpowered(c.player);
+                boolean enhanced=gold&&c.skill.index()==4;
+                if(gold)width+=.15f;
                 int count=enhanced?3:2;
                 if(c.skill.index()!=6 && c.skill.index()!=2 && echoes[0]<count && age>=1+echoes[0]*(enhanced?1:2)){
                     send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoSkillVfx.ECHO,from,
@@ -125,7 +133,7 @@ public final class ShuoVisuals {
                 }
                 // Only measured movement is drawn; a blocked dash never paints a path through the wall.
                 send(c.player,recipe(c.player.getId(),-1,c.skill.index(),exposed?ShuoSkillVfx.CHASE:ShuoSkillVfx.TRACE,
-                    from,to,width,7,c.now()));previous[0]=now;
+                    from,to,width,c.skill.index()==4?6:7,c.now()));previous[0]=now;
             }
             boolean moving=AbilityRuntime.moving(c.player);
             if(!moving&&started[0]){

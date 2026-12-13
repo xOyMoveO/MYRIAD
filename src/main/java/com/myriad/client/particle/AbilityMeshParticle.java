@@ -263,8 +263,6 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         var geometry=AbilityVfxGeometry.build(displayed,visualAge,reduced);
         boolean warning=recipe.theme()==10 && recipe.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CHARGING
                 && recipe.owner()!=mc.player.getId();
-        boolean friendly=warning && level.getEntity(recipe.owner()) instanceof net.minecraft.world.entity.player.Player caster
-                && mc.player.isAlliedTo(caster);
         boolean heldRivet=recipe.theme()==13&&mc.options.getCameraType().isFirstPerson()&&mc.getCameraEntity()==mc.player
                 &&mc.player.getId()==recipe.owner()&&"rivet".equals(ClientDataHolder.characterId())
                 &&mc.player.getMainHandItem().is(com.myriad.registry.ModItems.RIVET_HAMMER.get());
@@ -284,8 +282,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         for(var original:geometry){
             var q=original;
             if(warning && q.material()==0 && q.color()!=0xFFFFFF){
-                q=new AbilityVfxGeometry.Quad(q.a(),q.b(),q.c(),q.d(),friendly?0x86CFFF:0xFF554F,
-                        q.alpha()*(friendly?.55f:1),q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV());
+                q=new AbilityVfxGeometry.Quad(q.a(),q.b(),q.c(),q.d(),0xFF554F,
+                        q.alpha(),q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV());
             }
             if(majorFlame&&(com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material())
                     ||q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_HD_FIRE&&recipe.kind()!=AbilityVfxGeometry.SHIELD&&recipe.kind()!=AbilityVfxGeometry.TRAIL)){

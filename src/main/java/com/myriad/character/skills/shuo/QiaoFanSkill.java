@@ -37,7 +37,12 @@ public final class QiaoFanSkill extends AbilitySkill {
             if(c.player.level().clip(new net.minecraft.world.level.ClipContext(center,flight.position(),
                     net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,c.player))
                     .getType()!=net.minecraft.world.phys.HitResult.Type.MISS)continue;
-            if(AbilityRuntime.shatterProjectile(flight.flightId()))ShuoAudio.play(c.player,"break_arrow");
+            if(AbilityRuntime.shatterProjectile(flight.flightId())){
+                ShuoAudio.play(c.player,"break_arrow");
+                var at=flight.position();
+                ShuoVisuals.send(c.player,ShuoVisuals.recipe(c.player.getId(),-1,index(),ShuoSkillVfx.SHATTER,
+                        at,at.add(c.forward(1)),.5f,5,c.now()));
+            }
         }
     }
     @Override public boolean recastAvailable(AbilityRuntime.Cast c){return c.memory().until>c.now();}

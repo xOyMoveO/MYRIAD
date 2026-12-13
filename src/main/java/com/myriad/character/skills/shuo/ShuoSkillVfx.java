@@ -9,18 +9,18 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class ShuoSkillVfx {
     public static final int CHARGING=301,LEFT=302,RIGHT=303,DOWN=304,TRACE=305,CHASE=306,
         GUARDING=307,MARK=308,CONTACT=309,PARRY=310,SHEATHING=311,READY=312,EMPOWER=313,RIFT=314;
-    public static final int ECHO=319,CROWN=320,SPLIT=321,FINISH=322,STONE=323,SHIELD_HIT=325,CHAIN=326;
+    public static final int ECHO=319,CROWN=320,SPLIT=321,FINISH=322,STONE=323,SHIELD_HIT=325,CHAIN=326,ALLY_CHARGE=327,FLASH_CUT=328,SHATTER=329,HALF_MARK=330,CROSS_MARK=331,RISE=332;
     public static final int MAX_QUADS=160;
     private ShuoSkillVfx(){}
     public static boolean owns(AbilityVfxPayload p){
         if(!p.valid()||p.theme()!=10||p.angle()!=(int)p.angle())return false;
         return switch((int)p.angle()){
-            case CHARGING->p.kind()==CHARGE;case LEFT,RIGHT,DOWN->p.kind()==ARC;
+            case CHARGING,ALLY_CHARGE->p.kind()==CHARGE;case LEFT,RIGHT,DOWN->p.kind()==ARC;
             case TRACE,CHASE,RIFT->p.kind()==BEAM;case ShuoSilentLineVfx.SEAM,ShuoSilentLineVfx.CUT->ShuoSilentLineVfx.owns(p);case GUARDING,MARK->p.kind()==SHIELD;
-            case ECHO,CROWN,SPLIT,FINISH,STONE,SHIELD_HIT,CONTACT,PARRY,SHEATHING,READY,EMPOWER,ShuoDashVfx.DEPART,ShuoDashVfx.ARRIVE->p.kind()==BURST;default->false;
+            case ECHO,CROWN,SPLIT,FINISH,STONE,FLASH_CUT,SHATTER,HALF_MARK,CROSS_MARK,RISE,SHIELD_HIT,CONTACT,PARRY,SHEATHING,READY,EMPOWER,ShuoDashVfx.DEPART,ShuoDashVfx.ARRIVE->p.kind()==BURST;default->false;
         };
     }
-    public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(Math.max(ShuoSilentLineVfx.owns(p)?2.5:2,p.radius()+1));}
+    public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(Math.max(p.angle()==RISE?3:ShuoSilentLineVfx.owns(p)?2.5:2,p.radius()+1));}
     /** Only the external silhouette is suppressed inside the owner camera. */
     public static boolean ownerHidden(AbilityVfxPayload p){return p.theme()==10 && p.angle()==ECHO;}
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean low){
@@ -31,7 +31,24 @@ public final class ShuoSkillVfx {
         Vec3 f=p.to().subtract(p.from()).multiply(1,0,1).normalize();if(f.lengthSqr()<.001)f=new Vec3(0,0,1);
         Vec3 side=new Vec3(f.z,0,-f.x),up=new Vec3(0,1,0),at=p.from();
         int signal=(int)p.angle();
-        if(signal==ECHO){
+        if(signal==FLASH_CUT){
+            g.panel(at,side.add(up.scale(.22)),up,1.4,.07,SHUO_STREAM,0xFFE7AB,fade);
+            g.panel(at,side.add(up.scale(.22)),up,1.12,.012,0,0xFFF7DC,fade);
+            g.star(at,side,up,.28,fade);
+        }else if(signal==HALF_MARK||signal==CROSS_MARK){
+            g.panel(at,side.add(up),up,.39,.062,SHUO_STREAM,0x86CFFF,fade);
+            if(signal==CROSS_MARK){
+                g.panel(at,side.subtract(up),up,.41,.062,SHUO_STREAM,0xFFF7DC,fade);
+                arc(g,at.add(0,-.80,0),side,f,.37+.32*t,t,0x86CFFF,fade,false);
+            }
+        }else if(signal==SHATTER){
+            for(int i=0;i<(low?3:8);i++){
+                double a=i*2.4;
+                var d=side.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                var pos=at.add(d.scale(.13+t*.57)).add(f.scale(.21*t)).add(0,-.25*t*t,0);
+                g.panel(pos,d,f.cross(d),.12,.026,0,i%2==0?0xFFE7AB:0x86CFFF,fade);
+            }
+        }else if(signal==ECHO){
             if(low){
                 g.panel(at.add(0,.18,0),up,side,.53,.17,SHUO_STREAM,0x86CFFF,fade*.25f);
                 g.panel(at.add(f.scale(.4)),f,up,.58,.022,0,0xF4FAFF,fade*.5f);
@@ -59,9 +76,9 @@ public final class ShuoSkillVfx {
             g.limb(mouth,mouth.subtract(f.scale(.94)).add(0,-.24,0),up,.035,.034,0x101322,alpha*2);
             var tip=wrist.add(f.scale(.7)).add(side.scale(.82*swing)).add(0,.45-.65*phase,0);
             g.limb(wrist,tip,up,.025,.012,0xF4FAFF,alpha*2);
-        }else if(signal==CROWN||signal==SPLIT||signal==FINISH){
-            double split=signal==CROWN?0:t*.46;
-            var center=at.add(0,.56+t*.16,0);
+        }else if(signal==CROWN||signal==SPLIT||signal==FINISH||signal==RISE){
+            double split=signal==CROWN||signal==RISE?0:t*.46;
+            var center=at.add(0,signal==RISE?.35+1.9*t:.56+t*.16,0);
             int n=low?12:24;
             for(int i=0;i<n;i++){
                 double a=Math.TAU*i/n,b=Math.TAU*(i+1)/n;
@@ -119,13 +136,13 @@ public final class ShuoSkillVfx {
             var ribbonSide=side.add(up.scale(signal==RIGHT?-.42:signal==DOWN?.06:.42));
             g.quads.addAll(ShuoSlashMesh.build(at.add(f.scale(r*.43)).add(0,.12,0),ribbonSide,
                 f.scale(.58).add(up.scale(.82)),Math.sin(span*.5)*r*.72,r*.30,t,low));
-        }else if(signal==CHARGING){
+        }else if(signal==CHARGING||signal==ALLY_CHARGE){
             if(p.variant()>=4&&p.variant()<=6){
                 double length=p.from().distanceTo(p.to());
                 var center=at.add(f.scale(length*.5)).add(0,.075,0);
                 if(length>.02)for(int edge=-1;edge<=1;edge++){
                     g.panel(center.add(side.scale(edge*p.radius())),f,side,length*.5,edge==0?.035:.019,
-                        0,edge==0?0xF4FAFF:0x86CFFF,.55f+.35f*t);
+                        0,edge==0?0xF4FAFF:0x86CFFF,(signal==ALLY_CHARGE?.5f:1)*(.55f+.35f*t));
                 }
             }
             double rise=.20+t*.75;int n=low?2:4;
@@ -188,10 +205,22 @@ public final class ShuoSkillVfx {
             g.panel(at,side,up,.45*(1-t*.5),.16,SHUO_STREAM,0xD5E8F5,fade*.55f);
             if(t>.55)g.star(at,side,up,.18,fade);
         }else if(signal==READY||signal==EMPOWER){
+            if(p.variant()==1 || p.variant()==3){
+                for(int sign:new int[]{-1,1})g.panel(at,side.add(up.scale(sign)),up,.42,.026,0,0xFFF7DC,fade);
+            }else arc(g,at,side,up,.4+.18*t,t,0xFFE7AB,fade,signal==READY);
             g.panel(at,up,side,.54,.30,SHUO_STREAM,signal==READY?0xC1DBF5:0xFFFFFF,fade*.65f);
             g.star(at.add(0,.17,0),side,up,.25+t*.16,fade*.8f);
         }else {g.star(at,side,up,p.radius()*(.50+.45*Math.sin(Math.PI*t)),fade);}
         return List.copyOf(g.quads);
+    }
+    private static void arc(Mesh g,Vec3 center,Vec3 a,Vec3 b,double radius,float phase,int tint,float fade,boolean full){
+        int segments=g.low?10:20;
+        for(int i=0;i<segments;i++){
+            double theta=phase*.62+(full?Math.TAU:Math.PI*1.55)*i/segments;
+            var radial=a.scale(Math.cos(theta)).add(b.scale(Math.sin(theta)));
+            var tangent=b.scale(Math.cos(theta)).subtract(a.scale(Math.sin(theta)));
+            g.panel(center.add(radial.scale(radius)),tangent,radial,radius*Math.PI/segments,.018,0,tint,fade*.75f);
+        }
     }
     private static final class Mesh {
         final List<Quad> quads=new ArrayList<>();final boolean low;
