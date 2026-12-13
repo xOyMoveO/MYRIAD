@@ -73,6 +73,8 @@ import com.myriad.client.particle.SulanBladeArcParticle;
 import com.myriad.client.particle.SpiritMoteParticle;
 import com.myriad.client.particle.RainbowMoteParticle;
 import com.myriad.client.particle.Wind1Particle;
+import com.myriad.client.particle.BloodDropParticle;
+import com.myriad.client.particle.BloodMistParticle;
 import com.myriad.client.gui.InfoScreen;
 import com.myriad.network.NetworkSetup;
 import com.myriad.registry.ModParticles;
@@ -283,6 +285,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 new Wind1Particle.Provider(sprites, true));
         event.register(ModParticles.WIND1_SMALL.get(), sprites ->
                 new Wind1Particle.Provider(sprites, false));
+        event.register(ModParticles.BLOOD_DROP.get(), BloodDropParticle.Provider::new);
+        event.register(ModParticles.BLOOD_MIST.get(), BloodMistParticle.Provider::new);
     }
 
     /** 鼠标拦截：

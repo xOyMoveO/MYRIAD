@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentTarget;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -22,6 +23,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
@@ -40,19 +42,22 @@ public final class JiarenManager {
 
     /** 假人最大生命（mod 独立跟踪） */
     public static final float MAX_HP = 100000.0f;
+    /** 训练场单名玩家同时可创建的训练人偶上限（敌方与友方合计）。 */
+    public static final int MAX_PRACTICE_DUMMIES = 10;
 
     private static final Set<UUID> JIAREN = new HashSet<>();
     private static final Map<UUID, Float> HP = new HashMap<>();
     private static final Map<UUID, UUID> FRIENDLY_OWNER = new HashMap<>();
 
-    private static final Map<UUID, UUID> PRACTICE_OWNER = new HashMap<>();
+    private static final Map<UUID, UUID> OWNER = new HashMap<>();
+    private static final Map<UUID, ResourceKey<Level>> DUMMY_DIMENSION = new HashMap<>();
     private static final AttachmentType<UUID> PRACTICE_ATTACK_OWNER = AttachmentRegistry.create(
             Identifier.parse("myriad:training_dummy_attack_owner"), builder -> builder.syncWith(UUIDUtil.STREAM_CODEC,
                     (target, viewer) -> target instanceof LivingEntity dummy && viewer.level() == dummy.level()
                             && TrainingGround.isTraining(viewer) && ownedBy(viewer, dummy)));
 
     public static boolean ownedBy(ServerPlayer player, LivingEntity target) {
-        return player.getUUID().equals(PRACTICE_OWNER.get(target.getUUID()));
+        return player.getUUID().equals(OWNER.get(target.getUUID()));
     }
 
     public static boolean isOwnedPracticeAttackTarget(Player player, LivingEntity target) {
@@ -66,19 +71,37 @@ public final class JiarenManager {
     public static void clearOwned(ServerPlayer player) {
         var level = player.level().getServer().getLevel(TrainingGroundMap.KEY);
         if (level == null) return;
-        for (UUID id : Set.copyOf(PRACTICE_OWNER.keySet())) {
-            if (!player.getUUID().equals(PRACTICE_OWNER.get(id))) continue;
+        for (UUID id : Set.copyOf(OWNER.keySet())) {
+            if (!player.getUUID().equals(OWNER.get(id))) continue;
+            if (!TrainingGroundMap.KEY.equals(DUMMY_DIMENSION.get(id))) continue;
             var entity = level.getEntity(id);
             if (entity != null) entity.discard();
             forget(id);
         }
     }
 
+    private static int countOwnedIn(ServerPlayer player, ServerLevel level) {
+        var dimension = level.dimension();
+        int count = 0;
+        for (UUID id : Set.copyOf(OWNER.keySet())) {
+            if (!player.getUUID().equals(OWNER.get(id))) continue;
+            if (!dimension.equals(DUMMY_DIMENSION.get(id))) continue;
+            var entity = level.getEntity(id);
+            if (entity == null || !entity.isAlive()) {
+                forget(id);
+                continue;
+            }
+            count++;
+        }
+        return count;
+    }
+
     private static void forget(UUID id) {
         JIAREN.remove(id);
         HP.remove(id);
         FRIENDLY_OWNER.remove(id);
-        PRACTICE_OWNER.remove(id);
+        OWNER.remove(id);
+        DUMMY_DIMENSION.remove(id);
     }
 
     public static boolean isJiaren(UUID uuid) {
@@ -107,15 +130,9 @@ public final class JiarenManager {
     private static void createInternal(ServerPlayer player, boolean friendly) {
         ServerLevel level = (ServerLevel) player.level();
         boolean practice = TrainingGround.isTraining(player);
-        if (practice) {
-            // Replace the player's previous dummy of this type so unattended requests cannot fill the arena.
-            for (UUID id : Set.copyOf(PRACTICE_OWNER.keySet())) {
-                if (player.getUUID().equals(PRACTICE_OWNER.get(id)) && FRIENDLY_OWNER.containsKey(id) == friendly) {
-                    var existing = level.getEntity(id);
-                    if (existing != null) existing.discard();
-                    forget(id);
-                }
-            }
+        if (practice && countOwnedIn(player, level) >= MAX_PRACTICE_DUMMIES) {
+            player.sendSystemMessage(Component.translatable("message.myriad.jiaren_limit", MAX_PRACTICE_DUMMIES));
+            return;
         }
         Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.MOB_SUMMONED);
         if (villager == null) {
@@ -135,9 +152,10 @@ public final class JiarenManager {
         if (physicalDefense != null) physicalDefense.setBaseValue(0.0);
         if (magicDefense != null) magicDefense.setBaseValue(0.0);
         villager.setHealth(20.0f);
-        if (practice) {
-            PRACTICE_OWNER.put(villager.getUUID(), player.getUUID());
-            if (!friendly) ((AttachmentTarget) villager).setAttached(PRACTICE_ATTACK_OWNER, player.getUUID());
+        OWNER.put(villager.getUUID(), player.getUUID());
+        DUMMY_DIMENSION.put(villager.getUUID(), level.dimension());
+        if (practice && !friendly) {
+            ((AttachmentTarget) villager).setAttached(PRACTICE_ATTACK_OWNER, player.getUUID());
         }
         if (!level.addFreshEntity(ModEntityTracker.markGenerated(villager))) {
             forget(villager.getUUID());
@@ -191,10 +209,30 @@ public final class JiarenManager {
         player.sendSystemMessage(Component.translatable("message.myriad.jiaren_removed", removed));
     }
 
+    /** 清除当前维度中由该玩家创建的全部人偶（不受距离限制）。 */
+    public static int removeOwned(ServerPlayer player) {
+        ServerLevel level = (ServerLevel) player.level();
+        var dimension = level.dimension();
+        int removed = 0;
+        for (UUID id : Set.copyOf(OWNER.keySet())) {
+            if (!player.getUUID().equals(OWNER.get(id))) continue;
+            if (!dimension.equals(DUMMY_DIMENSION.get(id))) continue;
+            var entity = level.getEntity(id);
+            if (entity != null && entity.isAlive()) {
+                entity.discard();
+                removed++;
+            }
+            forget(id);
+        }
+        player.sendSystemMessage(Component.translatable("message.myriad.jiaren_removed", removed));
+        return removed;
+    }
+
     /** 新一轮模组玩法开启时清除所有训练假人与其血量缓存。 */
     public static void clearGenerated(net.minecraft.server.MinecraftServer server) {
         for (ServerLevel level : server.getAllLevels()) clearGenerated(level);
-        PRACTICE_OWNER.clear();
+        OWNER.clear();
+        DUMMY_DIMENSION.clear();
         JIAREN.clear();
         HP.clear();
         FRIENDLY_OWNER.clear();

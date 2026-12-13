@@ -41,7 +41,7 @@ public final class MatchArena {
             return null;
         }
     }
-    public static final Identifier ARENA_3V3_ID = Identifier.fromNamespaceAndPath(Myriad.REALM_MODID, "arena_3v3");
+    public static final Identifier ARENA_3V3_ID = Identifier.withDefaultNamespace("arena_3v3");
     public static final ResourceKey<Level> ARENA_3V3_KEY = ResourceKey.create(Registries.DIMENSION, ARENA_3V3_ID);
     private static final String SELECTION = "myriad_arena_selection.json";
     private static final String[] CONFIGS = {"myriad_lane_layout.json", "myriad_brush_zones.json",
@@ -77,7 +77,7 @@ public final class MatchArena {
         return level != null && level == arenaLevel(level.getServer());
     }
 
-    /** Strict validation for Zero Realm entry: requires six_myriad:arena_3v3, 3v3 configs, and solid base terrain. */
+    /** Strict validation for Zero Realm entry: requires minecraft:arena_3v3, 3v3 configs, and solid base terrain. */
     public static String validateZeroRealmArena(MinecraftServer server) {
         if (server == null) return "server unavailable";
         ServerLevel arena = server.getLevel(ARENA_3V3_KEY);

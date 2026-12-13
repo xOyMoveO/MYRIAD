@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Objective render-frame smoke test for real Fabric 26.3 client GPU passes.
  * Loads an isolated singleplayer world and renders live frames in the overworld plus
- * every registered {@code myriad:*} custom dimension to catch RenderPass, SkyRenderer,
+ * every registered MYRIAD dimension to catch RenderPass, SkyRenderer,
  * or HUD mixin crashes early. Does not certify subjective visual quality.
  */
 @SuppressWarnings("UnstableApiUsage")
@@ -41,6 +41,8 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                 server.levelKeys().stream()
                     .filter(key -> Myriad.MODID.equals(key.identifier().getNamespace())
                             || Myriad.REALM_MODID.equals(key.identifier().getNamespace())
+                            || key.identifier().equals(com.myriad.game.arena.MatchArena.ARENA_3V3_ID)
+                            || key.identifier().equals(com.myriad.game.training.TrainingGroundMap.ID)
                             || key.identifier().toString().equals("minecraft:myriad"))
                     .sorted(Comparator.comparing(key -> key.identifier().toString()))
                     .toList()

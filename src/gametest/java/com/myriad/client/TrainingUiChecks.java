@@ -62,6 +62,8 @@ public final class TrainingUiChecks {
                 "The equipped offhand extender is treated as part of the vanilla hotbar");
         boolean mod=ModState.isEnabled(),training=TrainingMode.isEnabled(),cd=TrainingMode.isNoCooldown(),mana=TrainingMode.isNoMana(),gold=TrainingMode.isNoGoldCost();
         var p=(ServerPlayer)h.makeMockServerPlayer(GameType.SURVIVAL);
+        var origin=h.absoluteVec(new net.minecraft.world.phys.Vec3(1.5,2,1.5));
+        p.setPos(origin.x,origin.y,origin.z);
         p.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(h.getLevel().getServer(),
                 new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),p,
                 net.minecraft.server.network.CommonListenerCookie.createInitial(p.getGameProfile(),false)){
@@ -74,9 +76,17 @@ public final class TrainingUiChecks {
             ModState.setEnabled(true);TrainingMode.setEnabled(false);
             PlayerDataProvider.chooseCharacter(p,CharacterType.TIANXING);var data=PlayerDataProvider.get(p);
             var skill=com.myriad.character.FirstGroupSkills.candidates("tianxing").get(2);
+            var passiveA=com.myriad.character.FirstGroupSkills.node("tianxing",0);
+            var passiveB=com.myriad.character.FirstGroupSkills.node("tianxing",1);
+            var mainA=com.myriad.character.FirstGroupSkills.node("tianxing",4);
+            var mainB=com.myriad.character.FirstGroupSkills.node("tianxing",5);
             data.setCooldown(skill.getId(),140);
+            data.setSkillLevel(skill.getId(),1);data.setSkillPoints(0);
             TrainingActions.apply(p,"refresh",true);
-            h.assertTrue(data.getCooldown(skill.getId())==140,"Refresh is rejected outside training");
+            TrainingActions.apply(p,"reset_skills",true);
+            h.assertTrue(data.getCooldown(skill.getId())==140&&data.skillLevel(skill.getId())==1&&data.getSkillPoints()==0,
+                    "Refresh and skill reset are rejected outside training");
+            data.refundAllSkillPointsForTraining();
             TrainingActions.apply(p,"enabled",true);
             h.assertTrue(!TrainingMode.isEnabled(),"An unprivileged packet cannot enable global training");
             list.op(identity,java.util.Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER),java.util.Optional.empty());
@@ -94,16 +104,88 @@ public final class TrainingUiChecks {
             h.assertTrue(data.getLevel()==5&&data.getSkillPoints()==5&&data.getSkillLevels().isEmpty(),"Lowering resets branches and refunds only the new level budget");
             TrainingActions.apply(p,"level:21",true);TrainingActions.apply(p,"level:NaN",true);
             h.assertTrue(data.getLevel()==5,"Malformed/out-of-range levels are ignored on the server");
+            TrainingActions.apply(p,"level:12",true);
+            data.setXp(42);
+            data.setGold(1234);
+            data.setFirstGroupAttribute("strength",2);
+            com.myriad.character.FirstGroupGrowth.apply(p,data);
+            com.myriad.character.CharacterActions.upgradeSkill(p,passiveA.getId());
+            for(int rank=0;rank<3;rank++)com.myriad.character.CharacterActions.upgradeSkill(p,skill.getId());
+            for(int rank=0;rank<2;rank++)com.myriad.character.CharacterActions.upgradeSkill(p,mainA.getId());
+            data.setCooldown(skill.getId(),140);
+            data.setBuff("unrelated_effect",60);
+            com.myriad.player.ModShieldSystem.grant(p,"test_training_reset",120f,100);
+            h.assertTrue(data.skillLevel(passiveA.getId())>0&&data.skillLevel(skill.getId())==3&&data.skillLevel(mainA.getId())==2&&data.getSkillPoints()==7,
+                    "Learned passive and active branches before one-click skill reset");
+            TrainingActions.apply(p,"reset_skills",true);
+            h.assertTrue(data.getLevel()==12&&data.getXp()==42&&data.getGold()==1234
+                    &&data.getSkillLevels().isEmpty()&&data.getSkillPoints()==12
+                    &&data.getCooldown(skill.getId())==0&&com.myriad.player.ModShieldSystem.value(p)==0f
+                    &&data.firstGroupAttribute("strength")==2&&data.getBuff("g1_attribute_strength")==2
+                    &&data.getBuff("unrelated_effect")==60
+                    &&com.myriad.character.FirstGroupSkills.learnError("tianxing",data.getSkillLevels(),data.getSkillPoints(),data.getLevel(),passiveB.getId())==null
+                    &&com.myriad.character.FirstGroupSkills.learnError("tianxing",data.getSkillLevels(),data.getSkillPoints(),data.getLevel(),mainB.getId())==null,
+                    "One-click skill reset clears passive and active branches, refunds full points, clears cooldowns/shields, and keeps level/gold/attributes");
+            TrainingActions.apply(p,"reset_skills",true);
+            h.assertTrue(data.getSkillPoints()==12&&data.getSkillLevels().isEmpty(),
+                    "Repeated one-click skill reset is idempotent and never duplicates points");
+            data.setFirstGroupAttribute("strength",0);
+            com.myriad.character.FirstGroupGrowth.apply(p,data);
+            TrainingActions.apply(p,"level:5",true);
+            TrainingActions.apply(p,"dummy",true);
+            TrainingActions.apply(p,"dummy",true);
+            TrainingActions.apply(p,"friendly_dummy",true);
+            var ownedDummies=p.level().getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class,
+                    p.getBoundingBox().inflate(10),
+                    v->com.myriad.game.arena.JiarenManager.isJiaren(v.getUUID())
+                            &&com.myriad.game.arena.JiarenManager.ownedBy(p,v));
+            h.assertTrue(ownedDummies.size()==3,"Multiple enemy and friendly dummies coexist for the same player");
+            var farDummy=ownedDummies.getFirst();
+            farDummy.setPos(p.getX()+8,p.getY(),p.getZ());
+            TrainingActions.apply(p,"remove_dummy",true);
+            h.assertTrue(farDummy.isAlive()&&ownedDummies.stream().filter(net.minecraft.world.entity.Entity::isAlive).count()==1,
+                    "Clear nearby removes only dummies within five blocks");
+            TrainingActions.apply(p,"friendly_dummy",true);
+            var remaining=p.level().getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class,
+                    p.getBoundingBox().inflate(12),
+                    v->com.myriad.game.arena.JiarenManager.isJiaren(v.getUUID())
+                            &&com.myriad.game.arena.JiarenManager.ownedBy(p,v));
+            h.assertTrue(remaining.size()==2,"Additional dummy coexists with distant dummy");
+            var other=(ServerPlayer)h.makeMockServerPlayer(GameType.SURVIVAL);
+            other.setPos(origin.x,origin.y,origin.z);
+            other.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(h.getLevel().getServer(),
+                    new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),other,
+                    net.minecraft.server.network.CommonListenerCookie.createInitial(other.getGameProfile(),false)){
+                @Override public void send(net.minecraft.network.protocol.Packet<?> packet){}
+            };
+            try{
+                TrainingActions.apply(other,"dummy",true);
+                var otherDummy=p.level().getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class,
+                        p.getBoundingBox().inflate(10),
+                        v->com.myriad.game.arena.JiarenManager.isJiaren(v.getUUID())
+                                &&com.myriad.game.arena.JiarenManager.ownedBy(other,v)).getFirst();
+                TrainingActions.apply(p,"clear_owned_dummies",true);
+                h.assertTrue(remaining.stream().noneMatch(net.minecraft.world.entity.Entity::isAlive)&&!farDummy.isAlive()
+                        &&otherDummy.isAlive(),
+                        "One-click clear removes all player-owned dummies regardless of distance or type without touching another player's dummy");
+            }finally{
+                com.myriad.game.arena.JiarenManager.removeOwned(other);
+                other.discard();
+            }
             data.setCooldown(skill.getId(),140);TrainingActions.apply(p,"nocooldown",true);
             h.assertTrue(TrainingMode.isNoCooldown()&&data.getCooldown(skill.getId())==0,"Enabling no-CD refreshes an existing cooldown immediately");
             data.setMana(0);TrainingActions.apply(p,"nomana",true);
             h.assertTrue(TrainingMode.isNoMana()&&data.getMana()>0,"Unlimited mana activates and visibly restores mana");
             TrainingActions.apply(p,"enabled",false);
             h.assertTrue(!TrainingMode.isEnabled()&&!TrainingMode.isNoCooldown()&&!TrainingMode.isNoMana()&&!TrainingMode.isNoGoldCost(),"Leaving training clears training cheats");
+            data.setSkillLevel(skill.getId(),2);data.setSkillPoints(3);
             data.setCooldown(skill.getId(),140);ModState.setEnabled(false);TrainingMode.setEnabled(true);
             TrainingActions.apply(p,"refresh",true);
-            h.assertTrue(data.getCooldown(skill.getId())==140,"Disabled mod cannot change gameplay through training packets");
+            TrainingActions.apply(p,"reset_skills",true);
+            h.assertTrue(data.getCooldown(skill.getId())==140&&data.skillLevel(skill.getId())==2&&data.getSkillPoints()==3,
+                    "Disabled mod cannot change gameplay through training packets");
         }finally{
+            com.myriad.game.arena.JiarenManager.removeOwned(p);
             com.myriad.character.ability.AbilityRuntime.clear(p);
             if(!alreadyOp)list.deop(identity);
             p.discard();TrainingMode.setEnabled(training);TrainingMode.setNoCooldown(cd);TrainingMode.setNoMana(mana);TrainingMode.setNoGoldCost(gold);ModState.setEnabled(mod);
