@@ -100,3 +100,16 @@ python tools/mcpfabric/capture-firstperson.py --roles fenjue --reference-run "ou
 - 运行需要桌面图形环境、Python 3.11+、JDK 25，以及上文的完整共享游戏资源、离线 Gradle 缓存和已验证的 MCPFabric 测试模组。测试模组默认复用 pilot 的副本，亦可传 `--bridge-jar <文件>`。脚本使用本轮 JAR 快照、单独的回环端口和临时测试目录，可与既有 pilot、observer 实例并存。
 - 截图基线采用仓库内 `tools/mcpfabric/firstperson/references/closer-grip-{1,2}.jpg`。新画面固定训练场坐标 `(0.5, 65, 0.5)`、水平朝南、70° FOV、Kai 皮肤、右主手和空副手。脚本逐帧核对这些条件以及实际武器、皮肤和光照，将游戏版本、提交和被测 JAR 的 SHA256 记入 `manifest.json`。失败时已采材料和 `client.log` 保留在本轮目录。
 - 临时世界重用仓库 26.3 合成平地 fixture 的两个小型启动文件及测试地图配置，进场后由万象生成训练场。启动文件在 `firstperson/seed/`，只含世界头和固定生成设置。脚本退出时释放输入并关闭自己启动的游戏。
+
+## 第三人称动作一键截图与录屏（`capture-rivet-thirdperson.py`）
+
+用于快速复检铆钉第三人称待机、奔跑及连续三段普攻（正面/背面视角），默认起停本地回环 `runServer + pilot` 并输出静帧 PNG、关键帧拼图与 MP4：
+
+```bash
+python3 tools/mcpfabric/capture-rivet-thirdperson.py
+python3 tools/mcpfabric/capture-rivet-thirdperson.py --keep-open
+python3 tools/mcpfabric/capture-rivet-thirdperson.py --reuse --keep-open
+```
+
+- 默认输出在 `outputs/rivet-thirdperson/<时间戳>/`（含 `idle_{front,back}.png`、`sprint_front.{png,mp4}`、`combo_{front,back}_{sheet.png,.mp4}` 与 `summary.json`）。
+- 连续迭代调整动作时，先带 `--keep-open` 启动一次，再用 `--reuse --keep-open` 复用当前会话快速复录；结束后可用 `dev-session.py down` 关闭实例。
