@@ -67,7 +67,7 @@
 
 ### 进入大厅和训练场
 
-服主先在测试世界执行 `/myriad mod on` 启用玩法。启用后，非参赛的生存与冒险模式玩家会自动传送至内置维度 **万象准备区**（`minecraft:myriad`）；新加入的非参赛玩家、离开训练场（`six_myriad:training_ground`）或对局结算后也会返回此处（创造与旁观模式的管理员不受自动传送影响，可在需要时用 `/myriad lobby` 进入、`/myriad lobby leave` 返回原位）。在次元之界联动会话中，玩家可通过 `/myriad exit`、大厅面板按钮或准备区入口后的返回锚点退出回次元主大厅。
+服主先在测试世界执行 `/myriad mod on` 启用玩法。启用后，非参赛的生存与冒险模式玩家会自动传送至内置维度 **万象准备区**（`minecraft:myriad`）；新加入的非参赛玩家、离开训练场（`minecraft:training_ground`）或对局结算后也会返回此处（创造与旁观模式的管理员不受自动传送影响，可在需要时用 `/myriad lobby` 进入、`/myriad lobby leave` 返回原位）。在次元之界联动会话中，玩家可通过 `/myriad exit`、大厅面板按钮或准备区入口后的返回锚点退出回次元主大厅。
 
 大厅中的实体地标与二维 **大厅面板** 共享同一队列与导航状态：
 
@@ -164,7 +164,7 @@
 - `myriad_vein_spawns.json`：资源点候选。
 - `myriad_minimap.json`：小地图边界和可选底图。樱隙前线原版与缩小版应[使用各自标定的底图](maps/cherry-rift-frontline/minimap.md)，缺图时仍显示示意图。
 
-5v5 配置位于世界根目录；3v3 位于 `myriad_arenas/3v3/`（次元之界联动模式运行在独立维度 `six_myriad:arena_3v3`）。`myriad_arena_selection.json` 保存模式选择。默认使用内置维度 `minecraft:myriad` 作为万象准备区；若独立单装模式下世界根目录存在可选的 `myriad_lobby.json`，则作为地图级坐标覆盖，优先把玩家传回主世界的指定点位。3v3 锁定参赛名单前会校验并加载同一份场地配置。编辑保存失败时仍沿用上次成功的数据。水晶地图以摧毁水晶决胜，无水晶地图可在设置中调整对局时限。
+5v5 配置位于世界根目录；3v3 位于 `myriad_arenas/3v3/`（次元之界联动模式运行在独立维度 `minecraft:arena_3v3`）。`myriad_arena_selection.json` 保存模式选择。默认使用内置维度 `minecraft:myriad` 作为万象准备区；若独立单装模式下世界根目录存在可选的 `myriad_lobby.json`，则作为地图级坐标覆盖，优先把玩家传回主世界的指定点位。3v3 锁定参赛名单前会校验并加载同一份场地配置。编辑保存失败时仍沿用上次成功的数据。水晶地图以摧毁水晶决胜，无水晶地图可在设置中调整对局时限。
 
 沿用旧地图时，在备份副本中导入地图配置，按配置重建新设施，并核对地形和通行空间。**不支持导入 NeoForge 旧玩家等级、金币、角色、技能、旧个人 HUD 或旧 `myriad_match.json` 检查点**，也不要通过旧实体继续旧局。Fabric 玩家状态、个人 HUD 与对局使用独立数据。
 

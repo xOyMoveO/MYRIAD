@@ -556,8 +556,8 @@ class Client:
         self.action("myriad.input", kind="mouse", button=1)
         entered_train = wait_for_state(
             self,
-            "transition into six_myriad:training_ground",
-            lambda st: st.get("dimension") == "six_myriad:training_ground" and st.get("training"),
+            "transition into minecraft:training_ground",
+            lambda st: st.get("dimension") == "minecraft:training_ground" and st.get("training"),
             20,
         )
         wait_for(
@@ -568,7 +568,7 @@ class Client:
         time.sleep(1.0)
         train_state = self.state()
         assert_true(train_state["combatHudHidden"] is False, "combatHudHidden becomes false outside lobby")
-        self.capture_raw("13_training_ground_arrival.png", "经西南训练场入口直达 six_myriad:training_ground 实机画面")
+        self.capture_raw("13_training_ground_arrival.png", "经西南训练场入口直达 minecraft:training_ground 实机画面")
 
         # Return cleanly to minecraft:myriad via /myriad train leave
         self.command("myriad train leave")
