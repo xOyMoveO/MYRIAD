@@ -68,10 +68,12 @@ public final class EnemyHealthBars {
     }
 
     public static void drawBoss(GuiGraphicsExtractor gui, Font font, Entry e, String name) {
+        long now = net.minecraft.util.Util.getMillis();
+        HealthPlate.Motion m = motion.computeIfAbsent(e.playerId(), k -> new HealthPlate.Motion());
+        m.update(e, now);
         gui.pose().pushMatrix();
         gui.pose().translate(Minecraft.getInstance().getWindow().getGuiScaledWidth()/2,22);
-        HealthPlate.draw(gui,font,e,name,HealthPlate.number(e,true),false,false,
-                motion.getOrDefault(e.playerId(),new HealthPlate.Motion()),net.minecraft.util.Util.getMillis());
+        HealthPlate.draw(gui,font,e,name,HealthPlate.number(e,true),false,false,m,now);
         gui.pose().popMatrix();
     }
 

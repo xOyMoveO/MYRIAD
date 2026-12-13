@@ -33,12 +33,46 @@ public final class HudGeometry {
         return 6;
     }
 
+    public static final int TEAM_WIDTH = 148;
+    public static final int TEAM_CARD_HEIGHT = 28;
+    public static final int TEAM_CARD_GAP = 3;
+    private static volatile int teamCount;
+
+    public static void setTeamCount(int count) {
+        teamCount = Math.max(0, count);
+    }
+
+    public static int teamHeightFor(int count) {
+        return count <= 0 ? 0 : count * TEAM_CARD_HEIGHT + (count - 1) * TEAM_CARD_GAP;
+    }
+
+    public static int teamPanelHeight() {
+        return teamHeightFor(teamCount > 0 ? teamCount : 2);
+    }
+
+    public static float teamY(int width, int height) {
+        float fit = Math.min(1.0F, width / 427.0F);
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() != net.fabricmc.api.EnvType.CLIENT) {
+            return 37 * fit;
+        }
+        var infoState = HudLayoutConfig.state(Element.INFO);
+        if (infoState.visible()) {
+            var info = at(Element.INFO, infoState, width, height);
+            if (info.x() < 160 && info.y() < 60 && info.y() + info.h() + 34 <= height) {
+                return info.y() + info.h() + 6 * fit;
+            }
+        }
+        return 6 * fit;
+    }
+
     public static BaseRect base(Element element,int width,int height) {
         float fit = Math.min(1.0F, width / 427.0F);
         float centerX = width * .5F;
         float centerY = height * .5F;
         return switch (element) {
             case INFO -> new BaseRect(6 * fit, 6 * fit, 148 * fit, 25 * fit);
+            case TEAM -> new BaseRect(6 * fit, teamY(width, height),
+                    TEAM_WIDTH * fit, teamPanelHeight() * fit);
             case COMBAT, DPS -> throw new IllegalArgumentException(element.id());
             case MINIMAP -> new BaseRect(
                     0,0,
