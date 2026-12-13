@@ -282,14 +282,14 @@ public final class RivetBarricades {
 
     public static void refreshDurability(ServerPlayer owner) {
         Barricade b = active(owner);
-        if (b == null) return;
+        if (b == null || b.hitsTaken == 0) return;
         b.hitsTaken = 0;
         b.hitKeys.clear();
         syncBuffs(owner, b);
         Cast cast = vfxCast(owner);
         if (cast != null) {
             RivetVfx.barricade(cast, b.center, b.normal, 0);
-            RivetVfx.shield(cast, owner, 0.8);
+            RivetVfx.mechanism(cast, b.center.add(b.normal.scale(.3)), b.normal, RivetVfx.WELD);
         }
     }
 

@@ -14,6 +14,7 @@ import java.util.UUID;
 public final class RivetInertia {
     public static final int INERTIA_TICKS = 24;
     public static final int SHIELD_CRUSH_TICKS = 120;
+    public static final float CRUSH_CAP = .08f;
     public static final float SHIELD_CRUSH_RATIO = 0.35f;
 
     public static final String BUFF_INERTIA = "g1_rivet_inertia";
@@ -23,6 +24,7 @@ public final class RivetInertia {
         boolean towing;
         long inertiaUntil;
         long shieldCrushUntil;
+        float crushDamage;
         boolean syncedInertia;
         boolean syncedShieldCrush;
     }
@@ -67,19 +69,19 @@ public final class RivetInertia {
     public static void grantShieldCrush(ServerPlayer player) {
         if (player == null) return;
         State s = state(player);
+        s.crushDamage = Math.min(player.getMaxHealth() * CRUSH_CAP,
+                com.myriad.player.ModShieldSystem.value(player) * SHIELD_CRUSH_RATIO);
         s.shieldCrushUntil = player.level().getGameTime() + SHIELD_CRUSH_TICKS;
         sync(player, s);
     }
 
-    public static boolean consumeShieldCrush(ServerPlayer player) {
-        if (player == null) return false;
+    public static float consumeShieldCrush(ServerPlayer player) {
         State s = STATES.get(player.getUUID());
-        if (s == null) return false;
-        long now = player.level().getGameTime();
-        if (now >= s.shieldCrushUntil) return false;
+        if (s == null || player.level().getGameTime() >= s.shieldCrushUntil) return 0;
+        float damage = s.crushDamage;
         s.shieldCrushUntil = 0;
         sync(player, s);
-        return true;
+        return damage;
     }
 
     public static void tick(ServerPlayer player) {
@@ -93,6 +95,7 @@ public final class RivetInertia {
         long now = player.level().getGameTime();
         int inertia = s.towing ? INERTIA_TICKS : (int) Math.max(0, s.inertiaUntil - now);
         int crush = (int) Math.max(0, s.shieldCrushUntil - now);
+        if (crush == 0) s.crushDamage = 0;
         PlayerData data = PlayerDataProvider.get(player);
         data.setBuff(BUFF_INERTIA, inertia);
         data.setBuff(BUFF_SHIELD_CRUSH, crush);

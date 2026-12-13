@@ -37,6 +37,7 @@ public final class RivetRework {
         ImpactHammer.tick(player);
         BreachRhythm.tick(player);
         HoldProtocol.tick(player);
+        EmergencyStrut.tick(player);
         RivetInertia.tick(player);
     }
     public static void clear(ServerPlayer player) {

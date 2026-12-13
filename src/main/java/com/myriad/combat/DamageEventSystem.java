@@ -180,7 +180,7 @@ public final class DamageEventSystem {
         }
         if (!(entity instanceof ServerPlayer)) {
             var context = DamageCalc.peekSkillHit(entity);
-            if (context == null || context.kind() != DamageCalc.Kind.TRUE)
+            if ((context == null || context.kind() != DamageCalc.Kind.TRUE) && !com.myriad.combat.effect.DeathRecaps.typedTrue(event.getSource(), entity))
                 event.setAmount((float) (event.getAmount() * HoldProtocol.incoming(entity)));
         }
         if (entity instanceof ServerPlayer victimPlayer) {
@@ -218,7 +218,8 @@ public final class DamageEventSystem {
             }
             event.setAmount((float) (event.getAmount()
                     * AbilityRuntime.incoming(victimPlayer,
-                    incomingContext == null ? null : incomingContext.kind())));
+                    incomingContext == null ? null : incomingContext.kind(),
+                    com.myriad.combat.effect.DeathRecaps.typedTrue(event.getSource(), victimPlayer))));
 
             // 装备特殊机制：兽皮足物理减伤 6%
             EquipmentEffects.onIncomingDamage(victimPlayer, event);

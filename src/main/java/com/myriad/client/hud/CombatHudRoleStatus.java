@@ -1,6 +1,7 @@
 package com.myriad.client.hud;
 
 import com.myriad.client.ClientDataHolder;
+import com.myriad.character.skills.rivet.StationArmor;
 import com.myriad.client.state.LuoxiaPoseClient;
 import com.myriad.client.state.YikeClientState;
 import static com.myriad.client.hud.CombatHudOverlay.label;
@@ -318,9 +319,16 @@ final class CombatHudRoleStatus {
                     precision ? AMBER : CYAN,
                     Math.clamp(rhythm / (precision ? 100F : 80F), 0F, 1F)));
         }
+        int armor = ClientDataHolder.syncedCounter(StationArmor.Display.KEY);
+        if (armor > 0) {
+            var display = StationArmor.Display.decode(armor);
+            int percent = display.percent();
+            rows.add(new Row(label(display.fortified() ? "rivet_fortified" : "rivet_armor",
+                    display.stage(), percent), percent <= 25 ? AMBER : CYAN, percent / 100f));
+        }
         int shieldCrush = buffs.getOrDefault("g1_rivet_shield_crush", 0);
         if (shieldCrush > 0) {
-            rows.add(new Row(label("rivet_shield_crush", secondsWithUnit(shieldCrush)), AMBER));
+            rows.add(new Row(label("rivet_shield_crush", secondsWithUnit(shieldCrush)), AMBER, Math.clamp(shieldCrush / 120f, 0f, 1f)));
         }
         return rows;
     }

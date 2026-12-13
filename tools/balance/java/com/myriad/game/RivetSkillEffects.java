@@ -33,7 +33,7 @@ final class RivetSkillEffects {
         return switch (skill) {
             case BreachRhythm ignored -> "冲击锤或破城冲击实际撞墙（含钢钉路障）并获得强化后，窗口内下一次普通攻击直接有效命中";
             case ImpactHammer ignored -> switch (id) {
-                case "wall_collision" -> "准星附近首敌被冲击锤有效击退，且在撞墙奖励窗口内实际撞墙；带【护盾重压】按当前护盾35%附加撞墙伤";
+                case "wall_collision" -> "准星附近首敌被冲击锤有效击退，且在撞墙奖励窗口内实际撞墙；带【护盾重压】与破城共享一次施放后储盾附伤";
                 case "anchor_shockwave" -> "【惯性重锤】撞墙/钢钉路障或固守协议阵内壁咚时，以撞击点为中心释放半径 3 格震波（破城撞碎路障为双倍）";
                 default -> "锤击扇区内的合法敌方单位";
             };
@@ -46,9 +46,9 @@ final class RivetSkillEffects {
 
     static String supportCondition(AbilitySkill skill) {
         return switch (skill) {
-            case StationArmor ignored -> "在自身有效锚点附近累计接地后获得自身盾，离阵及破盾分别处理";
+            case StationArmor ignored -> "在自身装置附近或固守阵内累计接地后获得自身盾，离阵及破盾分别处理";
             case EmergencyStrut ignored -> "合法施放时自身及范围内存活合法友方获盾，同类撑架盾只计最高剩余值";
-            case HoldProtocol ignored -> "施法者首次进入已锁定的固守区域时获得源独立护盾，至区域结束";
+            case HoldProtocol ignored -> "本人首次入阵全盾，友方英雄首次入阵半盾，同类取高，至区域结束";
             default -> throw new IllegalArgumentException(skill.getId());
         };
     }
@@ -56,10 +56,12 @@ final class RivetSkillEffects {
     static void add(JsonArray effects, AbilitySkill skill) {
         switch (skill) {
             case StationArmor ignored -> {
+                effects.add(effect(skill, "defense_factor", "displacement_ratio", field(StationArmor.DEFENSE_FACTOR, "ratio", source(StationArmor.class, "DEFENSE_FACTOR"), "完全驻防水平击退，和撑架乘算", "on_knockback", NONE)));
+                effects.add(effect(skill, "defense_ticks", "timing", field(StationArmor.DEFENSE_TICKS, "ticks", source(StationArmor.class, "DEFENSE_TICKS"), "同一阵地累计接地且驻地盾仍在", "inside_station", REAL)));
                 add(effects, skill, "anchor_radius", "range", StationArmor.ANCHOR_RADIUS, "blocks", "ANCHOR_RADIUS",
                         "自身锚点可用", "inside_station", NONE);
                 add(effects, skill, "grounded_time", "timing", StationArmor.GROUNDED_TICKS, "ticks", "GROUNDED_TICKS",
-                        "累计接地，不要求连续接地；持续离阵或破盾会清空累计", "inside_station", REAL);
+                        "累计接地，不要求连续接地；离阵满两秒清空累计，破盾锁满后站稳优先恢复全盾", "inside_station", REAL);
                 add(effects, skill, "leave_time", "timing", StationArmor.LEAVE_TICKS, "ticks", "LEAVE_TICKS",
                         "持续离开阵地才移除该来源残盾", "outside_station", REAL);
                 add(effects, skill, "break_recovery", "timing", StationArmor.BREAK_RECOVERY_TICKS, "ticks", "BREAK_RECOVERY_TICKS",
@@ -154,6 +156,11 @@ final class RivetSkillEffects {
                 inapplicable(effects, skill, "damage", "control", "shield", "heal");
             }
             case EmergencyStrut ignored -> {
+                effects.add(effect(skill, "shield_crush_ticks", "timing", field(RivetInertia.SHIELD_CRUSH_TICKS, "ticks", source(RivetInertia.class, "SHIELD_CRUSH_TICKS"), "重压共享一次实际撞墙", "on_cast_commit", REAL)));
+                effects.add(effect(skill, "crush_cap", "damage_multiplier", field(RivetInertia.CRUSH_CAP, "ratio", source(RivetInertia.class, "CRUSH_CAP"), "按自身最大生命封顶", "on_cast_commit", NONE)));
+                effects.add(effect(skill, "ally_factor", "displacement_ratio", field(EmergencyStrut.ALLY_FACTOR, "ratio", source(EmergencyStrut.class, "ALLY_FACTOR"), "队友撑架水平击退", "on_knockback", NONE)));
+                effects.add(effect(skill, "resonance_ratio", "shield_ratio", field(EmergencyStrut.RESONANCE_RATIO, "ratio", source(EmergencyStrut.class, "RESONANCE_RATIO"), "共振盾同类取高", "on_cast_commit", NONE)));
+                effects.add(effect(skill, "resonance_radius", "range", field(EmergencyStrut.RESONANCE_RADIUS, "blocks", source(EmergencyStrut.class, "RESONANCE_RADIUS"), "近装置施放时自有锚心共振范围", "on_cast_commit", NONE)));
                 add(effects, skill, "ally_radius", "range", EmergencyStrut.ALLY_RADIUS, "blocks", "ALLY_RADIUS",
                         "盟友存活且位于施法者周围，自身始终计入", "on_cast_commit", NONE);
                 add(effects, skill, "shield_duration", "shield_duration", EmergencyStrut.SHIELD_TICKS, "ticks", "SHIELD_TICKS",
@@ -165,7 +172,7 @@ final class RivetSkillEffects {
                 add(effects, skill, "anchor_refund", "cooldown_refund", EmergencyStrut.ANCHOR_REFUND_TICKS, "ticks", "ANCHOR_REFUND_TICKS",
                         "施放时在锚点/路障返还范围内，W 剩余冷却最低为零，并刷新路障耐久", "on_cast_commit", REAL);
                 effects.add(effect(skill, "shield_crush_ratio", "damage_multiplier", field(RivetInertia.SHIELD_CRUSH_RATIO, "ratio",
-                        source(RivetInertia.class, "SHIELD_CRUSH_RATIO"), "近锚/路障施放赋予下次冲击锤按当前护盾值附加撞墙物理伤害比例",
+                        source(RivetInertia.class, "SHIELD_CRUSH_RATIO"), "近自有装置或阵内撑架生效后记录有效总盾，冲击锤或破城首次撞墙独立物理附伤",
                         "on_cast_commit", NONE)));
                 inapplicable(effects, skill, "damage", "control", "heal");
             }
@@ -179,6 +186,7 @@ final class RivetSkillEffects {
                 inapplicable(effects, skill, "damage", "control", "shield", "heal");
             }
             case HoldProtocol ignored -> {
+                effects.add(effect(skill, "ally_ratio", "shield_ratio", field(HoldProtocol.ALLY_RATIO, "ratio", source(HoldProtocol.class, "ALLY_RATIO"), "其他友方英雄首次入阵", "on_shield_grant", NONE)));
                 add(effects, skill, "anchor_range", "range", HoldProtocol.ANCHOR_RANGE, "blocks", "ANCHOR_RANGE",
                         "以当前自身有效锚点为中心锁定区域", "on_cast_request", NONE);
                 add(effects, skill, "zone_radius", "range", HoldProtocol.ZONE_RADIUS, "blocks", "ZONE_RADIUS",
@@ -186,7 +194,7 @@ final class RivetSkillEffects {
                 add(effects, skill, "zone_duration", "shield_duration", HoldProtocol.ZONE_TICKS, "ticks", "ZONE_TICKS",
                         "从施法提交到区域结束，自盾在施法者首次入区时取剩余时间", "on_cast_commit", REAL);
                 add(effects, skill, "incoming_damage_factor", "damage_reduction_ratio", HoldProtocol.INCOMING_DAMAGE_FACTOR, "ratio", "INCOMING_DAMAGE_FACTOR",
-                        "区域内自身及友方的普通来伤，包括仅标记复盘类型的 NPC 真伤。带技能真伤上下文的来伤绕过减伤", "on_incoming_damage", NONE);
+                        "阵内友方非真实伤害，重叠不叠加", "on_incoming_damage", NONE);
                 add(effects, skill, "hammer_extension_rule", "displacement_rule", "target_inside_zone", "rule", "extendsHammer",
                         "目标在施法者自己的固守区域内才采用冲击锤延长距离", "on_effective_hammer_hit", NONE);
                 inapplicable(effects, skill, "damage", "control", "heal");

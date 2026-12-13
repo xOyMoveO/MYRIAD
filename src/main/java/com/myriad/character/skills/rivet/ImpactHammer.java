@@ -8,7 +8,6 @@ import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.combat.effect.SilenceSystem;
-import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -192,8 +191,6 @@ public final class ImpactHammer extends RivetSkill {
         boolean inertia = RivetInertia.hasInertia(c.player);
         PendingRelease pending = PENDING.get(c.player.getUUID());
         float chargeRatio = (!inertia && pending != null) ? pending.ratio() : 0f;
-        boolean shieldCrush = RivetInertia.consumeShieldCrush(c.player);
-        float shieldCrushDamage = shieldCrush ? ModShieldSystem.value(c.player) * RivetInertia.SHIELD_CRUSH_RATIO : 0f;
 
         double hitRange = HIT_RANGE + (MAX_CHARGE_HIT_RANGE - HIT_RANGE) * chargeRatio;
         float directDamage = DIRECT.value(c) * (1f + FULL_CHARGE_DIRECT_BONUS * chargeRatio);
@@ -222,7 +219,7 @@ public final class ImpactHammer extends RivetSkill {
                     : (PUSH_DISTANCE + (MAX_CHARGE_PUSH_DISTANCE - PUSH_DISTANCE) * chargeRatio);
             double distance = HoldProtocol.extendsHammer(c.player, primary)
                     ? baseDistance * HoldProtocol.HAMMER_EXTENSION_FACTOR : baseDistance;
-            RivetPush.start(c, primary, direction, distance, baseWallDamage, chargeWallBonus, shieldCrushDamage,
+            RivetPush.start(c, primary, direction, distance, baseWallDamage, chargeWallBonus,
                     WALL_ROOT_TICKS, ANCHOR_ROOT_TICKS, true, inertia);
         }
     }

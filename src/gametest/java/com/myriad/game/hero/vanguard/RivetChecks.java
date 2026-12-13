@@ -323,6 +323,7 @@ public final class RivetChecks {
                         h.assertTrue(RivetBarricades.active(p).remainingHits()==3&&d.getBuff(RivetInertia.BUFF_SHIELD_CRUSH)>0,
                                 "E-A near barricade refreshes durability to 3/3 and grants Shield Crush");
                     }
+                    if (tick == 8 && i == 88) ModShieldSystem.consume(p, 10000);
                     if(tick==9&&i==88){
                         SkillSystem.cast(p,0);
                     }
@@ -366,7 +367,16 @@ public final class RivetChecks {
                     if(tick==3&&i==50)d.setBuff("g1_stun",30);
                     if(tick==3&&i==51)SilenceSystem.apply(p,30);
                     if(tick==3&&i==55)ActionTime.apply(p.getUUID(),p.getUUID(),"rivet_charge_slow",.5,p.level().getGameTime()+100);
-                    if(tick==12&&i==38){SkillSystem.cast(p,3);}
+                    if (tick == 15 && i == 38) SkillSystem.cast(p, 2);
+                    if (tick == 21 && i == 38) {
+                        h.assertTrue(d.getBuff(RivetInertia.BUFF_SHIELD_CRUSH) > 0, "Near-anchor brace arms Breach");
+                        SkillSystem.cast(p, 3);
+                    }
+                    if (tick == 65 && i == 38) {
+                        near(h, RivetPush.lastLedger(f.target.getUUID()).shieldCrushDamage(), 38.5,
+                                "Breach wall contact releases E snapshot");
+                        near(h, RivetInertia.consumeShieldCrush(p), 0, "Breach consumes the shared charge");
+                    }
                     if(tick==12&&i==39){f.other.setYRot(0);SkillSystem.cast(f.other,0);}
                     if(tick==15&&i==66)ActionTime.apply(f.target.getUUID(),p.getUUID(),"rivet_push_slow",1,f.level.getGameTime()+200);
                     if(tick==14&&i==29){int recovery=TacticalAnchor.recovery(p);h.assertTrue(recovery>0,"Q wall anchor impact starts owner recovery");d.setCooldown(node(3).getId(),0);SkillSystem.cast(p,1);h.assertTrue(TacticalAnchor.recovery(p)>=recovery-1,"Replacing an anchor cannot reset recovery");}
@@ -427,8 +437,46 @@ public final class RivetChecks {
                     if(tick==126&&i==41)near(h,ModShieldSystem.value(p),33.28,"Valid exit and grounded return refill to 20 percent, not additive");
                     if(tick==44&&(i==42||i==43))ModShieldSystem.consume(p,10000);
                     if(tick==126&&(i==42||i==43))near(h,ModShieldSystem.value(p),0,"Breaking armor enforces a ten-second lockout even after re-entry");
+                    if (tick == 243 && i == 42) {
+                        near(h, ModShieldSystem.value(p), 0, "Lock still active one tick before expiry");
+                        StationArmor.onAnchorStrike(p);
+                        near(h, ModShieldSystem.value(p), 83.2, "Strike bypasses lock without canceling recovery");
+                    }
+                    if (tick == 244 && i == 42) {
+                        node(0).tickPassive(AbilityRuntime.context(p, node(0)));
+                        near(h, ModShieldSystem.value(p), 166.4, "Full recovery on exact expiry tick");
+                    }
+                    if (tick == 100 && i == 41) h.assertTrue(!StationArmor.fortified(p), "Exit removes fortification");
+                    if (tick == 180 && i == 41) {
+                        h.assertTrue(StationArmor.fortified(p), "Same grounded site fortifies");
+                        node(4).release(AbilityRuntime.context(p, node(4)));
+                        near(h, EmergencyStrut.knockbackMultiplier(p), .35, "Self brace stacks multiplicatively");
+                    }
+                    if (i == 41 && tick == 181) {
+                        ModShieldSystem.grant(p, "crush_cap", 2000, 20);
+                        RivetInertia.grantShieldCrush(p);
+                        float before = ModShieldSystem.value(p);
+                        near(h, RivetInertia.consumeShieldCrush(p), 223.2, "Crush caps at eight percent of max health");
+                        near(h, ModShieldSystem.value(p), before, "Crush never spends shields");
+                        RivetInertia.grantShieldCrush(p);
+                        SkillSystem.cast(p, 0);
+                    }
+                    if (i == 41 && tick == 300) h.assertTrue(d.getBuff(RivetInertia.BUFF_SHIELD_CRUSH) > 0,
+                            "A miss preserves the snapshot until the last tick");
+                    if (i == 41 && tick == 301) near(h, RivetInertia.consumeShieldCrush(p), 0, "Expires at 120 ticks");
+                    if (i == 45 && tick == 13) near(h, EmergencyStrut.knockbackMultiplier(f.ally), .8,
+                            "Two ally braces do not stack");
+                    if (i == 54 && tick == 72) f.ally.setPos(f.origin.add(8,0,0));
+                    if (i == 54 && tick == 74) f.ally.setPos(f.origin.add(1,0,0));
+                    if (i == 54 && tick == 76) {
+                        near(h, ModShieldSystem.value(f.ally), 0, "Re-entry cannot replenish exhausted Hold shield");
+                        h.assertTrue(!StationArmor.fortified(p), "A fresh field must earn its own four seconds");
+                    }
+                    if (i == 54 && tick == 145) {
+                        h.assertTrue(StationArmor.fortified(p), "Fixed core continues to support station defense");
+                    }
                     if(tick==245&&i==42)near(h,ModShieldSystem.value(p),166.4,"Uninterrupted grounded defense restores a full shield after ten real seconds");
-                    if(tick==285&&i==43)near(h,ModShieldSystem.value(p),33.28,"Effective exit after break restores only the return fraction when lockout ends");
+                    if(tick==285&&i==43)near(h,ModShieldSystem.value(p),166.4,"Break recovery survives an effective exit and takes priority over the return floor");
                     if(i<8){
                         if(tick==43&&((i&1)==0))near(h,ModShieldSystem.value(p),166.4,"Combination P1 actually shields its owner: "+i);
                         if(tick==45)SkillSystem.cast(p,2);
@@ -459,18 +507,46 @@ public final class RivetChecks {
                         trace("rivet.anchor_hold", "locked_zone_after_anchor_loss", "incoming", tick,
                                 "zoneActive", false, "damageKind", "physical", "healthLoss", f.unprotectedPhysicalLoss);
                     }
-                    if(tick==60&&i==54){SkillSystem.cast(p,3);}
+                    if (tick == 60 && i == 54) SkillSystem.cast(p, 3);
+                    if (i == 46 && tick == 70) {
+                        f.ally.setPos(f.origin.add(0,0,3.4));
+                        d.setCooldown(node(4).getId(), 0);
+                        d.setMana(700);
+                        SkillSystem.cast(p, 2);
+                        near(h, ModShieldSystem.value(f.ally), 66, "Only anchor resonance reaches this ally");
+                    }
+                    if (i == 45 && tick == 82) {
+                        PlayerDataProvider.upgradeSkill(f.other, node(6).getId());
+                        PlayerDataProvider.get(f.other).setMana(700);
+                        f.other.setYRot(0);
+                        SkillSystem.cast(f.other, 1);
+                        h.assertTrue(TacticalAnchor.anchor(f.other) != null, "Second owner places an independent W");
+                    }
+                    if (i == 45 && tick == 90) {
+                        SkillSystem.cast(f.other, 3);
+                        SkillSystem.cast(p, 3);
+                        h.assertTrue(HoldProtocol.contains(p, f.ally.position())
+                                && HoldProtocol.contains(f.other, f.ally.position()), "Two independent Hold zones overlap");
+                        near(h, HoldProtocol.incoming(f.ally), .85, "Overlapping fields reduce once");
+                        near(h, ModShieldSystem.value(f.ally), 80, "Overlapping fields grant one effective half shield");
+                        AbilityRuntime.clear(f.other);
+                        near(h, ModShieldSystem.value(f.ally), 80, "Removing one owner preserves the second source");
+                        AbilityRuntime.clear(p);
+                        near(h, ModShieldSystem.value(f.ally), 0, "Cleanup removes the final Hold source");
+                    }
                     if (tick == 67 && i == 54) {
                         for (int y = 0; y < 3; y++) block(f, 0, y, 4, Blocks.AIR);
+                        float entryShield = ModShieldSystem.value(f.ally);
+                        near(h, entryShield, 80, "Ally gets half the entry shield");
                         float protectedLoss = incoming(f, DamageCalc.Kind.PHYSICAL);
-                        near(h, protectedLoss, f.unprotectedPhysicalLoss * .85, "Original zone still reduces actual physical damage after replacement and wall destruction");
+                        near(h, protectedLoss + entryShield, f.unprotectedPhysicalLoss * .85, "Original zone still reduces actual physical damage after replacement and wall destruction");
                         trace("rivet.anchor_hold", "locked_zone_after_anchor_loss", "incoming", tick,
                                 "zoneActive", true, "damageKind", "physical", "healthLoss", protectedLoss,
                                 "preventedHealthLoss", f.unprotectedPhysicalLoss - protectedLoss);
                     }
                     if (tick == 68 && i == 54) {
                         float protectedLoss = incoming(f, DamageCalc.Kind.TRUE);
-                        near(h, protectedLoss, 85, "NPC typed true damage still enters the ordinary incoming modifier");
+                        near(h, protectedLoss, 100, "NPC true damage bypasses Hold Protocol");
                         trace("rivet.anchor_hold", "locked_zone_after_anchor_loss", "incoming", tick,
                                 "zoneActive", true, "damageKind", "true", "damagePath", "npc", "healthLoss", protectedLoss);
                     }
@@ -546,6 +622,11 @@ public final class RivetChecks {
             trace("rivet.anchor_tow", "tow_followed_by_hammer", "case_result", 165,
                     "distanceTravelled", f.p.position().subtract(f.origin).horizontalDistance(),
                     "hammerHealthLoss", loss(f), "maximumRootTicks", f.maxRoot);
+        }
+        if (i == 88) {
+            near(h, RivetPush.lastLedger(f.target.getUUID()).shieldCrushDamage(), 38.5,
+                    "Q uses the original E shield even after it is destroyed");
+            near(h, RivetInertia.consumeShieldCrush(f.p), 0, "No second charge");
         }
         if(i==88){h.assertTrue(loss(f)>=162&&f.sawRoot,"E-A Shield Crush adds 35% shield damage to Q barricade wall hit: loss="+loss(f));}
         if(i==89){h.assertTrue(loss(f)>=178&&f.sawRoot&&hp(f.rear)<JiarenManager.MAX_HP,"Mid-tow Q pushes 3.5 blocks and triggers radius-3 Anchor Shockwave onto rear enemy: rearHp="+hp(f.rear));}

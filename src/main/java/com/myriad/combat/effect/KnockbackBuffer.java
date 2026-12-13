@@ -29,7 +29,8 @@ public final class KnockbackBuffer {
     /** 供技能直接施加击退速度时使用。 */
     public static boolean apply(LivingEntity target, Vec3 motion) {
         if (!allow(target)) return false;
-        target.setDeltaMovement(motion.scale(com.myriad.character.skills.rivet.EmergencyStrut.knockbackMultiplier(target)));
+        double factor = com.myriad.character.skills.rivet.EmergencyStrut.knockbackMultiplier(target);
+        target.setDeltaMovement(motion.multiply(factor, 1, factor));
         target.syncVelocity=true;
         return true;
     }

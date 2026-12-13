@@ -91,11 +91,11 @@ public final class RivetPush {
 
     static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
                       float wallDamage, int rootTicks, int anchorRootTicks, boolean hammer, boolean inertia) {
-        start(c, target, direction, distance, wallDamage, 0f, 0f, rootTicks, anchorRootTicks, hammer, inertia);
+        start(c, target, direction, distance, wallDamage, 0f, rootTicks, anchorRootTicks, hammer, inertia);
     }
 
     static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
-                      float baseWallDamage, float chargeWallBonus, float shieldCrushDamage,
+                      float baseWallDamage, float chargeWallBonus,
                       int rootTicks, int anchorRootTicks, boolean hammer, boolean inertia) {
         if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return;
         Vec3 flat = direction.multiply(1, 0, 1).normalize();
@@ -145,9 +145,9 @@ public final class RivetPush {
             // A clipped partial step reaches the surface first. A side blocked at zero is real contact,
             // including diagonal walls where the other axis could otherwise keep sliding along the wall.
             if (step.wall() && touchingSide) {
-                if ((hammer || baseWallDamage > 0 || shieldCrushDamage > 0 || rootTicks > 0 || anchorRootTicks > 0)
+                if ((hammer || baseWallDamage > 0 || rootTicks > 0 || anchorRootTicks > 0)
                         && c.now() - start <= HAMMER_WALL_WINDOW_TICKS) {
-                    wallHit(c, target, flat, baseWallDamage, chargeWallBonus, shieldCrushDamage,
+                    wallHit(c, target, flat, baseWallDamage, chargeWallBonus,
                             rootTicks, anchorRootTicks, rootTicks, hammer, inertia,
                             step.barricade(), step.guardrail());
                 }
@@ -210,7 +210,7 @@ public final class RivetPush {
                         && (probe.barricade() != null || probe.guardrail()
                         || Math.abs(flat.x) > .01 && Math.abs(probe.velocity().x) < .005
                         || Math.abs(flat.z) > .01 && Math.abs(probe.velocity().z) < .005))
-                    wallHit(c, target, flat, wallDamage, 0f, 0f, rootTicks, anchorRootTicks, barricadeRootTicks, false, false,
+                    wallHit(c, target, flat, wallDamage, 0f, rootTicks, anchorRootTicks, barricadeRootTicks, false, false,
                             probe.barricade(), probe.guardrail());
                 if (KnockbackBuffer.impulseToken(target) == lease.token()) stop(target);
             }
@@ -218,7 +218,7 @@ public final class RivetPush {
     }
 
     private static void wallHit(AbilityRuntime.Cast c, LivingEntity target, Vec3 flat,
-                                float baseWallDamage, float chargeWallBonus, float shieldCrushDamage,
+                                float baseWallDamage, float chargeWallBonus,
                                 int rootTicks, int anchorRootTicks, int barricadeRootTicks,
                                 boolean hammer, boolean inertia,
                                 RivetBarricades.Barricade barricade, boolean guardrail) {
@@ -235,7 +235,13 @@ public final class RivetPush {
             c.damage(target, finalBaseWall, DamageCalc.Kind.PHYSICAL, false);
         }
         // Shield Crush is accounted separately and never multiplied by charge/perfect/shockwave bonuses.
+        float shieldCrushDamage = RivetInertia.consumeShieldCrush(c.player);
+        if (guardrail) {
+            var center = HoldProtocol.center(c.player);
+            if (center != null) RivetVfx.rail(c, center, contact);
+        }
         if (shieldCrushDamage > 0f) {
+            RivetVfx.mechanism(c, contact, flat, RivetVfx.CRUSH);
             c.damage(target, shieldCrushDamage, DamageCalc.Kind.PHYSICAL, false);
         }
         LastWall last = LAST_WALL.get(target.getUUID());
@@ -243,7 +249,10 @@ public final class RivetPush {
         if (last != null && last.level() == target.level() && c.now() - last.time() < WALL_ROOT_DR_TICKS) duration = Math.max(1, duration / 2);
         LAST_WALL.put(target.getUUID(), new LastWall(target.level(), c.now()));
         root(c, target, duration);
-        if (anchored) StationArmor.onAnchorStrike(c.player);
+        if (anchored && StationArmor.onAnchorStrike(c.player)) {
+            RivetVfx.mechanism(c, c.player.position().add(0,1,0),
+                    contact.subtract(c.player.position().add(0,1,0)), RivetVfx.RETURN);
+        }
         BreachRhythm.wallHit(c.player, ownBarricade, anchored);
         RivetVfx.wall(c, contact, flat, strike, material);
 

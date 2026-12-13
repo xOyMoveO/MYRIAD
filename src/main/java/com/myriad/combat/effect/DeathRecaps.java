@@ -82,6 +82,10 @@ public final class DeathRecaps {
         return new Source(attacker == null ? DeathRecapPayload.ENVIRONMENT : attacker.getUUID(),
                 clip(attacker == null ? damage.getMsgId() : attacker.getType().getDescriptionId(), 96), "", "", category, true);
     }
+    public static boolean typedTrue(DamageSource source, LivingEntity target) {
+        var hit = TYPED.get();
+        return hit != null && hit.source == source && hit.target.equals(target.getUUID()) && hit.kind == DamageCalc.Kind.TRUE;
+    }
     private static int kind(DamageSource source, LivingEntity target) {
         var typed = TYPED.get();
         if (typed != null && typed.target.equals(target.getUUID()) && typed.source == source) return typed.kind.ordinal();

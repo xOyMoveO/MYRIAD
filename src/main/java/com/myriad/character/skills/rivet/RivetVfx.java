@@ -149,6 +149,14 @@ public final class RivetVfx {
         int life = strike == TacticalAnchor.StrikeResult.NONE ? 11 : 14;
         action(c,BURST,point,point.add(direction),rad,stage,life);
     }
+    static final int RAIL=17, WELD=18, CRUSH=19, RETURN=20;
+    static void rail(Cast c, Vec3 center, Vec3 contact) {
+        // Preserve both endpoints so light can follow the perimeter without another damage query.
+        world(c,3,BURST,center,contact,HoldProtocol.ZONE_RADIUS,RAIL,10);
+    }
+    static void mechanism(Cast c, Vec3 point, Vec3 normal, int stage){
+        world(c,3,BURST,point,point.add(normal),1,stage,10);
+    }
     public static void shield(Cast c,LivingEntity target,double radius){
         RivetAudio.playAt(c.player,target.position(),"strut");
         AbilityVisuals.following(c,SHIELD,target,radius,0,12);
@@ -171,6 +179,7 @@ public final class RivetVfx {
     }
     public static void field(Cast c,Vec3 center,int ticks){
         RivetAudio.playAt(c.player,center,"protocol");
+        world(c,SEAL,center,center.add(0,1,0),4,0,6);
         var state=c.memory("field_visual");int token=++state.count;
         c.whileActive(ticks,age->{if(token!=state.count)return false;if(age%4==0)world(c,SEAL,center,center.add(0,1,0),4,age,6);return true;});
     }
@@ -375,11 +384,46 @@ public final class RivetVfx {
             }
             case SHIELD->{
                 double radius=p.radius();
-                boolean station=p.variant()==0,protocol=p.variant()==6;int panels=station?3:4;
+                boolean station=p.variant()==0,protocol=p.variant()==6;
+                boolean module=p.variant()==4 && radius<.5;
+                int code=(int)p.angle(), stage=code==0?4:code%50/10, level=code==0?4:code%10;
+                int panels=station?6:module?1:4;
+                if(station && code>0){
+                    int tint=level==0?DARK:level==1?ALERT_RED:CYAN;
+                    g.ring(at.add(0,.08,0),radius,.025,tint,.75);
+                    for(int i=0;i<6;i++){
+                        double a=i*Math.PI/3;
+                        Vec3 f=new Vec3(Math.cos(a),0,Math.sin(a)),right=side(f);
+                        Vec3 foot=at.add(f.scale(radius)).add(0,.1,0);
+                        g.line(at.add(0,.4,0),foot,UP,.017,AMBER,.65);
+                        if(stage<2)continue;
+                        box(g,foot,right,UP,f,.12,.08,.06,STEEL,.8);
+                        if(stage<3)continue;
+                        Vec3 plate=foot.add(0,.75,0);
+                        if(stage==4 && level==2 && i%3==0){
+                            plate=plate.add(f.scale(.15)).add(0,-.35,0);
+                            if(!reduced)g.sparks(plate,.1,CYAN);
+                        }
+                        box(g,plate,right,UP,f,.23,.33,.035,level==0&&stage==4?DARK:STEEL,.65);
+                        Vec3 face=plate.add(f.scale(.045));
+                        if(stage==4){
+                            g.line(face.add(right.scale(-.19)),face.add(right.scale(.19)),UP,.04,tint,.95);
+                            if(level<4 && level>0)g.line(face.add(0,.3,0),face.add(right.scale(.16)).add(0,-.2,0),right,.022,DARK,.95);
+                        }
+                        if(code>=50)box(g,plate.add(f.scale(.09)).add(0,.46,0),right,UP,f,.21,.10,.15,AMBER,.9);
+                    }
+                    break;
+                }
                 double deployment=smooth(age/3),opacity=1-smooth((t-.65)/.35);
-                for(int i=0;i<(reduced?3:panels);i++){
+                for(int i=0;i<(reduced?Math.min(3,panels):panels);i++){
                     double a=i*Math.PI*2/panels;Vec3 f=new Vec3(Math.cos(a),0,Math.sin(a)),right=side(f);
-                    Vec3 c=at.add(f.scale(radius*(1.18-.18*deployment))).add(0,station?.52:.8,0);
+                    double rebound=p.variant()==4?.08*Math.sin(age*1.5)*Math.exp(-age*.3):0;
+                    Vec3 c=at.add(f.scale(radius*(1.18-.18*deployment)+rebound)).add(0,station?.52:.8,0);
+                    if(module){
+                        box(g,c,right,UP,f,.12,.09,.05,STEEL,.8*opacity);
+                        g.plane(c.add(f.scale(.06)),right,UP,.06,.04,KEHENG_HD_SPARK,CYAN,opacity);
+                        continue;
+                    }
                     box(g,c,right,UP,f,station?.18:.26,station?.25:.42,.025,STEEL,.34*opacity);
                     // Mechanical braces stay separate from the translucent shield pane.
                     g.line(c.add(right.scale(-.23)).add(0,-.28,0),c.add(right.scale(.23)).add(0,.28,0),f,.032,AMBER,.8*opacity);
@@ -397,16 +441,19 @@ public final class RivetVfx {
                     break;
                 }
                 // Anchor-relative spherical safety boundary, exactly matching the four-block region.
-                double elapsed=p.angle()+age,opacity=Math.min(1,Math.max(0,(120-elapsed)/12));
-                double radius=p.radius(),deploy=smooth(elapsed/8);g.ring(at,radius,.035,AMBER,.68*opacity);
+                double elapsed=p.angle()+age,opacity=Math.min(1,Math.max(0,(120-elapsed)/20));
+                double radius=p.radius(),deploy=smooth(elapsed/12);
+                int signal=elapsed>=80?ALERT_RED:AMBER;
+                g.ring(at,radius,.035,signal,.68*opacity);
                 for(Vec3 axis:new Vec3[]{X,Z})for(int segment=0;segment<(reduced?8:12);segment++){
                     int n=reduced?8:12;double a=segment*Math.PI*2/n,b=(segment+1)*Math.PI*2/n;
                     Vec3 x=at.add(axis.scale(radius*Math.cos(a))).add(UP.scale(radius*Math.sin(a)));
                     Vec3 y=at.add(axis.scale(radius*Math.cos(b))).add(UP.scale(radius*Math.sin(b)));
                     g.line(x,x.lerp(y,.7),axis.cross(UP),.024,CYAN,.38*opacity*deploy);
                 }
-                for(int i=0;i<4;i++){
-                    double a=i*Math.PI/2;Vec3 f=new Vec3(Math.cos(a),0,Math.sin(a)),right=side(f),node=at.add(f.scale(radius-.1));
+                for(int i=0;i<8;i++){
+                    double a=i*Math.PI/4;Vec3 f=new Vec3(Math.cos(a),0,Math.sin(a)),right=side(f),node=at.add(f.scale(radius-.1)).add(0,-.4*(1-opacity),0);
+                    g.line(node.add(right.scale(-.85)).add(0,.16*deploy,0),node.add(right.scale(.85)).add(0,.16*deploy,0),UP,.06,signal,.85*opacity*deploy);
                     box(g,node.add(0,.10+.10*deploy,0),right,UP,f,.12,.18,.05,AMBER,.8*opacity);
                     g.plane(node.add(0,.35,0),right,UP,.045,.10,KEHENG_HD_SPARK,CYAN,.8*opacity);
                     g.line(node.add(right.scale(-.27)),node.add(right.scale(.27)),UP,.035,STEEL,.7*opacity);
@@ -425,7 +472,27 @@ public final class RivetVfx {
             }
             case BURST->{
                 int stage=(int)p.angle();double fade=1-t;
-                if(stage==ANCHOR_SET||stage==ANCHOR_END){
+                if(stage==RAIL){
+                    double lift=smooth(age/2)*(1-smooth((t-.6)/.4));
+                    Vec3 normal=end.subtract(at).multiply(1,0,1).normalize(), tangent=side(normal);
+                    Vec3 mid=end.add(0,lift-1,0);
+                    box(g,mid,tangent,UP,normal,.75,.72,.08,STEEL,.9*lift);
+                    for(int i=-1;i<=1;i++)g.line(mid.add(tangent.scale(-.6)).add(0,.35*i,0),
+                            mid.add(tangent.scale(.6)).add(0,.35*i,0),UP,.05,AMBER,lift);
+                    for(int i=0;i<8;i++){
+                        Vec3 radial=new Vec3(Math.cos(i*Math.PI/4),0,Math.sin(i*Math.PI/4));
+                        double phase=Math.acos(Math.clamp(normal.dot(radial),-1,1))/Math.PI;
+                        double pulse=Math.max(0,1-Math.abs(phase-t*1.3)*4);
+                        if(pulse>0)g.plane(at.add(radial.scale(3.9)).add(0,.35,0),side(radial),UP,
+                                .14,.24,KEHENG_HD_SPARK,HOT_WHITE,pulse);
+                    }
+                }else if(stage==WELD || stage==CRUSH){
+                    if(!reduced)g.sparks(at,.7,stage==WELD?ORANGE:CYAN);
+                    g.plane(at,s,v,.5*fade,.5*fade,RIVET_HD_COMPRESSION,HOT_WHITE,fade);
+                }else if(stage==RETURN){
+                    g.line(at,at.lerp(end,1-t),s,.045,CYAN,fade);
+                    g.sparks(at.lerp(end,1-t),.18,HOT_WHITE);
+                }else if(stage==ANCHOR_SET||stage==ANCHOR_END){
                     double r=stage==ANCHOR_SET?.7-.33*smooth(t):.35+.25*t;
                     brackets(g,at.add(d.scale(.41)),s,v,d,r,.15,stage==ANCHOR_SET?CYAN:AMBER,.85*fade);
                     if(age<4)g.plane(at.add(d.scale(.43)),s,v,.20+.2*t,.20+.2*t,RIVET_HD_COMPRESSION,STEEL,.65*fade);
