@@ -16,21 +16,21 @@
 - **更新正文**：`gh issue edit <编号> --repo xOyMoveO/MYRIAD --body-file <正文文件>`。
 - **评论**：`gh issue comment <编号> --repo xOyMoveO/MYRIAD --body-file <评论文件>`。
 - **标签**：`gh issue edit <编号> --repo xOyMoveO/MYRIAD --add-label "<标签>"` 或 `--remove-label "<标签>"`；分流标签见 `triage-labels.md`。
-- **关闭**：先单独发表说明评论，再执行 `gh issue close <编号> --repo xOyMoveO/MYRIAD`。任务已经关闭时，也要单独提交说明评论。
+- **关闭**：先单独发表说明评论，再执行 `gh issue close <编号> --repo xOyMoveO/MYRIAD`（不要依赖 `gh issue close --comment`，对已关闭任务它会静默丢弃评论且仍返回 0）。任务已经关闭时，也要单独提交说明评论。
 - **视觉参考图**：涉及三维场景、模型、特效或 UI 布局的规格与子任务，必须将参考概念图直接上传为该 Issue 附件，或提交至 `art_source/<主题>/reference.*` 并在正文注明路径指针；不依赖跨会话临时附件目录。
 
 ## 父子任务与阻塞关系
 
 - **子任务**：创建时使用 `gh issue create --repo xOyMoveO/MYRIAD --parent <父任务编号> ...`，或创建后运行 `gh issue edit <父任务编号> --repo xOyMoveO/MYRIAD --add-sub-issue <子任务编号>`。
-- **阻塞关系**：优先使用 GitHub 原生依赖；运行 `gh issue edit <被阻塞任务编号> --repo xOyMoveO/MYRIAD --add-blocked-by <阻塞任务编号>`。
+- **阻塞关系**：优先使用 GitHub 原生依赖；创建时使用 `gh issue create --repo xOyMoveO/MYRIAD --blocked-by <阻塞任务编号>,... ...`，或创建后运行 `gh issue edit <被阻塞任务编号> --repo xOyMoveO/MYRIAD --add-blocked-by <阻塞任务编号>`（需 `gh` 2.94+）。
 - 旧版 CLI 缺少这些参数时，可使用 GitHub API：子任务为 `POST repos/xOyMoveO/MYRIAD/issues/<父任务编号>/sub_issues`，参数为 `sub_issue_id=<子任务数据库ID>`；依赖为 `POST repos/xOyMoveO/MYRIAD/issues/<被阻塞任务编号>/dependencies/blocked_by`，参数为 `issue_id=<阻塞任务数据库ID>`。使用 `gh api --method POST ... -F ...` 提交。
 - 数据库 ID 通过 `gh api repos/xOyMoveO/MYRIAD/issues/<编号> --jq .id` 获取，与任务编号及 `node_id` 不同。
 - 平台不支持父子关系时，在子任务正文顶部写 `Part of #<父任务编号>`，并在父任务正文维护任务列表；平台不支持依赖时，在被阻塞任务顶部写 `Blocked by: #<编号>, #<编号>`。
-- 所有阻塞任务关闭后才可开始。原生关系的未关闭阻塞数可用 `gh api repos/xOyMoveO/MYRIAD/issues/<编号> --jq .issue_dependencies_summary.blocked_by` 查询；缺少该字段时检查实际依赖状态。
+- 所有阻塞任务关闭后才可开始。原生关系的未关闭阻塞数可用 `gh api repos/xOyMoveO/MYRIAD/issues/<编号> --jq .issue_dependencies_summary.blocked_by` 查询（0 表示可开工）；若改用 `gh issue view <编号> --repo xOyMoveO/MYRIAD --json blockedBy`，它同时包含已关闭阻塞项，须过滤 `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`；缺少原生依赖字段时检查实际依赖状态。
 
 ## Pull requests as a triage surface
 
-**PRs as a request surface: no.**
+**PRs as a request surface: no.**（供 `/triage` 读取；仅当仓库把外部 PR 当作需求分流入口时改为 `yes`。）
 
 ## 技能用语
 
@@ -45,6 +45,6 @@
 - **Map**：一个标记为 `wayfinder:map` 的 Issue，正文维护 Notes、Decisions-so-far 和 Fog。
 - **Child ticket**：Map 的子任务；关系及降级方案见“父子任务与阻塞关系”。按类型使用 `wayfinder:research`、`wayfinder:prototype`、`wayfinder:grilling` 或 `wayfinder:task`，不混用分流标签；需要时创建缺少的标签。
 - **Blocking**：使用上面的阻塞关系规则。
-- **Frontier**：按 Map 顺序检查所有未关闭子任务，选取没有未关闭阻塞任务且无人认领的第一个。
+- **Frontier**：按 Map 顺序检查所有未关闭子任务，选取没有未关闭阻塞任务且无人认领的第一个：`gh api --paginate repos/xOyMoveO/MYRIAD/issues/<Map编号>/sub_issues --jq '.[] | select(.state == "open" and (.assignees | length) == 0 and .issue_dependencies_summary.blocked_by == 0) | "#\(.number) \(.title)"'`（不支持子任务时改为读取 Map 正文任务列表并排除已认领或 `Blocked by` 中仍有未关闭项的条目）。
 - **Claim**：开始工作前，先运行 `gh issue edit <编号> --repo xOyMoveO/MYRIAD --add-assignee @me`。
 - **Resolve**：发表评论记录结果，关闭任务，再将结果摘要和链接追加到 Map 的 Decisions-so-far。
