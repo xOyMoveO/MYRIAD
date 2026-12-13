@@ -21,6 +21,19 @@ public final class RivetWeaponMotion {
             TOW_RELEASE=6,PROTOCOL=7,CHARGE_READY=8,CHARGE_RUN=9,RHYTHM=10;
     private int action,variant=-1;private long newest=Long.MIN_VALUE;private double start=-100,received=-100,progress;
     private double impact=-100;
+    private net.minecraft.world.phys.Vec3 towOrigin;
+    private double travel;
+
+    /** Read existing cues, without creating a resource or predicting a cast. */
+    public float pressure(double now) {
+        if (now-received>4) return 0;
+        return switch (action) {
+            case TOW -> (float)Math.clamp(travel/TowCable.RANGE,0,1);
+            case HAMMER_READY, CHARGE_READY -> (float)Math.clamp(progress,0,1);
+            case CHARGE_RUN -> 1;
+            default -> 0;
+        };
+    }
     private double basicStart=Double.NEGATIVE_INFINITY,basicDuration=10;
     private Pose basicEntry=IDLE;
     public void basic(double now,double duration) {
@@ -49,7 +62,7 @@ public final class RivetWeaponMotion {
         if(age<4)return STRIKE.blend(FOLLOW,smooth((age-2.6)/1.4));
         return FOLLOW.blend(IDLE,smooth((age-4)/6.5));
     }
-    public void reset(){basicStart=Double.NEGATIVE_INFINITY;action=NONE;variant=-1;newest=Long.MIN_VALUE;start=received=impact=-100;progress=0;}
+    public void reset(){towOrigin=null;travel=0;basicStart=Double.NEGATIVE_INFINITY;action=NONE;variant=-1;newest=Long.MIN_VALUE;start=received=impact=-100;progress=0;}
     /** True only when the cue takes control of the grip. Impact accents and world cues can coexist with a basic. */
     public boolean accept(AbilityVfxPayload p,double now){
         if(!p.valid())return false;
@@ -72,6 +85,10 @@ public final class RivetWeaponMotion {
                     ||p.variant()==7&&p.angle()==RivetVfx.CHARGE_HIT)impact=p.started();
         }
         if(next==NONE)return false;
+        if (next==TOW) {
+            if (action!=TOW || towOrigin==null || p.started()-received>4) towOrigin=p.from();
+            travel=towOrigin.distanceTo(p.from());
+        }
         if(next!=action||!continuous(next))start=p.started();
         action=next;variant=p.variant();newest=p.started();received=p.started();progress=p.angle();
         return true;

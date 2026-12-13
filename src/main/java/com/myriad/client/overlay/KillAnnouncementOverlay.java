@@ -28,6 +28,7 @@ public final class KillAnnouncementOverlay {
     public static void show(UUID newKillerId, String newKillerName, UUID newVictimId,
                             String newVictimName, int newMultiKill) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (newKillerId!=null) com.myriad.client.firstperson.heavy.RivetHeldView.salute(newKillerId);
         if (!com.myriad.client.state.ClientPreferences.Option.KILLS.on()) { clear(); return; }
         killerId = newKillerId;
         victimId = newVictimId;

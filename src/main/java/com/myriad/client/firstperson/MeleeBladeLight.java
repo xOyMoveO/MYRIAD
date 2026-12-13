@@ -37,6 +37,27 @@ public final class MeleeBladeLight {
         AttackTrailRenderer.submit(event,quads);
     }
 
+    public static void hammer(HandRenderContext event, Vector3f head, int side, double age, int surface, boolean smash) {
+        var origin = new Vec3(head.x,head.y,head.z);
+        var quads = new ArrayList<Quad>();
+        boolean shield = surface==com.myriad.character.skills.rivet.RivetVfx.ARMOR;
+        boolean stone = surface==com.myriad.character.skills.rivet.RivetVfx.TOWER;
+        double r = .04 + age*.055;
+        for (int i=0;i<12;i++) {
+            double a = i*Math.PI/6;
+            var ray = new Vec3(Math.cos(a),Math.sin(a),0);
+            var next = new Vec3(Math.cos(a+Math.PI/6),Math.sin(a+Math.PI/6),0);
+            if (shield || age>1.4) line(quads,origin.add(ray.scale(r)),origin.add(next.scale(r)),
+                    .006,shield?0x70D8E0:0xFFF4D6,(4-age)*.17);
+            if (age<2 && i%2==0) {
+                var chip = origin.add(ray.scale(r)).add(0,stone?-.025*age*age:0,0);
+                line(quads,chip,chip.add(ray.scale(.035)),stone?.016:.008,stone?0x9CAFB5:0xFFF4D6,1-age/2);
+            }
+        }
+        AttackTrailRenderer.submit(event,quads);
+        if (smash && age<1.5) sparks(event,head,side,age);
+    }
+
     public static void sparks(HandRenderContext event,Vector3f head,int side,double age) {
         var origin=new Vec3(head.x,head.y,head.z);
         var quads=new ArrayList<Quad>();

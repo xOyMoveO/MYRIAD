@@ -3,6 +3,7 @@ package com.myriad.client.firstperson;
 import com.myriad.game.hero.vanguard.RivetContactChecks;
 import com.google.gson.JsonParser;
 import com.myriad.character.skills.rivet.RivetWeaponMotion;
+import com.myriad.character.skills.rivet.RivetVfx;
 import com.myriad.character.skills.rivet.RivetWeaponRig;
 import com.myriad.client.firstperson.heavy.RivetHammerContact;
 import com.myriad.client.firstperson.heavy.RivetHammerPrototype;
@@ -39,12 +40,22 @@ public final class RivetWeaponGripChecks {
     }
     public static void verifyContactOwnership() {
         var motion = new RivetWeaponMotion();
+        for (int tick=0;tick<=2;tick+=2)
+            motion.accept(new AbilityVfxPayload(1,-1,13,5,BEAM,new Vec3(0,0,tick*3),
+                    new Vec3(0,0,12),.045f,0,3,100+tick,false),100+tick);
+        if (Math.abs(motion.pressure(102)-.4)>.001 || motion.pressure(108)!=0)
+            throw new AssertionError("Tow gauge follows travel and expires with missing updates");
+        motion.reset();
         var contact = new com.myriad.client.firstperson.heavy.RivetHammerContact();
         contact.start(380, 384.1, 386);
         var receipt = new AbilityVfxPayload(1, -1, 13, 0, BURST, Vec3.ZERO, Vec3.ZERO,
                 0, 6, 3, 381, true);
         if (!com.myriad.character.skills.rivet.RivetVfx.basicContact(receipt))
             throw new AssertionError("Expected an owner-only BASIC_CONTACT receipt");
+        if (!RivetVfx.ownerContact(receipt,1) || RivetVfx.ownerContact(receipt,2)
+                || RivetVfx.ownerContact(new AbilityVfxPayload(1,-1,13,0,BURST,Vec3.ZERO,Vec3.ZERO,0,6,3,381,false),1)
+                || RivetVfx.ownerContact(new AbilityVfxPayload(1,-1,13,0,BURST,Vec3.ZERO,Vec3.ZERO,0,6,0,381,true),1))
+            throw new AssertionError("Reject foreign, broadcast and invalid receipts");
         contact.receive(receipt.started(), 381.1);
         var burst = new AbilityVfxPayload(1, -1, 13, 0, BURST, Vec3.ZERO, new Vec3(0, 0, 1),
                 .55f, 0, 7, 381, false);

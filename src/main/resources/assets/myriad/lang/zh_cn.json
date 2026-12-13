@@ -529,6 +529,7 @@
   "screen.myriad.shop.select_hint": "选择装备或消耗品",
   "screen.myriad.shop.disabled": "暂不可购买",
   "screen.myriad.shop.price": "价格：%s 金",
+  "key.myriad.inspect": "检视冲击锤",
   "key.myriad.recall": "回城",
   "hud.myriad.recall": "回城引导 · %s 秒",
   "message.myriad.recall_no_base": "无法回城：未分配阵营或尚未设置己方泉水。",

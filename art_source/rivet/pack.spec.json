@@ -1,0 +1,1168 @@
+{
+  "meta": {
+    "name": "rivet_pack",
+    "schema_version": 1,
+    "description": "Modular induction pack, mounted on body behind skin. Origin at upper spine."
+  },
+  "target": "item",
+  "atlas": {
+    "width": 256,
+    "height": 256,
+    "regions": [
+      {
+        "id": "frame",
+        "rect": [
+          0,
+          0,
+          64,
+          64
+        ],
+        "fill": "#35464F",
+        "palette": [
+          "#1b232c",
+          "#56656c"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "steel",
+        "rect": [
+          64,
+          0,
+          64,
+          64
+        ],
+        "fill": "#6e797d",
+        "palette": [
+          "#444f57",
+          "#a3afb0"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "strike",
+        "rect": [
+          128,
+          0,
+          64,
+          64
+        ],
+        "fill": "#9CAFB5",
+        "palette": [
+          "#586d72",
+          "#d2dbd3"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "yellow",
+        "rect": [
+          192,
+          0,
+          64,
+          64
+        ],
+        "fill": "#EBAF4C",
+        "palette": [
+          "#7c623b",
+          "#f0cf78"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "rubber",
+        "rect": [
+          0,
+          64,
+          64,
+          64
+        ],
+        "fill": "#23353b",
+        "palette": [
+          "#14252d",
+          "#4a6065"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "vent",
+        "rect": [
+          64,
+          64,
+          64,
+          64
+        ],
+        "fill": "#1c2e36",
+        "palette": [
+          "#10212a",
+          "#51676c"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "cyan",
+        "rect": [
+          128,
+          64,
+          64,
+          64
+        ],
+        "fill": "#70D8E0",
+        "palette": [
+          "#247c8d",
+          "#bdede7"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "hazard",
+        "rect": [
+          192,
+          64,
+          64,
+          64
+        ],
+        "fill": "#cda14b",
+        "palette": [
+          "#273b44",
+          "#edd289"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "fastener",
+        "rect": [
+          0,
+          128,
+          64,
+          64
+        ],
+        "fill": "#728b91",
+        "palette": [
+          "#304951",
+          "#b1c7c7"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "piston",
+        "rect": [
+          64,
+          128,
+          64,
+          64
+        ],
+        "fill": "#bac6c3",
+        "palette": [
+          "#5a6f77",
+          "#e1e7dc"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "panel",
+        "rect": [
+          128,
+          128,
+          64,
+          64
+        ],
+        "fill": "#3e4a50",
+        "palette": [
+          "#222f38",
+          "#8c9a9d"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "recess",
+        "rect": [
+          192,
+          128,
+          64,
+          64
+        ],
+        "fill": "#152831",
+        "palette": [
+          "#0d1b23",
+          "#3a535e"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "brass",
+        "rect": [
+          0,
+          192,
+          64,
+          64
+        ],
+        "fill": "#E74732",
+        "palette": [
+          "#5e513b",
+          "#d9b66b"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "white",
+        "rect": [
+          64,
+          192,
+          64,
+          64
+        ],
+        "fill": "#FFF4D6",
+        "palette": [
+          "#667b83",
+          "#d2ded5"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "amber",
+        "rect": [
+          128,
+          192,
+          64,
+          64
+        ],
+        "fill": "#FF812B",
+        "palette": [
+          "#9d6934",
+          "#f5dfa1"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "plate",
+        "rect": [
+          192,
+          192,
+          64,
+          64
+        ],
+        "fill": "#454f57",
+        "palette": [
+          "#263139",
+          "#87979b"
+        ],
+        "noise": 0
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "spine",
+      "size": [
+        6,
+        9,
+        2
+      ],
+      "pos": [
+        -3,
+        -9,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            194,
+            194,
+            254,
+            254
+          ]
+        },
+        "south": {
+          "uv": [
+            194,
+            194,
+            254,
+            254
+          ]
+        },
+        "east": {
+          "uv": [
+            194,
+            194,
+            254,
+            254
+          ]
+        },
+        "west": {
+          "uv": [
+            194,
+            194,
+            254,
+            254
+          ]
+        },
+        "up": {
+          "uv": [
+            194,
+            194,
+            254,
+            254
+          ]
+        },
+        "down": {
+          "uv": [
+            194,
+            194,
+            254,
+            254
+          ]
+        }
+      }
+    },
+    {
+      "id": "coil",
+      "size": [
+        4,
+        6,
+        1
+      ],
+      "pos": [
+        -2,
+        -7,
+        2
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            194,
+            130,
+            254,
+            190
+          ]
+        },
+        "south": {
+          "uv": [
+            194,
+            130,
+            254,
+            190
+          ]
+        },
+        "east": {
+          "uv": [
+            194,
+            130,
+            254,
+            190
+          ]
+        },
+        "west": {
+          "uv": [
+            194,
+            130,
+            254,
+            190
+          ]
+        },
+        "up": {
+          "uv": [
+            194,
+            130,
+            254,
+            190
+          ]
+        },
+        "down": {
+          "uv": [
+            194,
+            130,
+            254,
+            190
+          ]
+        }
+      }
+    },
+    {
+      "id": "cell0",
+      "size": [
+        3,
+        0.75,
+        0.25
+      ],
+      "pos": [
+        -1.5,
+        -6.0,
+        3
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "south": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "east": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "west": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "up": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "down": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        }
+      }
+    },
+    {
+      "id": "cell1",
+      "size": [
+        3,
+        0.75,
+        0.25
+      ],
+      "pos": [
+        -1.5,
+        -4.5,
+        3
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "south": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "east": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "west": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "up": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "down": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        }
+      }
+    },
+    {
+      "id": "cell2",
+      "size": [
+        3,
+        0.75,
+        0.25
+      ],
+      "pos": [
+        -1.5,
+        -3.0,
+        3
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "south": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "east": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "west": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "up": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        },
+        "down": {
+          "uv": [
+            130,
+            66,
+            190,
+            126
+          ]
+        }
+      }
+    },
+    {
+      "id": "left_tank",
+      "size": [
+        2,
+        7,
+        2
+      ],
+      "pos": [
+        -4,
+        -8,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "south": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "east": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "west": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "up": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "down": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        }
+      }
+    },
+    {
+      "id": "left_cap",
+      "size": [
+        2,
+        1.5,
+        2.5
+      ],
+      "pos": [
+        -4,
+        -1,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "south": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "east": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "west": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "up": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "down": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        }
+      }
+    },
+    {
+      "id": "left_strap",
+      "size": [
+        2,
+        1,
+        0.5
+      ],
+      "pos": [
+        -4,
+        -6,
+        2.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "south": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "east": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "west": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "up": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "down": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        }
+      }
+    },
+    {
+      "id": "left_vent",
+      "size": [
+        2,
+        2,
+        0.5
+      ],
+      "pos": [
+        -4,
+        -4,
+        2.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "south": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "east": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "west": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "up": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "down": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        }
+      }
+    },
+    {
+      "id": "right_tank",
+      "size": [
+        2,
+        7,
+        2
+      ],
+      "pos": [
+        2,
+        -8,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "south": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "east": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "west": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "up": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        },
+        "down": {
+          "uv": [
+            66,
+            2,
+            126,
+            62
+          ]
+        }
+      }
+    },
+    {
+      "id": "right_cap",
+      "size": [
+        2,
+        1.5,
+        2.5
+      ],
+      "pos": [
+        2,
+        -1,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "south": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "east": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "west": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "up": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        },
+        "down": {
+          "uv": [
+            194,
+            2,
+            254,
+            62
+          ]
+        }
+      }
+    },
+    {
+      "id": "right_strap",
+      "size": [
+        2,
+        1,
+        0.5
+      ],
+      "pos": [
+        2,
+        -6,
+        2.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "south": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "east": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "west": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "up": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        },
+        "down": {
+          "uv": [
+            194,
+            66,
+            254,
+            126
+          ]
+        }
+      }
+    },
+    {
+      "id": "right_vent",
+      "size": [
+        2,
+        2,
+        0.5
+      ],
+      "pos": [
+        2,
+        -4,
+        2.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "south": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "east": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "west": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "up": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        },
+        "down": {
+          "uv": [
+            66,
+            66,
+            126,
+            126
+          ]
+        }
+      }
+    }
+  ],
+  "face_details": [
+    {
+      "id": "spine_form",
+      "part": "spine",
+      "kind": "geometry",
+      "note": "Magnetic hammer spine"
+    },
+    {
+      "id": "coil_form",
+      "part": "coil",
+      "kind": "geometry",
+      "note": "Magnetic hammer coil"
+    },
+    {
+      "id": "cell0_form",
+      "part": "cell0",
+      "kind": "geometry",
+      "note": "Magnetic hammer cell0"
+    },
+    {
+      "id": "cell1_form",
+      "part": "cell1",
+      "kind": "geometry",
+      "note": "Magnetic hammer cell1"
+    },
+    {
+      "id": "cell2_form",
+      "part": "cell2",
+      "kind": "geometry",
+      "note": "Magnetic hammer cell2"
+    },
+    {
+      "id": "left_tank_form",
+      "part": "left_tank",
+      "kind": "geometry",
+      "note": "Magnetic hammer left tank"
+    },
+    {
+      "id": "left_cap_form",
+      "part": "left_cap",
+      "kind": "geometry",
+      "note": "Magnetic hammer left cap"
+    },
+    {
+      "id": "left_strap_form",
+      "part": "left_strap",
+      "kind": "geometry",
+      "note": "Magnetic hammer left strap"
+    },
+    {
+      "id": "left_vent_form",
+      "part": "left_vent",
+      "kind": "geometry",
+      "note": "Magnetic hammer left vent"
+    },
+    {
+      "id": "right_tank_form",
+      "part": "right_tank",
+      "kind": "geometry",
+      "note": "Magnetic hammer right tank"
+    },
+    {
+      "id": "right_cap_form",
+      "part": "right_cap",
+      "kind": "geometry",
+      "note": "Magnetic hammer right cap"
+    },
+    {
+      "id": "right_strap_form",
+      "part": "right_strap",
+      "kind": "geometry",
+      "note": "Magnetic hammer right strap"
+    },
+    {
+      "id": "right_vent_form",
+      "part": "right_vent",
+      "kind": "geometry",
+      "note": "Magnetic hammer right vent"
+    }
+  ]
+}

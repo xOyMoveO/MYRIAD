@@ -32,11 +32,12 @@ public abstract class RivetHammerContactMixin {
         MyriadInputBridge.observePresentation("rivet_hammer_start", myriad$window());
     }
 
-    @Inject(method = "receive", at = @At("RETURN"))
-    private void myriad$receipt(long serverTick, double now, CallbackInfo ci) {
+    @Inject(method = "receive(JDI)V", at = @At("RETURN"))
+    private void myriad$receipt(long serverTick, double now, int surface, CallbackInfo ci) {
         var detail = myriad$window();
         detail.addProperty("serverTick", serverTick);
         detail.addProperty("receivedAt", now);
+        detail.addProperty("surface", surface);
         MyriadInputBridge.observePresentation("rivet_hammer_receipt", detail);
     }
 

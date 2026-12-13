@@ -601,7 +601,6 @@ public final class AbilityRuntime {
         if(!valid(p)||damage<=0||!direct||target instanceof DefenseTowerEntity)return;
         if (basic) {
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);
-            com.myriad.character.skills.rivet.RivetVfx.basicContact(p);
             com.myriad.character.skills.cendu.CenduVfx.basicHit(p,target);
             com.myriad.character.skills.cendu.CenduTideCrests.onBasicHit(p,target);
             com.myriad.character.skills.fenjue.FurnaceHeat.onBasicHit(p,target);

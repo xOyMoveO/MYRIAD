@@ -16,7 +16,7 @@ public final class RivetHammerPrototype {
 
     private static final Vector3f SHOULDER = v(.76f, -.91f, -.25f);
     private static final float SCALE = .68f;
-    private static final Pose REST = guard(v(.715f,-.46f,-1.10f), v(.18f,.78f,-.60f), v(-.78f,.27f,.57f));
+    private static final Pose REST = guard(v(.715f,-.46f,-1.10f), v(.18f,.78f,-.60f), v(-.94f,-.09f,-.31f));
     private static final Pose LEFT_GUARD = guard(v(-.62f,-.60f,-1.34f), v(-.71f,.16f,-.68f), v(-.27f,-.95f,.20f));
     private static final Pose RIGHT_GUARD = guard(v(.55f,-.53f,-1.32f), v(.72f,.24f,-.65f), v(.27f,-.95f,.18f));
     private static final Pose LOW_CENTRE = guard(v(.02f,-.72f,-1.38f), v(.27f,.18f,-.95f), v(-.88f,-.28f,-.20f));
@@ -76,8 +76,8 @@ public final class RivetHammerPrototype {
     public double settledAt() { return guardEnd + (cut == 0 ? 17 : 13); }
     public boolean active(double now) { return cut >= 0 && now >= start && now < settledAt(); }
 
-    public void attack(double now, double cadence) { attack(now,cadence,now); }
-    void attack(double now, double cadence, double oldWeaponTime) {
+    public void attack(double now, double cadence) { attack(now,cadence,now,1); }
+    public void attack(double now, double cadence, double oldWeaponTime, double rate) {
         if (!Double.isFinite(now) || cut >= 0 && now == start) return;
         var old = pose(oldWeaponTime-.04);
         entry = pose(oldWeaponTime);
@@ -89,7 +89,10 @@ public final class RivetHammerPrototype {
         if (sine > 1e-6f) spin.mul((float)(50*Math.atan2(sine,delta.w)/sine));
         cut = cut >= 0 && now >= start && now <= chainEnd ? (cut+1)%3 : 0;
         double interval = Double.isFinite(cadence) ? Math.clamp(cadence,1,72) : 20;
-        double scale = Math.min(1, interval / 7.0);
+        // Attack-strength recovery has its own clock. Scale only this swing's visual intervals.
+        double speed = Math.clamp(rate,.1,1);
+        double scale = Math.min(1, interval / 7.0)/speed;
+        interval /= speed;
         start = now;
         lift = STROKES[cut].liftTicks*scale;
         sweep = STROKES[cut].sweepTicks*scale;

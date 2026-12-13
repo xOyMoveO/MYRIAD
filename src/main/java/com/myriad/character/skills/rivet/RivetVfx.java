@@ -56,12 +56,20 @@ public final class RivetVfx {
     private static void action(Cast c,int kind,Vec3 from,Vec3 to,double radius,double stage,int life){AbilityVisuals.emit(c,kind,from,to,radius,stage,life,false);}
     private static final int BASIC_CONTACT=6;
     public static boolean basicContact(AbilityVfxPayload p) {
-        return p.theme()==THEME && p.personal() && p.kind()==BURST && p.angle()==BASIC_CONTACT;
+        return p.theme()==THEME && p.personal() && p.kind()==BURST && p.angle()==BASIC_CONTACT
+                && p.variant()<=TOWER && p.anchor()==-1 && p.radius()==0 && p.valid();
     }
-    public static void basicContact(ServerPlayer p) {
+    public static boolean ownerContact(AbilityVfxPayload p, int localId) {
+        return p.owner()==localId && basicContact(p);
+    }
+    public static final int HERO=0, ARMOR=1, PARRY=2, MINION=3, TOWER=4;
+    public static void basicContact(ServerPlayer p, LivingEntity target, int surface) {
+        if (!AbilityRuntime.valid(p) || !com.myriad.combat.SkillTargets.hostile(p,target)) return;
         if (!"rivet".equals(com.myriad.player.PlayerDataProvider.get(p).getCharacterId())) return;
+        if (surface==HERO && target instanceof com.myriad.game.lane.DefenseTowerEntity) surface=TOWER;
+        if (surface==HERO && target instanceof com.myriad.game.lane.LaneMinionEntity) surface=MINION;
         var at=p.position();
-        com.myriad.network.Packets.sendToPlayer(p,new AbilityVfxPayload(p.getId(),-1,THEME,0,BURST,
+        com.myriad.network.Packets.sendToPlayer(p,new AbilityVfxPayload(p.getId(),-1,THEME,surface,BURST,
                 at,at,0,BASIC_CONTACT,3,p.level().getGameTime(),true));
     }
     public static void hammerWindup(Cast c){

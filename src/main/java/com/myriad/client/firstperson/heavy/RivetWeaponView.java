@@ -7,7 +7,6 @@ import com.myriad.character.skills.rivet.RivetWeaponRig;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.input.MeleeAttackBuffer;
 import com.myriad.client.RespawnSpectatorView;
-import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.platform.HandRenderContext;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.registry.ModItems;
@@ -15,7 +14,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix4f;
 
 import static com.myriad.character.ability.AbilityVfxGeometry.BURST;
@@ -25,6 +23,9 @@ public final class RivetWeaponView {
     private static final RivetHammerPrototype HAMMER = new RivetHammerPrototype();
     private static final RivetHammerContact CONTACT = new RivetHammerContact();
     private static final RivetWeaponMotion SKILLS = new RivetWeaponMotion();
+    private static final RivetMechanism MACHINE = new RivetMechanism();
+    private static double lastMotion, stopped, landed;
+    private static boolean moving, airborne;
     private static Object owner, world;
     private static int slot = -1;
     private static HumanoidArm arm;
@@ -52,11 +53,13 @@ public final class RivetWeaponView {
         CONTACT.reset();
         SKILLS.reset();
         owner = world = null;
+        moving = airborne = false;
+        lastMotion = stopped = landed = Double.NEGATIVE_INFINITY;
         arm = null; slot = -1; equipDrop = 0; equipPending = false;
     }
 
     private static void cancelStroke() {
-        HAMMER.reset(); CONTACT.cancel(); RivetImpactCamera.reset(); cameraPlayed = false;
+        MACHINE.cancel(); HAMMER.reset(); CONTACT.cancel(); RivetImpactCamera.reset(); cameraPlayed = false;
     }
 
     private static void checkOwner(Minecraft mc) {
@@ -74,6 +77,16 @@ public final class RivetWeaponView {
         return mc.level.getGameTime() + (double)mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
     }
 
+    public static void inspect() {
+        var mc = Minecraft.getInstance();
+        if (!enabled(mc) || !usable(mc) || ClientDataHolder.isChanneling()
+                || ClientDataHolder.placementType()!=0 || ClientDataHolder.buffTicks("g1_stun")>0) return;
+        checkOwner(mc);
+        double time = now(mc);
+        if (!HAMMER.active(CONTACT.animationTime(time)) && SKILLS.sample(time,0,false).equals(RivetWeaponMotion.IDLE))
+            MACHINE.inspect(time);
+    }
+
     public static void attack(Minecraft mc) {
         if (!enabled(mc) || !usable(mc) || ClientDataHolder.buffTicks("g1_stun") > 0
                 || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0) return;
@@ -81,7 +94,9 @@ public final class RivetWeaponView {
         double time = now(mc);
         double oldTime = CONTACT.animationTime(time);
         SKILLS.reset();
-        HAMMER.attack(time, mc.player.getCurrentItemAttackStrengthDelay(), oldTime);
+        MACHINE.cancel();
+        int rate = ClientDataHolder.syncedCounter("g1_keheng_rate");
+        HAMMER.attack(time, mc.player.getCurrentItemAttackStrengthDelay(), oldTime, rate>0 ? rate/100.0 : 1);
         CONTACT.start(time, HAMMER.contactOpen(), HAMMER.contactClose());
         RivetImpactCamera.reset(); cameraPlayed = false;
         equipDrop = 0; equipPending = false;
@@ -92,8 +107,8 @@ public final class RivetWeaponView {
         if (!enabled(mc) || p.owner() != mc.player.getId()) return;
         checkOwner(mc);
         double time = now(mc);
-        if (RivetVfx.basicContact(p)) {
-            if (usable(mc) && ClientDataHolder.buffTicks("g1_stun") <= 0) CONTACT.receive(p.started(), time);
+        if (RivetVfx.ownerContact(p,mc.player.getId())) {
+            if (usable(mc) && ClientDataHolder.buffTicks("g1_stun") <= 0) CONTACT.receive(p.started(), time, p.variant());
             return;
         }
         // Passive rhythm owns its world effects. It cannot replace its triggering basic stroke.
@@ -111,7 +126,7 @@ public final class RivetWeaponView {
         checkOwner(mc);
         if (!usable(mc) || ClientDataHolder.buffTicks("g1_stun") > 0
                 || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0) {
-            if (HAMMER.cut() >= 0) cancelStroke();
+            cancelStroke();
             return;
         }
         if (HAMMER.cut() != 2 || cameraPlayed) return;
@@ -126,6 +141,10 @@ public final class RivetWeaponView {
         var mc = Minecraft.getInstance();
         if (!enabled(mc)) { if (owner != null) reset(); return false; }
         checkOwner(mc);
+        if (event.getHand()==InteractionHand.OFF_HAND && !mc.player.isUsingItem()) {
+            event.setCanceled(true);
+            return true;
+        }
         if (event.isCanceled() || event.getHand() != InteractionHand.MAIN_HAND
                 || !event.getItemStack().is(ModItems.RIVET_HAMMER.get())) return false;
         if (!usable(mc)) { cancelStroke(); return false; }
@@ -154,18 +173,27 @@ public final class RivetWeaponView {
             stack.mulPose(new Matrix4f(camera.viewRotationMatrix).invert());
             var motion = microMotion(mc, time, event.getPartialTick(), HAMMER.microWeight(weaponTime), left);
             motion.translate(0,-.46f*(float)Math.max(0,equipDrop-.4*(time-equippedAt)),0);
+            MACHINE.pose(motion,time,left);
+            double recoil = CONTACT.recoilAge(time);
+            if (recoil>=0 && CONTACT.surface()==RivetVfx.PARRY)
+                motion.translate(0,0,.15f*(float)Math.sin(Math.PI*recoil/4));
             var item = motion.mul(pose);
+            float travel;
             stack.pushPose();
             try {
                 stack.mulPose(item);
-                ClientItemRenderer.submit(mc.player,event.getItemStack(),ItemDisplayContext.NONE,stack,
-                        event.getSubmitNodeCollector(),event.getPackedLight());
+                travel = MACHINE.render(event,time,weaponTime,HAMMER,recoil,energized,SKILLS.pressure(time));
             } finally { stack.popPose(); }
-            double age = CONTACT.impactAge(time);
-            if (age >= 0) MeleeBladeLight.sparks(event,RivetHammerPrototype.strikingFace(item),left?-1:1,age);
+            if (recoil >= 0) MeleeBladeLight.hammer(event,
+                    RivetHammerPrototype.strikingFace(item.translate(travel/16,0,0)),left?-1:1,recoil,
+                    CONTACT.surface(),HAMMER.cut()==2);
         } finally { stack.popPose(); }
         event.setCanceled(true);
         return true;
+    }
+
+    private static double rebound(double t) {
+        return t>=0 && t<9 ? Math.sin(t*1.3)*Math.exp(-.42*t) : 0;
     }
 
     private static Matrix4f microMotion(Minecraft mc,double time,float partial,double weight,boolean left) {
@@ -173,6 +201,17 @@ public final class RivetWeaponView {
         var walk = player.walkAnimation;
         double step = .76*walk.position(partial);
         double walkAmount = mc.options.bobView().get() ? Math.min(1,walk.speed(partial)) : 0;
+        if (time > lastMotion) {
+            boolean inMotion = player.getDeltaMovement().horizontalDistanceSqr() > .0025;
+            if (moving && !inMotion) stopped = time;
+            if (airborne && player.onGround()) landed = time;
+            moving = inMotion;
+            airborne = !player.onGround();
+            lastMotion = time;
+        }
+        double brake = rebound(time-stopped);
+        double land = rebound(time-landed);
+        double run = player.isSprinting() ? walkAmount : 0;
         double breathing = Math.sin(time*.073);
         double yaw = Math.clamp(Mth.wrapDegrees(player.getViewYRot(partial) - Mth.rotLerp(partial,player.yBobO,player.yBob)), -15,15);
         double pitch = Math.clamp(player.getViewXRot(partial)-Mth.lerp(partial,player.xBobO,player.xBob),-12,12);
@@ -181,8 +220,8 @@ public final class RivetWeaponView {
         double prep = MeleeAttackBuffer.preparation(mc,partial)*weight;
         return new Matrix4f()
                 .translate((float)(side*.030*walkAmount*Math.sin(step)*weight),
-                        (float)((.006*breathing+.024*walkAmount*Math.sin(2*step)-.045*rise)*weight+.032*prep),
-                        (float)((.009*breathing-.027*rise)*weight+.025*prep))
+                        (float)((.006*breathing-.04*land-.026*walkAmount-.085*run+.024*walkAmount*Math.sin(2*step)-.045*rise)*weight+.032*prep),
+                        (float)((.009*breathing+.07*run-.055*brake-.027*rise)*weight+.025*prep))
                 .rotateXYZ((float)Math.toRadians((.45*breathing-.32*pitch)*weight-3.2*prep),
                         (float)Math.toRadians(.40*yaw*weight),(float)Math.toRadians(side*1.1*walkAmount*Math.sin(step)*weight));
     }

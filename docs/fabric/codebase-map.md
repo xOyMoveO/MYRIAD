@@ -44,7 +44,7 @@
 | `client/firstperson/` | 纯无手第一人称公共框架（握点、姿态、刀光、轨迹、微动态与镜像） |
 | `client/firstperson/blade/` | 刀剑类第一人称视图与动作（焚诀长刀、朔居合等） |
 | `client/firstperson/dagger/` | 匕首/刺客类第一人称视图与动作（夜影等） |
-| `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉战锤、岑渡长枪、天刑雷剑等） |
+| `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉冲击锤分件与第三人称背架、岑渡长枪、天刑雷剑等） |
 | `client/firstperson/ranged/` | 远程类第一人称视图与动作（落霞弓、伊珂、刻衡等） |
 | `client/firstperson/hand/` | 法器/阵旗/手势类第一人称视图与动作（墨尘、凌渊、素岚、法杖、战魂等） |
 

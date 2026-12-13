@@ -16,9 +16,22 @@ public final class RivetContactChecks {
     }
 
     public static void verify() {
+        var slow = new com.myriad.client.firstperson.heavy.RivetHammerPrototype();
+        slow.attack(100,20,100,.5);
+        equal("half action rate stretches the contact window once",slow.contactOpen(),108.2);
         var miss = swing();
         equal("whiff follows the whole swing", miss.animationTime(108), 108);
         equal("whiff never shakes the head", miss.vibration(104.4), 0);
+
+        var light = swing();
+        light.receive(100,100.25,3);
+        light.receive(101,101,4);
+        equal("first surface wins", light.surface(),3);
+        equal("short minion recoil", light.animationTime(105),105-.65*.9);
+        equal("resampling does not add a second delay", light.animationTime(105),105-.65*.9);
+        light.start(120,124,126);
+        light.receive(101,120,1);
+        equal("old surface cannot confirm the next stroke",light.impactAge(124.2),-1);
 
         var early = swing();
         early.receive(100, 100.1);

@@ -104,6 +104,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             new KeyMapping("key.myriad.lobby", InputConstants.KEY_H, KEY_CATEGORY);
     public static final KeyMapping KEY_INFO =
             new KeyMapping("key.myriad.info", InputConstants.KEY_C, KEY_CATEGORY);
+    public static final KeyMapping KEY_INSPECT =
+            new KeyMapping("key.myriad.inspect", InputConstants.KEY_V, KEY_CATEGORY);
     public static final KeyMapping KEY_RECALL =
             new KeyMapping("key.myriad.recall", InputConstants.KEY_B, KEY_CATEGORY);
     /** 装备商店界面 */
@@ -646,7 +648,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
+                KEY_SKILL_F, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_INSPECT, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }
 
@@ -764,6 +766,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         int slot = -1;
+        if (KEY_INSPECT.consumeClick()) com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());
             return;

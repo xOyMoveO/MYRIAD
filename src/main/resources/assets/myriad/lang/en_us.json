@@ -577,6 +577,7 @@
   "screen.myriad.shop.select_hint": "Select equipment or supplies",
   "screen.myriad.shop.disabled": "Unavailable",
   "screen.myriad.shop.price": "Price: %s gold",
+  "key.myriad.inspect": "Inspect impact hammer",
   "key.myriad.recall": "Recall",
   "hud.myriad.recall": "Recalling · %s s",
   "message.myriad.recall_no_base": "Cannot recall: no team or allied fountain is configured.",

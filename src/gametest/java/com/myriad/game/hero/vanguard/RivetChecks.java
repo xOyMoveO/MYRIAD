@@ -373,6 +373,15 @@ public final class RivetChecks {
                     if(tick==18&&(i==47||i==52||i==70)){p.setPos(f.target.position().add(0,0,-1.2));p.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(100);d.setCooldown(node(4).getId(),100);f.before=hp(f.target);p.getRandom().setSeed(28);basic(p,f.target);f.firstBasicLoss=f.before-hp(f.target);}
                     if(tick==19&&(i==47||i==52||i==70)){h.assertTrue(f.before-hp(f.target)>0&&d.getCooldown(node(4).getId())==60,"A real Q wall-followup basic hit consumes P2 and refunds exactly two seconds of E: "+i+" hpLoss="+(f.before-hp(f.target))+" cd="+d.getCooldown(node(4).getId())+" rhythm="+d.getBuff("g1_rivet_rhythm"));}
                     if(tick==100&&(i==47||i==70)){float health=hp(f.target);p.getRandom().setSeed(28);basic(p,f.target);f.plainBasicLoss=health-hp(f.target);near(h,f.firstBasicLoss-f.plainBasicLoss,i==47?68.4:105.9,"Matched real critical basics isolate the uncritical P2 baseline and rank-five bonus with ten purchases: "+i);}
+                    if ((tick==110 || tick==120) && (i==47 || i==70)) {
+                        float health=hp(f.target);
+                        p.getRandom().setSeed(28);
+                        basic(p,f.target);
+                        near(h,health-hp(f.target),f.plainBasicLoss,"Second and third plain strokes have identical damage "+tick);
+                        f.before=hp(f.target);
+                    }
+                    if (tick==125 && (i==47 || i==70))
+                        near(h,hp(f.target),f.before,"Visual rebound cannot issue a second damage event");
                     if (tick == 20) {
                         if (i == 19) verifyRankedCast(h, f, tick, 2, 44, 140);
                         if (i == 20) verifyRankedCast(h, f, tick, 7, 135, 1000);
