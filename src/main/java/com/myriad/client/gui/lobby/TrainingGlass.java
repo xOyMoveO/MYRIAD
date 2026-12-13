@@ -33,15 +33,17 @@ final class TrainingGlass {
     }
 
     static int categoryAccent(int rowIndex) {
-        if (rowIndex == 0) return ACCENT_GROUND;
-        if (rowIndex <= 4) return ACCENT_GROWTH;
-        if (rowIndex <= 6) return ACCENT_RECOVERY;
-        if (rowIndex <= 10) return ACCENT_TOGGLE;
-        if (rowIndex <= 12) return ACCENT_FACTION;
-        return ACCENT_SPARRING;
+        return switch (rowIndex) {
+            case 0 -> ACCENT_GROUND;          // 训练场出入
+            case 1, 2, 8, 9 -> ACCENT_GROWTH; // 设定等级、重置技能加点、升级、金币
+            case 3, 4, 12 -> ACCENT_RECOVERY; // 刷新冷却、回满生命、回满法力
+            case 5, 6, 7 -> ACCENT_TOGGLE;    // 无冷却、无限蓝、无限金开关
+            case 10, 11 -> ACCENT_FACTION;    // 切换阵营
+            default -> ACCENT_SPARRING;       // 敌/友方假人、切磋、切换角色、清除人偶
+        };
     }
 
     static boolean hasGroupBreakAfter(int rowIndex) {
-        return rowIndex == 0 || rowIndex == 4 || rowIndex == 6 || rowIndex == 10 || rowIndex == 12;
+        return rowIndex == 0 || rowIndex == 2 || rowIndex == 4 || rowIndex == 7 || rowIndex == 9 || rowIndex == 12;
     }
 }

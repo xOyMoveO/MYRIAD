@@ -4,7 +4,7 @@ import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 
 /** Scrollable training controls; title and close button never scroll. */
 public record TrainLayout(Box panel, Box viewport, int scroll, int maximum) {
-    public static final int ROWS = 17, STEP = 28;
+    public static final int ROWS = 19, STEP = 28;
 
     public static TrainLayout create(int width, int height, int requested) {
         int w = Math.max(1, Math.min(416, width - 24));
