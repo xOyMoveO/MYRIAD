@@ -12,6 +12,7 @@ import subprocess
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--output", type=Path, help="Write the actual audit result as JSON")
+parser.add_argument("--quick", action="store_true", help="Skip audio decoding and historical audio comparison")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 assets = root / "src/main/resources/assets/myriad"
@@ -124,25 +125,28 @@ for event, definition in sounds.items():
             if name.startswith("myriad:"):
                 references.add(name.split(":", 1)[1])
 
-decoder = shutil.which("ffmpeg")
 audio = list((assets / "sounds").rglob("*.ogg"))
 decoded = 0
-if decoder is None:
-    errors.append("ffmpeg is required to check actual audio decoding")
-else:
-    for path in audio:
-        result = subprocess.run([decoder, "-v", "error", "-nostdin", "-i", str(path), "-f", "null", "-"], capture_output=True, text=True)
-        if result.returncode or result.stderr:
-            errors.append(f"Audio decode failed {path.name}: {result.stderr.strip()}")
-        else:
-            decoded += 1
+unchanged_audio = None
+if not args.quick:
+    decoder = shutil.which("ffmpeg")
+    if decoder is None:
+        errors.append("ffmpeg is required to check actual audio decoding")
+    else:
+        for path in audio:
+            result = subprocess.run([decoder, "-v", "error", "-nostdin", "-i", str(path), "-f", "null", "-"], capture_output=True, text=True)
+            if result.returncode or result.stderr:
+                errors.append(f"Audio decode failed {path.name}: {result.stderr.strip()}")
+            else:
+                decoded += 1
 
-baseline = "8da79ddc329492155cea44f3166c97f0e37d86fc"
-baseline_audio = set(subprocess.check_output(
-    ["git", "ls-tree", "-r", "--name-only", baseline, "--", (assets / "sounds").relative_to(root)],
-    cwd=root, text=True).splitlines())
-current_audio = {p.relative_to(root).as_posix() for p in audio}
-unchanged_audio = current_audio == {p for p in baseline_audio if p.endswith(".ogg")} and all(subprocess.check_output(["git", "show", f"{baseline}:{p.relative_to(root)}"], cwd=root) == p.read_bytes() for p in audio)
+    baseline = "8da79ddc329492155cea44f3166c97f0e37d86fc"
+    baseline_audio = set(subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", baseline, "--", (assets / "sounds").relative_to(root)],
+        cwd=root, text=True).splitlines())
+    current_audio = {p.relative_to(root).as_posix() for p in audio}
+    unchanged_audio = current_audio == {p for p in baseline_audio if p.endswith(".ogg")} and all(subprocess.check_output(["git", "show", f"{baseline}:{p.relative_to(root)}"], cwd=root) == p.read_bytes() for p in audio)
+
 result = {
     "source_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
     "models": len(models), "item_definitions": len(items), "particle_definitions": len(particles),
@@ -153,7 +157,8 @@ result = {
     "placeholder_fields": {name: sum(bool(signature(value)) for value in values.values()) for name, values in languages.items()},
     "license_files": len(list((root / "src/main/resources/META-INF/licenses").glob("*"))),
     "errors": errors, "passed": not errors,
-    "limits": "Static own-namespace references and full audio decode; runtime event receipt is recorded separately. No visual or listening conclusion.",
+    "limits": "Static references only. Audio decoding and historical comparison skipped." if args.quick else
+              "Static own-namespace references and full audio decode; runtime event receipt is recorded separately. No visual or listening conclusion.",
 }
 if args.output:
     args.output.parent.mkdir(parents=True, exist_ok=True)
