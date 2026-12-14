@@ -197,4 +197,109 @@ public final class AbilityContractChecks {
         AbilityRuntime.clear(f.player);ModShieldSystem.clearFor(f.player);KnockbackBuffer.clear(f.player.getUUID());SilenceSystem.clearFor(f.player.getUUID());
         f.target.discard();f.blocks.forEach((pos,state)->f.target.level().setBlockAndUpdate(pos,state));f.player.discard();
     }
+
+    /**
+     * Deterministic gate over all active first-group skills: verifies unified GCD tracking
+     * ({@link AbilityRuntime#inputRecoveryRemaining} and {@link AbilityRuntime#canStartManualCast})
+     * blocks immediate re-entry within {@code inputRecoveryTicks()} and reopens once recovery elapses.
+     */
+    public static void verifyInputRecoveryGate(GameTestHelper h) {
+        var f = fixture(h, 26);
+        boolean noCd = TrainingMode.isNoCooldown(), noMana = TrainingMode.isNoMana();
+        TrainingMode.setNoCooldown(false);
+        TrainingMode.setNoMana(false);
+        var p = f.player;
+        var d = PlayerDataProvider.get(p);
+        int checkedGcdSkills = 0;
+        int checkedZeroRecoverySkills = 0;
+        try {
+            // Trigger a clean 0-windup cast to stamp Owner.lastCast on current tick.
+            d.setCharacterId("lingyuan");
+            d.setMana(700);
+            var opener = FirstGroupSkills.node("lingyuan", 3);
+            d.setSkillLevel(opener.getId(), 1);
+            h.assertTrue(AbilityRuntime.inputRecoveryRemaining(p, opener) == 0,
+                    "Fresh player has 0 GCD remaining before casting");
+            h.assertTrue(AbilityRuntime.canStartManualCast(p, opener),
+                    "Fresh ready skill passes unified manual-cast gate");
+            var cast = AbilityRuntime.request(p, d, opener, 0);
+            h.assertTrue(cast != null && cast.committed(),
+                    "Opener cast must commit immediately to stamp input recovery");
+            d.setCooldown(opener.getId(), 0);
+            h.assertTrue(AbilityRuntime.inputRecoveryRemaining(p, opener) == opener.inputRecoveryTicks(),
+                    "Real AbilityRuntime.request cast must stamp unified GCD");
+            h.assertTrue(!AbilityRuntime.canStartManualCast(p, opener),
+                    "Unified manual-cast gate must block opener immediately after real cast");
+
+            for (var role : com.myriad.character.CharacterType.values()) {
+                if (!FirstGroupSkills.active(role.getId())) continue;
+                d.setCharacterId(role.getId());
+                d.setMana(9999);
+                AbilityRuntime.clear(p);
+                AbilityRuntime.recordInputRecovery(p);
+                for (int node = 2; node <= 8; node++) {
+                    var skill = FirstGroupSkills.node(role.getId(), node);
+                    if (skill == null || skill.isPassive()) continue;
+                    // Select this branch exclusively for its slot and ensure cooldown/mana are ready.
+                    d.setSkillLevel(skill.getId(), 1);
+                    d.setCooldown(skill.getId(), 0);
+                    if (FirstGroupSkills.resolve(role, skill.slot(), d.getSkillLevels()) != skill) {
+                        for (int other = 2; other <= 8; other++) {
+                            var sibling = FirstGroupSkills.node(role.getId(), other);
+                            if (sibling != null && sibling != skill && sibling.slot() == skill.slot()) {
+                                d.setSkillLevel(sibling.getId(), 0);
+                            }
+                        }
+                    }
+                    int rec = skill.inputRecoveryTicks();
+                    if (rec > 0) {
+                        h.assertTrue(AbilityRuntime.inputRecoveryRemaining(p, skill) == rec,
+                                "Skill " + skill.getId() + " must observe full GCD immediately after cast");
+                        h.assertTrue(!AbilityRuntime.canStartManualCast(p, skill),
+                                "Unified manual-cast gate must block " + skill.getId() + " during GCD");
+                        h.assertTrue(AbilityRuntime.request(p, d, skill, 0) == null,
+                                "AbilityRuntime.request must reject " + skill.getId() + " during GCD");
+                        checkedGcdSkills++;
+                    } else {
+                        h.assertTrue(AbilityRuntime.inputRecoveryRemaining(p, skill) == 0,
+                                "Zero-recovery skill " + skill.getId() + " must report 0 GCD");
+                        checkedZeroRecoverySkills++;
+                    }
+                }
+            }
+            h.assertTrue(checkedGcdSkills >= 40,
+                    "Expected deterministic GCD gate to cover all active hero skills, checked=" + checkedGcdSkills);
+
+            // Switch back to opener for delayed post-GCD reopening assertion.
+            d.setCharacterId("lingyuan");
+            d.setMana(700);
+            d.setCooldown(opener.getId(), 0);
+            AbilityRuntime.clear(p);
+            AbilityRuntime.recordInputRecovery(p);
+            int expectedDelay = opener.inputRecoveryTicks();
+            h.runAfterDelay(expectedDelay, () -> {
+                boolean nc = TrainingMode.isNoCooldown(), nm = TrainingMode.isNoMana();
+                TrainingMode.setNoCooldown(false);
+                TrainingMode.setNoMana(false);
+                try {
+                    h.assertTrue(AbilityRuntime.inputRecoveryRemaining(p, opener) == 0,
+                            "GCD must expire after inputRecoveryTicks() ticks");
+                    h.assertTrue(AbilityRuntime.canStartManualCast(p, opener),
+                            "Unified manual-cast gate must reopen once GCD expires");
+                } finally {
+                    TrainingMode.setNoCooldown(nc);
+                    TrainingMode.setNoMana(nm);
+                    cleanup(f);
+                }
+            });
+            System.out.println("[MYRIAD-GCD-GATE] PASS: checkedGcdSkills=" + checkedGcdSkills
+                    + " zeroRecovery=" + checkedZeroRecoverySkills);
+        } catch (Throwable failure) {
+            cleanup(f);
+            throw failure;
+        } finally {
+            TrainingMode.setNoCooldown(noCd);
+            TrainingMode.setNoMana(noMana);
+        }
+    }
 }
