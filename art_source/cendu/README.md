@@ -39,3 +39,15 @@
 量潮按下时开始前摇，松开后锁方向，右键取消。满峰准备量潮或终极技时保留资格，出手才消耗。若取消，沿用原退潮时钟。首层在 120 刻后退去，其余每 40 刻退一层。普攻尖与留距返还共用 30 刻间隔，撑岸的普攻杆击与技能杆击共用 40 刻叠层间隔。
 
 运行 `./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu_tide`。在日志中过滤 `TIDE-RANGE`、`TIDE-REWARD`、`TIDE-BLOCK`、`TIDE-PIERCE`、`TIDE-MULTI` 可核对边界、扣费、返还和前排截停。每次运行后单独留存 `build/reports/fabric-gametest.xml`。客户端专项的 `tide-range-*` 和 `tide-hold` 展示准星与持矛预览。
+
+## 退潮定距与架渡
+
+让岸时，第一行准星显示当前分区，第二行预测停步后的量潮分区。预测沿后撤方向检查支撑、半砖、头顶净空、冰墙和敌方路障，只考虑当前可见的敌方英雄与训练假人。敌人移动、提前制动和转向会改变结果。在客户端选项中可关闭「退潮定距」。
+
+架渡用双侧水纹和中线标示方向。准备 5 行动刻后固定，接下来的 15 行动刻只拦首人。前 4 行动刻成功时出现铜金半环。转动视角可以观察侧面，移动或再按技能结束架势。
+
+| 退潮定距 | 架渡生效 |
+| --- | --- |
+| ![预计量潮分区](client/retreat-preview.png) | ![双侧水纹与中线](client/bridge-guard.png) |
+
+服务端专项 `./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu_motion` 覆盖二按制动、预输入迟包、侧移反刺、半速架渡、并发冲锋、追斩中断及携带释放。客户端用 `./gradlew runGameTestClient -PmyriadGameTests -PmyriadCenduClientTest` 在隔离世界复验。
