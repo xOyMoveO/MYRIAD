@@ -5,7 +5,7 @@ import com.myriad.character.FirstGroupGrowth;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.network.payload.UiFeedbackPayload.ShopAccess;
 
-/** Shared button availability and error messages for the two purchase screens. */
+/** Shared button availability and error messages for attribute and supply purchases. */
 public final class ShopPurchaseRules {
     private ShopPurchaseRules() {}
 

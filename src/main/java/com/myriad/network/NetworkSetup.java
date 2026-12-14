@@ -93,7 +93,6 @@ public final class NetworkSetup {
             int channelTicks,
             boolean modEnabled,
             int remainTicks,
-            java.util.List<String> equipment,
             java.util.Map<String, Double> attrs,
             int swordQi,
             int flyingSwords,
@@ -144,7 +143,6 @@ public final class NetworkSetup {
             buf.writeInt(payload.channelTicks());
             buf.writeBoolean(payload.modEnabled());
             buf.writeInt(payload.remainTicks());
-            PayloadBuffers.writeCollection(buf, payload.equipment(), FriendlyByteBuf::writeUtf);
             PayloadBuffers.writeMap(buf, payload.attrs(), HudAttributeKeys::write, FriendlyByteBuf::writeDouble);
             buf.writeInt(payload.swordQi());
             buf.writeInt(payload.flyingSwords());
@@ -191,7 +189,6 @@ public final class NetworkSetup {
                     buf.readInt(),
                     buf.readBoolean(),
                     buf.readInt(),
-                    PayloadBuffers.readList(buf, FriendlyByteBuf::readUtf),
                     PayloadBuffers.readMap(buf, HudAttributeKeys::read, FriendlyByteBuf::readDouble),
                     buf.readInt(),
                     buf.readInt(),
@@ -990,8 +987,8 @@ public final class NetworkSetup {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    /** 商店购买装备或战术补给（客户端 -> 服务端） */
-    public record ShopBuyPayload(String equipId) implements CustomPacketPayload {
+    /** 商店购买战术补给（客户端 -> 服务端） */
+    public record ShopBuyPayload(String supplyId) implements CustomPacketPayload {
         public static final Type<ShopBuyPayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "shop_buy"));
 
@@ -999,33 +996,11 @@ public final class NetworkSetup {
                 StreamCodec.ofMember(ShopBuyPayload::write, ShopBuyPayload::decode);
 
         private static void write(ShopBuyPayload payload, FriendlyByteBuf buf) {
-            buf.writeUtf(payload.equipId());
+            buf.writeUtf(payload.supplyId());
         }
 
         private static ShopBuyPayload decode(FriendlyByteBuf buf) {
             return new ShopBuyPayload(buf.readUtf());
-        }
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    /** 出售装备（客户端 -> 服务端）：slot 为装备槽位 */
-    public record SellEquipPayload(int slot) implements CustomPacketPayload {
-        public static final Type<SellEquipPayload> TYPE =
-                new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "sell_equip"));
-
-        public static final StreamCodec<FriendlyByteBuf, SellEquipPayload> STREAM_CODEC =
-                StreamCodec.ofMember(SellEquipPayload::write, SellEquipPayload::decode);
-
-        private static void write(SellEquipPayload payload, FriendlyByteBuf buf) {
-            buf.writeInt(payload.slot());
-        }
-
-        private static SellEquipPayload decode(FriendlyByteBuf buf) {
-            return new SellEquipPayload(buf.readInt());
         }
 
         @Override
@@ -1122,28 +1097,6 @@ public final class NetworkSetup {
 
         @Override
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
-    }
-
-    /** 合成装备（客户端 -> 服务端）：拥有全部组件时组件原价抵消 */
-    public record CraftEquipPayload(String equipId) implements CustomPacketPayload {
-        public static final Type<CraftEquipPayload> TYPE =
-                new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "craft_equip"));
-
-        public static final StreamCodec<FriendlyByteBuf, CraftEquipPayload> STREAM_CODEC =
-                StreamCodec.ofMember(CraftEquipPayload::write, CraftEquipPayload::decode);
-
-        private static void write(CraftEquipPayload payload, FriendlyByteBuf buf) {
-            buf.writeUtf(payload.equipId());
-        }
-
-        private static CraftEquipPayload decode(FriendlyByteBuf buf) {
-            return new CraftEquipPayload(buf.readUtf());
-        }
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
     }
 
     /** 冲刺同步（服务端 -> 客户端）：影袭方向（含垂直）与时长，客户端本地推进（平滑镜头） */
@@ -1415,8 +1368,6 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(MinimapSnapshotPayload.TYPE, MinimapSnapshotPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapBackdropPayload.TYPE, MinimapBackdropPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShopBuyPayload.TYPE, ShopBuyPayload.STREAM_CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(SellEquipPayload.TYPE, SellEquipPayload.STREAM_CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(CraftEquipPayload.TYPE, CraftEquipPayload.STREAM_CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(RecallPayload.TYPE,
                 (payload, context) -> {
@@ -1542,21 +1493,9 @@ public final class NetworkSetup {
         ServerPlayNetworking.registerGlobalReceiver(ShopBuyPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            if (com.myriad.game.arena.TacticalSupplySystem.isSupply(payload.equipId())) {
-                PlayerDataProvider.buySupply(player, payload.equipId());
-            } else if (!payload.equipId().startsWith(ProgressAction.ATTRIBUTE)) {
-                PlayerDataProvider.buyEquipment(player, payload.equipId());
+            if (com.myriad.game.arena.TacticalSupplySystem.isSupply(payload.supplyId())) {
+                PlayerDataProvider.buySupply(player, payload.supplyId());
             }
-        });
-        ServerPlayNetworking.registerGlobalReceiver(SellEquipPayload.TYPE,
-                (payload, context) -> {
-            ServerPlayer player = context.player();
-            PlayerDataProvider.sellEquipment(player, payload.slot());
-        });
-        ServerPlayNetworking.registerGlobalReceiver(CraftEquipPayload.TYPE,
-                (payload, context) -> {
-            ServerPlayer player = context.player();
-            PlayerDataProvider.craftEquipment(player, payload.equipId());
         });
     }
 

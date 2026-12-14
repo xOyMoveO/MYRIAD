@@ -231,6 +231,15 @@ public final class ShuoPilotChecks {
                 id, data.skillLevel(id), 0));
     }
 
+    public static void buyAttribute(GameTestHelper h, ServerPlayer player, String key) {
+        var data = PlayerDataProvider.get(player);
+        int rank = data.firstGroupAttribute(key);
+        long quote = TrainingMode.isNoGoldCost(player) ? 0
+                : com.myriad.character.FirstGroupGrowth.price(key, rank);
+        receive(h, player, new com.myriad.network.ProgressAction(++progressSequence, data.getCharacterId(),
+                com.myriad.network.ProgressAction.ATTRIBUTE + key, rank, quote));
+    }
+
     public static void receive(GameTestHelper h, ServerPlayer player, CustomPacketPayload payload) {
         var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), h.getLevel().registryAccess());
         try {

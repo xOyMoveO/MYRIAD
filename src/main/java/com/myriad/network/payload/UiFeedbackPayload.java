@@ -19,18 +19,18 @@ public record UiFeedbackPayload(int kind) implements CustomPacketPayload {
         Packets.sendToPlayer(p, new UiFeedbackPayload(access.kind()));
     }
 
-    public record ShopAccess(boolean attributes, boolean supplies, boolean equipment) {
+    public record ShopAccess(boolean attributes, boolean supplies) {
         private static final int FIRST_KIND = 7;
-        public static final ShopAccess NONE = new ShopAccess(false, false, false);
+        public static final ShopAccess NONE = new ShopAccess(false, false);
 
         public int kind() {
-            return FIRST_KIND + (attributes ? 1 : 0) + (supplies ? 2 : 0) + (equipment ? 4 : 0);
+            return FIRST_KIND + (attributes ? 1 : 0) + (supplies ? 2 : 0);
         }
 
         public static ShopAccess fromKind(int kind) {
             int flags = kind - FIRST_KIND;
-            return flags < 0 || flags > 7 ? null
-                    : new ShopAccess((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
+            return flags < 0 || flags > 3 ? null
+                    : new ShopAccess((flags & 1) != 0, (flags & 2) != 0);
         }
     }
 }

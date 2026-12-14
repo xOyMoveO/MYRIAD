@@ -240,19 +240,19 @@ public final class TrainingUiChecks {
         String id="g1_attribute_strength";int originalGold=data.getGold();boolean free=TrainingMode.isNoGoldCost();
         TrainingMode.setNoGoldCost(false);data.setGold(20000);
         h.assertTrue(!interaction.select(id,false,true),"Attribute single-click only selects");
-        if(interaction.select(id,true,true))PlayerDataProvider.buyEquipment(player,id);
+        if(interaction.select(id,true,true))com.myriad.character.FirstGroupGrowth.buy(player,data,"strength");
         h.assertTrue(data.firstGroupAttribute("strength")==1&&data.getGold()==19640&&data.getBuff(id)==1,
                 "One double-click buys one point, charges 360 and synchronizes the count");
-        if(interaction.select(id,true,true))PlayerDataProvider.buyEquipment(player,id);
+        if(interaction.select(id,true,true))com.myriad.character.FirstGroupGrowth.buy(player,data,"strength");
         h.assertTrue(data.firstGroupAttribute("strength")==1,"Repeated double-click event cannot buy a duplicate rank");
-        data.setGold(0);PlayerDataProvider.buyEquipment(player,id);
+        data.setGold(0);com.myriad.character.FirstGroupGrowth.buy(player,data,"strength");
         h.assertTrue(data.firstGroupAttribute("strength")==1&&data.getBuff(id)==1,"Rejected purchase leaves both server and synced counts unchanged");
         data.setGold(20000);
-        for(int rank=1;rank<10;rank++)PlayerDataProvider.buyEquipment(player,id);
-        PlayerDataProvider.buyEquipment(player,id);
+        for(int rank=1;rank<10;rank++)com.myriad.character.FirstGroupGrowth.buy(player,data,"strength");
+        com.myriad.character.FirstGroupGrowth.buy(player,data,"strength");
         h.assertTrue(data.firstGroupAttribute("strength")==11&&data.getBuff(id)==11,"Server and client count an eleventh point");
-        for(int rank=0;rank<5;rank++)PlayerDataProvider.buyEquipment(player,"g1_attribute_wisdom");
-        PlayerDataProvider.buyEquipment(player,"g1_attribute_defense");
+        for(int rank=0;rank<5;rank++)com.myriad.character.FirstGroupGrowth.buy(player,data,"wisdom");
+        com.myriad.character.FirstGroupGrowth.buy(player,data,"defense");
         h.assertTrue(data.firstGroupAttribute("wisdom")==5&&data.firstGroupAttribute("defense")==1,"Purchases continue above fifteen total points");
         data.setFirstGroupAttribute("strength", 0);
         data.setGold(800);

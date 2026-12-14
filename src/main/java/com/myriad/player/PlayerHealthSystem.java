@@ -1,16 +1,14 @@
 package com.myriad.player;
 
 import com.myriad.character.CharacterType;
-import com.myriad.registry.EquipmentRegistry;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /** 玩家模组生命上限：绕过原版 MAX_HEALTH 的 1024 硬上限。 */
 public final class PlayerHealthSystem {
     private PlayerHealthSystem() {}
 
-    /** 按角色、等级和装备重新计算模组最大生命。 */
+    /** 按角色与等级重新计算模组最大生命。 */
     public static void recalculate(ServerPlayer player) {
         PlayerData data = PlayerDataProvider.get(player);
         CharacterType type = CharacterType.byId(data.getCharacterId());
@@ -21,26 +19,12 @@ public final class PlayerHealthSystem {
 
         double base = CharacterType.balancedInitialHp(type);
         double growth = type.growthHp() * Math.max(0, data.getLevel() - 1);
-        boolean reworked = com.myriad.character.FirstGroupSkills.active(data.getCharacterId());
-        if (reworked) {
+        if (com.myriad.character.FirstGroupSkills.active(data.getCharacterId())) {
             base = com.myriad.character.FirstGroupGrowth.health(data.getCharacterId(), data.getLevel());
             growth = 0;
         }
-        double additive = 0.0;
-        double multiplier = 0.0;
-        String healthId = Attributes.MAX_HEALTH.value().getDescriptionId();
-        for (String equipmentId : data.getEquipmentSlots()) {
-            if (reworked) break;
-            EquipmentRegistry.EquipDef def = EquipmentRegistry.get(equipmentId);
-            if (def == null) continue;
-            for (var entry : def.stats().entrySet()) {
-                if (!healthId.equals(entry.getKey().value().getDescriptionId())) continue;
-                if (entry.getValue().multiply()) multiplier += entry.getValue().amount();
-                else additive += entry.getValue().amount();
-            }
-        }
         float oldMax = data.getModMaxHealth();
-        float newMax = (float)Math.max(1.0, base + growth + additive + base * multiplier);
+        float newMax = (float)Math.max(1.0, base + growth);
         data.setModMaxHealth(newMax);
 
         if (!data.isModHealthInitialized()) {
