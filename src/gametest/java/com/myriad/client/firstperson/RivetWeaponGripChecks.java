@@ -218,9 +218,25 @@ public final class RivetWeaponGripChecks {
             }
             h.assertTrue(motion.item(motion.settledAt(), false).equals(idle, 1e-5f),
                     "An uninterrupted swing settles back at the resting grip");
+            // Verify recovery arc moves continuously without mid-recovery dead pauses below idle
+            double recStart = motion.guardUntil(), recEnd = motion.settledAt();
+            for (double t = recStart + 1.0; t < recEnd - 1.0; t += 1.0) {
+                var p0 = pixel(motion.item(t, false), 0, 5.5f, 0);
+                var p1 = pixel(motion.item(t + 1.0, false), 0, 5.5f, 0);
+                h.assertTrue(p0.distance(p1) > 1e-3f,
+                        "Recovery beat " + cut + " must stay in continuous motion at t=" + t + " (no dead pause below idle)");
+            }
+        }
+        // Verify third-person / first-person duplicate hammer suppression keeps arc/charge VFX while stripping RIVET_MODEL
+        var qCharge = new AbilityVfxPayload(1, -1, 13, 2, CHARGE, Vec3.ZERO, new Vec3(0, 0, 3), 3f, 0.7f, 3, 100, false);
+        var qArc = new AbilityVfxPayload(1, -1, 13, 2, ARC, Vec3.ZERO, new Vec3(0, 0, 3), 3f, 110f, 7, 100, false);
+        for (var p : List.of(qCharge, qArc)) {
+            var filtered = RivetVfx.withoutDuplicateHammer(p, RivetVfx.build(p, 2f, false));
+            h.assertTrue(!filtered.isEmpty() && filtered.stream().noneMatch(q -> q.material() == com.myriad.character.ability.AbilityVfxMaterials.RIVET_MODEL),
+                    "withoutDuplicateHammer must strip floating hammer solid while preserving kinetic VFX for kind=" + p.kind());
         }
         System.out.println("[MYRIAD-RIVET-PROTOTYPE] PASS: model anchors, idle depth " + depth
-                + " degrees, alternating sweeps, downward blow, mirrored dies and 30/60/120 fps sampling");
+                + " degrees, alternating sweeps, downward blow, continuous recovery, duplicate-hammer suppression and 30/60/120 fps sampling");
     }
 
     private static float boxClearance(Vector3f p, float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {

@@ -32,7 +32,12 @@ import java.util.WeakHashMap;
 public final class RivetHeldView {
     private static final WeakHashMap<LivingEntity, Track> tracks = new WeakHashMap<>();
 
-    private record Stance(KeyPose pose, long until) {}
+    private enum StanceKind { FIXED, CHARGE_Q, SWING_Q }
+    private record Stance(StanceKind kind, KeyPose pose, long started, long until, float progress) {
+        static Stance fixed(KeyPose pose, long started, long until) {
+            return new Stance(StanceKind.FIXED, pose, started, until, 1f);
+        }
+    }
     private static final WeakHashMap<LivingEntity, Stance> stances = new WeakHashMap<>();
 
     static void clearAll() {
@@ -60,28 +65,30 @@ public final class RivetHeldView {
             return;
         }
         if (kind == com.myriad.character.ability.AbilityVfxGeometry.CHARGE && variant == 2) {
-            stances.put(actor, new Stance(RivetThirdPersonPose.CHARGE_HAMMER, until));
+            stances.put(actor, new Stance(StanceKind.CHARGE_Q, RivetThirdPersonPose.CHARGE_HAMMER,
+                    p.started(), until, Math.clamp(p.angle(), 0f, 1f)));
         } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.ARC && variant == 2) {
-            stances.put(actor, new Stance(RivetThirdPersonPose.HAMMER_SWING, p.started() + 10));
+            stances.put(actor, new Stance(StanceKind.SWING_Q, RivetThirdPersonPose.HAMMER_SWING,
+                    p.started(), p.started() + 11, 0f));
         } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.BURST && variant == 1
                 && p.angle() == com.myriad.character.skills.rivet.RivetVfx.RHYTHM_HIT) {
-            stances.put(actor, new Stance(RivetThirdPersonPose.RHYTHM_STRIKE, p.started() + 8));
+            stances.put(actor, Stance.fixed(RivetThirdPersonPose.RHYTHM_STRIKE, p.started(), p.started() + 8));
         } else if ((kind == com.myriad.character.ability.AbilityVfxGeometry.BURST && variant == 3
                 && p.angle() == com.myriad.character.skills.rivet.RivetVfx.ANCHOR_SET)
                 || (kind == com.myriad.character.ability.AbilityVfxGeometry.WALL && variant == 3)) {
-            stances.put(actor, new Stance(RivetThirdPersonPose.ANCHOR_SET, p.started() + 9));
+            stances.put(actor, Stance.fixed(RivetThirdPersonPose.ANCHOR_SET, p.started(), p.started() + 9));
         } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.SHIELD && p.anchor() == p.owner() && variant == 4) {
-            stances.put(actor, new Stance(RivetThirdPersonPose.BRACE_STRUT, p.started() + 12));
+            stances.put(actor, Stance.fixed(RivetThirdPersonPose.BRACE_STRUT, p.started(), p.started() + 12));
         } else if ((kind == com.myriad.character.ability.AbilityVfxGeometry.SHIELD && p.anchor() == p.owner() && variant == 6)
                 || (kind == com.myriad.character.ability.AbilityVfxGeometry.SEAL && variant == 6)) {
-            stances.put(actor, new Stance(RivetThirdPersonPose.PROTOCOL_SLAM, p.started() + 12));
+            stances.put(actor, Stance.fixed(RivetThirdPersonPose.PROTOCOL_SLAM, p.started(), p.started() + 12));
         } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.CHARGE && variant == 7) {
-            stances.put(actor, new Stance(RivetThirdPersonPose.SHOULDER, until));
+            stances.put(actor, Stance.fixed(RivetThirdPersonPose.SHOULDER, p.started(), until));
         } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.TRAIL && variant == 7) {
-            stances.put(actor, new Stance(RivetThirdPersonPose.SHOULDER, p.started() + 8));
+            stances.put(actor, Stance.fixed(RivetThirdPersonPose.SHOULDER, p.started(), p.started() + 8));
         } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.BEAM && variant == 5) {
             if (p.angle() == 1 || p.angle() == 2) stances.remove(actor);
-            else stances.put(actor, new Stance(RivetThirdPersonPose.DRAG, until));
+            else stances.put(actor, Stance.fixed(RivetThirdPersonPose.DRAG, p.started(), until));
         }
     }
 
@@ -153,8 +160,23 @@ public final class RivetHeldView {
                         ClientDataHolder.pickActive());
         var stance = stances.get(actor);
         if (stance != null) {
-            if (stance.until() >= actor.level().getGameTime()) {
-                raw = stance.pose();
+            double gameNow = actor.level().getGameTime() + (now - Math.floor(now));
+            if (gameNow <= stance.until()) {
+                raw = switch (stance.kind()) {
+                    case CHARGE_Q -> raw.lerp(RivetThirdPersonPose.CHARGE_HAMMER,
+                            RivetThirdPersonPose.smooth(0.35 + 0.65 * stance.progress()));
+                    case SWING_Q -> {
+                        double age = Math.max(0.0, gameNow - stance.started());
+                        if (age < 4.5) {
+                            float u = RivetThirdPersonPose.smooth(age / 4.5);
+                            yield KeyPose.arc(RivetThirdPersonPose.CHARGE_HAMMER,
+                                    RivetThirdPersonPose.SWEEP_MID, RivetThirdPersonPose.HAMMER_SWING, u);
+                        }
+                        float back = RivetThirdPersonPose.smooth((age - 4.5) / 6.5);
+                        yield RivetThirdPersonPose.HAMMER_SWING.lerp(raw, back);
+                    }
+                    case FIXED -> stance.pose();
+                };
                 track.lastEvaluated = raw;
             } else {
                 stances.remove(actor);

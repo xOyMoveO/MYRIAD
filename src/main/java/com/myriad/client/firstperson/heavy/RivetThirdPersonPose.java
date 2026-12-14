@@ -72,6 +72,7 @@ public final class RivetThirdPersonPose {
     public static final KeyPose SHOULDER = key(-.25f,.21f,-.47f,-.98f,-.12f,-.10f,.12f,.14f,-.98f,.38f,.34f,-.08f,.26f);
     public static final KeyPose DRAG = key(-.43f,.48f,-.14f,-.46f,.18f,.87f,.72f,.23f,-.43f,.54f,.20f,-.10f,.22f);
     public static final KeyPose CHARGE_HAMMER = key(-.56f,.22f,-.18f,-.84f,-.44f,.32f,.32f,.12f,-.94f,.68f,.12f,-.10f,-.58f);
+    public static final KeyPose SWEEP_MID     = key(-.08f,.32f,-.62f,-.08f,-.06f,-.99f,.96f,.18f,-.20f,.00f,.15f, .03f, .25f);
     public static final KeyPose HAMMER_SWING  = key( .18f,.34f,-.54f, .88f,-.14f,-.45f,.42f,.20f, .88f,-.64f,.16f, .10f, .70f);
     public static final KeyPose RHYTHM_STRIKE = key(-.06f,.42f,-.60f,-.04f, .24f,-.97f,.06f,.92f, .38f,-.12f,.24f, .02f, .52f);
     public static final KeyPose ANCHOR_SET    = key(-.30f,.38f,-.58f,-.62f,-.26f,-.74f,.20f,.28f,-.94f,.22f,.18f,-.04f, .34f);

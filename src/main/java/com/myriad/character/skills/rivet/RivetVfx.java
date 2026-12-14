@@ -268,9 +268,14 @@ public final class RivetVfx {
         for(int shift:new int[]{0,8,16})color|=(int)Math.min(255,Math.round(((q.color()>>shift)&255)*gain))<<shift;
         return new Quad(q.a(),q.b(),q.c(),q.d(),color,brightAlpha(q.alpha()),q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV());
     }
+    /** Suppress duplicate floating hammer solid whenever the wielder's held hammer model is already rendered. */
+    public static List<Quad> withoutDuplicateHammer(AbilityVfxPayload p,List<Quad> mesh){
+        if(p.kind()==ARC||p.kind()==CHARGE&&p.variant()==2)return mesh.stream().filter(q->q.material()!=RIVET_MODEL).toList();
+        return mesh;
+    }
     /** First-person has its own gripped hammer. Keep the world arc, suppress only the duplicate solid. */
     public static List<Quad> firstPerson(AbilityVfxPayload p,List<Quad> mesh){
-        if(p.kind()==ARC||p.kind()==CHARGE&&p.variant()==2)return mesh.stream().filter(q->q.material()!=RIVET_MODEL).toList();
+        mesh=withoutDuplicateHammer(p,mesh);
         if(p.kind()==SHIELD)return mesh.stream().map(q->new Quad(q.a(),q.b(),q.c(),q.d(),q.color(),q.alpha()*.32f,
                 q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV())).toList();
         return mesh;

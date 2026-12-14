@@ -259,8 +259,14 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         boolean heldRivet=recipe.theme()==13&&mc.options.getCameraType().isFirstPerson()&&mc.getCameraEntity()==mc.player
                 &&mc.player.getId()==recipe.owner()&&"rivet".equals(ClientDataHolder.characterId())
                 &&mc.player.getMainHandItem().is(com.myriad.registry.ModItems.RIVET_HAMMER.get());
+        boolean ownerHoldingHammer=recipe.theme()==13
+                &&level.getEntity(recipe.owner()) instanceof net.minecraft.world.entity.LivingEntity wielder
+                &&wielder.isAlive()&&!wielder.isSpectator()
+                &&wielder.getMainHandItem().is(com.myriad.registry.ModItems.RIVET_HAMMER.get());
         if(heldRivet)
             geometry=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,geometry);
+        else if(ownerHoldingHammer)
+            geometry=com.myriad.character.skills.rivet.RivetVfx.withoutDuplicateHammer(recipe,geometry);
         if(recipe.theme()==3||recipe.theme()==4||FrostHerbLayers.owns(recipe)||recipe.theme()==8||recipe.theme()==9||recipe.theme()==11||recipe.theme()==12||recipe.theme()==13||com.myriad.player.LevelUpBeamGeometry.owns(recipe)
                 ||cendu||com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe))mesh.sortTranslucent();
         if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
@@ -269,6 +275,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         ? com.myriad.character.skills.rivet.RivetVfx.build(displayed, visualAge, true, com.myriad.character.skills.rivet.RivetVfx.LodTier.FAR)
                         : AbilityVfxGeometry.build(displayed, visualAge, true);
                 if(heldRivet)fallback=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,fallback);
+                else if(ownerHoldingHammer)fallback=com.myriad.character.skills.rivet.RivetVfx.withoutDuplicateHammer(recipe,fallback);
                 mesh.addModelBatch(fallback,camera.position(),sprites,near);
             }
             return;
