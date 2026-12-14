@@ -51,3 +51,14 @@
 | ![预计量潮分区](client/retreat-preview.png) | ![双侧水纹与中线](client/bridge-guard.png) |
 
 服务端专项 `./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu_motion` 覆盖二按制动、预输入迟包、侧移反刺、半速架渡、并发冲锋、追斩中断及携带释放。客户端用 `./gradlew runGameTestClient -PmyriadGameTests -PmyriadCenduClientTest` 在隔离世界复验。
+
+## 横江断潮与裂潮贯江
+
+| 满峰招式 | 预警 | 释放 |
+| --- | --- | --- |
+| 闭渡 | ![140 度扇区与定距线](client/sweep-telegraph.png) | ![白沫与铜金浪脊](client/full-sweep.png) |
+| 破潮 | ![收束水环与冲锋方向](client/rush-telegraph.png) | ![夜间贯穿波](client/full-rush.png) |
+
+两招均在最后 5 行动刻锁方向。闭渡以各目标碰撞箱表面校准下一次量潮的接触距离，4 格为无阻挡时的目标值。破潮沿[冲锋尾迹](client/rush-wake.png)前进，在首名英雄或障碍物处提前停步。贯穿波从实际停点发出，风墙只拦水波。
+
+运行 `./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu_ultimate`，检查日志中的 `[CENDU-R]`。一级量潮完整冷却 110 刻，剩余 90 刻时，满峰闭渡多目标命中后剩余 45 刻。满峰破潮按直刺与波命中的不同英雄数计算，命中一、二、三名英雄时分别剩余 35、18、2 刻。测试使用零购点角色与训练假人。真人联机需要另验延迟、双方视角和障碍边缘。
