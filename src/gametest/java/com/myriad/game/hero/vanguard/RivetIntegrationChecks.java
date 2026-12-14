@@ -148,6 +148,9 @@ public final class RivetIntegrationChecks {
                 });
             }
 
+            // Wall-anchor tow geometry regressions (low, oblique, blocked and ceiling-capped)
+            setupWallAnchorTowChecks(h, saved, players, cleanup);
+
             // Tick 4: GCD expires -> buffered E executes automatically once (TowCable starts)
             h.runAtTickTime(4, () -> {
                 try {
@@ -604,6 +607,173 @@ public final class RivetIntegrationChecks {
                 && PlayerDataProvider.get(r1).getDirectBuff("g1_rivet_anchor_active") == 0
                 && PlayerDataProvider.get(r1).getDirectBuff("g1_rivet_hold_ticks") == 0,
                 "Role swap and clear must leave zero Rivet state residue");
+    }
+
+    private record TowCheck(ServerPlayer player, Vec3 origin, Vec3 expected, double floorY, String label) {}
+
+    private static void setupWallAnchorTowChecks(GameTestHelper h, Map<BlockPos, BlockState> saved,
+            List<ServerPlayer> players, Runnable cleanup) {
+        List<TowCheck> arrived = new ArrayList<>();
+        List<TowCheck> rejected = new ArrayList<>();
+
+        // Low wall anchors must clamp feet to the floor instead of sinking the body into it.
+        for (int index = 0; index < 2; index++) {
+            double height = index == 0 ? 0.5 : 0.9;
+            Vec3 origin = prepareTowArena(h, saved, 60 + index * 40, 90, 6);
+            buildTowWall(h, saved, origin, 4, 3);
+            ServerPlayer p = spawnRivetBuild(h, players, origin, Faction.GUARDIAN, 0, 5, 7);
+            Vec3 face = new Vec3(origin.x, origin.y + height, BlockPos.containing(origin).getZ() + 4);
+            String label = "Low wall anchor " + height;
+            var anchor = placeTowAnchor(h, p, face, label);
+            Vec3 expected = expectedTow(anchor, origin.y + .002);
+            arrived.add(new TowCheck(p, origin, expected, origin.y, label));
+        }
+
+        // Mid-height wall anchor seen and used from an oblique angle.
+        {
+            Vec3 origin = prepareTowArena(h, saved, 140, 90, 6);
+            buildTowWall(h, saved, origin, 4, 3);
+            ServerPlayer p = spawnRivetBuild(h, players, origin, Faction.GUARDIAN, 0, 5, 7);
+            Vec3 face = new Vec3(origin.x + 1.5, origin.y + 1.5, BlockPos.containing(origin).getZ() + 4);
+            String label = "Oblique mid wall anchor";
+            var anchor = placeTowAnchor(h, p, face, label);
+            Vec3 expected = expectedTow(anchor, anchor.point().y - p.getBbHeight() * .55);
+            arrived.add(new TowCheck(p, origin, expected, origin.y, label));
+        }
+
+        // High wall anchor under a low ceiling lowers the endpoint so the head never enters the roof.
+        {
+            Vec3 origin = prepareTowArena(h, saved, 60, 110, 6);
+            BlockPos base = BlockPos.containing(origin);
+            buildTowWall(h, saved, origin, 4, 3);
+            for (int x = -3; x <= 3; x++) {
+                for (int z = -1; z <= 3; z++) {
+                    setBlock(h, saved, base.offset(x, 2, z), Blocks.STONE.defaultBlockState());
+                }
+            }
+            ServerPlayer p = spawnRivetBuild(h, players, origin, Faction.GUARDIAN, 0, 5, 7);
+            Vec3 face = new Vec3(origin.x, origin.y + 1.8, base.getZ() + 4);
+            String label = "Low-ceiling wall anchor";
+            var anchor = placeTowAnchor(h, p, face, label);
+            Vec3 expected = expectedTow(anchor, origin.y + 2.0 - p.getBbHeight() - .002);
+            arrived.add(new TowCheck(p, origin, expected, origin.y, label));
+        }
+
+        // A solid wall between the caster and the wall anchor must still reject the tow.
+        {
+            Vec3 origin = prepareTowArena(h, saved, 100, 110, 6);
+            buildTowWall(h, saved, origin, 4, 3);
+            ServerPlayer p = spawnRivetBuild(h, players, origin, Faction.GUARDIAN, 0, 5, 7);
+            Vec3 face = new Vec3(origin.x, origin.y + 1.5, BlockPos.containing(origin).getZ() + 4);
+            String label = "Blocked wall anchor";
+            placeTowAnchor(h, p, face, label);
+            buildTowWall(h, saved, origin, 2, 3);
+            h.assertTrue(TacticalAnchor.anchor(p) != null, label + ": anchor remains attached");
+            rejected.add(new TowCheck(p, origin, origin, origin.y, label));
+        }
+
+        // Wait out the W cast recovery before casting E on a later tick.
+        h.runAtTickTime(4, () -> {
+            try {
+                for (TowCheck check : arrived) castTow(h, check.player(), check.label());
+                for (TowCheck check : rejected) {
+                    int token = AbilityRuntime.castToken(check.player());
+                    SkillSystem.cast(check.player(), CharacterType.SLOT_E);
+                    h.assertTrue(AbilityRuntime.castToken(check.player()) == token
+                                    && !RivetInertia.isTowing(check.player()),
+                            check.label() + ": solid obstruction rejects TowCable without casting");
+                }
+            } catch (RuntimeException ex) {
+                cleanup.run();
+                throw ex;
+            }
+        });
+
+        h.runAtTickTime(25, () -> {
+            try {
+                for (TowCheck check : arrived) {
+                    var p = check.player();
+                    h.assertTrue(!RivetInertia.isTowing(p), check.label() + ": tow finished");
+                    h.assertTrue(p.position().distanceTo(check.origin()) > 2.0,
+                            check.label() + ": real tow travelled toward the wall");
+                    h.assertTrue(Math.abs(p.getX() - check.expected().x) < .15
+                                    && Math.abs(p.getZ() - check.expected().z) < .15,
+                            check.label() + ": arrived beside the attachment at " + p.position());
+                    h.assertTrue(Math.abs(p.getY() - check.expected().y) < .08,
+                            check.label() + ": vertical clearance y=" + p.getY() + " expected=" + check.expected().y);
+                    h.assertTrue(h.getLevel().noCollision(p, p.getBoundingBox()),
+                            check.label() + ": body remains clear of blocks");
+                    if (check.label().startsWith("Low wall")) {
+                        h.assertTrue(p.getY() >= check.floorY() - .01 && p.getY() <= check.floorY() + .06,
+                                check.label() + ": feet clamp to floor y=" + p.getY());
+                    }
+                    if (check.label().startsWith("Low-ceiling")) {
+                        h.assertTrue(p.getY() + p.getBbHeight() <= check.floorY() + 2.0 + .01,
+                                check.label() + ": head stays below the ceiling");
+                    }
+                }
+                for (TowCheck check : rejected) {
+                    h.assertTrue(check.player().position().distanceToSqr(check.origin()) < .01
+                                    && !RivetInertia.isTowing(check.player()),
+                            check.label() + ": blocked tow never moves");
+                }
+            } catch (RuntimeException ex) {
+                cleanup.run();
+                throw ex;
+            }
+        });
+    }
+
+    private static Vec3 prepareTowArena(GameTestHelper h, Map<BlockPos, BlockState> saved, int bx, int by, int bz) {
+        BlockPos base = h.absolutePos(new BlockPos(bx, by, bz));
+        CombatChunks.prepare(h.getLevel(), base);
+        for (int x = -6; x <= 6; x++) {
+            for (int z = -3; z <= 8; z++) {
+                setBlock(h, saved, base.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+                for (int y = 0; y <= 5; y++) {
+                    BlockPos pos = base.offset(x, y, z);
+                    if (!h.getLevel().getBlockState(pos).isAir()) {
+                        setBlock(h, saved, pos, Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+        }
+        return new Vec3(base.getX() + .5, base.getY(), base.getZ() + .5);
+    }
+
+    private static void buildTowWall(GameTestHelper h, Map<BlockPos, BlockState> saved, Vec3 origin, int z, int height) {
+        BlockPos base = BlockPos.containing(origin);
+        for (int x = -4; x <= 4; x++) {
+            for (int y = 0; y < height; y++) {
+                setBlock(h, saved, base.offset(x, y, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+    }
+
+    private static void aimTow(ServerPlayer player, Vec3 target) {
+        Vec3 d = target.subtract(player.getEyePosition());
+        double horizontal = Math.sqrt(d.x * d.x + d.z * d.z);
+        player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
+        player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, horizontal)));
+    }
+
+    private static TacticalAnchor.Anchor placeTowAnchor(GameTestHelper h, ServerPlayer player, Vec3 target, String label) {
+        aimTow(player, target);
+        SkillSystem.cast(player, CharacterType.SLOT_W);
+        var anchor = TacticalAnchor.anchor(player);
+        h.assertTrue(anchor != null && !anchor.barricade(), label + ": wall anchor attaches to the aimed face");
+        h.assertTrue(Math.abs(anchor.point().y - target.y) < .15, label + ": anchor height " + anchor.point());
+        return anchor;
+    }
+
+    private static void castTow(GameTestHelper h, ServerPlayer player, String label) {
+        SkillSystem.cast(player, CharacterType.SLOT_E);
+        h.assertTrue(RivetInertia.isTowing(player), label + ": TowCable starts a real tow");
+    }
+
+    private static Vec3 expectedTow(TacticalAnchor.Anchor anchor, double feet) {
+        Vec3 normal = anchor.normalVec();
+        return new Vec3(anchor.point().x + normal.x * .45, feet, anchor.point().z + normal.z * .45);
     }
 
     private static Vec3 prepareArena(GameTestHelper h, Map<BlockPos, BlockState> saved, int index) {
