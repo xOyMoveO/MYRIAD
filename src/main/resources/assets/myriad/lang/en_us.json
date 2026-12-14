@@ -2164,5 +2164,7 @@
   "subtitle.myriad.rivet_callout_anchor_ready": "Callout: Anchor ready",
   "subtitle.myriad.rivet_callout_crush_ready": "Callout: Shield Crush ready",
   "subtitle.myriad.rivet_callout_fortified": "Callout: Fortified",
-  "subtitle.myriad.rivet_callout_protocol": "Callout: Hold Protocol active"
+  "subtitle.myriad.rivet_callout_protocol": "Callout: Hold Protocol active",
+  "myriad.options.match_bgm": "Match BGM  %s%%",
+  "myriad.options.match_bgm.hint": "Volume for hero select, match start, victory, and defeat music. Set to 0% to mute."
 }

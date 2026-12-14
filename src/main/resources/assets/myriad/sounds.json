@@ -1610,5 +1610,37 @@
         "attenuation_distance": 18
       }
     ]
+  },
+  "bgm_hero_select": {
+    "sounds": [
+      {
+        "name": "myriad:bgm/hero_select",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_match_start": {
+    "sounds": [
+      {
+        "name": "myriad:bgm/match_start",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_match_victory": {
+    "sounds": [
+      {
+        "name": "myriad:bgm/match_victory",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_match_defeat": {
+    "sounds": [
+      {
+        "name": "myriad:bgm/match_defeat",
+        "stream": true
+      }
+    ]
   }
 }

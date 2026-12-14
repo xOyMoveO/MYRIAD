@@ -2116,5 +2116,7 @@
   "subtitle.myriad.rivet_callout_anchor_ready": "短报：锚击就绪",
   "subtitle.myriad.rivet_callout_crush_ready": "短报：重压就绪",
   "subtitle.myriad.rivet_callout_fortified": "短报：完全驻防",
-  "subtitle.myriad.rivet_callout_protocol": "短报：固守展开"
+  "subtitle.myriad.rivet_callout_protocol": "短报：固守展开",
+  "myriad.options.match_bgm": "对局音乐音量  %s%%",
+  "myriad.options.match_bgm.hint": "控制英雄选择、开局鸣鼓与胜负结算专属音乐的音量；调至 0% 可静音。"
 }
