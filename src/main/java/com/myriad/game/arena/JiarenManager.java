@@ -127,16 +127,20 @@ public final class JiarenManager {
         createInternal(player, true);
     }
 
-    private static void createInternal(ServerPlayer player, boolean friendly) {
+    public static Villager createPracticeTarget(ServerPlayer player) {
+        return createInternal(player, false);
+    }
+
+    private static Villager createInternal(ServerPlayer player, boolean friendly) {
         ServerLevel level = (ServerLevel) player.level();
         boolean practice = TrainingGround.isTraining(player);
         if (practice && countOwnedIn(player, level) >= MAX_PRACTICE_DUMMIES) {
             player.sendSystemMessage(Component.translatable("message.myriad.jiaren_limit", MAX_PRACTICE_DUMMIES));
-            return;
+            return null;
         }
         Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.MOB_SUMMONED);
         if (villager == null) {
-            return;
+            return null;
         }
         Vec3 forward = player.getLookAngle().multiply(1, 0, 1);
         villager.setPos(player.getX() + forward.x * 3, player.getY(), player.getZ() + forward.z * 3);
@@ -159,12 +163,13 @@ public final class JiarenManager {
         }
         if (!level.addFreshEntity(ModEntityTracker.markGenerated(villager))) {
             forget(villager.getUUID());
-            return;
+            return null;
         }
         JIAREN.add(villager.getUUID());
         if (friendly) FRIENDLY_OWNER.put(villager.getUUID(), player.getUUID());
         HP.put(villager.getUUID(), MAX_HP);
         player.sendSystemMessage(Component.translatable("message.myriad.jiaren_created"));
+        return villager;
     }
 
     public static double physicalDefense(LivingEntity jiaren) {

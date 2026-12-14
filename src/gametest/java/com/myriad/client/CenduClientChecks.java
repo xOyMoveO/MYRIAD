@@ -226,7 +226,99 @@ public final class CenduClientChecks implements FabricClientGameTest {
                     client.takeScreenshot("cendu-cycle-"+(i*7+j));
                 }
             }
+            for (int view=0;view<4;view++) {
+                int index=view;
+                client.runOnClient(mc->{
+                    mc.player.setMainArm(index==0?net.minecraft.world.entity.HumanoidArm.LEFT:net.minecraft.world.entity.HumanoidArm.RIGHT);
+                    mc.options.setCameraType(index<2?CameraType.FIRST_PERSON:index==2?CameraType.THIRD_PERSON_FRONT:CameraType.THIRD_PERSON_BACK);
+                });
+                client.waitTicks(4);
+                for (int cut=1;cut<=4;cut++) {
+                    client.runOnClient(com.myriad.client.firstperson.dagger.CenduSpearView::attack);
+                    client.waitTicks(4);
+                    client.takeScreenshot("cendu-cut-"+view+"-"+cut);
+                    client.waitTicks(9);
+                }
+                for (int skill:new int[]{2,3,4,5,6,7}) {
+                    server.runOnServer(mc->{
+                        var p=mc.getPlayerList().getPlayers().getFirst();
+                        var data=PlayerDataProvider.get(p);
+                        p.teleportTo(origin.x,origin.y,origin.z);
+                        p.setYRot(0);
+                        p.setXRot(0);
+                        data.setMana(700);
+                        for(int n=2;n<8;n++) {
+                            var node=FirstGroupSkills.node("cendu",n);
+                            data.setCooldown(node.getId(),0);
+                            data.setSkillLevel(node.getId(),n<4 || n==skill ? 1:0);
+                        }
+                        if(skill>=6) com.myriad.character.skills.cendu.CenduTideCrests.add(p,3);
+                        PlayerDataProvider.syncToClient(p);
+                        SkillSystem.cast(p,skill==2?CharacterType.SLOT_Q:skill==3?CharacterType.SLOT_W:
+                                skill<6?CharacterType.SLOT_E:CharacterType.SLOT_R);
+                    });
+                    client.waitTicks(switch(skill){case 2->5;case 3->3;case 4->8;case 5->6;case 6->14;default->18;});
+                    client.takeScreenshot("cendu-view-"+view+"-"+skill);
+                    client.waitTicks(skill==4?15:9);
+                }
+            }
+            sampleWaves(client);
             System.out.println("[MYRIAD-CENDU-CLIENT] PASS: skill input, queued Q, exact stop, spear-tip damage");
+        }
+    }
+
+    private static void sampleWaves(ClientGameTestContext client) {
+        var frames=new java.util.ArrayList<Long>();
+        var before=client.computeOnClient(mc->mc.options.framerateLimit().get());
+        var vsync=client.computeOnClient(mc->mc.options.enableVsync().get());
+        var particles=client.computeOnClient(mc->mc.options.particles().get());
+        try {
+            for (int cap:new int[]{30,60,120,0}) {
+                client.runOnClient(mc->{
+                    mc.getFramerateLimitTracker().onInputReceived();
+                    mc.options.enableVsync().set(false);
+                    mc.options.framerateLimit().set(cap==0?60:cap);
+                    mc.options.particles().set(cap==0?net.minecraft.server.level.ParticleStatus.MINIMAL:
+                            net.minecraft.server.level.ParticleStatus.ALL);
+                    mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                    mc.player.setXRot(18);
+                });
+                client.waitTicks(10);
+                client.runOnClient(mc->{
+                    System.out.println("[CENDU-LIMIT] effective="+mc.getFramerateLimitTracker().getFramerateLimit()
+                            +" reason="+mc.getFramerateLimitTracker().getThrottleReason());
+                    frames.clear();
+                    MyriadClient.frameSampler=()->frames.add(System.nanoTime());
+                });
+                try {
+                    for(int cycle=0;cycle<10;cycle++) {
+                        client.runOnClient(mc->{
+                            long now=mc.level.getGameTime();
+                            for(int n=0;n<6;n++) {
+                                var at=mc.player.position().add(n%3*1.5-1.5,0,n/3*1.6);
+                                com.myriad.client.particle.AbilityMeshParticle.receive(
+                                        new com.myriad.network.payload.AbilityVfxPayload(mc.player.getId(),-1,15,6,
+                                                com.myriad.character.ability.AbilityVfxGeometry.ARC,at,at.add(0,0,1),
+                                                5.8f,140,10,now,false));
+                            }
+                        });
+                        client.waitTicks(6);
+                    }
+                } finally {
+                    client.runOnClient(mc->MyriadClient.frameSampler=null);
+                }
+                if (frames.size()<3) throw new AssertionError("Missing render samples");
+                double[] ms=java.util.stream.IntStream.range(1,frames.size())
+                        .mapToDouble(i->(frames.get(i)-frames.get(i-1))/1e6).sorted().toArray();
+                System.out.println("[CENDU-FRAME] cap="+(cap==0?"60-minimal":cap)+" n="+ms.length+" mean="+
+                        java.util.Arrays.stream(ms).average().orElseThrow()+" p50="+ms[ms.length/2]+" p95="+ms[(int)(ms.length*.95)]);
+            }
+        } finally {
+            client.runOnClient(mc->{
+                mc.options.framerateLimit().set(before);
+                mc.options.enableVsync().set(vsync);
+                mc.options.particles().set(particles);
+            });
         }
     }
 

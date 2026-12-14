@@ -80,7 +80,7 @@ public final class CenduMotionChecks {
             TrainingMode.setNoCooldown(noCd);
             ModState.setEnabled(enabled);
         };
-        for (int tick=1; tick<=124; tick++) {
+        for (int tick=1; tick<=165; tick++) {
             int age=tick;
             h.runAfterDelay(age,()->{
                 if(done[0]) return;
@@ -274,7 +274,18 @@ public final class CenduMotionChecks {
                             h.assertTrue(released[0] && !AbilityRuntime.moving(second) && CenduTideCrests.crests(p)==2,
                                     "Breach releases cargo without wall impact, stacks="+CenduTideCrests.crests(p));
                         }
-                        case 114 -> {
+                        case 114,135 -> {
+                            CenduTideCrests.clear(p);
+                            data.setMana(700);
+                            data.setCooldown(guard.getId(),0);
+                            h.assertTrue(TideDrill.start(p,age==114?"perfect":"charge",4,1)==1,"Training dummy");
+                            SkillSystem.cast(p,CharacterType.SLOT_E);
+                        }
+                        case 131,152 -> {
+                            h.assertTrue(CenduTideCrests.crests(p)==(age==131?3:2),"Practice timing "+age+" stacks="+CenduTideCrests.crests(p));
+                            JiarenManager.removeOwned(p);
+                        }
+                        case 155 -> {
                             PlayerDataProvider.chooseCharacter(p,CharacterType.CHIXIAO);
                             h.assertTrue(data.getBuff("g1_cendu_guard")==0 && !CenduTideCrests.hasTipWindow(p),"Role reset");
                             cleanup.run();

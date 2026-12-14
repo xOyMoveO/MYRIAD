@@ -418,7 +418,12 @@ public final class CombatHudOverlay {
                 gui.fill(x + 12, y + 13, x + 14, y + 17, 0xFF19272E);
             }
         } else if (slot.status() == SkillStatus.COOLDOWN) {
-            gui.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xA80A141C);
+            int mask=SLOT-2;
+            if (slot.skill().getId().startsWith("cendu_")) {
+                int total=Math.max(1,slot.skill().getCooldownTicks(slot.rank()));
+                mask=Math.clamp((int)Math.ceil((SLOT-2.)*slot.cooldownTicks()/total),1,SLOT-2);
+            }
+            gui.fill(x+1,y+1,x+SLOT-1,y+1+mask,0xA80A141C);
             centered(gui, font, seconds(slot.cooldownTicks()), x, y + 9, SLOT, AMBER);
         } else if (slot.status() == SkillStatus.NO_MANA) {
             gui.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xBE0A2334);
@@ -443,6 +448,27 @@ public final class CombatHudOverlay {
                     SLOT - 2 * borderInset, SLOT - 2 * borderInset, READY);
         }
 
+        if (slot!=null && slot.rank()>0 && slot.skill().getId().startsWith("cendu_")) {
+            boolean full=ClientDataHolder.syncedCounter("g1_cendu_crest")>=3;
+            boolean counter=ClientDataHolder.buffTicks("g1_cendu_tip_window")>0;
+            int accent=switch(slot.skill().getId()) {
+                case "cendu_keep_distance" -> ClientDataHolder.buffTicks("g1_cendu_foot");
+                case "cendu_brace_shore" -> ClientDataHolder.buffTicks("g1_cendu_shield");
+                case "cendu_measure_tide" -> counter || full || ClientDataHolder.buffTicks("g1_cendu_pursuit")>0 ? 1 : 0;
+                case "cendu_yield_shore" -> ClientDataHolder.buffTicks("g1_cendu_queue");
+                case "cendu_bridge_guard" -> counter ? 1 : ClientDataHolder.buffTicks("g1_cendu_guard");
+                case "cendu_sidestep_thrust" -> ClientDataHolder.buffTicks("g1_cendu_evade");
+                default -> full ? 1 : 0;
+            };
+            if (accent>0) {
+                int tint=full || counter ? 0xffffbf61 : 0xff70f4ec;
+                if (slot.skill().getId().equals("cendu_yield_shore") && Minecraft.getInstance().player.tickCount%4<2)
+                    tint=0xffffffff;
+                border(gui,x+1,y+1,SLOT-2,SLOT-2,tint);
+                if (slot.skill().getId().equals("cendu_measure_tide") && counter)
+                    border(gui,x+3,y+3,SLOT-6,SLOT-6,0xff6cf3ea);
+            }
+        }
         if (slot != null && "shuo_canyue".equals(slot.skill().getId())) {
             for (int stage = 0; stage <= 3; stage++) {
                 if (ClientDataHolder.buffTicks("g1_shuo_moon_" + stage) <= 0) continue;

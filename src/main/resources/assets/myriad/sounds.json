@@ -891,5 +891,149 @@
         "volume": 1
       }
     ]
+  },
+  "cendu_wood": {
+    "sounds": [
+      "myriad:skill/cendu/wood_1",
+      "myriad:skill/cendu/wood_2"
+    ]
+  },
+  "cendu_silk": {
+    "sounds": [
+      "myriad:skill/cendu/silk_1",
+      "myriad:skill/cendu/silk_2"
+    ]
+  },
+  "cendu_draw": {
+    "sounds": [
+      "myriad:skill/cendu/draw_1",
+      "myriad:skill/cendu/draw_2"
+    ]
+  },
+  "cendu_ring": {
+    "sounds": [
+      "myriad:skill/cendu/ring_1",
+      "myriad:skill/cendu/ring_2"
+    ]
+  },
+  "cendu_jab1": {
+    "sounds": [
+      "myriad:skill/cendu/jab1_1",
+      "myriad:skill/cendu/jab1_2"
+    ]
+  },
+  "cendu_jab2": {
+    "sounds": [
+      "myriad:skill/cendu/jab2_1",
+      "myriad:skill/cendu/jab2_2"
+    ]
+  },
+  "cendu_jab3": {
+    "sounds": [
+      "myriad:skill/cendu/jab3_1",
+      "myriad:skill/cendu/jab3_2"
+    ]
+  },
+  "cendu_jab4": {
+    "sounds": [
+      "myriad:skill/cendu/jab4_1",
+      "myriad:skill/cendu/jab4_2"
+    ]
+  },
+  "cendu_perfect": {
+    "sounds": [
+      "myriad:skill/cendu/perfect_1",
+      "myriad:skill/cendu/perfect_2"
+    ]
+  },
+  "cendu_crest1": {
+    "sounds": [
+      "myriad:skill/cendu/crest1_1",
+      "myriad:skill/cendu/crest1_2"
+    ]
+  },
+  "cendu_crest2": {
+    "sounds": [
+      "myriad:skill/cendu/crest2_1",
+      "myriad:skill/cendu/crest2_2"
+    ]
+  },
+  "cendu_crest3": {
+    "sounds": [
+      "myriad:skill/cendu/crest3_1",
+      "myriad:skill/cendu/crest3_2"
+    ]
+  },
+  "cendu_ebb": {
+    "sounds": [
+      "myriad:skill/cendu/ebb_1",
+      "myriad:skill/cendu/ebb_2"
+    ]
+  },
+  "cendu_shield": {
+    "sounds": [
+      "myriad:skill/cendu/shield_1",
+      "myriad:skill/cendu/shield_2"
+    ]
+  },
+  "cendu_break": {
+    "sounds": [
+      "myriad:skill/cendu/break_1",
+      "myriad:skill/cendu/break_2"
+    ]
+  },
+  "cendu_step": {
+    "sounds": [
+      "myriad:skill/cendu/step_1",
+      "myriad:skill/cendu/step_2"
+    ]
+  },
+  "cendu_guard": {
+    "sounds": [
+      "myriad:skill/cendu/guard_1",
+      "myriad:skill/cendu/guard_2"
+    ]
+  },
+  "cendu_catch": {
+    "sounds": [
+      "myriad:skill/cendu/catch_1",
+      "myriad:skill/cendu/catch_2"
+    ]
+  },
+  "cendu_dodge": {
+    "sounds": [
+      "myriad:skill/cendu/dodge_1",
+      "myriad:skill/cendu/dodge_2"
+    ]
+  },
+  "cendu_sweep": {
+    "sounds": [
+      "myriad:skill/cendu/sweep_1",
+      "myriad:skill/cendu/sweep_2"
+    ]
+  },
+  "cendu_rush": {
+    "sounds": [
+      "myriad:skill/cendu/rush_1",
+      "myriad:skill/cendu/rush_2"
+    ]
+  },
+  "cendu_wave": {
+    "sounds": [
+      "myriad:skill/cendu/wave_1",
+      "myriad:skill/cendu/wave_2"
+    ]
+  },
+  "cendu_fracture": {
+    "sounds": [
+      "myriad:skill/cendu/fracture_1",
+      "myriad:skill/cendu/fracture_2"
+    ]
+  },
+  "cendu_flurry": {
+    "sounds": [
+      "myriad:skill/cendu/flurry_1",
+      "myriad:skill/cendu/flurry_2"
+    ]
   }
 }

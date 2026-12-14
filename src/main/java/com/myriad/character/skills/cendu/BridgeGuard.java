@@ -61,7 +61,7 @@ public final class BridgeGuard extends CenduSkill {
         c.memory().point = forward;
         c.memory().lastPosition = base;
         Vec3 side = new Vec3(forward.z, 0, -forward.x);
-        SpearCombat.sound(c, SoundEvents.SHIELD_BLOCK.value(), .42f, 1.22f);
+        CenduAudio.play(c.player,"guard",.62f,false);
         c.guardGroundDash(GUARD_TICKS, (mover, step) -> {
             if (displaced(c) || !CenduRework.holdsSpear(c.player) || !SkillTargets.enemy(c.player, mover)) return false;
             var center = mover.position().add(0, mover.getBbHeight() * .5, 0);

@@ -58,7 +58,7 @@ public final class YieldShore extends CenduSkill {
     }
 
     @Override public void release(Cast c) {
-        SpearCombat.sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, .34f, 1.46f);
+        CenduAudio.play(c.player,"step",.62f,false);
         var forward = SpearCombat.aimFlat(c);
         var right = new net.minecraft.world.phys.Vec3(-forward.z, 0, forward.x);
         double intent = c.player.getLastClientMoveIntent().dot(right);

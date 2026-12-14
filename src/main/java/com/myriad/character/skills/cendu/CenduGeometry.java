@@ -32,6 +32,11 @@ public final class CenduGeometry {
     }
 
     public static List<Quad> build(AbilityVfxPayload p, float age, boolean reduced) {
+        return build(p,age,reduced,reduced ? 0 : 2);
+    }
+
+    public static List<Quad> build(AbilityVfxPayload p, float age, boolean reduced, int quality) {
+        if (!p.valid() || age<0 || age>=p.life()) return List.of();
         var mesh = new AbilityMeshBuilder(p, age, reduced, BUDGET);
         int frame = Math.min(3, (int) (mesh.progress * 4));
         Vec3 forward = direction(p.from(), p.to());
@@ -44,7 +49,7 @@ public final class CenduGeometry {
                 else thrust(mesh, p, forward, frame);
             }
             case TRAIL -> wake(mesh, p, forward, frame);
-            case ARC -> sweep(mesh, p, forward, frame);
+            case ARC -> sweep(mesh, p, forward, frame, reduced ? 0 : quality);
             case BURST -> impact(mesh, p, forward, frame);
             case SHIELD -> shield(mesh, p);
             case SEAL -> refund(mesh, p, frame);
@@ -268,7 +273,7 @@ public final class CenduGeometry {
         }
     }
 
-    private static void sweep(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, int frame) {
+    private static void sweep(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, int frame, int quality) {
         double radians = Math.toRadians(p.angle());
         double start = Math.atan2(f.z, f.x) - radians * .5;
         double radius = p.radius();
@@ -309,7 +314,7 @@ public final class CenduGeometry {
         double height = (p.angle()>120 ? 2.2 : 1.2) * (.58 + .42 * Math.sin(Math.PI * g.progress));
         double lead = Math.min(1, .30 + .92 * ease);
         double tail = Math.min(lead - .14, Math.max(0, (g.progress - .18) * .95));
-        int segments = g.reduced ? 8 : 10;
+        int segments = switch (quality) { case 0 -> 7; case 1 -> 8; case 2 -> 10; default -> 12; };
         double flash = heroFlash(g.progress);
         for (int i = 0; i < segments; i++) {
             double u0 = i / (double) segments, u1 = (i + 1.0) / segments;
@@ -323,6 +328,12 @@ public final class CenduGeometry {
                     i, segments, 0xFFFFFF, .98 * (1 - .20 * g.progress));
             g.line(circle(center,radius,a,height),circle(center,radius,b,height),UP,.085,IVORY,.85);
             if (p.angle()>120) g.line(circle(center,radius,a,height*.82),circle(center,radius,b,height*.82),UP,.06,COPPER,.94);
+            if (quality==3 && i%2==0) {
+                double life = g.progress;
+                double altitude = height*.66 + 2.5*life - 3.4*life*life;
+                var drop = circle(center,radius-.25+.25*life,a,Math.max(.03,altitude));
+                g.frame(drop,side(drop.subtract(center).normalize()),UP,.14,.22,CENDU_FLAKES,frame,IVORY,.8*(1-life));
+            }
             if (u0 >= .30 && u1 <= .90) {
                 int rimColor = u1 > .68 && flash > .1 ? IVORY : COPPER;
                 g.line(circle(center, radius - .03, a, .54), circle(center, radius - .03, b, .54), UP,

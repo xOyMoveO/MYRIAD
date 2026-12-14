@@ -92,6 +92,12 @@ public final class ModSounds {
     private ModSounds() { }
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> SHUO=new java.util.HashMap<>();
     static {for(String cue:new String[]{"draw","sheathe","slash","parry","charge"})SHUO.put(cue,register("shuo_"+cue));}
+    private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> CENDU=new java.util.HashMap<>();
+    static {
+        for (String cue : "wood silk draw ring jab1 jab2 jab3 jab4 perfect crest1 crest2 crest3 ebb shield break step guard catch dodge sweep rush wave fracture flurry".split(" ")) CENDU.put(cue,register("cendu_"+cue));
+    }
+    public static SoundEvent cendu(String cue) { return CENDU.get(cue).get(); }
+
     public static SoundEvent shuo(String cue){return SHUO.get(cue).get();}
     private static final java.util.Map<String, java.util.function.Supplier<SoundEvent>> FOLEY = new java.util.HashMap<>();
     static {

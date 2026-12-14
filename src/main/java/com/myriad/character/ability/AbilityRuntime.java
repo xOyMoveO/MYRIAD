@@ -125,7 +125,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.cendu.TideEvasion evasion;
         AbilitySkill motionFollowUp;
         double groundWorkLeft;
-        BiPredicate<ServerPlayer, Vec3> dashGuard;
+        BiPredicate<LivingEntity, Vec3> dashGuard;
         int activeLeap;
         long leapInputUntil;
         Vec3 leapStop;
@@ -1038,7 +1038,7 @@ public final class AbilityRuntime {
             Packets.sendToPlayer(player,new NetworkSetup.DashPayload(0,0,0,-1));
         }
         /** A committed stance intercepts ordinary ground dashes while this cast owns its windup. */
-        public void guardGroundDash(int ticks, BiPredicate<ServerPlayer, Vec3> guard) {
+        public void guardGroundDash(int ticks, BiPredicate<LivingEntity, Vec3> guard) {
             owner.dashGuard = guard;
             windup(ticks, 0, () -> {
                 owner.dashGuard = null;
@@ -1053,6 +1053,10 @@ public final class AbilityRuntime {
         public void brakeGroundMotion() { if (movingWith(skill)) owner.brake = true; }
         public boolean chainedFrom(String id) { return owner.chainedFrom != null && id.equals(owner.chainedFrom.getId()); }
         public boolean guarding() { return owner.dashGuard != null && owner.winding != null && owner.winding.skill == skill; }
+        public boolean practiceIntercept(LivingEntity dummy, Vec3 delta) {
+            return TrainingMode.isEnabled(player) && JiarenManager.isJiaren(dummy.getUUID())
+                    && JiarenManager.ownedBy(player,dummy) && guarding() && owner.dashGuard.test(dummy,delta);
+        }
         public void endGuard() { if (guarding()) owner.winding.cancelCast(); }
 
         public void discardFollowUp() {

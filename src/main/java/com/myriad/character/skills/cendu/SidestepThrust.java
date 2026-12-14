@@ -23,7 +23,7 @@ public final class SidestepThrust extends CenduSkill {
         Vec3 forward = SpearCombat.aimFlat(c);
         Vec3 right = new Vec3(-forward.z, 0, forward.x);
         double side = c.player.getLastClientMoveIntent().dot(right) < -.01 ? -1 : 1;
-        SpearCombat.sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, .35f, 1.36f);
+        CenduAudio.play(c.player,"silk",.62f,false);
         // Let the post-sidestep look update arrive before committing the thrust direction.
         double intent = c.player.getLastClientMoveIntent().dot(forward);
         Vec3 direction = right.scale(side);

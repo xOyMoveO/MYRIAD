@@ -228,6 +228,8 @@ public final class CenduTideCrests {
             if (perfect && c.now()>=s.stepUntil) {
                 s.stepUntil=c.now()+STEP_INTERVAL;
                 s.footUntil=c.now()+STEP_DURATION;
+                c.buff("g1_cendu_foot",STEP_DURATION);
+                CenduAudio.play(c.player,"step",.42f,true);
                 if (c.now()>=s.surgeUntil) passive.haste(STEP_HASTE,STEP_DURATION);
                 else s.resumeStep=c.now()+STEP_DURATION;
                 CenduVfx.refund(passive);
@@ -258,6 +260,7 @@ public final class CenduTideCrests {
         var s=state(c.player);
         if (c.now()<s.shockUntil) return false;
         s.shockUntil=c.now()+BraceShore.SHOCK_INTERVAL;
+        c.buff("g1_cendu_shock",BraceShore.SHOCK_INTERVAL);
         return true;
     }
 
@@ -291,7 +294,7 @@ public final class CenduTideCrests {
             CenduVfx.spiral(c, point);
             if (s.firstTip && (zone == TideRange.Zone.TIP || zone == TideRange.Zone.PERFECT)) {
                 s.firstTip = false;
-                SpearCombat.sound(c, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, .6f, 1.92f);
+                CenduAudio.play(player,"flurry",.62f,true);
             }
         }
         if (!hero) return;
@@ -414,6 +417,8 @@ public final class CenduTideCrests {
                 CenduVfx.refund(passive);
                 SpearCombat.sound(passive,net.minecraft.sounds.SoundEvents.TRIDENT_RETURN,.55f,.62f);
             }
+            if (s.syncedCrests<crests && crests>0) CenduAudio.play(player,"crest"+crests,.39f,true);
+            if (s.syncedCrests>crests && s.crestUntil>0) CenduAudio.play(player,"ebb",.3f,true);
             CenduVfx.crestPose(player, crests);
             s.lastPose = now;
         }
@@ -454,7 +459,7 @@ public final class CenduTideCrests {
         if (player == null) return;
         endFlurry(STATES.remove(player.getUUID()));
         PlayerData data = PlayerDataProvider.get(player);
-        for (String key : java.util.List.of("g1_cendu_pursuit", "g1_cendu_flurry", "g1_cendu_queue", "g1_cendu_evade", "g1_cendu_guard", COUNTER_CREST, BUFF_CREST_TIME, BUFF_TIP_WINDOW, BUFF_PB_CD, BUFF_SHRED)) {
+        for (String key : java.util.List.of("g1_cendu_foot","g1_cendu_shock","g1_cendu_shield","g1_cendu_pursuit", "g1_cendu_flurry", "g1_cendu_queue", "g1_cendu_evade", "g1_cendu_guard", COUNTER_CREST, BUFF_CREST_TIME, BUFF_TIP_WINDOW, BUFF_PB_CD, BUFF_SHRED)) {
             data.setBuff(key, 0);
         }
         Iterator<Map.Entry<UUID, ShredEntry>> it = SHREDS.entrySet().iterator();

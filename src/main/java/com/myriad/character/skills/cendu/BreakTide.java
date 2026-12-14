@@ -39,7 +39,7 @@ public final class BreakTide extends CrossingUltimate {
         AbilityVisuals.cancelSkill(c);
         Vec3 heading = heading(c);
         boolean empowered = CenduTideCrests.consumeFull(c);
-        SpearCombat.sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, .65f, .92f);
+        CenduAudio.play(c.player,"rush",.62f,false);
         c.actionGroundDash(heading.scale(DASH_RANGE), DASH_TICKS, false, true, target -> {
             var heroes = new java.util.LinkedHashMap<java.util.UUID,LivingEntity>();
             Vec3 origin = c.player.getEyePosition().add(0, -.12, 0);

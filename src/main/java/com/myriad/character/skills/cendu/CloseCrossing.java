@@ -94,6 +94,6 @@ public final class CloseCrossing extends CrossingUltimate {
         com.myriad.character.skills.rivet.RivetBarricades.onSkillCone(c, c.player.position(), heading, reach, degrees);
         AbilityVisuals.emit(c, ARC, c.player.position(), c.player.position().add(heading), reach, degrees, 10, false);
         if (empowered) CenduVfx.perfectLine(c, heading, PERFECT_TIP_LINE);
-        SpearCombat.sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, .65f, .8f);
+        CenduAudio.play(c.player,"sweep",.62f,false);
     }
 }

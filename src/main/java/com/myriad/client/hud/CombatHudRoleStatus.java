@@ -64,6 +64,10 @@ final class CombatHudRoleStatus {
         var rows = new ArrayList<Row>(3);
         if (buffs.getOrDefault("g1_cendu_queue", 0) > 0) rows.add(new Row(label("cendu_queue"), CYAN));
         if (buffs.getOrDefault("g1_cendu_evade", 0) > 0) rows.add(new Row(label("cendu_evade"), AMBER));
+        for (String key : new String[]{"foot","shield","shock"}) {
+            int ticks=buffs.getOrDefault("g1_cendu_"+key,0);
+            if (ticks>0) rows.add(new Row(label("cendu_"+key,secondsWithUnit(ticks)),CYAN));
+        }
         int pursuit = buffs.getOrDefault("g1_cendu_pursuit",0);
         int flurry = buffs.getOrDefault("g1_cendu_flurry",0);
         if (pursuit>0) rows.add(new Row(label("cendu_pursuit",secondsWithUnit(pursuit)),CYAN,pursuit/40F));
