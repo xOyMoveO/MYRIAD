@@ -115,6 +115,7 @@ public final class InkBoltVolleySkill extends AbilitySkill {
             }
         }
         RefractionPrisms.onSkillArea(c, center, sightOrigin, BLAST_RADIUS);
+        com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(c, center, sightOrigin, BLAST_RADIUS);
         AbilityVisuals.burst(c, center, BLAST_RADIUS * 0.55);
         AbilityVisuals.seal(c, center, BLAST_RADIUS * 0.45, false);
     }

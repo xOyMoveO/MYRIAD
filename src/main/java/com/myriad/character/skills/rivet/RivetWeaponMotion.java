@@ -21,6 +21,19 @@ public final class RivetWeaponMotion {
             TOW_RELEASE=6,PROTOCOL=7,CHARGE_READY=8,CHARGE_RUN=9,RHYTHM=10;
     private int action,variant=-1;private long newest=Long.MIN_VALUE;private double start=-100,received=-100,progress;
     private double impact=-100;
+    private net.minecraft.world.phys.Vec3 towOrigin;
+    private double travel;
+
+    /** Read existing cues, without creating a resource or predicting a cast. */
+    public float pressure(double now) {
+        if (now-received>4) return 0;
+        return switch (action) {
+            case TOW -> (float)Math.clamp(travel/TowCable.RANGE,0,1);
+            case HAMMER_READY, CHARGE_READY -> (float)Math.clamp(progress,0,1);
+            case CHARGE_RUN -> 1;
+            default -> 0;
+        };
+    }
     private double basicStart=Double.NEGATIVE_INFINITY,basicDuration=10;
     private Pose basicEntry=IDLE;
     public void basic(double now,double duration) {
@@ -49,7 +62,7 @@ public final class RivetWeaponMotion {
         if(age<4)return STRIKE.blend(FOLLOW,smooth((age-2.6)/1.4));
         return FOLLOW.blend(IDLE,smooth((age-4)/6.5));
     }
-    public void reset(){basicStart=Double.NEGATIVE_INFINITY;action=NONE;variant=-1;newest=Long.MIN_VALUE;start=received=impact=-100;progress=0;}
+    public void reset(){towOrigin=null;travel=0;basicStart=Double.NEGATIVE_INFINITY;action=NONE;variant=-1;newest=Long.MIN_VALUE;start=received=impact=-100;progress=0;}
     /** True only when the cue takes control of the grip. Impact accents and world cues can coexist with a basic. */
     public boolean accept(AbilityVfxPayload p,double now){
         if(!p.valid())return false;
@@ -62,16 +75,29 @@ public final class RivetWeaponMotion {
         if(p.kind()==CHARGE&&p.variant()==2)next=HAMMER_READY;
         else if(p.kind()==CHARGE&&p.variant()==7)next=p.angle()==2?CHARGE_RUN:CHARGE_READY;
         else if(p.kind()==ARC&&p.variant()==2)next=HAMMER_SWING;
-        else if(p.kind()==BEAM&&p.variant()==5)next=p.angle()>0?TOW_RELEASE:TOW;
+        else if(p.kind()==BEAM&&p.variant()==5)next=p.angle()==1 || p.angle()==2 ? TOW_RELEASE:TOW;
         else if(p.kind()==TRAIL&&p.variant()==7)next=CHARGE_RUN;
-        else if(p.kind()==SHIELD&&p.anchor()==p.owner())next=p.variant()==6?PROTOCOL:BRACE;
+        else if(p.kind()==SHIELD&&p.anchor()==p.owner()){
+            // Station Armor refreshes every five ticks. Only active shields take the grip.
+            next=switch(p.variant()){
+                case 4 -> BRACE;
+                case 6 -> PROTOCOL;
+                default -> NONE;
+            };
+        }
         else if(p.kind()==BURST){
+            if (p.variant()==7 && (p.angle()==RivetVfx.BARRICADE_SHATTER
+                    || p.angle()==RivetVfx.VENT && action==CHARGE_RUN)) impact=p.started();
             if(p.variant()==3&&p.angle()==RivetVfx.ANCHOR_SET)next=ANCHOR;
             else if(p.variant()==1&&p.angle()==RivetVfx.RHYTHM_HIT)next=RHYTHM;
             else if((p.variant()==2||p.variant()==7)&&(p.angle()==RivetVfx.WALL_HIT||p.angle()==RivetVfx.ANCHOR_HIT)
                     ||p.variant()==7&&p.angle()==RivetVfx.CHARGE_HIT)impact=p.started();
         }
         if(next==NONE)return false;
+        if (next==TOW) {
+            if (action!=TOW || towOrigin==null || p.started()-received>4) towOrigin=p.from();
+            travel=towOrigin.distanceTo(p.from());
+        }
         if(next!=action||!continuous(next))start=p.started();
         action=next;variant=p.variant();newest=p.started();received=p.started();progress=p.angle();
         return true;
@@ -93,11 +119,11 @@ public final class RivetWeaponMotion {
             }
             case ANCHOR->{pose=new Pose(.52,-.55,-1.16,-28,-75,-22);blend=Math.sin(Math.PI*Math.clamp(age/9,0,1));}
             case BRACE->{pose=new Pose(.52,-.49,-1.25,-20,-60,-22);blend=smooth(age/2)*(1-smooth((age-6)/6));}
-            case TOW->{pose=new Pose(.55,-.57,-1.20,-24,-72,-28);blend=smooth(age/2);}
+            case TOW->{pose=new Pose(.57,-.57,-1.20,-28,-78,-36);blend=smooth(age/2);}
             case TOW_RELEASE->{pose=new Pose(.55,-.58,-1.24,-20,-72,-28);blend=1-smooth(age/6);}
             case PROTOCOL->{pose=new Pose(.51,-.60,-1.18,-60,-60,-2);blend=smooth(age/2)*(1-smooth((age-5)/7));}
-            case CHARGE_READY->{pose=new Pose(.63,-.48,-1.27,-18,-80,-38);blend=(.45+.55*progress)*smooth(age/2);}
-            case CHARGE_RUN->{pose=new Pose(.62,-.56,-1.23,-15,-75,-35);blend=1;}
+            case CHARGE_READY->{pose=new Pose(.58,-.48,-1.27,-8,-84,-67);blend=(.45+.55*progress)*smooth(age/2);}
+            case CHARGE_RUN->{pose=new Pose(.56,-.52,-1.23,-9,-82,-68);blend=1;}
             case RHYTHM->{pose=STRIKE.blend(FOLLOW,smooth(age/2));blend=1-smooth((age-2)/6);}
             default->{}
         }

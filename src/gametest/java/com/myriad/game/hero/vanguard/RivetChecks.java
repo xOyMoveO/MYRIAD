@@ -2,7 +2,7 @@ package com.myriad.game.hero.vanguard;
 
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.combat.effect.SilenceSystem;
-import com.myriad.network.payload.AbilityMotionPayload;
+import com.myriad.network.payload.LeapStepPayload;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
@@ -39,7 +39,7 @@ import java.util.*;
 
 /** Actual selection, point spending, casts, damage, movement, shields and production packets. */
 public final class RivetChecks {
-    private static final int CASES=92;
+    private static final int CASES=106;
     private static final Gson JSON = new Gson();
     private static final class Fixture {
         ServerLevel level;ServerPlayer p,ally,other;BlockPos anchorBlock;LivingEntity target,rear;Vec3 origin;
@@ -60,6 +60,16 @@ public final class RivetChecks {
         try {
             ModState.setEnabled(true);TrainingMode.setEnabled(false);TrainingMode.setNoCooldown(false);TrainingMode.setNoMana(false);
             RivetVfxChecks.verify(h);
+            double[] expected = {2.5, 3.125, 3.75, 4.375};
+            for (int tier=0; tier<=3; tier++) {
+                near(h, ImpactHammer.pushDistance(0,tier,true),expected[tier],"Hold push tier "+tier);
+                near(h, BreachCharge.windup(tier),new int[]{14,10,8,7}[tier],"Charge windup "+tier);
+            }
+            near(h, ImpactHammer.pushDistance(1,0,true),3.75,"Full hold push");
+            h.assertTrue(RivetInertia.tier(1.999)==1 && RivetInertia.tier(2)==2
+                    && RivetInertia.tier(4.999)==2 && RivetInertia.tier(5)==3,"Tier boundaries");
+            for(int k=1;k<=100;k++)h.assertTrue(TowCable.path(k*.01)>TowCable.path((k-1)*.01),"Tow never reverses");
+            near(h,TowCable.path(1),1,"Brake reaches destination");
             GameManager.create();var manager=GameManager.get();manager.setServer(h.getLevel().getServer());
             for(int col=0;col<8;col++)CombatChunks.prepare(h.getLevel(),h.absolutePos(new BlockPos(8+col*20,12,4)));
             CombatChunks.prepare(h.getLevel(),h.absolutePos(new BlockPos(1024,12,-30)));
@@ -129,8 +139,8 @@ public final class RivetChecks {
         // Ordinary formal selection is exercised above; per-scene initialization uses the same authoritative provider.
         PlayerDataProvider.chooseCharacter(f.p,CharacterType.byId("rivet"));d.setLevel(20);d.refundAllSkillPointsForTraining();
         int passive=i<8?(i&1):i==18||i==38||i==39||i==47||i==52||i==53||i==65||i==68||i==70||i==91?1:0;
-        int major=i<8?4+((i>>1)&1):Set.of(24,31,32,33,34,48,49,67,68,69,75,76,77,78,86,89,91).contains(i)?5:4;
-        int ultimate=i<8?6+((i>>2)&1):Set.of(20,35,36,37,38,39,50,51,53,55,71,72,73,74,79,80,81,82,83,84,85,91).contains(i)?7:6;
+        int major=i<8?4+((i>>1)&1):Set.of(24,31,32,33,34,48,49,67,68,69,75,76,77,78,86,89,91,92,93,94,95,96,97,98,99,100,101,102).contains(i)?5:4;
+        int ultimate=i<8?6+((i>>2)&1):Set.of(20,35,36,37,38,39,50,51,53,55,71,72,73,74,79,80,81,82,83,84,85,91,94,95,98,99,100,103,104,105).contains(i)?7:6;
         for(int nodeIndex:new int[]{passive,2,major,ultimate})PlayerDataProvider.upgradeSkill(f.p,node(nodeIndex).getId());
         h.assertTrue(d.skillLevel(node(passive).getId())==5&&d.skillLevel(node(major).getId())==1&&d.skillLevel(node(ultimate).getId())==1,"Normal point spending installs the selected branch combination "+i);
         int points=d.getSkillPoints();PlayerDataProvider.upgradeSkill(f.p,node(1-passive).getId());PlayerDataProvider.upgradeSkill(f.p,node(major==4?5:4).getId());PlayerDataProvider.upgradeSkill(f.p,node(ultimate==6?7:6).getId());
@@ -234,21 +244,44 @@ public final class RivetChecks {
                 PlayerDataProvider.get(f.other).setFaction(Faction.DESTRUCTION);factions.put(f.other.getUUID(),Faction.DESTRUCTION);
                 f.target.setPos(f.origin.add(0,0,1.6));
             }
+            if(i>=92 && i<=97){
+                f.target.setPos(f.origin.add(5,0,2));
+                wall(f,14,3);
+                f.p.setPos(f.origin.add(0,0,7));
+                SkillSystem.cast(f.p,1);
+                f.p.setPos(f.origin);
+            }
+            if (i==101 || i==102) {
+                f.target.setPos(f.origin.add(5,0,2));
+                wall(f,10,5);
+                f.p.setPos(f.origin.add(0,2,4));
+                SkillSystem.cast(f.p,1);
+                f.p.setPos(f.origin);
+                h.assertTrue(TacticalAnchor.anchor(f.p)!=null,"Raised anchor exists");
+            }
+            if(i==101){
+                f.other=player(h,f,f.origin.add(4,0,3));
+                PlayerDataProvider.chooseCharacter(f.other,CharacterType.byId("hanze"));
+                PlayerDataProvider.get(f.other).setFaction(Faction.DESTRUCTION);
+                factions.put(f.other.getUUID(),Faction.DESTRUCTION);
+            }
+            if(i==103) f.target.setPos(f.origin.add(5,0,2));
             if(i==89){
-                wall(f,9,3);f.p.setPos(f.origin.add(0,0,2));SkillSystem.cast(f.p,1);f.p.setPos(f.origin);
-                f.target.setPos(f.origin.add(0,0,5.5));
-                f.rear=dummy(f,f.origin.add(1.6,0,8.2));
+                wall(f,11,3);f.p.setPos(f.origin.add(0,0,4));SkillSystem.cast(f.p,1);f.p.setPos(f.origin);
+                f.target.setPos(f.origin.add(0,0,8.2));
+                f.rear=dummy(f,f.origin.add(2.1,0,10.8));
             }
             if(i==90){
                 wall(f,7,3);SkillSystem.cast(f.p,1);
                 f.p.setPos(f.origin.add(0,0,5.2));f.p.setYRot(180);
                 f.target.setPos(f.origin.add(0,0,3.6));
             }
-            if(i==91){
+            if(i==91 || i>=98 && i<=100 || i==105){
                 f.target.setPos(f.origin.add(0,0,0.8));
                 f.p.setXRot(35);SkillSystem.cast(f.p,1);f.p.setXRot(0);
                 h.assertTrue(RivetBarricades.active(f.p)!=null,"Scene 91 places Steel Nail Barricade");
                 f.p.setPos(f.origin.add(0,0,-4));
+                if(i==105) f.target.setPos(f.origin.add(5,0,2));
             }
         }
         f.initialZ=f.target.getZ();f.maxZ=f.initialZ;f.before=hp(f.target);
@@ -261,7 +294,8 @@ public final class RivetChecks {
                 for(var f:fixtures){var p=f.p;var d=PlayerDataProvider.get(p);int i=f.index;p.setOnGround(true);if(tick%20==0&&i!=69)CombatChunks.hold(f.level,BlockPos.containing(f.origin));
                     // Keep mock player physics faithful to the actual server motion, without teleporting a dash.
                     if(AbilityRuntime.moving(p))p.move(MoverType.SELF,p.getDeltaMovement());
-                    if(i==82&&RivetPush.autonomousMovementBlocked(f.target))f.target.move(MoverType.SELF,f.target.getDeltaMovement());
+                    if(i==82 && RivetPush.autonomousMovementBlocked(f.target))
+                        near(h,f.target.getZ()-p.getZ(),1.0,"Passenger stays at contact without client input");
                     if(tick==1){
                         if(i==69){p.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(-120,13,-30))));f.level.getChunkSource().move(p);}
                         if(i==65)h.assertTrue(TacticalAnchor.anchor(p)!=null,"The late-impact test begins with a valid live anchor");
@@ -270,15 +304,93 @@ public final class RivetChecks {
                         if(Set.of(22,24,33,34,44,45,46,48,49,54,68).contains(i))SkillSystem.cast(p,2);
                         if(i==23)SkillSystem.cast(p,3);
                         if(Set.of(71,72,73,74,79,80,81,82,83,84,85).contains(i))SkillSystem.cast(p,3);
-                        if(Set.of(75,77,78,86,89).contains(i))SkillSystem.cast(p,2);
+                        if(i>=92 && i<=97 || Set.of(75,77,78,86,89).contains(i))SkillSystem.cast(p,2);
                         if(i==90){f.p.setPos(f.origin.add(0,0,5.2));f.p.setYRot(180);SkillSystem.cast(p,3);}
                         if(i==87||i==88){
                             p.setXRot(35);SkillSystem.cast(p,1);p.setXRot(0);
                             h.assertTrue(RivetBarricades.active(p)!=null&&TacticalAnchor.anchor(p)!=null&&TacticalAnchor.anchor(p).barricade(),
                                     "W on open ground raises Steel Nail Barricade with front anchor: "+i);
                         }
-                        if(i==91){d.setCooldown(node(3).getId(),0);SkillSystem.cast(p,2);}
+                        if(i==91 || i>=98 && i<=100){d.setCooldown(node(3).getId(),0);SkillSystem.cast(p,2);}
                         if(i==76){float mana=d.getMana();SkillSystem.cast(p,2);h.assertTrue(d.getMana()==mana&&d.getCooldown(node(5).getId())==0,"A real anchor beyond fifteen blocks fails without payment");}
+                    }
+                    if (tick==1 && i==105) SkillSystem.cast(p,3);
+                    if (tick==42 && i==105) {
+                        var wall=RivetBarricades.active(p);
+                        h.assertTrue(wall!=null && wall.remainingHits()==3 && p.getZ()<wall.center.z
+                                && p.getZ()>f.origin.z && !f.sawRoot && loss(f)==0,"Empty charge stops at own intact barricade");
+                    }
+                    if (tick==1 && (i==101 || i==102)) SkillSystem.cast(p,2);
+                    if (tick==1 && (i==103 || i==104)) SkillSystem.cast(p,3);
+                    if (tick==3 && i==101) {
+                        var ice = com.myriad.character.skills.hanze.IceBarriers.spawnWall(
+                                AbilityRuntime.context(f.other,FirstGroupSkills.node("hanze",3)),f.origin.add(0,0,3),new Vec3(0,0,1));
+                        h.assertTrue(ice!=null,"Enemy ice wall raised across the cable");
+                    }
+                    if (tick==15 && i==101) h.assertTrue(!RivetInertia.hasInertia(p) && p.getZ()-f.origin.z<3,"Ice wall cuts the pull");
+                    if (tick==15 && i==102) h.assertTrue(p.getY()-f.origin.y>2 && RivetInertia.tier(p)==3,"High pull reaches a free chest-aligned endpoint");
+                    if (tick==4 && i==100) {
+                        h.assertTrue(TacticalAnchor.consumeStrike(p,TacticalAnchor.anchor(p).point()),"Prime recovery");
+                        SkillSystem.cast(p,3);
+                    }
+                    if (tick==32 && i==100) {
+                        var ledger=RivetPush.lastLedger(f.target.getUUID());
+                        h.assertTrue(ledger!=null && ledger.strike()==TacticalAnchor.StrikeResult.NONE
+                                && ledger.rootTicks()==24 && RivetBarricades.active(p)==null,"Overpressure ignores anchor recovery");
+                        near(h,ledger.shockwaveDamage(),2*ImpactHammer.SHOCKWAVE.value(AbilityRuntime.context(p,node(2))),"Only the wave is doubled");
+                    }
+                    if (tick==21 && (i==103 || i==104)) p.setYRot(-70);
+                    if (tick==44 && (i==103 || i==104)) {
+                        double dx=p.getX()-f.origin.x;
+                        h.assertTrue(dx>.35 && dx<(i==103?1.55:.84),"Bounded steering after attachment "+i+" x="+dx);
+                    }
+                    if (tick==2 && i==92) {
+                        p.setLastClientInput(new net.minecraft.world.entity.player.Input(false,false,true,false,false,false,false));
+                        ActionTime.apply(p.getUUID(),p.getUUID(),"tow_half",.5,f.level.getGameTime()+50);
+                    }
+                    if (tick==3 && i==94) {
+                        SkillSystem.cast(p,3);
+                        h.assertTrue(RivetInertia.isTowing(p),"Recovery rejects premature R without cutting");
+                    }
+                    if (tick==4 && i==94) {
+                        SkillSystem.cast(p,3);
+                        h.assertTrue(!RivetInertia.hasInertia(p) && AbilityRuntime.preparingSkill(p).equals(node(7).getId()),
+                                "R interrupts cable at first legal tick without leaving a second window");
+                    }
+                    if (tick==5 && i==95) d.setBuff("g1_root",8);
+                    if (tick==9 && (i==93 || i==96)) {
+                        f.stoppedCarrier=p.position();
+                        SkillSystem.cast(p,2);
+                        if (i==96) p.setLastClientInput(new net.minecraft.world.entity.player.Input(false,true,false,false,false,false,false));
+                    }
+                    if (tick==12 && i==92) h.assertTrue(RivetInertia.isTowing(p),"Slow preserves outstanding pull work");
+                    if (tick==28 && i==92) {
+                        near(h,p.getX()-f.origin.x,1.5,"Capped strafe");
+                        h.assertTrue(RivetInertia.tier(p)==3 && !RivetInertia.isTowing(p),"Slowed arrival earns tier three");
+                    }
+                    if (tick==15 && i==93) {
+                        double slide=p.position().distanceTo(f.stoppedCarrier);
+                        h.assertTrue(slide>.1 && slide<=2.501,"Release glides on real speed, bounded at 2.5");
+                    }
+                    if (tick==15 && i==96) near(h,p.position().distanceTo(f.stoppedCarrier),0,"Reverse brakes glide");
+                    if (tick==33 && (i==93 || i==96)) h.assertTrue(!RivetInertia.hasInertia(p),"No repeated release window");
+                    if (tick==15 && Set.of(33,77,78,95,98).contains(i))
+                        h.assertTrue(!RivetInertia.hasInertia(p),"Interrupted pull grants no window "+i);
+                    if (tick==4 && i==98) RivetBarricades.remove(p,false);
+                    if (tick==4 && i==99) SkillSystem.cast(p,3);
+                    if (tick==10 && i==99) RivetBarricades.remove(p,false);
+                    if (tick==45 && i==99) h.assertTrue(loss(f)>0 && !f.sawRoot && f.maxZ-f.initialZ>3
+                            && RivetPush.lastLedger(f.target.getUUID())==null,"Dismantled barricade allows passage without invented collision");
+                    if (tick==15 && i==97) {
+                        p.setOnGround(false);
+                        p.setXRot(60);
+                        f.target.setPos(p.position().add(1.5,0,0));
+                        SkillSystem.cast(p,0);
+                    }
+                    if (tick==17 && i==97) {
+                        var speed=f.target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+                        h.assertTrue(loss(f)==0 && speed.getModifiers().stream().anyMatch(m->m.amount()==-.25),
+                                "Landing slows a lateral bystander without extra damage");
                     }
                     if(tick==3&&i==77)wall(f,5,3);
                     if(tick==3&&i==78)f.level.setBlockAndUpdate(f.anchorBlock,Blocks.AIR.defaultBlockState());
@@ -323,10 +435,13 @@ public final class RivetChecks {
                         h.assertTrue(RivetBarricades.active(p).remainingHits()==3&&d.getBuff(RivetInertia.BUFF_SHIELD_CRUSH)>0,
                                 "E-A near barricade refreshes durability to 3/3 and grants Shield Crush");
                     }
+                    if (tick == 8 && i == 88) ModShieldSystem.consume(p, 10000);
                     if(tick==9&&i==88){
                         SkillSystem.cast(p,0);
                     }
-                    if(tick==4&&i==89){
+                    if(tick==10&&i==89){
+                        h.assertTrue(RivetInertia.tier(p)==3,"Five actual blocks arm tier three");
+                        p.setXRot(25);
                         h.assertTrue(AbilityRuntime.moving(p)&&RivetInertia.hasInertia(p),"Tow Cable grants Inertia Hammer during slide");
                         SkillSystem.cast(p,0);
                     }
@@ -366,13 +481,31 @@ public final class RivetChecks {
                     if(tick==3&&i==50)d.setBuff("g1_stun",30);
                     if(tick==3&&i==51)SilenceSystem.apply(p,30);
                     if(tick==3&&i==55)ActionTime.apply(p.getUUID(),p.getUUID(),"rivet_charge_slow",.5,p.level().getGameTime()+100);
-                    if(tick==12&&i==38){SkillSystem.cast(p,3);}
+                    if (tick == 15 && i == 38) SkillSystem.cast(p, 2);
+                    if (tick == 21 && i == 38) {
+                        h.assertTrue(d.getBuff(RivetInertia.BUFF_SHIELD_CRUSH) > 0, "Near-anchor brace arms Breach");
+                        SkillSystem.cast(p, 3);
+                    }
+                    if (tick == 65 && i == 38) {
+                        near(h, RivetPush.lastLedger(f.target.getUUID()).shieldCrushDamage(), 38.5,
+                                "Breach wall contact releases E snapshot");
+                        near(h, RivetInertia.consumeShieldCrush(p), 0, "Breach consumes the shared charge");
+                    }
                     if(tick==12&&i==39){f.other.setYRot(0);SkillSystem.cast(f.other,0);}
                     if(tick==15&&i==66)ActionTime.apply(f.target.getUUID(),p.getUUID(),"rivet_push_slow",1,f.level.getGameTime()+200);
                     if(tick==14&&i==29){int recovery=TacticalAnchor.recovery(p);h.assertTrue(recovery>0,"Q wall anchor impact starts owner recovery");d.setCooldown(node(3).getId(),0);SkillSystem.cast(p,1);h.assertTrue(TacticalAnchor.recovery(p)>=recovery-1,"Replacing an anchor cannot reset recovery");}
                     if(tick==18&&(i==47||i==52||i==70)){p.setPos(f.target.position().add(0,0,-1.2));p.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(100);d.setCooldown(node(4).getId(),100);f.before=hp(f.target);p.getRandom().setSeed(28);basic(p,f.target);f.firstBasicLoss=f.before-hp(f.target);}
                     if(tick==19&&(i==47||i==52||i==70)){h.assertTrue(f.before-hp(f.target)>0&&d.getCooldown(node(4).getId())==60,"A real Q wall-followup basic hit consumes P2 and refunds exactly two seconds of E: "+i+" hpLoss="+(f.before-hp(f.target))+" cd="+d.getCooldown(node(4).getId())+" rhythm="+d.getBuff("g1_rivet_rhythm"));}
                     if(tick==100&&(i==47||i==70)){float health=hp(f.target);p.getRandom().setSeed(28);basic(p,f.target);f.plainBasicLoss=health-hp(f.target);near(h,f.firstBasicLoss-f.plainBasicLoss,i==47?68.4:105.9,"Matched real critical basics isolate the uncritical P2 baseline and rank-five bonus with ten purchases: "+i);}
+                    if ((tick==110 || tick==120) && (i==47 || i==70)) {
+                        float health=hp(f.target);
+                        p.getRandom().setSeed(28);
+                        basic(p,f.target);
+                        near(h,health-hp(f.target),f.plainBasicLoss,"Second and third plain strokes have identical damage "+tick);
+                        f.before=hp(f.target);
+                    }
+                    if (tick==125 && (i==47 || i==70))
+                        near(h,hp(f.target),f.before,"Visual rebound cannot issue a second damage event");
                     if (tick == 20) {
                         if (i == 19) verifyRankedCast(h, f, tick, 2, 44, 140);
                         if (i == 20) verifyRankedCast(h, f, tick, 7, 135, 1000);
@@ -418,8 +551,46 @@ public final class RivetChecks {
                     if(tick==126&&i==41)near(h,ModShieldSystem.value(p),33.28,"Valid exit and grounded return refill to 20 percent, not additive");
                     if(tick==44&&(i==42||i==43))ModShieldSystem.consume(p,10000);
                     if(tick==126&&(i==42||i==43))near(h,ModShieldSystem.value(p),0,"Breaking armor enforces a ten-second lockout even after re-entry");
+                    if (tick == 243 && i == 42) {
+                        near(h, ModShieldSystem.value(p), 0, "Lock still active one tick before expiry");
+                        StationArmor.onAnchorStrike(p);
+                        near(h, ModShieldSystem.value(p), 83.2, "Strike bypasses lock without canceling recovery");
+                    }
+                    if (tick == 244 && i == 42) {
+                        node(0).tickPassive(AbilityRuntime.context(p, node(0)));
+                        near(h, ModShieldSystem.value(p), 166.4, "Full recovery on exact expiry tick");
+                    }
+                    if (tick == 100 && i == 41) h.assertTrue(!StationArmor.fortified(p), "Exit removes fortification");
+                    if (tick == 180 && i == 41) {
+                        h.assertTrue(StationArmor.fortified(p), "Same grounded site fortifies");
+                        node(4).release(AbilityRuntime.context(p, node(4)));
+                        near(h, EmergencyStrut.knockbackMultiplier(p), .35, "Self brace stacks multiplicatively");
+                    }
+                    if (i == 41 && tick == 181) {
+                        ModShieldSystem.grant(p, "crush_cap", 2000, 20);
+                        RivetInertia.grantShieldCrush(p);
+                        float before = ModShieldSystem.value(p);
+                        near(h, RivetInertia.consumeShieldCrush(p), 223.2, "Crush caps at eight percent of max health");
+                        near(h, ModShieldSystem.value(p), before, "Crush never spends shields");
+                        RivetInertia.grantShieldCrush(p);
+                        SkillSystem.cast(p, 0);
+                    }
+                    if (i == 41 && tick == 300) h.assertTrue(d.getBuff(RivetInertia.BUFF_SHIELD_CRUSH) > 0,
+                            "A miss preserves the snapshot until the last tick");
+                    if (i == 41 && tick == 301) near(h, RivetInertia.consumeShieldCrush(p), 0, "Expires at 120 ticks");
+                    if (i == 45 && tick == 13) near(h, EmergencyStrut.knockbackMultiplier(f.ally), .8,
+                            "Two ally braces do not stack");
+                    if (i == 54 && tick == 72) f.ally.setPos(f.origin.add(8,0,0));
+                    if (i == 54 && tick == 74) f.ally.setPos(f.origin.add(1,0,0));
+                    if (i == 54 && tick == 76) {
+                        near(h, ModShieldSystem.value(f.ally), 0, "Re-entry cannot replenish exhausted Hold shield");
+                        h.assertTrue(!StationArmor.fortified(p), "A fresh field must earn its own four seconds");
+                    }
+                    if (i == 54 && tick == 145) {
+                        h.assertTrue(StationArmor.fortified(p), "Fixed core continues to support station defense");
+                    }
                     if(tick==245&&i==42)near(h,ModShieldSystem.value(p),166.4,"Uninterrupted grounded defense restores a full shield after ten real seconds");
-                    if(tick==285&&i==43)near(h,ModShieldSystem.value(p),33.28,"Effective exit after break restores only the return fraction when lockout ends");
+                    if(tick==285&&i==43)near(h,ModShieldSystem.value(p),166.4,"Break recovery survives an effective exit and takes priority over the return floor");
                     if(i<8){
                         if(tick==43&&((i&1)==0))near(h,ModShieldSystem.value(p),166.4,"Combination P1 actually shields its owner: "+i);
                         if(tick==45)SkillSystem.cast(p,2);
@@ -450,18 +621,46 @@ public final class RivetChecks {
                         trace("rivet.anchor_hold", "locked_zone_after_anchor_loss", "incoming", tick,
                                 "zoneActive", false, "damageKind", "physical", "healthLoss", f.unprotectedPhysicalLoss);
                     }
-                    if(tick==60&&i==54){SkillSystem.cast(p,3);}
+                    if (tick == 60 && i == 54) SkillSystem.cast(p, 3);
+                    if (i == 46 && tick == 70) {
+                        f.ally.setPos(f.origin.add(0,0,3.4));
+                        d.setCooldown(node(4).getId(), 0);
+                        d.setMana(700);
+                        SkillSystem.cast(p, 2);
+                        near(h, ModShieldSystem.value(f.ally), 66, "Only anchor resonance reaches this ally");
+                    }
+                    if (i == 45 && tick == 82) {
+                        PlayerDataProvider.upgradeSkill(f.other, node(6).getId());
+                        PlayerDataProvider.get(f.other).setMana(700);
+                        f.other.setYRot(0);
+                        SkillSystem.cast(f.other, 1);
+                        h.assertTrue(TacticalAnchor.anchor(f.other) != null, "Second owner places an independent W");
+                    }
+                    if (i == 45 && tick == 90) {
+                        SkillSystem.cast(f.other, 3);
+                        SkillSystem.cast(p, 3);
+                        h.assertTrue(HoldProtocol.contains(p, f.ally.position())
+                                && HoldProtocol.contains(f.other, f.ally.position()), "Two independent Hold zones overlap");
+                        near(h, HoldProtocol.incoming(f.ally), .85, "Overlapping fields reduce once");
+                        near(h, ModShieldSystem.value(f.ally), 80, "Overlapping fields grant one effective half shield");
+                        AbilityRuntime.clear(f.other);
+                        near(h, ModShieldSystem.value(f.ally), 80, "Removing one owner preserves the second source");
+                        AbilityRuntime.clear(p);
+                        near(h, ModShieldSystem.value(f.ally), 0, "Cleanup removes the final Hold source");
+                    }
                     if (tick == 67 && i == 54) {
                         for (int y = 0; y < 3; y++) block(f, 0, y, 4, Blocks.AIR);
+                        float entryShield = ModShieldSystem.value(f.ally);
+                        near(h, entryShield, 80, "Ally gets half the entry shield");
                         float protectedLoss = incoming(f, DamageCalc.Kind.PHYSICAL);
-                        near(h, protectedLoss, f.unprotectedPhysicalLoss * .85, "Original zone still reduces actual physical damage after replacement and wall destruction");
+                        near(h, protectedLoss + entryShield, f.unprotectedPhysicalLoss * .85, "Original zone still reduces actual physical damage after replacement and wall destruction");
                         trace("rivet.anchor_hold", "locked_zone_after_anchor_loss", "incoming", tick,
                                 "zoneActive", true, "damageKind", "physical", "healthLoss", protectedLoss,
                                 "preventedHealthLoss", f.unprotectedPhysicalLoss - protectedLoss);
                     }
                     if (tick == 68 && i == 54) {
                         float protectedLoss = incoming(f, DamageCalc.Kind.TRUE);
-                        near(h, protectedLoss, 85, "NPC typed true damage still enters the ordinary incoming modifier");
+                        near(h, protectedLoss, 100, "NPC true damage bypasses Hold Protocol");
                         trace("rivet.anchor_hold", "locked_zone_after_anchor_loss", "incoming", tick,
                                 "zoneActive", true, "damageKind", "true", "damagePath", "npc", "healthLoss", protectedLoss);
                     }
@@ -503,7 +702,7 @@ public final class RivetChecks {
         if(i==75){h.assertTrue(f.p.getZ()>f.origin.z+13.5&&f.p.getZ()<f.origin.z+15&&f.level.noCollision(f.p,f.p.getBoundingBox()),"Fifteen-block tow reaches the real wall-front endpoint, not a five-block truncation");near(h,PlayerDataProvider.get(f.p).getMana(),620,"Long tow still charges W30 and E50 once");}
         if(i==76)h.assertTrue(f.p.position().distanceToSqr(f.origin)<.001,"Out-of-range anchor never starts motion");
         if(i==77||i==78||i==86)h.assertTrue(f.p.getZ()<f.origin.z+5&&!AbilityRuntime.moving(f.p),"Long tow stops on dynamic obstruction, destroyed anchor or recast: "+i);
-        if(i==82){h.assertTrue(loss(f)>0&&f.target.getZ()-f.initialZ>7&&!RivetPush.autonomousMovementBlocked(f.target),"Real player passenger receives sustained motion and is released at the end: damage="+loss(f)+", travel="+(f.target.getZ()-f.initialZ)+", active="+RivetPush.autonomousMovementBlocked(f.target));h.assertTrue(f.mailboxes.get(f.other.getUUID()).stream().anyMatch(AbilityMotionPayload.class::isInstance),"Actual passenger receives bounded motion packets");}
+        if(i==82){h.assertTrue(loss(f)>0&&f.target.getZ()-f.initialZ>7&&!RivetPush.autonomousMovementBlocked(f.target),"Real player passenger receives sustained motion and is released at the end: damage="+loss(f)+", travel="+(f.target.getZ()-f.initialZ)+", active="+RivetPush.autonomousMovementBlocked(f.target));h.assertTrue(f.mailboxes.get(f.other.getUUID()).stream().anyMatch(LeapStepPayload.class::isInstance),"Actual passenger receives bounded motion packets");}
         if(i==84){near(h,loss(f),215,"Diagonal carry hits the real wall once");h.assertTrue(f.sawRoot&&f.level.noCollision(f.target,f.target.getBoundingBox())&&f.level.noCollision(f.p,f.p.getBoundingBox()),"Diagonal carried bodies remain outside wall collision shapes");}
         if(i==8) {near(h,loss(f),90,"Flat ground Q is 90 direct physical damage without wall bonus");h.assertTrue(f.maxZ-f.initialZ>1.8&&!f.sawRoot,"Flat push covers approximately two blocks with no root");}
         if(i==9||i==10){near(h,loss(f),90,"A passable slab/stair is not a wall: "+i);h.assertTrue(!f.sawRoot&&f.maxZ-f.initialZ>1.5,"A passable slab/stair allows forward movement: "+i);}
@@ -528,7 +727,7 @@ public final class RivetChecks {
         if(i==33)h.assertTrue(f.p.getZ()<f.origin.z+2,"A dynamic obstacle halts tow before the wall");
         if(i==34)h.assertTrue(f.p.getZ()<f.origin.z+4,"Early tow release stops short of the actual anchor endpoint");
         if(i==35)h.assertTrue(loss(f)==0&&f.target.getZ()==f.initialZ,"A target sidestepping during the visible R2 windup escapes damage and push");
-        if(i==36)h.assertTrue(loss(f)>0&&f.maxZ-f.initialZ>7&&hp(f.rear)==JiarenManager.MAX_HP,"R2 carries only its first enemy and does not repeat contact damage on the rear target");
+        if(i==36)h.assertTrue(loss(f)>0&&f.maxZ-f.initialZ>7&&Math.abs(JiarenManager.MAX_HP-hp(f.rear)-loss(f))<.1 && Math.abs(f.rear.getX()-f.origin.x)>.45,"R2 carries the first enemy and hits the rear target once with a lateral push");
         if(i==37)h.assertTrue(loss(f)==0&&f.p.getZ()<f.origin.z+1,"R2 caster wall collision prevents hitting a target beyond the obstruction");
         if(i==38)h.assertTrue(loss(f)>=340&&f.roots.contains(16)&&f.roots.contains(8),"Q into R2 retains actual damage and does not suppress the second push");
         if(i==39)h.assertTrue(loss(f)>=250,"Two Rivets share the target root record while both still deal their wall hits: loss="+loss(f)+", roots="+f.roots);
@@ -538,8 +737,13 @@ public final class RivetChecks {
                     "distanceTravelled", f.p.position().subtract(f.origin).horizontalDistance(),
                     "hammerHealthLoss", loss(f), "maximumRootTicks", f.maxRoot);
         }
+        if (i == 88) {
+            near(h, RivetPush.lastLedger(f.target.getUUID()).shieldCrushDamage(), 38.5,
+                    "Q uses the original E shield even after it is destroyed");
+            near(h, RivetInertia.consumeShieldCrush(f.p), 0, "No second charge");
+        }
         if(i==88){h.assertTrue(loss(f)>=162&&f.sawRoot,"E-A Shield Crush adds 35% shield damage to Q barricade wall hit: loss="+loss(f));}
-        if(i==89){h.assertTrue(loss(f)>=178&&f.sawRoot&&hp(f.rear)<JiarenManager.MAX_HP,"Mid-tow Q pushes 3.5 blocks and triggers radius-3 Anchor Shockwave onto rear enemy: rearHp="+hp(f.rear));}
+        if(i==89){h.assertTrue(loss(f)>=178&&f.sawRoot&&hp(f.rear)<JiarenManager.MAX_HP,"Committed Q cuts the cable and triggers radius-3 Anchor Shockwave onto rear enemy: loss="+loss(f)+" end="+f.p.position().subtract(f.origin)+" rearHp="+hp(f.rear));}
         if(i==90){near(h,loss(f),179,"Hold Protocol perimeter guardrail triggers Anchor Strike and resonance shockwave");h.assertTrue(f.maxRoot==16&&ModShieldSystem.sourceValue(f.p,StationArmor.source(f.p))>=40,"Guardrail strike roots 16t and P-A restores 50% Station Armor");}
         if(i==91){h.assertTrue(loss(f)>=320&&f.maxRoot==24&&RivetBarricades.active(f.p)==null&&PlayerDataProvider.get(f.p).getCooldown(node(5).getId())<=60&&PlayerDataProvider.get(f.p).getCooldown(node(3).getId())<=70,
                 "Inertia R-B shatters Steel Nail Barricade for double shockwave, 24t root, and P-B refunds E and W: loss="+loss(f)+", root="+f.maxRoot);}

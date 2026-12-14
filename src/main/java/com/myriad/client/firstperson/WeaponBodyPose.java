@@ -234,6 +234,10 @@ public final class WeaponBodyPose {
             com.myriad.client.firstperson.dagger.CenduHeldView.pose(model,state);
             return;
         }
+        if (held.is(ModItems.RIVET_HAMMER.get()) && ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.heavy.RivetHeldView.pose(model,state,actor);
+            return;
+        }
         if(!(held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
         var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
         boolean left=state.mainArm==HumanoidArm.LEFT;

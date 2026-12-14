@@ -11,6 +11,7 @@ import java.util.*;
 /** The fixed region survives anchor replacement and terrain destruction, but belongs to its caster's lifecycle. */
 public final class HoldProtocol extends RivetSkill {
     public static final double ANCHOR_RANGE = 10, ZONE_RADIUS = 4, INCOMING_DAMAGE_FACTOR = .85, HAMMER_EXTENSION_FACTOR = 1.25;
+    public static final float ALLY_RATIO = .5f;
     public static final int ZONE_TICKS = 120;
     private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 142, 62.5f, .6f);
 
@@ -20,7 +21,7 @@ public final class HoldProtocol extends RivetSkill {
         final AbilityRuntime.Cast cast;
         final Vec3 center;
         final long until;
-        boolean shieldGranted;
+        final Map<UUID, ServerPlayer> entered = new HashMap<>();
         Zone(AbilityRuntime.Cast c, Vec3 point) { cast = c; center = point; until = c.now() + ZONE_TICKS; }
     }
     private static final Map<UUID, Zone> ZONES = new HashMap<>();
@@ -31,12 +32,16 @@ public final class HoldProtocol extends RivetSkill {
     }
     @Override public void release(AbilityRuntime.Cast c) {
         var anchor = TacticalAnchor.anchor(c.player);
-        if (anchor == null) return;
+        if (anchor == null || !canRelease(c)) return;
         clear(c.player);
         var zone = new Zone(c, anchor.point());
         ZONES.put(c.player.getUUID(), zone);
         RivetVfx.field(c, zone.center, ZONE_TICKS);
         tick(c.player);
+    }
+    static Vec3 center(ServerPlayer owner) {
+        Zone zone = ZONES.get(owner.getUUID());
+        return zone != null && owner.level().getGameTime() < zone.until ? zone.center : null;
     }
     private static boolean contains(Zone zone, LivingEntity target) {
         return target.level() == zone.cast.player.level() && target.position().distanceToSqr(zone.center) <= ZONE_RADIUS * ZONE_RADIUS + .0001;
@@ -62,7 +67,7 @@ public final class HoldProtocol extends RivetSkill {
         if (zone == null || owner.level().getGameTime() >= zone.until || target.level() != zone.cast.player.level()) {
             return null;
         }
-        if (target.getY() >= zone.center.y + 3.0 || target.getY() + target.getBbHeight() <= zone.center.y - 1.5) {
+        if (!contains(zone, target) || !SkillTargets.enemy(owner, target)) {
             return null;
         }
         Vec3 flatDesired = desired.multiply(1, 0, 1);
@@ -70,8 +75,9 @@ public final class HoldProtocol extends RivetSkill {
         if (a < 1e-10) return null;
         Vec3 relFrom = target.position().subtract(zone.center).multiply(1, 0, 1);
         Vec3 relTo = relFrom.add(flatDesired);
-        double boundary = Math.max(0.5, ZONE_RADIUS - target.getBbWidth() * 0.5 - 0.05);
-        if (relFrom.length() > ZONE_RADIUS + 0.15) return null;
+        double dy = target.getY() - zone.center.y;
+        double boundary = Math.max(0, Math.sqrt(Math.max(0, ZONE_RADIUS * ZONE_RADIUS - dy * dy))
+                - target.getBbWidth() * .5 - .05);
         if (relTo.lengthSqr() <= relFrom.lengthSqr() || relTo.length() < boundary) return null;
         double cVal = relFrom.lengthSqr() - boundary * boundary;
         if (cVal >= 0) return Vec3.ZERO;
@@ -83,17 +89,33 @@ public final class HoldProtocol extends RivetSkill {
     }
     public static void tick(ServerPlayer player) {
         var zone = ZONES.get(player.getUUID());
-        if (zone == null) return;
-        if (player.level().getGameTime() >= zone.until) { clear(player); return; }
-        if (!zone.shieldGranted && contains(zone, player)) {
-            zone.shieldGranted = true;
-            ModShieldSystem.grantMaxSource(player, "rivet_hold_protocol/" + player.getUUID(),
-                    SHIELD.value(zone.cast), (int) (zone.until - player.level().getGameTime()));
-            RivetVfx.shield(zone.cast, player, .9);
+        var data = com.myriad.player.PlayerDataProvider.get(player);
+        if (zone == null) {
+            data.setBuff("g1_rivet_hold_ticks", 0);
+            data.setBuff("g1_rivet_hold_in_zone", 0);
+            return;
+        }
+        long now = player.level().getGameTime();
+        if (now >= zone.until) { clear(player); return; }
+        data.setBuff("g1_rivet_hold_ticks", (int) Math.max(0, zone.until - now));
+        data.setBuff("g1_rivet_hold_in_zone", contains(zone, player) ? 1 : 0);
+        var heroes = new ArrayList<>(player.level().getEntitiesOfClass(ServerPlayer.class,
+                net.minecraft.world.phys.AABB.ofSize(zone.center, 8.01, 8.01, 8.01)));
+        if (!heroes.contains(player)) heroes.add(player);
+        for (ServerPlayer hero : heroes) {
+            if (!contains(zone, hero) || !SkillTargets.alive(hero) || hero.isSpectator()
+                    || !SkillTargets.ally(player, hero) || zone.entered.putIfAbsent(hero.getUUID(), hero) != null) continue;
+            ModShieldSystem.grantMaxGroup(hero, "rivet_hold_protocol/" + player.getUUID(), "rivet_hold_protocol",
+                    SHIELD.value(zone.cast) * (hero == player ? 1f : ALLY_RATIO),
+                    (int) (zone.until - player.level().getGameTime()), player.getUUID());
+            RivetVfx.shield(zone.cast, hero, .9);
         }
     }
     public static void clear(ServerPlayer player) {
-        ZONES.remove(player.getUUID());
-        ModShieldSystem.removeSource(player, "rivet_hold_protocol/" + player.getUUID());
+        Zone zone = ZONES.remove(player.getUUID());
+        var data = com.myriad.player.PlayerDataProvider.get(player);
+        data.setBuff("g1_rivet_hold_ticks", 0);
+        data.setBuff("g1_rivet_hold_in_zone", 0);
+        if (zone != null) for (var hero : zone.entered.values()) ModShieldSystem.removeSource(hero, "rivet_hold_protocol/" + player.getUUID());
     }
 }

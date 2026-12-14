@@ -167,7 +167,8 @@ public final class PaperCraneSkill extends AbilitySkill {
             var block = c.player.level().clip(new ClipContext(last[0], at,
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player));
             if (block.getType() != HitResult.Type.MISS
-                    || WindWallSystem.interceptProjectile(c.player, last[0], at) != null) {
+                    || WindWallSystem.interceptProjectile(c.player, last[0], at) != null
+                    || com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(c, last[0], at, 0.25) != null) {
                 finish.run();
                 AbilityVisuals.dissipate(c, at);
                 return false;

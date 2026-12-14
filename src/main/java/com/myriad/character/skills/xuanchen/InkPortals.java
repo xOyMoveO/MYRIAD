@@ -371,6 +371,14 @@ public final class InkPortals {
                     finish.run();
                     return false;
                 }
+                Vec3 barricadeContact = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(
+                        c, launchEye, muzzleEnd, padding);
+                if (barricadeContact != null) {
+                    AbilityVisuals.flight(c, launchEye, barricadeContact, age, false, visual[0]);
+                    burstAtPrism(onWallHit, barricadeContact, dir[0], false);
+                    finish.run();
+                    return false;
+                }
                 if (muzzle.blocked()) {
                     if (muzzle.windBlocked()) {
                         muzzle.showWindIntercept();
@@ -430,6 +438,14 @@ public final class InkPortals {
                     finish.run();
                     return false;
                 }
+                Vec3 barricadeContact = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(
+                        c, segmentStart, contact, padding);
+                if (barricadeContact != null) {
+                    AbilityVisuals.flight(c, pos[0], barricadeContact, age, false, visual[0]);
+                    burstAtPrism(onWallHit, barricadeContact, dir[0], portaled[0]);
+                    finish.run();
+                    return false;
+                }
                 segmentStart = contact;
                 hit.add(target.getUUID());
                 boolean stop = withPortaledHit(portaled[0], () -> onEnemyHit.onEnemyHit(target, contact, portaled[0]));
@@ -445,6 +461,14 @@ public final class InkPortals {
             if (prismContact != null) {
                 AbilityVisuals.flight(c, pos[0], prismContact, age, false, visual[0]);
                 burstAtPrism(onWallHit, prismContact, dir[0], portaled[0]);
+                finish.run();
+                return false;
+            }
+            Vec3 barricadeContact = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(
+                    c, segmentStart, refract != null ? refract.entryPoint() : end, padding);
+            if (barricadeContact != null) {
+                AbilityVisuals.flight(c, pos[0], barricadeContact, age, false, visual[0]);
+                burstAtPrism(onWallHit, barricadeContact, dir[0], portaled[0]);
                 finish.run();
                 return false;
             }

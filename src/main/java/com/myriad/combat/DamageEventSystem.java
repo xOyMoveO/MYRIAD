@@ -24,6 +24,7 @@ import com.myriad.character.skills.tianxing.TianXingPassiveSkill;
 import com.myriad.client.overlay.DamageFloater;
 import com.myriad.game.BaseRules;
 import com.myriad.game.lane.DefenseTowerEntity;
+import com.myriad.character.skills.rivet.RivetVfx;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.arena.JiarenManager;
@@ -77,7 +78,7 @@ public final class DamageEventSystem {
     /** Incoming 阶段记录颜色/暴击，Post 阶段按真正生命损失发送飘字。按 DamageContext 绑定以隔离嵌套伤害。 */
     private static final Map<DamageContext, PendingDamageFloat> PENDING_DAMAGE_FLOATS = new WeakHashMap<>();
 
-    private record PendingDamageFloat(UUID attacker, int type, boolean crit, boolean skill, String abilitySource, boolean direct) { }
+    private record PendingDamageFloat(UUID attacker, int type, boolean crit, boolean skill, String abilitySource, boolean direct, boolean directBasic) { }
 
     private DamageEventSystem() { }
 
@@ -102,6 +103,7 @@ public final class DamageEventSystem {
         // Confirm the primary contact before on-hit passives can recursively deal secondary damage.
         CombatImpactFeedback.confirmed(attacker, target, pending.type(), pending.crit(),
                 pending.skill() && !pending.direct(), actualDamage, false, pending.abilitySource());
+        if (pending.directBasic()) RivetVfx.basicContact(attacker,target,RivetVfx.HERO);
         emitHitBlood(attacker, target, actualDamage, pending.crit(), pending.skill() && !pending.direct());
         if (!pending.skill()) NightBasicVisuals.confirmed(attacker, target);
         if (target instanceof ServerPlayer victim && attacker != victim && !TrainingGround.isTraining(attacker)
@@ -180,7 +182,7 @@ public final class DamageEventSystem {
         }
         if (!(entity instanceof ServerPlayer)) {
             var context = DamageCalc.peekSkillHit(entity);
-            if (context == null || context.kind() != DamageCalc.Kind.TRUE)
+            if ((context == null || context.kind() != DamageCalc.Kind.TRUE) && !com.myriad.combat.effect.DeathRecaps.typedTrue(event.getSource(), entity))
                 event.setAmount((float) (event.getAmount() * HoldProtocol.incoming(entity)));
         }
         if (entity instanceof ServerPlayer victimPlayer) {
@@ -210,11 +212,16 @@ public final class DamageEventSystem {
             }
             var incomingContext = DamageCalc.peekSkillHit(entity);
             if (event.getAmount() > 0 && ShuoCombat.parry(victimPlayer, event.getSource(),
-                    incomingContext == null ? null : incomingContext.kind()))
+                    incomingContext == null ? null : incomingContext.kind())) {
+                if (incomingContext==null && event.getSource().is(DamageTypes.PLAYER_ATTACK)
+                        && event.getSource().getEntity() instanceof ServerPlayer source)
+                    RivetVfx.basicContact(source,entity,RivetVfx.PARRY);
                 event.setAmount(0);
+            }
             event.setAmount((float) (event.getAmount()
                     * AbilityRuntime.incoming(victimPlayer,
-                    incomingContext == null ? null : incomingContext.kind())));
+                    incomingContext == null ? null : incomingContext.kind(),
+                    com.myriad.combat.effect.DeathRecaps.typedTrue(event.getSource(), victimPlayer))));
 
             // 灵盾：伤害命中即触发破盾反馈（无延迟：与伤害同一时刻音效+金色特效）
             PlayerData victimData = PlayerDataProvider.get(victimPlayer);
@@ -343,7 +350,7 @@ public final class DamageEventSystem {
             // 此处仍处于 Incoming 阶段，只记录显示上下文；真正数值在 LivingDamageEvent.Post
             // 或独立生命池扣除后发送，避免减伤、吸收与防御导致飘字大于实际掉血。
             damageFloat = new PendingDamageFloat(attacker.getUUID(), type, crit, skillHit && !customBasicAttack,
-                    AbilityRuntime.sourceSkill(), AbilityRuntime.sourceDirect());
+                    AbilityRuntime.sourceSkill(), AbilityRuntime.sourceDirect(), basic && AbilityRuntime.sourceDirect());
             // 攻击目标生命显示（非玩家实体，玩家自身血条已有显示）
             if (entity.isAlive() && !(entity instanceof ServerPlayer)) {
                 Packets.sendToPlayer(attacker,
@@ -366,6 +373,12 @@ public final class DamageEventSystem {
                     CombatImpactFeedback.confirmed(shieldAttacker, entity, damageFloat.type(),
                             damageFloat.crit(), damageFloat.skill() && !damageFloat.direct(), absorbed, true,
                             damageFloat.abilitySource());
+                    if (damageFloat.directBasic()) {
+                        RivetVfx.basicContact(shieldAttacker,entity,RivetVfx.ARMOR);
+                        // The HP remainder of a partial absorb belongs to this same contact.
+                        damageFloat = new PendingDamageFloat(damageFloat.attacker(), damageFloat.type(), damageFloat.crit(),
+                                damageFloat.skill(), damageFloat.abilitySource(), damageFloat.direct(), false);
+                    }
                     // A fully absorbed hit still counts; partial absorption already notifies through the HP-loss path.
                     if (event.getAmount() - absorbed <= .0001f) {
                         AbilityRuntime.hit(shieldAttacker, entity, absorbed, !damageFloat.skill(),

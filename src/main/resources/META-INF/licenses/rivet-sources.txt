@@ -1,0 +1,18 @@
+MYRIAD / Rivet original assets — 2026-12-14
+
+Rivet impact hammer, modular backpack, tactical anchor, steel nail barricade,
+LOD variants, eight candidate skill icons (plus Tow Cable release icon),
+and 59 synthesized industrial sound effects were created specifically for this project.
+No third-party stock recording, sampled instrument, or external game art is incorporated.
+
+Skill icon source grid:
+art_source/rivet-magnetic/icons_source_3x3.png
+Each panel was measured from its own outer frame bounds and exported as an opaque 64x64 PNG under
+src/main/resources/assets/myriad/textures/gui/sprites/skill_icons/generated/rivet/.
+
+Synthesized industrial audio (59 OGG files under src/main/resources/assets/myriad/sounds/rivet/):
+Generated via Python standard-library modal resonators, hydraulic oscillators, filtered impact noise,
+and optional macOS speech synthesis processed through FFmpeg's native Vorbis encoder.
+
+Project-created non-code assets are All Rights Reserved.
+Project-owned code follows the root MIT License (see META-INF/LICENSE-SCOPE.txt).

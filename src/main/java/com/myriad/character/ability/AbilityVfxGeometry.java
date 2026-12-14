@@ -49,6 +49,8 @@ public final class AbilityVfxGeometry {
         if(com.myriad.player.LevelUpBeamGeometry.owns(p))return com.myriad.player.LevelUpBeamGeometry.build(p,age,reduced);
         if(p.theme()==0&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL)
             return com.myriad.character.skills.yingxiao.NightVfxGeometry.build(p,age,reduced);
+        if(com.myriad.character.skills.rivet.RivetVfx.isPreviewModel(p))
+            return com.myriad.character.skills.rivet.RivetVfx.build(p,age,reduced);
         if(p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL){
             return switch(p.theme()){
                 case 1->com.myriad.character.skills.tianxing.ThunderVfxGeometry.build(p,age,reduced);
