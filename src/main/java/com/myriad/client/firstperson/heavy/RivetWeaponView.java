@@ -33,6 +33,15 @@ public final class RivetWeaponView {
     private static double equippedAt;
     private static float equipDrop;
 
+    // hammer.spec.json cable exit (-7,16,0), after the item renderer's half-block centering.
+    static org.joml.Vector3f cablePort(Matrix4f item) {
+        return item.transformPosition(new org.joml.Vector3f(-7f/16-.5f,.5f,-.5f));
+    }
+
+    private static org.joml.Vector3f port;
+
+    static org.joml.Vector3f localPort() { return port; }
+
     private RivetWeaponView() {}
 
     private static boolean enabled(Minecraft mc) {
@@ -59,6 +68,7 @@ public final class RivetWeaponView {
     }
 
     private static void cancelStroke() {
+        port = null;
         MACHINE.cancel(); HAMMER.reset(); CONTACT.cancel(); RivetImpactCamera.reset(); cameraPlayed = false;
     }
 
@@ -104,6 +114,7 @@ public final class RivetWeaponView {
 
     public static void receive(AbilityVfxPayload p) {
         var mc = Minecraft.getInstance();
+        RivetHeldView.receive(p);
         com.myriad.client.input.RivetInput.trackOwnDeviceVfx(mc, p);
         if (!enabled(mc) || p.owner() != mc.player.getId()) return;
         checkOwner(mc);
@@ -179,6 +190,7 @@ public final class RivetWeaponView {
             if (recoil>=0 && CONTACT.surface()==RivetVfx.PARRY)
                 motion.translate(0,0,.15f*(float)Math.sin(Math.PI*recoil/4));
             var item = motion.mul(pose);
+            port = cablePort(item);
             float travel;
             stack.pushPose();
             try {

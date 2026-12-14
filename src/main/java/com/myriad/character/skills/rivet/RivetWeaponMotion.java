@@ -75,7 +75,7 @@ public final class RivetWeaponMotion {
         if(p.kind()==CHARGE&&p.variant()==2)next=HAMMER_READY;
         else if(p.kind()==CHARGE&&p.variant()==7)next=p.angle()==2?CHARGE_RUN:CHARGE_READY;
         else if(p.kind()==ARC&&p.variant()==2)next=HAMMER_SWING;
-        else if(p.kind()==BEAM&&p.variant()==5)next=p.angle()>0?TOW_RELEASE:TOW;
+        else if(p.kind()==BEAM&&p.variant()==5)next=p.angle()==1 || p.angle()==2 ? TOW_RELEASE:TOW;
         else if(p.kind()==TRAIL&&p.variant()==7)next=CHARGE_RUN;
         else if(p.kind()==SHIELD&&p.anchor()==p.owner()){
             // Station Armor refreshes every five ticks. Only active shields take the grip.
@@ -86,6 +86,7 @@ public final class RivetWeaponMotion {
             };
         }
         else if(p.kind()==BURST){
+            if (p.variant()==7 && p.angle()==RivetVfx.BARRICADE_SHATTER) impact=p.started();
             if(p.variant()==3&&p.angle()==RivetVfx.ANCHOR_SET)next=ANCHOR;
             else if(p.variant()==1&&p.angle()==RivetVfx.RHYTHM_HIT)next=RHYTHM;
             else if((p.variant()==2||p.variant()==7)&&(p.angle()==RivetVfx.WALL_HIT||p.angle()==RivetVfx.ANCHOR_HIT)
@@ -117,11 +118,11 @@ public final class RivetWeaponMotion {
             }
             case ANCHOR->{pose=new Pose(.52,-.55,-1.16,-28,-75,-22);blend=Math.sin(Math.PI*Math.clamp(age/9,0,1));}
             case BRACE->{pose=new Pose(.52,-.49,-1.25,-20,-60,-22);blend=smooth(age/2)*(1-smooth((age-6)/6));}
-            case TOW->{pose=new Pose(.55,-.57,-1.20,-24,-72,-28);blend=smooth(age/2);}
+            case TOW->{pose=new Pose(.57,-.57,-1.20,-28,-78,-36);blend=smooth(age/2);}
             case TOW_RELEASE->{pose=new Pose(.55,-.58,-1.24,-20,-72,-28);blend=1-smooth(age/6);}
             case PROTOCOL->{pose=new Pose(.51,-.60,-1.18,-60,-60,-2);blend=smooth(age/2)*(1-smooth((age-5)/7));}
-            case CHARGE_READY->{pose=new Pose(.63,-.48,-1.27,-18,-80,-38);blend=(.45+.55*progress)*smooth(age/2);}
-            case CHARGE_RUN->{pose=new Pose(.62,-.56,-1.23,-15,-75,-35);blend=1;}
+            case CHARGE_READY->{pose=new Pose(.58,-.48,-1.27,-8,-84,-67);blend=(.45+.55*progress)*smooth(age/2);}
+            case CHARGE_RUN->{pose=new Pose(.56,-.52,-1.23,-9,-82,-68);blend=1;}
             case RHYTHM->{pose=STRIKE.blend(FOLLOW,smooth(age/2));blend=1-smooth((age-2)/6);}
             default->{}
         }

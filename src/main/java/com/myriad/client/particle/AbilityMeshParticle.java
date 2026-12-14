@@ -241,6 +241,12 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(anchor!=null){var offset=anchor.getPosition(partial).subtract(anchorOrigin);
             displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
                     recipe.from().add(offset),recipe.to().add(offset),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());}
+        if (recipe.theme()==13 && recipe.variant()==5 && recipe.kind()==AbilityVfxGeometry.BEAM
+                && level.getEntity(recipe.owner()) instanceof net.minecraft.world.entity.LivingEntity actor) {
+            var port = com.myriad.client.firstperson.heavy.RivetHeldView.launcher(actor,partial);
+            displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
+                    port,recipe.to(),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());
+        }
         float visualAge=Math.max(0,age-1+partial);
         var geometry=AbilityVfxGeometry.build(displayed,visualAge,reduced);
         boolean heldRivet=recipe.theme()==13&&mc.options.getCameraType().isFirstPerson()&&mc.getCameraEntity()==mc.player

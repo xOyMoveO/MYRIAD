@@ -435,6 +435,7 @@ public class HudOverlay implements HudElement {
                     || entry.getKey().startsWith("g1_keheng_")
                     || entry.getKey().startsWith("g1_root/") || entry.getKey().startsWith("g1_rivet_anchor_")
                     || entry.getKey().equals("g1_rivet_armor") || entry.getKey().equals("g1_rivet_barricade") || entry.getKey().equals("g1_rivet_barricade_hits")
+                    || entry.getKey().equals("g1_rivet_tier") || entry.getKey().equals("g1_rivet_travel")
                     || entry.getKey().equals("g1_rivet_inertia") || entry.getKey().equals("g1_rivet_shield_crush")
                     || entry.getKey().equals("g1_cendu_crest") || entry.getKey().equals("g1_cendu_crest_time")
                     || entry.getKey().equals("g1_cendu_tip_window") || entry.getKey().equals("g1_cendu_pb_cd")

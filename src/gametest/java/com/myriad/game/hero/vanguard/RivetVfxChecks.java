@@ -17,6 +17,13 @@ public final class RivetVfxChecks {
         }
         h.assertTrue(com.myriad.character.skills.rivet.RivetVfx.brightAlpha(0)==0
                 &&com.myriad.character.skills.rivet.RivetVfx.brightAlpha(1)==1,"Lift preserves invisible and opaque endpoints");
+        var cable = new AbilityVfxPayload(1,-1,13,5,AbilityVfxGeometry.BEAM,Vec3.ZERO,
+                new Vec3(0,0,15),.045f,0,3,100,false);
+        for (boolean reduced : new boolean[]{false,true}) {
+            var mesh = AbilityVfxGeometry.build(cable,1,reduced);
+            h.assertTrue(mesh.size()<=192 && mesh.stream().anyMatch(q->q.b().z>=14.99),
+                    "Maximum-length cable reaches the socket within the mesh budget");
+        }
         int frames=0;
         for(int branch=0;branch<8;branch++)for(int kind:List.of(AbilityVfxGeometry.WALL,AbilityVfxGeometry.CHARGE,
                 AbilityVfxGeometry.ARC,AbilityVfxGeometry.BEAM,AbilityVfxGeometry.SHIELD,AbilityVfxGeometry.SEAL,

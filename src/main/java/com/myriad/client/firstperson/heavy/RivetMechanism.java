@@ -66,7 +66,8 @@ final class RivetMechanism {
         float travel = .5f*charge - 1.25f*strike;
         var data = ClientDataHolder.get();
         boolean attack = data != null && data.skillLevels().getOrDefault("rivet_breach_rhythm",0)>0;
-        float pressure = energized ? 1 : Math.max(Math.max(skillPressure,charge), data == null ? 0 :
+        int tier = ClientDataHolder.syncedCounter("g1_rivet_tier");
+        float pressure = tier > 0 ? Math.clamp(ClientDataHolder.syncedCounter("g1_rivet_travel") / 150f,0,1) : energized ? 1 : Math.max(Math.max(skillPressure,charge), data == null ? 0 :
                 Math.clamp(data.shield()/Math.max(1f,data.maxHealth()),0f,1f));
         int armor = ClientDataHolder.syncedCounter(StationArmor.Display.KEY);
         float shieldFraction = StationArmor.Display.decode(armor).percent() / 100f;
@@ -77,7 +78,7 @@ final class RivetMechanism {
         int glow = 0xf00000 | ((int)(192+48*Math.sin(time*(attack ? .42 : .1))) & 0xf0);
         submit(event,"body",new Matrix4f(),light);
         submit(event,"die",offset(travel,0,0),light);
-        submit(event,"drive",offset(-.85f*charge+.55f*strike,0,0),light);
+        submit(event,"drive",offset(-.85f*Math.max(charge,skillPressure)+.55f*strike,0,0),light);
         submit(event,"core",offset(-.35f*charge,0,0),glow);
         submit(event,"guard",offset(0,stored?.65f:attack?0:.45f*pressure,0),light);
         submit(event,"valve",offset(0,.7f*Math.max(pulse(t,29,33,39),pulse(phase,.55,.85,1.35)),0),light);
@@ -86,7 +87,7 @@ final class RivetMechanism {
         for (int i=0;i<3;i++) {
             float vent = Math.max(attack?.65f:0,Math.max(charge,test));
             submit(event,"fin"+i,offset(0,vent*(1.3f-.22f*i),0),light);
-            boolean hot = armor > 0 && test == 0
+            boolean hot = tier > 0 ? i < tier : armor > 0 && test == 0
                     ? shieldFraction * 4 > i + 1 || i == 0 && shieldFraction > 0 && Math.sin(time) > 0
                     : Math.max(pressure,test)*3>i+.3 || attack && Math.sin(time*.42)>.3;
             submit(event,"lamp"+i+(hot?"_hot":""),new Matrix4f(),glow);

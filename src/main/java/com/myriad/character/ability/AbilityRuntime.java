@@ -1136,6 +1136,37 @@ public final class AbilityRuntime {
             if (task.step(ActionTime.multiplier(player.getUUID(), now()))) owner.tasks.add(task);
         }
 
+        /** Server-stepped paths use the leap input fence and the same authoritative client correction. */
+        public final class GuidedMotion {
+            private final int token = ++owner.motionToken;
+            private final long impulse = KnockbackBuffer.impulseToken(player);
+            private boolean done;
+
+            private GuidedMotion() { beginOwnedMotion(token, 4); }
+
+            public boolean valid() {
+                return !done && owner.motionToken == token && KnockbackBuffer.impulseToken(player) == impulse
+                        && data.getBuff("g1_stun") <= 0 && data.getBuff("g1_root") <= 0;
+            }
+
+            public boolean step(Vec3 delta) {
+                if (!valid() || !AbilityTargeting.clearSweep(player, delta) || intercepted(player, delta)) return false;
+                owner.motionUntil = now() + 4;
+                Vec3 next = player.position().add(delta);
+                moveOwnedMotion(delta);
+                Packets.sendToPlayer(player, new com.myriad.network.payload.LeapStepPayload(token, player.position(), false, Vec3.ZERO));
+                return player.position().distanceToSqr(next) < 1E-6;
+            }
+
+            public void finish(Vec3 velocity) {
+                if (done || token != owner.motionToken) return;
+                done = true;
+                finishOwnedMotion(token, KnockbackBuffer.impulseToken(player) == impulse ? velocity : player.getDeltaMovement());
+            }
+        }
+
+        public GuidedMotion guide() { return new GuidedMotion(); }
+
         private void beginOwnedMotion(int token, int ticks) {
             owner.activeLeap = token;
             owner.leapStop = null;
@@ -1242,42 +1273,71 @@ public final class AbilityRuntime {
             var task=new FirstDash();if(task.step(ActionTime.multiplier(player.getUUID(),start)))owner.tasks.add(task);
         }
         /** Captures only the first enemy, then advances both bodies through independently checked sweeps. */
-        public void actionDashCarrying(Vec3 delta,int ticks,double radius,Function<LivingEntity,DashEscort> capture,Runnable end){
+        public interface CarryContact {
+            DashEscort hit(LivingEntity target, Vec3 heading, boolean carrying);
+        }
+
+        public void actionDashCarrying(Vec3 delta,int ticks,double radius,double turn,double carryTurn,
+                                       CarryContact capture,BiConsumer<Vec3,Double> route){
             if(ticks<=0||delta.lengthSqr()<.0025||data.getBuff("g1_root")>0||data.getBuff("g1_stun")>0)return;
             final int token=++owner.motionToken;final long start=now(),impulse=KnockbackBuffer.impulseToken(player);
-            final Vec3 direction=delta.normalize();owner.motionUntil=start+ticks+4;
+            owner.motionUntil=start+ticks+4;
             final class CarryDash implements Task {
-                Vec3 last=player.position();double moved,age;long previous=start;boolean ended,captured;DashEscort escort;
-                LivingEntity first(Vec3 from,Vec3 to){
+                Vec3 direction=delta.normalize(), last=player.position();
+                double moved,age,turned;
+                long previous=start;
+                boolean ended;
+                DashEscort escort;
+                final Set<UUID> hits=new HashSet<>();
+
+                List<LivingEntity> contacts(Vec3 from,Vec3 to){
                     Vec3 a=from.add(0,.9,0),b=to.add(0,.9,0);
-                    return DashHitbox.targets(player,from,to,radius,Set.of()).stream().filter(t->SkillTargets.enemy(player,t))
-                        .min(Comparator.comparingDouble(t->contact(t,a,b).distanceToSqr(a))).orElse(null);
+                    return DashHitbox.targets(player,from,to,radius,hits).stream().filter(t->SkillTargets.enemy(player,t))
+                        .sorted(Comparator.comparingDouble(t->contact(t,a,b).distanceToSqr(a))).toList();
+                }
+                void attach(LivingEntity target){
+                    if(!hits.add(target.getUUID()))return;
+                    var result=capture.hit(target,direction,escort!=null);
+                    if(escort==null)escort=result;
+                }
+                void steer(double rate){
+                    Vec3 aim=forward(1);
+                    double angle=Math.atan2(direction.cross(aim).y,direction.dot(aim));
+                    double remaining=Math.max(0,Math.toRadians(escort==null?turn:carryTurn)-turned);
+                    double limit=Math.min(remaining,Math.toRadians(1.5)*rate);
+                    double change=Math.clamp(angle,-limit,limit);
+                    turned+=Math.abs(change);
+                    direction=direction.yRot((float)change).normalize();
+                    route.accept(direction,delta.length()-moved);
                 }
                 Vec3 contact(LivingEntity target,Vec3 a,Vec3 b){
                     var box=target.getBoundingBox().inflate(radius+.25,.5,radius+.25);
                     return box.contains(a)?a:box.clip(a,b).orElse(b);
                 }
-                boolean attach(LivingEntity target){captured=true;escort=capture.apply(target);return escort!=null;}
                 public boolean tick(long time){
                     if(ended)return false;
                     if(token!=owner.motionToken){finish(false,true);return false;}
                     if(time<=previous)return true;previous=time;
                     if(KnockbackBuffer.impulseToken(player)!=impulse){finish(false,true);return false;}
-                    Vec3 pos=player.position();moved+=Math.max(0,pos.subtract(last).dot(direction));
-                    var touched=captured?null:first(last,pos);AbilityVisuals.motionTrail(Cast.this,last,pos);last=pos;
-                    if(touched!=null&&!attach(touched)){finish(false,false);return false;}
+                    Vec3 pos=player.position();moved+=pos.subtract(last).horizontalDistance();
                     if(data.getBuff("g1_root")>0||data.getBuff("g1_stun")>0){finish(false,false);return false;}
+                    for(var target:contacts(last,pos))attach(target);
+                    AbilityVisuals.motionTrail(Cast.this,last,pos);last=pos;
                     double rate=ActionTime.multiplier(player.getUUID(),time);age+=rate;
                     if(moved>=delta.length()-.04||age>=ticks+4){finish(true,false);return false;}
                     owner.motionUntil=time+Math.max(2,(int)Math.ceil((ticks+4-age)/rate));return step(rate);
                 }
                 boolean step(double rate){
-                    Vec3 pos=player.position(),velocity=direction.scale(Math.min(delta.length()/ticks*rate,Math.max(0,delta.length()-moved)));
-                    if(!captured){
-                        var target=first(pos,pos.add(velocity));
+                    steer(rate);
+                    double left=Math.max(0,delta.length()-moved);
+                    double speed=delta.length()/ticks;
+                    if(escort==null && left<1.25) speed*=Math.max(.38,left/1.25);
+                    Vec3 pos=player.position(),velocity=direction.scale(Math.min(speed*rate,left));
+                    if(escort==null){
+                        var target=contacts(pos,pos.add(velocity)).stream().findFirst().orElse(null);
                         if(target!=null){
                             Vec3 a=pos.add(0,.9,0);double distance=a.distanceTo(contact(target,a,a.add(velocity)));
-                            if(distance<1E-5){if(!attach(target)){finish(false,false);return false;}}
+                            if(distance<1E-5)attach(target);
                             else velocity=direction.scale(Math.min(velocity.length(),distance));
                         }
                     }
@@ -1299,7 +1359,7 @@ public final class AbilityRuntime {
                     if(token==owner.motionToken){owner.motionUntil=0;
                         if(!preserveMotion){player.setDeltaMovement(Vec3.ZERO);player.syncVelocity=true;player.resetFallDistance();}
                         Vec3 v=player.getDeltaMovement();Packets.sendToPlayer(player,new NetworkSetup.DashPayload((float)v.x,(float)v.y,(float)v.z,-1));}
-                    end.run();
+                    route.accept(direction,0.0);
                 }
                 public void cancel(){finish(false,token!=owner.motionToken);}
             }

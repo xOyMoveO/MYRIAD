@@ -65,7 +65,7 @@ public final class RivetVfx {
         barricadeRemoved(c, center, normal, RivetBarricades.RemovalReason.BREACH_SHATTERED);
     }
     public static void shockwave(Cast c,Vec3 center,double radius,boolean doubled){
-        RivetAudio.playAt(c.player,center,"anchor_hit");
+        if (!doubled) RivetAudio.playAt(c.player,center,"anchor_hit");
         world(c,SHOCKWAVE_VARIANT,SEAL,center.add(0,.08,0),center.add(0,1,0),radius,doubled?1:0,10);
     }
     private static void world(Cast c,int kind,Vec3 from,Vec3 to,double radius,double stage,int life){
@@ -105,9 +105,9 @@ public final class RivetVfx {
         c.whileActive(2400,age->{if(!AbilityRuntime.preparingSkill(c.player).equals(c.skill.getId()))return false;
             if(age%2==0)action(c,CHARGE,c.player.position(),c.player.position().add(c.forward(3)),3,c.windupProgress(),3);return true;});
     }
-    public static void hammer(Cast c){
+    public static void hammer(Cast c,boolean inertia){
         RivetAudio.play(c.player,"hammer_swing");
-        action(c,ARC,c.player.position(),c.player.position().add(c.forward(3)),3,110,7);
+        action(c,ARC,c.player.position(),c.player.position().add(c.forward(3)),3,inertia?111:110,7);
     }
     public static void anchor(Cast c,Vec3 point,Vec3 normal,boolean ready){
         anchor(c, point, normal, ready ? 1 : 0);
@@ -149,7 +149,7 @@ public final class RivetVfx {
         int life = strike == TacticalAnchor.StrikeResult.NONE ? 11 : 14;
         action(c,BURST,point,point.add(direction),rad,stage,life);
     }
-    static final int RAIL=17, WELD=18, CRUSH=19, RETURN=20;
+    static final int RAIL=17, WELD=18, CRUSH=19, RETURN=20, VENT=21, CLAMP=22;
     static void rail(Cast c, Vec3 center, Vec3 contact) {
         // Preserve both endpoints so light can follow the perimeter without another damage query.
         world(c,3,BURST,center,contact,HoldProtocol.ZONE_RADIUS,RAIL,10);
@@ -161,14 +161,23 @@ public final class RivetVfx {
         RivetAudio.playAt(c.player,target.position(),"strut");
         AbilityVisuals.following(c,SHIELD,target,radius,0,12);
     }
-    public static void cable(Cast c,Vec3 from,Vec3 to){
+    static Vec3 ring(TacticalAnchor.Anchor anchor) {
+        double depth = anchor.barricade() ? .045 : MODELS.tipOffset("anchor",1.2)+.045;
+        return anchor.point().add(anchor.normalVec().scale(depth));
+    }
+
+    public static void plunge(Cast c, Vec3 center) {
+        world(c,5,SEAL,center.add(0,.06,0),center.add(0,1,0),ImpactHammer.PLUNGE_RADIUS,0,10);
+    }
+
+    public static void cable(Cast c,Vec3 to,double lock){
         var memory=c.memory("cable_visual");if(memory.point==null||c.now()-memory.last>8){RivetAudio.play(c.player,"cable");}memory.last=c.now();
         memory.point=to;
-        action(c,BEAM,from,to,.045,0,3);
+        action(c,BEAM,c.player.position(),to,.045,lock < 0 ? 3-lock : 0,3);
     }
-    public static void cableEnd(Cast c){
+    public static void cableEnd(Cast c, boolean cut){
         var memory=c.memory("cable_visual");if(memory.point==null)return;
-        action(c,BEAM,c.player.getEyePosition(),memory.point,.045,1,6);memory.point=null;
+        action(c,BEAM,c.player.position(),memory.point,.045,cut?2:1,cut?3:6);memory.point=null;
     }
     public static void rhythmHit(Cast c,LivingEntity target){
         rhythmHit(c, target, false);
@@ -185,18 +194,27 @@ public final class RivetVfx {
     }
     public static void chargeWindup(Cast c){
         RivetAudio.play(c.player,"charge");
-        c.whileActive(2400,age->{if(!AbilityRuntime.preparingSkill(c.player).equals(c.skill.getId()))return false;
+        c.whileActive(2400,age->{if(!AbilityRuntime.preparingSkill(c.player).equals(c.skill.getId())){
+                if (!c.committed()) route(c,c.forward(1),0);
+                return false;
+            }
             if(age%2==0)action(c,CHARGE,c.player.position(),c.player.position().add(c.forward(BreachCharge.DISTANCE)),.7,c.windupProgress(),3);return true;});
     }
-    /** Called at committed launch, after the private movement lease has been created. */
+    public static void route(Cast c,Vec3 heading,double left) {
+        Vec3 at = c.player.position();
+        if (left > .1) action(c,CHARGE,at,at.add(heading.scale(left)),.7,2,2);
+        else action(c,BURST,at.add(0,.8,0),at.add(heading).add(0,.8,0),.45,VENT,6);
+    }
     public static void chargeStart(Cast c){
         RivetAudio.play(c.player,"charge_release");
-        action(c,CHARGE,c.player.position(),c.player.position().add(c.forward(BreachCharge.DISTANCE)),.7,2,3);
         final Vec3[] previous={c.player.position()};
         c.whileActive(2400,age->{if(!AbilityRuntime.moving(c.player))return false;
             chargeTrail(c,previous[0],c.player.position());previous[0]=c.player.position();return true;});
     }
     public static void chargeTrail(Cast c,Vec3 from,Vec3 to){if(from.distanceToSqr(to)>.001)action(c,TRAIL,from.add(0,.3,0),to.add(0,.3,0),.8,0,7);}
+    static void clamp(Cast c,LivingEntity target,Vec3 direction){
+        AbilityVisuals.following(c,BURST,target,direction,.6,CLAMP,2);
+    }
     public static void chargeHit(Cast c,LivingEntity target,Vec3 direction){
         RivetAudio.playAt(c.player,target.position(),"wall_hit");
         action(c,BURST,target.position().add(0,.7,0),target.position().add(direction).add(0,.7,0),1,CHARGE_HIT,10);
@@ -334,6 +352,12 @@ public final class RivetVfx {
                 }else{
                     double length=at.distanceTo(end);
                     double progress=smooth(p.angle());
+                    for(int sign:new int[]{-1,1}){
+                        Vec3 edge=at.add(s.scale(sign*.7)).add(0,.05,0);
+                        g.line(edge,edge.add(d.scale(length)),UP,.065,DARK,.9);
+                        for(double z=0;z<length;z+=.65)
+                            g.line(edge.add(d.scale(z)),edge.add(d.scale(Math.min(z+.36,length))),UP,.055,AMBER,.95);
+                    }
                     for(int i=0;i<(reduced?3:5);i++){
                         Vec3 c=at.add(d.scale(.7+i*(length-.7)/5)).add(0,.055,0);double alpha=.25+.6*Math.clamp(progress*5-i,0,1);
                         g.line(c.subtract(s.scale(.42)),c.add(d.scale(.22)),UP,.045,AMBER,alpha);
@@ -357,26 +381,34 @@ public final class RivetVfx {
                     Vec3 ca=at.add(fa.scale(2.35)).add(0,.95,0),cb=at.add(fb.scale(2.35)).add(0,.95,0);
                     double opacity=(.2+.7*(i+1.0)/steps)*(1-.7*t);
                     g.quad(ca.add(0,-.05,0),cb.add(0,-.05,0),cb.add(0,.14,0),ca.add(0,.14,0),DARK,opacity,0);
-                    g.quad(ca,cb,cb.add(0,.07,0),ca.add(0,.07,0),AMBER,opacity,RIVET_HD_FRICTION);
-                    g.line(ca.add(0,.07,0),cb.add(0,.07,0),UP,.025,STEEL,opacity);
+                    g.quad(ca,cb,cb.add(0,.07,0),ca.add(0,.07,0),p.angle()==111?ORANGE:CYAN,opacity,RIVET_HD_FRICTION);
+                    g.line(ca.add(0,.07,0),cb.add(0,.07,0),UP,.025,p.angle()==111?HOT_WHITE:STEEL,opacity);
                 }
                 if(age>1&&age<5)g.sparks(head.add(0,-.1,0),.35,AMBER);
             }
             case BEAM->{
-                boolean released=p.angle()>0;double retract=released?smooth(t):0;
-                Vec3 start=at.add(d.scale(released?.12:0)),stop=end.lerp(at,retract*.92);
+                boolean released=p.angle()==1 || p.angle()==2;
+                double lock=Math.clamp(p.angle()-3,0,1);
+                double retract=released?smooth(t):0;
+                Vec3 start=at,stop=end.lerp(at,Math.max(retract*.96,lock*.85));
                 double alpha=released?1-t:.95;
-                g.rod(start,stop,.021,STEEL,DARK,DARK,alpha);
-                int steps=reduced?4:8;
-                for(int i=0;i<steps;i++){
-                    Vec3 a=start.lerp(stop,i/(double)steps).add(s.scale((i%2==0?1:-1)*.024));
-                    Vec3 b=start.lerp(stop,(i+1.0)/steps).add(s.scale((i%2==0?-1:1)*.024));
-                    g.line(a,b,v,.016,AMBER,.75*alpha);
+                // Double-sided hex rod + two strands use 16 quads per segment. Reserve the latch.
+                int steps=reduced?1:Math.clamp((int)(start.distanceTo(stop)*3),6,10);
+                Vec3 prev=start, strand=start;
+                for(int i=1;i<=steps;i++){
+                    double u=i/(double)steps, phase=u*steps*1.6;
+                    Vec3 core=start.lerp(stop,u).add(0,-4*u*(1-u)*(.18*lock+.12*retract),0);
+                    g.rod(prev,core,reduced?.035:.021,STEEL,DARK,DARK,alpha);
+                    Vec3 twist=core.add(s.scale(.027*Math.cos(phase))).add(v.scale(.027*Math.sin(phase)));
+                    if(!reduced)g.line(strand,twist,v,.014,AMBER,.88*alpha);
+                    g.line(prev.add(v.scale(.022)),core.add(v.scale(.022)),s,.014,CYAN,alpha);
+                    prev=core;
+                    strand=twist;
                 }
                 if(!released){
                     double phase=((p.started()+age)*.11)%1;Vec3 pulse=start.lerp(stop,1-phase);
                     g.plane(pulse,s,v,.065,.065,KEHENG_HD_SPARK,CYAN,.8);
-                    brackets(g,end.subtract(d.scale(.025)),s,v,d,.15,.06,CYAN,.65);
+                    brackets(g,stop.subtract(d.scale(.025)),s,v,d,.15,.06,CYAN,.65);
                 }else{
                     g.plane(stop,s,v,.13+.09*t,.13+.09*t,RIVET_HD_COMPRESSION,AMBER,.65*(1-t));
                     if(!reduced&&age<3)g.sparks(end,.25,AMBER);
@@ -432,6 +464,15 @@ public final class RivetVfx {
                 g.ring(at.add(0,.05,0),radius,.035,protocol?CYAN:AMBER,.55*opacity);
             }
             case SEAL->{
+                if(p.variant()==5){
+                    double radius=p.radius()*smooth(t);
+                    g.ring(at,radius,.075,AMBER,1-t);
+                    if(!reduced)for(int i=0;i<12;i++){
+                        Vec3 chip=at.add(Math.sin(i*2.4)*radius,.42*Math.sin(t*Math.PI),Math.cos(i*2.4)*radius);
+                        box(g,chip,X,UP,Z,.065,.045,.075,DIRT_TAN,1-t);
+                    }
+                    break;
+                }
                 if(p.variant()!=6){
                     boolean doubled=p.angle()>0;
                     double radius=p.radius()*(.35+.75*smooth(t)),opacity=1-t;
@@ -533,6 +574,11 @@ public final class RivetVfx {
                     }
                     g.plane(at,s,UP,spread,spread*.7,RIVET_HD_FRICTION,AMBER,.75*fade);
                     if(!reduced&&age<6)g.sparks(at,.65,ALERT_RED);
+                }else if(stage==CLAMP){
+                    brackets(g,at.add(0,.85,0),s,UP,d,.54+.025*Math.sin(age*5),.22,AMBER,.95);
+                }else if(stage==VENT){
+                    for(int sign:new int[]{-1,1})
+                        g.plane(at.add(s.scale(sign*(.3+.4*t))).add(0,t*.45,0),s,UP,.16,.22,YIKE_HD_VEIL,HOT_WHITE,fade*.6);
                 }else if(stage==BARRICADE_SHATTER){
                     // High-pressure explosive burst on R-B carrying enemy through own barricade.
                     double spread=.65+1.45*smooth(t);
@@ -543,7 +589,13 @@ public final class RivetVfx {
                         Vec3 plate=at.add(s.scale(sign*(.65+1.2*t))).add(d.scale(.55*t)).add(0,.25*t-.35*t*t,0);
                         box(g,plate,s,UP,d,.45,.55,.10,STEEL,.88*fade);
                     }
-                    if(!reduced&&age<8)g.sparks(at,.95,ORANGE);
+                    if(!reduced){
+                        for(int i=0;i<6;i++){
+                            Vec3 bolt=at.add(s.scale((i-2.5)*(.25+.4*t))).add(0,2*t*(1-t),0);
+                            g.rod(bolt,bolt.add(d.scale(.28)),.028,HOT_WHITE,STEEL,DARK,fade);
+                        }
+                        if(age<8)g.sparks(at,.95,ORANGE);
+                    }
                 }else if(stage==ANCHOR_HIT){
                     // Compression first, four jaws close next, then a separate cyan lock flash.
                     double close=smooth((age-1)/4),r=.92-.45*close;

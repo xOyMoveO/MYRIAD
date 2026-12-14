@@ -299,7 +299,8 @@ final class CombatHudRoleStatus {
         }
         int inertia = buffs.getOrDefault("g1_rivet_inertia", 0);
         if (inertia > 0) {
-            rows.add(new Row(label("rivet_inertia", secondsWithUnit(inertia)), AMBER,
+            rows.add(new Row(label("rivet_inertia", ClientDataHolder.syncedCounter("g1_rivet_tier"),
+                    ClientDataHolder.syncedCounter("g1_rivet_travel") / 10f, secondsWithUnit(inertia)), AMBER,
                     Math.clamp(inertia / 24F, 0F, 1F)));
         }
         int qCharge = buffs.getOrDefault("g1_rivet_q_charge", 0);

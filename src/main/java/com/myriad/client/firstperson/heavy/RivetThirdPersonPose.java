@@ -69,6 +69,8 @@ public final class RivetThirdPersonPose {
     }
 
     // Authored right-handed landmarks (model space: -X right, +X left, -Y up, +Y down, -Z forward).
+    public static final KeyPose SHOULDER = key(-.25f,.21f,-.47f,-.98f,-.12f,-.10f,.12f,.14f,-.98f,.38f,.34f,-.08f,.26f);
+    public static final KeyPose DRAG = key(-.43f,.48f,-.14f,-.46f,.18f,.87f,.72f,.23f,-.43f,.54f,.20f,-.10f,.22f);
     public static final KeyPose REST        = key(-.24f,  .44f, -.48f, -.82f, -.44f, -.36f,  .15f,  .25f, -.95f,  .14f,  .04f,  .00f,  .00f);
     public static final KeyPose SPRINT      = key(-.26f,  .54f, -.42f, -.86f, -.24f, -.45f,  .15f,  .35f, -.92f,  .22f,  .22f, -.05f,  .00f);
     // Cut 0: Right -> Left horizontal sweep

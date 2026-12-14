@@ -101,7 +101,7 @@ public final class RivetPush {
         Vec3 flat = direction.multiply(1, 0, 1).normalize();
         if (flat.lengthSqr() < .01) return;
         double reduction = EmergencyStrut.knockbackMultiplier(target);
-        double budget = distance * reduction;
+        double budget = hammer ? Math.min(4.5, distance * reduction) : distance * reduction;
         if (budget <= .01) return;
         // Rivet pushes intentionally replace another Rivet push, bypassing the ordinary 20-tick immunity.
         // The independent impulse token still interrupts channels and locally owned movement.
@@ -168,15 +168,26 @@ public final class RivetPush {
         }, finish);
     }
 
+    /** Secondary contacts move once without acquiring a control lease or interrupting a cast. */
+    static void deflect(AbilityRuntime.Cast c, LivingEntity target, Vec3 side, double distance) {
+        var step = sweep(c, target, side.scale(distance * EmergencyStrut.knockbackMultiplier(target)));
+        if (!step.valid() || step.velocity().horizontalDistanceSqr() < 1E-6) return;
+        var at = target.position().add(step.velocity());
+        if (target instanceof ServerPlayer player && com.myriad.character.skills.hanze.IceBarriers.blocksDash(
+                player, target.position(), at)) return;
+        if (target.level().noCollision(target, target.getBoundingBox().move(step.velocity())))
+            target.teleportTo(at.x, at.y, at.z);
+    }
+
     /** One lease for the whole charge, not a new impulse, damage or control every tick. */
     static AbilityRuntime.DashEscort escort(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction,
                                             float wallDamage, int rootTicks, int anchorRootTicks, int barricadeRootTicks) {
         if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return null;
-        Vec3 flat = direction.multiply(1, 0, 1).normalize();
         var lease = new Push(c, target, KnockbackBuffer.beginIndependent(target));
         PUSHES.put(target.getUUID(), lease);
         Vec3 separation = target.position().subtract(c.player.position());
         return new AbilityRuntime.DashEscort() {
+            Vec3 flat = direction;
             boolean finished;
             boolean valid() {
                 return !finished && PUSHES.get(target.getUUID()) == lease && target.isAlive() && !target.isRemoved()
@@ -186,6 +197,7 @@ public final class RivetPush {
             }
             @Override public Vec3 limit(Vec3 requested) {
                 if (!valid()) return null;
+                flat = requested.normalize();
                 Step step = sweep(c, target, requested);
                 if (!step.valid()) return null;
                 double fraction = 1;
@@ -198,6 +210,7 @@ public final class RivetPush {
                 Vec3 v = step.velocity();
                 if (Math.abs(v.y) < .00001) v = new Vec3(v.x, target.getDeltaMovement().y, v.z);
                 if (v.horizontalDistanceSqr() > 0) com.myriad.game.arena.MatchAssists.controlled(c.player, target);
+                RivetVfx.clamp(c,target,flat);
                 send(target, v, target.position().add(v));
             }
             @Override public void finish(boolean contactAllowed) {
@@ -254,7 +267,7 @@ public final class RivetPush {
                     contact.subtract(c.player.position().add(0,1,0)), RivetVfx.RETURN);
         }
         BreachRhythm.wallHit(c.player, ownBarricade, anchored);
-        RivetVfx.wall(c, contact, flat, strike, material);
+        if (hammer || !ownBarricade) RivetVfx.wall(c, contact, flat, strike, material);
 
         boolean inHoldZone = guardrail || HoldProtocol.contains(c.player, contact) || HoldProtocol.contains(c.player, target.position());
         float shockwaveMultiplier = 0f;

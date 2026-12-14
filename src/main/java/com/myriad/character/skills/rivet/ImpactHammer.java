@@ -15,7 +15,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +29,20 @@ public final class ImpactHammer extends RivetSkill {
             ANCHORED_PUSH_DISTANCE = 2.5, INERTIA_PUSH_DISTANCE = 3.5;
     public static final float SHOCKWAVE_SLOW = 0.35f, FULL_CHARGE_DIRECT_BONUS = 0.15f,
             FULL_CHARGE_WALL_BONUS = 0.25f, PERFECT_WALL_BONUS = 0.20f, CHARGE_SLOW_RATIO = 0.25f;
+    public static final double LIGHT_PUSH = 2.5, MEDIUM_PUSH = 3, PLUNGE_RADIUS = 2.5;
+    public static final float PLUNGE_SLOW = .25f;
+    public static final int PLUNGE_TICKS = 20;
+
+    public static double pushDistance(float ratio, int tier, boolean inZone) {
+        double base = switch (tier) {
+            case 1 -> LIGHT_PUSH;
+            case 2 -> MEDIUM_PUSH;
+            case 3 -> INERTIA_PUSH_DISTANCE;
+            default -> PUSH_DISTANCE + (MAX_CHARGE_PUSH_DISTANCE - PUSH_DISTANCE) * ratio;
+        };
+        return inZone ? base * HoldProtocol.HAMMER_EXTENSION_FACTOR : base;
+    }
+
     public static final String BUFF_Q_CHARGE = "g1_rivet_q_charge";
     private static final Identifier CHARGE_SLOW_ID = Identifier.fromNamespaceAndPath("myriad", "rivet_q_charge_slow");
 
@@ -185,10 +198,14 @@ public final class ImpactHammer extends RivetSkill {
         if (pending != null) return pending.remainingWindup();
         return WINDUP_TICKS;
     }
-    @Override public boolean canCastDuringMotion(AbilityRuntime.Cast c) { return RivetInertia.isTowing(c.player); }
+    @Override public boolean canCastDuringMotion(AbilityRuntime.Cast c) { return TowCable.canChain(c); }
     @Override public void preparing(AbilityRuntime.Cast c) { RivetVfx.hammerWindup(c); }
     @Override public void release(AbilityRuntime.Cast c) {
-        boolean inertia = RivetInertia.hasInertia(c.player);
+        int tier = RivetInertia.tier(c.player);
+        boolean inertia = tier > 0;
+        boolean plunge = inertia && !c.player.onGround() && c.player.getXRot() >= 35;
+        TowCable.cut(c, true);
+        if (plunge) awaitLanding(c);
         PendingRelease pending = PENDING.get(c.player.getUUID());
         float chargeRatio = (!inertia && pending != null) ? pending.ratio() : 0f;
 
@@ -203,25 +220,44 @@ public final class ImpactHammer extends RivetSkill {
                         Math.toRadians(55))).toList();
         var eye = c.player.getEyePosition();
         var rayEnd = eye.add(c.player.getLookAngle().scale(hitRange + 0.5));
-        LivingEntity primary = targets.stream()
-                .filter(t -> t.getBoundingBox().inflate(.35).clip(eye, rayEnd).isPresent())
-                .min(Comparator.comparingDouble(t -> t.getBoundingBox().inflate(.35).clip(eye, rayEnd)
-                        .orElse(rayEnd).distanceToSqr(eye))).orElse(null);
+        LivingEntity primary = null;
+        double closest = Double.POSITIVE_INFINITY;
+        for (var target : targets) {
+            var box = target.getBoundingBox().inflate(.35);
+            // After cutting the cable the eye may already be inside the expanded hitbox.
+            Vec3 contact = box.contains(eye) ? eye : box.clip(eye, rayEnd).orElse(null);
+            if (contact != null && contact.distanceToSqr(eye) < closest) {
+                primary = target;
+                closest = contact.distanceToSqr(eye);
+            }
+        }
         boolean primaryHit = false;
         for (var target : targets) {
             boolean effective = c.damage(target, directDamage, DamageCalc.Kind.PHYSICAL);
             if (target == primary) primaryHit = effective;
         }
         RivetBarricades.onSkillCone(c, c.player.position(), direction, hitRange, 110);
-        RivetVfx.hammer(c);
+        RivetVfx.hammer(c, inertia);
         if (primaryHit && primary != null && primary.isAlive()) {
-            double baseDistance = inertia ? INERTIA_PUSH_DISTANCE
-                    : (PUSH_DISTANCE + (MAX_CHARGE_PUSH_DISTANCE - PUSH_DISTANCE) * chargeRatio);
-            double distance = HoldProtocol.extendsHammer(c.player, primary)
-                    ? baseDistance * HoldProtocol.HAMMER_EXTENSION_FACTOR : baseDistance;
+            double distance = pushDistance(chargeRatio, tier, HoldProtocol.extendsHammer(c.player, primary));
             RivetPush.start(c, primary, direction, distance, baseWallDamage, chargeWallBonus,
                     WALL_ROOT_TICKS, ANCHOR_ROOT_TICKS, true, inertia);
         }
+    }
+
+    private static void awaitLanding(AbilityRuntime.Cast c) {
+        // Both effects use this cast's slow slot. Never replace the stronger wall wave on landing.
+        var id = Identifier.fromNamespaceAndPath("myriad", "ability_slow_" + c.skill.getId() + "_" + c.player.getUUID());
+        c.whileActive(80, age -> {
+            if (!c.player.onGround()) return true;
+            Vec3 center = c.player.position();
+            for (var enemy : c.enemies(center, PLUNGE_RADIUS)) {
+                var speed = enemy.getAttribute(Attributes.MOVEMENT_SPEED);
+                if (speed != null && speed.getModifier(id) == null) c.slow(enemy, PLUNGE_SLOW, PLUNGE_TICKS);
+            }
+            RivetVfx.plunge(c, center);
+            return false;
+        });
     }
 
     static float triggerShockwave(AbilityRuntime.Cast c, Vec3 center, float multiplier) {

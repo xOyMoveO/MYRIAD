@@ -32,6 +32,38 @@ import java.util.WeakHashMap;
 public final class RivetHeldView {
     private static final WeakHashMap<LivingEntity, Track> tracks = new WeakHashMap<>();
 
+    private record Stance(KeyPose pose, long until) {}
+    private static final WeakHashMap<LivingEntity, Stance> stances = new WeakHashMap<>();
+
+    static void receive(com.myriad.network.payload.AbilityVfxPayload p) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || p.theme()!=13 || !(level.getEntity(p.owner()) instanceof LivingEntity actor)) return;
+        if (p.kind()==com.myriad.character.ability.AbilityVfxGeometry.CHARGE && p.variant()==7)
+            stances.put(actor,new Stance(RivetThirdPersonPose.SHOULDER,p.started()+p.life()));
+        if (p.kind()==com.myriad.character.ability.AbilityVfxGeometry.BEAM && p.variant()==5) {
+            if (p.angle()==1 || p.angle()==2) stances.remove(actor);
+            else stances.put(actor,new Stance(RivetThirdPersonPose.DRAG,p.started()+p.life()));
+        }
+    }
+
+    private static final WeakHashMap<LivingEntity, Vector3f> ports = new WeakHashMap<>();
+
+    /** Only the launcher follows the rendered wielder. The opposite end stays on the device. */
+    public static net.minecraft.world.phys.Vec3 launcher(LivingEntity actor, float partial) {
+        var mc = Minecraft.getInstance();
+        boolean local = mc.getCameraEntity()==actor && mc.options.getCameraType().isFirstPerson();
+        var port = local ? RivetWeaponView.localPort() : ports.get(actor);
+        if (port == null) return actor.getEyePosition(partial).add(0,-.3,0);
+        if (local) {
+            var forward = actor.getViewVector(partial);
+            var right = forward.cross(new net.minecraft.world.phys.Vec3(0,1,0)).normalize();
+            var up = right.cross(forward);
+            return actor.getEyePosition(partial).add(right.scale(port.x)).add(up.scale(port.y)).subtract(forward.scale(port.z));
+        }
+        var offset = new net.minecraft.world.phys.Vec3(-port.x,1.501-port.y,-port.z);
+        return actor.getPosition(partial).add(offset.yRot((float)-Math.toRadians(actor.yBodyRot)));
+    }
+
     private RivetHeldView() {}
 
     public static void salute(java.util.UUID killer) {
@@ -73,6 +105,11 @@ public final class RivetHeldView {
         KeyPose raw = sameSample ? track.lastEvaluated
                 : track.sampleAt(now, actor.isSprinting(), state.walkAnimationPos, state.walkAnimationSpeed,
                         ClientDataHolder.pickActive());
+        var stance = stances.get(actor);
+        if (stance != null && stance.until() >= actor.level().getGameTime()) {
+            raw = stance.pose();
+            track.lastEvaluated = raw;
+        }
         track.lastAge = now;
         KeyPose pose = left ? raw.mirror() : raw;
 
@@ -176,6 +213,7 @@ public final class RivetHeldView {
         KeyPose pose = arm == HumanoidArm.LEFT ? raw.mirror() : raw;
         var mainPalm = palm(model, state, arm);
         var basis = RivetThirdPersonPose.hammerMatrix(mainPalm, pose);
+        ports.put(actor, RivetWeaponView.cablePort(basis));
         stack.pushPose();
         try {
             stack.mulPose(basis);

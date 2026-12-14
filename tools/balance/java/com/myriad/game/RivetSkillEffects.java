@@ -94,6 +94,11 @@ final class RivetSkillEffects {
                 inapplicable(effects, skill, "control", "shield", "heal");
             }
             case ImpactHammer ignored -> {
+                add(effects, skill, "plunge_ticks", "control_duration", ImpactHammer.PLUNGE_TICKS, "ticks", "PLUNGE_TICKS", "坠击减速持续", "on_landing", REAL);
+                add(effects, skill, "plunge_slow", "movement_slow", ImpactHammer.PLUNGE_SLOW, "ratio", "PLUNGE_SLOW", "坠击减速", "on_landing", NONE);
+                add(effects, skill, "plunge_radius", "range", ImpactHammer.PLUNGE_RADIUS, "blocks", "PLUNGE_RADIUS", "空中向下惯性锤落地减速范围", "on_landing", NONE);
+                add(effects, skill, "medium_push", "displacement", ImpactHammer.MEDIUM_PUSH, "blocks", "MEDIUM_PUSH", "二级惯性推距", "on_effective_hit", NONE);
+                add(effects, skill, "light_push", "displacement", ImpactHammer.LIGHT_PUSH, "blocks", "LIGHT_PUSH", "一级惯性推距", "on_effective_hit", NONE);
                 add(effects, skill, "hit_range", "range", ImpactHammer.HIT_RANGE, "blocks", "HIT_RANGE",
                         "快按扇区内敌方单位，判身体碰撞箱", "on_cast_commit", NONE);
                 add(effects, skill, "max_charge_hit_range", "range", ImpactHammer.MAX_CHARGE_HIT_RANGE, "blocks", "MAX_CHARGE_HIT_RANGE",
@@ -113,7 +118,7 @@ final class RivetSkillEffects {
                 add(effects, skill, "max_charge_push", "displacement", ImpactHammer.MAX_CHARGE_PUSH_DISTANCE, "blocks", "MAX_CHARGE_PUSH_DISTANCE",
                         "满蓄（0.8秒）基础击退距离", "on_effective_hit", NONE);
                 add(effects, skill, "inertia_push", "displacement", ImpactHammer.INERTIA_PUSH_DISTANCE, "blocks", "INERTIA_PUSH_DISTANCE",
-                        "在【惯性重锤】窗口内命中时的基础击退距离", "on_effective_hit", NONE);
+                        "三级惯性击退距离", "on_effective_hit", NONE);
                 add(effects, skill, "shockwave_radius", "range", ImpactHammer.SHOCKWAVE_RADIUS, "blocks", "SHOCKWAVE_RADIUS",
                         "【锚击震波】触发半径", "on_wall_collision", NONE);
                 add(effects, skill, "shockwave_slow", "movement_slow", ImpactHammer.SHOCKWAVE_SLOW, "ratio", "SHOCKWAVE_SLOW",
@@ -177,11 +182,14 @@ final class RivetSkillEffects {
                 inapplicable(effects, skill, "damage", "control", "heal");
             }
             case TowCable ignored -> {
+                add(effects, skill, "glide", "displacement", TowCable.GLIDE, "blocks", "GLIDE", "松索滑行上限", "during_motion", NONE);
+                add(effects, skill, "offset", "displacement", TowCable.OFFSET, "blocks", "OFFSET", "侧偏上限", "during_motion", NONE);
+                add(effects, skill, "lock", "windup", TowCable.LOCK, "ticks", "LOCK", "抓钩锁定", "on_cast_request", ACTION);
                 add(effects, skill, "anchor_range", "range", TowCable.RANGE, "blocks", "RANGE", TOW_TARGET, "on_cast_request", NONE);
                 add(effects, skill, "motion_duration", "displacement_duration", TowCable.MOTION_TICKS, "ticks", "MOTION_TICKS",
-                        "沿合法路径牵引自身，滑行中允许直接按 Q 冲击锤", "on_cast_commit", ACTION);
+                        "长距牵引时长，短距缩短，途中可断索接冲击锤或破城", "on_cast_commit", ACTION);
                 effects.add(effect(skill, "inertia_window", "timing", field(RivetInertia.INERTIA_TICKS, "ticks",
-                        source(RivetInertia.class, "INERTIA_TICKS"), "滑行中及落地/松索后进入【惯性重锤】窗口时长",
+                        source(RivetInertia.class, "INERTIA_TICKS"), "仅正常到达或主动松索后的惯性窗口",
                         "on_tow_end", REAL)));
                 inapplicable(effects, skill, "damage", "control", "shield", "heal");
             }
@@ -200,10 +208,15 @@ final class RivetSkillEffects {
                 inapplicable(effects, skill, "damage", "control", "heal");
             }
             case BreachCharge ignored -> {
+                add(effects, skill, "side_push", "displacement", BreachCharge.SIDE_PUSH, "blocks", "SIDE_PUSH", "后续敌人侧推一次", "on_effective_hit", NONE);
+                add(effects, skill, "carry_turn", "angle", BreachCharge.CARRY_TURN, "degrees", "CARRY_TURN", "携敌累计转向", "during_motion", NONE);
+                add(effects, skill, "turn", "angle", BreachCharge.TURN, "degrees", "TURN", "累计转向", "during_motion", NONE);
+                add(effects, skill, "medium_windup", "windup", BreachCharge.MEDIUM_WINDUP, "ticks", "MEDIUM_WINDUP", "二级惯性前摇", "on_cast_request", ACTION);
+                add(effects, skill, "light_windup", "windup", BreachCharge.LIGHT_WINDUP, "ticks", "LIGHT_WINDUP", "一级惯性前摇", "on_cast_request", ACTION);
                 add(effects, skill, "dash_range", "displacement", BreachCharge.DISTANCE, "blocks", "DISTANCE",
                         "完成蓄力后开始，地形和中断可缩短；首位有效命中者受带行", "on_cast_commit", NONE);
                 add(effects, skill, "inertia_windup", "windup", BreachCharge.INERTIA_WINDUP_TICKS, "ticks", "INERTIA_WINDUP_TICKS",
-                        "【惯性重锤】窗口内蓄力前摇缩短至 0.35 秒", "on_cast_request", ACTION);
+                        "三级惯性前摇", "on_cast_request", ACTION);
                 add(effects, skill, "motion_duration", "displacement_duration", BreachCharge.MOTION_TICKS, "ticks", "MOTION_TICKS",
                         "受行动缓时影响的冲锋进度，碰撞或中断可提前结束", "on_cast_commit", ACTION);
                 add(effects, skill, "barricade_root", "control_duration", BreachCharge.BARRICADE_ROOT_TICKS, "ticks", "BARRICADE_ROOT_TICKS",

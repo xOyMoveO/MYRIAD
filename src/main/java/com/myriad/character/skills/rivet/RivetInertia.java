@@ -22,6 +22,8 @@ public final class RivetInertia {
 
     private static final class State {
         boolean towing;
+        double distance;
+        TowCable.Pull pull;
         long inertiaUntil;
         long shieldCrushUntil;
         float crushDamage;
@@ -37,11 +39,35 @@ public final class RivetInertia {
         return STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
     }
 
-    public static void beginTow(ServerPlayer player) {
+    static TowCable.Pull pull(ServerPlayer player) {
+        State s = STATES.get(player.getUUID());
+        return s == null ? null : s.pull;
+    }
+
+    static void detach(ServerPlayer player) {
+        State s = STATES.get(player.getUUID());
+        if (s != null) s.pull = null;
+    }
+
+    public static int tier(double distance) { return distance < 2 ? 1 : distance < 5 ? 2 : 3; }
+
+    public static int tier(ServerPlayer player) {
+        return hasInertia(player) ? tier(state(player).distance) : 0;
+    }
+
+    static void advance(ServerPlayer player, double distance) {
+        State s = state(player);
+        s.distance += distance;
+        sync(player, s);
+    }
+
+    static void beginTow(ServerPlayer player, TowCable.Pull pull) {
         if (player == null) return;
         State s = state(player);
         s.towing = true;
-        s.inertiaUntil = Math.max(s.inertiaUntil, player.level().getGameTime() + INERTIA_TICKS);
+        s.inertiaUntil = 0;
+        s.pull = pull;
+        s.distance = 0;
         sync(player, s);
     }
 
@@ -98,6 +124,8 @@ public final class RivetInertia {
         if (crush == 0) s.crushDamage = 0;
         PlayerData data = PlayerDataProvider.get(player);
         data.setBuff(BUFF_INERTIA, inertia);
+        data.setBuff("g1_rivet_tier", inertia > 0 ? tier(s.distance) : 0);
+        data.setBuff("g1_rivet_travel", inertia > 0 ? (int)(s.distance * 10) : 0);
         data.setBuff(BUFF_SHIELD_CRUSH, crush);
         boolean inActive = inertia > 0;
         boolean crActive = crush > 0;
@@ -110,9 +138,13 @@ public final class RivetInertia {
 
     public static void clear(ServerPlayer player) {
         if (player == null) return;
+        var pull = pull(player);
+        if (pull != null) pull.finish(false);
         STATES.remove(player.getUUID());
         PlayerData data = PlayerDataProvider.get(player);
         data.setBuff(BUFF_INERTIA, 0);
+        data.setBuff("g1_rivet_tier", 0);
+        data.setBuff("g1_rivet_travel", 0);
         data.setBuff(BUFF_SHIELD_CRUSH, 0);
     }
 
