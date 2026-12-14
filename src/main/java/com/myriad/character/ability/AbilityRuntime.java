@@ -1,5 +1,6 @@
 package com.myriad.character.ability;
 
+import com.myriad.character.skills.shuo.ShuoCombat;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.combat.effect.FrozenControlSystem;
@@ -143,7 +144,9 @@ public final class AbilityRuntime {
         if(o==null){o=new Owner(p);OWNERS.put(p.getUUID(),o);}
         else if(o.player!=p||o.level!=p.level()||!Objects.equals(o.role,role)){clear(p);o=new Owner(p);OWNERS.put(p.getUUID(),o);}return o;
     }
-    public static void clear(ServerPlayer p){AbilityVisuals.cancel(p);
+    public static void clear(ServerPlayer p){
+        Owner old=OWNERS.remove(p.getUUID());
+        AbilityVisuals.cancel(p);
         com.myriad.combat.VanillaMeleeAttack.cancelBuffered(p);
         com.myriad.combat.MagicBullet.clearFor(p.getUUID());
         if(p.connection!=null)Packets.sendToPlayer(p,new NetworkSetup.MagicBulletCooldownPayload(0,1));
@@ -171,7 +174,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.keheng.KehengTimeFields.clear(p);
         com.myriad.character.skills.keheng.TimeTheft.clear(p);
         ActionTime.clearOwner(p.getUUID());
-        Owner old=OWNERS.remove(p.getUUID());
+        OWNERS.remove(p.getUUID());
         if(old!=null){if(old.preparing!=null)old.preparing.cancelCast();
             ACTIVE_FLIGHTS.values().removeIf(f -> f.ownerObj == old || (f.arrow == null && f.entityOwner == p));
             for(var task:new ArrayList<>(old.tasks))task.cancel();old.tasks.clear();old.memory.clear();p.removeEffect(MobEffects.INVISIBILITY);
@@ -356,12 +359,18 @@ public final class AbilityRuntime {
         if(!skill.canCastWhileControlled() && control != null){control.send(p);return null;}
         if(!TrainingMode.isEnabled(p)&&!learned(d,skill)){InputFailure.UNLEARNED.send(p);return null;}
         Cast c=context(p,skill);Owner o=c.owner;
-        if(com.myriad.character.skills.shuo.ShuoCombat.blocked(p)){InputFailure.LINK.send(p);return null;}
+        int recovery = inputRecoveryRemaining(p, skill);
+        long ready = c.now() + recovery;
+        if(ShuoCombat.blocked(p)){
+            if(ShuoCombat.buffer(c, resourceFailure(c)==null, ready))return null;
+            InputFailure.LINK.send(p);return null;
+        }
         if(skill.recastAvailable(c)&&(!SkillChargeSystem.active(p)||skill.recastDuringChannel())){
             if(!skill.role().equals("keheng")){
                 if(d.getBuff("g1_root")>0&&!skill.recastWhileRooted()){InputFailure.ROOT.send(p);return null;}
                 if(moving(p)&&!skill.recastWhileMoving()){InputFailure.LINK.send(p);return null;}
             }
+            ShuoCombat.discardInput(p);
             skill.recast(c);SkillPresentation.cast(p,skill);PlayerDataProvider.syncToClient(p);return null;}
         if(o.preparing!=null&&skill.interruptPreparation(c))o.preparing.cancelCast();
         boolean parallel=o.preparing!=null&&skill.castsDuringWindup(c);
@@ -370,7 +379,11 @@ public final class AbilityRuntime {
             boolean controlBreak=skill.canCastWhileControlled()&&controlled(p);
             if(o.preparing!=null||o.channelUntil>c.now()){InputFailure.CHANNEL.send(p);return null;}
             if(moving(p)&&resourceFailure(c)==null&&skill.bufferDuringMotion(c))return null;
-            if(!controlBreak&&((moving(p)&&!skill.canCastDuringMotion(c))||c.now()-o.lastCast<skill.inputRecoveryTicks())){InputFailure.LINK.send(p);return null;}
+            if (!controlBreak && moving(p) && !skill.canCastDuringMotion(c)) {InputFailure.LINK.send(p);return null;}
+            if (!controlBreak && c.now() < ready) {
+                if (skill.role().equals("shuo") && !moving(p) && resourceFailure(c)==null && ShuoCombat.bufferCounter(c, ready)) return null;
+                InputFailure.LINK.send(p);return null;
+            }
         }else if(moving(p)){InputFailure.LINK.send(p);return null;}
         var resource = resourceFailure(c);
         if(resource!=null){resource.send(p);return null;}
@@ -392,18 +405,19 @@ public final class AbilityRuntime {
         var control = controlFailure(p,d);
         if(control!=null){control.send(p);return;}
         if(!parallel&&o.channelUntil>c.now()){InputFailure.CHANNEL.send(p);return;}
-        if(moving(p)||(!parallel&&c.now()-o.lastCast<skill.inputRecoveryTicks())){InputFailure.LINK.send(p);return;}
+        if(moving(p)||(!parallel&&inputRecoveryRemaining(p,skill)>0)){InputFailure.LINK.send(p);return;}
         var resource = resourceFailure(c);
         if(resource!=null){resource.send(p);return;}
         c.point=c.point(skill.pointRange(c));if(c.point==null){InputFailure.POINT.send(p);return;}
         begin(c,o.pendingWindup);
     }
-    public static void cancel(ServerPlayer p){var o=owner(p);if(o.preparing!=null)o.preparing.cancelCast();if(o.winding!=null)o.winding.cancelCast();
+    public static void cancel(ServerPlayer p){ShuoCombat.cancelInput(p);var o=owner(p);if(o.preparing!=null)o.preparing.cancelCast();if(o.winding!=null)o.winding.cancelCast();
         var selected=FirstGroupSkills.byId(o.pending);if(selected!=null)selected.selectionPose(context(p,selected),false);
         o.pending="";PlayerDataProvider.get(p).setPlacementType(0);PlayerDataProvider.syncToClient(p);}
     private static void begin(Cast c,int windupTicks){
         if(!c.skill.canRelease(c)){c.skill.releaseRejection(c).send(c.player);c.phase=Phase.CANCELLED;return;}
         boolean parallel=windupTicks==0&&c.owner.preparing!=null&&c.skill.castsDuringWindup(c);
+        ShuoCombat.discardInput(c.player);
         c.owner.pending="";if(!parallel&&!c.skill.skipsInputRecovery())c.owner.lastCast=c.now();c.castToken=++c.owner.castToken;c.data.setPlacementType(0);
         c.accepted=true;c.parallel=parallel;if(!parallel)c.owner.preparing=c;
         c.skill.preparing(c);
@@ -501,6 +515,43 @@ public final class AbilityRuntime {
     public static Cast winding(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?null:o.winding;}
     public static String preparingSkill(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null||o.preparing==null?"":o.preparing.skill.getId();}
     public static boolean channeling(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o!=null&&o.channelUntil>p.level().getGameTime();}
+    /** Remaining global input-recovery (GCD) ticks before {@code skill} may start a fresh cast. */
+    public static int inputRecoveryRemaining(ServerPlayer p, AbilitySkill skill) {
+        if (p == null || skill == null) return 0;
+        int ticks = skill.inputRecoveryTicks();
+        if (ticks <= 0) return 0;
+        Owner o = OWNERS.get(p.getUUID());
+        if (o == null || o.player != p || o.level != p.level()
+                || !Objects.equals(o.role, PlayerDataProvider.get(p).getCharacterId())) return 0;
+        return (int) Math.max(0L, (o.lastCast + ticks) - p.level().getGameTime());
+    }
+    /** Stamps the unified input-recovery (GCD) timestamp for manual/charged skill entrypoints. */
+    public static void recordInputRecovery(ServerPlayer p) {
+        if (p == null || !valid(p)) return;
+        owner(p).lastCast = p.level().getGameTime();
+    }
+    /**
+     * Unified pre-cast gate for manual/charged skill entrypoints that bypass {@link #request}.
+     * Enforces role/branch ownership, control, learning, channel/windup/motion locks, GCD, and resource checks.
+     */
+    public static boolean canStartManualCast(ServerPlayer p, AbilitySkill skill) {
+        if (p == null || skill == null || skill.isPassive()) return false;
+        PlayerData d = PlayerDataProvider.get(p);
+        if (!valid(p) || !castPhase(p, skill) || !skill.role().equals(d.getCharacterId())) return false;
+        if (FirstGroupSkills.resolve(CharacterType.byId(d.getCharacterId()), skill.slot(), d.getSkillLevels()) != skill) {
+            return false;
+        }
+        if (!skill.canCastWhileControlled() && controlFailure(p, d) != null) return false;
+        if (!TrainingMode.isEnabled(p) && !learned(d, skill)) return false;
+        if (SkillChargeSystem.active(p)) return false;
+        Cast c = context(p, skill);
+        Owner o = c.owner;
+        boolean controlBreak = skill.canCastWhileControlled() && controlled(p);
+        if (o.preparing != null || o.channelUntil > c.now()) return false;
+        if (!controlBreak && moving(p) && !skill.canCastDuringMotion(c)) return false;
+        if (!controlBreak && inputRecoveryRemaining(p, skill) > 0) return false;
+        return resourceFailure(c) == null;
+    }
     /** Ignore coordinates until the owner has consumed the server's terminal sample. */
     public static boolean ownsLeapPosition(ServerPlayer player) {
         Owner owner = OWNERS.get(player.getUUID());
@@ -600,7 +651,10 @@ public final class AbilityRuntime {
         if(damage>0&&!basic&&!(target instanceof DefenseTowerEntity)){
             var receipt=SOURCE.get();if(receipt!=null&&receipt.skill.equals(source))receipt.confirmed=true;
         }
-        if(!valid(p)||damage<=0||!direct||target instanceof DefenseTowerEntity)return;
+        if(!valid(p)||damage<=0||!direct)return;
+        if(basic && ShuoCombat.isShuo(p))
+            com.myriad.character.skills.shuo.ShuoVisuals.contact(p,0,target,.64f);
+        if(target instanceof DefenseTowerEntity)return;
         if (basic) {
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);
             com.myriad.character.skills.rivet.RivetVfx.basicContact(p);
@@ -1002,6 +1056,8 @@ public final class AbilityRuntime {
                         AbilityVisuals.flight(Cast.this,pos,barricadeHit,age,back,visual);
                         return finish(false);
                     }
+                    if(!pierce&&!returning&&!segment.blocked()&&actionId!=null)
+                        com.myriad.character.skills.shuo.ShuoCombat.missedSegment(player,pos,end,padding);
                     AbilityVisuals.flight(Cast.this,pos,end,age,back,visual);traveled+=pos.distanceTo(end);pos=end;
                     if(actionId!=null)updateProjectilePosition(actionId,pos);
                     if(segment.windBlocked()){segment.showWindIntercept();skill.projectileBlockedByWind(Cast.this,end);}

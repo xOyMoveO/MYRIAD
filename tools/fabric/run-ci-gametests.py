@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 
 CORE_TESTS = (
-    "melee_arc", "first_group", "shuo_pilot", "roster_a", "roster_b",
+    "melee_arc", "first_group", "shuo_pilot", "shuo_iaido_rework", "roster_a", "roster_b",
     "keheng", "yike", "rivet", "roster_delivery", "world_time", "hero_action_time",
     "arena_fixture", "arena_tower_5v5", "arena_tower_3v3",
 )

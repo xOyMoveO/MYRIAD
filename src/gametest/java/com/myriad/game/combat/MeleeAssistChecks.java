@@ -270,6 +270,10 @@ public final class MeleeAssistChecks {
         buffer.offer(40, 2, 2);
         buffer.clear();
         helper.assertTrue(!buffer.consume(42, true), "A cancelled press cannot produce damage");
+        int shuoWindow = com.myriad.character.skills.shuo.ShuoCombat.INPUT_TICKS;
+        helper.assertTrue(!buffer.offer(50, 4, shuoWindow) && buffer.offer(50, 3, shuoWindow)
+                && !buffer.consume(52, false) && buffer.consume(53, true) && !buffer.consume(53, true),
+                "Shuo can reserve three ticks, never four, and fires only once");
         var hints = new InputFailure.Window();
         helper.assertTrue(hints.allow(InputFailure.RECOVERING, 0) && !hints.allow(InputFailure.RECOVERING, 1)
                 && hints.allow(InputFailure.STUN, 1) && !hints.allow(InputFailure.MANA, 12)

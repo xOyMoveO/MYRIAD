@@ -93,6 +93,8 @@ public final class CharacterActions {
         if (FirstGroupSkills.active(data.getCharacterId()))
             data.setMana((float) player.getAttributeValue(ModAttributes.MAX_MANA));
         InitialLoadout.applyWeaponLock(player, data);
+        if (type == CharacterType.SHUO)
+            com.myriad.character.skills.shuo.ShuoCombat.introduce(player);
     }
 
     /** 技能升级：普通技能与大招共用技能点（每级 +1）；

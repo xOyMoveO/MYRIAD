@@ -13,6 +13,8 @@ import net.minecraft.network.chat.Component;
 public final class TeamManageScreen extends Screen {
     private String selected;
     private boolean duelAvailable;
+    private int panelLeft, panelTop, panelW, panelH;
+    private final long openedAtMs = MenuMotion.nowMs();
 
     public TeamManageScreen() {
         super(Component.translatable("lobby.myriad.arena.title"));
@@ -33,27 +35,39 @@ public final class TeamManageScreen extends Screen {
 
     private void layout() {
         clearWidgets();
-        int w = Math.min(width - 12, 184);
-        int x = (width - w) / 2;
-        int y = height / 2 - 30;
+        panelW = Math.min(width - 24, 224);
+        panelH = 128;
+        panelLeft = (width - panelW) / 2;
+        panelTop = (height - panelH) / 2;
+        int w = panelW - 28;
+        int x = panelLeft + 14;
+        int y = panelTop + 34;
         for (String id : new String[]{"3v3", "5v5"}) {
-            Button button = addRenderableWidget(Button.builder(Component.translatable("arena.myriad." + id), b -> {
-                selected = null;
-                layout();
-                Packets.sendToServer(new NetworkSetup.SelectArenaPayload(id));
-            }).bounds(x, y, w, 20).build());
-            button.active = selected != null && !id.equals(selected) && (duelAvailable || id.equals("5v5"));
+            boolean isCurrent = id.equals(selected);
+            Button button = addRenderableWidget(LobbyTheme.tabButton(x, y, w, 20,
+                    Component.translatable("arena.myriad." + id), isCurrent, b -> {
+                        selected = null;
+                        layout();
+                        Packets.sendToServer(new NetworkSetup.SelectArenaPayload(id));
+                    }));
+            if (!isCurrent) {
+                button.active = selected != null && (duelAvailable || id.equals("5v5"));
+            }
             y += 24;
         }
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())
-                .bounds(x, y + 5, w, 20).build());
+        addRenderableWidget(LobbyTheme.button(x, panelTop + panelH - 27, w, 19,
+                Component.translatable("gui.done"), b -> onClose()));
     }
 
     @Override public boolean isPauseScreen() { return false; }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float partial) {
-        g.fill(0, 0, width, height, 0xED111C24);
-        g.text(font, title, (width - font.width(title)) / 2, height / 2 - 48, 0xFFF1D8AB);
+        LobbyTheme.beginFloating(g, openedAtMs, width, height);
+        LobbyTheme.panel(g, false, panelLeft, panelTop, panelW, panelH);
+        Component badge = selected != null ? Component.translatable("arena.myriad." + selected) : null;
+        LobbyTheme.header(g, font, panelLeft, panelTop, panelW, title, badge, LobbyTheme.JADE);
+        LobbyTheme.divider(g, panelLeft + 10, panelTop + panelH - 32, panelW - 20);
         super.extractRenderState(g, x, y, partial);
+        LobbyTheme.endFloating(g);
     }
 }

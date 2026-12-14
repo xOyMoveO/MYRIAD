@@ -29,6 +29,13 @@ public record CombatChatLayout(int x, int width, int historyBottom, int inputTop
     public static CombatChatLayout create(int screenWidth, int screenHeight, Bounds hud, Bounds hotbar,
                                           Bounds minimap, boolean focused, boolean queued, boolean restricted,
                                           int vanillaWidth, int vanillaLines, float scale, int lineHeight) {
+        return create(screenWidth, screenHeight, hud, hotbar, minimap, null, focused, queued, restricted,
+                vanillaWidth, vanillaLines, scale, lineHeight);
+    }
+
+    public static CombatChatLayout create(int screenWidth, int screenHeight, Bounds hud, Bounds hotbar,
+                                          Bounds minimap, Bounds team, boolean focused, boolean queued, boolean restricted,
+                                          int vanillaWidth, int vanillaLines, float scale, int lineHeight) {
         if (hud == null || scale <= 0) return null;
         var viewport = new Bounds(HUD_GAP, HUD_GAP, screenWidth - 2 * HUD_GAP, screenHeight - 2 * HUD_GAP);
         var reticle = new Bounds(screenWidth / 2 - 10, screenHeight / 2 - 10, 20, 20);
@@ -36,6 +43,13 @@ public record CombatChatLayout(int x, int width, int historyBottom, int inputTop
         free = subtract(free, hotbar);
         free = subtract(free, reticle);
         var space = new Space(focused, queued, restricted, vanillaWidth, vanillaLines, scale, lineHeight);
+        if (minimap != null || team != null) {
+            List<Bounds> cleared = free;
+            if (minimap != null) cleared = subtract(cleared, minimap);
+            if (team != null) cleared = subtract(cleared, outset(team, HUD_GAP));
+            CombatChatLayout safe = select(cleared, hud, space);
+            if (safe != null) return safe;
+        }
         if (minimap != null) {
             CombatChatLayout safe = select(subtract(free, minimap), hud, space);
             if (safe != null) return safe;

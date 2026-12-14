@@ -13,7 +13,10 @@ public final class ShuoSilentLineVisuals {
     private Vec3 previous;
     private boolean holding,finished;
     private long lastRefresh=-1;
-    public ShuoSilentLineVisuals(AbilityRuntime.Cast cast){this.cast=cast;previous=point();}
+    private final boolean empowered;
+    public ShuoSilentLineVisuals(AbilityRuntime.Cast cast,boolean empowered){
+        this.cast=cast;this.empowered=empowered;previous=point();
+    }
     private Vec3 point(){return cast.player.position().add(0,.9,0);}
 
     private void sample(){
@@ -34,23 +37,49 @@ public final class ShuoSilentLineVisuals {
         cast.whileActive(240,age->{
             if(finished)return false;
             if(lastRefresh==cast.now())return true;lastRefresh=cast.now();
-            if(cast.data.getBuff("g1_stun")>0||cast.data.getBuff("g1_root")>0||!holding&&!AbilityRuntime.moving(cast.player)){
+            if(ShuoCombat.interrupted(cast.player)||!holding&&!AbilityRuntime.moving(cast.player)){
                 stop();ShuoVisuals.cancel(cast.player,cast.skill.index());return false;
             }
             if(!holding)sample();
             if(finished)return false;
             for(var segment:segments)send(segment,ShuoSilentLineVfx.SEAM,3);
+            if(empowered&&!segments.isEmpty())moon(ShuoSkillVfx.CROWN,3);
             if(age>=240){stop();ShuoVisuals.cancel(cast.player,cast.skill.index());return false;}
             return true;
         },this::stop);
     }
-    public void hold(){if(!finished){sample();holding=true;}}
+    public void hold(){
+        if(finished)return;
+        sample();
+        if(finished||segments.isEmpty())return;
+        holding=true;
+        double length=0;
+        for(var part:segments)length+=part.from.distanceTo(part.to);
+        int count=empowered?5:3;
+        for(int i=0;i<count;i++){
+            double distance=length*(i+.5)/count;
+            for(var part:segments){
+                double span=part.from.distanceTo(part.to);
+                if(distance>span){distance-=span;continue;}
+                var at=part.from.lerp(part.to,distance/span);
+                var dir=part.to.subtract(part.from).normalize();
+                ShuoVisuals.send(cast.player,ShuoVisuals.recipe(cast.player.getId(),-1,6,ShuoSkillVfx.ECHO,
+                        at,at.add(dir),i/(float)(count-1),9,cast.now()));
+                break;
+            }
+        }
+    }
     public void stop(){finished=true;}
     /** Called at the existing delayed damage resolution, after its existing visual cancellation. */
     public void cut(){
         if(finished)return;
         finished=true;
         for(var segment:segments)send(segment,ShuoSilentLineVfx.CUT,10);
+        if(empowered&&!segments.isEmpty())moon(ShuoSkillVfx.SPLIT,9);
+    }
+    private void moon(int signal,int life){
+        var first=segments.getFirst();
+        ShuoVisuals.send(cast.player,ShuoVisuals.recipe(cast.player.getId(),-1,6,signal,first.from,first.to,1,life,cast.now()));
     }
     private void send(Segment segment,int signal,int life){
         ShuoVisuals.send(cast.player,new AbilityVfxPayload(cast.player.getId(),-1,10,6,

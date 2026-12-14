@@ -60,6 +60,7 @@ public final class WeaponBodyPose {
         if(level==null || !(level.getEntity(p.owner()) instanceof LivingEntity actor) || !visible(actor)
                 || !ClientDataHolder.modEnabled() || level.getGameTime()-p.started()>p.duration()/Math.max(.1f,p.rate()))return;
         var t=tracks.get(p.owner());
+        if(t!=null && t.entity==actor && t.action!=null && p.started()<t.action.started())return;
         if(t==null || t.entity!=actor || !valid(t)){t=new Track(actor);tracks.put(p.owner(),t);}
         if(p.move().accent()){t.accent=p;return;}
         if(p.move()==Move.FOLLOW){t.field=p;return;}
@@ -105,6 +106,28 @@ public final class WeaponBodyPose {
             case THIRD -> new Pose((float)(.75-1.3*smooth(t/.6)),-.30f,.7f,.42f,.3f,.3f).times(1-smooth((t-.65)/.35));
             case FINAL -> new Pose(.40f,(float)(.98-1.96*smooth(t/.65)),.64f,.56f,.12f,.16f).times(1-smooth((t-.65)/.35));
             case SHEATHE -> new Pose(-.18f,-.55f,-.31f,-.35f,.22f,0).times(beat);
+            case IAI_READY -> new Pose(.31f,.49f,-.27f,0,.34f,.34f).times(smooth(t*32));
+            case IAI_GUARD -> new Pose(1.06f,.73f,-.5f,.21f,.94f,.42f).times(smooth(t*5)*(1-smooth((t-.76)*4.2)));
+            case IAI_DASH -> new Pose(-.7f,-.36f,.32f,-.8f,.5f,1.32f).times(beat);
+            case IAI_RIPOSTE -> new Pose(.86f,(float)(.94-1.92*smooth(t/.48)),-.5f,.8f,.58f,.65f)
+                    .times(1-smooth((t-.52)/.48));
+            case IAI_LOW,IAI_RISE,IAI_BACK,IAI_SWEEP -> {
+                float side=p.move()==Move.IAI_BACK||p.move()==Move.IAI_RISE?-1:1;
+                float slice=(float)smooth((t-.08)/.42);
+                float lift=p.move()==Move.IAI_RISE ? -.3f+1.6f*slice :
+                        p.move()==Move.IAI_LOW ? 1.48f-1.8f*slice : .84f;
+                yield new Pose(lift,side*(1.15f-2.3f*slice),side*.48f,.59f,.2f,.55f)
+                        .times(1-smooth((t-.58)/.42));
+            }
+            case IAI_PICK,IAI_WIN,IAI_FINISH -> {
+                float swing=(float)smooth((t-.23)/.32);
+                float high=p.move()==Move.IAI_WIN?2.1f:1.05f;
+                yield new Pose(high*(1-swing)-.15f,.96f-1.85f*swing,.48f,.58f,.68f,.4f)
+                        .times(smooth(t/.23)*(1-smooth((t-.72)/.28)));
+            }
+            case IAI_SPAWN -> new Pose(.46f,.57f,-.25f,.18f,.45f,.22f).times(beat);
+            case IAI_WATCH -> new Pose(.96f,.34f,(float)Math.sin(t*Math.PI)*.9f,.24f,.26f,0)
+                    .times(smooth(t/.3)*(1-smooth((t-.63)/.37)));
             case RELAX,DROP_FIELD -> IDLE;
         };
     }
@@ -187,6 +210,21 @@ public final class WeaponBodyPose {
             p=p.plus(new Pose(-.17f,-.12f,.18f,0,.60f,0));
         return p;
     }
+    public static float unsheathed(LivingEntity actor, float partial) {
+        var track=tracks.get(actor.getId());
+        if(track==null||!valid(track)||track.action==null)return -1;
+        var cue=track.action;
+        double t=(actor.level().getGameTime()+partial-cue.started())/cue.duration();
+        if(t<0||t>=1)return -1;
+        return (float)switch(cue.move()){
+            case IAI_GUARD -> .3*smooth(t/.2)*(1-smooth((t-.75)/.25));
+            case IAI_PICK, IAI_WIN, IAI_WATCH, IAI_FINISH -> smooth(t/.24)*(1-smooth((t-.66)/.34));
+            case IAI_RIPOSTE -> (.3+.7*smooth(t/.19))*(1-smooth((t-.54)/.42));
+            case SHEATHE -> cue.duration()==10 ? 1-smooth((t-.5)/.3) : 1-smooth((t-.35)/.45);
+            default -> -1;
+        };
+    }
+
     public static void pose(HumanoidModel<?> model, HumanoidRenderState state) {
         var level=Minecraft.getInstance().level;
         if(level==null || !(state instanceof AvatarRenderState avatar) || state.isInvisible || avatar.isSpectator
@@ -200,6 +238,25 @@ public final class WeaponBodyPose {
         var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
         boolean left=state.mainArm==HumanoidArm.LEFT;
         var main=left?model.leftArm:model.rightArm;var other=left?model.rightArm:model.leftArm;int sign=left?-1:1;
+        if(held.is(ModItems.SHUO_SWORD.get()) && !actor.isSwimming() && !actor.isFallFlying()){
+            boolean closed=!com.myriad.character.skills.shuo.ShuoWeaponState.drawn(held);
+            float run=actor.isSprinting()?1:0;
+            float turn=sign*((closed?.32f:.14f)+p.sweep()*.32f);
+            model.body.yRot+=turn;
+            model.body.xRot+=run*.3f+p.step()*.21f;
+            model.head.yRot-=turn*.45f;
+            float brace=(actor.onGround()?.18f:.32f)+p.step()*.42f;
+            model.leftLeg.xRot+=sign*brace;
+            model.rightLeg.xRot-=sign*brace;
+            model.leftLeg.zRot-=brace*.3f;
+            model.rightLeg.zRot+=brace*.3f;
+            main.xRot=main.xRot*.25f-(closed?.39f:.24f)+run*.53f;
+            main.yRot+=sign*(closed?.59f:-.19f);
+            if(actor.getOffhandItem().isEmpty()){
+                other.xRot=other.xRot*.24f-.37f;
+                other.yRot-=sign*.26f;
+            }
+        }
         main.xRot-=p.lift()+p.reach()*.38f;main.yRot+=p.sweep()*sign;main.zRot+=p.roll()*sign;
         var track=tracks.get(actor.getId());
         if(track!=null && track.action!=null && track.action.move()==Move.LINE_READY && frame(track.action,level.getGameTime())!=IDLE)

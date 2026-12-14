@@ -58,6 +58,7 @@ import com.myriad.game.VanillaSession;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.BattleSnapshots;
 import com.myriad.network.payload.MatchTabPayload;
+import com.myriad.network.payload.TeamStatusPayload;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -143,6 +144,7 @@ public final class PlayerLifecycleSystem {
         ServerLevel arena = MatchArena.arenaLevel(server);
         if (manager != null && ModState.isEnabled() && arena != null) {
             MatchTabPayload.sync(server);
+            TeamStatusPayload.sync(server);
             manager.tick(server, server.overworld().getGameTime());
             manager.checkTimeout(server.overworld().getGameTime());
             MonsterManager.tick(arena);

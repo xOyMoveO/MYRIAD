@@ -55,10 +55,14 @@ public final class ShuoSilentLineChecks {
         var players=new ArrayList<net.minecraft.server.level.ServerPlayer>();var targets=new ArrayList<net.minecraft.world.entity.LivingEntity>();
         var observers=new ArrayList<ShuoWorldVfxChecks.Observer>();var origins=new ArrayList<Vec3>();
         var blocks=new HashMap<net.minecraft.core.BlockPos,net.minecraft.world.level.block.state.BlockState>();
-        for(int i=0;i<3;i++){
+        for(int i=0;i<4;i++){
             var origin=Vec3.atBottomCenterOf(h.absolutePos(new net.minecraft.core.BlockPos(90,100+i*9,5)));
             var p=ShuoChecks.player(h,origin,new ArrayList<>());players.add(p);origins.add(origin);
             PlayerDataProvider.get(p).setSkillLevel(FirstGroupSkills.node("shuo",6).getId(),1);
+            if(i==3){
+                PlayerDataProvider.get(p).setSkillLevel("shuo_cangfeng",1);
+                com.myriad.character.skills.shuo.ShuoCombat.addGauge(p,100);
+            }
             targets.add(ShuoChecks.target(h,origin.add(0,0,5)));observers.add(ShuoWorldVfxChecks.observe(h,origin.add(8,0,0)));
         }
         for(int x=-1;x<=1;x++)for(int y=0;y<3;y++){
@@ -74,18 +78,24 @@ public final class ShuoSilentLineChecks {
                 // Interrupt only after a real path and before the delayed damage resolution.
                 if(age==24)PlayerDataProvider.get(players.get(1)).setBuff("g1_stun",1);
                 if(age==25)PlayerDataProvider.get(players.get(1)).setBuff("g1_stun",0);
-                for(int i=0;i<3;i++){
+                for(int i=0;i<4;i++){
                     var p=players.get(i);
                     if(AbilityRuntime.moving(p))p.move(net.minecraft.world.entity.MoverType.SELF,AbilityTargeting.clampPrediction(p.position(),origins.get(i).add(0,0,15),p.getDeltaMovement()));
                     AbilityRuntime.tick(p);
                 }
                 if(age==22)h.assertTrue(targets.getFirst().getHealth()==1000,"Retained seam is visible before damage and never deals early damage");
                 if(age==45){
-                    for(int i=0;i<3;i++){
+                    for(int i=0;i<4;i++){
                         int id=players.get(i).getId();var packets=observers.get(i).packets().stream().filter(p->p.owner()==id).toList();
                         var seams=packets.stream().filter(p->p.angle()==ShuoSilentLineVfx.SEAM).toList();
                         var cuts=packets.stream().filter(p->p.angle()==ShuoSilentLineVfx.CUT).toList();
-                        if(i==0){
+                        if(i==0||i==3){
+                            long echoes=packets.stream().filter(p->p.angle()==ShuoSkillVfx.ECHO).count();
+                            h.assertTrue(echoes==(i==0?3:5),"Silent Line echo count follows empowerment, got "+echoes);
+                            h.assertTrue(packets.stream().anyMatch(p->p.angle()==ShuoSkillVfx.CROWN)==(i==3),
+                                    "Only an empowered dash leaves the crowned eclipse");
+                            h.assertTrue(packets.stream().filter(p->p.angle()==ShuoSkillVfx.SPLIT).count()==(i==3?1:0),
+                                    "Crowned eclipse splits once at lock");
                             h.assertTrue(!seams.isEmpty()&&cuts.size()==1,"Normal straight dash refreshes one measured seam and resolves one cutting event");
                             long hit=packets.stream().filter(p->p.angle()==ShuoSkillVfx.CONTACT).mapToLong(AbilityVfxPayload::started).min().orElseThrow();
                             h.assertTrue(cuts.getFirst().started()==hit&&targets.get(i).getHealth()<1000,"Double cut is emitted on the actual delayed damage tick, not a fixed visual timer");

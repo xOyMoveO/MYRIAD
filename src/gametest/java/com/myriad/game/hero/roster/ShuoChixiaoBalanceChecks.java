@@ -189,7 +189,7 @@ public final class ShuoChixiaoBalanceChecks {
         double shield = ModShieldSystem.value(shuo);
         int stun = PlayerDataProvider.get(enemy.player()).getBuff("g1_stun");
         boolean hit = !miss && !rear;
-        near(dealt, hit ? strength ? 69.5 : 62 : 0, "Riposte health damage " + id);
+        near(dealt, hit ? strength ? 79.925 : 71.3 : 0, "Riposte health damage " + id);
         near(shield, hit ? strength ? 63.5 : 57.5 : 0, "Riposte shield " + id);
         h.assertTrue(stun == (hit ? 16 : 0), "Only a landed counter applies sixteen real ticks of stun");
         h.assertTrue(enemy.strikes().size() == (hit ? 1 : 0), "At most a single counter strike");

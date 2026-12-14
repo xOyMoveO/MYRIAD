@@ -19,9 +19,10 @@ public final class ShuoSkillTrail {
             var p=new Vec3(a.x,a.y,a.z);var q=new Vec3(b.x,b.y,b.z);var up=new Vec3(0,.045,0);
             ShuoBladeLight.panel(out,p.subtract(up),q.subtract(up),q.add(up),p.add(up),AbilityVfxMaterials.SHUO_STREAM,0xD2EDFF,.9f*fade,true,0,1,0,1);
         }
-        boolean cutting=ShuoViewPayload.moonCut(action)||action==ShuoViewPayload.FLASH||action>=ShuoViewPayload.CUT_LEFT&&action<=ShuoViewPayload.CUT_DOWN;
+        boolean cutting=action==ShuoViewPayload.RIPOSTE||ShuoViewPayload.moonCut(action)||action==ShuoViewPayload.FLASH||action>=ShuoViewPayload.CUT_LEFT&&action<=ShuoViewPayload.CUT_DOWN;
         if(cutting&&exposure>.05){
             double begin=motion.fromDrawn()?0:.32,end=begin+(1-begin)*.52;
+            if(action==ShuoViewPayload.RIPOSTE){begin*=.58;end*=.58;}
             var samples=AttackTrailMesh.samples(now,motion.started(),motion.duration(),begin,end,t->{
                 var pose=motion.frame(t,motion.fromDrawn());var mat=ShuoRig.blade(pose,mirror);double exposed=ShuoBladeLight.exposure(pose);
                 return new AttackTrailMesh.Slice(ShuoBladeLight.at(mat,Math.min(.14,exposed)),ShuoBladeLight.at(mat,Math.min(.96,exposed)),t);

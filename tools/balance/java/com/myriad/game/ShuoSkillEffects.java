@@ -29,11 +29,11 @@ final class ShuoSkillEffects {
             case JianQieSkill ignored -> "成功格挡后的下一次出鞘，实际有效命中才结算";
             case NaDaoSkill ignored -> "出鞘时先斩再侧退，在原起点回斩，同一敌人可分别命中";
             case QiaoFanSkill ignored -> id.equals("riposte")
-                    ? "收鞘成功格挡后反击命中，可能另有拔刀增量" : "拔刀姿态下斩击范围内命中";
+                    ? "格挡后反击命中，完美格挡乘1.15，不消耗下一拔附伤" : "拔刀姿态下斩击范围内命中";
             case YiShanSkill ignored -> switch (id) {
                 case "tailwind" -> "出鞘时即时短突进，扫掠有效命中";
                 case "dash_hit" -> "收鞘蓄势完毕出鞘，长突进扫掠有效命中，可另加首次拔刀伤害";
-                default -> "已被收鞘长突进有效命中且仍为合法目标，突进结束后延迟结算";
+                default -> "已被收鞘长突进有效命中且仍为合法目标，到期或主动归鞘落锁时结算";
             };
             case DuanLiuSkill ignored -> id.equals("double_slash")
                     ? "出鞘后近身双斩各自实际命中，两次均命中同一目标才禁锢"
@@ -56,6 +56,9 @@ final class ShuoSkillEffects {
     static void add(JsonArray effects, AbilitySkill skill) {
         switch (skill) {
             case CangFengSkill ignored -> {
+                add(effects, skill, "moon_flash", "damage_multiplier", ShuoCombat.MOON_FLASH, "ratio", ShuoCombat.class, "MOON_FLASH", "满势拔刀普攻留痕", "on_effect", NONE);
+                add(effects, skill, "guard_gauge", "trigger", ShuoCombat.GUARD_GAUGE, "gauge", ShuoCombat.class, "GUARD_GAUGE", "普通格挡", "on_effect", NONE);
+                add(effects, skill, "perfect_gauge", "trigger", ShuoCombat.PERFECT_GAUGE, "gauge", ShuoCombat.class, "PERFECT_GAUGE", "完美格挡", "on_effect", NONE);
                 add(effects, skill, "gauge_per_tick", "trigger", ShuoCombat.GAUGE_PER_TICK, "gauge/tick",
                         ShuoCombat.class, "GAUGE_PER_TICK", "收鞘且行动未锁定", "on_passive_tick", REAL);
                 add(effects, skill, "gauge_max", "trigger", ShuoCombat.GAUGE_MAX, "gauge",
@@ -65,6 +68,7 @@ final class ShuoSkillEffects {
                         ShuoCombat.class, "EMPOWERED_WINDUP_SCALE", "满势拔刀时收鞘技蓄势前摇倍率", "on_cast", ACTION);
             }
             case JianQieSkill ignored -> {
+                add(effects, skill, "perfect_refund", "cooldown_reduction", ShuoCombat.PERFECT_REFUND, "ratio", ShuoCombat.class, "PERFECT_REFUND", "完美格挡返还剩余冷却", "on_effect", NONE);
                 add(effects, skill, "ready_window", "timing", ShuoCombat.RIPOSTE_READY_TICKS,
                         "ticks", ShuoCombat.class, "RIPOSTE_READY_TICKS", "成功格挡开窗，下一次出鞘消耗并享满势级质变", "on_parry", REAL);
                 add(effects, skill, "followup_window", "timing", ShuoCombat.FOLLOWUP_WINDOW_TICKS,
@@ -74,6 +78,8 @@ final class ShuoSkillEffects {
                         "JIANQIE_PARRY_COOLDOWN_REDUCTION", "装备见切时，鞘返成功格挡立即减少鞘返剩余冷却", "on_parry", REAL);
             }
             case NaDaoSkill ignored -> {
+                add(effects, skill, "graze_refund", "cooldown_reduction", ShuoCombat.GRAZE_REFUND, "ratio", ShuoCombat.class, "GRAZE_REFUND", "可靠擦身每次至多一次", "on_effect", NONE);
+                add(effects, skill, "graze_gauge", "trigger", ShuoCombat.GRAZE_GAUGE, "gauge", ShuoCombat.class, "GRAZE_GAUGE", "藏锋擦身", "on_effect", NONE);
                 own(effects, skill, "cut_range", "range", NaDaoSkill.CUT_RANGE, "blocks", "CUT_RANGE", "出鞘两斩以侧退前位置为准", NONE);
                 own(effects, skill, "retreat_range", "displacement", NaDaoSkill.RETREAT_RANGE, "blocks", "RETREAT_RANGE", "合法侧退，遇障碍提前停", ACTION);
                 own(effects, skill, "retreat_duration", "timing", NaDaoSkill.RETREAT_TICKS, "ticks", "RETREAT_TICKS", "侧退位移过程", ACTION);
@@ -90,6 +96,10 @@ final class ShuoSkillEffects {
                 own(effects, skill, "sheathed_haste_duration", "timing", NaDaoSkill.HASTE_TICKS, "ticks", "HASTE_TICKS", "收鞘完成侧退且未受控", REAL);
             }
             case QiaoFanSkill ignored -> {
+                add(effects, skill, "perfect_ticks", "timing", ShuoCombat.PERFECT_TICKS, "ticks", ShuoCombat.class, "PERFECT_TICKS", "完美格挡窗口", "on_effect", REAL);
+                add(effects, skill, "perfect_followup", "timing", ShuoCombat.PERFECT_FOLLOWUP, "ticks", ShuoCombat.class, "PERFECT_FOLLOWUP", "完美追拔", "on_effect", REAL);
+                add(effects, skill, "perfect_damage", "damage_multiplier", ShuoCombat.PERFECT_DAMAGE, "ratio", ShuoCombat.class, "PERFECT_DAMAGE", "完美反击", "on_effect", NONE);
+                add(effects, skill, "sweep_extension", "timing", ShuoBladeMarks.SWEEP_EXTENSION, "ticks", ShuoBladeMarks.class, "SWEEP_EXTENSION", "回月斩延长已有刀痕", "on_effect", REAL);
                 add(effects, skill, "guard_window", "timing", ShuoCombat.GUARD_TICKS, "ticks",
                         ShuoCombat.class, "GUARD_TICKS", "收鞘起手，仅拦一笔合格正面攻击", "on_cast", REAL);
                 add(effects, skill, "guard_half_angle", "angle", ShuoCombat.GUARD_HALF_ANGLE_DEGREES, "degrees",
@@ -105,6 +115,10 @@ final class ShuoSkillEffects {
                 own(effects, skill, "drawn_slow_rate", "movement_slow", QiaoFanSkill.DRAWN_SLOW, "ratio", "DRAWN_SLOW", "出鞘横扫有效命中", NONE);
             }
             case YiShanSkill ignored -> {
+                add(effects, skill, "mark_limit", "timing", ShuoBladeMarks.MAX_DURATION, "ticks", ShuoBladeMarks.class, "MAX_DURATION", "刀痕最长寿命", "on_effect", REAL);
+                add(effects, skill, "tailwind_extension", "timing", ShuoBladeMarks.TAILWIND_EXTENSION, "ticks", ShuoBladeMarks.class, "TAILWIND_EXTENSION", "每层追风至多延长一次", "on_effect", REAL);
+                add(effects, skill, "cross_refund", "cooldown_reduction", YiShanSkill.CROSS_REFUND, "ratio", YiShanSkill.class, "CROSS_REFUND", "穿过英雄一次", "on_effect", NONE);
+                add(effects, skill, "cancel_cooldown", "timing", ShuoCombat.CANCEL_COOLDOWN, "ticks", ShuoCombat.class, "CANCEL_COOLDOWN", "主动取消蓄势", "on_effect", REAL);
                 own(effects, skill, "windup", "windup", YiShanSkill.WINDUP_TICKS, "ticks", "WINDUP_TICKS", "收鞘起手", ACTION);
                 own(effects, skill, "sheathed_range", "displacement", YiShanSkill.SHEATHED_RANGE, "blocks", "SHEATHED_RANGE", "收鞘长突进", ACTION);
                 own(effects, skill, "empowered_sheathed_range", "displacement", YiShanSkill.EMPOWERED_SHEATHED_RANGE, "blocks", "EMPOWERED_SHEATHED_RANGE", "满势收鞘长突进", ACTION);
@@ -116,8 +130,8 @@ final class ShuoSkillEffects {
                 own(effects, skill, "drawn_dash_duration", "timing", YiShanSkill.DRAWN_DASH_TICKS, "ticks", "DRAWN_DASH_TICKS", "出鞘短突进名义时长", ACTION);
                 own(effects, skill, "sheathed_dash_speed", "speed", YiShanSkill.SHEATHED_RANGE / YiShanSkill.SHEATHED_DASH_TICKS, "blocks/tick", "release", "长突进名义速度", ACTION);
                 own(effects, skill, "drawn_dash_speed", "speed", YiShanSkill.DRAWN_RANGE / YiShanSkill.DRAWN_DASH_TICKS, "blocks/tick", "release", "短突进名义速度", ACTION);
-                own(effects, skill, "wound_from_release", "timing", YiShanSkill.SHEATHED_DASH_TICKS + YiShanSkill.WOUND_DELAY, "ticks", "release", "无缓时无阻时从突进开始到刀痕结算的名义时长", NONE);
-                own(effects, skill, "wound_delay", "timing", YiShanSkill.WOUND_DELAY, "ticks", "WOUND_DELAY", "收鞘长突进正常结束后", REAL);
+                own(effects, skill, "wound_from_release", "timing", YiShanSkill.SHEATHED_DASH_TICKS + YiShanSkill.WOUND_DELAY, "ticks", "release", "无缓时、末刻命中且不延长时的自然到期时间", NONE);
+                own(effects, skill, "wound_delay", "timing", YiShanSkill.WOUND_DELAY, "ticks", "WOUND_DELAY", "每层自实际命中开始，未主动落锁或延长时", REAL);
                 own(effects, skill, "wound_movement_rate", "movement_multiplier", 1 - YiShanSkill.WOUND_SLOW, "ratio", "WOUND_SLOW", "刀痕命中后剩余移速倍率", NONE);
                 own(effects, skill, "drawn_movement_rate", "movement_multiplier", 1 - YiShanSkill.DRAWN_SLOW, "ratio", "DRAWN_SLOW", "短突进后剩余移速倍率", NONE);
                 own(effects, skill, "wound_slow_rate", "movement_slow", YiShanSkill.WOUND_SLOW, "ratio", "WOUND_SLOW", "刀痕命中", NONE);
@@ -125,6 +139,9 @@ final class ShuoSkillEffects {
                 own(effects, skill, "slow_duration", "control_duration", YiShanSkill.SLOW_TICKS, "ticks", "SLOW_TICKS", "任一减速生效，名义时长未减韧性", REAL);
             }
             case DuanLiuSkill ignored -> {
+                add(effects, skill, "break_refund", "cooldown_reduction", DuanLiuSkill.BREAK_REFUND, "ratio", DuanLiuSkill.class, "BREAK_REFUND", "实际打断英雄施法", "on_effect", NONE);
+                add(effects, skill, "break_haste", "movement_haste", DuanLiuSkill.BREAK_HASTE, "ratio", DuanLiuSkill.class, "BREAK_HASTE", "实际打断英雄施法", "on_effect", NONE);
+                add(effects, skill, "cancel_cooldown", "timing", ShuoCombat.CANCEL_COOLDOWN, "ticks", ShuoCombat.class, "CANCEL_COOLDOWN", "主动取消蓄势", "on_effect", REAL);
                 own(effects, skill, "windup", "windup", DuanLiuSkill.WINDUP_TICKS, "ticks", "WINDUP_TICKS", "收鞘起手", ACTION);
                 own(effects, skill, "sheathed_range", "range", DuanLiuSkill.SHEATHED_RANGE, "blocks", "SHEATHED_RANGE", "收鞘两击各自校验线段", NONE);
                 own(effects, skill, "drawn_range", "range", DuanLiuSkill.DRAWN_RANGE, "blocks", "DRAWN_RANGE", "出鞘两击各自校验扇区", NONE);
@@ -146,7 +163,7 @@ final class ShuoSkillEffects {
                 own(effects, skill, "drawn_follow_range", "range", WuShengSkill.DRAWN_DASH_RANGE + WuShengSkill.DRAWN_CUT_RANGE, "blocks", "release", "出鞘短突进加终点前方斩击的名义最大可达距离", NONE);
                 own(effects, skill, "mark_delay", "timing", WuShengSkill.MARK_DELAY, "ticks", "MARK_DELAY", "收鞘长突进结束后，未受控时引爆标记", ACTION);
                 own(effects, skill, "missing_hp_scale", "damage_multiplier", WuShengSkill.MISSING_HP_SCALE, "ratio", "MISSING_HP_SCALE", "标记伤害乘 1 加该值乘目标缺血比例", NONE);
-                own(effects, skill, "empowered_missing_hp_scale", "damage_multiplier", WuShengSkill.EMPOWERED_MISSING_HP_SCALE, "ratio", "EMPOWERED_MISSING_HP_SCALE", "满势标记缺血斩杀上限倍率", NONE);
+                own(effects, skill, "empowered_missing_hp_scale", "damage_multiplier", WuShengSkill.EMPOWERED_MISSING_HP_SCALE, "ratio", "EMPOWERED_MISSING_HP_SCALE", "强化标记已损生命增伤上限", NONE);
                 own(effects, skill, "empowered_ignore_armor", "armor_penetration", WuShengSkill.EMPOWERED_IGNORE_ARMOR, "ratio", "EMPOWERED_IGNORE_ARMOR", "满势无声一线无视护甲比例", NONE);
                 own(effects, skill, "drawn_dash_range", "displacement", WuShengSkill.DRAWN_DASH_RANGE, "blocks", "DRAWN_DASH_RANGE", "出鞘短突进", ACTION);
                 own(effects, skill, "drawn_dash_duration", "timing", WuShengSkill.DRAWN_DASH_TICKS, "ticks", "DRAWN_DASH_TICKS", "出鞘短突进名义时长", ACTION);
@@ -154,6 +171,8 @@ final class ShuoSkillEffects {
                 own(effects, skill, "drawn_stun", "control_duration", WuShengSkill.DRAWN_STUN_TICKS, "ticks", "DRAWN_STUN_TICKS", "出鞘斩击有效命中", REAL);
             }
             case CanYueSkill ignored -> {
+                add(effects, skill, "full_moon_gauge", "trigger", ShuoCombat.FULL_MOON_GAUGE, "gauge", ShuoCombat.class, "FULL_MOON_GAUGE", "藏锋月圆落锁", "on_effect", NONE);
+                add(effects, skill, "full_moon_shield", "trigger", ShuoCombat.FULL_MOON_SHIELD, "ratio", ShuoCombat.class, "FULL_MOON_SHIELD", "三式全中英雄按自身最大生命获盾一次", "on_effect", NONE);
                 own(effects, skill, "drawn_range", "range", CanYueSkill.DRAWN_RANGE, "blocks", "DRAWN_RANGE", "单式横斩", NONE);
                 own(effects, skill, "follow_and_sheathe", "timing", CanYueSkill.FOLLOW_TICKS + ShuoCombat.SHEATHE_TICKS, "ticks", "release", "收尾斩后完成全部收鞘的名义时长", ACTION);
                 own(effects, skill, "drawn_windup", "windup", CanYueSkill.DRAWN_WINDUP, "ticks", "DRAWN_WINDUP", "出鞘单式起手", ACTION);

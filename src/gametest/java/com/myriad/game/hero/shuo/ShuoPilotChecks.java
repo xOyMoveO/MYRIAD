@@ -175,8 +175,8 @@ public final class ShuoPilotChecks {
                                     && packets.stream().anyMatch(AbilityVfxPayload.class::isInstance),
                                     "Production S2C codecs carry weapon, authoritative motion and world VFX cues");
                             h.assertTrue(sounds.stream().filter(e -> e.getSound().value().location().getPath().equals("shuo_charge")).count() == 1
-                                    && sounds.stream().filter(e -> e.getSound().value().location().getPath().equals("shuo_draw")).count() == 1,
-                                    "Actual native sound broadcast emits one charge and one draw at the original stages");
+                                    && sounds.stream().filter(e -> e.getSound().value().location().getPath().equals("shuo_flash")).count() == 1,
+                                    "Actual native sound broadcast emits one charge and one Flash Draw at the original stages");
                             verifyPersistence(h, player);
                             done[0] = true;
                             cleanup.run();

@@ -16,6 +16,7 @@ import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lane.NpcNavigation;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.client.HudSyncChecks;
+import com.myriad.client.TeamHudChecks;
 import com.myriad.client.TrainingUiChecks;
 import com.myriad.client.firstperson.InkCastAnimationChecks;
 import com.myriad.client.firstperson.LingyuanHandCueChecks;
@@ -124,9 +125,11 @@ public final class CombatRegressionTests {
         register("cherry_flat_lane", CherryFlatLaneChecks::run);
         register("cherry_rift_camps", CherryRiftCampChecks::run);
         register("combat_feedback", CombatFeedbackChecks::run);
+        register("hit_blood_health_anim", HitBloodAndHealthAnimChecks::run);
         register("combat_regression", CombatRegressionTests::run);
         register("faction_identity", FactionIdentityChecks::run);
         register("hud_sync", HudSyncChecks::run);
+        register("team_hud", TeamHudChecks::run);
         register("lane_preview", LanePreviewChecks::run);
         register("map_config_commands", MapConfigCommandChecks::run);
         register("match_assists", MatchAssistChecks::run);
@@ -163,6 +166,8 @@ public final class CombatRegressionTests {
         register("roster_a", RosterAChecks::run);
         register("roster_b", RosterBChecks::run);
         register("roster_delivery", RosterDeliveryChecks::run);
+        register("shuo_sequences", com.myriad.game.hero.shuo.ShuoSequenceChecks::run);
+        register("shuo_eclipse", com.myriad.game.hero.shuo.ShuoEclipseChecks::run);
         register("shuo_pilot", ShuoPilotChecks::run);
         register("shuo_iaido_rework", ShuoIaidoReworkChecks::run);
         register("sulan_wind_eye", SulanWindEyeChecks::run);

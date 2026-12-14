@@ -26,7 +26,7 @@ public final class ShuoRig {
         return !drawn || f.action==SHEATHE || f.action!=CANCEL && f.axis.dot(f.sheathAxis)>.98f;
     }
     public static boolean showMainHand(Frame f,boolean drawn){return drawn||switch(f.action){
-        case DRAW,BASIC_RISE,BASIC_SWEEP,FLASH,CUT_LEFT,CUT_RIGHT,CUT_DOWN,GUARD,COUNTER -> true;
+        case DRAW,BASIC_RISE,BASIC_SWEEP,BASIC_RETURN,FLASH,CUT_LEFT,CUT_RIGHT,CUT_DOWN,GUARD,COUNTER,RIPOSTE -> true;
         default -> false;
     };}
     private static Vector3f v(float x,float y,float z){return new Vector3f(x,y,z);}
@@ -36,8 +36,12 @@ public final class ShuoRig {
     // Rotation about this centre starts tangent to the throat and feeds the curved tip through it.
     private static final float DRAW_RADIUS = (MODEL_GRIP_TO_TIP-MODEL_GRIP_TO_MOUTH)*WEAPON_LENGTH
             / (float)Math.toRadians(7.5);
-    private static final Vector3f DOCK=v(-.245f,-.255f,-1.12f);
-    private static final Vector3f SHEATH_PULL=v(-.18f,-.17f,.36f);
+    private static final Vector3f DOCK=v(-.56f,-.49f,-1.28f);
+    private static final Vector3f SHEATH_PULL=v(.135f,.065f,.52f);
+    // Rotate the closed pair together before the tip leaves the throat.
+    private static Vector3f shaft(float pull) {
+        return mix(v(-.947f,-.315f,.062f),v(-.11f,-.986f,.12f),pull).normalize();
+    }
     private record Passage(Vector3f palm,Vector3f axis,Vector3f edge) {}
     private static Passage passage(Vector3f mouth,Vector3f sheath,float distance) {
         var across=new Vector3f(SHEATH_EDGE).fma(-SHEATH_EDGE.dot(sheath),sheath).normalize().negate();
@@ -50,7 +54,7 @@ public final class ShuoRig {
 
     static Frame guided(int action,float fraction) {
         var mouth=new Vector3f(DOCK).fma(fraction,SHEATH_PULL);
-        var shaft=v(-.11f,-.986f,.12f).normalize();
+        var shaft=shaft(fraction);
         var blade=passage(mouth,shaft,EXTRACT*fraction);
         return new Frame(blade.palm,blade.axis,blade.edge,mouth,shaft,0,action,-1);
     }
@@ -59,14 +63,20 @@ public final class ShuoRig {
     }
 
     public static Frame frame(int action,double p,boolean drawn){
-        // Mouth at lower-left; the long +Y sheath axis points down, so its lower 2/3 leaves the view.
-        var mouth=new Vector3f(DOCK);var sheath=v(-.11f,-.986f,.12f).normalize();
+        if(action==RIPOSTE){
+            // One uninterrupted movement from the guard, through the cut, back to the throat.
+            var pose=p<.58 ? frame(CUT_LEFT,p/.58,false) : frame(SHEATHE,(p-.58)/.42,true);
+            return new Frame(pose.palm,pose.axis,pose.edge,pose.mouth,pose.sheathAxis,pose.flash,RIPOSTE,pose.slashProgress);
+        }
+        var mouth=new Vector3f(DOCK);
         boolean drawing=!drawn && (action==DRAW || action==FLASH || action==CUT_LEFT ||
                 action==CUT_RIGHT || action==CUT_DOWN || action==MOON_FIRST);
-        float pull=action==SHEATHE?1-ease((p-.28)/.72):drawing?ease(p/.32):drawn?1:0;
+        float pull=action==SHEATHE?1-ease((p-.35)/.45):drawing?ease(p/.32):drawn?1:0;
         mouth.fma(pull,SHEATH_PULL);
+        var sheath=shaft(pull);
+        if (!drawn && action==CHARGE) sheath=shaft(.35f*ease(p));
         var exit=passage(mouth,sheath,EXTRACT);
-        if ((drawing && p<=.32) || (action==SHEATHE && p>=.28)) return guided(action,pull);
+        if ((drawing && p<=.32) || (action==SHEATHE && p>=.35)) return guided(action,pull);
         var closed=new Vector3f(mouth).fma(-GRIP_TO_MOUTH,sheath);
         var ready=new Vector3f(READY);var readyAxis=new Vector3f(READY_AXIS);
         Vector3f palm=drawn?new Vector3f(ready):new Vector3f(closed),axis=drawn?new Vector3f(readyAxis):new Vector3f(sheath),edge=drawn?new Vector3f(READY_EDGE):new Vector3f(SHEATH_EDGE);
@@ -76,19 +86,20 @@ public final class ShuoRig {
         }else if(action==SHEATHE){
             // Turn beside the mouth first. Approach the opening only after the tip points down it.
             var beside=new Vector3f(exit.palm).add(.34f,.10f,-.30f);
-            palm=p<.19?mix(ready,beside,p/.19):mix(beside,exit.palm,(p-.19)/.09);
-            axis=mix(readyAxis,exit.axis,p/.19).normalize();
-            edge=mix(READY_EDGE,exit.edge,p/.19);
+            palm=p<.15?mix(ready,beside,p/.15):mix(beside,exit.palm,(p-.15)/.20);
+            axis=mix(readyAxis,exit.axis,p/.15).normalize();
+            edge=mix(READY_EDGE,exit.edge,p/.15);
         }else if(action==GUARD||action==COUNTER){
             float g=ease(p/.18)*(1-ease((p-.82)/.18));
             if(!drawn){
-                // Closed blade and sheath remain coaxial while lifted horizontally across the chest.
+                // Draw a third of the blade along its curved passage.
                 mouth=mix(mouth,v(.70f,-.09f,-1.32f),g);
                 sheath=mix(sheath,v(-.999f,.035f,.025f).normalize(),g).normalize();
-                axis=new Vector3f(sheath);palm=new Vector3f(mouth).fma(-GRIP_TO_MOUTH,sheath);
+                var guard=passage(mouth,sheath,EXTRACT*.32f*g);
+                axis=guard.axis;palm=guard.palm;edge=guard.edge;
             }else palm=mix(ready,v(.24f,-.40f,-.98f),g);
             flash=action==COUNTER?g:0;
-        }else if(action==BASIC_RISE||action==BASIC_SWEEP){
+        }else if(action==BASIC_RISE||action==BASIC_SWEEP||action==BASIC_RETURN){
             // A short anticipation, committed cut, then a separate relaxed recovery.
             // Actual item +X is reversed by blade(), so -edge follows the cutting direction.
             boolean rise=action==BASIC_RISE;
@@ -97,12 +108,16 @@ public final class ShuoRig {
             var end=rise?v(.48f,-.14f,-1.44f):v(.03f,-.35f,-1.68f);
             var beginAxis=rise?v(-.67f,.23f,-.40f).normalize():v(.38f,.19f,-.90f).normalize();
             var endAxis=rise?v(.45f,.76f,-.36f).normalize():v(-.54f,.22f,-.815f).normalize();
+            if(action==BASIC_RETURN){
+                begin=v(-.30f,-.47f,-1.49f);end=v(.56f,-.32f,-1.35f);
+                beginAxis=v(-.64f,.11f,-.76f).normalize();endAxis=v(.52f,.39f,-.76f).normalize();
+            }
             var cutEdge=new Vector3f(begin).sub(end).normalize();
             if(p<.18){palm=mix(ready,begin,p/.18);axis=mix(readyAxis,beginAxis,p/.18).normalize();edge=mix(READY_EDGE,cutEdge,p/.18);}
             else if(p<.60){double t=(p-.18)/.42;palm=mix(begin,end,t);axis=mix(beginAxis,endAxis,t).normalize();edge=new Vector3f(cutEdge);}
             else {
                 double t=(p-.60)/.40;
-                var coast=rise?v(.55f,-.09f,-1.51f):v(-.045f,-.39f,-1.71f);
+                var coast=action==BASIC_RETURN?v(.60f,-.36f,-1.38f):rise?v(.55f,-.09f,-1.51f):v(-.045f,-.39f,-1.71f);
                 var low=v(.46f,-.77f,-1.36f);
                 palm=t<.20?mix(end,coast,t/.20):t<.64?mix(coast,low,(t-.20)/.44):mix(low,ready,(t-.64)/.36);
                 double uncoil=rise?t:(t-.20)/.80;
@@ -186,7 +201,7 @@ public final class ShuoRig {
     // fixed, and the curved blade still slides into the matching hollow sheath.
     static float occupiedOffset(Frame f,boolean mirror) {
         float docked=ease((f.axis().dot(f.sheathAxis())-.25f)/.72f);
-        return (mirror?-1:1)*-2*f.mouth().x*docked;
+        return (mirror?-1:1)*(-1.16f*f.mouth().x+.08f)*docked;
     }
     public static Matrix4f blade(Frame f,boolean mirror){return basis(f.palm,f.axis,f.edge,mirror).rotateY((float)Math.PI).scale(WEAPON_WIDTH,WEAPON_LENGTH,WEAPON_WIDTH);}
     public static Matrix4f sheath(Frame f,boolean mirror){return basis(f.mouth,f.sheathAxis,SHEATH_EDGE,mirror).rotateY((float)Math.PI).scale(WEAPON_WIDTH,WEAPON_LENGTH,WEAPON_WIDTH);}

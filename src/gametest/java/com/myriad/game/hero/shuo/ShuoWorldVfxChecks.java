@@ -85,6 +85,21 @@ public final class ShuoWorldVfxChecks {
     public static void verify(GameTestHelper h){
         ShuoDashChecks.verify(h);
         ShuoSilentLineChecks.verify(h);
+        for(int signal:List.of(ShuoSkillVfx.ECHO, ShuoSkillVfx.CROWN, ShuoSkillVfx.SPLIT,
+                ShuoSkillVfx.FINISH, ShuoSkillVfx.STONE, ShuoSkillVfx.SHIELD_HIT, ShuoSkillVfx.ALLY_CHARGE,
+                ShuoSkillVfx.FLASH_CUT, ShuoSkillVfx.SHATTER, ShuoSkillVfx.HALF_MARK, ShuoSkillVfx.CROSS_MARK, ShuoSkillVfx.RISE)){
+            var start=new Vec3(3,2,7);
+            var packet=ShuoVisuals.recipe(1,-1,6,signal,start,start.add(0,0,4),.5f,10,0);
+            h.assertTrue(ShuoSkillVfx.ownerHidden(packet)==(signal==ShuoSkillVfx.ECHO),
+                    "Only external silhouettes are suppressed in first person");
+            for(boolean reduced:new boolean[]{true,false})for(int sample=0;sample<10;sample++){
+                var mesh=AbilityVfxGeometry.build(packet,sample+.25f,reduced);
+                h.assertTrue(mesh.size()<=(reduced?96:160) && (sample!=3||!mesh.isEmpty()),
+                        "Visible bounded eclipse detail "+signal);
+                for(var q:mesh)for(var v:List.of(q.a(),q.b(),q.c(),q.d()))
+                    h.assertTrue(ShuoSkillVfx.bounds(packet).contains(v),"Eclipse culling includes "+signal+" at "+v);
+            }
+        }
         int samples=0;var materials=new HashSet<Integer>();
         for(int signal=301;signal<=316;signal++)for(int index=0;index<8;index++)for(var forward:List.of(new Vec3(0,0,3),new Vec3(2,.4,2),new Vec3(0,1,0),Vec3.ZERO)){
             var at=new Vec3(10,20,-15);var p=ShuoVisuals.recipe(1,-1,index,signal,at,at.add(forward),5,12,0);
@@ -114,7 +129,7 @@ public final class ShuoWorldVfxChecks {
             var f=ShuoRig.frame(action,.5,false);var blade=ShuoRig.blade(f,mirror);var sheath=ShuoRig.sheath(f,mirror);
             h.assertTrue(Math.abs(f.sheathAxis().x)>.99&&Math.abs(f.sheathAxis().y)<.05&&Math.abs(f.mouth().y)<.15,"Closed guard lies horizontally at the center, not low-left idle");
             var throat=blade.transformPosition(new Vector3f(0,ShuoRig.MODEL_GRIP_TO_MOUTH,0));
-            h.assertTrue(throat.distance(sheath.transformPosition(new Vector3f()))<1E-6&&ShuoRig.showMainHand(f,false),"Horizontal guard keeps blade seated and gripping hand attached");
+            h.assertTrue(Math.abs(throat.distance(sheath.transformPosition(new Vector3f()))-.50)<.03,"Horizontal guard exposes about one third of the blade");
         }
         for(String name:List.of("shuo_guard_hd","shuo_stream_hd","shuo_impact_hd"))try(var in=ShuoWorldVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/"+name+".png")){
             var image=ImageIO.read(in);int expectedW=name.equals("shuo_stream_hd")?1024:512;
