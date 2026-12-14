@@ -68,35 +68,43 @@ public final class TowCable extends RivetSkill {
         return (.55 + (t-.85) - .5/.15*(t-.85)*(t-.85))/.625;
     }
 
-    private Vec3 destination(AbilityRuntime.Cast c) {
-        var anchor = TacticalAnchor.anchor(c.player);
-        if (anchor == null || anchor.point().distanceToSqr(c.player.position()) > RANGE * RANGE + .0001) return null;
-        if (!visible(c, anchor)) return null;
+    /** Shared anchor, range, line-of-sight, endpoint and sweep reachability used by cast and HUD state. */
+    public static boolean canReach(net.minecraft.server.level.ServerPlayer player) {
+        if (player == null) return false;
+        var data = com.myriad.player.PlayerDataProvider.get(player);
+        return data.getBuff("g1_root") <= 0 && data.getBuff("g1_stun") <= 0 && destination(player) != null;
+    }
+
+    private static Vec3 destination(net.minecraft.server.level.ServerPlayer player) {
+        if (player == null) return null;
+        var anchor = TacticalAnchor.anchor(player);
+        if (anchor == null || anchor.point().distanceToSqr(player.position()) > RANGE * RANGE + .0001) return null;
+        if (!visible(player, anchor)) return null;
         Vec3 normal = anchor.normalVec();
         Vec3 side = new Vec3(-normal.z, 0, normal.x);
         // Align the actor's chest with the attachment where possible, but never inside the floor,
         // a ceiling or a side wall when the anchor sits low, high or near a corner.
-        double desired = anchor.point().y - c.player.getBbHeight() * CHEST_OFFSET;
-        double half = c.player.getBbWidth() * .5;
+        double desired = anchor.point().y - player.getBbHeight() * CHEST_OFFSET;
+        double half = player.getBbWidth() * .5;
         for (double[] choice : ENDPOINT_OFFSETS) {
             double cx = anchor.point().x + normal.x * choice[0] + side.x * choice[1];
             double cz = anchor.point().z + normal.z * choice[0] + side.z * choice[1];
-            if (!loadedColumns(c, cx, cz, half, desired)) continue;
-            Double feet = fitFeet(c, cx, cz, desired);
+            if (!loadedColumns(player, cx, cz, half, desired)) continue;
+            Double feet = fitFeet(player, cx, cz, desired);
             if (feet == null) continue;
             Vec3 to = new Vec3(cx, feet, cz);
-            Vec3 delta = to.subtract(c.player.position());
+            Vec3 delta = to.subtract(player.position());
             if (delta.length() < .1) return null;
-            if (!clearPath(c, delta)) continue;
+            if (!clearPath(player, delta)) continue;
             return to;
         }
         return null;
     }
 
-    private static boolean visible(AbilityRuntime.Cast c, TacticalAnchor.Anchor anchor) {
-        Vec3 eye = c.player.getEyePosition(), point = anchor.point();
-        var hit = TacticalAnchor.loadedBlocks(c.player.level()).clip(new ClipContext(eye, point,
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player));
+    private static boolean visible(net.minecraft.server.level.ServerPlayer player, TacticalAnchor.Anchor anchor) {
+        Vec3 eye = player.getEyePosition(), point = anchor.point();
+        var hit = TacticalAnchor.loadedBlocks(player.level()).clip(new ClipContext(eye, point,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (hit.getType() == HitResult.Type.MISS) return true;
         double distance = hit.getLocation().distanceToSqr(point);
         if (distance <= .01) return true;
@@ -104,8 +112,8 @@ public final class TowCable extends RivetSkill {
         return !anchor.barricade() && hit.getBlockPos().equals(anchor.block()) && distance <= .06;
     }
 
-    private static boolean loadedColumns(AbilityRuntime.Cast c, double cx, double cz, double half, double y) {
-        var level = c.player.level();
+    private static boolean loadedColumns(net.minecraft.server.level.ServerPlayer player, double cx, double cz, double half, double y) {
+        var level = player.level();
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
                 if (!level.hasChunkAt(BlockPos.containing(cx + sx * half, y, cz + sz * half))) return false;
@@ -115,8 +123,7 @@ public final class TowCable extends RivetSkill {
     }
 
     /** Nearest vertical placement at (cx, cz) to the chest-aligned height with standing room for the full body. */
-    private static Double fitFeet(AbilityRuntime.Cast c, double cx, double cz, double desired) {
-        var player = c.player;
+    private static Double fitFeet(net.minecraft.server.level.ServerPlayer player, double cx, double cz, double desired) {
         var level = player.level();
         double half = player.getBbWidth() * .5, height = player.getBbHeight();
         double lo = Math.max(level.getMinY() + CLEARANCE, desired - height);
@@ -163,26 +170,26 @@ public final class TowCable extends RivetSkill {
         return best;
     }
 
-    private static boolean clearPath(AbilityRuntime.Cast c, Vec3 delta) {
+    private static boolean clearPath(net.minecraft.server.level.ServerPlayer player, Vec3 delta) {
         double length = delta.length();
         int pieces = Math.max(1, (int) Math.ceil(length / .2));
         Vec3 step = delta.scale(1.0 / pieces);
         for (int index = 0; index < pieces; index++) {
             Vec3 offset = step.scale(index);
-            Vec3 next = c.player.position().add(offset).add(step);
-            if (IceBarriers.blocksDash(c.player, next.subtract(step), next)
-                    || RivetBarricades.blocksDash(c.player, next.subtract(step), next)
-                    || !c.player.level().hasChunkAt(BlockPos.containing(next))
-                    || !c.player.level().getWorldBorder().isWithinBounds(c.player.getBoundingBox().move(offset).move(step))
-                    || !c.player.level().noCollision(c.player, c.player.getBoundingBox().move(offset).expandTowards(step))) return false;
+            Vec3 next = player.position().add(offset).add(step);
+            if (IceBarriers.blocksDash(player, next.subtract(step), next)
+                    || RivetBarricades.blocksDash(player, next.subtract(step), next)
+                    || !player.level().hasChunkAt(BlockPos.containing(next))
+                    || !player.level().getWorldBorder().isWithinBounds(player.getBoundingBox().move(offset).move(step))
+                    || !player.level().noCollision(player, player.getBoundingBox().move(offset).expandTowards(step))) return false;
         }
         return true;
     }
     @Override public boolean canRelease(AbilityRuntime.Cast c) {
-        return c.data.getBuff("g1_root") <= 0 && c.data.getBuff("g1_stun") <= 0 && destination(c) != null;
+        return canReach(c.player);
     }
     @Override public void release(AbilityRuntime.Cast c) {
-        Vec3 to = destination(c);
+        Vec3 to = destination(c.player);
         if (to == null) return;
         Pull pull = new Pull(c, to);
         RivetInertia.beginTow(c.player, pull);

@@ -12,7 +12,8 @@ public record RivetInputPayload(Action action, float yawOffsetDeg) implements Cu
         DEPLOY_W,
         RECLAIM_W,
         Q_CHARGE_START,
-        Q_CHARGE_RELEASE
+        Q_CHARGE_RELEASE,
+        BASIC_FOLLOWUP
     }
 
     public static final Type<RivetInputPayload> TYPE =

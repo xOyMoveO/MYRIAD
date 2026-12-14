@@ -695,7 +695,7 @@ public final class AbilityRuntime {
     public static double incoming(ServerPlayer p,DamageCalc.Kind kind){
         return incoming(p, kind, false);
     }
-    public static double incoming(ServerPlayer p,DamageCalc.Kind kind,boolean typedTrue){
+    public static double incoming(ServerPlayer p,DamageCalc.Kind kind,boolean skipHoldProtocol){
         if(kind==DamageCalc.Kind.TRUE)return 1;var d=PlayerDataProvider.get(p);
         double scale=1;
         if(d.getBuff("g1_guard15")>0)scale=Math.min(scale,GUARD_15_DAMAGE_TAKEN);
@@ -705,7 +705,7 @@ public final class AbilityRuntime {
         if(d.getBuff("g1_guard_ink_sub")>0)scale=Math.min(scale,GUARD_INK_SUB_DAMAGE_TAKEN);
         if(FirstGroupSkills.active(d.getCharacterId()))for(var skill:FirstGroupSkills.candidates(d.getCharacterId()))
             if(d.skillLevel(skill.getId())>0)scale*=skill.incomingMultiplier(context(p,skill));
-        if (!typedTrue) scale*=com.myriad.character.skills.rivet.HoldProtocol.incoming(p);
+        if (!skipHoldProtocol) scale*=com.myriad.character.skills.rivet.HoldProtocol.incoming(p);
         return Math.clamp(scale,MIN_INCOMING_DAMAGE_MULTIPLIER,1);
     }
     public static final class Cast {

@@ -511,22 +511,37 @@ public final class RivetVfx {
                 // Anchor-relative spherical safety boundary, exactly matching the four-block region.
                 double elapsed=p.angle()+age,opacity=Math.min(1,Math.max(0,(120-elapsed)/20));
                 double radius=p.radius(),deploy=smooth(elapsed/12);
-                int signal=elapsed>=80?ALERT_RED:AMBER;
-                g.ring(at,radius,.035,signal,.68*opacity);
+                boolean warning=elapsed>=80,finalSecond=elapsed>=100;
+                // Final second lowers the main ring/arc cue and folds outer nodes inward and down to expiry.
+                double hint=finalSecond?.5:1;
+                double fold=finalSecond?smooth((elapsed-100)/20):0;
+                int signal=warning?ALERT_RED:AMBER;
+                g.ring(at,radius,.035,signal,.68*opacity*hint);
                 int arcSegs=far?6:useLod?8:12;
+                double arcRadius=radius*(1-.12*fold),arcHeightScale=1-.28*fold;
                 for(Vec3 axis:new Vec3[]{X,Z})for(int segment=0;segment<arcSegs;segment++){
                     double a=segment*Math.PI*2/arcSegs,b=(segment+1)*Math.PI*2/arcSegs;
-                    Vec3 x=at.add(axis.scale(radius*Math.cos(a))).add(UP.scale(radius*Math.sin(a)));
-                    Vec3 y=at.add(axis.scale(radius*Math.cos(b))).add(UP.scale(radius*Math.sin(b)));
-                    g.line(x,x.lerp(y,.7),axis.cross(UP),.024,CYAN,.38*opacity*deploy);
+                    Vec3 x=at.add(axis.scale(arcRadius*Math.cos(a))).add(UP.scale(arcRadius*Math.sin(a)*arcHeightScale));
+                    Vec3 y=at.add(axis.scale(arcRadius*Math.cos(b))).add(UP.scale(arcRadius*Math.sin(b)*arcHeightScale));
+                    g.line(x,x.lerp(y,.7),axis.cross(UP),.024,CYAN,.38*opacity*deploy*hint);
                 }
-                int nodeStep=far?2:1;
+                int nodeStep=far?2:1,drawnNodes=8/nodeStep;
+                int wave=warning?Math.floorMod((int)Math.floor((elapsed-80)/(20.0/drawnNodes)),drawnNodes):-1;
                 for(int i=0;i<8;i+=nodeStep){
-                    double a=i*Math.PI/4;Vec3 f=new Vec3(Math.cos(a),0,Math.sin(a)),right=side(f),node=at.add(f.scale(radius-.1)).add(0,-.4*(1-opacity),0);
-                    g.line(node.add(right.scale(-.85)).add(0,.16*deploy,0),node.add(right.scale(.85)).add(0,.16*deploy,0),UP,.06,signal,.85*opacity*deploy);
-                    if(!far)box(g,node.add(0,.10+.10*deploy,0),right,UP,f,.12,.18,.05,AMBER,.8*opacity);
-                    g.plane(node.add(0,.35,0),right,UP,.045,.10,KEHENG_HD_SPARK,CYAN,.8*opacity);
-                    g.line(node.add(right.scale(-.27)),node.add(right.scale(.27)),UP,.035,STEEL,.7*opacity);
+                    boolean flashing=warning&&wave==i/nodeStep;
+                    double a=i*Math.PI/4;Vec3 f=new Vec3(Math.cos(a),0,Math.sin(a)),right=side(f);
+                    double nodeRadius=(radius-.1)*(1-.25*fold),nodeY=-.4*(1-opacity)-.9*fold;
+                    Vec3 node=at.add(f.scale(nodeRadius)).add(0,nodeY,0);
+                    g.line(node.add(right.scale(-.85)).add(0,.16*deploy*(1-.5*fold),0),
+                            node.add(right.scale(.85)).add(0,.16*deploy*(1-.5*fold),0),UP,.06,flashing?HOT_WHITE:signal,
+                            (flashing?1:warning?.42:.85)*opacity*deploy);
+                    if(!far)box(g,node.add(0,.10+.10*deploy*(1-fold),0),right,UP,f,.12,.18*(1-.45*fold),.05,
+                            AMBER,(flashing?1:.8)*opacity);
+                    Vec3 lamp=node.add(0,.35*(1-.45*fold),0);
+                    g.plane(lamp,right,UP,flashing?.07:.045,flashing?.14:.10,KEHENG_HD_SPARK,flashing?HOT_WHITE:CYAN,
+                            (flashing?1:warning?.45:.8)*opacity);
+                    g.line(node.add(right.scale(-.27)),node.add(right.scale(.27)),UP,.035,flashing?HOT_WHITE:STEEL,
+                            (flashing?1:.7)*opacity);
                 }
                 // A single expanding commissioning wave; refreshes continue the original field age.
                 if(elapsed<10)g.ring(at.add(0,.015,0),radius*deploy,.045,CYAN,.48*(1-elapsed/10));

@@ -157,6 +157,12 @@ public final class RivetBarricades {
 
     /** Validate loaded chunks, world border, and unobstructed 3x2.5x0.7 rotated footprint volume. */
     public static boolean isFootprintValid(ServerLevel level, Vec3 groundCenter, Vec3 facingNormal) {
+        return isFootprintClear(level, groundCenter, facingNormal);
+    }
+
+    /** Shared client/server footprint check using only {@link net.minecraft.world.level.Level} APIs. */
+    public static boolean isFootprintClear(net.minecraft.world.level.Level level,
+            net.minecraft.world.phys.Vec3 groundCenter, net.minecraft.world.phys.Vec3 facingNormal) {
         if (level == null || groundCenter == null || facingNormal == null) return false;
         Vec3 flat = new Vec3(facingNormal.x, 0, facingNormal.z);
         if (flat.lengthSqr() < 1e-6) return false;

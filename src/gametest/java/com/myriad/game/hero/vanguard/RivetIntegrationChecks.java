@@ -251,6 +251,155 @@ public final class RivetIntegrationChecks {
                 }
             });
 
+            // Phase 2b: Tow reachability counter + server-side charge->empowered-basic buffer replay
+            FollowupScenario followup = new FollowupScenario();
+            h.runAtTickTime(56, () -> {
+                try {
+                    verifyTowReachableCounter(h, saved, players);
+                } catch (RuntimeException ex) {
+                    cleanup.run();
+                    throw ex;
+                }
+            });
+            h.runAtTickTime(60, () -> {
+                try {
+                    Vec3 o = prepareArena(h, saved, 11);
+                    followup.origin = o;
+                    ServerPlayer rivet = spawnRivetBuild(h, players, o, Faction.GUARDIAN, 0, 5, 6);
+                    rivet.setYRot(0f);
+                    rivet.setXRot(0f);
+                    followup.rivet = rivet;
+                    RivetRework.handleInput(rivet, new RivetInputPayload(RivetInputPayload.Action.Q_CHARGE_START, 0f));
+                    h.assertTrue(ImpactHammer.isCharging(rivet), "BASIC_FOLLOWUP: Q charge started");
+                } catch (RuntimeException ex) {
+                    cleanup.run();
+                    throw ex;
+                }
+            });
+            h.runAtTickTime(66, () -> {
+                try {
+                    ServerPlayer rivet = followup.rivet;
+                    h.assertTrue(ImpactHammer.isCharging(rivet), "BASIC_FOLLOWUP: still charging before release window");
+                    RivetRework.handleInput(rivet, new RivetInputPayload(RivetInputPayload.Action.BASIC_FOLLOWUP, 0f));
+                    h.assertTrue(RivetInputBuffer.peek(rivet) != null
+                            && RivetInputBuffer.peek(rivet).kind() == RivetInputBuffer.Kind.BASIC_FOLLOWUP,
+                            "BASIC_FOLLOWUP: input buffered while Q charging");
+                    RivetRework.tick(rivet);
+                    h.assertTrue(RivetInputBuffer.peek(rivet) != null
+                            && RivetInputBuffer.peek(rivet).kind() == RivetInputBuffer.Kind.BASIC_FOLLOWUP,
+                            "BASIC_FOLLOWUP: follow-up must not fire while Q still charging");
+                } catch (RuntimeException ex) {
+                    cleanup.run();
+                    throw ex;
+                }
+            });
+            h.runAtTickTime(67, () -> {
+                try {
+                    ServerPlayer rivet = followup.rivet;
+                    RivetRework.handleInput(rivet, new RivetInputPayload(RivetInputPayload.Action.Q_CHARGE_RELEASE, 0f));
+                    h.assertTrue(!ImpactHammer.isCharging(rivet), "BASIC_FOLLOWUP: Q release ends charge");
+                    ServerPlayer target = spawnHero(h, players, followup.origin.add(0, 0, 2.0),
+                            Faction.DESTRUCTION, "tianxing");
+                    target.damageCooldownTime = 0;
+                    followup.target = target;
+                    followup.healthBefore = target.getHealth();
+                    readyAttackTicker(rivet);
+                } catch (RuntimeException ex) {
+                    cleanup.run();
+                    throw ex;
+                }
+            });
+            h.runAtTickTime(68, () -> {
+                try {
+                    ServerPlayer rivet = followup.rivet;
+                    ServerPlayer target = followup.target;
+                    target.damageCooldownTime = 0;
+                    readyAttackTicker(rivet);
+                    h.assertTrue(rivet.getAttackStrengthScale(0.5f) >= 1.0f,
+                            "BASIC_FOLLOWUP: attack strength ready before replay");
+                    RivetRework.tick(rivet);
+                    h.assertTrue(RivetInputBuffer.peek(rivet) == null,
+                            "BASIC_FOLLOWUP: buffered entry consumed once after Q release");
+                    h.assertTrue(target.getHealth() < followup.healthBefore,
+                            "BASIC_FOLLOWUP: server replay hits hostile target in front of crosshair");
+                    followup.healthAfter = target.getHealth();
+                } catch (RuntimeException ex) {
+                    cleanup.run();
+                    throw ex;
+                }
+            });
+            h.runAtTickTime(69, () -> {
+                try {
+                    ServerPlayer rivet = followup.rivet;
+                    ServerPlayer target = followup.target;
+                    target.setPos(followup.origin.x, followup.origin.y, followup.origin.z + 2.0);
+                    target.setDeltaMovement(Vec3.ZERO);
+                    target.damageCooldownTime = 0;
+                    readyAttackTicker(rivet);
+                    RivetRework.tick(rivet);
+                    h.assertTrue(target.getHealth() == followup.healthAfter,
+                            "BASIC_FOLLOWUP: no duplicate replay on following ticks");
+                } catch (RuntimeException ex) {
+                    cleanup.run();
+                    throw ex;
+                }
+            });
+            h.runAtTickTime(72, () -> {
+                try {
+                    ServerPlayer rivet = followup.rivet;
+                    ServerPlayer target = followup.target;
+                    target.setPos(followup.origin.x, followup.origin.y, followup.origin.z + 2.0);
+                    target.setDeltaMovement(Vec3.ZERO);
+                    target.damageCooldownTime = 0;
+                    followup.healthBeforeStun = target.getHealth();
+                    PlayerData data = PlayerDataProvider.get(rivet);
+                    data.clearSkillCooldowns();
+                    data.setMana(500f);
+                    RivetRework.handleInput(rivet, new RivetInputPayload(RivetInputPayload.Action.Q_CHARGE_START, 0f));
+                    h.assertTrue(ImpactHammer.isCharging(rivet), "BASIC_FOLLOWUP: second Q charge started");
+                    RivetRework.handleInput(rivet, new RivetInputPayload(RivetInputPayload.Action.BASIC_FOLLOWUP, 0f));
+                    h.assertTrue(RivetInputBuffer.peek(rivet) != null
+                            && RivetInputBuffer.peek(rivet).kind() == RivetInputBuffer.Kind.BASIC_FOLLOWUP,
+                            "BASIC_FOLLOWUP: buffered again before stun");
+                } catch (RuntimeException ex) {
+                    cleanup.run();
+                    throw ex;
+                }
+            });
+            h.runAtTickTime(73, () -> {
+                try {
+                    ServerPlayer rivet = followup.rivet;
+                    PlayerData data = PlayerDataProvider.get(rivet);
+                    data.setBuff("g1_stun", 10);
+                    RivetRework.tick(rivet);
+                    h.assertTrue(RivetInputBuffer.peek(rivet) == null,
+                            "BASIC_FOLLOWUP: stun purges buffered follow-up without replay");
+                    h.assertTrue(!ImpactHammer.isCharging(rivet), "BASIC_FOLLOWUP: stun cancels Q charge");
+                } catch (RuntimeException ex) {
+                    cleanup.run();
+                    throw ex;
+                }
+            });
+            h.runAtTickTime(74, () -> {
+                try {
+                    ServerPlayer rivet = followup.rivet;
+                    ServerPlayer target = followup.target;
+                    PlayerDataProvider.get(rivet).setBuff("g1_stun", 0);
+                    target.setPos(followup.origin.x, followup.origin.y, followup.origin.z + 2.0);
+                    target.setDeltaMovement(Vec3.ZERO);
+                    target.damageCooldownTime = 0;
+                    readyAttackTicker(rivet);
+                    RivetRework.tick(rivet);
+                    h.assertTrue(RivetInputBuffer.peek(rivet) == null,
+                            "BASIC_FOLLOWUP: cleared buffer stays empty after stun");
+                    h.assertTrue(target.getHealth() == followup.healthBeforeStun,
+                            "BASIC_FOLLOWUP: stunned follow-up must not replay after recovery");
+                } catch (RuntimeException ex) {
+                    cleanup.run();
+                    throw ex;
+                }
+            });
+
             h.runAtTickTime(115, () -> {
                 try {
                     cleanup.run();
@@ -776,6 +925,47 @@ public final class RivetIntegrationChecks {
         return new Vec3(anchor.point().x + normal.x * .45, feet, anchor.point().z + normal.z * .45);
     }
 
+    private static final class FollowupScenario {
+        Vec3 origin;
+        ServerPlayer rivet;
+        ServerPlayer target;
+        float healthBefore;
+        float healthAfter;
+        float healthBeforeStun;
+    }
+
+    /** E-B HUD counter: wall-mounted anchor is reachable until a solid stone wall blocks sight/path. */
+    private static void verifyTowReachableCounter(GameTestHelper h, Map<BlockPos, BlockState> saved,
+            List<ServerPlayer> players) {
+        Vec3 o = prepareArena(h, saved, 10);
+        BlockPos base = BlockPos.containing(o);
+        for (int y = 0; y <= 3; y++) {
+            setBlock(h, saved, base.offset(0, y, 7), Blocks.STONE.defaultBlockState());
+        }
+        ServerPlayer rivet = spawnRivetBuild(h, players, o, Faction.GUARDIAN, 0, 5, 6);
+        rivet.setYRot(0f);
+        rivet.setXRot(0f);
+        RivetRework.handleInput(rivet, new RivetInputPayload(RivetInputPayload.Action.DEPLOY_W, 0f));
+        h.assertTrue(TacticalAnchor.anchor(rivet) != null, "Tow reachable: wall anchor deployed");
+        TacticalAnchor.tick(rivet);
+        h.assertTrue(PlayerDataProvider.get(rivet).getBuff("g1_rivet_tow_reachable") == 1,
+                "Tow reachable: clear wall anchor sets g1_rivet_tow_reachable to 1");
+        setBlock(h, saved, base.offset(0, 1, 3), Blocks.STONE.defaultBlockState());
+        TacticalAnchor.tick(rivet);
+        h.assertTrue(PlayerDataProvider.get(rivet).getBuff("g1_rivet_tow_reachable") == 0,
+                "Tow reachable: solid wall between player and anchor clears g1_rivet_tow_reachable to 0");
+    }
+
+    private static void readyAttackTicker(ServerPlayer player) {
+        try {
+            var field = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("attackStrengthTicker");
+            field.setAccessible(true);
+            field.setInt(player, 200);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
     private static Vec3 prepareArena(GameTestHelper h, Map<BlockPos, BlockState> saved, int index) {
         BlockPos base = h.absolutePos(new BlockPos(6, 90 + index * 10, 6));
         CombatChunks.prepare(h.getLevel(), base);
@@ -850,13 +1040,7 @@ public final class RivetIntegrationChecks {
     }
 
     private static void basicAttack(ServerPlayer player, net.minecraft.world.entity.LivingEntity target) {
-        try {
-            var field = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("attackStrengthTicker");
-            field.setAccessible(true);
-            field.setInt(player, 200);
-        } catch (ReflectiveOperationException ex) {
-            throw new IllegalStateException(ex);
-        }
+        readyAttackTicker(player);
         target.damageCooldownTime = 0;
         player.fallDistance = 0f;
         player.attack(target);
