@@ -43,8 +43,8 @@
 
 ```sh
 uv run python tools/fabric/verify-fast.py
-# 附带发行 JAR 审计时：
-uv run python tools/fabric/verify-fast.py --jar build/libs/myriad-0.1.0-no-arms.jar
+# 附带发行 JAR 审计时（产物名以 gradle.properties 中的 mod_name 为准）：
+uv run python tools/fabric/verify-fast.py --jar build/libs/<mod_name>.jar
 # 启用本地提交前自动快检护栏（每次 commit 自动运行 verify-fast.py）：
 git config core.hooksPath .githooks
 ```

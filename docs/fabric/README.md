@@ -47,7 +47,7 @@ bash ./gradlew runServer
 
 若校验指出缺项，先检查索引、路径、链接、权限和可恢复副本，再按打印的 hash 仅补缺失对象；未经完整校验不使用 `-x downloadAssets`。
 
-本分支的无手臂发行包为 `build/libs/myriad-0.1.0-no-arms.jar`，仅包含主源码与运行资源；独立 GameTest 源码、测试实例、MCP 工具/adapter、配置、凭据及世界不打入主 JAR。部署正式实例受身份迁移保护，不自动覆盖旧版本存档。
+本分支的无手臂发行包位于 `build/libs/`（文件名以 `gradle.properties` 中的 `mod_name` 为准），仅包含主源码与运行资源；独立 GameTest 源码、测试实例、MCP 工具/adapter、配置、凭据及世界不打入主 JAR。部署正式实例受身份迁移保护，不自动覆盖旧版本存档。
 
 图形、模型观感、动作观感、听感、手感、流畅性与平衡判断全部待人验收；日志、GameTest和工具状态只支持客观结果。
 

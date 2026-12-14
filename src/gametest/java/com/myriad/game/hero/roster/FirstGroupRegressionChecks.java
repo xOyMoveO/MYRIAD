@@ -258,6 +258,7 @@ public final class FirstGroupRegressionChecks {
             FenjueReleaseChecks.start(h);
             FenjueLeapChecks.start(h);
             AbilityContractChecks.start(h);
+            AbilityContractChecks.verifyInputRecoveryGate(h);
             SecondGroupExecutionChecks.run(h,()->{AbilityRuntime.clear(p);ModState.setEnabled(mod);TrainingMode.setEnabled(training);});
             deferred[0]=true;
             h.runAfterDelay(4,()->{try{
