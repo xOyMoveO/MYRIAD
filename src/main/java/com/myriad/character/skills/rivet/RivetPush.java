@@ -28,9 +28,17 @@ public final class RivetPush {
     private static final Map<UUID, LastWall> LAST_WALL = new HashMap<>();
     private RivetPush() { }
 
+    public static boolean canDisplace(LivingEntity target) {
+        if (!(target instanceof ServerPlayer player)) return true;
+        var data = com.myriad.player.PlayerDataProvider.get(player);
+        return data.getBuff("g1_unstoppable") <= 0 && data.getBuff("g1_control_immune") <= 0;
+    }
+
     /** Reuse the bounded impulse without offering an anchor or wall-hit bonus. */
     public static void displace(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance) {
-        start(c, target, direction, distance, 0, 0, 0, false, false);
+        if (!canDisplace(target)) return;
+        double resistance = target.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+        start(c, target, direction, distance * (1 - Math.clamp(resistance,0,1)), 0, 0, 0, false, false);
     }
 
     static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
@@ -80,7 +88,20 @@ public final class RivetPush {
             // A final contact probe awards a wall reached on the exact distance boundary,
             // without moving the body beyond its two-block budget.
             double stepLength = completed ? .02 : Math.min(left, budget / 6 * rate);
+            if (c.skill instanceof com.myriad.character.skills.cendu.CloseCrossing) {
+                Vec3 next = target.position().add(flat.scale(stepLength));
+                BlockPos below = BlockPos.containing(next.add(0,-.08,0));
+                var floor = target.level().getBlockState(below);
+                if (!canDisplace(target) || !floor.getFluidState().isEmpty()
+                        || floor.getCollisionShape(target.level(),below).isEmpty()
+                        || com.myriad.character.skills.hanze.IceBarriers.blocksDash(c.player,target.position(),next)) {
+                    finish.run(); return false;
+                }
+            }
             Step step = sweep(c, target, flat.scale(stepLength));
+            if (c.skill instanceof com.myriad.character.skills.cendu.CloseCrossing && step.wall()) {
+                finish.run(); return false;
+            }
             if (!step.valid()) { finish.run(); return false; }
             boolean touchingSide = step.barricade() != null || step.guardrail()
                     || Math.abs(flat.x * stepLength) > .005 && Math.abs(step.velocity().x) < .005

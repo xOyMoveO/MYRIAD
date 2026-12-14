@@ -168,6 +168,7 @@ public final class CenduClientChecks implements FabricClientGameTest {
             server.runOnServer(mc -> {
                 var player = mc.getPlayerList().getPlayers().getFirst();
                 PlayerDataProvider.get(player).setSkillLevel(FirstGroupSkills.node("cendu", 6).getId(), 1);
+                com.myriad.character.skills.cendu.CenduTideCrests.add(player,3);
                 PlayerDataProvider.syncToClient(player);
                 SkillSystem.cast(player, CharacterType.SLOT_R);
             });
@@ -184,13 +185,16 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 data.setSkillLevel(FirstGroupSkills.node("cendu", 6).getId(), 0);
                 data.setSkillLevel(FirstGroupSkills.node("cendu", 7).getId(), 1);
                 data.setMana(700);
+                com.myriad.character.skills.cendu.CenduTideCrests.add(player,3);
                 var darkTarget = mc.overworld().getEntity(fixture.dummy());
                 darkTarget.setPos(origin.add(0, 0, 4.5));
                 mc.getCommands().performPrefixedCommand(mc.createCommandSourceStack(), "time set midnight");
                 PlayerDataProvider.syncToClient(player);
                 SkillSystem.cast(player, CharacterType.SLOT_R);
             });
-            client.waitTicks(17);
+            client.waitTicks(10);
+            client.takeScreenshot("cendu-rush-warning");
+            client.waitTicks(7);
             client.takeScreenshot("cendu-rush-night");
             client.waitTicks(6);
             client.takeScreenshot("cendu-rush-hit-night");

@@ -33,6 +33,16 @@ public final class CenduVfx {
         return p.theme()==THEME && p.variant()==0 && p.kind()==SEAL && p.owner()==p.anchor() && p.radius()==0;
     }
 
+    public static final int FRACTURE=16, SPLINTER=17, SPIRAL=18;
+    static void fracture(ServerPlayer owner, LivingEntity target, boolean impact) {
+        var c = AbilityRuntime.context(owner, FirstGroupSkills.node(CenduRework.ID,7));
+        AbilityVisuals.following(c, SEAL, target, target.getBbHeight(), impact ? SPLINTER : FRACTURE, impact ? 4 : 7);
+    }
+
+    static void spiral(Cast c, Vec3 point) {
+        AbilityVisuals.emit(c,BEAM,c.player.getEyePosition().add(0,-.12,0),point,.16,SPIRAL,6,false);
+    }
+
     public static final int HINT=20, RETREAT=30;
     static void retreat(Cast c, Vec3 at) {
         var p = c.player;

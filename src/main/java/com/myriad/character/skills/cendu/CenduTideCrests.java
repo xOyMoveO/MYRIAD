@@ -44,7 +44,11 @@ public final class CenduTideCrests {
     private static final Identifier SHRED_MODIFIER_ID =
             Identifier.fromNamespaceAndPath("myriad", "cendu_break_tide_shred");
 
+    private static final Identifier FLURRY_ID = Identifier.fromNamespaceAndPath("myriad", "cendu_flurry");
     private static final class State {
+        ServerPlayer flurryOwner;
+        long flurryUntil;
+        boolean firstTip;
         long footUntil;
         long lastSync=Long.MIN_VALUE;
         long lastPose = Long.MIN_VALUE;
@@ -282,12 +286,50 @@ public final class CenduTideCrests {
         var zone=TideRange.basic(distance,hero && consumeTipWindow(player));
         if (zone==TideRange.Zone.MISS) return;
         CenduVfx.contact(c,target,point,zone,true);
+        State s = state(player);
+        if (s.flurryUntil > c.now()) {
+            CenduVfx.spiral(c, point);
+            if (s.firstTip && (zone == TideRange.Zone.TIP || zone == TideRange.Zone.PERFECT)) {
+                s.firstTip = false;
+                SpearCombat.sound(c, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, .6f, 1.92f);
+            }
+        }
         if (!hero) return;
         switch(zone) {
             case TIP, PERFECT -> tip(c,1,zone==TideRange.Zone.PERFECT,true);
             case SHAFT -> shaft(c,true,true);
             default -> {}
         }
+    }
+
+    static void flurry(Cast c) {
+        var s = state(c.player);
+        endFlurry(s);
+        var speed = c.player.getAttribute(ModAttributes.ATTACK_SPEED);
+        if (speed == null) return;
+        speed.addTransientModifier(new AttributeModifier(FLURRY_ID, BreakTide.FLURRY_SPEED,
+                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        s.flurryOwner = c.player;
+        s.flurryUntil = c.now() + BreakTide.FLURRY_TICKS;
+        s.firstTip = true;
+        c.buff("g1_cendu_flurry", BreakTide.FLURRY_TICKS);
+        PlayerDataProvider.syncToClient(c.player);
+    }
+
+    private static void endFlurry(State s) {
+        if (s == null || s.flurryOwner == null) return;
+        var speed = s.flurryOwner.getAttribute(ModAttributes.ATTACK_SPEED);
+        if (speed != null) speed.removeModifier(FLURRY_ID);
+        PlayerDataProvider.get(s.flurryOwner).setBuff("g1_cendu_flurry",0);
+        s.flurryOwner = null;
+        s.flurryUntil = 0;
+    }
+
+    public static void physicalImpact(LivingEntity target) {
+        var entry = SHREDS.get(target.getUUID());
+        if (entry == null || entry.target() != target || target.level().getGameTime() >= entry.until()) return;
+        var owner = entry.level().getServer().getPlayerList().getPlayer(entry.ownerId());
+        if (owner != null && owner.level() == target.level()) CenduVfx.fracture(owner,target,true);
     }
 
     public static void refundQCooldown(ServerPlayer player, float ratio) {
@@ -313,6 +355,7 @@ public final class CenduTideCrests {
         attr.addTransientModifier(new AttributeModifier(SHRED_MODIFIER_ID, -SHRED_PERCENT,
                 AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         long now = target.level().getGameTime();
+        CenduVfx.fracture(owner,target,false);
         SHREDS.put(target.getUUID(), new ShredEntry(owner.getUUID(), target, owner.level(), now + SHRED_TICKS));
         if (target instanceof ServerPlayer victim) {
             PlayerDataProvider.get(victim).setBuff(BUFF_SHRED, SHRED_TICKS);
@@ -332,6 +375,11 @@ public final class CenduTideCrests {
         State s = STATES.get(player.getUUID());
         if (s == null) return;
         decay(s,now);
+        if (now >= s.flurryUntil) endFlurry(s);
+        if (now % 6 == 0) for (var entry : SHREDS.values()) {
+            if (entry.ownerId().equals(player.getUUID()) && entry.level()==player.level())
+                CenduVfx.fracture(player,entry.target(),false);
+        }
         if (s.resumeStep>now && now>=s.surgeUntil) {
             AbilityRuntime.context(player,FirstGroupSkills.node(CenduRework.ID,0)).haste(STEP_HASTE,(int)(s.resumeStep-now));
             s.resumeStep=0;
@@ -404,9 +452,9 @@ public final class CenduTideCrests {
 
     public static void clear(ServerPlayer player) {
         if (player == null) return;
-        STATES.remove(player.getUUID());
+        endFlurry(STATES.remove(player.getUUID()));
         PlayerData data = PlayerDataProvider.get(player);
-        for (String key : java.util.List.of("g1_cendu_queue", "g1_cendu_evade", "g1_cendu_guard", COUNTER_CREST, BUFF_CREST_TIME, BUFF_TIP_WINDOW, BUFF_PB_CD, BUFF_SHRED)) {
+        for (String key : java.util.List.of("g1_cendu_pursuit", "g1_cendu_flurry", "g1_cendu_queue", "g1_cendu_evade", "g1_cendu_guard", COUNTER_CREST, BUFF_CREST_TIME, BUFF_TIP_WINDOW, BUFF_PB_CD, BUFF_SHRED)) {
             data.setBuff(key, 0);
         }
         Iterator<Map.Entry<UUID, ShredEntry>> it = SHREDS.entrySet().iterator();
@@ -420,6 +468,7 @@ public final class CenduTideCrests {
     }
 
     public static void clearAll() {
+        STATES.values().forEach(CenduTideCrests::endFlurry);
         STATES.clear();
         for (ShredEntry entry : SHREDS.values()) {
             removeShredModifier(entry);

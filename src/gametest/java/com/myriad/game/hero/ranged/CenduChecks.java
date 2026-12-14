@@ -237,7 +237,7 @@ public final class CenduChecks {
                     if (age == 120) {
                         double dist = target.position().subtract(p.position()).multiply(1, 0, 1).length();
                         h.assertTrue(Math.abs(dist - target.getBbWidth()*.5 - 4.0) < .2
-                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 145) < .1,
+                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 166.75) < .1,
                                 "Empowered Close Crossing sets swept hero onto the 4.0-block tip line, dist=" + dist);
                         // Verify Brace Shore (P-B) close-range inverse tide and empowered shield (+30%).
                         data.setSkillLevel(graph.get(0).getId(), 0);

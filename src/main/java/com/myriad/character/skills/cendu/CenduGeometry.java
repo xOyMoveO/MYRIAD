@@ -21,13 +21,13 @@ public final class CenduGeometry {
 
     public static boolean refreshes(AbilityVfxPayload p) {
         return p.theme() == CenduVfx.THEME
-                && (p.kind() == SHIELD || p.kind() == BEAM && (p.variant() == 4 || p.angle() == CenduVfx.LOCKED)
+                && (p.kind() == SEAL && p.angle()==CenduVfx.FRACTURE || p.kind() == SHIELD || p.kind() == BEAM && (p.variant() == 4 || p.angle() == CenduVfx.LOCKED)
                     || p.kind() == ARC && p.life() == 3);
     }
 
     public static boolean replaces(AbilityVfxPayload next, AbilityVfxPayload old) {
         return refreshes(next) && refreshes(old) && next.owner() == old.owner() && next.variant() == old.variant()
-                && next.kind() == old.kind() && next.anchor() == old.anchor()
+                && next.kind() == old.kind() && (next.kind()!=SEAL || next.angle()==old.angle()) && next.anchor() == old.anchor()
                 && (next.kind() == SHIELD || Math.abs(next.radius() - old.radius()) < .02);
     }
 
@@ -105,8 +105,8 @@ public final class CenduGeometry {
         double halfLength = from.distanceTo(to) / 2;
         double width = p.radius() * (1.05 + .58 * ease);
         boolean crestWave = p.angle() == CenduVfx.CREST_WAVE;
-        if (crestWave) {
-            width*=1.45;
+        if (crestWave || p.angle()==CenduVfx.SPIRAL) {
+            width = p.variant()==7 ? .62 : width*1.45;
             for (int i=1;i<=3;i++) {
                 var bead=from.lerp(to,i*.25);
                 g.frame(bead,right,localUp,width*1.3,width*1.3,CENDU_RIM,frame,i==3?COPPER:TEAL,.88);
@@ -156,6 +156,11 @@ public final class CenduGeometry {
         double baseWidth = dash ? .56 : retreat ? .42 : .48;
         double width = baseWidth * (1 + .36 * ease);
         g.frame(mid, f, right, halfLength, width, CENDU_WAKE, frame, .90 * fadeCurve);
+        if (dash) for (int sign : new int[]{-1,1}) {
+            var wing = groundFrom.add(right.scale(sign*width)).add(0,.22*ease,0);
+            g.line(groundTo,wing,UP,.056,TEAL,.84*fadeCurve);
+            g.frame(wing,f,UP,halfLength,.25,CENDU_FLAKES,frame,.82*fadeCurve);
+        }
         // Faint grounded center spine keeps consecutive steps connected without rigid rail tracks.
         g.line(groundFrom, groundTo, UP, .018, retreat ? TEAL : COPPER, .16 * (1 - .72 * g.progress));
         g.frame(mid.add(0, .018, 0), f, right, halfLength, width * 1.18,
@@ -165,7 +170,7 @@ public final class CenduGeometry {
             if (dash) {
                 // Single live 3D bow-wave prow surging ahead of the caster; age=2 keeps only a compact crest.
                 if (g.age < .05) {
-                    Vec3 prowCenter = groundTo.add(rise.scale(.56)).add(f.scale(2.30));
+                    Vec3 prowCenter = groundTo.add(rise.scale(.56));
                     double wingLen = .92;
                     for (int sign : new int[]{-1, 1}) {
                         Vec3 wingDir = f.scale(.76).subtract(right.scale(sign * .65)).normalize();
@@ -234,7 +239,14 @@ public final class CenduGeometry {
         double length = from.distanceTo(to);
         if (length < .025) return;
         int frame = cycleFrame(p, g.age);
-        Vec3 lane = right.scale(.32);
+        boolean full = p.radius() > .25;
+        Vec3 lane = right.scale(full ? .85 : .4);
+        g.line(from,to.add(lane),UP,.04,TEAL,.92);
+        g.line(from,to.subtract(lane),UP,.04,TEAL,.92);
+        if (full) for(int i=1;i<=3;i++) {
+            var mid = from.lerp(to,.08*i).add(0,.54,0);
+            g.frame(mid,right,UP,.6-i*.09,.6-i*.09,CENDU_RIM,frame,COPPER,.86);
+        }
         g.quad(from.subtract(lane), to.subtract(lane), to.add(lane), from.add(lane), SHADE, .16, 0);
         g.line(from, to, UP, .072, SHADE, .86);
         g.line(from, to, UP, .036, IVORY, .94);
@@ -264,7 +276,7 @@ public final class CenduGeometry {
         if (p.life() == 3) {
             boolean outer = radius > 4;
             int segments = g.reduced ? 10 : 16;
-            double innerBand = outer ? 3.6 : 0;
+            double innerBand = outer ? (p.angle()>120 ? 4 : 3.6) : 0;
             double sweepCursor = ((p.started() + g.age) * .11) % 1.0;
             for (int i = 0; i < segments; i++) {
                 double t0 = i / (double) segments, t1 = (i + 1.0) / segments;
@@ -294,6 +306,7 @@ public final class CenduGeometry {
             return;
         }
         double ease = easeOutQuart(g.progress);
+        double height = (p.angle()>120 ? 2.2 : 1.2) * (.58 + .42 * Math.sin(Math.PI * g.progress));
         double lead = Math.min(1, .30 + .92 * ease);
         double tail = Math.min(lead - .14, Math.max(0, (g.progress - .18) * .95));
         int segments = g.reduced ? 8 : 10;
@@ -306,8 +319,10 @@ public final class CenduGeometry {
             // Asymmetric crescent: thick energized leading shoulder, tapering tail.
             double wa = .28 + .64 * Math.pow(u0, .7) * Math.sin(Math.PI * Math.min(1, u0 * .92));
             double wb = .28 + .64 * Math.pow(u1, .7) * Math.sin(Math.PI * Math.min(1, u1 * .92));
-            strip(g, center, a, b, radius - wa, radius - wb, radius, .04, .58, CENDU_SWEEP, frame,
+            strip(g, center, a, b, radius - wa, radius - wb, radius, .04, height, CENDU_SWEEP, frame,
                     i, segments, 0xFFFFFF, .98 * (1 - .20 * g.progress));
+            g.line(circle(center,radius,a,height),circle(center,radius,b,height),UP,.085,IVORY,.85);
+            if (p.angle()>120) g.line(circle(center,radius,a,height*.82),circle(center,radius,b,height*.82),UP,.06,COPPER,.94);
             if (u0 >= .30 && u1 <= .90) {
                 int rimColor = u1 > .68 && flash > .1 ? IVORY : COPPER;
                 g.line(circle(center, radius - .03, a, .54), circle(center, radius - .03, b, .54), UP,
@@ -416,6 +431,23 @@ public final class CenduGeometry {
     }
 
     private static void refund(AbilityMeshBuilder g, AbilityVfxPayload p, int frame) {
+        if (p.angle()==CenduVfx.FRACTURE || p.angle()==CenduVfx.SPLINTER) {
+            var top = p.from().add(0,p.radius()+.33,0);
+            var body = p.from().add(0,p.radius()*.55,0);
+            for (var axis : new Vec3[]{X,Z}) {
+                Vec3 normal = axis==X ? Z : X;
+                for (int sign : new int[]{-1,1}) {
+                    Vec3 corner = top.add(axis.scale(.16*sign));
+                    g.line(top.add(0,.11,0),corner,normal,.04,COPPER,.95);
+                    g.line(corner,top.add(0,-.18,0),normal,.04,COPPER,.95);
+                    var a = body.add(axis.scale(sign*.36)).add(0,.26,0);
+                    g.line(a,body.add(axis.scale(sign*.25)).add(0,-.3,0),normal,.044,TEAL,.9);
+                }
+                g.line(top.add(.0,.12,0),top.add(axis.scale(-.07)).add(0,-.12,0),normal,.04,IVORY,.98);
+                if (p.angle()==CenduVfx.SPLINTER) g.frame(body,axis,UP,.68,.74,CENDU_FLAKES,frame,COPPER,.9);
+            }
+            return;
+        }
         Vec3 center = p.from();
         double ease = easeOutQuart(g.progress);
         double radius = p.radius() * (.56 + .72 * ease);

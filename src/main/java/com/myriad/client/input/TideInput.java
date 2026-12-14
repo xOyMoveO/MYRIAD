@@ -16,6 +16,13 @@ public final class TideInput {
     private static long expires, retreatUntil;
     private static com.myriad.character.skills.cendu.TideRange.Zone retreat;
     private static com.myriad.character.skills.cendu.TideRange.Zone zone;
+    private static long rushUntil;
+    private static Object rushing;
+    public static void rush(long start) {
+        rushing = Minecraft.getInstance().player;
+        rushUntil = start + 6;
+    }
+
     public static void hint(com.myriad.network.payload.AbilityVfxPayload packet) {
         var mc=Minecraft.getInstance();
         if (mc.player==null || packet.owner()!=mc.player.getId()) return;
@@ -33,6 +40,13 @@ public final class TideInput {
         if (viewer!=mc.player || mc.player==null || !mc.player.isAlive()
                 || !"cendu".equals(ClientDataHolder.characterId())
                 || !mc.player.getMainHandItem().is(com.myriad.registry.ModItems.LIANGCHAO_SPEAR.get())) return;
+        long remaining = rushUntil - mc.level.getGameTime();
+        if (rushing == mc.player && remaining > 0 && remaining <= 6) {
+            int alpha = (int)(remaining * 11 * com.myriad.client.state.ClientPreferences.Option.VIGNETTE.value()/100);
+            int depth = gui.guiHeight()/6;
+            gui.fillGradient(0,0,gui.guiWidth(),depth,alpha<<24 | 0x06494e,0x0006494e);
+            gui.fillGradient(0,gui.guiHeight()-depth,gui.guiWidth(),gui.guiHeight(),0x0050efde,alpha<<24 | 0x50efde);
+        }
         if (retreat != null && mc.level.getGameTime() < retreatUntil
                 && com.myriad.client.state.ClientPreferences.Option.TIDE_PREVIEW.on()) {
             gui.centeredText(font,net.minecraft.network.chat.Component.translatable("hud.myriad.tide.retreat",

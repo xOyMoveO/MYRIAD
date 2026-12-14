@@ -112,7 +112,7 @@ public final class CenduMotion {
             return;
         }
         if (v.kind()==TRAIL && v.variant()==0) return;
-        if (v.kind()==BEAM && (v.angle()==CenduVfx.PREVIEW || v.angle()==CenduVfx.CREST_WAVE)) return;
+        if (v.kind()==BEAM && (v.angle()==CenduVfx.PREVIEW || v.angle()==CenduVfx.CREST_WAVE || v.angle()==CenduVfx.SPIRAL)) return;
         Cue next = switch(v.kind()) {
             case CHARGE -> Cue.CHARGE;
             case ARC -> v.life()>3 ? Cue.SWEEP : Cue.CHARGE;

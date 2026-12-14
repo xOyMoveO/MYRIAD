@@ -26,7 +26,9 @@ public final class MeasureTide extends CenduSkill {
     @Override public List<AbilityDamageFormula> damageFormulas() { return List.of(SHAFT, TIP, CREST_WAVE); }
     @Override public int commitWindupTicks() { return WINDUP_TICKS; }
     @Override public int commitWindupTicks(ServerPlayer player) {
-        return CenduTideCrests.hasTipWindow(player) ? 0 : WINDUP_TICKS;
+        if (CenduTideCrests.hasTipWindow(player)) return 0;
+        return com.myriad.player.PlayerDataProvider.get(player).getBuff("g1_cendu_pursuit") > 0
+                ? CloseCrossing.PURSUIT_WINDUP : WINDUP_TICKS;
     }
     private static final java.util.Map<ServerPlayer,Integer> pressing=new java.util.WeakHashMap<>();
 
@@ -83,6 +85,7 @@ public final class MeasureTide extends CenduSkill {
         AbilityVisuals.cancelSkill(c);
         Vec3 aim = c.memory("input").until!=0 ? c.player.getLookAngle() : c.memory().point;
         c.memory("input").until=0;
+        c.buff("g1_cendu_pursuit", 0);
         boolean tipWindow = CenduTideCrests.consumeTipWindow(c.player);
         boolean fullCrest = CenduTideCrests.consumeFull(c);
         boolean fullTip = tipWindow || fullCrest;

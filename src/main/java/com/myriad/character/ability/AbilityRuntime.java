@@ -609,6 +609,7 @@ public final class AbilityRuntime {
         // Post-hit runs after health deduction. A lethal hit still earns attack resources,
         // while damage(target,...) independently refuses extra damage to an already dead unit.
         if (!SkillTargets.hostile(p, target)) return;
+        if(damage>0 && kind==0) com.myriad.character.skills.cendu.CenduTideCrests.physicalImpact(target);
         if(damage>0&&!basic&&!(target instanceof DefenseTowerEntity)){
             var receipt=SOURCE.get();if(receipt!=null&&receipt.skill.equals(source))receipt.confirmed=true;
         }
