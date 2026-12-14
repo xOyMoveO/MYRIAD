@@ -96,7 +96,7 @@ public final class MatchEconomyChecks {
                 helper.assertTrue(own.getGold() == 140 && !FirstGroupGrowth.buy(buyer, own, "strength")
                         && !FirstGroupGrowth.buy(buyer, own, "wisdom") && own.getGold() == 140,
                         "500 opening gold buys one point for 360 and cannot buy another in any attribute");
-                verifyAccess(helper, buyer, access, true, true, true);
+                verifyAccess(helper, buyer, access, true, true);
                 helper.assertTrue(TacticalSupplySystem.buy(buyer, "blood_pill"), "Formal supply purchase succeeds");
                 helper.assertTrue(MatchBalance.farmReward(buyer, 100, false) == 100
                         && MatchBalance.farmReward(buyer, 100, true) == 100, "Empty opposing roster returns both base rewards");
@@ -145,7 +145,7 @@ public final class MatchEconomyChecks {
                 phase.set(manager, GameManager.Phase.WAITING);
                 TrainingMode.setEnabled(true);
                 TrainingMode.setNoGoldCost(true);
-                verifyAccess(helper, buyer, access, true, true, true);
+                verifyAccess(helper, buyer, access, true, true);
                 int trainingWallet = own.getGold();
                 int trainingRank = own.firstGroupAttribute("defense");
                 helper.assertTrue(FirstGroupGrowth.buy(buyer, own, "defense")
@@ -191,9 +191,9 @@ public final class MatchEconomyChecks {
     }
 
     private static void verifyAccess(GameTestHelper helper, ServerPlayer player,
-            List<UiFeedbackPayload.ShopAccess> sent, boolean attributes, boolean supplies, boolean equipment) {
+            List<UiFeedbackPayload.ShopAccess> sent, boolean attributes, boolean supplies) {
         BaseRules.tick(player);
-        var expected = new UiFeedbackPayload.ShopAccess(attributes, supplies, equipment);
+        var expected = new UiFeedbackPayload.ShopAccess(attributes, supplies);
         helper.assertTrue(!sent.isEmpty() && sent.getLast().equals(expected),
                 "Clientbound shop access matches server eligibility for every category");
         var received = sent.getLast();
@@ -238,14 +238,14 @@ public final class MatchEconomyChecks {
 
             wallet.addWalletGold(1000);
             buyer.setPos(center.add(10, 0, 0));
-            verifyAccess(helper, buyer, access, true, true, true);
+            verifyAccess(helper, buyer, access, true, true);
             int before = wallet.getGold();
             PlayerDataProvider.buySupply(buyer, "mana_pill");
             helper.assertTrue(wallet.getGold() == before - 60 && buyer.getInventory().countItem(ModItems.MANA_PILL.get()) == 1
                     && buyer.getInventory().countItem(ModItems.BLOOD_PILL.get()) == 1,
                     "Exactly ten blocks allows a 60-gold mana pill and leaves the blood pill in inventory");
             buyer.setPos(center.add(10.01, 0, 0));
-            verifyAccess(helper, buyer, access, true, false, false);
+            verifyAccess(helper, buyer, access, true, false);
             before = wallet.getGold();
             PlayerDataProvider.buySupply(buyer, "scout_totem");
             helper.assertTrue(wallet.getGold() == before && buyer.getInventory().countItem(ModItems.SCOUT_TOTEM.get()) == 0,
@@ -264,7 +264,7 @@ public final class MatchEconomyChecks {
             PlayerDataProvider.onLivingDeath(buyer, buyer.damageSources().generic());
             helper.assertTrue(HeroRespawnSystem.isWaiting(buyer) && wallet.getBuff("hero_respawn") == 900
                     && buyer.isSpectator(), "Level-20 death starts a 45-second spectator wait");
-            verifyAccess(helper, buyer, access, true, false, true);
+            verifyAccess(helper, buyer, access, true, false);
             before = wallet.getGold();
             PlayerDataProvider.buySupply(buyer, "blood_pill");
             helper.assertTrue(wallet.getGold() == before && buyer.getInventory().countItem(ModItems.BLOOD_PILL.get()) == 1,
@@ -290,7 +290,7 @@ public final class MatchEconomyChecks {
             HeroRespawnSystem.tick(buyer);
             helper.assertTrue(!HeroRespawnSystem.isWaiting(buyer) && !buyer.isSpectator() && wallet.getBuff("hero_respawn") == 0,
                     "The precise respawn deadline restores the hero to play");
-            verifyAccess(helper, buyer, access, true, true, true);
+            verifyAccess(helper, buyer, access, true, true);
         } finally {
             if (savedRivalBase == null) fountains.remove(Faction.DESTRUCTION);
             else fountains.put(Faction.DESTRUCTION, savedRivalBase);

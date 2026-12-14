@@ -24,7 +24,6 @@ import com.myriad.client.firstperson.ranged.ThunderSwordView;
 import com.myriad.client.firstperson.ranged.YikeWeaponView;
 import com.myriad.client.gui.HudEditorScreen;
 import com.myriad.client.gui.SettingsScreen;
-import com.myriad.client.gui.ShopScreen;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
 import com.myriad.client.gui.lobby.TeamSignalWheel;
 import com.myriad.client.gui.lobby.TrainScreen;
@@ -669,7 +668,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             case "myriad results" -> com.myriad.client.state.MatchResultsStore::open;
             case "myriad recap" -> com.myriad.client.state.DeathRecapStore::open;
             case "myriad shop" -> com.myriad.client.ClientDataHolder.modEnabled()
-                    ? ()->mc.setScreenAndShow(new com.myriad.client.gui.ShopScreen()) : null;
+                    && com.myriad.character.FirstGroupSkills.active(com.myriad.client.ClientDataHolder.characterId())
+                    ? ()->mc.setScreenAndShow(new com.myriad.client.gui.choice.FirstGroupScreen(true)) : null;
             case "myriad train" -> com.myriad.client.ClientDataHolder.modEnabled()
                     ? ()->mc.setScreenAndShow(new com.myriad.client.gui.lobby.TrainScreen()) : null;
             default -> null;
@@ -760,9 +760,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (KEY_SHOP.consumeClick()) {
-            if (Minecraft.getInstance().gui.screen() == null && Minecraft.getInstance().player != null) {
+            if (Minecraft.getInstance().gui.screen() == null && Minecraft.getInstance().player != null
+                    && com.myriad.character.FirstGroupSkills.active(com.myriad.client.ClientDataHolder.characterId())) {
                 Minecraft.getInstance().setScreenAndShow(
-                        new com.myriad.client.gui.ShopScreen());
+                        new com.myriad.client.gui.choice.FirstGroupScreen(true));
             }
             return;
         }

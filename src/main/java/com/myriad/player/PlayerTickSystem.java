@@ -34,7 +34,7 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * 玩家逐刻更新编排：按既有顺序推进基础维护、复活等待、护盾、资源回复、增益/冷却、
- * 武器锁定、装备与技能运行时状态，并统一经 {@link BattleSnapshots#syncPlayerHud(ServerPlayer, boolean)} 结束。
+ * 武器锁定与技能运行时状态，并统一经 {@link BattleSnapshots#syncPlayerHud(ServerPlayer, boolean)} 结束。
  */
 public final class PlayerTickSystem {
     /** 影刹脱战移速加成的修饰符 id（用于清理旧版残留） */
@@ -80,7 +80,6 @@ public final class PlayerTickSystem {
         if (player.tickCount % 20 == 0) {
             syncVanillaAttackSpeed(player);
         }
-        EquipmentEffects.tick(player);
         AbilityRuntime.tick(player);
         WindWallSystem.tick(player, data);
         SilenceSystem.tick(player.level().getGameTime());

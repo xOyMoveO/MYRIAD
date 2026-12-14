@@ -37,7 +37,6 @@ import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
 import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.player.EntityState;
-import com.myriad.player.EquipmentEffects;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -217,8 +216,6 @@ public final class DamageEventSystem {
                     * AbilityRuntime.incoming(victimPlayer,
                     incomingContext == null ? null : incomingContext.kind())));
 
-            // 装备特殊机制：兽皮足物理减伤 6%
-            EquipmentEffects.onIncomingDamage(victimPlayer, event);
             // 灵盾：伤害命中即触发破盾反馈（无延迟：与伤害同一时刻音效+金色特效）
             PlayerData victimData = PlayerDataProvider.get(victimPlayer);
             if (victimData != null && victimData.getBuff("lingdun") > 0
@@ -392,10 +389,6 @@ public final class DamageEventSystem {
 
         // 野怪：使用模组生命池（原版血量上限 1024），仅在真实生命归零时交由原版完成死亡事件。
         if (MonsterManager.isMonster(entity) && event.getAmount() > 0) {
-            if (event.getSource().getEntity() instanceof ServerPlayer jungler
-                    && !FirstGroupSkills.active(PlayerDataProvider.get(jungler).getCharacterId())
-                    && Arrays.asList(PlayerDataProvider.get(jungler).getEquipmentSlots()).contains("jungle_blade"))
-                event.setAmount(event.getAmount() * 1.30f);
             float before = MonsterManager.modHealth(entity);
             boolean lethal = MonsterManager.damageModHealth(entity, event.getAmount());
             float actual = Math.max(0.0F, before - MonsterManager.modHealth(entity));
