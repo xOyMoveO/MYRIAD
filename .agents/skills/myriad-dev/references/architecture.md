@@ -35,7 +35,7 @@
 在仓库根目录执行（Linux / macOS 将 `.\gradlew.bat` 替换为 `bash ./gradlew`）：
 
 ```powershell
-# 全量编译主源码与 GameTest 源码（产物在 build/libs/myriad-0.1.0-no-arms.jar）
+# 全量编译主源码与 GameTest 源码（产物位于 build/libs/，文件名以 gradle.properties 的 mod_name 为准）
 .\gradlew.bat build
 
 # 独立服务端专项（按 filter 逐项独立 JVM 串行运行，结束后核对 build/reports/fabric-gametest.xml）
@@ -51,6 +51,6 @@
 .\gradlew.bat exportBalanceSnapshot
 python tools/fabric/prepare-ci-release.py
 
-# 命名空间旧标识审计
-python tools/fabric/check_namespace.py --jar build/libs/myriad-0.1.0-no-arms.jar
+# 命名空间旧标识审计（<mod_name> 取自 gradle.properties）
+python tools/fabric/check_namespace.py --jar build/libs/<mod_name>.jar
 ```

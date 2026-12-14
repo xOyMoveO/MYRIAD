@@ -144,7 +144,9 @@ public final class AbilityRuntime {
         if(o==null){o=new Owner(p);OWNERS.put(p.getUUID(),o);}
         else if(o.player!=p||o.level!=p.level()||!Objects.equals(o.role,role)){clear(p);o=new Owner(p);OWNERS.put(p.getUUID(),o);}return o;
     }
-    public static void clear(ServerPlayer p){AbilityVisuals.cancel(p);
+    public static void clear(ServerPlayer p){
+        Owner old=OWNERS.remove(p.getUUID());
+        AbilityVisuals.cancel(p);
         com.myriad.combat.VanillaMeleeAttack.cancelBuffered(p);
         com.myriad.combat.MagicBullet.clearFor(p.getUUID());
         if(p.connection!=null)Packets.sendToPlayer(p,new NetworkSetup.MagicBulletCooldownPayload(0,1));
@@ -172,7 +174,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.keheng.KehengTimeFields.clear(p);
         com.myriad.character.skills.keheng.TimeTheft.clear(p);
         ActionTime.clearOwner(p.getUUID());
-        Owner old=OWNERS.remove(p.getUUID());
+        OWNERS.remove(p.getUUID());
         if(old!=null){if(old.preparing!=null)old.preparing.cancelCast();
             ACTIVE_FLIGHTS.values().removeIf(f -> f.ownerObj == old || (f.arrow == null && f.entityOwner == p));
             for(var task:new ArrayList<>(old.tasks))task.cancel();old.tasks.clear();old.memory.clear();p.removeEffect(MobEffects.INVISIBILITY);
@@ -357,7 +359,8 @@ public final class AbilityRuntime {
         if(!skill.canCastWhileControlled() && control != null){control.send(p);return null;}
         if(!TrainingMode.isEnabled(p)&&!learned(d,skill)){InputFailure.UNLEARNED.send(p);return null;}
         Cast c=context(p,skill);Owner o=c.owner;
-        long ready = o.lastCast + skill.inputRecoveryTicks();
+        int recovery = inputRecoveryRemaining(p, skill);
+        long ready = c.now() + recovery;
         if(ShuoCombat.blocked(p)){
             if(ShuoCombat.buffer(c, resourceFailure(c)==null, ready))return null;
             InputFailure.LINK.send(p);return null;
@@ -402,7 +405,7 @@ public final class AbilityRuntime {
         var control = controlFailure(p,d);
         if(control!=null){control.send(p);return;}
         if(!parallel&&o.channelUntil>c.now()){InputFailure.CHANNEL.send(p);return;}
-        if(moving(p)||(!parallel&&c.now()-o.lastCast<skill.inputRecoveryTicks())){InputFailure.LINK.send(p);return;}
+        if(moving(p)||(!parallel&&inputRecoveryRemaining(p,skill)>0)){InputFailure.LINK.send(p);return;}
         var resource = resourceFailure(c);
         if(resource!=null){resource.send(p);return;}
         c.point=c.point(skill.pointRange(c));if(c.point==null){InputFailure.POINT.send(p);return;}
@@ -510,6 +513,43 @@ public final class AbilityRuntime {
     public static Cast winding(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?null:o.winding;}
     public static String preparingSkill(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null||o.preparing==null?"":o.preparing.skill.getId();}
     public static boolean channeling(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o!=null&&o.channelUntil>p.level().getGameTime();}
+    /** Remaining global input-recovery (GCD) ticks before {@code skill} may start a fresh cast. */
+    public static int inputRecoveryRemaining(ServerPlayer p, AbilitySkill skill) {
+        if (p == null || skill == null) return 0;
+        int ticks = skill.inputRecoveryTicks();
+        if (ticks <= 0) return 0;
+        Owner o = OWNERS.get(p.getUUID());
+        if (o == null || o.player != p || o.level != p.level()
+                || !Objects.equals(o.role, PlayerDataProvider.get(p).getCharacterId())) return 0;
+        return (int) Math.max(0L, (o.lastCast + ticks) - p.level().getGameTime());
+    }
+    /** Stamps the unified input-recovery (GCD) timestamp for manual/charged skill entrypoints. */
+    public static void recordInputRecovery(ServerPlayer p) {
+        if (p == null || !valid(p)) return;
+        owner(p).lastCast = p.level().getGameTime();
+    }
+    /**
+     * Unified pre-cast gate for manual/charged skill entrypoints that bypass {@link #request}.
+     * Enforces role/branch ownership, control, learning, channel/windup/motion locks, GCD, and resource checks.
+     */
+    public static boolean canStartManualCast(ServerPlayer p, AbilitySkill skill) {
+        if (p == null || skill == null || skill.isPassive()) return false;
+        PlayerData d = PlayerDataProvider.get(p);
+        if (!valid(p) || !castPhase(p, skill) || !skill.role().equals(d.getCharacterId())) return false;
+        if (FirstGroupSkills.resolve(CharacterType.byId(d.getCharacterId()), skill.slot(), d.getSkillLevels()) != skill) {
+            return false;
+        }
+        if (!skill.canCastWhileControlled() && controlFailure(p, d) != null) return false;
+        if (!TrainingMode.isEnabled(p) && !learned(d, skill)) return false;
+        if (SkillChargeSystem.active(p)) return false;
+        Cast c = context(p, skill);
+        Owner o = c.owner;
+        boolean controlBreak = skill.canCastWhileControlled() && controlled(p);
+        if (o.preparing != null || o.channelUntil > c.now()) return false;
+        if (!controlBreak && moving(p) && !skill.canCastDuringMotion(c)) return false;
+        if (!controlBreak && inputRecoveryRemaining(p, skill) > 0) return false;
+        return resourceFailure(c) == null;
+    }
     /** Ignore coordinates until the owner has consumed the server's terminal sample. */
     public static boolean ownsLeapPosition(ServerPlayer player) {
         Owner owner = OWNERS.get(player.getUUID());
