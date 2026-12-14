@@ -2,7 +2,7 @@ package com.myriad.game.hero.vanguard;
 
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.combat.effect.SilenceSystem;
-import com.myriad.network.payload.AbilityMotionPayload;
+import com.myriad.network.payload.LeapStepPayload;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.Faction;
@@ -294,7 +294,8 @@ public final class RivetChecks {
                 for(var f:fixtures){var p=f.p;var d=PlayerDataProvider.get(p);int i=f.index;p.setOnGround(true);if(tick%20==0&&i!=69)CombatChunks.hold(f.level,BlockPos.containing(f.origin));
                     // Keep mock player physics faithful to the actual server motion, without teleporting a dash.
                     if(AbilityRuntime.moving(p))p.move(MoverType.SELF,p.getDeltaMovement());
-                    if(i==82&&RivetPush.autonomousMovementBlocked(f.target))f.target.move(MoverType.SELF,f.target.getDeltaMovement());
+                    if(i==82 && RivetPush.autonomousMovementBlocked(f.target))
+                        near(h,f.target.getZ()-p.getZ(),1.0,"Passenger stays at contact without client input");
                     if(tick==1){
                         if(i==69){p.setPos(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(-120,13,-30))));f.level.getChunkSource().move(p);}
                         if(i==65)h.assertTrue(TacticalAnchor.anchor(p)!=null,"The late-impact test begins with a valid live anchor");
@@ -701,7 +702,7 @@ public final class RivetChecks {
         if(i==75){h.assertTrue(f.p.getZ()>f.origin.z+13.5&&f.p.getZ()<f.origin.z+15&&f.level.noCollision(f.p,f.p.getBoundingBox()),"Fifteen-block tow reaches the real wall-front endpoint, not a five-block truncation");near(h,PlayerDataProvider.get(f.p).getMana(),620,"Long tow still charges W30 and E50 once");}
         if(i==76)h.assertTrue(f.p.position().distanceToSqr(f.origin)<.001,"Out-of-range anchor never starts motion");
         if(i==77||i==78||i==86)h.assertTrue(f.p.getZ()<f.origin.z+5&&!AbilityRuntime.moving(f.p),"Long tow stops on dynamic obstruction, destroyed anchor or recast: "+i);
-        if(i==82){h.assertTrue(loss(f)>0&&f.target.getZ()-f.initialZ>7&&!RivetPush.autonomousMovementBlocked(f.target),"Real player passenger receives sustained motion and is released at the end: damage="+loss(f)+", travel="+(f.target.getZ()-f.initialZ)+", active="+RivetPush.autonomousMovementBlocked(f.target));h.assertTrue(f.mailboxes.get(f.other.getUUID()).stream().anyMatch(AbilityMotionPayload.class::isInstance),"Actual passenger receives bounded motion packets");}
+        if(i==82){h.assertTrue(loss(f)>0&&f.target.getZ()-f.initialZ>7&&!RivetPush.autonomousMovementBlocked(f.target),"Real player passenger receives sustained motion and is released at the end: damage="+loss(f)+", travel="+(f.target.getZ()-f.initialZ)+", active="+RivetPush.autonomousMovementBlocked(f.target));h.assertTrue(f.mailboxes.get(f.other.getUUID()).stream().anyMatch(LeapStepPayload.class::isInstance),"Actual passenger receives bounded motion packets");}
         if(i==84){near(h,loss(f),215,"Diagonal carry hits the real wall once");h.assertTrue(f.sawRoot&&f.level.noCollision(f.target,f.target.getBoundingBox())&&f.level.noCollision(f.p,f.p.getBoundingBox()),"Diagonal carried bodies remain outside wall collision shapes");}
         if(i==8) {near(h,loss(f),90,"Flat ground Q is 90 direct physical damage without wall bonus");h.assertTrue(f.maxZ-f.initialZ>1.8&&!f.sawRoot,"Flat push covers approximately two blocks with no root");}
         if(i==9||i==10){near(h,loss(f),90,"A passable slab/stair is not a wall: "+i);h.assertTrue(!f.sawRoot&&f.maxZ-f.initialZ>1.5,"A passable slab/stair allows forward movement: "+i);}

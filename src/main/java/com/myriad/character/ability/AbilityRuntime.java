@@ -1042,7 +1042,7 @@ public final class AbilityRuntime {
             owner.groundMotion = this;
             owner.motionFollowUp = null;
             owner.groundWorkLeft = ticks;
-            beginOwnedMotion(token, ticks);
+            beginOwnedMotion(owner, token, ticks);
             var task = new Task() {
                 private long lastTick = now();
                 private boolean done;
@@ -1079,7 +1079,7 @@ public final class AbilityRuntime {
                     if (distance >= .005) {
                         Vec3 step = direction.scale(distance);
                         if (intercepted(player, step)) return finish(false, false, null);
-                        moveOwnedMotion(step);
+                        moveOwnedMotion(player, step);
                         AbilityVisuals.motionTrail(Cast.this, from, player.position());
                     }
                     owner.groundWorkLeft = Math.max(0, owner.groundWorkLeft - work);
@@ -1120,7 +1120,7 @@ public final class AbilityRuntime {
                     done = true;
                     AbilitySkill followUp = owner.motionFollowUp;
                     clearBuffered();
-                    finishOwnedMotion(token, preserveVelocity ? player.getDeltaMovement() : Vec3.ZERO);
+                    finishOwnedMotion(owner, token, preserveVelocity ? player.getDeltaMovement() : Vec3.ZERO);
                     if (completed) {
                         arrived.accept(contact);
                         if (followUp != null) request(player, data, followUp);
@@ -1137,23 +1137,36 @@ public final class AbilityRuntime {
         }
 
         /** Server-stepped paths use the leap input fence and the same authoritative client correction. */
-        public final class GuidedMotion {
-            private final int token = ++owner.motionToken;
-            private final long impulse = KnockbackBuffer.impulseToken(player);
+        public static final class GuidedMotion {
+            private final Owner owner;
+            private final ServerPlayer player;
+            private final boolean forced;
+            private final int token;
+            private final long impulse;
             private boolean done;
 
-            private GuidedMotion() { beginOwnedMotion(token, 4); }
+            private GuidedMotion(Owner owner, boolean forced) {
+                this.owner = owner;
+                this.player = owner.player;
+                this.forced = forced;
+                token = ++owner.motionToken;
+                impulse = KnockbackBuffer.impulseToken(player);
+                beginOwnedMotion(owner, token, 4);
+            }
 
             public boolean valid() {
-                return !done && owner.motionToken == token && KnockbackBuffer.impulseToken(player) == impulse
-                        && data.getBuff("g1_stun") <= 0 && data.getBuff("g1_root") <= 0;
+                if (done || owner.motionToken != token || OWNERS.get(player.getUUID()) != owner
+                        || KnockbackBuffer.impulseToken(player) != impulse) return false;
+                var data = PlayerDataProvider.get(player);
+                return forced || data.getBuff("g1_stun") <= 0 && data.getBuff("g1_root") <= 0;
             }
 
             public boolean step(Vec3 delta) {
-                if (!valid() || !AbilityTargeting.clearSweep(player, delta) || intercepted(player, delta)) return false;
-                owner.motionUntil = now() + 4;
+                if (!valid() || !AbilityTargeting.finite(delta)
+                        || !forced && (!AbilityTargeting.clearSweep(player, delta) || intercepted(player, delta))) return false;
+                owner.motionUntil = player.level().getGameTime() + 4;
                 Vec3 next = player.position().add(delta);
-                moveOwnedMotion(delta);
+                moveOwnedMotion(player, delta);
                 Packets.sendToPlayer(player, new com.myriad.network.payload.LeapStepPayload(token, player.position(), false, Vec3.ZERO));
                 return player.position().distanceToSqr(next) < 1E-6;
             }
@@ -1161,20 +1174,21 @@ public final class AbilityRuntime {
             public void finish(Vec3 velocity) {
                 if (done || token != owner.motionToken) return;
                 done = true;
-                finishOwnedMotion(token, KnockbackBuffer.impulseToken(player) == impulse ? velocity : player.getDeltaMovement());
+                finishOwnedMotion(owner, token, KnockbackBuffer.impulseToken(player) == impulse ? velocity : player.getDeltaMovement());
             }
         }
 
-        public GuidedMotion guide() { return new GuidedMotion(); }
+        public static GuidedMotion passenger(ServerPlayer player) { return new GuidedMotion(owner(player), true); }
 
-        private void beginOwnedMotion(int token, int ticks) {
+        private static void beginOwnedMotion(Owner owner, int token, int ticks) {
+            var player = owner.player;
             owner.activeLeap = token;
             owner.leapStop = null;
             owner.leapInputUntil = 0;
-            owner.motionUntil = now() + ticks + 8;
+            owner.motionUntil = player.level().getGameTime() + ticks + 8;
         }
 
-        private void moveOwnedMotion(Vec3 step) {
+        private static void moveOwnedMotion(ServerPlayer player, Vec3 step) {
             player.move(net.minecraft.world.entity.MoverType.SHULKER, step);
             player.resetFallDistance();
             player.setDeltaMovement(Vec3.ZERO);
@@ -1184,15 +1198,18 @@ public final class AbilityRuntime {
                 player.level().getChunkSource().move(player);
         }
 
-        private void finishOwnedMotion(int token, Vec3 velocity) {
+        private static void finishOwnedMotion(Owner owner, int token, Vec3 velocity) {
+            var player = owner.player;
             owner.activeLeap = 0;
             owner.leapStop = player.position();
-            owner.leapInputUntil = now() + 40;
+            owner.leapInputUntil = player.level().getGameTime() + 40;
             owner.motionUntil = 0;
             player.setDeltaMovement(velocity);
             player.resetFallDistance();
             Packets.sendToPlayer(player, new com.myriad.network.payload.LeapStepPayload(token, owner.leapStop, true, velocity));
         }
+
+        public GuidedMotion guide() { return new GuidedMotion(owner, false); }
 
         /** Stops at the earliest enemy body in each confirmed swept step, including ordinary mobs.
          * The next server/client velocity is clipped before it is sent; damage follows real contact. */
@@ -1281,7 +1298,7 @@ public final class AbilityRuntime {
                                        CarryContact capture,Predicate<Vec3> blocked,BiConsumer<Vec3,Double> route){
             if(ticks<=0||delta.lengthSqr()<.0025||data.getBuff("g1_root")>0||data.getBuff("g1_stun")>0)return;
             final int token=++owner.motionToken;final long start=now(),impulse=KnockbackBuffer.impulseToken(player);
-            beginOwnedMotion(token,ticks);
+            beginOwnedMotion(owner, token,ticks);
             final class CarryDash implements Task {
                 Vec3 direction=delta.normalize(), last=player.position();
                 double moved,age,turned;
@@ -1355,7 +1372,7 @@ public final class AbilityRuntime {
                     }
                     // Resolve fractional contact on the server, without losing the last millimetres
                     // to client movement packet quantization or waiting for a round trip per step.
-                    moveOwnedMotion(velocity);
+                    moveOwnedMotion(player, velocity);
                     Vec3 actual=player.position().subtract(pos);
                     if(escort!=null)escort.move(actual);
                     Packets.sendToPlayer(player,new com.myriad.network.payload.LeapStepPayload(token,player.position(),false,Vec3.ZERO));
@@ -1365,7 +1382,7 @@ public final class AbilityRuntime {
                 void finish(boolean allowed,boolean preserveMotion){
                     if(ended)return;ended=true;
                     if(escort!=null)escort.finish(allowed);
-                    if(token==owner.motionToken)finishOwnedMotion(token,preserveMotion?player.getDeltaMovement():Vec3.ZERO);
+                    if(token==owner.motionToken)finishOwnedMotion(owner, token,preserveMotion?player.getDeltaMovement():Vec3.ZERO);
                     route.accept(direction,0.0);
                 }
                 public void cancel(){finish(false,token!=owner.motionToken);}
@@ -1571,7 +1588,7 @@ public final class AbilityRuntime {
             long start = now();
             Vec3 origin = player.position();
             long impulse = KnockbackBuffer.impulseToken(player);
-            beginOwnedMotion(token, ticks);
+            beginOwnedMotion(owner, token, ticks);
             skill.leapPose(this, AbilitySkill.DashPose.START, 0);
             owner.tasks.add(new Task() {
                 private long lastTick = start;
@@ -1594,7 +1611,7 @@ public final class AbilityRuntime {
                     Vec3 step = next.subtract(from);
                     if (!AbilityTargeting.clearArcStep(player, from, next)) return end(false, Vec3.ZERO);
 
-                    moveOwnedMotion(step);
+                    moveOwnedMotion(player, step);
                     if (player.position().distanceToSqr(next) > 1E-6) return end(false, Vec3.ZERO);
                     AbilityVisuals.motionTrail(Cast.this, from, player.position());
                     if (progress >= ticks) return end(safe(player.position()), Vec3.ZERO);
@@ -1604,7 +1621,7 @@ public final class AbilityRuntime {
                 }
 
                 private boolean end(boolean arrived, Vec3 velocity) {
-                    finishOwnedMotion(token, velocity);
+                    finishOwnedMotion(owner, token, velocity);
                     skill.leapPose(Cast.this, arrived ? AbilitySkill.DashPose.FINISH : AbilitySkill.DashPose.CANCEL, 0);
                     if (arrived) landed.run();
                     return false;

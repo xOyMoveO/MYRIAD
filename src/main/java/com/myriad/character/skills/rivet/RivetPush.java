@@ -185,12 +185,14 @@ public final class RivetPush {
         if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return null;
         var lease = new Push(c, target, KnockbackBuffer.beginIndependent(target));
         PUSHES.put(target.getUUID(), lease);
+        var passenger = target instanceof ServerPlayer sp ? AbilityRuntime.Cast.passenger(sp) : null;
         Vec3 separation = target.position().subtract(c.player.position());
         return new AbilityRuntime.DashEscort() {
             Vec3 flat = direction;
-            boolean finished;
+            boolean finished, obstructed;
             boolean valid() {
-                return !finished && PUSHES.get(target.getUUID()) == lease && target.isAlive() && !target.isRemoved()
+                return !finished && !obstructed && (passenger == null || passenger.valid())
+                        && PUSHES.get(target.getUUID()) == lease && target.isAlive() && !target.isRemoved()
                         && target.level() == c.player.level() && SkillTargets.enemy(c.player, target)
                         && KnockbackBuffer.impulseToken(target) == lease.token()
                         && target.position().subtract(c.player.position()).subtract(separation).lengthSqr() < 4;
@@ -211,11 +213,14 @@ public final class RivetPush {
                 if (Math.abs(v.y) < .00001) v = new Vec3(v.x, target.getDeltaMovement().y, v.z);
                 if (v.horizontalDistanceSqr() > 0) com.myriad.game.arena.MatchAssists.controlled(c.player, target);
                 RivetVfx.clamp(c,target,flat);
-                send(target, v, target.position().add(v));
+                if (passenger != null) obstructed = !passenger.step(step.velocity());
+                else send(target, v, target.position().add(v));
             }
             @Override public void finish(boolean contactAllowed) {
                 if (finished) return;
-                boolean live = valid();finished = true;
+                boolean live = valid();
+                finished = true;
+                if (passenger != null) passenger.finish(Vec3.ZERO);
                 if (!PUSHES.remove(target.getUUID(), lease)) return;
                 // A final probe catches a wall at the exact distance boundary, never a floor/landing.
                 Step probe = live && contactAllowed ? sweep(c, target, flat.scale(.02)) : null;
@@ -225,7 +230,7 @@ public final class RivetPush {
                         || Math.abs(flat.z) > .01 && Math.abs(probe.velocity().z) < .005))
                     wallHit(c, target, flat, wallDamage, 0f, rootTicks, anchorRootTicks, barricadeRootTicks, false, false,
                             probe.barricade(), probe.guardrail());
-                if (KnockbackBuffer.impulseToken(target) == lease.token()) stop(target);
+                if (passenger == null && KnockbackBuffer.impulseToken(target) == lease.token()) stop(target);
             }
         };
     }
