@@ -58,6 +58,7 @@ public final class RivetWeaponView {
     }
 
     public static void reset() {
+        port = null;
         cancelStroke();
         CONTACT.reset();
         SKILLS.reset();
@@ -68,7 +69,6 @@ public final class RivetWeaponView {
     }
 
     private static void cancelStroke() {
-        port = null;
         MACHINE.cancel(); HAMMER.reset(); CONTACT.cancel(); RivetImpactCamera.reset(); cameraPlayed = false;
     }
 
@@ -76,6 +76,7 @@ public final class RivetWeaponView {
         int selected = mc.player.getInventory().getSelectedSlot();
         var hand = mc.player.getMainArm();
         if (owner == mc.player && world == mc.level && slot == selected && arm == hand) return;
+        port = null;
         if (owner == mc.player && world == mc.level) {
             cancelStroke();
             SKILLS.reset();
