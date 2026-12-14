@@ -15,7 +15,6 @@ import com.myriad.game.ModState;
 import com.myriad.game.training.TrainingGround;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.network.BattleSnapshots;
-import com.myriad.player.EquipmentSystem;
 import com.myriad.player.InitialLoadout;
 import com.myriad.player.LevelSystem;
 import com.myriad.player.ModShieldSystem;
@@ -27,7 +26,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * 集中处理角色选择、属性/装备应用、技能升级与布点确认/取消。
+ * 集中处理角色选择、属性成长应用、技能升级与布点确认/取消。
  */
 public final class CharacterActions {
     private CharacterActions() { }
@@ -81,7 +80,7 @@ public final class CharacterActions {
         BattleSnapshots.syncPlayerHud(player, true);
     }
 
-    /** 选择角色后应用角色专属初始属性（并重算成长/装备），供选角流程复用 */
+    /** 选择角色后应用角色专属初始属性（并重算成长加成），供选角流程复用 */
     public static void applyChosenCharacter(ServerPlayer player, PlayerData data) {
         CharacterType type = CharacterType.byId(data.getCharacterId());
         if (type == null || !ModState.isActiveFor(player)) {
@@ -89,8 +88,7 @@ public final class CharacterActions {
         }
         CharacterType.applyInitialAttributes(player, type);
         LevelSystem.applyLevelAttributes(player, data.getLevel());
-        data.resetEquipApplied();
-        EquipmentSystem.apply(player, data);
+        FirstGroupGrowth.apply(player, data);
         PlayerHealthSystem.fill(player);
         if (FirstGroupSkills.active(data.getCharacterId()))
             data.setMana((float) player.getAttributeValue(ModAttributes.MAX_MANA));

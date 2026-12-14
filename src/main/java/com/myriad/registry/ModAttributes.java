@@ -14,11 +14,10 @@ import net.minecraft.world.entity.ai.attributes.RangedAttribute;
  * <p>
  * 暴击率/暴击伤害/物理吸血/法术吸血/韧性/百分比穿透的逻辑约束在伤害层处理；
  * 暴击伤害初始为 130%，最终硬上限为 200%。
- * 上限在属性层钳制，暴击伤害还会在伤害层再次钳制，防止装备或其他临时 modifier 绕过。
+ * 上限在属性层钳制，暴击伤害还会在伤害层再次钳制，防止临时 modifier 绕过。
  * <p>
  * 全部属性设为 {@code syncable}（原版默认 false）：AttributeMap#getSyncableAttributes 只返回
- * syncable 属性，EquipmentSystem 的重算依赖它来清除旧 modifier，否则重复装配会抛
- * "Modifier is already applied"。
+ * syncable 属性，属性重算与客户端同步均依赖它。
  */
 public final class ModAttributes {
     private ModAttributes() {}

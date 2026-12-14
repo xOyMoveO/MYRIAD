@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.*;
 import javax.imageio.ImageIO;
 import org.joml.Vector3f;
+import static com.myriad.character.ability.AbilityVfxMaterials.*;
 /** New authored world phases, real outbound packets, and exact horizontal closed-weapon pose. */
 public final class ShuoWorldVfxChecks {
     public record Observer(ServerPlayer player,List<AbilityVfxPayload> packets,io.netty.channel.embedded.EmbeddedChannel channel){}
@@ -92,7 +93,7 @@ public final class ShuoWorldVfxChecks {
                 float age=(stage+.5f)*p.life()/24;var mesh=AbilityVfxGeometry.build(p,age,low);
                 h.assertTrue(mesh.size()<=(low?96:ShuoSkillVfx.MAX_QUADS),"Bounded per-effect high/low detail mesh");
                 for(var q:mesh){
-                    materials.add(q.material());h.assertTrue((q.material()==0||q.material()>=75&&q.material()<=78)&&q.alpha()>0&&q.alpha()<=1,"HD Shuo art and its narrow filament primitive have valid alpha");
+                    materials.add(q.material());h.assertTrue((q.material()==0||q.material()>=SHUO_SLASH&&q.material()<=SHUO_IMPACT)&&q.alpha()>0&&q.alpha()<=1,"HD Shuo art and its narrow filament primitive have valid alpha");
                     h.assertTrue(q.startU()>=0&&q.endU()<=1&&q.startU()<q.endU()&&q.startV()>=0&&q.endV()<=1,"No atlas UV spill");
                     for(var v:List.of(q.a(),q.b(),q.c(),q.d())){
                         h.assertTrue(Double.isFinite(v.x)&&Double.isFinite(v.y)&&Double.isFinite(v.z)&&ShuoSkillVfx.bounds(p).contains(v),"All vertices finite and inside the culling bounds");
@@ -105,7 +106,7 @@ public final class ShuoWorldVfxChecks {
             }
             for(float age:new float[]{-1,p.life(),p.life()+10,Float.NaN,Float.POSITIVE_INFINITY})h.assertTrue(ShuoSkillVfx.build(p,age,false).isEmpty(),"No lingering mesh outside finite lifetime");
         }
-        h.assertTrue(materials.equals(Set.of(0,75,76,77,78)),"Slash, guard, stream and impact art plus narrow filaments all used");
+        h.assertTrue(materials.equals(Set.of(0,SHUO_SLASH,SHUO_GUARD,SHUO_STREAM,SHUO_IMPACT)),"Slash, guard, stream and impact art plus narrow filaments all used");
         var states=new HashSet<Integer>();var p=ShuoVisuals.recipe(1,-1,5,ShuoSkillVfx.LEFT,Vec3.ZERO,new Vec3(0,0,4),4.5f,7,0);
         for(int i=0;i<16;i++)states.add(ShuoSkillVfx.build(p,(i+.5f)*7/16,false).hashCode());
         h.assertTrue(states.size()==16,"Continuous unfolding, crossing and erasing, not a static pasted sprite");
@@ -116,12 +117,13 @@ public final class ShuoWorldVfxChecks {
             h.assertTrue(throat.distance(sheath.transformPosition(new Vector3f()))<1E-6&&ShuoRig.showMainHand(f,false),"Horizontal guard keeps blade seated and gripping hand attached");
         }
         for(String name:List.of("shuo_guard_hd","shuo_stream_hd","shuo_impact_hd"))try(var in=ShuoWorldVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/"+name+".png")){
-            var image=ImageIO.read(in);h.assertTrue(image.getColorModel().hasAlpha()&&image.getWidth()>=1536&&image.getHeight()>=1024,"Native-resolution alpha masters, not enlarged low-resolution sprites");
+            var image=ImageIO.read(in);int expectedW=name.equals("shuo_stream_hd")?1024:512;
+            h.assertTrue(image.getColorModel().hasAlpha()&&image.getWidth()==expectedW&&image.getHeight()==512,"Power-of-two HD alpha atlases");
             long lit=0;for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++){
                 int argb=image.getRGB(x,y),a=argb>>>24;
-                if(x<120||y<120||x>=image.getWidth()-120||y>=image.getHeight()-120)h.assertTrue(a==0,"Transparent padding prevents filtering seams");
+                if(x<40||y<40||x>=image.getWidth()-40||y>=image.getHeight()-40)h.assertTrue(a==0,"Transparent padding prevents filtering seams");
                 if(a>200&&(argb>>16&255)>200)lit++;
-            }h.assertTrue(lit>1000,"Readable bright core survives compositing");
+            }h.assertTrue(lit>200,"Readable bright core survives compositing");
         }catch(Exception e){throw new IllegalStateException(name,e);}
         System.out.println("[MYRIAD-SHUO-WORLD-VFX] PASS: "+samples+" authored phase/variant/direction/LOD samples, finite lifetime/UVs/bounds, no path overshoot, native HD alpha and horizontal closed guard");
     }

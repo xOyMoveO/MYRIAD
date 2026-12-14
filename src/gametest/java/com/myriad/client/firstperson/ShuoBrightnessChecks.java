@@ -3,6 +3,7 @@ import com.myriad.client.firstperson.blade.ShuoBladeLight;
 import com.myriad.character.skills.shuo.*;
 import com.myriad.client.firstperson.*;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
+import com.myriad.character.ability.AbilityVfxMaterials;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.List;
@@ -19,7 +20,7 @@ public final class ShuoBrightnessChecks {
             int bright=ShuoBrightness.tint(rgb);for(int shift:new int[]{0,8,16})h.assertTrue((bright>>shift&255)>=(rgb>>shift&255),"No color channel is darkened");
         }
         h.assertTrue(ShuoBrightness.tint(0)==0&&ShuoBrightness.tint(0xFFFFFF)==0xFFFFFF,"Ink gaps and white core are preserved");
-        var q=new Quad(Vec3.ZERO,new Vec3(1,0,0),new Vec3(1,1,0),new Vec3(0,1,0),0xB7CFE0,.25f,77,true,.1f,.8f,.2f,.9f);
+        var q=new Quad(Vec3.ZERO,new Vec3(1,0,0),new Vec3(1,1,0),new Vec3(0,1,0),0xB7CFE0,.25f,AbilityVfxMaterials.SHUO_STREAM,true,.1f,.8f,.2f,.9f);
         var b=ShuoBrightness.apply(q);
         h.assertTrue(q.a().equals(b.a())&&q.b().equals(b.b())&&q.c().equals(b.c())&&q.d().equals(b.d())&&q.material()==b.material()&&q.reverseV()==b.reverseV()
             &&q.startU()==b.startU()&&q.endU()==b.endU()&&q.startV()==b.startV()&&q.endV()==b.endV(),"Only light/opacity changes; no geometry, material, UV or size change");

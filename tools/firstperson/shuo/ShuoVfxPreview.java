@@ -44,7 +44,7 @@ public final class ShuoVfxPreview {
         float area=(y[1]-y[2])*(x[0]-x[2])+(x[2]-x[1])*(y[0]-y[2]);if(Math.abs(area)<1E-6)return;
         int x0=Math.max(0,(int)Math.floor(Math.min(x[0],Math.min(x[1],x[2])))),x1=Math.min(W-1,(int)Math.ceil(Math.max(x[0],Math.max(x[1],x[2]))));
         int y0=Math.max(0,(int)Math.floor(Math.min(y[0],Math.min(y[1],y[2])))),y1=Math.min(H-1,(int)Math.ceil(Math.max(y[0],Math.max(y[1],y[2]))));
-        var tex=materials.containsKey(q.material())?materials.get(q.material()):q.material()==75?art:point;
+        var tex=materials.containsKey(q.material())?materials.get(q.material()):q.material()==com.myriad.character.ability.AbilityVfxMaterials.SHUO_SLASH?art:point;
         for(int py=y0;py<=y1;py++)for(int px=x0;px<=x1;px++){
             float u=((y[1]-y[2])*(px+.5f-x[2])+(x[2]-x[1])*(py+.5f-y[2]))/area;
             float v=((y[2]-y[0])*(px+.5f-x[2])+(x[0]-x[2])*(py+.5f-y[2]))/area,w=1-u-v;

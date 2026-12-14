@@ -1,6 +1,6 @@
 # 左下角战斗 HUD 图集
 
-美术源文件为 `generate_atlas.py`。运行 `python art_source/combat_hud/generate_atlas.py`（需 Pillow）生成 1024 × 1024 的 RGBA PNG。材质为万象项目原创像素图形，按 [项目素材许可](../../src/main/resources/META-INF/licenses/combat-hud-sources.txt) 保留所有权利。
+美术源文件为 `generate_atlas.py`。运行 `python art_source/combat_hud/generate_atlas.py`（需 Pillow）生成 512 × 512 的 RGBA PNG。材质为万象项目原创像素图形，按 [项目素材许可](../../src/main/resources/META-INF/licenses/combat-hud-sources.txt) 保留所有权利。
 
 [战斗 HUD 风格概念图](concept.png)使用内置图像生成工具，依据《万象｜普攻 15% 命中容错 + 左下角战斗 HUD》附件 A 的原创描述，画出低饱和樱树与古石路径的第一人称场景。提示词要求左下角为玄石、旧青铜与白玉的紧凑面板，分别显示血量、斜纹护盾、法力、五格技能、金币、普攻、经验，底部中央独立保留九格快捷栏，画面无字。下表的游戏纹理全部由源文件按整数像素独立绘制。
 

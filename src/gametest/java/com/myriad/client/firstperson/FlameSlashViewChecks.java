@@ -10,6 +10,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
+import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 public final class FlameSlashViewChecks {
     public static void verify(GameTestHelper h){
@@ -55,8 +56,8 @@ public final class FlameSlashViewChecks {
                     h.assertTrue(lead>=-1E-6&&Math.abs(facing)<1E-6,
                         "Radial painted blade convexity stays forward in a plane with zero lateral XY thickness");
                     for(var vertex:java.util.List.of(q.a(),q.b(),q.c(),q.d()))h.assertTrue(vertex.subtract(p.from()).dot(forward)>.3,"Entire enlarged slash stays ahead of the caster");
-                    h.assertTrue(q.material()==70||!low&&q.material()==69,"Dedicated painted crescent plus sparse ember after-flame, never a ring");
-                    h.assertTrue((q.material()!=70||q.b().distanceTo(q.a())>4)&&q.endV()>q.startV(),"Bolder full-width painted body and continuous native source UVs");
+                    h.assertTrue(q.material()==FENJUE_CRISP_SLASH||!low&&q.material()==FENJUE_PIXEL_EMBERS,"Dedicated painted crescent plus sparse ember after-flame, never a ring");
+                    h.assertTrue((q.material()!=FENJUE_CRISP_SLASH||q.b().distanceTo(q.a())>4)&&q.endV()>q.startV(),"Bolder full-width painted body and continuous native source UVs");
                     h.assertTrue(q.alpha()>0&&q.alpha()<=1,"Bright finite bounded alpha");
                 }
                 meshes++;

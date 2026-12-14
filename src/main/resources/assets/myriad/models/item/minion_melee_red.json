@@ -1,8 +1,8 @@
 {
   "format_version": "1.21.11",
   "textures": {
-    "0": "myriad:item/minion_melee_red",
-    "particle": "myriad:item/minion_melee_red"
+    "0": "myriad:item/minion_red",
+    "particle": "myriad:item/minion_red"
   },
   "elements": [
     {

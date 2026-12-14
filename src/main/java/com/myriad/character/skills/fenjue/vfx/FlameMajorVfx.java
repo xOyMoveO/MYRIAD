@@ -32,8 +32,8 @@ public final class FlameMajorVfx {
         int frame=Math.floorMod((int)Math.floor(time*.34),4);
         Vec3 r=across.normalize().scale(w),u=UP.scale(h*.5),at=feet.add(0,h*.5,0);
         {
-            int index=frame;float u0=(index%2)*.5f+.5f/1312,u1=u0+.5f-1f/1312;
-            float v0=(index/2)*.5f+.5f/1312,v1=v0+.5f-1f/1312;
+            int index=frame;float u0=(index%2)*.5f+.5f/1024,u1=u0+.5f-1f/1024;
+            float v0=(index/2)*.5f+.5f/1024,v1=v0+.5f-1f/1024;
             float alpha=(float)Math.clamp(opacity*1.22,0,1);if(alpha<=.002||out.size()+2>budget)return;
             var a=at.subtract(r).subtract(u);var b=at.add(r).subtract(u);var c=at.add(r).add(u);var d=at.subtract(r).add(u);
             out.add(new Quad(a,b,c,d,0xFFFFFF,alpha,FENJUE_HD_FIRE,false,u0,u1,v0,v1));

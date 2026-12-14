@@ -27,6 +27,7 @@ public final class LobbyVisualsClientChecks {
 
     public static void verify(ClientAssertions h) {
         verifyAstrolabeAndSkyResources(h);
+        verifyNonCharacterVisualAssets(h);
         verifyLobbyHudPolicy(h);
         verifyReducedMotionPolicy(h);
     }
@@ -107,6 +108,46 @@ public final class LobbyVisualsClientChecks {
                     "textures/environment/lobby_nebula_dome.png decodes cleanly with sky-dome resolution");
         } catch (Exception e) {
             throw new AssertionError("Failed to decode lobby_nebula_dome.png", e);
+        }
+    }
+
+    private static void verifyNonCharacterVisualAssets(ClientAssertions h) {
+        ResourceManager resources = Minecraft.getInstance().getResourceManager();
+
+        // 1. Custom gameplay item/block definitions (no vanilla placeholders)
+        for (String id : List.of("spirit_crystal", "spirit_core", "delivery_portal",
+                "training_dummy", "training_dummy_friendly")) {
+            Identifier defId = Identifier.fromNamespaceAndPath(Myriad.MODID, "items/" + id + ".json");
+            h.assertTrue(resources.getResource(defId).isPresent(), "MC 26.3 item definition exists: " + defId);
+        }
+        verifyPng(h, resources, "textures/item/spirit_crystal.png", 64, 64);
+        verifyPng(h, resources, "textures/item/spirit_crystal_3d.png", 64, 64);
+        verifyPng(h, resources, "textures/block/spirit_core.png", 128, 128);
+        verifyPng(h, resources, "textures/block/delivery_portal.png", 128, 128);
+        verifyPng(h, resources, "textures/item/training_dummy.png", 128, 128);
+        verifyPng(h, resources, "textures/item/training_dummy_friendly.png", 128, 128);
+
+        // 2. Lobby map preview banners used by LobbyScreen.drawMap()
+        verifyPng(h, resources, "textures/gui/lobby/map_3v3.png", 480, 160);
+        verifyPng(h, resources, "textures/gui/lobby/map_5v5.png", 480, 160);
+
+        // 3. Upgraded Xianxia UI & combat chat skins
+        verifyPng(h, resources, "textures/gui/sprites/xianxia/pick_background.png", 960, 540);
+        verifyPng(h, resources, "textures/gui/sprites/xianxia/tab_panel.png", 512, 256);
+        verifyPng(h, resources, "textures/gui/combat_chat.png", 192, 72);
+    }
+
+    private static void verifyPng(ClientAssertions h, ResourceManager resources, String path, int w, int hgt) {
+        Identifier id = Identifier.fromNamespaceAndPath(Myriad.MODID, path);
+        var res = resources.getResource(id);
+        h.assertTrue(res.isPresent(), "Resource exists: " + id);
+        try (var stream = res.orElseThrow().open();
+             NativeImage img = NativeImage.read(stream)) {
+            h.assertTrue(img.getWidth() == w && img.getHeight() == hgt,
+                    path + " matches expected dimensions " + w + "x" + hgt + " (got "
+                            + img.getWidth() + "x" + img.getHeight() + ")");
+        } catch (Exception e) {
+            throw new AssertionError("Failed to decode " + path, e);
         }
     }
 

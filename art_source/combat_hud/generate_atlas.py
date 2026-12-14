@@ -1,4 +1,4 @@
-"""Rebuild the 1024px combat HUD atlas with Pillow."""
+"""Rebuild the 512px combat HUD atlas with Pillow."""
 from pathlib import Path
 
 from PIL import Image, ImageColor, ImageDraw
@@ -91,7 +91,7 @@ def glyph(rows, main_color, highlight):
 
 
 def build_atlas():
-    atlas = Image.new("RGBA", (1024, 1024))
+    atlas = Image.new("RGBA", (512, 512))
     atlas.paste(panel(), (16, 16))
     atlas.paste(panel(low_health=True), (160, 16))
     atlas.paste(frame("#101718", "#87795B", "#BDCAA9"), (16, 96))

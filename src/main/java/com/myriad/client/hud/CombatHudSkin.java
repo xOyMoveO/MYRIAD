@@ -7,7 +7,7 @@ import net.minecraft.resources.Identifier;
 final class CombatHudSkin {
     static final String PATH = "textures/gui/combat_hud.png";
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("myriad", PATH);
-    private static final int TEXTURE_SIZE = 1024;
+    private static final int TEXTURE_SIZE = 512;
     static final Slice PANEL = new Slice(16, 16, 128, 64);
     static final Slice LOW_HEALTH = new Slice(160, 16, 128, 64);
     static final Slice PORTRAIT = new Slice(16, 96, 32, 32);

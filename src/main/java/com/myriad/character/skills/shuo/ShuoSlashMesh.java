@@ -1,5 +1,6 @@
 package com.myriad.character.skills.shuo;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
+import com.myriad.character.ability.AbilityVfxMaterials;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
 /** HD core progressively revealed/erased, plus independent flowing filaments; no display entities. */
@@ -21,7 +22,7 @@ public final class ShuoSlashMesh {
             var left=at.add(r.scale((a*2-1)*w));var end=at.add(r.scale((b*2-1)*w));
             double middle=(a+b)*.5;
             float edge=smooth((middle-lo)/.08)*smooth((hi-middle)/.08);
-            panel(out,left.subtract(u.scale(h)),end.subtract(u.scale(h)),end.add(u.scale(h)),left.add(u.scale(h)),0xFFFFFF,alpha*edge,75,a,b,0,1);
+            panel(out,left.subtract(u.scale(h)),end.subtract(u.scale(h)),end.add(u.scale(h)),left.add(u.scale(h)),0xFFFFFF,alpha*edge,AbilityVfxMaterials.SHUO_SLASH,a,b,0,1);
         }
         int strands=low?1:3,steps=low?4:6;
         for(int strand=0;strand<strands;strand++){

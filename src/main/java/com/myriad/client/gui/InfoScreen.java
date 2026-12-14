@@ -29,8 +29,8 @@ import com.myriad.registry.ModAttributes;
 
 /**
  * 个人信息界面（C 键打开）：
- * 皮肤头像 / 角色 / 等级经验金币法力 / 装备 / 全部属性 / 技能冷却 / 对局数据。
- * 未开局也可打开；显示当前角色成长、装备、战斗属性、技能和阵营。
+ * 皮肤头像 / 角色 / 等级经验金币法力 / 全部属性 / 技能冷却 / 对局数据。
+ * 未开局也可打开；显示当前角色成长、战斗属性、技能和阵营。
  * 打开时向服务端请求一次同步；若服务端未装模组（无同步数据）则显示提示而非空白。
  */
 public class InfoScreen extends Screen {
@@ -178,9 +178,6 @@ public class InfoScreen extends Screen {
         }
         y += LINE_HEIGHT + 4;
 
-        // ---- 装备（独立装备栏 6 槽） ----
-        y = drawEquipment(gui, font, x, y);
-
         // ---- 属性 ----
         y = drawAttributes(gui, font, player, x, y);
 
@@ -230,65 +227,6 @@ public class InfoScreen extends Screen {
         return type == null ? "" : Component.translatable(type.nameKey()).getString();
     }
 
-    /** 独立装备栏（6 槽）：图标在上、名字在下，悬停查看属性，右键出售（70% 价格） */
-    private int drawEquipment(GuiGraphicsExtractor gui, Font font, int x, int y) {
-        int centerX = (int) (this.width / 2 / this.fitScaleValue());
-        String title = "── 装备 ──（右键出售）";
-        gui.text(font, Component.literal(title).withStyle(net.minecraft.ChatFormatting.BOLD),
-                centerX - font.width(title) / 2, y, SECTION_COLOR);
-        y += LINE_HEIGHT;
-        java.util.List<String> slots = com.myriad.client.ClientDataHolder.equipment();
-        if (slots.isEmpty()) {
-            gui.text(font, "（未同步）", x, y, TEXT_COLOR);
-            return y + LINE_HEIGHT;
-        }
-        int slotSize = 32;
-        int gap = 10;
-        int mouseSX = (int) (this.lastMouseX / this.fitScaleValue());
-        int mouseSY = (int) (this.lastMouseY / this.fitScaleValue()) + scrollY;
-        equipRects.clear();
-        // 整行居中（内容坐标系面板中心）
-        int totalW = slots.size() * slotSize + (slots.size() - 1) * gap;
-        int startX = centerX - totalW / 2;
-        for (int i = 0; i < slots.size(); i++) {
-            String equipId = slots.get(i);
-            int sx = startX + i * (slotSize + gap);
-            int sy = y;
-            drawEquipIcon(gui, font, sx, sy, slotSize, equipId);
-            String name = equipId.isEmpty() ? "空" : Component.translatable(
-                    "equipment.myriad." + equipId).getString();
-            gui.text(font, name, sx + (slotSize - font.width(name)) / 2, sy + slotSize + 2, TEXT_COLOR);
-            equipRects.add(new int[] { sx, sy, slotSize, slotSize + 16, i });
-            // 悬停查看属性
-            if (!equipId.isEmpty()) {
-                com.myriad.registry.EquipmentRegistry.EquipDef def =
-                        com.myriad.registry.EquipmentRegistry.get(equipId);
-                if (def != null) {
-                    if (mouseSX >= sx && mouseSX <= sx + slotSize && mouseSY >= sy && mouseSY <= sy + slotSize + 16) {
-                        java.util.List<net.minecraft.network.chat.Component> tooltip = new ArrayList<>();
-                        tooltip.add(Component.translatable(def.nameKey())
-                                .withStyle(net.minecraft.ChatFormatting.BOLD));
-                        tooltip.add(Component.literal("售价: " + Math.round(def.totalPrice() * 0.7) + " 金币（右键出售）")
-                                .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFD700)));
-                        def.stats().forEach((attr, stat) -> {
-                            String attrName = Component.translatable(attr.value().getDescriptionId()).getString();
-                            boolean pct = stat.operation()
-                                    == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
-                            tooltip.add(Component.literal(attrName + (pct
-                                    ? " +" + Math.round(stat.amount() * 100) + "%"
-                                    : " +" + Math.round(stat.amount()))));
-                        });
-                        gui.setComponentTooltipForNextFrame(font, tooltip, (int) this.lastMouseX, (int) this.lastMouseY);
-                    }
-                }
-            }
-        }
-        return y + slotSize + 16 + LINE_HEIGHT;
-    }
-
-    /** 装备槽点击区域（x, y, w, h, slot），右键出售用 */
-    private final List<int[]> equipRects = new ArrayList<>();
-
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
         if (maxScroll() > 0) {
@@ -303,14 +241,6 @@ public class InfoScreen extends Screen {
         float s = fitScaleValue();
         int mx = (int) (event.x() / s);
         int my = (int) (event.y() / s) + scrollY;
-        if (event.buttonInfo().button() == InputConstants.MOUSE_BUTTON_RIGHT && !equipRects.isEmpty()) {
-            for (int[] rect : equipRects) {
-                if (mx >= rect[0] && mx <= rect[0] + rect[2] && my >= rect[1] && my <= rect[1] + rect[3]) {
-                    Packets.sendToServer(new NetworkSetup.SellEquipPayload(rect[4]));
-                    return true;
-                }
-            }
-        }
         if (event.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT && !skillRects.isEmpty()) {
             CharacterType type = CharacterType.byId(ClientDataHolder.characterId());
             if (type != null) {
@@ -327,26 +257,6 @@ public class InfoScreen extends Screen {
             }
         }
         return super.mouseClicked(event, doubleClick);
-    }
-
-    /** 装备图标槽：贴图 textures/gui/sprites/eq_<id>.png 存在则渲染，否则占位框 + 首字 */
-    private void drawEquipIcon(GuiGraphicsExtractor gui, Font font, int x, int y, int size, String equipId) {
-        if (equipId.isEmpty()) {
-            return;
-        }
-        boolean hasTex = com.myriad.client.hud.SkillIcon.hasResource(
-                "textures/gui/sprites/eq_" + equipId + ".png");
-        if (hasTex) {
-            gui.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                    net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad", "eq_" + equipId),
-                    x, y, size, size);
-        } else {
-            String ch = Component.translatable("equipment.myriad." + equipId).getString();
-            if (!ch.isEmpty()) {
-                ch = ch.substring(0, 1);
-            }
-            gui.text(font, ch, x + (size - font.width(ch)) / 2, y + (size - font.lineHeight) / 2, 0xFFFFFFFF);
-        }
     }
 
     private static String itemName(ItemStack stack) {

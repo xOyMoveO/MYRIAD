@@ -13,7 +13,7 @@
         0
       ],
       "description": "夜影本体与影分身从目标背后（反面{rearDegrees}°扇区）造成的直接普攻与技能伤害提高{bonusPercent}%（1–5阶最高{maxBonusPercent}%），不放大持续、派生与真实伤害。对同一目标首次触发背刺时（每目标{icdSeconds}秒间隔），获得{hasteSeconds}秒+{hastePercent}%移速。",
-      "iconAlias": "yingxiao_passive"
+      "iconAlias": "g1_yingxiao_pa"
     },
     {
       "id": "g1_yingxiao_pb",
@@ -27,7 +27,7 @@
         0
       ],
       "description": "敌方英雄{isolationRadius}格内没有其他敌方英雄时，夜影的首次直接伤害追加物理伤害（正面命中也可触发，每目标{icdSeconds}秒间隔）；若该目标正被影分身技能命中，可额外触发一次{clonePercent}%威力的孤影补伤（与本体各自独立计一次）。",
-      "iconAlias": "yingxiao_passive"
+      "iconAlias": "g1_yingxiao_pb"
     },
     {
       "id": "g1_yingxiao_n1",
@@ -41,7 +41,7 @@
         180
       ],
       "description": "甩出{range}格飞匕（速度{speedBps}格/秒、半径{hitRadius}格），命中首个敌人造成物理伤害并减速{slowPercent}%持续{slowSeconds}秒。{cloneRadius}格内所有存活影分身同步朝准星落点各甩出1支影匕并独立判定120°背刺；同目标多匕命中时后续影匕造成{cloneDamagePercent}%伤害并延长减速+{slowExtendSeconds}秒，本轮任意匕首触发背刺即返还冷却{refundSeconds}秒。可被风墙阻挡。",
-      "iconAlias": "yingsha"
+      "iconAlias": "g1_yingxiao_n1"
     },
     {
       "id": "g1_yingxiao_n2",
@@ -55,7 +55,7 @@
         360
       ],
       "description": "隐身{durationSeconds}秒并提高{hastePercent}%移速；普攻命中或成功施放其他主动技能后现形（受伤不打断隐身；发光与侦查仍按常规视野规则）。主动破隐瞬间在破隐点留下1个持续{cloneSeconds}秒的常规影分身。",
-      "iconAlias": "huaying"
+      "iconAlias": "g1_yingxiao_n2"
     },
     {
       "id": "g1_yingxiao_ma",
@@ -69,7 +69,7 @@
         200
       ],
       "description": "水平向前突进{distance}格（约0.25秒，遇实体墙停），在起点留下1个{cloneSeconds}秒常规影分身并对沿途敌人造成物理伤害；从背后命中首个目标额外减速{slowPercent}%持续{slowSeconds}秒。穿过或背击任意敌方英雄时，起点影分身立刻朝该目标挥出顺劈残影（造成{cleavePercent}%物理伤害并独立判背刺），触发背刺即返还冷却{cdRefundSeconds}秒。",
-      "iconAlias": "yingxi"
+      "iconAlias": "g1_yingxiao_ma"
     },
     {
       "id": "g1_yingxiao_mb",
@@ -83,7 +83,7 @@
         240
       ],
       "description": "向{distance}格内选点突进（约0.2秒），在起点留下1个{cloneSeconds}秒常规影分身并对路径敌人造成物理伤害。存续期内（{linkRange}格内安全落点且未被禁锢）可再次施放瞬移回影分身，并在离开点留下{remnantSeconds}秒短暂残影，对{remnantRadius}格内敌人造成{remnantPercent}%收尾物理伤害且可供紧接的影杀甩匕。",
-      "iconAlias": "yingxi"
+      "iconAlias": "g1_yingxiao_mb"
     },
     {
       "id": "g1_yingxiao_ua",
@@ -99,7 +99,7 @@
         1300
       ],
       "description": "锁定{range}格内可见敌方英雄，蓄势{windupSeconds}秒后在起手位留下持续{ultCloneSeconds}秒的大招影分身（临时上限2个），闪现至目标身后刺击造成物理伤害并挂上{markSeconds}秒「死影印记」：期间本体与影分身对其造成的直接物理伤害按{markStorePercent}%蓄积（印记期触发过背击则额外+{markBackstabBonusPercent}%），到期爆裂结算额外物理伤害。闪现后{recastSeconds}秒内可再次施放回返起手大招影分身处（禁锢时无法回返）。",
-      "iconAlias": "yingxi"
+      "iconAlias": "g1_yingxiao_ua"
     },
     {
       "id": "g1_yingxiao_ub",
@@ -115,7 +115,7 @@
         1200
       ],
       "description": "受控时也可施放，立即解除当前眩晕、禁锢、减速、沉默、致盲与击飞效果（不免疫后续新控制）。若{linkRange}格内存在安全影分身则立刻互换位置；否则在原地留下{cloneSeconds}秒影分身并反冲{recoilDistance}格。随后在本体与影分身两处同步爆发{radius}格「影轮反斩」，造成物理伤害并减速{slowPercent}%持续{slowSeconds}秒（双影重叠区额外受{overlapPercent}%追伤并各自判背刺），同时获得{hasteSeconds}秒+{hastePercent}%移速与{invisSeconds}秒短隐身。",
-      "iconAlias": "lingdun"
+      "iconAlias": "g1_yingxiao_ub"
     },
     {
       "id": "g1_tianxing_pa",
@@ -129,7 +129,7 @@
         0
       ],
       "description": "4秒内每第3次有效普攻（可切换目标）为目标施加1层感电，并向6格内至多2个其他感电敌人或雷楔溅射20＋9.6(r－1)＋20%S魔法伤害（溅射不重计层）。每当触发雷劫麻痹时，天罚额外追加[22＋7(r－1)]%S真实伤害，并使自身获得3秒20%攻速。",
-      "iconAlias": "tianxing_passive"
+      "iconAlias": "g1_tianxing_pa"
     },
     {
       "id": "g1_tianxing_pb",
@@ -143,7 +143,7 @@
         80
       ],
       "description": "主动技能触发电路串联（命中至少2个敌人或雷楔）或触发雷劫麻痹后，4秒内下一次有效普攻化作5.5格远程雷电剑弧：额外造成35＋14.4(r－1)＋30%S魔法伤害并施加1层感电，向6格内至多2个感电敌人或雷楔溅射50%导电余波，同时回复35点法力并返还雷电劫当前冷却1.5秒（每4秒至多触发一次）。",
-      "iconAlias": "tianxing_passive"
+      "iconAlias": "g1_tianxing_pb"
     },
     {
       "id": "g1_tianxing_n1",
@@ -157,7 +157,7 @@
         200
       ],
       "description": "闪烁到可见、有支撑的落点（水平最远6.5格、向上2.5格、向下4格，受禁锢时禁用），对落点半径3格内敌人造成一次物理伤害并施加1层感电，同时在落点埋下1枚雷楔（上限2枚）。每当触发归属自己的雷劫麻痹，返还本技能当前剩余冷却2.5秒。",
-      "iconAlias": "shanlei"
+      "iconAlias": "g1_tianxing_n1"
     },
     {
       "id": "g1_tianxing_n2",
@@ -171,7 +171,7 @@
         170
       ],
       "description": "蓄力0.3秒后向前掷出18格高速电弧（墙体与敌方风墙阻挡主电弧），可命中敌人或主动瞄准己方雷楔。命中敌人造成物理伤害、减速25%（1.5秒）并施加1层感电；随后电流沿9格内所有可视的感电敌人与己方雷楔串联跳跃（最多5节点，传导伤害40%且各挂1层感电；雷楔自动向9格内最近敌人折返45%电弧并补1层感电）。蓄力期间可转向，眩晕或沉默可打断。",
-      "iconAlias": "leijiezhan"
+      "iconAlias": "g1_tianxing_n2"
     },
     {
       "id": "g1_tianxing_ma",
@@ -185,7 +185,7 @@
         300
       ],
       "description": "唤出持续4秒的雷环，获得15%非真实伤害减免，每秒对周围4.5格内敌人造成22＋10(r－1)＋18%S魔法伤害并施加1层感电（共4跳）。每次脉冲自动与9格内所有己方雷楔连线，使雷楔同步向周围3.5格爆开50%威力电波并挂1层感电；护体期间每触发一次雷劫麻痹，获得1.5秒20%移速爆发。",
-      "iconAlias": "tianleihuti"
+      "iconAlias": "g1_tianxing_ma"
     },
     {
       "id": "g1_tianxing_mb",
@@ -199,7 +199,7 @@
         280
       ],
       "description": "蓄雷0.5秒后斩出20格穿透雷电剑气（墙体与风墙阻挡，蓄力期间可转向，眩晕或沉默可打断），造成90＋28(r－1)＋85%S魔法伤害、施加1层感电并禁锢首名敌方英雄0.6秒。穿过己方雷楔时立刻超载引爆该雷楔，向9格内发射60%串联电弧并挂1层感电；命中已带至少2层感电目标时伤害提高25%；在首名敌方英雄身后约2格（未中英雄则在末端/墙前）埋下1枚雷楔。",
-      "iconAlias": "leijiezhan"
+      "iconAlias": "g1_tianxing_mb"
     },
     {
       "id": "g1_tianxing_ua",
@@ -215,7 +215,7 @@
         1200
       ],
       "description": "选定14格内半径5.5格区域，0.4秒预警后每0.5秒落雷共6道，每道造成45＋20(r－1)＋25%S魔法伤害并施加1层感电（末击附加0.8秒禁锢），首道天雷在阵心埋下1枚雷楔。第1、3、6道天雷同步向20格内所有己方雷楔与已带感电的敌方英雄召下55%威力连锁副天雷并补1层感电。",
-      "iconAlias": "jiutianshenlei"
+      "iconAlias": "g1_tianxing_ua"
     },
     {
       "id": "g1_tianxing_ub",
@@ -231,7 +231,7 @@
         1100
       ],
       "description": "蓄雷0.6秒后向当前朝向前方120°、半径8格扇形激发雷霆（蓄力可转向，眩晕或沉默可打断），造成物理伤害并基础眩晕0.8秒。出手瞬间引爆16格内所有己方雷楔与带感电敌方目标：目标每层感电使本次对其伤害提高18%（消耗感电）且扇形眩晕延长至1.1秒；每枚雷楔炸裂对周围4.5格造成75＋35(r－1)＋55%S魔法余震并消耗该雷楔。",
-      "iconAlias": "jiutianshenlei"
+      "iconAlias": "g1_tianxing_ub"
     },
     {
       "id": "g1_fenjue_pa",
@@ -245,7 +245,7 @@
         0
       ],
       "description": "红刃态（50–99炉温）或过热态下，主动技能直接命中对目标施加3秒余烬灼烧，每秒造成一次真实伤害（共3跳，再次命中刷新时长不重置跳频）。红刃技能直接命中已带余烬的敌方英雄或执行主动泄压（焚诀爆发/焚天火海）时，回复自身6＋1(r－1)%已损生命（每5秒至多触发一次）。",
-      "iconAlias": "fenjue_passive"
+      "iconAlias": "g1_fenjue_pa"
     },
     {
       "id": "g1_fenjue_pb",
@@ -259,7 +259,7 @@
         0
       ],
       "description": "每拥有20点炉温，普攻命中敌方英雄额外造成4＋1.5(r－1)物理灼伤（满100温最高5档）。进入过热熔断期间，获得15%移速与15%非真实伤害减免，且过热熔岩重劈的顺劈半径扩大至3.2格并追加额外物理伤害。",
-      "iconAlias": "fenjue_passive"
+      "iconAlias": "g1_fenjue_pb"
     },
     {
       "id": "g1_fenjue_n1",
@@ -273,7 +273,7 @@
         120
       ],
       "description": "产热+25。向前方交叉斩出两道烈焰刀光（最远约7格，两段相隔0.2秒），每段造成物理伤害；出手后转向不改变刀路且不穿墙。红刃态（≥50）自动追加第3道贯穿10格的炽炎裂地波并减速25%（1.2秒）。扫过己方流焰路径或熔岩焦径时瞬间导火引爆整条路径并消耗之。",
-      "iconAlias": "lieyanzhan"
+      "iconAlias": "g1_fenjue_n1"
     },
     {
       "id": "g1_fenjue_n2",
@@ -287,7 +287,7 @@
         180
       ],
       "description": "产热+25。沿面朝水平方向突进8格（遇实心墙停止，受禁锢时无法使用），沿途造成物理伤害并留下持续3秒的流焰路径（半宽1.5格，踩中减速15%并每秒造成物理伤害）。红刃态（≥50）终点爆开3格火环，路径升级为熔岩焦径（减速30%、灼伤提高50%），命中敌方英雄自身获得2秒15%移速；焦径可被烈焰斩导火引爆。",
-      "iconAlias": "lieyanzhan"
+      "iconAlias": "g1_fenjue_n2"
     },
     {
       "id": "g1_fenjue_ma",
@@ -301,7 +301,7 @@
         360
       ],
       "description": "产热+30。选定12格内地面，0.5秒预警后展开半径3.8格的炽热火环持续4秒（圈内减速25%、每秒造成物理伤害，共4跳）。敌方英雄首次跨入或跨出火环外缘时受到边缘烫伤并被禁锢0.7秒（每人每次牢笼至多触发1次）。红刃态（≥50）跨环禁锢延长至1.0秒，并在接触点爆开2.5格熔裂追加35%范围物理伤害。",
-      "iconAlias": "rongyanlaolong"
+      "iconAlias": "g1_fenjue_ma"
     },
     {
       "id": "g1_fenjue_mb",
@@ -315,7 +315,7 @@
         320
       ],
       "description": "常态（<50）产热+30；红刃态（≥50）主动泄压清零炉温。蓄力0.55秒后向周围6格引爆烈焰冲击波造成物理伤害（蓄力时可转向并以25%移速行走，眩晕或沉默可打断）。红刃态泄压时每排空10点炉温使本次爆发伤害提高6%（最高+54%），半径扩大至7格，并使内圈3.8格敌人减速40%（1.5秒，受墙体遮挡）。",
-      "iconAlias": "fenjuebaofa"
+      "iconAlias": "g1_fenjue_mb"
     },
     {
       "id": "g1_fenjue_ua",
@@ -331,7 +331,7 @@
         1400
       ],
       "description": "常态产热+30；红刃态或过热熔断中施放立刻解除过热并清零炉温。选定14格内合法落点跃进砸落（受禁锢时无法使用），对半径5格造成物理伤害并留下4秒火海（共4跳），同时自动导火引爆范围内己方流焰路径。红刃态落地伤害+25%、火海扩至6格并减速40%（1.5秒）；过热态施放落地伤害+45%、火海扩至6格并附带0.6秒眩晕。",
-      "iconAlias": "fentianhuohai"
+      "iconAlias": "g1_fenjue_ua"
     },
     {
       "id": "g1_fenjue_ub",
@@ -347,7 +347,7 @@
         1300
       ],
       "description": "为自身披上持续5秒的{support0}赤焰护盾，存续期间每秒对周围3.5格敌人造成物理伤害并减速20%（最多4跳，破盾即止）。常态（<50）施放直接将炉温推升至50进入红刃态；红刃态或过热态施放立刻解除过热、护盾提高30%，并将炉温锁定在完美红刃75持续5秒，期间Q/W/E均享红刃质变且绝不过热。",
-      "iconAlias": "fenjuebaofa"
+      "iconAlias": "g1_fenjue_ub"
     },
     {
       "id": "g1_xuanchen_pa",

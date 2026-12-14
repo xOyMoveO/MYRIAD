@@ -1,6 +1,7 @@
 package com.myriad.client.firstperson.blade;
 import com.google.gson.JsonParser;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
+import com.myriad.character.ability.AbilityVfxMaterials;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -45,8 +46,8 @@ public final class ShuoBladeLight {
         for(int i=0;i<SEGMENTS;i++){
             double a=visible*i/SEGMENTS,b=visible*(i+1)/SEGMENTS;var p=at(blade,a);var q=at(blade,b);
             float pulse=(float)(.72+.20*Math.sin(phase*1.2-i*.8));
-            panel(out,p.subtract(x),q.subtract(x),q.add(x),p.add(x),77,0xD3ECFF,alpha*pulse,camera,0,1,0,1);
-            panel(out,p.subtract(z),q.subtract(z),q.add(z),p.add(z),77,0xB5DEFF,alpha*pulse*.75f,camera,0,1,0,1);
+            panel(out,p.subtract(x),q.subtract(x),q.add(x),p.add(x),AbilityVfxMaterials.SHUO_STREAM,0xD3ECFF,alpha*pulse,camera,0,1,0,1);
+            panel(out,p.subtract(z),q.subtract(z),q.add(z),p.add(z),AbilityVfxMaterials.SHUO_STREAM,0xB5DEFF,alpha*pulse*.75f,camera,0,1,0,1);
             var core=x.scale(.28);panel(out,p.subtract(core),q.subtract(core),q.add(core),p.add(core),0,0xF8FDFF,alpha*.88f,camera,.45f,.55f,.45f,.55f);
         }
         return List.copyOf(out);

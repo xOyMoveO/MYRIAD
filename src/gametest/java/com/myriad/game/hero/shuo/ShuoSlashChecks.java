@@ -13,6 +13,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
 import static com.myriad.network.payload.ShuoViewPayload.*;
+import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class ShuoSlashChecks {
     public static void verify(GameTestHelper h){
         for(int kind=0;kind<=12;kind++){
@@ -31,7 +32,7 @@ public final class ShuoSlashChecks {
                 float age=p.life()*(n+.5f)/56;var mesh=AbilityVfxGeometry.build(p,age,low);
                 h.assertTrue(mesh.size()<=(low?32:ShuoSlashMesh.MAX_QUADS),"Strict basic slash geometry budget");
                 for(var q:mesh){
-                    h.assertTrue((q.material()==75||q.material()==0)&&q.alpha()>0&&q.alpha()<=1&&q.startU()>=0&&q.endU()<=1&&q.startU()<q.endU()&&q.startV()>=0&&q.endV()<=1,"Correct HD/filament materials, alpha and UVs");
+                    h.assertTrue((q.material()==SHUO_SLASH||q.material()==0)&&q.alpha()>0&&q.alpha()<=1&&q.startU()>=0&&q.endU()<=1&&q.startU()<q.endU()&&q.startV()>=0&&q.endV()<=1,"Correct HD/filament materials, alpha and UVs");
                     for(var v:List.of(q.a(),q.b(),q.c(),q.d()))h.assertTrue(Double.isFinite(v.x)&&Double.isFinite(v.y)&&Double.isFinite(v.z)&&v.distanceTo(p.from())<3,"Finite bounded world mesh in all aim directions");
                 }samples++;
             }

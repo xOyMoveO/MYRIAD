@@ -46,7 +46,9 @@
     "client.LobbyAstrolabeRendererMixin",
     "client.BuildingAnimRenderStateMixin",
     "client.BuildingAnimRendererMixin",
-    "client.BuildingDisplayEventMixin"
+    "client.BuildingDisplayEventMixin",
+    "client.TrainingDummyRenderStateMixin",
+    "client.TrainingDummyRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

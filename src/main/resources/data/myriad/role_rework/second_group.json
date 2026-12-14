@@ -361,7 +361,7 @@
         0
       ],
       "description": "豪烈势达到50时，近战普攻命中敌方英雄附加真实伤害（满100势时翻倍）。每次通过主要或终极技能泄出至少50点豪烈势后，立刻保留20点余势，并获得3秒15%移速与15%攻速。",
-      "iconAlias": "chixiao_passive"
+      "iconAlias": "g2_chixiao_pa"
     },
     {
       "id": "g2_chixiao_pb",
@@ -375,7 +375,7 @@
         200
       ],
       "description": "每损失10%最大生命，正面承伤蓄势效率提高12%。自身生命不高于50%且通过主要或终极技能泄出至少50点豪烈势，或血线首次跌破40%承受伤害时，获得{support0}护盾持续3秒并回复8%已损生命（每10秒至多触发一次）。",
-      "iconAlias": "chixiao_passive"
+      "iconAlias": "g2_chixiao_pb"
     },
     {
       "id": "g2_chixiao_n1",
@@ -389,7 +389,7 @@
         140
       ],
       "description": "向前方6格、100°扇形挥出重斩造成物理伤害（墙体遮挡），命中敌方英雄获得15点豪烈势（每多命中1名额外+5，不消耗豪烈势）。豪烈势达到50时，结算伤害前先击碎敌人50%护盾（满100势粉碎100%护盾），且对成功破盾的目标伤害提高20%。",
-      "iconAlias": "duanyuezhan"
+      "iconAlias": "g2_chixiao_n1"
     },
     {
       "id": "g2_chixiao_n2",
@@ -403,7 +403,7 @@
         220
       ],
       "description": "向前猛冲7.5格（遇实心障碍提前停止），沿途敌人受物理伤害并减速35%持续1.5秒。撞中敌方英雄获得20点豪烈势与1.5秒15%非真实伤害减免，并在冲锋终点震出3.5格重踏波，将周围敌人向身前轻拉约1.5格。",
-      "iconAlias": "zhuihunta"
+      "iconAlias": "g2_chixiao_n2"
     },
     {
       "id": "g2_chixiao_ma",
@@ -417,7 +417,7 @@
         300
       ],
       "description": "横刀架势0.8秒，期间非真实伤害减少35%且承伤蓄势效率翻倍。结束时泄空当前全部豪烈势：(1)获得持续2.5秒的豪烈护盾（每泄1势额外+1.8%最大生命）；(2)向前方7格、100°扇形轰出重刀反震波，按泄势量追加豪烈伤害；(3)正前方宽2.2格中轴甜区内豪烈追加伤害全额转为真实伤害，若期间承伤或泄出至少50势则附加0.75秒眩晕。",
-      "iconAlias": "chixiaofanfeng"
+      "iconAlias": "g2_chixiao_ma"
     },
     {
       "id": "g2_chixiao_mb",
@@ -431,7 +431,7 @@
         240
       ],
       "description": "向前斩出15格贯穿刀罡（可被风墙阻挡），造成物理伤害并减速30%持续2秒，同时泄空当前全部豪烈势，每消耗10势使伤害提高8%（满100势+80%）。消耗至少50势时施加4秒破甲（受到自身伤害+15%）并先碎35%护盾；满100势时在最远命中敌方英雄处爆开4格裂地冲击（追加40%范围物理伤害并禁锢0.6秒）。",
-      "iconAlias": "duanyuezhan"
+      "iconAlias": "g2_chixiao_mb"
     },
     {
       "id": "g2_chixiao_ua",
@@ -447,7 +447,7 @@
         1100
       ],
       "description": "12格内选取可站立落点跃进砸落（沿途需净空），落地前先击碎半径4.5格内敌人50%护盾，随后泄空全部豪烈势造成物理伤害（每泄10势伤害+6%，满势+60%）并减速40%持续2秒。目标当前生命低于16%（满势28%）最大生命时改为结算等额真实斩杀伤害。落地击杀或1.5秒内击杀受击敌方英雄时，立刻拉满100势并在8秒内免蓝再次施放（单次至多刷新2次）。",
-      "iconAlias": "pojunwuhui"
+      "iconAlias": "g2_chixiao_ua"
     },
     {
       "id": "g2_chixiao_ub",
@@ -463,7 +463,7 @@
         1000
       ],
       "description": "原地重插战刀发出5格震岳咆哮造成物理伤害并减速40%持续1秒，将豪烈势补足至至少60（不泄势），进入6秒战神态：(1)获得{support0}护盾（开启时已带至少50势护盾+25%）；(2)免疫减速并获得40%韧性；(3)前4次有效普攻化作5.5格范围大横劈，追加物理伤害、每次+15豪烈势并先碎40%护盾。",
-      "iconAlias": "pojunwuhui"
+      "iconAlias": "g2_chixiao_ub"
     },
     {
       "id": "g2_yunsheng_pa",
@@ -477,7 +477,7 @@
         0
       ],
       "description": "朝{linkRange}格内契约队友移动时常驻+{chaseHastePercent}%移速。触发双铃共振，或同一友军在{windowSeconds}秒内受到{supportCount}次有效治疗/护盾（间隔≥{minimumInterval}秒，每目标冷却{procSeconds}秒）时，同时为该目标与契约队友（或自身）赋予{support0}护盾{shieldSeconds}秒并加速{hastePercent}%持续{hasteSeconds}秒。",
-      "iconAlias": "yunsheng_passive"
+      "iconAlias": "g2_yunsheng_pa"
     },
     {
       "id": "g2_yunsheng_pb",
@@ -491,7 +491,7 @@
         0
       ],
       "description": "直接有效命中敌方英雄（冷却{procSeconds}秒）或触发双铃共振时，在自身与契约队友（或回音铃台）各自周围{allyRange}格同步奏响共鸣波，为可见友军回复{support0}生命并加速{hastePercent}%持续{hasteSeconds}秒。每次双铃共振额外返还纸鹤传音与定契索当前冷却各{refundSeconds}秒。",
-      "iconAlias": "yunsheng_passive"
+      "iconAlias": "g2_yunsheng_pb"
     },
     {
       "id": "g2_yunsheng_n1",
@@ -505,7 +505,7 @@
         160
       ],
       "description": "指向{targetRange}格内友方英雄自动缔结灵契并相向放鹤：友军获{support0}治疗并回复{manaRestore}法力，回程鹤为自身回复{returnHealPercent}%治疗量。指向敌人时，本体与契约队友（或铃台）同步左右弧线齐射双鹤（主鹤魔法伤害并减速{slowPercent}%持续{slowSeconds}秒，镜像鹤{mirrorDamagePercent}%伤害），双鹤同中触发双铃共振沉默。地形或风墙可拦截。",
-      "iconAlias": "zhihechuanyin"
+      "iconAlias": "g2_yunsheng_n1"
     },
     {
       "id": "g2_yunsheng_n2",
@@ -519,7 +519,7 @@
         240
       ],
       "description": "锁定{targetRange}格内可见敌人造成魔法伤害并禁锢{rootSeconds}秒，维持{tetherSeconds}秒连线（连满触发二段同额伤害与{slowPercent}%减速{slowSeconds}秒）。契约队友或铃台同步向{mirrorRange}格内敌军射出{mirrorDamagePercent}%伤害镜像索，双索合锁同一目标触发双铃共振沉默且连满升级为{resonantRootSeconds}秒禁锢；无契约队友且无铃台时自动留下一座{tempBellSeconds}秒临时回音小铃。",
-      "iconAlias": "dingqisuo"
+      "iconAlias": "g2_yunsheng_n2"
     },
     {
       "id": "g2_yunsheng_ma",
@@ -533,7 +533,7 @@
         300
       ],
       "description": "在{pointRange}格内部署半径{radius}格的回音铃台持续{fieldSeconds}秒，每秒为阵内友军刷新{support0}护盾{shieldSeconds}秒，敌方首次踏入受魔法伤害并减速{slowPercent}%持续{slowSeconds}秒。铃台可同步释放纸鹤与定契索（已有契约队友且距目标≤{echoRange}格时补发35%第三角余波）；契约队友入阵享+{allyHastePercent}%移速与+{allyShieldBonusPercent}%护盾。",
-      "iconAlias": "huiyinjiebiao"
+      "iconAlias": "g2_yunsheng_ma"
     },
     {
       "id": "g2_yunsheng_mb",
@@ -547,7 +547,7 @@
         260
       ],
       "description": "常规滑行{pointRange}格，若目标点落在{covenantRange}格内契约队友身边则射程延至{covenantRange}格飞身赴援。落地在云笙落点与契约队友周围{radius}格同步爆开{support0}护盾{shieldSeconds}秒与{hastePercent}%加速{hasteSeconds}秒；两圈重叠护盾额外+{overlapBonusPercent}%并净化双方减速。",
-      "iconAlias": "huiyinjiebiao"
+      "iconAlias": "g2_yunsheng_mb"
     },
     {
       "id": "g2_yunsheng_ua",
@@ -563,7 +563,7 @@
         1100
       ],
       "description": "在{pointRange}格内选点，原地摇铃引导{windupSeconds}秒（受控打断），展开两座半径{radius}格的回响域持续{fieldSeconds}秒（每秒治疗友军{support0}并对敌造成魔法伤害，共{pulseCount}轮）：主域固定选点，镜像子域跟随契约队友移动。双域重叠区每跳效果+{overlapBonusPercent}%，且敌方英雄首次踏入重叠区触发双铃共振{silenceSeconds}秒群体沉默。",
-      "iconAlias": "zhongshengguizong"
+      "iconAlias": "g2_yunsheng_ua"
     },
     {
       "id": "g2_yunsheng_ub",
@@ -579,7 +579,7 @@
         1100
       ],
       "description": "在自身与契约队友各自周围{allyRange}格同步爆出{support0}护盾{shieldSeconds}秒与{hastePercent}%加速{hasteSeconds}秒。{recastSeconds}秒内可免蓝发动二段：在{pullSeconds}秒内将18格内契约队友云光牵引至身旁脱险，净化双方减速与禁锢并刷新{recastShieldSeconds}秒同心护盾；无可用契约队友则自身向面朝方向滑撤{retreatRange}格并刷新护盾。",
-      "iconAlias": "zhongshengguizong"
+      "iconAlias": "g2_yunsheng_ub"
     }
   ]
 }

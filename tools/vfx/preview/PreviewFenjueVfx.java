@@ -62,7 +62,7 @@ public final class PreviewFenjueVfx {
     public static void main(String[] args)throws Exception{
         var assets=Path.of(args[0]);var out=Path.of(args[1]);Files.createDirectories(out);
         String[] names={"slash","flame","burst","ring","stream","embers"};
-        for(int i=0;i<6;i++)PreviewThunderPixelVfx.textures.put(64+i,ImageIO.read(assets.resolve("fenjue_pixel_"+names[i]+".png").toFile()));
+        for(int i=0;i<6;i++)PreviewThunderPixelVfx.textures.put(com.myriad.character.ability.AbilityVfxMaterials.FENJUE_PIXEL_SLASH+i,ImageIO.read(assets.resolve("fenjue_pixel_"+names[i]+".png").toFile()));
         ImageIO.write(board(0,false,true),"png",out.resolve("fenjue_mesh_grass.png").toFile());ImageIO.write(board(0,true,true),"png",out.resolve("fenjue_mesh_dark.png").toFile());
         var writer=ImageIO.getImageWritersByFormatName("gif").next();
         try(var stream=ImageIO.createImageOutputStream(out.resolve("fenjue_mesh_preview.gif").toFile())){

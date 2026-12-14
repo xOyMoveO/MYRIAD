@@ -65,7 +65,7 @@ public final class HudTrafficCheck {
         return new PlayerDataPayload(1, 0, 100, playing ? 500 + tick / 20 : 0, 120, 0,
                 playing ? 1 + i % 2 : 0, 0, 0, playing ? 1 : 0, playing ? ROLES.get(i) : "",
                 0, 0, 0, 0, 0, false, false, false, false, Map.of(), taken, 1, 0,
-                Map.of(), false, 0, true, playing ? 36000 - tick : -1, List.of("", "", "", "", "", ""),
+                Map.of(), false, 0, true, playing ? 36000 - tick : -1,
                 ATTRIBUTES, 0, 0, 0, 1, 600, 600, 0, 20, i + 100, OVERWORLD, playing, false);
     }
 

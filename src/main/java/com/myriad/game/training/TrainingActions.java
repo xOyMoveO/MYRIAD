@@ -5,9 +5,11 @@ import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.signal.MatchMessages;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.LevelSystem;
+import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.player.PlayerHealthSystem;
 import com.myriad.registry.ModAttributes;
@@ -76,6 +78,19 @@ public final class TrainingActions {
         } else switch (action) {
             case "level" -> LevelSystem.addXp(player, data, LevelSystem.xpToNext(data.getLevel()));
             case "gold" -> data.addWalletGold(value ? 10000 : 1000);
+            case "reset_skills" -> {
+                if (!FirstGroupSkills.active(data.getCharacterId())) {
+                    player.sendSystemMessage(Component.translatable("message.myriad.no_character"));
+                    return;
+                }
+                AbilityRuntime.clear(player);
+                data.refundAllSkillPointsForTraining();
+                data.setSkillPoints(Math.clamp(data.getLevel(), 1, LevelSystem.maxLevel(data)));
+                data.clearSkillCooldowns();
+                ModShieldSystem.clearFor(player);
+                MatchMessages.send(player, MatchMessages.Tone.INFO,
+                        Component.translatable("message.myriad.training_skills_reset", data.getSkillPoints()));
+            }
             case "refresh" -> data.clearSkillCooldowns();
             case "health" -> PlayerHealthSystem.fill(player);
             case "mana" -> data.setMana((float) player.getAttributeValue(ModAttributes.MAX_MANA));
@@ -86,6 +101,7 @@ public final class TrainingActions {
             case "dummy" -> JiarenManager.create(player);
             case "friendly_dummy" -> JiarenManager.createFriendly(player);
             case "remove_dummy" -> JiarenManager.removeNearby(player);
+            case "clear_owned_dummies" -> JiarenManager.removeOwned(player);
             case "sparring" -> {
                 if (personal == null) return;
                 TrainingGround.setSparring(player, value);

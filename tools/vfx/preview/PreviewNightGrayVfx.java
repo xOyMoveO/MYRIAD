@@ -104,7 +104,7 @@ public final class PreviewNightGrayVfx {
     public static void main(String[] args)throws Exception {
         Path assets=Path.of(args[0]),out=Path.of(args[1]);Files.createDirectories(out);
         String[] names={"blade","slash","wake","smoke","seal","impact"};
-        for(int i=0;i<6;i++)textures.put(50+i,ImageIO.read(assets.resolve("night_gray_"+names[i]+".png").toFile()));
+        for(int i=0;i<6;i++)textures.put(com.myriad.character.ability.AbilityVfxMaterials.NIGHT_GRAY_BLADE+i,ImageIO.read(assets.resolve("night_gray_"+names[i]+".png").toFile()));
         ImageIO.write(board(0,true,false),"png",out.resolve("night_gray_meshes_grass.png").toFile());
         ImageIO.write(board(0,true,true),"png",out.resolve("night_gray_meshes_dark.png").toFile());
         gif(out.resolve("night_gray_skills_preview.gif"));

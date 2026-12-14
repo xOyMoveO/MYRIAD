@@ -99,7 +99,7 @@ public final class FlameSlashPreview {
             }
             for(int i=1;i+1<clipped.size();i++){
                 var a=clipped.get(0);var b=clipped.get(i);var c=clipped.get(i+1);
-                FastTrailPreview.alphaTriangle(im,depth,new Vector3f[]{a.p,b.p,c.p},new float[]{a.u,a.v,b.u,b.v,c.u,c.v},q.material()==0?core:q.material()==69?emberTexture:texture,q.alpha(),q.color(),0,1,2);
+                FastTrailPreview.alphaTriangle(im,depth,new Vector3f[]{a.p,b.p,c.p},new float[]{a.u,a.v,b.u,b.v,c.u,c.v},q.material()==0?core:q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_PIXEL_EMBERS?emberTexture:texture,q.alpha(),q.color(),0,1,2);
             }
         }
     }

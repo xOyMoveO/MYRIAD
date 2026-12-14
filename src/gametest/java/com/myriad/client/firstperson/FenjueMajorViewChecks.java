@@ -25,13 +25,13 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class FenjueMajorViewChecks {
     public static void verify(GameTestHelper h){
         try(var in=FenjueMajorViewChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_hd_fire.png")){
-            var im=ImageIO.read(in);h.assertTrue(im.getWidth()==1312&&im.getHeight()==1312&&im.getColorModel().hasAlpha(),"Native 627px fire frames padded to 656px, never an upscale of old 256px fire");
+            var im=ImageIO.read(in);h.assertTrue(im.getWidth()==1024&&im.getHeight()==1024&&im.getColorModel().hasAlpha(),"Power-of-two 512px fire frames in 1024x1024 atlas");
             var hashes=new java.util.HashSet<Integer>();
             for(int i=0;i<4;i++){int hash=1,visible=0;
-                for(int y=0;y<656;y++)for(int x=0;x<656;x++){
-                    int pixel=im.getRGB(i%2*656+x,i/2*656+y);hash=31*hash+pixel;
-                    if((pixel>>>24)>0){visible++;h.assertTrue(x>=14&&x<641&&y>=14&&y<641,"Safe atlas gutters, no frame bleed");}
-                }h.assertTrue(visible>50000&&hashes.add(hash),"Four real detailed distinct RGBA frames");
+                for(int y=0;y<512;y++)for(int x=0;x<512;x++){
+                    int pixel=im.getRGB(i%2*512+x,i/2*512+y);hash=31*hash+pixel;
+                    if((pixel>>>24)>0){visible++;h.assertTrue(x>=10&&x<502&&y>=10&&y<502,"Safe atlas gutters, no frame bleed");}
+                }h.assertTrue(visible>30000&&hashes.add(hash),"Four real detailed distinct RGBA frames");
             }
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
         h.assertTrue(HeavenFireSeaSkill.RANGE==14&&HeavenFireSeaSkill.MIN_HEIGHT==5,"Requested fire-sea range/apex");

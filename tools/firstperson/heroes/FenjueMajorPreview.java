@@ -111,12 +111,12 @@ public final class FenjueMajorPreview {
         closeWorld=flowOnly||args.length>2&&args[2].equals("--world-only");
         var project=Path.of(args[0]);var out=Path.of(args[1]);Files.createDirectories(out);var assets=project.resolve("src/main/resources/assets/myriad");
         NightDaggerPreview.dagger=ImageIO.read(assets.resolve("textures/item/fenjue_flame_changdao.png").toFile());blade=NightDaggerPreview.loadBlade(assets,"lieyanjian");
-        textures.put(71,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_hd_fire.png").toFile()));
-        textures.put(72,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_ground_ring.png").toFile()));
-        textures.put(73,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_ground_field.png").toFile()));
-        textures.put(74,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_hit.png").toFile()));
-        textures.put(69,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_pixel_embers.png").toFile()));
-        textures.put(68,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_pixel_stream.png").toFile()));
+        textures.put(com.myriad.character.ability.AbilityVfxMaterials.FENJUE_HD_FIRE,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_hd_fire.png").toFile()));
+        textures.put(com.myriad.character.ability.AbilityVfxMaterials.FENJUE_FLOW_RING,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_ground_ring.png").toFile()));
+        textures.put(com.myriad.character.ability.AbilityVfxMaterials.FENJUE_FLOW_FIELD,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_ground_field.png").toFile()));
+        textures.put(com.myriad.character.ability.AbilityVfxMaterials.FENJUE_HIT,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_hit.png").toFile()));
+        textures.put(com.myriad.character.ability.AbilityVfxMaterials.FENJUE_PIXEL_EMBERS,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_pixel_embers.png").toFile()));
+        textures.put(com.myriad.character.ability.AbilityVfxMaterials.FENJUE_PIXEL_STREAM,ImageIO.read(assets.resolve("textures/particle/vfx/fenjue_pixel_stream.png").toFile()));
         try(var zip=MinecraftPreviewResources.open()){
             NightDaggerPreview.skin=ImageIO.read(zip.getInputStream(zip.getEntry("assets/minecraft/textures/entity/player/wide/steve.png")));
             var grass=ImageIO.read(zip.getInputStream(zip.getEntry("assets/minecraft/textures/block/moss_block.png")));var stone=ImageIO.read(zip.getInputStream(zip.getEntry("assets/minecraft/textures/block/stone_bricks.png")));

@@ -1,6 +1,7 @@
 package com.myriad.client.firstperson.blade;
 import com.myriad.client.firstperson.AttackTrailMesh;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
+import com.myriad.character.ability.AbilityVfxMaterials;
 import com.myriad.network.payload.ShuoViewPayload;
 import java.util.*;
 import net.minecraft.world.phys.Vec3;
@@ -16,7 +17,7 @@ public final class ShuoSkillTrail {
             // Closed guard/retreat/charge: a restrained sheath-throat flow, not a blade through solid sheath.
             var throat=ShuoRig.sheath(f,mirror);var a=throat.transformPosition(new org.joml.Vector3f(-.11f,0,-.035f));var b=throat.transformPosition(new org.joml.Vector3f(.11f,0,-.035f));
             var p=new Vec3(a.x,a.y,a.z);var q=new Vec3(b.x,b.y,b.z);var up=new Vec3(0,.045,0);
-            ShuoBladeLight.panel(out,p.subtract(up),q.subtract(up),q.add(up),p.add(up),77,0xD2EDFF,.9f*fade,true,0,1,0,1);
+            ShuoBladeLight.panel(out,p.subtract(up),q.subtract(up),q.add(up),p.add(up),AbilityVfxMaterials.SHUO_STREAM,0xD2EDFF,.9f*fade,true,0,1,0,1);
         }
         boolean cutting=ShuoViewPayload.moonCut(action)||action==ShuoViewPayload.FLASH||action>=ShuoViewPayload.CUT_LEFT&&action<=ShuoViewPayload.CUT_DOWN;
         if(cutting&&exposure>.05){
@@ -27,7 +28,7 @@ public final class ShuoSkillTrail {
             });
             var sparse=new ArrayList<AttackTrailMesh.Slice>();for(int i=0;i<samples.size();i+=2)sparse.add(samples.get(i));
             if(!samples.isEmpty()&&(sparse.isEmpty()||sparse.getLast()!=samples.getLast()))sparse.add(samples.getLast());
-            out.addAll(com.myriad.character.skills.shuo.ShuoBrightness.apply(AttackTrailMesh.build(sparse,now,new AttackTrailMesh.Style(75,77,0xD7EDFF,0xFFFFFF,.86f,.014),
+            out.addAll(com.myriad.character.skills.shuo.ShuoBrightness.apply(AttackTrailMesh.build(sparse,now,new AttackTrailMesh.Style(AbilityVfxMaterials.SHUO_SLASH,AbilityVfxMaterials.SHUO_STREAM,0xD7EDFF,0xFFFFFF,.86f,.014),
                 new AttackTrailMesh.Cell(0,1,0,1),new AttackTrailMesh.Cell(0,1,0,1))));
         }
         return List.copyOf(out);

@@ -1304,20 +1304,22 @@ def main() -> int:
         ("siege_minion_red", "red", siege_rig, True),
     ]
 
+    for faction, atlas_bytes in atlas_cache.items():
+        (ASSETS / "textures/item" / f"minion_{faction}.png").write_bytes(atlas_bytes)
+
     for name, faction, rig, is_siege in jobs:
         spec = rig_to_spec(rig, name)
         spec_path = ART_MINIONS / f"{name}.spec.json"
         bb_path = ART_MINIONS / f"{name}.bbmodel"
-        tex_path = (ASSETS / "textures/entity" if is_siege else ASSETS / "textures/item") / f"{name}.png"
+        tex_path = ASSETS / "textures/item" / f"minion_{faction}.png"
 
         spec_path.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
         subprocess.run(
-            [sys.executable, str(GENERATOR), str(spec_path), "-o", str(bb_path), "--png", str(tex_path)],
+            [sys.executable, str(GENERATOR), str(spec_path), "-o", str(bb_path)],
             check=True,
         )
 
         atlas_bytes = atlas_cache[faction]
-        tex_path.write_bytes(atlas_bytes)
         bbmodel = json.loads(bb_path.read_text(encoding="utf-8"))
         apply_rig_exact_bounds_to_bbmodel(bbmodel, rig)
         b64 = base64.b64encode(atlas_bytes).decode("ascii")
@@ -1327,7 +1329,7 @@ def main() -> int:
         bb_path.write_text(json.dumps(bbmodel, indent=2) + "\n", encoding="utf-8")
 
         if not is_siege:
-            item_model = export_item_model_from_bbmodel(bbmodel, f"myriad:item/{name}")
+            item_model = export_item_model_from_bbmodel(bbmodel, f"myriad:item/minion_{faction}")
             (ASSETS / "models/item" / f"{name}.json").write_text(json.dumps(item_model, indent=2) + "\n", encoding="utf-8")
             (ASSETS / "items" / f"{name}.json").write_text(
                 json.dumps({"model": {"type": "minecraft:model", "model": f"myriad:item/{name}"}}, indent=2) + "\n",

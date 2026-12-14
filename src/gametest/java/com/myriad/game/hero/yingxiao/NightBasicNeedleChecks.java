@@ -19,12 +19,12 @@ public final class NightBasicNeedleChecks {
             var mesh=AbilityVfxGeometry.build(p,2,false);
             h.assertTrue(hashes.add(mesh.hashCode()),"Stab, hammer and wrist cut are visually different");
             h.assertTrue(!mesh.isEmpty()&&mesh.size()<=36,"No excessive ordinary attack particles");
-            h.assertTrue(mesh.stream().allMatch(q->q.material()>=50&&q.material()<=55),"Basic uses the approved gray animated layers only");
+            h.assertTrue(mesh.stream().allMatch(q->q.material()>=AbilityVfxMaterials.NIGHT_GRAY_BLADE&&q.material()<=AbilityVfxMaterials.NIGHT_GRAY_IMPACT),"Basic uses the approved gray animated layers only");
             h.assertTrue(AbilityVfxGeometry.build(p,6,false).isEmpty(),"Basic slash expires in 0.3 seconds");
         }
         var impact=NightBasicVisuals.hitRecipe(1,new Vec3(2,1,0),new Vec3(1,0,0),100);
         h.assertTrue(impact.valid()&&impact.angle()==304,"Separate confirmed contact recipe");
-        h.assertTrue(AbilityVfxGeometry.build(impact,2,false).stream().anyMatch(q->q.material()==55),"Contact includes animated split flash");
+        h.assertTrue(AbilityVfxGeometry.build(impact,2,false).stream().anyMatch(q->q.material()==AbilityVfxMaterials.NIGHT_GRAY_IMPACT),"Contact includes animated split flash");
         for(var f:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,-1,0),new Vec3(-.4,.5,.7).normalize())){
             var p=new AbilityVfxPayload(1,-1,0,2,FLIGHT,Vec3.ZERO,f.scale(1.5),.22f,0,2,100,false,7);
             for(boolean low:new boolean[]{false,true}){
@@ -40,7 +40,7 @@ public final class NightBasicNeedleChecks {
                 h.assertTrue(Math.abs(max)<1E-5&&Math.abs(min+1.25)<1E-5&&width<.16,"Slender 1.25 block model, point leads, no scale drift");
                 h.assertTrue(mesh.size()<=(low?80:192),"Needle plus layered wake stays in existing budgets");
             }
-            h.assertTrue(AbilityVfxGeometry.build(p,1,false).stream().noneMatch(q->q.material()==56),"Never park the 3D needle between stale frames");
+            h.assertTrue(AbilityVfxGeometry.build(p,1,false).stream().noneMatch(q->q.material()==AbilityVfxMaterials.NIGHT_NEEDLE_MODEL),"Never park the 3D needle between stale frames");
         }
         // This task cannot change the actual weapon or the full-charge vanilla attack route.
         var p=(net.minecraft.server.level.ServerPlayer)h.makeMockServerPlayer(net.minecraft.world.level.GameType.SURVIVAL);
