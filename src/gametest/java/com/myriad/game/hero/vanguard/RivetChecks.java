@@ -39,7 +39,7 @@ import java.util.*;
 
 /** Actual selection, point spending, casts, damage, movement, shields and production packets. */
 public final class RivetChecks {
-    private static final int CASES=105;
+    private static final int CASES=106;
     private static final Gson JSON = new Gson();
     private static final class Fixture {
         ServerLevel level;ServerPlayer p,ally,other;BlockPos anchorBlock;LivingEntity target,rear;Vec3 origin;
@@ -140,7 +140,7 @@ public final class RivetChecks {
         PlayerDataProvider.chooseCharacter(f.p,CharacterType.byId("rivet"));d.setLevel(20);d.refundAllSkillPointsForTraining();
         int passive=i<8?(i&1):i==18||i==38||i==39||i==47||i==52||i==53||i==65||i==68||i==70||i==91?1:0;
         int major=i<8?4+((i>>1)&1):Set.of(24,31,32,33,34,48,49,67,68,69,75,76,77,78,86,89,91,92,93,94,95,96,97,98,99,100,101,102).contains(i)?5:4;
-        int ultimate=i<8?6+((i>>2)&1):Set.of(20,35,36,37,38,39,50,51,53,55,71,72,73,74,79,80,81,82,83,84,85,91,94,95,98,99,100,103,104).contains(i)?7:6;
+        int ultimate=i<8?6+((i>>2)&1):Set.of(20,35,36,37,38,39,50,51,53,55,71,72,73,74,79,80,81,82,83,84,85,91,94,95,98,99,100,103,104,105).contains(i)?7:6;
         for(int nodeIndex:new int[]{passive,2,major,ultimate})PlayerDataProvider.upgradeSkill(f.p,node(nodeIndex).getId());
         h.assertTrue(d.skillLevel(node(passive).getId())==5&&d.skillLevel(node(major).getId())==1&&d.skillLevel(node(ultimate).getId())==1,"Normal point spending installs the selected branch combination "+i);
         int points=d.getSkillPoints();PlayerDataProvider.upgradeSkill(f.p,node(1-passive).getId());PlayerDataProvider.upgradeSkill(f.p,node(major==4?5:4).getId());PlayerDataProvider.upgradeSkill(f.p,node(ultimate==6?7:6).getId());
@@ -276,11 +276,12 @@ public final class RivetChecks {
                 f.p.setPos(f.origin.add(0,0,5.2));f.p.setYRot(180);
                 f.target.setPos(f.origin.add(0,0,3.6));
             }
-            if(i==91 || i>=98 && i<=100){
+            if(i==91 || i>=98 && i<=100 || i==105){
                 f.target.setPos(f.origin.add(0,0,0.8));
                 f.p.setXRot(35);SkillSystem.cast(f.p,1);f.p.setXRot(0);
                 h.assertTrue(RivetBarricades.active(f.p)!=null,"Scene 91 places Steel Nail Barricade");
                 f.p.setPos(f.origin.add(0,0,-4));
+                if(i==105) f.target.setPos(f.origin.add(5,0,2));
             }
         }
         f.initialZ=f.target.getZ();f.maxZ=f.initialZ;f.before=hp(f.target);
@@ -311,6 +312,12 @@ public final class RivetChecks {
                         }
                         if(i==91 || i>=98 && i<=100){d.setCooldown(node(3).getId(),0);SkillSystem.cast(p,2);}
                         if(i==76){float mana=d.getMana();SkillSystem.cast(p,2);h.assertTrue(d.getMana()==mana&&d.getCooldown(node(5).getId())==0,"A real anchor beyond fifteen blocks fails without payment");}
+                    }
+                    if (tick==1 && i==105) SkillSystem.cast(p,3);
+                    if (tick==42 && i==105) {
+                        var wall=RivetBarricades.active(p);
+                        h.assertTrue(wall!=null && wall.remainingHits()==3 && p.getZ()<wall.center.z
+                                && p.getZ()>f.origin.z && !f.sawRoot && loss(f)==0,"Empty charge stops at own intact barricade");
                     }
                     if (tick==1 && (i==101 || i==102)) SkillSystem.cast(p,2);
                     if (tick==1 && (i==103 || i==104)) SkillSystem.cast(p,3);

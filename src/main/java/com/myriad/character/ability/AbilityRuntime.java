@@ -1278,10 +1278,10 @@ public final class AbilityRuntime {
         }
 
         public void actionDashCarrying(Vec3 delta,int ticks,double radius,double turn,double carryTurn,
-                                       CarryContact capture,BiConsumer<Vec3,Double> route){
+                                       CarryContact capture,Predicate<Vec3> blocked,BiConsumer<Vec3,Double> route){
             if(ticks<=0||delta.lengthSqr()<.0025||data.getBuff("g1_root")>0||data.getBuff("g1_stun")>0)return;
             final int token=++owner.motionToken;final long start=now(),impulse=KnockbackBuffer.impulseToken(player);
-            owner.motionUntil=start+ticks+4;
+            beginOwnedMotion(token,ticks);
             final class CarryDash implements Task {
                 Vec3 direction=delta.normalize(), last=player.position();
                 double moved,age,turned;
@@ -1341,7 +1341,9 @@ public final class AbilityRuntime {
                             else velocity=direction.scale(Math.min(velocity.length(),distance));
                         }
                     }
-                    if(!AbilityTargeting.clearSweep(player,velocity)){finish(true,false);return false;}
+                    if(!AbilityTargeting.clearSweep(player,velocity) || escort==null && blocked.test(velocity)){
+                        finish(true,false);return false;
+                    }
                     if(intercepted(player,velocity)){finish(false,false);return false;}
                     if(escort!=null){
                         Vec3 limited=escort.limit(velocity);
@@ -1349,16 +1351,21 @@ public final class AbilityRuntime {
                         if(!AbilityTargeting.finite(limited)||limited.dot(direction)<-.0001||limited.lengthSqr()>velocity.lengthSqr()+1E-7){finish(false,false);return false;}
                         if(limited.lengthSqr()<1E-10){finish(true,false);return false;}
                         if(!AbilityTargeting.clearSweep(player,limited)){finish(true,false);return false;}
-                        velocity=limited;escort.move(velocity);
+                        velocity=limited;
                     }
-                    sendMotion(velocity,pos.add(velocity));return true;
+                    // Resolve fractional contact on the server, without losing the last millimetres
+                    // to client movement packet quantization or waiting for a round trip per step.
+                    moveOwnedMotion(velocity);
+                    Vec3 actual=player.position().subtract(pos);
+                    if(escort!=null)escort.move(actual);
+                    Packets.sendToPlayer(player,new com.myriad.network.payload.LeapStepPayload(token,player.position(),false,Vec3.ZERO));
+                    if(actual.distanceToSqr(velocity)>1E-6){finish(false,false);return false;}
+                    return true;
                 }
                 void finish(boolean allowed,boolean preserveMotion){
                     if(ended)return;ended=true;
                     if(escort!=null)escort.finish(allowed);
-                    if(token==owner.motionToken){owner.motionUntil=0;
-                        if(!preserveMotion){player.setDeltaMovement(Vec3.ZERO);player.syncVelocity=true;player.resetFallDistance();}
-                        Vec3 v=player.getDeltaMovement();Packets.sendToPlayer(player,new NetworkSetup.DashPayload((float)v.x,(float)v.y,(float)v.z,-1));}
+                    if(token==owner.motionToken)finishOwnedMotion(token,preserveMotion?player.getDeltaMovement():Vec3.ZERO);
                     route.accept(direction,0.0);
                 }
                 public void cancel(){finish(false,token!=owner.motionToken);}

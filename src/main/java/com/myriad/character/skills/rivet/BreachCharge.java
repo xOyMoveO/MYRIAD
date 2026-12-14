@@ -61,6 +61,10 @@ public final class BreachCharge extends RivetSkill {
             return effective && target.isAlive()
                     ? RivetPush.escort(c, target, heading, WALL.value(c), WALL_ROOT_TICKS, ANCHOR_ROOT_TICKS, BARRICADE_ROOT_TICKS)
                     : null;
+        }, step -> {
+            var wall = RivetBarricades.active(c.player);
+            var from = c.player.position();
+            return wall != null && wall.segmentHit(from, from.add(step), c.player.getBbWidth() * .5) != null;
         }, (heading, left) -> RivetVfx.route(c, heading, left));
         RivetVfx.chargeStart(c);
     }

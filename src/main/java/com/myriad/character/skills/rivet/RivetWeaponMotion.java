@@ -86,7 +86,8 @@ public final class RivetWeaponMotion {
             };
         }
         else if(p.kind()==BURST){
-            if (p.variant()==7 && p.angle()==RivetVfx.BARRICADE_SHATTER) impact=p.started();
+            if (p.variant()==7 && (p.angle()==RivetVfx.BARRICADE_SHATTER
+                    || p.angle()==RivetVfx.VENT && action==CHARGE_RUN)) impact=p.started();
             if(p.variant()==3&&p.angle()==RivetVfx.ANCHOR_SET)next=ANCHOR;
             else if(p.variant()==1&&p.angle()==RivetVfx.RHYTHM_HIT)next=RHYTHM;
             else if((p.variant()==2||p.variant()==7)&&(p.angle()==RivetVfx.WALL_HIT||p.angle()==RivetVfx.ANCHOR_HIT)
