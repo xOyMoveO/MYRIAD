@@ -1438,6 +1438,7 @@
   "subtitle.myriad.rivet_charge_release": "破城冲击撞击",
   "hud.myriad.rivet.anchor_preparing": "准备期 · 锚击未启用",
   "hud.myriad.rivet.anchor_status": "%s · 锚点 %.1f秒",
+  "hud.myriad.rivet.tow_blocked": "钢索受阻",
   "key.myriad.lobby": "万象大厅",
   "lobby.myriad.remake.wait": "等待重连 · 还剩 %s 秒",
   "lobby.myriad.remake.available": "可无责重开 · 剩 %s 秒 · 按 %s 进入大厅发起",
