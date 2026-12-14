@@ -53,6 +53,7 @@ public final class RefractionDenial extends AbilitySkill {
             c.slow(target, MOVEMENT_SLOW, SLOW_TICKS);
         }
         RefractionPrisms.onSkillArea(c, at, BLAST_RADIUS);
+        com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(c, at, at, BLAST_RADIUS);
         YikeVfx.event(c, "denial_burst", at, at, BLAST_RADIUS, 9);
         YikeAudio.play(c.player, "impact", at, 0.65f, 1.15f);
     }

@@ -1,0 +1,354 @@
+[
+  {
+    "image": "left-miss0-3.jpg",
+    "mainArm": "LEFT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 701,
+    "events": [
+      {
+        "swingLevelTick": 26292.35999917984,
+        "opensAt": 26296.45999917984,
+        "closesAt": 26298.28399917984,
+        "lastSample": 26292.35999917984,
+        "type": "rivet_hammer_start",
+        "clientTick": 696
+      }
+    ]
+  },
+  {
+    "image": "left-miss1-3.jpg",
+    "mainArm": "LEFT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 740,
+    "events": [
+      {
+        "swingLevelTick": 26329.01999950409,
+        "opensAt": 26332.96999950409,
+        "closesAt": 26334.86999950409,
+        "previousLatestStamp": 26299.0,
+        "lastSample": 26329.01999950409,
+        "type": "rivet_hammer_start",
+        "clientTick": 735
+      }
+    ]
+  },
+  {
+    "image": "left-miss2-3.jpg",
+    "mainArm": "LEFT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 777,
+    "events": [
+      {
+        "swingLevelTick": 26366.33999967575,
+        "opensAt": 26371.349999675753,
+        "closesAt": 26372.509999675753,
+        "previousLatestStamp": 26335.0,
+        "lastSample": 26366.33999967575,
+        "type": "rivet_hammer_start",
+        "clientTick": 772
+      }
+    ]
+  },
+  {
+    "image": "left-hit0-2.jpg",
+    "mainArm": "LEFT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 858,
+    "events": [
+      {
+        "swingLevelTick": 26448.379999637604,
+        "opensAt": 26452.479999637602,
+        "closesAt": 26454.303999637603,
+        "previousLatestStamp": 26373.0,
+        "lastSample": 26448.379999637604,
+        "type": "rivet_hammer_start",
+        "clientTick": 853
+      },
+      {
+        "owner": 144,
+        "serverTick": 26449,
+        "type": "rivet_basic_contact",
+        "clientTick": 854
+      },
+      {
+        "swingLevelTick": 26448.379999637604,
+        "opensAt": 26452.479999637602,
+        "closesAt": 26454.303999637603,
+        "previousLatestStamp": 26373.0,
+        "lastSample": 26449.879999637604,
+        "scheduledAt": 26452.479999637602,
+        "serverTick": 26449,
+        "receivedAt": 26449.359999656677,
+        "surface": 0,
+        "type": "rivet_hammer_receipt",
+        "clientTick": 854
+      },
+      {
+        "serverTick": 26449,
+        "impactLevelTick": 26452.479999637602,
+        "type": "rivet_hammer_hitstop",
+        "clientTick": 858
+      }
+    ]
+  },
+  {
+    "image": "left-hit1-3.jpg",
+    "mainArm": "LEFT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 896,
+    "events": [
+      {
+        "swingLevelTick": 26485.379999637604,
+        "opensAt": 26489.329999637604,
+        "closesAt": 26491.229999637606,
+        "previousLatestStamp": 26455.0,
+        "lastSample": 26485.379999637604,
+        "type": "rivet_hammer_start",
+        "clientTick": 890
+      },
+      {
+        "owner": 144,
+        "serverTick": 26486,
+        "type": "rivet_basic_contact",
+        "clientTick": 891
+      },
+      {
+        "swingLevelTick": 26485.379999637604,
+        "opensAt": 26489.329999637604,
+        "closesAt": 26491.229999637606,
+        "previousLatestStamp": 26455.0,
+        "lastSample": 26486.879999637604,
+        "scheduledAt": 26489.329999637604,
+        "serverTick": 26486,
+        "receivedAt": 26486.33999967575,
+        "surface": 0,
+        "type": "rivet_hammer_receipt",
+        "clientTick": 891
+      },
+      {
+        "serverTick": 26486,
+        "impactLevelTick": 26489.329999637604,
+        "type": "rivet_hammer_hitstop",
+        "clientTick": 895
+      }
+    ]
+  },
+  {
+    "image": "left-hit2-4.jpg",
+    "mainArm": "LEFT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 936,
+    "events": [
+      {
+        "swingLevelTick": 26525.33999967575,
+        "opensAt": 26530.349999675753,
+        "closesAt": 26531.509999675753,
+        "previousLatestStamp": 26492.0,
+        "lastSample": 26525.33999967575,
+        "type": "rivet_hammer_start",
+        "clientTick": 929
+      },
+      {
+        "owner": 144,
+        "serverTick": 26526,
+        "type": "rivet_basic_contact",
+        "clientTick": 931
+      },
+      {
+        "swingLevelTick": 26525.33999967575,
+        "opensAt": 26530.349999675753,
+        "closesAt": 26531.509999675753,
+        "previousLatestStamp": 26492.0,
+        "lastSample": 26527.83999967575,
+        "scheduledAt": 26530.349999675753,
+        "serverTick": 26526,
+        "receivedAt": 26527.359999656677,
+        "surface": 0,
+        "type": "rivet_hammer_receipt",
+        "clientTick": 931
+      },
+      {
+        "serverTick": 26526,
+        "impactLevelTick": 26530.349999675753,
+        "type": "rivet_hammer_hitstop",
+        "clientTick": 935
+      }
+    ]
+  },
+  {
+    "image": "right-miss0-3.jpg",
+    "mainArm": "RIGHT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 700,
+    "events": [
+      {
+        "swingLevelTick": 26290.299998283386,
+        "opensAt": 26294.399998283385,
+        "closesAt": 26296.223998283385,
+        "lastSample": 26290.299998283386,
+        "type": "rivet_hammer_start",
+        "clientTick": 695
+      }
+    ]
+  },
+  {
+    "image": "right-miss1-3.jpg",
+    "mainArm": "RIGHT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 739,
+    "events": [
+      {
+        "swingLevelTick": 26329.639998435974,
+        "opensAt": 26333.589998435975,
+        "closesAt": 26335.489998435976,
+        "previousLatestStamp": 26297.0,
+        "lastSample": 26329.639998435974,
+        "type": "rivet_hammer_start",
+        "clientTick": 733
+      }
+    ]
+  },
+  {
+    "image": "right-miss2-2.jpg",
+    "mainArm": "RIGHT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 775,
+    "events": [
+      {
+        "swingLevelTick": 26365.459998369217,
+        "opensAt": 26370.46999836922,
+        "closesAt": 26371.62999836922,
+        "previousLatestStamp": 26336.0,
+        "lastSample": 26365.459998369217,
+        "type": "rivet_hammer_start",
+        "clientTick": 770
+      }
+    ]
+  },
+  {
+    "image": "right-hit0-1.jpg",
+    "mainArm": "RIGHT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 854,
+    "events": [
+      {
+        "swingLevelTick": 26447.31999850273,
+        "opensAt": 26451.41999850273,
+        "closesAt": 26453.24399850273,
+        "previousLatestStamp": 26372.0,
+        "lastSample": 26447.31999850273,
+        "type": "rivet_hammer_start",
+        "clientTick": 852
+      },
+      {
+        "owner": 127,
+        "serverTick": 26449,
+        "type": "rivet_basic_contact",
+        "clientTick": 853
+      },
+      {
+        "swingLevelTick": 26447.31999850273,
+        "opensAt": 26451.41999850273,
+        "closesAt": 26453.24399850273,
+        "previousLatestStamp": 26372.0,
+        "lastSample": 26448.81999850273,
+        "scheduledAt": 26451.41999850273,
+        "serverTick": 26449,
+        "receivedAt": 26448.639998435974,
+        "surface": 0,
+        "type": "rivet_hammer_receipt",
+        "clientTick": 853
+      },
+      {
+        "serverTick": 26449,
+        "impactLevelTick": 26451.41999850273,
+        "type": "rivet_hammer_hitstop",
+        "clientTick": 855
+      }
+    ]
+  },
+  {
+    "image": "right-hit1-2.jpg",
+    "mainArm": "RIGHT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 894,
+    "events": [
+      {
+        "swingLevelTick": 26485.459998488426,
+        "opensAt": 26489.409998488427,
+        "closesAt": 26491.30999848843,
+        "previousLatestStamp": 26454.0,
+        "lastSample": 26485.459998488426,
+        "type": "rivet_hammer_start",
+        "clientTick": 889
+      },
+      {
+        "owner": 127,
+        "serverTick": 26486,
+        "type": "rivet_basic_contact",
+        "clientTick": 890
+      },
+      {
+        "swingLevelTick": 26485.459998488426,
+        "opensAt": 26489.409998488427,
+        "closesAt": 26491.30999848843,
+        "previousLatestStamp": 26454.0,
+        "lastSample": 26486.959998488426,
+        "scheduledAt": 26489.409998488427,
+        "serverTick": 26486,
+        "receivedAt": 26486.639998435974,
+        "surface": 0,
+        "type": "rivet_hammer_receipt",
+        "clientTick": 890
+      },
+      {
+        "serverTick": 26486,
+        "impactLevelTick": 26489.409998488427,
+        "type": "rivet_hammer_hitstop",
+        "clientTick": 894
+      }
+    ]
+  },
+  {
+    "image": "right-hit2-4.jpg",
+    "mainArm": "RIGHT",
+    "skin": "minecraft:textures/entity/player/wide/kai.png",
+    "frameTick": 935,
+    "events": [
+      {
+        "swingLevelTick": 26524.299998283386,
+        "opensAt": 26529.30999828339,
+        "closesAt": 26530.469998283388,
+        "previousLatestStamp": 26492.0,
+        "lastSample": 26524.299998283386,
+        "type": "rivet_hammer_start",
+        "clientTick": 928
+      },
+      {
+        "owner": 127,
+        "serverTick": 26525,
+        "type": "rivet_basic_contact",
+        "clientTick": 930
+      },
+      {
+        "swingLevelTick": 26524.299998283386,
+        "opensAt": 26529.30999828339,
+        "closesAt": 26530.469998283388,
+        "previousLatestStamp": 26492.0,
+        "lastSample": 26526.799998283386,
+        "scheduledAt": 26529.30999828339,
+        "serverTick": 26525,
+        "receivedAt": 26526.799998283386,
+        "surface": 0,
+        "type": "rivet_hammer_receipt",
+        "clientTick": 930
+      },
+      {
+        "serverTick": 26525,
+        "impactLevelTick": 26529.30999828339,
+        "type": "rivet_hammer_hitstop",
+        "clientTick": 934
+      }
+    ]
+  }
+]

@@ -71,7 +71,9 @@ import com.myriad.game.hero.vanguard.ChixiaoLeapChecks;
 import com.myriad.game.hero.vanguard.ChixiaoOpeningPaceChecks;
 import com.myriad.game.hero.vanguard.ChixiaoValorChecks;
 import com.myriad.game.hero.vanguard.LingyuanSwordChecks;
+import com.myriad.game.hero.vanguard.RivetBarricadeWallChecks;
 import com.myriad.game.hero.vanguard.RivetChecks;
+import com.myriad.game.hero.vanguard.RivetIntegrationChecks;
 import com.myriad.game.hero.yingxiao.YingxiaoShadowCloneChecks;
 import com.myriad.game.match.ArenaSwitchRegression;
 import com.myriad.game.match.FactionIdentityChecks;
@@ -162,6 +164,8 @@ public final class CombatRegressionTests {
         register("luoxia_sweet_spot", LuoxiaSweetSpotChecks::run);
         register("qingluo_buds", QingluoBudChecks::run);
         register("rivet", RivetChecks::run);
+        register("rivet_barricade_wall", RivetBarricadeWallChecks::run);
+        register("rivet_integration", RivetIntegrationChecks::run);
         register("roster_a", RosterAChecks::run);
         register("roster_b", RosterBChecks::run);
         register("roster_delivery", RosterDeliveryChecks::run);

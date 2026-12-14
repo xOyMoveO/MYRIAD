@@ -12,6 +12,7 @@ public final class RivetImpactCamera {
     private static final double RISE_TICKS = 0.6;
     private static final double END_TICKS = 3;
     private static double impactStart = Double.NEGATIVE_INFINITY;
+    private static float impactScale = 1f;
 
     private RivetImpactCamera() {}
 
@@ -25,17 +26,25 @@ public final class RivetImpactCamera {
     }
 
     public static void confirmedSmash(double localGameTick) {
+        impulse(localGameTick, 1f);
+    }
+
+    /** 分层克制镜头回震（幅度始终 ≤ 0.72°，受万象设置镜头强度与减动效控制）。 */
+    public static void impulse(double localGameTick, float scale) {
+        if (!Float.isFinite(scale) || scale <= 0f) return;
         impactStart = localGameTick;
+        impactScale = Math.clamp(scale, 0.1f, 1f);
     }
 
     public static void reset() {
         impactStart = Double.NEGATIVE_INFINITY;
+        impactScale = 1f;
     }
 
     static float rollDegrees(double age) {
         if (age <= 0 || age >= END_TICKS) return 0;
         double fraction = age < RISE_TICKS ? age / RISE_TICKS : (END_TICKS - age) / (END_TICKS - RISE_TICKS);
-        return (float) (0.72 * STRENGTH * fraction * fraction * (3 - 2 * fraction));
+        return (float) (0.72 * STRENGTH * impactScale * fraction * fraction * (3 - 2 * fraction));
     }
 
     public static void applyToWorld(PoseStack stack) {
@@ -43,6 +52,10 @@ public final class RivetImpactCamera {
         if (mc.player == null || mc.level == null || mc.getCameraEntity() != mc.player
                 || !mc.options.getCameraType().isFirstPerson() || mc.gui.screen() != null
                 || !ClientDataHolder.modEnabled() || !"rivet".equals(ClientDataHolder.characterId())) {
+            reset();
+            return;
+        }
+        if (com.myriad.client.LobbyClient.reducedMotion()) {
             reset();
             return;
         }

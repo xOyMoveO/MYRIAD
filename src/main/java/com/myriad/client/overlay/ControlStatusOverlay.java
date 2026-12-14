@@ -51,7 +51,10 @@ public final class ControlStatusOverlay {
         if (s.root() > 0) rows.add(new Row(Component.translatable("control.myriad.root", seconds(s.root())), 0xFF9CDFFF));
         if (!combatPanel && s.silence() > 0) rows.add(new Row(Component.translatable("control.myriad.silence", seconds(s.silence())), 0xFFD5AEFF));
         if (s.actionRate() < 1) rows.add(new Row(Component.translatable("control.myriad.action_slow", Math.max(1, Math.round(s.actionRate() * 100))), 0xFF92EAE5));
-        if (s.charge() == 0 && s.motion() > 0) rows.add(new Row(Component.translatable("control.myriad.motion"), 0xFFB5CFFF));
+        if (s.charge() == 0 && s.motion() > 0) {
+            boolean tow = "rivet".equals(s.role()) && ClientDataHolder.syncedCounter("g1_rivet_tier") > 0;
+            rows.add(new Row(Component.translatable(tow ? "control.myriad.tow" : "control.myriad.motion"), 0xFFB5CFFF));
+        }
         if (rows.isEmpty()) return;
         var mc = Minecraft.getInstance(); int width = Math.max(80, Math.min(312, mc.getWindow().getGuiScaledWidth() - 18));
         var wrapped = rows.stream().map(row -> font.split(row.text, width - 16)).toList();

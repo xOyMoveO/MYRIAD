@@ -60,8 +60,15 @@ public final class SkillSystem {
         }
         if (com.myriad.character.FirstGroupSkills.active(data.getCharacterId())) {
             Skill selected = com.myriad.character.FirstGroupSkills.resolve(type, slot, data.getSkillLevels());
-            if (selected instanceof com.myriad.character.ability.AbilitySkill ability)
+            if (selected instanceof com.myriad.character.ability.AbilitySkill ability) {
+                boolean rivet = type == CharacterType.RIVET;
+                int beforeToken = rivet ? com.myriad.character.ability.AbilityRuntime.castToken(player) : 0;
+                boolean wasTowing = rivet && com.myriad.character.skills.rivet.RivetInertia.isTowing(player);
                 com.myriad.character.ability.AbilityRuntime.request(player, data, ability);
+                if (rivet) {
+                    com.myriad.character.skills.rivet.RivetInputBuffer.onSlotCastAttempt(player, slot, beforeToken, wasTowing);
+                }
+            }
             return;
         }
         if (com.myriad.character.ability.SkillChargeSystem.active(player)) { InputFailure.CHANNEL.send(player); return; }

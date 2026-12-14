@@ -21,8 +21,11 @@ public final class YikeGeometry {
         Vec3 to=from.add(direction.normalize().scale(range));
         var wall=c.player.level().clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,c.player));
         Vec3 wind=com.myriad.combat.effect.WindWallSystem.firstEnemyHit(c.player,from,to);
+        Vec3 barricade=com.myriad.character.skills.rivet.RivetBarricades.firstEnemyHit(c.player,from,to);
         if(wall.getType()!=HitResult.Type.MISS)to=wall.getLocation();
-        if(wind!=null&&wind.distanceToSqr(from)<to.distanceToSqr(from))to=wind;return to;
+        if(wind!=null&&wind.distanceToSqr(from)<to.distanceToSqr(from))to=wind;
+        if(barricade!=null&&barricade.distanceToSqr(from)<to.distanceToSqr(from))to=barricade;
+        return to;
     }
     public static Vec3 rotateHorizontal(Vec3 dir, double radians) {
         Vec3 flat = new Vec3(dir.x, 0, dir.z);

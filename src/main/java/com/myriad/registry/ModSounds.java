@@ -87,8 +87,18 @@ public final class ModSounds {
     static {for(String cue:new String[]{"basic","shot_0","shot_1","shot_2","impact","warning","mark","barrier","deploy","close","heavy_charge","heavy_flight","heavy_impact","beam_charge","beam_loop","beam_tick","beam_end"})YIKE.put(cue,register("yike_"+cue));}
     public static SoundEvent yike(String cue){return YIKE.get(cue).get();}
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> RIVET=new java.util.HashMap<>();
-    static {for(String cue:new String[]{"hammer_lift","hammer_swing","anchor","wall_hit","anchor_hit","strut","cable","protocol","charge","charge_release"})RIVET.put(cue,register("rivet_"+cue));}
-    public static SoundEvent rivet(String cue){return RIVET.get(cue).get();}
+    static {for(String cue:new String[]{
+            "hammer_lift","hammer_swing","swing_heavy","mech_latch","mech_valve","mech_inspect","mech_cancel","charge_loop",
+            "armor_lock","armor_fortify","armor_break","strut","strut_crush_ready",
+            "overload_prime","overload_hit","overload_precision",
+            "wall_hit","wall_metal","wall_wood","wall_dirt","wall_ice","wall_barricade","anchor_hit","anchor_perfect",
+            "anchor","anchor_reclaim","barricade_deploy","barricade_repair","barricade_break","barricade_shatter",
+            "cable","winch_loop","winch_release","plunge_land",
+            "protocol","protocol_loop","charge","charge_run_loop","charge_release",
+            "tone_anchor_ready","tone_fortified","tone_perfect",
+            "callout_anchor_ready","callout_crush_ready","callout_fortified","callout_protocol"})
+        RIVET.put(cue,register("rivet_"+cue));}
+    public static SoundEvent rivet(String cue){return RIVET.getOrDefault(cue, RIVET.get("wall_hit")).get();}
     private ModSounds() { }
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> SHUO=new java.util.HashMap<>();
     static {for(String cue:new String[]{"draw","sheathe","slash","parry","charge","cut_down","cut_rise","cut_sweep","cut_return",

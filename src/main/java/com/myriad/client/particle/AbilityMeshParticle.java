@@ -40,6 +40,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             return new AABB(p.from(),p.to()).inflate(3);
         if(com.myriad.character.skills.xuanchen.InkVfxGeometry.portalFrame(p))
             return new AABB(p.from().add(-1.7,-.12,-1.7),p.from().add(1.7,2.58,1.7));
+        if(p.theme()==13&&p.radius()>1.0f&&(p.kind()==AbilityVfxGeometry.WALL
+                ||p.kind()==AbilityVfxGeometry.RETICLE||p.kind()==AbilityVfxGeometry.INVALID))
+            return new AABB(p.from().add(-4.2,-.5,-4.2),p.from().add(4.2,3.4,4.2));
         if(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(p))return com.myriad.character.skills.shuo.ShuoSkillVfx.bounds(p);
         if(p.theme()==0)return com.myriad.character.skills.yingxiao.NightVfxGeometry.bounds(p);
         if(p.theme()==1)return com.myriad.character.skills.tianxing.ThunderVfxGeometry.bounds(p);
@@ -224,7 +227,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ||com.myriad.character.skills.xuanchen.InkVfxGeometry.usesModel(recipe)
                 ||com.myriad.character.skills.rivet.RivetVfx.usesModel(recipe)
                 ||com.myriad.character.ability.WarSpiritModels.owns(recipe);
-        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&!recipe.personal()){
+        boolean rivetPreview=com.myriad.character.skills.rivet.RivetVfx.isPreviewModel(recipe);
+        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
             int budget=recipe.theme()==5?4096:thunderModel?1200:recipe.theme()==12?512:
                     com.myriad.character.ability.WarSpiritModels.flight(recipe)?320:192;
             if(mesh.remaining()<(recipe.theme()==5?256:thunderModel?320:64))return;
@@ -259,21 +263,43 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(anchor!=null){var offset=anchor.getPosition(partial).subtract(anchorOrigin);
             displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
                     recipe.from().add(offset),recipe.to().add(offset),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());}
+        if (recipe.theme()==13 && recipe.variant()==5 && recipe.kind()==AbilityVfxGeometry.BEAM
+                && level.getEntity(recipe.owner()) instanceof net.minecraft.world.entity.LivingEntity actor) {
+            var port = com.myriad.client.firstperson.heavy.RivetHeldView.launcher(actor,partial);
+            displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
+                    port,recipe.to(),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());
+        }
         float visualAge=Math.max(0,age-1+partial);
-        var geometry=AbilityVfxGeometry.build(displayed,visualAge,reduced);
+        var rivetLod = displayed.theme()==com.myriad.character.skills.rivet.RivetVfx.THEME
+                ? com.myriad.character.skills.rivet.RivetVfx.lodTier(distance,
+                        com.myriad.client.state.ClientPreferences.Option.EFFECTS.value(),
+                        com.myriad.client.LobbyClient.reducedMotion())
+                : null;
+        var geometry = rivetLod != null
+                ? com.myriad.character.skills.rivet.RivetVfx.build(displayed, visualAge, reduced, rivetLod)
+                : AbilityVfxGeometry.build(displayed, visualAge, reduced);
         boolean warning=recipe.theme()==10 && recipe.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CHARGING
                 && recipe.owner()!=mc.player.getId();
         boolean heldRivet=recipe.theme()==13&&mc.options.getCameraType().isFirstPerson()&&mc.getCameraEntity()==mc.player
                 &&mc.player.getId()==recipe.owner()&&"rivet".equals(ClientDataHolder.characterId())
                 &&mc.player.getMainHandItem().is(com.myriad.registry.ModItems.RIVET_HAMMER.get());
+        boolean ownerHoldingHammer=recipe.theme()==13
+                &&level.getEntity(recipe.owner()) instanceof net.minecraft.world.entity.LivingEntity wielder
+                &&wielder.isAlive()&&!wielder.isSpectator()
+                &&wielder.getMainHandItem().is(com.myriad.registry.ModItems.RIVET_HAMMER.get());
         if(heldRivet)
             geometry=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,geometry);
+        else if(ownerHoldingHammer)
+            geometry=com.myriad.character.skills.rivet.RivetVfx.withoutDuplicateHammer(recipe,geometry);
         if(recipe.theme()==3||recipe.theme()==4||FrostHerbLayers.owns(recipe)||recipe.theme()==8||recipe.theme()==9||recipe.theme()==11||recipe.theme()==12||recipe.theme()==13||com.myriad.player.LevelUpBeamGeometry.owns(recipe)
                 ||cendu||com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe))mesh.sortTranslucent();
-        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&!recipe.personal()){
+        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
             if(!mesh.addModelBatch(geometry,camera.position(),sprites,near)&&!reduced){
-                var fallback=AbilityVfxGeometry.build(displayed,visualAge,true);
+                var fallback = rivetLod != null
+                        ? com.myriad.character.skills.rivet.RivetVfx.build(displayed, visualAge, true, com.myriad.character.skills.rivet.RivetVfx.LodTier.FAR)
+                        : AbilityVfxGeometry.build(displayed, visualAge, true);
                 if(heldRivet)fallback=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,fallback);
+                else if(ownerHoldingHammer)fallback=com.myriad.character.skills.rivet.RivetVfx.withoutDuplicateHammer(recipe,fallback);
                 mesh.addModelBatch(fallback,camera.position(),sprites,near);
             }
             return;
@@ -368,7 +394,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         &&old.recipe.owner()==incoming.recipe.owner()&&old.recipe.variant()==incoming.recipe.variant()
                         &&old.recipe.to().distanceToSqr(incoming.recipe.from())<1E-8;
                     if(contiguous)old.remove();return contiguous;});
-            if(!incoming.recipe.personal()&&incoming.recipe.kind()==AbilityVfxGeometry.WALL)
+            if(!incoming.recipe.personal()&&incoming.recipe.kind()==AbilityVfxGeometry.WALL&&incoming.recipe.theme()!=13)
                 particles.removeIf(old->{boolean same=old.recipe.owner()==incoming.recipe.owner()
                         &&old.recipe.variant()==incoming.recipe.variant()&&old.recipe.kind()==AbilityVfxGeometry.WALL;
                     if(same)old.remove();return same;});

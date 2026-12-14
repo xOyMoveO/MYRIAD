@@ -12,11 +12,21 @@ public final class RivetHammerPrototype {
             float t = (float)Math.clamp(weight, 0, 1);
             return new Pose(new Vector3f(grip).lerp(target.grip, t), new Quaternionf(turn).slerp(target.turn, t));
         }
+
+        /** Smooth single-arc quadratic Bezier recovery (no zero-velocity waypoint pauses). */
+        static Pose arc(Pose a, Pose control, Pose b, double weight) {
+            float t = (float)Math.clamp(weight, 0, 1);
+            float w0 = (1 - t) * (1 - t), w1 = 2 * t * (1 - t), w2 = t * t;
+            var grip = new Vector3f(a.grip).mul(w0).fma(w1, control.grip).fma(w2, b.grip);
+            var q01 = new Quaternionf(a.turn).slerp(control.turn, t);
+            var q12 = new Quaternionf(control.turn).slerp(b.turn, t);
+            return new Pose(grip, q01.slerp(q12, t));
+        }
     }
 
     private static final Vector3f SHOULDER = v(.76f, -.91f, -.25f);
     private static final float SCALE = .68f;
-    private static final Pose REST = guard(v(.715f,-.46f,-1.10f), v(.18f,.78f,-.60f), v(-.78f,.27f,.57f));
+    private static final Pose REST = guard(v(.715f,-.46f,-1.10f), v(.18f,.78f,-.60f), v(-.94f,-.09f,-.31f));
     private static final Pose LEFT_GUARD = guard(v(-.62f,-.60f,-1.34f), v(-.71f,.16f,-.68f), v(-.27f,-.95f,.20f));
     private static final Pose RIGHT_GUARD = guard(v(.55f,-.53f,-1.32f), v(.72f,.24f,-.65f), v(.27f,-.95f,.18f));
     private static final Pose LOW_CENTRE = guard(v(.02f,-.72f,-1.38f), v(.27f,.18f,-.95f), v(-.88f,-.28f,-.20f));
@@ -73,11 +83,11 @@ public final class RivetHammerPrototype {
     public double contactClose() { // The die has already dropped past the target's torso in the last third of a slam.
         return sweepStart() + sweep*(cut == 2 ? .65 : .78); }
     public double guardUntil() { return guardEnd; }
-    public double settledAt() { return guardEnd + (cut == 0 ? 17 : 13); }
+    public double settledAt() { return guardEnd + (cut == 0 ? 14 : 10); }
     public boolean active(double now) { return cut >= 0 && now >= start && now < settledAt(); }
 
-    public void attack(double now, double cadence) { attack(now,cadence,now); }
-    void attack(double now, double cadence, double oldWeaponTime) {
+    public void attack(double now, double cadence) { attack(now,cadence,now,1); }
+    public void attack(double now, double cadence, double oldWeaponTime, double rate) {
         if (!Double.isFinite(now) || cut >= 0 && now == start) return;
         var old = pose(oldWeaponTime-.04);
         entry = pose(oldWeaponTime);
@@ -89,11 +99,14 @@ public final class RivetHammerPrototype {
         if (sine > 1e-6f) spin.mul((float)(50*Math.atan2(sine,delta.w)/sine));
         cut = cut >= 0 && now >= start && now <= chainEnd ? (cut+1)%3 : 0;
         double interval = Double.isFinite(cadence) ? Math.clamp(cadence,1,72) : 20;
-        double scale = Math.min(1, interval / 7.0);
+        // Attack-strength recovery has its own clock. Scale only this swing's visual intervals.
+        double speed = Math.clamp(rate,.1,1);
+        double scale = Math.min(1, interval / 7.0)/speed;
+        interval /= speed;
         start = now;
         lift = STROKES[cut].liftTicks*scale;
         sweep = STROKES[cut].sweepTicks*scale;
-        guardEnd = cut == 2 ? sweepEnd()+9 : Math.max(sweepEnd()+9, start+interval+4);
+        guardEnd = cut == 2 ? sweepEnd()+6 : Math.max(sweepEnd()+9, start+interval+4);
         chainEnd = start + Math.max(20,interval+12);
     }
 
@@ -118,16 +131,17 @@ public final class RivetHammerPrototype {
             double extra = .085*Math.exp(-.5*age)*Math.sin(.98*age);
             var falling = stroke.at(1+extra);
             falling.grip.y -= (float)(.082*(1-Math.exp(-2*age))*Math.exp(-.33*age));
-            return falling.toward(stroke.guard,ease(age/9));
+            double guardDur = cut == 2 ? 6.0 : 9.0;
+            return falling.toward(stroke.guard,ease(age/guardDur));
         }
         double back = now-guardEnd;
         if (cut == 0) {
-            if (back < 5) return LEFT_GUARD.toward(LOW_CENTRE,ease(back/5));
-            if (back < 10) return LOW_CENTRE.toward(LOW_RIGHT,ease((back-5)/5));
-            return LOW_RIGHT.toward(REST,ease((back-10)/7));
+            return Pose.arc(LEFT_GUARD, LOW_CENTRE, REST, ease(back / 14.0));
         }
-        if (back < 5) return stroke.guard.toward(LOW_RIGHT,ease(back/5));
-        return LOW_RIGHT.toward(REST,ease((back-5)/8));
+        if (cut == 1) {
+            return Pose.arc(RIGHT_GUARD, LOW_RIGHT, REST, ease(back / 10.0));
+        }
+        return LOW_RIGHT.toward(REST, ease(back / 10.0));
     }
 
     private static double ease(double v) { double t=Math.clamp(v,0,1); return t*t*(3-2*t); }

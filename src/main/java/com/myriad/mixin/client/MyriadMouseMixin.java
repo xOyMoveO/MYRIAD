@@ -24,4 +24,12 @@ public abstract class MyriadMouseMixin {
     private void myriad$mouseBoundSkill(long window,MouseButtonInfo button,int action,CallbackInfo ci) {
         if(window==Minecraft.getInstance().getWindow().handle()) MyriadClient.onKeyInput(new KeyInput(action,button.button()));
     }
+    @Inject(method="onScroll",at=@At("HEAD"),cancellable=true)
+    private void myriad$rivetPreviewScroll(long handle,double xoffset,double yoffset,CallbackInfo ci) {
+        Minecraft mc=Minecraft.getInstance();
+        if(handle!=0L&&handle==mc.getWindow().handle()&&mc.gui.overlay()==null&&mc.gui.screen()==null) {
+            double delta=yoffset!=0.0?yoffset:-xoffset;
+            if(com.myriad.client.input.RivetInput.onScroll(mc,delta)) ci.cancel();
+        }
+    }
 }

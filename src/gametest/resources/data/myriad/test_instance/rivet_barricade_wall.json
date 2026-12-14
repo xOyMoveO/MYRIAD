@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "myriad:rivet_barricade_wall",
+  "environment": {"type": "minecraft:difficulty", "difficulty": "peaceful"},
+  "structure": "myriad:rivet_empty",
+  "max_ticks": 400
+}

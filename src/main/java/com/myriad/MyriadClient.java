@@ -140,6 +140,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.render.TowerRangeRings.tick(client);
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
+            com.myriad.client.input.RivetInput.tick(client);
+            com.myriad.client.firstperson.heavy.RivetClientAudio.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
             com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
@@ -309,6 +311,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 && com.myriad.client.RespawnSpectatorView.isActive()) {
             event.setCanceled(true);
             Packets.sendToServer(new com.myriad.network.payload.CycleSpectatorPayload());
+            return;
+        }
+        if (event.getButton() == InputConstants.MOUSE_BUTTON_RIGHT
+                && com.myriad.client.input.RivetInput.onRightClick(Minecraft.getInstance())) {
+            event.setCanceled(true);
             return;
         }
         int placementType = com.myriad.client.ClientDataHolder.placementType();
@@ -716,6 +723,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         com.myriad.client.input.LuoxiaInput.binding(Minecraft.getInstance(), event);
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_R))
             com.myriad.client.input.CrescentInput.release();
+        if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_W))
+            com.myriad.client.input.RivetInput.releaseW(Minecraft.getInstance());
+        if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_Q))
+            com.myriad.client.input.RivetInput.releaseQ(Minecraft.getInstance());
         if (event.getAction() != InputConstants.PRESS) {
             return;
         }
@@ -771,6 +782,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         int slot = -1;
+        if ("rivet".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
+            com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
+        }
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());
             return;
@@ -794,6 +808,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (slot >= 0) {
             Minecraft mc = Minecraft.getInstance();
             if (com.myriad.client.input.CrescentInput.press(mc, slot)) return;
+            if (com.myriad.client.input.RivetInput.press(mc, slot)) return;
             // 回风步默认也绑定 W；若技能键与前进键相同，不能把这次施法按键误当成移动输入。
             boolean castKeyIsForward = slot == CharacterType.SLOT_W
                     && net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(KEY_SKILL_W)
