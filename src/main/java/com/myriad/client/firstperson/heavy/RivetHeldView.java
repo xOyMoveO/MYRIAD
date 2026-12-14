@@ -73,14 +73,15 @@ public final class RivetHeldView {
         } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.BURST && variant == 1
                 && p.angle() == com.myriad.character.skills.rivet.RivetVfx.RHYTHM_HIT) {
             stances.put(actor, Stance.fixed(RivetThirdPersonPose.RHYTHM_STRIKE, p.started(), p.started() + 8));
-        } else if ((kind == com.myriad.character.ability.AbilityVfxGeometry.BURST && variant == 3
-                && p.angle() == com.myriad.character.skills.rivet.RivetVfx.ANCHOR_SET)
-                || (kind == com.myriad.character.ability.AbilityVfxGeometry.WALL && variant == 3)) {
+        } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.BURST && variant == 3
+                && p.angle() == com.myriad.character.skills.rivet.RivetVfx.ANCHOR_SET) {
+            // Only the one-shot placement burst triggers the anchor pose; periodic WALL refreshes never hijack attacks.
             stances.put(actor, Stance.fixed(RivetThirdPersonPose.ANCHOR_SET, p.started(), p.started() + 9));
         } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.SHIELD && p.anchor() == p.owner() && variant == 4) {
             stances.put(actor, Stance.fixed(RivetThirdPersonPose.BRACE_STRUT, p.started(), p.started() + 12));
         } else if ((kind == com.myriad.character.ability.AbilityVfxGeometry.SHIELD && p.anchor() == p.owner() && variant == 6)
-                || (kind == com.myriad.character.ability.AbilityVfxGeometry.SEAL && variant == 6)) {
+                || (kind == com.myriad.character.ability.AbilityVfxGeometry.SEAL && variant == 6 && p.angle() == 0f)) {
+            // Only initial Hold Protocol deployment triggers the slam; periodic field refreshes (age > 0) do not override swings.
             stances.put(actor, Stance.fixed(RivetThirdPersonPose.PROTOCOL_SLAM, p.started(), p.started() + 12));
         } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.CHARGE && variant == 7) {
             stances.put(actor, Stance.fixed(RivetThirdPersonPose.SHOULDER, p.started(), until));
@@ -144,6 +145,13 @@ public final class RivetHeldView {
                 int rateVal = actor == Minecraft.getInstance().player ? ClientDataHolder.syncedCounter("g1_keheng_rate") : 0;
                 double rate = rateVal > 0 ? rateVal / 100.0 : 1.0;
                 track.triggerAttack(now, cadence, rate);
+                // Fresh basic attack immediately yields non-exclusive one-shot stances (anchor/strut/protocol).
+                var cur = stances.get(actor);
+                if (cur != null && cur.kind() == StanceKind.FIXED
+                        && cur.pose() != RivetThirdPersonPose.DRAG
+                        && cur.pose() != RivetThirdPersonPose.SHOULDER) {
+                    stances.remove(actor);
+                }
             }
             track.prevSwing = swing;
             var result = com.myriad.client.state.MatchResultsStore.latest();
