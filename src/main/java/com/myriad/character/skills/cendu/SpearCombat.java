@@ -79,6 +79,7 @@ final class SpearCombat {
         if (barricadeHit != null && barricadeHit.distanceToSqr(from) < end.distanceToSqr(from)) {
             end = barricadeHit;
         }
+        com.myriad.character.ability.AbilityRuntime.attackTrace(c.player, from, end, RADIUS);
         CenduVfx.thrust(c, from, end);
         sound(c, SoundEvents.TRIDENT_THROW.value(), .48f, 1.34f);
         return end;
@@ -87,6 +88,7 @@ final class SpearCombat {
     static Vec3 pierceLine(Cast c, Vec3 from, Vec3 aim, double range, double radius, Consumer<Contact> onHit) {
         Vec3 dir = aim.lengthSqr() < 1e-8 ? aimFlat(c) : aim.normalize();
         Vec3 end = limit(c, from, from.add(dir.scale(range)),radius,true);
+        com.myriad.character.ability.AbilityRuntime.attackTrace(c.player, from, end, radius);
         var hits = c.player.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(radius),
                 target -> SkillTargets.enemy(c.player, target)).stream()
                 .map(target -> contact(c, target, from, end, radius))

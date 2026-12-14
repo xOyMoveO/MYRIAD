@@ -121,7 +121,8 @@ public final class CenduClientChecks implements FabricClientGameTest {
             client.waitTicks(2);
             press(client, InputConstants.KEY_O, 'o');
             try {
-                client.waitFor(mc -> origin.z - mc.player.getZ() >= 2.25, 50);
+                client.waitFor(mc -> origin.z - mc.player.getZ() >= 1.5, 50);
+                client.takeScreenshot("cendu-retreat-preview");
             } catch (AssertionError failure) {
                 client.runOnClient(mc -> System.out.println("[MYRIAD-CENDU-CLIENT] Position=" + mc.player.position()
                         + ", facing=" + mc.player.getYRot() + ", enabled=" + ClientDataHolder.modEnabled()));
@@ -155,6 +156,15 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 mc.player.setXRot(31);
                 mc.gui.hud.toggle();
             });
+            server.runOnServer(mc -> {
+                var player = mc.getPlayerList().getPlayers().getFirst();
+                PlayerDataProvider.get(player).setSkillLevel(FirstGroupSkills.node("cendu", 4).getId(), 1);
+                PlayerDataProvider.syncToClient(player);
+                SkillSystem.cast(player, CharacterType.SLOT_E);
+            });
+            client.waitTicks(9);
+            client.takeScreenshot("cendu-bridge-guard");
+            client.waitTicks(14);
             server.runOnServer(mc -> {
                 var player = mc.getPlayerList().getPlayers().getFirst();
                 PlayerDataProvider.get(player).setSkillLevel(FirstGroupSkills.node("cendu", 6).getId(), 1);

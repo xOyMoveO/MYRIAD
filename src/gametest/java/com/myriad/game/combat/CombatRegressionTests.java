@@ -148,6 +148,7 @@ public final class CombatRegressionTests {
     /** Role-focused suites ordered alphabetically by character ID to reduce parallel merge conflicts. */
     private static void registerRoleSuites() {
         register("cendu", CenduChecks::run);
+        register("cendu_motion", com.myriad.game.hero.ranged.CenduMotionChecks::run);
         register("cendu_tide", com.myriad.game.hero.ranged.CenduTideChecks::run);
         register("chixiao_leap", ChixiaoLeapChecks::run);
         register("chixiao_opening_pace", ChixiaoOpeningPaceChecks::run);

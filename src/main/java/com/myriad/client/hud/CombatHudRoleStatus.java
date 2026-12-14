@@ -62,6 +62,10 @@ final class CombatHudRoleStatus {
         int pbCd = buffs.getOrDefault("g1_cendu_pb_cd", 0);
 
         var rows = new ArrayList<Row>(3);
+        if (buffs.getOrDefault("g1_cendu_queue", 0) > 0) rows.add(new Row(label("cendu_queue"), CYAN));
+        if (buffs.getOrDefault("g1_cendu_evade", 0) > 0) rows.add(new Row(label("cendu_evade"), AMBER));
+        int guard = buffs.getOrDefault("g1_cendu_guard", 0);
+        if (guard > 0) rows.add(new Row(label(guard > 15 ? "cendu_braced" : "cendu_bracing"), CYAN));
         int tint=crestTime<=20 && crestTime>0 ? 0xFFFF8257 : crest>=3 ? AMBER : CYAN;
         if (crest >= 3) {
             rows.add(new Row(label("cendu_crest_full", secondsWithUnit(crestTime)), tint, 1.0F));

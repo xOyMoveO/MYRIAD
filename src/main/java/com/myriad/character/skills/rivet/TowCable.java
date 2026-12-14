@@ -57,7 +57,7 @@ public final class TowCable extends RivetSkill {
                 () -> {
                     c.memory().until = 0;
                     c.data.setBuff("rivet_tow_cable_recast", 0);
-                    RivetInertia.endTow(c.player, true);
+                    RivetInertia.endTow(c.player, !AbilityRuntime.controlled(c.player));
                 }, false, false);
         c.data.setBuff("rivet_tow_cable_recast", AbilityRuntime.motionRemaining(c.player));
         c.whileActive(2400, age -> {

@@ -209,6 +209,7 @@ public final class CenduGeometry {
         Vec3 c = p.to().subtract(bound), d = p.from().subtract(bound);
         boolean active = p.angle() == CenduVfx.BRACED;
         g.quad(a, b, c, d, SHADE, active ? .26 : .13, 0);
+        g.line(p.from(), p.to(), UP, .025, active ? IVORY : COPPER, .84);
         g.line(a, b, UP, .052, active ? IVORY : COPPER, .92);
         g.line(d, c, UP, .052, active ? IVORY : COPPER, .92);
         g.line(a, d, UP, .052, COPPER, .90);
@@ -347,6 +348,18 @@ public final class CenduGeometry {
 
     private static void impact(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, int frame) {
         Vec3 center = p.from(), right = side(f), localUp = right.cross(f).normalize();
+        if (p.angle() == CenduVfx.EVADE || p.angle() == CenduVfx.METAL || p.angle() == CenduVfx.SILVER) {
+            double travel = easeOutQuart(g.progress);
+            boolean metal = p.angle() == CenduVfx.METAL;
+            boolean silver = p.angle() == CenduVfx.SILVER;
+            for (int sign : new int[]{-1,1}) {
+                var wing = right.scale(sign*(.24+.62*travel));
+                var outer = center.add(wing).add(0,.32*travel,0);
+                var inner = silver ? center.add(wing.scale(.2)) : metal ? center : center.subtract(wing).add(0,-.46,0);
+                g.line(inner, outer, f, silver ? .036 : .086, metal ? COPPER : IVORY, 1-g.progress);
+                g.frame(outer,right,localUp,.32,.36,CENDU_FLAKES,frame,1-g.progress);
+            }
+        }
         boolean perfect=p.angle()==CenduVfx.PERFECT || p.angle()==CenduVfx.BASIC_PERFECT;
         boolean tip=perfect || p.angle()==CenduVfx.TIP || p.angle()==CenduVfx.BASIC_TIP;
         boolean basic=CenduVfx.basic(p.angle());
@@ -406,6 +419,16 @@ public final class CenduGeometry {
         Vec3 center = p.from();
         double ease = easeOutQuart(g.progress);
         double radius = p.radius() * (.56 + .72 * ease);
+        if (p.variant() == 4 && p.angle() == CenduVfx.PERFECT) {
+            Vec3 f = direction(p.from(), p.to()), right = side(f);
+            Vec3 prev = center.subtract(right.scale(radius));
+            for (int i = 1; i <= 16; i++) {
+                double angle = Math.PI * i / 16;
+                Vec3 next = center.add(f.scale(radius * Math.sin(angle))).subtract(right.scale(radius * Math.cos(angle)));
+                g.line(prev, next, UP, .08, COPPER, .98);
+                prev = next;
+            }
+        }
         g.frame(center, X, Z, radius, radius, CENDU_RIM, frame, .92 * (1 - .18 * g.progress));
         g.frame(center.add(0, .025, 0), X, Z, radius * 1.12, radius * 1.12,
                 CENDU_GLOW_RIM, frame, TIDE_LIGHT, .40 * (1 - .45 * g.progress));

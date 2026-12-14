@@ -197,7 +197,7 @@ public final class CenduChecks {
                         data.setCooldown(graph.get(2).getId(), 90);
                         SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
-                    if (age == 78) {
+                    if (age == 79) {
                         charger.setPos(origin.add(0, 0, 5));
                         var dash = AbilityRuntime.context(charger, FirstGroupSkills.node("chixiao", 3));
                         dash.actionGroundDash(new Vec3(0, 0, -4), 5, false, false,

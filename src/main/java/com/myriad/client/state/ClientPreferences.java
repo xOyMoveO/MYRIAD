@@ -15,7 +15,7 @@ import net.minecraft.client.Minecraft;
 /** One local file per installation. No server, world or account dependency. */
 public final class ClientPreferences {
     public enum Option {
-        ANIMATIONS(0), TEAM_NUMBERS(0,0,0,1), NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
+        ANIMATIONS(0), TIDE_PREVIEW(0), TEAM_NUMBERS(0,0,0,1), NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
         HEALTH_SCALE(1,100,70,150), DAMAGE(1), HEAL(1), KILLS(1),
         HURT(2), BLOOD(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,2);
         public final int page, initial, min, max;

@@ -132,20 +132,35 @@ final class CenduSkillEffects {
                 inapplicable(effects, skill, "shield", "heal");
             }
             case YieldShore ignored -> {
+                own(effects, skill, "follow_ticks", "windup", YieldShore.FOLLOW_TICKS, "ticks", "FOLLOW_TICKS", "退潮反刺前摇", ACTION);
+                own(effects, skill, "follow_gain", "trigger", YieldShore.FOLLOW_GAIN, "stack", "FOLLOW_GAIN", "退潮反刺矛尖总层数", NONE);
+                own(effects, skill, "dodge_gain", "trigger", YieldShore.DODGE_GAIN, "stack", "DODGE_GAIN", "踏浪避锋独立奖励", NONE);
+                own(effects, skill, "min_stop", "displacement", YieldShore.MIN_STOP, "blocks", "MIN_STOP", "主动制动最短距离", NONE);
+                own(effects, skill, "angle", "angle", YieldShore.ANGLE, "degrees", "ANGLE", "斜退角度", NONE);
                 own(effects, skill, "retreat_range", "displacement", YieldShore.RETREAT_RANGE, "blocks", "RETREAT_RANGE", "后撤最大距离，遇墙或崖边停下", ACTION);
                 own(effects, skill, "dash_duration", "displacement_duration", YieldShore.DASH_TICKS, "ticks", "DASH_TICKS", "后撤位移时长", ACTION);
                 own(effects, skill, "buffer_window", "timing", YieldShore.BUFFER_TICKS, "ticks", "BUFFER_TICKS", "末段预输入量潮并获额外 +1 层潮峰窗口", ACTION);
                 inapplicable(effects, skill, "damage", "control", "shield", "heal");
             }
             case BridgeGuard ignored -> {
+                own(effects, skill, "perfect_ticks", "timing", BridgeGuard.PERFECT_TICKS, "ticks", "PERFECT_TICKS", "完美截流起始窗口", ACTION);
+                own(effects, skill, "perfect_window", "timing", BridgeGuard.PERFECT_WINDOW, "ticks", "PERFECT_WINDOW", "完美回潮反刺窗口", REAL);
+                own(effects, skill, "perfect_gain", "trigger", BridgeGuard.PERFECT_GAIN, "stack", "PERFECT_GAIN", "完美截流潮峰", NONE);
+                own(effects, skill, "counter_scale", "damage_ratio", BridgeGuard.COUNTER_SCALE, "ratio", "COUNTER_SCALE", "回潮反刺普攻覆盖倍率", NONE);
+                own(effects, skill, "half_width", "range", BridgeGuard.HALF_WIDTH, "blocks", "HALF_WIDTH", "架渡半宽", NONE);
+                own(effects, skill, "strip_near", "range", BridgeGuard.STRIP_NEAR, "blocks", "STRIP_NEAR", "架渡近端", NONE);
+                own(effects, skill, "strip_far", "range", BridgeGuard.STRIP_FAR, "blocks", "STRIP_FAR", "架渡远端", NONE);
                 own(effects, skill, "guard_window", "timing", BridgeGuard.GUARD_TICKS, "ticks", "GUARD_TICKS", "架矛拦停敌方地面冲锋窗口", ACTION);
                 own(effects, skill, "intercept_stun", "control_duration", BridgeGuard.STUN_TICKS, "ticks", "STUN_TICKS", "拦停成功眩晕时长（受韧性影响）", REAL);
                 own(effects, skill, "crest_gain", "trigger", BridgeGuard.CREST_GAIN, "stack", "CREST_GAIN", "拦停成功直接获得潮峰层数", NONE);
                 add(effects, skill, "tip_window", "timing", CenduTideCrests.TIP_WINDOW_TICKS, "ticks",
-                        CenduTideCrests.class, "TIP_WINDOW_TICKS", "拦停成功开启必中矛尖窗口（下一次 Q 或普攻全长矛尖免前摇）", "on_intercept", REAL);
+                        CenduTideCrests.class, "TIP_WINDOW_TICKS", "拦停开启回潮反刺（量潮免前摇全长矛尖或普攻命中英雄按 140% 结算）", "on_intercept", REAL);
                 inapplicable(effects, skill, "shield", "heal");
             }
             case SidestepThrust ignored -> {
+                own(effects, skill, "evade_gain", "trigger", SidestepThrust.EVADE_GAIN, "stack", "EVADE_GAIN", "错身避锋潮峰", NONE);
+                own(effects, skill, "evade_refund", "cooldown_refund", SidestepThrust.EVADE_REFUND, "ratio", "EVADE_REFUND", "错身避锋剩余冷却返还", REAL);
+                own(effects, skill, "angle", "angle", SidestepThrust.ANGLE, "degrees", "ANGLE", "斜移角度", NONE);
                 add(effects, skill, "perfect_start", "range", TideRange.SIDE_PERFECT, "blocks", TideRange.class, "SIDE_PERFECT", "完美起点", "on_effect", NONE);
                 add(effects, skill, "perfect_end", "range", TideRange.SIDE_PERFECT_END, "blocks", TideRange.class, "SIDE_PERFECT_END", "完美终点", "on_effect", NONE);
                 own(effects, skill, "sidestep_range", "displacement", SidestepThrust.STEP_RANGE, "blocks", "STEP_RANGE", "侧滑距离", ACTION);

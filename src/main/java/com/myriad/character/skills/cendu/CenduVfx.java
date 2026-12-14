@@ -16,7 +16,7 @@ public final class CenduVfx {
     public static final int THEME = 15;
     public static final int TIP = 1, BASIC = 2, LOCKED = 3, BRACED = 4, CREST_WAVE = 5;
     public static final int PERFECT=6, BASIC_TIP=7, BASIC_PERFECT=8, BASIC_SHAFT=9, PREVIEW=10,
-            SHIELD_HIT=11, SHIELD_BREAK=12;
+            SHIELD_HIT=11, SHIELD_BREAK=12, EVADE=13, METAL=14, SILVER=15;
     public static boolean basic(float stage) {
         return stage==BASIC || stage==BASIC_TIP || stage==BASIC_PERFECT || stage==BASIC_SHAFT;
     }
@@ -33,10 +33,26 @@ public final class CenduVfx {
         return p.theme()==THEME && p.variant()==0 && p.kind()==SEAL && p.owner()==p.anchor() && p.radius()==0;
     }
 
-    public static final int HINT=20;
+    public static final int HINT=20, RETREAT=30;
+    static void retreat(Cast c, Vec3 at) {
+        var p = c.player;
+        Vec3 start = at.add(0, p.getEyeHeight() - .12, 0);
+        Vec3 end = SpearCombat.limit(c, start, start.add(p.getLookAngle().scale(MeasureTide.RANGE)), .4, false);
+        double nearest = Double.POSITIVE_INFINITY;
+        for (var target : p.level().getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(start,end).inflate(.4),
+                t -> c.hero(t) && c.enemy(t) && !t.isInvisibleTo(p) && p.hasLineOfSight(t)
+                        && com.myriad.game.lane.VisionSystem.canSee(p,t))) {
+            var hit = TideRange.surface(p,target.getBoundingBox(),start,end,.4);
+            if (hit != null) nearest = Math.min(nearest, start.distanceTo(hit));
+        }
+        var zone = TideRange.thrust(nearest,false,CenduTideCrests.hasTipWindow(p) || CenduTideCrests.isFull(p));
+        AbilityVisuals.emit(c, SEAL, at, at, 0, RETREAT + zone.ordinal(), 3, true);
+    }
+
     public static boolean hint(com.myriad.network.payload.AbilityVfxPayload p) {
-        return p.theme()==THEME && p.kind()==SEAL && p.personal() && p.angle()>=HINT
-                && p.angle()<HINT+TideRange.Zone.values().length;
+        return p.theme()==THEME && p.kind()==SEAL && p.personal() && ((p.angle()>=HINT
+                && p.angle()<HINT+TideRange.Zone.values().length) || (p.angle()>=RETREAT
+                && p.angle()<RETREAT+TideRange.Zone.values().length));
     }
 
     static void aim(ServerPlayer p) {
@@ -102,8 +118,26 @@ public final class CenduVfx {
         AbilityVisuals.emit(c, BEAM, from, to, width, CREST_WAVE, 9, false);
     }
 
-    static void guardIntercept(Cast c, LivingEntity mover) {
-        impact(c, mover, mover.getBoundingBox().getCenter(), true);
+    static void evade(Cast c, Vec3 at) {
+        c.buff("g1_cendu_evade", 18);
+        AbilityVisuals.emit(c, BURST, at, at.add(SpearCombat.aimFlat(c)), .85, EVADE, 9, false);
+        SpearCombat.sound(c, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, .52f, 1.65f);
+        com.myriad.player.PlayerDataProvider.syncToClient(c.player);
+    }
+
+    static void guardIntercept(Cast c, LivingEntity mover, boolean perfect) {
+        if (perfect) {
+            var at = c.player.position().add(0, .18, 0);
+            AbilityVisuals.emit(c, SEAL, at, at.add(c.memory().point), 1.35, PERFECT, 11, false);
+        }
+        var contact = mover.getBoundingBox().getCenter();
+        String role = mover instanceof ServerPlayer player ? com.myriad.player.PlayerDataProvider.get(player).getCharacterId() : "";
+        int style = switch (role) {
+            case "rivet" -> METAL;
+            case "shuo" -> SILVER;
+            default -> TIP;
+        };
+        AbilityVisuals.emit(c, BURST, contact, contact.add(c.memory().point), .72, style, 10, false);
         refund(c);
         SpearCombat.sound(c, net.minecraft.sounds.SoundEvents.ANVIL_LAND, .35f, 1.45f);
     }

@@ -13,20 +13,33 @@ public final class TideInput {
     private static Object owner;
     private TideInput() {}
     private static Object viewer;
-    private static long expires;
+    private static long expires, retreatUntil;
+    private static com.myriad.character.skills.cendu.TideRange.Zone retreat;
     private static com.myriad.character.skills.cendu.TideRange.Zone zone;
     public static void hint(com.myriad.network.payload.AbilityVfxPayload packet) {
         var mc=Minecraft.getInstance();
         if (mc.player==null || packet.owner()!=mc.player.getId()) return;
         viewer=mc.player;
+        if (packet.angle() >= com.myriad.character.skills.cendu.CenduVfx.RETREAT) {
+            retreatUntil = packet.started()+packet.life();
+            retreat = com.myriad.character.skills.cendu.TideRange.Zone.values()[(int)packet.angle()-com.myriad.character.skills.cendu.CenduVfx.RETREAT];
+            return;
+        }
         expires=packet.started()+packet.life();
         zone=com.myriad.character.skills.cendu.TideRange.Zone.values()[(int)packet.angle()-com.myriad.character.skills.cendu.CenduVfx.HINT];
     }
     public static void draw(net.minecraft.client.gui.GuiGraphicsExtractor gui,net.minecraft.client.gui.Font font) {
         var mc=Minecraft.getInstance();
-        if (viewer!=mc.player || mc.player==null || !mc.player.isAlive() || mc.level.getGameTime()>=expires
-                || !"cendu".equals(ClientDataHolder.characterId()) || zone==null || zone==com.myriad.character.skills.cendu.TideRange.Zone.MISS
+        if (viewer!=mc.player || mc.player==null || !mc.player.isAlive()
+                || !"cendu".equals(ClientDataHolder.characterId())
                 || !mc.player.getMainHandItem().is(com.myriad.registry.ModItems.LIANGCHAO_SPEAR.get())) return;
+        if (retreat != null && mc.level.getGameTime() < retreatUntil
+                && com.myriad.client.state.ClientPreferences.Option.TIDE_PREVIEW.on()) {
+            gui.centeredText(font,net.minecraft.network.chat.Component.translatable("hud.myriad.tide.retreat",
+                    net.minecraft.network.chat.Component.translatable("hud.myriad.tide."+retreat.name().toLowerCase(java.util.Locale.ROOT))),
+                    gui.guiWidth()/2,gui.guiHeight()/2+24,0xff81f0e8);
+        }
+        if (mc.level.getGameTime()>=expires || zone==null || zone==com.myriad.character.skills.cendu.TideRange.Zone.MISS) return;
         int color=switch(zone) {
             case TIP -> 0xff81f0e8;
             case PERFECT -> 0xffffb66e;

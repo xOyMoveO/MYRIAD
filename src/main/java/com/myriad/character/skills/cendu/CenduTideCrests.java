@@ -52,12 +52,12 @@ public final class CenduTideCrests {
         long basicUntil, stepUntil, surgeUntil, shockUntil, resumeStep;
         int lastReward=-1;
         long lastDodge=Long.MIN_VALUE;
+        long counterHitAt=Long.MIN_VALUE;
         int crests;
         long crestUntil;
         long tipWindowUntil;
         long pbIcdUntil;
-        long yieldBufferedAt = -1;
-        long yieldCompletedAt = -1;
+
         int syncedCrests = -1;
         boolean syncedTipWindow;
         boolean syncedPbCd;
@@ -188,36 +188,13 @@ public final class CenduTideCrests {
         return true;
     }
 
-    public static void onBridgeGuardIntercept(ServerPlayer player) {
+    public static void onBridgeGuardIntercept(ServerPlayer player, boolean perfect) {
         if (!isCendu(player)) return;
-        add(player, 2);
+        add(player, perfect ? BridgeGuard.PERFECT_GAIN : BridgeGuard.CREST_GAIN);
         PlayerData data = PlayerDataProvider.get(player);
         data.setCooldown(MeasureTide.ID, 0);
-        openTipWindow(player, TIP_WINDOW_TICKS);
+        openTipWindow(player, perfect ? BridgeGuard.PERFECT_WINDOW : TIP_WINDOW_TICKS);
         PlayerDataProvider.syncToClient(player);
-    }
-
-    public static void markYieldBuffered(ServerPlayer player) {
-        if (!isCendu(player)) return;
-        state(player).yieldBufferedAt = player.level().getGameTime();
-    }
-
-    public static void markYieldCompleted(ServerPlayer player) {
-        if (!isCendu(player)) return;
-        state(player).yieldCompletedAt = player.level().getGameTime();
-    }
-
-    public static boolean consumeYieldFollowUp(ServerPlayer player) {
-        if (!isCendu(player)) return false;
-        State s = STATES.get(player.getUUID());
-        if (s == null) return false;
-        long now = player.level().getGameTime();
-        boolean matched = s.yieldBufferedAt >= 0 && s.yieldCompletedAt >= 0
-                && now - s.yieldCompletedAt <= 4 && s.yieldCompletedAt - s.yieldBufferedAt <= 8
-                && s.yieldCompletedAt >= s.yieldBufferedAt;
-        s.yieldBufferedAt = -1;
-        s.yieldCompletedAt = -1;
-        return matched;
     }
 
     private static boolean reward(Cast c,LivingEntity target) {
@@ -284,7 +261,12 @@ public final class CenduTideCrests {
             com.myriad.combat.DamageCalc.Kind kind) {
         if (!basic || !direct || kind!=com.myriad.combat.DamageCalc.Kind.PHYSICAL || !CenduRework.holdsSpear(player)) return 1;
         var point=TideRange.basicPoint(player,target);
-        return point==null ? 0 : TideRange.scale(TideRange.basic(player.getEyePosition().distanceTo(point),hasTipWindow(player)));
+        if (point == null) return 0;
+        var zone = TideRange.basic(player.getEyePosition().distanceTo(point), false);
+        if (zone != TideRange.Zone.MISS && hasTipWindow(player) && SkillTargets.hostile(player, target)
+                && AbilityRuntime.context(player, FirstGroupSkills.node(CenduRework.ID, 2)).hero(target))
+            return BridgeGuard.COUNTER_SCALE;
+        return TideRange.scale(zone);
     }
 
     public static void onBasicHit(ServerPlayer player,LivingEntity target) {
@@ -293,7 +275,11 @@ public final class CenduTideCrests {
         if (point==null) return;
         var c=AbilityRuntime.context(player,FirstGroupSkills.node(CenduRework.ID,2));
         boolean hero=c.hero(target) && SkillTargets.hostile(player,target);
-        var zone=TideRange.basic(player.getEyePosition().distanceTo(point),hero && consumeTipWindow(player));
+        if (hero && state(player).counterHitAt == c.now()) return;
+        double distance=player.getEyePosition().distanceTo(point);
+        if (TideRange.basic(distance,false)==TideRange.Zone.MISS) return;
+        if (hero && hasTipWindow(player)) state(player).counterHitAt = c.now();
+        var zone=TideRange.basic(distance,hero && consumeTipWindow(player));
         if (zone==TideRange.Zone.MISS) return;
         CenduVfx.contact(c,target,point,zone,true);
         if (!hero) return;
@@ -420,7 +406,7 @@ public final class CenduTideCrests {
         if (player == null) return;
         STATES.remove(player.getUUID());
         PlayerData data = PlayerDataProvider.get(player);
-        for (String key : java.util.List.of(COUNTER_CREST, BUFF_CREST_TIME, BUFF_TIP_WINDOW, BUFF_PB_CD, BUFF_SHRED)) {
+        for (String key : java.util.List.of("g1_cendu_queue", "g1_cendu_evade", "g1_cendu_guard", COUNTER_CREST, BUFF_CREST_TIME, BUFF_TIP_WINDOW, BUFF_PB_CD, BUFF_SHRED)) {
             data.setBuff(key, 0);
         }
         Iterator<Map.Entry<UUID, ShredEntry>> it = SHREDS.entrySet().iterator();
