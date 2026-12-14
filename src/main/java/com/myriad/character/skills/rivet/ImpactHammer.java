@@ -87,6 +87,7 @@ public final class ImpactHammer extends RivetSkill {
         if (rank <= 0 || data.getCooldown(skill.getId()) > 0 || data.getMana() < skill.manaCost(rank)) return false;
         if (data.getBuff("g1_stun") > 0 || SilenceSystem.isSilenced(player)) return false;
         if (AbilityRuntime.moving(player) || !AbilityRuntime.preparingSkill(player).isEmpty()) return false;
+        if (AbilityRuntime.inputRecoveryRemaining(player, skill) > 0) return false;
         if (CHARGES.containsKey(player.getUUID())) return false;
 
         long now = player.level().getGameTime();

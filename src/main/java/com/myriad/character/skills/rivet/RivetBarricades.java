@@ -249,6 +249,7 @@ public final class RivetBarricades {
         syncBuffs(owner, b);
         Cast cast = vfxCast(owner);
         if (cast != null) {
+            RivetAudio.playAt(owner, b.center, "barricade_deploy");
             RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken);
         }
         return b;
@@ -495,7 +496,7 @@ public final class RivetBarricades {
             if (cast != null) RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken);
         }
         Packets.sendToPlayer(attacker, new UiFeedbackPayload(CombatImpactProfile.STRUCTURE.payload(false)));
-        RivetAudio.playAt(attacker, b.visualCenter(), "wall_hit");
+        RivetAudio.playAt(attacker, b.visualCenter(), "wall_barricade");
         return true;
     }
 

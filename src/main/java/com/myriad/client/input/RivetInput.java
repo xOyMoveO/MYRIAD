@@ -35,8 +35,40 @@ public final class RivetInput {
     private static Vec3 ownBarricadePos;
     private static boolean qCharging;
     private static int qPressedTick;
+    private static long basicBufferUntil = Long.MIN_VALUE;
 
     private RivetInput() {}
+
+    public static boolean isQCharging() {
+        return qCharging || ClientDataHolder.buffTicks("g1_rivet_q_charge") > 0;
+    }
+
+    /** 蓄力→强化普攻 0.15 秒（3 tick）缓冲：Q 蓄压或释放过渡中按下左键时记录最新一次意图。 */
+    public static boolean offerChargeBasicFollowup(Minecraft mc) {
+        if (!isRivet(mc) || mc.player == null || ClientDataHolder.buffTicks("g1_stun") > 0) return false;
+        if (!isQCharging()) return false;
+        basicBufferUntil = mc.player.tickCount + com.myriad.character.skills.rivet.RivetInputBuffer.WINDOW_TICKS;
+        return true;
+    }
+
+    public static boolean consumeChargeBasicFollowup(Minecraft mc) {
+        if (basicBufferUntil == Long.MIN_VALUE) return false;
+        if (!isRivet(mc) || mc.player == null || ClientDataHolder.buffTicks("g1_stun") > 0
+                || mc.player.tickCount > basicBufferUntil) {
+            basicBufferUntil = Long.MIN_VALUE;
+            return false;
+        }
+        if (isQCharging() || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0) {
+            return false;
+        }
+        if (mc.player.getAttackStrengthScale(0.5f) < 1.0f) return false;
+        basicBufferUntil = Long.MIN_VALUE;
+        return true;
+    }
+
+    public static void clearBasicBuffer() {
+        basicBufferUntil = Long.MIN_VALUE;
+    }
 
     public static boolean isPreviewingW() {
         return STATE.isPreviewing();
@@ -128,18 +160,25 @@ public final class RivetInput {
         if (STATE.mode() != RivetInputState.Mode.PREVIEW_W && STATE.mode() != RivetInputState.Mode.PENDING_W) {
             return false;
         }
-        return STATE.rightClick();
+        boolean cancelled = STATE.rightClick();
+        if (cancelled) com.myriad.client.firstperson.heavy.RivetClientAudio.playCancel();
+        return cancelled;
     }
 
     public static void tick(Minecraft mc) {
         if (mc.player == null || mc.getConnection() != connection || !isRivet(mc)) {
             if (STATE.mode() != RivetInputState.Mode.IDLE) STATE.reset();
             qCharging = false;
+            basicBufferUntil = Long.MIN_VALUE;
             if (mc.player == null || mc.getConnection() != connection) {
                 ownAnchorPos = null;
                 ownBarricadePos = null;
             }
             return;
+        }
+        if (basicBufferUntil != Long.MIN_VALUE && (ClientDataHolder.buffTicks("g1_stun") > 0
+                || mc.player.tickCount > basicBufferUntil)) {
+            basicBufferUntil = Long.MIN_VALUE;
         }
         if (qCharging && !MyriadClient.KEY_SKILL_Q.isDown()) {
             releaseQ(mc);

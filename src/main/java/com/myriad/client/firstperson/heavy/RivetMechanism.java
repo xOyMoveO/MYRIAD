@@ -67,11 +67,18 @@ final class RivetMechanism {
         var data = ClientDataHolder.get();
         boolean attack = data != null && data.skillLevels().getOrDefault("rivet_breach_rhythm",0)>0;
         int tier = ClientDataHolder.syncedCounter("g1_rivet_tier");
-        float pressure = tier > 0 ? Math.clamp(ClientDataHolder.syncedCounter("g1_rivet_travel") / 150f,0,1) : energized ? 1 : Math.max(Math.max(skillPressure,charge), data == null ? 0 :
-                Math.clamp(data.shield()/Math.max(1f,data.maxHealth()),0f,1f));
+        float inertiaPressure = tier > 0 ? Math.clamp(ClientDataHolder.syncedCounter("g1_rivet_travel") / 75f, 0f, 1f) : 0f;
+        float qChargePressure = Math.clamp(ClientDataHolder.buffTicks("g1_rivet_q_charge") / 100f, 0f, 1f);
+        int crushPct = ClientDataHolder.syncedCounter("g1_rivet_shield_crush_pct");
+        boolean stored = ClientDataHolder.buffTicks("g1_rivet_shield_crush") > 0;
+        float storedPressure = stored ? Math.clamp(crushPct / 100f, 0.15f, 1f) : 0f;
         int armor = ClientDataHolder.syncedCounter(StationArmor.Display.KEY);
         float shieldFraction = StationArmor.Display.decode(armor).percent() / 100f;
-        boolean stored = ClientDataHolder.buffTicks("g1_rivet_shield_crush") > 0;
+        float liveShield = data == null ? 0f : Math.clamp(data.shield() / Math.max(1f, data.maxHealth()), 0f, 1f);
+        float pressure = Math.clamp(Math.max(Math.max(inertiaPressure, storedPressure),
+                Math.max(Math.max(qChargePressure, skillPressure), Math.max(charge, Math.max(shieldFraction * 0.65f, liveShield)))),
+                0f, 1f);
+        if (energized && pressure < 0.75f) pressure = 0.75f;
         float test = pulse(t,34,43,55);
         float gauge = sticky && t>=37 && t<41 ? pulse(37,34,43,55) : test;
         int light = event.getPackedLight();

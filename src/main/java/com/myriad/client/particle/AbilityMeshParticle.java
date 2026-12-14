@@ -248,7 +248,14 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                     port,recipe.to(),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());
         }
         float visualAge=Math.max(0,age-1+partial);
-        var geometry=AbilityVfxGeometry.build(displayed,visualAge,reduced);
+        var rivetLod = displayed.theme()==com.myriad.character.skills.rivet.RivetVfx.THEME
+                ? com.myriad.character.skills.rivet.RivetVfx.lodTier(distance,
+                        com.myriad.client.state.ClientPreferences.Option.EFFECTS.value(),
+                        com.myriad.client.LobbyClient.reducedMotion())
+                : null;
+        var geometry = rivetLod != null
+                ? com.myriad.character.skills.rivet.RivetVfx.build(displayed, visualAge, reduced, rivetLod)
+                : AbilityVfxGeometry.build(displayed, visualAge, reduced);
         boolean heldRivet=recipe.theme()==13&&mc.options.getCameraType().isFirstPerson()&&mc.getCameraEntity()==mc.player
                 &&mc.player.getId()==recipe.owner()&&"rivet".equals(ClientDataHolder.characterId())
                 &&mc.player.getMainHandItem().is(com.myriad.registry.ModItems.RIVET_HAMMER.get());
@@ -258,7 +265,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ||cendu||com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe))mesh.sortTranslucent();
         if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
             if(!mesh.addModelBatch(geometry,camera.position(),sprites,near)&&!reduced){
-                var fallback=AbilityVfxGeometry.build(displayed,visualAge,true);
+                var fallback = rivetLod != null
+                        ? com.myriad.character.skills.rivet.RivetVfx.build(displayed, visualAge, true, com.myriad.character.skills.rivet.RivetVfx.LodTier.FAR)
+                        : AbilityVfxGeometry.build(displayed, visualAge, true);
                 if(heldRivet)fallback=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,fallback);
                 mesh.addModelBatch(fallback,camera.position(),sprites,near);
             }

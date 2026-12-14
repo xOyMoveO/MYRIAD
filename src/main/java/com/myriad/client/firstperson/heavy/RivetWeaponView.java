@@ -62,6 +62,9 @@ public final class RivetWeaponView {
         cancelStroke();
         CONTACT.reset();
         SKILLS.reset();
+        RivetHeldView.clearAll();
+        RivetClientAudio.reset();
+        com.myriad.client.input.RivetInput.clearBasicBuffer();
         owner = world = null;
         moving = airborne = false;
         lastMotion = stopped = landed = Double.NEGATIVE_INFINITY;
@@ -94,8 +97,10 @@ public final class RivetWeaponView {
                 || ClientDataHolder.placementType()!=0 || ClientDataHolder.buffTicks("g1_stun")>0) return;
         checkOwner(mc);
         double time = now(mc);
-        if (!HAMMER.active(CONTACT.animationTime(time)) && SKILLS.sample(time,0,false).equals(RivetWeaponMotion.IDLE))
+        if (!HAMMER.active(CONTACT.animationTime(time)) && SKILLS.sample(time,0,false).equals(RivetWeaponMotion.IDLE)) {
             MACHINE.inspect(time);
+            RivetClientAudio.playInspect();
+        }
     }
 
     public static void attack(Minecraft mc) {
@@ -108,6 +113,7 @@ public final class RivetWeaponView {
         MACHINE.cancel();
         int rate = ClientDataHolder.syncedCounter("g1_keheng_rate");
         HAMMER.attack(time, mc.player.getCurrentItemAttackStrengthDelay(), oldTime, rate>0 ? rate/100.0 : 1);
+        RivetClientAudio.playLocalSwing(HAMMER.cut());
         CONTACT.start(time, HAMMER.contactOpen(), HAMMER.contactClose());
         RivetImpactCamera.reset(); cameraPlayed = false;
         equipDrop = 0; equipPending = false;
@@ -116,6 +122,7 @@ public final class RivetWeaponView {
     public static void receive(AbilityVfxPayload p) {
         var mc = Minecraft.getInstance();
         RivetHeldView.receive(p);
+        RivetClientAudio.onVfx(mc, p);
         com.myriad.client.input.RivetInput.trackOwnDeviceVfx(mc, p);
         if (!enabled(mc) || p.owner() != mc.player.getId()) return;
         checkOwner(mc);
@@ -127,6 +134,11 @@ public final class RivetWeaponView {
         // Passive rhythm owns its world effects. It cannot replace its triggering basic stroke.
         if (p.theme() == RivetVfx.THEME && p.kind() == BURST && p.variant() == 1
                 && p.angle() == RivetVfx.RHYTHM_HIT && HAMMER.active(CONTACT.animationTime(time))) return;
+        if (p.theme() == RivetVfx.THEME && p.kind() == BURST) {
+            if (p.variant() == 7 && p.angle() == RivetVfx.BARRICADE_SHATTER) RivetImpactCamera.impulse(time, 1.0f);
+            else if (p.angle() == RivetVfx.ANCHOR_HIT) RivetImpactCamera.impulse(time, 0.80f);
+            else if (p.angle() == RivetVfx.WALL_HIT) RivetImpactCamera.impulse(time, 0.55f);
+        }
         if (SKILLS.accept(p,time)) {
             cancelStroke(); equipDrop = 0; equipPending = false;
         }

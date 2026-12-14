@@ -89,8 +89,16 @@ public final class HoldProtocol extends RivetSkill {
     }
     public static void tick(ServerPlayer player) {
         var zone = ZONES.get(player.getUUID());
-        if (zone == null) return;
-        if (player.level().getGameTime() >= zone.until) { clear(player); return; }
+        var data = com.myriad.player.PlayerDataProvider.get(player);
+        if (zone == null) {
+            data.setBuff("g1_rivet_hold_ticks", 0);
+            data.setBuff("g1_rivet_hold_in_zone", 0);
+            return;
+        }
+        long now = player.level().getGameTime();
+        if (now >= zone.until) { clear(player); return; }
+        data.setBuff("g1_rivet_hold_ticks", (int) Math.max(0, zone.until - now));
+        data.setBuff("g1_rivet_hold_in_zone", contains(zone, player) ? 1 : 0);
         var heroes = new ArrayList<>(player.level().getEntitiesOfClass(ServerPlayer.class,
                 net.minecraft.world.phys.AABB.ofSize(zone.center, 8.01, 8.01, 8.01)));
         if (!heroes.contains(player)) heroes.add(player);
@@ -105,6 +113,9 @@ public final class HoldProtocol extends RivetSkill {
     }
     public static void clear(ServerPlayer player) {
         Zone zone = ZONES.remove(player.getUUID());
+        var data = com.myriad.player.PlayerDataProvider.get(player);
+        data.setBuff("g1_rivet_hold_ticks", 0);
+        data.setBuff("g1_rivet_hold_in_zone", 0);
         if (zone != null) for (var hero : zone.entered.values()) ModShieldSystem.removeSource(hero, "rivet_hold_protocol/" + player.getUUID());
     }
 }

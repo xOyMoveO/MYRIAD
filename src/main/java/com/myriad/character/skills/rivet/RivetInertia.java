@@ -122,11 +122,17 @@ public final class RivetInertia {
         int inertia = s.towing ? INERTIA_TICKS : (int) Math.max(0, s.inertiaUntil - now);
         int crush = (int) Math.max(0, s.shieldCrushUntil - now);
         if (crush == 0) s.crushDamage = 0;
+        float cap = Math.max(1f, player.getMaxHealth() * CRUSH_CAP);
+        int crushDmg = crush > 0 ? Math.max(0, Math.round(s.crushDamage)) : 0;
+        int crushPct = crush > 0 ? Math.clamp(Math.round(s.crushDamage * 100f / cap), 1, 100) : 0;
         PlayerData data = PlayerDataProvider.get(player);
         data.setBuff(BUFF_INERTIA, inertia);
+        data.setBuff("g1_rivet_towing", s.towing ? 1 : 0);
         data.setBuff("g1_rivet_tier", inertia > 0 ? tier(s.distance) : 0);
         data.setBuff("g1_rivet_travel", inertia > 0 ? (int)(s.distance * 10) : 0);
         data.setBuff(BUFF_SHIELD_CRUSH, crush);
+        data.setBuff("g1_rivet_shield_crush_dmg", crushDmg);
+        data.setBuff("g1_rivet_shield_crush_pct", crushPct);
         boolean inActive = inertia > 0;
         boolean crActive = crush > 0;
         if (s.syncedInertia != inActive || s.syncedShieldCrush != crActive) {
@@ -143,9 +149,12 @@ public final class RivetInertia {
         STATES.remove(player.getUUID());
         PlayerData data = PlayerDataProvider.get(player);
         data.setBuff(BUFF_INERTIA, 0);
+        data.setBuff("g1_rivet_towing", 0);
         data.setBuff("g1_rivet_tier", 0);
         data.setBuff("g1_rivet_travel", 0);
         data.setBuff(BUFF_SHIELD_CRUSH, 0);
+        data.setBuff("g1_rivet_shield_crush_dmg", 0);
+        data.setBuff("g1_rivet_shield_crush_pct", 0);
     }
 
     public static void clearAll() {

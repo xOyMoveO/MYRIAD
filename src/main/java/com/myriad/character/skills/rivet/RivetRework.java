@@ -11,10 +11,10 @@ public final class RivetRework {
         if (player == null || payload == null) return;
         if (!"rivet".equals(com.myriad.player.PlayerDataProvider.get(player).getCharacterId())) return;
         switch (payload.action()) {
-            case DEPLOY_W -> TacticalAnchor.deployWithRotation(player, payload.yawOffsetDeg());
-            case RECLAIM_W -> TacticalAnchor.startReclaim(player);
-            case Q_CHARGE_START -> ImpactHammer.startCharge(player);
-            case Q_CHARGE_RELEASE -> ImpactHammer.releaseCharge(player);
+            case DEPLOY_W -> RivetInputBuffer.handleDeployW(player, payload.yawOffsetDeg());
+            case RECLAIM_W -> RivetInputBuffer.handleReclaimW(player);
+            case Q_CHARGE_START -> RivetInputBuffer.handleQStart(player);
+            case Q_CHARGE_RELEASE -> RivetInputBuffer.handleQRelease(player);
         }
     }
     public static AbilitySkill bind(AbilitySkill.Definition definition) {
@@ -39,8 +39,10 @@ public final class RivetRework {
         HoldProtocol.tick(player);
         EmergencyStrut.tick(player);
         RivetInertia.tick(player);
+        RivetInputBuffer.tick(player);
     }
     public static void clear(ServerPlayer player) {
+        RivetInputBuffer.clear(player);
         RivetBarricades.clear(player);
         TacticalAnchor.clear(player);
         ImpactHammer.clear(player);

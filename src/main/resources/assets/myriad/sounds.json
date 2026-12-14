@@ -796,9 +796,16 @@
     "subtitle": "subtitle.myriad.rivet_hammer_lift",
     "sounds": [
       {
-        "name": "myriad:foley/blade_1",
-        "pitch": 0.78,
-        "volume": 0.6
+        "name": "myriad:rivet/hammer_lift_0",
+        "volume": 0.72,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/hammer_lift_1",
+        "volume": 0.72,
+        "pitch": 1.0,
+        "stream": false
       }
     ]
   },
@@ -806,9 +813,25 @@
     "subtitle": "subtitle.myriad.rivet_hammer_swing",
     "sounds": [
       {
-        "name": "myriad:foley/stone_1",
-        "pitch": 0.95,
-        "volume": 1
+        "name": "myriad:rivet/swing_0",
+        "volume": 0.85,
+        "pitch": 1.0,
+        "stream": false,
+        "weight": 2
+      },
+      {
+        "name": "myriad:rivet/swing_1",
+        "volume": 0.85,
+        "pitch": 1.0,
+        "stream": false,
+        "weight": 2
+      },
+      {
+        "name": "myriad:rivet/swing_2",
+        "volume": 0.85,
+        "pitch": 1.0,
+        "stream": false,
+        "weight": 2
       }
     ]
   },
@@ -816,9 +839,16 @@
     "subtitle": "subtitle.myriad.rivet_anchor",
     "sounds": [
       {
-        "name": "myriad:foley/shot_1",
-        "pitch": 0.75,
-        "volume": 0.6
+        "name": "myriad:rivet/anchor_set_0",
+        "volume": 0.78,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/anchor_set_1",
+        "volume": 0.78,
+        "pitch": 1.0,
+        "stream": false
       }
     ]
   },
@@ -826,9 +856,16 @@
     "subtitle": "subtitle.myriad.rivet_wall_hit",
     "sounds": [
       {
-        "name": "myriad:foley/stone_2",
-        "pitch": 0.8,
-        "volume": 1
+        "name": "myriad:rivet/wall_stone_0",
+        "volume": 0.95,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/wall_stone_1",
+        "volume": 0.95,
+        "pitch": 1.0,
+        "stream": false
       }
     ]
   },
@@ -836,9 +873,16 @@
     "subtitle": "subtitle.myriad.rivet_anchor_hit",
     "sounds": [
       {
-        "name": "myriad:foley/stone_1",
-        "pitch": 1.15,
-        "volume": 1
+        "name": "myriad:rivet/anchor_hit_0",
+        "volume": 0.96,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/anchor_hit_1",
+        "volume": 0.96,
+        "pitch": 1.0,
+        "stream": false
       }
     ]
   },
@@ -846,9 +890,16 @@
     "subtitle": "subtitle.myriad.rivet_strut",
     "sounds": [
       {
-        "name": "myriad:foley/blade_2",
-        "pitch": 0.7,
-        "volume": 0.7
+        "name": "myriad:rivet/strut_brace_0",
+        "volume": 0.8,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/strut_brace_1",
+        "volume": 0.8,
+        "pitch": 1.0,
+        "stream": false
       }
     ]
   },
@@ -856,9 +907,10 @@
     "subtitle": "subtitle.myriad.rivet_cable",
     "sounds": [
       {
-        "name": "myriad:foley/blade_1",
-        "pitch": 1.15,
-        "volume": 0.55
+        "name": "myriad:rivet/winch_latch",
+        "volume": 0.78,
+        "pitch": 1.0,
+        "stream": false
       }
     ]
   },
@@ -866,9 +918,10 @@
     "subtitle": "subtitle.myriad.rivet_protocol",
     "sounds": [
       {
-        "name": "myriad:foley/stone_1",
-        "pitch": 0.6,
-        "volume": 0.7
+        "name": "myriad:rivet/protocol_deploy",
+        "volume": 0.92,
+        "pitch": 1.0,
+        "stream": false
       }
     ]
   },
@@ -876,9 +929,10 @@
     "subtitle": "subtitle.myriad.rivet_charge",
     "sounds": [
       {
-        "name": "myriad:foley/stone_2",
-        "pitch": 0.55,
-        "volume": 0.7
+        "name": "myriad:rivet/charge_windup",
+        "volume": 0.82,
+        "pitch": 1.0,
+        "stream": false
       }
     ]
   },
@@ -886,9 +940,442 @@
     "subtitle": "subtitle.myriad.rivet_charge_release",
     "sounds": [
       {
-        "name": "myriad:foley/stone_1",
-        "pitch": 0.8,
-        "volume": 1
+        "name": "myriad:rivet/charge_impact",
+        "volume": 0.95,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_swing_heavy": {
+    "subtitle": "subtitle.myriad.rivet_swing_heavy",
+    "sounds": [
+      {
+        "name": "myriad:rivet/swing_heavy_0",
+        "volume": 0.92,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/swing_heavy_1",
+        "volume": 0.92,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_mech_latch": {
+    "subtitle": "subtitle.myriad.rivet_mech_latch",
+    "sounds": [
+      {
+        "name": "myriad:rivet/mech_latch_0",
+        "volume": 0.65,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/mech_latch_1",
+        "volume": 0.65,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_mech_valve": {
+    "subtitle": "subtitle.myriad.rivet_mech_valve",
+    "sounds": [
+      {
+        "name": "myriad:rivet/mech_valve",
+        "volume": 0.6,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_mech_inspect": {
+    "subtitle": "subtitle.myriad.rivet_mech_inspect",
+    "sounds": [
+      {
+        "name": "myriad:rivet/mech_inspect",
+        "volume": 0.6,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_mech_cancel": {
+    "subtitle": "subtitle.myriad.rivet_mech_cancel",
+    "sounds": [
+      {
+        "name": "myriad:rivet/mech_cancel",
+        "volume": 0.55,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_charge_loop": {
+    "subtitle": "subtitle.myriad.rivet_charge_loop",
+    "sounds": [
+      {
+        "name": "myriad:rivet/charge_loop",
+        "volume": 0.55,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_armor_lock": {
+    "subtitle": "subtitle.myriad.rivet_armor_lock",
+    "sounds": [
+      {
+        "name": "myriad:rivet/armor_lock",
+        "volume": 0.72,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_armor_fortify": {
+    "subtitle": "subtitle.myriad.rivet_armor_fortify",
+    "sounds": [
+      {
+        "name": "myriad:rivet/armor_fortify",
+        "volume": 0.82,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_armor_break": {
+    "subtitle": "subtitle.myriad.rivet_armor_break",
+    "sounds": [
+      {
+        "name": "myriad:rivet/armor_break",
+        "volume": 0.8,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_strut_crush_ready": {
+    "subtitle": "subtitle.myriad.rivet_strut_crush_ready",
+    "sounds": [
+      {
+        "name": "myriad:rivet/strut_crush_ready",
+        "volume": 0.7,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_overload_prime": {
+    "subtitle": "subtitle.myriad.rivet_overload_prime",
+    "sounds": [
+      {
+        "name": "myriad:rivet/overload_prime",
+        "volume": 0.7,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_overload_hit": {
+    "subtitle": "subtitle.myriad.rivet_overload_hit",
+    "sounds": [
+      {
+        "name": "myriad:rivet/overload_hit_0",
+        "volume": 0.88,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/overload_hit_1",
+        "volume": 0.88,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_overload_precision": {
+    "subtitle": "subtitle.myriad.rivet_overload_precision",
+    "sounds": [
+      {
+        "name": "myriad:rivet/overload_precision",
+        "volume": 0.95,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_wall_metal": {
+    "subtitle": "subtitle.myriad.rivet_wall_metal",
+    "sounds": [
+      {
+        "name": "myriad:rivet/wall_metal_0",
+        "volume": 0.95,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/wall_metal_1",
+        "volume": 0.95,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_wall_wood": {
+    "subtitle": "subtitle.myriad.rivet_wall_wood",
+    "sounds": [
+      {
+        "name": "myriad:rivet/wall_wood_0",
+        "volume": 0.92,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/wall_wood_1",
+        "volume": 0.92,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_wall_dirt": {
+    "subtitle": "subtitle.myriad.rivet_wall_dirt",
+    "sounds": [
+      {
+        "name": "myriad:rivet/wall_dirt_0",
+        "volume": 0.9,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_wall_ice": {
+    "subtitle": "subtitle.myriad.rivet_wall_ice",
+    "sounds": [
+      {
+        "name": "myriad:rivet/wall_ice_0",
+        "volume": 0.92,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_wall_barricade": {
+    "subtitle": "subtitle.myriad.rivet_wall_barricade",
+    "sounds": [
+      {
+        "name": "myriad:rivet/wall_barricade_0",
+        "volume": 0.96,
+        "pitch": 1.0,
+        "stream": false
+      },
+      {
+        "name": "myriad:rivet/wall_barricade_1",
+        "volume": 0.96,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_anchor_perfect": {
+    "subtitle": "subtitle.myriad.rivet_anchor_perfect",
+    "sounds": [
+      {
+        "name": "myriad:rivet/anchor_perfect",
+        "volume": 1.0,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_anchor_reclaim": {
+    "subtitle": "subtitle.myriad.rivet_anchor_reclaim",
+    "sounds": [
+      {
+        "name": "myriad:rivet/anchor_reclaim",
+        "volume": 0.72,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_barricade_deploy": {
+    "subtitle": "subtitle.myriad.rivet_barricade_deploy",
+    "sounds": [
+      {
+        "name": "myriad:rivet/barricade_deploy",
+        "volume": 0.88,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_barricade_repair": {
+    "subtitle": "subtitle.myriad.rivet_barricade_repair",
+    "sounds": [
+      {
+        "name": "myriad:rivet/barricade_repair",
+        "volume": 0.78,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_barricade_break": {
+    "subtitle": "subtitle.myriad.rivet_barricade_break",
+    "sounds": [
+      {
+        "name": "myriad:rivet/barricade_break",
+        "volume": 0.9,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_barricade_shatter": {
+    "subtitle": "subtitle.myriad.rivet_barricade_shatter",
+    "sounds": [
+      {
+        "name": "myriad:rivet/barricade_shatter",
+        "volume": 1.0,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_winch_loop": {
+    "subtitle": "subtitle.myriad.rivet_winch_loop",
+    "sounds": [
+      {
+        "name": "myriad:rivet/winch_loop",
+        "volume": 0.58,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_winch_release": {
+    "subtitle": "subtitle.myriad.rivet_winch_release",
+    "sounds": [
+      {
+        "name": "myriad:rivet/winch_release",
+        "volume": 0.76,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_plunge_land": {
+    "subtitle": "subtitle.myriad.rivet_plunge_land",
+    "sounds": [
+      {
+        "name": "myriad:rivet/plunge_land",
+        "volume": 0.88,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_protocol_loop": {
+    "subtitle": "subtitle.myriad.rivet_protocol_loop",
+    "sounds": [
+      {
+        "name": "myriad:rivet/protocol_loop",
+        "volume": 0.45,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_charge_run_loop": {
+    "subtitle": "subtitle.myriad.rivet_charge_run_loop",
+    "sounds": [
+      {
+        "name": "myriad:rivet/charge_run_loop",
+        "volume": 0.62,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_tone_anchor_ready": {
+    "subtitle": "subtitle.myriad.rivet_tone_anchor_ready",
+    "sounds": [
+      {
+        "name": "myriad:rivet/tone_anchor_ready",
+        "volume": 0.52,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_tone_fortified": {
+    "subtitle": "subtitle.myriad.rivet_tone_fortified",
+    "sounds": [
+      {
+        "name": "myriad:rivet/tone_fortified",
+        "volume": 0.55,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_tone_perfect": {
+    "subtitle": "subtitle.myriad.rivet_tone_perfect",
+    "sounds": [
+      {
+        "name": "myriad:rivet/tone_perfect",
+        "volume": 0.58,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_callout_anchor_ready": {
+    "subtitle": "subtitle.myriad.rivet_callout_anchor_ready",
+    "sounds": [
+      {
+        "name": "myriad:rivet/callout_anchor_ready",
+        "volume": 0.72,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_callout_crush_ready": {
+    "subtitle": "subtitle.myriad.rivet_callout_crush_ready",
+    "sounds": [
+      {
+        "name": "myriad:rivet/callout_crush_ready",
+        "volume": 0.72,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_callout_fortified": {
+    "subtitle": "subtitle.myriad.rivet_callout_fortified",
+    "sounds": [
+      {
+        "name": "myriad:rivet/callout_fortified",
+        "volume": 0.72,
+        "pitch": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "rivet_callout_protocol": {
+    "subtitle": "subtitle.myriad.rivet_callout_protocol",
+    "sounds": [
+      {
+        "name": "myriad:rivet/callout_protocol",
+        "volume": 0.72,
+        "pitch": 1.0,
+        "stream": false
       }
     ]
   }

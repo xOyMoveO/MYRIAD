@@ -76,6 +76,10 @@ public final class MeleeAttackBuffer {
             if (ClientDataHolder.canFight()) InputFeedback.show(reason);
             return true;
         }
+        if (physicalPress && RivetInput.offerChargeBasicFollowup(mc)) {
+            clearPending();
+            return true;
+        }
         if (mc.player.getAttackStrengthScale(.5f) >= 1) {
             clearPending();
             return false;
@@ -121,6 +125,10 @@ public final class MeleeAttackBuffer {
     public static boolean ready(Minecraft mc) {
         freshPress = false;
         validate(mc);
+        if (RivetInput.consumeChargeBasicFollowup(mc)) {
+            clearPending();
+            return true;
+        }
         if (!window.pending()) return false;
         boolean fire = window.consume(owner.tickCount, owner.getAttackStrengthScale(.5f) >= 1);
         if (!window.pending()) clearPending();

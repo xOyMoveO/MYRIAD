@@ -76,7 +76,7 @@ public final class TacticalAnchor extends RivetSkill {
         if (!canSeeOwnDevice(player, a, b)) return false;
         RECLAIMS.put(player.getUUID(), new Reclaim(player.level(), a.until(), b != null ? b.id : -1, now + RECLAIM_TICKS));
         data.setBuff(BUFF_RECLAIM, RECLAIM_TICKS);
-        RivetAudio.playAt(player, a.point(), "anchor");
+        RivetAudio.playAt(player, a.point(), "anchor_reclaim");
         if (player.connection != null) PlayerDataProvider.syncToClient(player);
         return true;
     }
@@ -350,6 +350,9 @@ public final class TacticalAnchor extends RivetSkill {
         data.setBuff("g1_rivet_anchor_remaining", remaining(player));
         data.setBuff("g1_rivet_anchor_recovery", recovery(player));
         data.setBuff("g1_rivet_anchor_active", anchor == null ? 0 : 1);
+        int distTenths = anchor == null || anchor.level() != player.level()
+                ? 0 : (int) Math.min(999, Math.round(anchor.point().distanceTo(player.position()) * 10.0));
+        data.setBuff("g1_rivet_anchor_dist", distTenths);
         if (anchor == null) { RivetVfx.anchorInactive(player); return; }
         if (anchor.barricade()) return;
         if (player.level().getGameTime() % 4 != 0) return;
@@ -365,6 +368,7 @@ public final class TacticalAnchor extends RivetSkill {
         data.setBuff("g1_rivet_anchor_remaining", 0);
         data.setBuff("g1_rivet_anchor_recovery", 0);
         data.setBuff("g1_rivet_anchor_active", 0);
+        data.setBuff("g1_rivet_anchor_dist", 0);
         data.setBuff(BUFF_RECLAIM, 0);
     }
 }

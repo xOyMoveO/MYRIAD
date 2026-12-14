@@ -35,14 +35,53 @@ public final class RivetHeldView {
     private record Stance(KeyPose pose, long until) {}
     private static final WeakHashMap<LivingEntity, Stance> stances = new WeakHashMap<>();
 
+    static void clearAll() {
+        tracks.clear();
+        stances.clear();
+        ports.clear();
+    }
+
+    static void clearActor(LivingEntity actor) {
+        if (actor == null) return;
+        stances.remove(actor);
+        tracks.remove(actor);
+        ports.remove(actor);
+    }
+
     static void receive(com.myriad.network.payload.AbilityVfxPayload p) {
         var level = Minecraft.getInstance().level;
-        if (level == null || p.theme()!=13 || !(level.getEntity(p.owner()) instanceof LivingEntity actor)) return;
-        if (p.kind()==com.myriad.character.ability.AbilityVfxGeometry.CHARGE && p.variant()==7)
-            stances.put(actor,new Stance(RivetThirdPersonPose.SHOULDER,p.started()+p.life()));
-        if (p.kind()==com.myriad.character.ability.AbilityVfxGeometry.BEAM && p.variant()==5) {
-            if (p.angle()==1 || p.angle()==2) stances.remove(actor);
-            else stances.put(actor,new Stance(RivetThirdPersonPose.DRAG,p.started()+p.life()));
+        if (level == null || p == null || p.theme() != 13) return;
+        if (!(level.getEntity(p.owner()) instanceof LivingEntity actor)) return;
+        int kind = p.kind();
+        int variant = p.variant();
+        long until = p.started() + Math.max(4, p.life());
+        if (kind == com.myriad.character.ability.AbilityVfxGeometry.CANCEL) {
+            stances.remove(actor);
+            return;
+        }
+        if (kind == com.myriad.character.ability.AbilityVfxGeometry.CHARGE && variant == 2) {
+            stances.put(actor, new Stance(RivetThirdPersonPose.CHARGE_HAMMER, until));
+        } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.ARC && variant == 2) {
+            stances.put(actor, new Stance(RivetThirdPersonPose.HAMMER_SWING, p.started() + 10));
+        } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.BURST && variant == 1
+                && p.angle() == com.myriad.character.skills.rivet.RivetVfx.RHYTHM_HIT) {
+            stances.put(actor, new Stance(RivetThirdPersonPose.RHYTHM_STRIKE, p.started() + 8));
+        } else if ((kind == com.myriad.character.ability.AbilityVfxGeometry.BURST && variant == 3
+                && p.angle() == com.myriad.character.skills.rivet.RivetVfx.ANCHOR_SET)
+                || (kind == com.myriad.character.ability.AbilityVfxGeometry.WALL && variant == 3)) {
+            stances.put(actor, new Stance(RivetThirdPersonPose.ANCHOR_SET, p.started() + 9));
+        } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.SHIELD && p.anchor() == p.owner() && variant == 4) {
+            stances.put(actor, new Stance(RivetThirdPersonPose.BRACE_STRUT, p.started() + 12));
+        } else if ((kind == com.myriad.character.ability.AbilityVfxGeometry.SHIELD && p.anchor() == p.owner() && variant == 6)
+                || (kind == com.myriad.character.ability.AbilityVfxGeometry.SEAL && variant == 6)) {
+            stances.put(actor, new Stance(RivetThirdPersonPose.PROTOCOL_SLAM, p.started() + 12));
+        } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.CHARGE && variant == 7) {
+            stances.put(actor, new Stance(RivetThirdPersonPose.SHOULDER, until));
+        } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.TRAIL && variant == 7) {
+            stances.put(actor, new Stance(RivetThirdPersonPose.SHOULDER, p.started() + 8));
+        } else if (kind == com.myriad.character.ability.AbilityVfxGeometry.BEAM && variant == 5) {
+            if (p.angle() == 1 || p.angle() == 2) stances.remove(actor);
+            else stances.put(actor, new Stance(RivetThirdPersonPose.DRAG, until));
         }
     }
 
@@ -76,6 +115,13 @@ public final class RivetHeldView {
     }
 
     public static void pose(HumanoidModel<?> model, HumanoidRenderState state, LivingEntity actor) {
+        if (!actor.isAlive() || actor.isSpectator() || !actor.getMainHandItem().is(ModItems.RIVET_HAMMER.get())) {
+            clearActor(actor);
+            return;
+        }
+        if (actor == Minecraft.getInstance().player && ClientDataHolder.buffTicks("g1_stun") > 0) {
+            stances.remove(actor);
+        }
         if (state.isFallFlying || state.swimAmount > 0.1f) return;
         var track = tracks.computeIfAbsent(actor, e -> new Track(state.ageInTicks));
         double now = state.ageInTicks;
@@ -106,9 +152,13 @@ public final class RivetHeldView {
                 : track.sampleAt(now, actor.isSprinting(), state.walkAnimationPos, state.walkAnimationSpeed,
                         ClientDataHolder.pickActive());
         var stance = stances.get(actor);
-        if (stance != null && stance.until() >= actor.level().getGameTime()) {
-            raw = stance.pose();
-            track.lastEvaluated = raw;
+        if (stance != null) {
+            if (stance.until() >= actor.level().getGameTime()) {
+                raw = stance.pose();
+                track.lastEvaluated = raw;
+            } else {
+                stances.remove(actor);
+            }
         }
         track.lastAge = now;
         KeyPose pose = left ? raw.mirror() : raw;
@@ -217,7 +267,9 @@ public final class RivetHeldView {
         stack.pushPose();
         try {
             stack.mulPose(basis);
-            ClientItemRenderer.submit(actor, distance > 144 ? part(item, "hammer_lod") : item,
+            boolean useLod = distance > com.myriad.character.skills.rivet.RivetVfx.LOD_NEAR_DIST * com.myriad.character.skills.rivet.RivetVfx.LOD_NEAR_DIST
+                    || com.myriad.client.state.ClientPreferences.Option.EFFECTS.value() == 0;
+            ClientItemRenderer.submit(actor, useLod ? part(item, "hammer_lod") : item,
                     ItemDisplayContext.NONE, stack, collector, light);
         } finally { stack.popPose(); }
         return true;

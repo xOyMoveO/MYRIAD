@@ -61,6 +61,7 @@ public final class StationArmor extends RivetSkill {
             return;
         }
         state.outside = -1;
+        boolean wasFortified = fortified(c.player);
         if (c.player.onGround()) {
             state.grounded = Math.min(GROUNDED_TICKS, state.grounded + 1);
             if (anchor != null) state.anchorTicks = Math.min(DEFENSE_TICKS, state.anchorTicks + 1);
@@ -68,6 +69,9 @@ public final class StationArmor extends RivetSkill {
         }
         if (state.grounded >= GROUNDED_TICKS && c.now() >= state.brokenUntil && c.player.onGround()) {
             recover(c, state);
+        }
+        if (!wasFortified && fortified(c.player)) {
+            RivetAudio.play(c.player, "armor_fortify");
         }
         publish(c, state);
     }
@@ -82,10 +86,17 @@ public final class StationArmor extends RivetSkill {
         float amount = ModShieldSystem.sourceValue(c.player, source(c.player));
         int percent = amount <= 0 ? 0 : Math.clamp(Math.round(100 * amount / SHIELD.value(c)), 1, 100);
         int stage = state.anchor == null && state.core == null ? 0 : Math.min(4, state.grounded / 10);
+        int residenceTicks = Math.max(state.anchorTicks, state.coreTicks);
+        int groundedSync = state.anchor == null && state.core == null ? 0 : Math.max(state.grounded, residenceTicks);
+        int shieldInt = Math.max(0, Math.round(amount));
         var display = new Display(stage, percent, fortified(c.player));
-        boolean changed = c.data.getDirectBuff(Display.KEY) != display.counter();
+        boolean changed = c.data.getDirectBuff(Display.KEY) != display.counter()
+                || c.data.getDirectBuff("g1_rivet_grounded") != groundedSync
+                || c.data.getDirectBuff("g1_rivet_station_shield") != shieldInt;
         if (changed) {
             c.data.setBuff(Display.KEY, display.counter());
+            c.data.setBuff("g1_rivet_grounded", groundedSync);
+            c.data.setBuff("g1_rivet_station_shield", shieldInt);
             com.myriad.player.PlayerDataProvider.syncToClient(c.player);
         }
         if (stage > 0 && (changed || c.now() % 5 == 0)) {
@@ -100,10 +111,12 @@ public final class StationArmor extends RivetSkill {
             state.initialized = true;
             state.fullRecovery = false;
             state.effectiveLeave = false;
+            RivetAudio.play(c.player, "armor_lock");
             RivetVfx.shield(c, c.player, .7);
         } else if (state.effectiveLeave) {
             ModShieldSystem.grantMaxSource(c.player, source(c.player), full * RETURN_SHIELD_FRACTION, Integer.MAX_VALUE);
             state.effectiveLeave = false;
+            RivetAudio.play(c.player, "mech_latch");
             RivetVfx.shield(c, c.player, .5);
         }
     }
@@ -130,10 +143,14 @@ public final class StationArmor extends RivetSkill {
         state.brokenUntil = player.level().getGameTime() + BREAK_RECOVERY_TICKS;
         state.anchorTicks = state.coreTicks = 0;
         state.fullRecovery = true;
+        RivetAudio.play(player, "armor_break");
     }
     public static void clear(ServerPlayer player) {
         STATES.remove(player.getUUID());
-        com.myriad.player.PlayerDataProvider.get(player).setBuff(Display.KEY, 0);
+        var data = com.myriad.player.PlayerDataProvider.get(player);
+        data.setBuff(Display.KEY, 0);
+        data.setBuff("g1_rivet_grounded", 0);
+        data.setBuff("g1_rivet_station_shield", 0);
         ModShieldSystem.removeSource(player, source(player));
     }
 }

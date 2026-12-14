@@ -29,7 +29,7 @@ final class CombatHudRoleStatus {
             Map.entry("lingyuan", CombatHudRoleStatus::lingyuan),
             Map.entry("luoxia", CombatHudRoleStatus::luoxia),
             Map.entry("qingluo", CombatHudRoleStatus::qingluo),
-            Map.entry("rivet", state -> anchor(state.preparing())),
+            Map.entry("rivet", CombatHudRoleStatus::anchor),
             Map.entry("shuo", state -> shuo(state.passive())),
             Map.entry("sulan", state -> sulan(state.passive())),
             Map.entry("tianxing", CombatHudRoleStatus::tianxing),
@@ -278,8 +278,18 @@ final class CombatHudRoleStatus {
         return rows;
     }
 
-    private static List<Row> anchor(boolean preparing) {
-        var rows = new ArrayList<Row>(3);
+    private static boolean hasSkill(CombatHudState.Snapshot state, String skillId) {
+        if (state == null || skillId == null) return false;
+        if (state.passive() != null && state.passive().rank() > 0 && skillId.equals(state.passive().skill().getId())) return true;
+        for (var slot : state.activeSlots()) {
+            if (slot != null && slot.rank() > 0 && skillId.equals(slot.skill().getId())) return true;
+        }
+        return false;
+    }
+
+    private static List<Row> anchor(CombatHudState.Snapshot state) {
+        boolean preparing = state.preparing();
+        var rows = new ArrayList<Row>(5);
         var buffs = ClientDataHolder.buffs();
         if (ClientDataHolder.syncedCounter("g1_rivet_anchor_active") <= 0) {
             rows.add(new Row(Component.translatable("hud.myriad.rivet.no_anchor"), CYAN));
@@ -297,12 +307,6 @@ final class CombatHudRoleStatus {
                 rows.add(new Row(text.append(" · ").append(strike), preparing || recovery > 0 ? AMBER : CYAN));
             }
         }
-        int inertia = buffs.getOrDefault("g1_rivet_inertia", 0);
-        if (inertia > 0) {
-            rows.add(new Row(label("rivet_inertia", ClientDataHolder.syncedCounter("g1_rivet_tier"),
-                    ClientDataHolder.syncedCounter("g1_rivet_travel") / 10f, secondsWithUnit(inertia)), AMBER,
-                    Math.clamp(inertia / 24F, 0F, 1F)));
-        }
         int qCharge = buffs.getOrDefault("g1_rivet_q_charge", 0);
         if (qCharge > 0) {
             rows.add(new Row(label("rivet_q_charge", qCharge), AMBER,
@@ -313,23 +317,48 @@ final class CombatHudRoleStatus {
             rows.add(new Row(label("rivet_reclaim", secondsWithUnit(reclaim)), CYAN,
                     Math.clamp(1F - reclaim / 7F, 0F, 1F)));
         }
+        boolean towing = ClientDataHolder.syncedCounter("g1_rivet_towing") > 0;
+        int inertia = buffs.getOrDefault("g1_rivet_inertia", 0);
+        if (towing) {
+            float dist = ClientDataHolder.syncedCounter("g1_rivet_travel") / 10f;
+            int tier = Math.max(1, ClientDataHolder.syncedCounter("g1_rivet_tier"));
+            rows.add(new Row(label("rivet_towing", tier, String.format(java.util.Locale.ROOT, "%.1f", dist)), CYAN,
+                    Math.clamp(dist / 7.5F, 0.1F, 1F)));
+        } else if (inertia > 0) {
+            float dist = ClientDataHolder.syncedCounter("g1_rivet_travel") / 10f;
+            rows.add(new Row(label("rivet_inertia", ClientDataHolder.syncedCounter("g1_rivet_tier"),
+                    String.format(java.util.Locale.ROOT, "%.1f", dist), secondsWithUnit(inertia)), AMBER,
+                    Math.clamp(inertia / 24F, 0F, 1F)));
+        }
         int rhythm = buffs.getOrDefault("g1_rivet_rhythm", 0);
-        if (rhythm > 0) {
+        if (rhythm > 0 && (hasSkill(state, "rivet_breach_rhythm") || state.passive() == null)) {
             boolean precision = buffs.getOrDefault("g1_rivet_precision_rhythm", 0) > 0;
             rows.add(new Row(label(precision ? "rivet_precision_rhythm" : "rivet_rhythm", secondsWithUnit(rhythm)),
                     precision ? AMBER : CYAN,
                     Math.clamp(rhythm / (precision ? 100F : 80F), 0F, 1F)));
         }
         int armor = ClientDataHolder.syncedCounter(StationArmor.Display.KEY);
-        if (armor > 0) {
+        int grounded = ClientDataHolder.syncedCounter("g1_rivet_grounded");
+        if ((armor > 0 || grounded > 0) && (hasSkill(state, "rivet_station_armor") || state.passive() == null)) {
             var display = StationArmor.Display.decode(armor);
             int percent = display.percent();
+            int shieldVal = ClientDataHolder.syncedCounter("g1_rivet_station_shield");
+            String gSec = String.format(java.util.Locale.ROOT, "%.1f", Math.min(80, grounded) / 20.0);
             rows.add(new Row(label(display.fortified() ? "rivet_fortified" : "rivet_armor",
-                    display.stage(), percent), percent <= 25 ? AMBER : CYAN, percent / 100f));
+                    gSec, shieldVal, percent), percent <= 25 ? AMBER : CYAN,
+                    display.fortified() ? percent / 100f : Math.clamp(grounded / 40f, percent / 100f, 1f)));
         }
         int shieldCrush = buffs.getOrDefault("g1_rivet_shield_crush", 0);
         if (shieldCrush > 0) {
-            rows.add(new Row(label("rivet_shield_crush", secondsWithUnit(shieldCrush)), AMBER, Math.clamp(shieldCrush / 120f, 0f, 1f)));
+            int crushDmg = ClientDataHolder.syncedCounter("g1_rivet_shield_crush_dmg");
+            rows.add(new Row(label("rivet_shield_crush", crushDmg, secondsWithUnit(shieldCrush)), AMBER,
+                    Math.clamp(shieldCrush / 120f, 0f, 1f)));
+        }
+        int holdTicks = buffs.getOrDefault("g1_rivet_hold_ticks", 0);
+        if (holdTicks > 0) {
+            boolean inZone = ClientDataHolder.syncedCounter("g1_rivet_hold_in_zone") > 0;
+            rows.add(new Row(label(inZone ? "rivet_hold_inside" : "rivet_hold_active", secondsWithUnit(holdTicks)),
+                    holdTicks <= 40 ? AMBER : CYAN, Math.clamp(holdTicks / 120f, 0f, 1f)));
         }
         return rows;
     }
