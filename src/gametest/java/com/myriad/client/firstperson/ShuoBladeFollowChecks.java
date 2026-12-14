@@ -35,7 +35,7 @@ public final class ShuoBladeFollowChecks {
             motion.reset();h.assertTrue(ShuoSkillTrail.build(motion,105,mirror).isEmpty(),"Cancellation/reset leaves no frozen blade trail");
         }
         h.assertTrue(covered.equals(Set.of(1,2,3,4,5,6,7,8,9)),"Every active skill action, including guard, charge and return, has blade/throat light");
-        h.assertTrue(ShuoBladeLight.exposure(ShuoRig.frame(3,.5,false))<.005&&ShuoBladeLight.exposure(ShuoRig.frame(10,0,false))<.005,"Closed guard/idle cannot expose a luminous blade through its sheath");
+        h.assertTrue(Math.abs(ShuoBladeLight.exposure(ShuoRig.frame(3,.5,false))-.34)<.03&&ShuoBladeLight.exposure(ShuoRig.frame(10,0,false))<.005,"Guard lights only the exposed third and idle stays closed");
         h.assertTrue(ShuoBladeLight.exposure(ShuoRig.frame(10,0,true))>.99,"Drawn blade has full edge light");
         var activity=new ShuoBladeActivity();
         var first=ShuoVisuals.recipe(1,1,5,ShuoSkillVfx.LEFT,Vec3.ZERO,new Vec3(0,0,3),3,7,100);

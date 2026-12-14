@@ -13,6 +13,9 @@ python tools/fabric/verify-fast.py
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:melee_arc
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:first_group
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:shuo_pilot
+bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:shuo_iaido_rework
+bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:shuo_eclipse
+bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:shuo_sequences
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:roster_b
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:yike
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:rivet
@@ -20,6 +23,10 @@ bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu
 bash ./gradlew runGameTestClient -PmyriadGameTests
 bash ./gradlew runClientRenderSmoke -PmyriadGameTests
 ```
+
+朔的 `shuo_pilot` 覆盖协议和实际请求，`shuo_iaido_rework` 覆盖刀痕、预输入和收招时序，`shuo_eclipse` 独立运行双形态、世界特效、擦身、斩弹、斩越、破招和月圆回归。`shuo_sequences` 复核跨形态连招、格挡角度、迟到手势和取消、死亡及换角清理。擦身用合成轨迹，斩弹用登记弹体，破招用模拟玩家的可中断前摇。渲染烟测在隔离训练场保存左右手、副手持物、腰挂、归鞘和月蚀截图。`build/reports/shuo-frame-samples.csv` 按客户端刻记录请求帧率上限、实际报告帧率和帧耗时，不能作为稳定帧率或真人对局结论。
+
+录制朔的五组隔离演示时，在运行渲染烟测的进程设置环境变量 `MYRIAD_SHUO_CAPTURE=1`。完成后用 `python tools/firstperson/shuo/assemble_capture.py` 将 300 张客户端帧与该次选中的技能音效合成为 `build/reports/shuo-showcase.mp4`。合成需要带 drawtext 和 H.264 编码器的 FFmpeg 及支持中文的微软雅黑字体。视频每秒播放 20 幅采样画面，截图过程可能跨过游戏刻。音轨按客户端音效事件重混，不含游戏外声音。六人演示在训练场以两侧观察机位依次复现固定动作，使用脚本分配的敌我预警颜色，不用于判定真实组队、联机时延或团队强度。
 
 `build` 编译主源码和所有保留GameTest源。测试mod仅在 `-PmyriadGameTests` 启用，独立目录 `run-fabric-gametest`，XML报告为 `build/reports/fabric-gametest.xml`。筛选项来自 Fabric 的 `fabric-api.gametest.filter`；默认只运行隔离的`myriad:first_group`。旧专项会修改共同训练/对局状态，逐专项显式filter、在新进程运行，不能并发聚合后宣称等价覆盖。物理客户端`runGameTestClient`启动后运行原管线/模型客观断言，报告`build/reports/fabric-client-checks.json`，不产生视觉通过结论。`arena_switch` 保留历史人工fixture入口并标为manual_only；按用户补充，实际地图及原地图整局由人验收。技术侧使用仓库内 `arena_fixture`、`arena_tower_5v5`、`arena_tower_3v3` 合成专项与独立服务器重启入口验证两模式，不索取或加载原地图。详见[双模式复现说明](arena-fixture.md)。
 

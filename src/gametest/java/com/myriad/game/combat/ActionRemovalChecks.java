@@ -36,7 +36,7 @@ public final class ActionRemovalChecks {
             var json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             // 26.3 creates packet-spawned entities with EntitySpawnRequest(LOAD, true) natively;
             // the old ClientEntitySpawnMixin redirect no longer has a target.
-            var clients = json.getAsJsonArray("client").asList().stream().map(v -> v.getAsString()).toList();
+            var clients = json.getAsJsonArray("client").asList().stream().map(v -> v.getAsString().replaceFirst("^client[.]", "")).toList();
             h.assertTrue(clients.containsAll(List.of("ClientInputAccessor", "GuiGraphicsExtractorAccessor", "PlayerTabOverlayMixin", "ShuoHeldLightMixin", "ClientAttackTimeMixin", "YikeArmPoseMixin",
                     "MyriadKeyboardMixin", "MyriadMouseMixin", "MyriadMinecraftClientMixin", "ChatComponentMixin",
                     "ChatListenerMixin", "ChatScreenMixin", "CommandSuggestionsMixin", "GuiMessageMixin", "MyriadLocalPlayerMixin", "LocalLeapTravelMixin",

@@ -24,6 +24,8 @@ class ShuoReplayMixin:
         self.moon_hits = 0
         self.draw_tokens = {}
         self.hit_tokens = set()
+        self.perfect = False
+        self.wounds = []
         self.origins = {}
         self.directions = {}
 
@@ -44,7 +46,26 @@ class ShuoReplayMixin:
             self.moon_step = self.moon_hits = 0
             self.sheathe()
 
+    def settle(self, wound, lock=False):
+        if wound not in self.wounds:
+            return
+        self.wounds.remove(wound)
+        enemy, skill, raw, expiry = wound
+        if self.distance(enemy) > 24:
+            return
+        if lock and self.tick < expiry:
+            raw *= 1 + self.value(YISHAN, "sheathe_lock_bonus")
+        if self.damage(enemy, raw, "physical", skill, rapid=True, indirect=True) and skill == YISHAN:
+            self.control(enemy, "movement_slow", self.value(skill, "slow_duration"), skill,
+                         self.value(skill, "wound_movement_rate"))
+
+    def lock(self):
+        for wound in list(self.wounds):
+            self.settle(wound, True)
+
     def sheathe(self):
+        self.lock()
+        self.moon_step = self.moon_hits = 0
         self.drawn = False
         self.edge = 0
         self.record("stance", state="sheathed")
@@ -80,6 +101,10 @@ class ShuoReplayMixin:
     def incoming(self, target, kind, raw):
         if (target is self.caster and kind != "true" and self.tick < self.guard_until
                 and self.initial.get("frontalGuardContact") and self.tick >= self.opponent["stunTicks"]):
+            self.perfect = self.guard_until - self.tick > self.value(GUARD, "guard_window") - self.value(GUARD, "perfect_ticks")
+            if self.selected_passive() == CANGFENG:
+                gain = self.value(CANGFENG, "perfect_gauge" if self.perfect else "guard_gauge")
+                self.edge = min(self.value(CANGFENG, "gauge_max"), self.edge + gain)
             self.guard_until = 0
             self.counter_until = self.tick + self.value(GUARD, "counter_window")
             if self.selected_passive() == JIANQIE:
@@ -115,7 +140,6 @@ class ShuoReplayMixin:
                 return False
             self.counter_until = 0
             token = (GUARD, self.tick)
-            self.draw_tokens[token] = self.draw_blade()
             self.record("recast", skill=GUARD, manaCost=0)
             if self.initial.get("counterContact", True) and self.distance() <= self.value(GUARD, "counter_range"):
                 enemy = self.enemies[0]
@@ -123,6 +147,9 @@ class ShuoReplayMixin:
                     self.control(enemy, "stun", self.value(GUARD, "counter_stun"), GUARD)
                     nominal = amount(effect(self.skills[GUARD], "shield"), self.ranks[GUARD], self.stats)
                     self.shield(self.caster, nominal, self.value(GUARD, "counter_shield_duration"), GUARD)
+                    self.lock()
+                    return True
+            self.draw_blade()
             return True
         if not self.moon_step or self.tick >= self.moon_until:
             return False
@@ -186,9 +213,19 @@ class ShuoReplayMixin:
         formula = effect(self.skills[skill], name)
         bonus = self.draw_tokens.pop(token, 0)
         raw = amount(formula, self.ranks[skill], self.stats) + bonus
+        if skill == GUARD and name == "riposte" and self.perfect:
+            raw *= self.value(GUARD, "perfect_damage")
         if skill == WUSHENG and name == "delayed_cut":
+            self.lock()
             raw *= 1 + self.value(skill, "missing_hp_scale") * (1 - enemy.hp / enemy.stats["health"])
         hit = self.damage(enemy, raw, formula["kind"], skill, **kwargs)
+        if hit and name in ("dash_hit", "return_slash") and skill in (YISHAN, NADAO):
+            base = (amount(effect(self.skills[YISHAN], "wound"), self.ranks[YISHAN], self.stats)
+                    if skill == YISHAN else raw * self.value(NADAO, "return_mark_ratio"))
+            ttl = self.value(YISHAN, "mark_duration") if YISHAN in self.ranks else 60
+            wound = (enemy, skill, base, self.tick + ttl)
+            self.wounds.append(wound)
+            self.later(ttl, self.settle, wound)
         if hit and token:
             self.hit_tokens.add(token)
         return hit

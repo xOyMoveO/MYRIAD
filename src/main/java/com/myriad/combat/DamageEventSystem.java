@@ -363,6 +363,9 @@ public final class DamageEventSystem {
                 // need the same three-tick cadence as accepted vanilla HP loss.
                 entity.damageCooldownTime = 3;
                 if (damageFloat != null && event.getSource().getEntity() instanceof ServerPlayer shieldAttacker) {
+                    if(ShuoCombat.isShuo(shieldAttacker))
+                        com.myriad.character.skills.shuo.ShuoVisuals.impact(shieldAttacker,entity,
+                                com.myriad.character.skills.shuo.ShuoSkillVfx.SHIELD_HIT);
                     CombatImpactFeedback.confirmed(shieldAttacker, entity, damageFloat.type(),
                             damageFloat.crit(), damageFloat.skill() && !damageFloat.direct(), absorbed, true,
                             damageFloat.abilitySource());

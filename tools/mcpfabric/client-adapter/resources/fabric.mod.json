@@ -6,5 +6,5 @@
   "environment": "client",
   "entrypoints": {"client": ["com.myriad.acceptance.MyriadInputBridge"]},
   "mixins": ["myriad-acceptance.mixins.json"],
-  "depends": {"fabricloader": ">=0.20.1", "minecraft": "26.3", "java": ">=25", "fabric-api": "*", "mcpfabric": "0.10.0+26.3", "myriad": "*"}
+  "depends": {"fabricloader": ">=0.20.1", "minecraft": "26.3", "java": ">=25", "fabric-api": "*", "mcpfabric": "0.10.0+26.3", "six_myriad": "*"}
 }

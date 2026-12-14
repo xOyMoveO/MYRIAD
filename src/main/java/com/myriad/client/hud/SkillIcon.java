@@ -76,6 +76,12 @@ public class SkillIcon {
             Map.entry("keheng_yimiao", "keheng/yimiao"),
             Map.entry("keheng_zhongke", "keheng/zhongke"),
 
+            Map.entry("shuo_nadao_drawn", "shuo/shuo_nadao_drawn"),
+            Map.entry("shuo_qiaofan_drawn", "shuo/shuo_qiaofan_drawn"),
+            Map.entry("shuo_yishan_drawn", "shuo/shuo_yishan_drawn"),
+            Map.entry("shuo_duanliu_drawn", "shuo/shuo_duanliu_drawn"),
+            Map.entry("shuo_wusheng_drawn", "shuo/shuo_wusheng_drawn"),
+            Map.entry("shuo_canyue_drawn", "shuo/shuo_canyue_drawn"),
             Map.entry("shuo_cangfeng", "shuo/passive"),
             Map.entry("shuo_jianqie", "shuo/shuo_jianqie"),
             Map.entry("shuo_nadao", "shuo/shuo_nadao"),
@@ -214,7 +220,8 @@ public class SkillIcon {
             default -> null;
         };
         return recastBuff != null && ClientDataHolder.buffs().getOrDefault(recastBuff, 0) > 0
-                ? skillId + "_2" : skillId;
+                ? skillId + "_2" : skillId.startsWith("shuo_") && ClientDataHolder.syncedCounter("g1_shuo_drawn")>0
+                && GENERATED_ICON_PATHS.containsKey(skillId+"_drawn") ? skillId+"_drawn" : skillId;
     }
 
     /** 资源是否存在（通用，供装备图标等复用） */

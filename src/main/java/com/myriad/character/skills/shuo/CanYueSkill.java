@@ -19,14 +19,15 @@ public final class CanYueSkill extends AbilitySkill {
 
     public CanYueSkill(Definition d){super(d);}
     static void display(AbilityRuntime.Cast c, int completed, int ticks) {
+        if(completed<0)c.buff("g1_shuo_moon_gold",0);
         for (int i = 0; i <= 3; i++) c.buff("g1_shuo_moon_" + i, i == completed ? ticks : 0);
     }
     @Override public void windupPose(AbilityRuntime.Cast c, boolean winding) {
-        if (!winding) { CrescentGesture.discard(c.player); display(c, -1, 0); }
+        if (!winding) { CrescentGesture.cancel(c.player); ShuoCombat.discardInput(c.player); display(c, -1, 0); }
     }
     @Override public boolean hasOwnCastSound(){return true;}
     @Override public void release(AbilityRuntime.Cast c){
-        CrescentGesture.discard(c.player);
+        ShuoCombat.discardInput(c.player);
         c.memory().count=0;c.memory().until=0;c.memory().targets.clear();c.buff(getId()+"_recast",0);
         if(ShuoCombat.drawn(c.player)){
             c.memory().tag="drawn";
@@ -43,7 +44,7 @@ public final class CanYueSkill extends AbilitySkill {
     @Override public void recast(AbilityRuntime.Cast c){cut(c);}
     private void cut(AbilityRuntime.Cast c){
         var m=c.memory();int step=m.count++;m.until=0;c.buff(getId()+"_recast",0);
-        var gesture = step > 0 ? CrescentGesture.accepted(c.player) : null;
+        var gesture = step > 0 ? CrescentGesture.prepare(c.player) : null;
         display(c, step, 24);
         int windup = step == 0 ? ShuoCombat.effectiveWindup(c.player, SHEATHED_WINDUP) : SHEATHED_WINDUP;
         ShuoCombat.windup(c,windup,()->{
@@ -52,7 +53,7 @@ public final class CanYueSkill extends AbilitySkill {
         });
     }
     private void pursue(AbilityRuntime.Cast c,int step) {
-        CrescentGesture.discard(c.player);
+        ShuoCombat.discardInput(c.player);
         ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.PURSUIT,5);
         double chaseRange = c.memory().tag.equals("sheathed_empowered") ? EMPOWERED_CHASE_RANGE : CHASE_RANGE;
         c.actionApproach(c.forward(chaseRange), 4, 1, () -> {
@@ -70,20 +71,29 @@ public final class CanYueSkill extends AbilitySkill {
             boolean empoweredCombo=m.tag.equals("sheathed_empowered");
             ShuoVisuals.slash(c,step==2?LAST_RANGE:FIRST_RANGE,step==2?90:110,step);
             float baseDamage=step==2?THIRD.value(c):FIRST_TWO.value(c);
+            c.buff("g1_shuo_moon_gold",empoweredCombo?(step==2?6:46):0);
             var hits=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),step==2?LAST_RANGE:FIRST_RANGE,step==2?90:110,
                 baseDamage+draw.bonus(),0,step==0?OPENING_SLOW:0,OPENING_SLOW_TICKS);
+            boolean fullMoon=false;
             for(var id:hits){
                 long prior=m.targets.getOrDefault(id,0L);
                 if(c.player.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t){
-                    if(step==2&&prior==3)c.root(t,FINAL_ROOT_TICKS,false);
+                    if(prior==(1L<<step)-1){
+                        var at=t.getBoundingBox().getCenter();
+                        com.myriad.network.Packets.sendToPlayer(c.player,new com.myriad.network.payload.AbilityVfxPayload(
+                                c.player.getId(),t.getId(),10,step,AbilityVfxGeometry.SHIELD,at,at,0,
+                                ShuoSkillVfx.CHAIN,step==2?6:40,c.now(),true));
+                    }
+                    if(step==2&&prior==3){c.root(t,FINAL_ROOT_TICKS,false);fullMoon|=c.hero(t);}
                     if(step==2&&empoweredCombo)ShuoBladeMarks.apply(c,t,baseDamage*EMPOWERED_THIRD_MARK_RATIO,0,0);
                 }
                 m.targets.put(id,prior|(1L<<step));
             }
+            if(fullMoon)ShuoCombat.fullMoon(c);
             display(c, step+1, step==2?6:40);
             if(step==2){m.count=0;m.targets.clear();ShuoCombat.follow(c,FOLLOW_TICKS,()->ShuoCombat.sheathe(c.player));}
             else {m.until=c.now()+RECAST_WINDOW;c.buff(getId()+"_recast",RECAST_WINDOW);long window=m.until;
                 c.later(RECAST_WINDOW + 1,false,()->{if(m.until==window&&m.count>0){m.count=0;m.until=0;m.targets.clear();c.buff(getId()+"_recast",0);ShuoCombat.sheathe(c.player);}});
-                CrescentGesture.consume(c);}
+            }
     }
 }

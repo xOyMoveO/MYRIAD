@@ -16,6 +16,7 @@ public abstract class RivetWorldRollMixin {
             index = 1)
     private PoseStack myriad$rollWorldForRivetSmash(PoseStack stack) {
         RivetImpactCamera.applyToWorld(stack);
+        com.myriad.client.firstperson.blade.ShuoView.applyImpact(stack);
         return stack;
     }
 }

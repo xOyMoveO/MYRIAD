@@ -91,7 +91,9 @@ public final class ModSounds {
     public static SoundEvent rivet(String cue){return RIVET.get(cue).get();}
     private ModSounds() { }
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> SHUO=new java.util.HashMap<>();
-    static {for(String cue:new String[]{"draw","sheathe","slash","parry","charge"})SHUO.put(cue,register("shuo_"+cue));}
+    static {for(String cue:new String[]{"draw","sheathe","slash","parry","charge","cut_down","cut_rise","cut_sweep","cut_return",
+            "step","graze","perfect","break_arrow","mark","burst","ready","pursuit","flash","reverse",
+            "interrupt","silent","finish","kill","moon_1","moon_2","moon_3","friction"})SHUO.put(cue,register("shuo_"+cue));}
     public static SoundEvent shuo(String cue){return SHUO.get(cue).get();}
     private static final java.util.Map<String, java.util.function.Supplier<SoundEvent>> FOLEY = new java.util.HashMap<>();
     static {

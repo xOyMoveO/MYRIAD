@@ -25,7 +25,21 @@ public final class ShuoSilentLineVfx {
         float t=age/p.life();
         if(p.angle()==SEAM){
             float fade=Math.min(1,(p.life()-age)/1.25f);
-            mesh.stroke(p.from(),p.to(),up,.065,SHUO_STREAM,0x263542,fade*.35f);
+            mesh.stroke(p.from(),p.to(),up,.092,SHUO_STREAM,0x101322,fade*.62f);
+            for(int sign:new int[]{-1,1}){
+                var rim=up.scale(sign*.088);
+                mesh.stroke(p.from().add(rim),p.to().add(rim),up,.009,SHUO_STREAM,0x86CFFF,fade*.72f);
+            }
+            if(!low){
+                int count=(int)Math.min(12,length*1.5);
+                for(int i=0;i<count;i++){
+                    double a=i*2.399+(p.started()+age)*.065;
+                    var shard=p.from().add(along.scale((i+.5)*length/count))
+                            .add(side.scale(.21*Math.sin(a))).add(up.scale(.38*Math.cos(a)));
+                    var lean=up.scale(.082).add(along.scale(.045));
+                    mesh.stroke(shard.subtract(lean),shard.add(lean),side.add(along),.033,SHUO_STREAM,0x86CFFF,fade*.44f);
+                }
+            }
             mesh.stroke(p.from(),p.to(),up,.035,SHUO_STREAM,0xDDF4FF,fade*.92f);
             mesh.stroke(p.from(),p.to(),side,.018,SHUO_STREAM,0xACD8FF,fade*.78f);
             mesh.stroke(p.from(),p.to(),up,.018,0,0xF5FCFF,fade*.92f);
