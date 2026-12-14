@@ -116,6 +116,31 @@ public final class ShuoIaidoReworkChecks {
         var t5 = ShuoChecks.target(h, o5.add(0, 0, 5.0));
         players.add(p5); targets.add(t5); origins.add(o5);
 
+        var cancel=ShuoChecks.player(h,o5.add(0,10,0),new ArrayList<>());
+        var cancelData=PlayerDataProvider.get(cancel);
+        cancelData.setSkillLevel("shuo_cangfeng",1);
+        cancelData.setSkillLevel("shuo_duanliu",1);
+        players.add(cancel);
+        origins.add(cancel.position());
+        var inputs = new ArrayList<ServerPlayer>();
+        for (int i = 0; i < 6; i++) {
+            var p = ShuoChecks.player(h, o5.add(0, 20 + 8*i, 0), new ArrayList<>());
+            var data = PlayerDataProvider.get(p);
+            data.setSkillLevel("shuo_qiaofan", 1);
+            data.setSkillLevel("shuo_canyue", 1);
+            data.setSkillLevel("shuo_cangfeng", 1);
+            inputs.add(p);
+            players.add(p);
+            origins.add(p.position());
+        }
+        var sweep = ShuoChecks.player(h, o5.add(0, 75, 0), new ArrayList<>());
+        players.add(sweep);
+        origins.add(sweep.position());
+        PlayerDataProvider.get(sweep).setSkillLevel("shuo_qiaofan", 1);
+        var front = ShuoChecks.target(h, sweep.position().add(0, 0, 2));
+        var behind = ShuoChecks.target(h, sweep.position().add(0, 0, -2));
+        targets.add(front);
+        targets.add(behind);
         float[] a0AfterDash = {0};
         float[] a4AfterThird = {0};
         boolean[] done = {false};
@@ -133,11 +158,23 @@ public final class ShuoIaidoReworkChecks {
             TrainingMode.setNoCooldown(prevNoCd);
         };
 
-        for (int n = 1; n <= 95; n++) {
+        for (int n = 1; n <= 110; n++) {
             int age = n;
             h.runAfterDelay(n, () -> {
                 if (done[0]) return;
                 try {
+                    checkBuffer(h, inputs, age);
+                    if(age==2){
+                        ShuoCombat.addGauge(cancel,100);
+                        SkillSystem.cast(cancel,2);
+                        h.assertTrue(AbilityRuntime.channeling(cancel)&&cancelData.getMana()==620,"Paid empowered windup opens");
+                        h.assertTrue(ShuoCombat.requestSheathe(cancel)&&!ShuoCombat.requestSheathe(cancel),
+                                "Right-click cancels the charge exactly once");
+                        h.assertTrue(cancelData.getMana()==700 && cancelData.getCooldown("shuo_duanliu")==30
+                                && ShuoCombat.hasEmpoweredDraw(cancel),"Cancel refunds E, retains full Edge and sets 30 ticks");
+                    }
+                    if(age==10)h.assertTrue(!ShuoCombat.drawn(cancel)&&!AbilityRuntime.channeling(cancel),
+                            "Cancelled charge cannot fire later");
                     // Arena 0: tick 2 潜步 Q (+35 刀势), 然后补满 100 刀势在 tick 15 放满势一闪
                     if (age == 2) {
                         SkillSystem.cast(p0, 0); // Q 收鞘潜步
@@ -170,6 +207,7 @@ public final class ShuoIaidoReworkChecks {
                         SkillSystem.cast(p1, 1); // W 鞘返
                         h.assertTrue(ShuoCombat.parry(p1, p1.damageSources().mobAttack(t1), DamageCalc.Kind.PHYSICAL),
                                 "Parry should succeed");
+                        h.assertTrue(d1.getBuff(ShuoCombat.HUD_FOLLOWUP_KEY)==60,"Perfect guard opens three seconds of pursuit");
                         h.assertTrue(ShuoCombat.inFollowupWindow(p1), "Parry must open zero-windup follow-up window");
                         SkillSystem.cast(p1, 1); // W 二段反击命中
                         h.assertTrue(!ShuoCombat.drawn(p1), "Landed counter must immediately resheathe");
@@ -177,10 +215,14 @@ public final class ShuoIaidoReworkChecks {
                         h.assertTrue(ShuoCombat.hasEmpoweredDraw(p1) && ShuoCombat.effectiveWindup(p1, DuanLiuSkill.WINDUP_TICKS) == 0,
                                 "Landed counter must preserve JianQie empowered draw and refresh zero-windup window");
                     }
-                    if (age == 6) {
+                    if (age == 3) {
                         t1.damageCooldownTime = 0;
-                        SkillSystem.cast(p1, 2); // E-B 零前摇满势断流（4t 全局输入保护后的首帧）
-                        // 0 前摇：首段在当帧（tick 6）立即命中，无需等待 9t 蓄势！
+                        SkillSystem.cast(p1, 2);
+                        h.assertTrue(!ShuoCombat.drawn(p1) && d1.getCooldown("shuo_duanliu")==0,
+                                "Counter link must wait for global recovery");
+                    }
+                    if (age == 6) {
+                        // Buffered at age 3, released after recovery without another press.
                         h.assertTrue(t1.getHealth() < 850, "Zero-windup DuanLiu first hit must land immediately; hp=" + t1.getHealth());
                     }
                     if (age == 12) {
@@ -201,16 +243,22 @@ public final class ShuoIaidoReworkChecks {
                     // Arena 3: 满势无声一线（护甲 100，半血 500 -> 1.20x 斩杀 + 无视 25% 护甲）
                     if (age == 2) {
                         ShuoCombat.addGauge(p3, 100);
+                        // Synthetic pre-existing wound. Armor 100 halves the 120 lock burst to 60.
+                        ShuoBladeMarks.apply(AbilityRuntime.context(p3, FirstGroupSkills.node("shuo", 4)), t3, 100, 0, 0);
                         h.assertTrue(ShuoCombat.effectiveWindup(p3, WuShengSkill.WINDUP_TICKS) == 7,
                                 "Empowered WuSheng windup must halve to 7 ticks");
                         SkillSystem.cast(p3, 3);
                     }
+                    if (age == 24) {
+                        h.assertTrue(t3.getHealth() == 500 && ShuoCombat.drawn(p3) && ShuoBladeMarks.count(p3) == 1,
+                                "Silent Line must skip ordinary eight-tick lock, hp=" + t3.getHealth());
+                    }
                     if (age == 30) {
-                        // 基础伤害 368 + 藏锋满势 52 = 420；50% 缺血满势 1.20x = 504；
-                        // 护甲 100 无视 25% 后有效护甲 75 -> 减免 100/175 = 0.571428 -> 预期伤害 288.0（未穿甲仅 252.0）
+                        // 基础伤害 368 + 藏锋满势 52 = 420；56% 缺血满势 1.224x = 514.08；
+                        // 护甲 100 无视 25% 后有效护甲 75 -> 减免 100/175 = 0.571428 -> 预期伤害 293.76，加上普通刀痕 60
                         float actualDamage = 500f - t3.getHealth();
-                        h.assertTrue(Math.abs(actualDamage - 288.0f) < 1.0f,
-                                "Empowered WuSheng must apply 40%-cap execute and 25% armor ignore: expected ~288, actual=" + actualDamage);
+                        h.assertTrue(Math.abs(actualDamage - 353.76f) < 1.0f,
+                                "Empowered WuSheng must apply 40%-cap execute and 25% armor ignore: expected ~353.76, actual=" + actualDamage);
                     }
 
                     // Arena 4: 满势残月三式（验证 5.5 格追斩与末斩月痕随收尾归鞘引爆）
@@ -261,7 +309,7 @@ public final class ShuoIaidoReworkChecks {
                         var p = players.get(i);
                         if (AbilityRuntime.moving(p)) {
                             Vec3 end = switch (i) {
-                                case 0 -> age < 12 ? origins.get(0).add(.4358899 * 3, 0, -.9 * 3) : origins.get(0).add(0, 0, 10);
+                                case 0 -> age < 12 ? origins.get(0).add(0, 0, -3) : origins.get(0).add(0, 0, 10);
                                 case 3 -> origins.get(3).add(0, 0, 15);
                                 case 4 -> origins.get(4).add(0, 0, 5.5);
                                 case 5 -> origins.get(5).add(0, 0, 8);
@@ -272,7 +320,15 @@ public final class ShuoIaidoReworkChecks {
                         AbilityRuntime.tick(p);
                     }
 
-                    if (age == 90) {
+                    checkExtension(h, sweep, front, behind, age);
+                    if (age == 104) {
+                        var cast = AbilityRuntime.context(p0, FirstGroupSkills.node("shuo", 4));
+                        float before = t0.getHealth();
+                        for(int amount : new int[]{10,20,30,40,50}) ShuoBladeMarks.apply(cast,t0,amount,0,0);
+                        h.assertTrue(Math.abs(before-t0.getHealth()-10)<.01 && ShuoBladeMarks.count(p0)==4,
+                                "Fifth mark settles oldest at base damage");
+                        h.assertTrue(ShuoBladeMarks.detonateAll(p0,true)==4 && Math.abs(before-t0.getHealth()-178)<.1
+                                && ShuoBladeMarks.detonateAll(p0,true)==0,"Only remaining four marks receive lock bonus once");
                         // 清理验证
                         ShuoBladeMarks.apply(AbilityRuntime.context(p0, FirstGroupSkills.node("shuo", 4)), t0, 50, 0, 0);
                         h.assertTrue(ShuoBladeMarks.count(p0) == 1, "Mark applied before clear");
@@ -281,7 +337,7 @@ public final class ShuoIaidoReworkChecks {
                                 "AbilityRuntime.clear must wipe ShuoBladeMarks and followup state");
                         done[0] = true;
                         cleanup.run();
-                        System.out.println("[MYRIAD-SHUO-IAIDO-REWORK] PASS: full-edge deep wound + sheathe-lock +20%, JianQie counter instant-resheathe + zero-windup DuanLiu, empowered WuSheng 40% execute + 25% armor ignore, empowered CanYue 5.5-block chase + moon mark lock, expiry fallback & clear cleanup");
+                        System.out.println("[MYRIAD-SHUO-IAIDO-REWORK] PASS: full-edge deep wound + sheathe-lock +20%, JianQie counter instant-resheathe + zero-windup DuanLiu, empowered WuSheng 40% execute + 25% armor ignore, empowered CanYue 5.5-block chase + moon mark lock, expiry fallback, 100t extension cap, buffered links & clear cleanup");
                         h.succeed();
                     }
                 } catch (Throwable e) {
@@ -290,6 +346,92 @@ public final class ShuoIaidoReworkChecks {
                     throw e;
                 }
             });
+        }
+    }
+
+    // Inject the initial marks and bypass cooldown to exercise three real sweep hit tests.
+    private static void checkExtension(GameTestHelper h, ServerPlayer p, LivingEntity front, LivingEntity behind, int age) {
+        if (age == 2) {
+            ShuoCombat.basic(p);
+            var cast = AbilityRuntime.context(p, FirstGroupSkills.node("shuo", 4));
+            ShuoBladeMarks.apply(cast, front, 10, 0, 0);
+            ShuoBladeMarks.apply(cast, behind, 10, 0, 0);
+        }
+        if (age == 10 || age == 25 || age == 40) {
+            var sweep = FirstGroupSkills.node("shuo", 3);
+            sweep.release(AbilityRuntime.context(p, sweep));
+        }
+        if (age == 62) h.assertTrue(ShuoBladeMarks.countOnTarget(p, behind.getUUID()) == 0
+                && Math.abs(behind.getHealth() - 990) < .1, "Missed mark expires at 60 ticks");
+        if (age == 101) h.assertTrue(ShuoBladeMarks.countOnTarget(p, front.getUUID()) == 1,
+                "Swept mark survives through tick 99");
+        if (age == 102) h.assertTrue(ShuoBladeMarks.count(p) == 0,
+                "Repeated sweeps cannot extend a mark past tick 100");
+    }
+
+    private static void checkBuffer(GameTestHelper h, java.util.List<ServerPlayer> actors, int age) {
+        if (age == 20) {
+            for (var p : actors.subList(0, 4)) {
+                AbilityRuntime.clear(p);
+                var data = PlayerDataProvider.get(p);
+                data.setMana(700);
+                data.setCooldown("shuo_qiaofan", 0);
+                ShuoCombat.basic(p);
+                ShuoCombat.sheathe(p);
+            }
+        }
+        if (age == 26) {
+            for (var p : actors.subList(0, 4)) SkillSystem.cast(p, 1);
+            AbilityRuntime.cancel(actors.get(0));
+            AbilityRuntime.clear(actors.get(1));
+            PlayerDataProvider.get(actors.get(2)).setCooldown("shuo_qiaofan", 40);
+            PlayerDataProvider.get(actors.get(3)).setMana(0);
+            SkillSystem.cast(actors.get(3), 3);
+            PlayerDataProvider.get(actors.get(3)).setMana(700);
+        }
+        if (age == 30) {
+            for (int i = 0; i < 3; i++) h.assertTrue(PlayerDataProvider.get(actors.get(i)).getMana() == 700,
+                    "Cancel, reset and new cooldown must prevent payment, case " + i);
+            h.assertTrue(PlayerDataProvider.get(actors.get(3)).getCooldown("shuo_qiaofan") > 0,
+                    "An unaffordable later press must not displace a valid one");
+        }
+        var moon = actors.get(4);
+        var replace = actors.get(5);
+        if (age == 2) {
+            for (var p : actors.subList(0, 4)) {
+                ShuoCombat.basic(p);
+                ShuoCombat.sheathe(p);
+            }
+            for (var p : actors.subList(4, 6)) {
+                ShuoCombat.addGauge(p, 100);
+                SkillSystem.cast(p, 3);
+                CrescentGesture.input(p, 1, Edge.PRESS);
+                CrescentGesture.input(p, 1, Edge.TAP);
+            }
+            SkillSystem.cast(replace, 1);
+        }
+        if (age == 5) {
+            h.assertTrue(AbilityRuntime.channeling(moon), "Accelerated first cut must accept a buffered tap");
+            CrescentGesture.input(moon, 1, Edge.PRESS);
+            SkillSystem.cast(actors.get(0), 1); // Five ticks before lock
+        }
+        if (age == 7) {
+            for (var p : actors.subList(1, 4)) SkillSystem.cast(p, 1);
+            PlayerDataProvider.get(actors.get(2)).setMana(0);
+            PlayerDataProvider.get(actors.get(3)).setBuff("g1_stun", 1);
+        }
+        if (age == 8) PlayerDataProvider.get(actors.get(3)).setBuff("g1_stun", 0);
+        if (age == 11) {
+            for (int i = 0; i < 4; i++) {
+                var data = PlayerDataProvider.get(actors.get(i));
+                h.assertTrue((data.getCooldown("shuo_qiaofan") > 0) == (i == 1),
+                        "Only an affordable, uninterrupted press within three ticks fires, case " + i);
+            }
+            h.assertTrue(PlayerDataProvider.get(moon).getBuff("g1_shuo_moon_2") > 0
+                    && !AbilityRuntime.channeling(moon), "Duplicate gesture cannot start a third cut");
+            h.assertTrue(PlayerDataProvider.get(replace).getCooldown("shuo_qiaofan") > 0
+                    && PlayerDataProvider.get(replace).getBuff("g1_shuo_moon_2") == 0,
+                    "Latest W replaces buffered R and waits for recovery");
         }
     }
 }

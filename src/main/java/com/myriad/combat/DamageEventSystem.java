@@ -38,7 +38,6 @@ import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
 import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.player.EntityState;
-import com.myriad.player.EquipmentEffects;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -85,10 +84,12 @@ public final class DamageEventSystem {
 
     public static void clearAll() {
         PENDING_DAMAGE_FLOATS.clear();
+        HitBloodVisuals.clearAll();
     }
 
     public static void clearFor(UUID playerId) {
         PENDING_DAMAGE_FLOATS.entrySet().removeIf(entry -> entry.getKey().getEntity().getUUID().equals(playerId));
+        HitBloodVisuals.clearFor(playerId);
     }
 
     private static PendingDamageFloat pollDamageFloat(DamageContext transaction) {
@@ -103,6 +104,7 @@ public final class DamageEventSystem {
         CombatImpactFeedback.confirmed(attacker, target, pending.type(), pending.crit(),
                 pending.skill() && !pending.direct(), actualDamage, false, pending.abilitySource());
         if (pending.directBasic()) RivetVfx.basicContact(attacker,target,RivetVfx.HERO);
+        emitHitBlood(attacker, target, actualDamage, pending.crit(), pending.skill() && !pending.direct());
         if (!pending.skill()) NightBasicVisuals.confirmed(attacker, target);
         if (target instanceof ServerPlayer victim && attacker != victim && !TrainingGround.isTraining(attacker)
                 && GameManager.get() != null
@@ -221,8 +223,6 @@ public final class DamageEventSystem {
                     incomingContext == null ? null : incomingContext.kind(),
                     com.myriad.combat.effect.DeathRecaps.typedTrue(event.getSource(), victimPlayer))));
 
-            // 装备特殊机制：兽皮足物理减伤 6%
-            EquipmentEffects.onIncomingDamage(victimPlayer, event);
             // 灵盾：伤害命中即触发破盾反馈（无延迟：与伤害同一时刻音效+金色特效）
             PlayerData victimData = PlayerDataProvider.get(victimPlayer);
             if (victimData != null && victimData.getBuff("lingdun") > 0
@@ -367,6 +367,9 @@ public final class DamageEventSystem {
                 // need the same three-tick cadence as accepted vanilla HP loss.
                 entity.damageCooldownTime = 3;
                 if (damageFloat != null && event.getSource().getEntity() instanceof ServerPlayer shieldAttacker) {
+                    if(ShuoCombat.isShuo(shieldAttacker))
+                        com.myriad.character.skills.shuo.ShuoVisuals.impact(shieldAttacker,entity,
+                                com.myriad.character.skills.shuo.ShuoSkillVfx.SHIELD_HIT);
                     CombatImpactFeedback.confirmed(shieldAttacker, entity, damageFloat.type(),
                             damageFloat.crit(), damageFloat.skill() && !damageFloat.direct(), absorbed, true,
                             damageFloat.abilitySource());
@@ -399,10 +402,6 @@ public final class DamageEventSystem {
 
         // 野怪：使用模组生命池（原版血量上限 1024），仅在真实生命归零时交由原版完成死亡事件。
         if (MonsterManager.isMonster(entity) && event.getAmount() > 0) {
-            if (event.getSource().getEntity() instanceof ServerPlayer jungler
-                    && !FirstGroupSkills.active(PlayerDataProvider.get(jungler).getCharacterId())
-                    && Arrays.asList(PlayerDataProvider.get(jungler).getEquipmentSlots()).contains("jungle_blade"))
-                event.setAmount(event.getAmount() * 1.30f);
             float before = MonsterManager.modHealth(entity);
             boolean lethal = MonsterManager.damageModHealth(entity, event.getAmount());
             float actual = Math.max(0.0F, before - MonsterManager.modHealth(entity));
@@ -483,7 +482,35 @@ public final class DamageEventSystem {
                 || LaneSystem.isManaged(entity)
                 || JiarenManager.isJiaren(entity.getUUID())) return;
 
-        sendActualDamageFloat(entity, pollDamageFloat(transaction), damage);
+        PendingDamageFloat pending = pollDamageFloat(transaction);
+        if (pending != null) {
+            sendActualDamageFloat(entity, pending, damage);
+        } else if (damage > 0.0F) {
+            emitHitBlood(source.getEntity(), entity, damage, false, false);
+        }
+    }
+
+    private static void emitHitBlood(net.minecraft.world.entity.Entity source, LivingEntity target,
+                                     float actualDamage, boolean critical, boolean periodic) {
+        if (actualDamage <= 0.0F) {
+            return;
+        }
+        float maxHp;
+        boolean fatal;
+        if (MonsterManager.isMonster(target)) {
+            maxHp = MonsterManager.modMaxHealth(target);
+            fatal = MonsterManager.modHealth(target) <= 0.01F;
+        } else if (LaneSystem.isManaged(target)) {
+            maxHp = Math.max(target.getMaxHealth(), LaneSystem.maxHealth(target));
+            fatal = LaneSystem.health(target) <= 0.01F;
+        } else if (JiarenManager.isJiaren(target.getUUID())) {
+            maxHp = JiarenManager.MAX_HP;
+            fatal = false;
+        } else {
+            maxHp = target.getMaxHealth();
+            fatal = !target.isAlive() || target.getHealth() <= 0.01F;
+        }
+        HitBloodVisuals.emit(source, target, actualDamage, maxHp, critical, periodic, fatal);
     }
 
     /**

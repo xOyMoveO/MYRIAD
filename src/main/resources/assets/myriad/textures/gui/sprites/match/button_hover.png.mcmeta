@@ -1,10 +1,18 @@
 {
+  "texture": {
+    "blur": false
+  },
   "gui": {
     "scaling": {
       "type": "nine_slice",
-      "width": 40,
-      "height": 20,
-      "border": 5,
+      "width": 48,
+      "height": 22,
+      "border": {
+        "left": 8,
+        "right": 8,
+        "top": 5,
+        "bottom": 5
+      },
       "stretch_inner": true
     }
   }

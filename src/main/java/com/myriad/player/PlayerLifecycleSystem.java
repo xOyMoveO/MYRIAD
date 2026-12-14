@@ -2,6 +2,7 @@ package com.myriad.player;
 
 import com.myriad.Myriad;
 import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.chixiao.ChiXiaoSkills;
 import com.myriad.character.skills.fenjue.FenJueBaoFaSkill;
@@ -57,6 +58,7 @@ import com.myriad.game.VanillaSession;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.BattleSnapshots;
 import com.myriad.network.payload.MatchTabPayload;
+import com.myriad.network.payload.TeamStatusPayload;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -142,6 +144,7 @@ public final class PlayerLifecycleSystem {
         ServerLevel arena = MatchArena.arenaLevel(server);
         if (manager != null && ModState.isEnabled() && arena != null) {
             MatchTabPayload.sync(server);
+            TeamStatusPayload.sync(server);
             manager.tick(server, server.overworld().getGameTime());
             manager.checkTimeout(server.overworld().getGameTime());
             MonsterManager.tick(arena);
@@ -241,11 +244,10 @@ public final class PlayerLifecycleSystem {
             // 模组关闭：重置为原版基础属性
             CharacterType.applyVanillaAttributes(player);
         }
-        // 先重置基础属性（会清 modifier），再应用角色成长 + 装备加成
+        // 先重置基础属性（会清 modifier），再应用角色成长加成
         if (data != null) {
             LevelSystem.applyLevelAttributes(player, data.getLevel());
-            data.resetEquipApplied();
-            EquipmentSystem.apply(player, data);
+            FirstGroupGrowth.apply(player, data);
             RetiredRuneCleanup.clean(player);
             if (!HeroRespawnSystem.isWaiting(player)) {
                 InitialLoadout.applyWeaponLock(player, data);
@@ -338,7 +340,7 @@ public final class PlayerLifecycleSystem {
         YunShengSkills.clearFor(player);
     }
 
-    /** 玩家重生（实体克隆）时复制全部数据（装备/技能等级/冷却等），并重建属性加成 */
+    /** 玩家重生（实体克隆）时复制全部数据（技能等级/冷却/属性购点等），并重建属性加成 */
     public static void onPlayerClone(Player original, Player newPlayer) {
         PlayerData oldData = PlayerDataProvider.get(original);
         PlayerData newData = PlayerDataProvider.get(newPlayer);
@@ -346,16 +348,14 @@ public final class PlayerLifecycleSystem {
             return;
         }
         newData.copyStateFrom(oldData);
-        Myriad.LOGGER.info("[clone] {} data copied (faction={}, char={}, equips={})",
-                newPlayer.getName().getString(), oldData.getFaction(), oldData.getCharacterId(),
-                oldData.getEquipmentSlots().length);
+        Myriad.LOGGER.info("[clone] {} data copied (faction={}, char={})",
+                newPlayer.getName().getString(), oldData.getFaction(), oldData.getCharacterId());
         if (newPlayer instanceof ServerPlayer serverPlayer) {
             if (ModState.isActiveFor(serverPlayer) && newData.getCharacterId() != null) {
                 CharacterType.applyInitialAttributes(serverPlayer,
                         CharacterType.byId(newData.getCharacterId()));
                 LevelSystem.applyLevelAttributes(serverPlayer, newData.getLevel());
-                newData.resetEquipApplied();
-                EquipmentSystem.apply(serverPlayer, newData);
+                FirstGroupGrowth.apply(serverPlayer, newData);
                 RetiredRuneCleanup.clean(serverPlayer);
                 PlayerHealthSystem.fill(serverPlayer);
                 InitialLoadout.applyWeaponLock(serverPlayer, newData);

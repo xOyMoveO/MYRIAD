@@ -2,6 +2,10 @@ package com.myriad.client.hud;
 
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.overlay.CharacterPortrait;
+import com.myriad.client.render.HealthBarFx;
+import com.myriad.client.render.HealthBarMotion;
+import com.myriad.client.render.HealthBarSkin;
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.LuoxiaPoseClient;
 import static com.myriad.client.hud.CombatHudLayout.GAP;
 import static com.myriad.client.hud.CombatHudLayout.SLOT;
@@ -37,6 +41,11 @@ public final class CombatHudOverlay {
     private static final int SLOT_GAP = SLOT_STEP - SLOT;
     private static final int[] RING_X = new int[24];
     private static final int[] RING_Y = new int[24];
+    private static final HealthBarMotion SELF_HEALTH_MOTION = new HealthBarMotion();
+
+    public static void resetMotion() {
+        SELF_HEALTH_MOTION.clear();
+    }
 
     static {
         for (int point = 0; point < RING_X.length; point++) {
@@ -60,10 +69,85 @@ public final class CombatHudOverlay {
         gui.pose().pushMatrix();
         gui.pose().translate(layout.bounds().x(), layout.bounds().y());
         gui.pose().scale(layout.scale());
-        drawPanel(gui, font, layout, panel.state(), panel.roleRows(), panel.controls(), skin);
+        drawPanel(gui, font, layout, panel.state(), panel.roleRows(), panel.controls(), skin, true);
         gui.pose().popMatrix();
         drawBlinkLanding(gui, panel.state());
+        if("shuo".equals(ClientDataHolder.characterId())) drawEclipse(gui,font,layout.bounds());
         return layout;
+    }
+
+    private record Wound(int count,long end){}
+    private static final java.util.Map<Integer,Wound> WOUNDS=new java.util.HashMap<>();
+    private static final java.util.Map<Integer,Wound> CHAINS=new java.util.HashMap<>();
+    public static void clearWounds(){WOUNDS.clear();CHAINS.clear();}
+    public static void chain(int target,int count,long end){
+        if(count==1) CHAINS.values().removeIf(old->old.end()!=end);
+        CHAINS.put(target,new Wound(count,end));
+    }
+    public static void wound(int target,int count,long end){
+        WOUNDS.put(target,new Wound(count,end));
+    }
+    private static void drawEclipse(GuiGraphicsExtractor gui,Font font,Bounds panel){
+        var mc=Minecraft.getInstance();
+        long now=mc.level.getGameTime();
+        WOUNDS.values().removeIf(w->w.end()<=now);
+        CHAINS.values().removeIf(w->w.end()<=now);
+        int quality=com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
+        if(quality>0 && com.myriad.client.state.ClientPreferences.Option.DIM.on()
+                && ClientDataHolder.buffTicks("g1_shuo_eclipse")>0){
+            int w=gui.guiWidth(),h=gui.guiHeight();
+            for(int i=0;i<Math.min(w,h)/7;i++){
+                int alpha=(int)(quality*35*(1-i*7.0/Math.min(w,h)));
+                gui.outline(i,i,w-2*i,h-2*i,(alpha<<24)|0x101322);
+            }
+        }
+        int total=ClientDataHolder.syncedCounter("g1_shuo_marks");
+        int target=mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                ? Math.min(total,WOUNDS.getOrDefault(hit.getEntity().getId(),new Wound(0,0)).count()):0;
+        int gauge=ClientDataHolder.syncedCounter("g1_shuo_gauge");
+        int ready=ClientDataHolder.buffTicks("g1_shuo_ready");
+        int follow=ClientDataHolder.buffTicks("g1_shuo_followup");
+        int followTotal=ClientDataHolder.buffTicks("g1_shuo_perfect")>0
+                ?com.myriad.character.skills.shuo.ShuoCombat.PERFECT_FOLLOWUP
+                :com.myriad.character.skills.shuo.ShuoCombat.FOLLOWUP_WINDOW_TICKS;
+        int counter=ClientDataHolder.buffTicks("shuo_qiaofan_recast");
+        int moon=ClientDataHolder.buffTicks("shuo_canyue_recast");
+        int stage=0;
+        for(int i=1;i<=3;i++)if(ClientDataHolder.buffTicks("g1_shuo_moon_"+i)>0)stage=i;
+        if(stage==0)CHAINS.clear();
+        int linked=mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                ? CHAINS.getOrDefault(hit.getEntity().getId(),new Wound(0,0)).count():0;
+        int recent=ClientDataHolder.buffTicks("g1_shuo_recent");
+        if(total+gauge+ready+follow+counter+moon+stage==0)return;
+        int x=gui.guiWidth()/2,y=gui.guiHeight()/2+23;
+        if(panel.x()<x+44 && panel.right()>x-44 && panel.y()<y+25 && panel.bottom()>y-10)
+            y=gui.guiHeight()/2-36;
+        int alpha=total+ready+follow+counter+moon+stage>0?255:Math.min(255,Math.max(0,recent)*16);
+        if(alpha==0)return;
+        int color=gauge>=100||ready>0?0xFFFFE7AB:0xFF86CFFF;
+        color=(alpha<<24)|(color&0xFFFFFF);
+        for(int i=0;i<24;i++){
+            int px=x+RING_X[i],py=y+RING_Y[i];
+            gui.fill(px,py,px+1,py+1,i<24*(ready>0?ready/140f:gauge/100f)?color:((alpha*3/5)<<24)|0x334675);
+            if(i*followTotal<follow*24){
+                px+=RING_X[i]/2;py+=RING_Y[i]/2;
+                gui.fill(px,py,px+1,py+1,follow<=10&&now%4<2?0xFFFFFFFF:0xFFFFE7AB);
+            }
+        }
+        if(ready+gauge>0)gui.text(font,ready>0?seconds(ready):gauge+"%",x+12,y-4,color);
+        if(total>0){
+            String marks="×"+target+"  +"+(total-target);
+            gui.text(font,marks,x-12-font.width(marks),y-4,0xFFF4FAFF);
+        }
+        if(linked>0 && linked==stage)for(int i=0;i<linked;i++)gui.fill(x-5+i*4,y-1,x-3+i*4,y+2,0xFFFFF7DC);
+        if(stage>0||counter>0||moon>0){
+            boolean empowered=ClientDataHolder.buffTicks("g1_shuo_moon_gold")>0;
+            String window=counter>0?"W "+seconds(counter):"R "+stage+"/3"+(moon>0?" ↑ "+seconds(moon):"");
+            int half=font.width(window)/2+4;
+            gui.fill(x-half,y+10,x+half,y+22,0xA0101322);
+            if(empowered)gui.outline(x-half,y+10,half*2,12,0xFFFFE7AB);
+            gui.centeredText(font,window,x,y+12,empowered?0xFFFFE7AB:0xFFF4FAFF);
+        }
     }
 
     private static void drawBlinkLanding(GuiGraphicsExtractor gui, Snapshot state) {
@@ -114,7 +198,7 @@ public final class CombatHudOverlay {
         gui.pose().scale(layout.scale());
         drawPanel(gui,font,layout,state==null?CombatHudState.editorExample():state,
                 state==null?List.of():CombatHudRoleStatus.rows(state),state==null?List.of():controlRows(state),
-                SkillIcon.hasResource(CombatHudSkin.PATH));
+                SkillIcon.hasResource(CombatHudSkin.PATH),false);
         gui.pose().popMatrix();
     }
 
@@ -127,6 +211,12 @@ public final class CombatHudOverlay {
 
     private static Layout layout(int width, int height, HudLayoutConfig.State config, Snapshot state,
                                  int roleRows, int controls) {
+        // Leave the lower-left grip visible in a small viewport. Custom anchors always win.
+        if(state!=null && state.character()==com.myriad.character.CharacterType.SHUO
+                && config.x()==0 && config.y()==1 && width<560 && config.scale()==1){
+            float scale=Math.clamp((width*.27f-CombatHudLayout.GAP)/CombatHudLayout.COMPACT_WIDTH,.54f,.8f);
+            return CombatHudLayout.at(width,height,0,1,scale,roleRows,controls,hasCharges(state),hotbar(width,height));
+        }
         return CombatHudLayout.at(width, height, config.x(), config.y(), config.scale(),
                 roleRows, controls, hasCharges(state), hotbar(width, height));
     }
@@ -154,7 +244,8 @@ public final class CombatHudOverlay {
     }
 
     private static void drawPanel(GuiGraphicsExtractor gui, Font font, Layout layout, Snapshot state,
-                                  List<CombatHudRoleStatus.Row> roleRows, List<Component> controls, boolean skin) {
+                                  List<CombatHudRoleStatus.Row> roleRows, List<Component> controls, boolean skin,
+                                  boolean live) {
         int right = layout.width() - GAP;
         if (skin) CombatHudSkin.PANEL.frame(gui, layout.width(), layout.height());
         else {
@@ -175,13 +266,14 @@ public final class CombatHudOverlay {
                 String name = Component.translatable("character.myriad." + state.character().getId()).getString();
                 centered(gui, font, name.isEmpty() ? "?" : name.substring(0, 1), GAP, 19, 34, WHITE);
             }
-            if (skin) CombatHudSkin.PORTRAIT.draw(gui, GAP, GAP, 34, 34);
+            if (skin) CombatHudSkin.PORTRAIT.frame9(gui, GAP, GAP, 34, 34);
             else border(gui, GAP, GAP, 34, 34, 0xFFA99B7C);
             drawSkillPoints(gui, font, state.skillPoints(), 39, GAP + 1);
+            if (skin) CombatHudSkin.LEVEL_PLATE.draw(gui, GAP, 41, 34, 11);
             centered(gui, font, level.getString(), GAP, 43, 34, WHITE);
         }
 
-        drawHealth(gui, font, state, x, right, skin);
+        drawHealth(gui, font, state, x, right, skin, live);
         var mana = state.unlimitedMana() ? label("mana_infinite")
                 : label("mana", AbilityFormulaText.amount(state.mana()), Math.round(state.maxMana()));
         int levelX = right - font.width(level) - 2;
@@ -190,7 +282,8 @@ public final class CombatHudOverlay {
         int manaEnd = layout.compact() ? levelX - 4 - badgeWidth : right;
         boolean secondLine = layout.compact() && badgeWidth > 0 && font.width(mana) + 6 > manaEnd - x;
         if (secondLine) manaEnd = right;
-        track(gui, skin, CombatHudSkin.MANA, x, 21, manaEnd - x, 12,
+        track(gui, skin, CombatHudSkin.MANA, HealthBarSkin.Frame.HUD_MANA, HealthBarSkin.Fill.MANA,
+                x, 21, manaEnd - x, 12,
                 state.unlimitedMana() ? 1F : state.mana() / (float)state.maxMana(), MANA);
         gui.text(font, mana, x + 3, 23, WHITE);
         if (layout.compact()) {
@@ -246,36 +339,97 @@ public final class CombatHudOverlay {
     }
 
     private static void drawHealth(GuiGraphicsExtractor gui, Font font, Snapshot state, int x, int right,
-                                   boolean skin) {
+                                   boolean skin, boolean live) {
         int width = right - x;
-        track(gui, skin, CombatHudSkin.HEALTH, x, GAP, width, 13, state.health() / state.maxHealth(), LIFE);
+        long nowMs = net.minecraft.util.Util.getMillis();
+        boolean trailOn = Option.TRAIL.on();
+        if (live) {
+            SELF_HEALTH_MOTION.sample(state.health(), state.maxHealth(), state.shield(), nowMs);
+        }
+        int shakeX = live && trailOn && Option.ANIMATIONS.on()
+                ? SELF_HEALTH_MOTION.shakeOffsetPx(nowMs, 2.0F) : 0;
+        int bx = x + shakeX;
+        int bRight = right + shakeX;
+        boolean barSkin = HealthBarSkin.available();
+        if (barSkin) HealthBarSkin.drawFrame(gui, HealthBarSkin.Frame.HUD_HP, bx, GAP, width, 13, false);
+        else if (skin) CombatHudSkin.HEALTH.track(gui, bx, GAP, width, 13);
+        else gui.fill(bx, GAP, bRight, GAP + 13, 0xFF0E1920);
+
+        int interior = width - 2;
+        int innerX = bx + 1;
+        int innerY = GAP + 1;
+        int innerH = 11;
+        float maxHp = Math.max(1.0F, state.maxHealth());
+        boolean lowHp = state.health() / maxHp < 0.25F;
+        int filled = length(interior, state.health() / maxHp);
+        int hpEnd = innerX + filled;
+        float flash = live && trailOn ? SELF_HEALTH_MOTION.flashAlpha(nowMs) : 0.0F;
+        if (live && trailOn) {
+            float trailHp = SELF_HEALTH_MOTION.trailValue(state.health(), nowMs);
+            int trailPx = length(interior, trailHp / maxHp);
+            int trailEnd = Math.min(innerX + interior, innerX + trailPx);
+            if (trailEnd > hpEnd) {
+                HealthBarFx.drawDamageTrail(gui, innerX, innerY, innerH, hpEnd, trailEnd, flash, false);
+            }
+        }
+        if (filled > 0) {
+            if (barSkin) {
+                HealthBarSkin.drawFill(gui, lowHp ? HealthBarSkin.Fill.LOW_HP : HealthBarSkin.Fill.HUD_LIFE,
+                        innerX, innerY, filled, innerH, false);
+                if (filled > 2 && filled < interior && state.shield() <= 0) {
+                    gui.fill(hpEnd - 1, innerY, hpEnd, innerY + innerH, 0x48FFF4DC);
+                }
+            } else {
+                gui.fill(innerX, innerY, hpEnd, innerY + innerH, LIFE);
+                gui.fill(innerX, innerY, hpEnd, innerY + 1, 0x44FFFFFF);
+                gui.fill(innerX, innerY + innerH - 1, hpEnd, innerY + innerH, 0x44000000);
+            }
+        }
+        if (live && trailOn) {
+            float healAlpha = SELF_HEALTH_MOTION.healAlpha(nowMs);
+            if (healAlpha > 0.0F && SELF_HEALTH_MOTION.healedFrom() < state.health()) {
+                int healX = innerX + length(interior, SELF_HEALTH_MOTION.healedFrom() / maxHp);
+                HealthBarFx.drawHealPulse(gui, innerX, innerY, innerH, healX, hpEnd, healAlpha, false);
+            }
+        }
         long hp = (long)Math.ceil(state.health());
         long max = (long)Math.ceil(state.maxHealth());
-        int shieldLeft = right;
+        int shieldLeft = bRight;
         if (state.shield() > 0) {
-            int interior = width - 2;
-            int filled = length(interior, state.health() / state.maxHealth());
             int shieldWidth = Math.min(interior - filled,
-                    Math.max(1, length(interior, state.shield() / state.maxHealth())));
-            int shieldX = x + 1 + filled;
+                    Math.max(1, length(interior, state.shield() / maxHp)));
+            int shieldX = innerX + filled;
             if (shieldWidth > 0) {
-                if (skin) CombatHudSkin.SHIELD.shield(gui, shieldX, GAP + 1, shieldWidth, 11);
+                if (barSkin) {
+                    HealthBarSkin.drawShield(gui, HealthBarSkin.Shield.GOLD, shieldX, innerY, shieldWidth, innerH, false);
+                    gui.fill(shieldX, innerY, shieldX + 1, innerY + innerH, 0xCCFFF2C4);
+                } else if (skin) CombatHudSkin.SHIELD.shield(gui, shieldX, innerY, shieldWidth, innerH);
                 else {
-                    gui.fill(shieldX, GAP + 1, shieldX + shieldWidth, GAP + 12, 0xFFC28E35);
-                    for (int row = 0; row < 11; row++) {
+                    gui.fill(shieldX, innerY, shieldX + shieldWidth, innerY + innerH, 0xFFC28E35);
+                    for (int row = 0; row < innerH; row++) {
                         for (int col = Math.floorMod(-row, 5); col < shieldWidth; col += 5) {
-                            gui.fill(shieldX + col, GAP + 1 + row, shieldX + col + 1, GAP + 2 + row, 0xFFEAC775);
+                            gui.fill(shieldX + col, innerY + row, shieldX + col + 1, innerY + 1 + row, 0xFFEAC775);
                         }
                     }
                 }
             }
             var value = label("shield", (long)Math.ceil(state.shield()));
-            shieldLeft = right - 3 - font.width(value);
+            shieldLeft = bRight - 3 - font.width(value);
             gui.text(font, value, shieldLeft, GAP + 3, AMBER);
+        } else if (live && trailOn) {
+            float shRem = SELF_HEALTH_MOTION.shieldBreakRemaining(nowMs);
+            if (shRem > 0.0F) {
+                float brokenPx = interior * (SELF_HEALTH_MOTION.brokenShield() / maxHp);
+                HealthBarFx.drawShieldBreak(gui, innerY, innerH, hpEnd, innerX + interior, brokenPx, shRem);
+            }
+        }
+        if (flash > 0.25F) {
+            int rimA = Math.clamp(Math.round(135 * flash), 0, 160);
+            gui.fill(bx, GAP, bRight, GAP + 1, (rimA << 24) | 0xFFF3D2);
         }
         var value = label("health", hp, max);
-        if (x + 3 + font.width(value) + 4 > shieldLeft) value = Component.literal(hp + " / " + max);
-        gui.text(font, value, x + 3, GAP + 3, WHITE);
+        if (bx + 3 + font.width(value) + 4 > shieldLeft) value = Component.literal(hp + " / " + max);
+        gui.text(font, value, bx + 3, GAP + 3, WHITE);
     }
 
     private static void drawXp(GuiGraphicsExtractor gui, Font font, Snapshot state, Layout layout, boolean skin) {
@@ -289,7 +443,8 @@ public final class CombatHudOverlay {
             width -= textEnd - x;
             x = textEnd;
         }
-        track(gui, skin, CombatHudSkin.XP, x, y + (state.maxLevel() ? 3 : 0), width, 3,
+        track(gui, skin, CombatHudSkin.XP, HealthBarSkin.Frame.MICRO, HealthBarSkin.Fill.XP,
+                x, y + (state.maxLevel() ? 3 : 0), width, 3,
                 state.maxLevel() ? 1F : state.xp() / (float)Math.max(1, state.xpToNext()), XP);
     }
 
@@ -320,7 +475,10 @@ public final class CombatHudOverlay {
         int color = value.ready() ? READY : value.cooldownTicks() > 0 ? WHITE : TEXT_DIM;
         gui.text(font, reported, wide ? x + width - font.width(reported) - 2 : x + 2, valueY, color);
         int trackWidth = wide ? width : width - 2;
-        track(gui, skin, CombatHudSkin.ATTACK, x, valueY + 10, trackWidth, 4, value.progress(),
+        HealthBarSkin.Fill atkFill = value.ready() ? HealthBarSkin.Fill.ATTACK_READY
+                : value.cooldownTicks() > 0 ? HealthBarSkin.Fill.ATTACK : null;
+        track(gui, skin, CombatHudSkin.ATTACK, HealthBarSkin.Frame.SLIM_RES, atkFill,
+                x, valueY + 10, trackWidth, 4, value.progress(),
                 value.ready() ? READY : value.cooldownTicks() > 0 ? ATTACK : 0xFF5A686D);
     }
 
@@ -329,7 +487,7 @@ public final class CombatHudOverlay {
         gui.fill(x, y, x + SLOT, y + SLOT, 0xFF1B2A30);
         if (slot != null) SkillIcon.drawArtwork(gui, font, x + 2, y + 2, SLOT - 4, slot.skill());
         boolean ultimate = slot != null && slot.skill().isUltimate();
-        if (skin) (ultimate ? CombatHudSkin.ULTIMATE : CombatHudSkin.SKILL).draw(gui, x, y, SLOT, SLOT);
+        if (skin) (ultimate ? CombatHudSkin.ULTIMATE : CombatHudSkin.SKILL).frame9(gui, x, y, SLOT, SLOT);
         else border(gui, x, y, SLOT, SLOT, ultimate ? 0xFFD4B781 : 0xFF768780);
 
         if (slot == null || slot.status() == SkillStatus.LOCKED) {
@@ -360,12 +518,25 @@ public final class CombatHudOverlay {
             centered(gui, font, "—", x, y + 9, SLOT, TEXT_DIM);
         } else if (slot.status() == SkillStatus.READY) {
             int borderInset = ultimate ? 1 : 0;
-            if (skin) CombatHudSkin.READY.draw(gui, x + borderInset, y + borderInset,
+            if (skin) CombatHudSkin.READY.frame9(gui, x + borderInset, y + borderInset,
                     SLOT - 2 * borderInset, SLOT - 2 * borderInset);
             else border(gui, x + borderInset, y + borderInset,
                     SLOT - 2 * borderInset, SLOT - 2 * borderInset, READY);
         }
 
+        if(slot!=null&&slot.skill().getId().startsWith("shuo_")&&slot.status()!=SkillStatus.LOCKED){
+            if(slot.cooldownTicks()>0){
+                int full=Math.max(1,slot.skill().getCooldownTicks(slot.rank()));
+                int covered=Math.clamp((int)Math.ceil((SLOT-2)*slot.cooldownTicks()/(double)full),1,SLOT-2);
+                gui.fill(x+1,y+SLOT-1-covered,x+SLOT-1,y+SLOT-1,0x55222B4A);
+            }
+            if(ClientDataHolder.syncedCounter("g1_shuo_gauge")==100||ClientDataHolder.buffTicks("g1_shuo_ready")>0)
+                border(gui,x,y,SLOT,SLOT,0xFFFFE7AB);
+            if(ClientDataHolder.buffTicks("g1_shuo_followup")>0){
+                int spark=x+1+(int)(Minecraft.getInstance().level.getGameTime()%(SLOT-5));
+                gui.fill(spark,y,spark+4,y+2,0xFFF4FAFF);
+            }
+        }
         if (slot != null && "shuo_canyue".equals(slot.skill().getId())) {
             for (int stage = 0; stage <= 3; stage++) {
                 if (ClientDataHolder.buffTicks("g1_shuo_moon_" + stage) <= 0) continue;
@@ -517,12 +688,21 @@ public final class CombatHudOverlay {
         return Math.round(width * Math.clamp(fraction, 0F, 1F));
     }
 
-    private static void track(GuiGraphicsExtractor gui, boolean skin, Slice track, int x, int y,
-                              int w, int h, float fraction, int fill) {
-        if (skin) track.track(gui, x, y, w, h);
+    private static void track(GuiGraphicsExtractor gui, boolean skin, Slice track,
+                              HealthBarSkin.Frame barFrame, HealthBarSkin.Fill barFill,
+                              int x, int y, int w, int h, float fraction, int fill) {
+        boolean barSkin = HealthBarSkin.available();
+        if (barSkin) HealthBarSkin.drawFrame(gui, barFrame, x, y, w, h, false);
+        else if (skin) track.track(gui, x, y, w, h);
         else gui.fill(x, y, x + w, y + h, 0xFF0E1920);
         int extent = length(w - 2, fraction);
-        if (extent > 0) gui.fill(x + 1, y + 1, x + 1 + extent, y + h - 1, fill);
+        if (extent > 0) {
+            if (barSkin && barFill != null) {
+                HealthBarSkin.drawFill(gui, barFill, x + 1, y + 1, extent, h - 2, false);
+            } else {
+                gui.fill(x + 1, y + 1, x + 1 + extent, y + h - 1, fill);
+            }
+        }
     }
 
     private static void border(GuiGraphicsExtractor gui, int x, int y, int w, int h, int color) {

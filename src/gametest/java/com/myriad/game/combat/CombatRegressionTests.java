@@ -16,6 +16,7 @@ import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lane.NpcNavigation;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.client.HudSyncChecks;
+import com.myriad.client.TeamHudChecks;
 import com.myriad.client.TrainingUiChecks;
 import com.myriad.client.firstperson.InkCastAnimationChecks;
 import com.myriad.client.firstperson.LingyuanHandCueChecks;
@@ -126,9 +127,11 @@ public final class CombatRegressionTests {
         register("cherry_flat_lane", CherryFlatLaneChecks::run);
         register("cherry_rift_camps", CherryRiftCampChecks::run);
         register("combat_feedback", CombatFeedbackChecks::run);
+        register("hit_blood_health_anim", HitBloodAndHealthAnimChecks::run);
         register("combat_regression", CombatRegressionTests::run);
         register("faction_identity", FactionIdentityChecks::run);
         register("hud_sync", HudSyncChecks::run);
+        register("team_hud", TeamHudChecks::run);
         register("lane_preview", LanePreviewChecks::run);
         register("map_config_commands", MapConfigCommandChecks::run);
         register("match_assists", MatchAssistChecks::run);
@@ -166,6 +169,8 @@ public final class CombatRegressionTests {
         register("roster_a", RosterAChecks::run);
         register("roster_b", RosterBChecks::run);
         register("roster_delivery", RosterDeliveryChecks::run);
+        register("shuo_sequences", com.myriad.game.hero.shuo.ShuoSequenceChecks::run);
+        register("shuo_eclipse", com.myriad.game.hero.shuo.ShuoEclipseChecks::run);
         register("shuo_pilot", ShuoPilotChecks::run);
         register("shuo_iaido_rework", ShuoIaidoReworkChecks::run);
         register("sulan_wind_eye", SulanWindEyeChecks::run);
@@ -329,21 +334,6 @@ public final class CombatRegressionTests {
                 helper.assertTrue(Math.abs(MatchBalance.underdogScale(2) - 1.25) < .0001
                                 && Math.abs(MatchBalance.underdogScale(99) - 2.0) < .0001,
                         "Underdog kill rewards must start at a two-level gap and cap at double");
-                for (var equipment : com.myriad.registry.EquipmentRegistry.all()) {
-                    if (equipment.tier() != com.myriad.registry.EquipmentRegistry.TIER_LEGEND) continue;
-                    helper.assertTrue(equipment.totalPrice() >= 2000 && equipment.totalPrice() <= 3000,
-                            "Legend price must be in the 2000-3000-gold range: " + equipment.id());
-                    int components = 0;
-                    for (String ingredient : equipment.ingredients()) {
-                        var component = com.myriad.registry.EquipmentRegistry.get(ingredient);
-                        if (component != null) components += component.totalPrice();
-                    }
-                    helper.assertTrue(equipment.totalPrice() - components
-                                    >= com.myriad.registry.EquipmentRegistry.LEGEND_MINIMUM_COMBINE_COST,
-                            "Legend combine cost must respect the 1200-gold floor: " + equipment.id());
-                }
-                helper.assertTrue(com.myriad.registry.EquipmentRegistry.get("xiaoxuelian").totalPrice() == 450,
-                        "Lesser Blood Lotus must cost exactly 450 gold");
                 helper.assertTrue(com.myriad.player.PlayerDataProvider.healthRegenPulseAmount(.8) == 4
                         && com.myriad.player.PlayerDataProvider.healthRegenPulseTicks(.8) == 100,
                         "Health regeneration must floor its five-second integer pulse");
@@ -553,7 +543,6 @@ public final class CombatRegressionTests {
         var data = com.myriad.player.PlayerDataProvider.get(player);
         data.setCharacterId("yingxiao"); data.setLevel(9); data.setGold(1234); data.resetMatchGoldEarned(2468); data.setXp(87);
         data.setFaction(Faction.GUARDIAN); data.setSkillLevel("test_skill", 4); data.setCooldown("test_skill", 83);
-        data.setEquipApplied("test_attribute", 15);
         var codec = com.myriad.player.PlayerData.CODEC;
         var encoded = codec.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, data).getOrThrow();
         var restored = codec.parse(net.minecraft.nbt.NbtOps.INSTANCE, encoded).getOrThrow();
@@ -564,9 +553,12 @@ public final class CombatRegressionTests {
                 "Player progression must survive persistent attachment codec roundtrip");
         helper.assertTrue(cloned.getMatchGoldEarned() == 2468,
                 "Gross match gold must survive the death-clone copy path");
-        helper.assertTrue(restored.getSkillLevels().get("test_skill") == 4 && restored.getCooldown("test_skill") == 83
-                && restored.getEquipApplied("test_attribute") == 0,
-                "Skills must persist; temporary modifier bookkeeping must rebuild");
+        helper.assertTrue(restored.getSkillLevels().get("test_skill") == 4 && restored.getCooldown("test_skill") == 83,
+                "Skills and cooldowns must persist across codec roundtrip");
+        var legacyEquipment = codec.parse(net.minecraft.nbt.NbtOps.INSTANCE,
+                net.minecraft.nbt.StringTag.valueOf("{\"characterId\":\"yingxiao\",\"equipment\":[\"qingfeng\",\"\"]}")).getOrThrow();
+        helper.assertTrue("yingxiao".equals(legacyEquipment.getCharacterId()),
+                "Legacy equipment arrays in old saves must be ignored cleanly");
         var manager = GameManager.get();
         var phase = GameManager.class.getDeclaredField("phase"); phase.setAccessible(true);
         phase.set(manager, GameManager.Phase.PLAYING);
@@ -661,12 +653,12 @@ public final class CombatRegressionTests {
         LaneSystem.tick(level);
         try {
             player.setPos(a.getX()+.5,a.getY(),a.getZ()+.5);
-            helper.assertTrue(BaseRules.canBuyEquipment(player),"Own base permits equipment buying");
+            helper.assertTrue(BaseRules.canBuySupplies(player),"Own base permits supply buying");
             BaseRules.tick(player);
             player.setPos(a.getX()+12,a.getY(),a.getZ()+.5);
-            helper.assertTrue(!BaseRules.canBuyEquipment(player),"Equipment buying must be rejected outside 10 blocks");
+            helper.assertTrue(!BaseRules.canBuySupplies(player),"Supply buying must be rejected outside 10 blocks");
             var data=com.myriad.player.PlayerDataProvider.get(player);int gold=data.getGold();
-            helper.assertTrue(!com.myriad.player.EquipmentSystem.buy(player,data,"not_an_equipment")&&data.getGold()==gold,
+            helper.assertTrue(!com.myriad.game.arena.TacticalSupplySystem.buy(player,"not_a_supply")&&data.getGold()==gold,
                     "Rejected purchase cannot spend gold");
             BaseRules.tick(player);
             var haste=net.minecraft.resources.Identifier.parse("myriad:base_haste");

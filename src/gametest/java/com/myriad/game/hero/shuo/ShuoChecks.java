@@ -61,7 +61,7 @@ public final class ShuoChecks {
         h.assertTrue(java.util.Arrays.equals(CharacterType.values(),new CharacterType[]{CharacterType.YIKE,CharacterType.YINGXIAO,CharacterType.TIANXING,CharacterType.FENJUE,CharacterType.XUANCHEN,CharacterType.SULAN,CharacterType.LINGYUAN,CharacterType.HANZE,CharacterType.QINGLUO,CharacterType.CHIXIAO,CharacterType.YUNSHENG,CharacterType.KEHENG,CharacterType.SHUO,CharacterType.RIVET,CharacterType.LUOXIA,CharacterType.CENDU}),"All existing enum ordinals remain unchanged and Cendu is appended");
         int poses=0;for(int action=0;action<=ShuoViewPayload.MAX_ACTION;action++)for(int n=0;n<=100;n++)for(boolean drawn:new boolean[]{false,true})for(boolean mirror:new boolean[]{false,true})for(boolean slim:new boolean[]{false,true}){
             var f=ShuoRig.frame(action,n/100.0,drawn);var blade=ShuoRig.blade(f,mirror);var scabbard=ShuoRig.sheath(f,mirror);
-            boolean attacking=ShuoViewPayload.basicAction(action)||action==ShuoViewPayload.FLASH||action==ShuoViewPayload.CUT_LEFT||action==ShuoViewPayload.CUT_RIGHT||action==ShuoViewPayload.CUT_DOWN||action==ShuoViewPayload.GUARD||action==ShuoViewPayload.COUNTER;
+            boolean attacking=ShuoViewPayload.basicAction(action)||action==ShuoViewPayload.FLASH||action==ShuoViewPayload.CUT_LEFT||action==ShuoViewPayload.CUT_RIGHT||action==ShuoViewPayload.CUT_DOWN||action==ShuoViewPayload.GUARD||action==ShuoViewPayload.COUNTER||action==ShuoViewPayload.RIPOSTE;
             h.assertTrue(ShuoRig.showMainHand(f,drawn)==(drawn||attacking),"Drawn blade always has a gripping hand; sheathed idle leaves the hilt hand free");
             var oldFrame=ShuoRig.basis(f.palm(),f.axis(),f.edge(),mirror);
             for(var radial:List.of(new Vector3f(1,0,0),new Vector3f(0,0,1))){
@@ -93,8 +93,8 @@ public final class ShuoChecks {
         var mouth=sheathTransform.transformPosition(new Vector3f());var tail=sheathTransform.transformPosition(new Vector3f(0,ShuoRig.MODEL_SHEATH_LENGTH,0));
         float slope=(float)Math.tan(Math.toRadians(35));float m=mouth.y-mouth.z*slope,t=tail.y-tail.z*slope;
         float visible=m/(m-t);
-        h.assertTrue(sheathed.sheathAxis().y<-.95&&sheathed.sheathAxis().x<-.1&&sheathed.mouth().x<-.22,"Scabbard is near-vertical, gently tilted and low-left clear of the HUD");
-        h.assertTrue(visible>.27&&visible<.38,"At the default 70-degree view only about one third of the real sheath is visible: "+visible);
+        h.assertTrue(sheathed.sheathAxis().x<-.9 && sheathed.palm().x>mouth.x+.29 && sheathed.palm().y<-.33,"Hilt points right under the crosshair");
+        h.assertTrue(visible>.6&&visible<.9,"Vertical viewport leaves the diagonal sheath clear of the hotbar: "+visible);
         var idle=ShuoRig.frame(ShuoViewPayload.CANCEL,0,true);var held=ShuoRig.blade(idle,false);
         var grip=held.transformPosition(new Vector3f());var tip=held.transformPosition(new Vector3f(0,ShuoRig.MODEL_GRIP_TO_TIP,0));
         h.assertTrue(grip.x>.4f&&grip.y<-.5f&&tip.y>grip.y+1.4f&&tip.y < -tip.z*slope&&tip.x>grip.x&&tip.x<grip.x+.45f&&tip.x< -tip.z*slope*16/9,"Reference stance: low-right hilt, poised upright-forward blade inside frame");
@@ -140,6 +140,16 @@ public final class ShuoChecks {
         var motion=new ShuoMotion();h.assertTrue(motion.accept(new ShuoViewPayload(0,9,0,1),10,0,false),"Confirmed cue accepted");
         h.assertTrue(!motion.accept(new ShuoViewPayload(0,9,0,1),10,0,false),"Duplicate token ignored");
         h.assertTrue(!motion.active(20),"Absolute cosmetic TTL ends");
+        var predicted=new ShuoMotion();
+        predicted.basic(21,true);
+        h.assertTrue(!predicted.accept(new ShuoViewPayload(ShuoViewPayload.DRAW,6,11,6),22,11,true)
+                && predicted.active(22) && predicted.started()==21,
+                "Expired receipt cannot erase a more recent predicted swing");
+        var late=new ShuoMotion();
+        late.accept(new ShuoViewPayload(ShuoViewPayload.DRAW,9,20,10),20,0,false);
+        late.accept(new ShuoViewPayload(ShuoViewPayload.CANCEL,0,21,11),21,0,false);
+        h.assertTrue(!late.accept(new ShuoViewPayload(ShuoViewPayload.DRAW,9,20,10),22,2,false)
+                && !late.active(22),"Out-of-order receipt cannot resurrect a cancelled motion");
         h.assertTrue(ShuoRig.showMainHand(motion.frame(20,true),true),"Hand remains on drawn hilt after the attack timeline expires");
         h.assertTrue(!ShuoRig.showMainHand(motion.frame(20,false),false),"Hand disappears once idle state is sheathed");
         h.assertTrue(motion.accept(new ShuoViewPayload(10,0,0,2),20,0,false)&&!motion.active(20),"Cancellation is immediate");
@@ -199,9 +209,9 @@ public final class ShuoChecks {
         var basicCues=new ArrayList<ShuoViewPayload>();var basicPlayer=player(h,p.position().add(5,0,0),basicCues);
         try{
             float health=enemy.getHealth();double mana=PlayerDataProvider.get(basicPlayer).getMana();
-            for(int expected:new int[]{ShuoViewPayload.DRAW,ShuoViewPayload.BASIC_RISE,ShuoViewPayload.BASIC_SWEEP,ShuoViewPayload.DRAW}){
+            for(int expected:new int[]{ShuoViewPayload.DRAW,ShuoViewPayload.DRAW,ShuoViewPayload.BASIC_RISE,ShuoViewPayload.BASIC_SWEEP,ShuoViewPayload.BASIC_RETURN,ShuoViewPayload.DRAW}){
                 ShuoCombat.basic(basicPlayer);
-                h.assertTrue(basicCues.getLast().action()==expected&&basicCues.getLast().ticks()==9,"Production server basic path confirms all three variants with unchanged cosmetic duration");
+                h.assertTrue(basicCues.getLast().action()==expected&&basicCues.getLast().ticks()==9,"Production server basic path confirms all four variants with unchanged cosmetic duration");
             }
             h.assertTrue(enemy.getHealth()==health&&PlayerDataProvider.get(basicPlayer).getMana()==mana,"Cosmetic combo adds no independent damage or mana payment");
             ShuoCombat.clear(basicPlayer);ShuoCombat.basic(basicPlayer);
@@ -217,8 +227,8 @@ public final class ShuoChecks {
             h.assertTrue(!ShuoCombat.parry(p,p.damageSources().fall(),DamageCalc.Kind.PHYSICAL),"Environment not guarded");
             h.assertTrue(ShuoCombat.parry(p,physical,DamageCalc.Kind.PHYSICAL)&&!ShuoCombat.parry(p,physical,DamageCalc.Kind.PHYSICAL),"One frontal nontrue hit only");
             double mana=d.getMana();SkillSystem.cast(p,1);
-            h.assertTrue(d.getMana()==mana&&!w.recastAvailable(c)&&Math.abs(enemy.getHealth()-938)<.05,"Manual counter gives exactly 62 damage, no repeated payment; actual HP="+enemy.getHealth());
-            h.assertTrue(Math.abs(ModShieldSystem.value(p)-57.5)<.05,"Landed counter grants its separately sourced two-second shield");
+            h.assertTrue(d.getMana()==mana&&!w.recastAvailable(c)&&Math.abs(enemy.getHealth()-928.7)<.05,"Manual counter gives exactly 71.3 perfect damage, no repeated payment; actual HP="+enemy.getHealth());
+            h.assertTrue(Math.abs(ModShieldSystem.value(p)-57.5)<.05,"Landed counter grants its separately sourced three-second shield");
             ModShieldSystem.clearFor(p); // Isolate the next incoming-damage fixture from the new counter shield.
             AbilityRuntime.clear(p);d.setBuff("g1_stun",0);ShuoCombat.guard(AbilityRuntime.context(p,w));
             ModShieldSystem.grant(p,"shuo_test",500,100);p.damageCooldownTime = 0;
@@ -235,7 +245,7 @@ public final class ShuoChecks {
             AbilityRuntime.clear(p);d.setBuff("g1_stun",0);d.setSkillLevel(FirstGroupSkills.node("shuo",0).getId(),0);
             d.setSkillLevel("shuo_jianqie",1);d.setCooldown(w.getId(),0);d.setMana(700);SkillSystem.cast(p,1);
             enemy.setPos(p.position().add(0,0,2));
-            h.assertTrue(ShuoCombat.parry(p,physical,DamageCalc.Kind.PHYSICAL)&&d.getCooldown(w.getId())==130,"JianQie parry halves Sheath Reversal cooldown");
+            h.assertTrue(ShuoCombat.parry(p,physical,DamageCalc.Kind.PHYSICAL)&&d.getCooldown(w.getId())==91,"Perfect JianQie parry refunds 65% of Sheath Reversal cooldown");
             d.setSkillLevel("shuo_jianqie",0);
         }finally{AbilityRuntime.clear(p);ModShieldSystem.clearFor(p);p.discard();enemy.discard();TrainingMode.setNoCooldown(nc);TrainingMode.setNoMana(nm);}
     }

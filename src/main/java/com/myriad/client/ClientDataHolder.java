@@ -12,12 +12,16 @@ import com.myriad.client.input.DashController;
 import com.myriad.client.input.InputFeedback;
 import com.myriad.client.input.LeapMotionClient;
 import com.myriad.client.input.MeleeAttackBuffer;
+import com.myriad.client.hud.CombatHudOverlay;
+import com.myriad.client.hud.HudOverlay;
+import com.myriad.client.hud.TeamHudOverlay;
 import com.myriad.client.overlay.CombatStatsPanel;
 import com.myriad.client.overlay.ControlStatusOverlay;
 import com.myriad.client.overlay.KillAnnouncementOverlay;
 import com.myriad.client.overlay.LowHealthVignette;
 import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.particle.AbilityMeshParticle;
+import com.myriad.client.particle.HitBloodEffect;
 import com.myriad.client.render.EnemyHealthBars;
 import com.myriad.client.render.FogOfWarClient;
 import com.myriad.client.state.DeathRecapStore;
@@ -65,12 +69,20 @@ public final class ClientDataHolder {
                 || data.phaseId() != payload.phaseId() || data.factionId() != payload.factionId()
                 || !java.util.Objects.equals(data.characterId(), payload.characterId()))) {
             TeamSignalClient.reset(); ControlStatusOverlay.reset(); EnemyHealthBars.reset(); DeathRecapStore.clear();
+            TeamHudOverlay.clear();
+            CombatHudOverlay.resetMotion();
+            HudOverlay.resetTargetMotion();
+            HitBloodEffect.reset();
             LeapMotionClient.clear();
             LowHealthVignette.reset();
         }
         data = payload;
         if (!payload.modEnabled()) {
             MatchTabOverlay.clear();
+            TeamHudOverlay.clear();
+            CombatHudOverlay.resetMotion();
+            HudOverlay.resetTargetMotion();
+            HitBloodEffect.reset();
             pickState = null;
             RespawnSpectatorView.reset();
             ZhoutianChannelView.start(0);
@@ -101,6 +113,10 @@ public final class ClientDataHolder {
     public static void resetConnection() {
         UiFeedback.resetShopAccess();
         MatchTabOverlay.clear();
+        TeamHudOverlay.clear();
+        CombatHudOverlay.resetMotion();
+        HudOverlay.resetTargetMotion();
+        HitBloodEffect.reset();
         LeapMotionClient.clear();
         LowHealthVignette.reset();
         MinimapClientState.update(null);
@@ -315,11 +331,6 @@ public final class ClientDataHolder {
     /** 对局剩余刻数（-1 = 无对局） */
     public static int remainTicks() {
         return data == null ? -1 : data.remainTicks();
-    }
-
-    /** 装备槽（6 个装备 id，空串 = 空） */
-    public static java.util.List<String> equipment() {
-        return data == null ? java.util.List.of() : data.equipment();
     }
 
     /** 服务端属性快照值（descriptionId -> 值；未同步返回 NaN 表示用本地读） */

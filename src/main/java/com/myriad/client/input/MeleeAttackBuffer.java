@@ -18,7 +18,13 @@ import net.minecraft.world.phys.HitResult;
 
 /** Only a physical press may reserve an attack. The reservation never contains a target. */
 public final class MeleeAttackBuffer {
-    private static final int WINDOW_TICKS = Math.clamp(Integer.getInteger("myriad.meleeBufferTicks", 2), 0, 2);
+    private static final int CONFIGURED_TICKS = Integer.getInteger("myriad.meleeBufferTicks", 3);
+
+    private static int windowTicks() {
+        int limit = "shuo".equals(ClientDataHolder.characterId())
+                ? com.myriad.character.skills.shuo.ShuoCombat.INPUT_TICKS : 2;
+        return Math.clamp(CONFIGURED_TICKS, 0, limit);
+    }
     private static final MeleeInputWindow window = new MeleeInputWindow();
     private static LocalPlayer owner;
     private static ClientLevel world;
@@ -89,9 +95,10 @@ public final class MeleeAttackBuffer {
         if (inCombat && !target && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK)
             return false;
         if (target && physicalPress) {
-            for (int remaining = 1; remaining <= WINDOW_TICKS; remaining++) {
+            int ticks = windowTicks();
+            for (int remaining = 1; remaining <= ticks; remaining++) {
                 if (mc.player.getAttackStrengthScale(.5f + remaining) < 1) continue;
-                if (window.offer(mc.player.tickCount, remaining, WINDOW_TICKS)) {
+                if (window.offer(mc.player.tickCount, remaining, ticks)) {
                     owner = mc.player;
                     world = mc.level;
                     slot = owner.getInventory().getSelectedSlot();
@@ -113,6 +120,8 @@ public final class MeleeAttackBuffer {
 
     /** Called every client tick, including screens where vanilla skips its key handler. */
     public static void validate(Minecraft mc) {
+        if (window.pending() && "shuo".equals(role) && (ClientDataHolder.buffTicks("g1_root") > 0
+                || ClientDataHolder.buffTicks("zhongshengguizong") > 0)) clearPending();
         if (window.pending() && (!eligible(mc) || owner != mc.player || world != mc.level
                 || owner.getInventory().getSelectedSlot() != slot || owner.getMainHandItem() != weapon
                 || !role.equals(ClientDataHolder.characterId()) || blocked() != null)) clearPending();

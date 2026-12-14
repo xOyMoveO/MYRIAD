@@ -92,7 +92,7 @@ public final class CombatHudStateChecks {
         var payload = new PlayerDataPayload(6, 17, 61, 840, 196.25f, 0, 1, 3, 2, 0, "rivet",
                 5, 9, 20, 0, 0, false, false, false, false, Map.of(), Map.of(),
                 0, 0, Map.of("rivet_tactical_anchor", 2), false, 0, true, 180,
-                List.of(), Map.of(), 0, 0, 3, 8, 842, 1200, 116, 20, 36, dim, false, true);
+                Map.of(), 0, 0, 3, 8, 842, 1200, 116, 20, 36, dim, false, true);
 
         var wire = new FriendlyByteBuf(Unpooled.buffer());
         try {

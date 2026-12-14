@@ -24,7 +24,6 @@ import com.myriad.client.firstperson.ranged.ThunderSwordView;
 import com.myriad.client.firstperson.ranged.YikeWeaponView;
 import com.myriad.client.gui.HudEditorScreen;
 import com.myriad.client.gui.SettingsScreen;
-import com.myriad.client.gui.ShopScreen;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
 import com.myriad.client.gui.lobby.TeamSignalWheel;
 import com.myriad.client.gui.lobby.TrainScreen;
@@ -73,6 +72,8 @@ import com.myriad.client.particle.SulanBladeArcParticle;
 import com.myriad.client.particle.SpiritMoteParticle;
 import com.myriad.client.particle.RainbowMoteParticle;
 import com.myriad.client.particle.Wind1Particle;
+import com.myriad.client.particle.BloodDropParticle;
+import com.myriad.client.particle.BloodMistParticle;
 import com.myriad.client.gui.InfoScreen;
 import com.myriad.network.NetworkSetup;
 import com.myriad.registry.ModParticles;
@@ -89,6 +90,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static final KeyMapping KEY_DEATH_RECAP =
             new KeyMapping("key.myriad.death_recap", InputConstants.KEY_J, KEY_CATEGORY);
 
+    public static final KeyMapping KEY_INSPECT = new KeyMapping("key.myriad.inspect", InputConstants.KEY_V, KEY_CATEGORY);
     public static final KeyMapping KEY_SKILL_Q =
             new KeyMapping("key.myriad.skill_q", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
     public static final KeyMapping KEY_SKILL_W =
@@ -104,8 +106,6 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             new KeyMapping("key.myriad.lobby", InputConstants.KEY_H, KEY_CATEGORY);
     public static final KeyMapping KEY_INFO =
             new KeyMapping("key.myriad.info", InputConstants.KEY_C, KEY_CATEGORY);
-    public static final KeyMapping KEY_INSPECT =
-            new KeyMapping("key.myriad.inspect", InputConstants.KEY_V, KEY_CATEGORY);
     public static final KeyMapping KEY_RECALL =
             new KeyMapping("key.myriad.recall", InputConstants.KEY_B, KEY_CATEGORY);
     /** 装备商店界面 */
@@ -143,6 +143,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.RivetInput.tick(client);
             com.myriad.client.firstperson.heavy.RivetClientAudio.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
+            com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.LobbyVisuals.tick(client);
             com.myriad.client.render.BuildingAnimations.tick(client);
@@ -286,6 +287,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 new Wind1Particle.Provider(sprites, true));
         event.register(ModParticles.WIND1_SMALL.get(), sprites ->
                 new Wind1Particle.Provider(sprites, false));
+        event.register(ModParticles.BLOOD_DROP.get(), BloodDropParticle.Provider::new);
+        event.register(ModParticles.BLOOD_MIST.get(), BloodMistParticle.Provider::new);
     }
 
     /** 鼠标拦截：
@@ -623,7 +626,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         float target = fovFast ? 1.08f : 1.0f;
         fovCurrent += (target - fovCurrent) * 0.25f;
         if (Math.abs(fovCurrent - target) < .001f) fovCurrent = target;
-        return fov * (1 + (fovCurrent - 1) * com.myriad.client.state.ClientPreferences.Option.CAMERA.value() / 100f);
+        return fov * (1 + (fovCurrent - 1) * com.myriad.client.state.ClientPreferences.Option.FOV.value() / 100f);
     }
 
     private static void onRegisterGuiLayers() {
@@ -655,7 +658,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_INSPECT, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
+                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }
 
@@ -672,7 +675,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             case "myriad results" -> com.myriad.client.state.MatchResultsStore::open;
             case "myriad recap" -> com.myriad.client.state.DeathRecapStore::open;
             case "myriad shop" -> com.myriad.client.ClientDataHolder.modEnabled()
-                    ? ()->mc.setScreenAndShow(new com.myriad.client.gui.ShopScreen()) : null;
+                    && com.myriad.character.FirstGroupSkills.active(com.myriad.client.ClientDataHolder.characterId())
+                    ? ()->mc.setScreenAndShow(new com.myriad.client.gui.choice.FirstGroupScreen(true)) : null;
             case "myriad train" -> com.myriad.client.ClientDataHolder.modEnabled()
                     ? ()->mc.setScreenAndShow(new com.myriad.client.gui.lobby.TrainScreen()) : null;
             default -> null;
@@ -767,9 +771,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (KEY_SHOP.consumeClick()) {
-            if (Minecraft.getInstance().gui.screen() == null && Minecraft.getInstance().player != null) {
+            if (Minecraft.getInstance().gui.screen() == null && Minecraft.getInstance().player != null
+                    && com.myriad.character.FirstGroupSkills.active(com.myriad.client.ClientDataHolder.characterId())) {
                 Minecraft.getInstance().setScreenAndShow(
-                        new com.myriad.client.gui.ShopScreen());
+                        new com.myriad.client.gui.choice.FirstGroupScreen(true));
             }
             return;
         }
@@ -777,7 +782,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         int slot = -1;
-        if (KEY_INSPECT.consumeClick()) com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
+        if ("rivet".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
+            com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
+        }
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());
             return;
