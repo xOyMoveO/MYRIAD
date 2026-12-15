@@ -118,6 +118,11 @@ public final class MatchResultsScreen extends Screen {
         LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelX, panelY, outerW, panelH);
         LobbyTheme.header(gui, font, panelX, panelY, outerW, title, null, LobbyTheme.GOLD);
+        var player=Minecraft.getInstance().player;
+        if (player!=null && outerW>font.width(title)+60 && results.entries().stream().anyMatch(e ->
+                e.character().equals("cendu") && e.faction().equals(results.winner())
+                && e.name().equals(player.getGameProfile().name())))
+            CenduEmblem.draw(gui,panelX+outerW-21,panelY+14,17,true);
         int y = panelY + 30;
         for (var line : summary) {
             gui.centeredText(font, line, width / 2, y, LobbyTheme.TEXT);

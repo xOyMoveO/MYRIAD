@@ -43,8 +43,8 @@
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
 | `client/firstperson/` | 纯无手第一人称公共框架（握点、姿态、刀光、轨迹、微动态与镜像） |
 | `client/firstperson/blade/` | 刀剑类第一人称视图与动作，朔的第三人称腰挂与拔刀矩阵在 `ShuoHeldView`，身体动作在上级目录 `WeaponBodyPose` |
-| `client/firstperson/dagger/` | 匕首/刺客类第一人称视图与动作（夜影等） |
-| `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉冲击锤分件与第三人称背架、岑渡长枪、天刑雷剑等） |
+| `client/firstperson/dagger/` | 匕首/刺客类第一人称视图与动作（夜影等），以及沿用原目录的岑渡量潮矛（`CenduMotion`、`CenduHeldView`、`CenduSpearView`）。分区判定见 `character/skills/cendu/TideRange`，量潮输入与准星见 `client/input/TideInput`。让岸地形预测、避锋轨迹与架渡分别见 `character/skills/cendu/` 下的 `YieldShore`、`TideEvasion` 与 `BridgeGuard`，联测入口为 `myriad:cendu_motion`。终极技的锁向、定距和贯穿结算见 `CrossingUltimate`、`CloseCrossing`、`BreakTide`，专项为 `myriad:cendu_ultimate`。训练假人由 `TideDrill` 管理，`CenduAudio` 调度音效，`tools/audio/prepare_cendu.py` 生成素材。八构筑回归为 `myriad:cendu_builds` |
+| `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉冲击锤分件与第三人称背架、天刑雷剑等） |
 | `client/firstperson/ranged/` | 远程类第一人称视图与动作（落霞弓、伊珂、刻衡等） |
 | `client/firstperson/hand/` | 法器/阵旗/手势类第一人称视图与动作（墨尘、凌渊、素岚、法杖、战魂等） |
 

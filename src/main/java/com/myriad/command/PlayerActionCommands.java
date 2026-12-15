@@ -25,6 +25,7 @@ public final class PlayerActionCommands {
     public static LiteralArgumentBuilder<CommandSourceStack> buildJiarenCommand() {
         return Commands.literal("jiaren")
                 .requires(src -> src.getEntity() instanceof ServerPlayer p && TrainingMode.isEnabled(p))
+                .then(com.myriad.character.skills.cendu.TideDrill.command())
                 .then(Commands.literal("create").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     JiarenManager.create(player);

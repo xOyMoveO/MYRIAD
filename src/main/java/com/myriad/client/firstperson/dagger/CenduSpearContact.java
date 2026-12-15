@@ -84,6 +84,13 @@ public final class CenduSpearContact {
         }
     }
 
+    public void receiveBasic(long tick,double now,float stage) {
+        if (stage==com.myriad.character.skills.cendu.CenduVfx.BASIC_SHAFT)
+            deliver(-1,tick,now,1.18,.028f);
+        else if (stage==com.myriad.character.skills.cendu.CenduVfx.BASIC) receiveBasic(tick,now);
+        else deliver(-1,tick,now,.54,.012f);
+    }
+
     public void receiveBasic(long serverTick, double now) {
         deliver(-1, serverTick, now, HOLD_BASIC, VIB_BASIC);
     }

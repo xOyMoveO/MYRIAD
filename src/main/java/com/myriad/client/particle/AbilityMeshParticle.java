@@ -74,8 +74,13 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
     public static void receive(AbilityVfxPayload p) {
         var mc=Minecraft.getInstance();
         if(!p.valid())return;
+        if (com.myriad.character.skills.cendu.CenduVfx.hint(p)) {
+            com.myriad.client.input.TideInput.hint(p);
+            return;
+        }
         com.myriad.client.firstperson.heavy.RivetWeaponView.receive(p);
         com.myriad.client.firstperson.dagger.CenduSpearView.receive(p);
+        if (com.myriad.character.skills.cendu.CenduVfx.crestPose(p)) return;
         if (com.myriad.character.skills.rivet.RivetVfx.basicContact(p)) return;
         if(p.kind()==AbilityVfxGeometry.CANCEL){
             com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
@@ -94,6 +99,30 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         if(mc.level==null||mc.player==null||!ClientDataHolder.modEnabled())return;
         if(p.personal()&&p.owner()!=mc.player.getId())return;
+        if (p.theme()==CenduVfx.THEME && p.kind()==AbilityVfxGeometry.TRAIL
+                && com.myriad.client.state.ClientPreferences.Option.TIDE_AIR.on()
+                && com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.value()>=2
+                && mc.options.particles().get()==net.minecraft.server.level.ParticleStatus.ALL
+                && mc.player.distanceToSqr(p.to())<256) {
+            var pos=net.minecraft.core.BlockPos.containing(p.to().add(0,-.45,0));
+            var floor=mc.level.getBlockState(pos);
+            var drift=p.from().subtract(p.to()).scale(.1);
+            net.minecraft.core.particles.ParticleOptions material;
+            if (mc.level.isRainingAt(pos.above()) || !mc.level.getFluidState(pos.above()).isEmpty())
+                material=net.minecraft.core.particles.ParticleTypes.SPLASH;
+            else if (floor.is(net.minecraft.tags.BlockTags.ICE))
+                material=net.minecraft.core.particles.ParticleTypes.SNOWFLAKE;
+            else if (floor.is(net.minecraft.world.level.block.Blocks.MUD)
+                    || floor.is(net.minecraft.world.level.block.Blocks.STONE_BRICKS)
+                    || floor.is(net.minecraft.world.level.block.Blocks.STONE)
+                    || floor.is(net.minecraft.world.level.block.Blocks.COBBLESTONE)
+                    || floor.is(net.minecraft.world.level.block.Blocks.DEEPSLATE)
+                    || floor.getSoundType() == net.minecraft.world.level.block.SoundType.STONE
+                    || floor.getSoundType() == net.minecraft.world.level.block.SoundType.MUD)
+                material=new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,floor);
+            else material=net.minecraft.core.particles.ParticleTypes.FALLING_WATER;
+            mc.level.addParticle(material,p.to().x,p.to().y-.26,p.to().z,drift.x,.08,drift.z);
+        }
         if(WarSpiritHandCues.owns(p)){
             if(!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
                 WarSpiritHandView.receive(p);
@@ -218,7 +247,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             if(recipe.personal()&&recipe.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.MARK
                     &&(level.getEntity(recipe.anchor())==null||!mc.player.hasLineOfSight(level.getEntity(recipe.anchor()))))return;
         }
-        if(cendu)reduced|=mesh.remaining()<CenduGeometry.BUDGET;
+        int cenduQuality = cendu ? com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.value() : 2;
+        if (cendu) {
+            if (cenduQuality==0 && recipe.kind()==AbilityVfxGeometry.TRAIL && recipe.variant()==0) return;
+            reduced |= cenduQuality==0 || cenduQuality==1 && distance>12 || mesh.remaining()<CenduGeometry.BUDGET;
+        }
         boolean thunderModel=com.myriad.character.skills.tianxing.ThunderVfxGeometry.usesProjectileModel(recipe);
         boolean rosterModel=com.myriad.character.skills.keheng.KehengVfx.usesProjectileModel(recipe)
                 ||(recipe.theme()==12||recipe.theme()==14)&&recipe.kind()==AbilityVfxGeometry.FLIGHT
@@ -277,6 +310,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 : null;
         var geometry = rivetLod != null
                 ? com.myriad.character.skills.rivet.RivetVfx.build(displayed, visualAge, reduced, rivetLod)
+                : cendu
+                ? CenduGeometry.build(displayed, visualAge, reduced, reduced ? 0 : cenduQuality)
                 : AbilityVfxGeometry.build(displayed, visualAge, reduced);
         boolean warning=recipe.theme()==10 && recipe.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CHARGING
                 && recipe.owner()!=mc.player.getId();

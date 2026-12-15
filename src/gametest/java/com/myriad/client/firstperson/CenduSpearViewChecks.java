@@ -186,6 +186,16 @@ public final class CenduSpearViewChecks {
     public static void verify(GameTestHelper h) {
         verifyContactFence();
         verifyThirdPersonGrip(h);
+        var kit = new CenduSpearPrototype();
+        for (int step=0;step<=60;step++) {
+            float weight = Math.min(1,Math.min(step/15f,(60-step)/20f));
+            kit.stance(0,0,0,1,weight,1.9f*(float)Math.sin(step*.079)*weight);
+            var right = kit.item(step,false);
+            var left = kit.item(step,true);
+            var tip = CenduSpearPrototype.spearTip(right);
+            h.assertTrue(CenduSpearPrototype.spearTip(left).distance(-tip.x,tip.y,tip.z)<1e-5f,
+                    "Watch mirror at "+step);
+        }
         var vertices = spearVertices();
         var anchors = List.of(
                 new Vector3f(8f, -14.5f, 8f),    // pommel_tip
@@ -206,12 +216,13 @@ public final class CenduSpearViewChecks {
 
         int totalSamples = 0;
 
-        // 1. Alternating basic attack chain BASIC_0 -> BASIC_1 -> REST
+        // 1. Four distinct strikes and interruptible short grip
         double cadence = 20.0;
-        for (int cut = 0; cut < 2; cut++) {
+        for (int cut = 0; cut < 4; cut++) {
             double start = 100.0 + cut * cadence;
             var before = proto.item(start, false);
             proto.attack(start, cadence, start);
+            h.assertTrue(proto.move() == Move.valueOf("BASIC_" + cut), "Unexpected thrust " + cut);
             h.assertTrue(proto.item(start, false).equals(before, 1e-4f),
                     "Chained basic attack " + cut + " must inherit prior pose without jump");
             for (int fps : new int[]{30, 60, 120}) {
@@ -224,6 +235,16 @@ public final class CenduSpearViewChecks {
         }
         h.assertTrue(proto.item(proto.settledAt(), false).equals(rest, 1e-5f),
                 "Uninterrupted basic combo must settle back to REST");
+
+        proto.stance(0,0,0,1,1,1.6f);
+        var watch = proto.item(177, false);
+        proto.attack(177, 20, 177, true);
+        h.assertTrue(proto.move() == Move.SHORT && proto.item(177,false).equals(watch,1e-5f),
+                "Watch interrupts directly into short grip");
+        proto.stance(1,0,1,1,0,0);
+        for (int i=0;i<=72;i++) checkFrame(h,proto,vertices,anchors,177+i/6.0,"SHORT");
+        proto.reset();
+        h.assertTrue(proto.item(192,false).equals(rest,1e-5f), "Reset clears short grip and watch");
 
         // 2. W Retreat -> Q Charge -> Q Thrust Release
         proto.reset();
@@ -344,6 +365,39 @@ public final class CenduSpearViewChecks {
             }
         }
         h.assertTrue(proto.item(proto.settledAt(), false).equals(rest, 1e-5f), "BREAK_THRUST settles to REST");
+
+        // 5. Slow-time TRAIL extension keeps STEP_* active past 9.6 ticks with zero jump or double-play.
+        proto.reset();
+        proto.startMove(Move.STEP_RUSH, 7, 700.0, 700.0);
+        for (int tick = 1; tick <= 16; tick++) {
+            double t = 700.0 + tick;
+            var before = proto.item(t, false);
+            h.assertTrue(proto.extendStep(Move.STEP_RUSH, 7, t, 2.5),
+                    "Slow-time TRAIL at tick " + tick + " must extend active STEP_RUSH without restart");
+            h.assertTrue(proto.item(t, false).equals(before, 1e-5f),
+                    "Extending STEP_RUSH must never cause a pose jump at tick " + tick);
+            checkFrame(h, proto, vertices, anchors, t, "STEP_RUSH_SLOW");
+            totalSamples++;
+        }
+        h.assertTrue(proto.active(716.0) && proto.move() == Move.STEP_RUSH,
+                "Slow-time STEP_RUSH remains active through tick 16");
+        for (double t = 716.5; t <= proto.settledAt(); t += 0.5) {
+            checkFrame(h, proto, vertices, anchors, t, "STEP_RUSH_SLOW_RECOVER");
+            totalSamples++;
+        }
+        h.assertTrue(proto.item(proto.settledAt(), false).equals(rest, 1e-5f),
+                "Slow-time extended STEP_RUSH settles cleanly to REST");
+
+        // 6. Interrupt / fast-turn stance extremes stay safe and reset leaves zero residue.
+        proto.reset();
+        proto.stance(1f, 1f, 1f, 1f, 1f, 1.9f);
+        checkFrame(h, proto, vertices, anchors, 750.0, "FAST_TURN_STANCE_POS");
+        proto.stance(1f, 0f, 1f, 1f, 1f, -1.9f);
+        checkFrame(h, proto, vertices, anchors, 750.5, "FAST_TURN_STANCE_NEG");
+        proto.startMove(Move.BRACE, 4, 751.0, 751.0);
+        proto.reset();
+        h.assertTrue(proto.move() == null && !proto.active(751.5) && proto.item(751.5, false).equals(rest, 1e-5f),
+                "Reset after interrupt and fast-turn stance leaves zero residue");
 
         // Ensure CenduVfx.BASIC signal stays distinct and non-colliding.
         var basicSig = new AbilityVfxPayload(1, -1, CenduVfx.THEME, 2, BURST, Vec3.ZERO, Vec3.ZERO,

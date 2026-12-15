@@ -47,6 +47,7 @@ final class CombatHudRoleStatus {
 
     /** Role skill-slot overlays ordered alphabetically by character ID to minimize merge conflicts. */
     private static final Map<String, SlotOverlayDrawer> SLOT_OVERLAYS = Map.ofEntries(
+            Map.entry("cendu", CombatHudRoleStatus::cenduSlot),
             Map.entry("rivet", CombatHudRoleStatus::rivetSlot));
 
     record Row(Component text, int color, float progress) {
@@ -56,6 +57,122 @@ final class CombatHudRoleStatus {
     static void drawSlotOverlay(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
         var drawer = SLOT_OVERLAYS.get(ClientDataHolder.characterId());
         if (drawer != null) drawer.draw(gui, slot, x, y, size);
+    }
+
+    private static void cenduSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
+        if (slot.rank() <= 0) return;
+        String id = slot.skill().getId();
+        if (!id.startsWith("cendu_")) return;
+        boolean full = ClientDataHolder.syncedCounter("g1_cendu_crest") >= 3;
+        int tipWindow = ClientDataHolder.buffTicks("g1_cendu_tip_window");
+        boolean counter = tipWindow > 0;
+        var mc = Minecraft.getInstance();
+        long tick = mc.level != null ? mc.level.getGameTime() : (mc.player != null ? mc.player.tickCount : 0L);
+
+        switch (id) {
+            case "cendu_keep_distance" -> {
+                int foot = ClientDataHolder.buffTicks("g1_cendu_foot");
+                if (foot > 0) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF70F4EC);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(foot / 20f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFF70F4EC);
+                }
+            }
+            case "cendu_brace_shore" -> {
+                int shield = ClientDataHolder.buffTicks("g1_cendu_shield");
+                int pbCd = ClientDataHolder.buffTicks("g1_cendu_pb_cd");
+                int shockCd = ClientDataHolder.buffTicks("g1_cendu_shock");
+                if (shield > 0) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF70F4EC);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(shield / 30f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFF81F0E8);
+                    gui.fill(x + 2, y + 2, x + 6, y + 6, shockCd <= 0 ? 0xFFFFB66E : 0xFF7A5A46);
+                } else if (shockCd > 0) {
+                    gui.fill(x + 2, y + 2, x + 6, y + 6, 0xFF7A5A46);
+                }
+                if (pbCd > 0) {
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFF5A6D75);
+                    int cdFill = Math.max(2, Math.round((size - 4) * Math.clamp(pbCd / 40f, 0f, 1f)));
+                    gui.fill(x + 2, y + 2, x + 2 + cdFill, y + 3, 0xFF7D939B);
+                } else {
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFF70F4EC);
+                }
+            }
+            case "cendu_measure_tide" -> {
+                int pursuit = ClientDataHolder.buffTicks("g1_cendu_pursuit");
+                if (full && counter) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFFFBF61);
+                    border(gui, x + 3, y + 3, size - 6, size - 6, 0xFF6CF3EA);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(tipWindow / 60f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFFFD78C);
+                } else if (full) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFFFBF61);
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFFFFBF61);
+                } else if (counter) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF6CF3EA);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(tipWindow / 60f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFFFB66E);
+                } else if (pursuit > 0) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF81F0E8);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(pursuit / 40f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFF81F0E8);
+                }
+            }
+            case "cendu_yield_shore" -> {
+                int queue = ClientDataHolder.buffTicks("g1_cendu_queue");
+                if (queue > 0) {
+                    int tint = (tick % 4) < 2 ? 0xFFFFFFFF : 0xFF70F4EC;
+                    border(gui, x + 1, y + 1, size - 2, size - 2, tint);
+                    gui.fill(x + 2, y + size - 4, x + size - 2, y + size - 2, tint);
+                }
+            }
+            case "cendu_bridge_guard" -> {
+                int guard = ClientDataHolder.buffTicks("g1_cendu_guard");
+                if (counter) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFFFBF61);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(tipWindow / 60f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFFFBF61);
+                } else if (guard > 15) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF70F4EC);
+                    border(gui, x + 3, y + 3, size - 6, size - 6, 0xCCFFF8DF);
+                } else if (guard > 0) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFE2A27D);
+                    gui.fill(x + 2, y + 2, x + 6, y + 6, 0xFFFFD78C);
+                }
+            }
+            case "cendu_sidestep_thrust" -> {
+                int evade = ClientDataHolder.buffTicks("g1_cendu_evade");
+                if (evade > 0) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF70F4EC);
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFFFFD78C);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(evade / 18f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFF70F4EC);
+                }
+            }
+            case "cendu_close_crossing" -> {
+                if (full) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFFFBF61);
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFF6CF3EA);
+                }
+                int pursuit = ClientDataHolder.buffTicks("g1_cendu_pursuit");
+                if (pursuit > 0) {
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(pursuit / 40f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFF81F0E8);
+                }
+            }
+            case "cendu_break_tide" -> {
+                if (full) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFFFBF61);
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFF6CF3EA);
+                }
+                int flurry = ClientDataHolder.buffTicks("g1_cendu_flurry");
+                if (flurry > 0) {
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(flurry / 50f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFFFB66E);
+                }
+            }
+            default -> {}
+        }
     }
 
     private static void rivetSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
@@ -173,10 +290,23 @@ final class CombatHudRoleStatus {
         int pbCd = buffs.getOrDefault("g1_cendu_pb_cd", 0);
 
         var rows = new ArrayList<Row>(3);
+        if (buffs.getOrDefault("g1_cendu_queue", 0) > 0) rows.add(new Row(label("cendu_queue"), CYAN));
+        if (buffs.getOrDefault("g1_cendu_evade", 0) > 0) rows.add(new Row(label("cendu_evade"), AMBER));
+        for (String key : new String[]{"foot","shield","shock"}) {
+            int ticks=buffs.getOrDefault("g1_cendu_"+key,0);
+            if (ticks>0) rows.add(new Row(label("cendu_"+key,secondsWithUnit(ticks)),CYAN));
+        }
+        int pursuit = buffs.getOrDefault("g1_cendu_pursuit",0);
+        int flurry = buffs.getOrDefault("g1_cendu_flurry",0);
+        if (pursuit>0) rows.add(new Row(label("cendu_pursuit",secondsWithUnit(pursuit)),CYAN,pursuit/40F));
+        if (flurry>0) rows.add(new Row(label("cendu_flurry",secondsWithUnit(flurry)),AMBER,flurry/50F));
+        int guard = buffs.getOrDefault("g1_cendu_guard", 0);
+        if (guard > 0) rows.add(new Row(label(guard > 15 ? "cendu_braced" : "cendu_bracing"), CYAN));
+        int tint=crestTime<=20 && crestTime>0 ? 0xFFFF8257 : crest>=3 ? AMBER : CYAN;
         if (crest >= 3) {
-            rows.add(new Row(label("cendu_crest_full", secondsWithUnit(crestTime)), AMBER, 1.0F));
+            rows.add(new Row(label("cendu_crest_full", secondsWithUnit(crestTime)), tint, 1.0F));
         } else if (crest > 0) {
-            rows.add(new Row(label("cendu_crest", crest, secondsWithUnit(crestTime)), CYAN, crest / 3F));
+            rows.add(new Row(label("cendu_crest", crest, secondsWithUnit(crestTime)), tint, crest / 3F));
         } else {
             rows.add(new Row(label("cendu_crest_empty"), 0xFFC0C9CD, 0F));
         }

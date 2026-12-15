@@ -64,8 +64,8 @@ public final class CenduChecks {
         PlayerDataProvider.chooseCharacter(p, CharacterType.CENDU);
         var data = PlayerDataProvider.get(p);
         h.assertTrue(p.getMainHandItem().is(ModItems.LIANGCHAO_SPEAR.get())
-                && Math.abs(p.entityInteractionRange() - 3.6) < .001,
-                "Ordinary selection grants the correct spear and 3.6-block reach");
+                && Math.abs(p.entityInteractionRange() - 4.2) < .001,
+                "Ordinary selection grants the correct spear and 4.2-block reach");
 
         var desiredTarget = origin.add(0, 0, .7);
         p.setPos(desiredTarget.add(0, 0, -3));
@@ -113,10 +113,10 @@ public final class CenduChecks {
                         SkillSystem.cast(p, CharacterType.SLOT_Q);
                         h.assertTrue(data.getMana() == 665, "Buffering Q during the last two movement ticks pays nothing yet");
                     }
-                    if (age == 8)
+                    if (age == 6)
                         h.assertTrue(Math.abs(p.getZ() - (origin.z - 4)) < .07
                                 && !AbilityRuntime.moving(p) && p.getDeltaMovement().horizontalDistanceSqr() < .001
-                                && AbilityRuntime.channeling(p), "W stops at four blocks and starts the buffered Q");
+                                && AbilityRuntime.channeling(p), "W stop at "+p.position()+" moving="+AbilityRuntime.moving(p)+" channel="+AbilityRuntime.channeling(p)+" mana="+data.getMana());
                     if (age == 13) {
                         float loss = life - JiarenManager.hp(target.getUUID());
                         int remaining = data.getCooldown(graph.get(3).getId());
@@ -151,7 +151,7 @@ public final class CenduChecks {
                                 "Sidestep has reached its sideways stop");
                         h.assertTrue(Math.abs(before[0] - JiarenManager.hp(target.getUUID())) < .1,
                                 "The thrust must wait for the post-sidestep look direction");
-                        target.setPos(p.getEyePosition().add(redirectedAim.scale(3.2)).subtract(0, target.getBbHeight() * .5, 0));
+                        target.setPos(p.getEyePosition().add(redirectedAim.scale(3.85)).subtract(0, target.getBbHeight() * .5, 0));
                         p.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Rot(redirectedYaw, redirectedPitch, true, false));
                         h.assertTrue(p.getLookAngle().dot(redirectedAim) > .999, "The server has accepted the player's latest look");
                         level.players().add(p);
@@ -197,7 +197,7 @@ public final class CenduChecks {
                         data.setCooldown(graph.get(2).getId(), 90);
                         SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
-                    if (age == 78) {
+                    if (age == 79) {
                         charger.setPos(origin.add(0, 0, 5));
                         var dash = AbilityRuntime.context(charger, FirstGroupSkills.node("chixiao", 3));
                         dash.actionGroundDash(new Vec3(0, 0, -4), 5, false, false,
@@ -236,8 +236,8 @@ public final class CenduChecks {
                     }
                     if (age == 120) {
                         double dist = target.position().subtract(p.position()).multiply(1, 0, 1).length();
-                        h.assertTrue(Math.abs(dist - 4.0) < .2
-                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 145) < .1,
+                        h.assertTrue(Math.abs(dist - target.getBbWidth()*.5 - 4.0) < .2
+                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 166.75) < .1,
                                 "Empowered Close Crossing sets swept hero onto the 4.0-block tip line, dist=" + dist);
                         // Verify Brace Shore (P-B) close-range inverse tide and empowered shield (+30%).
                         data.setSkillLevel(graph.get(0).getId(), 0);
@@ -276,7 +276,12 @@ public final class CenduChecks {
         }
     }
 
-    private static ServerPlayer mockPlayer(GameTestHelper h, Consumer<AbilityVfxPayload> vfx) {
+    static ServerPlayer mockPlayer(GameTestHelper h, Consumer<AbilityVfxPayload> vfx) {
+        return mockPlayer(h, vfx, ignored -> {});
+    }
+
+    static ServerPlayer mockPlayer(GameTestHelper h, Consumer<AbilityVfxPayload> vfx,
+            Consumer<net.minecraft.network.chat.Component> chat) {
         var level = h.getLevel();
         var player = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
         player.connection = new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.SERVERBOUND), player,
@@ -284,6 +289,8 @@ public final class CenduChecks {
             @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {
                 if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof AbilityVfxPayload effect) {
                     vfx.accept(effect);
+                } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket sys) {
+                    chat.accept(sys.content());
                 }
             }
             @Override public void send(net.minecraft.network.protocol.Packet<?> packet,

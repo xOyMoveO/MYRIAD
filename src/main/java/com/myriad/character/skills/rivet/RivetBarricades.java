@@ -573,6 +573,16 @@ public final class RivetBarricades {
         return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId());
     }
 
+    public static Vec3 firstEnemyContact(ServerPlayer player, Vec3 from, Vec3 to, double radius) {
+        Vec3 nearest=null;
+        for (var b:BARRICADES.values()) {
+            if (!isEnemyHero(player,b)) continue;
+            var hit=b.segmentHit(from,to,radius);
+            if (hit!=null && (nearest==null || hit.distanceToSqr(from)<nearest.distanceToSqr(from))) nearest=hit;
+        }
+        return nearest;
+    }
+
     public static Vec3 onSkillLine(Cast c, Vec3 from, Vec3 to, double radius) {
         if (c == null || c.player == null) return null;
         return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId());

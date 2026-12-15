@@ -39,6 +39,10 @@ def paint_texel(part, face, material, base, u, v):
     edge = min(u, 1 - u)
     grain = sin(floor(across * 14) * 1.72 + floor(y * 3) * .28)
 
+    if part["id"].startswith(("bevel_", "tip_")):
+        return mix((204, 227, 237), (255, 255, 255), .8 if edge < .3 else .3)
+    if part["id"] == "grip" and 6 < y < 8.5 and grain > .45:
+        base = mix(base, (129, 163, 136), .32)
     if material.startswith("wood_"):
         if face in ("up", "down"):
             rings = cos(27 * ((x - 8) ** 2 + (z - 8) ** 2))
@@ -120,7 +124,7 @@ def paint_atlas(spec, width, height):
                 v = (min(h - 1, max(0, row - PADDING)) + .5) / h
                 for col in range(tile.width):
                     u = (min(w - 1, max(0, col - PADDING)) + .5) / w
-                    pixels[col, row] = (*paint_texel(part, direction, material, color, u, v), 255)
+                    pixels[col, row] = (*paint_texel(part, direction, material, color, u, v), 174 if material.startswith("glass_") else 255)
             atlas.paste(tile, (x, y))
     buf = BytesIO()
     atlas.save(buf, format="PNG")

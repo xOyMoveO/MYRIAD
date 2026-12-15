@@ -482,6 +482,19 @@ public final class CombatHudOverlay {
                 value.ready() ? READY : value.cooldownTicks() > 0 ? ATTACK : 0xFF5A686D);
     }
 
+    private static int effectiveCooldownTotal(Slot slot) {
+        int base = Math.max(1, slot.skill().getCooldownTicks(Math.max(1, slot.rank())));
+        var data = ClientDataHolder.get();
+        if (data == null) return Math.max(base, slot.cooldownTicks());
+        double haste = com.myriad.character.AttributeSpecializations.skillHaste(
+                data.buffs().getOrDefault("g1_attribute_cooldown", 0),
+                data.buffs().getOrDefault(com.myriad.character.AttributeSpecializations.COUNTER_PREFIX + "cooldown", 0));
+        double reduction = ClientDataHolder.attrValue(
+                com.myriad.registry.ModAttributes.COOLDOWN_REDUCTION.value().getDescriptionId());
+        int effective = com.myriad.character.ability.AbilityRuntime.effectiveCooldownTicks(base, haste, reduction);
+        return Math.max(1, Math.max(effective, slot.cooldownTicks()));
+    }
+
     private static void drawSlot(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y,
                                  boolean passive, boolean skin) {
         gui.fill(x, y, x + SLOT, y + SLOT, 0xFF1B2A30);
@@ -499,7 +512,12 @@ public final class CombatHudOverlay {
                 gui.fill(x + 12, y + 13, x + 14, y + 17, 0xFF19272E);
             }
         } else if (slot.status() == SkillStatus.COOLDOWN) {
-            gui.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xA80A141C);
+            int mask=SLOT-2;
+            if (slot.skill().getId().startsWith("cendu_")) {
+                int total=effectiveCooldownTotal(slot);
+                mask=Math.clamp((int)Math.ceil((SLOT-2.)*slot.cooldownTicks()/total),1,SLOT-2);
+            }
+            gui.fill(x+1,y+1,x+SLOT-1,y+1+mask,0xA80A141C);
             centered(gui, font, seconds(slot.cooldownTicks()), x, y + 9, SLOT, AMBER);
         } else if (slot.status() == SkillStatus.NO_MANA) {
             gui.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xBE0A2334);

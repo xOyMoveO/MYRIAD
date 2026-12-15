@@ -140,6 +140,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.render.TowerRangeRings.tick(client);
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
+            com.myriad.client.input.TideInput.tick(client);
             com.myriad.client.input.RivetInput.tick(client);
             com.myriad.client.firstperson.heavy.RivetClientAudio.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
@@ -314,7 +315,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (event.getButton() == InputConstants.MOUSE_BUTTON_RIGHT
-                && com.myriad.client.input.RivetInput.onRightClick(Minecraft.getInstance())) {
+                && (com.myriad.client.input.TideInput.end(true)
+                || com.myriad.client.input.RivetInput.onRightClick(Minecraft.getInstance()))) {
             event.setCanceled(true);
             return;
         }
@@ -510,7 +512,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
      * 帧级兜底：受伤动画包可能在 PlayerTick.Post 之后、当前帧相机状态提取之前抵达。
      * 在 RenderFrame.Pre 清除本地 hurtTime，保证原版 bobHurt 从第一帧起就不会产生倾斜。
      */
+    /** Optional frame interval sampler installed by the integrated benchmark only. */
+    public static Runnable frameSampler;
     public static void beforeRenderFrame() {
+        if (frameSampler != null) frameSampler.run();
         if (!com.myriad.client.ClientDataHolder.modEnabled()) return;
         net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) player.hurtTime = 0;
@@ -721,6 +726,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static void onKeyInput(com.myriad.client.platform.KeyInput event) {
         com.myriad.client.input.MeleeAttackBuffer.binding(Minecraft.getInstance(), event);
         com.myriad.client.input.LuoxiaInput.binding(Minecraft.getInstance(), event);
+        if (event.getAction()==InputConstants.RELEASE && event.matches(KEY_SKILL_Q))
+            com.myriad.client.input.TideInput.end(false);
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_R))
             com.myriad.client.input.CrescentInput.release();
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_W))
@@ -808,6 +815,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (slot >= 0) {
             Minecraft mc = Minecraft.getInstance();
             if (com.myriad.client.input.CrescentInput.press(mc, slot)) return;
+            if (com.myriad.client.input.TideInput.press(mc, slot)) return;
             if (com.myriad.client.input.RivetInput.press(mc, slot)) return;
             // 回风步默认也绑定 W；若技能键与前进键相同，不能把这次施法按键误当成移动输入。
             boolean castKeyIsForward = slot == CharacterType.SLOT_W

@@ -276,6 +276,23 @@ public final class IceBarriers {
     }
 
     /** Called by AbilityTargeting.clearSweep so ground dashes stop cleanly against enemy ice barriers. */
+    public static Vec3 firstEnemyContact(ServerPlayer mover, Vec3 from, Vec3 to, double pad) {
+        Vec3 nearest=null;
+        var level=mover.level();
+        for (var entry:BARRIERS.entrySet()) {
+            var owner=level.getServer().getPlayerList().getPlayer(entry.getKey());
+            if (entry.getKey().equals(mover.getUUID()) || owner!=null && !SkillTargets.hostile(owner,mover)) continue;
+            for (var b:entry.getValue()) {
+                if (b.level!=level || level.getGameTime()>=b.expiresAt) continue;
+                for (var segment:b.segments) {
+                    Vec3 hit=segment.segmentHit(from,to,pad);
+                    if (hit!=null && (nearest==null || hit.distanceToSqr(from)<nearest.distanceToSqr(from))) nearest=hit;
+                }
+            }
+        }
+        return nearest;
+    }
+
     public static boolean blocksDash(ServerPlayer mover, Vec3 from, Vec3 to) {
         if (mover == null || BARRIERS.isEmpty()) return false;
         ServerLevel level = mover.level();
