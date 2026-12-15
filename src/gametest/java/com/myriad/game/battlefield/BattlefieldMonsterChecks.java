@@ -59,24 +59,32 @@ public final class BattlefieldMonsterChecks {
     private BattlefieldMonsterChecks() {}
 
     public static void camps(GameTestHelper helper) {
+        var tempo = configuredTempo();
         runFights(helper, List.of(
-                new Encounter("low_hare", MonsterType.CHERRY_FROST_HARE, 1, 1, 1, 400),
-                new Encounter("low_fox", MonsterType.CHERRY_DUSK_FOX, 1, 1, 1, 400),
-                new Encounter("low_scout", MonsterType.CHERRY_SCOUT_BOT, 1, 1, 1, 400),
-                new Encounter("low_jade", MonsterType.CHERRY_JADE_BEAST, 1, 1, 1, 800),
-                new Encounter("low_walker", MonsterType.CHERRY_HEAVY_WALKER, 1, 1, 1, 800)));
+                new Encounter("low_hare", MonsterType.CHERRY_FROST_HARE, 1, 1, 1, tempo.firstSpawnTicks(MonsterType.CHERRY_FROST_HARE)),
+                new Encounter("low_fox", MonsterType.CHERRY_DUSK_FOX, 1, 1, 1, tempo.firstSpawnTicks(MonsterType.CHERRY_DUSK_FOX)),
+                new Encounter("low_scout", MonsterType.CHERRY_SCOUT_BOT, 1, 1, 1, tempo.firstSpawnTicks(MonsterType.CHERRY_SCOUT_BOT)),
+                new Encounter("low_jade", MonsterType.CHERRY_JADE_BEAST, 1, 1, 1, tempo.firstSpawnTicks(MonsterType.CHERRY_JADE_BEAST)),
+                new Encounter("low_walker", MonsterType.CHERRY_HEAVY_WALKER, 1, 1, 1, tempo.firstSpawnTicks(MonsterType.CHERRY_HEAVY_WALKER))));
     }
 
     public static void crab(GameTestHelper helper) {
-        runFights(helper, List.of(new Encounter("crab_solo", MonsterType.CHERRY_RIFT_CRAB, 4, 2, 1, 4800)));
+        runFights(helper, List.of(new Encounter("crab_solo", MonsterType.CHERRY_RIFT_CRAB, 4, 2, 1,
+                configuredTempo().firstSpawnTicks(MonsterType.CHERRY_RIFT_CRAB))));
     }
 
     public static void crabDuo(GameTestHelper helper) {
-        runFights(helper, List.of(new Encounter("crab_duo", MonsterType.CHERRY_RIFT_CRAB, 4, 2, 2, 4800)));
+        runFights(helper, List.of(new Encounter("crab_duo", MonsterType.CHERRY_RIFT_CRAB, 4, 2, 2,
+                configuredTempo().firstSpawnTicks(MonsterType.CHERRY_RIFT_CRAB))));
     }
 
     public static void crabTrio(GameTestHelper helper) {
-        runFights(helper, List.of(new Encounter("crab_trio", MonsterType.CHERRY_RIFT_CRAB, 4, 2, 3, 4800)));
+        runFights(helper, List.of(new Encounter("crab_trio", MonsterType.CHERRY_RIFT_CRAB, 4, 2, 3,
+                configuredTempo().firstSpawnTicks(MonsterType.CHERRY_RIFT_CRAB))));
+    }
+
+    private static MatchTempo configuredTempo() {
+        return MatchTempo.valueOf(System.getenv().getOrDefault("MYRIAD_MONSTER_FIXTURE_TEMPO", "CHERRY_V1"));
     }
 
     public static void rosterCamps(GameTestHelper helper) {
@@ -84,7 +92,7 @@ public final class BattlefieldMonsterChecks {
     }
 
     public static void fullRosterCamps(GameTestHelper helper) {
-        rosterCamps(helper, List.of(CharacterType.playableValues()), MatchTempo.CHERRY_V3);
+        rosterCamps(helper, List.of(CharacterType.playableValues()), MatchTempo.CHERRY_V4);
     }
 
     public static void rosterCamps(GameTestHelper helper, List<CharacterType> roles) {
@@ -94,8 +102,10 @@ public final class BattlefieldMonsterChecks {
     private static void rosterCamps(GameTestHelper helper, List<CharacterType> roles, MatchTempo profile) {
         var encounters = new ArrayList<Encounter>();
         for (var role : roles) {
-            encounters.add(new Encounter(role.getId() + "_scout", MonsterType.CHERRY_SCOUT_BOT, 1, 1, 1, 400, role));
-            encounters.add(new Encounter(role.getId() + "_walker", MonsterType.CHERRY_HEAVY_WALKER, 1, 1, 1, 800, role));
+            encounters.add(new Encounter(role.getId() + "_scout", MonsterType.CHERRY_SCOUT_BOT, 1, 1, 1,
+                    profile.firstSpawnTicks(MonsterType.CHERRY_SCOUT_BOT), role));
+            encounters.add(new Encounter(role.getId() + "_walker", MonsterType.CHERRY_HEAVY_WALKER, 1, 1, 1,
+                    profile.firstSpawnTicks(MonsterType.CHERRY_HEAVY_WALKER), role));
         }
         runFights(helper, encounters, profile.name());
     }
@@ -263,6 +273,10 @@ public final class BattlefieldMonsterChecks {
                 var facing = target.position().subtract(player.position());
                 player.setYRot((float) Math.toDegrees(Math.atan2(-facing.x, facing.z)));
                 player.setXRot(0);
+                if (encounter.role(i) == CharacterType.CENDU) {
+                    player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                            target.getBoundingBox().getCenter());
+                }
                 String q = encounter.openingSkill();
                 double minimumMana = encounter.soloRosterRole() != null
                         ? FirstGroupSkills.node(encounter.role(0).getId(), 2).manaCost(1) : 70;
@@ -336,7 +350,8 @@ public final class BattlefieldMonsterChecks {
                 int xp = data.getXp();
                 for (int stage = 1; stage < data.getLevel(); stage++) xp += LevelSystem.xpToNext(stage);
                 return new Reward(data.getCharacterId(), data.getGold(), xp,
-                        Math.max(0, data.getObsidianTortoiseUntil() - fixture.level.getGameTime()));
+                        Math.max(0, Math.max(data.getObsidianTortoiseUntil(), data.getRiftSiegeUntil())
+                                - fixture.level.getGameTime()));
             }).toList();
         }
 

@@ -334,7 +334,10 @@ public final class CombatRegressionTests {
                         "Fallback route must reverse without immutable-list crash");
                 layout.paths.get(LaneSystem.Lane.TOP).putAll(savedTop);
                 helper.assertTrue(MatchTempo.STANDARD.firstWaveTicks() == 1400L
-                        && MatchTempo.CHERRY_V1.firstWaveTicks() == 700L, "Both map profiles retain their first wave delay");
+                        && MatchTempo.CHERRY_V1.firstWaveTicks() == 700L
+                        && MatchTempo.CHERRY_V4.firstWaveTicks() == 500L
+                        && MatchTempo.CHERRY_V4.waveIntervalTicks() == 600L,
+                        "Map profiles retain their configured first wave delay and interval");
                 helper.assertTrue(Math.abs(MatchBalance.towerScale(0, 1) - 1.30) < .0001
                         && Math.abs(MatchBalance.towerScale(0, 4) - 2.20) < .0001,
                         "Consecutive tower hits against heroes must grow by 30 percent and cap at four stacks");
@@ -710,15 +713,15 @@ public final class CombatRegressionTests {
             helper.assertTrue(topTowers.size()==3,"Top lane must spawn all three destruction towers");
 
             NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
-            helper.assertTrue(LaneSystem.health(crystal)==21000,"Protected crystal must reject damage");
+            helper.assertTrue(LaneSystem.health(crystal)==LaneSystem.CRYSTAL_HEALTH,"Protected crystal must reject damage");
             NpcCombat.hit(topTowers.get(0),player,1_000_000,DamageCalc.Kind.TRUE);
             NpcCombat.hit(topTowers.get(1),player,1_000_000,DamageCalc.Kind.TRUE);
             NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
-            helper.assertTrue(LaneSystem.health(crystal)==21000,"Two towers are insufficient to unlock crystal");
+            helper.assertTrue(LaneSystem.health(crystal)==LaneSystem.CRYSTAL_HEALTH,"Two towers are insufficient to unlock crystal");
             NpcCombat.hit(topTowers.get(2),player,1_000_000,DamageCalc.Kind.TRUE);
             crystal.damageCooldownTime=0;
             NpcCombat.hit(crystal,player,50,DamageCalc.Kind.PHYSICAL);
-            helper.assertTrue(LaneSystem.health(crystal)<21000,"Three destroyed towers allow crystal damage");
+            helper.assertTrue(LaneSystem.health(crystal)<LaneSystem.CRYSTAL_HEALTH,"Three destroyed towers allow crystal damage");
             crystal.damageCooldownTime=0;
             NpcCombat.hit(crystal,player,1_000_000,DamageCalc.Kind.TRUE);
             helper.assertTrue(GameManager.get().getPhase()==GameManager.Phase.ENDED&&GameManager.get().getWinner()==Faction.GUARDIAN,
@@ -857,11 +860,11 @@ public final class CombatRegressionTests {
                     "Ordinary monster must use its declared effective health");
             helper.assertTrue(Math.abs(MonsterManager.initialHealth(MonsterType.AZURE_HORN_GUARDIAN, 0) - 10080) < .01,
                     "Epic monster must use its declared effective health");
-            helper.assertTrue(Math.abs(LaneSystem.heroDamageMultiplier(0) - .8F) < .001F,
-                    "Opening minions must reduce hero damage by 20 percent");
-            helper.assertTrue(LaneSystem.heroDamageMultiplier(24000) < .55F
-                    && LaneSystem.heroDamageMultiplier(1000000) == .5F,
-                    "Minion hero protection must grow smoothly and cap at 50 percent");
+            helper.assertTrue(Math.abs(LaneSystem.heroDamageMultiplier(0) - (100F / 115F)) < .001F,
+                    "Opening minions must start with 15 armor-equivalent hero damage mitigation");
+            helper.assertTrue(Math.abs(LaneSystem.heroDamageMultiplier(24000) - (100F / 150F)) < .001F
+                    && Math.abs(LaneSystem.heroDamageMultiplier(1000000) - (100F / 150F)) < .001F,
+                    "Minion hero protection must grow smoothly and cap at 50 armor-equivalent mitigation");
         } finally {
             GameManager.get().resetToLobby(level.getServer(),false);
             levelData.setGameTime(savedTime);
@@ -930,7 +933,7 @@ public final class CombatRegressionTests {
                 levelData.setGameTime(clock);
                 LaneSystem.tick(level);
             }
-            helper.assertTrue(LaneSystem.health(outerMob) < 8400, "Minion must actually damage its lane outer tower");
+            helper.assertTrue(LaneSystem.health(outerMob) < LaneSystem.towerHealth(1), "Minion must actually damage its lane outer tower");
 
             NpcCombat.hit(outerMob, minion, 1_000_000, DamageCalc.Kind.TRUE);
             for (var g : guards) if (g.isAlive()) g.setPos(innerMob.getX() - 3.0, innerMob.getY(), innerMob.getZ());

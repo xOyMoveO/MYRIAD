@@ -147,7 +147,7 @@ public final class HeavenSwordChecks {
         }
         var packet=new AbilityVfxPayload(1,-1,5,7,ARC,Vec3.ZERO,new Vec3(0,0,15),1.5f,110,14,100,false);
         var start=AbilityVfxGeometry.build(packet,0,false);var active=AbilityVfxGeometry.build(packet,3,false);
-        long startPaint=start.stream().filter(q->q.material()>=44).count(),activePaint=active.stream().filter(q->q.material()>=44).count();
+        long startPaint=start.stream().filter(q->q.material()>=AbilityVfxMaterials.LINGYUAN_PIXEL_SLASH).count(),activePaint=active.stream().filter(q->q.material()>=AbilityVfxMaterials.LINGYUAN_PIXEL_SLASH).count();
         h.assertTrue(activePaint>startPaint+70,"Downstroke adds real curved multi-material painted ribbons, not only another sword model");
         var raised=new AbilityVfxPayload(1,-1,5,7,CHARGE,Vec3.ZERO,new Vec3(0,0,15),1.5f,360,4,100,false);
         Vec3 forward=new Vec3(0,0,1),up=new Vec3(0,1,0),blade=up.scale(Math.cos(Math.toRadians(-18))).add(forward.scale(Math.sin(Math.toRadians(-18))));

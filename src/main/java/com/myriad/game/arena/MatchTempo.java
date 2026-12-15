@@ -10,13 +10,14 @@ public enum MatchTempo {
     CHERRY_V1(35, 20, 40, 240),
     CHERRY_V2(35, 20, 40, 240),
     CHERRY_V3(35, 20, 40, 240, Supply.STANDARD.withExperience(360, 320)),
+    CHERRY_V4(25, 30, 20, 35, 180, Supply.STANDARD.withExperience(260, 140)),
     RIFT_V1(70, 30, 60, 360, new Supply(
-            65, 65,       // Lane gold and experience percentages.
-            90, 90, 1800, // Camp gold, camp experience and Gold Pig team gold cap after global scaling.
+            65, 200,      // Lane gold and experience percentages.
+            90, 150, 1800,// Camp gold, camp experience and Gold Pig team gold cap after global scaling.
             75, 80,       // Tower gold and wage percentages.
             1, 1));       // Attribute vein base gold and experience per pulse.
 
-    private final int wave, small, medium, boss;
+    private final int wave, waveInterval, small, medium, boss;
     private final Supply supply;
 
     /** Frozen map income settings. Changing a published profile requires a new MatchTempo ID. */
@@ -42,11 +43,16 @@ public enum MatchTempo {
     }
 
     MatchTempo(int wave, int small, int medium, int boss) {
-        this(wave, small, medium, boss, Supply.STANDARD);
+        this(wave, 40, small, medium, boss, Supply.STANDARD);
     }
 
     MatchTempo(int wave, int small, int medium, int boss, Supply supply) {
+        this(wave, 40, small, medium, boss, supply);
+    }
+
+    MatchTempo(int wave, int waveInterval, int small, int medium, int boss, Supply supply) {
         this.wave = wave;
+        this.waveInterval = waveInterval;
         this.small = small;
         this.medium = medium;
         this.boss = boss;
@@ -60,21 +66,32 @@ public enum MatchTempo {
             case "cherry_v1" -> CHERRY_V1;
             case "cherry_v2" -> CHERRY_V2;
             case "cherry_v3" -> CHERRY_V3;
+            case "cherry_v4" -> CHERRY_V4;
             default -> throw new IllegalArgumentException("Unknown match tempo profile");
         };
     }
 
     public boolean isCherry() { return this == CHERRY_V1 || usesCherryV2CombatStats(); }
 
-    public boolean usesCherryV2CombatStats() { return this == CHERRY_V2 || this == CHERRY_V3; }
+    public boolean usesCherryV2CombatStats() { return this == CHERRY_V2 || this == CHERRY_V3 || this == CHERRY_V4; }
 
-    public MatchTempo laneRewardBaseline() { return this == RIFT_V1 || this == CHERRY_V3 ? CHERRY_V2 : this; }
+    public MatchTempo laneRewardBaseline() { return this == RIFT_V1 || this == CHERRY_V3 || this == CHERRY_V4 ? CHERRY_V2 : this; }
 
     public Supply supply() { return supply; }
 
     public long firstWaveTicks() { return wave * 20L; }
 
-    public long waveIntervalTicks() { return LaneSystem.WAVE_INTERVAL; }
+    public long waveIntervalTicks() { return waveInterval * 20L; }
+
+    public long minionPressureStartTicks() { return this == CHERRY_V4 ? 10L * 60 * 20 : LaneSystem.MINION_PRESSURE_START_TICKS; }
+
+    public long minionRewardCapTicks() { return this == CHERRY_V4 ? 15L * 60 * 20 : LaneSystem.LATE_MINION_GROWTH_TICKS; }
+
+    public int nearbyLaneXpSharePercent() { return this == CHERRY_V4 ? 75 : 80; }
+
+    public boolean sharesNearbyTeammateGold() { return this == CHERRY_V4; }
+
+    public boolean usesTimeFloorRespawn() { return this == CHERRY_V4; }
 
     public long veinOpensAfterTicks() { return 60L * 20L; }
 
@@ -89,7 +106,13 @@ public enum MatchTempo {
 
     public int respawnSeconds(MonsterType type) {
         int original = type.getRespawnSeconds();
-        if (!isCherry() || original == 0) return original;
+        if (original == 0) return 0;
+        if (this == CHERRY_V4) {
+            if (type.isSmallMonster()) return 60;
+            if (type.isMediumMonster()) return 85;
+            return type == MonsterType.CHERRY_RIFT_CRAB ? 180 : original;
+        }
+        if (!isCherry()) return original;
         if (type.isSmallMonster()) return 75;
         if (type.isMediumMonster()) return 100;
         return type == MonsterType.CHERRY_RIFT_CRAB ? 240 : original;

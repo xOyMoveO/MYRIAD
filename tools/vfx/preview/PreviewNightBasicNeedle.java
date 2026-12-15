@@ -54,7 +54,7 @@ public final class PreviewNightBasicNeedle {
         }
         var out=new ArrayList<>(AbilityVfxGeometry.build(p,age,false));
         if(index==7){
-            out.removeIf(q->q.material()!=56);
+            out.removeIf(q->q.material()!=com.myriad.character.ability.AbilityVfxMaterials.NIGHT_NEEDLE_MODEL);
             var scaled=new ArrayList<Quad>();for(var q:out)scaled.add(new Quad(q.a().scale(2),q.b().scale(2),q.c().scale(2),q.d().scale(2),q.color(),q.alpha(),q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV()));
             out=scaled;
         }
@@ -108,8 +108,8 @@ public final class PreviewNightBasicNeedle {
     public static void main(String[] args)throws Exception {
         Path assets=Path.of(args[0]),out=Path.of(args[1]);Files.createDirectories(out);
         String[] names={"blade","slash","wake","smoke","seal","impact"};
-        for(int i=0;i<6;i++)textures.put(50+i,ImageIO.read(assets.resolve("night_gray_"+names[i]+".png").toFile()));
-        textures.put(56,ImageIO.read(assets.resolve("night_shadow_needle.png").toFile()));
+        for(int i=0;i<6;i++)textures.put(com.myriad.character.ability.AbilityVfxMaterials.NIGHT_GRAY_BLADE+i,ImageIO.read(assets.resolve("night_gray_"+names[i]+".png").toFile()));
+        textures.put(com.myriad.character.ability.AbilityVfxMaterials.NIGHT_NEEDLE_MODEL,ImageIO.read(assets.resolve("night_shadow_needle.png").toFile()));
         ImageIO.write(board(0,true,false),"png",out.resolve("night_basic_needle_meshes_grass.png").toFile());
         ImageIO.write(board(0,true,true),"png",out.resolve("night_basic_needle_meshes_dark.png").toFile());
         gif(out.resolve("night_basic_needle_preview.gif"));

@@ -48,12 +48,12 @@ public final class BaseRules {
             UiFeedbackPayload.shopAccess(player, access);
         }
         boolean active=ModState.isActiveFor(player) && !TrainingGround.isTraining(player) && TrainingGround.canFight(player);
-        if(active&&s.inside&&!inside&&now>=s.combatUntil&&player.isAlive()&&!player.isSpectator())s.until=now+160;
+        if(active&&s.inside&&!inside&&now>=s.combatUntil&&player.isAlive()&&!player.isSpectator())s.until=now+100;
         s.inside=inside;
         if(!active||!player.isAlive()||player.isSpectator()||now>=s.until)stop(player,s);
         else {
             var speed=player.getAttribute(Attributes.MOVEMENT_SPEED);
-            if(speed!=null&&!speed.hasModifier(HASTE))speed.addTransientModifier(new AttributeModifier(HASTE,2.50,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            if(speed!=null&&!speed.hasModifier(HASTE))speed.addTransientModifier(new AttributeModifier(HASTE,1.80,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             PlayerDataProvider.get(player).setBuff("base_haste",(int)(s.until-now));
         }
     }

@@ -151,6 +151,7 @@ final class NetworkClientSetup {
             com.myriad.client.overlay.TowerAlertOverlay.clear();
             com.myriad.client.overlay.KillAnnouncementOverlay.clear();
             com.myriad.client.RespawnSpectatorView.reset();
+            com.myriad.client.MatchBgm.onMatchStarted();
         });
         ClientPlayNetworking.registerGlobalReceiver(CombatTelemetryPayload.TYPE,
                 (payload, context) -> com.myriad.client.overlay.CombatStatsPanel.record(

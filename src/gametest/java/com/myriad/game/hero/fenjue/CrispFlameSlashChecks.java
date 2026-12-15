@@ -8,6 +8,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import javax.imageio.ImageIO;
 import java.util.*;
+import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 public final class CrispFlameSlashChecks {
     public static void verify(GameTestHelper h){
@@ -44,7 +45,7 @@ public final class CrispFlameSlashChecks {
             h.assertTrue(Math.abs((highest[0]+lowest[0])-(highest[1]+lowest[1]))<.25,"Mirrored strokes have matching vertical envelopes, not one floating well above the other");
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
         var p=FlameSlashAim.recipe(1,Vec3.ZERO,new Vec3(0,0,1),0,100);
-        var all=FlameCrossSlashVfx.build(p,2,false);var mesh=all.stream().filter(q->q.material()==70).toList();
+        var all=FlameCrossSlashVfx.build(p,2,false);var mesh=all.stream().filter(q->q.material()==FENJUE_CRISP_SLASH).toList();
         h.assertTrue(mesh.size()>4&&mesh.size()<=96,"One curved stroke, two double-sided layers, no cross-fade ghosts");
         var a=mesh.get(0);var b=mesh.get(mesh.size()/2);
         h.assertTrue(a.a().equals(b.a())&&a.b().equals(b.b())&&a.c().equals(b.c())&&a.d().equals(b.d())
@@ -60,7 +61,7 @@ public final class CrispFlameSlashChecks {
             var normal=diagonal.cross(axes.forward()).normalize();
             h.assertTrue(Math.abs(q.b().subtract(q.a()).dot(normal))<1E-6&&Math.abs(q.d().subtract(q.a()).dot(normal))<1E-6,"Curved picture stays in the original thin XY/forward plane");
         }
-        h.assertTrue(all.stream().anyMatch(q->q.material()==69)&&FlameCrossSlashVfx.build(p,2,true).stream().allMatch(q->q.material()==70),"Sparse animated ember after-flame supplements the full setting; low LOD omits it");
+        h.assertTrue(all.stream().anyMatch(q->q.material()==FENJUE_PIXEL_EMBERS)&&FlameCrossSlashVfx.build(p,2,true).stream().allMatch(q->q.material()==FENJUE_CRISP_SLASH),"Sparse animated ember after-flame supplements the full setting; low LOD omits it");
         System.out.println("[MYRIAD-FLAME-CRISP] PASS: "+frames+" original crisp phases, actual painted pixels in upper 120-degree sector, exact circular contour, aligned layers, ground clearance and original forward plane");
     }
 }

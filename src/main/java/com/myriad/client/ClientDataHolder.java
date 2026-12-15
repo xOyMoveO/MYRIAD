@@ -80,6 +80,7 @@ public final class ClientDataHolder {
         data = payload;
         if (!payload.modEnabled()) {
             com.myriad.client.state.SulanClientState.reset();
+            MatchBgm.reset();
             MatchTabOverlay.clear();
             TeamHudOverlay.clear();
             CombatHudOverlay.resetMotion();
@@ -113,6 +114,7 @@ public final class ClientDataHolder {
 
     /** Connection-local snapshots must never carry rendering rules into another world/server. */
     public static void resetConnection() {
+        MatchBgm.reset();
         UiFeedback.resetShopAccess();
         MatchTabOverlay.clear();
         TeamHudOverlay.clear();

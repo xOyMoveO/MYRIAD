@@ -194,12 +194,12 @@ public final class ShuoChecks {
                 }
             }
             try(var in=ShuoChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/shuo_basic_hd.png")){
-                var im=ImageIO.read(in);h.assertTrue(im.getWidth()==1536&&im.getHeight()==1536&&im.getColorModel().hasAlpha(),"Native HD master in transparent padded canvas, not an upscaled old atlas");
+                var im=ImageIO.read(in);h.assertTrue(im.getWidth()==512&&im.getHeight()==512&&im.getColorModel().hasAlpha(),"Power-of-two HD atlas in transparent padded canvas");
                 int bright=0;for(int y=0;y<im.getHeight();y++)for(int x=0;x<im.getWidth();x++){
                     int rgb=im.getRGB(x,y),a=rgb>>>24;
-                    if(x<120||y<120||x>=1416||y>=1416)h.assertTrue(a==0,"Safe transparent border, no clipped/cross-cell artwork");
+                    if(x<40||y<40||x>=472||y>=472)h.assertTrue(a==0,"Safe transparent border, no clipped/cross-cell artwork");
                     if(a>180&&((rgb>>16)&255)>220&&((rgb>>8)&255)>220&&(rgb&255)>220)bright++;
-                }h.assertTrue(bright>5000,"Substantial bright core readable against daylight");
+                }h.assertTrue(bright>1000,"Substantial bright core readable against daylight");
                 h.assertTrue(ShuoChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/shuo_slash.png")==null,"Retired atlas not packaged");
             }
         }catch(java.io.IOException ex){throw new IllegalStateException(ex);}

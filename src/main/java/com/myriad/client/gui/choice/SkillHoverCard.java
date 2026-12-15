@@ -25,9 +25,6 @@ final class SkillHoverCard {
     private static final int PAPER = 0xF90B1A22, EDGE = 0xFF90754E, TEXT = 0xFFE1E9E8;
     private static final int JADE = 0xFF95D5C5, AMBER = 0xFFF0CC8D, MUTED = 0xFFA9C2BD;
     private static final Identifier DEFAULT_SKIN = skin("default");
-    private static final Map<String, Identifier> ROLE_SKINS = FirstGroupSkills.ROLES.stream()
-            .collect(Collectors.toUnmodifiableMap(Function.identity(), SkillHoverCard::skin));
-
     private static final Identifier FRAME = skin("scene_frame");
     private static final Map<String, Identifier> ROLE_SCENES = FirstGroupSkills.ROLES.stream()
             .collect(Collectors.toUnmodifiableMap(Function.identity(), role -> skin("scene/" + role)));
@@ -105,8 +102,6 @@ final class SkillHoverCard {
     private static Identifier availableSkin(TextureAtlas atlas, String role) {
         Identifier scene = ROLE_SCENES.get(role);
         if (scene != null && atlas.getSprite(scene) != atlas.missingSprite()) return scene;
-        Identifier skin = ROLE_SKINS.getOrDefault(role, DEFAULT_SKIN);
-        if (atlas.getSprite(skin) != atlas.missingSprite()) return skin;
         return atlas.getSprite(DEFAULT_SKIN) != atlas.missingSprite() ? DEFAULT_SKIN : null;
     }
 

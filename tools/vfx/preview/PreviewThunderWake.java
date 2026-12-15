@@ -72,8 +72,8 @@ public final class PreviewThunderWake {
     public static void main(String[] args)throws Exception{
         Path assets=Path.of(args[0]),out=Path.of(args[1]);Files.createDirectories(out);
         String[] names={"slash","bolt","impact","seal","corona","pillar"};
-        for(int i=0;i<6;i++)PreviewThunderPixelVfx.textures.put(57+i,ImageIO.read(assets.resolve("thunder_pixel_"+names[i]+".png").toFile()));
-        PreviewThunderPixelVfx.textures.put(63,ImageIO.read(assets.resolve("thunder_projectile_models.png").toFile()));
+        for(int i=0;i<6;i++)PreviewThunderPixelVfx.textures.put(com.myriad.character.ability.AbilityVfxMaterials.THUNDER_PIXEL_SLASH+i,ImageIO.read(assets.resolve("thunder_pixel_"+names[i]+".png").toFile()));
+        PreviewThunderPixelVfx.textures.put(com.myriad.character.ability.AbilityVfxMaterials.THUNDER_PROJECTILE_MODEL,ImageIO.read(assets.resolve("thunder_projectile_models.png").toFile()));
         ImageIO.write(board(0,false,true),"png",out.resolve("wake_stages_grass.png").toFile());
         ImageIO.write(board(0,true,true),"png",out.resolve("wake_stages_dark.png").toFile());
         ImageIO.write(board(3.6,false,false),"png",out.resolve("wake_midflight_grass.png").toFile());

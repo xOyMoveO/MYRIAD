@@ -35,7 +35,7 @@ public enum MonsterType {
     CHERRY_HEAVY_WALKER("heavy_walker", new CherryModel(2.796F, .965F, 2.45F, 1.95F),
             2500, 56, 155, 110, 120, null, 130, 1.6, 2.1, 56, 50),
     CHERRY_RIFT_CRAB("rift_crab", new CherryModel(5.87F, 1.11F, 5.45F, 2.1F),
-            7600, 75, 270, 260, 300, "obsidian_guard", 185, 1.15, 3.45, 88, 75);
+            7600, 75, 270, 260, 300, "rift_siege", 185, 1.15, 3.45, 88, 75);
 
     public record CherryModel(float scale, float lift, float width, float height) {}
 

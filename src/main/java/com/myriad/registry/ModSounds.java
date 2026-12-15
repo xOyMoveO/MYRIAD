@@ -48,6 +48,10 @@ public final class ModSounds {
 
     public static final java.util.function.Supplier<SoundEvent> UI_LEVEL_UP = register("ui_level_up");
     public static final java.util.function.Supplier<SoundEvent> UI_PURCHASE = register("ui_purchase");
+    public static final java.util.function.Supplier<SoundEvent> BGM_HERO_SELECT = register("bgm_hero_select");
+    public static final java.util.function.Supplier<SoundEvent> BGM_MATCH_START = register("bgm_match_start");
+    public static final java.util.function.Supplier<SoundEvent> BGM_MATCH_VICTORY = register("bgm_match_victory");
+    public static final java.util.function.Supplier<SoundEvent> BGM_MATCH_DEFEAT = register("bgm_match_defeat");
     public static final java.util.function.Supplier<SoundEvent> COMBAT_SWING = register("combat_swing");
     public static final java.util.function.Supplier<SoundEvent> LINGYUAN_HEAVEN_SWEEP = register("lingyuan_heaven_sweep");
     public static final java.util.function.Supplier<SoundEvent> TIANXING_CHARGE = register("skill_tianxing_charge");

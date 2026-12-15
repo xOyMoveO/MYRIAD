@@ -2,6 +2,7 @@ package com.myriad.game;
 
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.training.TrainingGround;
 import com.myriad.game.training.TrainingMode;
@@ -64,9 +65,39 @@ public final class HeroRespawnSystem {
         }
     }
     public static int waitTicks(int heroLevel, boolean respawnRune) {
-        int level = Math.clamp(heroLevel, 1, 20);
-        int ticks = (2 * Math.min(15, level) + 7) * 20 + Math.max(0, level - 15) * 32;
+        int ticks = levelWaitTicks(heroLevel);
         return respawnRune ? Math.max(20, ticks / 2) : ticks;
+    }
+
+    private static int levelWaitTicks(int heroLevel) {
+        int level = Math.clamp(heroLevel, 1, 20);
+        return (2 * Math.min(15, level) + 7) * 20 + Math.max(0, level - 15) * 32;
+    }
+
+    public static int timeFloorTicks(long elapsedTicks, MatchTempo tempo) {
+        if (tempo == null || !tempo.usesTimeFloorRespawn()) return 0;
+        long safeElapsed = Math.max(0L, elapsedTicks);
+        long start = 6L * 60 * 20;
+        if (safeElapsed < start) return 0;
+        long rampEnd = 15L * 60 * 20;
+        int seconds;
+        if (safeElapsed <= rampEnd) {
+            double progress = (safeElapsed - start) / (double) (rampEnd - start);
+            seconds = (int) Math.round(18.0 + 32.0 * progress);
+        } else {
+            long extraMinutes = (safeElapsed - rampEnd) / (60L * 20);
+            seconds = (int) Math.min(55L, 50L + extraMinutes);
+        }
+        return seconds * 20;
+    }
+
+    public static int waitTicks(int heroLevel, long elapsedTicks, MatchTempo tempo, boolean respawnRune) {
+        int ticks = Math.max(levelWaitTicks(heroLevel), timeFloorTicks(elapsedTicks, tempo));
+        return respawnRune ? Math.max(20, ticks / 2) : ticks;
+    }
+
+    public static int waitTicks(int heroLevel, long elapsedTicks, boolean respawnRune) {
+        return waitTicks(heroLevel, elapsedTicks, GameManager.combatTempo(), respawnRune);
     }
 
     public static void begin(ServerPlayer player) {
@@ -106,7 +137,11 @@ public final class HeroRespawnSystem {
         }
         Vec3 point = fountain == null ? player.position() : Vec3.atBottomCenterOf(fountain).add(0, 1, 0);
         boolean respawnRune = data.getBuff("rune_realm_respawn") > 0;
-        int ticks = waitTicks(data.getLevel(), respawnRune);
+        var match = GameManager.get();
+        long elapsed = TrainingGround.isTraining(player) || match == null || match.getPhase() != GameManager.Phase.PLAYING
+                ? 0L
+                : Math.max(0L, match.getMatchElapsedTicks(player.level().getServer().overworld().getGameTime()));
+        int ticks = waitTicks(data.getLevel(), elapsed, GameManager.combatTempo(), respawnRune);
         if (respawnRune) data.setBuff("rune_realm_respawn", 0);
         WAITING.put(player.getUUID(), new Waiting(player.level().getServer().overworld().getGameTime() + ticks,
                 point, GameType.ADVENTURE, null));

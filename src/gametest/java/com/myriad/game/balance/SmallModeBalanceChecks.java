@@ -54,13 +54,13 @@ public final class SmallModeBalanceChecks {
         var result = new JsonObject();
         result.addProperty("source", "Fabric dedicated GameTest with synthetic ServerPlayer seats");
         result.addProperty("dedicated", suite.server.isDedicatedServer());
-        result.addProperty("tempo", MatchTempo.CHERRY_V3.name());
+        result.addProperty("tempo", MatchTempo.CHERRY_V4.name());
         result.addProperty("independentClients", 0);
         result.addProperty("humanPlayers", 0);
+        var tempoFile = MatchArena.configuration(suite.world, MatchArena.Mode.DUEL, "myriad_match_tempo.json");
         try {
             suite.install();
-            Files.writeString(MatchArena.configuration(suite.world, MatchArena.Mode.DUEL, "myriad_match_tempo.json"),
-                    "{\"profile\":\"cherry_v3\"}");
+            Files.writeString(tempoFile, "{\"profile\":\"cherry_v4\"}");
             suite.check(suite.command("myriad arena 3v3") == 1, "select the synthetic single-lane arena");
             suite.command("myriad mod on");
             var players = IntStream.range(0, 4).mapToObj(suite::player).toList();
@@ -92,6 +92,11 @@ public final class SmallModeBalanceChecks {
             } finally {
                 GameManager.get().resetToLobby(suite.server, false);
                 suite.removePlayers();
+                try {
+                    Files.deleteIfExists(tempoFile);
+                } catch (IOException error) {
+                    throw new UncheckedIOException(error);
+                }
             }
         }
     }
@@ -127,7 +132,7 @@ public final class SmallModeBalanceChecks {
         suite.check(match.getPhase() == GameManager.Phase.PICKING
                 && roster.stream().allMatch(p -> data(p).getGold() == 0), "preparation grants no opening gold");
         tick(suite, start);
-        suite.check(match.getPhase() == GameManager.Phase.PLAYING && GameManager.combatTempo() == MatchTempo.CHERRY_V3
+        suite.check(match.getPhase() == GameManager.Phase.PLAYING && GameManager.combatTempo() == MatchTempo.CHERRY_V4
                 && roster.stream().allMatch(p -> data(p).getGold() == 500 && data(p).getMatchGoldEarned() == 500),
                 "combat uses the Cherry profile and deposits 500 gold per locked participant");
         return start;
@@ -167,7 +172,7 @@ public final class SmallModeBalanceChecks {
         leader.setPos(FIGHT);
         long firstWave = start + GameManager.combatTempo().firstWaveTicks();
         for (int i = 0; i < 2; i++) {
-            wave(suite, firstWave + i * LaneSystem.WAVE_INTERVAL, faction, leader);
+            wave(suite, firstWave + i * GameManager.combatTempo().waveIntervalTicks(), faction, leader);
             clearOpposingWave(suite, leaderFaction);
         }
         int[] active = catchUp(buyer);
@@ -227,13 +232,13 @@ public final class SmallModeBalanceChecks {
 
         int waves = 2;
         while (buyerData.getLevel() < 20 && waves < 140) {
-            wave(suite, firstWave + waves * LaneSystem.WAVE_INTERVAL, leaderFaction, buyer);
+            wave(suite, firstWave + waves * GameManager.combatTempo().waveIntervalTicks(), leaderFaction, buyer);
             clearOpposingWave(suite, faction);
             waves++;
         }
         suite.check(buyerData.getLevel() == 20, "awarded minion XP reaches the shared cap at level 20");
         int cappedXp = buyerData.getXp(), cappedSkillPoints = buyerData.getSkillPoints();
-        wave(suite, firstWave + waves * LaneSystem.WAVE_INTERVAL, leaderFaction, buyer);
+        wave(suite, firstWave + waves * GameManager.combatTempo().waveIntervalTicks(), leaderFaction, buyer);
         clearOpposingWave(suite, faction);
         suite.check(buyerData.getLevel() == 20 && buyerData.getXp() > cappedXp && buyerData.getXp() >= 0
                 && buyerData.getSkillPoints() == cappedSkillPoints && buyerData.getGold() >= 0,
@@ -332,23 +337,25 @@ public final class SmallModeBalanceChecks {
     }
 
     private static double measure(ServerPlayer player, Option option) {
-        int rank = data(player).firstGroupAttribute(option.attribute);
+        var state = data(player);
+        int rank = state.firstGroupAttribute(option.attribute);
+        var innate = FirstGroupGrowth.innateStats(CharacterType.byId(state.getCharacterId()), state.getLevel());
         return switch (option) {
             case ARMOR_PIERCE -> player.getAttributeValue(ModAttributes.FLAT_ARMOR_PEN);
             case MAGIC_PIERCE -> player.getAttributeValue(ModAttributes.FLAT_MAGIC_PEN);
             case FLURRY -> player.getAttributeValue(ModAttributes.ATTACK_SPEED)
-                    - FirstGroupGrowth.BASE_ATTACK_SPEED - rank * FirstGroupGrowth.SPEED_ATTACK_GAIN;
+                    - innate.attackSpeed() - rank * FirstGroupGrowth.SPEED_ATTACK_GAIN;
             case LIGHTFOOT -> player.getAttributeValue(Attributes.MOVEMENT_SPEED)
                     - FirstGroupGrowth.BASE_MOVEMENT_SPEED
-                    - data(player).firstGroupAttribute(FirstGroupGrowth.MOVEMENT_SPEED) * FirstGroupGrowth.movementSpeedPerPoint(player);
+                    - state.firstGroupAttribute(FirstGroupGrowth.MOVEMENT_SPEED) * FirstGroupGrowth.movementSpeedPerPoint(player);
             case STEELBONE -> player.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)
-                    - FirstGroupGrowth.BASE_DEFENSE - rank * FirstGroupGrowth.DEFENSE_GAIN;
+                    - innate.physicalDefense() - rank * FirstGroupGrowth.DEFENSE_GAIN;
             case SPIRIT_ARMOR -> player.getAttributeValue(ModAttributes.MAGIC_RESISTANCE)
-                    - FirstGroupGrowth.BASE_DEFENSE - rank * FirstGroupGrowth.DEFENSE_GAIN;
-            case BREATH -> player.getAttributeValue(ModAttributes.MANA_REGEN) - FirstGroupGrowth.BASE_MANA_REGEN;
-            case COMBO -> AttributeSpecializations.skillHaste(rank, data(player).specialization("cooldown"))
+                    - innate.magicResistance() - rank * FirstGroupGrowth.DEFENSE_GAIN;
+            case BREATH -> player.getAttributeValue(ModAttributes.MANA_REGEN) - innate.manaRegen();
+            case COMBO -> AttributeSpecializations.skillHaste(rank, state.specialization("cooldown"))
                     - FirstGroupGrowth.skillHaste(rank);
-            case BLESSING, PURSUIT -> option.value(data(player));
+            case BLESSING, PURSUIT -> option.value(state);
         };
     }
 
@@ -422,7 +429,7 @@ public final class SmallModeBalanceChecks {
             suite.check(state.getGold() == 1200 && Math.abs(buyer.getAttributeValue(Attributes.MOVEMENT_SPEED) - base - .005) < 1e-6
                             && com.myriad.network.BattleSnapshots.of(buyer).lastAttributes()
                                     .get(FirstGroupGrowth.MOVEMENT_SPEED_RATE_KEY) == .005,
-                    "On the exact eight-minute tick the existing point and the client preview update");
+                    "On the exact six-minute tick the existing point and the client preview update");
             buy(suite, buyer, movement, 1, 600);
             suite.check(state.getGold() == 600 && state.firstGroupAttribute(movement) == 2
                             && Math.abs(buyer.getAttributeValue(Attributes.MOVEMENT_SPEED) - base - .010) < 1e-6,

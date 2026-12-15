@@ -28,7 +28,7 @@ public final class ShuoWorldPreview {
         Vec3[] v={new Vec3(min.x,min.y,min.z),new Vec3(max.x,min.y,min.z),new Vec3(max.x,max.y,min.z),new Vec3(min.x,max.y,min.z),
             new Vec3(min.x,min.y,max.z),new Vec3(max.x,min.y,max.z),new Vec3(max.x,max.y,max.z),new Vec3(min.x,max.y,max.z)};
         for(int[] f:new int[][]{{0,1,2,3},{4,5,6,7},{0,4,7,3},{1,5,6,2},{0,1,5,4},{3,2,6,7}}){
-            out.add(new Quad(v[f[0]],v[f[1]],v[f[2]],v[f[3]],color,1,99));out.add(new Quad(v[f[3]],v[f[2]],v[f[1]],v[f[0]],color,1,99));
+            out.add(new Quad(v[f[0]],v[f[1]],v[f[2]],v[f[3]],color,1,999));out.add(new Quad(v[f[3]],v[f[2]],v[f[1]],v[f[0]],color,1,999));
         }
     }
     private static AbilityVfxPayload phase(int index,int signal,Vec3 at,Vec3 to,float radius,int life){return ShuoVisuals.recipe(1,-1,index,signal,at,to,radius,life,0);}
@@ -55,7 +55,7 @@ public final class ShuoWorldPreview {
         var env=new ArrayList<Quad>();
         for(int x=-7;x<8;x++)for(int z=-6;z<10;z++){
             int c=((x+z)&1)==0?0x516642:0x596F48;
-            env.add(new Quad(new Vec3(x,-.02,z),new Vec3(x,-.02,z+1),new Vec3(x+1,-.02,z+1),new Vec3(x+1,-.02,z),c,1,99));
+            env.add(new Quad(new Vec3(x,-.02,z),new Vec3(x,-.02,z+1),new Vec3(x+1,-.02,z+1),new Vec3(x+1,-.02,z),c,1,999));
         }
         box(env,new Vec3(-.25,0,-.15),new Vec3(-.02,.75,.15),0x374359);box(env,new Vec3(.02,0,-.15),new Vec3(.25,.75,.15),0x374359);
         box(env,new Vec3(-.32,.75,-.16),new Vec3(.32,1.4,.16),0x8D9BAA);box(env,new Vec3(-.23,1.4,-.23),new Vec3(.23,1.86,.23),0xBEC8D2);
@@ -65,8 +65,8 @@ public final class ShuoWorldPreview {
     }
     public static void main(String[] args)throws Exception{
         Path root=Path.of(args[0]).resolve("src/main/resources/assets/myriad/textures/particle/vfx"),out=Path.of(args[1]);Files.createDirectories(out);
-        String[] names={"shuo_basic_hd","shuo_guard_hd","shuo_stream_hd","shuo_impact_hd"};for(int i=0;i<4;i++)ShuoVfxPreview.materials.put(75+i,ImageIO.read(root.resolve(names[i]+".png").toFile()));
-        var white=new BufferedImage(1,1,BufferedImage.TYPE_INT_ARGB);white.setRGB(0,0,0xFFFFFFFF);ShuoVfxPreview.materials.put(99,white);
+        String[] names={"shuo_basic_hd","shuo_guard_hd","shuo_stream_hd","shuo_impact_hd"};for(int i=0;i<4;i++)ShuoVfxPreview.materials.put(com.myriad.character.ability.AbilityVfxMaterials.SHUO_SLASH+i,ImageIO.read(root.resolve(names[i]+".png").toFile()));
+        var white=new BufferedImage(1,1,BufferedImage.TYPE_INT_ARGB);white.setRGB(0,0,0xFFFFFFFF);ShuoVfxPreview.materials.put(999,white);
         try(var zip=MinecraftPreviewResources.open()){
             var atlas=com.google.gson.JsonParser.parseString(Files.readString(root.getParent().getParent().getParent().resolve("particles/ability_mesh.json"))).getAsJsonObject().getAsJsonArray("textures");
             String name=atlas.get(0).getAsString().split(":")[1];ShuoVfxPreview.materials.put(0,ImageIO.read(zip.getInputStream(zip.getEntry("assets/minecraft/textures/particle/"+name+".png"))));

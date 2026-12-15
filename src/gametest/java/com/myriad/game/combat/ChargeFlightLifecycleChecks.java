@@ -172,7 +172,7 @@ public final class ChargeFlightLifecycleChecks {
             h.assertTrue(mesh.stream().noneMatch(q->q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL),"Completed decorative flight/falling sword keeps only dissipating light, not a grounded sword model");
         }
         var craneContact=new AbilityVfxPayload(1,-1,9,2,BURST,Vec3.ZERO,new Vec3(0,0,1),.8f,360,9,100,false);
-        h.assertTrue(AbilityVfxGeometry.build(craneContact,1,false).stream().noneMatch(q->q.material()==AbilityVfxMaterials.SPIRIT_CRANE),
+        h.assertTrue(AbilityVfxGeometry.build(craneContact,1,false).stream().noneMatch(q->q.material()==AbilityVfxMaterials.SPIRIT_HD_CRANE_MODEL),
                 "Paper-crane contact no longer recreates a stationary crane model after flight ends");
     }
 }

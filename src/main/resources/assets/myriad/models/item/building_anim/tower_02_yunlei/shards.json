@@ -3,7 +3,7 @@
   "credit": "Generated via scripts/build_lane_buildings.py",
   "ambientocclusion": true,
   "textures": {
-    "building": "myriad:item/building/tower_02_yunlei",
+    "building": "myriad:item/building/faction_blue",
     "particle": "#building"
   },
   "elements": [

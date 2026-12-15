@@ -59,7 +59,7 @@ public final class BattlefieldLaneChecks {
     private static void roster(GameTestHelper helper, List<CharacterType> roles, boolean fullRoster) {
         var suite = new ArenaFixtureChecks.Suite(helper.getLevel().getServer());
         var config = MatchArena.configuration(suite.world, MatchArena.Mode.DUEL, "myriad_match_tempo.json");
-        var profile = fullRoster ? MatchTempo.CHERRY_V3 : MatchTempo.CHERRY_V2;
+        var profile = fullRoster ? MatchTempo.CHERRY_V4 : MatchTempo.CHERRY_V2;
         try {
             suite.install();
             Files.writeString(config, "{\"profile\":\"" + profile.name().toLowerCase(java.util.Locale.ROOT) + "\"}");
