@@ -26,6 +26,7 @@ public final class PlayerActionCommands {
         return Commands.literal("jiaren")
                 .requires(src -> src.getEntity() instanceof ServerPlayer p && TrainingMode.isEnabled(p))
                 .then(com.myriad.character.skills.cendu.TideDrill.command())
+                .then(com.myriad.character.skills.sulan.SulanDrill.command())
                 .then(Commands.literal("create").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     JiarenManager.create(player);
