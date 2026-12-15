@@ -138,6 +138,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 MyriadClient::allowCommand);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
             com.myriad.client.render.TowerRangeRings.tick(client);
+            com.myriad.client.render.SulanWorldPreview.tick(client);
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);
@@ -154,9 +155,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             SCREEN_REQUEST.tick(client.player==null?null:client.getConnection(),client.level,chat,screen!=null&&!chat);
         });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.ClientDataHolder.resetConnection();});
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.ClientDataHolder.resetConnection();});
     }
 
     /** Called at Minecraft.startAttack, including keyboard or mouse rebound attacks. */
@@ -320,6 +321,19 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 || com.myriad.client.input.RivetInput.onRightClick(Minecraft.getInstance()))) {
             event.setCanceled(true);
             return;
+        }
+        if (event.getButton() == InputConstants.MOUSE_BUTTON_RIGHT
+                && com.myriad.client.ClientDataHolder.modEnabled()
+                && "sulan".equals(com.myriad.client.ClientDataHolder.characterId())) {
+            var lp = Minecraft.getInstance().player;
+            var latest = lp == null ? null : com.myriad.client.state.SulanClientState.latest(lp.getId());
+            boolean qWindowOpen = com.myriad.client.ClientDataHolder.buffTicks("g1_sulan_n1_recast") > 0
+                    || (latest != null && latest.ownerView() && latest.qWindowTicks() > 0);
+            if (qWindowOpen) {
+                event.setCanceled(true);
+                Packets.sendToServer(new NetworkSetup.CancelPlacementPayload());
+                return;
+            }
         }
         int placementType = com.myriad.client.ClientDataHolder.placementType();
         if (placementType != 0) {
@@ -792,6 +806,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         int slot = -1;
         if ("rivet".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
             com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
+        }
+        if ("sulan".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
+            com.myriad.client.firstperson.hand.WindBladeView.inspect();
         }
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());

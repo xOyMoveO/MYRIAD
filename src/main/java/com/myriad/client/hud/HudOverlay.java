@@ -192,6 +192,7 @@ public class HudOverlay implements HudElement {
                 () -> com.myriad.client.input.TideInput.draw(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.PROMPTS, () -> {
             renderPlacementHint(gui, font);
+            renderSulanCrosshairCue(gui, font);
             renderHeroRespawn(gui, font);
             renderRecall(gui, font);
             SkillChargeClient.render(gui, font, delta.getGameTimeDeltaPartialTick(false),
@@ -477,6 +478,41 @@ public class HudOverlay implements HudElement {
                 sw / 2 - font.width(text) / 2, sh / 2 + 26, 0xFF66FFEE);
     }
 
+    /** Subtle Sulan crosshair status cue for Q recast window and R-A planned route; clears immediately when inactive. */
+    private void renderSulanCrosshairCue(GuiGraphicsExtractor gui, Font font) {
+        var cue = com.myriad.client.render.SulanWorldPreview.currentCue();
+        if (cue == null || (!cue.qWindowOpen() && cue.ultLegCount() <= 0)) return;
+        Component label;
+        int color;
+        if (cue.qWindowOpen()) {
+            var data = ClientDataHolder.get();
+            if (data != null && !data.noMana() && data.mana() < com.myriad.character.skills.sulan.GaleThrustSkill.RECAST_MANA) {
+                label = Component.translatable("hud.myriad.sulan_q_no_mana");
+                color = 0xFF7FB8FF;
+            } else if (cue.qTargetReachable()) {
+                int stage = Math.clamp(cue.qStage() <= 0 ? 2 : cue.qStage(), 1, 3);
+                label = Component.translatable("hud.myriad.sulan_q_ready", stage);
+                color = 0xFFE5CB8A;
+            } else if (cue.qWallBlocked()) {
+                label = Component.translatable("hud.myriad.sulan_q_blocked");
+                color = 0xFFF0B36B;
+            } else {
+                label = Component.translatable("hud.myriad.sulan_q_no_eye");
+                color = 0xFFB9C8CC;
+            }
+        } else {
+            label = Component.translatable("hud.myriad.sulan_ult_route", cue.ultLegCount());
+            color = 0xCC8BDAC5;
+        }
+        int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int sh = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int width = font.width(label);
+        int x = sw / 2 - width / 2;
+        int y = sh / 2 + 16;
+        gui.fill(x - 4, y - 2, x + width + 4, y + font.lineHeight + 1, 0x88101A1F);
+        gui.text(font, label, x, y, color);
+    }
+
     /** 屏幕右上角：技能附加效果以对应技能图标 + 剩余时间显示；非技能增益保留文字显示。 */
     private void renderBuffs(GuiGraphicsExtractor gui, Font font) {
         java.util.Map<String, Integer> buffs = ClientDataHolder.buffs();
@@ -490,7 +526,10 @@ public class HudOverlay implements HudElement {
         CharacterType type = CharacterType.byId(ClientDataHolder.get().characterId());
         for (java.util.Map.Entry<String, Integer> entry : buffs.entrySet()) {
             if ("chixiao_passive".equals(entry.getKey()) || "sulan_passive_ready".equals(entry.getKey())
-                    || "g1_sulan_wind_eyes".equals(entry.getKey()) || "g2_lingyuan_ua_cap".equals(entry.getKey())
+                    || "g1_sulan_wind_eyes".equals(entry.getKey()) || "g1_sulan_pa_progress".equals(entry.getKey())
+                    || "g1_sulan_pa_icd".equals(entry.getKey()) || "g1_sulan_pb_ready".equals(entry.getKey())
+                    || "g1_sulan_mb_boost".equals(entry.getKey()) || "g1_sulan_n1_recast".equals(entry.getKey())
+                    || "g2_lingyuan_ua_cap".equals(entry.getKey())
                     || "g1_fenjue_heat".equals(entry.getKey()) || "g1_fenjue_heat_state".equals(entry.getKey())
                     || "g1_tianxing_wedges".equals(entry.getKey()) || "g1_tianxing_pa_stacks".equals(entry.getKey())
                     || "g2_chixiao_valor".equals(entry.getKey()) || "g2_chixiao_valor_state".equals(entry.getKey())

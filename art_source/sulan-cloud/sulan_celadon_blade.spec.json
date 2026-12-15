@@ -1,0 +1,4120 @@
+{
+  "meta": {
+    "name": "sulan_celadon_blade",
+    "description": "Sulan's detachable Celadon Feather Blade (porcelain, pale jade, glazed celadon, silver edge, gold clasp)",
+    "schema_version": 1
+  },
+  "target": "item",
+  "atlas": {
+    "width": 128,
+    "height": 128,
+    "regions": [
+      {
+        "id": "porcelain",
+        "rect": [
+          0,
+          0,
+          16,
+          16
+        ],
+        "fill": "#F1F5EA"
+      },
+      {
+        "id": "porcelain_shade",
+        "rect": [
+          16,
+          0,
+          16,
+          16
+        ],
+        "fill": "#DCE6DC"
+      },
+      {
+        "id": "jade",
+        "rect": [
+          32,
+          0,
+          16,
+          16
+        ],
+        "fill": "#8BDAC5"
+      },
+      {
+        "id": "jade_bright",
+        "rect": [
+          48,
+          0,
+          16,
+          16
+        ],
+        "fill": "#B9EFE0"
+      },
+      {
+        "id": "celadon",
+        "rect": [
+          64,
+          0,
+          16,
+          16
+        ],
+        "fill": "#287C77"
+      },
+      {
+        "id": "celadon_deep",
+        "rect": [
+          80,
+          0,
+          16,
+          16
+        ],
+        "fill": "#1E5B59"
+      },
+      {
+        "id": "silver_edge",
+        "rect": [
+          96,
+          0,
+          16,
+          16
+        ],
+        "fill": "#F6FFFC"
+      },
+      {
+        "id": "silver_bevel",
+        "rect": [
+          112,
+          0,
+          16,
+          16
+        ],
+        "fill": "#CFEAE4"
+      },
+      {
+        "id": "wrap_dark",
+        "rect": [
+          0,
+          16,
+          16,
+          32
+        ],
+        "fill": "#1B3736"
+      },
+      {
+        "id": "gold_light",
+        "rect": [
+          16,
+          16,
+          16,
+          16
+        ],
+        "fill": "#E6CD8C"
+      },
+      {
+        "id": "gold_mid",
+        "rect": [
+          32,
+          16,
+          16,
+          16
+        ],
+        "fill": "#C7A45E"
+      },
+      {
+        "id": "gold_dark",
+        "rect": [
+          48,
+          16,
+          16,
+          16
+        ],
+        "fill": "#8E703A"
+      },
+      {
+        "id": "jade_bead",
+        "rect": [
+          64,
+          16,
+          16,
+          16
+        ],
+        "fill": "#78D6BD"
+      },
+      {
+        "id": "silk_light",
+        "rect": [
+          80,
+          16,
+          16,
+          32
+        ],
+        "fill": "#A8E5D4"
+      },
+      {
+        "id": "silk_mid",
+        "rect": [
+          96,
+          16,
+          16,
+          32
+        ],
+        "fill": "#6AC4B0"
+      },
+      {
+        "id": "wind_core",
+        "rect": [
+          112,
+          16,
+          16,
+          16
+        ],
+        "fill": "#E6FFF8"
+      },
+      {
+        "id": "blade_face",
+        "rect": [
+          0,
+          48,
+          32,
+          80
+        ],
+        "fill": "#E7F2E9"
+      },
+      {
+        "id": "feather_face",
+        "rect": [
+          32,
+          48,
+          32,
+          64
+        ],
+        "fill": "#8BDAC5"
+      },
+      {
+        "id": "guard_face",
+        "rect": [
+          64,
+          48,
+          32,
+          48
+        ],
+        "fill": "#F1F5EA"
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "wrapped_grip",
+      "pos": [
+        7.375,
+        4.75,
+        7.375
+      ],
+      "size": [
+        1.25,
+        5.0,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "wrap_dark",
+          "uv": [
+            1.0,
+            17.0,
+            15.0,
+            47.0
+          ]
+        },
+        "south": {
+          "region": "wrap_dark",
+          "uv": [
+            1.0,
+            17.0,
+            15.0,
+            47.0
+          ]
+        },
+        "east": {
+          "region": "wrap_dark",
+          "uv": [
+            1.0,
+            17.0,
+            15.0,
+            47.0
+          ]
+        },
+        "west": {
+          "region": "wrap_dark",
+          "uv": [
+            1.0,
+            17.0,
+            15.0,
+            47.0
+          ]
+        },
+        "up": {
+          "region": "wrap_dark",
+          "uv": [
+            1.0,
+            17.0,
+            15.0,
+            47.0
+          ]
+        },
+        "down": {
+          "region": "wrap_dark",
+          "uv": [
+            1.0,
+            17.0,
+            15.0,
+            47.0
+          ]
+        }
+      }
+    },
+    {
+      "id": "grip_gold_band_low",
+      "pos": [
+        7.25,
+        5.125,
+        7.25
+      ],
+      "size": [
+        1.5,
+        0.375,
+        1.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "wrapped_grip"
+    },
+    {
+      "id": "grip_gold_band_high",
+      "pos": [
+        7.25,
+        9.125,
+        7.25
+      ],
+      "size": [
+        1.5,
+        0.5,
+        1.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "wrapped_grip"
+    },
+    {
+      "id": "pommel_cap",
+      "pos": [
+        7.25,
+        4.125,
+        7.25
+      ],
+      "size": [
+        1.5,
+        0.625,
+        1.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "gold_dark",
+          "uv": [
+            49.0,
+            17.0,
+            63.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_dark",
+          "uv": [
+            49.0,
+            17.0,
+            63.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_dark",
+          "uv": [
+            49.0,
+            17.0,
+            63.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_dark",
+          "uv": [
+            49.0,
+            17.0,
+            63.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "wrapped_grip"
+    },
+    {
+      "id": "pommel_neck",
+      "pos": [
+        7.5,
+        3.625,
+        7.5
+      ],
+      "size": [
+        1.0,
+        0.5,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon_deep",
+          "uv": [
+            81.0,
+            1.0,
+            95.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "celadon_deep",
+          "uv": [
+            81.0,
+            1.0,
+            95.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "pommel_cap"
+    },
+    {
+      "id": "pommel_ring_top",
+      "pos": [
+        7.375,
+        3.25,
+        7.75
+      ],
+      "size": [
+        1.25,
+        0.375,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "pommel_neck"
+    },
+    {
+      "id": "pommel_ring_left",
+      "pos": [
+        7.125,
+        2.5,
+        7.75
+      ],
+      "size": [
+        0.375,
+        0.75,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "pommel_ring_top"
+    },
+    {
+      "id": "pommel_ring_right",
+      "pos": [
+        8.5,
+        2.5,
+        7.75
+      ],
+      "size": [
+        0.375,
+        0.75,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "pommel_ring_top"
+    },
+    {
+      "id": "pommel_ring_bot",
+      "pos": [
+        7.375,
+        2.125,
+        7.75
+      ],
+      "size": [
+        1.25,
+        0.375,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "pommel_ring_top"
+    },
+    {
+      "id": "pommel_jade_bead",
+      "pos": [
+        7.5,
+        1.125,
+        7.5
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_bead",
+          "uv": [
+            65.0,
+            17.0,
+            79.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "jade_bead",
+          "uv": [
+            65.0,
+            17.0,
+            79.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "pommel_ring_bot"
+    },
+    {
+      "id": "ribbon_a_upper",
+      "pos": [
+        7.5,
+        -1.625,
+        7.875
+      ],
+      "size": [
+        0.625,
+        2.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        },
+        "south": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        },
+        "east": {
+          "region": "silk_mid",
+          "uv": [
+            97.0,
+            17.0,
+            111.0,
+            47.0
+          ]
+        },
+        "west": {
+          "region": "silk_mid",
+          "uv": [
+            97.0,
+            17.0,
+            111.0,
+            47.0
+          ]
+        },
+        "up": {
+          "region": "silk_mid",
+          "uv": [
+            97.0,
+            17.0,
+            111.0,
+            47.0
+          ]
+        },
+        "down": {
+          "region": "silk_mid",
+          "uv": [
+            97.0,
+            17.0,
+            111.0,
+            47.0
+          ]
+        }
+      },
+      "parent": "pommel_jade_bead",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "pivot": [
+        7.75,
+        1.125,
+        8.0
+      ]
+    },
+    {
+      "id": "ribbon_a_lower",
+      "pos": [
+        6.5,
+        -4.125,
+        7.875
+      ],
+      "size": [
+        0.5,
+        2.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        },
+        "south": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "ribbon_a_upper",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "pivot": [
+        6.75,
+        -1.625,
+        8.0
+      ]
+    },
+    {
+      "id": "ribbon_b_upper",
+      "pos": [
+        8.0,
+        -1.125,
+        7.625
+      ],
+      "size": [
+        0.5,
+        2.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silk_mid",
+          "uv": [
+            97.0,
+            17.0,
+            111.0,
+            47.0
+          ]
+        },
+        "south": {
+          "region": "silk_mid",
+          "uv": [
+            97.0,
+            17.0,
+            111.0,
+            47.0
+          ]
+        },
+        "east": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        },
+        "west": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        },
+        "up": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        },
+        "down": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        }
+      },
+      "parent": "pommel_jade_bead",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "pivot": [
+        8.25,
+        1.125,
+        7.75
+      ]
+    },
+    {
+      "id": "ribbon_b_lower",
+      "pos": [
+        8.75,
+        -3.125,
+        7.625
+      ],
+      "size": [
+        0.375,
+        2.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        },
+        "south": {
+          "region": "silk_light",
+          "uv": [
+            81.0,
+            17.0,
+            95.0,
+            47.0
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "ribbon_b_upper",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "pivot": [
+        8.875,
+        -1.125,
+        7.75
+      ]
+    },
+    {
+      "id": "guard_core",
+      "pos": [
+        7.0,
+        9.75,
+        7.25
+      ],
+      "size": [
+        2.25,
+        1.375,
+        1.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "guard_face",
+          "uv": [
+            65.0,
+            49.0,
+            95.0,
+            95.0
+          ]
+        },
+        "south": {
+          "region": "guard_face",
+          "uv": [
+            65.0,
+            49.0,
+            95.0,
+            95.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "wrapped_grip"
+    },
+    {
+      "id": "guard_gold_clasp",
+      "pos": [
+        7.25,
+        10.125,
+        7.125
+      ],
+      "size": [
+        1.75,
+        0.875,
+        1.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "guard_core"
+    },
+    {
+      "id": "guard_jade_gem",
+      "pos": [
+        7.75,
+        10.25,
+        7.0
+      ],
+      "size": [
+        0.75,
+        0.625,
+        2.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "guard_gold_clasp"
+    },
+    {
+      "id": "guard_wing_front_1",
+      "pos": [
+        9.0,
+        10.25,
+        7.5
+      ],
+      "size": [
+        1.625,
+        0.875,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "guard_core",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "pivot": [
+        9.0,
+        10.5,
+        8.0
+      ]
+    },
+    {
+      "id": "guard_wing_front_2",
+      "pos": [
+        9.75,
+        11.25,
+        7.625
+      ],
+      "size": [
+        1.25,
+        0.625,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "guard_wing_front_1",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "pivot": [
+        9.75,
+        11.25,
+        8.0
+      ]
+    },
+    {
+      "id": "guard_wing_back_1",
+      "pos": [
+        5.5,
+        10.25,
+        7.5
+      ],
+      "size": [
+        1.5,
+        0.875,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "guard_core",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "pivot": [
+        7.0,
+        10.5,
+        8.0
+      ]
+    },
+    {
+      "id": "guard_wing_back_2",
+      "pos": [
+        5.0,
+        11.25,
+        7.625
+      ],
+      "size": [
+        1.375,
+        0.625,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "guard_wing_back_1",
+      "rot": [
+        0,
+        0,
+        -45
+      ],
+      "pivot": [
+        6.0,
+        11.25,
+        8.0
+      ]
+    },
+    {
+      "id": "guard_cheek_n",
+      "pos": [
+        7.375,
+        11.125,
+        7.125
+      ],
+      "size": [
+        1.625,
+        1.0,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "guard_core"
+    },
+    {
+      "id": "guard_cheek_s",
+      "pos": [
+        7.375,
+        11.125,
+        8.5
+      ],
+      "size": [
+        1.625,
+        1.0,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "guard_core"
+    },
+    {
+      "id": "blade_root",
+      "pos": [
+        7.375,
+        11.125,
+        7.5
+      ],
+      "size": [
+        2.0,
+        1.875,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "south": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "east": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "guard_core"
+    },
+    {
+      "id": "blade_root_edge",
+      "pos": [
+        9.375,
+        11.125,
+        7.75
+      ],
+      "size": [
+        0.375,
+        1.875,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_root"
+    },
+    {
+      "id": "blade_lead_entry",
+      "pos": [
+        8.5,
+        13.0,
+        7.625
+      ],
+      "size": [
+        1.125,
+        2.0,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "south": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "east": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_root"
+    },
+    {
+      "id": "blade_lead_entry_edge",
+      "pos": [
+        9.625,
+        13.0,
+        7.875
+      ],
+      "size": [
+        0.5,
+        2.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_lead_entry"
+    },
+    {
+      "id": "blade_lead_low",
+      "pos": [
+        9.0,
+        15.0,
+        7.625
+      ],
+      "size": [
+        1.0,
+        3.5,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "south": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "east": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_lead_entry"
+    },
+    {
+      "id": "blade_lead_low_edge",
+      "pos": [
+        10.0,
+        15.0,
+        7.875
+      ],
+      "size": [
+        0.5,
+        3.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_lead_low"
+    },
+    {
+      "id": "blade_lead_high",
+      "pos": [
+        9.125,
+        18.5,
+        7.625
+      ],
+      "size": [
+        1.0,
+        3.5,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "south": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "east": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_lead_low"
+    },
+    {
+      "id": "blade_lead_high_edge",
+      "pos": [
+        10.125,
+        18.5,
+        7.875
+      ],
+      "size": [
+        0.5,
+        3.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_lead_high"
+    },
+    {
+      "id": "blade_spine_entry",
+      "pos": [
+        6.875,
+        13.0,
+        7.625
+      ],
+      "size": [
+        0.875,
+        1.75,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_root"
+    },
+    {
+      "id": "blade_spine_low",
+      "pos": [
+        6.375,
+        14.75,
+        7.625
+      ],
+      "size": [
+        0.875,
+        3.5,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_spine_entry"
+    },
+    {
+      "id": "blade_spine_mid",
+      "pos": [
+        6.625,
+        18.25,
+        7.625
+      ],
+      "size": [
+        0.875,
+        2.75,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "porcelain_shade",
+          "uv": [
+            17.0,
+            1.0,
+            31.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain_shade",
+          "uv": [
+            17.0,
+            1.0,
+            31.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain_shade",
+          "uv": [
+            17.0,
+            1.0,
+            31.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain_shade",
+          "uv": [
+            17.0,
+            1.0,
+            31.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_spine_low"
+    },
+    {
+      "id": "blade_spine_top",
+      "pos": [
+        7.125,
+        21.0,
+        7.625
+      ],
+      "size": [
+        1.0,
+        1.0,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "jade",
+          "uv": [
+            33.0,
+            1.0,
+            47.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_spine_mid"
+    },
+    {
+      "id": "blade_spine_gold_pin",
+      "pos": [
+        6.25,
+        18.0,
+        7.5
+      ],
+      "size": [
+        1.125,
+        0.5,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            33.0,
+            17.0,
+            47.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "blade_spine_low"
+    },
+    {
+      "id": "blade_bridge",
+      "pos": [
+        7.375,
+        22.0,
+        7.625
+      ],
+      "size": [
+        2.75,
+        2.125,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "south": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_lead_high"
+    },
+    {
+      "id": "blade_bridge_edge",
+      "pos": [
+        10.125,
+        22.0,
+        7.875
+      ],
+      "size": [
+        0.5,
+        2.125,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_bridge"
+    },
+    {
+      "id": "blade_upper_1",
+      "pos": [
+        8.0,
+        24.125,
+        7.625
+      ],
+      "size": [
+        2.25,
+        2.5,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "south": {
+          "region": "blade_face",
+          "uv": [
+            1.0,
+            49.0,
+            31.0,
+            127.0
+          ]
+        },
+        "east": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_bridge"
+    },
+    {
+      "id": "blade_upper_1_edge",
+      "pos": [
+        10.25,
+        24.125,
+        7.875
+      ],
+      "size": [
+        0.5,
+        2.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_upper_1"
+    },
+    {
+      "id": "blade_upper_2",
+      "pos": [
+        8.625,
+        26.625,
+        7.75
+      ],
+      "size": [
+        1.75,
+        2.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_upper_1"
+    },
+    {
+      "id": "blade_upper_2_edge",
+      "pos": [
+        10.375,
+        26.625,
+        7.875
+      ],
+      "size": [
+        0.375,
+        2.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_upper_2"
+    },
+    {
+      "id": "blade_tip_base",
+      "pos": [
+        9.375,
+        28.875,
+        7.75
+      ],
+      "size": [
+        1.25,
+        1.625,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_bevel",
+          "uv": [
+            113.0,
+            1.0,
+            127.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_upper_2"
+    },
+    {
+      "id": "blade_tip_point",
+      "pos": [
+        10.0,
+        30.5,
+        7.875
+      ],
+      "size": [
+        0.625,
+        1.375,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_tip_base"
+    },
+    {
+      "id": "feather_0_body",
+      "pos": [
+        5.75,
+        19.875,
+        7.75
+      ],
+      "size": [
+        0.75,
+        3.75,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "feather_face",
+          "uv": [
+            33.0,
+            49.0,
+            63.0,
+            111.0
+          ]
+        },
+        "south": {
+          "region": "feather_face",
+          "uv": [
+            33.0,
+            49.0,
+            63.0,
+            111.0
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_spine_mid"
+    },
+    {
+      "id": "feather_0_mid",
+      "pos": [
+        6.125,
+        23.625,
+        7.75
+      ],
+      "size": [
+        0.75,
+        1.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "feather_0_body"
+    },
+    {
+      "id": "feather_0_tip",
+      "pos": [
+        6.5,
+        25.125,
+        7.875
+      ],
+      "size": [
+        0.5,
+        1.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "feather_0_mid"
+    },
+    {
+      "id": "feather_0_keel",
+      "pos": [
+        6.25,
+        20.25,
+        7.625
+      ],
+      "size": [
+        0.375,
+        3.0,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "feather_0_body"
+    },
+    {
+      "id": "feather_1_body",
+      "pos": [
+        5.25,
+        15.625,
+        7.75
+      ],
+      "size": [
+        0.875,
+        3.0,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "feather_face",
+          "uv": [
+            33.0,
+            49.0,
+            63.0,
+            111.0
+          ]
+        },
+        "south": {
+          "region": "feather_face",
+          "uv": [
+            33.0,
+            49.0,
+            63.0,
+            111.0
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_spine_low"
+    },
+    {
+      "id": "feather_1_tip",
+      "pos": [
+        5.625,
+        18.625,
+        7.875
+      ],
+      "size": [
+        0.625,
+        2.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "feather_1_body"
+    },
+    {
+      "id": "feather_1_keel",
+      "pos": [
+        5.875,
+        16.0,
+        7.625
+      ],
+      "size": [
+        0.375,
+        2.375,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        }
+      },
+      "parent": "feather_1_body"
+    },
+    {
+      "id": "feather_2_body",
+      "pos": [
+        5.5,
+        12.25,
+        7.75
+      ],
+      "size": [
+        0.875,
+        2.125,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "feather_face",
+          "uv": [
+            33.0,
+            49.0,
+            63.0,
+            111.0
+          ]
+        },
+        "south": {
+          "region": "feather_face",
+          "uv": [
+            33.0,
+            49.0,
+            63.0,
+            111.0
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            1.0,
+            1.0,
+            15.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "blade_root"
+    },
+    {
+      "id": "feather_2_tip",
+      "pos": [
+        5.75,
+        14.375,
+        7.875
+      ],
+      "size": [
+        0.5,
+        1.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "south": {
+          "region": "silver_edge",
+          "uv": [
+            97.0,
+            1.0,
+            111.0,
+            15.0
+          ]
+        },
+        "east": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "jade_bright",
+          "uv": [
+            49.0,
+            1.0,
+            63.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "feather_2_body"
+    },
+    {
+      "id": "feather_2_keel",
+      "pos": [
+        6.125,
+        12.5,
+        7.625
+      ],
+      "size": [
+        0.375,
+        1.625,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            17.0,
+            17.0,
+            31.0,
+            31.0
+          ]
+        },
+        "east": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "west": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "up": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        },
+        "down": {
+          "region": "celadon",
+          "uv": [
+            65.0,
+            1.0,
+            79.0,
+            15.0
+          ]
+        }
+      },
+      "parent": "feather_2_body"
+    }
+  ],
+  "face_details": []
+}

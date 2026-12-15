@@ -102,13 +102,18 @@ public class SkillIcon {
             Map.entry("g1_xuanchen_ma", "xuanchen/molinghufu"),
             Map.entry("g1_xuanchen_ub", "xuanchen/fengjiefulao"),
             Map.entry("sulan_passive", "sulan/passive"),
+            Map.entry("sulan_basic", "sulan/sulan_basic"),
+            Map.entry("sulan_empowered", "sulan/sulan_empowered"),
             Map.entry("jifengtuci", "sulan/jifengtuci"),
+            Map.entry("g1_sulan_n1_2", "sulan/jifengtuci_2"),
             Map.entry("lingfengbiaoji", "sulan/lingfengbiaoji"),
             Map.entry("fengqiang", "sulan/fengqiang"),
             Map.entry("yufengqianli", "sulan/yufengqianli"),
             Map.entry("g1_sulan_pb", "sulan/luefenglianren"),
             Map.entry("g1_sulan_mb", "sulan/huixuanfengren"),
+            Map.entry("g1_sulan_mb_2", "sulan/huixuanfengren_2"),
             Map.entry("g1_sulan_ub", "sulan/fengyuguizhen"),
+            Map.entry("g1_sulan_ub_2", "sulan/fengyuguizhen_2"),
             Map.entry("lingyuan_passive", "lingyuan/passive"),
             Map.entry("poyunshi", "lingyuan/poyunshi"),
             Map.entry("huaxingweijian", "lingyuan/huaxingweijian"),
@@ -186,12 +191,19 @@ public class SkillIcon {
                 "skill_icons/generated/" + iconPath(skillId));
     }
 
-    /** 二段技能在服务器同步的再施放窗口内切换为独立图标。 */
+    /** 二段技能与动态状态在服务器同步窗口内切换为独立图标。 */
     private static String displayedSkillId(String skillId) {
+        if (("g1_sulan_pa".equals(skillId) || "g1_sulan_pb".equals(skillId))
+                && ClientDataHolder.syncedCounter("sulan_passive_ready") > 0) {
+            return "sulan_empowered";
+        }
         String recastBuff = switch (skillId) {
             case "rivet_tow_cable" -> "rivet_tow_cable_recast";
             case "shuo_qiaofan" -> "shuo_qiaofan_recast";
             case "shuo_canyue" -> "shuo_canyue_recast";
+            case "g1_sulan_n1" -> "g1_sulan_n1_recast";
+            case "g1_sulan_mb" -> "g1_sulan_mb_boost";
+            case "g1_sulan_ub" -> "g1_sulan_ub_recast";
             default -> null;
         };
         return recastBuff != null && ClientDataHolder.buffs().getOrDefault(recastBuff, 0) > 0

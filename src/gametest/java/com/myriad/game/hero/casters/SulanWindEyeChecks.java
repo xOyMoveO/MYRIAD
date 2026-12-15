@@ -11,7 +11,9 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.sulan.WindEyes;
+import com.myriad.client.state.SulanClientState;
 import com.myriad.combat.effect.WindWallSystem;
+import com.myriad.network.payload.SulanEyesPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -71,20 +73,48 @@ public final class SulanWindEyeChecks {
         TrainingMode.setEnabled(true);
         TrainingMode.setNoMana(false);
         TrainingMode.setNoCooldown(false);
+        SulanWallChecks.verify(h);
 
         try {
             // 1. Wind Eye lifecycle: cap=3 FIFO, 160 real-tick expiry under ActionTime 0.5x, clear/switch/death cleanup.
             Vec3 lifeOrigin = arena();
             ServerPlayer lifeActor = hero(lifeOrigin, "sulan", Faction.GUARDIAN, false);
+            ServerPlayer lifeViewer = hero(lifeOrigin.add(4, 0, 4), "shuo", Faction.DESTRUCTION, false);
             var e1 = WindEyes.spawnAt(lifeActor, lifeOrigin.add(0, 0, 2));
             var e2 = WindEyes.spawnAt(lifeActor, lifeOrigin.add(0, 0, 4));
             var e3 = WindEyes.spawnAt(lifeActor, lifeOrigin.add(0, 0, 6));
+            h.assertTrue(WindEyes.lockFirstEye(lifeActor, e1.id())
+                            && WindEyes.lockedFirstEyeId(lifeActor) == e1.id(),
+                    "First Wind Eye can be locked before replacement");
             var e4 = WindEyes.spawnAt(lifeActor, lifeOrigin.add(0, 0, 8));
             h.assertTrue(e1 != null && e2 != null && e3 != null && e4 != null, "All four Wind Eye spawns succeed");
             var activeIds = WindEyes.active(lifeActor).stream().map(WindEyes.Eye::id).toList();
             h.assertTrue(activeIds.equals(List.of(e2.id(), e3.id(), e4.id()))
                     && PlayerDataProvider.get(lifeActor).getBuff(WindEyes.COUNTER_KEY) == 3,
                     "Wind Eye cap is 3 with FIFO eviction and synced counter: " + activeIds);
+            h.assertTrue(WindEyes.lastRemovalReason(lifeActor) == WindEyes.RemovalReason.EVICTED
+                    && WindEyes.lastRemovedId(lifeActor) == e1.id(),
+                    "Fourth eye evicts the oldest with EVICTED reason and removed id");
+            h.assertTrue(e4.id() != e1.id() && WindEyes.lockedFirstEyeId(lifeActor) == 0
+                    && WindEyes.snapshotFor(lifeActor, lifeActor, 1).lockedFirstEyeId() == 0,
+                    "Replacement eye gets a fresh id and never inherits the evicted eye lock");
+            var lifeOwnerView = WindEyes.snapshotFor(lifeActor, lifeActor, 2);
+            h.assertTrue(lifeOwnerView.valid() && lifeOwnerView.ownerView()
+                    && lifeOwnerView.eyes().size() == 3
+                    && lifeOwnerView.eyes().stream().allMatch(entry -> entry.remainingTicks() == WindEyes.LIFETIME_TICKS)
+                    && lifeOwnerView.lastRemovalReason() == WindEyes.RemovalReason.EVICTED.code
+                    && lifeOwnerView.lastRemovedId() == e1.id(),
+                    "Owner snapshot carries exact timings and eviction result: " + lifeOwnerView);
+            WindEyes.setReservedState(lifeActor, 7, 2, e2.id());
+            var reservedView = WindEyes.snapshotFor(lifeActor, lifeActor, 3);
+            h.assertTrue(reservedView.qWindowTicks() == 7 && reservedView.qStage() == 2
+                    && reservedView.lockedFirstEyeId() == e2.id(),
+                    "Owner snapshot includes reserved Q window/stage and active lock");
+            WindEyes.clearLockedFirstEye(lifeActor);
+            WindEyes.setQState(lifeActor, 0, 0);
+            h.assertTrue(WindEyes.snapshotFor(lifeActor, lifeActor, 4).lockedFirstEyeId() == 0
+                    && WindEyes.qWindowTicks(lifeActor) == 0 && WindEyes.qStage(lifeActor) == 0,
+                    "Owner reserved state can be cleared");
             ActionTime.apply(lifeActor.getUUID(), lifeActor.getUUID(), "sulan_eye_realtime", 0.5,
                     h.getLevel().getGameTime() + 200);
 
@@ -100,6 +130,9 @@ public final class SulanWindEyeChecks {
             h.assertTrue(WindEyes.count(clearActor) == 0
                     && PlayerDataProvider.get(clearActor).getBuff(WindEyes.COUNTER_KEY) == 0,
                     "AbilityRuntime.clear removes all Wind Eyes and resets counter");
+            h.assertTrue(WindEyes.lastRemovalReason(clearActor) == WindEyes.RemovalReason.RESET
+                    && WindEyes.lastRemovedId(clearActor) > 0,
+                    "Reset records RESET reason and removed eye id");
 
             ServerPlayer switchActor = hero(cleanOrigin.add(4, 0, 0), "sulan", Faction.GUARDIAN, false);
             WindEyes.spawnAt(switchActor, cleanOrigin.add(4, 0, 2));
@@ -148,7 +181,8 @@ public final class SulanWindEyeChecks {
             Vec3 qFloorOrigin = arena();
             ServerPlayer qFloorActor = hero(qFloorOrigin, "sulan", Faction.GUARDIAN, false);
             learn(qFloorActor, 2);
-            WindEyes.spawnAt(qFloorActor, qFloorOrigin.add(0, 0, 3));
+            var qFloorEye = WindEyes.spawnAt(qFloorActor, qFloorOrigin.add(0, 0, 3));
+            h.assertTrue(qFloorEye != null, "Q floor fixture eye spawned");
 
             // 4. Passives: PA 24-block walk + slow + hero Wind Eye + 8s internal CD; PB eye detonation -> basic bonus + W CD -30t.
             Vec3 paOrigin = arena();
@@ -235,15 +269,160 @@ public final class SulanWindEyeChecks {
             learn(rbActor, 7);
             WindEyes.spawnAt(rbActor, rbOrigin.add(0, 0, 10));
 
+            // 9. Shared Wind Eye queries: inclusive boundaries, stable tie-breaking, per-owner isolation.
+            Vec3 queryOrigin = arena();
+            ServerPlayer eyeViewer = hero(queryOrigin.add(7, 0, 0), "shuo", Faction.DESTRUCTION, false);
+            ServerPlayer hInActor = hero(queryOrigin.add(-6, 0, 0), "sulan", Faction.GUARDIAN, false);
+            ServerPlayer hOutActor = hero(queryOrigin.add(-2, 0, 2), "sulan", Faction.GUARDIAN, false);
+            ServerPlayer vInActor = hero(queryOrigin.add(2, 0, 0), "sulan", Faction.GUARDIAN, false);
+            ServerPlayer vOutActor = hero(queryOrigin.add(5, 0, 0), "sulan", Faction.GUARDIAN, false);
+            var hInEye = WindEyes.spawnAt(hInActor, hInActor.position().add(2.2, 0, 5));
+            var hOutEye = WindEyes.spawnAt(hOutActor, hOutActor.position().add(2.25, 0, 5));
+            var vInEye = WindEyes.spawnAt(vInActor, vInActor.position().add(0, 0, 5));
+            var vOutEye = WindEyes.spawnAt(vOutActor, vOutActor.position().add(0, 0, 5));
+            h.assertTrue(hInEye != null && hOutEye != null && vInEye != null && vOutEye != null,
+                    "Boundary fixture eyes spawned");
+            var hInHit = WindEyes.findFirstOnSegment(hInActor, hInActor.position(),
+                    hInActor.position().add(0, 0, 10), WindEyes.TRIGGER_RADIUS, 0);
+            var hOutHit = WindEyes.findFirstOnSegment(hOutActor, hOutActor.position(),
+                    hOutActor.position().add(0, 0, 10), WindEyes.TRIGGER_RADIUS, 0);
+            h.assertTrue(hInHit != null && hInHit.id() == hInEye.id(),
+                    "Horizontal radius 2.2 is inclusive");
+            h.assertTrue(hOutHit == null, "Horizontal radius 2.25 is rejected");
+            Vec3 vInFrom = new Vec3(vInActor.getX(), vInEye.pos().y + WindEyes.MAX_VERTICAL_DIFF, vInActor.getZ());
+            Vec3 vOutFrom = new Vec3(vOutActor.getX(), vOutEye.pos().y + WindEyes.MAX_VERTICAL_DIFF + 0.05, vOutActor.getZ());
+            var vInHit = WindEyes.findFirstOnSegment(vInActor, vInFrom, vInFrom.add(0, 0, 10),
+                    WindEyes.TRIGGER_RADIUS, 0);
+            var vOutHit = WindEyes.findFirstOnSegment(vOutActor, vOutFrom, vOutFrom.add(0, 0, 10),
+                    WindEyes.TRIGGER_RADIUS, 0);
+            h.assertTrue(vInHit != null && vInHit.id() == vInEye.id(),
+                    "Vertical difference 2.5 is inclusive");
+            h.assertTrue(vOutHit == null, "Vertical difference 2.55 is rejected");
+
+            var tieLaterCreated = new WindEyes.EyeRef(50, new Vec3(0, 0, 5), 100L, 1000L);
+            var tieEarlierCreated = new WindEyes.EyeRef(10, new Vec3(0, 0, 5), 200L, 1000L);
+            h.assertTrue(WindEyes.selectFirstOnSegment(List.of(tieLaterCreated, tieEarlierCreated),
+                            Vec3.ZERO, new Vec3(0, 0, 10), WindEyes.TRIGGER_RADIUS, 50L, 0) == tieLaterCreated,
+                    "Coincident eyes choose earlier createdAt even when its id is higher");
+            var tieLowId = new WindEyes.EyeRef(7, new Vec3(0, 0, 5), 100L, 1000L);
+            var tieHighId = new WindEyes.EyeRef(9, new Vec3(0, 0, 5), 100L, 1000L);
+            h.assertTrue(WindEyes.selectFirstOnSegment(List.of(tieHighId, tieLowId),
+                            Vec3.ZERO, new Vec3(0, 0, 10), WindEyes.TRIGGER_RADIUS, 50L, 0) == tieLowId,
+                    "Coincident eyes with equal createdAt choose ascending id");
+            var nearA = new WindEyes.EyeRef(20, new Vec3(0, 0, 5.0), 200L, 1000L);
+            var nearB = new WindEyes.EyeRef(21, new Vec3(0, 0, 5.00005), 100L, 1000L);
+            h.assertTrue(WindEyes.selectFirstOnSegment(List.of(nearA, nearB),
+                            Vec3.ZERO, new Vec3(0, 0, 10), WindEyes.TRIGGER_RADIUS, 50L, 0) == nearB,
+                    "Projection difference within 1e-5 is treated as coincident then resolved by createdAt");
+            var alongEarly = new WindEyes.EyeRef(30, new Vec3(0, 0, 3), 200L, 1000L);
+            var alongLate = new WindEyes.EyeRef(31, new Vec3(0, 0, 5), 100L, 1000L);
+            h.assertTrue(WindEyes.selectFirstOnSegment(List.of(alongLate, alongEarly),
+                            Vec3.ZERO, new Vec3(0, 0, 10), WindEyes.TRIGGER_RADIUS, 50L, 0) == alongEarly,
+                    "Distinct projections select the eye earlier along the path");
+            var expiredAtNow = new WindEyes.EyeRef(40, new Vec3(0, 0, 5), 100L, 100L);
+            h.assertTrue(WindEyes.selectFirstOnSegment(List.of(expiredAtNow),
+                            Vec3.ZERO, new Vec3(0, 0, 10), WindEyes.TRIGGER_RADIUS, 100L, 0) == null,
+                    "Same-tick expiry is resolved before segment crossing");
+            h.assertTrue(WindEyes.selectFirstOnSegment(List.of(expiredAtNow),
+                            Vec3.ZERO, new Vec3(0, 0, 10), WindEyes.TRIGGER_RADIUS, 99L, 0) == expiredAtNow,
+                    "Eye is still selectable one tick before expiry");
+            var edgeIn = new WindEyes.EyeRef(41, new Vec3(2.2, 0, 5), 1L, 1000L);
+            var edgeTolerance = new WindEyes.EyeRef(42, new Vec3(2.2 + 5.0E-7, 0, 5), 1L, 1000L);
+            var edgeOut = new WindEyes.EyeRef(43, new Vec3(2.2 + 2.0E-6, 0, 5), 1L, 1000L);
+            h.assertTrue(WindEyes.selectFirstOnSegment(List.of(edgeIn), Vec3.ZERO,
+                            new Vec3(0, 0, 10), WindEyes.TRIGGER_RADIUS, 1L, 0) == edgeIn,
+                    "Exact 2.2 boundary is included");
+            h.assertTrue(WindEyes.selectFirstOnSegment(List.of(edgeTolerance), Vec3.ZERO,
+                            new Vec3(0, 0, 10), WindEyes.TRIGGER_RADIUS, 1L, 0) == edgeTolerance,
+                    "Boundary tolerance includes values within 1e-6");
+            h.assertTrue(WindEyes.selectFirstOnSegment(List.of(edgeOut), Vec3.ZERO,
+                            new Vec3(0, 0, 10), WindEyes.TRIGGER_RADIUS, 1L, 0) == null,
+                    "Values beyond 2.2 + 1e-6 are rejected");
+
+            Vec3 isoPos = queryOrigin.add(0, 0, 12);
+            ServerPlayer isoA = hero(isoPos, "sulan", Faction.GUARDIAN, false);
+            ServerPlayer isoB = hero(isoPos, "sulan", Faction.GUARDIAN, false);
+            var isoEyeA = WindEyes.spawnAt(isoA, isoPos.add(0, 0, 4));
+            var isoEyeB = WindEyes.spawnAt(isoB, isoPos.add(0, 0, 4));
+            h.assertTrue(isoEyeA != null && isoEyeB != null && isoEyeA.id() != isoEyeB.id(),
+                    "Two Sulan eyes at the same point receive distinct ids");
+            h.assertTrue(WindEyes.active(isoA).size() == 1 && WindEyes.active(isoA).getFirst().id() == isoEyeA.id()
+                            && WindEyes.active(isoB).size() == 1 && WindEyes.active(isoB).getFirst().id() == isoEyeB.id(),
+                    "Wind Eyes are strictly isolated per owning Sulan");
+            var isoHitA = WindEyes.findFirstOnSegment(isoA, isoPos, isoPos.add(0, 0, 6), WindEyes.TRIGGER_RADIUS, 0);
+            var isoHitB = WindEyes.findFirstOnSegment(isoB, isoPos, isoPos.add(0, 0, 6), WindEyes.TRIGGER_RADIUS, 0);
+            h.assertTrue(isoHitA != null && isoHitA.id() == isoEyeA.id()
+                    && isoHitB != null && isoHitB.id() == isoEyeB.id(),
+                    "Shared query only considers the caster's own eyes");
+            var isoSnapA = WindEyes.snapshotFor(isoA, isoA, 701);
+            var isoSnapB = WindEyes.snapshotFor(isoB, isoB, 702);
+            var isoSnapForB = WindEyes.snapshotFor(isoA, isoB, 703);
+            h.assertTrue(isoSnapA.valid() && isoSnapB.valid() && isoSnapA.eyes().size() == 1
+                            && isoSnapA.eyes().getFirst().id() == isoEyeA.id() && isoSnapB.eyes().size() == 1
+                            && isoSnapB.eyes().getFirst().id() == isoEyeB.id(),
+                    "Owner snapshots expose only their own eyes");
+            h.assertTrue(!isoSnapForB.ownerView() && isoSnapForB.valid() && isoSnapForB.eyes().size() == 1
+                            && isoSnapForB.eyes().getFirst().id() == isoEyeA.id()
+                            && isoSnapForB.qWindowTicks() == 0 && isoSnapForB.qStage() == 0
+                            && isoSnapForB.lockedFirstEyeId() == 0
+                            && isoSnapForB.eyes().getFirst().remainingTicks() == SulanEyesPayload.COARSE_FAR_TICKS,
+                    "Observer snapshots hide private state and coarsen exact timings");
+            h.assertTrue(WindEyes.detonate(isoA, isoEyeA.id()), "Owner detonation succeeds");
+            h.assertTrue(WindEyes.count(isoA) == 0 && WindEyes.count(isoB) == 1
+                            && WindEyes.active(isoB).getFirst().id() == isoEyeB.id(),
+                    "Detonating one Sulan's eye never removes the other Sulan's eye at the same point");
+            h.assertTrue(WindEyes.lastRemovalReason(isoA) == WindEyes.RemovalReason.DETONATED
+                            && WindEyes.lastRemovedId(isoA) == isoEyeA.id()
+                            && WindEyes.lastRemovalReason(isoB) == WindEyes.RemovalReason.NONE
+                            && WindEyes.lastRemovedId(isoB) == 0,
+                    "Removal reason and id are tracked per owner");
+            verifyClientState(h);
+
+            // 10. W branches: pierce two heroes, solid-wall safe landing, hit-then-enemy-wall keeps eye.
+            Vec3 wTwinOrigin = arena();
+            ServerPlayer wTwinActor = hero(wTwinOrigin, "sulan", Faction.GUARDIAN, false);
+            ServerPlayer wTwinFirst = hero(wTwinOrigin.add(0, 0, 5), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer wTwinSecond = hero(wTwinOrigin.add(0, 0, 8), "shuo", Faction.DESTRUCTION, true);
+            learn(wTwinActor, 3);
+
+            Vec3 wFrontOrigin = arena();
+            ServerPlayer wFrontActor = hero(wFrontOrigin, "sulan", Faction.GUARDIAN, false);
+            learn(wFrontActor, 3);
+            buildWall(wFrontOrigin, -1, 1, 8, 8, 0, 2);
+
+            Vec3 wHitBlockOrigin = arena();
+            ServerPlayer wHitBlockActor = hero(wHitBlockOrigin, "sulan", Faction.GUARDIAN, false);
+            ServerPlayer wHitBlockTarget = hero(wHitBlockOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer wHitBlockWallOwner = hero(wHitBlockOrigin.add(0, 0, 9), "sulan", Faction.DESTRUCTION, false);
+            wHitBlockWallOwner.setYRot(180);
+            learn(wHitBlockActor, 3);
+            learn(wHitBlockWallOwner, 4);
+            SkillSystem.cast(wHitBlockWallOwner, CharacterType.SLOT_E);
+
             boolean[] wSlowObserved = {false};
             boolean[] qVortexSlowObserved = {false};
             boolean[] pbHasteObserved = {false};
 
+            SulanBoomerangChecks.verify(h);
+            SulanQChainChecks.verify(h);
+            SulanUltDashChecks.verify(h);
+            SulanDomainChecks.verify(h);
             for (int tick = 1; tick <= FINISH_TICK; tick++) {
                 int age = tick;
                 h.runAfterDelay(tick, () -> {
                     if (done) return;
                     try {
+                        if (age == 160) {
+                            var atExpiry = WindEyes.findFirstOnSegment(lifeActor, lifeOrigin,
+                                    lifeOrigin.add(0, 0, 12), WindEyes.TRIGGER_RADIUS, 0);
+                            h.assertTrue(atExpiry == null,
+                                    "Tick-160 expiry resolves before the same-tick segment pass");
+                            h.assertTrue(WindEyes.lastRemovalReason(lifeActor) == WindEyes.RemovalReason.EXPIRED
+                                            && (WindEyes.lastRemovedId(lifeActor) == e2.id()
+                                            || WindEyes.lastRemovedId(lifeActor) == e3.id()
+                                            || WindEyes.lastRemovedId(lifeActor) == e4.id()),
+                                    "Expiry records EXPIRED reason and removed eye id");
+                        }
                         // Tick active actors and movement
                         for (ServerPlayer p : actors) {
                             if (p == clearActor || p == switchActor || p == deadActor) continue;
@@ -254,12 +433,16 @@ public final class SulanWindEyeChecks {
                             AbilityRuntime.tick(p);
                         }
                         WindWallSystem.tick(wWallEnemy, PlayerDataProvider.get(wWallEnemy));
+                        WindWallSystem.tick(wHitBlockWallOwner, PlayerDataProvider.get(wHitBlockWallOwner));
                         WindWallSystem.tick(eaActor, PlayerDataProvider.get(eaActor));
 
                         // --- Tick 1: initiate active skill scenarios ---
                         if (age == 1) {
                             SkillSystem.cast(wHeroActor, CharacterType.SLOT_W);
                             SkillSystem.cast(wEmptyActor, CharacterType.SLOT_W);
+                            SkillSystem.cast(wTwinActor, CharacterType.SLOT_W);
+                            SkillSystem.cast(wFrontActor, CharacterType.SLOT_W);
+                            SkillSystem.cast(wHitBlockActor, CharacterType.SLOT_W);
 
                             SkillSystem.cast(qActor, CharacterType.SLOT_Q);
                             SkillSystem.cast(qFloorActor, CharacterType.SLOT_Q);
@@ -321,6 +504,38 @@ public final class SulanWindEyeChecks {
                             if (speedRatio(pbActor) > 1.10) pbHasteObserved[0] = true;
                         }
 
+                        if (age == 8) {
+                            near(speedRatio(wHeroTarget), 0.80, 0.03, "W applies a 20% slow");
+                            near(speedRatio(wTwinFirst), 0.80, 0.03, "W slow applies to the first pierced hero");
+                        }
+                        if (age == 50) {
+                            near(speedRatio(wHeroTarget), 1.0, 0.02, "W slow expires after 1.5 seconds (30 ticks)");
+                        }
+
+                        // Observer coarse timing thresholds: 41 ticks -> 160, 40 ticks -> 40.
+                        if (age == 119) {
+                            var coarseFar = WindEyes.snapshotFor(lifeActor, lifeViewer, 1101);
+                            h.assertTrue(coarseFar.valid() && !coarseFar.ownerView()
+                                            && coarseFar.eyes().size() == 3
+                                            && coarseFar.eyes().stream().allMatch(entry ->
+                                            entry.remainingTicks() == SulanEyesPayload.COARSE_FAR_TICKS),
+                                    "Observer remaining time >40 is coarsened to 160: " + coarseFar);
+                        }
+                        if (age == 120) {
+                            var coarseNear = WindEyes.snapshotFor(lifeActor, lifeViewer, 1102);
+                            var ownerExact = WindEyes.snapshotFor(lifeActor, lifeActor, 1103);
+                            h.assertTrue(coarseNear.valid() && !coarseNear.ownerView()
+                                            && coarseNear.eyes().size() == 3
+                                            && coarseNear.eyes().stream().allMatch(entry ->
+                                            entry.remainingTicks() == SulanEyesPayload.COARSE_NEAR_TICKS),
+                                    "Observer remaining time <=40 is coarsened to 40: " + coarseNear);
+                            h.assertTrue(ownerExact.valid() && ownerExact.ownerView()
+                                            && ownerExact.eyes().stream().allMatch(entry ->
+                                            entry.remainingTicks() == 40 && entry.remainingTicks() <= 40
+                                                    && entry.remainingTicks() > 0),
+                                    "Owner snapshot keeps exact remaining time: " + ownerExact);
+                        }
+
                         // Track R-A ActionTime motion start
                         if (raMoveTick[0] < 0 && AbilityRuntime.moving(raNormActor)) raMoveTick[0] = age;
                         if (raMoveTick[1] < 0 && AbilityRuntime.moving(raSlowActor)) raMoveTick[1] = age;
@@ -368,6 +583,11 @@ public final class SulanWindEyeChecks {
                             h.assertTrue(qCd == 36, "Q refunds 80% of 180-tick CD -> 36 ticks; actual=" + qCd);
 
                             h.assertTrue(WindEyes.count(qFloorActor) == 0, "Q floor fixture detonated its eye");
+                            h.assertTrue(WindEyes.lastRemovalReason(qActor) == WindEyes.RemovalReason.DETONATED
+                                            && WindEyes.lastRemovedId(qActor) == qEye1.id()
+                                            && WindEyes.lastRemovalReason(qFloorActor) == WindEyes.RemovalReason.DETONATED
+                                            && WindEyes.lastRemovedId(qFloorActor) == qFloorEye.id(),
+                                    "Q detonation records DETONATED reason and exact eye id per owner");
                             int floorCd = PlayerDataProvider.get(qFloorActor).getCooldown("g1_sulan_n1");
                             h.assertTrue(floorCd == 10, "Q CD refund obeys 10-tick minimum floor; actual=" + floorCd);
                         }
@@ -424,8 +644,32 @@ public final class SulanWindEyeChecks {
 
                             h.assertTrue(WindEyes.count(wWallActor) == 0,
                                     "Enemy Wind Wall intercepts W and spawns NO Wind Eye for caster");
+                            h.assertTrue(WindEyes.lastRemovalReason(wWallActor) == WindEyes.RemovalReason.NONE,
+                                    "Intercepted-before-hit W records no removal event");
                             h.assertTrue(WindEyes.count(wWallEnemy) == 1,
                                     "Enemy Wind Wall blocking W hero projectile spawns 1 Wind Eye for wall owner");
+
+                            near(BASE_HP - wTwinFirst.getHealth(), 35.0, 0.05, "W pierces first hero for 35 damage");
+                            near(BASE_HP - wTwinSecond.getHealth(), 35.0, 0.05, "W pierces second hero for 35 damage");
+                            var wTwinEyes = WindEyes.active(wTwinActor);
+                            h.assertTrue(wTwinEyes.size() == 1
+                                            && Math.abs(wTwinEyes.getFirst().pos().z - (wTwinOrigin.z + 7.0)) < 0.75,
+                                    "W piercing two heroes drops only one eye behind the first hero: " + wTwinEyes);
+
+                            var wFrontEyes = WindEyes.active(wFrontActor);
+                            h.assertTrue(wFrontEyes.size() == 1
+                                            && wFrontEyes.getFirst().pos().z < wFrontOrigin.z + 8.0
+                                            && wFrontEyes.getFirst().pos().z > wFrontOrigin.z + 6.0
+                                            && h.getLevel().getBlockState(BlockPos.containing(
+                                            wFrontEyes.getFirst().pos().add(0, 0.2, 0))).isAir(),
+                                    "W hitting a solid wall drops its eye at a safe position before the wall: " + wFrontEyes);
+
+                            near(BASE_HP - wHitBlockTarget.getHealth(), 35.0, 0.05,
+                                    "W hits the hero before an enemy Wind Wall for 35 damage");
+                            var wHitBlockEyes = WindEyes.active(wHitBlockActor);
+                            h.assertTrue(wHitBlockEyes.size() == 1
+                                            && Math.abs(wHitBlockEyes.getFirst().pos().z - (wHitBlockOrigin.z + 6.0)) < 0.75,
+                                    "W hit-then-enemy-wall keeps the original single eye and adds no second eye: " + wHitBlockEyes);
                         }
 
                         // E-B & R-A verification
@@ -519,6 +763,77 @@ public final class SulanWindEyeChecks {
             cleanup();
             throw failure;
         }
+    }
+
+    private static void verifyClientState(GameTestHelper h) {
+        SulanClientState.reset();
+        int owner = 910001;
+        var eye1 = new SulanEyesPayload.EyeEntry(11, 1.0, 2.0, 3.0, 120);
+        var ownerPayload = new SulanEyesPayload(owner, 5, true, List.of(eye1), 0, 0, 12, 2, 11);
+        h.assertTrue(ownerPayload.valid(), "Owner payload with exact timings and reserved state is valid");
+        h.assertTrue(SulanClientState.receive(ownerPayload), "Newest sequence is accepted");
+        h.assertTrue(!SulanClientState.receive(ownerPayload), "Duplicate sequence is rejected");
+        var stale = new SulanEyesPayload(owner, 4, true, List.of(eye1), 0, 0, 0, 0, 0);
+        h.assertTrue(!SulanClientState.receive(stale), "Out-of-order older sequence is rejected");
+        h.assertTrue(SulanClientState.get(owner) == ownerPayload && SulanClientState.lastSeq(owner) == 5,
+                "Client cache keeps only the newest accepted snapshot");
+
+        var cleared = new SulanEyesPayload(owner, 6, true, List.of(), 1, 11, 0, 0, 0);
+        h.assertTrue(SulanClientState.receive(cleared) && SulanClientState.eyes(owner).isEmpty(),
+                "Removal snapshot advances the fence and clears cached eyes");
+        h.assertTrue(!SulanClientState.receive(ownerPayload), "Late pre-removal packet cannot resurrect old eyes");
+        h.assertTrue(SulanClientState.eyes(owner).isEmpty() && SulanClientState.get(owner) == cleared,
+                "Rejected stale packets leave the cleared state intact");
+
+        var revived = new SulanEyesPayload(owner, 7, true, List.of(eye1), 0, 0, 0, 0, 0);
+        h.assertTrue(SulanClientState.receive(revived) && SulanClientState.eyes(owner).size() == 1,
+                "Newer sequence after clear is accepted");
+        SulanClientState.clearOwner(owner);
+        h.assertTrue(!SulanClientState.hasState(owner) && SulanClientState.lastSeq(owner) == 7,
+                "CANCEL(0) clears owner eyes while retaining the sequence fence");
+        h.assertTrue(!SulanClientState.receive(revived), "Rejected packet after CANCEL cannot resurrect old eyes");
+        h.assertTrue(SulanClientState.eyes(owner).isEmpty(), "CANCEL leaves no cached eyes");
+
+        var eyeCoarseFar = new SulanEyesPayload.EyeEntry(11, 1.0, 2.0, 3.0, 160);
+        var observerOk = new SulanEyesPayload(owner, 8, false, List.of(eyeCoarseFar), 0, 0, 0, 0, 0);
+        h.assertTrue(observerOk.valid(), "Observer payload with coarse 160 ticks is valid");
+        h.assertTrue(new SulanEyesPayload(owner, 8, false,
+                        List.of(new SulanEyesPayload.EyeEntry(11, 1, 2, 3, 40)), 0, 0, 0, 0, 0).valid(),
+                "Observer payload with coarse 40 ticks is valid");
+        h.assertTrue(!new SulanEyesPayload(owner, 8, false,
+                        List.of(new SulanEyesPayload.EyeEntry(11, 1, 2, 3, 37)), 0, 0, 0, 0, 0).valid(),
+                "Observer payload rejects precise remaining ticks");
+        h.assertTrue(!new SulanEyesPayload(owner, 8, false, List.of(eyeCoarseFar), 0, 0, 5, 0, 0).valid(),
+                "Observer payload rejects non-zero qWindowTicks");
+        h.assertTrue(!new SulanEyesPayload(owner, 8, false, List.of(eyeCoarseFar), 0, 0, 0, 1, 0).valid(),
+                "Observer payload rejects non-zero qStage");
+        h.assertTrue(!new SulanEyesPayload(owner, 8, false, List.of(eyeCoarseFar), 0, 0, 0, 0, 11).valid(),
+                "Observer payload rejects non-zero lockedFirstEyeId");
+        h.assertTrue(!new SulanEyesPayload(owner, 8, true,
+                        List.of(new SulanEyesPayload.EyeEntry(11, 1, 2, 3, 161)), 0, 0, 0, 0, 0).valid(),
+                "Payload rejects remaining ticks beyond lifetime");
+
+        var observerCoarse = new SulanEyesPayload(77, 3, false, List.of(eyeCoarseFar), 2, 33, 0, 0, 0);
+        var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        SulanEyesPayload.CODEC.encode(buf, ownerPayload);
+        h.assertTrue(ownerPayload.equals(SulanEyesPayload.CODEC.decode(buf)),
+                "Payload codec round-trips owner snapshot");
+        SulanEyesPayload.CODEC.encode(buf, observerCoarse);
+        h.assertTrue(observerCoarse.equals(SulanEyesPayload.CODEC.decode(buf)),
+                "Payload codec round-trips observer snapshot");
+
+        int previewOwner = 910002;
+        var preview = new SulanEyesPayload(previewOwner, 1, true,
+                List.of(new SulanEyesPayload.EyeEntry(44, 0, 0.05, 5, 80)), 0, 0, 0, 0, 0);
+        h.assertTrue(SulanClientState.receive(preview), "Preview snapshot accepted");
+        var ref = SulanClientState.firstEyeOnSegment(previewOwner, Vec3.ZERO, new Vec3(0, 0, 10), 0, 0);
+        h.assertTrue(ref != null && ref.id() == 44, "Client preview shares stable segment selection");
+        h.assertTrue(SulanClientState.firstEyeOnSegment(previewOwner, Vec3.ZERO, new Vec3(0, 0, 10), 80, 0) == null,
+                "Client preview skips an eye expiring at now");
+
+        SulanClientState.reset();
+        h.assertTrue(!SulanClientState.hasState(owner) && SulanClientState.lastSeq(owner) == 0,
+                "Client reset clears states and sequence fences");
     }
 
     private Vec3 arena() {
@@ -634,6 +949,7 @@ public final class SulanWindEyeChecks {
 
     private void cleanup() {
         done = true;
+        SulanClientState.reset();
         for (Entity e : extraEntities) {
             if (!e.isRemoved()) e.discard();
         }

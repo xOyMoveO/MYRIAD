@@ -163,6 +163,9 @@ public final class AbilityRuntime {
         com.myriad.character.skills.yingxiao.ShadowClones.clear(p);
         com.myriad.character.skills.yingxiao.DeathMark.clear(p);
         com.myriad.character.skills.sulan.WindEyes.clear(p);
+        com.myriad.character.skills.sulan.GaleThrustSkill.clear(p);
+        com.myriad.character.skills.sulan.SulanAudio.clear(p);
+        com.myriad.character.skills.sulan.SulanDrill.clear(p);
         com.myriad.character.skills.fenjue.FurnaceHeat.clear(p);
         com.myriad.character.skills.fenjue.vfx.FlameTrails.clear(p);
         com.myriad.character.skills.lingyuan.EmbeddedSwords.clear(p);
@@ -189,11 +192,11 @@ public final class AbilityRuntime {
             com.myriad.combat.effect.WindWallSystem.clearFor(p.getUUID());
             Packets.sendToPlayer(p,new NetworkSetup.DashPayload(0,0,0,-1));}
         var d=PlayerDataProvider.get(p);
-        for(String key:new ArrayList<>(d.getBuffs().keySet()))if((key.startsWith("g1_")&&!key.startsWith("g1_attribute_"))||key.startsWith("g2_"))d.setBuff(key,0);
+        for(String key:new ArrayList<>(d.getBuffs().keySet()))if((key.startsWith("g1_")&&!key.startsWith("g1_attribute_"))||key.startsWith("g2_")||key.equals("sulan_passive_ready"))d.setBuff(key,0);
         PlayerDataProvider.get(p).setPlacementType(0);
     }
     public static void clearAll(){for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
-        OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.shuo.ShuoBladeMarks.clearAll();com.myriad.character.skills.cendu.CenduTideCrests.clearAll();com.myriad.character.skills.rivet.RivetBarricades.clearAll();com.myriad.character.skills.rivet.RivetInertia.clearAll();com.myriad.character.skills.rivet.RivetInputBuffer.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.WindEyes.clearAll();com.myriad.character.skills.fenjue.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.vfx.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.FrostShatter.clearAll();com.myriad.character.skills.hanze.IceBarriers.clearAll();com.myriad.character.skills.qingluo.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.InkPortals.clearAll();com.myriad.character.skills.yingxiao.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
+        OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.shuo.ShuoBladeMarks.clearAll();com.myriad.character.skills.cendu.CenduTideCrests.clearAll();com.myriad.character.skills.rivet.RivetBarricades.clearAll();com.myriad.character.skills.rivet.RivetInertia.clearAll();com.myriad.character.skills.rivet.RivetInputBuffer.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.WindEyes.clearAll();com.myriad.character.skills.sulan.GaleThrustSkill.clearAll();com.myriad.character.skills.sulan.SulanAudio.clearAll();com.myriad.character.skills.sulan.SulanDrill.clearAll();com.myriad.character.skills.fenjue.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.vfx.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.FrostShatter.clearAll();com.myriad.character.skills.hanze.IceBarriers.clearAll();com.myriad.character.skills.qingluo.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.InkPortals.clearAll();com.myriad.character.skills.yingxiao.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
         ACTIVE_FLIGHTS.values().removeIf(flight -> flight.arrow != null
                 && (flight.arrow.isRemoved() || !flight.arrow.isAlive() || flight.arrow.level() != flight.level));
@@ -417,7 +420,8 @@ public final class AbilityRuntime {
     }
     public static void cancel(ServerPlayer p){ShuoCombat.cancelInput(p);var o=owner(p);if(o.preparing!=null)o.preparing.cancelCast();if(o.winding!=null)o.winding.cancelCast();
         var selected=FirstGroupSkills.byId(o.pending);if(selected!=null)selected.selectionPose(context(p,selected),false);
-        o.pending="";PlayerDataProvider.get(p).setPlacementType(0);PlayerDataProvider.syncToClient(p);}
+        o.pending="";PlayerDataProvider.get(p).setPlacementType(0);PlayerDataProvider.syncToClient(p);
+        com.myriad.character.skills.sulan.GaleThrustSkill.cancelWindow(p);}
     private static void begin(Cast c,int windupTicks){
         if(!c.skill.canRelease(c)){c.skill.releaseRejection(c).send(c.player);c.phase=Phase.CANCELLED;return;}
         boolean parallel=windupTicks==0&&c.owner.preparing!=null&&c.skill.castsDuringWindup(c);
@@ -431,6 +435,8 @@ public final class AbilityRuntime {
         else c.commit();
     }
     public enum Phase { REQUESTED, WINDUP, COMMITTED, COMPLETED, CANCELLED }
+    /** Why an actionDash stopped; wall obstacles are distinct from forced interruption. */
+    public enum DashOutcome { COMPLETED, WALL_STOPPED, INTERRUPTED }
     public static void tick(ServerPlayer p){
         if(!valid(p)||!FirstGroupSkills.active(PlayerDataProvider.get(p).getCharacterId())){if(OWNERS.containsKey(p.getUUID()))clear(p);else{com.myriad.character.skills.yingxiao.ShadowClones.clear(p);com.myriad.character.skills.yingxiao.DeathMark.clear(p);com.myriad.character.skills.sulan.WindEyes.clear(p);com.myriad.character.skills.fenjue.FurnaceHeat.clear(p);com.myriad.character.skills.fenjue.vfx.FlameTrails.clear(p);com.myriad.character.skills.lingyuan.EmbeddedSwords.clear(p);com.myriad.character.skills.tianxing.ThunderCircuit.clear(p);com.myriad.character.skills.chixiao.ChixiaoValor.clear(p);com.myriad.character.skills.hanze.FrostShatter.clear(p);com.myriad.character.skills.hanze.IceBarriers.clear(p);com.myriad.character.skills.qingluo.SpiritBuds.clear(p);com.myriad.character.skills.qingluo.BorrowedLife.clear(p);com.myriad.character.skills.xuanchen.InkPortals.clear(p);}return;}
         com.myriad.character.skills.qingluo.BorrowedLife.tick(p);
@@ -672,6 +678,7 @@ public final class AbilityRuntime {
         if (basic) {
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);
             com.myriad.character.skills.cendu.CenduTideCrests.onBasicHit(p,target);
+            com.myriad.character.skills.sulan.SulanAudio.onBasicHit(p,target);
             com.myriad.character.skills.fenjue.FurnaceHeat.onBasicHit(p,target);
             com.myriad.character.skills.luoxia.LuoxiaBow.onConfirmedBasicHit(p,target);
             boolean hadVanishStealth=com.myriad.character.skills.yingxiao.ShadowClones.hasVanishStealth(p);
@@ -750,6 +757,8 @@ public final class AbilityRuntime {
             if(failure == null && !skill.canRelease(this)) failure = skill.releaseRejection(this);
             if(failure != null){failure.send(player);cancelCast();return false;}
             committed=true;phase=Phase.COMMITTED;if(!parallel)owner.preparing=null;
+            if(!(skill instanceof com.myriad.character.skills.sulan.GaleThrustSkill))
+                com.myriad.character.skills.sulan.GaleThrustSkill.onOtherActiveSkillCommitted(player);
             if(!noMana)data.spendMana(skill.manaCost(rank));
             if (!noCd && !freeUaRecast) {
                 int ticks = effectiveCooldownTicks(player, data, skill.cooldownTicks(this));
@@ -1530,30 +1539,41 @@ public final class AbilityRuntime {
             var task=new CarryDash();if(task.step(ActionTime.multiplier(player.getUUID(),start)))owner.tasks.add(task);
         }
         public void actionDash(Vec3 delta,int ticks,double radius,BiConsumer<LivingEntity,Boolean> impact,Runnable end,boolean turn,boolean stopAtHero){
-            dash(delta,ticks,radius,impact,(from,to)->{},end,turn,stopAtHero,true);
+            actionDash(delta,ticks,radius,impact,(from,to)->{},outcome->end.run(),turn,stopAtHero);
         }
         public void actionDash(Vec3 delta,int ticks,double radius,BiConsumer<LivingEntity,Boolean> impact,
                 BiConsumer<Vec3,Vec3> stepSweep,Runnable end,boolean turn,boolean stopAtHero){
-            dash(delta,ticks,radius,impact,stepSweep,end,turn,stopAtHero,true);
+            actionDash(delta,ticks,radius,impact,stepSweep,outcome->end.run(),turn,stopAtHero);
+        }
+        /** Outcome-aware overload; legacy callbacks still run on every terminal outcome. */
+        public void actionDash(Vec3 delta,int ticks,double radius,BiConsumer<LivingEntity,Boolean> impact,
+                BiConsumer<Vec3,Vec3> stepSweep,Consumer<DashOutcome> onEnd,boolean turn,boolean stopAtHero){
+            dash(delta,ticks,radius,impact,stepSweep,onEnd,turn,stopAtHero,true);
         }
         public void dash(Vec3 delta,int ticks,double radius,BiConsumer<LivingEntity,Boolean> impact,Runnable end,boolean turn,boolean stopAtHero){
-            dash(delta,ticks,radius,impact,(from,to)->{},end,turn,stopAtHero,false);
+            dash(delta,ticks,radius,impact,(from,to)->{},outcome->end.run(),turn,stopAtHero,false);
         }
         private void dash(Vec3 delta,int ticks,double radius,BiConsumer<LivingEntity,Boolean> impact,
-                BiConsumer<Vec3,Vec3> stepSweep,Runnable end,boolean turn,boolean stopAtHero,boolean local){
+                BiConsumer<Vec3,Vec3> stepSweep,Consumer<DashOutcome> onEnd,boolean turn,boolean stopAtHero,boolean local){
             if(data.getBuff("g1_root")>0||data.getBuff("g1_stun")>0||delta.lengthSqr()<.0025){
-                skill.dashPose(this,AbilitySkill.DashPose.CANCEL,delta);return;
+                skill.dashPose(this,AbilitySkill.DashPose.CANCEL,delta);
+                if(onEnd!=null)onEnd.accept(DashOutcome.INTERRUPTED);
+                return;
             }
             final int token=++owner.motionToken;
             final Vec3 destination=player.position().add(delta);final long start=now();final long impulse=KnockbackBuffer.impulseToken(player);
             owner.motionUntil=now()+ticks+4;
             final class Dash implements Task {
-                Vec3 last=player.position(),direction=delta.normalize();final Set<UUID> hits=new HashSet<>();double moved,age;long lastTick=start;
-                public boolean tick(long now){if(token!=owner.motionToken)return false;if(now==start||local&&now<=lastTick)return true;lastTick=now;
+                Vec3 last=player.position(),direction=delta.normalize();final Set<UUID> hits=new HashSet<>();double moved,age;long lastTick=start;boolean ended;
+                public boolean tick(long now){
+                    if(ended)return false;
+                    if(token!=owner.motionToken){ended=true;if(onEnd!=null)onEnd.accept(DashOutcome.INTERRUPTED);return false;}
+                    if(now==start||local&&now<=lastTick)return true;lastTick=now;
                     if(local&&KnockbackBuffer.impulseToken(player)!=impulse){
                         owner.motionUntil=0;Vec3 forced=player.getDeltaMovement();
                         Packets.sendToPlayer(player,new NetworkSetup.DashPayload((float)forced.x,(float)forced.y,(float)forced.z,-1));
                         skill.dashPose(Cast.this,AbilitySkill.DashPose.CANCEL,direction);
+                        ended=true;if(onEnd!=null)onEnd.accept(DashOutcome.INTERRUPTED);
                         return false;
                     }
                     double rate=local?ActionTime.multiplier(player.getUUID(),now):1;
@@ -1561,27 +1581,31 @@ public final class AbilityRuntime {
                     Vec3 pos=player.position();moved+=Math.max(0,pos.subtract(last).dot(direction));
                     stepSweep.accept(last,pos);
                     for(var target:DashHitbox.targets(player,last,pos,radius,hits)){boolean first=hits.isEmpty();hits.add(target.getUUID());impact.accept(target,first);
-                        if(stopAtHero&&hero(target)){finish(AbilitySkill.DashPose.FINISH);return false;}}
+                        if(stopAtHero&&hero(target)){finish(AbilitySkill.DashPose.FINISH,DashOutcome.COMPLETED);return false;}}
                     AbilityVisuals.motionTrail(Cast.this,last,pos);last=pos;
                     age+=rate;
                     boolean controlled=data.getBuff("g1_root")>0||data.getBuff("g1_stun")>0;
                     if(age>=ticks+4||moved>=delta.length()-.04||!turn&&pos.distanceToSqr(destination)<.0025||controlled){
-                        finish(controlled?AbilitySkill.DashPose.CANCEL:AbilitySkill.DashPose.FINISH);return false;
+                        finish(controlled?AbilitySkill.DashPose.CANCEL:AbilitySkill.DashPose.FINISH,
+                                controlled?DashOutcome.INTERRUPTED:DashOutcome.COMPLETED);return false;
                     }
                     if(turn)direction=direction.lerp(forward(1),.18).normalize();
                     double step=Math.min(delta.length()/ticks*rate,Math.max(0,delta.length()-moved));Vec3 velocity=direction.scale(step);
-                    if(!AbilityTargeting.clearSweep(player,velocity)){finish(AbilitySkill.DashPose.FINISH);return false;}
-                    if(intercepted(player,velocity)){finish(AbilitySkill.DashPose.CANCEL);return false;}
+                    if(!AbilityTargeting.clearSweep(player,velocity)){finish(AbilitySkill.DashPose.FINISH,DashOutcome.WALL_STOPPED);return false;}
+                    if(intercepted(player,velocity)){finish(AbilitySkill.DashPose.CANCEL,DashOutcome.INTERRUPTED);return false;}
                     sendMotion(velocity,turn?pos.add(direction.scale(delta.length()-moved)):destination);
                     skill.dashPose(Cast.this,AbilitySkill.DashPose.MOVING,direction);return true;}
-                void finish(AbilitySkill.DashPose phase){owner.motionUntil=0;Vec3 v=phase==AbilitySkill.DashPose.CANCEL||skill.requiresStandingPoint()?Vec3.ZERO:player.getDeltaMovement().scale(.12);
+                void finish(AbilitySkill.DashPose phase,DashOutcome outcome){
+                    if(ended)return;ended=true;
+                    owner.motionUntil=0;Vec3 v=phase==AbilitySkill.DashPose.CANCEL||skill.requiresStandingPoint()?Vec3.ZERO:player.getDeltaMovement().scale(.12);
                     player.setDeltaMovement(v);player.syncVelocity=true;player.resetFallDistance();
                     Packets.sendToPlayer(player,new NetworkSetup.DashPayload((float)v.x,(float)v.y,(float)v.z,-1));
-                    skill.dashPose(Cast.this,phase,direction);end.run();}
+                    skill.dashPose(Cast.this,phase,direction);
+                    if(onEnd!=null)onEnd.accept(outcome);}
             }
             var dash=new Dash();Vec3 v=delta.scale((local?ActionTime.multiplier(player.getUUID(),now()):1)/ticks);
-            if(!AbilityTargeting.clearSweep(player,v)){dash.finish(AbilitySkill.DashPose.CANCEL);return;}
-            if(intercepted(player,v)){dash.finish(AbilitySkill.DashPose.CANCEL);return;}
+            if(!AbilityTargeting.clearSweep(player,v)){dash.finish(AbilitySkill.DashPose.CANCEL,DashOutcome.WALL_STOPPED);return;}
+            if(intercepted(player,v)){dash.finish(AbilitySkill.DashPose.CANCEL,DashOutcome.INTERRUPTED);return;}
             sendMotion(v,destination);owner.tasks.add(dash);
             skill.dashPose(this,AbilitySkill.DashPose.START,delta);
         }

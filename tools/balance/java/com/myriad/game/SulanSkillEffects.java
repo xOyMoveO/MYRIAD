@@ -28,16 +28,16 @@ final class SulanSkillEffects {
     static String damageCondition(AbilitySkill skill, String id) {
         return switch (skill) {
             case WindWalkingBladeSkill ignored -> "未计算技能位移、传送或击退的自然水平移动达阈值后，一次有效普攻附伤；命中敌方英雄且生眼内置冷却就绪时凝结 1 个风眼";
-            case WindComboBladeSkill ignored -> "引爆任意己方风眼后获得加速与 3 秒强化窗，窗内下次普攻附伤并缩短 W 剩余冷却";
+            case WindComboBladeSkill ignored -> "真实引爆任意己方风眼后获得加速与 3 秒强化窗（借风、顶替与自然过期不触发；多眼同刻只存一击，未消耗再次引爆只刷新），窗内下次有效普攻附伤、减速并缩短 W 剩余冷却";
             case GaleThrustSkill ignored -> id.equals("segment.splash")
-                    ? "突进路径穿过己方风眼时仅引爆首个风眼，在风眼处触发旋风环斩并返还剩余冷却"
-                    : "冲刺实际路径扫掠，每名合法且无遮挡目标一次";
-            case SpiritWindMarkSkill ignored -> "朝准星掷出穿透风刃，命中沿途敌人；首名敌方英雄身后落眼，未命中英雄则在末端/撞墙前落眼，被敌方风墙拦截则不落眼";
+                    ? "每段仅引爆实际经过的首枚己方风眼（续突只结算锁定眼，不换眼），在原眼位触发 3.2 格旋风环斩；同目标同段路径与环斩共用 100%/65%/50% 段倍率，减速 20% 刷新 1 秒；仅首段真实引爆返还 80% 剩余冷却"
+                    : "冲刺实际路径扫掠，每名合法且无遮挡目标每段一次，按该目标实际受伤的不同段次取 100%/65%/50%";
+            case SpiritWindMarkSkill ignored -> "朝准星掷出穿透风刃，命中沿途敌人；首名敌方英雄身后落眼（穿透多名也只落一眼），未命中英雄则在末端/撞墙前落眼，先被敌方风墙拦截则不落眼，已落眼后再被拦截则保留原眼";
             case ReturningWindBladeSkill ignored -> "实际飞行扫掠，每名目标去程、回程分别一次，末端/撞墙折返落眼；回程扫过其他己方风眼获借风增幅";
-            case ThousandWindDashSkill ignored -> "完成蓄势后依次折返贯穿 18 格内无遮挡己方风眼（至多 3 个），沿途切伤并逐眼引爆，同目标第 2/3 次按 65%/50% 衰减";
+            case ThousandWindDashSkill ignored -> "提交时锁定首眼与顺序：准星 12° 内优先角差最小（再按距离、生成顺序裁决），未明确指向取最近合法眼；其后逐段取距上一眼最近、段长不超过 18 格且全段通行的剩余眼（至多 3 眼，每眼一次，途中不加入新眼）。蓄势结束与每段起步前复核，眼失效、超距或被挡立即停下且不跳过补段；每段半宽 1.4 格沿途切伤，眼处引爆半径 3.5 格，同段路径与眼爆对同目标只算一次，同目标后续命中按 65%/50% 衰减，仅实际引爆计划末眼才出现终结双翼";
             case WindDomainSkill ignored -> id.equals("segment.splash")
-                    ? "二段收阵或到期自动收阵时拉回 14 格内残余己方风眼逐一引爆，同目标第 2/3 眼按 65%/50% 衰减"
-                    : "展开时靠近自身、视线通畅的敌人各一次，并在左右外缘对称生成 2 个风眼";
+                    ? "二段收阵或到期自动收阵（仅结算一次，中心取收阵时本人位置）时先拉拢 5.5 格内可见敌人至多 2.2 格（遇墙即停），再按牵引后位置结算 4.5 格范围并逐眼引爆 14 格内残余己方风眼（同目标第 2/3 眼按 65%/50% 衰减；无眼时仍有牵引但无眼爆，收眼轨迹本身不伤敌）"
+                    : "展开时靠近自身、视线通畅的敌人各一次，并在左右外缘对称生成 2 个风眼（服从本人三眼上限）";
             default -> throw new IllegalArgumentException(skill.getId());
         };
     }
@@ -46,31 +46,35 @@ final class SulanSkillEffects {
         switch (skill) {
             case WindWalkingBladeSkill ignored -> {
                 add(effects, skill, "charge_distance", "trigger", WindWalkingBladeSkill.CHARGE_DISTANCE,
-                        "blocks", "CHARGE_DISTANCE", "累计认可的落地水平位移", NONE);
+                        "blocks", "CHARGE_DISTANCE", "累计合格自主落地水平移动；突进、折返、传送、击退与位移收尾步不计入", NONE);
                 add(effects, skill, "step_limit", "threshold", WindWalkingBladeSkill.STEP_LIMIT,
-                        "blocks", "STEP_LIMIT", "每次自然移动采样的最高位移量", REAL);
+                        "blocks", "STEP_LIMIT", "单次自主水平移动采样上限，超过视为传送或强制位移且不计入", REAL);
                 add(effects, skill, "slow_rate", "movement_slow",
                         IntStream.rangeClosed(1, skill.maxRank()).mapToObj(WindWalkingBladeSkill::slowRate).toList(),
                         "ratio", "slowRate", "强化普攻命中敌方英雄", NONE);
                 add(effects, skill, "slow_duration", "control_duration", WindWalkingBladeSkill.SLOW_TICKS,
                         "ticks", "SLOW_TICKS", "强化普攻命中敌方英雄", REAL);
                 add(effects, skill, "eye_internal_cooldown", "timing", WindWalkingBladeSkill.EYE_COOLDOWN_TICKS,
-                        "ticks", "EYE_COOLDOWN_TICKS", "强化普攻命中敌方英雄凝结风眼的内置冷却", REAL);
+                        "ticks", "EYE_COOLDOWN_TICKS", "强化普攻命中敌方英雄凝结风眼的内置冷却；冷却期间仍可蓄刃与附伤", REAL);
+                add(effects, skill, "eye_spawn_offset", "range", WindWalkingBladeSkill.EYE_SPAWN_OFFSET,
+                        "blocks", "EYE_SPAWN_OFFSET", "强化普攻命中敌方英雄且生眼内置冷却就绪时，在目标远侧安全位凝结风眼", NONE);
                 addWindEyeShared(effects, skill);
             }
             case WindComboBladeSkill ignored -> {
                 add(effects, skill, "ready_window", "timing", WindComboBladeSkill.READY_TICKS,
-                        "ticks", "READY_TICKS", "任意风眼被引爆时刷新强化窗", REAL);
+                        "ticks", "READY_TICKS", "任意己方风眼被真实引爆时刷新强化窗；借风、顶替与自然过期不触发", REAL);
+                add(effects, skill, "stored_hits", "count", WindComboBladeSkill.MAX_STORED_HITS,
+                        "hits", "MAX_STORED_HITS", "多眼同刻引爆只刷新时限，仅存一击（未消耗时再次引爆只刷新）", NONE);
                 add(effects, skill, "haste_rate", "movement_haste", WindComboBladeSkill.HASTE_RATE,
-                        "ratio", "HASTE_RATE", "引爆风眼后自身加速", NONE);
+                        "ratio", "HASTE_RATE", "引爆风眼后自身加速，重复不叠加", NONE);
                 add(effects, skill, "haste_duration", "timing", WindComboBladeSkill.HASTE_TICKS,
-                        "ticks", "HASTE_TICKS", "引爆风眼后自身加速时长", REAL);
+                        "ticks", "HASTE_TICKS", "引爆风眼后自身加速时长，再次引爆刷新", REAL);
                 add(effects, skill, "slow_rate", "movement_slow", WindComboBladeSkill.SLOW_RATE,
-                        "ratio", "SLOW_RATE", "强化普攻命中", NONE);
+                        "ratio", "SLOW_RATE", "强化普攻有效命中", NONE);
                 add(effects, skill, "slow_duration", "control_duration", WindComboBladeSkill.SLOW_TICKS,
-                        "ticks", "SLOW_TICKS", "强化普攻命中", REAL);
+                        "ticks", "SLOW_TICKS", "强化普攻有效命中", REAL);
                 add(effects, skill, "w_cooldown_reduction", "cooldown_refund", WindComboBladeSkill.W_COOLDOWN_REDUCTION_TICKS,
-                        "ticks", "W_COOLDOWN_REDUCTION_TICKS", "强化普攻命中后缩短 W 剩余冷却", REAL);
+                        "ticks", "W_COOLDOWN_REDUCTION_TICKS", "强化普攻有效命中后缩短 W 剩余冷却，最低为 0；挥空与自然到期不返还", REAL);
             }
             case GaleThrustSkill ignored -> {
                 add(effects, skill, "dash_range", "displacement", GaleThrustSkill.RANGE,
@@ -86,9 +90,22 @@ final class SulanSkillEffects {
                 add(effects, skill, "vortex_slow_duration", "control_duration", GaleThrustSkill.VORTEX_SLOW_TICKS,
                         "ticks", "VORTEX_SLOW_TICKS", "旋风环斩命中敌人", REAL);
                 add(effects, skill, "cooldown_refund_rate", "cooldown_refund", GaleThrustSkill.COOLDOWN_REFUND_RATE,
-                        "ratio", "COOLDOWN_REFUND_RATE", "穿眼引爆返还当前剩余冷却比例", NONE);
+                        "ratio", "COOLDOWN_REFUND_RATE", "仅首段真实引爆返还当前剩余冷却比例，续突不再返还", NONE);
                 add(effects, skill, "cooldown_refund_floor", "timing", GaleThrustSkill.MIN_REFUNDED_COOLDOWN_TICKS,
                         "ticks", "MIN_REFUNDED_COOLDOWN_TICKS", "返还后最短保留剩余冷却", REAL);
+                add(effects, skill, "recast_window", "timing", GaleThrustSkill.RECAST_WINDOW_TICKS,
+                        "ticks", "RECAST_WINDOW_TICKS", "首段或第二段消眼且正常停步后开放的手动续突输入窗（停步为 0，接受第 0–11 真实刻新按键，第 12 刻失效）", REAL);
+                add(effects, skill, "recast_windup", "windup", GaleThrustSkill.RECAST_WINDUP_TICKS,
+                        "ticks", "RECAST_WINDUP_TICKS", "续突提交后锁定方向与另一枚目标眼的可打断起势，按行动刻推进并允许跨过窗口末刻", ACTION);
+                add(effects, skill, "recast_mana", "cost", GaleThrustSkill.RECAST_MANA,
+                        "mana", "RECAST_MANA", "续突成功起步时支付的固定法力", NONE);
+                add(effects, skill, "recast_cooldown_floor", "timing", GaleThrustSkill.RECAST_COOLDOWN_FLOOR_TICKS,
+                        "ticks", "RECAST_COOLDOWN_FLOOR_TICKS", "续突成功起步后 Q 剩余冷却下限，不缩短更长冷却", REAL);
+                add(effects, skill, "max_recasts", "count", GaleThrustSkill.MAX_RECASTS,
+                        "recasts", "MAX_RECASTS", "首段后最多手动续突次数（三段合计）", NONE);
+                add(effects, skill, "repeat_scaling", "damage_multiplier",
+                        List.of(GaleThrustSkill.repeatScale(1), GaleThrustSkill.repeatScale(2), GaleThrustSkill.repeatScale(3)),
+                        "ratio", "repeatScale", "同目标第 1/2/3 个实际受伤段次倍率；同段路径与环斩共用倍率，新目标首次受伤按第 1 段", NONE);
             }
             case SpiritWindMarkSkill ignored -> {
                 add(effects, skill, "range", "range", SpiritWindMarkSkill.RANGE,
@@ -126,18 +143,22 @@ final class SulanSkillEffects {
             }
             case ThousandWindDashSkill ignored -> {
                 add(effects, skill, "windup", "windup", ThousandWindDashSkill.WINDUP_TICKS,
-                        "ticks", "WINDUP_TICKS", "提交后按施法者行动进度蓄势，可被硬控或沉默打断", ACTION);
+                        "ticks", "WINDUP_TICKS", "提交时锁定首眼与顺序后按施法者行动进度蓄势，可被硬控、沉默、禁锢或强制击退打断", ACTION);
+                add(effects, skill, "aim_cone", "angle", ThousandWindDashSkill.AIM_CONE_DEGREES,
+                        "degrees", "AIM_CONE_DEGREES", "首眼准星角差上限；12° 内取角差最小者（再按距离、生成顺序裁决），否则取最近合法眼", NONE);
                 add(effects, skill, "dash_range", "displacement", ThousandWindDashSkill.RANGE,
-                        "blocks", "RANGE", "检索无实心墙阻隔己方风眼的最大半径", NONE);
+                        "blocks", "RANGE", "起手候选首段与后续每段的最大距离，整段须无墙且全段通行", NONE);
                 add(effects, skill, "max_eyes", "count", ThousandWindDashSkill.MAX_EYES,
-                        "eyes", "MAX_EYES", "单次折返最多串联引爆的风眼数量", NONE);
+                        "eyes", "MAX_EYES", "单次折返最多串联引爆的风眼数量；每眼一次，途中不加入新眼", NONE);
+                add(effects, skill, "min_leg_warning", "timing", ThousandWindDashSkill.MIN_LEG_WARNING_ACTION_TICKS,
+                        "ticks", "MIN_LEG_WARNING_ACTION_TICKS", "后续每段起步前至少提前展示的敌方预警行动刻，不足在转折点补足", ACTION);
                 add(effects, skill, "path_radius", "range", ThousandWindDashSkill.PATH_RADIUS,
-                        "blocks", "PATH_RADIUS", "每段折返沿途切伤半径", NONE);
+                        "blocks", "PATH_RADIUS", "每段折返沿途切伤半径，与眼爆对同目标合计每段只算一次", NONE);
                 add(effects, skill, "impact_radius", "range", ThousandWindDashSkill.IMPACT_RADIUS,
                         "blocks", "IMPACT_RADIUS", "每个风眼处引爆风暴半径", NONE);
                 add(effects, skill, "repeat_scaling", "damage_multiplier",
                         List.of(ThousandWindDashSkill.repeatScale(1), ThousandWindDashSkill.repeatScale(2), ThousandWindDashSkill.repeatScale(3)),
-                        "ratio", "repeatScale", "同目标第 1/2/3 次引爆衰减系数", NONE);
+                        "ratio", "repeatScale", "同目标第 1/2/3 次有效命中衰减系数（同段路径与眼爆合计只算一次）", NONE);
                 add(effects, skill, "slow_rate", "movement_slow", ThousandWindDashSkill.SLOW_RATE,
                         "ratio", "SLOW_RATE", "沿途切伤与风暴引爆命中的合法敌人", NONE);
                 add(effects, skill, "movement_rate", "movement_multiplier", 1 - ThousandWindDashSkill.SLOW_RATE,

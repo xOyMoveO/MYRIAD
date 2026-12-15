@@ -29,6 +29,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class WindDomainSkill extends AbilitySkill {
     public static final int FIELD_TICKS = 100, RECAST_DELAY_TICKS = 10, REFRESH_TICKS = 4, STATUS_TICKS = 8;
+    private static final int AUTO_COLLAPSE_WARNING_TICKS = FIELD_TICKS - 20;
+    private static final int SEAL_REFRESH_LIFE = 6;
     public static final double RADIUS = 7, SPAWN_EYE_OFFSET = 4.5, CONVERGE_EYE_RANGE = 14,
             CONVERGE_BURST_RADIUS = 4.5, PULL_ENEMY_RADIUS = 5.5, MAX_PULL_DISTANCE = 2.2;
     public static final float HASTE_RATE = .15f, SLOW_RATE = .25f;
@@ -50,6 +52,8 @@ public final class WindDomainSkill extends AbilitySkill {
         super(definition);
     }
 
+    @Override public boolean hasOwnCastSound() { return true; }
+
     @Override public boolean recastWhileMoving() { return true; }
 
     @Override public boolean recastWhileRooted() { return true; }
@@ -64,11 +68,12 @@ public final class WindDomainSkill extends AbilitySkill {
     }
 
     @Override public void present(Cast c) {
-        AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, RADIUS, FIELD_TICKS);
+        AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, RADIUS, 0, SEAL_REFRESH_LIFE);
     }
 
     @Override public void release(Cast c) {
-        WindCastCues.release(c);
+        WindCastCues.release(c, c.forward(1), 0);
+        SulanAudio.play(c.player, "domain_open", 0.78f, 1.0f, false);
         Vec3 origin = c.player.position();
         c.area(origin, RADIUS, OPENING_DAMAGE.value(c), OPENING_DAMAGE.kind());
 
@@ -83,6 +88,7 @@ public final class WindDomainSkill extends AbilitySkill {
         m.last = c.now() + RECAST_DELAY_TICKS;
         m.until = c.now() + FIELD_TICKS;
         c.buff(getId(), FIELD_TICKS);
+        refreshField(c, 0);
 
         c.whileActive(FIELD_TICKS, age -> {
             if (m.count != token || m.until <= 0) return false;
@@ -90,16 +96,17 @@ public final class WindDomainSkill extends AbilitySkill {
                 c.buff(getId() + "_recast", FIELD_TICKS - RECAST_DELAY_TICKS);
                 if (c.player.connection != null) com.myriad.player.PlayerDataProvider.syncToClient(c.player);
             }
-            if (age < FIELD_TICKS && age % REFRESH_TICKS == 0) {
-                Vec3 at = c.player.position();
-                for (var ally : c.allies(at, RADIUS)) {
-                    c.slow(ally, -HASTE_RATE, STATUS_TICKS);
-                    if (age % 8 == 0) WindVisuals.domainWind(c, ally, false);
-                }
-                for (var t : c.enemies(at, RADIUS)) {
-                    c.slow(t, SLOW_RATE, STATUS_TICKS);
-                    if (age % 8 == 0) WindVisuals.domainWind(c, t, true);
-                }
+            if (age == AUTO_COLLAPSE_WARNING_TICKS) {
+                c.buff(getId() + "_recast", FIELD_TICKS - AUTO_COLLAPSE_WARNING_TICKS);
+                if (c.player.connection != null) com.myriad.player.PlayerDataProvider.syncToClient(c.player);
+            }
+            int phase = age < RECAST_DELAY_TICKS ? 0 : (age >= AUTO_COLLAPSE_WARNING_TICKS ? 2 : 1);
+            if (age > 0 && age < FIELD_TICKS && (age == RECAST_DELAY_TICKS
+                    || age == AUTO_COLLAPSE_WARNING_TICKS || age % REFRESH_TICKS == 0)) {
+                AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, RADIUS, phase, SEAL_REFRESH_LIFE);
+            }
+            if (age > 0 && age < FIELD_TICKS && age % REFRESH_TICKS == 0) {
+                refreshField(c, age);
             }
             if (age >= FIELD_TICKS) {
                 converge(c, token);
@@ -111,18 +118,33 @@ public final class WindDomainSkill extends AbilitySkill {
                 m.until = 0;
                 c.buff(getId(), 0);
                 c.buff(getId() + "_recast", 0);
+                AbilityVisuals.cancelSkill(c);
             }
         });
     }
 
+    private void refreshField(Cast c, int age) {
+        Vec3 at = c.player.position();
+        boolean visual = age % 8 == 0;
+        for (var ally : c.allies(at, RADIUS)) {
+            c.slow(ally, -HASTE_RATE, STATUS_TICKS);
+            if (visual) WindVisuals.domainWind(c, ally, false);
+        }
+        for (var t : c.enemies(at, RADIUS)) {
+            c.slow(t, SLOW_RATE, STATUS_TICKS);
+            if (visual) WindVisuals.domainWind(c, t, true);
+        }
+    }
+
     private void converge(Cast c, int token) {
         var m = c.memory();
+        // At-most-once settlement: clear the active token before any pull, damage or visual side effect.
         if (m.count != token || m.until <= 0) return;
         m.until = 0;
         c.buff(getId(), 0);
         c.buff(getId() + "_recast", 0);
         AbilityVisuals.cancelSkill(c);
-        WindCastCues.release(c);
+        WindCastCues.release(c, c.forward(1), 1);
 
         Vec3 center = c.player.position();
         for (LivingEntity enemy : c.enemies(center, PULL_ENEMY_RADIUS)) {
@@ -131,20 +153,20 @@ public final class WindDomainSkill extends AbilitySkill {
             }
         }
 
+        // Burst membership is evaluated strictly after the wall-clipped inward pull has moved targets.
+        List<LivingEntity> targets = c.enemies(center, CONVERGE_BURST_RADIUS);
         List<WindEyes.Eye> eyes = WindEyes.withinRange(c.player, center, CONVERGE_EYE_RANGE, false);
         Map<UUID, Integer> hitCounts = new HashMap<>();
         float baseDamage = DETONATE_DAMAGE.value(c);
-        List<LivingEntity> targets = c.enemies(center, CONVERGE_BURST_RADIUS);
         int detonatedCount = 0;
         for (WindEyes.Eye eye : eyes) {
-            if (WindEyes.detonate(c.player, eye.id())) {
-                detonatedCount++;
-                WindVisuals.convergeEye(c, eye.pos(), center);
-                for (LivingEntity target : targets) {
-                    if (!target.isAlive()) continue;
-                    int hitIndex = hitCounts.merge(target.getUUID(), 1, Integer::sum);
-                    c.damageRapid(target, baseDamage * repeatScale(hitIndex), DETONATE_DAMAGE.kind());
-                }
+            if (!WindEyes.detonate(c.player, eye.id())) continue;
+            detonatedCount++;
+            WindVisuals.convergeEye(c, eye.pos(), center);
+            for (LivingEntity target : targets) {
+                if (!target.isAlive()) continue;
+                int hitIndex = hitCounts.merge(target.getUUID(), 1, Integer::sum);
+                c.damageRapid(target, baseDamage * repeatScale(hitIndex), DETONATE_DAMAGE.kind());
             }
         }
         WindVisuals.convergeBurst(c, center, CONVERGE_BURST_RADIUS, detonatedCount);

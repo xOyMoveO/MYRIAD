@@ -114,6 +114,12 @@ public final class ModSounds {
     }
     public static SoundEvent cendu(String cue) { return CENDU.get(cue).get(); }
     public static SoundEvent shuo(String cue){return SHUO.get(cue).get();}
+    private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> SULAN=new java.util.HashMap<>();
+    static {
+        for (String cue : "swing1 swing2 swing3 hit porcelain_snap porcelain_peel cloth inspect eye_form eye_fade eye_detonate throw passive_return dash1 dash2 dash3 wall_open wall_intercept_eye wall_ripple return_throw return_boost return_catch ult_windup ult_turn ult_interrupt domain_open domain_collapse reject".split(" "))
+            SULAN.put(cue, register("sulan_" + cue));
+    }
+    public static SoundEvent sulan(String cue) { return SULAN.getOrDefault(cue, SULAN.get("swing1")).get(); }
     private static final java.util.Map<String, java.util.function.Supplier<SoundEvent>> FOLEY = new java.util.HashMap<>();
     static {
         for (String family : new String[]{"blade", "wind", "fire", "ice", "water", "wood", "stone", "shot", "thunder"})

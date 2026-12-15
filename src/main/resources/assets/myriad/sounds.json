@@ -1786,5 +1786,173 @@
       "myriad:skill/cendu/flurry_1",
       "myriad:skill/cendu/flurry_2"
     ]
+  },
+  "sulan_swing1": {
+    "sounds": [
+      "myriad:skill/sulan/swing1_1",
+      "myriad:skill/sulan/swing1_2"
+    ]
+  },
+  "sulan_swing2": {
+    "sounds": [
+      "myriad:skill/sulan/swing2_1",
+      "myriad:skill/sulan/swing2_2"
+    ]
+  },
+  "sulan_swing3": {
+    "sounds": [
+      "myriad:skill/sulan/swing3_1",
+      "myriad:skill/sulan/swing3_2"
+    ]
+  },
+  "sulan_hit": {
+    "sounds": [
+      "myriad:skill/sulan/hit_1",
+      "myriad:skill/sulan/hit_2"
+    ]
+  },
+  "sulan_porcelain_snap": {
+    "sounds": [
+      "myriad:skill/sulan/porcelain_snap_1",
+      "myriad:skill/sulan/porcelain_snap_2"
+    ]
+  },
+  "sulan_porcelain_peel": {
+    "sounds": [
+      "myriad:skill/sulan/porcelain_peel_1",
+      "myriad:skill/sulan/porcelain_peel_2"
+    ]
+  },
+  "sulan_cloth": {
+    "sounds": [
+      "myriad:skill/sulan/cloth_1",
+      "myriad:skill/sulan/cloth_2"
+    ]
+  },
+  "sulan_inspect": {
+    "sounds": [
+      "myriad:skill/sulan/inspect_1",
+      "myriad:skill/sulan/inspect_2"
+    ]
+  },
+  "sulan_eye_form": {
+    "sounds": [
+      "myriad:skill/sulan/eye_form_1",
+      "myriad:skill/sulan/eye_form_2"
+    ]
+  },
+  "sulan_eye_fade": {
+    "sounds": [
+      "myriad:skill/sulan/eye_fade_1",
+      "myriad:skill/sulan/eye_fade_2"
+    ]
+  },
+  "sulan_eye_detonate": {
+    "sounds": [
+      "myriad:skill/sulan/eye_detonate_1",
+      "myriad:skill/sulan/eye_detonate_2"
+    ]
+  },
+  "sulan_throw": {
+    "sounds": [
+      "myriad:skill/sulan/throw_1",
+      "myriad:skill/sulan/throw_2"
+    ]
+  },
+  "sulan_passive_return": {
+    "sounds": [
+      "myriad:skill/sulan/passive_return_1",
+      "myriad:skill/sulan/passive_return_2"
+    ]
+  },
+  "sulan_dash1": {
+    "sounds": [
+      "myriad:skill/sulan/dash1_1",
+      "myriad:skill/sulan/dash1_2"
+    ]
+  },
+  "sulan_dash2": {
+    "sounds": [
+      "myriad:skill/sulan/dash2_1",
+      "myriad:skill/sulan/dash2_2"
+    ]
+  },
+  "sulan_dash3": {
+    "sounds": [
+      "myriad:skill/sulan/dash3_1",
+      "myriad:skill/sulan/dash3_2"
+    ]
+  },
+  "sulan_wall_open": {
+    "sounds": [
+      "myriad:skill/sulan/wall_open_1",
+      "myriad:skill/sulan/wall_open_2"
+    ]
+  },
+  "sulan_wall_intercept_eye": {
+    "sounds": [
+      "myriad:skill/sulan/wall_intercept_eye_1",
+      "myriad:skill/sulan/wall_intercept_eye_2"
+    ]
+  },
+  "sulan_wall_ripple": {
+    "sounds": [
+      "myriad:skill/sulan/wall_ripple_1",
+      "myriad:skill/sulan/wall_ripple_2"
+    ]
+  },
+  "sulan_return_throw": {
+    "sounds": [
+      "myriad:skill/sulan/return_throw_1",
+      "myriad:skill/sulan/return_throw_2"
+    ]
+  },
+  "sulan_return_boost": {
+    "sounds": [
+      "myriad:skill/sulan/return_boost_1",
+      "myriad:skill/sulan/return_boost_2"
+    ]
+  },
+  "sulan_return_catch": {
+    "sounds": [
+      "myriad:skill/sulan/return_catch_1",
+      "myriad:skill/sulan/return_catch_2"
+    ]
+  },
+  "sulan_ult_windup": {
+    "sounds": [
+      "myriad:skill/sulan/ult_windup_1",
+      "myriad:skill/sulan/ult_windup_2"
+    ]
+  },
+  "sulan_ult_turn": {
+    "sounds": [
+      "myriad:skill/sulan/ult_turn_1",
+      "myriad:skill/sulan/ult_turn_2"
+    ]
+  },
+  "sulan_ult_interrupt": {
+    "sounds": [
+      "myriad:skill/sulan/ult_interrupt_1",
+      "myriad:skill/sulan/ult_interrupt_2"
+    ]
+  },
+  "sulan_domain_open": {
+    "sounds": [
+      "myriad:skill/sulan/domain_open_1",
+      "myriad:skill/sulan/domain_open_2"
+    ]
+  },
+  "sulan_domain_collapse": {
+    "sounds": [
+      "myriad:skill/sulan/domain_collapse_1",
+      "myriad:skill/sulan/domain_collapse_2"
+    ]
+  },
+  "sulan_reject": {
+    "sounds": [
+      "myriad:skill/sulan/reject_1",
+      "myriad:skill/sulan/reject_2"
+    ]
   }
 }
