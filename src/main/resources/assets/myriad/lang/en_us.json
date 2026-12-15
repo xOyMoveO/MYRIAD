@@ -1474,6 +1474,7 @@
   "subtitle.myriad.rivet_charge_release": "Breach Charge impact",
   "hud.myriad.rivet.anchor_preparing": "Preparing · Anchor strike disabled",
   "hud.myriad.rivet.anchor_status": "%s · Anchor %.1fs",
+  "hud.myriad.rivet.tow_blocked": "Tow blocked",
   "hud.myriad.reincarnating": "Reincarnating…",
   "message.myriad.buff_azure_attack": "Azure Horn Guard defeated! Team gains Frost Edge: +15% physical attack for 90s",
   "message.myriad.buff_beast": "Gained Frostbind Seal: attacks slow enemies by 15% for 3s (90s)",

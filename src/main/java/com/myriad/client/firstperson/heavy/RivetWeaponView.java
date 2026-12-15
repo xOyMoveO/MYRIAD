@@ -1,6 +1,5 @@
 package com.myriad.client.firstperson.heavy;
 
-import com.myriad.client.firstperson.MeleeBladeLight;
 import com.myriad.character.skills.rivet.RivetVfx;
 import com.myriad.character.skills.rivet.RivetWeaponMotion;
 import com.myriad.character.skills.rivet.RivetWeaponRig;
@@ -64,7 +63,6 @@ public final class RivetWeaponView {
         SKILLS.reset();
         RivetHeldView.clearAll();
         RivetClientAudio.reset();
-        com.myriad.client.input.RivetInput.clearBasicBuffer();
         owner = world = null;
         moving = airborne = false;
         lastMotion = stopped = landed = Double.NEGATIVE_INFINITY;
@@ -210,7 +208,7 @@ public final class RivetWeaponView {
                 stack.mulPose(item);
                 travel = MACHINE.render(event,time,weaponTime,HAMMER,recoil,energized,SKILLS.pressure(time));
             } finally { stack.popPose(); }
-            if (recoil >= 0) MeleeBladeLight.hammer(event,
+            if (recoil >= 0) RivetHammerLight.render(event,
                     RivetHammerPrototype.strikingFace(item.translate(travel/16,0,0)),left?-1:1,recoil,
                     CONTACT.surface(),HAMMER.cut()==2);
         } finally { stack.popPose(); }

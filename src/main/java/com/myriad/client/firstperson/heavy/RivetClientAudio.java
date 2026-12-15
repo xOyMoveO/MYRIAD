@@ -140,14 +140,6 @@ public final class RivetClientAudio {
         breachRunUntil = Long.MIN_VALUE;
     }
 
-    public static int activeLoopCount() {
-        int count = 0;
-        for (ActiveLoop loop : LOOPS.values()) {
-            if (loop != null && !loop.isStopped()) count++;
-        }
-        return count;
-    }
-
     private static void syncLoop(Minecraft mc, LoopKind kind, boolean want, SoundEvent sound, float volume) {
         ActiveLoop existing = LOOPS.get(kind);
         if (!want) {

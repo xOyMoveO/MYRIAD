@@ -125,7 +125,7 @@ public final class TacticalAnchor extends RivetSkill {
     @Override public int getCooldownTicks(int paidRank) { return 160 - 8 * Math.clamp(paidRank, 0, 5); }
     @Override public int cooldownTicks(AbilityRuntime.Cast c) { return getCooldownTicks(c.data.skillLevel(getId())); }
     /** Read-only collision context: even shape-dependent neighbour lookups must not create chunk tickets. */
-    static net.minecraft.world.level.BlockGetter loadedBlocks(ServerLevel level) {
+    static net.minecraft.world.level.BlockGetter loadedBlocks(net.minecraft.world.level.Level level) {
         return new net.minecraft.world.level.BlockGetter() {
             private net.minecraft.world.level.chunk.LevelChunk chunk(BlockPos position) {
                 return level.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4);
@@ -350,6 +350,7 @@ public final class TacticalAnchor extends RivetSkill {
         data.setBuff("g1_rivet_anchor_remaining", remaining(player));
         data.setBuff("g1_rivet_anchor_recovery", recovery(player));
         data.setBuff("g1_rivet_anchor_active", anchor == null ? 0 : 1);
+        data.setBuff("g1_rivet_tow_reachable", anchor != null && TowCable.canReach(player) ? 1 : 0);
         int distTenths = anchor == null || anchor.level() != player.level()
                 ? 0 : (int) Math.min(999, Math.round(anchor.point().distanceTo(player.position()) * 10.0));
         data.setBuff("g1_rivet_anchor_dist", distTenths);
@@ -368,6 +369,7 @@ public final class TacticalAnchor extends RivetSkill {
         data.setBuff("g1_rivet_anchor_remaining", 0);
         data.setBuff("g1_rivet_anchor_recovery", 0);
         data.setBuff("g1_rivet_anchor_active", 0);
+        data.setBuff("g1_rivet_tow_reachable", 0);
         data.setBuff("g1_rivet_anchor_dist", 0);
         data.setBuff(BUFF_RECLAIM, 0);
     }

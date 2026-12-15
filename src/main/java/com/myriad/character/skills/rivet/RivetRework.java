@@ -15,6 +15,7 @@ public final class RivetRework {
             case RECLAIM_W -> RivetInputBuffer.handleReclaimW(player);
             case Q_CHARGE_START -> RivetInputBuffer.handleQStart(player);
             case Q_CHARGE_RELEASE -> RivetInputBuffer.handleQRelease(player);
+            case BASIC_FOLLOWUP -> RivetInputBuffer.offerBasicFollowup(player);
         }
     }
     public static AbilitySkill bind(AbilitySkill.Definition definition) {
