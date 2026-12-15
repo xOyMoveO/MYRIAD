@@ -34,7 +34,7 @@ final class SulanSkillEffects {
                     : "冲刺实际路径扫掠，每名合法且无遮挡目标一次";
             case SpiritWindMarkSkill ignored -> "朝准星掷出穿透风刃，命中沿途敌人；首名敌方英雄身后落眼（穿透多名也只落一眼），未命中英雄则在末端/撞墙前落眼，先被敌方风墙拦截则不落眼，已落眼后再被拦截则保留原眼";
             case ReturningWindBladeSkill ignored -> "实际飞行扫掠，每名目标去程、回程分别一次，末端/撞墙折返落眼；回程扫过其他己方风眼获借风增幅";
-            case ThousandWindDashSkill ignored -> "完成蓄势后依次折返贯穿 18 格内无遮挡己方风眼（至多 3 个），沿途切伤并逐眼引爆，同目标第 2/3 次按 65%/50% 衰减";
+            case ThousandWindDashSkill ignored -> "提交时锁定首眼与顺序：准星 12° 内优先角差最小（再按距离、生成顺序裁决），未明确指向取最近合法眼；其后逐段取距上一眼最近、段长不超过 18 格且全段通行的剩余眼（至多 3 眼，每眼一次，途中不加入新眼）。蓄势结束与每段起步前复核，眼失效、超距或被挡立即停下且不跳过补段；每段半宽 1.4 格沿途切伤，眼处引爆半径 3.5 格，同段路径与眼爆对同目标只算一次，同目标后续命中按 65%/50% 衰减，仅实际引爆计划末眼才出现终结双翼";
             case WindDomainSkill ignored -> id.equals("segment.splash")
                     ? "二段收阵或到期自动收阵时拉回 14 格内残余己方风眼逐一引爆，同目标第 2/3 眼按 65%/50% 衰减"
                     : "展开时靠近自身、视线通畅的敌人各一次，并在左右外缘对称生成 2 个风眼";
@@ -130,18 +130,22 @@ final class SulanSkillEffects {
             }
             case ThousandWindDashSkill ignored -> {
                 add(effects, skill, "windup", "windup", ThousandWindDashSkill.WINDUP_TICKS,
-                        "ticks", "WINDUP_TICKS", "提交后按施法者行动进度蓄势，可被硬控或沉默打断", ACTION);
+                        "ticks", "WINDUP_TICKS", "提交时锁定首眼与顺序后按施法者行动进度蓄势，可被硬控、沉默、禁锢或强制击退打断", ACTION);
+                add(effects, skill, "aim_cone", "angle", ThousandWindDashSkill.AIM_CONE_DEGREES,
+                        "degrees", "AIM_CONE_DEGREES", "首眼准星角差上限；12° 内取角差最小者（再按距离、生成顺序裁决），否则取最近合法眼", NONE);
                 add(effects, skill, "dash_range", "displacement", ThousandWindDashSkill.RANGE,
-                        "blocks", "RANGE", "检索无实心墙阻隔己方风眼的最大半径", NONE);
+                        "blocks", "RANGE", "起手候选首段与后续每段的最大距离，整段须无墙且全段通行", NONE);
                 add(effects, skill, "max_eyes", "count", ThousandWindDashSkill.MAX_EYES,
-                        "eyes", "MAX_EYES", "单次折返最多串联引爆的风眼数量", NONE);
+                        "eyes", "MAX_EYES", "单次折返最多串联引爆的风眼数量；每眼一次，途中不加入新眼", NONE);
+                add(effects, skill, "min_leg_warning", "timing", ThousandWindDashSkill.MIN_LEG_WARNING_ACTION_TICKS,
+                        "ticks", "MIN_LEG_WARNING_ACTION_TICKS", "后续每段起步前至少提前展示的敌方预警行动刻，不足在转折点补足", ACTION);
                 add(effects, skill, "path_radius", "range", ThousandWindDashSkill.PATH_RADIUS,
-                        "blocks", "PATH_RADIUS", "每段折返沿途切伤半径", NONE);
+                        "blocks", "PATH_RADIUS", "每段折返沿途切伤半径，与眼爆对同目标合计每段只算一次", NONE);
                 add(effects, skill, "impact_radius", "range", ThousandWindDashSkill.IMPACT_RADIUS,
                         "blocks", "IMPACT_RADIUS", "每个风眼处引爆风暴半径", NONE);
                 add(effects, skill, "repeat_scaling", "damage_multiplier",
                         List.of(ThousandWindDashSkill.repeatScale(1), ThousandWindDashSkill.repeatScale(2), ThousandWindDashSkill.repeatScale(3)),
-                        "ratio", "repeatScale", "同目标第 1/2/3 次引爆衰减系数", NONE);
+                        "ratio", "repeatScale", "同目标第 1/2/3 次有效命中衰减系数（同段路径与眼爆合计只算一次）", NONE);
                 add(effects, skill, "slow_rate", "movement_slow", ThousandWindDashSkill.SLOW_RATE,
                         "ratio", "SLOW_RATE", "沿途切伤与风暴引爆命中的合法敌人", NONE);
                 add(effects, skill, "movement_rate", "movement_multiplier", 1 - ThousandWindDashSkill.SLOW_RATE,
