@@ -401,6 +401,7 @@ public final class SulanWindEyeChecks {
             boolean[] qVortexSlowObserved = {false};
             boolean[] pbHasteObserved = {false};
 
+            SulanBoomerangChecks.verify(h);
             for (int tick = 1; tick <= FINISH_TICK; tick++) {
                 int age = tick;
                 h.runAfterDelay(tick, () -> {
