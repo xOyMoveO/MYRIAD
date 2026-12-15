@@ -93,9 +93,12 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             if(p.angle()==0){
                 com.myriad.client.firstperson.hand.InkFlagView.clearOwner(p.owner());
                 com.myriad.client.firstperson.hand.WindBladeView.clearOwner(p.owner());
+                com.myriad.client.firstperson.hand.SulanMotion.clearOwner(p.owner());
                 StaffHandView.clearOwner(p.owner());
                 LingyuanHandView.clearOwner(p.owner());
                 WarSpiritHandView.clearOwner(p.owner());
+            } else if (p.theme()==4 && p.angle()==1) {
+                com.myriad.client.firstperson.hand.SulanMotion.receive(p);
             }
             if(p.angle()==1)WarSpiritHandView.cancelSkill(p);
             if(p.angle()==2)FLIGHTS.end(p,mc.level==null?p.started():mc.level.getGameTime());
@@ -152,9 +155,12 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         if(com.myriad.character.skills.sulan.WindCastAnimation.cue(p)){
             if(!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())) {
-                com.myriad.client.firstperson.hand.SulanMotion.receive(p);
-                if(p.owner()==mc.player.getId())
+                if(p.owner()==mc.player.getId()) {
+                    com.myriad.client.firstperson.hand.SulanMotion.receive(p);
                     com.myriad.client.firstperson.hand.WindBladeView.receive(p);
+                } else if (!p.personal() && FogOfWarClient.shouldRenderPlayer(p.owner())) {
+                    com.myriad.client.firstperson.hand.SulanMotion.receive(p);
+                }
             }
             return;
         }

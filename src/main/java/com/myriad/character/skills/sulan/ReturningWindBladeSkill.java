@@ -73,12 +73,19 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
         final boolean[] back = {false};
         final boolean[] empowered = {false};
         final boolean[] ended = {false};
+        final boolean[] outcomeSent = {false};
         final int[] turnEyeId = {0};
         final Set<UUID> hit = new HashSet<>();
 
         Runnable finishFlight = () -> {
             if (!ended[0]) {
                 ended[0] = true;
+                if (!outcomeSent[0]) {
+                    outcomeSent[0] = true;
+                    if (c.player.isAlive() && "sulan".equals(c.data.getCharacterId())) {
+                        WindCastCues.boomerangDissipate(c, false, direction[0]);
+                    }
+                }
                 if (empowered[0]) {
                     c.data.setBuff(BOOST_BUFF_KEY, 0);
                     if (c.player.connection != null) PlayerDataProvider.syncToClient(c.player);
@@ -96,6 +103,8 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
             double rate = AbilityRuntime.projectileRate(c.player, flightId, pos[0], now);
             flightAge[0] += rate;
             if (++stepIndex[0] > safetyTicks || flightAge[0] > 160) {
+                outcomeSent[0] = true;
+                WindCastCues.boomerangDissipate(c, false, direction[0]);
                 finishFlight.run();
                 AbilityVisuals.dissipate(c, pos[0]);
                 return false;
@@ -107,6 +116,8 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
                     pos[0] = muzzle.end();
                     if (muzzle.windBlocked()) {
                         muzzle.showWindIntercept();
+                        outcomeSent[0] = true;
+                        WindCastCues.boomerangDissipate(c, true, direction[0]);
                         finishFlight.run();
                         AbilityVisuals.dissipate(c, pos[0]);
                         return false;
@@ -120,6 +131,7 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
                     pos[0] = turnPos;
                     back[0] = true;
                     hit.clear();
+                    WindCastCues.boomerangHold(c, true, empowered[0], direction[0]);
                     return true;
                 }
             }
@@ -163,6 +175,7 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
                     boostPoint = pos[0].add(segVec.scale(along));
                     double boostDist = segLen * along;
                     empowered[0] = true;
+                    WindCastCues.boomerangHold(c, true, true, direction[0]);
                     WindVisuals.windBoost(c, swept.pos(), direction[0]);
                     ServerLevel level = (ServerLevel) c.player.level();
                     SulanAudio.playWorld(level, c.player, swept.pos(), "return_boost", 0.72f, 1.08f);
@@ -243,6 +256,8 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
 
             if (segment.windBlocked()) {
                 segment.showWindIntercept();
+                outcomeSent[0] = true;
+                WindCastCues.boomerangDissipate(c, true, direction[0]);
                 finishFlight.run();
                 AbilityVisuals.dissipate(c, end);
                 return false;
@@ -258,8 +273,11 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
                     pos[0] = turnPos;
                     back[0] = true;
                     hit.clear();
+                    WindCastCues.boomerangHold(c, true, empowered[0], direction[0]);
                     return true;
                 }
+                outcomeSent[0] = true;
+                WindCastCues.boomerangDissipate(c, false, direction[0]);
                 finishFlight.run();
                 AbilityVisuals.dissipate(c, end);
                 return false;
@@ -272,13 +290,19 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
                 WindVisuals.turn(c, pos[0], direction[0]);
                 back[0] = true;
                 hit.clear();
+                WindCastCues.boomerangHold(c, true, empowered[0], direction[0]);
                 return true;
             }
             if (returning && reachingPlayer) {
                 SulanAudio.play(c.player, "return_catch", 0.48f, 1.0f, true);
+                outcomeSent[0] = true;
+                WindCastCues.boomerangCatch(c, empowered[0], direction[0]);
                 finishFlight.run();
                 AbilityVisuals.dissipate(c, pos[0]);
                 return false;
+            }
+            if (stepIndex[0] == 1 || stepIndex[0] % 2 == 0) {
+                WindCastCues.boomerangHold(c, returning, empowered[0], direction[0]);
             }
             return true;
         }, finishFlight);

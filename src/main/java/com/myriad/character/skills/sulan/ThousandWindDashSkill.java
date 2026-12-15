@@ -82,8 +82,12 @@ public final class ThousandWindDashSkill extends AbilitySkill {
     }
 
     @Override public void dashPose(Cast c, DashPose phase, Vec3 direction) {
+        dashPose(c, phase, direction, 0);
+    }
+
+    private static void dashPose(Cast c, DashPose phase, Vec3 direction, int stage) {
         WindWalkingBladeSkill.trackSkillDash(c, phase);
-        WindCastCues.dash(c, phase, direction);
+        WindCastCues.dash(c, phase, direction, stage);
     }
 
     @Override public void present(Cast c) {
@@ -377,7 +381,7 @@ public final class ThousandWindDashSkill extends AbilitySkill {
         Vec3 legDir = Vec3.ZERO, target = Vec3.ZERO;
         double warningActionTicks;
         long lastTick = Long.MIN_VALUE;
-        boolean startedPose, moving, paused, legSoundPlayed, ended;
+        boolean startedPose, moving, paused, legSoundPlayed, detonatedPlannedFinalEye, ended;
 
         ChainRun(Cast c, List<WindEyes.EyeRef> plan, long impulseToken, float baseDamage) {
             this.c = c;
@@ -541,6 +545,7 @@ public final class ThousandWindDashSkill extends AbilitySkill {
         WindEyes.EyeRef eye = run.plan.get(run.legIndex);
         boolean finalEye = run.legIndex == run.plan.size() - 1 && eye.id() == run.plannedFinalEyeId;
         if (WindEyes.detonate(player, eye.id())) {
+            if (finalEye) run.detonatedPlannedFinalEye = true;
             for (LivingEntity target : c.enemies(eye.pos(), IMPACT_RADIUS)) {
                 applyChainHit(c, target, run.baseDamage, run.hitCounts, run.legDamaged);
             }
@@ -563,7 +568,7 @@ public final class ThousandWindDashSkill extends AbilitySkill {
         WindEyes.clearLockedFirstEye(c.player);
         if (run.motion != null) run.motion.finish(Vec3.ZERO);
         Vec3 dir = run.legDir.lengthSqr() > 1.0E-8 ? run.legDir : c.forward(1);
-        dashPose(c, DashPose.FINISH, dir);
+        dashPose(c, DashPose.FINISH, dir, run.detonatedPlannedFinalEye ? 1 : 0);
     }
 
     private void abortChain(ChainRun run, DashPose pose, boolean interruptSound) {
@@ -574,7 +579,7 @@ public final class ThousandWindDashSkill extends AbilitySkill {
         WindEyes.clearLockedFirstEye(c.player);
         if (run.motion != null) run.motion.finish(Vec3.ZERO);
         Vec3 dir = run.legDir.lengthSqr() > 1.0E-8 ? run.legDir : c.forward(1);
-        dashPose(c, pose, dir);
+        dashPose(c, pose, dir, 0);
         if (interruptSound) SulanAudio.play(c.player, "ult_interrupt", 0.65f, 1.0f, false);
     }
 
