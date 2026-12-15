@@ -113,9 +113,25 @@ final class WindVisuals {
         level.sendParticles(EYE_CONVERGE, eyePos.x, eyePos.y + .6, eyePos.z, 10, .35, .25, .35, .05);
     }
 
+    /** R-A commit warning: dashed telegraph beam plus eye warning ring (angle 359). */
+    static void ultLegWarning(Cast cast, Vec3 from, Vec3 to, int life) {
+        Vec3 dir = to.subtract(from).multiply(1, 0, 1);
+        dir = dir.lengthSqr() < 1.0E-8 ? cast.forward(1) : dir.normalize();
+        AbilityVisuals.emit(cast, BEAM, from.add(0, .25, 0), to.add(0, .25, 0),
+                ThousandWindDashSkill.PATH_RADIUS, 359, life, false);
+        AbilityVisuals.emit(cast, SEAL, to.add(0, .06, 0), to.add(dir).add(0, .06, 0),
+                ThousandWindDashSkill.IMPACT_RADIUS, 359, life, false);
+    }
+
+    /** R-A active leg trail (solid edge replaces the warning while the leg is running). */
+    static void ultLegActive(Cast cast, Vec3 from, Vec3 to) {
+        AbilityVisuals.motionTrail(cast, from, to);
+    }
+
     static void chainBurst(Cast cast, Vec3 pos, double radius, boolean finalEye) {
         Vec3 dir = cast.forward(1);
-        AbilityVisuals.emit(cast, BURST, pos.add(0, .08, 0), pos.add(dir).add(0, .08, 0), radius, 360, 11, false);
+        AbilityVisuals.emit(cast, BURST, pos.add(0, .08, 0), pos.add(dir).add(0, .08, 0),
+                radius, finalEye ? 361 : 360, 11, false);
         AbilityVisuals.emit(cast, SEAL, pos.add(0, .05, 0), pos.add(dir).add(0, .05, 0), radius, 360, 8, false);
         if (finalEye) {
             AbilityVisuals.pillar(cast, pos, 3.6);
