@@ -2,10 +2,16 @@ package com.myriad.character.skills.sulan;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
 
@@ -143,18 +149,60 @@ final class WindVisuals {
                 finalEye ? 1.0f : .8f, finalEye ? 1.0f : 1.25f);
     }
 
+    /**
+     * Recall trail from a detonated Wind Eye to the collapse center, tagged angle 272.
+     * The owner always sees the full trail; observers only receive the visible portion
+     * (fog-of-war position gate + solid line-of-sight gate + collider clip), so hidden eyes never leak.
+     */
     static void convergeEye(Cast cast, Vec3 fromEye, Vec3 center) {
         Vec3 a = fromEye.add(0, .65, 0);
         Vec3 b = center.add(0, .65, 0);
-        if (a.distanceToSqr(b) > .04) {
-            AbilityVisuals.emit(cast, BEAM, a, b, .18, 0, 8, false);
-            AbilityVisuals.emit(cast, TRAIL, a, b, .26, 0, 7, false);
+        if (a.distanceToSqr(b) <= .04) return;
+        ServerLevel level = (ServerLevel) cast.player.level();
+        int ownerId = cast.player.getId();
+        int variant = cast.skill.index();
+        long started = cast.now();
+        if (cast.player.connection != null) {
+            sendConvergeTrail(cast.player, ownerId, variant, a, b, started);
         }
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer == null || viewer == cast.player || viewer.connection == null) continue;
+            if (viewer.level() != cast.player.level()) continue;
+            if (!VisionSystem.canSeePosition(viewer, a)
+                    && !VisionSystem.canSeePosition(viewer, fromEye.add(0, .5, 0))) continue;
+            if (!visibleFrom(viewer, a)) continue;
+            if (viewer.position().distanceToSqr(a) > 70 * 70
+                    && viewer.position().distanceToSqr(b) > 70 * 70) continue;
+            Vec3 end = b;
+            HitResult clip = level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, viewer));
+            if (clip.getType() == HitResult.Type.BLOCK) {
+                end = a.lerp(clip.getLocation(), .98);
+            }
+            if (a.distanceToSqr(end) <= .04) continue;
+            sendConvergeTrail(viewer, ownerId, variant, a, end, started);
+        }
+    }
+
+    private static void sendConvergeTrail(ServerPlayer viewer, int ownerId, int variant,
+                                          Vec3 from, Vec3 to, long started) {
+        Packets.sendToPlayer(viewer, new AbilityVfxPayload(ownerId, -1, 4, variant, BEAM,
+                from, to, .18f, 272f, 8, started, false));
+        Packets.sendToPlayer(viewer, new AbilityVfxPayload(ownerId, -1, 4, variant, TRAIL,
+                from, to, .26f, 272f, 7, started, false));
+    }
+
+    private static boolean visibleFrom(ServerPlayer viewer, Vec3 point) {
+        return viewer.level().clip(new ClipContext(viewer.getEyePosition(), point,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, viewer)).getType() == HitResult.Type.MISS;
     }
 
     static void convergeBurst(Cast cast, Vec3 center, double radius, int eyeCount) {
         Vec3 dir = cast.forward(1);
-        AbilityVisuals.emit(cast, BURST, center.add(0, .08, 0), center.add(dir).add(0, .08, 0), radius, 360, 12, false);
+        int rings = Math.clamp(eyeCount, 0, 3);
+        // Stacked feather rings encode detonated eye count (0..3) as angle 360..363 for the client mesh.
+        AbilityVisuals.emit(cast, BURST, center.add(0, .08, 0), center.add(dir).add(0, .08, 0),
+                radius, 360 + rings, 12, false);
         AbilityVisuals.emit(cast, SEAL, center.add(0, .05, 0), center.add(dir).add(0, .05, 0), radius, 360, 9, false);
         if (eyeCount > 0) {
             AbilityVisuals.pillar(cast, center, 3.2 + eyeCount * .5);
@@ -162,6 +210,9 @@ final class WindVisuals {
         ServerLevel level = (ServerLevel) cast.player.level();
         level.sendParticles(EYE_CONVERGE, center.x, center.y + .65, center.z, 16 + eyeCount * 6,
                 radius * .3, .3, radius * .3, .05);
-        SulanAudio.playWorld(level, cast.player, center.add(0, .6, 0), "eye_detonate", .95f, 1.12f);
+        // Brief visual vacuum-hush pulse; emitted after resolution so it never delays pull/damage.
+        level.sendParticles(EYE_MIST, center.x, center.y + .35, center.z, 6 + rings * 2,
+                .22, .12, .22, .01);
+        SulanAudio.playWorld(level, cast.player, center.add(0, .6, 0), "domain_collapse", .95f, 1.0f);
     }
 }
