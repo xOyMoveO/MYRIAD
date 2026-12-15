@@ -57,7 +57,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SulanDrillChecks {
     private static final float BASE_HP = 10000f;
-    private static final int START_DELAY = 5;
+    private static final int START_DELAY = 25;
     private static final int FINAL_AGE = 122;
     private static final String PREFIX = "message.myriad.sulan_drill.";
 
@@ -514,17 +514,26 @@ public final class SulanDrillChecks {
 
     private Vec3 arena() {
         int idx = arenaIndex++;
+        // Stack arenas vertically inside the test's already-loaded center chunk (y += 18 per arena)
+        // so PersistentEntitySectionManager always has ENTITY_TICKING sections without async chunk races.
         BlockPos anchor = h.absolutePos(new BlockPos(0, 0, 0));
-        int chunkX = (anchor.getX() >> 4) + (idx % 4) * 2;
-        int chunkZ = (anchor.getZ() >> 4) + (idx / 4) * 2;
-        // Place the fixture origin at chunk-local (5, 5) so every spawned blocker stays in the
-        // CombatChunks-ticketed center chunk and is immediately visible to entity queries.
-        BlockPos base = new BlockPos(chunkX * 16 + 5, anchor.getY() + 80, chunkZ * 16 + 5);
+        int chunkX = anchor.getX() >> 4;
+        int chunkZ = anchor.getZ() >> 4;
+        BlockPos base = new BlockPos(chunkX * 16 + 5, anchor.getY() + 24 + idx * 18, chunkZ * 16 + 3);
         CombatChunks.prepare(h.getLevel(), base);
+        CombatChunks.prepare(h.getLevel(), base.offset(0, 0, 12));
         ChunkPos chunkPos = new ChunkPos(chunkX, chunkZ);
-        arenaChunks.add(chunkPos);
-        h.getLevel().getChunkSource().addTicketAndLoadWithRadius(
-                net.minecraft.server.level.TicketType.ENDER_PEARL, chunkPos, 2);
+        if (!arenaChunks.contains(chunkPos)) {
+            arenaChunks.add(chunkPos);
+            h.getLevel().getChunkSource().addTicketAndLoadWithRadius(
+                    net.minecraft.server.level.TicketType.ENDER_PEARL, chunkPos, 2);
+        }
+        ChunkPos forwardChunk = new ChunkPos(chunkX, chunkZ + 1);
+        if (!arenaChunks.contains(forwardChunk)) {
+            arenaChunks.add(forwardChunk);
+            h.getLevel().getChunkSource().addTicketAndLoadWithRadius(
+                    net.minecraft.server.level.TicketType.ENDER_PEARL, forwardChunk, 2);
+        }
         for (int x = -8; x <= 8; x++) {
             for (int z = -4; z <= 18; z++) {
                 for (int y = -3; y <= 3; y++) {
@@ -621,7 +630,7 @@ public final class SulanDrillChecks {
     }
 
     private List<Villager> ownedDummies(ServerPlayer p, Vec3 origin) {
-        return h.getLevel().getEntitiesOfClass(Villager.class, new AABB(origin, origin).inflate(20.0),
+        return h.getLevel().getEntitiesOfClass(Villager.class, new AABB(origin, origin).inflate(20.0, 6.0, 20.0),
                 v -> JiarenManager.isJiaren(v.getUUID()) && JiarenManager.ownedBy(p, v) && !v.isRemoved());
     }
 

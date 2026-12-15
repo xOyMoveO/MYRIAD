@@ -481,7 +481,11 @@ public final class WindEyes {
                         eye.remainingTicks(now)));
             } else {
                 if (viewer == null || viewer.level() != owner.level()
-                        || !VisionSystem.canSeePosition(viewer, eye.pos().add(0, 0.5, 0))) continue;
+                        || !VisionSystem.canSeePosition(viewer, eye.pos().add(0, 0.5, 0))
+                        || level.clip(new ClipContext(viewer.getEyePosition(), eye.pos().add(0, 0.5, 0),
+                                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, viewer)).getType() != HitResult.Type.MISS) {
+                    continue;
+                }
                 int remaining = eye.remainingTicks(now);
                 int coarse = remaining <= SulanEyesPayload.COARSE_NEAR_TICKS
                         ? SulanEyesPayload.COARSE_NEAR_TICKS : SulanEyesPayload.COARSE_FAR_TICKS;

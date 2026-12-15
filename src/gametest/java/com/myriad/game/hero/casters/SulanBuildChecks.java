@@ -1735,6 +1735,8 @@ public final class SulanBuildChecks {
                                 "Multi-Sulan observer snapshot coarsens remaining ticks");
                         h.assertTrue(observerSnap.eyes().stream().anyMatch(e -> e.id() == vId),
                                 "Multi-Sulan observer snapshot includes visible eye");
+                        h.assertTrue(observerSnap.eyes().stream().noneMatch(e -> e.id() == hId),
+                                "Multi-Sulan observer snapshot hides solid-wall occluded eye: " + observerSnap);
                         done = true;
                     }
                 }

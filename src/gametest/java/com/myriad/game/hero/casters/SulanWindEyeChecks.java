@@ -79,6 +79,7 @@ public final class SulanWindEyeChecks {
             // 1. Wind Eye lifecycle: cap=3 FIFO, 160 real-tick expiry under ActionTime 0.5x, clear/switch/death cleanup.
             Vec3 lifeOrigin = arena();
             ServerPlayer lifeActor = hero(lifeOrigin, "sulan", Faction.GUARDIAN, false);
+            ServerPlayer lifeViewer = hero(lifeOrigin.add(4, 0, 4), "shuo", Faction.DESTRUCTION, false);
             var e1 = WindEyes.spawnAt(lifeActor, lifeOrigin.add(0, 0, 2));
             var e2 = WindEyes.spawnAt(lifeActor, lifeOrigin.add(0, 0, 4));
             var e3 = WindEyes.spawnAt(lifeActor, lifeOrigin.add(0, 0, 6));
@@ -513,7 +514,7 @@ public final class SulanWindEyeChecks {
 
                         // Observer coarse timing thresholds: 41 ticks -> 160, 40 ticks -> 40.
                         if (age == 119) {
-                            var coarseFar = WindEyes.snapshotFor(lifeActor, eyeViewer, 1101);
+                            var coarseFar = WindEyes.snapshotFor(lifeActor, lifeViewer, 1101);
                             h.assertTrue(coarseFar.valid() && !coarseFar.ownerView()
                                             && coarseFar.eyes().size() == 3
                                             && coarseFar.eyes().stream().allMatch(entry ->
@@ -521,7 +522,7 @@ public final class SulanWindEyeChecks {
                                     "Observer remaining time >40 is coarsened to 160: " + coarseFar);
                         }
                         if (age == 120) {
-                            var coarseNear = WindEyes.snapshotFor(lifeActor, eyeViewer, 1102);
+                            var coarseNear = WindEyes.snapshotFor(lifeActor, lifeViewer, 1102);
                             var ownerExact = WindEyes.snapshotFor(lifeActor, lifeActor, 1103);
                             h.assertTrue(coarseNear.valid() && !coarseNear.ownerView()
                                             && coarseNear.eyes().size() == 3
