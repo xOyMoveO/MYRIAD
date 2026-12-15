@@ -562,17 +562,17 @@ public final class WindVfxGeometry {
             case WALL -> {
                 // Crisp vertical side pillars + ground wind line marking exact 6x4 boundary; open transparent center!
                 for(int sideSign:new int[]{-1,1}){
-                    Vec3 pillarBase=at.add(s.scale(sideSign*r));
-                    ribbon(g,pillarBase.add(0,.06,0),pillarBase.add(0,3.92,0),s,.16,WIND_HD_FLOW,(int)clock+sideSign,.96);
-                    ribbon(g,pillarBase.add(0,.06,0),pillarBase.add(0,3.92,0),d,.12,WIND_HD_FILAMENTS,(int)(clock*.7)+sideSign,.88);
+                    Vec3 pillarMid=at.add(s.scale(sideSign*r)).add(0,1.98,0);
+                    g.frame(pillarMid,UP,s,1.94,.16,WIND_HD_FLOW,(int)clock+sideSign,.96);
+                    g.frame(pillarMid,UP,d,1.94,.12,WIND_HD_FILAMENTS,(int)(clock*.7)+sideSign,.88);
                 }
                 ribbon(g,at.subtract(s.scale(r)).add(0,.08,0),at.add(s.scale(r)).add(0,.08,0),d,.14,WIND_HD_FLOW,(int)clock,.94);
                 ribbon(g,at.subtract(s.scale(r)).add(0,3.88,0),at.add(s.scale(r)).add(0,3.88,0),d,.10,WIND_HD_FILAMENTS,(int)(clock*.6),.72);
                 int n=reduced?2:5;
                 for(int i=0;i<n;i++){
                     double t=(clock*.055+i/(double)n)%1;
-                    // Keep middle eye-level sightline (y ~ 1.4..2.4) light & translucent
-                    double y=i%2==0?(.28+t*1.1):(2.55+t*1.25);
+                    // Keep middle eye-level sightline (y ~ 1.65..2.25) light & translucent while staying within 4.0-block wall height
+                    double y=i%2==0?(.32+t*1.02):(2.55+t*1.02);
                     double wave=Math.sin(clock*.24+i)*.10;
                     Vec3 centre=at.add(0,y,0).add(d.scale(wave));
                     g.frame(centre,s.scale(i%2==0?1:-1),UP,r*.92,.32,WIND_HD_WALL,(int)(clock/2)+i,reduced?.42:.58);
