@@ -1,5 +1,6 @@
 package com.myriad.client.render;
 
+import com.myriad.character.skills.sulan.GaleThrustSkill;
 import com.myriad.character.skills.sulan.ThousandWindDashSkill;
 import com.myriad.character.skills.sulan.WindEyes;
 import com.myriad.client.ClientDataHolder;
@@ -15,8 +16,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -136,32 +135,17 @@ public final class SulanWorldPreview {
         }
     }
 
-    /** Clips a horizontal aim ray against solid block colliders at body heights (0.5 and 1.2). */
+    /** Clips a horizontal aim ray via the shared GaleThrustSkill collider sweep. */
     public static AimClip clipAimEnd(ClientLevel level, Player player, Vec3 from, Vec3 dir, double maxRange) {
         Vec3 flat = horizontalDir(dir, player == null ? 0f : player.getYRot());
         Vec3 unclipped = from.add(flat.scale(maxRange));
-        if (level == null) {
+        if (level == null || player == null) {
             return new AimClip(unclipped, false, maxRange);
         }
-        double bestDist = maxRange;
-        boolean blocked = false;
-        for (double h : new double[]{0.5, 1.2}) {
-            Vec3 a = from.add(0, h, 0);
-            Vec3 b = unclipped.add(0, h, 0);
-            var hit = level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            if (hit.getType() != HitResult.Type.MISS) {
-                double d = a.distanceTo(hit.getLocation());
-                if (d < bestDist) {
-                    bestDist = d;
-                    blocked = true;
-                }
-            }
-        }
-        if (!blocked || bestDist >= maxRange - 0.05) {
-            return new AimClip(unclipped, false, maxRange);
-        }
-        double stopDist = Math.max(0.0, bestDist - 0.35);
-        return new AimClip(from.add(flat.scale(stopDist)), true, stopDist);
+        Vec3 end = GaleThrustSkill.clipAimEnd(level, player, from, flat, maxRange);
+        double stopDist = from.distanceTo(end);
+        boolean blocked = stopDist < maxRange - 0.05;
+        return new AimClip(end, blocked, stopDist);
     }
 
     /**

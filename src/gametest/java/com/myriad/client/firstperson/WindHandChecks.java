@@ -1,6 +1,7 @@
 package com.myriad.client.firstperson;
 
 import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.skills.sulan.ThousandWindDashSkill;
 import com.myriad.character.skills.sulan.WindEyes;
 import com.myriad.character.skills.sulan.WindVfxGeometry;
 import com.myriad.client.firstperson.hand.SulanBladeContact;
@@ -9,7 +10,6 @@ import com.myriad.client.firstperson.hand.SulanMotion;
 import com.myriad.client.firstperson.hand.WindHandMotion;
 import com.myriad.client.firstperson.hand.WindHandRig;
 import com.myriad.client.firstperson.hand.WindHandVfx;
-import com.myriad.client.render.SulanWorldPreview;
 import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
@@ -353,16 +353,19 @@ public final class WindHandChecks {
         var eyeInCone = new WindEyes.EyeRef(2, new Vec3(1, 0, 12), 20, 200);
         var eyeThird = new WindEyes.EyeRef(3, new Vec3(4, 0, 16), 30, 200);
         var eyeBlocked = new WindEyes.EyeRef(4, new Vec3(0, 0, 6), 5, 200);
-        var route = SulanWorldPreview.planClientRoute(
-                origin, aimZ, List.of(eyeNearOffCone, eyeInCone, eyeThird, eyeBlocked),
-                18.0, 3, (a, b) -> b.distanceToSqr(eyeBlocked.pos()) > 0.01);
+        ThousandWindDashSkill.LegPassable unblock = (a, b) -> b.distanceToSqr(eyeBlocked.pos()) > 0.01;
+        var route = ThousandWindDashSkill.planRoute(
+                origin, origin.add(0, 0.5, 0), aimZ,
+                List.of(eyeNearOffCone, eyeInCone, eyeThird, eyeBlocked),
+                0L, unblock, unblock);
         test.assertTrue(route.size() == 3 && route.get(0).id() == 2 && route.get(1).id() == 3 && route.get(2).id() == 1,
-                "R-A client route preview prioritizes unobstructed eye in 12-degree aim cone then chains nearest remaining eyes");
-        var fallback = SulanWorldPreview.planClientRoute(
-                origin, new Vec3(0, 0, -1), List.of(eyeNearOffCone, eyeInCone),
-                18.0, 3, (a, b) -> true);
+                "R-A shared route planner prioritizes unobstructed eye in 12-degree aim cone then chains nearest remaining eyes");
+        var fallback = ThousandWindDashSkill.planRoute(
+                origin, origin.add(0, 0.5, 0), new Vec3(0, 0, -1),
+                List.of(eyeNearOffCone, eyeInCone),
+                0L, (a, b) -> true, (a, b) -> true);
         test.assertTrue(fallback.size() == 2 && fallback.get(0).id() == 1 && fallback.get(1).id() == 2,
-                "R-A client route preview falls back to nearest unobstructed eye when aim cone is empty");
+                "R-A shared route planner falls back to nearest unobstructed eye when aim cone is empty");
     }
 
     private static double maxY(List<AbilityVfxGeometry.Quad> quads) {

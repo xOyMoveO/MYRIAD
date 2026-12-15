@@ -403,6 +403,9 @@ public final class SulanWindEyeChecks {
             boolean[] pbHasteObserved = {false};
 
             SulanBoomerangChecks.verify(h);
+            SulanQChainChecks.verify(h);
+            SulanUltDashChecks.verify(h);
+            SulanDomainChecks.verify(h);
             for (int tick = 1; tick <= FINISH_TICK; tick++) {
                 int age = tick;
                 h.runAfterDelay(tick, () -> {
