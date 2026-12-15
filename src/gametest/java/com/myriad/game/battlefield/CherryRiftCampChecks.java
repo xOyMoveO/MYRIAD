@@ -91,6 +91,25 @@ public final class CherryRiftCampChecks {
             small.discard();
             medium.discard();
             MonsterManager.reloadArena(server);
+            var cherryV4Match = originalMatch.deepCopy().getAsJsonObject();
+            cherryV4Match.addProperty("phase", "PLAYING");
+            cherryV4Match.addProperty("tempo", "CHERRY_V4");
+            GameManager.restore(cherryV4Match, server);
+            for (long[] step : new long[][]{{399, 0}, {400, 3}, {699, 3}, {700, 5}, {3599, 5}, {3600, 6}}) {
+                spawnByTime.invoke(null, level, step[0]);
+                helper.assertTrue(mobs(level, bounds).size() == step[1], "CHERRY_V4 camp population at " + step[0]);
+            }
+            helper.assertTrue(MatchTempo.CHERRY_V4.firstSpawnTicks(MonsterType.CHERRY_DUSK_FOX) == 400L
+                            && MatchTempo.CHERRY_V4.firstSpawnTicks(MonsterType.CHERRY_JADE_BEAST) == 700L
+                            && MatchTempo.CHERRY_V4.firstSpawnTicks(MonsterType.CHERRY_RIFT_CRAB) == 3600L
+                            && MatchTempo.CHERRY_V4.respawnSeconds(MonsterType.CHERRY_DUSK_FOX) == 60
+                            && MatchTempo.CHERRY_V4.respawnSeconds(MonsterType.CHERRY_JADE_BEAST) == 85
+                            && MatchTempo.CHERRY_V4.respawnSeconds(MonsterType.CHERRY_RIFT_CRAB) == 180,
+                    "CHERRY_V4 camp first-spawn and respawn timings");
+            helper.assertTrue("rift_siege".equals(MonsterType.CHERRY_RIFT_CRAB.getBuff())
+                            && "obsidian_guard".equals(MonsterType.OBSIDIAN_TORTOISE_WARDEN.getBuff()),
+                    "Rift Crab grants rift_siege while Obsidian Tortoise keeps obsidian_guard");
+            MonsterManager.reloadArena(server);
             GameManager.restore(originalMatch, server);
             ModState.setEnabled(true);
             TrainingMode.setEnabled(false);
@@ -136,12 +155,51 @@ public final class CherryRiftCampChecks {
             helper.assertTrue(pending.size() == 1 && pending.get(0).getAsJsonObject().get("at").getAsLong()
                     == level.getGameTime() + 90 * 20L && MonsterManager.previewFixedSpawnPoints(level) == 0,
                     "Killed camp schedules a respawn and preview respects the timer");
+            level.players().remove(player);
+            level.addNewPlayer(player);
+            PlayerDataProvider.applyChosenCharacter(player, data);
+            var crab = find(mobs(level, bounds), MonsterType.CHERRY_RIFT_CRAB);
+            long beforeCrabKill = level.getGameTime();
+            DamageCalc.dealDamage(player, crab, 20_000, DamageCalc.Kind.TRUE);
+            helper.assertTrue(!crab.isAlive() && data.getRiftSiegeUntil() > beforeCrabKill,
+                    "Killing Rift Crab grants riftSiegeUntil");
+            PlayerDataProvider.onPlayerTick(player);
+            helper.assertTrue(data.getBuff("rift_siege") > 0, "Rift Siege syncs the rift_siege buff counter");
+            player.setHealth(player.getMaxHealth());
+            player.damageCooldownTime = 0;
+            float beforeBuffedPhysical = player.getHealth();
+            DamageCalc.dealDamageTo(player, level.damageSources().generic(), 100, DamageCalc.Kind.PHYSICAL);
+            float buffedPhysical = beforeBuffedPhysical - player.getHealth();
+            player.setHealth(player.getMaxHealth());
+            player.damageCooldownTime = 0;
+            float beforeBuffedTrue = player.getHealth();
+            DamageCalc.dealDamageTo(player, level.damageSources().generic(), 100, DamageCalc.Kind.TRUE);
+            float buffedTrue = beforeBuffedTrue - player.getHealth();
+            data.setRiftSiegeUntil(0);
+            player.setHealth(player.getMaxHealth());
+            player.damageCooldownTime = 0;
+            float beforeUnbuffedPhysical = player.getHealth();
+            DamageCalc.dealDamageTo(player, level.damageSources().generic(), 100, DamageCalc.Kind.PHYSICAL);
+            float unbuffedPhysical = beforeUnbuffedPhysical - player.getHealth();
+            helper.assertTrue(unbuffedPhysical > 0
+                            && Math.abs(buffedPhysical - unbuffedPhysical
+                                    * com.myriad.game.lane.LaneSystem.RIFT_SIEGE_HERO_DAMAGE_TAKEN_MULTIPLIER) < .05F
+                            && Math.abs(buffedTrue - 100F) < .05F,
+                    "Rift Siege reduces non-true incoming damage by 10% while true damage stays unaffected: buffed="
+                            + buffedPhysical + ", unbuffed=" + unbuffedPhysical + ", true=" + buffedTrue);
             System.out.println("[MYRIAD-CHERRY-RIFT] PASS: model variants, fixed camps, timing, training preview, real damage, restore and rewards");
             helper.succeed();
         } catch (Exception error) {
             throw new IllegalStateException(error);
         } finally {
-            if (player != null) player.discard();
+            if (player != null) {
+                com.myriad.combat.effect.DeathRecaps.forget(player.getUUID());
+                if (level.players().contains(player)) {
+                    level.removePlayerImmediately(player, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                } else {
+                    player.discard();
+                }
+            }
             try {
                 if (originalConfig == null) Files.deleteIfExists(config); else Files.write(config, originalConfig);
                 MonsterManager.reloadArena(server);

@@ -954,6 +954,7 @@ public final class MonsterManager {
                 case "vermilion_spell" -> data.setVermilionFlameUntil(until);
                 case "gale_haste" -> data.setGaleRocUntil(until);
                 case "obsidian_guard" -> data.setObsidianTortoiseUntil(until);
+                case "rift_siege" -> data.setRiftSiegeUntil(until);
                 default -> { continue; }
             }
             PlayerDataProvider.syncToClient(player);

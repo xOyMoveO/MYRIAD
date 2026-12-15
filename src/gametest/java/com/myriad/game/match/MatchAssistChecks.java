@@ -228,9 +228,9 @@ public final class MatchAssistChecks {
             var killerWallet = PlayerDataProvider.get(killer);
 
             heroDeath(soloVictim, killer);
-            test.assertTrue(killerWallet.getGold() == 598 && killerWallet.getXp() == 30 && firstWallet.getGold() == 500
+            test.assertTrue(killerWallet.getGold() == 668 && killerWallet.getXp() == 100 && firstWallet.getGold() == 500
                     && firstWallet.getXp() == 0 && secondWallet.getGold() == 500 && secondWallet.getXp() == 0,
-                    "Zero assists retain both pools and pay the killer the normal 98 gold and 30 XP");
+                    "Zero assists retain both pools and pay the killer the normal 168 gold and 100 XP");
             System.out.printf("[MYRIAD-ECONOMY] assists=0 killer=%d/%d recipients=%d/%d,%d/%d%n",
                     killerWallet.getGold(), killerWallet.getXp(), firstWallet.getGold(), firstWallet.getXp(),
                     secondWallet.getGold(), secondWallet.getXp());
@@ -239,8 +239,8 @@ public final class MatchAssistChecks {
             killer.setHealth(killer.getMaxHealth() - 2);
             AbilityRuntime.context(first, FirstGroupSkills.node("yunsheng", 2)).heal(killer, 2);
             heroDeath(oneVictim, killer);
-            test.assertTrue(killerWallet.getGold() == 696 && killerWallet.getXp() == 60 && firstWallet.getGold() == 601
-                    && firstWallet.getXp() == 51 && secondWallet.getGold() == 500 && secondWallet.getXp() == 0,
+            test.assertTrue(killerWallet.getGold() == 836 && killerWallet.getXp() == 200 && firstWallet.getGold() == 651
+                    && firstWallet.getXp() == 121 && secondWallet.getGold() == 500 && secondWallet.getXp() == 0,
                     "One effective rescue earns the entire assist pool and does not change the killer's reward");
             System.out.printf("[MYRIAD-ECONOMY] assists=1 killer=%d/%d recipient=%d/%d%n",
                     killerWallet.getGold(), killerWallet.getXp(), firstWallet.getGold(), firstWallet.getXp());
@@ -251,8 +251,8 @@ public final class MatchAssistChecks {
             GameManager.get().onPlayerQuit(first);
             byId.remove(first.getUUID(), first);
             heroDeath(twoVictim, killer);
-            test.assertTrue(firstWallet.getGold() == 601 && firstWallet.getXp() == 51 && secondWallet.getGold() == 550
-                    && secondWallet.getXp() == 25 && killerWallet.getGold() == 794 && killerWallet.getXp() == 90,
+            test.assertTrue(firstWallet.getGold() == 651 && firstWallet.getXp() == 121 && secondWallet.getGold() == 575
+                    && secondWallet.getXp() == 60 && killerWallet.getGold() == 1004 && killerWallet.getXp() == 300,
                     "Two eligible contributors split both pools, and a disconnected contributor remains frozen");
             test.assertTrue(GameManager.get().assists().total(first.getUUID()) == 2
                     && GameManager.get().assists().total(second.getUUID()) == 1,
@@ -261,7 +261,7 @@ public final class MatchAssistChecks {
             GameManager.restore(pendingCheckpoint, server);
             byId.put(first.getUUID(), first);
             GameManager.get().onPlayerJoin(first);
-            test.assertTrue(firstWallet.getGold() == 652 && firstWallet.getXp() == 77,
+            test.assertTrue(firstWallet.getGold() == 727 && firstWallet.getXp() == 182,
                     "The first locked seat receives the extra one gold and one XP on same-round reconnect");
             // Reload the earlier match checkpoint with a saved player receipt to exercise adjacent saves.
             var savedWallet = com.mojang.serialization.JsonOps.INSTANCE;
@@ -270,7 +270,7 @@ public final class MatchAssistChecks {
             PlayerDataProvider.set(first, restoredWallet);
             GameManager.restore(pendingCheckpoint, server);
             GameManager.get().onPlayerJoin(first);
-            test.assertTrue(restoredWallet.getGold() == 652 && restoredWallet.getXp() == 77,
+            test.assertTrue(restoredWallet.getGold() == 727 && restoredWallet.getXp() == 182,
                     "The persisted player receipt rejects double payment after a checkpoint and repeat join");
             System.out.printf("[MYRIAD-ECONOMY] assists=2 killer=%d/%d lockedFirst=%d/%d lockedSecond=%d/%d%n",
                     killerWallet.getGold(), killerWallet.getXp(), restoredWallet.getGold(), restoredWallet.getXp(),

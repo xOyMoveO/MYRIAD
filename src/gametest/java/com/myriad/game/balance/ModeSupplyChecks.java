@@ -2,6 +2,7 @@ package com.myriad.game.balance;
 
 import com.myriad.game.BaseRules;
 import com.myriad.game.GameManager;
+import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchBalance;
@@ -41,14 +42,14 @@ public final class ModeSupplyChecks {
         var suite = new ArenaFixtureChecks.Suite(helper.getLevel().getServer());
         String mode = rift ? "5v5" : "3v3";
         var events = new ArrayList<JsonObject>();
+        var tempoFile = MatchArena.configuration(suite.world, MatchArena.Mode.DUEL, "myriad_match_tempo.json");
         try {
             suite.install();
-            var tempoFile = MatchArena.configuration(suite.world, MatchArena.Mode.DUEL, "myriad_match_tempo.json");
-            Files.writeString(tempoFile, "{\"profile\":\"cherry_v3\"}");
+            Files.writeString(tempoFile, "{\"profile\":\"cherry_v4\"}");
             if (rift) suite.check(MonsterManager.setSpawnPoint("fixture_gold_pig", PIG_CAMP, MonsterType.GOLD_PIG, false),
                     "pre-match synthetic map editor accepts an isolated gold-pig camp");
             suite.begin(mode);
-            MatchTempo profile = rift ? MatchTempo.RIFT_V1 : MatchTempo.CHERRY_V3;
+            MatchTempo profile = rift ? MatchTempo.RIFT_V1 : MatchTempo.CHERRY_V4;
             var match = GameManager.get();
             var actor = suite.players.getFirst();
             var allySide = match.factionOf(actor);
@@ -81,9 +82,9 @@ public final class ModeSupplyChecks {
             var hare = findCamp(suite, campPos, MonsterType.FROST_HARE).getFirst();
             var beforeCamp = Income.read(actor);
             kill(suite, actor, hare);
-            award(suite, events, "small_camp", actor, beforeCamp, rift ? 88 : 98, rift ? 23 : 80);
+            award(suite, events, "small_camp", actor, beforeCamp, rift ? 88 : 98, rift ? 38 : 35);
 
-            int firstWave = rift ? 1400 : 700;
+            int firstWave = rift ? 1400 : 500;
             advance(suite, start + firstWave - 1);
             suite.check(suite.units("MELEE", enemySide).isEmpty(), "no minions one tick before the first wave");
             advance(suite, start + firstWave);
@@ -91,7 +92,16 @@ public final class ModeSupplyChecks {
             suite.check(minions.size() == (rift ? 6 : 2), "first wave materializes on every configured lane");
             var beforeMinion = Income.read(actor);
             kill(suite, actor, minions.getFirst());
-            award(suite, events, "melee_last_hit", actor, beforeMinion, rift ? 11 : 17, rift ? 12 : 65);
+            award(suite, events, "melee_last_hit", actor, beforeMinion, rift ? 11 : 17, rift ? 38 : 48);
+            if (!rift) {
+                var ally = team.stream().filter(p -> p != actor).findFirst().orElseThrow();
+                Vec3 allyHome = ally.position();
+                var beforeAlly = Income.read(ally);
+                ally.setPos(minions.get(1).position());
+                kill(suite, actor, minions.get(1));
+                ally.setPos(allyHome);
+                award(suite, events, "melee_teammate_share", ally, beforeAlly, 4, 36);
+            }
 
             var firstTower = LaneSystem.towerPoint(enemySide, LaneSystem.Lane.MID, 1);
             var tower = suite.units("TOWER", enemySide).stream().filter(t -> t.blockPosition().equals(firstTower)).findFirst().orElseThrow();
@@ -145,13 +155,18 @@ public final class ModeSupplyChecks {
                 var beforePig = readAll(team);
                 var beforeRival = readAll(opponents);
                 kill(suite, actor, pig);
-                award(suite, events, "gold_pig_last_hitter", actor, beforePig.getFirst(), 360, 162);
+                award(suite, events, "gold_pig_last_hitter", actor, beforePig.getFirst(), 360, 270);
                 for (int i = 1; i < team.size(); i++) award(suite, events, "gold_pig_ally", team.get(i), beforePig.get(i), 360, 0);
                 suite.check(team.size() == 5 && readAll(opponents).equals(beforeRival), "five locked installments total 1800 for the correct faction");
                 legacyCheckpoint(suite, actor);
             } else {
                 suite.check(LaneSystem.minionReward(18, true, true, 700, MatchTempo.CHERRY_V2) == 18,
                         "previous CHERRY_V2 keeps the original last-hit XP floor");
+                suite.check(LaneSystem.minionReward(18, true, true, 700, MatchTempo.CHERRY_V3) == 65,
+                        "previous CHERRY_V3 keeps its legacy last-hit XP floor");
+                suite.check(HeroRespawnSystem.waitTicks(12, 18000, MatchTempo.CHERRY_V4, false) == 1000
+                                && HeroRespawnSystem.waitTicks(12, 18000, MatchTempo.CHERRY_V3, false) == 620,
+                        "CHERRY_V4 enforces the 50-second respawn floor at 15 minutes while CHERRY_V3 stays level-only");
             }
             var report = new JsonObject();
             report.addProperty("mode", mode);
@@ -172,6 +187,11 @@ public final class ModeSupplyChecks {
         } finally {
             GameManager.get().resetToLobby(suite.server, false);
             suite.removePlayers();
+            try {
+                Files.deleteIfExists(tempoFile);
+            } catch (java.io.IOException error) {
+                throw new IllegalStateException("Failed to remove synthetic tempo fixture", error);
+            }
         }
     }
 

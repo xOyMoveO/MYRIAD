@@ -35,7 +35,7 @@ public final class FirstGroupGrowth {
     public static final List<String> ATTRIBUTES =
             List.of("strength", "wisdom", ATTACK_SPEED, "defense", "cooldown", MOVEMENT_SPEED);
     public static final int MOVEMENT_SPEED_PRICE = 600;
-    public static final int MOVEMENT_SPEED_UPGRADE_TICK = 8 * 60 * 20;
+    public static final int MOVEMENT_SPEED_UPGRADE_TICK = 6 * 60 * 20;
     public static final double OPENING_MOVEMENT_SPEED_GAIN = .0025;
     public static final double LATE_MOVEMENT_SPEED_GAIN = .005;
     public static final String MOVEMENT_SPEED_RATE_KEY = "myriad.movement_speed_per_point";

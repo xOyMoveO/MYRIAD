@@ -245,6 +245,12 @@ public final class DamageEventSystem {
             } else if (event.getAmount() > 0 && ZhouTianFuZhenSkill.inAllyZone(victimPlayer)) {
                 event.setAmount(event.getAmount() * 0.75f);
             }
+            // 裂隙蟹·裂隙攻城：非真实伤害减伤 10%
+            if (victimData != null && victimData.getRiftSiegeUntil() > victimPlayer.level().getGameTime()
+                    && event.getAmount() > 0
+                    && !com.myriad.combat.effect.DeathRecaps.typedTrue(event.getSource(), victimPlayer)) {
+                event.setAmount(event.getAmount() * com.myriad.game.lane.LaneSystem.RIFT_SIEGE_HERO_DAMAGE_TAKEN_MULTIPLIER);
+            }
         }
         // 野怪受伤：按伤害量累计仇恨（仇恨 = 玩家造成的伤害）
         if (event.getSource().getEntity() instanceof LivingEntity attackerEntity

@@ -111,7 +111,7 @@ public final class BattlefieldBuildingChecks {
             }
             suite.command("myriad mod on");
             for (int seat = 0; seat < 6; seat++) suite.player(seat);
-            var profiles = fullRoster ? List.of(MatchTempo.CHERRY_V3)
+            var profiles = fullRoster ? List.of(MatchTempo.CHERRY_V4)
                     : roles.isEmpty() ? List.of(MatchTempo.CHERRY_V1, MatchTempo.CHERRY_V2) : List.of(MatchTempo.CHERRY_V2);
             for (var profile : profiles) {
                 try {
@@ -131,6 +131,7 @@ public final class BattlefieldBuildingChecks {
                         for (var role : roles) replay.wholeWaves(role, replay.heroes.get(role), false);
                     } else {
                         replay.towerRules();
+                        replay.riftSiegeAura();
                         replay.pureBasics();
                         replay.wholeWaves(CharacterType.LUOXIA, replay.heroes.get(CharacterType.LUOXIA), false);
                         replay.fountains();
@@ -146,6 +147,11 @@ public final class BattlefieldBuildingChecks {
             throw new IllegalStateException(error);
         } finally {
             suite.removePlayers();
+            try {
+                Files.deleteIfExists(MatchArena.configuration(suite.world, MatchArena.Mode.DUEL, "myriad_match_tempo.json"));
+            } catch (java.io.IOException error) {
+                throw new IllegalStateException("Failed to remove synthetic tempo fixture", error);
+            }
         }
     }
 
@@ -210,7 +216,7 @@ public final class BattlefieldBuildingChecks {
                 cleared.add(defending.getName() + "/mid/" + tier);
             }
             if (spawnOrdinaryWave) {
-                int wave = 1 + (int) Math.max(0, (elapsed - profile.firstWaveTicks()) / LaneSystem.WAVE_INTERVAL);
+                int wave = 1 + (int) Math.max(0, (elapsed - profile.firstWaveTicks()) / profile.waveIntervalTicks());
                 if (wave % LaneSystem.MAGIC_WAVE_PERIOD == 0) wave--;
                 checkpoint.addProperty("wave", wave - 1);
                 checkpoint.addProperty("nextWave", now);
@@ -248,7 +254,7 @@ public final class BattlefieldBuildingChecks {
         private void towerRules() throws Exception {
             Faction attacker = Faction.GUARDIAN;
             var actor = heroes.get(CharacterType.RIVET);
-            for (long elapsed : new long[]{0, 5999, 6000, 6001, 10200, 14400, 24000}) {
+            for (long elapsed : new long[]{0, 3599, 3600, 3601, 6600, 9600, 14400, 24000}) {
                 for (int tier = 1; tier <= 3; tier++) {
                     stage(elapsed, attacker, tier - 1, false);
                     Mob target = tower(enemy(attacker), tier);
@@ -326,6 +332,71 @@ public final class BattlefieldBuildingChecks {
             throw new AssertionError(profile + " tower did not deal outgoing damage to the ordinary wave");
         }
 
+        private void riftSiegeAura() throws Exception {
+            long elapsed = 9600;
+            Faction attacker = Faction.GUARDIAN;
+            int tier = 1;
+            var hero = heroes.get(CharacterType.SHUO);
+            var data = PlayerDataProvider.get(hero);
+            try {
+                stage(elapsed, attacker, 0, true);
+                Mob target = tower(enemy(attacker), tier);
+                List<Mob> wave = advanceWave(attacker, target);
+                OPENING.apply(hero);
+                data.setRiftSiegeUntil(0);
+                float baseHero = directHit(hero, target, 1000);
+                data.setRiftSiegeUntil(level.getGameTime() + 1800L);
+                float buffedHero = directHit(hero, target, 1000);
+                expectNear(buffedHero, baseHero * LaneSystem.RIFT_SIEGE_HERO_BUILDING_MULTIPLIER, .02,
+                        "Rift Siege hero building damage");
+
+                Mob minion = wave.getFirst();
+                data.setRiftSiegeUntil(0);
+                target.damageCooldownTime = 0;
+                float hpBefore = LaneSystem.health(target);
+                com.myriad.combat.NpcCombat.hit(target, minion, 100, DamageCalc.Kind.TRUE);
+                float baseMinion = hpBefore - LaneSystem.health(target);
+                data.setRiftSiegeUntil(level.getGameTime() + 1800L);
+                hero.setPos(minion.position().add(0, 0, 2));
+                target.damageCooldownTime = 0;
+                hpBefore = LaneSystem.health(target);
+                com.myriad.combat.NpcCombat.hit(target, minion, 100, DamageCalc.Kind.TRUE);
+                float buffedMinion = hpBefore - LaneSystem.health(target);
+                expectNear(buffedMinion, baseMinion * LaneSystem.RIFT_SIEGE_MINION_BUILDING_MULTIPLIER, .02,
+                        "Rift Siege aura minion building damage");
+
+                data.setRiftSiegeUntil(0);
+                stage(elapsed, attacker, 0, true);
+                target = tower(enemy(attacker), tier);
+                wave = advanceWave(attacker, target);
+                float baseTowerShot = firstLaneShot(wave, elapsed).get("effectiveDamage").getAsFloat();
+                float rawBase = LaneSystem.towerAttack(tier) * 1.45F + wave.getFirst().getMaxHealth() * .04F;
+                float expectedBase = DamageCalc.applyMitigation(target, wave.getFirst(), rawBase, DamageCalc.Kind.PHYSICAL);
+                expectNear(baseTowerShot, expectedBase, .05, "Baseline tower-vs-minion damage");
+
+                stage(elapsed, attacker, 0, true);
+                target = tower(enemy(attacker), tier);
+                wave = advanceWave(attacker, target);
+                data.setRiftSiegeUntil(start + elapsed + 1800L);
+                hero.setPos(wave.getFirst().position().add(forward(attacker) * -8.0, 0, 0));
+                float buffedTowerShot = firstLaneShot(wave, elapsed).get("effectiveDamage").getAsFloat();
+                float rawBuffed = LaneSystem.towerAttack(tier) * 1.45F * LaneSystem.RIFT_SIEGE_MINION_TOWER_DAMAGE_MULTIPLIER
+                        + wave.getFirst().getMaxHealth() * .04F;
+                float expectedBuffed = DamageCalc.applyMitigation(target, wave.getFirst(), rawBuffed, DamageCalc.Kind.PHYSICAL);
+                expectNear(buffedTowerShot, expectedBuffed, .05, "Rift Siege aura minion tower damage taken");
+                float expectedReduction = DamageCalc.applyMitigation(target, wave.getFirst(),
+                        LaneSystem.towerAttack(tier) * 1.45F * (1.0F - LaneSystem.RIFT_SIEGE_MINION_TOWER_DAMAGE_MULTIPLIER),
+                        DamageCalc.Kind.PHYSICAL);
+                expectNear(baseTowerShot - buffedTowerShot, expectedReduction, .05,
+                        "Rift Siege aura cuts tower-vs-minion base damage by 30%");
+                suite.check(buffedTowerShot < baseTowerShot,
+                        "Rift Siege aura strictly reduces tower-vs-minion damage");
+            } finally {
+                data.setRiftSiegeUntil(0);
+                park();
+            }
+        }
+
         private void pureBasics() throws Exception {
             for (var sample : List.of(Map.entry(EARLY, OPENING), Map.entry(12000L, MIDGAME), Map.entry(ENDGAME, LATE))) {
                 Map<CharacterType, Double> rates = new EnumMap<>(CharacterType.class);
@@ -395,7 +466,7 @@ public final class BattlefieldBuildingChecks {
                             inputs.tick(target, tick, 1);
                         }
                         float damage = initial - LaneSystem.health(target);
-                        suite.check(inputs.attackRequests > 0 && (role == CharacterType.YIKE ? damage == 0 : damage > 0),
+                        suite.check(inputs.attackRequests > 0 && damage > 0,
                                 "The fixed window preserves actual tower targeting for " + role);
                         var row = row("paired_tower_basics", sample.getKey());
                         addBuild(row, sample.getValue());
@@ -415,8 +486,7 @@ public final class BattlefieldBuildingChecks {
                 sample.getValue().apply(actor);
                 var inputs = new BasicInputs(actor, role);
                 var totals = push(tower, minions, List.of(inputs), sample.getKey());
-                suite.check(totals.minions > 0 && totals.ticks > 0 && inputs.attackRequests > 0
-                                && (role == CharacterType.YIKE ? totals.hero == 0 : totals.hero > 0),
+                suite.check(totals.minions > 0 && totals.ticks > 0 && inputs.attackRequests > 0 && totals.hero > 0,
                         "Whole-wave source accounting preserves actual attack and tower eligibility for " + role);
                 var row = row("whole_wave", sample.getKey());
                 addBuild(row, sample.getValue());
@@ -635,7 +705,7 @@ public final class BattlefieldBuildingChecks {
             float hero = 0;
             float minion = 0;
             int tick = 0;
-            for (; tick < LaneSystem.WAVE_INTERVAL - 1 && target.isAlive() && wave.stream().anyMatch(Mob::isAlive);) {
+            for (; tick < profile.waveIntervalTicks() - 1 && target.isAlive() && wave.stream().anyMatch(Mob::isAlive);) {
                 suite.clock(start + elapsed + ++tick);
                 float before = LaneSystem.health(target);
                 for (int index = 0; index < autos.size() && target.isAlive(); index++) {

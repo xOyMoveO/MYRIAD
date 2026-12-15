@@ -42,8 +42,8 @@ public final class GameRules {
     /** 每级攻击力加成（百分比） */
     public static final double AD_PER_LEVEL_PERCENT = 3.0;
     /** 升级经验曲线基数：xpToNext(level) = BASE + (level-1) * STEP */
-    public static final int XP_BASE = 100;
-    public static final int XP_STEP = 50;
+    public static final int XP_BASE = 300;
+    public static final int XP_STEP = 45;
 
 
     // ---- 大招升级门槛（双方统一） ----

@@ -71,10 +71,15 @@ public final class LaneSystem {
     public static final long LATE_MINION_GROWTH_TICKS = 20L * 60 * 20;
     public static final int WAVES_PER_GROWTH_STAGE = 4;
     public static final int FOUNTAIN_PULSE_TICKS = 20;
-    public static final int CRYSTAL_HEALTH = 21000;
+    public static final int CRYSTAL_HEALTH = 14000;
     public static final int CRYSTAL_ATTACK = 144;
     public static final double TOWER_ESCORTED_RADIUS = 12.0;
     public static final float TOWER_UNESCORTED_MULTIPLIER = .20F;
+    public static final double RIFT_SIEGE_AURA_RADIUS = 12.0;
+    public static final float RIFT_SIEGE_HERO_BUILDING_MULTIPLIER = 1.30F;
+    public static final float RIFT_SIEGE_MINION_BUILDING_MULTIPLIER = 1.25F;
+    public static final float RIFT_SIEGE_MINION_TOWER_DAMAGE_MULTIPLIER = 0.70F;
+    public static final float RIFT_SIEGE_HERO_DAMAGE_TAKEN_MULTIPLIER = 0.90F;
     private static final String LANE_ENTITY_TAG = "myriad_lane_entity";
     /** 对局开始后首波兵线的延迟：1 分 10 秒。 */
     public static final long WAVE_INTERVAL = 40L * 20L;
@@ -218,7 +223,7 @@ public final class LaneSystem {
             return scaledMinionHealth(base, growthStage(wave), elapsed >= LATE_MINION_GROWTH_TICKS);
         }
         return (float) (base * (1 + MINION_HEALTH_PER_GROWTH_STAGE * elapsedGrowthStages(elapsed, tempo)
-                + MINION_HEALTH_PER_PRESSURE_MINUTE * pressureMinutes(elapsed)));
+                + MINION_HEALTH_PER_PRESSURE_MINUTE * pressureMinutes(elapsed, tempo)));
     }
 
     public static float scaledMinionAttack(Kind kind, int wave, long elapsed, MatchTempo tempo) {
@@ -226,7 +231,7 @@ public final class LaneSystem {
             return scaledMinionAttack(kind, growthStage(wave), elapsed >= LATE_MINION_GROWTH_TICKS);
         }
         return (float) (baseAttack(kind) * (1 + MINION_ATTACK_PER_GROWTH_STAGE * elapsedGrowthStages(elapsed, tempo)
-                + MINION_ATTACK_PER_PRESSURE_MINUTE * pressureMinutes(elapsed)));
+                + MINION_ATTACK_PER_PRESSURE_MINUTE * pressureMinutes(elapsed, tempo)));
     }
 
     private static int growthStage(int wave) {
@@ -234,13 +239,13 @@ public final class LaneSystem {
     }
 
     private static double elapsedGrowthStages(long elapsed, MatchTempo tempo) {
-        long stageTicks = WAVES_PER_GROWTH_STAGE * WAVE_INTERVAL;
+        long stageTicks = WAVES_PER_GROWTH_STAGE * tempo.waveIntervalTicks();
         // Begin at the old first growth boundary without front-loading the first increase.
         return Math.max(0, elapsed - tempo.firstWaveTicks() - stageTicks) / (double) stageTicks;
     }
 
-    private static double pressureMinutes(long elapsed) {
-        return Math.max(0, elapsed - MINION_PRESSURE_START_TICKS) / 1200.0;
+    private static double pressureMinutes(long elapsed, MatchTempo tempo) {
+        return Math.max(0, elapsed - tempo.minionPressureStartTicks()) / 1200.0;
     }
 
     public static float scaledMinionAttack(Kind kind, int stages, boolean late) {
@@ -655,9 +660,9 @@ public final class LaneSystem {
 
     public static float towerHealth(int tier) {
         return switch (tier) {
-            case 1 -> 8400.0F;
-            case 2 -> 11200.0F;
-            default -> 15400.0F;
+            case 1 -> 6000.0F;
+            case 2 -> 8000.0F;
+            default -> 10000.0F;
         };
     }
 
@@ -786,7 +791,10 @@ public final class LaneSystem {
         } else {
             // 小兵不吃连续锁定递增；提高塔下清兵效率，不改变对英雄的伤害。
             com.myriad.player.EntityState.data(tower).remove("myriad_tower_target");
-            damage *= 1.80F;
+            damage *= 1.45F;
+            if (hasRiftSiegeAuraNear(target, factionOf(target))) {
+                damage *= RIFT_SIEGE_MINION_TOWER_DAMAGE_MULTIPLIER;
+            }
         }
         com.myriad.combat.NpcCombat.towerHit(target, tower, damage, .04F,
                 com.myriad.combat.DamageCalc.Kind.PHYSICAL);
@@ -1315,11 +1323,23 @@ public final class LaneSystem {
                 && !hasMinionNear(target, attacker, TOWER_ESCORTED_RADIUS)) {
             amount *= TOWER_UNESCORTED_MULTIPLIER;
         }
-        // 前期保护只作用于三座防御塔，不作用于水晶；5 分钟后开始衰减，12 分钟完全解除。
+        // 前期保护只作用于三座防御塔，不作用于水晶；3 分钟后开始衰减，8 分钟完全解除。
         if (state.kind == Kind.TOWER) {
             GameManager manager = GameManager.get();
             long elapsed = manager == null ? 0 : manager.getMatchElapsedTicks(target.level().getGameTime());
             amount *= (float) MatchBalance.towerDamageTakenScale(elapsed);
+        }
+        // 裂隙攻城：持 Buff 英雄对建筑伤害 +30%，光环内友方兵线对建筑伤害 +25%。
+        if (state.tower()) {
+            if (source.getEntity() instanceof ServerPlayer hero && hasRiftSiege(hero)) {
+                amount *= RIFT_SIEGE_HERO_BUILDING_MULTIPLIER;
+            } else if (source.getEntity() instanceof LivingEntity living) {
+                UnitState attackerState = UNITS.get(living.getUUID());
+                if (attackerState != null && !attackerState.tower()
+                        && hasRiftSiegeAuraNear(living, attacker)) {
+                    amount *= RIFT_SIEGE_MINION_BUILDING_MULTIPLIER;
+                }
+            }
         }
         float before=state.health;
         state.health = Math.max(0.0F, state.health - amount);
@@ -1345,7 +1365,23 @@ public final class LaneSystem {
     /** Anti-hero protection grows smoothly; no hard damage cap and NPC clashes are unaffected. */
     public static float heroDamageMultiplier(long elapsedTicks) {
         double minutes = Math.max(0, elapsedTicks) / 1200.0;
-        return (float)(100.0 / (100.0 + Math.min(100.0, 25.0 + minutes * 3.0)));
+        return (float)(100.0 / (100.0 + Math.min(50.0, 15.0 + minutes * 2.0)));
+    }
+
+    public static boolean hasRiftSiege(ServerPlayer player) {
+        if (player == null || !player.isAlive() || player.isSpectator()) return false;
+        PlayerData data = PlayerDataProvider.get(player);
+        return data != null && data.getRiftSiegeUntil() > player.level().getGameTime();
+    }
+
+    public static boolean hasRiftSiegeAuraNear(LivingEntity unit, Faction faction) {
+        if (unit == null || faction == null || !(unit.level() instanceof ServerLevel level)) return false;
+        double radiusSqr = RIFT_SIEGE_AURA_RADIUS * RIFT_SIEGE_AURA_RADIUS;
+        for (ServerPlayer player : level.players()) {
+            if (factionOf(player) == faction && hasRiftSiege(player)
+                    && player.distanceToSqr(unit) <= radiusSqr) return true;
+        }
+        return false;
     }
 
     private static boolean hasMinionNear(LivingEntity tower, Faction faction, double range) {
@@ -1475,9 +1511,10 @@ public final class LaneSystem {
     private static void rewardMinion(ServerPlayer player, LivingEntity minion, UnitState state, MinionCredit credit) {
         PlayerData data = PlayerDataProvider.get(player);
         boolean lastHit = credit == MinionCredit.LAST_HIT;
-        int baseGold = minionBaseGold(state.kind, GameManager.combatTempo());
+        MatchTempo tempo = GameManager.combatTempo();
+        int baseGold = minionBaseGold(state.kind, tempo);
         int baseXp = minionBaseXp(state.kind);
-        int gold = credit == MinionCredit.TEAMMATE ? 0
+        int gold = credit == MinionCredit.TEAMMATE && !tempo.sharesNearbyTeammateGold() ? 0
                 : GlobalBalance.goldIncome(MatchBalance.farmReward(player, minionReward(baseGold, lastHit, false), false));
         int xp = MatchBalance.farmReward(player, minionReward(baseXp, lastHit, true), true);
         data.addGold(gold);
@@ -1514,12 +1551,13 @@ public final class LaneSystem {
             int sharedXp = minionReward(base, playerKill, true, elapsed, tempo.laneRewardBaseline());
             return tempo.supply().laneXp(sharedXp);
         }
-        long sharePercent = playerKill ? 100L : experience ? 80L : 25L;
+        long sharePercent = playerKill ? 100L : experience ? tempo.nearbyLaneXpSharePercent() : 25L;
         if (tempo.laneRewardBaseline() == MatchTempo.CHERRY_V2) {
-            long bonus = Math.clamp(elapsed, 0L, LATE_MINION_GROWTH_TICKS);
+            long cap = tempo.minionRewardCapTicks();
+            long bonus = Math.clamp(elapsed, 0L, cap);
             return (int) Math.min(Integer.MAX_VALUE,
-                    base * (LATE_MINION_GROWTH_TICKS + bonus) * sharePercent * tempo.supply().lanePercent(experience)
-                            / (10000L * LATE_MINION_GROWTH_TICKS));
+                    base * (cap + bonus) * sharePercent * tempo.supply().lanePercent(experience)
+                            / (10000L * cap));
         }
         // 旧节奏每两分钟提高 10%，最多翻倍。
         long tenths = 10L + Math.min(10L, elapsed / (2L * 60L * 20L));
