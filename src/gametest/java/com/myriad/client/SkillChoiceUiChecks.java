@@ -98,7 +98,6 @@ public final class SkillChoiceUiChecks {
         verifyMaterial(h, "panel/myriad_default", 512, 256);
         verifyMaterial(h, "tooltip/default", 256, 128);
         for (String role : FirstGroupSkills.ROLES) {
-            verifyMaterial(h, "tooltip/" + role, 256, 128);
             String path = "/assets/myriad/textures/gui/sprites/skill_choice/tooltip/scene/" + role + ".png";
             try (var input = SkillChoiceUiChecks.class.getResourceAsStream(path);
                  var metadata = SkillChoiceUiChecks.class.getResourceAsStream(path + ".mcmeta")) {

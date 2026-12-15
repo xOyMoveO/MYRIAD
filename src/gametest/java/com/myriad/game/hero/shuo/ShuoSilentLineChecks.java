@@ -9,6 +9,7 @@ import com.myriad.player.PlayerDataProvider;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
+import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 public final class ShuoSilentLineChecks {
     private static AbilityVfxPayload packet(int signal,Vec3 from,Vec3 to,int life,long start,int instance){
@@ -24,7 +25,7 @@ public final class ShuoSilentLineChecks {
                         float age=(frame+.1f)*p.life()/20;var mesh=AbilityVfxGeometry.build(p,age,low);
                         h.assertTrue(!mesh.isEmpty()&&mesh.size()<=(low?96:160),"Silent line keeps its visible core in full/LOD and finite layer budget");
                         for(var q:mesh){
-                            h.assertTrue(q.alpha()>0&&q.alpha()<=1&&(q.material()==0||q.material()==75||q.material()==77),"Only silver filament, authored blade and stream layers");
+                            h.assertTrue(q.alpha()>0&&q.alpha()<=1&&(q.material()==0||q.material()==SHUO_SLASH||q.material()==SHUO_STREAM),"Only silver filament, authored blade and stream layers");
                             h.assertTrue(q.b().subtract(q.a()).cross(q.c().subtract(q.a())).lengthSqr()>1E-13,"No collapsed slash faces after endpoint clipping");
                             h.assertTrue(q.startU()>=0&&q.startU()<q.endU()&&q.endU()<=1&&q.startV()>=0&&q.startV()<q.endV()&&q.endV()<=1,"Clipped blade keeps valid authored UV ranges");
                             for(var point:List.of(q.a(),q.b(),q.c(),q.d())){

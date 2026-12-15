@@ -3,6 +3,7 @@ import com.myriad.character.skills.shuo.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
+import static com.myriad.character.ability.AbilityVfxMaterials.*;
 /** Direction, finite lifetime, actual segment bounds and differentiated layer budgets. */
 public final class ShuoDashChecks {
     public static void start(GameTestHelper h){
@@ -57,7 +58,7 @@ public final class ShuoDashChecks {
                     }
                 }
                 for(var q:mesh){
-                    h.assertTrue(q.alpha()>0&&q.alpha()<=1&&q.material()>=75&&q.material()<=78,"Only existing HD alpha materials, without dust cubes");
+                    h.assertTrue(q.alpha()>0&&q.alpha()<=1&&q.material()>=SHUO_SLASH&&q.material()<=SHUO_IMPACT,"Only existing HD alpha materials, without dust cubes");
                     for(var p:List.of(q.a(),q.b(),q.c(),q.d()))h.assertTrue(ShuoSkillVfx.bounds(packet).contains(p),"Culling encloses every ornate wing and wake");
                 }
                 samples++;

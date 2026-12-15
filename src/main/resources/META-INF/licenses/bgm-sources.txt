@@ -1,0 +1,6 @@
+MYRIAD original match BGM tracks, authored for the MYRIAD project and transcoded 2026-12-14 to 48 kHz stereo Ogg Vorbis (streamed, -1.5 dB ceiling).
+- bgm/hero_select.ogg: Hero selection / draft loop (157.3s)
+- bgm/match_start.ogg: Pre-match waiting & opening war drums (71.3s)
+- bgm/match_victory.ogg: Match victory theme (60.6s)
+- bgm/match_defeat.ogg: Match defeat theme (65.6s)
+Project-authored assets bundled with MYRIAD.

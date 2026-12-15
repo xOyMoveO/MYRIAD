@@ -25,8 +25,10 @@ public final class LobbyClient {
     private LobbyClient() {}
 
     public static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.RemadePayload.TYPE, (payload, context) ->
-                context.client().setScreenAndShow(new LobbyScreen(true)));
+        ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.RemadePayload.TYPE, (payload, context) -> {
+            MatchBgm.fadeOutAndClear();
+            context.client().setScreenAndShow(new LobbyScreen(true));
+        });
         ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.OpenUiPayload.TYPE, (payload, context) -> {
             if (payload.mode() == LobbyNetworking.OpenUiPayload.MODE_COMPENDIUM) {
                 context.client().setScreenAndShow(new com.myriad.client.gui.choice.CharacterSelectScreen(null, true));
@@ -38,6 +40,7 @@ public final class LobbyClient {
             var mc = context.client();
             var screen = mc.gui.screen();
             if ("realm_clear".equals(snapshot.reason())) {
+                MatchBgm.reset();
                 current = null;
                 openDraftWhenReady = false;
                 if (screen instanceof LobbyScreen || screen instanceof com.myriad.client.gui.lobby.TrainScreen) {

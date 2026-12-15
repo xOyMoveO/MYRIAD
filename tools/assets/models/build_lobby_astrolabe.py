@@ -178,7 +178,7 @@ def build_spec() -> tuple[dict, dict[str, int]]:
     # ------------------------------------------------------------------
     vertical_tiers = [
         # (name, y_lo, y_hi, half_w, uv_main, uv_alt, rot_y_deg)
-        ("spire_mid",     5.5, 10.5, 2.0, uv_heart, uv_ice,  0.0),
+        ("spire_mid",     5.0, 11.0, 2.0, uv_heart, uv_ice,  0.0),
         ("spire_up_1",   10.0, 12.0, 2.0, uv_ice,   uv_deep, 45.0),
         ("spire_up_2",   11.5, 13.5, 1.5, uv_ice,   uv_tip,  0.0),
         ("spire_up_3",   13.0, 15.0, 1.0, uv_tip,   uv_ice,  45.0),
@@ -681,7 +681,7 @@ def main() -> int:
 
     # Run the official validated Blockbench generator pipeline
     subprocess.run(
-        [sys.executable, str(GENERATOR), str(SPEC_PATH), "-o", str(BBMODEL_PATH), "--png", str(TEX_PATH)],
+        [sys.executable, str(GENERATOR), str(SPEC_PATH), "-o", str(BBMODEL_PATH), "--png", str(TEX_PATH), "--preserve-subgrid"],
         check=True,
     )
 

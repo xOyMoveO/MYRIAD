@@ -9,7 +9,8 @@ import com.myriad.combat.*;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.*;
 import net.minecraft.server.level.ServerPlayer;
-import com.myriad.game.lane.DefenseTowerEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.phys.*;
 import java.util.*;
 
@@ -55,7 +56,7 @@ public final class YikeBasicAttack {
             double step = Math.min(remaining, FLIGHT_SPEED * AbilityRuntime.projectileRate(p, flight, from, c.now()));
             var segment = ProjectileBasicAttack.clip(p, from, from.add(direction.scale(step)));
             Vec3 to = segment.end();
-            var candidates = segment.candidates(HIT_RADIUS, t -> !(t instanceof DefenseTowerEntity));
+            var candidates = segment.candidates(HIT_RADIUS, t -> !(t instanceof ArmorStand) && !(t instanceof Mannequin));
             var baselineQuery = new AABB(from, to).inflate(HIT_RADIUS);
             var contact = candidates.stream().filter(t -> baselineQuery.intersects(t.getBoundingBox()))
                     .map(t -> segment.contact(t.getBoundingBox(),HIT_RADIUS,remaining)

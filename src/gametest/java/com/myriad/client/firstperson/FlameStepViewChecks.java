@@ -15,6 +15,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
+import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 public final class FlameStepViewChecks {
     public static void verify(GameTestHelper h){
@@ -57,7 +58,7 @@ public final class FlameStepViewChecks {
                 var mesh=AbilityVfxGeometry.build(p,age,low);
                 h.assertTrue(mesh.size()<=(low?20:128),"Step's local image recipe stays within 128/20 quads");
                 for(var q:mesh){
-                    h.assertTrue(q.material()==68||q.material()==70,"Authored stream and native crisp slash textures only");
+                    h.assertTrue(q.material()==FENJUE_PIXEL_STREAM||q.material()==FENJUE_CRISP_SLASH,"Authored stream and native crisp slash textures only");
                     h.assertTrue(q.alpha()>0&&q.alpha()<=1&&q.startU()>=0&&q.endU()<=1&&q.startV()>=0&&q.endV()<=1,"Valid alpha and atlas cell UVs");
                     for(var v:java.util.List.of(q.a(),q.b(),q.c(),q.d()))h.assertTrue(Double.isFinite(v.x)&&Double.isFinite(v.y)&&Double.isFinite(v.z)&&FlameVfxGeometry.bounds(p).contains(v),"Finite vertices within real culling bounds");
                 }meshes++;

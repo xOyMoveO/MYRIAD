@@ -33,7 +33,7 @@ def validate(world, calibration):
         raise ValueError("Expected the mirrored 11-point 3v3 route")
     if config(MAP)["corners"] != calibration["corners"]:
         raise ValueError("Source arena does not match the 90% artwork calibration")
-    if config("myriad_match_tempo.json").get("profile") != "cherry_v3":
+    if config("myriad_match_tempo.json").get("profile") != "cherry_v4":
         raise ValueError("Unexpected 3v3 match tempo")
     camps = config("myriad_monster_spawns.json")["points"]
     if (len(camps), len(layout["towers"]), len(layout["crystals"]), len(layout["fountains"])) != (13, 4, 2, 2):

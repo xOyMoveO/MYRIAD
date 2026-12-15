@@ -11,6 +11,7 @@ import com.myriad.network.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
+import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class ShuoBladeFollowChecks {
     public static void verify(GameTestHelper h){
         int count=0;var covered=new HashSet<Integer>();
@@ -21,7 +22,7 @@ public final class ShuoBladeFollowChecks {
                 h.assertTrue(mesh.size()<=AttackTrailMesh.MAX_QUADS,"Attached light plus swept trail stays within the existing camera budget");
                 if(!mesh.isEmpty())covered.add(action);
                 for(var q:mesh){
-                    h.assertTrue(Set.of(0,75,77).contains(q.material())&&q.alpha()>0&&q.alpha()<=1,"Existing HD materials and finite alpha only");
+                    h.assertTrue(Set.of(0,SHUO_SLASH,SHUO_STREAM).contains(q.material())&&q.alpha()>0&&q.alpha()<=1,"Existing HD materials and finite alpha only");
                     h.assertTrue(q.startU()>=0&&q.endU()<=1&&q.startV()>=0&&q.endV()<=1,"Native full-image UVs stay bounded");
                     for(var p:List.of(q.a(),q.b(),q.c(),q.d()))h.assertTrue(Double.isFinite(p.x)&&Double.isFinite(p.y)&&p.z<-.055,"No near-camera crossing");
                 }

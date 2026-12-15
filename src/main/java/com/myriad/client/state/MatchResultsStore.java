@@ -13,6 +13,7 @@ public final class MatchResultsStore {
 
     public static void receive(NetworkSetup.MatchResultsPayload payload) {
         latest = payload;
+        com.myriad.client.MatchBgm.onMatchResults(payload);
         if (Minecraft.getInstance().player != null) open();
     }
     public static void clear() { latest = null; }

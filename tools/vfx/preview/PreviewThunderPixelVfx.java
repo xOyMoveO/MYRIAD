@@ -114,8 +114,8 @@ public final class PreviewThunderPixelVfx {
     public static void main(String[] args)throws Exception {
         Path assets=Path.of(args[0]),out=Path.of(args[1]);Files.createDirectories(out);
         String[] names={"slash","bolt","impact","seal","corona","pillar"};
-        for(int i=0;i<6;i++)textures.put(57+i,ImageIO.read(assets.resolve("thunder_pixel_"+names[i]+".png").toFile()));
-        textures.put(63,ImageIO.read(assets.resolve("thunder_projectile_models.png").toFile()));
+        for(int i=0;i<6;i++)textures.put(com.myriad.character.ability.AbilityVfxMaterials.THUNDER_PIXEL_SLASH+i,ImageIO.read(assets.resolve("thunder_pixel_"+names[i]+".png").toFile()));
+        textures.put(com.myriad.character.ability.AbilityVfxMaterials.THUNDER_PROJECTILE_MODEL,ImageIO.read(assets.resolve("thunder_projectile_models.png").toFile()));
         ImageIO.write(board(0,true,false),"png",out.resolve("thunder_pixel_meshes_grass.png").toFile());
         ImageIO.write(board(0,true,true),"png",out.resolve("thunder_pixel_meshes_dark.png").toFile());
         gif(out.resolve("thunder_pixel_skills_preview.gif"));

@@ -101,12 +101,18 @@ final class BattlefieldSnapshot {
         wage.add("baseGold", supplyValue(supply.wage(GameManager.PASSIVE_GOLD_BASE), "gold_per_seat_before_global"));
         rift.add("wage", wage);
 
-        MatchTempo cherry = MatchTempo.CHERRY_V3;
+        MatchTempo cherry = MatchTempo.CHERRY_V4;
         var cherryProfile = new JsonObject();
         cherryProfile.add("profile", cherryModeValue(cherry.name(), "profile_id"));
         cherryProfile.add("baseline", cherryModeValue(cherry.laneRewardBaseline().name(), "profile_id"));
+        cherryProfile.add("firstWaveTicks", cherryModeValue(cherry.firstWaveTicks(), "ticks"));
+        cherryProfile.add("waveIntervalTicks", cherryModeValue(cherry.waveIntervalTicks(), "ticks"));
+        cherryProfile.add("minionPressureStartTicks", cherryModeValue(cherry.minionPressureStartTicks(), "ticks"));
+        cherryProfile.add("minionRewardCapTicks", cherryModeValue(cherry.minionRewardCapTicks(), "ticks"));
         cherryProfile.add("laneExperiencePercent", cherryModeValue(cherry.supply().laneXpPercent(), "percent"));
         cherryProfile.add("campExperiencePercent", cherryModeValue(cherry.supply().campXpPercent(), "percent"));
+        cherryProfile.add("nearbyLaneXpSharePercent", cherryModeValue(cherry.nearbyLaneXpSharePercent(), "percent"));
+        cherryProfile.add("sharesNearbyTeammateGold", cherryModeValue(cherry.sharesNearbyTeammateGold(), "boolean"));
 
         var profiles = new JsonObject();
         profiles.add("rift_5v5", rift);
@@ -115,7 +121,7 @@ final class BattlefieldSnapshot {
     }
 
     private static JsonObject cherryModeValue(Object value, String unit) {
-        return at(value, unit, MatchTempo.class, "CHERRY_V3", "樱隙前线选定 CHERRY_V3", "match_start", NONE);
+        return at(value, unit, MatchTempo.class, "CHERRY_V4", "樱隙前线选定 CHERRY_V4", "match_start", NONE);
     }
 
     private static JsonObject supplyValue(Object value, String unit) {
@@ -347,7 +353,7 @@ final class BattlefieldSnapshot {
         result.add("unescortedHeroDamageMultiplier", at(LaneSystem.TOWER_UNESCORTED_MULTIPLIER, "ratio", LaneSystem.class,
                 "TOWER_UNESCORTED_MULTIPLIER", "攻击者方兵线未进护送范围，含水晶", "incoming_hit", NONE));
         var protection = new JsonArray();
-        for (int elapsed : new int[]{0, 3600, 5999, 6000, 6001, 10200, 14400, 21600, 24000}) {
+        for (int elapsed : new int[]{0, 3599, 3600, 3601, 6600, 9600, 14400, 21600, 24000}) {
             var sample = new JsonObject();
             sample.addProperty("elapsedTicks", elapsed);
             sample.add("incomingMultiplier", at(MatchBalance.towerDamageTakenScale(elapsed), "ratio",
@@ -652,6 +658,32 @@ final class BattlefieldSnapshot {
             respawns.add(Integer.toString(level), row);
         }
         result.add("respawnByHeroLevel", respawns);
+        var respawnFloor = new JsonObject();
+        for (long elapsed : new long[]{7180, 7200, 12000, 14400, 16800, 18000, 24000}) {
+            respawnFloor.add(Long.toString(elapsed), at(HeroRespawnSystem.timeFloorTicks(elapsed, MatchTempo.CHERRY_V4),
+                    "ticks", HeroRespawnSystem.class, "timeFloorTicks",
+                    "CHERRY_V4 复活时间保底（6:00–15:00 线性升至 50 秒，之后每分钟 +1 秒封顶 55 秒）",
+                    "hero_death", REAL));
+        }
+        result.add("respawnTimeFloorCherryV4", respawnFloor);
+        var riftSiege = new JsonObject();
+        riftSiege.add("duration", at(MonsterManager.BOSS_BUFF_TICKS, "ticks", MonsterManager.class, "BOSS_BUFF_TICKS",
+                "击杀裂隙蟹后全队获得裂隙攻城", "camp_death", REAL));
+        riftSiege.add("auraRadius", constant(LaneSystem.RIFT_SIEGE_AURA_RADIUS, "blocks",
+                LaneSystem.class, "RIFT_SIEGE_AURA_RADIUS"));
+        riftSiege.add("heroBuildingDamageMultiplier", at(LaneSystem.RIFT_SIEGE_HERO_BUILDING_MULTIPLIER, "ratio",
+                LaneSystem.class, "RIFT_SIEGE_HERO_BUILDING_MULTIPLIER",
+                "持有裂隙攻城的英雄攻击敌方防御塔或水晶", "incoming_hit", NONE));
+        riftSiege.add("minionBuildingDamageMultiplier", at(LaneSystem.RIFT_SIEGE_MINION_BUILDING_MULTIPLIER, "ratio",
+                LaneSystem.class, "RIFT_SIEGE_MINION_BUILDING_MULTIPLIER",
+                "处于己方裂隙攻城光环 12 格内的友方小兵攻击敌方防御塔或水晶", "incoming_hit", NONE));
+        riftSiege.add("minionTowerDamageTakenMultiplier", at(LaneSystem.RIFT_SIEGE_MINION_TOWER_DAMAGE_MULTIPLIER, "ratio",
+                LaneSystem.class, "RIFT_SIEGE_MINION_TOWER_DAMAGE_MULTIPLIER",
+                "处于己方裂隙攻城光环 12 格内的友方小兵承受防御塔伤害", "tower_attack", NONE));
+        riftSiege.add("heroNonTrueDamageTakenMultiplier", at(LaneSystem.RIFT_SIEGE_HERO_DAMAGE_TAKEN_MULTIPLIER, "ratio",
+                LaneSystem.class, "RIFT_SIEGE_HERO_DAMAGE_TAKEN_MULTIPLIER",
+                "持有裂隙攻城的英雄承受非真实伤害", "incoming_hit", NONE));
+        result.add("riftSiegeBuff", riftSiege);
         return result;
     }
 

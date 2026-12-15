@@ -535,6 +535,8 @@ public class PlayerData {
     private long goldWindUntil = 0;
     /** 玄甲地龟·镇岳：伤害减免 15%（90 秒） */
     private long obsidianTortoiseUntil = 0;
+    /** 裂隙蟹·裂隙攻城：建筑伤害 +30%、非真伤承伤 -10%、周围兵线攻城强化（90 秒） */
+    private long riftSiegeUntil = 0;
 
     public long getSpiritRuneUntil() {
         return spiritRuneUntil;
@@ -565,6 +567,8 @@ public class PlayerData {
     public void setGoldWindUntil(long t) { goldWindUntil = t; }
     public long getObsidianTortoiseUntil() { return obsidianTortoiseUntil; }
     public void setObsidianTortoiseUntil(long t) { obsidianTortoiseUntil = t; }
+    public long getRiftSiegeUntil() { return riftSiegeUntil; }
+    public void setRiftSiegeUntil(long t) { riftSiegeUntil = t; }
 
     /** 完整复制另一份玩家数据（死亡重生克隆时调用） */
     public void copyStateFrom(PlayerData old) {
@@ -615,5 +619,6 @@ public class PlayerData {
         this.galeRocUntil = old.galeRocUntil;
         this.goldWindUntil = old.goldWindUntil;
         this.obsidianTortoiseUntil = old.obsidianTortoiseUntil;
+        this.riftSiegeUntil = old.riftSiegeUntil;
     }
 }

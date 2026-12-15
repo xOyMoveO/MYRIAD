@@ -1140,23 +1140,24 @@ def main() -> int:
         ("crystal_lingyuan_red", "red", 0),
     ]
 
+    for faction, atlas_bytes in atlas_cache.items():
+        (ASSETS / "textures/item/building" / f"faction_{faction}.png").write_bytes(atlas_bytes)
+
     for item_name, faction, tier in jobs:
         spec, emissive = build_base_crystal(item_name, faction) if tier == 0 else build_tower(item_name, tier, faction)
         spec_path = ART_DIR / f"{item_name}.spec.json"
         bb_path = ART_DIR / f"{item_name}.bbmodel"
-        tex_path = ASSETS / "textures/item/building" / f"{item_name}.png"
         model_path = ASSETS / "models/item" / f"{item_name}.json"
         item_def_path = ASSETS / "items" / f"{item_name}.json"
 
         spec_path.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
         subprocess.run(
-            [sys.executable, str(GENERATOR), str(spec_path), "-o", str(bb_path), "--png", str(tex_path)],
+            [sys.executable, str(GENERATOR), str(spec_path), "-o", str(bb_path)],
             check=True,
         )
 
         # Write refined deterministic pixel-art atlas, restore exact anti-Z-fighting geometry, and embed into .bbmodel
         atlas_bytes = atlas_cache[faction]
-        tex_path.write_bytes(atlas_bytes)
         bbmodel = json.loads(bb_path.read_text(encoding="utf-8"))
         restore_exact_geometry_and_resolve_zfighting(bbmodel, spec)
         b64 = base64.b64encode(atlas_bytes).decode("ascii")
@@ -1165,13 +1166,14 @@ def main() -> int:
             bbmodel["textures"][0]["name"] = item_name
         bb_path.write_text(json.dumps(bbmodel, indent=2) + "\n", encoding="utf-8")
 
-        mc_model = export_mc_item_model(bbmodel, emissive, f"myriad:item/building/{item_name}")
+        shared_tex = f"myriad:item/building/faction_{faction}"
+        mc_model = export_mc_item_model(bbmodel, emissive, shared_tex)
         model_path.write_text(json.dumps(mc_model, indent=2) + "\n", encoding="utf-8")
         item_def_path.write_text(
             json.dumps({"model": {"type": "minecraft:model", "model": f"myriad:item/{item_name}"}}, indent=2) + "\n",
             encoding="utf-8",
         )
-        anim_layers = export_building_anim_layers(item_name, tier, bbmodel, emissive, f"myriad:item/building/{item_name}")
+        anim_layers = export_building_anim_layers(item_name, tier, bbmodel, emissive, shared_tex)
         print(f"Built {item_name}: {len(mc_model['elements'])} elements, anim layers={anim_layers}")
 
     # Render composite visual verification previews using tools/assets/models/render_bbmodel.py

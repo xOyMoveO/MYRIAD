@@ -174,6 +174,7 @@ public final class PlayerTickSystem {
         data.setBuff("gale_roc", data.getGaleRocUntil() > now ? (int) (data.getGaleRocUntil() - now) : 0);
         data.setBuff("gold_wind", data.getGoldWindUntil() > now ? (int) (data.getGoldWindUntil() - now) : 0);
         data.setBuff("spring_well", data.getSpringWellUntil() > now ? (int) (data.getSpringWellUntil() - now) : 0);
+        data.setBuff("rift_siege", data.getRiftSiegeUntil() > now ? (int) (data.getRiftSiegeUntil() - now) : 0);
         if (data.getObsidianTortoiseUntil() > now) {
             data.setBuff("obsidian_tortoise", (int) (data.getObsidianTortoiseUntil() - now));
             player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 25, 0, false, false, true));

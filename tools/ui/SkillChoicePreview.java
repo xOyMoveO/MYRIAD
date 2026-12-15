@@ -196,7 +196,7 @@ public final class SkillChoicePreview {
         while(map.find())icons.put(map.group(1),map.group(2));
         var priceMap=Pattern.compile("case \\\"([^\\\"]+)\\\" -> new SupplyOffer\\(ModItems\\.[A-Z_]+\\.get\\(\\), (\\d+),").matcher(Files.readString(project.resolve("src/main/java/com/myriad/game/arena/TacticalSupplySystem.java")));
         while(priceMap.find())prices.put(priceMap.group(1),Integer.parseInt(priceMap.group(2)));
-        var background=ImageIO.read(assets.resolve("textures/gui/skill_choice/meridian_hall.png").toFile());
+        var background=ImageIO.read(assets.resolve("textures/gui/sprites/skill_choice/panel/myriad_default.png").toFile());
         for(int page=0;page<3;page++)for(int[] size:new int[][]{{640,360},{426,240},{320,180}})render(output,hero,candidates,background,size[0],size[1],page,true,false,false);
         render(output,hero,candidates,background,320,180,0,false,false,false);
         render(output,hero,candidates,background,426,240,0,true,true,false);

@@ -8,6 +8,7 @@ import com.myriad.client.firstperson.ranged.ThunderBasicTrail;
 import com.myriad.client.firstperson.ranged.ThunderSwordMotion;
 import com.myriad.client.firstperson.*;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
+import static com.myriad.character.ability.AbilityVfxMaterials.*;
 import java.util.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -28,7 +29,7 @@ public final class BasicAttackTrailChecks {
                     "A just-recovered press can enter directly from the preceding recovery");
             for(int role=0;role<3;role++){
                 double duration=role==0?night.duration():role==1?thunder.duration():flame.duration();
-                var materials=role==0?Set.of(0,50,52):role==1?Set.of(0,57,58):Set.of(0,64,68);int visible=0;
+                var materials=role==0?Set.of(0,NIGHT_GRAY_BLADE,NIGHT_GRAY_WAKE):role==1?Set.of(0,THUNDER_PIXEL_SLASH,THUNDER_PIXEL_BOLT):Set.of(0,FENJUE_PIXEL_SLASH,FENJUE_PIXEL_STREAM);int visible=0;
                 float peakTipAlpha=0;
                 for(int step=0;step<=100;step++)for(boolean left:new boolean[]{false,true}){
                     double at=start+(step==100 ? duration : step*.045);
