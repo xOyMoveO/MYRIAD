@@ -356,6 +356,16 @@ public final class CenduSpearPrototype {
         }
     }
 
+    public boolean extendStep(Move stepMove, int moveVariant, double now, double extraTicks) {
+        if (stepMove == null || !Double.isFinite(now) || move != stepMove || variant != moveVariant || !active(now))
+            return false;
+        double age = now - start;
+        if (age < windup + strike) {
+            strike = Math.max(strike, age - windup + Math.max(0.8, extraTicks));
+        }
+        return true;
+    }
+
     public void releaseHold(double now, double oldWeaponTime) {
         if (move == null || !move.hold || !Double.isFinite(now)) return;
         captureEntry(oldWeaponTime);
@@ -431,7 +441,8 @@ public final class CenduSpearPrototype {
         if (age < windup) return hermiteInto(holdPose, age, windup);
         double after = age - windup;
         if (after < strike) {
-            float sway = (float) Math.sin(Math.PI * Math.clamp(after / strike, 0, 1));
+            double env = Math.min(1.0, Math.min(after / 0.8, (strike - after) / 0.8));
+            float sway = (float) (Math.sin(after * 0.98) * env);
             var shift = new Pose(new Vector3f(holdPose.grip).add(0, -0.015f * sway, 0.012f * sway),
                     new Quaternionf(holdPose.rotation));
             return shift;

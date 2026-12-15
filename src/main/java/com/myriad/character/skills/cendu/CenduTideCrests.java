@@ -44,7 +44,11 @@ public final class CenduTideCrests {
     private static final Identifier SHRED_MODIFIER_ID =
             Identifier.fromNamespaceAndPath("myriad", "cendu_break_tide_shred");
 
+    private static final Identifier FLURRY_ID = Identifier.fromNamespaceAndPath("myriad", "cendu_flurry");
     private static final class State {
+        ServerPlayer flurryOwner;
+        long flurryUntil;
+        boolean firstTip;
         long footUntil;
         long lastSync=Long.MIN_VALUE;
         long lastPose = Long.MIN_VALUE;
@@ -52,12 +56,12 @@ public final class CenduTideCrests {
         long basicUntil, stepUntil, surgeUntil, shockUntil, resumeStep;
         int lastReward=-1;
         long lastDodge=Long.MIN_VALUE;
+        long counterHitAt=Long.MIN_VALUE;
         int crests;
         long crestUntil;
         long tipWindowUntil;
         long pbIcdUntil;
-        long yieldBufferedAt = -1;
-        long yieldCompletedAt = -1;
+
         int syncedCrests = -1;
         boolean syncedTipWindow;
         boolean syncedPbCd;
@@ -188,36 +192,13 @@ public final class CenduTideCrests {
         return true;
     }
 
-    public static void onBridgeGuardIntercept(ServerPlayer player) {
+    public static void onBridgeGuardIntercept(ServerPlayer player, boolean perfect) {
         if (!isCendu(player)) return;
-        add(player, 2);
+        add(player, perfect ? BridgeGuard.PERFECT_GAIN : BridgeGuard.CREST_GAIN);
         PlayerData data = PlayerDataProvider.get(player);
         data.setCooldown(MeasureTide.ID, 0);
-        openTipWindow(player, TIP_WINDOW_TICKS);
+        openTipWindow(player, perfect ? BridgeGuard.PERFECT_WINDOW : TIP_WINDOW_TICKS);
         PlayerDataProvider.syncToClient(player);
-    }
-
-    public static void markYieldBuffered(ServerPlayer player) {
-        if (!isCendu(player)) return;
-        state(player).yieldBufferedAt = player.level().getGameTime();
-    }
-
-    public static void markYieldCompleted(ServerPlayer player) {
-        if (!isCendu(player)) return;
-        state(player).yieldCompletedAt = player.level().getGameTime();
-    }
-
-    public static boolean consumeYieldFollowUp(ServerPlayer player) {
-        if (!isCendu(player)) return false;
-        State s = STATES.get(player.getUUID());
-        if (s == null) return false;
-        long now = player.level().getGameTime();
-        boolean matched = s.yieldBufferedAt >= 0 && s.yieldCompletedAt >= 0
-                && now - s.yieldCompletedAt <= 4 && s.yieldCompletedAt - s.yieldBufferedAt <= 8
-                && s.yieldCompletedAt >= s.yieldBufferedAt;
-        s.yieldBufferedAt = -1;
-        s.yieldCompletedAt = -1;
-        return matched;
     }
 
     private static boolean reward(Cast c,LivingEntity target) {
@@ -247,6 +228,8 @@ public final class CenduTideCrests {
             if (perfect && c.now()>=s.stepUntil) {
                 s.stepUntil=c.now()+STEP_INTERVAL;
                 s.footUntil=c.now()+STEP_DURATION;
+                c.buff("g1_cendu_foot",STEP_DURATION);
+                CenduAudio.play(c.player,"step",.42f,true);
                 if (c.now()>=s.surgeUntil) passive.haste(STEP_HASTE,STEP_DURATION);
                 else s.resumeStep=c.now()+STEP_DURATION;
                 CenduVfx.refund(passive);
@@ -277,6 +260,7 @@ public final class CenduTideCrests {
         var s=state(c.player);
         if (c.now()<s.shockUntil) return false;
         s.shockUntil=c.now()+BraceShore.SHOCK_INTERVAL;
+        c.buff("g1_cendu_shock",BraceShore.SHOCK_INTERVAL);
         return true;
     }
 
@@ -284,7 +268,12 @@ public final class CenduTideCrests {
             com.myriad.combat.DamageCalc.Kind kind) {
         if (!basic || !direct || kind!=com.myriad.combat.DamageCalc.Kind.PHYSICAL || !CenduRework.holdsSpear(player)) return 1;
         var point=TideRange.basicPoint(player,target);
-        return point==null ? 0 : TideRange.scale(TideRange.basic(player.getEyePosition().distanceTo(point),hasTipWindow(player)));
+        if (point == null) return 0;
+        var zone = TideRange.basic(player.getEyePosition().distanceTo(point), false);
+        if (zone != TideRange.Zone.MISS && hasTipWindow(player) && SkillTargets.hostile(player, target)
+                && AbilityRuntime.context(player, FirstGroupSkills.node(CenduRework.ID, 2)).hero(target))
+            return BridgeGuard.COUNTER_SCALE;
+        return TideRange.scale(zone);
     }
 
     public static void onBasicHit(ServerPlayer player,LivingEntity target) {
@@ -293,15 +282,57 @@ public final class CenduTideCrests {
         if (point==null) return;
         var c=AbilityRuntime.context(player,FirstGroupSkills.node(CenduRework.ID,2));
         boolean hero=c.hero(target) && SkillTargets.hostile(player,target);
-        var zone=TideRange.basic(player.getEyePosition().distanceTo(point),hero && consumeTipWindow(player));
+        if (hero && state(player).counterHitAt == c.now()) return;
+        double distance=player.getEyePosition().distanceTo(point);
+        if (TideRange.basic(distance,false)==TideRange.Zone.MISS) return;
+        if (hero && hasTipWindow(player)) state(player).counterHitAt = c.now();
+        var zone=TideRange.basic(distance,hero && consumeTipWindow(player));
         if (zone==TideRange.Zone.MISS) return;
         CenduVfx.contact(c,target,point,zone,true);
+        State s = state(player);
+        if (s.flurryUntil > c.now()) {
+            CenduVfx.spiral(c, point);
+            if (s.firstTip && (zone == TideRange.Zone.TIP || zone == TideRange.Zone.PERFECT)) {
+                s.firstTip = false;
+                CenduAudio.play(player,"flurry",.62f,true);
+            }
+        }
         if (!hero) return;
         switch(zone) {
             case TIP, PERFECT -> tip(c,1,zone==TideRange.Zone.PERFECT,true);
             case SHAFT -> shaft(c,true,true);
             default -> {}
         }
+    }
+
+    static void flurry(Cast c) {
+        var s = state(c.player);
+        endFlurry(s);
+        var speed = c.player.getAttribute(ModAttributes.ATTACK_SPEED);
+        if (speed == null) return;
+        speed.addTransientModifier(new AttributeModifier(FLURRY_ID, BreakTide.FLURRY_SPEED,
+                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        s.flurryOwner = c.player;
+        s.flurryUntil = c.now() + BreakTide.FLURRY_TICKS;
+        s.firstTip = true;
+        c.buff("g1_cendu_flurry", BreakTide.FLURRY_TICKS);
+        PlayerDataProvider.syncToClient(c.player);
+    }
+
+    private static void endFlurry(State s) {
+        if (s == null || s.flurryOwner == null) return;
+        var speed = s.flurryOwner.getAttribute(ModAttributes.ATTACK_SPEED);
+        if (speed != null) speed.removeModifier(FLURRY_ID);
+        PlayerDataProvider.get(s.flurryOwner).setBuff("g1_cendu_flurry",0);
+        s.flurryOwner = null;
+        s.flurryUntil = 0;
+    }
+
+    public static void physicalImpact(LivingEntity target) {
+        var entry = SHREDS.get(target.getUUID());
+        if (entry == null || entry.target() != target || target.level().getGameTime() >= entry.until()) return;
+        var owner = entry.level().getServer().getPlayerList().getPlayer(entry.ownerId());
+        if (owner != null && owner.level() == target.level()) CenduVfx.fracture(owner,target,true);
     }
 
     public static void refundQCooldown(ServerPlayer player, float ratio) {
@@ -327,6 +358,7 @@ public final class CenduTideCrests {
         attr.addTransientModifier(new AttributeModifier(SHRED_MODIFIER_ID, -SHRED_PERCENT,
                 AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         long now = target.level().getGameTime();
+        CenduVfx.fracture(owner,target,false);
         SHREDS.put(target.getUUID(), new ShredEntry(owner.getUUID(), target, owner.level(), now + SHRED_TICKS));
         if (target instanceof ServerPlayer victim) {
             PlayerDataProvider.get(victim).setBuff(BUFF_SHRED, SHRED_TICKS);
@@ -346,6 +378,11 @@ public final class CenduTideCrests {
         State s = STATES.get(player.getUUID());
         if (s == null) return;
         decay(s,now);
+        if (now >= s.flurryUntil) endFlurry(s);
+        if (now % 6 == 0) for (var entry : SHREDS.values()) {
+            if (entry.ownerId().equals(player.getUUID()) && entry.level()==player.level())
+                CenduVfx.fracture(player,entry.target(),false);
+        }
         if (s.resumeStep>now && now>=s.surgeUntil) {
             AbilityRuntime.context(player,FirstGroupSkills.node(CenduRework.ID,0)).haste(STEP_HASTE,(int)(s.resumeStep-now));
             s.resumeStep=0;
@@ -380,6 +417,8 @@ public final class CenduTideCrests {
                 CenduVfx.refund(passive);
                 SpearCombat.sound(passive,net.minecraft.sounds.SoundEvents.TRIDENT_RETURN,.55f,.62f);
             }
+            if (s.syncedCrests<crests && crests>0) CenduAudio.play(player,"crest"+crests,.39f,true);
+            if (s.syncedCrests>crests && s.crestUntil>0) CenduAudio.play(player,"ebb",.3f,true);
             CenduVfx.crestPose(player, crests);
             s.lastPose = now;
         }
@@ -418,9 +457,9 @@ public final class CenduTideCrests {
 
     public static void clear(ServerPlayer player) {
         if (player == null) return;
-        STATES.remove(player.getUUID());
+        endFlurry(STATES.remove(player.getUUID()));
         PlayerData data = PlayerDataProvider.get(player);
-        for (String key : java.util.List.of(COUNTER_CREST, BUFF_CREST_TIME, BUFF_TIP_WINDOW, BUFF_PB_CD, BUFF_SHRED)) {
+        for (String key : java.util.List.of("g1_cendu_foot","g1_cendu_shock","g1_cendu_shield","g1_cendu_pursuit", "g1_cendu_flurry", "g1_cendu_queue", "g1_cendu_evade", "g1_cendu_guard", COUNTER_CREST, BUFF_CREST_TIME, BUFF_TIP_WINDOW, BUFF_PB_CD, BUFF_SHRED)) {
             data.setBuff(key, 0);
         }
         Iterator<Map.Entry<UUID, ShredEntry>> it = SHREDS.entrySet().iterator();
@@ -434,6 +473,7 @@ public final class CenduTideCrests {
     }
 
     public static void clearAll() {
+        STATES.values().forEach(CenduTideCrests::endFlurry);
         STATES.clear();
         for (ShredEntry entry : SHREDS.values()) {
             removeShredModifier(entry);

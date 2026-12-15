@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "cendu.zero_preparation",
+  "scenarioVersion": 1,
+  "baselineCommit": "39aa1f022731100d89667ee4d6edbeee35bdf6b9",
+  "role": "cendu",
+  "applicableBuilds": "all_terminal_combinations",
+  "category": "zero_preparation",
+  "status": "candidate_l3_partial",
+  "startState": {
+    "distance": 3.8,
+    "purchases": {
+      "strength": 5,
+      "speed": 2,
+      "cooldown": 2
+    },
+    "incomingDash": false
+  },
+  "opponentCondition": [
+    "solo",
+    "ally_cc"
+  ],
+  "windows": [
+    "burst",
+    "sustained"
+  ],
+  "delayProfile": [
+    "human_default",
+    "zero_extra_delay"
+  ],
+  "basicAttack": {
+    "range": 4.2,
+    "source": "src/main/java/com/myriad/character/skills/cendu/TideRange.java"
+  },
+  "skills": {
+    "cendu_measure_tide": {
+      "source": "src/main/java/com/myriad/character/skills/cendu/MeasureTide.java",
+      "range": "range",
+      "prepayWindup": "commit_windup",
+      "events": [
+        {
+          "kind": "damage",
+          "effect": "tip",
+          "at": 0,
+          "radius": "range"
+        }
+      ]
+    },
+    "cendu_yield_shore": {
+      "source": "src/main/java/com/myriad/character/skills/cendu/YieldShore.java",
+      "motion": "dash_duration",
+      "events": []
+    },
+    "cendu_bridge_guard": {
+      "source": "src/main/java/com/myriad/character/skills/cendu/BridgeGuard.java",
+      "range": "strip_far",
+      "prepayWindup": "commit_windup",
+      "requires": {
+        "incomingDash": true
+      },
+      "events": [
+        {
+          "kind": "damage",
+          "effect": "damage",
+          "at": 0,
+          "radius": "strip_far",
+          "stun": "intercept_stun"
+        }
+      ]
+    },
+    "cendu_sidestep_thrust": {
+      "source": "src/main/java/com/myriad/character/skills/cendu/SidestepThrust.java",
+      "range": "thrust_range",
+      "motion": 5,
+      "events": [
+        {
+          "kind": "damage",
+          "effect": "damage",
+          "at": 5,
+          "radius": "thrust_range",
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "cendu_close_crossing": {
+      "source": "src/main/java/com/myriad/character/skills/cendu/CloseCrossing.java",
+      "range": "reach",
+      "prepayWindup": "commit_windup",
+      "events": [
+        {
+          "kind": "damage",
+          "effect": "outer",
+          "at": 0,
+          "radius": "reach",
+          "area": true
+        }
+      ]
+    },
+    "cendu_break_tide": {
+      "source": "src/main/java/com/myriad/character/skills/cendu/BreakTide.java",
+      "range": "dash_range",
+      "prepayWindup": "commit_windup",
+      "motion": "dash_duration",
+      "events": [
+        {
+          "kind": "damage",
+          "effect": "thrust",
+          "at": "dash_duration",
+          "radius": "thrust_range",
+          "clock": "action_tick"
+        }
+      ]
+    }
+  },
+  "execution": {
+    "type": "apl",
+    "steps": [
+      {
+        "action": "cast",
+        "skill": "r",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "e",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "q",
+        "judgment": true
+      },
+      {
+        "action": "basic_attack"
+      },
+      {
+        "action": "wait_until"
+      }
+    ]
+  },
+  "coverageGaps": {
+    "cendu_keep_distance": {
+      "axes": [
+        "timing",
+        "movement"
+      ],
+      "reason": "合成轨未建模潮峰动态叠层、完美踏浪加速与留距返还让岸冷却，详见服务端专项 myriad:cendu_tide 与 myriad:cendu_builds。"
+    },
+    "cendu_brace_shore": {
+      "axes": [
+        "support",
+        "control"
+      ],
+      "reason": "合成轨起手位于 3.8 格矛尖线，未触发近身杆击护盾与破盾反震减速，详见服务端专项 myriad:cendu_tide 与 myriad:cendu_builds。"
+    },
+    "cendu_measure_tide": {
+      "axes": [
+        "damage",
+        "control"
+      ],
+      "reason": "合成轨按常规矛尖直刺复算，未建模满峰裂潮穿刺波、减速、持矛按放与退潮预输入，详见 myriad:cendu_tide 与 myriad:cendu_builds。"
+    },
+    "cendu_yield_shore": {
+      "axes": [
+        "timing",
+        "movement"
+      ],
+      "reason": "后撤制动、地形半砖/崖边判定及避锋叠层依赖引擎几何，详见 myriad:cendu_motion。"
+    },
+    "cendu_bridge_guard": {
+      "axes": [
+        "damage",
+        "control",
+        "timing"
+      ],
+      "reason": "清地零预置无敌方冲锋，架渡截停、完美截流与回潮反刺窗见服务端专项 myriad:cendu_motion 与 myriad:cendu_builds。"
+    },
+    "cendu_sidestep_thrust": {
+      "axes": [
+        "damage",
+        "timing"
+      ],
+      "reason": "侧移停步转向与错身避锋 +3 层/40% 返还依赖引擎轨迹，详见 myriad:cendu_motion 与 myriad:cendu_builds。"
+    },
+    "cendu_close_crossing": {
+      "axes": [
+        "damage",
+        "control",
+        "timing"
+      ],
+      "reason": "满峰横江断潮扩角、定距 4 格、量潮剩余冷却返还与定潮追击见服务端专项 myriad:cendu_ultimate 与 myriad:cendu_builds。"
+    },
+    "cendu_break_tide": {
+      "axes": [
+        "damage",
+        "control",
+        "timing"
+      ],
+      "reason": "满峰裂潮贯江贯穿波、20% 破甲、多人返还量潮与余潮连刺攻速见服务端专项 myriad:cendu_ultimate 与 myriad:cendu_builds。"
+    }
+  },
+  "scripted": [
+    {
+      "scenarioId": "cendu.bridge_guard_intercept",
+      "scenarioVersion": 1,
+      "category": "counter_engage",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "cendu_bridge_guard"
+      ],
+      "startState": {
+        "distance": 3.8,
+        "incomingDash": true,
+        "preconditions": [
+          "对照 myriad:cendu_motion 与 myriad:cendu_builds。敌方英雄从前方 2.2–4.5 格直线冲入架渡窄区，触发眩晕与反击窗口。"
+        ]
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 120
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "e"
+          },
+          {
+            "action": "cast",
+            "skill": "q",
+            "judgment": true
+          },
+          {
+            "action": "basic_attack"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -482,6 +482,19 @@ public final class CombatHudOverlay {
                 value.ready() ? READY : value.cooldownTicks() > 0 ? ATTACK : 0xFF5A686D);
     }
 
+    private static int effectiveCooldownTotal(Slot slot) {
+        int base = Math.max(1, slot.skill().getCooldownTicks(Math.max(1, slot.rank())));
+        var data = ClientDataHolder.get();
+        if (data == null) return Math.max(base, slot.cooldownTicks());
+        double haste = com.myriad.character.AttributeSpecializations.skillHaste(
+                data.buffs().getOrDefault("g1_attribute_cooldown", 0),
+                data.buffs().getOrDefault(com.myriad.character.AttributeSpecializations.COUNTER_PREFIX + "cooldown", 0));
+        double reduction = ClientDataHolder.attrValue(
+                com.myriad.registry.ModAttributes.COOLDOWN_REDUCTION.value().getDescriptionId());
+        int effective = com.myriad.character.ability.AbilityRuntime.effectiveCooldownTicks(base, haste, reduction);
+        return Math.max(1, Math.max(effective, slot.cooldownTicks()));
+    }
+
     private static void drawSlot(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y,
                                  boolean passive, boolean skin) {
         gui.fill(x, y, x + SLOT, y + SLOT, 0xFF1B2A30);
@@ -499,7 +512,12 @@ public final class CombatHudOverlay {
                 gui.fill(x + 12, y + 13, x + 14, y + 17, 0xFF19272E);
             }
         } else if (slot.status() == SkillStatus.COOLDOWN) {
-            gui.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xA80A141C);
+            int mask=SLOT-2;
+            if (slot.skill().getId().startsWith("cendu_")) {
+                int total=effectiveCooldownTotal(slot);
+                mask=Math.clamp((int)Math.ceil((SLOT-2.)*slot.cooldownTicks()/total),1,SLOT-2);
+            }
+            gui.fill(x+1,y+1,x+SLOT-1,y+1+mask,0xA80A141C);
             centered(gui, font, seconds(slot.cooldownTicks()), x, y + 9, SLOT, AMBER);
         } else if (slot.status() == SkillStatus.NO_MANA) {
             gui.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xBE0A2334);
@@ -550,9 +568,7 @@ public final class CombatHudOverlay {
                 break;
             }
         }
-        if (slot != null && slot.skill().getId().startsWith("rivet_")) {
-            drawRivetSlotState(gui, slot, x, y);
-        }
+        if (slot != null) CombatHudRoleStatus.drawSlotOverlay(gui, slot, x, y, SLOT);
         if (slot != null && slot.recastTicks() > 0) {
             String time = seconds(slot.recastTicks());
             int labelWidth = font.width(time);
@@ -574,93 +590,6 @@ public final class CombatHudOverlay {
                     y + SLOT + 2, SLOT_STEP, WHITE);
         }
         if (slot != null && slot.charges() >= 0) drawCharges(gui, font, slot, x, y + SLOT + 12, skin);
-    }
-
-    private static void drawRivetSlotState(GuiGraphicsExtractor gui, Slot slot, int x, int y) {
-        String id = slot.skill().getId();
-        var buffs = ClientDataHolder.buffs();
-        int tier = ClientDataHolder.syncedCounter("g1_rivet_tier");
-        boolean crush = buffs.getOrDefault("g1_rivet_shield_crush", 0) > 0;
-        boolean anchorActive = ClientDataHolder.syncedCounter("g1_rivet_anchor_active") > 0;
-        int anchorDist = ClientDataHolder.syncedCounter("g1_rivet_anchor_dist");
-        boolean holdInZone = ClientDataHolder.syncedCounter("g1_rivet_hold_in_zone") > 0;
-        int holdTicks = buffs.getOrDefault("g1_rivet_hold_ticks", 0);
-
-        switch (id) {
-            case "rivet_impact_hammer" -> {
-                int qCharge = buffs.getOrDefault("g1_rivet_q_charge", 0);
-                if (qCharge > 0) {
-                    int fill = Math.max(2, Math.round((SLOT - 4) * Math.clamp(qCharge / 100f, 0f, 1f)));
-                    gui.fill(x + 2, y + SLOT - 4, x + 2 + fill, y + SLOT - 2, 0xFFFFB24A);
-                } else if (tier > 0) {
-                    for (int i = 0; i < 3; i++) {
-                        int left = x + 4 + i * 7;
-                        gui.fill(left, y + SLOT - 5, left + 5, y + SLOT - 2, i < tier ? 0xFFFFC862 : 0xFF43535A);
-                    }
-                }
-                if (crush) {
-                    gui.fill(x + SLOT - 6, y + 2, x + SLOT - 2, y + 6, 0xFFFF8833);
-                }
-            }
-            case "rivet_tactical_anchor" -> {
-                int reclaim = buffs.getOrDefault("g1_rivet_reclaim", 0);
-                boolean barricade = ClientDataHolder.syncedCounter("g1_rivet_barricade") > 0;
-                if (reclaim > 0) {
-                    int fill = Math.max(2, Math.round((SLOT - 4) * Math.clamp(1f - reclaim / 7f, 0f, 1f)));
-                    gui.fill(x + 2, y + SLOT - 4, x + 2 + fill, y + SLOT - 2, 0xFF70D8E0);
-                } else if (anchorActive && barricade) {
-                    int hp = Math.clamp(3 - ClientDataHolder.syncedCounter("g1_rivet_barricade_hits"), 0, 3);
-                    for (int i = 0; i < 3; i++) {
-                        int left = x + 4 + i * 7;
-                        int c = i < hp ? (hp == 1 ? 0xFFE74732 : 0xFFEBAF4C) : 0xFF3E4A50;
-                        gui.fill(left, y + SLOT - 5, left + 5, y + SLOT - 2, c);
-                    }
-                } else if (anchorActive) {
-                    int recovery = buffs.getOrDefault("g1_rivet_anchor_recovery", 0);
-                    gui.fill(x + 2, y + 2, x + 6, y + 6, recovery > 0 ? 0xFFEBAF4C : 0xFF70D8E0);
-                }
-            }
-            case "rivet_emergency_strut" -> {
-                boolean near = holdInZone || (anchorActive && anchorDist > 0 && anchorDist <= 40);
-                if (near) {
-                    gui.fill(x + SLOT - 6, y + 2, x + SLOT - 2, y + 6, 0xFF70D8E0);
-                }
-                if (crush) {
-                    gui.fill(x + 2, y + SLOT - 4, x + SLOT - 2, y + SLOT - 2, 0xFFFF9A3C);
-                }
-            }
-            case "rivet_tow_cable" -> {
-                boolean towing = ClientDataHolder.syncedCounter("g1_rivet_towing") > 0 || slot.recastTicks() > 0;
-                if (towing) {
-                    border(gui, x + 1, y + 1, SLOT - 2, SLOT - 2, 0xFFEBAF4C);
-                    gui.fill(x + 2, y + SLOT - 4, x + SLOT - 2, y + SLOT - 2, 0xFFEBAF4C);
-                } else {
-                    boolean reachable = anchorActive && anchorDist > 0 && anchorDist <= 150;
-                    gui.fill(x + SLOT - 6, y + 2, x + SLOT - 2, y + 6, reachable ? 0xFF70D8E0 : 0xFF8C4C4C);
-                }
-            }
-            case "rivet_hold_protocol" -> {
-                if (holdTicks > 0) {
-                    int fill = Math.max(2, Math.round((SLOT - 4) * Math.clamp(holdTicks / 120f, 0f, 1f)));
-                    gui.fill(x + 2, y + SLOT - 4, x + 2 + fill, y + SLOT - 2, holdTicks <= 40 ? 0xFFE74732 : 0xFF70D8E0);
-                } else {
-                    boolean ready = anchorActive && anchorDist > 0 && anchorDist <= 100;
-                    gui.fill(x + SLOT - 6, y + 2, x + SLOT - 2, y + 6, ready ? 0xFF70D8E0 : 0xFF6B777D);
-                }
-            }
-            case "rivet_breach_charge" -> {
-                if (tier > 0) {
-                    for (int i = 0; i < 3; i++) {
-                        int left = x + 4 + i * 7;
-                        gui.fill(left, y + SLOT - 5, left + 5, y + SLOT - 2, i < tier ? 0xFFFFC862 : 0xFF43535A);
-                    }
-                }
-                if (crush) {
-                    gui.fill(x + SLOT - 6, y + 2, x + SLOT - 2, y + 6, 0xFFFF8833);
-                }
-            }
-            default -> {}
-        }
     }
 
     private static void drawCharges(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y, boolean skin) {
@@ -705,7 +634,7 @@ public final class CombatHudOverlay {
         }
     }
 
-    private static void border(GuiGraphicsExtractor gui, int x, int y, int w, int h, int color) {
+    static void border(GuiGraphicsExtractor gui, int x, int y, int w, int h, int color) {
         gui.fill(x, y, x + w, y + 1, color);
         gui.fill(x, y + h - 1, x + w, y + h, color);
         gui.fill(x, y + 1, x + 1, y + h - 1, color);

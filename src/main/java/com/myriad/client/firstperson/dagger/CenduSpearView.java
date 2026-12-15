@@ -159,12 +159,13 @@ public final class CenduSpearView {
             return;
         }
         if (p.kind() == TRAIL && (p.variant() == 3 || p.variant() == 5 || p.variant() == 7)) {
+            if (p.variant()==7) com.myriad.client.input.TideInput.rush(p.started());
             Move stepMove = switch (p.variant()) {
                 case 3 -> Move.STEP_RETREAT;
                 case 5 -> Move.STEP_SIDE;
                 default -> Move.STEP_RUSH;
             };
-            if (PROTOTYPE.move() != stepMove || !PROTOTYPE.active(oldTime)) {
+            if (!PROTOTYPE.extendStep(stepMove, p.variant(), oldTime, 2.5)) {
                 CONTACT.cancel();
                 PROTOTYPE.startMove(stepMove, p.variant(), time, oldTime);
                 equipPending = false;
@@ -184,7 +185,7 @@ public final class CenduSpearView {
             return;
         }
         if (p.kind() == BEAM) {
-            if (p.angle()==CenduVfx.PREVIEW || p.angle()==CenduVfx.CREST_WAVE) return;
+            if (p.angle()==CenduVfx.PREVIEW || p.angle()==CenduVfx.CREST_WAVE || p.angle()==CenduVfx.SPIRAL) return;
             if (p.variant() == 4) {
                 if (PROTOTYPE.move() != Move.BRACE) {
                     CONTACT.cancel();

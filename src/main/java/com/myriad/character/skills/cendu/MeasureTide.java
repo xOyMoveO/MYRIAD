@@ -26,7 +26,9 @@ public final class MeasureTide extends CenduSkill {
     @Override public List<AbilityDamageFormula> damageFormulas() { return List.of(SHAFT, TIP, CREST_WAVE); }
     @Override public int commitWindupTicks() { return WINDUP_TICKS; }
     @Override public int commitWindupTicks(ServerPlayer player) {
-        return CenduTideCrests.hasTipWindow(player) ? 0 : WINDUP_TICKS;
+        if (CenduTideCrests.hasTipWindow(player)) return 0;
+        return com.myriad.player.PlayerDataProvider.get(player).getBuff("g1_cendu_pursuit") > 0
+                ? CloseCrossing.PURSUIT_WINDUP : WINDUP_TICKS;
     }
     private static final java.util.Map<ServerPlayer,Integer> pressing=new java.util.WeakHashMap<>();
 
@@ -35,11 +37,17 @@ public final class MeasureTide extends CenduSkill {
         var c=com.myriad.character.ability.AbilityRuntime.context(p,com.myriad.character.FirstGroupSkills.node(CenduRework.ID,2));
         switch(input.edge()) {
             case PRESS -> {
+                var serial = c.memory("last_press");
+                if (serial.until != 0 && input.gesture() - serial.count <= 0) return;
+                serial.until = 1;
+                serial.count = input.gesture();
                 pressing.put(p,input.gesture());
                 try { com.myriad.character.SkillSystem.cast(p,com.myriad.character.CharacterType.SLOT_Q); }
                 finally { pressing.remove(p); }
             }
             case RELEASE, CANCEL -> {
+                if (input.edge()==com.myriad.network.payload.TideInputPayload.Edge.CANCEL
+                        && c.memory("last_press").count == input.gesture()) c.discardFollowUp();
                 if (!ID.equals(com.myriad.character.ability.AbilityRuntime.preparingSkill(p))
                         || c.memory("input").count!=input.gesture() || c.memory("input").until==0) return;
                 c.memory("input").until=0;
@@ -51,7 +59,7 @@ public final class MeasureTide extends CenduSkill {
     }
 
     public static int duration(Cast c,int minimum) {
-        if (c.memory("yield_buffered").count>0) minimum=Math.min(minimum,2);
+        if (c.memory("yield_buffered").count>0) minimum=Math.min(minimum,YieldShore.FOLLOW_TICKS);
         c.memory("input").distance=minimum;
         return c.memory("input").until!=0 ? HOLD_TICKS : minimum;
     }
@@ -65,19 +73,19 @@ public final class MeasureTide extends CenduSkill {
         input.count=pressing.getOrDefault(c.player,0);
         input.until=pressing.containsKey(c.player) ? 1 : 0;
         c.memory().point = c.player.getLookAngle();
-        c.memory("yield_buffered").count = CenduTideCrests.consumeYieldFollowUp(c.player) ? 1 : 0;
+        c.memory("yield_buffered").count = c.chainedFrom(YieldShore.ID) ? 1 : 0;
         CenduVfx.charge(c, c.memory().point, .21, 5);
     }
     @Override public boolean bufferDuringMotion(Cast c) {
-        if (!canRelease(c) || !c.bufferFromGroundMotion(YieldShore.ID, YieldShore.BUFFER_TICKS)) return false;
-        CenduTideCrests.markYieldBuffered(c.player);
-        return true;
+        return canRelease(c) && (c.bufferFromGroundMotion(YieldShore.ID, YieldShore.BUFFER_TICKS)
+                || c.bufferFromGroundMotion(SidestepThrust.ID, YieldShore.BUFFER_TICKS));
     }
 
     @Override public void release(Cast c) {
         AbilityVisuals.cancelSkill(c);
         Vec3 aim = c.memory("input").until!=0 ? c.player.getLookAngle() : c.memory().point;
         c.memory("input").until=0;
+        c.buff("g1_cendu_pursuit", 0);
         boolean tipWindow = CenduTideCrests.consumeTipWindow(c.player);
         boolean fullCrest = CenduTideCrests.consumeFull(c);
         boolean fullTip = tipWindow || fullCrest;
@@ -92,7 +100,7 @@ public final class MeasureTide extends CenduSkill {
             boolean tip=zone!=TideRange.Zone.SHAFT;
             if (!SpearCombat.hit(c, hit, tip ? TIP : SHAFT, zone) || !c.hero(hit.target())) return;
             if (tip) {
-                CenduTideCrests.onTipHit(c, hit.target(), !fullCrest, yieldBuffered ? 2 : 1,zone==TideRange.Zone.PERFECT);
+                CenduTideCrests.onTipHit(c, hit.target(), !fullCrest, yieldBuffered ? YieldShore.FOLLOW_GAIN : 1,zone==TideRange.Zone.PERFECT);
             } else {
                 CenduTideCrests.onShaftHit(c, hit.target(), !fullCrest);
             }

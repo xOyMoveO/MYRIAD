@@ -187,7 +187,9 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BUFFS, () -> renderBuffs(gui, font));
-        com.myriad.client.input.TideInput.draw(gui,font);
+        com.myriad.client.input.TideInput.drawAtmosphere(gui);
+        HudLayoutConfig.render(gui, HudLayoutConfig.Element.FEEDBACK,
+                () -> com.myriad.client.input.TideInput.draw(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.PROMPTS, () -> {
             renderPlacementHint(gui, font);
             renderHeroRespawn(gui, font);
@@ -502,7 +504,10 @@ public class HudOverlay implements HudElement {
                     || entry.getKey().startsWith("g1_keheng_")
                     || entry.getKey().startsWith("g1_root/")
                     || (entry.getKey().startsWith("g1_rivet_") && !"g1_rivet_rhythm".equals(entry.getKey()))
-                    || entry.getKey().equals("g1_cendu_crest") || entry.getKey().equals("g1_cendu_crest_time")
+                    || entry.getKey().equals("g1_cendu_shield") || entry.getKey().equals("g1_cendu_shock")
+                    || entry.getKey().equals("g1_cendu_foot") || entry.getKey().equals("g1_cendu_pursuit") || entry.getKey().equals("g1_cendu_flurry")
+                    || entry.getKey().equals("g1_cendu_queue") || entry.getKey().equals("g1_cendu_evade")
+                    || entry.getKey().equals("g1_cendu_guard") || entry.getKey().equals("g1_cendu_crest") || entry.getKey().equals("g1_cendu_crest_time")
                     || entry.getKey().equals("g1_cendu_tip_window") || entry.getKey().equals("g1_cendu_pb_cd")
                     || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("g1_luoxia_") || entry.getKey().startsWith("g1_yike_")
                     || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")

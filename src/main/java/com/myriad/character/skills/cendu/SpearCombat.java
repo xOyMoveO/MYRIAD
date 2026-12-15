@@ -79,6 +79,7 @@ final class SpearCombat {
         if (barricadeHit != null && barricadeHit.distanceToSqr(from) < end.distanceToSqr(from)) {
             end = barricadeHit;
         }
+        com.myriad.character.ability.AbilityRuntime.attackTrace(c.player, from, end, RADIUS);
         CenduVfx.thrust(c, from, end);
         sound(c, SoundEvents.TRIDENT_THROW.value(), .48f, 1.34f);
         return end;
@@ -87,6 +88,7 @@ final class SpearCombat {
     static Vec3 pierceLine(Cast c, Vec3 from, Vec3 aim, double range, double radius, Consumer<Contact> onHit) {
         Vec3 dir = aim.lengthSqr() < 1e-8 ? aimFlat(c) : aim.normalize();
         Vec3 end = limit(c, from, from.add(dir.scale(range)),radius,true);
+        com.myriad.character.ability.AbilityRuntime.attackTrace(c.player, from, end, radius);
         var hits = c.player.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(radius),
                 target -> SkillTargets.enemy(c.player, target)).stream()
                 .map(target -> contact(c, target, from, end, radius))
@@ -127,6 +129,25 @@ final class SpearCombat {
     }
 
     static void sound(Cast c, SoundEvent event, float volume, float pitch) {
-        c.player.level().playSound(null, c.player.blockPosition(), event, SoundSource.PLAYERS, volume, pitch);
+        sound(c, event, volume, pitch, c.skill.index() == 0);
+    }
+
+    static void sound(Cast c, SoundEvent event, float volume, float pitch, boolean personal) {
+        var owner = c.player;
+        var at = owner.getEyePosition();
+        var sound = net.minecraft.core.Holder.direct(event);
+        long seed = owner.getRandom().nextLong();
+        if (owner.connection != null) {
+            owner.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    sound, SoundSource.PLAYERS, at.x, at.y, at.z, volume, pitch, seed));
+        }
+        if (personal) return;
+        for (var viewer : owner.level().players()) {
+            if (viewer == owner || viewer.distanceToSqr(owner) > 256 || owner.isInvisibleTo(viewer)
+                    || !com.myriad.game.lane.VisionSystem.canSee(viewer, owner)) continue;
+            float gain = viewer.distanceToSqr(owner) > 64 ? .38f : .65f;
+            viewer.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    sound, SoundSource.PLAYERS, at.x, at.y, at.z, volume * gain, pitch, seed));
+        }
     }
 }

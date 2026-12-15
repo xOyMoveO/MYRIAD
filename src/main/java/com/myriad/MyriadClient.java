@@ -317,7 +317,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         }
         if (event.getButton() == InputConstants.MOUSE_BUTTON_RIGHT
                 && (com.myriad.client.input.TideInput.end(true)
-                        || com.myriad.client.input.RivetInput.onRightClick(Minecraft.getInstance()))) {
+                || com.myriad.client.input.RivetInput.onRightClick(Minecraft.getInstance()))) {
             event.setCanceled(true);
             return;
         }
@@ -513,7 +513,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
      * 帧级兜底：受伤动画包可能在 PlayerTick.Post 之后、当前帧相机状态提取之前抵达。
      * 在 RenderFrame.Pre 清除本地 hurtTime，保证原版 bobHurt 从第一帧起就不会产生倾斜。
      */
+    /** Optional frame interval sampler installed by the integrated benchmark only. */
+    public static Runnable frameSampler;
     public static void beforeRenderFrame() {
+        if (frameSampler != null) frameSampler.run();
         if (!com.myriad.client.ClientDataHolder.modEnabled()) return;
         net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) player.hurtTime = 0;

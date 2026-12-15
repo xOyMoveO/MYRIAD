@@ -36,7 +36,8 @@ final class CenduDetails {
         var axis = at(item,0,1,0).subtract(at(item,0,0,0)).normalize();
         var down = new Vec3(0,first?-1:1,0);
         double scale = item.getScale(new Vector3f()).x;
-        int count = distance>28 ? 1 : distance>14 ? 3 : 5;
+        int quality=com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.value();
+        int count = Math.min(distance>28 ? 1 : distance>14 ? 3 : 7,1+2*quality);
         for (int side : new int[]{-1,1}) {
             var node = at(item,side/16f,8.35f/16,0);
             var outward = node.subtract(at(item,0,8.35f/16,0)).normalize();
@@ -61,7 +62,7 @@ final class CenduDetails {
                 var across = outward.cross(dir).normalize();
                 if (Math.abs(across.z)>.8 || across.lengthSqr()<.1) across=dir.cross(new Vec3(0,0,1)).normalize();
                 strip(q,node,end,across.scale(width),i==1?0xAD3320:0xE85B32,.99f);
-                if (count==5) {
+                if (count>=5) {
                     var offset = across.scale(width*1.24);
                     strip(q,node.add(offset),end.add(offset),across.scale(width*.23),0xFFAE60,.94f);
                     strip(q,node.subtract(offset),end.subtract(offset),across.scale(width*.17),0xC3311D,.94f);

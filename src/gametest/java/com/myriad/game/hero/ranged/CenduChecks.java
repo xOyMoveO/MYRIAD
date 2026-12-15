@@ -197,7 +197,7 @@ public final class CenduChecks {
                         data.setCooldown(graph.get(2).getId(), 90);
                         SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
-                    if (age == 78) {
+                    if (age == 79) {
                         charger.setPos(origin.add(0, 0, 5));
                         var dash = AbilityRuntime.context(charger, FirstGroupSkills.node("chixiao", 3));
                         dash.actionGroundDash(new Vec3(0, 0, -4), 5, false, false,
@@ -237,7 +237,7 @@ public final class CenduChecks {
                     if (age == 120) {
                         double dist = target.position().subtract(p.position()).multiply(1, 0, 1).length();
                         h.assertTrue(Math.abs(dist - target.getBbWidth()*.5 - 4.0) < .2
-                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 145) < .1,
+                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 166.75) < .1,
                                 "Empowered Close Crossing sets swept hero onto the 4.0-block tip line, dist=" + dist);
                         // Verify Brace Shore (P-B) close-range inverse tide and empowered shield (+30%).
                         data.setSkillLevel(graph.get(0).getId(), 0);
@@ -277,6 +277,11 @@ public final class CenduChecks {
     }
 
     static ServerPlayer mockPlayer(GameTestHelper h, Consumer<AbilityVfxPayload> vfx) {
+        return mockPlayer(h, vfx, ignored -> {});
+    }
+
+    static ServerPlayer mockPlayer(GameTestHelper h, Consumer<AbilityVfxPayload> vfx,
+            Consumer<net.minecraft.network.chat.Component> chat) {
         var level = h.getLevel();
         var player = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
         player.connection = new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.SERVERBOUND), player,
@@ -284,6 +289,8 @@ public final class CenduChecks {
             @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {
                 if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof AbilityVfxPayload effect) {
                     vfx.accept(effect);
+                } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket sys) {
+                    chat.accept(sys.content());
                 }
             }
             @Override public void send(net.minecraft.network.protocol.Packet<?> packet,

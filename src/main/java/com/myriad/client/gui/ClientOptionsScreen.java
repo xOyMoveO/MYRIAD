@@ -107,13 +107,13 @@ public final class ClientOptionsScreen extends Screen {
                 continue;
             }
             Component label = item.element() != null ? toggle(key, HudLayoutConfig.state(item.element()).visible())
-                    : o == Option.EFFECTS ? text(key, text("quality" + o.value()))
+                    : o == Option.EFFECTS || o == Option.TIDE_QUALITY ? text(key, text("quality" + o.value()))
                     : o != null ? toggle(key, o.on()) : text(key);
             button(label, left, y, half, key.equals("editor"), () -> {
                 if (key.equals("editor")) { minecraft.gui.setScreen(new HudEditorScreen(this)); return; }
                 if (key.equals("hud_reset")) { confirm(key, HudLayoutConfig::resetAll); return; }
                 if (item.element() != null) HudLayoutConfig.toggle(item.element());
-                else if (o == Option.EFFECTS) o.set((o.value() + 1) % (o.max + 1));
+                else if (o == Option.EFFECTS || o == Option.TIDE_QUALITY) o.set((o.value() + 1) % (o.max + 1));
                 else o.toggle();
                 init();
             }).setTooltip(hint);

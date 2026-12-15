@@ -199,7 +199,11 @@ public final class RivetInputBuffer {
         boolean succeeded = AbilityRuntime.castToken(player) != beforeToken
                 || (slot == CharacterType.SLOT_E && wasTowing && !RivetInertia.isTowing(player));
         if (succeeded) {
-            clear(player);
+            // A charge->empowered-basic follow-up deliberately survives the Q release cast.
+            Entry pending = peek(player);
+            if (!(slot == CharacterType.SLOT_Q && pending != null && pending.kind() == Kind.BASIC_FOLLOWUP)) {
+                clear(player);
+            }
             return;
         }
         PlayerData data = PlayerDataProvider.get(player);
@@ -237,7 +241,12 @@ public final class RivetInputBuffer {
             w.clear();
             return false;
         }
-        if (ImpactHammer.isCharging(player) || !AbilityRuntime.preparingSkill(player).isEmpty()) return false;
+        if (ImpactHammer.isCharging(player) || data.getBuff(ImpactHammer.BUFF_Q_CHARGE) > 0
+                || !AbilityRuntime.preparingSkill(player).isEmpty()
+                || AbilityRuntime.channeling(player)
+                || com.myriad.character.ability.SkillChargeSystem.active(player)
+                || !com.myriad.combat.BasicAttackSystem.canAttackNow(player, data)) return false;
+        if (player.getAttackStrengthScale(0.5f) < 1.0f) return false;
         w.consume(now);
         return true;
     }
@@ -267,7 +276,20 @@ public final class RivetInputBuffer {
             w.clear();
             return;
         }
-        if (e.kind() == Kind.BASIC_FOLLOWUP) return;
+        if (e.kind() == Kind.BASIC_FOLLOWUP) {
+            if (!consumeBasicFollowupIfReady(player)) return;
+            var target = findBasicFollowupTarget(player);
+            REPLAYING.set(true);
+            try {
+                if (target != null) player.attack(target);
+                else player.resetAttackStrengthTicker();
+                player.swing(net.minecraft.world.InteractionHand.MAIN_HAND,
+                        player.getMainHandItem().getAttackAnimation(), true);
+            } finally {
+                REPLAYING.set(false);
+            }
+            return;
+        }
         if (!readyToReplay(player, data, e)) return;
 
         // 先消费再执行，严格保证零重复提交。
@@ -287,6 +309,34 @@ public final class RivetInputBuffer {
         } finally {
             REPLAYING.set(false);
         }
+    }
+
+    /** Server-authoritative aim pick along the view ray and melee interaction range, blocked by solid blocks. */
+    private static net.minecraft.world.entity.LivingEntity findBasicFollowupTarget(ServerPlayer player) {
+        double reach = player.entityInteractionRange();
+        if (!(reach > 0)) return null;
+        net.minecraft.world.phys.Vec3 eye = player.getEyePosition();
+        net.minecraft.world.phys.Vec3 look = player.getLookAngle();
+        if (look.lengthSqr() < 1e-8) return null;
+        net.minecraft.world.phys.Vec3 limit = eye.add(look.scale(reach));
+        var blockHit = player.level().clip(new net.minecraft.world.level.ClipContext(eye, limit,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        net.minecraft.world.phys.Vec3 end = blockHit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                ? blockHit.getLocation() : limit;
+        double distanceSqr = eye.distanceToSqr(end);
+        if (distanceSqr < 1e-6) return null;
+        var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(player, eye, end,
+                new net.minecraft.world.phys.AABB(eye, end).inflate(1.0),
+                entity -> entity instanceof net.minecraft.world.entity.LivingEntity living
+                        && living != player && living.isAlive() && !living.isSpectator()
+                        && com.myriad.combat.SkillTargets.hostile(player, living)
+                        && !(living instanceof net.minecraft.world.entity.player.Player other
+                                && (other.isCreative() || other.isSpectator())),
+                distanceSqr);
+        if (hit == null || !(hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity target)) return null;
+        if (!player.isWithinEntityInteractionRange(target, 0) || !player.hasLineOfSight(target)) return null;
+        return target;
     }
 
     private static boolean readyToReplay(ServerPlayer player, PlayerData data, Entry e) {

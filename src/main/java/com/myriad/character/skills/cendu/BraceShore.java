@@ -20,7 +20,7 @@ public final class BraceShore extends CenduSkill {
         if (scale>1) band.until=c.now()+SHIELD_TICKS;
         c.shield(c.player,SHIELD.value(c)*scale,SHIELD_TICKS,()->{}, source -> {
             boolean broken=!c.ownShield(c.player);
-            if (broken) band.until=0;
+            if (broken) { band.until=0; c.buff("g1_cendu_shield",0); }
             CenduVfx.shieldHit(c,broken);
             if (!broken || source==null || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer enemy)
                     || !com.myriad.combat.SkillTargets.hostile(c.player,enemy) || !CenduTideCrests.shockReady(c)) return;
@@ -28,6 +28,7 @@ public final class BraceShore extends CenduSkill {
                 if (target.distanceToSqr(c.player)<=SHOCK_RADIUS*SHOCK_RADIUS) c.slow(target,SHOCK_SLOW,SHOCK_DURATION);
             CenduVfx.perfectLine(c,c.forward(1),SHOCK_RADIUS);
         });
+        c.buff("g1_cendu_shield",SHIELD_TICKS);
         int serial=++band.count;
         c.whileActive(SHIELD_TICKS,age -> {
             if (serial!=band.count || !c.ownShield(c.player)) return false;

@@ -8,15 +8,14 @@ import com.myriad.character.skills.rivet.RivetBarricades;
 import com.myriad.character.skills.rivet.RivetInputState;
 import com.myriad.character.skills.rivet.TacticalAnchor;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.LobbyClient;
 import com.myriad.network.Packets;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.network.payload.RivetInputPayload;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -35,7 +34,6 @@ public final class RivetInput {
     private static Vec3 ownBarricadePos;
     private static boolean qCharging;
     private static int qPressedTick;
-    private static long basicBufferUntil = Long.MIN_VALUE;
 
     private RivetInput() {}
 
@@ -43,39 +41,13 @@ public final class RivetInput {
         return qCharging || ClientDataHolder.buffTicks("g1_rivet_q_charge") > 0;
     }
 
-    /** 蓄力→强化普攻 0.15 秒（3 tick）缓冲：Q 蓄压或释放过渡中按下左键时记录最新一次意图。 */
+    /** 蓄力→强化普攻 0.15 秒（3 tick）缓冲：Q 蓄压或释放过渡中按下左键时交由服务端统一缓冲重放。 */
     public static boolean offerChargeBasicFollowup(Minecraft mc) {
         if (!isRivet(mc) || mc.player == null || ClientDataHolder.buffTicks("g1_stun") > 0) return false;
         if (!isQCharging()) return false;
-        basicBufferUntil = mc.player.tickCount + com.myriad.character.skills.rivet.RivetInputBuffer.WINDOW_TICKS;
+        if (mc.getConnection() != connection) return false;
+        Packets.sendToServer(new RivetInputPayload(RivetInputPayload.Action.BASIC_FOLLOWUP, 0f));
         return true;
-    }
-
-    public static boolean consumeChargeBasicFollowup(Minecraft mc) {
-        if (basicBufferUntil == Long.MIN_VALUE) return false;
-        if (!isRivet(mc) || mc.player == null || ClientDataHolder.buffTicks("g1_stun") > 0
-                || mc.player.tickCount > basicBufferUntil) {
-            basicBufferUntil = Long.MIN_VALUE;
-            return false;
-        }
-        if (isQCharging() || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0) {
-            return false;
-        }
-        if (mc.player.getAttackStrengthScale(0.5f) < 1.0f) return false;
-        basicBufferUntil = Long.MIN_VALUE;
-        return true;
-    }
-
-    public static void clearBasicBuffer() {
-        basicBufferUntil = Long.MIN_VALUE;
-    }
-
-    public static boolean isPreviewingW() {
-        return STATE.isPreviewing();
-    }
-
-    public static float previewYawOffsetDeg() {
-        return STATE.yawOffsetDeg();
     }
 
     public static void trackOwnDeviceVfx(Minecraft mc, AbilityVfxPayload p) {
@@ -109,7 +81,12 @@ public final class RivetInput {
             return false;
         }
         Vec3 toTarget = target.subtract(eye);
-        return toTarget.lengthSqr() > 1e-6 && toTarget.normalize().dot(mc.player.getLookAngle().normalize()) >= 0.85;
+        if (toTarget.lengthSqr() <= 1e-6 || toTarget.normalize().dot(mc.player.getLookAngle().normalize()) < 0.85) {
+            return false;
+        }
+        if (mc.level == null) return false;
+        var hit = mc.level.clip(new ClipContext(eye, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
+        return hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceToSqr(target) <= 0.06;
     }
 
     public static boolean press(Minecraft mc, int slot) {
@@ -169,16 +146,11 @@ public final class RivetInput {
         if (mc.player == null || mc.getConnection() != connection || !isRivet(mc)) {
             if (STATE.mode() != RivetInputState.Mode.IDLE) STATE.reset();
             qCharging = false;
-            basicBufferUntil = Long.MIN_VALUE;
             if (mc.player == null || mc.getConnection() != connection) {
                 ownAnchorPos = null;
                 ownBarricadePos = null;
             }
             return;
-        }
-        if (basicBufferUntil != Long.MIN_VALUE && (ClientDataHolder.buffTicks("g1_stun") > 0
-                || mc.player.tickCount > basicBufferUntil)) {
-            basicBufferUntil = Long.MIN_VALUE;
         }
         if (qCharging && !MyriadClient.KEY_SKILL_Q.isDown()) {
             releaseQ(mc);
@@ -190,7 +162,8 @@ public final class RivetInput {
             return;
         }
         STATE.tickW(mc.player.tickCount);
-        if (STATE.isPreviewing() && mc.level != null) {
+        if (STATE.isPreviewing() && mc.level != null
+                && (!LobbyClient.reducedMotion() || mc.level.getGameTime() % 4 == 0)) {
             renderPreviewMesh(mc);
         }
     }
@@ -220,7 +193,7 @@ public final class RivetInput {
                 double rad = Math.toRadians(STATE.yawOffsetDeg());
                 normal = new Vec3(base.x * Math.cos(rad) - base.z * Math.sin(rad), 0,
                         base.x * Math.sin(rad) + base.z * Math.cos(rad)).normalize();
-                valid = isClientFootprintClear(level, ground, normal);
+                valid = RivetBarricades.isFootprintClear(level, ground, normal);
                 from = ground;
             } else {
                 valid = !level.getBlockState(hit.getBlockPos()).getCollisionShape(level, hit.getBlockPos()).isEmpty();
@@ -256,49 +229,10 @@ public final class RivetInput {
         com.myriad.client.particle.AbilityMeshParticle.receive(payload);
     }
 
-    private static boolean isClientFootprintClear(net.minecraft.client.multiplayer.ClientLevel level, Vec3 center, Vec3 normal) {
-        Vec3 right = new Vec3(-normal.z, 0, normal.x);
-        double ex = Math.abs(right.x) * RivetBarricades.HALF_WIDTH + Math.abs(normal.x) * RivetBarricades.HALF_DEPTH;
-        double ez = Math.abs(right.z) * RivetBarricades.HALF_WIDTH + Math.abs(normal.z) * RivetBarricades.HALF_DEPTH;
-        int minX = (int) Math.floor(center.x - ex), maxX = (int) Math.floor(center.x + ex);
-        int minZ = (int) Math.floor(center.z - ez), maxZ = (int) Math.floor(center.z + ez);
-        int minY = (int) Math.floor(center.y + 0.05), maxY = (int) Math.floor(center.y + RivetBarricades.HEIGHT - 0.05);
-        for (int bx = minX; bx <= maxX; bx++) {
-            for (int bz = minZ; bz <= maxZ; bz++) {
-                if (!level.hasChunk(bx >> 4, bz >> 4)) return false;
-                for (int by = minY; by <= maxY; by++) {
-                    BlockPos pos = new BlockPos(bx, by, bz);
-                    var shape = level.getBlockState(pos).getCollisionShape(level, pos);
-                    if (shape.isEmpty()) continue;
-                    for (AABB aabb : shape.toAabbs()) {
-                        AABB wb = aabb.move(bx, by, bz);
-                        if (wb.maxY <= center.y + 0.05 || wb.minY >= center.y + RivetBarricades.HEIGHT - 0.05) continue;
-                        double cx = (wb.minX + wb.maxX) * 0.5, cz = (wb.minZ + wb.maxZ) * 0.5;
-                        double rx = (wb.maxX - wb.minX) * 0.5 - 0.01, rz = (wb.maxZ - wb.minZ) * 0.5 - 0.01;
-                        if (rx <= 0 || rz <= 0) continue;
-                        double dx = cx - center.x, dz = cz - center.z;
-                        if (Math.abs(dx * normal.x + dz * normal.z) < rx * Math.abs(normal.x) + rz * Math.abs(normal.z) + RivetBarricades.HALF_DEPTH
-                                && Math.abs(dx * right.x + dz * right.z) < rx * Math.abs(right.x) + rz * Math.abs(right.z) + RivetBarricades.HALF_WIDTH) {
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-        return true;
-    }
-
-    private static void drawRing(Minecraft mc, DustParticleOptions color, Vec3 center, double radius, int pts) {
-        for (int i = 0; i < pts; i++) {
-            double a = Math.TAU * i / pts;
-            spawnDot(mc, color, center.add(Math.cos(a) * radius, 0, Math.sin(a) * radius));
-        }
-    }
-
     private static void renderPushLinePreview(Minecraft mc) {
         var player = mc.player;
         var level = mc.level;
-        if (player == null || level == null) return;
+        if (player == null || level == null || LobbyClient.reducedMotion()) return;
         int held = Math.clamp(player.tickCount - qPressedTick, 0, ImpactHammer.MAX_CHARGE_TICKS);
         float ratio = held <= ImpactHammer.WINDUP_TICKS ? 0f
                 : Math.clamp((held - ImpactHammer.WINDUP_TICKS)
@@ -363,6 +297,7 @@ public final class RivetInput {
     }
 
     private static void spawnDot(Minecraft mc, DustParticleOptions color, Vec3 pos) {
+        if (LobbyClient.reducedMotion()) return;
         var dot = mc.particleEngine.createParticle(color, pos.x, pos.y, pos.z, 0, 0, 0);
         if (dot != null) {
             dot.setParticleSpeed(0, 0, 0);
