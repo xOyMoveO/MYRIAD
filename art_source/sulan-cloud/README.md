@@ -16,6 +16,10 @@
 - [服饰斜视](garb_isometric.png) · [服饰背面](garb_rear.png)
 - 可用 `python3 tools/assets/models/render_bbmodel.py art_source/sulan-cloud/sulan_celadon_blade.bbmodel <out.png> --view <front|side|rear|isometric>` 复现。
 
+## 技能与状态图标
+
+- 源图：[基础 8 枚技能图标](skills_base.png)（4×2）与 [普攻/强化/二段状态图标](skills_states.png)（1×5），经紧边裁切与居中缩放导出 13 张不透明 64×64 PNG 至 `src/main/resources/assets/myriad/textures/gui/sprites/skill_icons/generated/sulan/`，并在 `SkillIcon.java` 接入强化普攻、Q 续突、E-B 借风、R-B 收阵四组动态图标切换。
+
 ## 分层音效
 
 - 运行 `uv run --with soundfile --with numpy python3 tools/audio/prepare_sulan.py` 合成 28 组、每组 2 个变体（共 56 个单声道 OGG Vorbis）音效，覆盖三段风切挥击、命中确认、瓷片归位/剥离、青绸衣带、旋刃抛接检视及全部八候选技能提示；输出前逐文件检查 OggS 头、声道、峰值、RMS 与尾音平滑度。
