@@ -1,18 +1,28 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.skills.sulan.WindEyes;
+import com.myriad.character.skills.sulan.WindVfxGeometry;
 import com.myriad.client.firstperson.hand.SulanBladeContact;
 import com.myriad.client.firstperson.hand.SulanBladeDetails;
 import com.myriad.client.firstperson.hand.SulanMotion;
 import com.myriad.client.firstperson.hand.WindHandMotion;
 import com.myriad.client.firstperson.hand.WindHandRig;
 import com.myriad.client.firstperson.hand.WindHandVfx;
+import com.myriad.client.render.SulanWorldPreview;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
+import static com.myriad.character.ability.AbilityVfxGeometry.BEAM;
+import static com.myriad.character.ability.AbilityVfxGeometry.BURST;
+import static com.myriad.character.ability.AbilityVfxGeometry.CHARGE;
+import static com.myriad.character.ability.AbilityVfxGeometry.SEAL;
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 import static com.myriad.character.skills.sulan.WindCastAnimation.*;
 
@@ -129,7 +139,10 @@ public final class WindHandChecks {
         verifyContactAndStaleFence(test);
         verifyFramerateAndMirroring(test);
         verifyFeatherPeelAndOffhand(test);
-        System.out.println("[MYRIAD-WIND-HAND] PASS: three leading-edge cuts, palm/equip attachment, six cast gestures, wind layers, cancel/stop, LOD, hit-stop fence, 30/60/120fps mirror & feather split");
+        verifyWave3MotionAndFeathers(test);
+        verifyWave3VfxGeometry(test);
+        verifyWave3ClientRoutePreview(test);
+        System.out.println("[MYRIAD-WIND-HAND] PASS: three leading-edge cuts, palm/equip attachment, six cast gestures, wind layers, cancel/stop, LOD, hit-stop fence, 30/60/120fps mirror, feather split, Wave 3 Q/R-A/R-B motion, VFX & route preview");
     }
 
     private static void verifyModelsAndLod(GameTestHelper test) {
@@ -198,6 +211,178 @@ public final class WindHandChecks {
                 .transformPosition(new Vector3f(anchor)).distance(anchor);
         test.assertTrue(freeDist > 0.05f && offDist > 0.02f && offDist < freeDist,
                 "Inspect peels feathers cleanly and narrows toss radius when holding an offhand item");
+    }
+
+    private static void verifyWave3MotionAndFeathers(GameTestHelper test) {
+        var anchor = new Vector3f(-0.14f, 0.85f, 0f);
+        var motion = new WindHandMotion();
+
+        // Q 3-stage poses (1=压刃, 2=翻腕, 3=交翼) must have distinct poses & feather articulation
+        WindHandMotion.Pose[] stagePoses = new WindHandMotion.Pose[3];
+        Vector3f[] stageFeathers = new Vector3f[3];
+        for (int stage = 1; stage <= 3; stage++) {
+            motion.reset();
+            motion.cue(2, DASH_START, 0, REFRESH_LIFE, 0, Vec3.ZERO, stage);
+            stagePoses[stage - 1] = motion.poseAt(2.5);
+            stageFeathers[stage - 1] = SulanBladeDetails.featherTransform(0, motion, null, 2.5, true, 1.0f)
+                    .transformPosition(new Vector3f(anchor));
+            // Verify finite pose & sagittal mirroring across 30/60/120 FPS
+            for (double step : new double[]{20.0 / 30.0, 20.0 / 60.0, 20.0 / 120.0}) {
+                var right = WindHandRig.weapon(motion, Math.min(2.5, step * 3), 0);
+                var left = HandedView.weapon(right, true);
+                var rPos = right.getTranslation(new Vector3f());
+                var lPos = left.getTranslation(new Vector3f());
+                test.assertTrue(Float.isFinite(rPos.x) && rPos.z < -0.055f && Math.abs(lPos.x + rPos.x) < 1e-4f,
+                        "Q stage " + stage + " stays finite, in front of near clip, and mirrors X cleanly");
+            }
+            motion.cue(2, DASH_STOP, 3.0, RELEASE_LIFE, 0, Vec3.ZERO, stage);
+            test.assertTrue(motion.poseAt(12.5).equals(WindHandMotion.IDLE),
+                    "Q stage " + stage + " settles cleanly back to IDLE");
+        }
+        test.assertTrue(!stagePoses[0].equals(stagePoses[1]) && !stagePoses[1].equals(stagePoses[2])
+                        && !stagePoses[0].equals(stagePoses[2]),
+                "Q stages 1/2/3 (压刃/翻腕/交翼) produce three distinct hand poses");
+        test.assertTrue(stageFeathers[0].distance(stageFeathers[1]) > 0.02f
+                        && stageFeathers[1].distance(stageFeathers[2]) > 0.02f
+                        && stageFeathers[0].distance(stageFeathers[2]) > 0.04f,
+                "Q stages 1/2/3 produce three distinct feather plate articulations");
+
+        // R-A windup fold-wings vs turn spread-wings vs stop settle
+        motion.reset();
+        motion.cue(6, WINDUP, 0, REFRESH_LIFE, 0.85, Vec3.ZERO);
+        var foldPos = SulanBladeDetails.featherTransform(0, motion, null, 2.0, true, 1.0f).transformPosition(new Vector3f(anchor));
+        motion.cue(6, DASH_START, 3.0, REFRESH_LIFE, 0, Vec3.ZERO);
+        var spreadPos = SulanBladeDetails.featherTransform(0, motion, null, 5.0, true, 1.0f).transformPosition(new Vector3f(anchor));
+        motion.cue(6, DASH_STOP, 6.0, RELEASE_LIFE, 0, Vec3.ZERO);
+        var settlePos = SulanBladeDetails.featherTransform(0, motion, null, 7.0, true, 1.0f).transformPosition(new Vector3f(anchor));
+        test.assertTrue(foldPos.distance(spreadPos) > 0.12f && spreadPos.distance(settlePos) > 0.01f,
+                "R-A folds feathers inward on windup, spreads wide on dash, and eases on finish");
+
+        // R-B open (stage=0 / radius<0.5) vs collapse (stage=1 / radius>=0.5)
+        motion.reset();
+        motion.cue(7, CAST, 0, RELEASE_LIFE, 0, Vec3.ZERO, 0);
+        var openPose = motion.poseAt(1.5);
+        var openFeather = SulanBladeDetails.featherTransform(0, motion, null, 1.5, true, 1.0f).transformPosition(new Vector3f(anchor));
+        test.assertTrue(motion.poseAt(10.0).equals(WindHandMotion.IDLE), "R-B open settles cleanly to IDLE");
+
+        motion.reset();
+        motion.cue(7, CAST, 0, RELEASE_LIFE, 0, Vec3.ZERO, 1);
+        var collapsePose = motion.poseAt(1.5);
+        var collapseFeather = SulanBladeDetails.featherTransform(0, motion, null, 1.5, true, 1.0f).transformPosition(new Vector3f(anchor));
+        test.assertTrue(!openPose.equals(collapsePose)
+                        && (openPose.grip().x - openPose.free().x) > (collapsePose.grip().x - collapsePose.free().x) + 0.5,
+                "R-B open widens arms outward while collapse pulls both hands cleanly inward");
+        test.assertTrue(openFeather.distance(collapseFeather) > 0.04f,
+                "R-B open and collapse drive distinct feather spin vs inward reassembly");
+        test.assertTrue(motion.poseAt(10.0).equals(WindHandMotion.IDLE), "R-B collapse settles cleanly to IDLE");
+    }
+
+    private static void verifyWave3VfxGeometry(GameTestHelper test) {
+        Vec3 origin = Vec3.ZERO;
+        Vec3 forward = new Vec3(0, 0, 9);
+
+        // 1. Q danger telegraph (CHARGE, variant=2, angle=359)
+        var qWarn = new AbilityVfxPayload(1, -1, 4, 2, CHARGE, origin, forward, 1.5f, 359, 4, 100, false);
+        test.assertTrue(qWarn.valid(), "Q danger corridor payload passes wire validation");
+        var qWarnFull = WindVfxGeometry.build(qWarn, 1.5f, false);
+        var qWarnLow = WindVfxGeometry.build(qWarn, 1.5f, true);
+        test.assertTrue(!qWarnFull.isEmpty() && !qWarnLow.isEmpty() && qWarnLow.size() <= qWarnFull.size() && qWarnFull.size() <= 192,
+                "Q danger corridor builds finite full & reduced geometry");
+
+        // 2. R-A warning corridor (BEAM, 6, 359), eye warning ring (SEAL, 6, 359), normal vs final-eye burst (BURST, 6, 360 vs 361)
+        var raBeam = new AbilityVfxPayload(1, -1, 4, 6, BEAM, origin, new Vec3(0, 0, 12), 1.4f, 359, 8, 100, false);
+        var raSeal = new AbilityVfxPayload(1, -1, 4, 6, SEAL, origin, new Vec3(0, 0, 1), 3.5f, 359, 8, 100, false);
+        var raNormal = new AbilityVfxPayload(1, -1, 4, 6, BURST, origin, new Vec3(0, 0, 1), 3.5f, 360, 11, 100, false);
+        var raFinal = new AbilityVfxPayload(1, -1, 4, 6, BURST, origin, new Vec3(0, 0, 1), 3.5f, 361, 11, 100, false);
+        test.assertTrue(raBeam.valid() && raSeal.valid() && raNormal.valid() && raFinal.valid(),
+                "R-A warning and final-eye burst payloads pass wire validation");
+        var raBeamMesh = AbilityVfxGeometry.build(raBeam, 2.0f, false);
+        var raSealMesh = AbilityVfxGeometry.build(raSeal, 2.0f, false);
+        var raNormalMesh = AbilityVfxGeometry.build(raNormal, 4.0f, false);
+        var raFinalMesh = AbilityVfxGeometry.build(raFinal, 4.0f, false);
+        test.assertTrue(!raBeamMesh.isEmpty() && !raSealMesh.isEmpty() && !raNormalMesh.isEmpty() && !raFinalMesh.isEmpty(),
+                "R-A warning leg, eye ring, normal burst and final-eye twin wings are non-empty");
+        test.assertTrue(!raNormalMesh.equals(raFinalMesh) && maxY(raFinalMesh) > maxY(raNormalMesh) + 0.6,
+                "R-A planned final eye (angle=361) renders higher swept twin wings + upward feather dissipation than normal burst");
+
+        // 3. R-B following domain phases (SEAL, 7, anchor=1, radius=7.0, angle=0/1/2) full & reduced
+        var dom0 = new AbilityVfxPayload(1, 1, 4, 7, SEAL, origin, new Vec3(0, 0, 1), 7.0f, 0, 20, 100, false);
+        var dom1 = new AbilityVfxPayload(1, 1, 4, 7, SEAL, origin, new Vec3(0, 0, 1), 7.0f, 1, 20, 100, false);
+        var dom2 = new AbilityVfxPayload(1, 1, 4, 7, SEAL, origin, new Vec3(0, 0, 1), 7.0f, 2, 20, 100, false);
+        var dom0Full = AbilityVfxGeometry.build(dom0, 4.0f, false);
+        var dom1Full = AbilityVfxGeometry.build(dom1, 4.0f, false);
+        var dom2Full = AbilityVfxGeometry.build(dom2, 4.0f, false);
+        var dom0Low = AbilityVfxGeometry.build(dom0, 4.0f, true);
+        var dom1Low = AbilityVfxGeometry.build(dom1, 4.0f, true);
+        var dom2Low = AbilityVfxGeometry.build(dom2, 4.0f, true);
+        test.assertTrue(!dom0Full.equals(dom1Full) && !dom1Full.equals(dom2Full),
+                "R-B domain phases 0/1/2 produce distinct visual geometry");
+        test.assertTrue(dom0Low.size() < dom0Full.size() && dom1Low.size() < dom1Full.size()
+                        && dom1Low.size() > dom0Low.size() && dom2Low.size() == dom1Low.size(),
+                "R-B reduced detail strips decorative clouds/leaves while preserving 7.0b, 4.5b and 5.5b pull boundaries");
+        test.assertTrue(maxY(dom2Full) <= 0.45 && minHorizontalDist(dom2Full, origin) >= 4.0,
+                "R-B domain keeps center and head-height sightline completely open/clear");
+
+        // 4. R-B eye-recall inflow (BEAM & TRAIL, 7, angle=272)
+        var recallBeam = new AbilityVfxPayload(1, -1, 4, 7, BEAM, new Vec3(8, 0.65, 0), new Vec3(0, 0.65, 0), 0.18f, 272, 8, 100, false);
+        var recallMesh = AbilityVfxGeometry.build(recallBeam, 2.0f, false);
+        test.assertTrue(!recallMesh.isEmpty() && recallMesh.size() <= 192, "R-B eye-recall inflow builds crisp filament ribbons");
+
+        // 5. R-B collapse burst (BURST, 7, angle=360..363): vacuum hush phase + eyeCount stacked rings
+        var hushMesh = AbilityVfxGeometry.build(
+                new AbilityVfxPayload(1, -1, 4, 7, BURST, origin, new Vec3(0, 0, 1), 4.5f, 362, 12, 100, false), 0.5f, false);
+        var collapse0 = AbilityVfxGeometry.build(
+                new AbilityVfxPayload(1, -1, 4, 7, BURST, origin, new Vec3(0, 0, 1), 4.5f, 360, 12, 100, false), 4.5f, false);
+        var collapse1 = AbilityVfxGeometry.build(
+                new AbilityVfxPayload(1, -1, 4, 7, BURST, origin, new Vec3(0, 0, 1), 4.5f, 361, 12, 100, false), 4.5f, false);
+        var collapse2 = AbilityVfxGeometry.build(
+                new AbilityVfxPayload(1, -1, 4, 7, BURST, origin, new Vec3(0, 0, 1), 4.5f, 362, 12, 100, false), 4.5f, false);
+        var collapse3 = AbilityVfxGeometry.build(
+                new AbilityVfxPayload(1, -1, 4, 7, BURST, origin, new Vec3(0, 0, 1), 4.5f, 363, 12, 100, false), 4.5f, false);
+        test.assertTrue(!hushMesh.isEmpty() && !hushMesh.equals(collapse2),
+                "R-B collapse starts with a distinct visual inward vacuum-hush contraction");
+        test.assertTrue(!collapse0.isEmpty() && collapse1.size() < collapse2.size() && collapse2.size() < collapse3.size()
+                        && maxY(collapse3) > maxY(collapse1) + 0.6 && collapse3.size() <= 192,
+                "R-B collapse scales cleanly from 0-eye swirl to 1..3 stacked expanding porcelain-feather rings");
+    }
+
+    private static void verifyWave3ClientRoutePreview(GameTestHelper test) {
+        Vec3 origin = Vec3.ZERO;
+        Vec3 aimZ = new Vec3(0, 0, 1);
+        var eyeNearOffCone = new WindEyes.EyeRef(1, new Vec3(5, 0, 1), 10, 200);
+        var eyeInCone = new WindEyes.EyeRef(2, new Vec3(1, 0, 12), 20, 200);
+        var eyeThird = new WindEyes.EyeRef(3, new Vec3(4, 0, 16), 30, 200);
+        var eyeBlocked = new WindEyes.EyeRef(4, new Vec3(0, 0, 6), 5, 200);
+        var route = SulanWorldPreview.planClientRoute(
+                origin, aimZ, List.of(eyeNearOffCone, eyeInCone, eyeThird, eyeBlocked),
+                18.0, 3, (a, b) -> b.distanceToSqr(eyeBlocked.pos()) > 0.01);
+        test.assertTrue(route.size() == 3 && route.get(0).id() == 2 && route.get(1).id() == 3 && route.get(2).id() == 1,
+                "R-A client route preview prioritizes unobstructed eye in 12-degree aim cone then chains nearest remaining eyes");
+        var fallback = SulanWorldPreview.planClientRoute(
+                origin, new Vec3(0, 0, -1), List.of(eyeNearOffCone, eyeInCone),
+                18.0, 3, (a, b) -> true);
+        test.assertTrue(fallback.size() == 2 && fallback.get(0).id() == 1 && fallback.get(1).id() == 2,
+                "R-A client route preview falls back to nearest unobstructed eye when aim cone is empty");
+    }
+
+    private static double maxY(List<AbilityVfxGeometry.Quad> quads) {
+        double max = Double.NEGATIVE_INFINITY;
+        for (var q : quads) {
+            for (var v : new Vec3[]{q.a(), q.b(), q.c(), q.d()}) {
+                max = Math.max(max, v.y);
+            }
+        }
+        return max;
+    }
+
+    private static double minHorizontalDist(List<AbilityVfxGeometry.Quad> quads, Vec3 center) {
+        double min = Double.POSITIVE_INFINITY;
+        for (var q : quads) {
+            for (var v : new Vec3[]{q.a(), q.b(), q.c(), q.d()}) {
+                min = Math.min(min, Math.hypot(v.x - center.x, v.z - center.z));
+            }
+        }
+        return min;
     }
 
     private static Set<Integer> materials(GameTestHelper test, WindHandMotion motion, double now) {

@@ -145,7 +145,12 @@ public final class WindBladeView {
         latestCue = cue.started();
         CONTACT.cancel();
         Vec3 aim = cue.variant() == 3 ? markOffset(mc, cue.to().subtract(cue.from())) : Vec3.ZERO;
-        MOTION.cue(cue.variant(), (int)cue.angle(), mc.player.tickCount, cue.life(), cue.radius() / 16, aim);
+        int signal = (int) cue.angle();
+        int stage = cue.variant() == 2
+                ? Math.clamp(Math.round(cue.radius()), 1, 3)
+                : (cue.variant() == 7 && signal == CAST ? (cue.radius() >= 0.5f ? 1 : 0) : 0);
+        double progress = signal == WINDUP ? cue.radius() / 16.0 : 0.0;
+        MOTION.cue(cue.variant(), signal, mc.player.tickCount, cue.life(), progress, aim, stage);
     }
 
     public static boolean render(HandRenderContext event) {

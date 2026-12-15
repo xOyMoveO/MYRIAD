@@ -65,6 +65,63 @@ public final class WindVfxGeometry {
         if(!g.reduced)g.frame(at.add(d.scale(reach*.64)).add(0,.14,0),d,s,.44,.41,
                 WIND_HD_SHARDS,(int)(g.progress*4),.83);
     }
+    private static void dashedRing(AbilityMeshBuilder g,Vec3 at,double radius,double width,int dashes,double fill,int rgbA,int rgbB,double alpha,double phase){
+        double step=Math.PI*2/dashes;
+        for(int i=0;i<dashes;i++){
+            double a=phase+i*step,b=a+step*fill;
+            int color=i%2==0?rgbA:rgbB;
+            g.quad(circle(at,Math.max(0,radius-width),a,0),circle(at,Math.max(0,radius-width),b,0),
+                    circle(at,radius,b,0),circle(at,radius,a,0),color,alpha,0);
+        }
+    }
+    private static void thinRing(AbilityMeshBuilder g,Vec3 at,double radius,double width,int segs,int rgb,double alpha){
+        for(int i=0;i<segs;i++){
+            double a=i*Math.PI*2/segs,b=(i+1)*Math.PI*2/segs;
+            g.quad(circle(at,Math.max(0,radius-width),a,0),circle(at,Math.max(0,radius-width),b,0),
+                    circle(at,radius,b,0),circle(at,radius,a,0),rgb,alpha,0);
+        }
+    }
+    private static void chevron(AbilityMeshBuilder g,Vec3 tip,Vec3 dir,Vec3 side,double halfWidth,double depth,double stroke,int rgb,double alpha){
+        Vec3 left=tip.subtract(dir.scale(depth)).subtract(side.scale(halfWidth));
+        Vec3 right=tip.subtract(dir.scale(depth)).add(side.scale(halfWidth));
+        g.line(left,tip,UP,stroke,rgb,alpha);
+        g.line(right,tip,UP,stroke,rgb,alpha);
+    }
+    private static void warningCorridor(AbilityMeshBuilder g,Vec3 at,Vec3 end,Vec3 d,Vec3 s,double r,boolean reduced,boolean celadonAccent,double progress){
+        double len=at.distanceTo(end);
+        Vec3 baseA=at.add(0,.07,0),baseB=end.add(0,.07,0);
+        if(len<.08){
+            dashedRing(g,baseA,Math.max(.5,r),.10,reduced?8:12,.58,0xE5CB8A,celadonAccent?0x8BDAC5:0xF7D794,.92,0);
+            return;
+        }
+        int dashes=Math.clamp((int)Math.round(len/(celadonAccent?1.35:1.10)),2,reduced?4:7);
+        for(int sideSign:new int[]{-1,1}){
+            Vec3 offset=s.scale(sideSign*r);
+            for(int i=0;i<dashes;i++){
+                double t0=i/(double)dashes;
+                double t1=Math.min(1.0,t0+.62/dashes);
+                int col=celadonAccent&&i%2==1?0x8BDAC5:0xE5CB8A;
+                g.line(baseA.lerp(baseB,t0).add(offset),baseA.lerp(baseB,t1).add(offset),UP,.11,col,.94);
+            }
+        }
+        // Crisp end cap so players read exact corridor stop / arrival edge
+        g.line(baseB.subtract(s.scale(r)),baseB.add(s.scale(r)),UP,.11,0xF5D28C,.90);
+        if(celadonAccent){
+            Vec3 mid=baseA.lerp(baseB,.52).add(0,.02,0);
+            double depth=Math.min(1.15,Math.max(.45,r*.72));
+            chevron(g,mid,d,s,r*.76,depth,.13,0xF6D68E,.95);
+            if(!reduced){
+                chevron(g,mid.subtract(d.scale(.38)),d,s,r*.58,depth*.75,.09,0x8BDAC5,.82);
+            }
+        }else{
+            int count=reduced?1:(len>5.5?2:1);
+            for(int i=0;i<count;i++){
+                double t=Math.clamp((i+.40+progress*.25)/count,.18,.90);
+                Vec3 tip=baseA.lerp(baseB,t).add(0,.02,0);
+                chevron(g,tip,d,s,r*.68,Math.min(.95,r*.60),.13,0xF7D794,.94);
+            }
+        }
+    }
     private static void followingWind(AbilityMeshBuilder g,Vec3 at,Vec3 forward,Vec3 side,double radius,boolean adverse){
         double t=(g.progress+.15)%1;
         double signed=adverse?-1:1;
@@ -142,6 +199,28 @@ public final class WindVfxGeometry {
                     break;
                 }
                 if(at.distanceToSqr(end)<1E-8)break;
+                if(p.kind()==BEAM&&p.variant()==6&&p.angle()==359){
+                    warningCorridor(g,at,end,d,s,r,reduced,true,g.progress);
+                    break;
+                }
+                if(p.variant()==7&&p.angle()==272){
+                    // Sleek inward eye-recall inflow filaments from eye (or occlusion-clipped edge) to domain center
+                    ribbon(g,at,end,s,Math.max(.14,r*.75),WIND_HD_FLOW,(int)clock,.94);
+                    ribbon(g,at.add(v.scale(.018)),end.add(v.scale(.018)),v,Math.max(.12,r*.65),
+                            WIND_HD_FILAMENTS,(int)(clock*.8)+1,.88);
+                    double headT=Math.clamp(g.progress*1.15,0,1);
+                    double tailT=Math.max(0,headT-.38);
+                    Vec3 pulseHead=at.lerp(end,headT);
+                    Vec3 pulseTail=at.lerp(end,tailT);
+                    g.line(pulseTail,pulseHead,UP,.085,0xF1F5EA,.95);
+                    if(!reduced){
+                        Vec3 mid=at.lerp(end,.5).add(s.scale(.14*Math.sin(clock*.45)));
+                        ribbon(g,at,mid,s,.11,WIND_HD_FILAMENTS,(int)clock+2,.76);
+                        ribbon(g,mid,end,s,.09,WIND_HD_FILAMENTS,(int)clock+3,.76);
+                        feather(g,pulseHead,d,s,.36,.12);
+                    }
+                    break;
+                }
                 if(p.variant()==7&&p.anchor()>=0){
                     followingWind(g,at,d,s,r,p.angle()==180);
                     break;
@@ -211,18 +290,117 @@ public final class WindVfxGeometry {
                     }
                     break;
                 }
-                if(p.variant()==2||p.variant()==6||p.variant()==7){
+                if(p.variant()==6){
+                    boolean finalEye=Math.round(p.angle())==361;
+                    g.ring(at.add(0,.07,0),r*(.42+.58*g.progress),finalEye?.13:.09,finalEye?0xF1F5EA:0x8BDAC5,.94);
+                    g.frame(at.add(0,.09,0),X,Z,r*(.55+.52*g.progress),r*(.55+.52*g.progress),
+                            WIND_HD_RING_FLECKS,(int)(g.progress*4),.85);
+                    if(finalEye){
+                        // Planned final eye: symmetrical swept twin celadon wings + upward feather-shard dissipation
+                        double open=.35+.65*g.progress;
+                        for(int wing:new int[]{-1,1}){
+                            Vec3 root=at.add(s.scale(wing*.32)).add(0,.34+g.progress*.28,0);
+                            Vec3 mid=at.add(s.scale(wing*r*.54*open)).subtract(d.scale(r*.24*open)).add(0,.92+g.progress*.48,0);
+                            Vec3 tip=at.add(s.scale(wing*r*.95*open)).subtract(d.scale(r*.52*open)).add(0,1.48+g.progress*.68,0);
+                            ribbon(g,root,mid,UP,.34,WIND_HD_FLOW,(int)clock+wing,.96);
+                            ribbon(g,mid,tip,UP,.26,WIND_HD_FLOW,(int)clock+wing+1,.92);
+                            g.line(root.add(0,.06,0),mid.add(0,.08,0),UP,.09,0xF1F5EA,.95);
+                            g.line(mid.add(0,.08,0),tip.add(0,.08,0),UP,.07,0xE5CB8A,.92);
+                            if(!reduced){
+                                feather(g,mid,direction(root,mid),UP,.56,.20);
+                                feather(g,tip,direction(mid,tip),UP,.48,.16);
+                            }
+                        }
+                        int shards=reduced?3:6;
+                        for(int i=0;i<shards;i++){
+                            double a=i*Math.PI*2/shards+g.progress*1.6;
+                            double rise=.42+g.progress*(1.85+.30*(i%3));
+                            Vec3 pt=circle(at,r*(.25+.42*g.progress),a,rise);
+                            g.frame(pt,new Vec3(-Math.sin(a),0,Math.cos(a)),UP,.36,.28,
+                                    WIND_HD_SHARDS,(int)(g.age+i),.86*(1-g.progress*.35));
+                        }
+                    }else{
+                        int spokes=reduced?3:6;
+                        for(int i=0;i<spokes;i++){
+                            double a=i*Math.PI*2/spokes;
+                            Vec3 start=circle(at,r*(.16+.45*g.progress),a,.15);
+                            Vec3 endPoint=circle(at,r*(.42+.54*g.progress),a,.26+g.progress*.28);
+                            ribbon(g,start,endPoint,UP,.19,WIND_HD_FLOW,(int)(g.progress*4),.95);
+                            if(!reduced){
+                                ribbon(g,start.add(0,.04,0),endPoint.add(0,.10,0),UP,.22,
+                                        WIND_HD_FILAMENTS,(int)(g.age*.73)+i,.78);
+                                if(i%2==0)g.frame(endPoint.add(0,.14,0),new Vec3(-Math.sin(a),0,Math.cos(a)),UP,
+                                        .34,.24,WIND_HD_SHARDS,(int)(g.age+i),.82);
+                            }
+                        }
+                    }
+                    break;
+                }
+                if(p.variant()==7){
+                    int eyeCount=p.angle()>=360?Math.clamp(Math.round(p.angle())-360,0,3):0;
+                    if(age<1.5f){
+                        // Purely visual ~1.5-tick inward vacuum-hush ring contraction before burst rings expand
+                        double hushT=Math.clamp(age/1.5,0,1);
+                        double hushR=r*(1.12-.78*hushT);
+                        thinRing(g,at.add(0,.10+.08*hushT,0),hushR,.11,reduced?12:18,0xE6FFF6,.93);
+                        int spokes=reduced?4:6;
+                        for(int i=0;i<spokes;i++){
+                            double a=i*Math.PI*2/spokes+hushT*.35;
+                            Vec3 start=circle(at,r*(1.05-.52*hushT),a,.22);
+                            Vec3 endPoint=circle(at,r*(.45-.25*hushT),a+.24,.12);
+                            ribbon(g,start,endPoint,UP,.15,WIND_HD_FILAMENTS,(int)clock+i,.88);
+                        }
+                    }else{
+                        double burstT=Math.clamp((age-1.5)/Math.max(1.0,p.life()-1.5),0,1);
+                        if(eyeCount==0){
+                            // Clean pull-release swirl without eye-burst rings
+                            g.ring(at.add(0,.08,0),r*(.34+.56*burstT),.085,0x8BDAC5,.90);
+                            int spokes=reduced?3:6;
+                            for(int i=0;i<spokes;i++){
+                                double a=i*Math.PI*2/spokes+burstT*.9;
+                                Vec3 start=circle(at,r*(.20+.42*burstT),a,.14);
+                                Vec3 endPoint=circle(at,r*(.46+.48*burstT),a+.42,.22+burstT*.16);
+                                ribbon(g,start,endPoint,UP,.17,WIND_HD_FLOW,(int)(burstT*4),.90);
+                                if(!reduced)ribbon(g,start.add(0,.03,0),endPoint.add(0,.08,0),UP,.20,
+                                        WIND_HD_FILAMENTS,(int)(g.age*.7)+i,.74);
+                            }
+                            g.frame(at.add(0,.09,0),X,Z,r*(.50+.45*burstT),r*(.50+.45*burstT),
+                                    WIND_HD_RING_FLECKS,(int)(burstT*4),.78);
+                        }else{
+                            // Stacked expanding porcelain-feather rings (1..3 tiers by detonated eye count)
+                            int ringSegs=reduced?10:14;
+                            for(int tier=0;tier<eyeCount;tier++){
+                                double tierT=Math.clamp(burstT*1.18-tier*.10,0,1);
+                                if(tierT<=.01)tierT=.08;
+                                double tierY=.12+tier*.44+tierT*.24;
+                                double tierR=r*(.28+(.74+tier*.08)*tierT);
+                                int col=tier==0?0xF1F5EA:(tier==1?0x8BDAC5:0xE5CB8A);
+                                thinRing(g,at.add(0,tierY,0),tierR,.11-tier*.012,ringSegs,col,.94*(1-tierT*.30));
+                                g.frame(at.add(0,tierY+.02,0),X,Z,tierR*1.03,tierR*1.03,
+                                        WIND_HD_RING_FLECKS,(int)(tierT*4)+tier,.76);
+                                if(!reduced){
+                                    for(int j=0;j<4;j++){
+                                        double a=j*Math.PI*.5+tier*.55+tierT*1.1;
+                                        Vec3 pt=circle(at,tierR*.96,a,tierY+.12);
+                                        g.frame(pt,new Vec3(-Math.sin(a),0,Math.cos(a)),UP,.40,.22,
+                                                WIND_HD_FEATHER,(int)(g.age+j+tier),.86*(1-tierT*.25));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    break;
+                }
+                if(p.variant()==2){
                     int spokes=reduced?3:6;
                     for(int i=0;i<spokes;i++){
-                        double a=p.variant()==2?yaw-.65+i*1.3/Math.max(1,spokes-1):i*Math.PI*2/spokes;
+                        double a=yaw-.65+i*1.3/Math.max(1,spokes-1);
                         Vec3 start=circle(at,r*(.14+.48*g.progress),a,.16);
                         Vec3 endPoint=circle(at,r*(.38+.58*g.progress),a,.25+g.progress*.31);
                         ribbon(g,start,endPoint,UP,.20,WIND_HD_FLOW,(int)(g.progress*4),.96);
                         if(!reduced)ribbon(g,start.add(0,.04,0),endPoint.add(0,.10,0),UP,.24,
                                 WIND_HD_FILAMENTS,(int)(g.age*.73)+i,.78);
                     }
-                    if(p.variant()!=2)g.frame(at.add(0,.083,0),X,Z,r*(.6+.57*g.progress),r*(.6+.57*g.progress),
-                            WIND_HD_RING_FLECKS,(int)(g.progress*4),.87);
                     break;
                 }
                 if(p.angle()==1){rotor(g,at,.3*(1-g.progress*.5),age*.15);break;}
@@ -246,12 +424,71 @@ public final class WindVfxGeometry {
                     break;
                 }
                 if(p.variant()==7&&p.anchor()>=0){
-                    if(age<8){
-                        double opening=r*(.42+.58*Math.min(1,age/7));
-                        g.frame(at.add(0,.06,0),X,Z,opening,opening,WIND_HD_RING,(int)age/2,.96);
+                    int phase=Math.clamp(Math.round(p.angle()),0,2);
+                    boolean collapsible=phase>=1;
+                    boolean autoImminent=phase==2;
+                    double pulse=.5+.5*Math.sin(clock*.55);
+                    int outerColor=autoImminent?(pulse>.5?0xF7C96E:0xFFE5A3):(collapsible?0x8BDAC5:0x6BC4B3);
+                    int burstColor=autoImminent?0xF5D28C:0xCBEFE2;
+                    double burstR=r*(4.5/7.0);
+                    double pullR=r*(5.5/7.0);
+                    // Crisp 7.0b outer ring and 4.5b inner burst ring — preserved in full AND reduced!
+                    g.ring(at.add(0,.08,0),r,.13,outerColor,.94);
+                    g.ring(at.add(0,.07,0),burstR,.095,burstColor,.88);
+                    // When collapsible (angle>=1), draw crisp inward pull chevrons along the 5.5b pull ring
+                    if(collapsible){
+                        int arrows=reduced?6:8;
+                        int arrowColor=autoImminent?(pulse>.5?0xFFD27D:0xFFF0B8):0xE5CB8A;
+                        double shift=autoImminent?.22*pulse:.10*(.5+.5*Math.sin(clock*.28));
+                        for(int i=0;i<arrows;i++){
+                            double a=i*Math.PI*2/arrows+clock*.015;
+                            Vec3 inward=new Vec3(-Math.cos(a),0,-Math.sin(a));
+                            Vec3 tang=new Vec3(-Math.sin(a),0,Math.cos(a));
+                            Vec3 tip=circle(at,pullR-.28-shift,a,.11);
+                            chevron(g,tip,inward,tang,.34,.34,.095,arrowColor,autoImminent?.96:.90);
+                        }
                     }
-                    g.frame(at.add(0,.075,0),X,Z,r*1.13,r*1.13,WIND_HD_RING,(int)clock/4,.88);
-                    g.frame(at.add(0,.096,0),X,Z,r*1.12,r*1.12,WIND_HD_RING_FLECKS,(int)(clock*.39),.81);
+                    // Decorative low counter-rotating celadon cloud bands & jade leaves strictly near ground (y=0.08..0.42)
+                    // and outer perimeter so center & head-height sightline remain 100% open/clear; stripped in reduced!
+                    if(!reduced){
+                        for(int i=0;i<6;i++){
+                            double a=i*(Math.PI*2/6.0)+clock*.045;
+                            Vec3 tang=new Vec3(-Math.sin(a),0,Math.cos(a));
+                            Vec3 radial=new Vec3(Math.cos(a),0,Math.sin(a));
+                            double bandY=.14+.10*(i%2)+.03*Math.sin(clock*.2+i);
+                            Vec3 pt=circle(at,r*.92,a,bandY);
+                            g.frame(pt,tang,radial,1.35,.32,WIND_HD_FLOW,(int)(clock/2)+i,.60);
+                        }
+                        for(int i=0;i<4;i++){
+                            double a=i*(Math.PI*2/4.0)-clock*.062;
+                            Vec3 tang=new Vec3(Math.sin(a),0,-Math.cos(a));
+                            Vec3 radial=new Vec3(Math.cos(a),0,Math.sin(a));
+                            double bandY=.22+.08*(i%2);
+                            Vec3 pt=circle(at,r*.76,a,bandY);
+                            g.frame(pt,tang,radial,.95,.24,WIND_HD_FILAMENTS,(int)(clock*.6)+i,.54);
+                        }
+                        for(int i=0;i<6;i++){
+                            double a=i*(Math.PI*2/6.0)+clock*.085+.4;
+                            Vec3 tang=new Vec3(-Math.sin(a),0,Math.cos(a));
+                            double leafR=burstR+.35+(i%3)*(r-burstR-.55)/3.0;
+                            double leafY=.18+.06*(i%3)+.02*Math.sin(clock*.3+i);
+                            Vec3 pt=circle(at,leafR,a,leafY);
+                            g.frame(pt,tang,UP,.34,.09,i%2==0?WIND_HD_FEATHER:WIND_HD_SHARDS,(int)(clock*.5)+i,.78);
+                        }
+                    }
+                    break;
+                }
+                if(p.variant()==6&&warning){
+                    // Crisp dashed warning circle at target Wind Eye (r=3.5) with subtle inner cross-notch
+                    dashedRing(g,at.add(0,.06,0),r,.12,reduced?10:16,.58,0xE5CB8A,0xF6DE9F,.95,clock*.02);
+                    for(int i=0;i<4;i++){
+                        double a=i*Math.PI*.5;
+                        g.line(circle(at,r*.12,a,.07),circle(at,r*.34,a,.07),UP,.08,0xE5CB8A,.88);
+                        g.line(circle(at,r*.84,a,.07),circle(at,r*.98,a,.07),UP,.08,0x8BDAC5,.86);
+                    }
+                    if(!reduced){
+                        dashedRing(g,at.add(0,.07,0),r*.26,.055,8,.55,0xCBEFE2,0xE5CB8A,.78,-clock*.03);
+                    }
                     break;
                 }
                 if(p.variant()==6&&!warning){
@@ -301,6 +538,10 @@ public final class WindVfxGeometry {
                 rotor(g,at.add(0,.12,0),r,age*.035);
             }
             case CHARGE -> {
+                if(p.variant()==2&&p.angle()==359){
+                    warningCorridor(g,at,end,d,s,r,reduced,false,g.progress);
+                    break;
+                }
                 if(p.variant()==6){
                     for(int wing:new int[]{-1,1})for(int i=0;i<3;i++){
                         double t=(clock*.09+i/3.0)%1;

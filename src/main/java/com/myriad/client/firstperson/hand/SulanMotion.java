@@ -20,7 +20,7 @@ public final class SulanMotion {
     public enum Cue {
         REST, SPAWN, IDLE_WIND, INSPECT, VICTORY,
         CUT1, CUT2, CUT3,
-        DASH, DASH_FINISH, THROW, WALL, BOOMERANG, WINDUP, ULT_DASH, ULT_FINISH, DOMAIN
+        DASH, DASH2, DASH3, DASH_FINISH, THROW, WALL, BOOMERANG, WINDUP, ULT_DASH, ULT_FINISH, DOMAIN, DOMAIN_COLLAPSE
     }
 
     public record Frame(
@@ -108,13 +108,17 @@ public final class SulanMotion {
         }
         Cue next = switch (sig) {
             case WINDUP -> Cue.WINDUP;
-            case DASH_START, DASH_HOLD -> ab == 6 ? Cue.ULT_DASH : Cue.DASH;
+            case DASH_START, DASH_HOLD -> {
+                if (ab == 6) yield Cue.ULT_DASH;
+                int stage = Math.clamp(Math.round(v.radius()), 1, 3);
+                yield stage == 3 ? Cue.DASH3 : (stage == 2 ? Cue.DASH2 : Cue.DASH);
+            }
             case DASH_STOP -> ab == 6 ? Cue.ULT_FINISH : Cue.DASH_FINISH;
             case CAST -> switch (ab) {
                 case 3 -> Cue.THROW;
                 case 4 -> Cue.WALL;
                 case 5 -> Cue.BOOMERANG;
-                case 7 -> Cue.DOMAIN;
+                case 7 -> v.radius() >= 0.5f ? Cue.DOMAIN_COLLAPSE : Cue.DOMAIN;
                 default -> Cue.DASH;
             };
             default -> null;

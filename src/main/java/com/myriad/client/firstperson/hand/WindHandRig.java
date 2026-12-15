@@ -42,6 +42,11 @@ public final class WindHandRig {
         if (motion.hasSkill(now)) {
             int ability = motion.ability(now);
             int phase = motion.signal(now);
+            if (ability == 2 && inMotion(phase) && motion.stage(now) == 2) {
+                double age = now - motion.skillStart();
+                double blend = Math.clamp(age / 1.4, 0, 1);
+                return motion.returningRoll(now) * (1 - blend) + Math.toRadians(125) * blend;
+            }
             if (phase == CAST && (ability == 4 || ability == 5) || phase == DASH_STOP && ability == 6) {
                 double age = now - motion.skillStart();
                 double cutEnd = phase == DASH_STOP ? 1.2 : ability == 4 ? 1.25 : 1.15;

@@ -98,6 +98,22 @@ public final class SulanHeldView {
                 freeLift = -0.60f * w;
                 stepStride = 0.55f * w;
             }
+            case DASH2 -> {
+                leanForward += 0.30f * w;
+                torsoTwist += side * (-0.48f * w);
+                armLift = -0.78f * w;
+                armSweep = -0.64f * w;
+                freeLift = -0.48f * w;
+                stepStride = -0.35f * w;
+            }
+            case DASH3 -> {
+                leanForward += 0.24f * w;
+                torsoTwist += side * 0.42f * w;
+                armLift = -1.12f * w;
+                armSweep = 0.78f * w;
+                freeLift = -1.08f * w;
+                stepStride = 0.48f * w;
+            }
             case DASH_FINISH, ULT_FINISH -> {
                 torsoTwist += side * (-0.52f * w);
                 armLift = -0.88f * w;
@@ -124,6 +140,12 @@ public final class SulanHeldView {
                 armLift = -1.05f * w;
                 armSweep = 0.72f * w;
                 freeLift = -1.05f * w;
+            }
+            case DOMAIN_COLLAPSE -> {
+                leanForward += 0.16f * w;
+                armLift = -0.92f * w;
+                armSweep = -0.68f * w;
+                freeLift = -0.88f * w;
             }
             case INSPECT, VICTORY -> {
                 armLift = -1.05f * w;

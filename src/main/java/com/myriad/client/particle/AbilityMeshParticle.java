@@ -261,6 +261,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             if (cenduQuality==0 && recipe.kind()==AbilityVfxGeometry.TRAIL && recipe.variant()==0) return;
             reduced |= cenduQuality==0 || cenduQuality==1 && distance>12 || mesh.remaining()<CenduGeometry.BUDGET;
         }
+        if (recipe.theme()==4) {
+            int sulanQuality = com.myriad.client.state.ClientPreferences.Option.SULAN_QUALITY.value();
+            reduced |= sulanQuality==0 || sulanQuality==1 && distance>14;
+        }
         boolean thunderModel=com.myriad.character.skills.tianxing.ThunderVfxGeometry.usesProjectileModel(recipe);
         boolean rosterModel=com.myriad.character.skills.keheng.KehengVfx.usesProjectileModel(recipe)
                 ||(recipe.theme()==12||recipe.theme()==14)&&recipe.kind()==AbilityVfxGeometry.FLIGHT
@@ -442,6 +446,17 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 particles.removeIf(old->{boolean same=old.recipe.owner()==incoming.recipe.owner()
                         &&old.recipe.variant()==incoming.recipe.variant()&&old.recipe.kind()==AbilityVfxGeometry.WALL;
                     if(same)old.remove();return same;});
+            if(!incoming.recipe.personal()&&incoming.recipe.theme()==4&&incoming.recipe.variant()==7
+                    &&incoming.recipe.kind()==AbilityVfxGeometry.SEAL&&incoming.recipe.anchor()>=0){
+                if(particles.stream().anyMatch(old->old.recipe.theme()==4&&old.recipe.variant()==7
+                        &&old.recipe.kind()==AbilityVfxGeometry.SEAL&&old.recipe.anchor()>=0
+                        &&old.recipe.owner()==incoming.recipe.owner()
+                        &&incoming.recipe.started()<old.recipe.started()))return false;
+                particles.removeIf(old->{boolean same=old.recipe.theme()==4&&old.recipe.variant()==7
+                        &&old.recipe.kind()==AbilityVfxGeometry.SEAL&&old.recipe.anchor()>=0
+                        &&old.recipe.owner()==incoming.recipe.owner();
+                    if(same)old.remove();return same;});
+            }
             if(!incoming.recipe.personal()&&incoming.recipe.kind()==AbilityVfxGeometry.SEAL&&incoming.recipe.angle()!=359){
                 boolean covered=particles.stream().anyMatch(old->old.recipe.owner()==incoming.recipe.owner()
                         &&old.recipe.variant()==incoming.recipe.variant()&&old.recipe.kind()==AbilityVfxGeometry.SEAL

@@ -44,9 +44,13 @@ public final class WindHandVfx {
         }
         if (phase == CAST && ability == 7) {
             double alpha = envelope(age, .1, 3.45);
-            streak(quads, palm.add(.12, .06, -.10), new Vec3(-.57, .82, 0), .18, .13, WIND_HD_RING_FLECKS, age, alpha);
-            streak(quads, WindHandRig.palm(pose.grip(), equip).add(-.10, .045, -.10),
-                    new Vec3(.9, .43, 0), .24, .085, WIND_HD_FLOW, age, alpha);
+            boolean collapse = motion.stage(now) >= 1;
+            streak(quads, palm.add(collapse ? -.06 : .12, .06, -.10),
+                    new Vec3(collapse ? .72 : -.57, collapse ? -.55 : .82, 0).normalize(), .18, .13,
+                    WIND_HD_RING_FLECKS, age, alpha);
+            streak(quads, WindHandRig.palm(pose.grip(), equip).add(collapse ? .08 : -.10, .045, -.10),
+                    new Vec3(collapse ? -.88 : .9, collapse ? -.36 : .43, 0).normalize(), .24, .085,
+                    WIND_HD_FLOW, age, alpha);
         }
         if (phase == WINDUP) {
             double progress = motion.chargeProgress(now);

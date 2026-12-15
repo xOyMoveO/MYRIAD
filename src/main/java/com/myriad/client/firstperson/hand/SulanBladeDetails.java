@@ -100,20 +100,60 @@ public final class SulanBladeDetails {
         if (firstPerson && motion != null && motion.hasSkill(now)) {
             int ab = motion.ability(now);
             int sig = motion.signal(now);
+            int stage = motion.stage(now);
             double age = now - motion.skillStart();
             if (sig == WINDUP) {
-                // R-A windup: tuck wings tightly inward to build spring tension
+                // R-A / Q recast windup: tuck wings tightly inward to build spring tension
                 float p = (float) motion.chargeProgress(now);
-                spreadX = 0.03f * p;
-                liftY = -0.04f * p;
-                rotZ = -0.14f * p * (idx + 1);
+                spreadX = (ab == 6 ? 0.045f : 0.03f) * p;
+                liftY = -0.05f * p;
+                fanZ = ab == 6 ? -(idx - 1) * 0.03f * p : 0f;
+                rotZ = -(ab == 6 ? 0.18f : 0.14f) * p * (idx + 1);
             } else if (inMotion(sig)) {
-                // Q / R-A dash: sweep feathers backward into aerodynamic wing fan
-                peel = ab == 6 ? 1.0f : 0.65f;
-                spreadX = -0.10f * peel * (1f + idx * 0.25f) * offScale;
-                liftY = -0.08f * peel * (idx + 1);
-                fanZ = (idx - 1) * 0.055f * peel * offScale;
-                rotZ = 0.26f * peel * (1f + idx * 0.2f);
+                if (ab == 2) {
+                    // Q 3-stage articulation: 1=压刃 (streamlined), 2=翻腕 (brisk lateral fan), 3=交翼 (full twin-wing split)
+                    if (stage == 3) {
+                        spreadX = (-0.21f - idx * 0.04f) * offScale;
+                        liftY = (0.14f - idx * 0.06f);
+                        fanZ = (idx - 1) * 0.14f * offScale;
+                        rotZ = 0.50f * (1f + idx * 0.14f);
+                        rotY = (idx - 1) * 0.40f;
+                    } else if (stage == 2) {
+                        spreadX = -0.13f * (1f + idx * 0.20f) * offScale;
+                        liftY = -0.04f * idx;
+                        fanZ = (idx - 1) * 0.095f * offScale;
+                        rotZ = 0.34f * (1f + idx * 0.16f);
+                        rotY = (idx - 1) * 0.32f;
+                    } else {
+                        peel = 0.65f;
+                        spreadX = -0.075f * peel * (1f + idx * 0.22f) * offScale;
+                        liftY = -0.06f * peel * (idx + 1);
+                        fanZ = (idx - 1) * 0.045f * peel * offScale;
+                        rotZ = 0.22f * peel * (1f + idx * 0.18f);
+                    }
+                } else {
+                    // R-A turn dash: wide spread-wings fan
+                    peel = 1.0f;
+                    spreadX = -0.15f * peel * (1f + idx * 0.25f) * offScale;
+                    liftY = -0.06f * peel * (idx + 1);
+                    fanZ = (idx - 1) * 0.105f * peel * offScale;
+                    rotZ = 0.38f * peel * (1f + idx * 0.20f);
+                    rotY = (idx - 1) * 0.24f;
+                }
+            } else if (sig == DASH_STOP) {
+                float env = (float) Math.clamp(1.0 - age / 7.5, 0.0, 1.0);
+                if (ab == 6) {
+                    // R-A final-eye finish: brief twin-wing settle back into spine
+                    spreadX = -0.14f * env * (1f + idx * 0.20f) * offScale;
+                    liftY = 0.08f * env * (1.2f - idx * 0.25f);
+                    fanZ = (idx - 1) * 0.09f * env * offScale;
+                    rotZ = 0.30f * env;
+                } else if (ab == 2 && stage >= 2) {
+                    float scale = stage == 3 ? 1.0f : 0.65f;
+                    spreadX = -0.12f * scale * env * offScale;
+                    fanZ = (idx - 1) * 0.08f * scale * env * offScale;
+                    rotZ = 0.28f * scale * env;
+                }
             } else if (sig == CAST) {
                 float env = (float) Math.sin(Math.clamp(age / 7.0, 0, 1) * Math.PI);
                 if (ab == 3) {
@@ -135,12 +175,24 @@ public final class SulanBladeDetails {
                     liftY = 0.16f * env;
                     rotZ = 0.42f * env;
                 } else if (ab == 7) {
-                    // R-B Wind Domain: orbit outward then snap inward
-                    double a = age * 0.55 + idx * (Math.PI * 2 / 3);
-                    spreadX = (float) (Math.cos(a) * 0.15 * env * offScale);
-                    fanZ = (float) (Math.sin(a) * 0.12 * env * offScale);
-                    liftY = 0.08f * env;
-                    rotY = (float) a * env;
+                    if (stage >= 1) {
+                        // R-B collapse: pull flared feathers cleanly inward to reassemble into the blade
+                        float converge = (float) Math.clamp(1.0 - age / 5.5, 0.0, 1.0);
+                        double a = -age * 0.72 + idx * (Math.PI * 2 / 3);
+                        spreadX = (float) (Math.cos(a) * 0.20 * converge * offScale);
+                        fanZ = (float) (Math.sin(a) * 0.15 * converge * offScale);
+                        liftY = 0.10f * converge;
+                        rotY = (float) a * converge;
+                        rotZ = -0.24f * converge;
+                    } else {
+                        // R-B open: spin & flare feathers outward
+                        double a = age * 0.62 + idx * (Math.PI * 2 / 3);
+                        spreadX = (float) (Math.cos(a) * 0.17 * env * offScale);
+                        fanZ = (float) (Math.sin(a) * 0.13 * env * offScale);
+                        liftY = 0.09f * env;
+                        rotY = (float) a * env;
+                        rotZ = 0.28f * env;
+                    }
                 }
             }
         } else if (firstPerson && motion != null && motion.combo() >= 0
@@ -149,6 +201,43 @@ public final class SulanBladeDetails {
             float cutEnv = (float) Math.sin(Math.clamp((age - WindHandMotion.CUT_FROM) / (WindHandMotion.CUT_TO - WindHandMotion.CUT_FROM + 1.5), 0, 1) * Math.PI);
             spreadX = -0.055f * cutEnv * (1f + idx * 0.18f);
             rotZ = 0.14f * cutEnv;
+        } else if (!firstPerson && frame != null && frame.combat()) {
+            float w = frame.weight();
+            float age = frame.age();
+            switch (frame.cue()) {
+                case WINDUP -> {
+                    spreadX = 0.04f * w;
+                    liftY = -0.05f * w;
+                    rotZ = -0.16f * w * (idx + 1);
+                }
+                case DASH2 -> {
+                    spreadX = -0.12f * w * offScale;
+                    fanZ = (idx - 1) * 0.09f * w * offScale;
+                    rotZ = 0.32f * w;
+                    rotY = (idx - 1) * 0.28f * w;
+                }
+                case DASH3, ULT_DASH -> {
+                    spreadX = -0.18f * w * offScale;
+                    liftY = (0.10f - idx * 0.05f) * w;
+                    fanZ = (idx - 1) * 0.13f * w * offScale;
+                    rotZ = 0.44f * w;
+                    rotY = (idx - 1) * 0.34f * w;
+                }
+                case DOMAIN -> {
+                    double a = age * 0.55 + idx * (Math.PI * 2 / 3);
+                    spreadX = (float) (Math.cos(a) * 0.16 * w * offScale);
+                    fanZ = (float) (Math.sin(a) * 0.12 * w * offScale);
+                    rotY = (float) a * w;
+                }
+                case DOMAIN_COLLAPSE -> {
+                    float converge = Math.clamp(1.0f - age / 7.0f, 0f, 1f);
+                    double a = -age * 0.65 + idx * (Math.PI * 2 / 3);
+                    spreadX = (float) (Math.cos(a) * 0.18 * converge * offScale);
+                    fanZ = (float) (Math.sin(a) * 0.13 * converge * offScale);
+                    rotY = (float) a * converge;
+                }
+                default -> {}
+            }
         } else if (frame != null && frame.showcase()) {
             float w = frame.weight();
             float age = frame.age();
