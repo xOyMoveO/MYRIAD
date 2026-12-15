@@ -95,6 +95,12 @@ final class WindVisuals {
         SulanAudio.playWorld(level, cast.player, at, "reject", .42f, 1.08f);
     }
 
+    /** Q recast windup: enemy-visible danger strip along the locked aim path. */
+    static void galeDangerTelegraph(Cast cast, Vec3 from, Vec3 to, double halfWidth, int life) {
+        AbilityVisuals.emit(cast, CHARGE, from.add(0, .1, 0), to.add(0, .1, 0),
+                halfWidth, 359, life, false);
+    }
+
     static void vortexDetonate(Cast cast, Vec3 pos, double radius) {
         Vec3 dir = cast.forward(1);
         AbilityVisuals.emit(cast, BURST, pos.add(0, .08, 0), pos.add(dir).add(0, .08, 0), radius, 360, 10, false);

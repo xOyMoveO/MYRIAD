@@ -19,11 +19,16 @@ final class WindCastCues {
     }
 
     static void dash(Cast cast,AbilitySkill.DashPose phase,Vec3 direction){
+        dash(cast,phase,direction,0);
+    }
+
+    /** Dash cues carry the leg stage (1/2/3) in the CHARGE radius slot; signal stays compatible. */
+    static void dash(Cast cast,AbilitySkill.DashPose phase,Vec3 direction,int stage){
         int signal=switch(phase){
             case START->DASH_START;case MOVING->DASH_HOLD;case FINISH->DASH_STOP;case CANCEL->CANCEL;
         };
         if(phase!=AbilitySkill.DashPose.MOVING||cast.now()%2==0)
-            emit(cast,signal,0,phase==AbilitySkill.DashPose.FINISH?RELEASE_LIFE:REFRESH_LIFE,direction);
+            emit(cast,signal,stage,phase==AbilitySkill.DashPose.FINISH?RELEASE_LIFE:REFRESH_LIFE,direction);
     }
 
     private static void emit(Cast cast,int signal,double progress,int life,Vec3 direction){

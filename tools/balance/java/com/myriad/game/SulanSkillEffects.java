@@ -30,8 +30,8 @@ final class SulanSkillEffects {
             case WindWalkingBladeSkill ignored -> "未计算技能位移、传送或击退的自然水平移动达阈值后，一次有效普攻附伤；命中敌方英雄且生眼内置冷却就绪时凝结 1 个风眼";
             case WindComboBladeSkill ignored -> "真实引爆任意己方风眼后获得加速与 3 秒强化窗（借风、顶替与自然过期不触发；多眼同刻只存一击，未消耗再次引爆只刷新），窗内下次有效普攻附伤、减速并缩短 W 剩余冷却";
             case GaleThrustSkill ignored -> id.equals("segment.splash")
-                    ? "突进路径穿过己方风眼时仅引爆首个风眼，在风眼处触发旋风环斩并返还剩余冷却"
-                    : "冲刺实际路径扫掠，每名合法且无遮挡目标一次";
+                    ? "每段仅引爆实际经过的首枚己方风眼（续突只结算锁定眼，不换眼），在原眼位触发 3.2 格旋风环斩；同目标同段路径与环斩共用 100%/65%/50% 段倍率，减速 20% 刷新 1 秒；仅首段真实引爆返还 80% 剩余冷却"
+                    : "冲刺实际路径扫掠，每名合法且无遮挡目标每段一次，按该目标实际受伤的不同段次取 100%/65%/50%";
             case SpiritWindMarkSkill ignored -> "朝准星掷出穿透风刃，命中沿途敌人；首名敌方英雄身后落眼（穿透多名也只落一眼），未命中英雄则在末端/撞墙前落眼，先被敌方风墙拦截则不落眼，已落眼后再被拦截则保留原眼";
             case ReturningWindBladeSkill ignored -> "实际飞行扫掠，每名目标去程、回程分别一次，末端/撞墙折返落眼；回程扫过其他己方风眼获借风增幅";
             case ThousandWindDashSkill ignored -> "完成蓄势后依次折返贯穿 18 格内无遮挡己方风眼（至多 3 个），沿途切伤并逐眼引爆，同目标第 2/3 次按 65%/50% 衰减";
@@ -90,9 +90,22 @@ final class SulanSkillEffects {
                 add(effects, skill, "vortex_slow_duration", "control_duration", GaleThrustSkill.VORTEX_SLOW_TICKS,
                         "ticks", "VORTEX_SLOW_TICKS", "旋风环斩命中敌人", REAL);
                 add(effects, skill, "cooldown_refund_rate", "cooldown_refund", GaleThrustSkill.COOLDOWN_REFUND_RATE,
-                        "ratio", "COOLDOWN_REFUND_RATE", "穿眼引爆返还当前剩余冷却比例", NONE);
+                        "ratio", "COOLDOWN_REFUND_RATE", "仅首段真实引爆返还当前剩余冷却比例，续突不再返还", NONE);
                 add(effects, skill, "cooldown_refund_floor", "timing", GaleThrustSkill.MIN_REFUNDED_COOLDOWN_TICKS,
                         "ticks", "MIN_REFUNDED_COOLDOWN_TICKS", "返还后最短保留剩余冷却", REAL);
+                add(effects, skill, "recast_window", "timing", GaleThrustSkill.RECAST_WINDOW_TICKS,
+                        "ticks", "RECAST_WINDOW_TICKS", "首段或第二段消眼且正常停步后开放的手动续突输入窗（停步为 0，接受第 0–11 真实刻新按键，第 12 刻失效）", REAL);
+                add(effects, skill, "recast_windup", "windup", GaleThrustSkill.RECAST_WINDUP_TICKS,
+                        "ticks", "RECAST_WINDUP_TICKS", "续突提交后锁定方向与另一枚目标眼的可打断起势，按行动刻推进并允许跨过窗口末刻", ACTION);
+                add(effects, skill, "recast_mana", "cost", GaleThrustSkill.RECAST_MANA,
+                        "mana", "RECAST_MANA", "续突成功起步时支付的固定法力", NONE);
+                add(effects, skill, "recast_cooldown_floor", "timing", GaleThrustSkill.RECAST_COOLDOWN_FLOOR_TICKS,
+                        "ticks", "RECAST_COOLDOWN_FLOOR_TICKS", "续突成功起步后 Q 剩余冷却下限，不缩短更长冷却", REAL);
+                add(effects, skill, "max_recasts", "count", GaleThrustSkill.MAX_RECASTS,
+                        "recasts", "MAX_RECASTS", "首段后最多手动续突次数（三段合计）", NONE);
+                add(effects, skill, "repeat_scaling", "damage_multiplier",
+                        List.of(GaleThrustSkill.repeatScale(1), GaleThrustSkill.repeatScale(2), GaleThrustSkill.repeatScale(3)),
+                        "ratio", "repeatScale", "同目标第 1/2/3 个实际受伤段次倍率；同段路径与环斩共用倍率，新目标首次受伤按第 1 段", NONE);
             }
             case SpiritWindMarkSkill ignored -> {
                 add(effects, skill, "range", "range", SpiritWindMarkSkill.RANGE,
