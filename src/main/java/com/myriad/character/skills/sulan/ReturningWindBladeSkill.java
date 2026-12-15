@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -153,8 +154,7 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
             Vec3 end = segment.end();
             Vec3 boostPoint = null;
             if (returning && !empowered[0]) {
-                WindEyes.Eye swept = WindEyes.findFirstOnSegment(c.player, pos[0], end,
-                        WindEyes.TRIGGER_RADIUS, turnEyeId[0]);
+                WindEyes.Eye swept = findBorrowableEye(c.player, pos[0], end, direction[0], segment.blocked(), turnEyeId[0]);
                 if (swept != null) {
                     Vec3 segVec = end.subtract(pos[0]);
                     double segLen = segVec.length();
@@ -282,6 +282,30 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
             }
             return true;
         }, finishFlight);
+    }
+
+    private static WindEyes.Eye findBorrowableEye(ServerPlayer owner, Vec3 from, Vec3 to, Vec3 dir,
+                                                  boolean blocked, int excludeId) {
+        if (!blocked) {
+            return WindEyes.findFirstOnSegment(owner, from, to, WindEyes.TRIGGER_RADIUS, excludeId);
+        }
+        List<WindEyes.Eye> eyes = WindEyes.active(owner);
+        if (eyes.isEmpty()) return null;
+        List<WindEyes.EyeRef> reachable = new ArrayList<>(eyes.size());
+        for (WindEyes.Eye eye : eyes) {
+            if (eye.id() == excludeId) continue;
+            // When blocked by a solid wall or enemy Wind Wall, never borrow an eye past the stop point.
+            if (eye.pos().subtract(to).dot(dir) > 1.0E-6) continue;
+            reachable.add(eye.ref());
+        }
+        if (reachable.isEmpty()) return null;
+        WindEyes.EyeRef selected = WindEyes.selectFirstOnSegment(
+                reachable, from, to, WindEyes.TRIGGER_RADIUS, owner.level().getGameTime(), excludeId);
+        if (selected == null) return null;
+        for (WindEyes.Eye eye : eyes) {
+            if (eye.id() == selected.id()) return eye;
+        }
+        return null;
     }
 
     private static Optional<Vec3> contact(AABB original, Vec3 from, Vec3 to, double padding,

@@ -11,6 +11,7 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.RespawnSpectatorView;
+import com.myriad.client.state.ClientPreferences;
 import com.myriad.client.platform.AttackInput;
 import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.platform.HandRenderContext;
@@ -177,7 +178,7 @@ public final class WindBladeView {
         float equip = event.getEquipProgress();
         Matrix4f weapon = WindHandRig.weapon(MOTION, now, equip);
         // Turn, landing, and sudden-stop inertia + offhand clearance + confirmed-hit vibration
-        float inertiaW = active ? 0.22f : 1.0f;
+        float inertiaW = !ClientPreferences.Option.SULAN_CAMERA.on() ? 0.0f : (active ? 0.22f : 1.0f);
         float vib = (float) CONTACT.vibration(realNow);
         float offShift = offOccupied ? 0.055f : 0f;
         weapon.translateLocal(

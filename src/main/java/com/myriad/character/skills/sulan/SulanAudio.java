@@ -71,13 +71,24 @@ public final class SulanAudio {
 
     public static void playWorld(ServerLevel level, ServerPlayer owner, Vec3 at, String cue, float volume, float pitch) {
         if (owner != null && !allowSameTick(owner, cue)) return;
+        boolean stealthEyeCue = "eye_form".equals(cue) || "eye_fade".equals(cue);
         var sound = Holder.direct(ModSounds.sulan(cue));
         long seed = level.getRandom().nextLong();
         for (var viewer : level.players()) {
             if (viewer.distanceToSqr(at) > 484) continue;
-            if (owner != null && viewer != owner && (owner.isInvisibleTo(viewer) || !VisionSystem.canSee(viewer, owner))) {
-                // Distant or occluded enemies still hear committed danger cues if within earshot of the world point.
-                if (viewer.distanceToSqr(at) > 196) continue;
+            if (owner != null && viewer != owner) {
+                if (stealthEyeCue) {
+                    if (!VisionSystem.canSeePosition(viewer, at)
+                            || level.clip(new net.minecraft.world.level.ClipContext(viewer.getEyePosition(), at,
+                                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                                    net.minecraft.world.level.ClipContext.Fluid.NONE, viewer))
+                                    .getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+                        continue;
+                    }
+                } else if (owner.isInvisibleTo(viewer) || !VisionSystem.canSee(viewer, owner)) {
+                    // Distant or occluded enemies still hear committed danger cues if within earshot of the world point.
+                    if (viewer.distanceToSqr(at) > 196) continue;
+                }
             }
             float gain = viewer == owner ? 1.0f : (viewer.distanceToSqr(at) > 100 ? 0.42f : 0.68f);
             viewer.connection.send(new ClientboundSoundPacket(sound, SoundSource.PLAYERS,

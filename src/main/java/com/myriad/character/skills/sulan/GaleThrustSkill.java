@@ -442,16 +442,15 @@ public final class GaleThrustSkill extends AbilitySkill {
 
     /** Cancels the open Q window/pending recast and clears the synced lock without paying any cost. */
     public static void cancelWindow(ServerPlayer p) {
-        if (p == null) return;
-        Chain ch = CHAINS.get(p.getUUID());
-        if (ch == null) return;
-        Cast pending = ch.pending ? ch.pendingCast : null;
-        closeChain(p);
-        if (pending != null) pending.cancelCast();
+        cancelActiveWindow(p);
     }
 
     /** Any other active skill commit closes the Q window immediately. */
     public static void onOtherActiveSkillCommitted(ServerPlayer p) {
+        cancelActiveWindow(p);
+    }
+
+    private static void cancelActiveWindow(ServerPlayer p) {
         if (p == null) return;
         Chain ch = CHAINS.get(p.getUUID());
         if (ch == null) return;
@@ -526,16 +525,62 @@ public final class GaleThrustSkill extends AbilitySkill {
         return WindEyes.selectFirstOnSegment(eyes, from, to, WindEyes.TRIGGER_RADIUS, now, 0);
     }
 
-    /** Client/server shared preview: clip the aim ray against the world, then choose the first reachable eye. */
+    /** Client/server shared preview: clip the aim ray against the world, then choose the first reachable eye
+     * strictly before any wall stop (never matching an eye behind a wall via the 2.2-block segment end-cap). */
     public static WindEyes.EyeRef findReachableEyeOnAim(Level level, Player player, List<WindEyes.EyeRef> eyes,
             Vec3 from, Vec3 dir, double range, long now) {
         Vec3 clippedEnd = clipAimEnd(level, player, from, dir, range);
-        return findReachableEyeOnAim(eyes, from, clippedEnd, now);
+        return findReachableEyeOnClippedSegment(level, player, eyes, from, clippedEnd, range, now);
     }
 
     /** Server-side variant resolving the live Eye instance behind the shared segment selection. */
     public static WindEyes.Eye findReachableEyeOnAim(ServerPlayer player, Vec3 from, Vec3 to) {
-        if (player == null) return null;
-        return WindEyes.findFirstOnSegment(player, from, to, WindEyes.TRIGGER_RADIUS, 0);
+        if (player == null || from == null || to == null) return null;
+        List<WindEyes.Eye> active = WindEyes.active(player);
+        if (active.isEmpty()) return null;
+        List<WindEyes.EyeRef> refs = new ArrayList<>(active.size());
+        for (WindEyes.Eye eye : active) refs.add(eye.ref());
+        WindEyes.EyeRef selected = findReachableEyeOnClippedSegment(
+                player.level(), player, refs, from, to, RANGE, player.level().getGameTime());
+        if (selected == null) return null;
+        for (WindEyes.Eye eye : active) {
+            if (eye.id() == selected.id()) return eye;
+        }
+        return null;
+    }
+
+    private static WindEyes.EyeRef findReachableEyeOnClippedSegment(
+            Level level, Player player, List<WindEyes.EyeRef> eyes,
+            Vec3 from, Vec3 to, double maxRange, long now) {
+        if (eyes == null || eyes.isEmpty() || from == null || to == null) return null;
+        Vec3 seg = to.subtract(from).multiply(1, 0, 1);
+        double segLen = seg.length();
+        boolean wallClipped = segLen < maxRange - 0.05;
+        Vec3 heading = segLen > 1.0E-6 ? seg.scale(1.0 / segLen) : Vec3.ZERO;
+        List<WindEyes.EyeRef> reachable = new ArrayList<>(eyes.size());
+        for (WindEyes.EyeRef eye : eyes) {
+            if (eye == null || eye.pos() == null || now >= eye.expiresAt()) continue;
+            if (wallClipped && segLen > 1.0E-6) {
+                double proj = eye.pos().subtract(from).multiply(1, 0, 1).dot(heading);
+                if (proj > segLen + 0.05) continue;
+            } else if (wallClipped && segLen <= 1.0E-6) {
+                continue;
+            }
+            if (level != null && player != null) {
+                double t = segLen <= 1.0E-6 ? 0.0
+                        : Math.clamp(eye.pos().subtract(from).multiply(1, 0, 1).dot(heading) / segLen, 0.0, 1.0);
+                Vec3 closest = from.add(heading.scale(segLen * t)).add(0, 0.6, 0);
+                Vec3 eyeMid = eye.pos().add(0, 0.6, 0);
+                if (closest.distanceToSqr(eyeMid) > 0.04
+                        && level.clip(new net.minecraft.world.level.ClipContext(closest, eyeMid,
+                                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                                net.minecraft.world.level.ClipContext.Fluid.NONE, player))
+                                .getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+                    continue;
+                }
+            }
+            reachable.add(eye);
+        }
+        return findReachableEyeOnAim(reachable, from, to, now);
     }
 }

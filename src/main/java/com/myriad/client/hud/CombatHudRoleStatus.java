@@ -386,6 +386,16 @@ final class CombatHudRoleStatus {
                     border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF8BDAC5);
                     int fill = Math.max(1, (int) Math.round((size - 2) * Math.min(1.0, recast / 12.0)));
                     gui.fill(x + 1, y + size - 3, x + 1 + fill, y + size - 1, 0xFFE5CB8A);
+                    int underlyingCd = ClientDataHolder.cooldownTicks(slot.index());
+                    if (underlyingCd > 0 && mc.font != null) {
+                        String cd = underlyingCd >= 200
+                                ? Integer.toString((int) Math.ceil(underlyingCd / 20.0))
+                                : String.format(java.util.Locale.ROOT, "%.1f", underlyingCd / 20.0);
+                        int w = mc.font.width(cd);
+                        int tx = x + Math.max(1, (size - w) / 2);
+                        gui.fill(tx - 1, y + 1, tx + w + 1, y + 10, 0xB80A141C);
+                        gui.text(mc.font, cd, tx, y + 2, 0xFFFFD866);
+                    }
                 }
             }
             case "g1_sulan_mb" -> {

@@ -143,33 +143,37 @@ public final class ThousandWindDashSkill extends AbilitySkill {
             Vec3 casterPos, Vec3 casterEyePos, Vec3 lookDir,
             List<WindEyes.EyeRef> candidates, long now,
             LegPassable firstLegCheck, LegPassable nextLegCheck) {
+        return planRoute(casterPos, casterEyePos, lookDir, candidates, now, 0, firstLegCheck, nextLegCheck);
+    }
+
+    /** Shared route planner with an optional locked first eye (used by owner preview during R-A windup). */
+    public static List<WindEyes.EyeRef> planRoute(
+            Vec3 casterPos, Vec3 casterEyePos, Vec3 lookDir,
+            List<WindEyes.EyeRef> candidates, long now, int lockedFirstEyeId,
+            LegPassable firstLegCheck, LegPassable nextLegCheck) {
         if (casterPos == null || candidates == null || candidates.isEmpty()) return List.of();
         LegPassable firstCheck = firstLegCheck == null ? (from, to) -> true : firstLegCheck;
         LegPassable nextCheck = nextLegCheck == null ? (from, to) -> true : nextLegCheck;
         double maxDist = RANGE + DISTANCE_EPSILON;
         double maxDistSqr = maxDist * maxDist;
         List<WindEyes.EyeRef> pool = new ArrayList<>();
+        WindEyes.EyeRef locked = null;
         for (WindEyes.EyeRef eye : candidates) {
             if (eye == null || eye.pos() == null) continue;
             if (now >= eye.expiresAt()) continue;
             if (!finite(eye.pos()) || !finite(casterPos)) continue;
+            if (lockedFirstEyeId > 0 && eye.id() == lockedFirstEyeId) locked = eye;
             if (eye.pos().distanceToSqr(casterPos) > maxDistSqr) continue;
             if (!firstCheck.clear(casterPos, eye.pos())) continue;
             pool.add(eye);
         }
-        if (pool.isEmpty()) return List.of();
-
-        WindEyes.EyeRef first = selectFirstEye(casterPos, casterEyePos, lookDir, pool);
+        WindEyes.EyeRef first = locked != null ? locked : (pool.isEmpty() ? null : selectFirstEye(casterPos, casterEyePos, lookDir, pool));
         if (first == null) return List.of();
         List<WindEyes.EyeRef> route = new ArrayList<>(MAX_EYES);
         route.add(first);
-        List<WindEyes.EyeRef> remaining = new ArrayList<>(pool.size() - 1);
-        boolean removedFirst = false;
+        List<WindEyes.EyeRef> remaining = new ArrayList<>(pool.size());
         for (WindEyes.EyeRef eye : pool) {
-            if (!removedFirst && eye == first) {
-                removedFirst = true;
-                continue;
-            }
+            if (eye.id() == first.id()) continue;
             remaining.add(eye);
         }
         Vec3 previous = first.pos();

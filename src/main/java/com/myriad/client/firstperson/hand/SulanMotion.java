@@ -3,6 +3,7 @@ package com.myriad.client.firstperson.hand;
 import com.myriad.character.skills.sulan.WindCastAnimation;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.render.FogOfWarClient;
+import com.myriad.client.state.ClientPreferences;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.registry.ModItems;
 import com.myriad.registry.ModSounds;
@@ -218,7 +219,8 @@ public final class SulanMotion {
         float w = Math.min(1f, Math.min(u * 4f, (1f - u) * 3f));
         w = w * w * (3f - 2f * w);
         // Cosmetic-only final-segment air flip during ULT_FINISH (never touches camera/hitbox/server position)
-        float flip = t.cue == Cue.ULT_FINISH && u < 0.78f ? Math.clamp(u / 0.78f, 0f, 1f) : 0f;
+        float flip = ClientPreferences.Option.SULAN_CAMERA.on() && t.cue == Cue.ULT_FINISH && u < 0.78f
+                ? Math.clamp(u / 0.78f, 0f, 1f) : 0f;
         return new Frame(t.cue, age, w, t.speed, t.lateral, t.stop, t.land, t.turn,
                 t.ribbonLag, t.capeLag, flip, p.tickCount + partial);
     }

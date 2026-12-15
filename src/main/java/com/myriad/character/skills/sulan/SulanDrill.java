@@ -521,7 +521,7 @@ public final class SulanDrill {
         arrow.setNoGravity(true);
         arrow.setPos(from.add(dir.scale(0.6)));
         arrow.shoot(dir.x, dir.y, dir.z, (float) VOLLEY_SPEED, 0.0F);
-        if (!s.level.addFreshEntity(arrow)) return;
+        if (!s.level.addFreshEntity(com.myriad.game.ModEntityTracker.markGenerated(arrow))) return;
         s.arrows.add(arrow.getUUID());
         s.volleys++;
         s.level.sendParticles(p, ParticleTypes.CLOUD, false, false,

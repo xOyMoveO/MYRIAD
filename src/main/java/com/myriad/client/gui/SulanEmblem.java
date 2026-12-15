@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.LobbyClient;
 import com.myriad.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,7 +13,7 @@ public final class SulanEmblem {
         var mc = Minecraft.getInstance();
         if (mc.player == null || size < 12) return;
         float tick = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        double phase = tick * 0.12;
+        double phase = LobbyClient.reducedMotion() ? 0.0 : tick * 0.12;
 
         // Hollow celadon wind ring at the base (pure cosmetic showcase, never spawns a combat Wind Eye)
         int cy = y + (victory ? size / 3 : size / 4);

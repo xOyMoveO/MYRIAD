@@ -4,11 +4,11 @@ import com.myriad.character.skills.sulan.GaleThrustSkill;
 import com.myriad.character.skills.sulan.ThousandWindDashSkill;
 import com.myriad.character.skills.sulan.WindEyes;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.LobbyClient;
 import com.myriad.client.state.ClientPreferences;
 import com.myriad.client.state.SulanClientState;
 import com.myriad.network.payload.SulanEyesPayload;
 import com.myriad.registry.ModItems;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiPredicate;
 import net.minecraft.client.Minecraft;
@@ -104,9 +104,11 @@ public final class SulanWorldPreview {
         // 2. R-A full 3-eye route preview state (shares ThousandWindDashSkill.planRoute + hasClearLeg)
         int uaRank = data.skillLevels().getOrDefault("g1_sulan_ua", 0);
         int lockedFirstEye = latest != null && latest.ownerView() ? latest.lockedFirstEyeId() : 0;
-        boolean uaReadyOrWindup = uaRank > 0 && (ClientDataHolder.cooldownTicks(3) <= 0 || lockedFirstEye > 0);
+        int ultLockedFirstEye = (qWindowOpen || (latest != null && latest.ownerView() && latest.qStage() > 0))
+                ? 0 : lockedFirstEye;
+        boolean uaReadyOrWindup = uaRank > 0 && (ClientDataHolder.cooldownTicks(3) <= 0 || ultLockedFirstEye > 0);
         List<WindEyes.EyeRef> ultRoute = uaReadyOrWindup && !eyes.isEmpty()
-                ? planClientRoute(origin, player.getEyePosition(), player.getLookAngle(), eyes, tick, lockedFirstEye,
+                ? planClientRoute(origin, player.getEyePosition(), player.getLookAngle(), eyes, tick, ultLockedFirstEye,
                         (a, b) -> ThousandWindDashSkill.hasClearLeg(level, a, b))
                 : List.of();
 
@@ -119,7 +121,8 @@ public final class SulanWorldPreview {
                 ultRoute.size(),
                 ultRoute.isEmpty() ? 0 : ultRoute.getFirst().id());
 
-        boolean minimal = mc.options.particles().get() == ParticleStatus.MINIMAL
+        boolean minimal = LobbyClient.reducedMotion()
+                || mc.options.particles().get() == ParticleStatus.MINIMAL
                 || ClientPreferences.Option.SULAN_QUALITY.value() == 0;
 
         // Render Q aim & wall-stop preview particles
@@ -154,17 +157,6 @@ public final class SulanWorldPreview {
      */
     public static List<WindEyes.EyeRef> planClientRoute(
             Vec3 origin,
-            Vec3 aimDir,
-            List<WindEyes.EyeRef> candidates,
-            double maxLegRange,
-            int maxLegs,
-            BiPredicate<Vec3, Vec3> unobstructed) {
-        return planClientRoute(origin, origin == null ? null : origin.add(0, 0.5, 0), aimDir,
-                candidates, 0L, 0, unobstructed);
-    }
-
-    public static List<WindEyes.EyeRef> planClientRoute(
-            Vec3 origin,
             Vec3 eyePos,
             Vec3 lookDir,
             List<WindEyes.EyeRef> candidates,
@@ -175,50 +167,7 @@ public final class SulanWorldPreview {
             return List.of();
         }
         ThousandWindDashSkill.LegPassable clear = unobstructed == null ? (a, b) -> true : unobstructed::test;
-        if (lockedFirstEyeId <= 0) {
-            return ThousandWindDashSkill.planRoute(origin, eyePos, lookDir, candidates, now, clear, clear);
-        }
-        WindEyes.EyeRef locked = null;
-        for (WindEyes.EyeRef eye : candidates) {
-            if (eye != null && eye.pos() != null && eye.id() == lockedFirstEyeId && now < eye.expiresAt()) {
-                locked = eye;
-                break;
-            }
-        }
-        if (locked == null) {
-            return ThousandWindDashSkill.planRoute(origin, eyePos, lookDir, candidates, now, clear, clear);
-        }
-        List<WindEyes.EyeRef> rest = new ArrayList<>(candidates.size());
-        for (WindEyes.EyeRef eye : candidates) {
-            if (eye != null && eye.id() != locked.id() && now < eye.expiresAt()
-                    && eye.pos() != null && eye.pos().distanceToSqr(origin) <= (ULT_RANGE + 1.0E-4) * (ULT_RANGE + 1.0E-4)
-                    && clear.clear(origin, eye.pos())) {
-                rest.add(eye);
-            }
-        }
-        List<WindEyes.EyeRef> route = new ArrayList<>(ULT_MAX_LEGS);
-        route.add(locked);
-        Vec3 cur = locked.pos();
-        double maxDist = ULT_RANGE + ThousandWindDashSkill.DISTANCE_EPSILON;
-        while (route.size() < ULT_MAX_LEGS && !rest.isEmpty()) {
-            WindEyes.EyeRef next = null;
-            double bestDist = Double.POSITIVE_INFINITY;
-            for (WindEyes.EyeRef eye : rest) {
-                double d = eye.pos().distanceTo(cur);
-                if (d > maxDist || !clear.clear(cur, eye.pos())) continue;
-                if (next == null || d < bestDist - ThousandWindDashSkill.DISTANCE_TIE_EPSILON
-                        || (Math.abs(d - bestDist) <= ThousandWindDashSkill.DISTANCE_TIE_EPSILON
-                        && (eye.createdAt() != next.createdAt() ? eye.createdAt() < next.createdAt() : eye.id() < next.id()))) {
-                    next = eye;
-                    bestDist = d;
-                }
-            }
-            if (next == null) break;
-            route.add(next);
-            rest.remove(next);
-            cur = next.pos();
-        }
-        return List.copyOf(route);
+        return ThousandWindDashSkill.planRoute(origin, eyePos, lookDir, candidates, now, lockedFirstEyeId, clear, clear);
     }
 
     private static Vec3 horizontalDir(Vec3 look, float fallbackYaw) {

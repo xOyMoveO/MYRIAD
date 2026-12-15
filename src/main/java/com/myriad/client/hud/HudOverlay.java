@@ -486,7 +486,7 @@ public class HudOverlay implements HudElement {
         int color;
         if (cue.qWindowOpen()) {
             var data = ClientDataHolder.get();
-            if (data != null && !data.noMana() && data.mana() <= 0.0f) {
+            if (data != null && !data.noMana() && data.mana() < com.myriad.character.skills.sulan.GaleThrustSkill.RECAST_MANA) {
                 label = Component.translatable("hud.myriad.sulan_q_no_mana");
                 color = 0xFF7FB8FF;
             } else if (cue.qTargetReachable()) {
