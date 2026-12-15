@@ -179,6 +179,7 @@ public final class CombatRegressionTests {
         register("shuo_iaido_rework", ShuoIaidoReworkChecks::run);
         register("sulan_wind_eye", SulanWindEyeChecks::run);
         register("sulan_passives", com.myriad.game.hero.casters.SulanPassiveChecks::run);
+        register("sulan_builds", com.myriad.game.hero.casters.SulanBuildChecks::run);
         register("tianxing_circuit", TianxingCircuitChecks::run);
         register("xuanchen_ink_portals", XuanchenInkPortalChecks::run);
         register("yike", YikeChecks::run);
