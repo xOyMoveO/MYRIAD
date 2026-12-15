@@ -490,7 +490,10 @@ public class HudOverlay implements HudElement {
         CharacterType type = CharacterType.byId(ClientDataHolder.get().characterId());
         for (java.util.Map.Entry<String, Integer> entry : buffs.entrySet()) {
             if ("chixiao_passive".equals(entry.getKey()) || "sulan_passive_ready".equals(entry.getKey())
-                    || "g1_sulan_wind_eyes".equals(entry.getKey()) || "g2_lingyuan_ua_cap".equals(entry.getKey())
+                    || "g1_sulan_wind_eyes".equals(entry.getKey()) || "g1_sulan_pa_progress".equals(entry.getKey())
+                    || "g1_sulan_pa_icd".equals(entry.getKey()) || "g1_sulan_pb_ready".equals(entry.getKey())
+                    || "g1_sulan_mb_boost".equals(entry.getKey()) || "g1_sulan_n1_recast".equals(entry.getKey())
+                    || "g2_lingyuan_ua_cap".equals(entry.getKey())
                     || "g1_fenjue_heat".equals(entry.getKey()) || "g1_fenjue_heat_state".equals(entry.getKey())
                     || "g1_tianxing_wedges".equals(entry.getKey()) || "g1_tianxing_pa_stacks".equals(entry.getKey())
                     || "g2_chixiao_valor".equals(entry.getKey()) || "g2_chixiao_valor_state".equals(entry.getKey())
