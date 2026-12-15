@@ -36,8 +36,8 @@ final class SulanSkillEffects {
             case ReturningWindBladeSkill ignored -> "实际飞行扫掠，每名目标去程、回程分别一次，末端/撞墙折返落眼；回程扫过其他己方风眼获借风增幅";
             case ThousandWindDashSkill ignored -> "完成蓄势后依次折返贯穿 18 格内无遮挡己方风眼（至多 3 个），沿途切伤并逐眼引爆，同目标第 2/3 次按 65%/50% 衰减";
             case WindDomainSkill ignored -> id.equals("segment.splash")
-                    ? "二段收阵或到期自动收阵时拉回 14 格内残余己方风眼逐一引爆，同目标第 2/3 眼按 65%/50% 衰减"
-                    : "展开时靠近自身、视线通畅的敌人各一次，并在左右外缘对称生成 2 个风眼";
+                    ? "二段收阵或到期自动收阵（仅结算一次，中心取收阵时本人位置）时先拉拢 5.5 格内可见敌人至多 2.2 格（遇墙即停），再按牵引后位置结算 4.5 格范围并逐眼引爆 14 格内残余己方风眼（同目标第 2/3 眼按 65%/50% 衰减；无眼时仍有牵引但无眼爆，收眼轨迹本身不伤敌）"
+                    : "展开时靠近自身、视线通畅的敌人各一次，并在左右外缘对称生成 2 个风眼（服从本人三眼上限）";
             default -> throw new IllegalArgumentException(skill.getId());
         };
     }
