@@ -96,29 +96,42 @@ public final class SulanAudio {
         }
     }
 
-    /** Basic-attack swing: three-hit differentiated wind-cut + silk cloth rustle. */
+    /** Basic-attack swing: three-hit differentiated wind-cut + silk cloth rustle + observer swing sync. */
     public static void swing(ServerPlayer p) {
         if (!holdsBlade(p)) return;
         var c = AbilityRuntime.context(p, FirstGroupSkills.node("sulan", 2));
         var combo = c.memory("sulan_swing_audio");
         if (combo.until < c.now()) combo.count = 0;
-        combo.until = c.now() + 28;
-        int idx = 1 + (combo.count++ % 3);
-        play(p, "swing" + idx, 0.46f, 0.98f + idx * 0.03f, false);
+        combo.until = c.now() + Math.max(28, (int) Math.ceil(p.getCurrentItemAttackStrengthDelay()) + 16);
+        int comboIndex = combo.count++ % 3;
+        int idx = 1 + comboIndex;
+        var data = PlayerDataProvider.get(p);
+        int empoweredKind = 0;
+        if (data.getBuff(WindComboBladeSkill.READY_BUFF) > 0 || data.getBuff(WindComboBladeSkill.LEGACY_BUFF) > 0) {
+            empoweredKind = 2;
+        } else if (data.getBuff(WindWalkingBladeSkill.READY_BUFF) > 0) {
+            empoweredKind = 1;
+        }
+        WindCastCues.basicSwing(p, comboIndex, empoweredKind);
+        play(p, "swing" + idx, empoweredKind > 0 ? 0.56f : 0.46f,
+                empoweredKind > 0 ? 1.06f : (0.98f + idx * 0.03f), false);
         play(p, "cloth", 0.22f, 1.0f, true);
     }
 
     /** Confirmed melee hit: crisp impact cue + owner-only BASIC_CONTACT receipt for ADR 0009 hit-stop. */
     public static void onBasicHit(ServerPlayer p, LivingEntity target) {
         if (p == null || target == null || !"sulan".equals(PlayerDataProvider.get(p).getCharacterId())) return;
-        boolean empowered = PlayerDataProvider.get(p).getBuff("sulan_passive_ready") > 0;
+        var data = PlayerDataProvider.get(p);
+        boolean pbReady = data.getBuff(WindComboBladeSkill.READY_BUFF) > 0 || data.getBuff(WindComboBladeSkill.LEGACY_BUFF) > 0;
+        boolean empowered = pbReady || data.getBuff(WindWalkingBladeSkill.READY_BUFF) > 0;
+        float contactRadius = pbReady ? 1.55f : (empowered ? 1.35f : 1.0f);
         playAt(p, target.getEyePosition(), "hit", empowered ? 0.66f : 0.52f, empowered ? 1.12f : 1.0f, false);
         play(p, "porcelain_snap", 0.30f, empowered ? 1.08f : 1.0f, true);
         if (p.connection != null) {
             Vec3 at = target.getEyePosition();
             var payload = new AbilityVfxPayload(
                     p.getId(), -1, 4, 0, AbilityVfxGeometry.BURST, at, at,
-                    empowered ? 1.35f : 1.0f, WindCastAnimation.BASIC_CONTACT, 3,
+                    contactRadius, WindCastAnimation.BASIC_CONTACT, 3,
                     p.level().getGameTime(), true);
             com.myriad.network.Packets.sendToPlayer(p, payload);
         }
