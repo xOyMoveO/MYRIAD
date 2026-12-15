@@ -1,0 +1,2637 @@
+{
+  "meta": {
+    "name": "sulan_garb",
+    "description": "Sulan third-person cosmetics (ponytail, bow, feather shoulder, short capelet)",
+    "schema_version": 1
+  },
+  "target": "item",
+  "atlas": {
+    "width": 64,
+    "height": 16,
+    "regions": [
+      {
+        "id": "hair_dark",
+        "rect": [
+          0,
+          0,
+          4,
+          4
+        ],
+        "fill": "#2C1F1A"
+      },
+      {
+        "id": "hair_mid",
+        "rect": [
+          4,
+          0,
+          4,
+          4
+        ],
+        "fill": "#3D2D26"
+      },
+      {
+        "id": "hair_hi",
+        "rect": [
+          8,
+          0,
+          4,
+          4
+        ],
+        "fill": "#543F34"
+      },
+      {
+        "id": "porcelain",
+        "rect": [
+          12,
+          0,
+          4,
+          4
+        ],
+        "fill": "#F1F5EA"
+      },
+      {
+        "id": "jade",
+        "rect": [
+          16,
+          0,
+          4,
+          4
+        ],
+        "fill": "#8BDAC5"
+      },
+      {
+        "id": "celadon",
+        "rect": [
+          20,
+          0,
+          4,
+          4
+        ],
+        "fill": "#287C77"
+      },
+      {
+        "id": "celadon_deep",
+        "rect": [
+          24,
+          0,
+          4,
+          4
+        ],
+        "fill": "#1B4E4C"
+      },
+      {
+        "id": "gold_light",
+        "rect": [
+          28,
+          0,
+          4,
+          4
+        ],
+        "fill": "#E5CB8A"
+      },
+      {
+        "id": "gold_mid",
+        "rect": [
+          32,
+          0,
+          4,
+          4
+        ],
+        "fill": "#C4A05A"
+      },
+      {
+        "id": "silk_light",
+        "rect": [
+          36,
+          0,
+          4,
+          4
+        ],
+        "fill": "#A8E5D4"
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "ponytail_hair_dark_0",
+      "pos": [
+        6.875,
+        13.5,
+        2.25
+      ],
+      "size": [
+        2.25,
+        1.75,
+        2.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "ponytail_hair_mid_1",
+      "pos": [
+        6.75,
+        10.25,
+        1.25
+      ],
+      "size": [
+        2.5,
+        3.25,
+        2.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "ponytail_hair_hi_2",
+      "pos": [
+        7.25,
+        10.5,
+        1.0
+      ],
+      "size": [
+        1.5,
+        2.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "ponytail_hair_mid_3",
+      "pos": [
+        7.0,
+        7.5,
+        0.5
+      ],
+      "size": [
+        2.0,
+        2.75,
+        1.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "ponytail_hair_dark_4",
+      "pos": [
+        7.3125,
+        5.25,
+        0.25
+      ],
+      "size": [
+        1.375,
+        2.25,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "ponytail_hair_hi_5",
+      "pos": [
+        6.375,
+        9.25,
+        1.375
+      ],
+      "size": [
+        0.5,
+        2.5,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "ponytail_hair_hi_6",
+      "pos": [
+        9.125,
+        9.25,
+        1.375
+      ],
+      "size": [
+        0.5,
+        2.5,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bow_celadon_7",
+      "pos": [
+        7.4375,
+        13.75,
+        3.3125
+      ],
+      "size": [
+        1.125,
+        1.0,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bow_gold_light_8",
+      "pos": [
+        7.6875,
+        14.0,
+        2.9375
+      ],
+      "size": [
+        0.625,
+        0.625,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bow_jade_9",
+      "pos": [
+        5.6875,
+        14.0,
+        3.25
+      ],
+      "size": [
+        1.75,
+        1.125,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bow_jade_10",
+      "pos": [
+        8.5625,
+        14.0,
+        3.25
+      ],
+      "size": [
+        1.75,
+        1.125,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bow_silk_light_11",
+      "pos": [
+        5.9375,
+        14.25,
+        3.0
+      ],
+      "size": [
+        1.25,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bow_silk_light_12",
+      "pos": [
+        8.8125,
+        14.25,
+        3.0
+      ],
+      "size": [
+        1.25,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_celadon_13",
+      "pos": [
+        11.5,
+        7.0,
+        5.625
+      ],
+      "size": [
+        5.0,
+        1.5,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_porcelain_14",
+      "pos": [
+        11.75,
+        8.5,
+        5.875
+      ],
+      "size": [
+        5.25,
+        1.125,
+        4.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_jade_15",
+      "pos": [
+        13.25,
+        9.625,
+        6.625
+      ],
+      "size": [
+        3.5,
+        0.75,
+        3.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_porcelain_16",
+      "pos": [
+        14.375,
+        10.375,
+        6.625
+      ],
+      "size": [
+        2.5,
+        0.625,
+        2.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_gold_light_17",
+      "pos": [
+        12.375,
+        7.0,
+        10.375
+      ],
+      "size": [
+        1.5,
+        1.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_jade_18",
+      "pos": [
+        12.6875,
+        7.375,
+        10.875
+      ],
+      "size": [
+        0.875,
+        0.875,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_gold_mid_19",
+      "pos": [
+        11.6875,
+        6.5,
+        5.5625
+      ],
+      "size": [
+        5.125,
+        0.5,
+        4.875
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_gold_light_20",
+      "pos": [
+        11.6875,
+        1.25,
+        5.6875
+      ],
+      "size": [
+        4.625,
+        0.375,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_celadon_deep_21",
+      "pos": [
+        11.75,
+        -1.25,
+        5.75
+      ],
+      "size": [
+        4.5,
+        2.5,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_porcelain_22",
+      "pos": [
+        -0.375,
+        7.25,
+        5.6875
+      ],
+      "size": [
+        4.75,
+        1.0,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_jade_23",
+      "pos": [
+        -0.6875,
+        6.75,
+        5.625
+      ],
+      "size": [
+        4.875,
+        0.5,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_gold_mid_24",
+      "pos": [
+        -0.6875,
+        6.375,
+        5.625
+      ],
+      "size": [
+        4.875,
+        0.375,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_gold_light_25",
+      "pos": [
+        -0.3125,
+        1.25,
+        5.6875
+      ],
+      "size": [
+        4.625,
+        0.375,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_celadon_deep_26",
+      "pos": [
+        -0.25,
+        -1.25,
+        5.75
+      ],
+      "size": [
+        4.5,
+        2.5,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "celadon_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cape_celadon_27",
+      "pos": [
+        3.25,
+        5.75,
+        4.875
+      ],
+      "size": [
+        9.5,
+        2.0,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "celadon",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cape_porcelain_28",
+      "pos": [
+        3.0,
+        1.25,
+        4.6875
+      ],
+      "size": [
+        10.0,
+        4.5,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cape_jade_29",
+      "pos": [
+        2.875,
+        0.125,
+        4.625
+      ],
+      "size": [
+        10.25,
+        1.125,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cape_gold_light_30",
+      "pos": [
+        2.875,
+        -0.25,
+        4.5625
+      ],
+      "size": [
+        10.25,
+        0.375,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_light",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cape_porcelain_31",
+      "pos": [
+        3.75,
+        -1.375,
+        4.5625
+      ],
+      "size": [
+        1.5,
+        1.125,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cape_silk_light_32",
+      "pos": [
+        5.5,
+        -1.75,
+        4.5625
+      ],
+      "size": [
+        1.5,
+        1.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cape_porcelain_33",
+      "pos": [
+        7.25,
+        -1.75,
+        4.5625
+      ],
+      "size": [
+        1.5,
+        1.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cape_silk_light_34",
+      "pos": [
+        9.0,
+        -1.75,
+        4.5625
+      ],
+      "size": [
+        1.5,
+        1.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "silk_light",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cape_porcelain_35",
+      "pos": [
+        10.75,
+        -1.375,
+        4.5625
+      ],
+      "size": [
+        1.5,
+        1.125,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "porcelain",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "face_details": []
+}

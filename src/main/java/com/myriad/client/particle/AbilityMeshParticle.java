@@ -82,6 +82,12 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         com.myriad.client.firstperson.dagger.CenduSpearView.receive(p);
         if (com.myriad.character.skills.cendu.CenduVfx.crestPose(p)) return;
         if (com.myriad.character.skills.rivet.RivetVfx.basicContact(p)) return;
+        if (com.myriad.character.skills.sulan.WindCastAnimation.basicContact(p)) {
+            if (mc.level != null && mc.player != null && p.owner() == mc.player.getId()
+                    && !com.myriad.character.ability.AbilityVisualLifetime.expired(p, mc.level.getGameTime()))
+                com.myriad.client.firstperson.hand.WindBladeView.receive(p);
+            return;
+        }
         if(p.kind()==AbilityVfxGeometry.CANCEL){
             com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
             if(p.angle()==0){
@@ -145,8 +151,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             return;
         }
         if(com.myriad.character.skills.sulan.WindCastAnimation.cue(p)){
-            if(p.owner()==mc.player.getId()&&!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
-                com.myriad.client.firstperson.hand.WindBladeView.receive(p);
+            if(!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())) {
+                com.myriad.client.firstperson.hand.SulanMotion.receive(p);
+                if(p.owner()==mc.player.getId())
+                    com.myriad.client.firstperson.hand.WindBladeView.receive(p);
+            }
             return;
         }
         if(p.theme()==10 && p.personal() && p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CHAIN){

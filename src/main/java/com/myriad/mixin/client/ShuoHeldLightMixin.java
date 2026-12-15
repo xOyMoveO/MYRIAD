@@ -16,6 +16,7 @@ public abstract class ShuoHeldLightMixin {
     private void myriad$closedLeftHand(ArmedEntityRenderState state,ItemStackRenderState rendered,ItemStack item,HumanoidArm arm,PoseStack stack,SubmitNodeCollector collector,int light,CallbackInfo ci){
         var layer=(ItemInHandLayer<?,?>)(Object)this;
         if(com.myriad.client.firstperson.dagger.CenduHeldView.submit(layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
+        if(com.myriad.client.firstperson.hand.SulanHeldView.submit(layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.heavy.RivetHeldView.held((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.ranged.LuoxiaBowView.held((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.ranged.YikeWeaponView.held((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}

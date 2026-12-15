@@ -475,6 +475,8 @@ public class PickScreen extends Screen {
         boolean drewPortrait = com.myriad.client.overlay.CharacterPortrait.draw(gui,t,x,y,size,alpha);
         if (hover && !taken && t==CharacterType.CENDU)
             com.myriad.client.gui.CenduEmblem.draw(gui,x+size/2,y+size*3/4,size/2,false);
+        if (hover && !taken && t==CharacterType.SULAN)
+            com.myriad.client.gui.SulanEmblem.draw(gui,x+size/2,y+size*3/4,size/2,false);
         boolean drewFace = drewPortrait;
         if (skin != null && !drewPortrait) {
             try {

@@ -38,6 +38,7 @@ import static com.myriad.character.skills.sulan.WindCastAnimation.*;
 /** The local Sulan hand pass, with vanilla skin meshes and the actual held item. */
 public final class WindBladeView {
     private static final WindHandMotion MOTION = new WindHandMotion();
+    private static final SulanBladeContact CONTACT = new SulanBladeContact();
     private static Object owner, world;
     private static ModelPart wideArms, slimArms;
     private static long latestCue = Long.MIN_VALUE;
@@ -71,9 +72,18 @@ public final class WindBladeView {
 
     public static void reset() {
         MOTION.reset();
+        CONTACT.reset();
+        SulanMotion.reset();
         latestCue = Long.MIN_VALUE;
         owner = null;
         world = null;
+    }
+
+    public static void inspect() {
+        var mc = Minecraft.getInstance();
+        if (!enabled(mc) || busy(mc)) return;
+        checkOwner(mc);
+        SulanMotion.triggerInspect(mc.player);
     }
 
     public static void clearOwner(int entity) {
@@ -83,12 +93,16 @@ public final class WindBladeView {
 
     public static void tick() {
         var mc = Minecraft.getInstance();
+        SulanMotion.tick(mc);
         if (!enabled(mc) || useVanillaPose(mc)) {
-            reset();
+            if (owner != null) reset();
             return;
         }
         checkOwner(mc);
-        if (ClientDataHolder.buffTicks("g1_stun") > 0) MOTION.interrupt(mc.player.tickCount);
+        if (ClientDataHolder.buffTicks("g1_stun") > 0) {
+            MOTION.interrupt(mc.player.tickCount);
+            CONTACT.cancel();
+        }
     }
 
     public static void onAttack(AttackInput event) {
@@ -97,7 +111,10 @@ public final class WindBladeView {
                 || mc.player.getAttackStrengthScale(.5f) < 1
                 || !event.isMeleeAssist() && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK) return;
         checkOwner(mc);
-        MOTION.attack(mc.player.tickCount, mc.player.getCurrentItemAttackStrengthDelay());
+        double now = mc.player.tickCount;
+        MOTION.attack(now, mc.player.getCurrentItemAttackStrengthDelay());
+        CONTACT.startBasic(now, now + WindHandMotion.CUT_FROM, now + WindHandMotion.CUT_TO + 1.5);
+        SulanMotion.onLocalAttack(mc.player);
     }
 
     /** Predict only a small hand windup while the existing cast request makes its round trip. */
@@ -115,10 +132,18 @@ public final class WindBladeView {
 
     public static void receive(AbilityVfxPayload cue) {
         var mc = Minecraft.getInstance();
+        SulanMotion.receive(cue);
         if (!enabled(mc) || cue.owner() != mc.player.getId() || useVanillaPose(mc)) return;
         checkOwner(mc);
+        if (basicContact(cue)) {
+            if (com.myriad.client.state.ClientPreferences.Option.HIT_STOP.on()) {
+                CONTACT.receiveBasic(cue.started(), mc.player.tickCount, cue.radius() > 1.15f);
+            }
+            return;
+        }
         if (cue.started() < latestCue) return;
         latestCue = cue.started();
+        CONTACT.cancel();
         Vec3 aim = cue.variant() == 3 ? markOffset(mc, cue.to().subtract(cue.from())) : Vec3.ZERO;
         MOTION.cue(cue.variant(), (int)cue.angle(), mc.player.tickCount, cue.life(), cue.radius() / 16, aim);
     }
@@ -127,10 +152,13 @@ public final class WindBladeView {
         var mc = Minecraft.getInstance();
         if (event.isCanceled() || !enabled(mc) || useVanillaPose(mc)) return false;
         checkOwner(mc);
-        double now = mc.player.tickCount + event.getPartialTick();
+        double realNow = mc.player.tickCount + event.getPartialTick();
+        double now = CONTACT.animationTime(realNow);
         var hands = MOTION.poseAt(now);
+        var frame = SulanMotion.frame(mc.player, event.getPartialTick());
         boolean left = mc.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
-        boolean off = hands.free().y > -1.15 && mc.player.getOffhandItem().isEmpty();
+        boolean offOccupied = !mc.player.getOffhandItem().isEmpty();
+        boolean off = hands.free().y > -1.15 && !offOccupied;
         if (event.getHand() == InteractionHand.OFF_HAND) {
             if (off) event.setCanceled(true);
             return off;
@@ -138,22 +166,26 @@ public final class WindBladeView {
         if (!event.getItemStack().is(ModItems.FENGREN.get())) return false;
 
         PoseStack stack = event.getPoseStack();
-        boolean active = MOTION.hasSkill(now) || MOTION.combo()>=0 && now<MOTION.attackStart()+MOTION.recovery();
-        WeaponMicroMotion.apply(event,.73,active);
+        boolean active = MOTION.hasSkill(now) || MOTION.combo() >= 0 && now < MOTION.attackStart() + MOTION.recovery();
+        WeaponMicroMotion.apply(event, .73, active);
         if (active) event.holdEquipped();
         float equip = event.getEquipProgress();
         Matrix4f weapon = WindHandRig.weapon(MOTION, now, equip);
+        // Turn, landing, and sudden-stop inertia + offhand clearance + confirmed-hit vibration
+        float inertiaW = active ? 0.22f : 1.0f;
+        float vib = (float) CONTACT.vibration(realNow);
+        float offShift = offOccupied ? 0.055f : 0f;
+        weapon.translateLocal(
+                offShift + inertiaW * (0.032f * frame.lateral() - 0.024f * frame.turn()) + vib,
+                inertiaW * (-0.048f * frame.land() + 0.018f * frame.speed()),
+                -inertiaW * (0.068f * frame.stop()) + vib * 0.5f);
+        weapon.rotateLocalY(inertiaW * (0.075f * frame.turn()));
         submitArm(event, mc, hands, false, left, equip, weapon);
-        stack.pushPose();
-        try {
-            stack.mulPose(HandedView.weapon(weapon,left));
-            ClientItemRenderer.submit(mc.player, event.getItemStack(), ItemDisplayContext.NONE,
-                    stack, event.getSubmitNodeCollector(), event.getPackedLight());
-        } finally {
-            stack.popPose();
-        }
+        Matrix4f handed = HandedView.weapon(weapon, left);
+        SulanBladeDetails.submit(mc.player, event.getItemStack(), stack, event.getSubmitNodeCollector(),
+                event.getPackedLight(), handed, MOTION, frame, realNow, true, left, offOccupied, 0.0);
         if (off) submitArm(event, mc, hands, true, left, equip, weapon);
-        AttackTrailRenderer.submit(event, HandedView.effects(WindHandVfx.geometry(MOTION, now, equip),left));
+        AttackTrailRenderer.submit(event, HandedView.effects(WindHandVfx.geometry(MOTION, now, equip), left));
         event.setCanceled(true);
         return true;
     }

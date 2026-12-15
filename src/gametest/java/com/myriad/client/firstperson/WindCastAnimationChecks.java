@@ -51,6 +51,7 @@ public final class WindCastAnimationChecks {
     public static void run(GameTestHelper h){
         ModState.setEnabled(true);
         TrainingMode.setEnabled(true);
+        WindHandChecks.verify(h);
         start(h);
         h.runAfterDelay(31,h::succeed);
     }
@@ -117,6 +118,10 @@ public final class WindCastAnimationChecks {
                                 "Interrupted windup releases the pose without a launch");
                         h.assertTrue(blocked.cues(2,CANCEL).size()==1&&blocked.cues(2,DASH_START).isEmpty()
                                         &&blocked.cues(2,DASH_STOP).isEmpty(),"Blocked first step has no fake launch or finish pose");
+                        int beforeContacts=(int)throwsAndSpells.packets.stream().filter(WindCastAnimation::basicContact).count();
+                        com.myriad.character.skills.sulan.SulanAudio.onBasicHit(throwsAndSpells.player,pig);
+                        int afterContacts=(int)throwsAndSpells.packets.stream().filter(WindCastAnimation::basicContact).count();
+                        h.assertTrue(afterContacts==beforeContacts+1,"Confirmed Sulan basic hit emits one owner-only BASIC_CONTACT receipt");
                         done[0]=true;clear.run();
                         System.out.println("[MYRIAD-WIND-CAST] PASS: personal hand cues, world launch/turn/impact, interrupted and blocked dash");
                     }

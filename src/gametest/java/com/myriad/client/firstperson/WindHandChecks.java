@@ -1,5 +1,8 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.firstperson.hand.SulanBladeContact;
+import com.myriad.client.firstperson.hand.SulanBladeDetails;
+import com.myriad.client.firstperson.hand.SulanMotion;
 import com.myriad.client.firstperson.hand.WindHandMotion;
 import com.myriad.client.firstperson.hand.WindHandRig;
 import com.myriad.client.firstperson.hand.WindHandVfx;
@@ -121,7 +124,80 @@ public final class WindHandChecks {
         motion.reset();
         test.assertTrue(motion.poseAt(76.2).equals(WindHandMotion.IDLE)
                 && WindHandVfx.geometry(motion, 76.2, 0).isEmpty(), "Clearing the owner removes every view effect");
-        System.out.println("[MYRIAD-WIND-HAND] PASS: three leading-edge cuts, palm/equip attachment, six cast gestures, wind layers and cancel/stop");
+
+        verifyModelsAndLod(test);
+        verifyContactAndStaleFence(test);
+        verifyFramerateAndMirroring(test);
+        verifyFeatherPeelAndOffhand(test);
+        System.out.println("[MYRIAD-WIND-HAND] PASS: three leading-edge cuts, palm/equip attachment, six cast gestures, wind layers, cancel/stop, LOD, hit-stop fence, 30/60/120fps mirror & feather split");
+    }
+
+    private static void verifyModelsAndLod(GameTestHelper test) {
+        for (String model : new String[]{
+                "fengren", "fengren_core", "fengren_feather_0", "fengren_feather_1", "fengren_feather_2",
+                "fengren_mid", "fengren_far",
+                "sulan_garb_ponytail", "sulan_garb_bow", "sulan_garb_shoulder_l", "sulan_garb_shoulder_r", "sulan_garb_cape"}) {
+            String path = "/assets/myriad/models/item/" + model + ".json";
+            try (var in = WindHandChecks.class.getResourceAsStream(path)) {
+                test.assertTrue(in != null, "Missing Sulan item/cosmetic model resource: " + path);
+                String text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                if (model.equals("fengren_core") || model.equals("fengren_mid") || model.equals("fengren_far")) {
+                    test.assertTrue(text.contains("blade_lead_low") && text.contains("blade_spine_low"),
+                            "Hollow spine negative-space ribs must survive LOD: " + model);
+                }
+            } catch (java.io.IOException e) {
+                throw new AssertionError("Failed reading " + path, e);
+            }
+        }
+    }
+
+    private static void verifyContactAndStaleFence(GameTestHelper test) {
+        var contact = new SulanBladeContact();
+        contact.startBasic(10.0, 10.36, 13.5);
+        // Whiff: no receipt -> zero time warp, zero vibration
+        test.assertTrue(Math.abs(contact.animationTime(11.5) - 11.5) < 1e-9 && contact.impactAge(11.5) < 0,
+                "Whiffing never triggers local hit-stop");
+        // Confirmed receipt inside contact window -> bounded <= 75ms (1.5 ticks) warp
+        contact.receiveBasic(11L, 11.2, false);
+        double warped = contact.animationTime(11.8);
+        test.assertTrue(warped < 11.8 && (11.8 - warped) <= 1.5 && contact.impactAge(11.8) >= 0,
+                "Confirmed basic hit triggers bounded local hit-stop");
+        // Start next swing and deliver a stale receipt from the superseded swing -> fenced out
+        contact.startBasic(22.0, 22.36, 25.5);
+        contact.receiveBasic(12L, 22.5, true);
+        test.assertTrue(Math.abs(contact.animationTime(23.0) - 23.0) < 1e-9 && contact.impactAge(23.0) < 0,
+                "Stale BASIC_CONTACT receipt from an earlier swing cannot trigger hit-stop on the next cut");
+    }
+
+    private static void verifyFramerateAndMirroring(GameTestHelper test) {
+        var motion = new WindHandMotion();
+        motion.attack(0, 12);
+        for (double step : new double[]{20.0 / 30.0, 20.0 / 60.0, 20.0 / 120.0}) {
+            for (double t = 0; t <= 12.0; t += step) {
+                var right = WindHandRig.weapon(motion, t, 0);
+                var left = HandedView.weapon(right, true);
+                var rPos = right.getTranslation(new Vector3f());
+                var lPos = left.getTranslation(new Vector3f());
+                test.assertTrue(Float.isFinite(rPos.x) && Float.isFinite(lPos.x) && rPos.z < -0.055f && lPos.z < -0.055f,
+                        "Weapon pose stays finite and in front of near clip across 30/60/120 FPS");
+                test.assertTrue(Math.abs(lPos.x + rPos.x) < 1e-4f && Math.abs(lPos.y - rPos.y) < 1e-4f,
+                        "Left-hand view mirrors X exactly once across the sagittal plane");
+            }
+        }
+    }
+
+    private static void verifyFeatherPeelAndOffhand(GameTestHelper test) {
+        var motion = new WindHandMotion();
+        var anchor = new Vector3f(-0.14f, 0.85f, 0f);
+        var idlePos = SulanBladeDetails.featherTransform(0, motion, null, 0, true, 1.0f).transformPosition(new Vector3f(anchor));
+        test.assertTrue(idlePos.distance(anchor) < 1e-5f, "Feathers nest flush in the blade at idle");
+        var inspectFrame = new SulanMotion.Frame(SulanMotion.Cue.INSPECT, 10f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 10f);
+        float freeDist = SulanBladeDetails.featherTransform(0, motion, inspectFrame, 10, true, 1.0f)
+                .transformPosition(new Vector3f(anchor)).distance(anchor);
+        float offDist = SulanBladeDetails.featherTransform(0, motion, inspectFrame, 10, true, 0.55f)
+                .transformPosition(new Vector3f(anchor)).distance(anchor);
+        test.assertTrue(freeDist > 0.05f && offDist > 0.02f && offDist < freeDist,
+                "Inspect peels feathers cleanly and narrows toss radius when holding an offhand item");
     }
 
     private static Set<Integer> materials(GameTestHelper test, WindHandMotion motion, double now) {

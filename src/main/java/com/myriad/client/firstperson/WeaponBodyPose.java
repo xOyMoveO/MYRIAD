@@ -234,6 +234,10 @@ public final class WeaponBodyPose {
             com.myriad.client.firstperson.dagger.CenduHeldView.pose(model,state);
             return;
         }
+        if (held.is(ModItems.FENGREN.get())) {
+            com.myriad.client.firstperson.hand.SulanHeldView.pose(model,state);
+            return;
+        }
         if (held.is(ModItems.RIVET_HAMMER.get()) && ClientDataHolder.modEnabled()) {
             com.myriad.client.firstperson.heavy.RivetHeldView.pose(model,state,actor);
             return;

@@ -792,6 +792,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if ("rivet".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
             com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
         }
+        if ("sulan".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
+            com.myriad.client.firstperson.hand.WindBladeView.inspect();
+        }
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());
             return;

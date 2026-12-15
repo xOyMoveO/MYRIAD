@@ -123,6 +123,10 @@ public final class MatchResultsScreen extends Screen {
                 e.character().equals("cendu") && e.faction().equals(results.winner())
                 && e.name().equals(player.getGameProfile().name())))
             CenduEmblem.draw(gui,panelX+outerW-21,panelY+14,17,true);
+        if (player!=null && outerW>font.width(title)+60 && results.entries().stream().anyMatch(e ->
+                e.character().equals("sulan") && e.faction().equals(results.winner())
+                && e.name().equals(player.getGameProfile().name())))
+            SulanEmblem.draw(gui,panelX+outerW-21,panelY+14,17,true);
         int y = panelY + 30;
         for (var line : summary) {
             gui.centeredText(font, line, width / 2, y, LobbyTheme.TEXT);
