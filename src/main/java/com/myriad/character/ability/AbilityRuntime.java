@@ -190,7 +190,7 @@ public final class AbilityRuntime {
             com.myriad.combat.effect.WindWallSystem.clearFor(p.getUUID());
             Packets.sendToPlayer(p,new NetworkSetup.DashPayload(0,0,0,-1));}
         var d=PlayerDataProvider.get(p);
-        for(String key:new ArrayList<>(d.getBuffs().keySet()))if((key.startsWith("g1_")&&!key.startsWith("g1_attribute_"))||key.startsWith("g2_"))d.setBuff(key,0);
+        for(String key:new ArrayList<>(d.getBuffs().keySet()))if((key.startsWith("g1_")&&!key.startsWith("g1_attribute_"))||key.startsWith("g2_")||key.equals("sulan_passive_ready"))d.setBuff(key,0);
         PlayerDataProvider.get(p).setPlacementType(0);
     }
     public static void clearAll(){for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
