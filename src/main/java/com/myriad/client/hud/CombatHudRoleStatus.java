@@ -3,6 +3,7 @@ package com.myriad.client.hud;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.character.skills.rivet.StationArmor;
 import com.myriad.client.state.LuoxiaPoseClient;
+import com.myriad.client.state.SulanClientState;
 import com.myriad.client.state.YikeClientState;
 import static com.myriad.client.hud.CombatHudOverlay.border;
 import static com.myriad.client.hud.CombatHudOverlay.label;
@@ -48,7 +49,8 @@ final class CombatHudRoleStatus {
     /** Role skill-slot overlays ordered alphabetically by character ID to minimize merge conflicts. */
     private static final Map<String, SlotOverlayDrawer> SLOT_OVERLAYS = Map.ofEntries(
             Map.entry("cendu", CombatHudRoleStatus::cenduSlot),
-            Map.entry("rivet", CombatHudRoleStatus::rivetSlot));
+            Map.entry("rivet", CombatHudRoleStatus::rivetSlot),
+            Map.entry("sulan", CombatHudRoleStatus::sulanSlot));
 
     record Row(Component text, int color, float progress) {
         Row(Component text, int color) { this(text, color, -1F); }
@@ -339,17 +341,167 @@ final class CombatHudRoleStatus {
         return List.of(new Row(label("fenjue_heat", heat, label(stateKey)), color, heat / 100F));
     }
 
+    private static void sulanSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
+        if (slot.rank() <= 0) return;
+        String id = slot.skill().getId();
+        if (!id.startsWith("g1_sulan_")) return;
+        var mc = Minecraft.getInstance();
+        long tick = mc.level != null ? mc.level.getGameTime() : (mc.player != null ? mc.player.tickCount : 0L);
+        int localId = mc.player == null ? -1 : mc.player.getId();
+        var eyes = localId >= 0 ? SulanClientState.previewEyes(localId, tick) : List.<com.myriad.character.skills.sulan.WindEyes.EyeRef>of();
+        var latest = localId >= 0 ? SulanClientState.latest(localId) : null;
+
+        switch (id) {
+            case "g1_sulan_pa" -> {
+                boolean ready = ClientDataHolder.syncedCounter("sulan_passive_ready") > 0;
+                int progress = Math.clamp(ClientDataHolder.syncedCounter("g1_sulan_pa_progress"), 0, 240);
+                int icd = ClientDataHolder.buffTicks("g1_sulan_pa_icd");
+                if (ready) {
+                    border(gui, x, y, size, size, 0xFF8BDAC5);
+                } else if (progress > 0) {
+                    int fill = Math.max(1, (int) Math.round((size - 2) * (progress / 240.0)));
+                    gui.fill(x + 1, y + size - 3, x + 1 + fill, y + size - 1, 0xCC8BDAC5);
+                }
+                // Pale-gold feather clasp pip at top-right when 8s eye-spawn ICD is ready
+                if (icd <= 0) {
+                    gui.fill(x + size - 5, y + 1, x + size - 1, y + 5, 0xFFE5CB8A);
+                } else {
+                    gui.fill(x + size - 5, y + 1, x + size - 1, y + 5, 0x883A5255);
+                }
+            }
+            case "g1_sulan_pb" -> {
+                int pbTicks = Math.max(ClientDataHolder.buffTicks("g1_sulan_pb_ready"), ClientDataHolder.buffTicks("g1_sulan_pb"));
+                if (pbTicks > 0) {
+                    border(gui, x, y, size, size, 0xFFB9EFE0);
+                    int fill = Math.max(1, (int) Math.round((size - 2) * Math.min(1.0, pbTicks / 60.0)));
+                    gui.fill(x + 1, y + size - 3, x + 1 + fill, y + size - 1, 0xFFE5CB8A);
+                }
+            }
+            case "g1_sulan_n1" -> {
+                int recast = Math.max(ClientDataHolder.buffTicks("g1_sulan_n1_recast"),
+                        latest != null && latest.ownerView() ? latest.qWindowTicks() : 0);
+                if (recast > 0) {
+                    boolean pulse = ((tick / 2) & 1) == 0;
+                    border(gui, x, y, size, size, pulse ? 0xFFE5CB8A : 0xFF8BDAC5);
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF8BDAC5);
+                    int fill = Math.max(1, (int) Math.round((size - 2) * Math.min(1.0, recast / 12.0)));
+                    gui.fill(x + 1, y + size - 3, x + 1 + fill, y + size - 1, 0xFFE5CB8A);
+                }
+            }
+            case "g1_sulan_mb" -> {
+                int boost = ClientDataHolder.buffTicks("g1_sulan_mb_boost");
+                if (boost > 0) {
+                    border(gui, x, y, size, size, 0xFFF1F5EA);
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF8BDAC5);
+                }
+            }
+            case "g1_sulan_ua" -> {
+                int locked = latest != null && latest.ownerView() ? latest.lockedFirstEyeId() : 0;
+                int count = eyes.isEmpty() ? Math.clamp(ClientDataHolder.syncedCounter("g1_sulan_wind_eyes"), 0, 3) : eyes.size();
+                if (locked > 0) {
+                    border(gui, x, y, size, size, 0xFFE5CB8A);
+                } else if (count > 0 && slot.status() == CombatHudState.SkillStatus.READY) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xAA8BDAC5);
+                }
+                for (int i = 0; i < 3; i++) {
+                    int px = x + 3 + i * 7;
+                    int col = i < count ? (locked > 0 && i == 0 ? 0xFFE5CB8A : 0xFF8BDAC5) : 0x6634494D;
+                    gui.fill(px, y + size - 4, px + 5, y + size - 2, col);
+                }
+            }
+            case "g1_sulan_ub" -> {
+                int active = ClientDataHolder.buffTicks("g1_sulan_ub");
+                int recast = ClientDataHolder.buffTicks("g1_sulan_ub_recast");
+                if (active > 0 || recast > 0) {
+                    if (recast <= 0) {
+                        // First 10 ticks: uncollapsible cool celadon frame
+                        border(gui, x, y, size, size, 0xFF4BA09A);
+                    } else if (recast <= 20) {
+                        // Last 1s: auto-collapse imminent amber flash
+                        border(gui, x, y, size, size, ((tick / 2) & 1) == 0 ? 0xFFFFC978 : 0xFFF1F5EA);
+                    } else {
+                        // Collapsible window: bright jade + pale gold inner frame
+                        border(gui, x, y, size, size, 0xFF8BDAC5);
+                        border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFE5CB8A);
+                    }
+                    int rem = Math.max(active, recast);
+                    int fill = Math.max(1, (int) Math.round((size - 2) * Math.min(1.0, rem / 100.0)));
+                    gui.fill(x + 1, y + size - 3, x + 1 + fill, y + size - 1, recast <= 20 ? AMBER : 0xFF8BDAC5);
+                }
+            }
+            default -> {}
+        }
+    }
+
     private static List<Row> sulan(CombatHudState.Slot passive) {
-        int eyes = Math.clamp(ClientDataHolder.syncedCounter("g1_sulan_wind_eyes"), 0, 3);
+        var rows = new ArrayList<Row>(5);
+        var mc = Minecraft.getInstance();
+        long tick = mc.level != null ? mc.level.getGameTime() : (mc.player != null ? mc.player.tickCount : 0L);
+        int localId = mc.player == null ? -1 : mc.player.getId();
+        var eyes = localId >= 0 ? SulanClientState.previewEyes(localId, tick) : List.<com.myriad.character.skills.sulan.WindEyes.EyeRef>of();
+        int fallbackCount = Math.clamp(ClientDataHolder.syncedCounter("g1_sulan_wind_eyes"), 0, 3);
+
+        // 3 independent Wind Eye indicators in creation order; oldest-to-evict gets notch marker when 3/3 active.
+        if (eyes.isEmpty() && fallbackCount == 0) {
+            rows.add(new Row(label("sulan_wind_eyes", 0), 0xFFC0C9CD, 0F));
+        } else if (eyes.isEmpty()) {
+            rows.add(new Row(label("sulan_wind_eyes", fallbackCount), CYAN, fallbackCount / 3F));
+        } else {
+            boolean full = eyes.size() >= 3;
+            for (int i = 0; i < eyes.size(); i++) {
+                var eye = eyes.get(i);
+                int rem = (int) Math.max(0, eye.expiresAt() - tick);
+                boolean expiring = rem <= 40;
+                boolean oldestEvict = full && i == 0;
+                var text = oldestEvict
+                        ? label("sulan_eye_evict", i + 1, secondsWithUnit(rem))
+                        : label("sulan_eye_slot", i + 1, secondsWithUnit(rem));
+                int color = expiring ? AMBER : (oldestEvict ? 0xFFE5CB8A : CYAN);
+                rows.add(new Row(text, color, Math.clamp(rem / 160F, 0F, 1F)));
+            }
+        }
+
+        // Split passive rows: PA charge progress vs 8s eye-spawn ICD; PB 3s empowered window.
         boolean ready = ClientDataHolder.syncedCounter("sulan_passive_ready") > 0;
         boolean combo = passive != null && passive.rank() > 0
                 && "g1_sulan_pb".equals(passive.skill().getId());
-        String passiveKey = combo
-                ? (ready ? "hud.myriad.wind_combo_ready" : "hud.myriad.wind_combo_waiting")
-                : (ready ? "hud.myriad.wind_ready" : "hud.myriad.wind_charging");
-        return List.of(
-                new Row(label("sulan_wind_eyes", eyes), eyes > 0 ? CYAN : 0xFFC0C9CD, eyes / 3F),
-                new Row(Component.translatable(passiveKey), ready ? CYAN : 0xFFC0C9CD));
+        if (combo) {
+            int pbTicks = Math.max(ClientDataHolder.buffTicks("g1_sulan_pb_ready"), ClientDataHolder.buffTicks("g1_sulan_pb"));
+            if (ready || pbTicks > 0) {
+                rows.add(new Row(label("sulan_pb_active", secondsWithUnit(Math.max(1, pbTicks))),
+                        CYAN, Math.clamp(pbTicks / 60F, 0F, 1F)));
+            } else {
+                rows.add(new Row(Component.translatable("hud.myriad.wind_combo_waiting"), 0xFFC0C9CD));
+            }
+        } else {
+            int progress = Math.clamp(ClientDataHolder.syncedCounter("g1_sulan_pa_progress"), 0, 240);
+            int icd = ClientDataHolder.buffTicks("g1_sulan_pa_icd");
+            if (ready) {
+                rows.add(new Row(Component.translatable("hud.myriad.wind_ready"), 0xFF8BDAC5, 1.0F));
+            } else {
+                String meters = String.format(java.util.Locale.ROOT, "%.1f", progress / 10.0);
+                rows.add(new Row(label("sulan_pa_charge", meters), 0xFFC0C9CD, progress / 240F));
+            }
+            if (icd > 0) {
+                rows.add(new Row(label("sulan_pa_icd", secondsWithUnit(icd)), 0xFF9EB4B8, 1.0F - Math.clamp(icd / 160F, 0F, 1F)));
+            } else {
+                rows.add(new Row(label("sulan_pa_eye_ready"), 0xFFE5CB8A));
+            }
+        }
+
+        // R-B Wind Domain collapse phase clarity (uncollapsible / collapsible / auto-collapse imminent)
+        int ubActive = ClientDataHolder.buffTicks("g1_sulan_ub");
+        int ubRecast = ClientDataHolder.buffTicks("g1_sulan_ub_recast");
+        if (ubActive > 0 || ubRecast > 0) {
+            if (ubRecast <= 0) {
+                rows.add(new Row(label("sulan_domain_lock"), 0xFF7EC5BE));
+            } else if (ubRecast <= 20) {
+                rows.add(new Row(label("sulan_domain_auto", secondsWithUnit(ubRecast)), AMBER, ubRecast / 20F));
+            } else {
+                rows.add(new Row(label("sulan_domain_ready", secondsWithUnit(ubRecast)), 0xFF8BDAC5, ubRecast / 90F));
+            }
+        }
+        return rows;
     }
 
     private static List<Row> keheng(CombatHudState.Snapshot state) {

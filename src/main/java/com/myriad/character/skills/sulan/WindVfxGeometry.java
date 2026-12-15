@@ -187,13 +187,28 @@ public final class WindVfxGeometry {
                             WIND_HD_SHARDS,(int)(g.progress*4),.85);
                     break;
                 }
-                if(p.variant()==4&&p.angle()==270){
+                if(p.variant()==4&&(p.angle()==270||p.angle()==271)){
+                    boolean firstEye = p.angle() == 271;
+                    // Concave wall impact ripple; first valid eye-spawning intercept adds downward spiral + porcelain flash.
                     for(int wing:new int[]{-1,1}){
-                        Vec3 edge=at.add(s.scale(wing*r*(.45+g.progress))).add(0,.2+g.progress*.5,0);
-                        ribbon(g,edge,at.add(0,.04,0),UP,.19,WIND_HD_WALL,(int)(g.progress*4),.98);
+                        Vec3 edge=at.add(s.scale(wing*r*(.45+g.progress))).add(0,.2+g.progress*(firstEye?.35:.5),0);
+                        ribbon(g,edge,at.add(0,.04,0),UP,firstEye?.24:.18,WIND_HD_WALL,(int)(g.progress*4),.98);
                     }
-                    g.frame(at.add(d.scale(.043)).add(0,.25,0),s,UP,.62,.44,
-                            WIND_HD_SHARDS,(int)(g.progress*4),.82);
+                    g.frame(at.add(d.scale(.043)).add(0,.25,0),s,UP,firstEye?.78:.56,firstEye?.54:.38,
+                            WIND_HD_SHARDS,(int)(g.progress*4),firstEye?.94:.78);
+                    if (firstEye) {
+                        // Downward celadon spiral toward newly formed Wind Eye below intercept point
+                        int steps = reduced ? 3 : 6;
+                        for (int i = 0; i < steps; i++) {
+                            double u = i / (double) steps;
+                            double a = u * Math.PI * 2.5 + g.progress * 4.0;
+                            double sr = 0.42 * (1.0 - u * 0.65);
+                            Vec3 p0 = at.add(Math.cos(a) * sr, -u * 1.1, Math.sin(a) * sr);
+                            Vec3 p1 = at.add(Math.cos(a + 0.7) * sr * 0.85, -(u + 0.18) * 1.1, Math.sin(a + 0.7) * sr * 0.85);
+                            ribbon(g, p0, p1, UP, 0.14, WIND_HD_FILAMENTS, (int) (g.age + i), 0.92 * (1.0 - g.progress * 0.5));
+                        }
+                        g.ring(at.add(0, -Math.min(1.0, g.progress * 1.1), 0), 0.75 * (1.0 - 0.3 * g.progress), 0.08, 0xE5CB8A, 0.92);
+                    }
                     break;
                 }
                 if(p.variant()==2||p.variant()==6||p.variant()==7){
@@ -244,12 +259,29 @@ public final class WindVfxGeometry {
                     g.frame(at.add(0,.065,0),X,Z,r*1.07,r*1.07,WIND_HD_RING_FLECKS,(int)(g.progress*4)+2,.78);
                     break;
                 }
-                g.ring(at,r,.065,warning?0xD4D2A4:0x87BBA7,.9);
-                if(p.personal()){g.decal(at.add(0,.015,0),r*.85,WIND_SIGIL,0xFFFFFF,.95);break;}
+                g.ring(at,r,.07,warning?0xE5CB8A:0x8BDAC5,.94);
+                if(p.personal()){
+                    // Owner Wind Eye: crisp hollow ring exposing ground + three porcelain-feather notch arcs
+                    for(int i=0;i<3;i++){
+                        double a=i*(Math.PI*2/3.0)+age*.04;
+                        g.bladeArc(at.add(0,.04,0),r*1.04,a,Math.PI*.18,0.11,0.06,0xF1F5EA,0x287C77);
+                    }
+                    break;
+                }
                 if(warning){g.decal(at.add(0,.015,0),r*.75,WIND_SIGIL,0xFFFFFF,.5);break;}
                 if(p.variant()==3){ // Enemy mark is above the feet, not an implied large damage field.
                     g.plane(at.add(0,.8,0),s,UP,.3,.4,WIND_SIGIL,0xFFFFFF,.96);
                     rotor(g,at.add(0,.12,0),Math.min(r,.6),age*.035);
+                }else if(p.variant()==4&&p.angle()==360){
+                    // Battlefield Wind Eye: hollow ring exposing floor; subtle rotating feather shards (reduced keeps clean ring)
+                    g.ring(at.add(0,.02,0),r*.88,.045,0xF1F5EA,.75);
+                    if(!reduced){
+                        for(int i=0;i<3;i++){
+                            double a=i*(Math.PI*2/3.0)+clock*.06;
+                            Vec3 pt=circle(at,r*.96,a,.22+.08*Math.sin(clock*.18+i));
+                            feather(g,pt,new Vec3(-Math.sin(a),0,Math.cos(a)),UP,.38,.12);
+                        }
+                    }
                 }else{
                     int n=reduced?3:4;
                     for(int i=0;i<n;i++){
@@ -287,19 +319,26 @@ public final class WindVfxGeometry {
                 }
             }
             case WALL -> {
-                int n=reduced?5:8;
+                // Crisp vertical side pillars + ground wind line marking exact 6x4 boundary; open transparent center!
+                for(int sideSign:new int[]{-1,1}){
+                    Vec3 pillarBase=at.add(s.scale(sideSign*r));
+                    ribbon(g,pillarBase.add(0,.06,0),pillarBase.add(0,3.92,0),s,.16,WIND_HD_FLOW,(int)clock+sideSign,.96);
+                    ribbon(g,pillarBase.add(0,.06,0),pillarBase.add(0,3.92,0),d,.12,WIND_HD_FILAMENTS,(int)(clock*.7)+sideSign,.88);
+                }
+                ribbon(g,at.subtract(s.scale(r)).add(0,.08,0),at.add(s.scale(r)).add(0,.08,0),d,.14,WIND_HD_FLOW,(int)clock,.94);
+                ribbon(g,at.subtract(s.scale(r)).add(0,3.88,0),at.add(s.scale(r)).add(0,3.88,0),d,.10,WIND_HD_FILAMENTS,(int)(clock*.6),.72);
+                int n=reduced?2:5;
                 for(int i=0;i<n;i++){
                     double t=(clock*.055+i/(double)n)%1;
-                    double y=.37+t*3.15,wave=Math.sin(clock*.24+i)*.12;
+                    // Keep middle eye-level sightline (y ~ 1.4..2.4) light & translucent
+                    double y=i%2==0?(.28+t*1.1):(2.55+t*1.25);
+                    double wave=Math.sin(clock*.24+i)*.10;
                     Vec3 centre=at.add(0,y,0).add(d.scale(wave));
-                    g.frame(centre,s.scale(i%2==0?1:-1),UP,r,.44,WIND_HD_WALL,(int)(clock/2)+i,.92);
-                    if(i%2==0&&!reduced)
-                        g.frame(centre.add(d.scale(.084)).add(0,.035,0),s,UP,r*.91,.42,
-                                WIND_HD_VAPOR,(int)(clock*.43)+i,.79);
-                    g.frame(centre.subtract(d.scale(.056)).add(0,.034,0),s,UP,r*.94,.30,
-                            WIND_HD_FILAMENTS,(int)(clock*.73)+i,.80);
+                    g.frame(centre,s.scale(i%2==0?1:-1),UP,r*.92,.32,WIND_HD_WALL,(int)(clock/2)+i,reduced?.42:.58);
+                    if(!reduced)
+                        g.frame(centre.subtract(d.scale(.05)).add(0,.03,0),s,UP,r*.88,.22,
+                                WIND_HD_FILAMENTS,(int)(clock*.73)+i,.62);
                 }
-                g.frame(at.add(0,3.55,0),s,UP,r*.78,.32,WIND_HD_WALL,(int)clock,.68);
             }
             case PILLAR -> {ribbon(g,at,end,s,.35,WIND_HD_FLOW,(int)clock,.96);rotor(g,at.add(0,.12,0),r,age*.08);}
         }
