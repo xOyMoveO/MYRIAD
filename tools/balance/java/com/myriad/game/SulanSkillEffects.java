@@ -28,7 +28,7 @@ final class SulanSkillEffects {
     static String damageCondition(AbilitySkill skill, String id) {
         return switch (skill) {
             case WindWalkingBladeSkill ignored -> "未计算技能位移、传送或击退的自然水平移动达阈值后，一次有效普攻附伤；命中敌方英雄且生眼内置冷却就绪时凝结 1 个风眼";
-            case WindComboBladeSkill ignored -> "引爆任意己方风眼后获得加速与 3 秒强化窗，窗内下次普攻附伤并缩短 W 剩余冷却";
+            case WindComboBladeSkill ignored -> "真实引爆任意己方风眼后获得加速与 3 秒强化窗（借风、顶替与自然过期不触发；多眼同刻只存一击，未消耗再次引爆只刷新），窗内下次有效普攻附伤、减速并缩短 W 剩余冷却";
             case GaleThrustSkill ignored -> id.equals("segment.splash")
                     ? "突进路径穿过己方风眼时仅引爆首个风眼，在风眼处触发旋风环斩并返还剩余冷却"
                     : "冲刺实际路径扫掠，每名合法且无遮挡目标一次";
@@ -46,31 +46,35 @@ final class SulanSkillEffects {
         switch (skill) {
             case WindWalkingBladeSkill ignored -> {
                 add(effects, skill, "charge_distance", "trigger", WindWalkingBladeSkill.CHARGE_DISTANCE,
-                        "blocks", "CHARGE_DISTANCE", "累计认可的落地水平位移", NONE);
+                        "blocks", "CHARGE_DISTANCE", "累计合格自主落地水平移动；突进、折返、传送、击退与位移收尾步不计入", NONE);
                 add(effects, skill, "step_limit", "threshold", WindWalkingBladeSkill.STEP_LIMIT,
-                        "blocks", "STEP_LIMIT", "每次自然移动采样的最高位移量", REAL);
+                        "blocks", "STEP_LIMIT", "单次自主水平移动采样上限，超过视为传送或强制位移且不计入", REAL);
                 add(effects, skill, "slow_rate", "movement_slow",
                         IntStream.rangeClosed(1, skill.maxRank()).mapToObj(WindWalkingBladeSkill::slowRate).toList(),
                         "ratio", "slowRate", "强化普攻命中敌方英雄", NONE);
                 add(effects, skill, "slow_duration", "control_duration", WindWalkingBladeSkill.SLOW_TICKS,
                         "ticks", "SLOW_TICKS", "强化普攻命中敌方英雄", REAL);
                 add(effects, skill, "eye_internal_cooldown", "timing", WindWalkingBladeSkill.EYE_COOLDOWN_TICKS,
-                        "ticks", "EYE_COOLDOWN_TICKS", "强化普攻命中敌方英雄凝结风眼的内置冷却", REAL);
+                        "ticks", "EYE_COOLDOWN_TICKS", "强化普攻命中敌方英雄凝结风眼的内置冷却；冷却期间仍可蓄刃与附伤", REAL);
+                add(effects, skill, "eye_spawn_offset", "range", WindWalkingBladeSkill.EYE_SPAWN_OFFSET,
+                        "blocks", "EYE_SPAWN_OFFSET", "强化普攻命中敌方英雄且生眼内置冷却就绪时，在目标远侧安全位凝结风眼", NONE);
                 addWindEyeShared(effects, skill);
             }
             case WindComboBladeSkill ignored -> {
                 add(effects, skill, "ready_window", "timing", WindComboBladeSkill.READY_TICKS,
-                        "ticks", "READY_TICKS", "任意风眼被引爆时刷新强化窗", REAL);
+                        "ticks", "READY_TICKS", "任意己方风眼被真实引爆时刷新强化窗；借风、顶替与自然过期不触发", REAL);
+                add(effects, skill, "stored_hits", "count", WindComboBladeSkill.MAX_STORED_HITS,
+                        "hits", "MAX_STORED_HITS", "多眼同刻引爆只刷新时限，仅存一击（未消耗时再次引爆只刷新）", NONE);
                 add(effects, skill, "haste_rate", "movement_haste", WindComboBladeSkill.HASTE_RATE,
-                        "ratio", "HASTE_RATE", "引爆风眼后自身加速", NONE);
+                        "ratio", "HASTE_RATE", "引爆风眼后自身加速，重复不叠加", NONE);
                 add(effects, skill, "haste_duration", "timing", WindComboBladeSkill.HASTE_TICKS,
-                        "ticks", "HASTE_TICKS", "引爆风眼后自身加速时长", REAL);
+                        "ticks", "HASTE_TICKS", "引爆风眼后自身加速时长，再次引爆刷新", REAL);
                 add(effects, skill, "slow_rate", "movement_slow", WindComboBladeSkill.SLOW_RATE,
-                        "ratio", "SLOW_RATE", "强化普攻命中", NONE);
+                        "ratio", "SLOW_RATE", "强化普攻有效命中", NONE);
                 add(effects, skill, "slow_duration", "control_duration", WindComboBladeSkill.SLOW_TICKS,
-                        "ticks", "SLOW_TICKS", "强化普攻命中", REAL);
+                        "ticks", "SLOW_TICKS", "强化普攻有效命中", REAL);
                 add(effects, skill, "w_cooldown_reduction", "cooldown_refund", WindComboBladeSkill.W_COOLDOWN_REDUCTION_TICKS,
-                        "ticks", "W_COOLDOWN_REDUCTION_TICKS", "强化普攻命中后缩短 W 剩余冷却", REAL);
+                        "ticks", "W_COOLDOWN_REDUCTION_TICKS", "强化普攻有效命中后缩短 W 剩余冷却，最低为 0；挥空与自然到期不返还", REAL);
             }
             case GaleThrustSkill ignored -> {
                 add(effects, skill, "dash_range", "displacement", GaleThrustSkill.RANGE,
