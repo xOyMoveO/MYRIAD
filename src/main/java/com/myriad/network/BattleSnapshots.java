@@ -171,7 +171,6 @@ public final class BattleSnapshots {
                 data.getChannelTicks(),
                 activeForPlayer,
                 showMatch ? (int) manager.getRemainingTicks(player.level().getGameTime()) : -1,
-                Arrays.asList(data.getEquipmentSlots()),
                 attrs,
                 data.getSwordQi(),
                 data.getFlyingSwords(),

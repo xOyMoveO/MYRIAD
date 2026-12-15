@@ -133,6 +133,10 @@ public final class KeyHintOverlay {
         int available = right - MARGIN;
         if (rowWidth > available) return;
         var occupied = occupied(gui);
+        if ("shuo".equals(com.myriad.client.ClientDataHolder.characterId()) && mc.options.getCameraType().isFirstPerson()) {
+            int y=gui.guiHeight()*3/5;
+            occupied.add(new ScreenRectangle(gui.guiWidth()/2,y,gui.guiWidth()/2,gui.guiHeight()-y));
+        }
         if (hint == Hint.INFO && renderWithSkills(gui, mc, action, key, rowWidth, cap, right, available, occupied)) return;
         int top = findTop(right - rowWidth, right, gui.guiHeight() - MARGIN, CAP_HEIGHT, occupied);
         if (top >= 0) drawRow(gui, font, hint, action, key, top, right, cap);

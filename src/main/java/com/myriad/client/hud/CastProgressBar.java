@@ -32,6 +32,8 @@ public final class CastProgressBar {
             // A player who has moved or scaled the prompt group owns its placement.
             boolean automatic = prompts.x() == HudLayoutConfig.Element.PROMPTS.defaultX()
                     && prompts.y() == HudLayoutConfig.Element.PROMPTS.defaultY() && prompts.scale() == 1;
+            if (automatic && "shuo".equals(com.myriad.client.ClientDataHolder.characterId())
+                    && window.getGuiScaledHeight() < 330) y=window.getGuiScaledHeight()/2-39;
             if (automatic && y + 18 > panel.y() && y - 3 < panel.bottom()
                     && x - 4 < panel.right() && x + width + 4 > panel.x()) {
                 int screenWidth = window.getGuiScaledWidth();

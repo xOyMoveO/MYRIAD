@@ -29,6 +29,9 @@ public final class KillAnnouncementOverlay {
                             String newVictimName, int newMultiKill) {
         Minecraft minecraft = Minecraft.getInstance();
         com.myriad.client.firstperson.dagger.CenduMotion.kill(newKillerId);
+        if (newKillerId != null && com.myriad.client.ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.heavy.RivetHeldView.salute(newKillerId);
+        }
         if (!com.myriad.client.state.ClientPreferences.Option.KILLS.on()) { clear(); return; }
         killerId = newKillerId;
         victimId = newVictimId;

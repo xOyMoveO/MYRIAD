@@ -35,7 +35,10 @@ public final class ShuoHeldPreview {
         for(int i=0;i<8;i++){
             var model=new PlayerModel(LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE,i>=4),64,64).bakeRoot(),i>=4);
             var state=new AvatarRenderState();model.leftArm.xRot=gait==1?.65f:gait==2?-.65f:0;
-            var hand=new PoseStack();ShuoHeldView.leftHand((ArmedModel)model,state,hand,transforms);
+            var hand=new PoseStack();
+            state.mainArm=net.minecraft.world.entity.HumanoidArm.RIGHT;
+            hand.mulPose(ShuoHeldView.grip((ArmedModel)model,state,state.mainArm,
+                    ShuoHeldView.mount(state.mainArm,i,gait!=0,true),0,transforms));
             var sword=new Matrix4f(hand.last().pose());var scabbard=new Matrix4f(sword).translate(0,ShuoWeaponState.GRIP_TO_MOUTH,0);
             var root=sword.transformPosition(new Vector3f(0,ShuoWeaponState.GRIP_TO_MOUTH,0));
             NightDaggerPreview.require(root.distance(scabbard.transformPosition(new Vector3f()))<1E-6,"Blade root remains at real sheath mouth in walking/slim poses");
@@ -51,11 +54,11 @@ public final class ShuoHeldPreview {
             NightDaggerPreview.submit(image,depth,body,camera);
             NightDaggerPreview.submit(image,depth,blade,new Matrix4f(camera).mul(sword));
             NightDaggerPreview.submit(image,depth,sheath,new Matrix4f(camera).mul(scabbard));
-            g=image.createGraphics();g.setColor(Color.WHITE);g.setFont(new Font("Microsoft YaHei",Font.PLAIN,14));g.drawString("左手入鞘 / "+(i>=4?"细臂":"宽臂")+" / "+new String[]{"正面","侧面A","侧面B","背面"}[i%4],10,20);
-            g.setFont(new Font("Microsoft YaHei",Font.PLAIN,11));g.drawString("原版玩家与原生武器网格 / 生产左手矩阵 · 离线投影，非游戏截图",10,38);g.dispose();
+            g=image.createGraphics();g.setColor(Color.WHITE);g.setFont(new Font("Microsoft YaHei",Font.PLAIN,14));g.drawString("腰挂收鞘 / "+(i>=4?"细臂":"宽臂")+" / "+new String[]{"正面","侧面A","侧面B","背面"}[i%4],10,20);
+            g.setFont(new Font("Microsoft YaHei",Font.PLAIN,11));g.drawString("原版玩家与原生武器网格 / 实际腰挂矩阵 · 离线投影，非游戏截图",10,38);g.dispose();
             graphics.drawImage(image,(i%4)*640,(i/4)*360,null);
         }
-        graphics.dispose();ImageIO.write(sheet,"png",out.resolve("shuo_closed_left_hand_"+gait+".png").toFile());
+        graphics.dispose();ImageIO.write(sheet,"png",out.resolve("shuo_hip_"+gait+".png").toFile());
         }
         System.out.println("[MYRIAD-SHUO-HELD-PREVIEW] PASS: actual client injection ABI, 24 real player/weapon mesh views across front/sides/rear, both skins and three walk poses; offline only, not live acceptance.");
     }

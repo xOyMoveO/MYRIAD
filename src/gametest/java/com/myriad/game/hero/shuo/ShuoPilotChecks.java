@@ -175,8 +175,8 @@ public final class ShuoPilotChecks {
                                     && packets.stream().anyMatch(AbilityVfxPayload.class::isInstance),
                                     "Production S2C codecs carry weapon, authoritative motion and world VFX cues");
                             h.assertTrue(sounds.stream().filter(e -> e.getSound().value().location().getPath().equals("shuo_charge")).count() == 1
-                                    && sounds.stream().filter(e -> e.getSound().value().location().getPath().equals("shuo_draw")).count() == 1,
-                                    "Actual native sound broadcast emits one charge and one draw at the original stages");
+                                    && sounds.stream().filter(e -> e.getSound().value().location().getPath().equals("shuo_flash")).count() == 1,
+                                    "Actual native sound broadcast emits one charge and one Flash Draw at the original stages");
                             verifyPersistence(h, player);
                             done[0] = true;
                             cleanup.run();
@@ -229,6 +229,15 @@ public final class ShuoPilotChecks {
         var data = PlayerDataProvider.get(player);
         receive(h, player, new com.myriad.network.ProgressAction(++progressSequence, data.getCharacterId(),
                 id, data.skillLevel(id), 0));
+    }
+
+    public static void buyAttribute(GameTestHelper h, ServerPlayer player, String key) {
+        var data = PlayerDataProvider.get(player);
+        int rank = data.firstGroupAttribute(key);
+        long quote = TrainingMode.isNoGoldCost(player) ? 0
+                : com.myriad.character.FirstGroupGrowth.price(key, rank);
+        receive(h, player, new com.myriad.network.ProgressAction(++progressSequence, data.getCharacterId(),
+                com.myriad.network.ProgressAction.ATTRIBUTE + key, rank, quote));
     }
 
     public static void receive(GameTestHelper h, ServerPlayer player, CustomPacketPayload payload) {

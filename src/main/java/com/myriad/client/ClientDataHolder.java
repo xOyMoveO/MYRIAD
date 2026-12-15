@@ -333,11 +333,6 @@ public final class ClientDataHolder {
         return data == null ? -1 : data.remainTicks();
     }
 
-    /** 装备槽（6 个装备 id，空串 = 空） */
-    public static java.util.List<String> equipment() {
-        return data == null ? java.util.List.of() : data.equipment();
-    }
-
     /** 服务端属性快照值（descriptionId -> 值；未同步返回 NaN 表示用本地读） */
     public static double attrValue(String descriptionId) {
         if (data == null) {

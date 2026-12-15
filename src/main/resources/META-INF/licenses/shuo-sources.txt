@@ -10,3 +10,4 @@ charge: drawKnife2 + cloth2.
 Short trims, mono conversion, relative layering, fades and normalization only.
 No oscillators, voice, musical samples or synthetic electric tones.
 Original pack license files and checksums retained in the development asset archive.
+Eclipse variants are layered edits of these five CC0 stems. See tools/audio/shuo_eclipse.py.

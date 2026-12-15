@@ -22,6 +22,8 @@ public final class ShuoDashVfx {
         double power=p.variant()==6?1.22:p.variant()==2?.78:p.variant()==7?.95:1;
         double r=Math.min(1.15,p.radius())*power;
         int white=p.variant()==2?0xD2E2EC:0xFFFFFF,blue=p.variant()==6?0xD4EFFF:0xACD8FF;
+        boolean enhanced=p.variant()==4&&p.radius()>.95f||p.variant()==2&&p.radius()>.65f;
+        if(enhanced)blue=0xFFE7AB;
         if((int)p.angle()==DEPART||(int)p.angle()==ARRIVE){
             boolean arrival=(int)p.angle()==ARRIVE;
             var at=p.from();double spread=r*(.3+.7*Math.sin(Math.PI*t*.7));
@@ -37,6 +39,14 @@ public final class ShuoDashVfx {
         }else{
             // All vertices remain between the two measured endpoints, even on sloped motion.
             double lo=t*.14,hi=1-t*.18;
+            if(p.variant()==4 && p.angle()==ShuoSkillVfx.TRACE){
+                lo=t*.48;hi=1-lo;
+                var mid=p.from().add(delta.scale(.5));
+                double half=delta.length()*(hi-lo)*.5;
+                g.sheet(mid,along,up,half,.116,SHUO_STREAM,0x101322,fade);
+                g.sheet(mid.add(up.scale(.037)),along,up,half,.041,SHUO_STREAM,enhanced?0xFFE7AB:0x86CFFF,fade);
+                g.sheet(mid,along,side,half,.046,SHUO_STREAM,0xFFF7DC,fade);
+            }
             int sections=low?3:6;
             ribbon(g,p.from(),delta,side,up,lo,hi,0,-.08,r*.70,SHUO_STREAM,0x293847,fade*.27f,sections,t);
             for(int sign:new int[]{-1,1}){

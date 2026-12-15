@@ -37,19 +37,7 @@ public final class MeleeBladeLight {
         AttackTrailRenderer.submit(event,quads);
     }
 
-    public static void sparks(HandRenderContext event,Vector3f head,int side,double age) {
-        var origin=new Vec3(head.x,head.y,head.z);
-        var quads=new ArrayList<Quad>();
-        for (int i=0;i<4;i++) {
-            double angle=.38+i*1.72;
-            var ray=new Vec3(side*Math.cos(angle),Math.sin(angle),-.25).scale(.038);
-            line(quads,origin.add(ray.scale(age)),origin.add(ray.scale(age+1.4)),.007,
-                    i%2==0?0xFFBD64:0xFFF1C3,1-age/2.5);
-        }
-        AttackTrailRenderer.submit(event,quads);
-    }
-
-    private static void line(List<Quad> out,Vec3 a,Vec3 b,double width,int color,double alpha) {
+    public static void line(List<Quad> out,Vec3 a,Vec3 b,double width,int color,double alpha) {
         var side=b.subtract(a).cross(new Vec3(0,0,1)).normalize().scale(width);
         var q=new Quad(a.subtract(side),b.subtract(side),b.add(side),a.add(side),
                 color,(float)alpha,0,false,.45f,.55f,.45f,.55f);

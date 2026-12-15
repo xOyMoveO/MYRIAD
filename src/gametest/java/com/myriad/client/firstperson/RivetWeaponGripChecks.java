@@ -3,6 +3,7 @@ package com.myriad.client.firstperson;
 import com.myriad.game.hero.vanguard.RivetContactChecks;
 import com.google.gson.JsonParser;
 import com.myriad.character.skills.rivet.RivetWeaponMotion;
+import com.myriad.character.skills.rivet.RivetVfx;
 import com.myriad.character.skills.rivet.RivetWeaponRig;
 import com.myriad.client.firstperson.heavy.RivetHammerContact;
 import com.myriad.client.firstperson.heavy.RivetHammerPrototype;
@@ -39,12 +40,22 @@ public final class RivetWeaponGripChecks {
     }
     public static void verifyContactOwnership() {
         var motion = new RivetWeaponMotion();
+        for (int tick=0;tick<=2;tick+=2)
+            motion.accept(new AbilityVfxPayload(1,-1,13,5,BEAM,new Vec3(0,0,tick*3),
+                    new Vec3(0,0,12),.045f,0,3,100+tick,false),100+tick);
+        if (Math.abs(motion.pressure(102)-.4)>.001 || motion.pressure(108)!=0)
+            throw new AssertionError("Tow gauge follows travel and expires with missing updates");
+        motion.reset();
         var contact = new com.myriad.client.firstperson.heavy.RivetHammerContact();
         contact.start(380, 384.1, 386);
         var receipt = new AbilityVfxPayload(1, -1, 13, 0, BURST, Vec3.ZERO, Vec3.ZERO,
                 0, 6, 3, 381, true);
         if (!com.myriad.character.skills.rivet.RivetVfx.basicContact(receipt))
             throw new AssertionError("Expected an owner-only BASIC_CONTACT receipt");
+        if (!RivetVfx.ownerContact(receipt,1) || RivetVfx.ownerContact(receipt,2)
+                || RivetVfx.ownerContact(new AbilityVfxPayload(1,-1,13,0,BURST,Vec3.ZERO,Vec3.ZERO,0,6,3,381,false),1)
+                || RivetVfx.ownerContact(new AbilityVfxPayload(1,-1,13,0,BURST,Vec3.ZERO,Vec3.ZERO,0,6,0,381,true),1))
+            throw new AssertionError("Reject foreign, broadcast and invalid receipts");
         contact.receive(receipt.started(), 381.1);
         var burst = new AbilityVfxPayload(1, -1, 13, 0, BURST, Vec3.ZERO, new Vec3(0, 0, 1),
                 .55f, 0, 7, 381, false);
@@ -77,6 +88,7 @@ public final class RivetWeaponGripChecks {
         }
         var vertices=itemVertices();
         verifyHammerPrototype(h, vertices);
+        verifyThirdPersonHeld(h);
         int count=0;
         for(var pose:poses)for(boolean left:new boolean[]{false,true})for(boolean slim:new boolean[]{false,true}){
             var grip=RivetWeaponRig.grip(pose,left);
@@ -206,8 +218,129 @@ public final class RivetWeaponGripChecks {
             }
             h.assertTrue(motion.item(motion.settledAt(), false).equals(idle, 1e-5f),
                     "An uninterrupted swing settles back at the resting grip");
+            // Verify recovery arc moves continuously without mid-recovery dead pauses below idle
+            double recStart = motion.guardUntil(), recEnd = motion.settledAt();
+            for (double t = recStart + 1.0; t < recEnd - 1.0; t += 1.0) {
+                var p0 = pixel(motion.item(t, false), 0, 5.5f, 0);
+                var p1 = pixel(motion.item(t + 1.0, false), 0, 5.5f, 0);
+                h.assertTrue(p0.distance(p1) > 1e-3f,
+                        "Recovery beat " + cut + " must stay in continuous motion at t=" + t + " (no dead pause below idle)");
+            }
+        }
+        // Verify third-person / first-person duplicate hammer suppression keeps arc/charge VFX while stripping RIVET_MODEL
+        var qCharge = new AbilityVfxPayload(1, -1, 13, 2, CHARGE, Vec3.ZERO, new Vec3(0, 0, 3), 3f, 0.7f, 3, 100, false);
+        var qArc = new AbilityVfxPayload(1, -1, 13, 2, ARC, Vec3.ZERO, new Vec3(0, 0, 3), 3f, 110f, 7, 100, false);
+        for (var p : List.of(qCharge, qArc)) {
+            var filtered = RivetVfx.withoutDuplicateHammer(p, RivetVfx.build(p, 2f, false));
+            h.assertTrue(!filtered.isEmpty() && filtered.stream().noneMatch(q -> q.material() == com.myriad.character.ability.AbilityVfxMaterials.RIVET_MODEL),
+                    "withoutDuplicateHammer must strip floating hammer solid while preserving kinetic VFX for kind=" + p.kind());
         }
         System.out.println("[MYRIAD-RIVET-PROTOTYPE] PASS: model anchors, idle depth " + depth
-                + " degrees, alternating sweeps, downward blow, mirrored dies and 30/60/120 fps sampling");
+                + " degrees, alternating sweeps, downward blow, continuous recovery, duplicate-hammer suppression and 30/60/120 fps sampling");
+    }
+
+    private static float boxClearance(Vector3f p, float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
+        float cx = Math.clamp(p.x, minX, maxX), cy = Math.clamp(p.y, minY, maxY), cz = Math.clamp(p.z, minZ, maxZ);
+        return p.distance(cx, cy, cz);
+    }
+
+    private static void verifyThirdPersonHeld(GameTestHelper h) {
+        var track = new com.myriad.client.firstperson.heavy.RivetThirdPersonPose.Track(0);
+        double cadence = 20.0 / .70;
+        int samples = 0;
+        for (int cut = 0; cut < 3; cut++) {
+            double start = 100.0 + cut * cadence;
+            var before = track.sampleAt(start, false, 0, 0, false);
+            track.triggerAttack(start, cadence, 1.0);
+            var atStart = track.sampleAt(start, false, 0, 0, false);
+            h.assertTrue(track.cut() == cut && before.grip().distance(atStart.grip()) < 1e-4f,
+                    "Third-person combo beat " + cut + " inherits the live pose smoothly without snapping");
+
+            float minHeadX = Float.POSITIVE_INFINITY, maxHeadX = Float.NEGATIVE_INFINITY;
+            float minHeadY = Float.POSITIVE_INFINITY, maxHeadY = Float.NEGATIVE_INFINITY;
+            float minHeadZ = Float.POSITIVE_INFINITY, maxDieY = Float.NEGATIVE_INFINITY;
+            Vector3f startHead = null, endHead = null;
+
+            double endT = cut == 2 ? track.settledAt() : start + cadence;
+            for (double t = start; t <= endT + 1e-4; t += 0.5) {
+                var raw = track.sampleAt(t, false, 0, 0, false);
+                for (boolean left : new boolean[]{false, true}) {
+                    var pose = left ? raw.mirror() : raw;
+                    for (boolean slim : new boolean[]{false, true}) {
+                        float waistDx = 10f * (float) Math.sin(pose.bodyRoll());
+                        float waistDy = 10f * (1f - (float) Math.cos(pose.bodyPitch()));
+                        float waistDz = -10f * (float) Math.sin(pose.bodyPitch());
+                        boolean mainIsRight = !left;
+                        float mainSign = mainIsRight ? -1f : 1f;
+                        float mainX = waistDx + mainSign * (float) Math.cos(pose.bodyYaw()) * 5f;
+                        float mainZ = waistDz - mainSign * (float) Math.sin(pose.bodyYaw()) * 5f;
+                        float mainY = 2f + waistDy - mainSign * (float) Math.sin(pose.bodyRoll()) * 5f;
+                        float suppX = waistDx - mainSign * (float) Math.cos(pose.bodyYaw()) * 5f;
+                        float suppZ = waistDz + mainSign * (float) Math.sin(pose.bodyYaw()) * 5f;
+                        float suppY = 2f + waistDy + mainSign * (float) Math.sin(pose.bodyRoll()) * 5f;
+
+                        var mainShoulder = com.myriad.client.firstperson.heavy.RivetThirdPersonPose.shoulderWorld(mainX, mainY, mainZ, mainIsRight, slim);
+                        var mainTarget = new Vector3f(pose.grip()).add(waistDx / 16f, waistDy / 16f, waistDz / 16f);
+                        var mainAngles = com.myriad.client.firstperson.heavy.RivetThirdPersonPose.aimArmAngles(mainShoulder, mainTarget, mainIsRight, pose.bodyYaw());
+                        var mainPalm = com.myriad.client.firstperson.heavy.RivetThirdPersonPose.palmFromAngles(mainShoulder, mainAngles, mainIsRight);
+
+                        var basis = com.myriad.client.firstperson.heavy.RivetThirdPersonPose.hammerMatrix(mainPalm, pose);
+                        h.assertTrue(basis.isFinite() && basis.determinant() > 0,
+                                "Third-person hammer basis must stay finite with positive winding");
+                        var weldedGrip = pixel(basis, 0, com.myriad.client.firstperson.heavy.RivetThirdPersonPose.MAIN_GRIP_PX, 0);
+                        h.assertTrue(weldedGrip.distance(mainPalm) < 1e-4f,
+                                "Third-person upper hammer grip stays welded to main palm on wide/slim and left/right");
+
+                        float suppOffset = (com.myriad.client.firstperson.heavy.RivetThirdPersonPose.SUPPORT_GRIP_PX
+                                - com.myriad.client.firstperson.heavy.RivetThirdPersonPose.MAIN_GRIP_PX) / 16f
+                                * com.myriad.client.firstperson.heavy.RivetThirdPersonPose.SCALE;
+                        var suppTarget = new Vector3f(mainPalm).fma(suppOffset, pose.shaft());
+                        var suppShoulder = com.myriad.client.firstperson.heavy.RivetThirdPersonPose.shoulderWorld(suppX, suppY, suppZ, !mainIsRight, slim);
+                        var suppAngles = com.myriad.client.firstperson.heavy.RivetThirdPersonPose.aimArmAngles(suppShoulder, suppTarget, !mainIsRight, pose.bodyYaw());
+                        var suppPalm = com.myriad.client.firstperson.heavy.RivetThirdPersonPose.palmFromAngles(suppShoulder, suppAngles, !mainIsRight);
+                        var handleLo = pixel(basis, 0, 2.5f, 0);
+                        var handleHi = pixel(basis, 0, 11.5f, 0);
+                        var seg = new Vector3f(handleHi).sub(handleLo);
+                        float proj = Math.clamp(new Vector3f(suppPalm).sub(handleLo).dot(seg) / seg.lengthSquared(), 0f, 1f);
+                        float shaftDist = suppPalm.distance(new Vector3f(handleLo).fma(proj, seg));
+                        h.assertTrue(shaftDist < 0.20f,
+                                "Support palm stays on the lower handle shaft instead of detaching: " + shaftDist);
+
+                        var head = pixel(basis, 0, 23, 0);
+                        float headClr = boxClearance(head, -.25f + waistDx / 16f, -.50f + waistDy / 16f, -.25f + waistDz / 16f,
+                                .25f + waistDx / 16f, waistDy / 16f, .25f + waistDz / 16f);
+                        float bodyClr = boxClearance(head, -.25f + waistDx / 16f, waistDy / 16f, -.125f + waistDz / 16f,
+                                .25f + waistDx / 16f, .75f + waistDy / 16f, .125f + waistDz / 16f);
+                        h.assertTrue(headClr > .22f && bodyClr > .25f,
+                                "Third-person hammer head must clear player head and torso: cut=" + cut + " t=" + t);
+
+                        if (!left && !slim) {
+                            if (Math.abs(t - track.sweepStart()) < .3) startHead = new Vector3f(head);
+                            if (Math.abs(t - track.sweepEnd()) < .3) endHead = new Vector3f(head);
+                            minHeadX = Math.min(minHeadX, head.x);
+                            maxHeadX = Math.max(maxHeadX, head.x);
+                            minHeadY = Math.min(minHeadY, head.y);
+                            maxHeadY = Math.max(maxHeadY, head.y);
+                            minHeadZ = Math.min(minHeadZ, head.z);
+                            var dieDir = basis.transformDirection(new Vector3f(-1, 0, 0)).normalize();
+                            maxDieY = Math.max(maxDieY, dieDir.y);
+                        }
+                        samples++;
+                    }
+                }
+            }
+            h.assertTrue(startHead != null && endHead != null, "Sweep landmarks must be sampled");
+            if (cut == 0) {
+                h.assertTrue(startHead.x < -.5f && endHead.x > .3f && minHeadZ < -.8f,
+                        "Cut 0 sweeps visibly from right to left across the front: " + startHead + " -> " + endHead);
+            } else if (cut == 1) {
+                h.assertTrue(startHead.x > .3f && endHead.x < -.5f && minHeadZ < -.8f,
+                        "Cut 1 sweeps visibly from left to right across the front: " + startHead + " -> " + endHead);
+            } else {
+                h.assertTrue(minHeadY < -.70f && maxHeadY > .60f && maxDieY > .65f,
+                        "Cut 2 hoists high overhead and slams downward: minY=" + minHeadY + " maxY=" + maxHeadY + " dieY=" + maxDieY);
+            }
+        }
+        System.out.println("[MYRIAD-RIVET-THIRDPERSON] PASS: " + samples + " third-person wide/slim left/right samples, welded grips, body clearance and 3-beat directional arcs");
     }
 }

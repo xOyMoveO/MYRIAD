@@ -86,10 +86,12 @@ public final class PrismaticBeam extends AbilitySkill {
             b.jumps++;
             Set<LivingEntity> mainTargets = collectSegmentTargets(p, from, to);
             RefractionPrisms.onSkillSegment(c, from, to, HALF_WIDTH);
+            com.myriad.character.skills.rivet.RivetBarricades.onSkillLine(c, from, to.add(b.direction.scale(0.4)), HALF_WIDTH);
             Set<LivingEntity> splitTargets = new LinkedHashSet<>();
             for (var seg : splitSegments) {
                 splitTargets.addAll(collectSegmentTargets(p, seg[0], seg[1]));
                 RefractionPrisms.onSkillSegment(c, seg[0], seg[1], HALF_WIDTH);
+                com.myriad.character.skills.rivet.RivetBarricades.onSkillLine(c, seg[0], seg[1], HALF_WIDTH);
             }
             Set<LivingEntity> allTargets = new LinkedHashSet<>(mainTargets);
             allTargets.addAll(splitTargets);

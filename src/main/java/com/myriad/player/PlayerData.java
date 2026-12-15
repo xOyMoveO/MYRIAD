@@ -19,7 +19,7 @@ public class PlayerData {
     /** Persist the full value object, including progression and skill state. */
     public static final com.mojang.serialization.Codec<PlayerData> CODEC =
             com.mojang.serialization.Codec.STRING.xmap(PlayerData::readSave, SAVE_JSON::toJson);
-    /** 旧存档的符石字段由 Gson 忽略；只清理符石 buff，不影响角色技能和野怪增益。 */
+    /** 旧存档的符石与装备字段由 Gson 忽略；只清理符石 buff，不影响角色技能和野怪增益。 */
     private static PlayerData readSave(String json) {
         var object = com.google.gson.JsonParser.parseString(json);
         PlayerData data = SAVE_JSON.fromJson(object, PlayerData.class);
@@ -415,10 +415,10 @@ public class PlayerData {
             "g2_lingyuan_ua_cap", "g1_tianxing_wedges", "g1_tianxing_pa_stacks",
             "g2_chixiao_valor", "g2_chixiao_valor_state", "g2_chixiao_ub_cleaves",
             "chixiao_passive", "g1_keheng_marks", "g1_keheng_rate", "g1_keheng_captured", "g1_rivet_anchor_active",
-            "g1_rivet_barricade", "g1_rivet_barricade_hits", "g1_cendu_crest",
+            "g1_rivet_tier", "g1_rivet_travel", "g1_rivet_armor", "g1_rivet_barricade", "g1_rivet_barricade_hits", "g1_rivet_tow_reachable", "g1_cendu_crest",
             "g2_yunsheng_covenant_state", "g1_luoxia_chase_stacks", "g1_xuanchen_refract_ready",
             "g1_yingxiao_clones", "g1_yingxiao_clone_cap", "g1_yingxiao_mark_stored", "g1_yingxiao_mark_backstab",
-            "g1_yike_prisms", "g1_yike_marks");
+            "g1_yike_prisms", "g1_yike_marks", "g1_shuo_gauge", "g1_shuo_marks");
 
     /** 技能附加效果剩余刻数 */
     public int getBuff(String skillId) {
@@ -518,55 +518,6 @@ public class PlayerData {
         }
     }
 
-    // ---- 独立装备槽（类似英雄联盟，6 槽） ----
-    private final String[] equipment = new String[com.myriad.registry.EquipmentRegistry.SLOT_COUNT];
-
-    {
-        java.util.Arrays.fill(equipment, "");
-    }
-
-    /** 槽位装备 id（空串 = 空） */
-    public String getEquipmentSlot(int slot) {
-        return slot >= 0 && slot < equipment.length ? equipment[slot] : "";
-    }
-
-    public void setEquipmentSlot(int slot, String equipId) {
-        if (slot >= 0 && slot < equipment.length) {
-            equipment[slot] = equipId == null ? "" : equipId;
-        }
-    }
-
-    /** 首个空槽位（无则 -1） */
-    public int firstEmptySlot() {
-        for (int i = 0; i < equipment.length; i++) {
-            if (equipment[i] == null || equipment[i].isEmpty()) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    /** 只读快照（同步到客户端用） */
-    public String[] getEquipmentSlots() {
-        return equipment.clone();
-    }
-
-    /** 已应用的装备属性加成（attr descriptionId -> 已加到 base 的量），用于重算时还原 */
-    private final transient java.util.Map<String, Double> equipApplied = new java.util.HashMap<>();
-
-    public double getEquipApplied(String attrId) {
-        return equipApplied.getOrDefault(attrId, 0.0);
-    }
-
-    public void setEquipApplied(String attrId, double amount) {
-        equipApplied.put(attrId, amount);
-    }
-
-    /** 重置装备加成记录（base 被整体重置后调用，避免差值法误还原） */
-    public void resetEquipApplied() {
-        equipApplied.clear();
-    }
-
     // ---- 野怪 buff（灵石灌顶 / 荒古灌顶） ----
     /** 灵石灌顶到期游戏刻（+10 法力回复[脱战] +20% 冷却缩减，90s） */
     private long spiritRuneUntil = 0;
@@ -615,7 +566,7 @@ public class PlayerData {
     public long getObsidianTortoiseUntil() { return obsidianTortoiseUntil; }
     public void setObsidianTortoiseUntil(long t) { obsidianTortoiseUntil = t; }
 
-    /** 完整复制另一份玩家数据（死亡重生克隆时调用；equipApplied 除外，需重建后重新应用） */
+    /** 完整复制另一份玩家数据（死亡重生克隆时调用） */
     public void copyStateFrom(PlayerData old) {
         this.level = old.level;
         this.xp = old.xp;
@@ -656,10 +607,6 @@ public class PlayerData {
         this.buffs.clear();
         this.buffs.putAll(old.buffs);
         discardRetiredRuneBuffs();
-        java.util.Arrays.fill(this.equipment, "");
-        for (int i = 0; i < Math.min(old.equipment.length, this.equipment.length); i++) {
-            this.equipment[i] = old.equipment[i];
-        }
         this.spiritRuneUntil = old.spiritRuneUntil;
         this.beastRuneUntil = old.beastRuneUntil;
         this.springWellUntil = old.springWellUntil;

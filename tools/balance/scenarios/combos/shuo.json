@@ -1,6 +1,6 @@
 {
   "scenarioId": "shuo.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
   "baselineCommit": "fee6c1ca91d181ce34c3d7f3aab47be7d719ec1c",
   "role": "shuo",
@@ -38,7 +38,7 @@
         {
           "kind": "position",
           "at": "retreat_duration",
-          "distance": -2.7,
+          "distance": -3,
           "clock": "action_tick"
         }
       ],
@@ -54,7 +54,7 @@
           {
             "kind": "position",
             "at": "retreat_duration",
-            "distance": -2.7,
+            "distance": -3,
             "clock": "action_tick"
           },
           {
@@ -108,16 +108,6 @@
           "at": "sheathed_dash_duration",
           "distance": "sheathed_range",
           "clock": "action_tick"
-        },
-        {
-          "effect": "wound",
-          "kind": "damage",
-          "at": "wound_from_release",
-          "needsPriorHit": true,
-          "movementSlow": [
-            "wound_movement_rate",
-            "slow_duration"
-          ]
         }
       ],
       "range": "sheathed_range",

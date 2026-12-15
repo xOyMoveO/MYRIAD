@@ -195,7 +195,7 @@ public final class RosterBChecks {
             double speed = p.getAttributeValue(ModAttributes.ATTACK_SPEED);
             double physical = p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE);
             double magic = p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE);
-            for(String key:FirstGroupGrowth.ATTRIBUTES)receive(h,p,new NetworkSetup.CraftEquipPayload("g1_attribute_"+key));
+            for(String key:FirstGroupGrowth.ATTRIBUTES)ShuoPilotChecks.buyAttribute(h,p,key);
             h.assertTrue(FirstGroupGrowth.ATTRIBUTES.stream().allMatch(key->d.firstGroupAttribute(key)==1)&&d.getGold()==0,
                     "Six actual purchase inputs charge 5x360 plus 600 gold: "+role);
             near(h,p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK),attack + 15,"Purchased strength "+role);near(h,p.getAttributeValue(ModAttributes.SPELL_POWER),power + 20,"Purchased wisdom "+role);

@@ -49,11 +49,18 @@ public final class RivetBarricades {
     public static final int LIFETIME_TICKS = 120;
     public static final int MAX_HITS = 3;
 
+    public enum RemovalReason { EXPIRED, REPLACED, ENEMY_BROKEN, BREACH_SHATTERED, RECLAIMED, CLEARED }
+
     public static final String BUFF_BARRICADE = "g1_rivet_barricade";
     public static final String COUNTER_HITS = "g1_rivet_barricade_hits";
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger();
     private static final Map<UUID, Barricade> BARRICADES = new HashMap<>();
+    private static final Map<UUID, RemovalReason> LAST_REMOVAL = new HashMap<>();
+
+    public static RemovalReason lastRemovalReason(UUID ownerId) {
+        return LAST_REMOVAL.get(ownerId);
+    }
 
     public static final class Barricade {
         public final int id;
@@ -148,9 +155,89 @@ public final class RivetBarricades {
         return nextMin <= nextMax ? new double[]{nextMin, nextMax} : null;
     }
 
+    /** Validate loaded chunks, world border, and unobstructed 3x2.5x0.7 rotated footprint volume. */
+    public static boolean isFootprintValid(ServerLevel level, Vec3 groundCenter, Vec3 facingNormal) {
+        return isFootprintClear(level, groundCenter, facingNormal);
+    }
+
+    /** Shared client/server footprint check using only {@link net.minecraft.world.level.Level} APIs. */
+    public static boolean isFootprintClear(net.minecraft.world.level.Level level,
+            net.minecraft.world.phys.Vec3 groundCenter, net.minecraft.world.phys.Vec3 facingNormal) {
+        if (level == null || groundCenter == null || facingNormal == null) return false;
+        Vec3 flat = new Vec3(facingNormal.x, 0, facingNormal.z);
+        if (flat.lengthSqr() < 1e-6) return false;
+        flat = flat.normalize();
+        Vec3 right = new Vec3(-flat.z, 0, flat.x);
+        double halfExtentX = Math.abs(right.x) * HALF_WIDTH + Math.abs(flat.x) * HALF_DEPTH;
+        double halfExtentZ = Math.abs(right.z) * HALF_WIDTH + Math.abs(flat.z) * HALF_DEPTH;
+        int minX = (int) Math.floor(groundCenter.x - halfExtentX);
+        int maxX = (int) Math.floor(groundCenter.x + halfExtentX);
+        int minZ = (int) Math.floor(groundCenter.z - halfExtentZ);
+        int maxZ = (int) Math.floor(groundCenter.z + halfExtentZ);
+        int minY = (int) Math.floor(groundCenter.y + 0.05);
+        int maxY = (int) Math.floor(groundCenter.y + HEIGHT - 0.05);
+        if (minY < level.getMinY() || maxY >= level.getMinY() + level.getHeight()) return false;
+
+        var blocks = TacticalAnchor.loadedBlocks(level);
+        var border = level.getWorldBorder();
+        for (int bx = minX; bx <= maxX; bx++) {
+            for (int bz = minZ; bz <= maxZ; bz++) {
+                if (level.getChunkSource().getChunkNow(bx >> 4, bz >> 4) == null) return false;
+                BlockPos colPos = new BlockPos(bx, minY, bz);
+                if (!border.isWithinBounds(colPos)) return false;
+            }
+        }
+        // Check unobstructed 3.0 x 2.5 x 0.7 rotated OBB against actual block collision AABBs
+        double obbMinY = groundCenter.y + 0.05;
+        double obbMaxY = groundCenter.y + HEIGHT - 0.05;
+        for (int bx = minX; bx <= maxX; bx++) {
+            for (int bz = minZ; bz <= maxZ; bz++) {
+                var chunk = level.getChunkSource().getChunkNow(bx >> 4, bz >> 4);
+                if (chunk == null) return false;
+                for (int by = minY; by <= maxY; by++) {
+                    BlockPos pos = new BlockPos(bx, by, bz);
+                    var shape = chunk.getBlockState(pos).getCollisionShape(blocks, pos);
+                    if (shape.isEmpty()) continue;
+                    for (AABB aabb : shape.toAabbs()) {
+                        AABB worldBox = aabb.move(bx, by, bz);
+                        if (worldBox.maxY <= obbMinY || worldBox.minY >= obbMaxY) continue;
+                        if (aabbIntersectsFootprintXZ(worldBox, groundCenter, flat, right)) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean aabbIntersectsFootprintXZ(AABB box, Vec3 center, Vec3 normal, Vec3 right) {
+        double cx = (box.minX + box.maxX) * 0.5;
+        double cz = (box.minZ + box.maxZ) * 0.5;
+        double ex = (box.maxX - box.minX) * 0.5 - 0.01;
+        double ez = (box.maxZ - box.minZ) * 0.5 - 0.01;
+        if (ex <= 0 || ez <= 0) return false;
+        double dx = cx - center.x;
+        double dz = cz - center.z;
+        // SAT axis 1: world X
+        double obbEx = Math.abs(right.x) * HALF_WIDTH + Math.abs(normal.x) * HALF_DEPTH;
+        if (Math.abs(dx) >= ex + obbEx) return false;
+        // SAT axis 2: world Z
+        double obbEz = Math.abs(right.z) * HALF_WIDTH + Math.abs(normal.z) * HALF_DEPTH;
+        if (Math.abs(dz) >= ez + obbEz) return false;
+        // SAT axis 3: barricade normal
+        double projN = Math.abs(dx * normal.x + dz * normal.z);
+        double boxN = ex * Math.abs(normal.x) + ez * Math.abs(normal.z);
+        if (projN >= boxN + HALF_DEPTH) return false;
+        // SAT axis 4: barricade right
+        double projR = Math.abs(dx * right.x + dz * right.z);
+        double boxR = ex * Math.abs(right.x) + ez * Math.abs(right.z);
+        return projR < boxR + HALF_WIDTH;
+    }
+
     public static Barricade spawn(ServerPlayer owner, Vec3 groundCenter, Vec3 facingNormal, long expiresAt) {
         if (owner == null || groundCenter == null) return null;
-        remove(owner, false);
+        remove(owner, RemovalReason.REPLACED);
         ServerLevel level = owner.level();
         Vec3 flat = new Vec3(facingNormal.x, 0, facingNormal.z);
         if (flat.lengthSqr() < 1e-6) {
@@ -168,6 +255,7 @@ public final class RivetBarricades {
         syncBuffs(owner, b);
         Cast cast = vfxCast(owner);
         if (cast != null) {
+            RivetAudio.playAt(owner, b.center, "barricade_deploy");
             RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken);
         }
         return b;
@@ -193,7 +281,7 @@ public final class RivetBarricades {
         Barricade b = BARRICADES.get(owner.getUUID());
         if (b == null) return null;
         if (b.level != owner.level() || owner.level().getGameTime() >= b.expiresAt) {
-            remove(owner, false);
+            remove(owner, RemovalReason.EXPIRED);
             return null;
         }
         return b;
@@ -201,14 +289,14 @@ public final class RivetBarricades {
 
     public static void refreshDurability(ServerPlayer owner) {
         Barricade b = active(owner);
-        if (b == null) return;
+        if (b == null || b.hitsTaken == 0) return;
         b.hitsTaken = 0;
         b.hitKeys.clear();
         syncBuffs(owner, b);
         Cast cast = vfxCast(owner);
         if (cast != null) {
             RivetVfx.barricade(cast, b.center, b.normal, 0);
-            RivetVfx.shield(cast, owner, 0.8);
+            RivetVfx.mechanism(cast, b.center.add(b.normal.scale(.3)), b.normal, RivetVfx.WELD);
         }
     }
 
@@ -216,10 +304,11 @@ public final class RivetBarricades {
         if (b == null) return;
         ServerPlayer owner = b.level.getServer() == null ? null : b.level.getServer().getPlayerList().getPlayer(b.ownerId);
         if (owner != null) {
-            remove(owner, true);
+            remove(owner, RemovalReason.BREACH_SHATTERED);
             TacticalAnchor.onBarricadeLost(owner);
         } else {
             BARRICADES.remove(b.ownerId, b);
+            LAST_REMOVAL.put(b.ownerId, RemovalReason.BREACH_SHATTERED);
             discardHitboxes(b);
         }
         if (c != null) {
@@ -228,14 +317,21 @@ public final class RivetBarricades {
     }
 
     public static void remove(ServerPlayer owner, boolean shatterFx) {
+        remove(owner, shatterFx ? RemovalReason.ENEMY_BROKEN : RemovalReason.CLEARED);
+    }
+
+    public static void remove(ServerPlayer owner, RemovalReason reason) {
         if (owner == null) return;
         Barricade old = BARRICADES.remove(owner.getUUID());
         if (old != null) {
+            LAST_REMOVAL.put(owner.getUUID(), reason);
             discardHitboxes(old);
             Cast cast = vfxCast(owner);
             if (cast != null) {
                 RivetVfx.barricadeClear(cast);
-                if (shatterFx) RivetVfx.barricadeShatter(cast, old.visualCenter(), old.normal);
+                if (reason != RemovalReason.CLEARED && reason != RemovalReason.BREACH_SHATTERED) {
+                    RivetVfx.barricadeRemoved(cast, old.visualCenter(), old.normal, reason);
+                }
             }
         }
         syncBuffs(owner, null);
@@ -393,10 +489,11 @@ public final class RivetBarricades {
         ServerPlayer owner = b.level.getServer() == null ? null : b.level.getServer().getPlayerList().getPlayer(b.ownerId);
         if (b.hitsTaken >= MAX_HITS) {
             if (owner != null) {
-                remove(owner, true);
+                remove(owner, RemovalReason.ENEMY_BROKEN);
                 TacticalAnchor.onBarricadeLost(owner);
             } else {
                 BARRICADES.remove(b.ownerId, b);
+                LAST_REMOVAL.put(b.ownerId, RemovalReason.ENEMY_BROKEN);
                 discardHitboxes(b);
             }
         } else if (owner != null) {
@@ -405,7 +502,7 @@ public final class RivetBarricades {
             if (cast != null) RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken);
         }
         Packets.sendToPlayer(attacker, new UiFeedbackPayload(CombatImpactProfile.STRUCTURE.payload(false)));
-        RivetAudio.playAt(attacker, b.visualCenter(), "wall_hit");
+        RivetAudio.playAt(attacker, b.visualCenter(), "wall_barricade");
         return true;
     }
 
@@ -491,13 +588,36 @@ public final class RivetBarricades {
         return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId());
     }
 
+    /** Read-only query: closest enemy barricade hit on [from, to], without consuming durability. */
+    public static Vec3 firstEnemyHit(ServerPlayer attacker, Vec3 from, Vec3 to) {
+        if (attacker == null || BARRICADES.isEmpty() || from == null || to == null) return null;
+        Vec3 bestHit = null;
+        double bestDist = Double.POSITIVE_INFINITY;
+        for (Barricade b : BARRICADES.values()) {
+            if (!isEnemyHero(attacker, b)) continue;
+            Vec3 hit = b.segmentHit(from, to, 0.05);
+            if (hit == null) continue;
+            if (attacker.level().clip(new ClipContext(from, hit,
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, attacker)).getType() != HitResult.Type.MISS) {
+                continue;
+            }
+            if (WindWallSystem.firstEnemyHit(attacker, from, hit) != null) continue;
+            double d2 = from.distanceToSqr(hit);
+            if (d2 < bestDist) {
+                bestDist = d2;
+                bestHit = hit;
+            }
+        }
+        return bestHit;
+    }
+
     private static Vec3 onEnemySegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, String key) {
         if (attacker == null || BARRICADES.isEmpty() || from == null || to == null) return null;
         Barricade best = null;
         Vec3 bestHit = null;
         double bestDist = Double.POSITIVE_INFINITY;
         for (Barricade b : new ArrayList<>(BARRICADES.values())) {
-            if (!isEnemyHero(attacker, b) || b.hitKeys.contains(key)) continue;
+            if (!isEnemyHero(attacker, b)) continue;
             Vec3 hit = b.segmentHit(from, to, radius);
             if (hit == null) continue;
             if (attacker.level().clip(new ClipContext(from, hit,
@@ -512,7 +632,9 @@ public final class RivetBarricades {
                 bestHit = hit;
             }
         }
-        return best != null && registerHit(best, attacker, key) ? bestHit : null;
+        if (best == null) return null;
+        registerHit(best, attacker, key);
+        return bestHit;
     }
 
     public static void onSkillArea(Cast c, Vec3 center, Vec3 sightOrigin, double radius) {
@@ -534,14 +656,12 @@ public final class RivetBarricades {
         Vec3 flat = new Vec3(forward.x, 0, forward.z);
         if (flat.lengthSqr() < 1e-6) return;
         flat = flat.normalize();
-        double cos = Math.cos(Math.toRadians(degrees * 0.5));
+        double halfRad = Math.toRadians(degrees * 0.5);
         String key = "skill:" + c.player.getUUID() + ":" + c.castId();
         for (Barricade b : new ArrayList<>(BARRICADES.values())) {
             if (!isEnemyHero(c.player, b)) continue;
-            Vec3 rel = b.center.subtract(origin).multiply(1, 0, 1);
-            if (rel.lengthSqr() > (range + HALF_WIDTH) * (range + HALF_WIDTH)) continue;
-            if (b.distanceToSurfaceSqr(origin) > range * range) continue;
-            if (rel.lengthSqr() >= 0.01 && rel.normalize().dot(flat) < cos) continue;
+            if (b.distanceToSurfaceSqr(origin) > range * range + 0.01) continue;
+            if (!BasicAttackSystem.inMeleeArc(origin, flat, b.broadBox, range + 0.5, halfRad)) continue;
             if (c.player.level().clip(new ClipContext(origin.add(0, 1.0, 0), b.visualCenter(),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player)).getType() != HitResult.Type.MISS) {
                 continue;
@@ -563,7 +683,8 @@ public final class RivetBarricades {
     }
 
     public static void clear(ServerPlayer owner) {
-        remove(owner, false);
+        remove(owner, RemovalReason.CLEARED);
+        if (owner != null) LAST_REMOVAL.remove(owner.getUUID());
     }
 
     public static void clearAll() {
@@ -571,5 +692,6 @@ public final class RivetBarricades {
             discardHitboxes(b);
         }
         BARRICADES.clear();
+        LAST_REMOVAL.clear();
     }
 }

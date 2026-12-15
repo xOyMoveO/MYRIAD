@@ -339,46 +339,13 @@ public final class PlayerDataProvider {
         sendGameSettings(admin);
     }
 
-    // ---- 装备系统 ----
-
-    /** 商店购买装备 */
-    public static void buyEquipment(ServerPlayer player, String equipId) {
-        PlayerData data = get(player);
-        boolean bought = data != null && com.myriad.game.ModState.isActiveFor(player)
-                && com.myriad.player.EquipmentSystem.buy(player, data, equipId);
-        com.myriad.network.payload.UiFeedbackPayload.purchase(player, bought);
-        if (bought) {
-            syncToClient(player);
-        }
-    }
+    // ---- 商店补给 ----
 
     /** 商店购买消耗品、陷阱或视野饰品。 */
     public static void buySupply(ServerPlayer player, String supplyId) {
         boolean bought = com.myriad.game.ModState.isActiveFor(player)
                 && com.myriad.game.arena.TacticalSupplySystem.buy(player, supplyId);
         com.myriad.network.payload.UiFeedbackPayload.purchase(player, bought);
-    }
-
-    /** 出售装备（返还 70% 价格） */
-    public static void sellEquipment(ServerPlayer player, int slot) {
-        PlayerData data = get(player);
-        if (data == null || !com.myriad.game.ModState.isActiveFor(player)) {
-            return;
-        }
-        if (com.myriad.player.EquipmentSystem.sell(player, data, slot)) {
-            syncToClient(player);
-        }
-    }
-
-    /** 合成装备（组件原价抵消） */
-    public static void craftEquipment(ServerPlayer player, String equipId) {
-        PlayerData data = get(player);
-        if (data == null || !com.myriad.game.ModState.isActiveFor(player)) {
-            return;
-        }
-        if (com.myriad.player.EquipmentSystem.buy(player, data, equipId)) {
-            syncToClient(player);
-        }
     }
 
     /** 训练模式 GUI 操作（仅训练模式）：升级、金币、阵营与训练开关。 */
@@ -402,8 +369,7 @@ public final class PlayerDataProvider {
                         CharacterType.byId(d == null ? null : d.getCharacterId()));
                 if (d != null) {
                     LevelSystem.applyLevelAttributes(player, d.getLevel());
-                    d.resetEquipApplied();
-                    com.myriad.player.EquipmentSystem.apply(player, d);
+                    FirstGroupGrowth.apply(player, d);
                     RetiredRuneCleanup.clean(player);
                 }
             }

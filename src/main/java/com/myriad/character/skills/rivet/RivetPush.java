@@ -19,6 +19,57 @@ import java.util.*;
 /** A short horizontal impulse with actual collision-shape contact and vanilla-sized step clearance. */
 public final class RivetPush {
     public static final int HAMMER_WALL_WINDOW_TICKS = 8, WALL_ROOT_DR_TICKS = 60;
+    public enum WallMaterial { STONE, METAL, DIRT, WOOD, ICE, BARRICADE }
+    public record WallLedger(float baseWallDamage, float shieldCrushDamage, float shockwaveDamage,
+            TacticalAnchor.StrikeResult strike, WallMaterial material, int rootTicks) {}
+    private static final Map<UUID, WallLedger> LAST_LEDGER = new HashMap<>();
+    public static WallLedger lastLedger(UUID targetId) { return LAST_LEDGER.get(targetId); }
+    public static WallMaterial classifyWallMaterial(net.minecraft.world.level.Level level, Vec3 contact, Vec3 pushDir,
+            RivetBarricades.Barricade barricade) {
+        if (barricade != null) return WallMaterial.BARRICADE;
+        if (level == null || contact == null) return WallMaterial.STONE;
+        Vec3 probe = pushDir != null ? contact.add(pushDir.scale(0.08)) : contact;
+        BlockPos pos = BlockPos.containing(probe);
+        var state = level.getBlockState(pos);
+        if (state.isAir()) state = level.getBlockState(BlockPos.containing(contact));
+        if (state.is(net.minecraft.tags.BlockTags.ICE)
+                || state.is(net.minecraft.world.level.block.Blocks.ICE)
+                || state.is(net.minecraft.world.level.block.Blocks.PACKED_ICE)
+                || state.is(net.minecraft.world.level.block.Blocks.BLUE_ICE)
+                || state.is(net.minecraft.world.level.block.Blocks.FROSTED_ICE)) {
+            return WallMaterial.ICE;
+        }
+        var sound = state.getSoundType();
+        if (sound == net.minecraft.world.level.block.SoundType.METAL
+                || sound == net.minecraft.world.level.block.SoundType.IRON
+                || sound == net.minecraft.world.level.block.SoundType.COPPER
+                || sound == net.minecraft.world.level.block.SoundType.COPPER_BULB
+                || sound == net.minecraft.world.level.block.SoundType.COPPER_GRATE
+                || sound == net.minecraft.world.level.block.SoundType.ANVIL
+                || sound == net.minecraft.world.level.block.SoundType.CHAIN
+                || sound == net.minecraft.world.level.block.SoundType.NETHERITE_BLOCK) {
+            return WallMaterial.METAL;
+        }
+        if (state.is(net.minecraft.tags.BlockTags.LOGS)
+                || state.is(net.minecraft.tags.BlockTags.PLANKS)
+                || state.is(net.minecraft.tags.BlockTags.WOODEN_FENCES)
+                || sound == net.minecraft.world.level.block.SoundType.WOOD
+                || sound == net.minecraft.world.level.block.SoundType.BAMBOO_WOOD
+                || sound == net.minecraft.world.level.block.SoundType.CHERRY_WOOD
+                || sound == net.minecraft.world.level.block.SoundType.NETHER_WOOD) {
+            return WallMaterial.WOOD;
+        }
+        if (state.is(net.minecraft.tags.BlockTags.DIRT)
+                || state.is(net.minecraft.tags.BlockTags.SAND)
+                || sound == net.minecraft.world.level.block.SoundType.GRAVEL
+                || sound == net.minecraft.world.level.block.SoundType.GRASS
+                || sound == net.minecraft.world.level.block.SoundType.SAND
+                || sound == net.minecraft.world.level.block.SoundType.MUD
+                || sound == net.minecraft.world.level.block.SoundType.SNOW) {
+            return WallMaterial.DIRT;
+        }
+        return WallMaterial.STONE;
+    }
     private record Root(AbilityRuntime.Cast cast, LivingEntity target, long until, String key) { }
     private static final List<Root> ROOTS = new ArrayList<>();
     private record Push(AbilityRuntime.Cast cast, LivingEntity target, long token) { }
@@ -48,11 +99,17 @@ public final class RivetPush {
 
     static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
                       float wallDamage, int rootTicks, int anchorRootTicks, boolean hammer, boolean inertia) {
+        start(c, target, direction, distance, wallDamage, 0f, rootTicks, anchorRootTicks, hammer, inertia);
+    }
+
+    static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
+                      float baseWallDamage, float chargeWallBonus,
+                      int rootTicks, int anchorRootTicks, boolean hammer, boolean inertia) {
         if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return;
         Vec3 flat = direction.multiply(1, 0, 1).normalize();
         if (flat.lengthSqr() < .01) return;
         double reduction = EmergencyStrut.knockbackMultiplier(target);
-        double budget = distance * reduction;
+        double budget = hammer ? Math.min(4.5, distance * reduction) : distance * reduction;
         if (budget <= .01) return;
         // Rivet pushes intentionally replace another Rivet push, bypassing the ordinary 20-tick immunity.
         // The independent impulse token still interrupts channels and locally owned movement.
@@ -109,9 +166,10 @@ public final class RivetPush {
             // A clipped partial step reaches the surface first. A side blocked at zero is real contact,
             // including diagonal walls where the other axis could otherwise keep sliding along the wall.
             if (step.wall() && touchingSide) {
-                if ((hammer || wallDamage > 0 || rootTicks > 0 || anchorRootTicks > 0)
+                if ((hammer || baseWallDamage > 0 || rootTicks > 0 || anchorRootTicks > 0)
                         && c.now() - start <= HAMMER_WALL_WINDOW_TICKS) {
-                    wallHit(c, target, flat, wallDamage, rootTicks, anchorRootTicks, rootTicks, hammer, inertia,
+                    wallHit(c, target, flat, baseWallDamage, chargeWallBonus,
+                            rootTicks, anchorRootTicks, rootTicks, hammer, inertia,
                             step.barricade(), step.guardrail());
                 }
                 finish.run(); return false;
@@ -131,24 +189,38 @@ public final class RivetPush {
         }, finish);
     }
 
+    /** Secondary contacts move once without acquiring a control lease or interrupting a cast. */
+    static void deflect(AbilityRuntime.Cast c, LivingEntity target, Vec3 side, double distance) {
+        var step = sweep(c, target, side.scale(distance * EmergencyStrut.knockbackMultiplier(target)));
+        if (!step.valid() || step.velocity().horizontalDistanceSqr() < 1E-6) return;
+        var at = target.position().add(step.velocity());
+        if (target instanceof ServerPlayer player && com.myriad.character.skills.hanze.IceBarriers.blocksDash(
+                player, target.position(), at)) return;
+        if (target.level().noCollision(target, target.getBoundingBox().move(step.velocity())))
+            target.teleportTo(at.x, at.y, at.z);
+    }
+
     /** One lease for the whole charge, not a new impulse, damage or control every tick. */
     static AbilityRuntime.DashEscort escort(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction,
                                             float wallDamage, int rootTicks, int anchorRootTicks, int barricadeRootTicks) {
         if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return null;
-        Vec3 flat = direction.multiply(1, 0, 1).normalize();
         var lease = new Push(c, target, KnockbackBuffer.beginIndependent(target));
         PUSHES.put(target.getUUID(), lease);
+        var passenger = target instanceof ServerPlayer sp ? AbilityRuntime.Cast.passenger(sp) : null;
         Vec3 separation = target.position().subtract(c.player.position());
         return new AbilityRuntime.DashEscort() {
-            boolean finished;
+            Vec3 flat = direction;
+            boolean finished, obstructed;
             boolean valid() {
-                return !finished && PUSHES.get(target.getUUID()) == lease && target.isAlive() && !target.isRemoved()
+                return !finished && !obstructed && (passenger == null || passenger.valid())
+                        && PUSHES.get(target.getUUID()) == lease && target.isAlive() && !target.isRemoved()
                         && target.level() == c.player.level() && SkillTargets.enemy(c.player, target)
                         && KnockbackBuffer.impulseToken(target) == lease.token()
                         && target.position().subtract(c.player.position()).subtract(separation).lengthSqr() < 4;
             }
             @Override public Vec3 limit(Vec3 requested) {
                 if (!valid()) return null;
+                flat = requested.normalize();
                 Step step = sweep(c, target, requested);
                 if (!step.valid()) return null;
                 double fraction = 1;
@@ -161,11 +233,15 @@ public final class RivetPush {
                 Vec3 v = step.velocity();
                 if (Math.abs(v.y) < .00001) v = new Vec3(v.x, target.getDeltaMovement().y, v.z);
                 if (v.horizontalDistanceSqr() > 0) com.myriad.game.arena.MatchAssists.controlled(c.player, target);
-                send(target, v, target.position().add(v));
+                RivetVfx.clamp(c,target,flat);
+                if (passenger != null) obstructed = !passenger.step(step.velocity());
+                else send(target, v, target.position().add(v));
             }
             @Override public void finish(boolean contactAllowed) {
                 if (finished) return;
-                boolean live = valid();finished = true;
+                boolean live = valid();
+                finished = true;
+                if (passenger != null) passenger.finish(Vec3.ZERO);
                 if (!PUSHES.remove(target.getUUID(), lease)) return;
                 // A final probe catches a wall at the exact distance boundary, never a floor/landing.
                 Step probe = live && contactAllowed ? sweep(c, target, flat.scale(.02)) : null;
@@ -173,29 +249,51 @@ public final class RivetPush {
                         && (probe.barricade() != null || probe.guardrail()
                         || Math.abs(flat.x) > .01 && Math.abs(probe.velocity().x) < .005
                         || Math.abs(flat.z) > .01 && Math.abs(probe.velocity().z) < .005))
-                    wallHit(c, target, flat, wallDamage, rootTicks, anchorRootTicks, barricadeRootTicks, false, false,
+                    wallHit(c, target, flat, wallDamage, 0f, rootTicks, anchorRootTicks, barricadeRootTicks, false, false,
                             probe.barricade(), probe.guardrail());
-                if (KnockbackBuffer.impulseToken(target) == lease.token()) stop(target);
+                if (passenger == null && KnockbackBuffer.impulseToken(target) == lease.token()) stop(target);
             }
         };
     }
 
-    private static void wallHit(AbilityRuntime.Cast c, LivingEntity target, Vec3 flat, float damage,
+    private static void wallHit(AbilityRuntime.Cast c, LivingEntity target, Vec3 flat,
+                                float baseWallDamage, float chargeWallBonus,
                                 int rootTicks, int anchorRootTicks, int barricadeRootTicks,
                                 boolean hammer, boolean inertia,
                                 RivetBarricades.Barricade barricade, boolean guardrail) {
         Vec3 contact = wallPoint(target, flat);
         boolean ownBarricade = barricade != null && barricade.ownerId.equals(c.player.getUUID());
-        boolean anchored = TacticalAnchor.consumeStrike(c.player, contact, barricade, guardrail);
-        c.damage(target, damage, DamageCalc.Kind.PHYSICAL, false);
+        TacticalAnchor.StrikeResult strike = TacticalAnchor.consumeStrikeResult(c.player, contact, barricade, guardrail);
+        boolean anchored = strike != TacticalAnchor.StrikeResult.NONE;
+        boolean perfect = strike == TacticalAnchor.StrikeResult.PERFECT;
+        WallMaterial material = classifyWallMaterial(target.level(), contact, flat, barricade);
+
+        // Full charge (+25%) and Perfect Strike (+20%) stack additively on base wall damage ONLY.
+        float finalBaseWall = baseWallDamage * (1f + chargeWallBonus + (perfect ? ImpactHammer.PERFECT_WALL_BONUS : 0f));
+        if (finalBaseWall > 0f) {
+            c.damage(target, finalBaseWall, DamageCalc.Kind.PHYSICAL, false);
+        }
+        // Shield Crush is accounted separately and never multiplied by charge/perfect/shockwave bonuses.
+        float shieldCrushDamage = RivetInertia.consumeShieldCrush(c.player);
+        if (guardrail) {
+            var center = HoldProtocol.center(c.player);
+            if (center != null) RivetVfx.rail(c, center, contact);
+        }
+        if (shieldCrushDamage > 0f) {
+            RivetVfx.mechanism(c, contact, flat, RivetVfx.CRUSH);
+            c.damage(target, shieldCrushDamage, DamageCalc.Kind.PHYSICAL, false);
+        }
         LastWall last = LAST_WALL.get(target.getUUID());
         int duration = (!hammer && ownBarricade) ? barricadeRootTicks : (anchored ? anchorRootTicks : rootTicks);
         if (last != null && last.level() == target.level() && c.now() - last.time() < WALL_ROOT_DR_TICKS) duration = Math.max(1, duration / 2);
         LAST_WALL.put(target.getUUID(), new LastWall(target.level(), c.now()));
         root(c, target, duration);
-        if (anchored) StationArmor.onAnchorStrike(c.player);
-        BreachRhythm.wallHit(c.player);
-        RivetVfx.wall(c, contact, flat, anchored);
+        if (anchored && StationArmor.onAnchorStrike(c.player)) {
+            RivetVfx.mechanism(c, c.player.position().add(0,1,0),
+                    contact.subtract(c.player.position().add(0,1,0)), RivetVfx.RETURN);
+        }
+        BreachRhythm.wallHit(c.player, ownBarricade, anchored);
+        if (hammer || !ownBarricade) RivetVfx.wall(c, contact, flat, strike, material);
 
         boolean inHoldZone = guardrail || HoldProtocol.contains(c.player, contact) || HoldProtocol.contains(c.player, target.position());
         float shockwaveMultiplier = 0f;
@@ -205,9 +303,12 @@ public final class RivetPush {
         } else if ((hammer && inertia) || inHoldZone) {
             shockwaveMultiplier = 1.0f;
         }
+        float shockwaveDmg = 0f;
         if (shockwaveMultiplier > 0f) {
-            ImpactHammer.triggerShockwave(c, contact, shockwaveMultiplier);
+            shockwaveDmg = ImpactHammer.triggerShockwave(c, contact, shockwaveMultiplier);
         }
+        LAST_LEDGER.put(target.getUUID(), new WallLedger(
+                finalBaseWall, shieldCrushDamage, shockwaveDmg, strike, material, duration));
     }
 
     private static Vec3 wallPoint(LivingEntity target, Vec3 direction) {
@@ -340,6 +441,7 @@ public final class RivetPush {
         PUSHES.clear();
         for (var root : new ArrayList<>(ROOTS)) removeRoot(root);
         LAST_WALL.clear();
+        LAST_LEDGER.clear();
     }
     static void clear(ServerPlayer owner) {
         for (var push : new ArrayList<>(PUSHES.values())) if (push.cast().player == owner || push.target() == owner) {
@@ -350,5 +452,6 @@ public final class RivetPush {
         }
         LAST_WALL.entrySet().removeIf(entry -> entry.getKey().equals(owner.getUUID())
                 || owner.level().getGameTime() - entry.getValue().time() >= 60);
+        LAST_LEDGER.remove(owner.getUUID());
     }
 }

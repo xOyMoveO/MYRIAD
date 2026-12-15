@@ -72,7 +72,82 @@ public final class CombatHudOverlay {
         drawPanel(gui, font, layout, panel.state(), panel.roleRows(), panel.controls(), skin, true);
         gui.pose().popMatrix();
         drawBlinkLanding(gui, panel.state());
+        if("shuo".equals(ClientDataHolder.characterId())) drawEclipse(gui,font,layout.bounds());
         return layout;
+    }
+
+    private record Wound(int count,long end){}
+    private static final java.util.Map<Integer,Wound> WOUNDS=new java.util.HashMap<>();
+    private static final java.util.Map<Integer,Wound> CHAINS=new java.util.HashMap<>();
+    public static void clearWounds(){WOUNDS.clear();CHAINS.clear();}
+    public static void chain(int target,int count,long end){
+        if(count==1) CHAINS.values().removeIf(old->old.end()!=end);
+        CHAINS.put(target,new Wound(count,end));
+    }
+    public static void wound(int target,int count,long end){
+        WOUNDS.put(target,new Wound(count,end));
+    }
+    private static void drawEclipse(GuiGraphicsExtractor gui,Font font,Bounds panel){
+        var mc=Minecraft.getInstance();
+        long now=mc.level.getGameTime();
+        WOUNDS.values().removeIf(w->w.end()<=now);
+        CHAINS.values().removeIf(w->w.end()<=now);
+        int quality=com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
+        if(quality>0 && com.myriad.client.state.ClientPreferences.Option.DIM.on()
+                && ClientDataHolder.buffTicks("g1_shuo_eclipse")>0){
+            int w=gui.guiWidth(),h=gui.guiHeight();
+            for(int i=0;i<Math.min(w,h)/7;i++){
+                int alpha=(int)(quality*35*(1-i*7.0/Math.min(w,h)));
+                gui.outline(i,i,w-2*i,h-2*i,(alpha<<24)|0x101322);
+            }
+        }
+        int total=ClientDataHolder.syncedCounter("g1_shuo_marks");
+        int target=mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                ? Math.min(total,WOUNDS.getOrDefault(hit.getEntity().getId(),new Wound(0,0)).count()):0;
+        int gauge=ClientDataHolder.syncedCounter("g1_shuo_gauge");
+        int ready=ClientDataHolder.buffTicks("g1_shuo_ready");
+        int follow=ClientDataHolder.buffTicks("g1_shuo_followup");
+        int followTotal=ClientDataHolder.buffTicks("g1_shuo_perfect")>0
+                ?com.myriad.character.skills.shuo.ShuoCombat.PERFECT_FOLLOWUP
+                :com.myriad.character.skills.shuo.ShuoCombat.FOLLOWUP_WINDOW_TICKS;
+        int counter=ClientDataHolder.buffTicks("shuo_qiaofan_recast");
+        int moon=ClientDataHolder.buffTicks("shuo_canyue_recast");
+        int stage=0;
+        for(int i=1;i<=3;i++)if(ClientDataHolder.buffTicks("g1_shuo_moon_"+i)>0)stage=i;
+        if(stage==0)CHAINS.clear();
+        int linked=mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                ? CHAINS.getOrDefault(hit.getEntity().getId(),new Wound(0,0)).count():0;
+        int recent=ClientDataHolder.buffTicks("g1_shuo_recent");
+        if(total+gauge+ready+follow+counter+moon+stage==0)return;
+        int x=gui.guiWidth()/2,y=gui.guiHeight()/2+23;
+        if(panel.x()<x+44 && panel.right()>x-44 && panel.y()<y+25 && panel.bottom()>y-10)
+            y=gui.guiHeight()/2-36;
+        int alpha=total+ready+follow+counter+moon+stage>0?255:Math.min(255,Math.max(0,recent)*16);
+        if(alpha==0)return;
+        int color=gauge>=100||ready>0?0xFFFFE7AB:0xFF86CFFF;
+        color=(alpha<<24)|(color&0xFFFFFF);
+        for(int i=0;i<24;i++){
+            int px=x+RING_X[i],py=y+RING_Y[i];
+            gui.fill(px,py,px+1,py+1,i<24*(ready>0?ready/140f:gauge/100f)?color:((alpha*3/5)<<24)|0x334675);
+            if(i*followTotal<follow*24){
+                px+=RING_X[i]/2;py+=RING_Y[i]/2;
+                gui.fill(px,py,px+1,py+1,follow<=10&&now%4<2?0xFFFFFFFF:0xFFFFE7AB);
+            }
+        }
+        if(ready+gauge>0)gui.text(font,ready>0?seconds(ready):gauge+"%",x+12,y-4,color);
+        if(total>0){
+            String marks="×"+target+"  +"+(total-target);
+            gui.text(font,marks,x-12-font.width(marks),y-4,0xFFF4FAFF);
+        }
+        if(linked>0 && linked==stage)for(int i=0;i<linked;i++)gui.fill(x-5+i*4,y-1,x-3+i*4,y+2,0xFFFFF7DC);
+        if(stage>0||counter>0||moon>0){
+            boolean empowered=ClientDataHolder.buffTicks("g1_shuo_moon_gold")>0;
+            String window=counter>0?"W "+seconds(counter):"R "+stage+"/3"+(moon>0?" ↑ "+seconds(moon):"");
+            int half=font.width(window)/2+4;
+            gui.fill(x-half,y+10,x+half,y+22,0xA0101322);
+            if(empowered)gui.outline(x-half,y+10,half*2,12,0xFFFFE7AB);
+            gui.centeredText(font,window,x,y+12,empowered?0xFFFFE7AB:0xFFF4FAFF);
+        }
     }
 
     private static void drawBlinkLanding(GuiGraphicsExtractor gui, Snapshot state) {
@@ -136,6 +211,12 @@ public final class CombatHudOverlay {
 
     private static Layout layout(int width, int height, HudLayoutConfig.State config, Snapshot state,
                                  int roleRows, int controls) {
+        // Leave the lower-left grip visible in a small viewport. Custom anchors always win.
+        if(state!=null && state.character()==com.myriad.character.CharacterType.SHUO
+                && config.x()==0 && config.y()==1 && width<560 && config.scale()==1){
+            float scale=Math.clamp((width*.27f-CombatHudLayout.GAP)/CombatHudLayout.COMPACT_WIDTH,.54f,.8f);
+            return CombatHudLayout.at(width,height,0,1,scale,roleRows,controls,hasCharges(state),hotbar(width,height));
+        }
         return CombatHudLayout.at(width, height, config.x(), config.y(), config.scale(),
                 roleRows, controls, hasCharges(state), hotbar(width, height));
     }
@@ -462,11 +543,25 @@ public final class CombatHudOverlay {
             };
             if (accent>0) {
                 int tint=full || counter ? 0xffffbf61 : 0xff70f4ec;
-                if (slot.skill().getId().equals("cendu_yield_shore") && Minecraft.getInstance().player.tickCount%4<2)
+                if (slot.skill().getId().equals("cendu_yield_shore") && Minecraft.getInstance().player != null
+                        && Minecraft.getInstance().player.tickCount%4<2)
                     tint=0xffffffff;
                 border(gui,x+1,y+1,SLOT-2,SLOT-2,tint);
                 if (slot.skill().getId().equals("cendu_measure_tide") && counter)
                     border(gui,x+3,y+3,SLOT-6,SLOT-6,0xff6cf3ea);
+            }
+        }
+        if(slot!=null&&slot.skill().getId().startsWith("shuo_")&&slot.status()!=SkillStatus.LOCKED){
+            if(slot.cooldownTicks()>0){
+                int full=Math.max(1,slot.skill().getCooldownTicks(slot.rank()));
+                int covered=Math.clamp((int)Math.ceil((SLOT-2)*slot.cooldownTicks()/(double)full),1,SLOT-2);
+                gui.fill(x+1,y+SLOT-1-covered,x+SLOT-1,y+SLOT-1,0x55222B4A);
+            }
+            if(ClientDataHolder.syncedCounter("g1_shuo_gauge")==100||ClientDataHolder.buffTicks("g1_shuo_ready")>0)
+                border(gui,x,y,SLOT,SLOT,0xFFFFE7AB);
+            if(ClientDataHolder.buffTicks("g1_shuo_followup")>0){
+                int spark=x+1+(int)(Minecraft.getInstance().level.getGameTime()%(SLOT-5));
+                gui.fill(spark,y,spark+4,y+2,0xFFF4FAFF);
             }
         }
         if (slot != null && "shuo_canyue".equals(slot.skill().getId())) {
@@ -482,6 +577,7 @@ public final class CombatHudOverlay {
                 break;
             }
         }
+        if (slot != null) CombatHudRoleStatus.drawSlotOverlay(gui, slot, x, y, SLOT);
         if (slot != null && slot.recastTicks() > 0) {
             String time = seconds(slot.recastTicks());
             int labelWidth = font.width(time);
@@ -547,7 +643,7 @@ public final class CombatHudOverlay {
         }
     }
 
-    private static void border(GuiGraphicsExtractor gui, int x, int y, int w, int h, int color) {
+    static void border(GuiGraphicsExtractor gui, int x, int y, int w, int h, int color) {
         gui.fill(x, y, x + w, y + 1, color);
         gui.fill(x, y + h - 1, x + w, y + h, color);
         gui.fill(x, y + 1, x + 1, y + h - 1, color);

@@ -32,7 +32,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
  * 个人信息界面（C 键打开）：
- * 玄石青铜鎏金浮窗展示头像 / 角色 / 生命法力经验条 / 6 格雕饰装备槽 / 18 项双列属性 / 技能卡片 / 对局阵营。
+ * 玄石青铜鎏金浮窗展示头像 / 角色 / 生命法力经验条 / 18 项双列属性 / 技能卡片 / 对局阵营。
  * 已选定新制角色时自动切换至 {@link FirstGroupScreen}；未选角或兼容模式使用本面板。
  */
 public class InfoScreen extends Screen {
@@ -53,8 +53,6 @@ public class InfoScreen extends Screen {
     private int contentBottom;
     private Box closeRect = new Box(0, 0, 0, 0);
 
-    /** 装备槽点击区域（内容坐标 x, y, w, h, slot），右键出售用 */
-    private final List<int[]> equipRects = new ArrayList<>();
     /** 技能卡片点击区域（内容坐标 x, y, w, h, slot），左键升级用 */
     private final List<int[]> skillRects = new ArrayList<>();
 
@@ -167,8 +165,6 @@ public class InfoScreen extends Screen {
 
         int y = 2;
         y = drawProfileCard(gui, font, player, data, y);
-        y += 8;
-        y = drawEquipment(gui, font, y, mouseCX, mouseCY, mouseX, mouseY);
         y += 8;
         y = drawAttributes(gui, font, player, y, mouseCX, mouseCY);
         y += 8;
@@ -297,69 +293,6 @@ public class InfoScreen extends Screen {
         }
         SkillChoiceTheme.diamond(gui, sx + totalW - 2, y + 4, LobbyTheme.GOLD);
         return y + 13;
-    }
-
-    /** 独立装备栏（6 槽）：玄石青铜雕饰槽位 + 空槽菱纹 + 悬停高光与属性浮卡 + 右键出售 */
-    private int drawEquipment(GuiGraphicsExtractor gui, Font font, int y,
-            int mouseCX, int mouseCY, int mouseX, int mouseY) {
-        y = drawSectionTitle(gui, font, "装备栏", "右键出售", y);
-        List<String> slots = ClientDataHolder.equipment();
-        if (slots.isEmpty()) {
-            LobbyTheme.subpanel(gui, 0, y, CONTENT_WIDTH, 22, false);
-            String msg = "（等待服务器同步装备数据）";
-            gui.text(font, msg, (CONTENT_WIDTH - font.width(msg)) / 2, y + 7, LobbyTheme.MUTED);
-            return y + 24;
-        }
-        int slotSize = 36;
-        int gap = 12;
-        int panelH = slotSize + 22;
-        LobbyTheme.subpanel(gui, 0, y, CONTENT_WIDTH, panelH, false);
-        equipRects.clear();
-        int totalW = slots.size() * slotSize + (slots.size() - 1) * gap;
-        int startX = (CONTENT_WIDTH - totalW) / 2;
-        int sy = y + 6;
-        for (int i = 0; i < slots.size(); i++) {
-            String equipId = slots.get(i);
-            int sx = startX + i * (slotSize + gap);
-            boolean empty = equipId.isEmpty();
-            boolean hover = mouseCX >= sx && mouseCX <= sx + slotSize && mouseCY >= sy && mouseCY <= sy + slotSize + 13;
-            Box slotBox = new Box(sx, sy, slotSize, slotSize);
-            SkillChoiceTheme.iconFrame(gui, slotBox, !empty || hover, empty && !hover);
-            if (hover && !empty) {
-                gui.fill(sx + 2, sy + 2, sx + slotSize - 2, sy + slotSize - 2, 0x22FFF2BC);
-            }
-            if (empty) {
-                SkillChoiceTheme.diamond(gui, sx + slotSize / 2, sy + slotSize / 2, 0x664A6A6E);
-            } else {
-                drawEquipIcon(gui, font, sx + 2, sy + 2, slotSize - 4, equipId);
-            }
-            String name = empty ? "空" : Component.translatable("equipment.myriad." + equipId).getString();
-            String fitted = font.width(name) > slotSize + 10
-                    ? font.plainSubstrByWidth(name, slotSize + 4) + "…" : name;
-            gui.text(font, fitted, sx + (slotSize - font.width(fitted)) / 2, sy + slotSize + 3,
-                    empty ? LobbyTheme.MUTED : (hover ? SkillChoiceTheme.GOLD_BRIGHT : LobbyTheme.TEXT));
-            equipRects.add(new int[] { sx, sy, slotSize, slotSize + 14, i });
-
-            if (!empty && hover) {
-                var def = com.myriad.registry.EquipmentRegistry.get(equipId);
-                if (def != null) {
-                    List<Component> tooltip = new ArrayList<>();
-                    tooltip.add(Component.translatable(def.nameKey()).withStyle(ChatFormatting.BOLD));
-                    tooltip.add(Component.literal("售价: " + Math.round(def.totalPrice() * 0.7) + " 金币（右键出售）")
-                            .withStyle(Style.EMPTY.withColor(GOLD_COLOR)));
-                    def.stats().forEach((attr, stat) -> {
-                        String attrName = Component.translatable(attr.value().getDescriptionId()).getString();
-                        boolean pct = stat.operation()
-                                == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
-                        tooltip.add(Component.literal(attrName + (pct
-                                ? " +" + Math.round(stat.amount() * 100) + "%"
-                                : " +" + Math.round(stat.amount()))));
-                    });
-                    gui.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
-                }
-            }
-        }
-        return y + panelH;
     }
 
     private int drawAttributes(GuiGraphicsExtractor gui, Font font, LocalPlayer player, int y,
@@ -606,14 +539,6 @@ public class InfoScreen extends Screen {
         float s = Math.max(0.25f, lastScale);
         int mx = Math.round((float) (event.x() - lastViewX) / s);
         int my = Math.round((float) (event.y() - lastViewY) / s) + scrollY;
-        if (event.buttonInfo().button() == InputConstants.MOUSE_BUTTON_RIGHT && !equipRects.isEmpty()) {
-            for (int[] rect : equipRects) {
-                if (mx >= rect[0] && mx <= rect[0] + rect[2] && my >= rect[1] && my <= rect[1] + rect[3]) {
-                    Packets.sendToServer(new NetworkSetup.SellEquipPayload(rect[4]));
-                    return true;
-                }
-            }
-        }
         if (event.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT && !skillRects.isEmpty()) {
             CharacterType type = CharacterType.byId(ClientDataHolder.characterId());
             if (type != null) {
@@ -639,24 +564,6 @@ public class InfoScreen extends Screen {
     private String characterName() {
         CharacterType type = CharacterType.byId(ClientDataHolder.characterId());
         return type == null ? "" : Component.translatable(type.nameKey()).getString();
-    }
-
-    private void drawEquipIcon(GuiGraphicsExtractor gui, Font font, int x, int y, int size, String equipId) {
-        if (equipId.isEmpty()) {
-            return;
-        }
-        boolean hasTex = SkillIcon.hasResource("textures/gui/sprites/eq_" + equipId + ".png");
-        if (hasTex) {
-            gui.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                    net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad", "eq_" + equipId),
-                    x, y, size, size);
-        } else {
-            String ch = Component.translatable("equipment.myriad." + equipId).getString();
-            if (!ch.isEmpty()) {
-                ch = ch.substring(0, 1);
-            }
-            gui.text(font, ch, x + (size - font.width(ch)) / 2, y + (size - font.lineHeight) / 2, 0xFFFFFFFF);
-        }
     }
 
     private static String healthRegenText(double healthPerSecond) {

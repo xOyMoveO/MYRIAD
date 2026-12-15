@@ -266,11 +266,11 @@ public final class CenduMotionChecks {
                             dummy.setPos(second.position());
                             var charge=AbilityRuntime.context(second,FirstGroupSkills.node("rivet",7));
                             boolean[] released={false};
-                            charge.actionDashCarrying(incoming,4,.45,victim->new AbilityRuntime.DashEscort(){
+                            charge.actionDashCarrying(incoming,4,.45,0,0,(victim,heading,carrying)->new AbilityRuntime.DashEscort(){
                                 public Vec3 limit(Vec3 step){return step;}
                                 public void move(Vec3 step){throw new AssertionError("No extra carried step");}
                                 public void finish(boolean wall){released[0]=!wall;}
-                            },()->{});
+                            },step->false,(heading,left)->{});
                             h.assertTrue(released[0] && !AbilityRuntime.moving(second) && CenduTideCrests.crests(p)==2,
                                     "Breach releases cargo without wall impact, stacks="+CenduTideCrests.crests(p));
                         }

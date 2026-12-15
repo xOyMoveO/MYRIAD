@@ -24,7 +24,6 @@ import com.myriad.client.firstperson.ranged.ThunderSwordView;
 import com.myriad.client.firstperson.ranged.YikeWeaponView;
 import com.myriad.client.gui.HudEditorScreen;
 import com.myriad.client.gui.SettingsScreen;
-import com.myriad.client.gui.ShopScreen;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
 import com.myriad.client.gui.lobby.TeamSignalWheel;
 import com.myriad.client.gui.lobby.TrainScreen;
@@ -91,6 +90,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static final KeyMapping KEY_DEATH_RECAP =
             new KeyMapping("key.myriad.death_recap", InputConstants.KEY_J, KEY_CATEGORY);
 
+    public static final KeyMapping KEY_INSPECT = new KeyMapping("key.myriad.inspect", InputConstants.KEY_V, KEY_CATEGORY);
     public static final KeyMapping KEY_SKILL_Q =
             new KeyMapping("key.myriad.skill_q", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
     public static final KeyMapping KEY_SKILL_W =
@@ -141,7 +141,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);
+            com.myriad.client.input.RivetInput.tick(client);
+            com.myriad.client.firstperson.heavy.RivetClientAudio.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
+            com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.LobbyVisuals.tick(client);
             com.myriad.client.render.BuildingAnimations.tick(client);
@@ -311,7 +314,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             Packets.sendToServer(new com.myriad.network.payload.CycleSpectatorPayload());
             return;
         }
-        if (event.getButton()==InputConstants.MOUSE_BUTTON_RIGHT && com.myriad.client.input.TideInput.end(true)) {
+        if (event.getButton() == InputConstants.MOUSE_BUTTON_RIGHT
+                && (com.myriad.client.input.TideInput.end(true)
+                || com.myriad.client.input.RivetInput.onRightClick(Minecraft.getInstance()))) {
             event.setCanceled(true);
             return;
         }
@@ -626,7 +631,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         float target = fovFast ? 1.08f : 1.0f;
         fovCurrent += (target - fovCurrent) * 0.25f;
         if (Math.abs(fovCurrent - target) < .001f) fovCurrent = target;
-        return fov * (1 + (fovCurrent - 1) * com.myriad.client.state.ClientPreferences.Option.CAMERA.value() / 100f);
+        return fov * (1 + (fovCurrent - 1) * com.myriad.client.state.ClientPreferences.Option.FOV.value() / 100f);
     }
 
     private static void onRegisterGuiLayers() {
@@ -658,7 +663,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
+                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }
 
@@ -675,7 +680,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             case "myriad results" -> com.myriad.client.state.MatchResultsStore::open;
             case "myriad recap" -> com.myriad.client.state.DeathRecapStore::open;
             case "myriad shop" -> com.myriad.client.ClientDataHolder.modEnabled()
-                    ? ()->mc.setScreenAndShow(new com.myriad.client.gui.ShopScreen()) : null;
+                    && com.myriad.character.FirstGroupSkills.active(com.myriad.client.ClientDataHolder.characterId())
+                    ? ()->mc.setScreenAndShow(new com.myriad.client.gui.choice.FirstGroupScreen(true)) : null;
             case "myriad train" -> com.myriad.client.ClientDataHolder.modEnabled()
                     ? ()->mc.setScreenAndShow(new com.myriad.client.gui.lobby.TrainScreen()) : null;
             default -> null;
@@ -724,6 +730,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.TideInput.end(false);
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_R))
             com.myriad.client.input.CrescentInput.release();
+        if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_W))
+            com.myriad.client.input.RivetInput.releaseW(Minecraft.getInstance());
+        if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_Q))
+            com.myriad.client.input.RivetInput.releaseQ(Minecraft.getInstance());
         if (event.getAction() != InputConstants.PRESS) {
             return;
         }
@@ -768,9 +778,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (KEY_SHOP.consumeClick()) {
-            if (Minecraft.getInstance().gui.screen() == null && Minecraft.getInstance().player != null) {
+            if (Minecraft.getInstance().gui.screen() == null && Minecraft.getInstance().player != null
+                    && com.myriad.character.FirstGroupSkills.active(com.myriad.client.ClientDataHolder.characterId())) {
                 Minecraft.getInstance().setScreenAndShow(
-                        new com.myriad.client.gui.ShopScreen());
+                        new com.myriad.client.gui.choice.FirstGroupScreen(true));
             }
             return;
         }
@@ -778,6 +789,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         int slot = -1;
+        if ("rivet".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
+            com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
+        }
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());
             return;
@@ -801,7 +815,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (slot >= 0) {
             Minecraft mc = Minecraft.getInstance();
             if (com.myriad.client.input.CrescentInput.press(mc, slot)) return;
-            if (com.myriad.client.input.TideInput.press(mc,slot)) return;
+            if (com.myriad.client.input.TideInput.press(mc, slot)) return;
+            if (com.myriad.client.input.RivetInput.press(mc, slot)) return;
             // 回风步默认也绑定 W；若技能键与前进键相同，不能把这次施法按键误当成移动输入。
             boolean castKeyIsForward = slot == CharacterType.SLOT_W
                     && net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(KEY_SKILL_W)

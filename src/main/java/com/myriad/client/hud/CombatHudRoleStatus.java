@@ -1,8 +1,10 @@
 package com.myriad.client.hud;
 
 import com.myriad.client.ClientDataHolder;
+import com.myriad.character.skills.rivet.StationArmor;
 import com.myriad.client.state.LuoxiaPoseClient;
 import com.myriad.client.state.YikeClientState;
+import static com.myriad.client.hud.CombatHudOverlay.border;
 import static com.myriad.client.hud.CombatHudOverlay.label;
 import static com.myriad.client.hud.CombatHudOverlay.secondsWithUnit;
 
@@ -12,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 final class CombatHudRoleStatus {
@@ -28,7 +31,7 @@ final class CombatHudRoleStatus {
             Map.entry("lingyuan", CombatHudRoleStatus::lingyuan),
             Map.entry("luoxia", CombatHudRoleStatus::luoxia),
             Map.entry("qingluo", CombatHudRoleStatus::qingluo),
-            Map.entry("rivet", state -> anchor(state.preparing())),
+            Map.entry("rivet", CombatHudRoleStatus::anchor),
             Map.entry("shuo", state -> shuo(state.passive())),
             Map.entry("sulan", state -> sulan(state.passive())),
             Map.entry("tianxing", CombatHudRoleStatus::tianxing),
@@ -37,8 +40,116 @@ final class CombatHudRoleStatus {
             Map.entry("yingxiao", state -> yingxiao()),
             Map.entry("yunsheng", state -> yunsheng()));
 
+    @FunctionalInterface
+    interface SlotOverlayDrawer {
+        void draw(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size);
+    }
+
+    /** Role skill-slot overlays ordered alphabetically by character ID to minimize merge conflicts. */
+    private static final Map<String, SlotOverlayDrawer> SLOT_OVERLAYS = Map.ofEntries(
+            Map.entry("rivet", CombatHudRoleStatus::rivetSlot));
+
     record Row(Component text, int color, float progress) {
         Row(Component text, int color) { this(text, color, -1F); }
+    }
+
+    static void drawSlotOverlay(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
+        var drawer = SLOT_OVERLAYS.get(ClientDataHolder.characterId());
+        if (drawer != null) drawer.draw(gui, slot, x, y, size);
+    }
+
+    private static void rivetSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
+        String id = slot.skill().getId();
+        var buffs = ClientDataHolder.buffs();
+        int tier = ClientDataHolder.syncedCounter("g1_rivet_tier");
+        boolean crush = buffs.getOrDefault("g1_rivet_shield_crush", 0) > 0;
+        boolean anchorActive = ClientDataHolder.syncedCounter("g1_rivet_anchor_active") > 0;
+        int anchorDist = ClientDataHolder.syncedCounter("g1_rivet_anchor_dist");
+        boolean holdInZone = ClientDataHolder.syncedCounter("g1_rivet_hold_in_zone") > 0;
+        int holdTicks = buffs.getOrDefault("g1_rivet_hold_ticks", 0);
+
+        switch (id) {
+            case "rivet_impact_hammer" -> {
+                int qCharge = buffs.getOrDefault("g1_rivet_q_charge", 0);
+                if (qCharge > 0) {
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(qCharge / 100f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFFFB24A);
+                } else if (tier > 0) {
+                    for (int i = 0; i < 3; i++) {
+                        int left = x + 4 + i * 7;
+                        gui.fill(left, y + size - 5, left + 5, y + size - 2, i < tier ? 0xFFFFC862 : 0xFF43535A);
+                    }
+                }
+                if (crush) {
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFFFF8833);
+                }
+            }
+            case "rivet_tactical_anchor" -> {
+                int reclaim = buffs.getOrDefault("g1_rivet_reclaim", 0);
+                boolean barricade = ClientDataHolder.syncedCounter("g1_rivet_barricade") > 0;
+                if (reclaim > 0) {
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(1f - reclaim / 7f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFF70D8E0);
+                } else if (anchorActive && barricade) {
+                    int hp = Math.clamp(3 - ClientDataHolder.syncedCounter("g1_rivet_barricade_hits"), 0, 3);
+                    for (int i = 0; i < 3; i++) {
+                        int left = x + 4 + i * 7;
+                        int c = i < hp ? (hp == 1 ? 0xFFE74732 : 0xFFEBAF4C) : 0xFF3E4A50;
+                        gui.fill(left, y + size - 5, left + 5, y + size - 2, c);
+                    }
+                } else if (anchorActive) {
+                    int recovery = buffs.getOrDefault("g1_rivet_anchor_recovery", 0);
+                    gui.fill(x + 2, y + 2, x + 6, y + 6, recovery > 0 ? 0xFFEBAF4C : 0xFF70D8E0);
+                }
+            }
+            case "rivet_emergency_strut" -> {
+                boolean near = holdInZone || (anchorActive && anchorDist > 0 && anchorDist <= 40);
+                if (near) {
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFF70D8E0);
+                }
+                if (crush) {
+                    gui.fill(x + 2, y + size - 4, x + size - 2, y + size - 2, 0xFFFF9A3C);
+                }
+            }
+            case "rivet_tow_cable" -> {
+                boolean towing = ClientDataHolder.syncedCounter("g1_rivet_towing") > 0 || slot.recastTicks() > 0;
+                if (towing) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFEBAF4C);
+                    gui.fill(x + 2, y + size - 4, x + size - 2, y + size - 2, 0xFFEBAF4C);
+                } else {
+                    boolean inRange = anchorActive && anchorDist > 0 && anchorDist <= 150;
+                    boolean blocked = inRange && ClientDataHolder.syncedCounter("g1_rivet_tow_reachable") <= 0;
+                    if (blocked) {
+                        gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFFE74732);
+                        gui.fill(x + 2, y + 2, x + size - 2, y + 4, 0xFFE74732);
+                        gui.fill(x + 2, y + size - 4, x + size - 2, y + size - 2, 0xFFE74732);
+                    } else {
+                        gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, inRange ? 0xFF70D8E0 : 0xFF8C4C4C);
+                    }
+                }
+            }
+            case "rivet_hold_protocol" -> {
+                if (holdTicks > 0) {
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(holdTicks / 120f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, holdTicks <= 40 ? 0xFFE74732 : 0xFF70D8E0);
+                } else {
+                    boolean ready = anchorActive && anchorDist > 0 && anchorDist <= 100;
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, ready ? 0xFF70D8E0 : 0xFF6B777D);
+                }
+            }
+            case "rivet_breach_charge" -> {
+                if (tier > 0) {
+                    for (int i = 0; i < 3; i++) {
+                        int left = x + 4 + i * 7;
+                        gui.fill(left, y + size - 5, left + 5, y + size - 2, i < tier ? 0xFFFFC862 : 0xFF43535A);
+                    }
+                }
+                if (crush) {
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFFFF8833);
+                }
+            }
+            default -> {}
+        }
     }
 
     static List<Row> rows(CombatHudState.Snapshot state) {
@@ -290,33 +401,97 @@ final class CombatHudRoleStatus {
         return rows;
     }
 
-    private static List<Row> anchor(boolean preparing) {
-        var rows = new ArrayList<Row>(3);
+    private static boolean hasSkill(CombatHudState.Snapshot state, String skillId) {
+        if (state == null || skillId == null) return false;
+        if (state.passive() != null && state.passive().rank() > 0 && skillId.equals(state.passive().skill().getId())) return true;
+        for (var slot : state.activeSlots()) {
+            if (slot != null && slot.rank() > 0 && skillId.equals(slot.skill().getId())) return true;
+        }
+        return false;
+    }
+
+    private static List<Row> anchor(CombatHudState.Snapshot state) {
+        boolean preparing = state.preparing();
+        var rows = new ArrayList<Row>(5);
         var buffs = ClientDataHolder.buffs();
-        if (ClientDataHolder.syncedCounter("g1_rivet_anchor_active") <= 0) {
+        boolean anchorActive = ClientDataHolder.syncedCounter("g1_rivet_anchor_active") > 0;
+        boolean towing = ClientDataHolder.syncedCounter("g1_rivet_towing") > 0;
+        int anchorDist = ClientDataHolder.syncedCounter("g1_rivet_anchor_dist");
+        boolean towBlocked = anchorActive && anchorDist > 0 && anchorDist <= 150 && !towing
+                && ClientDataHolder.syncedCounter("g1_rivet_tow_reachable") <= 0;
+        if (!anchorActive) {
             rows.add(new Row(Component.translatable("hud.myriad.rivet.no_anchor"), CYAN));
         } else {
             int recovery = buffs.getOrDefault("g1_rivet_anchor_recovery", 0);
             int remaining = buffs.getOrDefault("g1_rivet_anchor_remaining", 0);
             var strike = preparing ? label("anchor_disabled")
                     : recovery > 0 ? label("anchor_recovery", secondsWithUnit(recovery)) : label("anchor_ready");
+            var towHint = towBlocked ? Component.translatable("hud.myriad.rivet.tow_blocked") : null;
+            int rowColor = preparing || recovery > 0 || towBlocked ? AMBER : CYAN;
             if (ClientDataHolder.syncedCounter("g1_rivet_barricade") > 0) {
                 int hp = Math.clamp(3 - ClientDataHolder.syncedCounter("g1_rivet_barricade_hits"), 0, 3);
                 var text = label("rivet_barricade", secondsWithUnit(remaining), hp);
-                rows.add(new Row(text.append(" · ").append(strike), preparing || recovery > 0 ? AMBER : CYAN));
+                text.append(" · ").append(strike);
+                if (towHint != null) text.append(" · ").append(towHint);
+                rows.add(new Row(text, rowColor));
             } else {
                 var text = label("anchor_lifetime", secondsWithUnit(remaining));
-                rows.add(new Row(text.append(" · ").append(strike), preparing || recovery > 0 ? AMBER : CYAN));
+                text.append(" · ").append(strike);
+                if (towHint != null) text.append(" · ").append(towHint);
+                rows.add(new Row(text, rowColor));
             }
         }
+        int qCharge = buffs.getOrDefault("g1_rivet_q_charge", 0);
+        if (qCharge > 0) {
+            rows.add(new Row(label("rivet_q_charge", qCharge), AMBER,
+                    Math.clamp(qCharge / 100F, 0F, 1F)));
+        }
+        int reclaim = buffs.getOrDefault("g1_rivet_reclaim", 0);
+        if (reclaim > 0) {
+            rows.add(new Row(label("rivet_reclaim", secondsWithUnit(reclaim)), CYAN,
+                    Math.clamp(1F - reclaim / 7F, 0F, 1F)));
+        }
         int inertia = buffs.getOrDefault("g1_rivet_inertia", 0);
-        if (inertia > 0) {
-            rows.add(new Row(label("rivet_inertia", secondsWithUnit(inertia)), AMBER,
+        if (towing) {
+            float dist = ClientDataHolder.syncedCounter("g1_rivet_travel") / 10f;
+            int tier = Math.max(1, ClientDataHolder.syncedCounter("g1_rivet_tier"));
+            rows.add(new Row(label("rivet_towing", tier, String.format(java.util.Locale.ROOT, "%.1f", dist)), CYAN,
+                    Math.clamp(dist / 7.5F, 0.1F, 1F)));
+        } else if (inertia > 0) {
+            float dist = ClientDataHolder.syncedCounter("g1_rivet_travel") / 10f;
+            rows.add(new Row(label("rivet_inertia", ClientDataHolder.syncedCounter("g1_rivet_tier"),
+                    String.format(java.util.Locale.ROOT, "%.1f", dist), secondsWithUnit(inertia)), AMBER,
                     Math.clamp(inertia / 24F, 0F, 1F)));
+        }
+        int rhythm = buffs.getOrDefault("g1_rivet_rhythm", 0);
+        if (rhythm > 0 && (hasSkill(state, "rivet_breach_rhythm") || state.passive() == null)) {
+            boolean precision = buffs.getOrDefault("g1_rivet_precision_rhythm", 0) > 0;
+            rows.add(new Row(label(precision ? "rivet_precision_rhythm" : "rivet_rhythm", secondsWithUnit(rhythm)),
+                    precision ? AMBER : CYAN,
+                    Math.clamp(rhythm / (precision ? 100F : 80F), 0F, 1F)));
+        }
+        int armor = ClientDataHolder.syncedCounter(StationArmor.Display.KEY);
+        int grounded = ClientDataHolder.syncedCounter("g1_rivet_grounded");
+        if ((armor > 0 || grounded > 0) && (hasSkill(state, "rivet_station_armor") || state.passive() == null)) {
+            var display = StationArmor.Display.decode(armor);
+            int percent = display.percent();
+            int shieldVal = ClientDataHolder.syncedCounter("g1_rivet_station_shield");
+            String gSec = String.format(java.util.Locale.ROOT, "%.1f", Math.min(80, grounded) / 20.0);
+            rows.add(new Row(label(display.fortified() ? "rivet_fortified" : "rivet_armor",
+                    gSec, shieldVal, percent), percent <= 25 ? AMBER : CYAN,
+                    display.fortified() ? percent / 100f : Math.clamp(grounded / 40f, percent / 100f, 1f)));
         }
         int shieldCrush = buffs.getOrDefault("g1_rivet_shield_crush", 0);
         if (shieldCrush > 0) {
-            rows.add(new Row(label("rivet_shield_crush", secondsWithUnit(shieldCrush)), AMBER));
+            int crushDmg = ClientDataHolder.syncedCounter("g1_rivet_shield_crush_dmg");
+            rows.add(new Row(label("rivet_shield_crush", crushDmg, secondsWithUnit(shieldCrush)), AMBER,
+                    Math.clamp(shieldCrush / 120f, 0f, 1f)));
+        }
+        int holdTicks = buffs.getOrDefault("g1_rivet_hold_ticks", 0);
+        if (holdTicks > 0) {
+            boolean inZone = ClientDataHolder.syncedCounter("g1_rivet_hold_in_zone") > 0;
+            rows.add(new Row(label(inZone ? "rivet_hold_inside" : "rivet_hold_active", secondsWithUnit(holdTicks)),
+                    holdTicks <= 40 ? AMBER : CYAN, Math.clamp(holdTicks / 120f, 0f, 1f)));
         }
         return rows;
     }

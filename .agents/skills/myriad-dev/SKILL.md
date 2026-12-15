@@ -14,7 +14,7 @@ description: 开发、调试、构建或验证《万象 MYRIAD》（Minecraft 26
 ## 平台与身份边界
 
 - **平台配置**（以 [gradle.properties](../../../gradle.properties) 为准）：Minecraft `26.3` / Fabric Loader `0.20.1` / Fabric API `0.166.2+26.3` / Loom `1.18.4` / Gradle Wrapper `9.7.0` / JDK `25`。
-- **内部标识**：模组 ID 与资源命名空间为 `myriad`，Java 包为 `com.myriad`，入口为 `Myriad` / `MyriadClient`，游戏命令为 `/myriad`，网络协议版本号以源码为准（联机双端必须保持版本匹配），无手臂发行包为 `build/libs/myriad-0.1.0-no-arms.jar`。
+- **内部标识**：模组 ID 与资源命名空间为 `myriad`，Java 包为 `com.myriad`，入口为 `Myriad` / `MyriadClient`，游戏命令为 `/myriad`，网络协议版本号以源码为准（联机双端必须保持版本匹配），无手臂发行包位于 `build/libs/`（文件名以 `gradle.properties` 的 `mod_name` 为准）。
 - **兼容与测试隔离**：不自动迁移旧版《仙凡劫》/ NeoForge 存档、玩家进度、地图设施或个人 HUD，也不可让新旧模组共存于同一实例；开发验证一律使用隔离的新测试世界。
 
 ## 核心玩法与架构规则

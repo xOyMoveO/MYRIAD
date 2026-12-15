@@ -1,6 +1,7 @@
 package com.myriad.game.hero.vanguard;
 
 import com.myriad.client.firstperson.RivetWeaponGripChecks;
+import com.myriad.character.skills.rivet.RivetWeaponMotion;
 import com.myriad.character.ability.*;
 import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -16,6 +17,13 @@ public final class RivetVfxChecks {
         }
         h.assertTrue(com.myriad.character.skills.rivet.RivetVfx.brightAlpha(0)==0
                 &&com.myriad.character.skills.rivet.RivetVfx.brightAlpha(1)==1,"Lift preserves invisible and opaque endpoints");
+        var cable = new AbilityVfxPayload(1,-1,13,5,AbilityVfxGeometry.BEAM,Vec3.ZERO,
+                new Vec3(0,0,15),.045f,0,3,100,false);
+        for (boolean reduced : new boolean[]{false,true}) {
+            var mesh = AbilityVfxGeometry.build(cable,1,reduced);
+            h.assertTrue(mesh.size()<=192 && mesh.stream().anyMatch(q->q.b().z>=14.99),
+                    "Maximum-length cable reaches the socket within the mesh budget");
+        }
         int frames=0;
         for(int branch=0;branch<8;branch++)for(int kind:List.of(AbilityVfxGeometry.WALL,AbilityVfxGeometry.CHARGE,
                 AbilityVfxGeometry.ARC,AbilityVfxGeometry.BEAM,AbilityVfxGeometry.SHIELD,AbilityVfxGeometry.SEAL,
@@ -105,6 +113,7 @@ public final class RivetVfxChecks {
         var held=com.myriad.character.skills.rivet.RivetVfx.firstPerson(swing,AbilityVfxGeometry.build(swing,2,false));
         h.assertTrue(!held.isEmpty()&&held.stream().noneMatch(q->q.material()==AbilityVfxMaterials.RIVET_MODEL),
                 "First person retains the strike wake without drawing a second world hammer");
+        verifyStationMotion(h);
         var motion=new com.myriad.character.skills.rivet.RivetWeaponMotion();
         motion.accept(recipe(2,AbilityVfxGeometry.CHARGE,.3f,3,100),100);
         // Allow the two-tick entry gesture to settle before comparing the unchanged authoritative progress.
@@ -133,5 +142,39 @@ public final class RivetVfxChecks {
                     "Cosmetic basic attack palm stays finite and in front of the camera");
         }
         System.out.println("[MYRIAD-RIVET-POLISH] PASS: "+stages+" extra real contact stage/detail frames; four wall-normal attachments, real LOD, distinct wall/anchor stages, duplicate-solid suppression and authoritative pose lifecycle; no graphical acceptance");
+    }
+
+    private static AbilityVfxPayload shield(int variant, int target, int stage, long tick) {
+        return new AbilityVfxPayload(1, target, 13, variant, AbilityVfxGeometry.SHIELD,
+                Vec3.ZERO, new Vec3(0, 0, -1), .65f, stage, 6, tick, false);
+    }
+
+    private static void verifyStationMotion(GameTestHelper h) {
+        var motion = new RivetWeaponMotion();
+        motion.basic(100, 12);
+        for (int tick : new int[]{100, 105, 110}) {
+            var armor = shield(0, 1, tick == 100 ? 0 : 94, tick);
+            h.assertTrue(armor.valid() && !motion.accept(armor, tick),
+                    "Station Armor must not request cancellation of a basic stroke");
+        }
+        var swing = recipe(2, AbilityVfxGeometry.ARC, 110, 7, 112);
+        var control = new RivetWeaponMotion();
+        control.accept(swing, 112);
+        motion.accept(swing, 112);
+        for (int tick = 113; tick <= 122; tick++) {
+            if (tick % 5 == 0) motion.accept(shield(0, 1, 94, tick), tick);
+            h.assertTrue(motion.sample(tick, 0, false).equals(control.sample(tick, 0, false)),
+                    "Station refresh must preserve the Q swing and recovery at tick " + tick);
+        }
+        for (int variant : new int[]{4, 6}) {
+            motion.reset();
+            h.assertTrue(!motion.accept(shield(variant, 2, 0, 130), 130)
+                    && motion.accept(shield(variant, 1, 0, 130), 130),
+                    "Only the caster's own active shield takes the grip");
+            var before = motion.sample(133, 0, false);
+            motion.accept(shield(0, 1, 44, 133), 133);
+            h.assertTrue(!before.equals(RivetWeaponMotion.IDLE) && before.equals(motion.sample(133, 0, false)),
+                    "Armor must not replace active shield pose " + variant);
+        }
     }
 }

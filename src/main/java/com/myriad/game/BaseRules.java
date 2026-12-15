@@ -28,13 +28,6 @@ public final class BaseRules {
         return MatchArena.isArenaLevel(player.level()) && base != null
                 && player.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(base)) <= SHOP_RADIUS * SHOP_RADIUS;
     }
-    public static boolean canBuyEquipment(ServerPlayer player){
-        if(!ModState.isActiveFor(player))return false;
-        if(TrainingMode.isEnabled(player))return true;
-        var match=GameManager.get();
-        return match!=null && match.isParticipant(player.getUUID())
-                && (HeroRespawnSystem.isWaiting(player) || player.isAlive()&&!player.isSpectator()&&inside(player, LaneSystem.respawnPoint(factionOf(player))));
-    }
     public static boolean canBuyAttributes(ServerPlayer player) {
         return TrainingGround.canFight(player) && (TrainingMode.isEnabled(player)
                 || HeroRespawnSystem.isWaiting(player) || player.isAlive() && !player.isSpectator());
@@ -49,7 +42,7 @@ public final class BaseRules {
         RecallSystem.tick(player);
         long now=player.level().getGameTime();var s=STATES.computeIfAbsent(player.getUUID(),id->new State());
         boolean inside = inside(player, LaneSystem.respawnPoint(factionOf(player)));
-        var access = new UiFeedbackPayload.ShopAccess(canBuyAttributes(player), canBuySupplies(player), canBuyEquipment(player));
+        var access = new UiFeedbackPayload.ShopAccess(canBuyAttributes(player), canBuySupplies(player));
         if (!access.equals(s.shopAccess)) {
             s.shopAccess = access;
             UiFeedbackPayload.shopAccess(player, access);

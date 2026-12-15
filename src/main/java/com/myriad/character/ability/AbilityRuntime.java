@@ -1,5 +1,6 @@
 package com.myriad.character.ability;
 
+import com.myriad.character.skills.shuo.ShuoCombat;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.combat.effect.FrozenControlSystem;
@@ -146,7 +147,9 @@ public final class AbilityRuntime {
         if(o==null){o=new Owner(p);OWNERS.put(p.getUUID(),o);}
         else if(o.player!=p||o.level!=p.level()||!Objects.equals(o.role,role)){clear(p);o=new Owner(p);OWNERS.put(p.getUUID(),o);}return o;
     }
-    public static void clear(ServerPlayer p){AbilityVisuals.cancel(p);
+    public static void clear(ServerPlayer p){
+        Owner old=OWNERS.remove(p.getUUID());
+        AbilityVisuals.cancel(p);
         com.myriad.combat.VanillaMeleeAttack.cancelBuffered(p);
         com.myriad.combat.MagicBullet.clearFor(p.getUUID());
         if(p.connection!=null)Packets.sendToPlayer(p,new NetworkSetup.MagicBulletCooldownPayload(0,1));
@@ -174,7 +177,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.keheng.KehengTimeFields.clear(p);
         com.myriad.character.skills.keheng.TimeTheft.clear(p);
         ActionTime.clearOwner(p.getUUID());
-        Owner old=OWNERS.remove(p.getUUID());
+        OWNERS.remove(p.getUUID());
         if(old!=null){if(old.preparing!=null)old.preparing.cancelCast();
             ACTIVE_FLIGHTS.values().removeIf(f -> f.ownerObj == old || (f.arrow == null && f.entityOwner == p));
             for(var task:new ArrayList<>(old.tasks))task.cancel();old.tasks.clear();old.memory.clear();p.removeEffect(MobEffects.INVISIBILITY);
@@ -190,7 +193,7 @@ public final class AbilityRuntime {
         PlayerDataProvider.get(p).setPlacementType(0);
     }
     public static void clearAll(){for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
-        OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.shuo.ShuoBladeMarks.clearAll();com.myriad.character.skills.cendu.CenduTideCrests.clearAll();com.myriad.character.skills.rivet.RivetBarricades.clearAll();com.myriad.character.skills.rivet.RivetInertia.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.WindEyes.clearAll();com.myriad.character.skills.fenjue.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.vfx.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.FrostShatter.clearAll();com.myriad.character.skills.hanze.IceBarriers.clearAll();com.myriad.character.skills.qingluo.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.InkPortals.clearAll();com.myriad.character.skills.yingxiao.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
+        OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.shuo.ShuoBladeMarks.clearAll();com.myriad.character.skills.cendu.CenduTideCrests.clearAll();com.myriad.character.skills.rivet.RivetBarricades.clearAll();com.myriad.character.skills.rivet.RivetInertia.clearAll();com.myriad.character.skills.rivet.RivetInputBuffer.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.WindEyes.clearAll();com.myriad.character.skills.fenjue.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.vfx.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.FrostShatter.clearAll();com.myriad.character.skills.hanze.IceBarriers.clearAll();com.myriad.character.skills.qingluo.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.InkPortals.clearAll();com.myriad.character.skills.yingxiao.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
         ACTIVE_FLIGHTS.values().removeIf(flight -> flight.arrow != null
                 && (flight.arrow.isRemoved() || !flight.arrow.isAlive() || flight.arrow.level() != flight.level));
@@ -359,12 +362,18 @@ public final class AbilityRuntime {
         if(!skill.canCastWhileControlled() && control != null){control.send(p);return null;}
         if(!TrainingMode.isEnabled(p)&&!learned(d,skill)){InputFailure.UNLEARNED.send(p);return null;}
         Cast c=context(p,skill);Owner o=c.owner;
-        if(com.myriad.character.skills.shuo.ShuoCombat.blocked(p)){InputFailure.LINK.send(p);return null;}
+        int recovery = inputRecoveryRemaining(p, skill);
+        long ready = c.now() + recovery;
+        if(ShuoCombat.blocked(p)){
+            if(ShuoCombat.buffer(c, resourceFailure(c)==null, ready))return null;
+            InputFailure.LINK.send(p);return null;
+        }
         if(skill.recastAvailable(c)&&(!SkillChargeSystem.active(p)||skill.recastDuringChannel())){
             if(!skill.role().equals("keheng")){
                 if(d.getBuff("g1_root")>0&&!skill.recastWhileRooted()){InputFailure.ROOT.send(p);return null;}
                 if(moving(p)&&!skill.recastWhileMoving()){InputFailure.LINK.send(p);return null;}
             }
+            ShuoCombat.discardInput(p);
             skill.recast(c);SkillPresentation.cast(p,skill);PlayerDataProvider.syncToClient(p);return null;}
         if(o.preparing!=null&&skill.interruptPreparation(c))o.preparing.cancelCast();
         boolean parallel=o.preparing!=null&&skill.castsDuringWindup(c);
@@ -372,9 +381,13 @@ public final class AbilityRuntime {
             if(SkillChargeSystem.active(p)){InputFailure.CHANNEL.send(p);return null;}
             boolean controlBreak=skill.canCastWhileControlled()&&controlled(p);
             if(o.preparing!=null||o.channelUntil>c.now()){InputFailure.CHANNEL.send(p);return null;}
-            if(o.groundMotion!=null && resourceFailure(c)==null && skill.bufferDuringMotion(c))return null;
+            if((o.groundMotion!=null || moving(p)) && resourceFailure(c)==null && skill.bufferDuringMotion(c))return null;
             if(o.groundMotion!=null && !moving(p)){InputFailure.LINK.send(p);return null;}
-            if(!controlBreak&&((moving(p)&&!skill.canCastDuringMotion(c))||o.chainedFrom==null&&c.now()-o.lastCast<skill.inputRecoveryTicks())){InputFailure.LINK.send(p);return null;}
+            if (!controlBreak && moving(p) && !skill.canCastDuringMotion(c)) {InputFailure.LINK.send(p);return null;}
+            if (!controlBreak && o.chainedFrom==null && c.now() < ready) {
+                if (skill.role().equals("shuo") && !moving(p) && resourceFailure(c)==null && ShuoCombat.bufferCounter(c, ready)) return null;
+                InputFailure.LINK.send(p);return null;
+            }
         }else if(moving(p)){InputFailure.LINK.send(p);return null;}
         var resource = resourceFailure(c);
         if(resource!=null){resource.send(p);return null;}
@@ -396,18 +409,19 @@ public final class AbilityRuntime {
         var control = controlFailure(p,d);
         if(control!=null){control.send(p);return;}
         if(!parallel&&o.channelUntil>c.now()){InputFailure.CHANNEL.send(p);return;}
-        if(moving(p)||(!parallel&&c.now()-o.lastCast<skill.inputRecoveryTicks())){InputFailure.LINK.send(p);return;}
+        if(moving(p)||(!parallel&&inputRecoveryRemaining(p,skill)>0)){InputFailure.LINK.send(p);return;}
         var resource = resourceFailure(c);
         if(resource!=null){resource.send(p);return;}
         c.point=c.point(skill.pointRange(c));if(c.point==null){InputFailure.POINT.send(p);return;}
         begin(c,o.pendingWindup);
     }
-    public static void cancel(ServerPlayer p){var o=owner(p);if(o.preparing!=null)o.preparing.cancelCast();if(o.winding!=null)o.winding.cancelCast();
+    public static void cancel(ServerPlayer p){ShuoCombat.cancelInput(p);var o=owner(p);if(o.preparing!=null)o.preparing.cancelCast();if(o.winding!=null)o.winding.cancelCast();
         var selected=FirstGroupSkills.byId(o.pending);if(selected!=null)selected.selectionPose(context(p,selected),false);
         o.pending="";PlayerDataProvider.get(p).setPlacementType(0);PlayerDataProvider.syncToClient(p);}
     private static void begin(Cast c,int windupTicks){
         if(!c.skill.canRelease(c)){c.skill.releaseRejection(c).send(c.player);c.phase=Phase.CANCELLED;return;}
         boolean parallel=windupTicks==0&&c.owner.preparing!=null&&c.skill.castsDuringWindup(c);
+        ShuoCombat.discardInput(c.player);
         c.owner.pending="";if(!parallel&&!c.skill.skipsInputRecovery())c.owner.lastCast=c.now();c.castToken=++c.owner.castToken;c.data.setPlacementType(0);
         c.accepted=true;c.parallel=parallel;if(!parallel)c.owner.preparing=c;
         c.skill.preparing(c);
@@ -504,7 +518,45 @@ public final class AbilityRuntime {
     }
     public static Cast winding(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?null:o.winding;}
     public static String preparingSkill(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null||o.preparing==null?"":o.preparing.skill.getId();}
+    public static int castToken(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?0:o.castToken;}
     public static boolean channeling(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o!=null&&o.channelUntil>p.level().getGameTime();}
+    /** Remaining global input-recovery (GCD) ticks before {@code skill} may start a fresh cast. */
+    public static int inputRecoveryRemaining(ServerPlayer p, AbilitySkill skill) {
+        if (p == null || skill == null) return 0;
+        int ticks = skill.inputRecoveryTicks();
+        if (ticks <= 0) return 0;
+        Owner o = OWNERS.get(p.getUUID());
+        if (o == null || o.player != p || o.level != p.level()
+                || !Objects.equals(o.role, PlayerDataProvider.get(p).getCharacterId())) return 0;
+        return (int) Math.max(0L, (o.lastCast + ticks) - p.level().getGameTime());
+    }
+    /** Stamps the unified input-recovery (GCD) timestamp for manual/charged skill entrypoints. */
+    public static void recordInputRecovery(ServerPlayer p) {
+        if (p == null || !valid(p)) return;
+        owner(p).lastCast = p.level().getGameTime();
+    }
+    /**
+     * Unified pre-cast gate for manual/charged skill entrypoints that bypass {@link #request}.
+     * Enforces role/branch ownership, control, learning, channel/windup/motion locks, GCD, and resource checks.
+     */
+    public static boolean canStartManualCast(ServerPlayer p, AbilitySkill skill) {
+        if (p == null || skill == null || skill.isPassive()) return false;
+        PlayerData d = PlayerDataProvider.get(p);
+        if (!valid(p) || !castPhase(p, skill) || !skill.role().equals(d.getCharacterId())) return false;
+        if (FirstGroupSkills.resolve(CharacterType.byId(d.getCharacterId()), skill.slot(), d.getSkillLevels()) != skill) {
+            return false;
+        }
+        if (!skill.canCastWhileControlled() && controlFailure(p, d) != null) return false;
+        if (!TrainingMode.isEnabled(p) && !learned(d, skill)) return false;
+        if (SkillChargeSystem.active(p)) return false;
+        Cast c = context(p, skill);
+        Owner o = c.owner;
+        boolean controlBreak = skill.canCastWhileControlled() && controlled(p);
+        if (o.preparing != null || o.channelUntil > c.now()) return false;
+        if (!controlBreak && moving(p) && !skill.canCastDuringMotion(c)) return false;
+        if (!controlBreak && inputRecoveryRemaining(p, skill) > 0) return false;
+        return resourceFailure(c) == null;
+    }
     /** Ignore coordinates until the owner has consumed the server's terminal sample. */
     public static boolean ownsLeapPosition(ServerPlayer player) {
         Owner owner = OWNERS.get(player.getUUID());
@@ -613,10 +665,12 @@ public final class AbilityRuntime {
         if(damage>0&&!basic&&!(target instanceof DefenseTowerEntity)){
             var receipt=SOURCE.get();if(receipt!=null&&receipt.skill.equals(source))receipt.confirmed=true;
         }
-        if(!valid(p)||damage<=0||!direct||target instanceof DefenseTowerEntity)return;
+        if(!valid(p)||damage<=0||!direct)return;
+        if(basic && ShuoCombat.isShuo(p))
+            com.myriad.character.skills.shuo.ShuoVisuals.contact(p,0,target,.64f);
+        if(target instanceof DefenseTowerEntity)return;
         if (basic) {
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);
-            com.myriad.character.skills.rivet.RivetVfx.basicContact(p);
             com.myriad.character.skills.cendu.CenduTideCrests.onBasicHit(p,target);
             com.myriad.character.skills.fenjue.FurnaceHeat.onBasicHit(p,target);
             com.myriad.character.skills.luoxia.LuoxiaBow.onConfirmedBasicHit(p,target);
@@ -653,6 +707,9 @@ public final class AbilityRuntime {
         com.myriad.character.skills.luoxia.SunsetLine.onHeroKilled(killer,victim);
     }
     public static double incoming(ServerPlayer p,DamageCalc.Kind kind){
+        return incoming(p, kind, false);
+    }
+    public static double incoming(ServerPlayer p,DamageCalc.Kind kind,boolean skipHoldProtocol){
         if(kind==DamageCalc.Kind.TRUE)return 1;var d=PlayerDataProvider.get(p);
         double scale=1;
         if(d.getBuff("g1_guard15")>0)scale=Math.min(scale,GUARD_15_DAMAGE_TAKEN);
@@ -662,7 +719,7 @@ public final class AbilityRuntime {
         if(d.getBuff("g1_guard_ink_sub")>0)scale=Math.min(scale,GUARD_INK_SUB_DAMAGE_TAKEN);
         if(FirstGroupSkills.active(d.getCharacterId()))for(var skill:FirstGroupSkills.candidates(d.getCharacterId()))
             if(d.skillLevel(skill.getId())>0)scale*=skill.incomingMultiplier(context(p,skill));
-        scale*=com.myriad.character.skills.rivet.HoldProtocol.incoming(p);
+        if (!skipHoldProtocol) scale*=com.myriad.character.skills.rivet.HoldProtocol.incoming(p);
         return Math.clamp(scale,MIN_INCOMING_DAMAGE_MULTIPLIER,1);
     }
     public static final class Cast {
@@ -1020,6 +1077,8 @@ public final class AbilityRuntime {
                         AbilityVisuals.flight(Cast.this,pos,barricadeHit,age,back,visual);
                         return finish(false);
                     }
+                    if(!pierce&&!returning&&!segment.blocked()&&actionId!=null)
+                        com.myriad.character.skills.shuo.ShuoCombat.missedSegment(player,pos,end,padding);
                     AbilityVisuals.flight(Cast.this,pos,end,age,back,visual);traveled+=pos.distanceTo(end);pos=end;
                     if(actionId!=null)updateProjectilePosition(actionId,pos);
                     if(segment.windBlocked()){segment.showWindIntercept();skill.projectileBlockedByWind(Cast.this,end);}
@@ -1090,7 +1149,7 @@ public final class AbilityRuntime {
             owner.evasion = com.myriad.character.skills.cendu.TideEvasion.begin(this);
             owner.motionFollowUp = null;
             owner.groundWorkLeft = ticks;
-            beginOwnedMotion(token, ticks);
+            beginOwnedMotion(owner, token, ticks);
             var task = new Task() {
                 private long lastTick = now();
                 private boolean done;
@@ -1132,9 +1191,9 @@ public final class AbilityRuntime {
                             if (step == null) return finish(true, false, null);
                         }
                         if (intercepted(player, step)) return finish(false, false, null);
-                        if (step.y > 0) moveOwnedMotion(new Vec3(0, step.y, 0));
-                        moveOwnedMotion(step.multiply(1,0,1));
-                        if (step.y < 0) moveOwnedMotion(new Vec3(0, step.y, 0));
+                        if (step.y > 0) moveOwnedMotion(player, new Vec3(0, step.y, 0));
+                        moveOwnedMotion(player, step.multiply(1,0,1));
+                        if (step.y < 0) moveOwnedMotion(player, new Vec3(0, step.y, 0));
                         if (skill instanceof com.myriad.character.skills.cendu.YieldShore && !owner.brake)
                             com.myriad.character.skills.cendu.YieldShore.preview(Cast.this, direction, range - traveled - distance);
                         AbilityVisuals.motionTrail(Cast.this, from, player.position());
@@ -1184,7 +1243,7 @@ public final class AbilityRuntime {
                 private boolean finish(boolean completed, boolean preserveVelocity, LivingEntity contact) {
                     done = true;
                     owner.evasion = null;
-                    finishOwnedMotion(token, preserveVelocity ? player.getDeltaMovement() : Vec3.ZERO);
+                    finishOwnedMotion(owner, token, preserveVelocity ? player.getDeltaMovement() : Vec3.ZERO);
                     if (!completed) {
                         clearBuffered();
                     } else if (skill instanceof com.myriad.character.skills.cendu.SidestepThrust) {
@@ -1217,14 +1276,59 @@ public final class AbilityRuntime {
             if (task.step(ActionTime.multiplier(player.getUUID(), now()))) owner.tasks.add(task);
         }
 
-        private void beginOwnedMotion(int token, int ticks) {
+        /** Server-stepped paths use the leap input fence and the same authoritative client correction. */
+        public static final class GuidedMotion {
+            private final Owner owner;
+            private final ServerPlayer player;
+            private final boolean forced;
+            private final int token;
+            private final long impulse;
+            private boolean done;
+
+            private GuidedMotion(Owner owner, boolean forced) {
+                this.owner = owner;
+                this.player = owner.player;
+                this.forced = forced;
+                token = ++owner.motionToken;
+                impulse = KnockbackBuffer.impulseToken(player);
+                beginOwnedMotion(owner, token, 4);
+            }
+
+            public boolean valid() {
+                if (done || owner.motionToken != token || OWNERS.get(player.getUUID()) != owner
+                        || KnockbackBuffer.impulseToken(player) != impulse) return false;
+                var data = PlayerDataProvider.get(player);
+                return forced || data.getBuff("g1_stun") <= 0 && data.getBuff("g1_root") <= 0;
+            }
+
+            public boolean step(Vec3 delta) {
+                if (!valid() || !AbilityTargeting.finite(delta)
+                        || !forced && (!AbilityTargeting.clearSweep(player, delta) || intercepted(player, delta))) return false;
+                owner.motionUntil = player.level().getGameTime() + 4;
+                Vec3 next = player.position().add(delta);
+                moveOwnedMotion(player, delta);
+                Packets.sendToPlayer(player, new com.myriad.network.payload.LeapStepPayload(token, player.position(), false, Vec3.ZERO));
+                return player.position().distanceToSqr(next) < 1E-6;
+            }
+
+            public void finish(Vec3 velocity) {
+                if (done || token != owner.motionToken) return;
+                done = true;
+                finishOwnedMotion(owner, token, KnockbackBuffer.impulseToken(player) == impulse ? velocity : player.getDeltaMovement());
+            }
+        }
+
+        public static GuidedMotion passenger(ServerPlayer player) { return new GuidedMotion(owner(player), true); }
+
+        private static void beginOwnedMotion(Owner owner, int token, int ticks) {
+            var player = owner.player;
             owner.activeLeap = token;
             owner.leapStop = null;
             owner.leapInputUntil = 0;
-            owner.motionUntil = now() + ticks + 8;
+            owner.motionUntil = player.level().getGameTime() + ticks + 8;
         }
 
-        private void moveOwnedMotion(Vec3 step) {
+        private static void moveOwnedMotion(ServerPlayer player, Vec3 step) {
             player.move(net.minecraft.world.entity.MoverType.SHULKER, step);
             player.resetFallDistance();
             player.setDeltaMovement(Vec3.ZERO);
@@ -1234,15 +1338,18 @@ public final class AbilityRuntime {
                 player.level().getChunkSource().move(player);
         }
 
-        private void finishOwnedMotion(int token, Vec3 velocity) {
+        private static void finishOwnedMotion(Owner owner, int token, Vec3 velocity) {
+            var player = owner.player;
             owner.activeLeap = 0;
             owner.leapStop = player.position();
-            owner.leapInputUntil = now() + 40;
+            owner.leapInputUntil = player.level().getGameTime() + 40;
             owner.motionUntil = 0;
             player.setDeltaMovement(velocity);
             player.resetFallDistance();
             Packets.sendToPlayer(player, new com.myriad.network.payload.LeapStepPayload(token, owner.leapStop, true, velocity));
         }
+
+        public GuidedMotion guide() { return new GuidedMotion(owner, false); }
 
         /** Stops at the earliest enemy body in each confirmed swept step, including ordinary mobs.
          * The next server/client velocity is clipped before it is sent; damage follows real contact. */
@@ -1323,46 +1430,77 @@ public final class AbilityRuntime {
             var task=new FirstDash();if(task.step(ActionTime.multiplier(player.getUUID(),start)))owner.tasks.add(task);
         }
         /** Captures only the first enemy, then advances both bodies through independently checked sweeps. */
-        public void actionDashCarrying(Vec3 delta,int ticks,double radius,Function<LivingEntity,DashEscort> capture,Runnable end){
+        public interface CarryContact {
+            DashEscort hit(LivingEntity target, Vec3 heading, boolean carrying);
+        }
+
+        public void actionDashCarrying(Vec3 delta,int ticks,double radius,double turn,double carryTurn,
+                                       CarryContact capture,Predicate<Vec3> blocked,BiConsumer<Vec3,Double> route){
             if(ticks<=0||delta.lengthSqr()<.0025||data.getBuff("g1_root")>0||data.getBuff("g1_stun")>0)return;
             final int token=++owner.motionToken;final long start=now(),impulse=KnockbackBuffer.impulseToken(player);
-            final Vec3 direction=delta.normalize();owner.motionUntil=start+ticks+4;
+            beginOwnedMotion(owner, token,ticks);
             final class CarryDash implements Task {
-                Vec3 last=player.position();double moved,age;long previous=start;boolean ended,captured;DashEscort escort;
-                LivingEntity first(Vec3 from,Vec3 to){
+                Vec3 direction=delta.normalize(), last=player.position();
+                double moved,age,turned;
+                long previous=start;
+                boolean ended;
+                DashEscort escort;
+                final Set<UUID> hits=new HashSet<>();
+
+                List<LivingEntity> contacts(Vec3 from,Vec3 to){
                     Vec3 a=from.add(0,.9,0),b=to.add(0,.9,0);
-                    return DashHitbox.targets(player,from,to,radius,Set.of()).stream().filter(t->SkillTargets.enemy(player,t))
-                        .min(Comparator.comparingDouble(t->contact(t,a,b).distanceToSqr(a))).orElse(null);
+                    return DashHitbox.targets(player,from,to,radius,hits).stream().filter(t->SkillTargets.enemy(player,t))
+                        .sorted(Comparator.comparingDouble(t->contact(t,a,b).distanceToSqr(a))).toList();
+                }
+                void attach(LivingEntity target){
+                    if(!hits.add(target.getUUID()))return;
+                    var result=capture.hit(target,direction,escort!=null);
+                    if(escort==null)escort=result;
+                }
+                void steer(double rate){
+                    Vec3 aim=forward(1);
+                    double angle=Math.atan2(direction.cross(aim).y,direction.dot(aim));
+                    double remaining=Math.max(0,Math.toRadians(escort==null?turn:carryTurn)-turned);
+                    double limit=Math.min(remaining,Math.toRadians(1.5)*rate);
+                    double change=Math.clamp(angle,-limit,limit);
+                    turned+=Math.abs(change);
+                    direction=direction.yRot((float)change).normalize();
+                    route.accept(direction,delta.length()-moved);
                 }
                 Vec3 contact(LivingEntity target,Vec3 a,Vec3 b){
                     var box=target.getBoundingBox().inflate(radius+.25,.5,radius+.25);
                     return box.contains(a)?a:box.clip(a,b).orElse(b);
                 }
-                boolean attach(LivingEntity target){captured=true;escort=capture.apply(target);return escort!=null;}
                 public boolean tick(long time){
                     if(ended)return false;
                     if(token!=owner.motionToken){finish(false,true);return false;}
                     if(time<=previous)return true;previous=time;
                     if(KnockbackBuffer.impulseToken(player)!=impulse){finish(false,true);return false;}
-                    Vec3 pos=player.position();moved+=Math.max(0,pos.subtract(last).dot(direction));
-                    var touched=captured?null:first(last,pos);AbilityVisuals.motionTrail(Cast.this,last,pos);last=pos;
-                    if(touched!=null&&!attach(touched)){finish(false,false);return false;}
+                    Vec3 pos=player.position();moved+=pos.subtract(last).horizontalDistance();
                     if(data.getBuff("g1_root")>0||data.getBuff("g1_stun")>0){finish(false,false);return false;}
+                    for(var target:contacts(last,pos))attach(target);
+                    AbilityVisuals.motionTrail(Cast.this,last,pos);last=pos;
                     double rate=ActionTime.multiplier(player.getUUID(),time);age+=rate;
                     if(moved>=delta.length()-.04||age>=ticks+4){finish(true,false);return false;}
                     owner.motionUntil=time+Math.max(2,(int)Math.ceil((ticks+4-age)/rate));return step(rate);
                 }
                 boolean step(double rate){
-                    Vec3 pos=player.position(),velocity=direction.scale(Math.min(delta.length()/ticks*rate,Math.max(0,delta.length()-moved)));
-                    if(!captured){
-                        var target=first(pos,pos.add(velocity));
+                    steer(rate);
+                    double left=Math.max(0,delta.length()-moved);
+                    double speed=delta.length()/ticks;
+                    if(escort==null && left<1.25) speed*=Math.max(.38,left/1.25);
+                    Vec3 pos=player.position(),velocity=direction.scale(Math.min(speed*rate,left));
+                    if(escort==null){
+                        var target=contacts(pos,pos.add(velocity)).stream().findFirst().orElse(null);
                         if(target!=null){
                             Vec3 a=pos.add(0,.9,0);double distance=a.distanceTo(contact(target,a,a.add(velocity)));
-                            if(distance<1E-5){if(!attach(target)){finish(false,false);return false;}}
+                            if(distance<1E-5)attach(target);
                             else velocity=direction.scale(Math.min(velocity.length(),distance));
                         }
                     }
-                    if(!AbilityTargeting.clearSweep(player,velocity)){finish(true,false);return false;}
+                    if(!AbilityTargeting.clearSweep(player,velocity) || escort==null && blocked.test(velocity)){
+                        finish(true,false);return false;
+                    }
                     if(escort!=null){
                         Vec3 limited=escort.limit(velocity);
                         if(limited==null){finish(false,false);return false;}
@@ -1372,16 +1510,20 @@ public final class AbilityRuntime {
                         velocity=limited;
                     }
                     if(intercepted(player,velocity)){finish(false,false);return false;}
-                    if(escort!=null)escort.move(velocity);
-                    sendMotion(velocity,pos.add(velocity));return true;
+                    // Resolve fractional contact on the server, without losing the last millimetres
+                    // to client movement packet quantization or waiting for a round trip per step.
+                    moveOwnedMotion(player, velocity);
+                    Vec3 actual=player.position().subtract(pos);
+                    if(escort!=null)escort.move(actual);
+                    Packets.sendToPlayer(player,new com.myriad.network.payload.LeapStepPayload(token,player.position(),false,Vec3.ZERO));
+                    if(actual.distanceToSqr(velocity)>1E-6){finish(false,false);return false;}
+                    return true;
                 }
                 void finish(boolean allowed,boolean preserveMotion){
                     if(ended)return;ended=true;
                     if(escort!=null)escort.finish(allowed);
-                    if(token==owner.motionToken){owner.motionUntil=0;
-                        if(!preserveMotion){player.setDeltaMovement(Vec3.ZERO);player.syncVelocity=true;player.resetFallDistance();}
-                        Vec3 v=player.getDeltaMovement();Packets.sendToPlayer(player,new NetworkSetup.DashPayload((float)v.x,(float)v.y,(float)v.z,-1));}
-                    end.run();
+                    if(token==owner.motionToken)finishOwnedMotion(owner, token,preserveMotion?player.getDeltaMovement():Vec3.ZERO);
+                    route.accept(direction,0.0);
                 }
                 public void cancel(){finish(false,token!=owner.motionToken);}
             }
@@ -1586,7 +1728,7 @@ public final class AbilityRuntime {
             long start = now();
             Vec3 origin = player.position();
             long impulse = KnockbackBuffer.impulseToken(player);
-            beginOwnedMotion(token, ticks);
+            beginOwnedMotion(owner, token, ticks);
             skill.leapPose(this, AbilitySkill.DashPose.START, 0);
             owner.tasks.add(new Task() {
                 private long lastTick = start;
@@ -1609,7 +1751,7 @@ public final class AbilityRuntime {
                     Vec3 step = next.subtract(from);
                     if (!AbilityTargeting.clearArcStep(player, from, next)) return end(false, Vec3.ZERO);
 
-                    moveOwnedMotion(step);
+                    moveOwnedMotion(player, step);
                     if (player.position().distanceToSqr(next) > 1E-6) return end(false, Vec3.ZERO);
                     AbilityVisuals.motionTrail(Cast.this, from, player.position());
                     if (progress >= ticks) return end(safe(player.position()), Vec3.ZERO);
@@ -1619,7 +1761,7 @@ public final class AbilityRuntime {
                 }
 
                 private boolean end(boolean arrived, Vec3 velocity) {
-                    finishOwnedMotion(token, velocity);
+                    finishOwnedMotion(owner, token, velocity);
                     skill.leapPose(Cast.this, arrived ? AbilitySkill.DashPose.FINISH : AbilitySkill.DashPose.CANCEL, 0);
                     if (arrived) landed.run();
                     return false;

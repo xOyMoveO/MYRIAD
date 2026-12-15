@@ -26,7 +26,7 @@ ASSET = ROOT / "src/main/resources/assets/myriad"
 sys.path.insert(0, str(ROOT / "tools/vfx/models"))
 from compile_roster_projectiles import compile_models
 
-NAMES = ("hammer", "anchor", "hammer_lod", "anchor_lod")
+NAMES = ("pack", "hammer", "anchor", "hammer_lod", "anchor_lod", "barricade", "barricade_lod")
 DISPLAY = {
     "thirdperson_righthand": {"rotation": [0, 90, -12], "translation": [0, 0, 0], "scale": [.88, .88, .88]},
     "thirdperson_lefthand": {"rotation": [0, -90, 12], "translation": [0, 0, 0], "scale": [.88, .88, .88]},
@@ -215,7 +215,7 @@ def main():
         serial=itertools.count()
         compiler._uuid=lambda:str(uuid.uuid5(uuid.NAMESPACE_URL,"myriad:rivet/"+key+"/"+str(next(serial))))
         png=atlas
-        model=compiler.build_bbmodel(spec,256,256,png,"rivet_metal")
+        model=compiler.build_bbmodel(spec,256,256,png,"rivet_metal",preserve_subgrid=True)
         model["meta"].update({"format_version":"4.10","model_format":"java_block","box_uv":False})
         if key.startswith("hammer"):model["display"]=DISPLAY
         findings=compiler.validate_bbmodel(model,spec)
@@ -224,12 +224,42 @@ def main():
         assert base64.b64decode(model["textures"][0]["source"].split(",",1)[1])==png
         assert len({e["uuid"]for e in model["elements"]})==len(model["elements"])
         for part,element in zip(spec["parts"],model["elements"]):
-            assert element["from"]==part["pos"],part["id"]
-            assert element["to"]==[part["pos"][i]+part["size"][i]for i in range(3)],part["id"]
+            assert element["from"]==[round(x,4) for x in part["pos"]],part["id"]
+            assert element["to"]==[round(part["pos"][i]+part["size"][i],4) for i in range(3)],part["id"]
             assert all(element["to"][i]>element["from"][i]for i in range(3))
         write(SOURCE/(key+".bbmodel"),model);models[key]=model
         render(model,SOURCE/(key+"_preview.png"),view="isometric",size=(720,900)if key.startswith("hammer")else(720,720),background="#101c27")
+    for name in ("pack", "hammer_lod"):
+        key = "rivet_" + name
+        write(ASSET/f"models/item/{key}.json", runtime_item(models[name]))
+        write(ASSET/f"items/{key}.json", {"model":{"type":"minecraft:model","model":"myriad:item/"+key}})
+    for view in ("front", "side", "rear"):
+        render(models["hammer"], SOURCE/f"hammer_{view}.png", view=view, size=(540,720), background="#101c27")
+    for view in ("front", "side"):
+        render(models["barricade"], SOURCE/f"barricade_{view}.png", view=view, size=(720,540), background="#101c27")
     runtime=runtime_item(models["hammer"])
+    # Export moving assemblies with the same origin as the inventory mesh.
+    groups = {}
+    for part in runtime["elements"]:
+        name = part["name"].split("_")[0]
+        if name in ("impact", "striking", "cheek", "stripe"):
+            name = "die"
+        elif name in ("ram", "piston") and part["name"] != "ram_rear_bearing":
+            name = "drive"
+        elif name not in ("guard", "needle", "fin0", "fin1", "fin2", "lamp0", "lamp1", "lamp2", "valve", "core"):
+            name = "body"
+        groups.setdefault(name, []).append(part)
+    for name, parts in groups.items():
+        key = "rivet_" + name
+        write(ASSET/f"models/item/{key}.json", dict(runtime, elements=parts))
+        write(ASSET/f"items/{key}.json", {"model":{"type":"minecraft:model","model":"myriad:item/"+key}})
+        if name.startswith("lamp"):
+            hot = copy.deepcopy(parts)
+            for part in hot:
+                for face in part["faces"].values():
+                    face["uv"] = [8.125,12.125,11.875,15.875]
+            write(ASSET/f"models/item/{key}_hot.json", dict(runtime, elements=hot))
+            write(ASSET/f"items/{key}_hot.json", {"model":{"type":"minecraft:model","model":"myriad:item/"+key+"_hot"}})
     write(ASSET/"models/item/rivet_hammer.json",runtime)
     write(ASSET/"items/rivet_hammer.json",{"model":{"type":"minecraft:model","model":"myriad:item/rivet_hammer"}})
     for path in(SOURCE/"rivet_metal.png",ASSET/"textures/item/rivet_metal.png",ASSET/"textures/particle/vfx/rivet_metal.png"):
@@ -237,6 +267,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="rivet-mesh-")as directory:
         paths={}
         for key,model in models.items():
+            if key == "pack": continue
+            # The world arc retains the original chassis and its <=136 face budget.
+            if key == "hammer":
+                last = next(i for i,e in enumerate(model["elements"]) if e["name"]=="ram_rear_bearing")
+                model = dict(model, elements=model["elements"][:last+1])
             path=Path(directory)/(key+".bbmodel");write(path,visible_model(model));paths[key]=path
         target=ASSET/"vfx/rivet_models_mesh.json"
         result=compile_models(paths,target,source_length=28)
@@ -244,7 +279,7 @@ def main():
             mesh["source_sha256"]=hashlib.sha256((SOURCE/(key+".bbmodel")).read_bytes()).hexdigest()
             count=len(mesh["faces"])
             print(f"Rivet {key}: {mesh['parts']} cuboids, {count} exposed faces, tip_y={mesh['tip_y']}")
-            assert count <= (136 if key=="hammer"else 160 if key=="anchor"else 112),(key,count)
+            assert count <= (136 if key=="hammer"else 160 if key in ("anchor","barricade")else 112),(key,count)
         target.write_text(json.dumps(result,separators=(",",":"))+"\n")
     print("OK: shared opaque atlas, exact source geometry, embedded PNG, visible-face cache, normal item binding")
 

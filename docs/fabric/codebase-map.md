@@ -14,7 +14,7 @@
 | `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包） |
 | `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测 |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
-| `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级、装备与初始构筑 |
+| `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
 | `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
@@ -24,7 +24,7 @@
 | `integration/` | 次元之界（Zero Realm）接入会话、核心校验、参与态、重连与退出恢复 |
 | `command/` | `/myriad` 命令树（地图配置、对局管理、玩家动作） |
 | `item/` | 自定义武器物品类（`GuixiaBowItem`、`ShuoSwordItem` 等） |
-| `registry/` | 物品、方块、实体、属性、粒子、音效、装备与创造标签注册 |
+| `registry/` | 物品、方块、实体、属性、粒子、音效与创造标签注册 |
 | `network/` | 联机协议版本、编解码、收发通道与战斗快照构造 |
 | `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
@@ -33,7 +33,7 @@
 | `client/integration/` | 次元之界客户端参与态入口（仅客户端环境加载） |
 | `client/hud/` | 主战斗 HUD、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 小地图、战斗聊天、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
-| `client/gui/` | 商店、训练、万象设置、服务器管理、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |
+| `client/gui/` | 属性/补给规则、信息、训练、万象设置、服务器管理、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、队伍管理与角色图鉴界面 |
 | `client/gui/choice/` | 技能选择、提示卡与首组/分支界面布局与主题 |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器 |
@@ -42,9 +42,9 @@
 | `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
 | `client/firstperson/` | 纯无手第一人称公共框架（握点、姿态、刀光、轨迹、微动态与镜像） |
-| `client/firstperson/blade/` | 刀剑类第一人称视图与动作（焚诀长刀、朔居合等） |
+| `client/firstperson/blade/` | 刀剑类第一人称视图与动作，朔的第三人称腰挂与拔刀矩阵在 `ShuoHeldView`，身体动作在上级目录 `WeaponBodyPose` |
 | `client/firstperson/dagger/` | 匕首/刺客类第一人称视图与动作（夜影等），以及沿用原目录的岑渡量潮矛（`CenduMotion`、`CenduHeldView`、`CenduSpearView`）。分区判定见 `character/skills/cendu/TideRange`，量潮输入与准星见 `client/input/TideInput`。让岸地形预测、避锋轨迹与架渡分别见 `character/skills/cendu/` 下的 `YieldShore`、`TideEvasion` 与 `BridgeGuard`，联测入口为 `myriad:cendu_motion`。终极技的锁向、定距和贯穿结算见 `CrossingUltimate`、`CloseCrossing`、`BreakTide`，专项为 `myriad:cendu_ultimate`。训练假人由 `TideDrill` 管理，`CenduAudio` 调度音效，`tools/audio/prepare_cendu.py` 生成素材。八构筑回归为 `myriad:cendu_builds` |
-| `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉战锤、天刑雷剑等） |
+| `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉冲击锤分件与第三人称背架、天刑雷剑等） |
 | `client/firstperson/ranged/` | 远程类第一人称视图与动作（落霞弓、伊珂、刻衡等） |
 | `client/firstperson/hand/` | 法器/阵旗/手势类第一人称视图与动作（墨尘、凌渊、素岚、法杖、战魂等） |
 
@@ -81,7 +81,7 @@
 | `assets/models/` | 角色/小兵/特效资产与模型构建脚本 |
 | `assets/weapons/` | 角色武器与弹体模型生成脚本 |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |
-| `firstperson/` | 离线第一人称预览公共框架（`heroes/`、`shuo/` 为分角色预览） |
+| `firstperson/` | 离线第一人称预览公共框架（`heroes/`、`shuo/` 为分角色预览，`shuo/EclipsePreview.java` 使用无手矩阵投影朔月刀鞘，`shuo/assemble_capture.py` 合成训练场演示） |
 | `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具 |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |

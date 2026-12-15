@@ -176,8 +176,8 @@ public final class HeroActionTimeChecks {
                     KehengTimeFields.needle(needle,f.actor,1-.05*(needle.rank+2));
                 }
             }
-            if(dome&&f.slow&&action<=24)h.assertTrue(Math.abs(ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime())-.30)<1E-12,
-                    "Retreat and all twenty-four after-cut updates remain inside the actual rank-two dome");
+            if(dome&&f.slow&&action<=47)h.assertTrue(Math.abs(ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime())-.30)<1E-12,
+                    "The rank-two dome covers the retreat, after-cut and sheathe lock");
             if(!dome&&f.slow&&f.motionEnd>=0&&action>f.motionEnd&&(f.hits.isEmpty()||f.hits.getLast()==action)){
                 double rate=ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime());
                 h.assertTrue(Math.abs(rate-.8)<1E-12,"Actual rank-two needle covers the finisher through impact; rate="+rate+" actor="+f.actor.position().subtract(f.origin)+" hp="+f.actor.getHealth());
@@ -203,9 +203,15 @@ public final class HeroActionTimeChecks {
     private static void verify(GameTestHelper h,Fixture baseline,Fixture slow){
         String kind=baseline.scenario.kind;
         if(kind.equals("dome-finish")){
-            h.assertTrue(baseline.hits.equals(List.of(0,7))&&slow.hits.equals(List.of(0,24))
-                            &&Math.abs(total(baseline)-67)<.1&&Math.abs(total(slow)-67)<.1,
-                    "Rank-two dome drawn after-cut deals its 40 percent once at update twenty-four, with no later replay; base="+baseline.hits+" slow="+slow.hits+" damage="+slow.damage);return;
+            // Return at action tick 7. Six ticks of retreat plus eight of sheathing lock the mark at 14.
+            h.assertTrue(baseline.hits.equals(List.of(0,7,14))&&slow.hits.equals(List.of(0,24,47)),
+                    "Opening, after-cut and sheathe lock each hit once; base="+baseline.hits+" slow="+slow.hits);
+            for(var f:List.of(baseline,slow)){
+                h.assertTrue(Math.abs(f.damage.get(0)-40.2)<.01&&Math.abs(f.damage.get(1)-26.8)<.01
+                                &&Math.abs(f.damage.get(2)-26.8*.50*1.20)<.01,
+                        "Sheathe lock detonates half the after-cut with a 20% bonus; damage="+f.damage);
+            }
+            return;
         }
         if(kind.equals("needle-finish")){
             // 14 ticks of windup and 6 of movement precede a 10-action-tick delay. At .8 it takes 13 real ticks.
