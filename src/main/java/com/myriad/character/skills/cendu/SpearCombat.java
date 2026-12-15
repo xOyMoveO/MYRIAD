@@ -85,6 +85,29 @@ final class SpearCombat {
         return end;
     }
 
+    static Vec3 pierceSpear(Cast c, Vec3 aim, double range, Consumer<Contact> onHit) {
+        Vec3 from = c.player.getEyePosition().add(0, -.12, 0);
+        Vec3 dir = aim.lengthSqr() < 1e-8 ? aimFlat(c) : aim.normalize();
+        Vec3 end = limit(c, from, from.add(dir.scale(range)), RADIUS, false);
+        final Vec3 traceEnd = end;
+        var hits = c.player.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(RADIUS),
+                target -> SkillTargets.enemy(c.player, target)).stream()
+                .map(target -> contact(c, target, from, traceEnd))
+                .filter(java.util.Objects::nonNull)
+                .sorted(Comparator.comparingDouble(Contact::distance)).toList();
+        for (var hit : hits) {
+            onHit.accept(hit);
+        }
+        Vec3 barricadeHit = com.myriad.character.skills.rivet.RivetBarricades.onSkillLine(c, from, end, RADIUS);
+        if (barricadeHit != null && barricadeHit.distanceToSqr(from) < end.distanceToSqr(from)) {
+            end = barricadeHit;
+        }
+        com.myriad.character.ability.AbilityRuntime.attackTrace(c.player, from, end, RADIUS);
+        CenduVfx.thrust(c, from, end);
+        sound(c, SoundEvents.TRIDENT_THROW.value(), .48f, 1.34f);
+        return end;
+    }
+
     static Vec3 pierceLine(Cast c, Vec3 from, Vec3 aim, double range, double radius, Consumer<Contact> onHit) {
         Vec3 dir = aim.lengthSqr() < 1e-8 ? aimFlat(c) : aim.normalize();
         Vec3 end = limit(c, from, from.add(dir.scale(range)),radius,true);
@@ -120,9 +143,13 @@ final class SpearCombat {
     }
 
     static boolean hit(Cast c, Contact hit, AbilityDamageFormula formula, TideRange.Zone zone) {
-        LivingEntity target=hit.target();
+        return hit(c, hit, formula.value(c), formula.kind(), zone);
+    }
 
-        if (!c.damage(target, formula.value(c), formula.kind())) return false;
+    static boolean hit(Cast c, Contact hit, float amount, com.myriad.combat.DamageCalc.Kind kind, TideRange.Zone zone) {
+        LivingEntity target=hit.target();
+        float scaled = amount * KeepDistance.damageMultiplier(c.player, zone);
+        if (!c.damage(target, scaled, kind)) return false;
         CenduVfx.contact(c,target,hit.point(),zone,false);
 
         return true;

@@ -143,12 +143,10 @@ final class CombatHudRoleStatus {
                 }
             }
             case "cendu_sidestep_thrust" -> {
-                int evade = ClientDataHolder.buffTicks("g1_cendu_evade");
-                if (evade > 0) {
-                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF70F4EC);
-                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFFFFD78C);
-                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(evade / 18f, 0f, 1f)));
-                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFF70F4EC);
+                if (counter) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF6CF3EA);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(tipWindow / 60f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFFFB66E);
                 }
             }
             case "cendu_close_crossing" -> {

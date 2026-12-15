@@ -26,9 +26,9 @@ public final class TideDrill {
         for(String mode:new String[]{"range","charge","perfect","strafe","group"}) {
             boolean charging=mode.equals("charge") || mode.equals("perfect");
             boolean group=mode.equals("group");
-            double defaultDist=charging ? 5.1 : group ? 1.7 : 4.0;
+            double defaultDist=charging ? 5.1 : group ? 1.7 : 5.0;
             double minDist=charging ? 4.6 : group ? 1.0 : .25;
-            double maxDist=group ? 3.0 : 6.0;
+            double maxDist=group ? 3.0 : 7.0;
             var node=Commands.literal(mode)
                     .executes(ctx->start(ctx.getSource().getPlayerOrException(),mode,defaultDist,1))
                     .then(Commands.argument("distance",DoubleArgumentType.doubleArg(minDist,maxDist))
@@ -65,8 +65,8 @@ public final class TideDrill {
         boolean charging=mode.equals("charge") || mode.equals("perfect");
         boolean group=mode.equals("group");
         double clampedScale=Math.clamp(scale,.6,1.6);
-        double baseDist=charging ? (distance < 4.6 ? 5.1 : Math.min(6.0, distance))
-                : group ? Math.clamp(distance,1.0,3.0) : Math.clamp(distance,.25,6.0);
+        double baseDist=charging ? (distance < 4.6 ? 5.1 : Math.min(7.0, distance))
+                : group ? Math.clamp(distance,1.0,3.0) : Math.clamp(distance,.25,7.0);
         int count=group ? 3 : 1;
         var spawned=new java.util.ArrayList<net.minecraft.world.entity.npc.villager.Villager>(count);
         var positions=new java.util.ArrayList<Vec3>(count);
@@ -143,9 +143,9 @@ public final class TideDrill {
             if(target.isRemoved() || target.level()!=c.player.level()) return;
             var from=c.player.getEyePosition().add(0,-.12,0);
             var dir=target.position().subtract(c.player.position()).multiply(1,0,1).normalize();
-            var actual=TideRange.surface(c.player,target.getBoundingBox(),from,from.add(dir.scale(6)),.4);
+            var actual=TideRange.surface(c.player,target.getBoundingBox(),from,from.add(dir.scale(7)),.4);
             if(actual!=null) c.player.sendSystemMessage(Component.translatable("message.myriad.cendu_error",
-                    format(from.distanceTo(actual)),format(Math.abs(from.distanceTo(actual)-4))));
+                    format(from.distanceTo(actual)),format(Math.abs(from.distanceTo(actual)-CloseCrossing.PERFECT_TIP_LINE))));
         });
     }
 

@@ -141,7 +141,7 @@ public final class VanillaMeleeAttack {
         if(!canStrike(player))return false;
         if(!(raw instanceof LivingEntity target)||!validTarget(player, target)
                 || com.myriad.character.skills.cendu.CenduRework.holdsSpear(player)
-                    && !com.myriad.character.skills.cendu.TideRange.first(player,target)){
+                    && !com.myriad.character.skills.cendu.TideRange.canBasicReach(player,target)){
             InputFailure.ATTACK_TARGET.send(player);
             return false;
         }

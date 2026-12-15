@@ -101,7 +101,8 @@ public final class CenduGeometry {
         Vec3 split=p.from().add(f.scale(Math.min(length,MeasureTide.TIP_START)));
         if (length>.35) g.line(start,split,up,.018,IVORY,.8);
         if (length>MeasureTide.TIP_START) g.line(split,p.to(),up,.035,TEAL,.94);
-        for (double at:new double[]{MeasureTide.PERFECT_START,MeasureTide.PERFECT_END})
+        double perfectEnd = Math.max(MeasureTide.PERFECT_START, length - 1.0);
+        for (double at:new double[]{MeasureTide.PERFECT_START,perfectEnd})
             if (length>=at) g.frame(p.from().add(f.scale(at)),right,up,.24,.24,CENDU_RIM,1,COPPER,.96);
     }
 
@@ -168,7 +169,7 @@ public final class CenduGeometry {
         Vec3 mid = groundFrom.lerp(groundTo, .5), right = side(f);
         Vec3 rise = right.cross(f).normalize();
         double halfLength = groundFrom.distanceTo(groundTo) * .5;
-        boolean dash = p.variant() == 7, retreat = p.variant() == 3;
+        boolean dash = p.variant() == 7 || p.variant() == 2, retreat = p.variant() == 3;
         double ease = easeOutQuad(g.progress);
         double fadeCurve = Math.pow(1 - g.progress, 1.4);
         double baseWidth = dash ? .56 : retreat ? .42 : .48;

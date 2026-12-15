@@ -55,7 +55,7 @@ public final class CenduChecks {
         var origin = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7, 4, 9)));
         float redirectedYaw = -90, redirectedPitch = -25;
         Vec3 redirectedAim = Vec3.directionFromRotation(redirectedPitch, redirectedYaw);
-        for (int x=-4; x<=4; x++) for (int z=-6; z<=8; z++)
+        for (int x=-4; x<=4; x++) for (int z=-6; z<=14; z++)
             level.setBlockAndUpdate(BlockPos.containing(origin).offset(x,-1,z), Blocks.STONE.defaultBlockState());
         p.setNoGravity(true);
         p.setPos(origin);
@@ -64,10 +64,10 @@ public final class CenduChecks {
         PlayerDataProvider.chooseCharacter(p, CharacterType.CENDU);
         var data = PlayerDataProvider.get(p);
         h.assertTrue(p.getMainHandItem().is(ModItems.LIANGCHAO_SPEAR.get())
-                && Math.abs(p.entityInteractionRange() - 4.2) < .001,
-                "Ordinary selection grants the correct spear and 4.2-block reach");
+                && Math.abs(p.entityInteractionRange() - 7.0) < .001,
+                "Ordinary selection grants the correct spear and 7.0-block reach");
 
-        var desiredTarget = origin.add(0, 0, .7);
+        var desiredTarget = origin.add(0, 0, 1.0);
         p.setPos(desiredTarget.add(0, 0, -3));
         JiarenManager.create(p);
         p.setPos(origin);
@@ -81,7 +81,7 @@ public final class CenduChecks {
         charger.setNoGravity(true);
         charger.setPos(origin.add(0, 0, 6));
         PlayerDataProvider.chooseCharacter(charger, CharacterType.CHIXIAO);
-        for (int idx : new int[]{0, 2, 3}) data.setSkillLevel(graph.get(idx).getId(), 1);
+        for (int idx : new int[]{0, 2, 3, 5}) data.setSkillLevel(graph.get(idx).getId(), 1);
         data.setMana(700);
 
         boolean[] finished = {false};
@@ -109,9 +109,9 @@ public final class CenduChecks {
                     AbilityRuntime.tick(charger);
                     if (age == 1) SkillSystem.cast(p, CharacterType.SLOT_W);
                     if (age == 4) {
-                        SkillSystem.cast(p, CharacterType.SLOT_Q);
-                        SkillSystem.cast(p, CharacterType.SLOT_Q);
-                        h.assertTrue(data.getMana() == 665, "Buffering Q during the last two movement ticks pays nothing yet");
+                        SkillSystem.cast(p, CharacterType.SLOT_E);
+                        SkillSystem.cast(p, CharacterType.SLOT_E);
+                        h.assertTrue(data.getMana() == 665, "Buffering MeasureTide during last movement ticks pays nothing yet");
                     }
                     if (age == 6)
                         h.assertTrue(Math.abs(p.getZ() - (origin.z - 4)) < .07
@@ -120,62 +120,62 @@ public final class CenduChecks {
                     if (age == 13) {
                         float loss = life - JiarenManager.hp(target.getUUID());
                         int remaining = data.getCooldown(graph.get(3).getId());
-                        h.assertTrue(data.getMana() == 630 && loss > 0 && remaining <= 188
+                        h.assertTrue(data.getMana() == 625 && loss > 0 && remaining <= 188
                                         && CenduTideCrests.crests(p) == 2,
-                                "Buffered Q: mana=" + data.getMana() + ", damage=" + loss + ", W cooldown=" + remaining
+                                "Buffered MeasureTide: mana=" + data.getMana() + ", damage=" + loss + ", W cooldown=" + remaining
                                         + ", crests=" + CenduTideCrests.crests(p));
                         p.setPos(origin);
                         data.setCooldown(graph.get(3).getId(), 0);
-                        data.setCooldown(graph.get(2).getId(), 0);
+                        data.setCooldown(graph.get(5).getId(), 0);
                     }
                     if (age == 18) SkillSystem.cast(p, CharacterType.SLOT_W);
                     if (age == 21) {
-                        SkillSystem.cast(p, CharacterType.SLOT_Q);
+                        SkillSystem.cast(p, CharacterType.SLOT_E);
                         data.setBuff("g1_root", 5);
                     }
                     if (age == 29) {
-                        h.assertTrue(data.getMana() == 595 && !AbilityRuntime.channeling(p)
-                                        && data.getCooldown(graph.get(2).getId()) == 0,
-                                "Interrupting W discards its queued Q without charging it");
+                        h.assertTrue(data.getMana() == 590 && !AbilityRuntime.channeling(p)
+                                        && data.getCooldown(graph.get(5).getId()) == 0,
+                                "Interrupting W discards its queued MeasureTide without charging it");
                         data.setBuff("g1_root", 0);
                     }
                     if (age == 32) {
+                        // Test reworked Q (SidestepThrust): 2 charges, forward 6-block dash, strikes target at PERFECT (5.0m) with KeepDistance!
                         p.setPos(origin);
-                        target.setPos(origin.add(-3, 0, 3.2));
+                        target.setPos(origin.add(0, 0, 11.3)); // after 6m dash -> 5.0m surface distance (PERFECT!)
                         before[0] = JiarenManager.hp(target.getUUID());
-                        data.setSkillLevel(graph.get(5).getId(), 1);
-                        SkillSystem.cast(p, CharacterType.SLOT_E);
+                        h.assertTrue(com.myriad.character.skills.cendu.SidestepThrust.charges(p) == 2, "Q starts with 2 charges");
+                        SkillSystem.cast(p, CharacterType.SLOT_Q);
                     }
-                    if (age == 36) {
-                        h.assertTrue(Math.abs(p.getX() - (origin.x - 3)) < .07 && !AbilityRuntime.moving(p),
-                                "Sidestep has reached its sideways stop");
-                        h.assertTrue(Math.abs(before[0] - JiarenManager.hp(target.getUUID())) < .1,
-                                "The thrust must wait for the post-sidestep look direction");
-                        target.setPos(p.getEyePosition().add(redirectedAim.scale(3.85)).subtract(0, target.getBbHeight() * .5, 0));
-                        p.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Rot(redirectedYaw, redirectedPitch, true, false));
-                        h.assertTrue(p.getLookAngle().dot(redirectedAim) > .999, "The server has accepted the player's latest look");
-                        level.players().add(p);
+                    if (age == 40) {
+                        float lossWithKeep = before[0] - JiarenManager.hp(target.getUUID());
+                        // Base 95 * KeepDistance Lv.1 PERFECT (1.10) = 104.5
+                        h.assertTrue(Math.abs(p.getZ() - (origin.z + 6.0)) < .08
+                                        && Math.abs(lossWithKeep - 104.5) < .2
+                                        && com.myriad.character.skills.cendu.SidestepThrust.charges(p) == 1
+                                        && CenduTideCrests.crests(p) == 3,
+                                "Reworked Q dashes 6 blocks, consumes 1 charge, deals KeepDistance-boosted PERFECT strike: z="
+                                        + (p.getZ() - origin.z) + " loss=" + lossWithKeep + " charges="
+                                        + com.myriad.character.skills.cendu.SidestepThrust.charges(p));
+                        // Verify second consecutive Q cast works while 1 charge remains, and without KeepDistance deals base 95!
+                        data.setSkillLevel(graph.get(0).getId(), 0);
+                        data.setSkillLevel(graph.get(1).getId(), 1);
+                        p.setPos(origin);
+                        target.setPos(origin.add(0, 0, 11.3));
+                        before[0] = JiarenManager.hp(target.getUUID());
+                        SkillSystem.cast(p, CharacterType.SLOT_Q);
                     }
-                    if (age == 41) {
-                        h.assertTrue(Math.abs(p.getX() - (origin.x - 3)) < .07
-                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 105) < .1
-                                        && CenduTideCrests.crests(p) == 3
-                                        && data.getCooldown(graph.get(5).getId()) <= 130,
-                                "Sidestep tip hit lands along redirected aim, caps crests at 3, and refunds 30% cooldown");
-                        var beams = vfxPackets.stream().filter(packet -> packet.theme() == CenduVfx.THEME
-                                && packet.variant() == 5 && packet.kind() == AbilityVfxGeometry.BEAM).toList();
-                        h.assertTrue(beams.size() == 1 && Math.abs(beams.getFirst().from().x - p.getX()) < .07
-                                        && beams.getFirst().to().subtract(beams.getFirst().from()).normalize().dot(redirectedAim) > .999,
-                                "The single thrust beam starts at the stop and follows the same redirected aim");
-                        level.players().remove(p);
-                        p.setYRot(0);
-                        p.setXRot(0);
-                    }
-                    if (age == 45) {
+                    if (age == 48) {
+                        float lossNoKeep = before[0] - JiarenManager.hp(target.getUUID());
+                        h.assertTrue(Math.abs(lossNoKeep - 95.0) < .2
+                                        && com.myriad.character.skills.cendu.SidestepThrust.charges(p) == 0,
+                                "Second Q cast uses 2nd charge and deals base 95 without KeepDistance: loss=" + lossNoKeep);
+                        data.setSkillLevel(graph.get(1).getId(), 0);
+                        data.setSkillLevel(graph.get(0).getId(), 1);
                         p.setPos(origin);
                         target.setPos(origin.add(0, 0, 4));
                         data.setSkillLevel(graph.get(7).getId(), 1);
-                        data.setCooldown(graph.get(2).getId(), 110);
+                        data.setCooldown(graph.get(5).getId(), 110);
                         before[0] = JiarenManager.hp(target.getUUID());
                         SkillSystem.cast(p, CharacterType.SLOT_R);
                     }
@@ -186,15 +186,14 @@ public final class CenduChecks {
                         h.assertTrue(travel > 3 && travel < 3.8
                                         && loss > 175
                                         && CenduTideCrests.crests(p) == 0
-                                        && data.getCooldown(graph.get(2).getId()) <= 56
+                                        && data.getCooldown(graph.get(5).getId()) <= 56
                                         && defense < 44.5,
-                                "Empowered Break Tide consumes 3 crests, pierces with armor shred, and refunds 50% Q cd: loss="
-                                        + loss + ", qCd=" + data.getCooldown(graph.get(2).getId()) + ", def=" + defense);
+                                "Empowered Break Tide consumes 3 crests, pierces with armor shred, and refunds 50% cd: loss="
+                                        + loss + ", mtCd=" + data.getCooldown(graph.get(5).getId()) + ", def=" + defense);
                         p.setPos(origin);
                         target.setPos(origin.add(4, 0, 6));
                         data.setSkillLevel(graph.get(5).getId(), 0);
                         data.setSkillLevel(graph.get(4).getId(), 1);
-                        data.setCooldown(graph.get(2).getId(), 90);
                         SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
                     if (age == 79) {
@@ -206,26 +205,30 @@ public final class CenduChecks {
                                         && Math.abs(charger.getZ() - (origin.z + 5)) < .01
                                         && PlayerDataProvider.get(charger).getBuff("g1_stun") > 0
                                         && CenduTideCrests.crests(p) == 2
-                                        && data.getCooldown(graph.get(2).getId()) == 0
+                                        && com.myriad.character.skills.cendu.SidestepThrust.charges(p) >= 1
                                         && CenduTideCrests.hasTipWindow(p),
-                                "Bridge Guard stuns dasher, adds +2 crests, resets Q, and opens Guaranteed Tip window");
+                                "Bridge Guard stuns dasher, adds +2 crests, restores Q charge, and opens Guaranteed Tip window");
+                        data.setSkillLevel(graph.get(4).getId(), 0);
+                        data.setSkillLevel(graph.get(5).getId(), 1);
+                        data.setCooldown(graph.get(5).getId(), 0);
                         target.setPos(origin.add(0, 0, 1.8));
                         before[0] = JiarenManager.hp(target.getUUID());
-                        SkillSystem.cast(p, CharacterType.SLOT_Q);
-                        h.assertTrue(Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 105) < .1
+                        SkillSystem.cast(p, CharacterType.SLOT_E);
+                        // Forced tip (105) * KeepDistance Lv.1 TIP (1.06) = 111.3
+                        h.assertTrue(Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 111.3) < .2
                                         && CenduTideCrests.crests(p) == 3,
-                                "Q in Guaranteed Tip window skips windup, counts as tip at close range, and reaches 3 crests");
+                                "MeasureTide in Guaranteed Tip window skips windup, counts as tip at close range, and reaches 3 crests");
                     }
                     if (age == 83) {
-                        data.setCooldown(graph.get(2).getId(), 0);
+                        data.setCooldown(graph.get(5).getId(), 0);
                         target.setPos(origin.add(0, 0, 2.2));
                         before[0] = JiarenManager.hp(target.getUUID());
-                        SkillSystem.cast(p, CharacterType.SLOT_Q);
+                        SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
                     if (age == 90) {
                         double qLoss = before[0] - JiarenManager.hp(target.getUUID());
                         h.assertTrue(qLoss > 106 && CenduTideCrests.crests(p) == 0,
-                                "Full-crest Q triggers Tide-Split Wave and consumes crests, qLoss=" + qLoss);
+                                "Full-crest MeasureTide triggers Tide-Split Wave and consumes crests, loss=" + qLoss);
                         data.setSkillLevel(graph.get(7).getId(), 0);
                         data.setSkillLevel(graph.get(6).getId(), 1);
                         data.setMana(700);
@@ -236,24 +239,26 @@ public final class CenduChecks {
                     }
                     if (age == 120) {
                         double dist = target.position().subtract(p.position()).multiply(1, 0, 1).length();
-                        h.assertTrue(Math.abs(dist - target.getBbWidth()*.5 - 4.0) < .2
-                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 166.75) < .1,
-                                "Empowered Close Crossing sets swept hero onto the 4.0-block tip line, dist=" + dist);
+                        // Empowered CloseCrossing: 145*1.15 * KeepDistance Lv.1 TIP(1.06) = 176.755, sets onto 5.0-block perfect line!
+                        h.assertTrue(Math.abs(dist - target.getBbWidth()*.5 - 5.0) < .2
+                                        && Math.abs(before[0] - JiarenManager.hp(target.getUUID()) - 176.755) < .2,
+                                "Empowered Close Crossing sets swept hero onto the 5.0-block perfect line, dist=" + dist
+                                        + " dmg=" + (before[0] - JiarenManager.hp(target.getUUID())));
                         // Verify Brace Shore (P-B) close-range inverse tide and empowered shield (+30%).
                         data.setSkillLevel(graph.get(0).getId(), 0);
                         data.setSkillLevel(graph.get(1).getId(), 1);
-                        data.setCooldown(graph.get(2).getId(), 0);
+                        data.setCooldown(graph.get(5).getId(), 0);
                         data.setMana(700);
                         target.setPos(origin.add(0, 0, 1.5));
-                        SkillSystem.cast(p, CharacterType.SLOT_Q);
+                        SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
                     if (age == 126) {
                         h.assertTrue(ModShieldSystem.value(p) > 50 && CenduTideCrests.crests(p) == 1,
                                 "Brace Shore grants shield and +1 Inverse Tide crest on shaft hit: shield="
                                         + ModShieldSystem.value(p) + ", crests=" + CenduTideCrests.crests(p));
                         CenduTideCrests.add(p, 2);
-                        data.setCooldown(graph.get(2).getId(), 0);
-                        SkillSystem.cast(p, CharacterType.SLOT_Q);
+                        data.setCooldown(graph.get(5).getId(), 0);
+                        SkillSystem.cast(p, CharacterType.SLOT_E);
                     }
                     if (age == 133) {
                         h.assertTrue(ModShieldSystem.value(p) >= 67,

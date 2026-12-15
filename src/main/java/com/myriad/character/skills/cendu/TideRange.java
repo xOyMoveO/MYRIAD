@@ -11,9 +11,9 @@ import net.minecraft.world.phys.Vec3;
 /** Shared camera/server contact rule. Padding allows grazes but cannot extend the physical reach. */
 public final class TideRange {
     public enum Zone { SHAFT, NORMAL, TIP, PERFECT, MISS }
-    public static final double NORMAL=2.5, TIP=3.2, PERFECT=3.6, PERFECT_END=4, REACH=4.2;
+    public static final double NORMAL=2.5, TIP=4.0, PERFECT=4.0, PERFECT_END=6.0, REACH=7.0;
     public static final float SHAFT_SCALE=.90f, TIP_SCALE=1.15f;
-    public static final double SIDE_PERFECT=3.6, SIDE_PERFECT_END=4.1;
+    public static final double SIDE_PERFECT=4.0, SIDE_PERFECT_END=6.0;
     private static final double EPS=1e-7;
     private TideRange() {}
 
@@ -25,13 +25,16 @@ public final class TideRange {
     }
 
     public static Zone thrust(double distance, boolean side, boolean forced) {
-        double start=side ? SidestepThrust.TIP_START : MeasureTide.TIP_START;
-        double low=side ? SIDE_PERFECT : MeasureTide.PERFECT_START;
-        double high=side ? SIDE_PERFECT_END : MeasureTide.PERFECT_END;
-        if (!Double.isFinite(distance) || distance<0 || distance>(side ? SidestepThrust.THRUST_RANGE : MeasureTide.RANGE)+EPS)
+        return thrust(distance, side ? SidestepThrust.STRIKE_RANGE : MeasureTide.RANGE, forced);
+    }
+
+    public static Zone thrust(double distance, double maxRange, boolean forced) {
+        if (!Double.isFinite(distance) || distance<0 || distance>maxRange+EPS)
             return Zone.MISS;
-        if (distance>=low-EPS && distance<=high+EPS) return Zone.PERFECT;
-        return forced || distance>=start-EPS ? Zone.TIP : Zone.SHAFT;
+        double perfectEnd = Math.max(PERFECT, maxRange - 1.0);
+        if (distance>=PERFECT-EPS && distance<=perfectEnd+EPS) return Zone.PERFECT;
+        if (forced || distance>=TIP-EPS) return Zone.TIP;
+        return distance>=NORMAL-EPS ? Zone.NORMAL : Zone.SHAFT;
     }
 
     public static float scale(Zone zone) {
@@ -70,6 +73,11 @@ public final class TideRange {
         if (point!=null) return point;
         var graze=BasicAttackAssist.contact(eye,end,false,REACH,box,target.getPickRadius());
         return graze!=null && clear(player,eye,graze.originalPoint()) ? graze.originalPoint() : null;
+    }
+
+    public static boolean canBasicReach(net.minecraft.server.level.ServerPlayer p, LivingEntity target) {
+        Vec3 at = basicPoint(p, target), eye = p.getEyePosition();
+        return at != null && SpearCombat.blocker(p, eye, at, 0) == null;
     }
 
     public static boolean first(net.minecraft.server.level.ServerPlayer p,LivingEntity target) {

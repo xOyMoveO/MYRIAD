@@ -45,6 +45,8 @@ public final class CenduTideCrests {
             Identifier.fromNamespaceAndPath("myriad", "cendu_break_tide_shred");
 
     private static final Identifier FLURRY_ID = Identifier.fromNamespaceAndPath("myriad", "cendu_flurry");
+    private static final double BASIC_PIERCE_RADIUS = 0.35;
+    private static final ThreadLocal<Boolean> PIERCING_BASIC = ThreadLocal.withInitial(() -> false);
     private static final class State {
         ServerPlayer flurryOwner;
         long flurryUntil;
@@ -196,6 +198,7 @@ public final class CenduTideCrests {
         if (!isCendu(player)) return;
         add(player, perfect ? BridgeGuard.PERFECT_GAIN : BridgeGuard.CREST_GAIN);
         PlayerData data = PlayerDataProvider.get(player);
+        SidestepThrust.restoreCharge(player);
         data.setCooldown(MeasureTide.ID, 0);
         openTipWindow(player, perfect ? BridgeGuard.PERFECT_WINDOW : TIP_WINDOW_TICKS);
         PlayerDataProvider.syncToClient(player);
@@ -266,41 +269,123 @@ public final class CenduTideCrests {
 
     public static double modifyBasicDamage(ServerPlayer player, LivingEntity target, boolean basic, boolean direct,
             com.myriad.combat.DamageCalc.Kind kind) {
-        if (!basic || !direct || kind!=com.myriad.combat.DamageCalc.Kind.PHYSICAL || !CenduRework.holdsSpear(player)) return 1;
-        var point=TideRange.basicPoint(player,target);
+        if (!basic || !direct || (kind != null && kind != com.myriad.combat.DamageCalc.Kind.PHYSICAL) || !CenduRework.holdsSpear(player)) return 1;
+        var point = basicContactPoint(player, target);
         if (point == null) return 0;
         var zone = TideRange.basic(player.getEyePosition().distanceTo(point), false);
-        if (zone != TideRange.Zone.MISS && hasTipWindow(player) && SkillTargets.hostile(player, target)
-                && AbilityRuntime.context(player, FirstGroupSkills.node(CenduRework.ID, 2)).hero(target))
-            return BridgeGuard.COUNTER_SCALE;
-        return TideRange.scale(zone);
+        if (zone == TideRange.Zone.MISS) return 0;
+        if (hasTipWindow(player) && SkillTargets.hostile(player, target)
+                && AbilityRuntime.context(player, FirstGroupSkills.node(CenduRework.ID, 2)).hero(target)) {
+            var keepZone = zone == TideRange.Zone.PERFECT ? TideRange.Zone.PERFECT : TideRange.Zone.TIP;
+            return BridgeGuard.COUNTER_SCALE * KeepDistance.damageMultiplier(player, keepZone);
+        }
+        return TideRange.scale(zone) * KeepDistance.damageMultiplier(player, zone);
+    }
+
+    private static net.minecraft.world.phys.Vec3 basicContactPoint(ServerPlayer player, LivingEntity target) {
+        var point = TideRange.basicPoint(player, target);
+        if (point != null) return point;
+        if (!PIERCING_BASIC.get()) return null;
+        var eye = player.getEyePosition();
+        var end = eye.add(player.getLookAngle().scale(TideRange.REACH));
+        return TideRange.surface(player, target.getBoundingBox(), eye, end, BASIC_PIERCE_RADIUS);
+    }
+
+    private static int zonePriority(TideRange.Zone zone) {
+        if (zone == null) return 0;
+        return switch (zone) {
+            case PERFECT -> 4;
+            case TIP -> 3;
+            case SHAFT -> 2;
+            case NORMAL -> 1;
+            case MISS -> 0;
+        };
+    }
+
+    private static TideRange.Zone betterZone(TideRange.Zone current, TideRange.Zone candidate) {
+        return zonePriority(candidate) > zonePriority(current) ? candidate : current;
     }
 
     public static void onBasicHit(ServerPlayer player,LivingEntity target) {
         if (!CenduRework.holdsSpear(player)) return;
-        var point=TideRange.basicPoint(player,target);
-        if (point==null) return;
-        var c=AbilityRuntime.context(player,FirstGroupSkills.node(CenduRework.ID,2));
-        boolean hero=c.hero(target) && SkillTargets.hostile(player,target);
+        var point = basicContactPoint(player, target);
+        if (point == null) return;
+        var c = AbilityRuntime.context(player, FirstGroupSkills.node(CenduRework.ID, 2));
+        boolean hero = c.hero(target) && SkillTargets.hostile(player, target);
+        double distance = player.getEyePosition().distanceTo(point);
+        if (TideRange.basic(distance, false) == TideRange.Zone.MISS) return;
+
+        if (PIERCING_BASIC.get()) {
+            var zone = TideRange.basic(distance, hero && hasTipWindow(player));
+            if (zone == TideRange.Zone.MISS) return;
+            CenduVfx.contact(c, target, point, zone, true);
+            State s = state(player);
+            if (s.flurryUntil > c.now()) {
+                CenduVfx.spiral(c, point);
+                if (s.firstTip && (zone == TideRange.Zone.TIP || zone == TideRange.Zone.PERFECT)) {
+                    s.firstTip = false;
+                    CenduAudio.play(player, "flurry", .62f, true);
+                }
+            }
+            return;
+        }
+
         if (hero && state(player).counterHitAt == c.now()) return;
-        double distance=player.getEyePosition().distanceTo(point);
-        if (TideRange.basic(distance,false)==TideRange.Zone.MISS) return;
-        if (hero && hasTipWindow(player)) state(player).counterHitAt = c.now();
-        var zone=TideRange.basic(distance,hero && consumeTipWindow(player));
-        if (zone==TideRange.Zone.MISS) return;
-        CenduVfx.contact(c,target,point,zone,true);
+        boolean tipWindowActive = hasTipWindow(player);
+        var primaryZone = TideRange.basic(distance, hero && tipWindowActive);
+        if (primaryZone == TideRange.Zone.MISS) return;
+        CenduVfx.contact(c, target, point, primaryZone, true);
         State s = state(player);
         if (s.flurryUntil > c.now()) {
             CenduVfx.spiral(c, point);
-            if (s.firstTip && (zone == TideRange.Zone.TIP || zone == TideRange.Zone.PERFECT)) {
+            if (s.firstTip && (primaryZone == TideRange.Zone.TIP || primaryZone == TideRange.Zone.PERFECT)) {
                 s.firstTip = false;
-                CenduAudio.play(player,"flurry",.62f,true);
+                CenduAudio.play(player, "flurry", .62f, true);
             }
         }
-        if (!hero) return;
-        switch(zone) {
-            case TIP, PERFECT -> tip(c,1,zone==TideRange.Zone.PERFECT,true);
-            case SHAFT -> shaft(c,true,true);
+
+        TideRange.Zone bestHeroZone = hero ? primaryZone : null;
+        var eye = player.getEyePosition();
+        var look = player.getLookAngle();
+        var end = SpearCombat.limit(c, eye, eye.add(look.scale(TideRange.REACH)), BASIC_PIERCE_RADIUS, false);
+        AbilityRuntime.attackTrace(player, eye, end, BASIC_PIERCE_RADIUS);
+        var others = player.level().getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(eye, end).inflate(BASIC_PIERCE_RADIUS),
+                other -> other != target && SkillTargets.enemy(player, other)
+                        && !(other instanceof com.myriad.game.lane.DefenseTowerEntity)
+                        && !other.isInvisibleTo(player) && com.myriad.game.lane.VisionSystem.canSee(player, other)).stream()
+                .map(other -> {
+                    var hitAt = TideRange.surface(player, other.getBoundingBox(), eye, end, BASIC_PIERCE_RADIUS);
+                    if (hitAt == null || SpearCombat.blocker(player, eye, hitAt, BASIC_PIERCE_RADIUS) != null) return null;
+                    return new SpearCombat.Contact(other, hitAt, hitAt.distanceTo(eye));
+                })
+                .filter(java.util.Objects::nonNull)
+                .sorted(java.util.Comparator.comparingDouble(SpearCombat.Contact::distance))
+                .toList();
+        if (!others.isEmpty()) {
+            float ad = (float) player.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
+            PIERCING_BASIC.set(true);
+            try {
+                for (var hit : others) {
+                    com.myriad.combat.DamageCalc.dealBasicDamage(player, hit.target(), ad, com.myriad.combat.DamageCalc.Kind.PHYSICAL);
+                    if (c.hero(hit.target()) && SkillTargets.hostile(player, hit.target())) {
+                        var otherZone = TideRange.basic(hit.distance(), tipWindowActive);
+                        if (otherZone != TideRange.Zone.MISS) bestHeroZone = betterZone(bestHeroZone, otherZone);
+                    }
+                }
+            } finally {
+                PIERCING_BASIC.set(false);
+            }
+            CenduVfx.thrust(c, eye.add(0, -.12, 0), end);
+        }
+
+        if (bestHeroZone == null) return;
+        if (tipWindowActive) {
+            s.counterHitAt = c.now();
+            consumeTipWindow(player);
+        }
+        switch (bestHeroZone) {
+            case TIP, PERFECT -> tip(c, 1, bestHeroZone == TideRange.Zone.PERFECT, true);
+            case SHAFT -> shaft(c, true, true);
             default -> {}
         }
     }
@@ -337,17 +422,22 @@ public final class CenduTideCrests {
 
     public static void refundQCooldown(ServerPlayer player, float ratio) {
         if (!isCendu(player) || ratio <= 0) return;
+        boolean refunded = SidestepThrust.refundCharge(player, ratio);
         PlayerData data = PlayerDataProvider.get(player);
         int remaining = data.getCooldown(MeasureTide.ID);
-        if (remaining <= 0) return;
-        var q = FirstGroupSkills.node(CenduRework.ID, 2);
-        if (q == null) return;
-        Cast c = AbilityRuntime.context(player, q);
-        int full = AbilityRuntime.effectiveCooldownTicks(player, data, q.cooldownTicks(c));
-        int refund = Math.max(1, Math.round(full * ratio));
-        data.setCooldown(MeasureTide.ID, Math.max(0, remaining - refund));
-        CenduVfx.refund(c);
-        PlayerDataProvider.syncToClient(player);
+        var measure = FirstGroupSkills.node(CenduRework.ID, 5);
+        if (remaining > 0 && measure != null) {
+            Cast c = AbilityRuntime.context(player, measure);
+            int full = AbilityRuntime.effectiveCooldownTicks(player, data, measure.cooldownTicks(c));
+            int refund = Math.max(1, Math.round(full * ratio));
+            data.setCooldown(MeasureTide.ID, Math.max(0, remaining - refund));
+            refunded = true;
+        }
+        if (refunded) {
+            var q = FirstGroupSkills.node(CenduRework.ID, 2);
+            if (q != null) CenduVfx.refund(AbilityRuntime.context(player, q));
+            PlayerDataProvider.syncToClient(player);
+        }
     }
 
     public static void applyArmorShred(ServerPlayer owner, LivingEntity target) {
@@ -372,8 +462,10 @@ public final class CenduTideCrests {
         pruneShreds(now);
         if (!isCendu(player) || !AbilityRuntime.valid(player)) {
             if (STATES.containsKey(player.getUUID())) clear(player);
+            else SidestepThrust.clear(player);
             return;
         }
+        SidestepThrust.tickCharges(player);
         CenduVfx.aim(player);
         State s = STATES.get(player.getUUID());
         if (s == null) return;
@@ -457,6 +549,7 @@ public final class CenduTideCrests {
 
     public static void clear(ServerPlayer player) {
         if (player == null) return;
+        SidestepThrust.clear(player);
         endFlurry(STATES.remove(player.getUUID()));
         PlayerData data = PlayerDataProvider.get(player);
         for (String key : java.util.List.of("g1_cendu_foot","g1_cendu_shock","g1_cendu_shield","g1_cendu_pursuit", "g1_cendu_flurry", "g1_cendu_queue", "g1_cendu_evade", "g1_cendu_guard", COUNTER_CREST, BUFF_CREST_TIME, BUFF_TIP_WINDOW, BUFF_PB_CD, BUFF_SHRED)) {
@@ -473,6 +566,7 @@ public final class CenduTideCrests {
     }
 
     public static void clearAll() {
+        SidestepThrust.clearAll();
         STATES.values().forEach(CenduTideCrests::endFlurry);
         STATES.clear();
         for (ShredEntry entry : SHREDS.values()) {

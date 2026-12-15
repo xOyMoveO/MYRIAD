@@ -741,7 +741,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static void onKeyInput(com.myriad.client.platform.KeyInput event) {
         com.myriad.client.input.MeleeAttackBuffer.binding(Minecraft.getInstance(), event);
         com.myriad.client.input.LuoxiaInput.binding(Minecraft.getInstance(), event);
-        if (event.getAction()==InputConstants.RELEASE && event.matches(KEY_SKILL_Q))
+        if (event.getAction()==InputConstants.RELEASE && event.matches(KEY_SKILL_E))
             com.myriad.client.input.TideInput.end(false);
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_R))
             com.myriad.client.input.CrescentInput.release();

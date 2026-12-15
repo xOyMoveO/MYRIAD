@@ -158,7 +158,7 @@ public final class CenduSpearView {
             equipPending = false;
             return;
         }
-        if (p.kind() == TRAIL && (p.variant() == 3 || p.variant() == 5 || p.variant() == 7)) {
+        if (p.kind() == TRAIL && (p.variant() == 2 || p.variant() == 3 || p.variant() == 5 || p.variant() == 7)) {
             if (p.variant()==7) com.myriad.client.input.TideInput.rush(p.started());
             Move stepMove = switch (p.variant()) {
                 case 3 -> Move.STEP_RETREAT;

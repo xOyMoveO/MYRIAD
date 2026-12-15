@@ -91,7 +91,10 @@ public final class TrainingActions {
                 MatchMessages.send(player, MatchMessages.Tone.INFO,
                         Component.translatable("message.myriad.training_skills_reset", data.getSkillPoints()));
             }
-            case "refresh" -> data.clearSkillCooldowns();
+            case "refresh" -> {
+                data.clearSkillCooldowns();
+                com.myriad.character.skills.cendu.SidestepThrust.refillCharges(player);
+            }
             case "health" -> PlayerHealthSystem.fill(player);
             case "mana" -> data.setMana((float) player.getAttributeValue(ModAttributes.MAX_MANA));
             case "restore" -> {
@@ -117,8 +120,12 @@ public final class TrainingActions {
                 else TrainingMode.setNoCooldown(value);
                 if (value) {
                     data.clearSkillCooldowns();
+                    com.myriad.character.skills.cendu.SidestepThrust.refillCharges(player);
                     if (personal == null) for (var other : player.level().getServer().getPlayerList().getPlayers())
-                        if (!TrainingGround.isTraining(other)) PlayerDataProvider.get(other).clearSkillCooldowns();
+                        if (!TrainingGround.isTraining(other)) {
+                            PlayerDataProvider.get(other).clearSkillCooldowns();
+                            com.myriad.character.skills.cendu.SidestepThrust.refillCharges(other);
+                        }
                 }
             }
             case "nomana" -> {
