@@ -1,5 +1,6 @@
 package com.myriad.client.render;
 
+import com.myriad.character.skills.sulan.ThousandWindDashSkill;
 import com.myriad.character.skills.sulan.WindEyes;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.state.ClientPreferences;
@@ -7,9 +8,7 @@ import com.myriad.client.state.SulanClientState;
 import com.myriad.network.payload.SulanEyesPayload;
 import com.myriad.registry.ModItems;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.BiPredicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -27,11 +26,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SulanWorldPreview {
     public static final double Q_RANGE = 9.0;
-    public static final double ULT_RANGE = 18.0;
-    public static final int ULT_MAX_LEGS = 3;
-    private static final double CONE_COS = Math.cos(Math.toRadians(12.0));
-    private static final double ANGLE_TIE_EPS = 1.0E-6;
-    private static final double DIST_TIE_EPS = 1.0E-5;
+    public static final double ULT_RANGE = ThousandWindDashSkill.RANGE;
+    public static final int ULT_MAX_LEGS = ThousandWindDashSkill.MAX_EYES;
 
     private static final DustParticleOptions CELADON_LINE = new DustParticleOptions(0x8BDAC5, 0.72f);
     private static final DustParticleOptions CELADON_SOFT = new DustParticleOptions(0x74C4B2, 0.58f);
@@ -106,13 +102,13 @@ public final class SulanWorldPreview {
         boolean qWallBlocked = !qTargetReachable && clip.wallBlocked()
                 && (unclippedEye != null || clip.distance() < Q_RANGE - 0.25);
 
-        // 2. R-A full 3-eye route preview state
+        // 2. R-A full 3-eye route preview state (shares ThousandWindDashSkill.planRoute + hasClearLeg)
         int uaRank = data.skillLevels().getOrDefault("g1_sulan_ua", 0);
         int lockedFirstEye = latest != null && latest.ownerView() ? latest.lockedFirstEyeId() : 0;
         boolean uaReadyOrWindup = uaRank > 0 && (ClientDataHolder.cooldownTicks(3) <= 0 || lockedFirstEye > 0);
         List<WindEyes.EyeRef> ultRoute = uaReadyOrWindup && !eyes.isEmpty()
-                ? planClientRoute(origin, aimDir, eyes, ULT_RANGE, ULT_MAX_LEGS, lockedFirstEye,
-                        (a, b) -> unobstructed(level, player, a, b))
+                ? planClientRoute(origin, player.getEyePosition(), player.getLookAngle(), eyes, tick, lockedFirstEye,
+                        (a, b) -> ThousandWindDashSkill.hasClearLeg(level, a, b))
                 : List.of();
 
         current = new HudCue(
@@ -169,9 +165,8 @@ public final class SulanWorldPreview {
     }
 
     /**
-     * Pure client-side route planner mirroring Ticket #239 rules:
-     * 18b unobstructed from caster; 12-degree aim cone -> smallest angle -> distance -> createdAt -> id;
-     * fallback nearest unobstructed; subsequent legs nearest remaining unobstructed within 18b (max 3 eyes).
+     * Pure client-side route planner delegating directly to {@link ThousandWindDashSkill#planRoute}
+     * so owner previews and server casts share the exact same eye-selection and passability rules.
      */
     public static List<WindEyes.EyeRef> planClientRoute(
             Vec3 origin,
@@ -180,118 +175,66 @@ public final class SulanWorldPreview {
             double maxLegRange,
             int maxLegs,
             BiPredicate<Vec3, Vec3> unobstructed) {
-        return planClientRoute(origin, aimDir, candidates, maxLegRange, maxLegs, 0, unobstructed);
+        return planClientRoute(origin, origin == null ? null : origin.add(0, 0.5, 0), aimDir,
+                candidates, 0L, 0, unobstructed);
     }
 
     public static List<WindEyes.EyeRef> planClientRoute(
             Vec3 origin,
-            Vec3 aimDir,
+            Vec3 eyePos,
+            Vec3 lookDir,
             List<WindEyes.EyeRef> candidates,
-            double maxLegRange,
-            int maxLegs,
+            long now,
             int lockedFirstEyeId,
             BiPredicate<Vec3, Vec3> unobstructed) {
-        if (origin == null || candidates == null || candidates.isEmpty() || maxLegs <= 0 || maxLegRange <= 0) {
+        if (origin == null || candidates == null || candidates.isEmpty()) {
             return List.of();
         }
-        double maxDistSqr = maxLegRange * maxLegRange + 1.0E-4;
-        Vec3 flatAim = horizontalDir(aimDir, 0f);
-        BiPredicate<Vec3, Vec3> clear = unobstructed == null ? (a, b) -> true : unobstructed;
-
-        WindEyes.EyeRef first = null;
-        if (lockedFirstEyeId > 0) {
-            for (WindEyes.EyeRef eye : candidates) {
-                if (eye != null && eye.pos() != null && eye.id() == lockedFirstEyeId) {
-                    first = eye;
-                    break;
-                }
+        ThousandWindDashSkill.LegPassable clear = unobstructed == null ? (a, b) -> true : unobstructed::test;
+        if (lockedFirstEyeId <= 0) {
+            return ThousandWindDashSkill.planRoute(origin, eyePos, lookDir, candidates, now, clear, clear);
+        }
+        WindEyes.EyeRef locked = null;
+        for (WindEyes.EyeRef eye : candidates) {
+            if (eye != null && eye.pos() != null && eye.id() == lockedFirstEyeId && now < eye.expiresAt()) {
+                locked = eye;
+                break;
             }
         }
-        if (first == null) {
-            WindEyes.EyeRef bestCone = null;
-            double bestConeDot = -2.0;
-            double bestConeDist = Double.POSITIVE_INFINITY;
-            WindEyes.EyeRef bestNear = null;
-            double bestNearDist = Double.POSITIVE_INFINITY;
-
-            for (WindEyes.EyeRef eye : candidates) {
-                if (eye == null || eye.pos() == null) continue;
-                double distSqr = origin.distanceToSqr(eye.pos());
-                if (distSqr > maxDistSqr) continue;
-                if (!clear.test(origin, eye.pos())) continue;
-
-                double dot = horizontalDot(origin, eye.pos(), flatAim);
-                if (dot >= CONE_COS - ANGLE_TIE_EPS) {
-                    if (bestCone == null || betterConeCandidate(dot, distSqr, eye, bestConeDot, bestConeDist, bestCone)) {
-                        bestCone = eye;
-                        bestConeDot = dot;
-                        bestConeDist = distSqr;
-                    }
-                }
-                if (bestNear == null || betterNearestCandidate(distSqr, eye, bestNearDist, bestNear)) {
-                    bestNear = eye;
-                    bestNearDist = distSqr;
-                }
+        if (locked == null) {
+            return ThousandWindDashSkill.planRoute(origin, eyePos, lookDir, candidates, now, clear, clear);
+        }
+        List<WindEyes.EyeRef> rest = new ArrayList<>(candidates.size());
+        for (WindEyes.EyeRef eye : candidates) {
+            if (eye != null && eye.id() != locked.id() && now < eye.expiresAt()
+                    && eye.pos() != null && eye.pos().distanceToSqr(origin) <= (ULT_RANGE + 1.0E-4) * (ULT_RANGE + 1.0E-4)
+                    && clear.clear(origin, eye.pos())) {
+                rest.add(eye);
             }
-            first = bestCone != null ? bestCone : bestNear;
         }
-        if (first == null) {
-            return List.of();
-        }
-
-        List<WindEyes.EyeRef> route = new ArrayList<>(Math.min(maxLegs, candidates.size()));
-        Set<Integer> used = new HashSet<>();
-        route.add(first);
-        used.add(first.id());
-
-        while (route.size() < maxLegs) {
-            Vec3 currentPos = route.getLast().pos();
+        List<WindEyes.EyeRef> route = new ArrayList<>(ULT_MAX_LEGS);
+        route.add(locked);
+        Vec3 cur = locked.pos();
+        double maxDist = ULT_RANGE + ThousandWindDashSkill.DISTANCE_EPSILON;
+        while (route.size() < ULT_MAX_LEGS && !rest.isEmpty()) {
             WindEyes.EyeRef next = null;
             double bestDist = Double.POSITIVE_INFINITY;
-            for (WindEyes.EyeRef eye : candidates) {
-                if (eye == null || eye.pos() == null || used.contains(eye.id())) continue;
-                double distSqr = currentPos.distanceToSqr(eye.pos());
-                if (distSqr > maxDistSqr) continue;
-                if (!clear.test(currentPos, eye.pos())) continue;
-                if (next == null || betterNearestCandidate(distSqr, eye, bestDist, next)) {
+            for (WindEyes.EyeRef eye : rest) {
+                double d = eye.pos().distanceTo(cur);
+                if (d > maxDist || !clear.clear(cur, eye.pos())) continue;
+                if (next == null || d < bestDist - ThousandWindDashSkill.DISTANCE_TIE_EPSILON
+                        || (Math.abs(d - bestDist) <= ThousandWindDashSkill.DISTANCE_TIE_EPSILON
+                        && (eye.createdAt() != next.createdAt() ? eye.createdAt() < next.createdAt() : eye.id() < next.id()))) {
                     next = eye;
-                    bestDist = distSqr;
+                    bestDist = d;
                 }
             }
             if (next == null) break;
             route.add(next);
-            used.add(next.id());
+            rest.remove(next);
+            cur = next.pos();
         }
         return List.copyOf(route);
-    }
-
-    private static boolean betterConeCandidate(
-            double dot, double distSqr, WindEyes.EyeRef eye,
-            double bestDot, double bestDist, WindEyes.EyeRef best) {
-        if (dot > bestDot + ANGLE_TIE_EPS) return true;
-        if (Math.abs(dot - bestDot) <= ANGLE_TIE_EPS) {
-            return betterNearestCandidate(distSqr, eye, bestDist, best);
-        }
-        return false;
-    }
-
-    private static boolean betterNearestCandidate(
-            double distSqr, WindEyes.EyeRef eye,
-            double bestDist, WindEyes.EyeRef best) {
-        if (distSqr < bestDist - DIST_TIE_EPS) return true;
-        if (Math.abs(distSqr - bestDist) <= DIST_TIE_EPS) {
-            if (eye.createdAt() != best.createdAt()) return eye.createdAt() < best.createdAt();
-            return eye.id() < best.id();
-        }
-        return false;
-    }
-
-    private static double horizontalDot(Vec3 from, Vec3 to, Vec3 flatAim) {
-        double dx = to.x - from.x;
-        double dz = to.z - from.z;
-        double len = Math.hypot(dx, dz);
-        if (len < 1.0E-5) return 1.0;
-        return Math.clamp((dx * flatAim.x + dz * flatAim.z) / len, -1.0, 1.0);
     }
 
     private static Vec3 horizontalDir(Vec3 look, float fallbackYaw) {
@@ -303,16 +246,6 @@ public final class SulanWorldPreview {
         }
         double rad = Math.toRadians(fallbackYaw);
         return new Vec3(-Math.sin(rad), 0.0, Math.cos(rad));
-    }
-
-    private static boolean unobstructed(ClientLevel level, Player player, Vec3 from, Vec3 to) {
-        for (double h : new double[]{0.5, 1.2}) {
-            var hit = level.clip(new ClipContext(
-                    from.add(0, h, 0), to.add(0, h, 0),
-                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            if (hit.getType() != HitResult.Type.MISS) return false;
-        }
-        return true;
     }
 
     private static void renderQPreview(
