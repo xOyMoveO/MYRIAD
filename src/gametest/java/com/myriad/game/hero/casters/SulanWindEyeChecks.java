@@ -73,6 +73,7 @@ public final class SulanWindEyeChecks {
         TrainingMode.setEnabled(true);
         TrainingMode.setNoMana(false);
         TrainingMode.setNoCooldown(false);
+        SulanWallChecks.verify(h);
 
         try {
             // 1. Wind Eye lifecycle: cap=3 FIFO, 160 real-tick expiry under ActionTime 0.5x, clear/switch/death cleanup.

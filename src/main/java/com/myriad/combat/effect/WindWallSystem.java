@@ -1,5 +1,11 @@
 package com.myriad.combat.effect;
 
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.character.skills.sulan.SulanAudio;
+import com.myriad.character.skills.sulan.WindEyes;
 import com.myriad.combat.MagicBullet;
 import com.myriad.combat.SkillTargets;
 import java.util.HashMap;
@@ -19,6 +25,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import com.myriad.player.PlayerData;
+import com.myriad.player.PlayerDataProvider;
 
 /** Shared wind-wall state, real-time expiry, swept interception and presentation. */
 public final class WindWallSystem {
@@ -43,6 +50,7 @@ public final class WindWallSystem {
         int animTicks;
         boolean slowEnemies;
         boolean spawnedWindEye;
+        AbilityRuntime.Cast sulanCast;
     }
 
     private static final Map<UUID, Wall> WALLS = new HashMap<>();
@@ -68,15 +76,21 @@ public final class WindWallSystem {
         wall.until = player.level().getGameTime() + duration;
         wall.slowEnemies = slowEnemies;
         wall.animTicks = ANIM_TICKS;
+        boolean sulanWall = "sulan".equals(data.getCharacterId());
+        if (sulanWall) wall.sulanCast = wallPresentation(player);
         WALLS.put(player.getUUID(), wall);
         data.setBuff("fengqiang", duration);
         ServerLevel level = (ServerLevel) player.level();
-        // 释放音效：一阵风的呼啸
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, 0.9f, 1.4f);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.BREEZE_WIND_CHARGE_BURST, SoundSource.PLAYERS, 0.6f, 1.1f);
-        if(!com.myriad.character.FirstGroupSkills.active(data.getCharacterId()))
+        if (sulanWall) {
+            SulanAudio.play(player, "wall_open", 0.72f, 1.0f, false);
+        } else {
+            // 释放音效：一阵风的呼啸（其他角色保持旧逻辑）
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, 0.9f, 1.4f);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.BREEZE_WIND_CHARGE_BURST, SoundSource.PLAYERS, 0.6f, 1.1f);
+        }
+        if(!FirstGroupSkills.active(data.getCharacterId()))
         level.sendParticles(ParticleTypes.CLOUD, player.getX(), wall.baseY + 1.0, player.getZ(),
                 24, 0.5, 0.8, 0.5, 0.04);
     }
@@ -87,15 +101,20 @@ public final class WindWallSystem {
         if (wall == null) {
             return;
         }
+        if (!AbilityRuntime.valid(player) || !"sulan".equals(data.getCharacterId())
+                || wall.level != player.level()) {
+            retireWall(player.getUUID(), wall);
+            return;
+        }
         ServerLevel level = (ServerLevel) player.level();
         long now = level.getGameTime();
         if (now >= wall.until) {
-            WALLS.remove(player.getUUID());
-            data.setBuff("fengqiang", 0);
+            retireWall(player.getUUID(), wall);
             return;
         }
         // 滑动动画：从施法者出发向前移动 2 格
-        if (wall.animTicks > 0) {
+        boolean sliding = wall.animTicks > 0;
+        if (sliding) {
             wall.animTicks--;
             double progress = 1.0 - wall.animTicks / (double) ANIM_TICKS;
             Vec3 c = wall.from.lerp(wall.to, progress);
@@ -112,19 +131,19 @@ public final class WindWallSystem {
                     0.45f, 0.85f + level.getRandom().nextFloat() * 0.3f);
         }
         AABB box = buildBox(wall);
-        var presentation=wallPresentation(player);
-        if(presentation!=null){
-            if(now%2==0)com.myriad.character.ability.AbilityVisuals.wall(presentation,wall.center,wall.flat,WALL_LENGTH*.5);
-        }else renderWall(level, wall);
+        var presentation = presentationFor(wall);
+        if (presentation != null) {
+            // 滑动期每刻发送真实墙面位置，到位后隔刻刷新，保证立边/风线/截点紧跟墙面。
+            if (sliding || now % 2 == 0) AbilityVisuals.wall(presentation, wall.center, wall.flat, WALL_LENGTH * .5);
+        } else renderWall(level, wall);
         // 阻挡飞行投射物（精确判断：仅在风墙 6×4×0.6 内）
         for (Projectile p : level.getEntitiesOfClass(Projectile.class, box.inflate(4.0))) {
             if (p.getOwner() != null && !SkillTargets.hostile(player, p.getOwner())) continue;
             Vec3 hit = segmentHit(wall, p.position().subtract(p.getDeltaMovement()), p.position());
             if (hit == null) hit = segmentHit(wall, p.position(), p.position().add(p.getDeltaMovement()));
             if (hit == null) continue;
-            showIntercept(presentation,hit,wall.flat);
             if (isEnemyHeroOwner(player, p.getOwner())) {
-                onHeroProjectileBlocked(player, wall, hit);
+                onEnemyHeroIntercept(player, wall, hit);
             }
             level.sendParticles(ParticleTypes.CLOUD, hit.x, hit.y, hit.z,
                     10, 0.2, 0.2, 0.2, 0.03);
@@ -135,14 +154,21 @@ public final class WindWallSystem {
                     SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, 0.5f, 1.6f);
             p.discard();
         }
-        // 阻挡本模组魔法弹
+        // 阻挡本模组魔法弹：仅敌方英雄施法者消耗首次凝眼奖励并触发截弹反馈
         MagicBullet.blockIn(level, id -> {
-            var caster = level.getServer().getPlayerList().getPlayer(id);
-            return !id.equals(player.getUUID()) && (caster == null || SkillTargets.hostile(player, caster));
-        }, p -> inWall(wall, p), p -> {
-            showIntercept(presentation, p, wall.flat);
-            onHeroProjectileBlocked(player, wall, p);
-        });
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(id);
+            return caster != null && isEnemyHeroOwner(player, caster);
+        }, p -> inWall(wall, p), p -> onEnemyHeroIntercept(player, wall, p));
+        // 其他被挡下的魔法弹保持原有阻挡规则，但不消耗首次奖励、不亮凝眼信号
+        MagicBullet.blockIn(level, id -> {
+            if (id.equals(player.getUUID())) return false;
+            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(id);
+            if (caster != null) {
+                if (isEnemyHeroOwner(player, caster)) return false;
+                return SkillTargets.hostile(player, caster);
+            }
+            return true;
+        }, p -> inWall(wall, p), p -> {});
         // 穿过减速 50%（2 秒）
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
                 e -> SkillTargets.enemy(player, e))) {
@@ -190,10 +216,10 @@ public final class WindWallSystem {
         Vec3 closest = null;
         ServerPlayer wallOwner = null;
         Wall hitWall = null;
-        Vec3 wallNormal = Vec3.ZERO;
         for (var entry : WALLS.entrySet()) {
             Wall wall = entry.getValue();
             if (wall.level != caster.level() || wall.until <= caster.level().getGameTime() || entry.getKey().equals(caster.getUUID())) continue;
+            if (!wallUsable(wall)) continue;
             ServerPlayer owner = wall.owner != null && !wall.owner.isRemoved()
                     ? wall.owner
                     : caster.level().getServer().getPlayerList().getPlayer(entry.getKey());
@@ -203,16 +229,21 @@ public final class WindWallSystem {
                 closest = at;
                 wallOwner = owner;
                 hitWall = wall;
-                wallNormal = wall.flat;
             }
         }
-        if (showImpact && wallOwner != null && hitWall != null) {
-            showIntercept(wallPresentation(wallOwner), closest, wallNormal);
-            if (SkillTargets.hostile(wallOwner, caster)) {
-                onHeroProjectileBlocked(wallOwner, hitWall, closest);
-            }
+        if (showImpact && wallOwner != null && hitWall != null && isEnemyHeroOwner(wallOwner, caster)) {
+            onEnemyHeroIntercept(wallOwner, hitWall, closest);
         }
         return closest;
+    }
+
+    private static boolean wallUsable(Wall wall) {
+        if (wall == null) return false;
+        if (wall.owner != null) {
+            if (wall.owner.isRemoved() || !wall.owner.isAlive() || wall.owner.level() != wall.level) return false;
+            if (wall.sulanCast != null && !"sulan".equals(PlayerDataProvider.get(wall.owner).getCharacterId())) return false;
+        }
+        return true;
     }
 
     private static boolean isEnemyHeroOwner(ServerPlayer wallOwner, net.minecraft.world.entity.Entity projOwner) {
@@ -220,30 +251,44 @@ public final class WindWallSystem {
         return projOwner instanceof ServerPlayer || com.myriad.game.arena.JiarenManager.isJiaren(projOwner.getUUID());
     }
 
-    private static void onHeroProjectileBlocked(ServerPlayer owner, Wall wall, Vec3 hitPos) {
-        if (owner == null || wall == null || wall.spawnedWindEye) return;
-        var data = com.myriad.player.PlayerDataProvider.get(owner);
-        if (!"sulan".equals(data.getCharacterId())) return;
-        wall.spawnedWindEye = true;
-        com.myriad.character.skills.sulan.WindEyes.spawn(owner,
-                new Vec3(hitPos.x, wall.baseY, hitPos.z), wall.center);
+    private static void onEnemyHeroIntercept(ServerPlayer owner, Wall wall, Vec3 hitPos) {
+        if (owner == null || wall == null || wall.sulanCast == null) return;
+        AbilityRuntime.Cast presentation = wall.sulanCast;
+        if (!"sulan".equals(PlayerDataProvider.get(owner).getCharacterId())) return;
+        if (!wall.spawnedWindEye) {
+            var eye = WindEyes.spawn(owner, new Vec3(hitPos.x, wall.baseY, hitPos.z), wall.center);
+            if (eye != null) {
+                wall.spawnedWindEye = true;
+                showIntercept(presentation, hitPos, wall.flat, 271);
+                SulanAudio.playWorld(wall.level, owner, hitPos, "wall_intercept_eye", 0.75f, 1.0f);
+                return;
+            }
+        }
+        showIntercept(presentation, hitPos, wall.flat, 270);
+        SulanAudio.playWorld(wall.level, owner, hitPos, "wall_ripple", 0.50f, 1.0f);
     }
 
-    private static com.myriad.character.ability.AbilityRuntime.Cast wallPresentation(ServerPlayer owner) {
-        String role=com.myriad.player.PlayerDataProvider.get(owner).getCharacterId();
-        if(!"sulan".equals(role))return null;
-        var skill=com.myriad.character.FirstGroupSkills.node(role,4);
-        return skill==null?null:com.myriad.character.ability.AbilityRuntime.context(owner,skill);
+    private static AbilityRuntime.Cast wallPresentation(ServerPlayer owner) {
+        String role = PlayerDataProvider.get(owner).getCharacterId();
+        if (!"sulan".equals(role)) return null;
+        var skill = FirstGroupSkills.node(role, 4);
+        return skill == null ? null : AbilityRuntime.context(owner, skill);
     }
 
-    private static void showIntercept(com.myriad.character.ability.AbilityRuntime.Cast presentation,Vec3 at,Vec3 normal) {
-        if(presentation!=null)com.myriad.character.ability.AbilityVisuals.emit(presentation,
-                com.myriad.character.ability.AbilityVfxGeometry.BURST,at,at.add(normal),.55,270,8,false);
+    private static AbilityRuntime.Cast presentationFor(Wall wall) {
+        if (wall == null) return null;
+        if (wall.sulanCast != null) return wall.sulanCast;
+        return wall.owner != null ? wallPresentation(wall.owner) : null;
+    }
+
+    private static void showIntercept(AbilityRuntime.Cast presentation, Vec3 at, Vec3 normal, double angle) {
+        if (presentation != null) AbilityVisuals.emit(presentation, AbilityVfxGeometry.BURST,
+                at, at.add(normal), .55, angle, 8, false);
     }
     public static boolean blocksProjectile(ServerLevel level, Vec3 from, Vec3 to) {
         long now = level.getGameTime();
         for (Wall wall : WALLS.values()) {
-            if (wall.level != level || now >= wall.until) continue;
+            if (wall.level != level || now >= wall.until || !wallUsable(wall)) continue;
             Vec3 hit = segmentHit(wall, from, to);
             if (hit == null) continue;
             level.sendParticles(ParticleTypes.CLOUD, hit.x, hit.y, hit.z,
@@ -300,8 +345,20 @@ public final class WindWallSystem {
         }
     }
 
+    private static void retireWall(UUID playerId, Wall wall) {
+        if (WALLS.get(playerId) == wall) WALLS.remove(playerId);
+        if (wall == null) return;
+        ServerPlayer owner = wall.owner;
+        if (owner != null && !owner.isRemoved()) {
+            PlayerData data = PlayerDataProvider.get(owner);
+            if (data != null) data.setBuff("fengqiang", 0);
+        }
+        if (wall.sulanCast != null) AbilityVisuals.cancelSkill(wall.sulanCast);
+    }
+
     public static void clearFor(UUID playerId) {
-        WALLS.remove(playerId);
+        Wall wall = WALLS.remove(playerId);
+        if (wall != null) retireWall(playerId, wall);
     }
 
 }
