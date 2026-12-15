@@ -32,7 +32,7 @@ final class SulanSkillEffects {
             case GaleThrustSkill ignored -> id.equals("segment.splash")
                     ? "突进路径穿过己方风眼时仅引爆首个风眼，在风眼处触发旋风环斩并返还剩余冷却"
                     : "冲刺实际路径扫掠，每名合法且无遮挡目标一次";
-            case SpiritWindMarkSkill ignored -> "朝准星掷出穿透风刃，命中沿途敌人；首名敌方英雄身后落眼，未命中英雄则在末端/撞墙前落眼，被敌方风墙拦截则不落眼";
+            case SpiritWindMarkSkill ignored -> "朝准星掷出穿透风刃，命中沿途敌人；首名敌方英雄身后落眼（穿透多名也只落一眼），未命中英雄则在末端/撞墙前落眼，先被敌方风墙拦截则不落眼，已落眼后再被拦截则保留原眼";
             case ReturningWindBladeSkill ignored -> "实际飞行扫掠，每名目标去程、回程分别一次，末端/撞墙折返落眼；回程扫过其他己方风眼获借风增幅";
             case ThousandWindDashSkill ignored -> "完成蓄势后依次折返贯穿 18 格内无遮挡己方风眼（至多 3 个），沿途切伤并逐眼引爆，同目标第 2/3 次按 65%/50% 衰减";
             case WindDomainSkill ignored -> id.equals("segment.splash")

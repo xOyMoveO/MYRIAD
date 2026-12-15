@@ -24,6 +24,7 @@ import com.myriad.network.payload.RewardFloatPayload;
 import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.network.payload.SkillChargePayload;
 import com.myriad.network.payload.SpectatorTargetPayload;
+import com.myriad.network.payload.SulanEyesPayload;
 import com.myriad.network.payload.TeamSignalRequest;
 import com.myriad.network.payload.TeamSignalsPayload;
 import com.myriad.network.payload.ThunderSkillViewPayload;
@@ -1286,6 +1287,7 @@ public final class NetworkSetup {
         NetworkProtocol.register();
         PayloadTypeRegistry.clientboundPlay().register(WeaponPosePayload.TYPE, WeaponPosePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(YikeStatePayload.TYPE, YikeStatePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SulanEyesPayload.TYPE, SulanEyesPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ShuoViewPayload.TYPE, ShuoViewPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(FlameSkillViewPayload.TYPE, FlameSkillViewPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ThunderSkillViewPayload.TYPE, ThunderSkillViewPayload.CODEC);

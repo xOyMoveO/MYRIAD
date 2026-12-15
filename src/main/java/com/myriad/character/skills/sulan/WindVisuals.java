@@ -5,8 +5,6 @@ import com.myriad.character.ability.AbilityVisuals;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
@@ -48,8 +46,7 @@ final class WindVisuals {
         AbilityVisuals.emit(cast, BURST, pos.add(0, .1, 0), pos.add(dir).add(0, .1, 0), .68, 0, 7, false);
         ServerLevel level = (ServerLevel) cast.player.level();
         level.sendParticles(EYE_CORE, pos.x, pos.y + .45, pos.z, 8, .32, .25, .32, .02);
-        level.playSound(null, pos.x, pos.y + .5, pos.z,
-                SoundEvents.BREEZE_WIND_CHARGE_BURST, SoundSource.PLAYERS, .45f, 1.45f);
+        SulanAudio.playWorld(level, cast.player, pos.add(0, .45, 0), "eye_form", .55f, 1.0f);
     }
 
     static void windEyeIdle(Cast cast, Vec3 pos, double remainingRatio) {
@@ -73,9 +70,29 @@ final class WindVisuals {
     }
 
     static void windEyeExpire(Cast cast, Vec3 pos) {
+        windEyeExpire(cast, pos, WindEyes.RemovalReason.EXPIRED);
+    }
+
+    static void windEyeExpire(Cast cast, Vec3 pos, WindEyes.RemovalReason reason) {
+        if (reason == WindEyes.RemovalReason.DETONATED || reason == WindEyes.RemovalReason.RESET) return;
         AbilityVisuals.dissipate(cast, pos.add(0, .35, 0));
         ServerLevel level = (ServerLevel) cast.player.level();
-        level.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y + .45, pos.z, 5, .25, .2, .25, .02);
+        level.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y + .45, pos.z, 7, .2, .35, .2, .035);
+        level.sendParticles(EYE_MIST, pos.x, pos.y + .65, pos.z, 4, .14, .3, .14, .04);
+        float pitch = reason == WindEyes.RemovalReason.EVICTED ? 1.12f : 1.0f;
+        SulanAudio.playWorld(level, cast.player, pos.add(0, .35, 0), "eye_fade", .45f, pitch);
+    }
+
+    /** W blocked by an enemy Wind Wall: feathers scatter sideways instead of exploding or planting an eye. */
+    static void windBladeBlocked(Cast cast, Vec3 at, Vec3 direction) {
+        Vec3 dir = direction == null || direction.lengthSqr() < 1.0E-8 ? cast.forward(1) : direction.normalize();
+        Vec3 side = new Vec3(-dir.z, 0, dir.x);
+        side = side.lengthSqr() < 1.0E-8 ? new Vec3(1, 0, 0) : side.normalize();
+        AbilityVisuals.emit(cast, BURST, at, at.add(side), .62, 55, 7, false);
+        AbilityVisuals.emit(cast, BURST, at, at.add(side.scale(-1)), .62, 55, 7, false);
+        ServerLevel level = (ServerLevel) cast.player.level();
+        level.sendParticles(EYE_MIST, at.x, at.y, at.z, 12, .38, .22, .38, .06);
+        SulanAudio.playWorld(level, cast.player, at, "reject", .42f, 1.08f);
     }
 
     static void vortexDetonate(Cast cast, Vec3 pos, double radius) {
@@ -85,8 +102,7 @@ final class WindVisuals {
         ServerLevel level = (ServerLevel) cast.player.level();
         level.sendParticles(ParticleTypes.SWEEP_ATTACK, pos.x, pos.y + .8, pos.z, 3, .6, .2, .6, 0);
         level.sendParticles(EYE_CONVERGE, pos.x, pos.y + .55, pos.z, 14, radius * .35, .25, radius * .35, .04);
-        level.playSound(null, pos.x, pos.y + .6, pos.z,
-                SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, .85f, 1.35f);
+        SulanAudio.playWorld(level, cast.player, pos.add(0, .6, 0), "eye_detonate", .85f, 1.05f);
     }
 
     static void windBoost(Cast cast, Vec3 eyePos, Vec3 direction) {
@@ -107,8 +123,8 @@ final class WindVisuals {
         ServerLevel level = (ServerLevel) cast.player.level();
         level.sendParticles(EYE_CONVERGE, pos.x, pos.y + .7, pos.z, finalEye ? 22 : 14,
                 radius * .35, .35, radius * .35, .05);
-        level.playSound(null, pos.x, pos.y + .6, pos.z,
-                SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, finalEye ? 1.0f : .8f, finalEye ? 1.05f : 1.3f);
+        SulanAudio.playWorld(level, cast.player, pos.add(0, .6, 0), "eye_detonate",
+                finalEye ? 1.0f : .8f, finalEye ? 1.0f : 1.25f);
     }
 
     static void convergeEye(Cast cast, Vec3 fromEye, Vec3 center) {
@@ -130,7 +146,6 @@ final class WindVisuals {
         ServerLevel level = (ServerLevel) cast.player.level();
         level.sendParticles(EYE_CONVERGE, center.x, center.y + .65, center.z, 16 + eyeCount * 6,
                 radius * .3, .3, radius * .3, .05);
-        level.playSound(null, center.x, center.y + .6, center.z,
-                SoundEvents.WIND_CHARGE_BURST, SoundSource.PLAYERS, .95f, 1.15f);
+        SulanAudio.playWorld(level, cast.player, center.add(0, .6, 0), "eye_detonate", .95f, 1.12f);
     }
 }

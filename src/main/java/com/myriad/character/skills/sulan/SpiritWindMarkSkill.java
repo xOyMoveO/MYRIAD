@@ -40,6 +40,7 @@ public final class SpiritWindMarkSkill extends AbilitySkill {
         Vec3 aim = c.player.getLookAngle();
         Vec3 direction = aim.lengthSqr() < 1.0E-8 ? c.forward(1) : aim.normalize();
         WindCastCues.release(c, direction);
+        SulanAudio.play(c.player, "throw", .52f, 1.0f, false);
 
         final Vec3 launchEye = c.player.getEyePosition();
         final double eyeOffset = launchEye.y - c.player.getY();
@@ -84,12 +85,13 @@ public final class SpiritWindMarkSkill extends AbilitySkill {
                     pos[0] = muzzle.end();
                     if (muzzle.windBlocked()) {
                         muzzle.showWindIntercept();
+                        WindVisuals.windBladeBlocked(c, muzzle.end(), direction);
                     } else if (!spawnedEye[0]) {
                         spawnedEye[0] = true;
                         WindEyes.spawn(c.player, c.player.position(), c.player.position());
                     }
                     finishNoDissipate.run();
-                    AbilityVisuals.dissipate(c, pos[0]);
+                    if (!muzzle.windBlocked()) AbilityVisuals.dissipate(c, pos[0]);
                     return false;
                 }
             }
@@ -135,8 +137,8 @@ public final class SpiritWindMarkSkill extends AbilitySkill {
 
             if (segment.windBlocked()) {
                 segment.showWindIntercept();
+                WindVisuals.windBladeBlocked(c, end, direction);
                 finishNoDissipate.run();
-                AbilityVisuals.dissipate(c, end);
                 return false;
             }
             if (segment.blocked()) {

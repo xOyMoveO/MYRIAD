@@ -19,6 +19,7 @@ import com.myriad.network.payload.RewardFloatPayload;
 import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.network.payload.SkillChargePayload;
 import com.myriad.network.payload.SpectatorTargetPayload;
+import com.myriad.network.payload.SulanEyesPayload;
 import com.myriad.network.payload.TeamSignalsPayload;
 import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.network.payload.TowerAlertPayload;
@@ -64,6 +65,12 @@ final class NetworkClientSetup {
                 (p,ctx) -> com.myriad.client.firstperson.WeaponBodyPose.receive(p));
         ClientPlayNetworking.registerGlobalReceiver(YikeStatePayload.TYPE,
                 (payload,context)->com.myriad.client.state.YikeClientState.receive(payload));
+        ClientPlayNetworking.registerGlobalReceiver(SulanEyesPayload.TYPE,
+                (payload, context) -> {
+                    var level = net.minecraft.client.Minecraft.getInstance().level;
+                    com.myriad.client.state.SulanClientState.receive(payload,
+                            level == null ? 0L : level.getGameTime());
+                });
         ClientPlayNetworking.registerGlobalReceiver(LuoxiaBowPosePayload.TYPE,
                 (payload,context) -> com.myriad.client.state.LuoxiaPoseClient.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(ShuoViewPayload.TYPE,
@@ -75,7 +82,10 @@ final class NetworkClientSetup {
         ClientPlayNetworking.registerGlobalReceiver(NightWindupPayload.TYPE,
                 (payload, context) -> com.myriad.client.NightWindupSound.receive(payload));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> com.myriad.client.NightWindupSound.reset());
+                (handler, client) -> {
+                    com.myriad.client.NightWindupSound.reset();
+                    com.myriad.client.state.SulanClientState.reset();
+                });
         ClientPlayNetworking.registerGlobalReceiver(NightSkillViewPayload.TYPE,
                 (payload,context)->com.myriad.client.firstperson.dagger.NightDaggerView.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(SkillChargePayload.TYPE,
@@ -180,6 +190,8 @@ final class NetworkClientSetup {
                 payload.dirX(), payload.dirY(), payload.dirZ(), payload.ticks()));
         ClientPlayNetworking.registerGlobalReceiver(AbilityVfxPayload.TYPE,
                 (payload, context) -> {
+            if (payload.kind() == com.myriad.character.ability.AbilityVfxGeometry.CANCEL && payload.angle() == 0)
+                com.myriad.client.state.SulanClientState.clearOwner(payload.owner());
             com.myriad.client.firstperson.heavy.FlameDaoView.receive(payload);
             com.myriad.client.particle.AbilityMeshParticle.receive(payload);
         });
