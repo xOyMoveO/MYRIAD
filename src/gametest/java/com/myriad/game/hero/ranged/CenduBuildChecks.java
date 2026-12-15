@@ -63,6 +63,7 @@ public final class CenduBuildChecks {
             done[0]=true;
             dummy.discard();
             rear.discard();
+            if (level.players().contains(other)) level.removePlayerImmediately(other,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
             for(var hero:new ServerPlayer[]{p,other}) {
                 AbilityRuntime.clear(hero);
                 ModShieldSystem.clearFor(hero);
@@ -95,6 +96,8 @@ public final class CenduBuildChecks {
                             AbilityRuntime.clear(other);
                             ModShieldSystem.clearFor(p);
                             com.myriad.combat.effect.KnockbackBuffer.clear(dummy.getUUID());
+                            if (level.players().contains(other)) level.removePlayerImmediately(other,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                            dummy.getAttribute(com.myriad.registry.ModAttributes.PHYSICAL_DEFENSE).setBaseValue(0.0);
                             p.setPos(origin);
                             p.setYRot(0);
                             p.setXRot(0);
@@ -122,8 +125,20 @@ public final class CenduBuildChecks {
                                 absorbed[0]=support[0]-ModShieldSystem.value(p);
                                 h.assertTrue(data.getBuff("g1_cendu_shock")>0,"Countershock");
                             }
-                            dummy.setPos(side?origin.add(-3,0,4.2):origin.add(4,0,3));
+                            if (build==7) {
+                                CenduTideCrests.clear(p);
+                                other.setPos(origin.add(-3,0,4.2));
+                                level.addNewPlayer(other);
+                                dummy.setPos(origin.add(4,0,3));
+                            } else {
+                                dummy.setPos(side?origin.add(-3,0,4.2):origin.add(4,0,3));
+                            }
                             SkillSystem.cast(p,CharacterType.SLOT_E);
+                        }
+                        case 2 -> {
+                            if (build==7) {
+                                AbilityRuntime.attackTrace(other,origin.add(0,1,4),origin.add(0,1,-1),.1);
+                            }
                         }
                         case 7 -> {
                             if(!side) {
@@ -132,30 +147,70 @@ public final class CenduBuildChecks {
                                 h.assertTrue(CenduTideCrests.hasTipWindow(p) && PlayerDataProvider.get(other).getBuff("g1_stun")==16,
                                         "Intercept "+build);
                             }
+                            if (build==0) {
+                                dummy.setPos(p.position().add(0,0,1.7));
+                                h.assertTrue(Math.abs(CenduTideCrests.modifyBasicDamage(p,dummy,true,true,DamageCalc.Kind.PHYSICAL)-BridgeGuard.COUNTER_SCALE)<.001,
+                                        "Build 0 counter-thrust multiplier");
+                                CenduTideCrests.onBasicHit(p,dummy);
+                                h.assertTrue(!CenduTideCrests.hasTipWindow(p),"Build 0 counter-thrust consumes tip window");
+                            }
+                            if (build==7) {
+                                h.assertTrue(data.getCooldown(skills.get(5).getId())<=108,
+                                        "Build 7 flank evade 40% refund cd="+data.getCooldown(skills.get(5).getId()));
+                                if (level.players().contains(other)) level.removePlayerImmediately(other,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                                dummy.getAttribute(com.myriad.registry.ModAttributes.PHYSICAL_DEFENSE).setBaseValue(25.0);
+                            }
                             h.assertTrue(CenduTideCrests.crests(p)==3,"Full from E "+build+" stacks="+CenduTideCrests.crests(p));
                             dummy.setPos(p.position().add(0,0,deep?4:2));
                             rear.setPos(p.position().add(deep?0:1.5,0,deep?6:4));
                             h.assertTrue(data.getCooldown(q.getId())==0,"Q initially ready");
+                            if (build==0) data.setCooldown(q.getId(),90);
                         }
                         case 10 -> SkillSystem.cast(p,CharacterType.SLOT_R);
+                        case 21 -> {
+                            if (build==0) {
+                                // 90 set at age=7 -> 76 at release (age=21) -> halved to 38 by empowered CloseCrossing.
+                                h.assertTrue(data.getCooldown(q.getId())==38,
+                                        "Build 0 full R halves remaining Q cd 76->38 got "+data.getCooldown(q.getId()));
+                            }
+                        }
                         case 36 -> {
-                            h.assertTrue(CenduTideCrests.crests(p)==0 && data.getCooldown(q.getId())==0,
-                                    "Full R "+build+" Q="+data.getCooldown(q.getId()));
+                            if (build==0) {
+                                h.assertTrue(CenduTideCrests.crests(p)==0 && data.getCooldown(q.getId())==23,
+                                        "Build 0 full R drained Q cd=23 got "+data.getCooldown(q.getId()));
+                                data.setCooldown(q.getId(),0);
+                            } else {
+                                h.assertTrue(CenduTideCrests.crests(p)==0 && data.getCooldown(q.getId())==0,
+                                        "Full R "+build+" Q="+data.getCooldown(q.getId()));
+                            }
+                            if (build==7) {
+                                double def=dummy.getAttributeValue(com.myriad.registry.ModAttributes.PHYSICAL_DEFENSE);
+                                h.assertTrue(Math.abs(def-20.0)<.01,"Build 7 armor shred 25->20 got "+def);
+                            }
                             h.assertTrue(data.getBuff(deep?"g1_cendu_flurry":"g1_cendu_pursuit")>0,"Follow-up "+build);
                             h.assertTrue(JiarenManager.hp(rear.getUUID())<initial[1],"Multi-target "+build);
                             if(!deep) h.assertTrue(Math.abs(dummy.getZ()-p.getZ()-dummy.getBbWidth()*.5-4)<.04,"Spacing "+build);
                             burst[0]=initial[0]-JiarenManager.hp(dummy.getUUID());
 
-                            if(build==6) {
+                            if(build==2 || build==6) {
                                 dummy.setPos(p.position().add(0,0,.65));
                                 SkillSystem.cast(p,CharacterType.SLOT_W);
                             } else SkillSystem.cast(p,CharacterType.SLOT_Q);
                         }
-                        case 38 -> { if (build==6) SkillSystem.cast(p,CharacterType.SLOT_Q); }
+                        case 37 -> {
+                            if (build==0) h.assertTrue(AbilityRuntime.channeling(p),"Build 0 pursuit Q has 2-tick windup");
+                        }
+                        case 38 -> {
+                            if (build==0) h.assertTrue(!AbilityRuntime.channeling(p) && data.getBuff("g1_cendu_pursuit")==0,
+                                    "Build 0 pursuit Q completes on tick 2");
+                            if (build==2 || build==6) SkillSystem.cast(p,CharacterType.SLOT_Q);
+                        }
                         case 50 -> {
                             double direct=initial[0]-JiarenManager.hp(dummy.getUUID());
                             double assist=initial[1]-JiarenManager.hp(rear.getUUID());
                             h.assertTrue(direct>burst[0] && !CenduTideCrests.hasTipWindow(p),"Q follow-up "+build+" damage="+direct);
+                            if (build==2) h.assertTrue(data.getCooldown(skills.get(3).getId())<180,
+                                    "Build 2 Keep Distance refunds W cd="+data.getCooldown(skills.get(3).getId()));
                             System.out.println("[CENDU-BUILD] "+build+" primary="+direct+" burst="+burst[0]+" rear="+assist+
                                     " shield="+support[0]+" stun="+(side?0:16)+" slow="+(deep?0:30));
                         }

@@ -165,7 +165,7 @@ public final class CenduSpearView {
                 case 5 -> Move.STEP_SIDE;
                 default -> Move.STEP_RUSH;
             };
-            if (PROTOTYPE.move() != stepMove || !PROTOTYPE.active(oldTime)) {
+            if (!PROTOTYPE.extendStep(stepMove, p.variant(), oldTime, 2.5)) {
                 CONTACT.cancel();
                 PROTOTYPE.startMove(stepMove, p.variant(), time, oldTime);
                 equipPending = false;

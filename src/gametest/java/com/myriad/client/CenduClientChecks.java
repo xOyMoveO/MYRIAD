@@ -99,6 +99,31 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 client.waitTicks(7);
                 client.takeScreenshot("tide-range-"+i);
             }
+            client.runOnClient(mc -> {
+                if (!com.myriad.client.input.TideInput.hasActiveHint(mc.level.getGameTime()))
+                    throw new AssertionError("Expected visible dummy at 3.95 blocks to produce crosshair hint");
+            });
+            server.runOnServer(mc -> mc.overworld().getEntity(fixture.dummy()).setInvisible(true));
+            client.waitTicks(8);
+            client.runOnClient(mc -> {
+                if (com.myriad.client.input.TideInput.hasActiveHint(mc.level.getGameTime()))
+                    throw new AssertionError("Invisible enemy leaked crosshair contact hint");
+            });
+            server.runOnServer(mc -> {
+                var dummy=mc.overworld().getEntity(fixture.dummy());
+                dummy.setInvisible(false);
+                dummy.setPos(origin.add(0,0,1.6+dummy.getBbWidth()*.5));
+            });
+            client.waitTicks(5);
+            client.runOnClient(com.myriad.client.firstperson.dagger.CenduSpearView::attack);
+            client.waitTicks(3);
+            client.takeScreenshot("cendu-short-jab");
+            client.waitTicks(9);
+            server.runOnServer(mc -> {
+                var dummy=mc.overworld().getEntity(fixture.dummy());
+                dummy.setPos(origin.add(0,0,3.95+dummy.getBbWidth()*.5));
+            });
+            client.waitTicks(4);
             client.runOnClient(mc -> MyriadClient.KEY_SKILL_Q.setDown(true));
             press(client,InputConstants.KEY_U,'u');
             client.waitTicks(10);
@@ -262,8 +287,96 @@ public final class CenduClientChecks implements FabricClientGameTest {
                     client.waitTicks(skill==4?15:9);
                 }
             }
+            verifyOptionsQualityAndHudStates(client, server);
             sampleWaves(client);
-            System.out.println("[MYRIAD-CENDU-CLIENT] PASS: skill input, queued Q, exact stop, spear-tip damage");
+            System.out.println("[MYRIAD-CENDU-CLIENT] PASS: skill input, queued Q, exact stop, spear-tip damage, HUD states & 4-tier VFX");
+        }
+    }
+
+    private static void verifyOptionsQualityAndHudStates(ClientGameTestContext client,
+            net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server) {
+        var opts = com.myriad.client.state.ClientPreferences.Option.values();
+        int oldQuality = client.computeOnClient(mc -> com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.value());
+        int oldMeters = client.computeOnClient(mc -> com.myriad.client.state.ClientPreferences.Option.TIDE_METERS.value());
+        int oldRange = client.computeOnClient(mc -> com.myriad.client.state.ClientPreferences.Option.TIDE_RANGE.value());
+        int oldAir = client.computeOnClient(mc -> com.myriad.client.state.ClientPreferences.Option.TIDE_AIR.value());
+        int oldPreview = client.computeOnClient(mc -> com.myriad.client.state.ClientPreferences.Option.TIDE_PREVIEW.value());
+        try {
+            client.runOnClient(mc -> {
+                if (opts.length == 0) throw new AssertionError("Missing client options");
+                for (int q = 0; q <= 3; q++) {
+                    com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.set(q);
+                    if (com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.value() != q)
+                        throw new AssertionError("TIDE_QUALITY failed to store tier " + q);
+                }
+                com.myriad.client.state.ClientPreferences.Option.TIDE_METERS.set(1);
+                com.myriad.client.state.ClientPreferences.Option.TIDE_RANGE.set(1);
+                com.myriad.client.state.ClientPreferences.Option.TIDE_AIR.set(1);
+                com.myriad.client.state.ClientPreferences.Option.TIDE_PREVIEW.set(1);
+                long now = mc.level.getGameTime();
+                var arc = new com.myriad.network.payload.AbilityVfxPayload(1, -1, 15, 6,
+                        com.myriad.character.ability.AbilityVfxGeometry.ARC, Vec3.ZERO, new Vec3(0, 0, 1), 5.8f, 140, 10, now, false);
+                var guard = new com.myriad.network.payload.AbilityVfxPayload(1, -1, 15, 4,
+                        com.myriad.character.ability.AbilityVfxGeometry.BEAM, new Vec3(0, 0, 2.2), new Vec3(0, 0, 4.5), .75f,
+                        com.myriad.character.skills.cendu.CenduVfx.BRACED, 3, now, false);
+                var shred = new com.myriad.network.payload.AbilityVfxPayload(1, -1, 15, 7,
+                        com.myriad.character.ability.AbilityVfxGeometry.SEAL, Vec3.ZERO, Vec3.ZERO, 1.8f,
+                        com.myriad.character.skills.cendu.CenduVfx.FRACTURE, 7, now, false);
+                int prevArc = 0;
+                for (int q = 0; q <= 3; q++) {
+                    int arcCount = com.myriad.character.skills.cendu.CenduGeometry.build(arc, 4f, q == 0, q).size();
+                    int guardCount = com.myriad.character.skills.cendu.CenduGeometry.build(guard, 1f, q == 0, q).size();
+                    int shredCount = com.myriad.character.skills.cendu.CenduGeometry.build(shred, 2f, q == 0, q).size();
+                    if (arcCount <= 0 || guardCount <= 0 || shredCount <= 0)
+                        throw new AssertionError("Low/tier " + q + " dropped mandatory warning/shred geometry");
+                    if (arcCount < prevArc)
+                        throw new AssertionError("Sweep quad count regressed at tier " + q + ": " + arcCount + " < " + prevArc);
+                    prevArc = arcCount;
+                }
+                for (int n = 0; n < 8; n++) {
+                    String skillId = FirstGroupSkills.node("cendu", n).getId();
+                    if (!com.myriad.client.hud.SkillIcon.hasIcon(skillId))
+                        throw new AssertionError("Missing CenDu skill icon: " + skillId);
+                }
+            });
+            server.runOnServer(mc -> {
+                var p = mc.getPlayerList().getPlayers().getFirst();
+                var data = PlayerDataProvider.get(p);
+                data.setSkillLevel(FirstGroupSkills.node("cendu", 4).getId(), 1);
+                com.myriad.character.skills.cendu.CenduTideCrests.add(p, 3);
+                com.myriad.character.skills.cendu.CenduTideCrests.openTipWindow(p, 50);
+                data.setBuff("g1_cendu_queue", 20);
+                data.setBuff("g1_cendu_foot", 20);
+                data.setBuff("g1_cendu_shield", 30);
+                data.setBuff("g1_cendu_guard", 30);
+                data.setBuff("g1_cendu_evade", 18);
+                PlayerDataProvider.syncToClient(p);
+            });
+            client.waitTicks(3);
+            client.runOnClient(mc -> {
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                var snap = com.myriad.client.hud.CombatHudState.current();
+                if (snap == null || snap.character() != CharacterType.CENDU || snap.activeSlots().size() != 4 || snap.passive() == null)
+                    throw new AssertionError("CombatHudState failed to resolve CenDu slots");
+                if (ClientDataHolder.syncedCounter("g1_cendu_crest") != 3
+                        || ClientDataHolder.buffTicks("g1_cendu_tip_window") <= 0)
+                    throw new AssertionError("Expected 3 crests and active counter window for HUD state capture");
+            });
+            client.takeScreenshot("cendu-hud-states");
+            server.runOnServer(mc -> {
+                var p = mc.getPlayerList().getPlayers().getFirst();
+                com.myriad.character.skills.cendu.CenduTideCrests.clear(p);
+                PlayerDataProvider.syncToClient(p);
+            });
+            client.waitTicks(2);
+        } finally {
+            client.runOnClient(mc -> {
+                com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.set(oldQuality);
+                com.myriad.client.state.ClientPreferences.Option.TIDE_METERS.set(oldMeters);
+                com.myriad.client.state.ClientPreferences.Option.TIDE_RANGE.set(oldRange);
+                com.myriad.client.state.ClientPreferences.Option.TIDE_AIR.set(oldAir);
+                com.myriad.client.state.ClientPreferences.Option.TIDE_PREVIEW.set(oldPreview);
+            });
         }
     }
 
@@ -272,6 +385,7 @@ public final class CenduClientChecks implements FabricClientGameTest {
         var before=client.computeOnClient(mc->mc.options.framerateLimit().get());
         var vsync=client.computeOnClient(mc->mc.options.enableVsync().get());
         var particles=client.computeOnClient(mc->mc.options.particles().get());
+        var oldQuality=client.computeOnClient(mc->com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.value());
         try {
             for (int cap:new int[]{30,60,120,0}) {
                 client.runOnClient(mc->{
@@ -280,6 +394,7 @@ public final class CenduClientChecks implements FabricClientGameTest {
                     mc.options.framerateLimit().set(cap==0?60:cap);
                     mc.options.particles().set(cap==0?net.minecraft.server.level.ParticleStatus.MINIMAL:
                             net.minecraft.server.level.ParticleStatus.ALL);
+                    com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.set(cap==0?0:2);
                     mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
                     mc.player.setXRot(18);
                 });
@@ -310,14 +425,19 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 if (frames.size()<3) throw new AssertionError("Missing render samples");
                 double[] ms=java.util.stream.IntStream.range(1,frames.size())
                         .mapToDouble(i->(frames.get(i)-frames.get(i-1))/1e6).sorted().toArray();
+                double mean = java.util.Arrays.stream(ms).average().orElseThrow();
+                double p95 = ms[(int)(ms.length*.95)];
+                if (!(ms[0] > 0 && Double.isFinite(mean) && Double.isFinite(p95) && p95 < 500.0))
+                    throw new AssertionError("Abnormal frame interval at cap=" + cap + " mean=" + mean + " p95=" + p95);
                 System.out.println("[CENDU-FRAME] cap="+(cap==0?"60-minimal":cap)+" n="+ms.length+" mean="+
-                        java.util.Arrays.stream(ms).average().orElseThrow()+" p50="+ms[ms.length/2]+" p95="+ms[(int)(ms.length*.95)]);
+                        mean+" p50="+ms[ms.length/2]+" p95="+p95);
             }
         } finally {
             client.runOnClient(mc->{
                 mc.options.framerateLimit().set(before);
                 mc.options.enableVsync().set(vsync);
                 mc.options.particles().set(particles);
+                com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.set(oldQuality);
             });
         }
     }

@@ -482,6 +482,19 @@ public final class CombatHudOverlay {
                 value.ready() ? READY : value.cooldownTicks() > 0 ? ATTACK : 0xFF5A686D);
     }
 
+    private static int effectiveCooldownTotal(Slot slot) {
+        int base = Math.max(1, slot.skill().getCooldownTicks(Math.max(1, slot.rank())));
+        var data = ClientDataHolder.get();
+        if (data == null) return Math.max(base, slot.cooldownTicks());
+        double haste = com.myriad.character.AttributeSpecializations.skillHaste(
+                data.buffs().getOrDefault("g1_attribute_cooldown", 0),
+                data.buffs().getOrDefault(com.myriad.character.AttributeSpecializations.COUNTER_PREFIX + "cooldown", 0));
+        double reduction = ClientDataHolder.attrValue(
+                com.myriad.registry.ModAttributes.COOLDOWN_REDUCTION.value().getDescriptionId());
+        int effective = com.myriad.character.ability.AbilityRuntime.effectiveCooldownTicks(base, haste, reduction);
+        return Math.max(1, Math.max(effective, slot.cooldownTicks()));
+    }
+
     private static void drawSlot(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y,
                                  boolean passive, boolean skin) {
         gui.fill(x, y, x + SLOT, y + SLOT, 0xFF1B2A30);
@@ -501,7 +514,7 @@ public final class CombatHudOverlay {
         } else if (slot.status() == SkillStatus.COOLDOWN) {
             int mask=SLOT-2;
             if (slot.skill().getId().startsWith("cendu_")) {
-                int total=Math.max(1,slot.skill().getCooldownTicks(slot.rank()));
+                int total=effectiveCooldownTotal(slot);
                 mask=Math.clamp((int)Math.ceil((SLOT-2.)*slot.cooldownTicks()/total),1,SLOT-2);
             }
             gui.fill(x+1,y+1,x+SLOT-1,y+1+mask,0xA80A141C);
@@ -529,28 +542,6 @@ public final class CombatHudOverlay {
                     SLOT - 2 * borderInset, SLOT - 2 * borderInset, READY);
         }
 
-        if (slot!=null && slot.rank()>0 && slot.skill().getId().startsWith("cendu_")) {
-            boolean full=ClientDataHolder.syncedCounter("g1_cendu_crest")>=3;
-            boolean counter=ClientDataHolder.buffTicks("g1_cendu_tip_window")>0;
-            int accent=switch(slot.skill().getId()) {
-                case "cendu_keep_distance" -> ClientDataHolder.buffTicks("g1_cendu_foot");
-                case "cendu_brace_shore" -> ClientDataHolder.buffTicks("g1_cendu_shield");
-                case "cendu_measure_tide" -> counter || full || ClientDataHolder.buffTicks("g1_cendu_pursuit")>0 ? 1 : 0;
-                case "cendu_yield_shore" -> ClientDataHolder.buffTicks("g1_cendu_queue");
-                case "cendu_bridge_guard" -> counter ? 1 : ClientDataHolder.buffTicks("g1_cendu_guard");
-                case "cendu_sidestep_thrust" -> ClientDataHolder.buffTicks("g1_cendu_evade");
-                default -> full ? 1 : 0;
-            };
-            if (accent>0) {
-                int tint=full || counter ? 0xffffbf61 : 0xff70f4ec;
-                if (slot.skill().getId().equals("cendu_yield_shore") && Minecraft.getInstance().player != null
-                        && Minecraft.getInstance().player.tickCount%4<2)
-                    tint=0xffffffff;
-                border(gui,x+1,y+1,SLOT-2,SLOT-2,tint);
-                if (slot.skill().getId().equals("cendu_measure_tide") && counter)
-                    border(gui,x+3,y+3,SLOT-6,SLOT-6,0xff6cf3ea);
-            }
-        }
         if(slot!=null&&slot.skill().getId().startsWith("shuo_")&&slot.status()!=SkillStatus.LOCKED){
             if(slot.cooldownTicks()>0){
                 int full=Math.max(1,slot.skill().getCooldownTicks(slot.rank()));

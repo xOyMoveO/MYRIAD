@@ -277,6 +277,11 @@ public final class CenduChecks {
     }
 
     static ServerPlayer mockPlayer(GameTestHelper h, Consumer<AbilityVfxPayload> vfx) {
+        return mockPlayer(h, vfx, ignored -> {});
+    }
+
+    static ServerPlayer mockPlayer(GameTestHelper h, Consumer<AbilityVfxPayload> vfx,
+            Consumer<net.minecraft.network.chat.Component> chat) {
         var level = h.getLevel();
         var player = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
         player.connection = new ServerGamePacketListenerImpl(level.getServer(), new Connection(PacketFlow.SERVERBOUND), player,
@@ -284,6 +289,8 @@ public final class CenduChecks {
             @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {
                 if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof AbilityVfxPayload effect) {
                     vfx.accept(effect);
+                } else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket sys) {
+                    chat.accept(sys.content());
                 }
             }
             @Override public void send(net.minecraft.network.protocol.Packet<?> packet,

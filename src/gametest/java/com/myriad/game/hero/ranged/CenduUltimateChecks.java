@@ -37,7 +37,10 @@ public final class CenduUltimateChecks {
         TrainingMode.setNoMana(false);
         TrainingMode.setNoCooldown(false);
         var level=h.getLevel();
-        var p=CenduChecks.mockPlayer(h,v->{});
+        var chat = new java.util.ArrayList<String>();
+        var p=CenduChecks.mockPlayer(h,v->{},msg->{
+            if (msg.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc) chat.add(tc.getKey());
+        });
         var origin=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7,4,6)));
         for(int z=-1;z<=10;z++) for(int x=-5;x<=5;x++)
             level.setBlockAndUpdate(BlockPos.containing(origin).offset(x,-1,z),Blocks.STONE.defaultBlockState());
@@ -101,7 +104,7 @@ public final class CenduUltimateChecks {
             TrainingMode.setNoCooldown(noCd);
             ModState.setEnabled(enabled);
         };
-        for(int i=1;i<=545;i++) {
+        for(int i=1;i<=620;i++) {
             int age=i;
             h.runAfterDelay(age,()->{
                 if(done[0]) return;
@@ -271,6 +274,43 @@ public final class CenduUltimateChecks {
                         case 522 -> {
                             h.assertTrue(Math.abs(other.getZ()-origin.z-2)<.02 && data.getCooldown(q)==45,
                                     "Control immunity prevents displacement without denying contact");
+                            if(level.players().contains(other)) level.removePlayerImmediately(other,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                        }
+                        case 525 -> {
+                            reset.run();
+                            chat.clear();
+                            first.setPos(origin.add(0,0,2.0));
+                            SkillSystem.cast(p,CharacterType.SLOT_R);
+                        }
+                        case 552 -> {
+                            h.assertTrue(!chat.contains("message.myriad.cendu_error"),
+                                    "Non-empowered CloseCrossing must not log distance-setting error: "+chat);
+                            reset.run();
+                            chat.clear();
+                            first.setPos(origin.add(0,0,2.0));
+                            full.run();
+                        }
+                        case 582 -> {
+                            h.assertTrue(chat.contains("message.myriad.cendu_error"),
+                                    "Empowered CloseCrossing logs distance-setting error: "+chat);
+                            reset.run();
+                            data.setSkillLevel(CloseCrossing.ID,0);
+                            data.setSkillLevel(BreakTide.ID,1);
+                            first.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(armor);
+                            first.setPos(origin.add(0,0,4.0));
+                            full.run();
+                        }
+                        case 612 -> {
+                            h.assertTrue(Math.abs(p.getAttributeValue(ModAttributes.ATTACK_SPEED)/speed-1.2)<.001
+                                    && Math.abs(first.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)-armor*.8)<.01,
+                                    "Flurry and armor shred active before training reset");
+                            com.myriad.game.training.TrainingActions.apply(p,"reset_skills",false);
+                            h.assertTrue(CenduTideCrests.crests(p)==0
+                                    && Math.abs(p.getAttributeValue(ModAttributes.ATTACK_SPEED)-speed)<.001
+                                    && Math.abs(first.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)-armor)<.01
+                                    && data.getBuff("g1_cendu_flurry")==0 && data.getBuff("g1_cendu_pursuit")==0
+                                    && data.getBuff("g1_cendu_guard")==0,
+                                    "Training reset clears crests, flurry AS modifier, shred modifier, and all Cendu buffs");
                             cleanup.run();
                             h.succeed();
                         }

@@ -78,6 +78,7 @@ public final class CloseCrossing extends CrossingUltimate {
                 double desired = Math.sqrt(Math.max(0, PERFECT_TIP_LINE * PERFECT_TIP_LINE - dy * dy)) + half;
                 double shift = desired - direction.length();
                 if (Math.abs(shift) > .01) RivetPush.displace(c,target,radial.scale(Math.signum(shift)),Math.abs(shift));
+                TideDrill.logCloseCrossing(c, target);
             } else if (edge) RivetPush.displace(c,target,radial,PUSH_DISTANCE);
         }
         if (tipHero != null) {

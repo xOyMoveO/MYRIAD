@@ -69,15 +69,24 @@ public final class JiarenManager {
     }
 
     public static void clearOwned(ServerPlayer player) {
-        var level = player.level().getServer().getLevel(TrainingGroundMap.KEY);
-        if (level == null) return;
+        var server = player.level().getServer();
         for (UUID id : Set.copyOf(OWNER.keySet())) {
             if (!player.getUUID().equals(OWNER.get(id))) continue;
-            if (!TrainingGroundMap.KEY.equals(DUMMY_DIMENSION.get(id))) continue;
-            var entity = level.getEntity(id);
-            if (entity != null) entity.discard();
+            var dim = DUMMY_DIMENSION.get(id);
+            if (dim == null || (!TrainingGroundMap.KEY.equals(dim) && !player.level().dimension().equals(dim))) continue;
+            var level = server.getLevel(dim);
+            if (level != null) {
+                var entity = level.getEntity(id);
+                if (entity != null) entity.discard();
+            }
             forget(id);
         }
+    }
+
+    public static void discardPracticeTarget(ServerPlayer player, LivingEntity dummy) {
+        if (dummy == null || !ownedBy(player, dummy)) return;
+        dummy.discard();
+        forget(dummy.getUUID());
     }
 
     private static int countOwnedIn(ServerPlayer player, ServerLevel level) {
@@ -119,19 +128,19 @@ public final class JiarenManager {
 
     /** 创建假人：原地生成 100000 血站桩村民（血量走 mod 跟踪） */
     public static void create(ServerPlayer player) {
-        createInternal(player, false);
+        createInternal(player, false, false);
     }
 
     /** 生成仅对创建者视为友军的训练灵偶，可用于治疗、护盾与牵丝测试。 */
     public static void createFriendly(ServerPlayer player) {
-        createInternal(player, true);
+        createInternal(player, true, false);
     }
 
     public static Villager createPracticeTarget(ServerPlayer player) {
-        return createInternal(player, false);
+        return createInternal(player, false, true);
     }
 
-    private static Villager createInternal(ServerPlayer player, boolean friendly) {
+    private static Villager createInternal(ServerPlayer player, boolean friendly, boolean silent) {
         ServerLevel level = (ServerLevel) player.level();
         boolean practice = TrainingGround.isTraining(player);
         if (practice && countOwnedIn(player, level) >= MAX_PRACTICE_DUMMIES) {
@@ -168,7 +177,7 @@ public final class JiarenManager {
         JIAREN.add(villager.getUUID());
         if (friendly) FRIENDLY_OWNER.put(villager.getUUID(), player.getUUID());
         HP.put(villager.getUUID(), MAX_HP);
-        player.sendSystemMessage(Component.translatable("message.myriad.jiaren_created"));
+        if (!silent) player.sendSystemMessage(Component.translatable("message.myriad.jiaren_created"));
         return villager;
     }
 

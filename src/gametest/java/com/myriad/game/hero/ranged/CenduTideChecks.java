@@ -55,6 +55,29 @@ public final class CenduTideChecks {
         h.assertTrue(TideRange.thrust(1,false,true)==TIP && TideRange.basic(1,true)==TIP,"Forced tip is not perfect");
     }
 
+    private static void scaledBoundaries(GameTestHelper h,ServerPlayer p,LivingEntity t,double scale) {
+        var attr=t.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+        attr.setBaseValue(scale);
+        t.refreshDimensions();
+        var from=p.getEyePosition();
+        double targetY=p.getY()+t.getBbHeight()*.5;
+        double dy=from.y-targetY;
+        for (double boundary:new double[]{2.5,3.4,4.0,4.2,4.8}) {
+            for (double delta:new double[]{-.001,0,.001}) {
+                double d=boundary+delta;
+                double horiz=Math.sqrt(Math.max(0,d*d-dy*dy));
+                t.setPos(p.getX(),p.getY(),p.getZ()+horiz+t.getBbWidth()*.5);
+                var aim=new Vec3(0,targetY-from.y,horiz).normalize();
+                var hit=TideRange.surface(p,t.getBoundingBox(),from,from.add(aim.scale(5.2)),.4);
+                h.assertTrue(hit!=null && Math.abs(from.distanceTo(hit)-d)<1e-6,"Scale "+scale+" contact "+d);
+                h.assertTrue(TideRange.basic(from.distanceTo(hit),false)==(d>4.2?MISS:d<2.5?SHAFT:d<3.2?NORMAL:d>=3.6 && d<=4?PERFECT:TIP),"Scale "+scale+" basic "+d);
+                h.assertTrue(TideRange.thrust(from.distanceTo(hit),false,false)==(d>4.8?MISS:d<3.4?SHAFT:d>=3.9 && d<=4.4?PERFECT:TIP),"Scale "+scale+" Q "+d);
+            }
+        }
+        attr.setBaseValue(1.0);
+        t.refreshDimensions();
+    }
+
     public static void run(GameTestHelper h) {
         boolean enabled=ModState.isEnabled(),training=TrainingMode.isEnabled();
         boolean free=TrainingMode.isNoMana(),noCd=TrainingMode.isNoCooldown();
@@ -100,6 +123,7 @@ public final class CenduTideChecks {
             minion.discard();
             if (extra[0]!=null) extra[0].discard();
             dummy.discard();
+            if (level.players().contains(other)) level.removePlayerImmediately(other,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
             for(var hero:new ServerPlayer[]{p,other}) {
                 AbilityRuntime.clear(hero);
                 ModShieldSystem.clearFor(hero);
@@ -110,7 +134,7 @@ public final class CenduTideChecks {
             TrainingMode.setNoCooldown(noCd);
             ModState.setEnabled(enabled);
         };
-        for(int tick=1;tick<=365;tick++) {
+        for(int tick=1;tick<=430;tick++) {
             int age=tick;
             h.runAfterDelay(age,()->{
                 if(done[0]) return;
@@ -120,6 +144,21 @@ public final class CenduTideChecks {
                         case 1 -> {
                             boundaries(h,p,dummy);
                             boundaries(h,p,other);
+                            scaledBoundaries(h,p,dummy,.6);
+                            scaledBoundaries(h,p,dummy,1.5);
+                            dummy.setPos(p.position());
+                            var overlap=TideRange.surface(p,dummy.getBoundingBox(),p.getEyePosition(),p.getEyePosition().add(0,0,5),.4);
+                            h.assertTrue(overlap!=null && overlap.distanceTo(p.getEyePosition())<1e-6
+                                    && TideRange.basic(0,false)==SHAFT && TideRange.thrust(0,false,false)==SHAFT
+                                    && Math.abs(CenduTideCrests.modifyBasicDamage(p,dummy,true,true,DamageCalc.Kind.PHYSICAL)-.9)<1e-5,
+                                    "Zero-distance overlapping AABB point-blank");
+                            var stairPos=BlockPos.containing(origin).offset(0,0,4);
+                            level.setBlockAndUpdate(stairPos,Blocks.STONE_STAIRS.defaultBlockState());
+                            dummy.setPos(origin.add(0,1,4));
+                            h.assertTrue(TideRange.basicPoint(p,dummy)!=null
+                                    && TideRange.surface(p,dummy.getBoundingBox(),p.getEyePosition(),p.getEyePosition().add(0,0,5),.4)!=null,
+                                    "Actual STONE_STAIRS elevation contact");
+                            level.setBlockAndUpdate(stairPos,Blocks.AIR.defaultBlockState());
                             at(p,dummy,2);
                             at(p,other,3.8);
                             h.assertTrue(!TideRange.first(p,other),"Front row blocks a basic");
@@ -289,7 +328,44 @@ public final class CenduTideChecks {
                                     "Sweep rewards the outer contact");
                             System.out.println("[TIDE-MULTI] physical stopped by front, two outer targets, crests=1");
                         }
-                        case 365 -> { cleanup.run(); h.succeed(); }
+                        case 365 -> {
+                            CenduTideCrests.clear(p);
+                            CenduTideCrests.add(p,1);
+                            h.assertTrue(data.getBuff(CenduTideCrests.BUFF_CREST_TIME)==CenduTideCrests.CREST_DURATION_TICKS,
+                                    "Initial crest timer");
+                        }
+                        case 385 -> {
+                            h.assertTrue(data.getBuff(CenduTideCrests.BUFF_CREST_TIME)<110,"Timer ticking down");
+                            at(p,dummy,1.8);
+                            CenduTideCrests.onBasicHit(p,dummy);
+                            h.assertTrue(data.getBuff(CenduTideCrests.BUFF_CREST_TIME)==CenduTideCrests.CREST_DURATION_TICKS,
+                                    "Shaft hit refreshes active crest timer");
+                            CenduTideCrests.add(p,2);
+                        }
+                        case 400 -> {
+                            h.assertTrue(CenduTideCrests.crests(p)==3 && data.getBuff(CenduTideCrests.BUFF_CREST_TIME)<115,
+                                    "Full crests timer ticking");
+                            at(p,dummy,3.8);
+                            CenduTideCrests.onBasicHit(p,dummy);
+                            h.assertTrue(CenduTideCrests.crests(p)==3 && data.getBuff(CenduTideCrests.BUFF_CREST_TIME)==CenduTideCrests.CREST_DURATION_TICKS,
+                                    "Full-crest basic tip refreshes crest timer");
+                        }
+                        case 408 -> {
+                            CenduTideCrests.clear(p);
+                            dummy.setPos(origin.add(4,0,0));
+                            if (extra[0]!=null) extra[0].setPos(origin.add(4,0,2));
+                            other.setPos(origin.add(0,0,4.0));
+                            other.setHealth(1.0f);
+                            level.addNewPlayer(other);
+                            data.setMana(700);
+                            data.setCooldown(q.getId(),0);
+                            SkillSystem.cast(p,CharacterType.SLOT_Q);
+                        }
+                        case 416 -> {
+                            h.assertTrue(CenduTideCrests.crests(p)==1,"Lethal hero hit still grants crest: "+CenduTideCrests.crests(p));
+                            if (level.players().contains(other)) level.removePlayerImmediately(other,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                        }
+                        case 425 -> { cleanup.run(); h.succeed(); }
                     }
                 } catch(Throwable error) { cleanup.run(); throw error; }
             });
