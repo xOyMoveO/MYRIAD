@@ -225,6 +225,10 @@ public final class CharacterActions {
             AbilityRuntime.cancel(player);
             return;
         }
+        if (com.myriad.character.skills.sulan.GaleThrustSkill.hasOpenWindow(player)) {
+            AbilityRuntime.cancel(player);
+            return;
+        }
         if (data == null || !ModState.isEnabled()) {
             return;
         }
