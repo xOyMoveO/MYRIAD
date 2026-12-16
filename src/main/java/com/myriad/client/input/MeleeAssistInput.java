@@ -29,39 +29,98 @@ import net.minecraft.world.phys.HitResult;
 
 @Environment(EnvType.CLIENT)
 public final class MeleeAssistInput {
+    public enum ReticleLock { NONE, UNIT, HERO }
+
     private MeleeAssistInput() {}
 
-    public static boolean shouldAssist(Minecraft mc) {
+    public static boolean isHeroOnlyHeld() {
+        return ClientDataHolder.canFight() && com.myriad.MyriadClient.KEY_TARGET_HERO_ONLY.isDown();
+    }
+
+    private static boolean eligibleClientState(Minecraft mc) {
         var player = mc.player;
         if (player == null || mc.level == null || mc.gameMode == null || mc.gui.screen() != null
-                || mc.hitResult == null || mc.hitResult.getType() == HitResult.Type.ENTITY
                 || mc.getCameraEntity() != player || !ClientDataHolder.canFight()
                 || !VanillaMeleeAttack.usesVanilla(CharacterType.byId(ClientDataHolder.characterId()))
                 || !player.isAlive() || player.isSpectator() || player.isHandsBusy() || player.isUsingItem()
-                || ClientDataHolder.buffTicks("g1_shuo_sheathing") > 0
-                || !ClientPlayNetworking.canSend(MeleeAssistPayload.TYPE)) return false;
+                || ClientDataHolder.buffTicks("g1_shuo_sheathing") > 0) return false;
         var weapon = player.getMainHandItem();
         return PlayerDataProvider.isInitialWeapon(weapon) && weapon.isItemEnabled(mc.level.enabledFeatures())
-                && !weapon.has(DataComponents.PIERCING_WEAPON) && !player.cannotAttackWithItem(weapon, 0)
-                && MeleeAssistTargeting.find(player, target -> visibleOpponent(player, target)) != null;
+                && !weapon.has(DataComponents.PIERCING_WEAPON) && !player.cannotAttackWithItem(weapon, 0);
     }
 
-    /** Exact vanilla selections can include structures; the assist keeps its narrower target list. */
-    public static boolean hasAttackTarget(Minecraft mc) {
-        if (!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit)) return shouldAssist(mc);
+    private static boolean isEnemyTower(LivingEntity target) {
+        if (!(target instanceof com.myriad.game.lane.DefenseTowerEntity)) return false;
+        var name = target.getCustomName();
+        var team = ClientDataHolder.faction();
+        return team != null && name != null && name.getContents() instanceof TranslatableContents text
+                && text.getArgs().length > 0 && text.getArgs()[0] instanceof net.minecraft.network.chat.Component faction
+                && !faction.equals(team.displayName());
+    }
+
+    private static boolean isHeroLike(LivingEntity target) {
+        if (target instanceof Player) return true;
+        var name = target.getCustomName();
+        return name != null && name.getContents() instanceof TranslatableContents text
+                && text.getKey().equals("entity.myriad.jiaren");
+    }
+
+    private static boolean isDirectHostile(LocalPlayer player, LivingEntity target) {
+        return target.isAlive() && !target.isSpectator()
+                && !target.isInvisibleTo(player) && player.hasLineOfSight(target)
+                && !(target instanceof Player hero && hero.isCreative())
+                && (isEnemyTower(target) || visibleOpponent(player, target));
+    }
+
+    public static LivingEntity resolveTarget(Minecraft mc, boolean heroOnly) {
+        if (!eligibleClientState(mc)) return null;
         var player = mc.player;
-        if (!(hit.getEntity() instanceof LivingEntity target) || !target.isAlive() || target.isSpectator()
-                || target.isInvisibleTo(player) || !player.hasLineOfSight(target)
-                || !player.isWithinEntityInteractionRange(target, 0)
-                || target instanceof Player hero && hero.isCreative()) return false;
-        if (target instanceof com.myriad.game.lane.DefenseTowerEntity) {
-            var name = target.getCustomName();
-            var team = ClientDataHolder.faction();
-            return team != null && name != null && name.getContents() instanceof TranslatableContents text
-                    && text.getArgs().length > 0 && text.getArgs()[0] instanceof net.minecraft.network.chat.Component faction
-                    && !faction.equals(team.displayName());
+        if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                && hit.getEntity() instanceof LivingEntity direct
+                && isDirectHostile(player, direct)
+                && player.isWithinEntityInteractionRange(direct, 0)
+                && (!heroOnly || isHeroLike(direct))) {
+            return direct;
         }
-        return visibleOpponent(player, target);
+        CharacterType role = CharacterType.byId(ClientDataHolder.characterId());
+        boolean allowSweep = ClientPlayNetworking.canSend(MeleeAssistPayload.TYPE);
+        return MeleeAssistTargeting.resolve(player, role,
+                target -> isDirectHostile(player, target),
+                target -> visibleOpponent(player, target),
+                allowSweep, heroOnly, MeleeAssistInput::isHeroLike);
+    }
+
+    /** Intercept melee clicks that hit allies, miss into air, need hero-only pass-through, or need sweep assist. */
+    public static boolean shouldIntercept(Minecraft mc) {
+        if (!eligibleClientState(mc) || !ClientPlayNetworking.canSend(MeleeAssistPayload.TYPE)) return false;
+        var player = mc.player;
+        boolean heroOnly = isHeroOnlyHeld();
+        if (mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                && hit.getEntity() instanceof LivingEntity direct
+                && isDirectHostile(player, direct)
+                && player.isWithinEntityInteractionRange(direct, 0)
+                && (!heroOnly || isHeroLike(direct))) {
+            return false;
+        }
+        if (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK) {
+            return resolveTarget(mc, heroOnly) != null;
+        }
+        return true;
+    }
+
+    public static boolean shouldAssist(Minecraft mc) {
+        return shouldIntercept(mc);
+    }
+
+    /** Exact vanilla selections can include structures; the unified resolver passes through allies first. */
+    public static boolean hasAttackTarget(Minecraft mc) {
+        return resolveTarget(mc, isHeroOnlyHeld()) != null;
+    }
+
+    public static ReticleLock previewLock(Minecraft mc) {
+        LivingEntity target = resolveTarget(mc, isHeroOnlyHeld());
+        if (target == null) return ReticleLock.NONE;
+        return isHeroLike(target) ? ReticleLock.HERO : ReticleLock.UNIT;
     }
 
     private static boolean visibleOpponent(LocalPlayer player, LivingEntity target) {
@@ -80,14 +139,15 @@ public final class MeleeAssistInput {
                 && (text.getKey().equals("entity.myriad.jiaren") || text.getKey().startsWith("monster.myriad."));
     }
 
-    public static void send(LocalPlayer player, boolean buffered) {
-        // Keep the normal movement and hotbar state ahead of the fieldless intent.
+    public static void send(LocalPlayer player, boolean buffered, boolean heroOnly, boolean foundTarget) {
+        // Keep the normal movement and hotbar state ahead of the intent packet.
         player.connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot()));
         player.connection.send(new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(),
                 player.onGround(), player.horizontalCollision));
-        if (buffered) Packets.sendToServer(new com.myriad.network.NetworkSetup.BufferedMeleePayload());
-        else Packets.sendToServer(new MeleeAssistPayload());
-        player.resetAttackStrengthTicker();
+        if (buffered) Packets.sendToServer(new com.myriad.network.NetworkSetup.BufferedMeleePayload(heroOnly));
+        else Packets.sendToServer(new MeleeAssistPayload(heroOnly));
+        if (foundTarget) player.resetAttackStrengthTicker();
+        else VanillaMeleeAttack.applyMissRecovery(player);
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), false);
     }
 }

@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.ClientDataHolder;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.hud.HudLayoutConfig;
@@ -18,13 +19,18 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class ClientOptionsScreen extends Screen {
+    private static final int TAB_COUNT = 4;
     private final Screen parent;
     private int page, offset, maxOffset;
-    private int panelLeft, panelTop, panelW, panelH;
+    private String selectedHero;
+    private int panelLeft, panelTop, panelW, panelH, subDividerY = -1;
 
     public ClientOptionsScreen(Screen parent) {
         super(text("title"));
         this.parent = parent;
+        String activeHero = ClientDataHolder.characterId();
+        this.selectedHero = ClientPreferences.HERO_OPTION_IDS.contains(activeHero)
+                ? activeHero : ClientPreferences.HERO_OPTION_IDS.getFirst();
     }
 
     static Component text(String key, Object... args) {
@@ -58,7 +64,9 @@ public final class ClientOptionsScreen extends Screen {
         if (page == 1) list.add(new Item("bars", null, Element.WORLD_BARS));
         if (page == 2) list.add(new Item("hit", null, Element.FEEDBACK));
         for (var o : Option.values()) {
-            if (o.page == page) list.add(new Item(o.name().toLowerCase(Locale.ROOT), o, null));
+            if (o.page != page) continue;
+            if (page == ClientPreferences.HERO_PAGE && !selectedHero.equals(o.hero)) continue;
+            list.add(new Item(o.name().toLowerCase(Locale.ROOT), o, null));
         }
         return list;
     }
@@ -74,20 +82,47 @@ public final class ClientOptionsScreen extends Screen {
         int x = panelLeft + 12;
         int third = (w - 8) / 3;
         int half = (w - 4) / 2;
+        int tabGap = 4;
+        int tabW = (w - tabGap * (TAB_COUNT - 1)) / TAB_COUNT;
 
         int tabY = panelTop + 31;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < TAB_COUNT; i++) {
             int tab = i;
             boolean activeTab = i == page;
-            addRenderableWidget(LobbyTheme.tabButton(x + i * (third + 4), tabY, third, 20, text("page" + i),
+            int tx = x + i * (tabW + tabGap);
+            int tw = i == TAB_COUNT - 1 ? (x + w - tx) : tabW;
+            addRenderableWidget(LobbyTheme.tabButton(tx, tabY, tw, 20, text("page" + i),
                     activeTab, b -> {
                         page = tab;
                         offset = 0;
                         init();
                     }));
         }
-        var items = items();
         int bodyTop = tabY + 26;
+        subDividerY = -1;
+        if (page == ClientPreferences.HERO_PAGE) {
+            var heroes = ClientPreferences.HERO_OPTION_IDS;
+            int subY = tabY + 24;
+            int subW = (w - tabGap * (heroes.size() - 1)) / heroes.size();
+            String activeHero = ClientDataHolder.characterId();
+            for (int i = 0; i < heroes.size(); i++) {
+                String hero = heroes.get(i);
+                int sx = x + i * (subW + tabGap);
+                int sw = i == heroes.size() - 1 ? (x + w - sx) : subW;
+                Component heroLabel = hero.equals(activeHero)
+                        ? text("hero.active", text("hero." + hero))
+                        : text("hero." + hero);
+                addRenderableWidget(LobbyTheme.tabButton(sx, subY, sw, 18, heroLabel,
+                        hero.equals(selectedHero), b -> {
+                            selectedHero = hero;
+                            offset = 0;
+                            init();
+                        }));
+            }
+            subDividerY = subY + 21;
+            bodyTop = subY + 26;
+        }
+        var items = items();
         int bodyBottom = panelTop + panelH - 36;
         int rows = Math.max(1, (bodyBottom - bodyTop) / 24);
         maxOffset = Math.max(0, (items.size() + 1) / 2 - rows);
@@ -120,8 +155,13 @@ public final class ClientOptionsScreen extends Screen {
         }
 
         int footerY = panelTop + panelH - 27;
-        button(text("reset_page"), x, footerY, third, false,
-                () -> confirm("reset_page", () -> ClientPreferences.get().resetPage(page)));
+        if (page == ClientPreferences.HERO_PAGE) {
+            button(text("reset_hero"), x, footerY, third, false,
+                    () -> confirm("reset_hero", () -> ClientPreferences.get().resetHero(selectedHero)));
+        } else {
+            button(text("reset_page"), x, footerY, third, false,
+                    () -> confirm("reset_page", () -> ClientPreferences.get().resetPage(page)));
+        }
         button(text("reset_all"), x + third + 4, footerY, third, false,
                 () -> confirm("reset_all", ClientPreferences.get()::resetAll));
         button(Component.translatable("gui.done"), x + 2 * (third + 4), footerY, third, true, this::onClose);
@@ -150,6 +190,7 @@ public final class ClientOptionsScreen extends Screen {
                 : maxOffset > 0 ? text("scroll", offset + 1, maxOffset + 1) : null;
         int badgeColor = ClientPreferences.get().failed() ? LobbyTheme.CRIMSON : LobbyTheme.MUTED;
         LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, title, badge, badgeColor);
+        if (subDividerY >= 0) LobbyTheme.divider(gui, panelLeft + 10, subDividerY, panelW - 20);
         LobbyTheme.divider(gui, panelLeft + 10, panelTop + panelH - 32, panelW - 20);
         super.extractRenderState(gui, mx, my, dt);
         LobbyTheme.endFloating(gui);

@@ -343,22 +343,26 @@ public final class NetworkSetup {
         }
     }
 
-    /** 近战擦边意图：候选与攻击由服务端重新判定。 */
-    public record MeleeAssistPayload() implements CustomPacketPayload {
+    /** 近战擦边/穿透意图：候选与攻击由服务端重新判定。 */
+    public record MeleeAssistPayload(boolean heroOnly) implements CustomPacketPayload {
+        public MeleeAssistPayload() { this(false); }
         public static final Type<MeleeAssistPayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "melee_assist"));
         public static final StreamCodec<FriendlyByteBuf, MeleeAssistPayload> CODEC =
-                StreamCodec.unit(new MeleeAssistPayload());
+                StreamCodec.ofMember((payload, buf) -> buf.writeBoolean(payload.heroOnly()),
+                        buf -> new MeleeAssistPayload(buf.readBoolean()));
 
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
     /** A consumed physical input reservation. Carries no target, timing or damage claim. */
-    public record BufferedMeleePayload() implements CustomPacketPayload {
+    public record BufferedMeleePayload(boolean heroOnly) implements CustomPacketPayload {
+        public BufferedMeleePayload() { this(false); }
         public static final Type<BufferedMeleePayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "buffered_melee"));
         public static final StreamCodec<FriendlyByteBuf, BufferedMeleePayload> CODEC =
-                StreamCodec.unit(new BufferedMeleePayload());
+                StreamCodec.ofMember((payload, buf) -> buf.writeBoolean(payload.heroOnly()),
+                        buf -> new BufferedMeleePayload(buf.readBoolean()));
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
@@ -1449,10 +1453,10 @@ public final class NetworkSetup {
         // The advertised receive channel also disables client preselection for the 0% test server.
         if (com.myriad.combat.BasicAttackAssist.enabled()) {
             ServerPlayNetworking.registerGlobalReceiver(MeleeAssistPayload.TYPE,
-                    (payload, context) -> com.myriad.combat.VanillaMeleeAttack.tryAssist(context.player()));
+                    (payload, context) -> com.myriad.combat.VanillaMeleeAttack.tryAssist(context.player(), payload.heroOnly()));
         }
         ServerPlayNetworking.registerGlobalReceiver(BufferedMeleePayload.TYPE,
-                (payload, context) -> com.myriad.combat.VanillaMeleeAttack.tryBuffered(context.player()));
+                (payload, context) -> com.myriad.combat.VanillaMeleeAttack.tryBuffered(context.player(), payload.heroOnly()));
         ServerPlayNetworking.registerGlobalReceiver(TrainActionPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();

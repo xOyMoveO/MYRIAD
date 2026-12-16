@@ -20,7 +20,7 @@ public final class HudLayoutConfig {
         DPS("dps", .05F, .92F, true),
         COMBAT_STATS("combat_stats", .91F, .38F, false),
         FEEDBACK("feedback", .50F, .50F, true),
-        FLOATERS("floaters", .50F, .75F, true),
+        FLOATERS("floaters", .14F, .68F, true),
         WORLD_BARS("world_bars", .50F, .50F, true),
         TAB("tab", .50F, .08F, true);
 

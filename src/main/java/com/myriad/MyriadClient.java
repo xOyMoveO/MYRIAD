@@ -111,6 +111,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     /** 装备商店界面 */
     public static final KeyMapping KEY_SHOP =
             new KeyMapping("key.myriad.shop", InputConstants.KEY_P, KEY_CATEGORY);
+    /** 仅攻击英雄（按住生效） */
+    public static final KeyMapping KEY_TARGET_HERO_ONLY =
+            new KeyMapping("key.myriad.target_hero_only", InputConstants.KEY_LALT, KEY_CATEGORY);
 
     @Override
     public void onInitializeClient() {
@@ -165,19 +168,26 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         AttackInput event = new AttackInput();
         onInteractionKeyMapping(event, allowMeleeAssist, com.myriad.client.input.MeleeAttackBuffer.consumePress());
         Minecraft mc = Minecraft.getInstance();
-        event.setMeleeAssist(allowMeleeAssist && !event.isCanceled()
-                && com.myriad.client.input.MeleeAssistInput.shouldAssist(mc));
+        boolean intercept = allowMeleeAssist && !event.isCanceled()
+                && com.myriad.client.input.MeleeAssistInput.shouldIntercept(mc);
+        event.setMeleeAssist(intercept);
         predictAttack(event);
-        if (event.isMeleeAssist()) com.myriad.client.input.MeleeAssistInput.send(mc.player, false);
+        if (intercept) {
+            boolean heroOnly = com.myriad.client.input.MeleeAssistInput.isHeroOnlyHeld();
+            boolean foundTarget = com.myriad.client.input.MeleeAssistInput.resolveTarget(mc, heroOnly) != null;
+            com.myriad.client.input.MeleeAssistInput.send(mc.player, false, heroOnly, foundTarget);
+        }
         return event;
     }
 
     /** The reservation was already validated and consumed after repicking the current crosshair. */
     public static void submitBufferedMelee(Minecraft mc) {
         var event = new AttackInput();
-        event.setMeleeAssist(!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult));
+        boolean heroOnly = com.myriad.client.input.MeleeAssistInput.isHeroOnlyHeld();
+        boolean foundTarget = com.myriad.client.input.MeleeAssistInput.resolveTarget(mc, heroOnly) != null;
+        event.setMeleeAssist(true);
         predictAttack(event);
-        com.myriad.client.input.MeleeAssistInput.send(mc.player, true);
+        com.myriad.client.input.MeleeAssistInput.send(mc.player, true, heroOnly, foundTarget);
     }
 
     private static void predictAttack(AttackInput event) {
@@ -678,7 +688,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
+                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP,
+                KEY_TARGET_HERO_ONLY})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }
 

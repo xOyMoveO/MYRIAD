@@ -22,6 +22,7 @@ import java.util.WeakHashMap;
 public final class VanillaMeleeAttack {
     public interface AttackRecoveryAccess {
         void myriad$resetAttackRecovery();
+        void myriad$applyMissRecovery();
     }
 
     public static void resetAttackRecovery(ServerPlayer player) {
@@ -30,10 +31,16 @@ public final class VanillaMeleeAttack {
         }
     }
 
+    public static void applyMissRecovery(net.minecraft.world.entity.player.Player player) {
+        if (player instanceof AttackRecoveryAccess access) {
+            access.myriad$applyMissRecovery();
+        }
+    }
+
     private record Snapshot(UUID target,long tick,float strength){}
     private static final WeakHashMap<ServerPlayer,Snapshot> STRENGTH=new WeakHashMap<>();
     private record Pending(int dueTick, ResourceKey<Level> dimension, int slot, ItemStack weapon,
-                           PlayerData ownerData, String role) {}
+                           PlayerData ownerData, String role, boolean heroOnly) {}
     private static final WeakHashMap<ServerPlayer, Pending> PENDING = new WeakHashMap<>();
     private VanillaMeleeAttack(){}
     /** Gameplay attack routing, independent of any custom animation system. */
@@ -75,26 +82,34 @@ public final class VanillaMeleeAttack {
 
     /** Intent only: recompute the selection from authoritative player state. */
     public static void tryAssist(ServerPlayer player) {
+        tryAssist(player, false);
+    }
+
+    public static void tryAssist(ServerPlayer player, boolean heroOnly) {
         if (!BasicAttackAssist.enabled() || !canSubmitIntent(player) || !fullyRecovered(player)) return;
-        LivingEntity target = MeleeAssistTargeting.find(player, living -> BasicAttackAssist.canAssist(player, living));
+        LivingEntity target = MeleeAssistTargeting.assist(player, heroOnly);
         strike(player, target);
     }
 
     /** Only the dedicated buffered intent receives grace. The target is never reserved. */
     public static void tryBuffered(ServerPlayer player) {
+        tryBuffered(player, false);
+    }
+
+    public static void tryBuffered(ServerPlayer player, boolean heroOnly) {
         if (PENDING.containsKey(player) || !canSubmitIntent(player)) return;
         if (player.getAttackStrengthScale(1.5f) < 1) {
             InputFailure.RECOVERING.send(player);
             return;
         }
-        LivingEntity target = MeleeAssistTargeting.buffered(player);
+        LivingEntity target = MeleeAssistTargeting.buffered(player, heroOnly);
         if (target == null || player.getAttackStrengthScale(.5f) >= 1) {
             strike(player, target);
             return;
         }
         var data = PlayerDataProvider.get(player);
         PENDING.put(player, new Pending(player.tickCount + 1, player.level().dimension(),
-                player.getInventory().getSelectedSlot(), player.getMainHandItem(), data, data.getCharacterId()));
+                player.getInventory().getSelectedSlot(), player.getMainHandItem(), data, data.getCharacterId(), heroOnly));
     }
 
     /** Observe native recovery only after this player's next simulation step and accepted position. */
@@ -107,7 +122,7 @@ public final class VanillaMeleeAttack {
                 || player.getInventory().getSelectedSlot() != pending.slot() || player.getMainHandItem() != pending.weapon()
                 || data != pending.ownerData() || !pending.role().equals(data.getCharacterId())
                 || !canSubmitIntent(player) || !fullyRecovered(player)) return;
-        strike(player, MeleeAssistTargeting.buffered(player));
+        strike(player, MeleeAssistTargeting.buffered(player, pending.heroOnly()));
     }
 
     private static void strike(ServerPlayer player, LivingEntity target) {
@@ -129,7 +144,8 @@ public final class VanillaMeleeAttack {
     static boolean validTarget(ServerPlayer player, LivingEntity target) {
         return target.isAlive() && target != player && SkillTargets.hostile(player, target)
                 && !(target instanceof net.minecraft.world.entity.player.Player victim && (victim.isCreative() || victim.isSpectator()))
-                && player.isWithinEntityInteractionRange(target, 0) && player.hasLineOfSight(target)
+                && player.isWithinEntityInteractionRange(target, BasicAttackAssist.meleeReachGrace(player))
+                && player.hasLineOfSight(target)
                 && VisionSystem.canSee(player, target) && !target.isInvisibleTo(player);
     }
 

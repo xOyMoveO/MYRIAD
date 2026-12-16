@@ -32,7 +32,7 @@ public final class HealFloater {
         entries.add(new HealEntry(amount, mc.player.tickCount));
     }
 
-    /** HUD 层调用：在生命值上方渲染 */
+    /** HUD 层调用：在个人战斗面板生命值上方（FLOATERS 参考区域内）渲染 */
     public static void render(GuiGraphicsExtractor gui, Font font) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || entries.isEmpty()) {
@@ -40,19 +40,27 @@ public final class HealFloater {
         }
         float now = mc.player.tickCount;
         entries.removeIf(e -> (now - e.bornTick()) >= LIFETIME_TICKS);
-        int baseX = mc.getWindow().getGuiScaledWidth() / 2 - 91;
-        int baseY = mc.getWindow().getGuiScaledHeight() - 47;
+        int width = mc.getWindow().getGuiScaledWidth();
+        int height = mc.getWindow().getGuiScaledHeight();
+        var base = com.myriad.client.hud.HudGeometry.base(com.myriad.client.hud.HudLayoutConfig.Element.FLOATERS, width, height);
+        int centerX = Math.round(base.x() + base.w() * 0.5f);
+        int startY = Math.round(base.y() + base.h() - font.lineHeight - 4);
+        int index = 0;
         for (HealEntry e : entries) {
             float age = now - e.bornTick();
             if (age < 0) {
                 continue;
             }
             int alpha = (int) (255 * (1.0f - age / LIFETIME_TICKS));
+            if (alpha <= 4) {
+                continue;
+            }
             int color = (alpha << 24) | 0x55FF55;
             String text = "+" + e.amount();
-            int x = baseX + 20;
-            int y = baseY - 16 - (int) (age * 1.2f);
+            int x = centerX - font.width(text) / 2;
+            int y = startY - (int) (age * 1.2f) - (index % 3) * 10;
             gui.text(font, text, x, y, color);
+            index++;
         }
     }
 }
