@@ -70,9 +70,35 @@ public final class FlameDaoViewChecks {
         }
     }
 
+    private static void verifyGarb(GameTestHelper h) {
+        h.assertTrue(FlameDaoHeat.GARB_PARTS.size() == 5, "Five Fenjue third-person garb bone groups");
+        for (String part : FlameDaoHeat.GARB_PARTS) {
+            h.assertTrue(FlameDaoViewChecks.class.getResource("/assets/myriad/models/item/" + part + ".json") != null,
+                    "Packaged garb model: " + part);
+            h.assertTrue(FlameDaoViewChecks.class.getResource("/assets/myriad/items/" + part + ".json") != null,
+                    "Packaged garb item definition: " + part);
+        }
+        h.assertTrue(FlameDaoViewChecks.class.getResource("/assets/myriad/textures/item/fenjue_garb.png") != null,
+                "Packaged fenjue_garb texture");
+        h.assertTrue(FlameDaoHeat.furnaceGlowQuads(0, 12f, false).isEmpty(), "Normal heat has dormant back furnace");
+        var red = FlameDaoHeat.furnaceGlowQuads(1, 12f, false);
+        var overheat = FlameDaoHeat.furnaceGlowQuads(2, 12f, false);
+        var locked = FlameDaoHeat.furnaceGlowQuads(3, 12f, false);
+        h.assertTrue(red.size() == 6 && locked.size() == 6 && overheat.size() == 14,
+                "Back furnace shows 3-slit core on Red/Locked and adds twin exhaust flames on Overheat");
+        h.assertTrue(FlameDaoHeat.furnaceGlowQuads(2, 12f, true).size() == 14,
+                "Reduced motion preserves finite overheat furnace glow");
+        for (var q : overheat) {
+            for (var v : java.util.List.of(q.a(), q.b(), q.c(), q.d())) {
+                h.assertTrue(Double.isFinite(v.lengthSqr()), "Finite furnace glow geometry");
+            }
+        }
+    }
+
     public static void verify(GameTestHelper h){
         verifyContact(h);
         verifyHeat(h);
+        verifyGarb(h);
         h.assertTrue(FlameDaoRig.allowed(true,"fenjue",true,true),"Only own living Fenjue dao view enabled");
         h.assertTrue(!FlameDaoRig.allowed(false,"fenjue",true,true)&&!FlameDaoRig.allowed(true,"tianxing",true,true)
                 &&!FlameDaoRig.allowed(true,"fenjue",false,true)&&!FlameDaoRig.allowed(true,"fenjue",true,false),"Role/mod/camera-life/item gates");

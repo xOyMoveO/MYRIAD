@@ -11,6 +11,8 @@
   "myriad.options.sulan_cosmetics.hint": "显示或隐藏高马尾、青绸长带、羽形肩饰与短披肩。",
   "myriad.options.sulan_quality": "素岚风羽细节  %s",
   "myriad.options.sulan_quality.hint": "按四档调整飘带分段、碎羽、飞叶与云带，保留风眼与预警边界。",
+  "myriad.options.fenjue_cosmetics": "焚诀服饰外观  %s",
+  "myriad.options.fenjue_cosmetics.hint": "显示或隐藏玄铁额冠、背负熔炉匣、不对称锻铁肩铠与焦边战袍。",
   "myriad.options.fenjue_trail": "焚诀普攻刀光  %s",
   "myriad.options.fenjue_trail.hint": "关闭挥刀拖尾后，仍可从刀刃辨认炉温。",
   "myriad.options.fenjue_hit_stop": "焚诀命中顿挫  %s",

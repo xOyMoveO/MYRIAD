@@ -11,6 +11,8 @@
   "myriad.options.sulan_cosmetics.hint": "Show or hide Sulan's ponytail, celadon ribbons, feather shoulder and short capelet.",
   "myriad.options.sulan_quality": "Sulan wind detail  %s",
   "myriad.options.sulan_quality.hint": "Scale ribbon segments, leaves, feather shards and clouds across 4 tiers while preserving warnings.",
+  "myriad.options.fenjue_cosmetics": "Fenjue cosmetics  %s",
+  "myriad.options.fenjue_cosmetics.hint": "Show or hide Fenjue's iron brow crown, back furnace core, asymmetric pauldrons and scorched cloak.",
   "myriad.options.fenjue_trail": "Fenjue slash trail  %s",
   "myriad.options.fenjue_trail.hint": "Hide basic swing trails while keeping heat visible on the blade.",
   "myriad.options.fenjue_hit_stop": "Fenjue hit stop  %s",

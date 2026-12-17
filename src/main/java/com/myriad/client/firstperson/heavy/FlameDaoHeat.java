@@ -1,6 +1,7 @@
 package com.myriad.client.firstperson.heavy;
 
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
+import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.character.skills.fenjue.vfx.FlameFlipbook;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,5 +61,70 @@ public final class FlameDaoHeat {
     private static Vec3 point(Matrix4f m, float x, float y, float z) {
         var p = m.transformPosition(new Vector3f(x, y, z));
         return new Vec3(p.x, p.y, p.z);
+    }
+
+    public static final List<String> GARB_PARTS = List.of(
+            "fenjue_garb_crown", "fenjue_garb_furnace", "fenjue_garb_shoulder_l",
+            "fenjue_garb_shoulder_r", "fenjue_garb_cloak");
+
+    /** Furnace hearth glow and overheat twin exhaust vents, strictly driven by visible furnace state. */
+    public static List<Quad> furnaceGlowQuads(int heat, float ageTicks, boolean reduced) {
+        if (heat == FurnaceHeat.STATE_NORMAL) return List.of();
+        var quads = new ArrayList<Quad>(16);
+        float pulse = reduced ? 0.88f : switch (heat) {
+            case FurnaceHeat.STATE_OVERHEAT -> 0.72f + 0.28f * (float) Math.abs(Math.sin(ageTicks * 0.65f));
+            case FurnaceHeat.STATE_LOCKED_RED -> 0.94f;
+            default -> 0.80f + 0.14f * (float) Math.sin(ageTicks * 0.22f);
+        };
+        int coreColor = switch (heat) {
+            case FurnaceHeat.STATE_OVERHEAT -> 0xFFF2A6;
+            case FurnaceHeat.STATE_LOCKED_RED -> 0xFFD45A;
+            default -> 0xFF6E22;
+        };
+        int sideColor = switch (heat) {
+            case FurnaceHeat.STATE_OVERHEAT -> 0xFF5218;
+            case FurnaceHeat.STATE_LOCKED_RED -> 0xFF9628;
+            default -> 0xE64818;
+        };
+        float z = 3.82f / 16f;
+        float y0 = 2.35f / 16f, y1 = 5.25f / 16f;
+        addGarbPlane(quads, -0.66f / 16f, 0.66f / 16f, y0, y1, z, coreColor, pulse);
+        addGarbPlane(quads, -1.72f / 16f, -1.10f / 16f, y0, y1, z, sideColor, pulse * 0.90f);
+        addGarbPlane(quads, 1.10f / 16f, 1.72f / 16f, y0, y1, z, sideColor, pulse * 0.90f);
+
+        if (heat == FurnaceHeat.STATE_OVERHEAT) {
+            for (int side : new int[]{-1, 1}) {
+                float phase = reduced ? 0.75f : 0.45f + 0.55f * (float) Math.abs(Math.sin(ageTicks * 0.72f + side * 1.4f));
+                float cx = side * 2.35f / 16f;
+                float czBase = 4.18f / 16f;
+                float czTop = (4.85f + 0.75f * phase) / 16f;
+                float base = -0.35f / 16f;
+                float top = (-2.35f - 2.1f * phase) / 16f;
+                float halfW = (0.58f + 0.18f * phase) / 16f;
+                addSlantedFlame(quads, cx - halfW, cx + halfW, base, top, czBase, czTop, 0xFF8E24, 0.90f * phase);
+                addSlantedFlame(quads, cx - halfW * 0.52f, cx + halfW * 0.52f, base, top * 0.84f,
+                        czBase + 0.012f, czTop + 0.012f, 0xFFF4B8, 0.96f * phase);
+            }
+        }
+        return quads;
+    }
+
+    private static void addSlantedFlame(List<Quad> out, float x0, float x1, float yBase, float yTop,
+                                        float zBase, float zTop, int color, float alpha) {
+        var a = new Vec3(x0, yTop, zTop);
+        var b = new Vec3(x1, yTop, zTop);
+        var c = new Vec3(x1, yBase, zBase);
+        var d = new Vec3(x0, yBase, zBase);
+        out.add(new Quad(a, b, c, d, color, Math.clamp(alpha, 0f, 1f), 0, false, 0.46f, 0.54f, 0.46f, 0.54f));
+        out.add(new Quad(d, c, b, a, color, Math.clamp(alpha, 0f, 1f), 0, true, 0.46f, 0.54f, 0.46f, 0.54f));
+    }
+
+    private static void addGarbPlane(List<Quad> out, float x0, float x1, float y0, float y1, float z, int color, float alpha) {
+        var a = new Vec3(x0, y0, z);
+        var b = new Vec3(x1, y0, z);
+        var c = new Vec3(x1, y1, z);
+        var d = new Vec3(x0, y1, z);
+        out.add(new Quad(a, b, c, d, color, Math.clamp(alpha, 0f, 1f), 0, false, 0.46f, 0.54f, 0.46f, 0.54f));
+        out.add(new Quad(d, c, b, a, color, Math.clamp(alpha, 0f, 1f), 0, true, 0.46f, 0.54f, 0.46f, 0.54f));
     }
 }

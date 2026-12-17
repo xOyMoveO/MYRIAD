@@ -118,6 +118,13 @@ public final class FenjueClientChecks implements FabricClientGameTest {
             client.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
             client.waitTicks(8);
             client.takeScreenshot("fenjue-molten-front");
+            client.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+            client.waitTicks(6);
+            client.takeScreenshot("fenjue-molten-back");
+            client.runOnClient(mc -> com.myriad.client.state.ClientPreferences.Option.FENJUE_COSMETICS.set(0));
+            client.waitTicks(4);
+            client.takeScreenshot("fenjue-garb-hidden");
+            client.runOnClient(mc -> com.myriad.client.state.ClientPreferences.Option.FENJUE_COSMETICS.set(1));
             server.runOnServer(mc -> FurnaceHeat.lockRedBlade(mc.getPlayerList().getPlayers().getFirst(), 100));
             client.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
             capture(client, 75, FurnaceHeat.STATE_LOCKED_RED, "locked");
