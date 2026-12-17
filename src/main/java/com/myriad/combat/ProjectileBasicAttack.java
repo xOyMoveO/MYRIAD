@@ -22,7 +22,8 @@ public final class ProjectileBasicAttack {
     public record Segment(ServerPlayer caster, Vec3 from, Vec3 end, Vec3 blockEnd,
                           boolean blocked, boolean windBlocked) {
         public List<LivingEntity> candidates(double radius, Predicate<LivingEntity> eligible) {
-            double padding = BasicAttackAssist.enabled() ? Math.max(radius, BasicAttackAssist.MAX_PADDING) : radius;
+            double padding = BasicAttackAssist.enabled()
+                    ? radius + BasicAttackAssist.PROJECTILE_MAX_EXTRA_PADDING : radius;
             return caster.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(padding),
                     target -> canHit(caster, target) && eligible.test(target));
         }
@@ -71,14 +72,18 @@ public final class ProjectileBasicAttack {
         if (!BasicAttackAssist.enabled()) return null;
         BasicAttackAssist.Contact best = null;
         LivingEntity target = null;
+        boolean bestHero = false;
         for (LivingEntity candidate : candidates) {
             if (!BasicAttackAssist.canAssist(segment.caster(), candidate)) continue;
-            var contact = BasicAttackAssist.contact(segment.from(), segment.end(), segment.blocked(), remaining,
-                    candidate.getBoundingBox(), radius);
+            var contact = BasicAttackAssist.projectileContact(segment.from(), segment.end(), segment.blocked(),
+                    remaining, candidate.getBoundingBox(), radius);
             if (contact == null || !segment.reaches(contact.point(), contact.originalPoint(), remaining)) continue;
-            if (BasicAttackAssist.precedes(contact, candidate.getId(), best, target == null ? 0 : target.getId())) {
+            boolean candidateHero = BasicAttackAssist.isPriorityHero(candidate);
+            if (BasicAttackAssist.precedesWithHeroPriority(contact, candidateHero, candidate.getId(),
+                    best, bestHero, target == null ? 0 : target.getId())) {
                 best = contact;
                 target = candidate;
+                bestHero = candidateHero;
             }
         }
         return best == null ? null : new Hit(target, best.point());

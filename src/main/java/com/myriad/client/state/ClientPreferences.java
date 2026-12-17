@@ -8,24 +8,45 @@ import com.myriad.client.render.MinimapOverlay;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 import net.minecraft.client.Minecraft;
 
 /** One local file per installation. No server, world or account dependency. */
 public final class ClientPreferences {
+    public static final int HERO_PAGE = 3;
+    public static final List<String> HERO_OPTION_IDS = List.of("cendu", "shuo", "rivet", "sulan");
+    private static final int LAYOUT_VERSION = 2;
+    private static final float LEGACY_FLOATERS_X = .50F;
+    private static final float LEGACY_FLOATERS_Y = .75F;
+
     public enum Option {
-        ANIMATIONS(0), TIDE_PREVIEW(0), TIDE_RANGE(0), TIDE_METERS(0,0,0,1), TIDE_QUALITY(2,2,0,3), TIDE_AIR(2), TEAM_NUMBERS(0,0,0,1), NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
+        // Page 0: 界面布局（通用）
+        ANIMATIONS(0), TEAM_NUMBERS(0,0,0,1),
+        // Page 1: 战斗显示（通用）
+        NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
         HEALTH_SCALE(1,100,70,150), DAMAGE(1), HEAL(1), KILLS(1),
+        // Page 2: 视觉效果（通用）
         HURT(2), BLOOD(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,3),
-        FOV(2,100,0,100), WEAPON_MOTION(2), DIM(2), FLASH_LIMIT(2,0,0,1),
-        OWN_SKILLS(2,100,0,100), OTHER_FX(2,100,0,100), HIT_STOP(2), RIVET_CALLOUTS(2,0,0,1), MATCH_BGM(2,80,0,100),
-        SULAN_COSMETICS(2), SULAN_QUALITY(2,2,0,3), SULAN_CAMERA(2);
+        FOV(2,100,0,100), OTHER_FX(2,100,0,100), HIT_STOP(2), MATCH_BGM(2,80,0,100),
+        // Page 3: 角色专属
+        TIDE_RANGE("cendu"), TIDE_PREVIEW("cendu"), TIDE_METERS("cendu",0,0,1),
+        TIDE_QUALITY("cendu",2,0,3), TIDE_AIR("cendu"),
+        WEAPON_MOTION("shuo"), DIM("shuo"), FLASH_LIMIT("shuo",0,0,1), OWN_SKILLS("shuo",100,0,100),
+        RIVET_CALLOUTS("rivet",0,0,1),
+        SULAN_COSMETICS("sulan"), SULAN_QUALITY("sulan",2,0,3), SULAN_CAMERA("sulan");
         public final int page, initial, min, max;
-        Option(int page) { this(page,1,0,1); }
-        Option(int page,int initial,int min,int max) {
-            this.page=page; this.initial=initial; this.min=min; this.max=max;
+        public final String hero;
+        Option(int page) { this(page,null,1,0,1); }
+        Option(int page,int initial,int min,int max) { this(page,null,initial,min,max); }
+        Option(String hero) { this(HERO_PAGE,hero,1,0,1); }
+        Option(String hero,int initial,int min,int max) { this(HERO_PAGE,hero,initial,min,max); }
+        Option(int page,String hero,int initial,int min,int max) {
+            this.page=page; this.hero=hero; this.initial=initial; this.min=min; this.max=max;
         }
+        public boolean isHeroSpecific() { return hero!=null; }
         public int value() { return get().values.get(this); }
         public boolean on() { return value()!=0; }
         public void set(int value) { get().change(this,value); }
@@ -56,11 +77,23 @@ public final class ClientPreferences {
                 var options = root.getAsJsonObject("options");
                 for (var key : Option.values()) if (options.has(key.name()))
                     values.put(key,Math.clamp(options.get(key.name()).getAsInt(),key.min,key.max));
+                int layoutVersion = root.has("layoutVersion") ? root.get("layoutVersion").getAsInt() : 1;
                 var hud = root.getAsJsonObject("hud");
+                boolean migratedLayout = false;
                 for (var e : Element.values()) {
                     var saved = HudLayoutConfig.stateFrom(hud,e);
-                    layout.put(e,e==Element.WORLD_BARS ? new State(.5f,.5f,1,saved.visible()) : saved);
+                    if (e==Element.WORLD_BARS) {
+                        layout.put(e,new State(.5f,.5f,1,saved.visible()));
+                    } else if (e==Element.FLOATERS && layoutVersion < LAYOUT_VERSION
+                            && Math.abs(saved.x()-LEGACY_FLOATERS_X) < 1e-4f
+                            && Math.abs(saved.y()-LEGACY_FLOATERS_Y) < 1e-4f) {
+                        layout.put(e,new State(e.defaultX(),e.defaultY(),saved.scale(),saved.visible()));
+                        migratedLayout = true;
+                    } else {
+                        layout.put(e,saved);
+                    }
                 }
+                if (migratedLayout) save();
             } catch (IOException | RuntimeException error) {
                 defaults();
                 try {
@@ -150,6 +183,10 @@ public final class ClientPreferences {
             save();
         }
     }
+    public void resetHero(String heroId) {
+        for (var key : Option.values()) if (Objects.equals(key.hero, heroId)) values.put(key, key.initial);
+        save();
+    }
     public void resetAll() { defaults(); save(); }
     public boolean failed() { return failed; }
     public void save() {
@@ -158,6 +195,7 @@ public final class ClientPreferences {
         var gson = new GsonBuilder().setPrettyPrinting().create();
         var hud = new JsonObject();
         layout.forEach((key,state) -> hud.add(key.id(),gson.toJsonTree(state)));
+        root.addProperty("layoutVersion", LAYOUT_VERSION);
         root.add("hud",hud);
         root.add("options",gson.toJsonTree(values));
         try {

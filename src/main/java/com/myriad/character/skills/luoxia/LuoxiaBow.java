@@ -28,6 +28,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 public final class LuoxiaBow {
     public static final int PRESS = -120, RELEASE = -121, CANCEL = -122;
     public static final int NORMAL_WORK = 11;
+    public static final double QUICK_SHOT_MIN_WORK = 6.0;
+    public static final float QUICK_SHOT_DAMAGE_MULTIPLIER = 0.65f;
+    public static final double QUICK_SHOT_RANGE = 13.0;
     public static final double NORMAL_RANGE = 18;
     public static final int SWEET_SPOT_ACTION_TICKS = 7;
     public static final int SWEET_SPOT_MIN_REAL_TICKS = 6;
@@ -232,21 +235,23 @@ public final class LuoxiaBow {
         int steadyRank = LuoxiaRework.rank(p, 1);
         boolean full = steadyRank > 0 && progress + 1E-9 >= SteadyDusk.FULL_TICKS;
         boolean early = progress + 1E-9 < state.minimum;
-        boolean sweetSpot = isSweetSpotActive(state, now);
+        boolean quickShot = early && progress + 1E-9 >= QUICK_SHOT_MIN_WORK;
+        boolean sweetSpot = !early && isSweetSpotActive(state, now);
         stopDraw(p, state);
-        if (early) {
+        if (early && !quickShot) {
             LuoxiaBowPose.send(p, token, passive(state), Phase.CANCEL, 0, 1, 1, p.getLookAngle());
             LuoxiaBowPose.send(p, token, passive(state), Phase.EARLY, 0, 1, 1, p.getLookAngle());
             return;
         }
         int releaseFlags = sweetSpot ? LuoxiaBowPosePayload.FLAG_SWEET_SPOT : 0;
         LuoxiaBowPose.send(p, token, full ? 1 : -1, Phase.RELEASE, 1, 1, 1, p.getLookAngle(), releaseFlags);
-        float multiplier = full ? SteadyDusk.multiplier(steadyRank) : 1f;
+        float multiplier = quickShot ? QUICK_SHOT_DAMAGE_MULTIPLIER : (full ? SteadyDusk.multiplier(steadyRank) : 1f);
         if (sweetSpot) multiplier *= SWEET_SPOT_DAMAGE_MULTIPLIER;
         float baseDamage = (float) p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) * multiplier;
-        double speed = (full ? 2.8 : 1.65) * (sweetSpot ? SWEET_SPOT_VELOCITY_MULTIPLIER : 1.0);
-        double range = full ? SteadyDusk.RANGE : NORMAL_RANGE;
-        LuoxiaArrow.Shape shape = full ? LuoxiaArrow.Shape.FULL_DRAW : LuoxiaArrow.Shape.BASIC;
+        double speed = (quickShot ? 1.75 : (full ? 2.8 : 1.95)) * (sweetSpot ? SWEET_SPOT_VELOCITY_MULTIPLIER : 1.0);
+        double range = quickShot ? QUICK_SHOT_RANGE : (full ? SteadyDusk.RANGE : NORMAL_RANGE);
+        LuoxiaArrow.Shape shape = quickShot ? LuoxiaArrow.Shape.QUICK
+                : (full ? LuoxiaArrow.Shape.FULL_DRAW : LuoxiaArrow.Shape.BASIC);
         ShotContext shot = new ShotContext(sweetSpot, sweetSpot && full);
         Cast c = presentation(p);
         LuoxiaVfx.shot(c, full || sweetSpot, sweetSpot ? 1.25f : 1.05f);

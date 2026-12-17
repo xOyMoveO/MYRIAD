@@ -132,6 +132,7 @@ public final class CombatRegressionTests {
         register("faction_identity", FactionIdentityChecks::run);
         register("hud_sync", HudSyncChecks::run);
         register("team_hud", TeamHudChecks::run);
+        register("client_preferences", com.myriad.client.ClientPreferencesChecks::runStandalone);
         register("lane_preview", LanePreviewChecks::run);
         register("map_config_commands", MapConfigCommandChecks::run);
         register("match_assists", MatchAssistChecks::run);

@@ -19,6 +19,15 @@ public abstract class LivingAttackTimeMixin extends LivingEntity implements com.
         myriad$previousAttackWork = attackStrengthTicker;
         myriad$attackFraction = 0;
     }
+    @Override
+    public void myriad$applyMissRecovery() {
+        double delay = ((Player) (Object) this).getCurrentItemAttackStrengthDelay();
+        int penalty = Math.max(4, Math.min(8, (int) Math.ceil(delay * 0.35)));
+        int nextTicker = Math.max(0, (int) Math.ceil(delay) - penalty);
+        attackStrengthTicker = nextTicker;
+        myriad$previousAttackWork = nextTicker;
+        myriad$attackFraction = 0;
+    }
     @Inject(method="resetAttackStrengthTicker",at=@At("TAIL"))
     private void myriad$resetRecovery(CallbackInfo ci){myriad$attackFraction=0;}
     @Inject(method="tick",at=@At("HEAD"))

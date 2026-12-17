@@ -14,8 +14,12 @@ import java.util.Map;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 /** Isolated filesystem round-trips, independent of the player's real game directory. */
-final class ClientPreferencesChecks {
-    static void run(GameTestHelper h) {
+public final class ClientPreferencesChecks {
+    public static void runStandalone(GameTestHelper h) {
+        run(h);
+        h.succeed();
+    }
+    public static void run(GameTestHelper h) {
         try {
             Path dir=Files.createTempDirectory("myriad-options-");
             try { check(h,dir); }
@@ -67,6 +71,47 @@ final class ClientPreferencesChecks {
         var fresh=new ClientPreferences(dir,800,500);
         for (var key : Option.values()) h.assertTrue(fresh.value(key)==key.initial,"Full reset " + key);
         for (var key : Element.values()) h.assertTrue(fresh.state(key).equals(HudLayoutConfig.defaults(key)),"Reset " + key);
+        for (var key : Option.values()) {
+            if (key.isHeroSpecific()) {
+                h.assertTrue(key.page == ClientPreferences.HERO_PAGE && ClientPreferences.HERO_OPTION_IDS.contains(key.hero),
+                        "Hero option must belong to HERO_PAGE and known hero: " + key);
+            } else {
+                h.assertTrue(key.page >= 0 && key.page < ClientPreferences.HERO_PAGE,
+                        "General option must belong to general pages 0..2: " + key);
+            }
+        }
+        fresh.change(Option.TIDE_QUALITY, 0);
+        fresh.change(Option.SULAN_COSMETICS, 0);
+        fresh.change(Option.OWN_SKILLS, 40);
+        fresh.change(Option.CAMERA, 25);
+        fresh.resetPage(2);
+        h.assertTrue(fresh.value(Option.CAMERA) == Option.CAMERA.initial
+                && fresh.value(Option.TIDE_QUALITY) == 0 && fresh.value(Option.SULAN_COSMETICS) == 0
+                && fresh.value(Option.OWN_SKILLS) == 40,
+                "General page reset must not clear hero-specific options");
+        fresh.resetHero("cendu");
+        h.assertTrue(fresh.value(Option.TIDE_QUALITY) == Option.TIDE_QUALITY.initial
+                && fresh.value(Option.SULAN_COSMETICS) == 0 && fresh.value(Option.OWN_SKILLS) == 40,
+                "Per-hero reset only restores that hero's options");
+        fresh.resetAll();
+        Files.writeString(dir.resolve("myriad-client.json"),
+                "{\"hud\":{\"floaters\":{\"x\":0.5,\"y\":0.75,\"scale\":1.25,\"visible\":false}},\"options\":{}}");
+        var migrated = new ClientPreferences(dir, 960, 540);
+        h.assertTrue(migrated.state(Element.FLOATERS).equals(new State(
+                        Element.FLOATERS.defaultX(), Element.FLOATERS.defaultY(), 1.25f, false)),
+                "Legacy default floaters anchor migrates to combat-panel default while preserving scale and visibility");
+        migrated.put(Element.FLOATERS, new State(0.5f, 0.75f, 1f, true));
+        migrated.save();
+        var intentional = new ClientPreferences(dir, 960, 540);
+        h.assertTrue(intentional.state(Element.FLOATERS).equals(new State(0.5f, 0.75f, 1f, true)),
+                "Explicit v2 floaters placement at (0.50, 0.75) is preserved across restarts");
+        for (int[] size : new int[][]{{960, 540}, {640, 360}}) {
+            var combat = com.myriad.client.hud.CombatHudLayout.at(size[0], size[1], 0F, 1F, 1F, 0, 0, false);
+            var floater = HudGeometry.at(Element.FLOATERS, HudLayoutConfig.defaults(Element.FLOATERS), size[0], size[1]);
+            h.assertTrue(combat != null && floater.y() + floater.h() <= combat.bounds().y()
+                    && floater.x() >= combat.bounds().x() && floater.x() + floater.w() <= combat.bounds().right(),
+                    "Default floaters box sits above personal combat panel at " + size[0] + "x" + size[1]);
+        }
         h.assertTrue(Files.readString(old).equals(legacy),"Legacy backup must not be rewritten");
         Files.writeString(dir.resolve("myriad-client.json"),"{broken");
         var recovered=new ClientPreferences(dir,800,500);

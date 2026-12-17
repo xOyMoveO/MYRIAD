@@ -99,9 +99,9 @@ public final class MeleeAssistChecks {
             helper.assertTrue(ambient.getHealth() == ambient.getMaxHealth(), "Ambient villagers receive no assist");
             ambient.discard();
 
-            place(target, origin, .10, 1.2);
+            place(target, origin, 1.20, 1.2);
             VanillaMeleeAttack.tryAssist(player);
-            helper.assertTrue(JiarenManager.hp(target.getUUID()) == fullHealth, "A .10-wide miss stays empty");
+            helper.assertTrue(JiarenManager.hp(target.getUUID()) == fullHealth, "A 1.20-wide miss stays empty");
 
             place(ally, origin, .03, .8);
             VanillaMeleeAttack.tryAssist(player);
@@ -109,11 +109,14 @@ public final class MeleeAssistChecks {
             ally.setPos(origin.add(0, 0, .8));
             place(target, origin, .08, 1.2);
             VanillaMeleeAttack.tryAssist(player);
-            helper.assertTrue(JiarenManager.hp(target.getUUID()) == fullHealth,
-                    "An exact invalid target keeps priority over an assisted enemy");
+            float afterPassThrough = JiarenManager.hp(target.getUUID());
+            helper.assertTrue(afterPassThrough < fullHealth && JiarenManager.hp(ally.getUUID()) == fullHealth,
+                    "Allies are transparent to melee targeting and cannot block hits on enemies behind them");
             ally.setPos(origin.add(3, 0, 0));
+            target.damageCooldownTime = 0;
 
             target.setInvisible(true);
+            strength.setInt(player, 200);
             VanillaMeleeAttack.tryAssist(player);
             target.setInvisible(false);
             hints.clear();
@@ -127,36 +130,58 @@ public final class MeleeAssistChecks {
             VanillaMeleeAttack.tryAssist(player);
             helper.assertTrue(hints.equals(java.util.List.of(InputFailure.STUN, InputFailure.RECOVERING)),
                     "Real authority sends one private action-bar reason per rejected state");
-            helper.assertTrue(JiarenManager.hp(target.getUUID()) == fullHealth && strength.getInt(player) == 0,
+            helper.assertTrue(JiarenManager.hp(target.getUUID()) == afterPassThrough && strength.getInt(player) == 0,
                     "Invisible targets, stun and incomplete recovery cannot produce an assisted hit");
 
             strength.setInt(player, 200);
-            place(target, origin, .08, 2.02 + target.getBbWidth() / 2);
+            place(target, origin, .08, 2.50 + target.getBbWidth() / 2);
             VanillaMeleeAttack.tryAssist(player);
-            helper.assertTrue(JiarenManager.hp(target.getUUID()) == fullHealth, "The original box cannot exceed reach");
+            helper.assertTrue(JiarenManager.hp(target.getUUID()) == afterPassThrough,
+                    "The original box cannot exceed reach plus melee grace");
 
             level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
             place(target, origin, .08, 1.52 + target.getBbWidth() / 2);
             VanillaMeleeAttack.tryAssist(player);
-            helper.assertTrue(JiarenManager.hp(target.getUUID()) == fullHealth,
+            helper.assertTrue(JiarenManager.hp(target.getUUID()) == afterPassThrough,
                     "The part of the temporary box protruding through a wall cannot take damage");
 
-            place(target, origin, .08, 1.2);
+            place(target, origin, .35, 1.2);
             VanillaMeleeAttack.tryAssist(player);
             float after = JiarenManager.hp(target.getUUID());
-            helper.assertTrue(after < fullHealth && strength.getInt(player) == 0,
-                    "A .08 graze before a wall uses the native hit and recovery chain");
+            helper.assertTrue(after < afterPassThrough && strength.getInt(player) == 0,
+                    "A .35 sweep before a wall uses the native hit and recovery chain");
             VanillaMeleeAttack.tryAssist(player);
             helper.assertTrue(JiarenManager.hp(target.getUUID()) == after,
                     "Repeated assist intents during recovery cannot deal a second hit");
 
+            VanillaMeleeAttack.applyMissRecovery(player);
+            int missRemaining = BasicAttackSystem.cooldownRemaining(player);
+            int totalDelay = BasicAttackSystem.cooldownTotal(player);
+            helper.assertTrue(missRemaining > 0 && missRemaining <= 8 && missRemaining < totalDelay,
+                    "Miss recovery applies only a brief cooldown penalty instead of full recovery");
+
             level.setBlockAndUpdate(wall, Blocks.AIR.defaultBlockState());
             strength.setInt(player, 200);
             target.damageCooldownTime = 0;
-            place(target, origin, .08, 1.98 + target.getBbWidth() / 2);
+            place(target, origin, .08, 2.25 + target.getBbWidth() / 2);
             VanillaMeleeAttack.tryAssist(player);
             helper.assertTrue(JiarenManager.hp(target.getUUID()) < after,
-                    "A graze whose original contact is still inside native reach remains available");
+                    "A sweep whose original contact is inside reach plus grace remains available");
+
+            // Hero-only mode passes through an enemy minion in front to strike the hero behind it.
+            var minion = helper.spawn(com.myriad.registry.ModEntities.LANE_MINION.get(), new BlockPos(3, 6, 4));
+            minion.configure(com.myriad.game.Faction.DESTRUCTION, 0);
+            minion.setNoGravity(true);
+            minion.setPos(origin.add(0, 0, .9));
+            target.setPos(origin.add(0, 0, 1.6));
+            target.damageCooldownTime = 0;
+            float beforeHeroOnly = JiarenManager.hp(target.getUUID());
+            float minionBefore = minion.getHealth();
+            strength.setInt(player, 200);
+            VanillaMeleeAttack.tryAssist(player, true);
+            helper.assertTrue(JiarenManager.hp(target.getUUID()) < beforeHeroOnly && minion.getHealth() == minionBefore,
+                    "Hero-only mode passes through a blocking enemy minion to hit the enemy hero behind it");
+            minion.discard();
             bufferedAuthority(helper, player, target, origin, strength);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
@@ -296,6 +321,12 @@ public final class MeleeAssistChecks {
         helper.assertTrue(nearer != null && earlier != null && BasicAttackAssist.precedes(nearer, 10, first, 1)
                 && BasicAttackAssist.precedes(earlier, 10, first, 1) && BasicAttackAssist.precedes(first, 1, first, 2),
                 "Assist tie-breaking uses lateral offset, contact distance and stable entity ID in order");
+        var narrowWide = new AABB(.28, 0, 1, .88, 1.8, 1.6);
+        var projHit = BasicAttackAssist.projectileContact(start, end, false, 3, narrowWide, 0.144);
+        helper.assertTrue(BasicAttackAssist.enabled() ? projHit != null : projHit == null,
+                "Additive projectile assist expands horizontally beyond existingRadius for narrow shots");
+        helper.assertTrue(BasicAttackAssist.precedesWithHeroPriority(first, true, 10, nearer, false, 1),
+                "Hero targets receive lateral priority over nearby minions during assist fallback");
     }
 
     private static void place(LivingEntity entity, Vec3 origin, double gap, double depth) {

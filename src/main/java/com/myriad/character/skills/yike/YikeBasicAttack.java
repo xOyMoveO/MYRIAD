@@ -17,7 +17,7 @@ import java.util.*;
 /** Free physical attack: a left-button flight, separate from every paid spell. */
 public final class YikeBasicAttack {
     public static final double RANGE = 10;
-    public static final double FLIGHT_SPEED = 1.3 * HeroProjectileTuning.SPEED;
+    public static final double FLIGHT_SPEED = 1.65 * HeroProjectileTuning.SPEED;
     public static final double MUZZLE_OFFSET = .4;
     private static final int MAX_FLIGHT_TICKS = (int) Math.ceil(RANGE / (FLIGHT_SPEED * .30)) + 2;
     private static final double HIT_RADIUS = .12 * HeroProjectileTuning.ENTITY_PADDING;

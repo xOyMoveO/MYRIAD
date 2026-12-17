@@ -67,11 +67,12 @@ public final class TideRange {
     }
 
     public static Vec3 basicPoint(Player player,LivingEntity target) {
-        Vec3 eye=player.getEyePosition(),end=eye.add(player.getLookAngle().scale(REACH));
+        Vec3 eye=player.getEyePosition(),look=player.getLookAngle().normalize(),end=eye.add(look.scale(REACH));
         var box=target.getBoundingBox();
         Vec3 point=surface(player,box,eye,end,target.getPickRadius());
         if (point!=null) return point;
-        var graze=BasicAttackAssist.contact(eye,end,false,REACH,box,target.getPickRadius());
+        var profile=BasicAttackAssist.meleeSweepProfile(com.myriad.character.CharacterType.CENDU);
+        var graze=BasicAttackAssist.meleeSweepContact(eye,look,end,false,REACH,box,profile);
         return graze!=null && clear(player,eye,graze.originalPoint()) ? graze.originalPoint() : null;
     }
 
@@ -84,7 +85,8 @@ public final class TideRange {
         Vec3 at=basicPoint(p,target), eye=p.getEyePosition();
         if (at==null || SpearCombat.blocker(p,eye,at,0)!=null) return false;
         for (var other:p.level().getEntitiesOfClass(LivingEntity.class,new AABB(eye,at).inflate(.32),
-                e -> e!=p && e!=target && e.isPickable() && !e.isSpectator() && e.isAlive() && !e.isInvisibleTo(p))) {
+                e -> e!=p && e!=target && e.isPickable() && !e.isSpectator() && e.isAlive() && !e.isInvisibleTo(p)
+                        && com.myriad.combat.SkillTargets.hostile(p, e))) {
             Vec3 hit=surface(p,other.getBoundingBox(),eye,eye.add(p.getLookAngle().scale(REACH)),other.getPickRadius());
             if (hit!=null && eye.distanceToSqr(hit)<eye.distanceToSqr(at)-EPS) return false;
         }

@@ -193,6 +193,7 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.PROMPTS, () -> {
             renderPlacementHint(gui, font);
             renderSulanCrosshairCue(gui, font);
+            renderMeleeReticleCue(gui, font);
             renderHeroRespawn(gui, font);
             renderRecall(gui, font);
             SkillChargeClient.render(gui, font, delta.getGameTimeDeltaPartialTick(false),
@@ -511,6 +512,46 @@ public class HudOverlay implements HudElement {
         int y = sh / 2 + 16;
         gui.fill(x - 4, y - 2, x + width + 4, y + font.lineHeight + 1, 0x88101A1F);
         gui.text(font, label, x, y, color);
+    }
+
+    /** Lightweight reticle lock corners for melee pass-through/sweep and hold-to-target-heroes mode. */
+    private void renderMeleeReticleCue(GuiGraphicsExtractor gui, Font font) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui.screen() != null || mc.player == null || !ClientDataHolder.canFight()) return;
+        boolean heroOnly = com.myriad.client.input.MeleeAssistInput.isHeroOnlyHeld();
+        var lock = com.myriad.client.input.MeleeAssistInput.previewLock(mc);
+        if (!heroOnly && lock == com.myriad.client.input.MeleeAssistInput.ReticleLock.NONE) return;
+        int cx = mc.getWindow().getGuiScaledWidth() / 2;
+        int cy = mc.getWindow().getGuiScaledHeight() / 2;
+        if (lock != com.myriad.client.input.MeleeAssistInput.ReticleLock.NONE) {
+            int color = lock == com.myriad.client.input.MeleeAssistInput.ReticleLock.HERO ? 0xF0FF6A4A : 0xCCF2E4B8;
+            int offset = 5;
+            int len = lock == com.myriad.client.input.MeleeAssistInput.ReticleLock.HERO ? 3 : 2;
+            gui.fill(cx - offset - len, cy - offset, cx - offset, cy - offset + 1, color);
+            gui.fill(cx - offset, cy - offset - len, cx - offset + 1, cy - offset, color);
+            gui.fill(cx + offset + 1, cy - offset, cx + offset + 1 + len, cy - offset + 1, color);
+            gui.fill(cx + offset, cy - offset - len, cx + offset + 1, cy - offset, color);
+            gui.fill(cx - offset - len, cy + offset, cx - offset, cy + offset + 1, color);
+            gui.fill(cx - offset, cy + offset + 1, cx - offset + 1, cy + offset + 1 + len, color);
+            gui.fill(cx + offset + 1, cy + offset, cx + offset + 1 + len, cy + offset + 1, color);
+            gui.fill(cx + offset, cy + offset + 1, cx + offset + 1, cy + offset + 1 + len, color);
+        }
+        if (heroOnly) {
+            int accent = 0xEEFFD36E;
+            int ring = 8;
+            gui.fill(cx - ring, cy - ring, cx - ring + 2, cy - ring + 1, accent);
+            gui.fill(cx + ring - 1, cy - ring, cx + ring + 1, cy - ring + 1, accent);
+            gui.fill(cx - ring, cy + ring, cx - ring + 2, cy + ring + 1, accent);
+            gui.fill(cx + ring - 1, cy + ring, cx + ring + 1, cy + ring + 1, accent);
+            var sulanCue = com.myriad.client.render.SulanWorldPreview.currentCue();
+            boolean sulanActive = sulanCue != null && (sulanCue.qWindowOpen() || sulanCue.ultLegCount() > 0);
+            Component label = Component.translatable("hud.myriad.target_hero_only");
+            int width = font.width(label);
+            int x = cx - width / 2;
+            int y = cy + (sulanActive ? 30 : 14);
+            gui.fill(x - 3, y - 1, x + width + 3, y + font.lineHeight, 0x88141210);
+            gui.text(font, label, x, y, accent);
+        }
     }
 
     /** 屏幕右上角：技能附加效果以对应技能图标 + 剩余时间显示；非技能增益保留文字显示。 */

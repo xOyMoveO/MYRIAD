@@ -84,8 +84,8 @@ public final class HudGeometry {
             case PROMPTS -> new BaseRect(centerX - 87, centerY - 33, 174, 97);
             case COMBAT_STATS -> new BaseRect(width - 162, 88, 154, com.myriad.client.overlay.CombatStatsPanel.height());
             case FEEDBACK -> new BaseRect(centerX - 14, centerY - 14, 28, 28);
-            // 世界飘字和头顶血条会跟随投影目标；这里显示其默认参考区域。
-            case FLOATERS -> new BaseRect(centerX - 54, height * .75F - 22, 108, 44);
+            // 默认停靠在左下角个人战斗面板（血条）上方，贴近自身血量显示且避让 DPS 条。
+            case FLOATERS -> floatersBase(width, height);
             case WORLD_BARS -> new BaseRect(centerX - 38, centerY - 17, 76, 34);
             case TAB -> {
                 float tabHeight = com.myriad.client.overlay.MatchTabOverlay.panelHeight();
@@ -95,6 +95,43 @@ public final class HudGeometry {
                         480 * scale, tabHeight * scale);
             }
         };
+    }
+
+    private static BaseRect floatersBase(int width, int height) {
+        final float fw = 108F, fh = 44F;
+        CombatHudLayout.Layout combat = null;
+        State dpsState = null;
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT
+                && net.minecraft.client.Minecraft.getInstance() != null) {
+            if (HudLayoutConfig.state(Element.COMBAT).visible()) {
+                combat = CombatHudOverlay.preview(width, height);
+            }
+            dpsState = HudLayoutConfig.state(Element.DPS);
+        }
+        if (combat == null) {
+            combat = CombatHudLayout.at(width, height, Element.COMBAT.defaultX(), Element.COMBAT.defaultY(),
+                    1F, 0, 0, false);
+        }
+        if (combat == null) {
+            return new BaseRect(CombatHudLayout.GAP, Math.max(0, height - fh - 36F), fw, fh);
+        }
+        var bounds = combat.bounds();
+        float healthLeft = bounds.x() + combat.contentX() * combat.scale();
+        float healthRight = bounds.x() + (combat.width() - CombatHudLayout.GAP) * combat.scale();
+        float x = Math.clamp((healthLeft + healthRight - fw) * 0.5F, 0F, Math.max(0F, width - fw));
+        float y = bounds.y() - CombatHudLayout.GAP - fh;
+        if (dpsState != null && dpsState.visible()) {
+            var dps = com.myriad.client.DpsTracker.position(width, height, 90, combat, dpsState);
+            if (dps != null && dps.x() < x + fw && dps.right() > x
+                    && dps.y() < y + fh && dps.bottom() > y) {
+                y = dps.y() - 4F - fh;
+            }
+        }
+        if (y < 0F && bounds.bottom() + CombatHudLayout.GAP + fh <= height) {
+            y = bounds.bottom() + CombatHudLayout.GAP;
+        }
+        y = Math.clamp(y, 0F, Math.max(0F, height - fh));
+        return new BaseRect(x, y, fw, fh);
     }
 
 }
