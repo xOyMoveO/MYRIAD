@@ -76,6 +76,10 @@ python tools/firstperson/assemble_fenjue_duel.py
 bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest -PmyriadFenjueRoutes
 python tools/firstperson/assemble_fenjue_duel.py --routes
 
+# 焚诀八构筑双方取证与明暗/低粒子/3v3 重叠压测（4 组 E/R × 双被动 × 成功/反制 × 攻防双方）
+bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest -PmyriadFenjueBuilds
+python tools/firstperson/assemble_fenjue_builds.py
+
 # 3) 本地 3–4 秒确定性快检（资源、命名空间、文档、术语、平衡覆盖、协议版本）
 python3 tools/fabric/verify-fast.py
 

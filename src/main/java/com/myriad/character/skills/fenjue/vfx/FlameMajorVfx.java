@@ -9,6 +9,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Authored translucent moving ground fire and vertical tongues; no solid colour fissure strips. */
 public final class FlameMajorVfx {
+    public static final int WARN_NORMAL = 359, WARN_RED = 358, WARN_OVERHEAT = 357;
     private static final Vec3 UP=new Vec3(0,1,0);
     private final AbilityVfxPayload p;private final double age,time,t,fade;private final boolean low;
     private final List<Quad> out=new ArrayList<>();
@@ -17,6 +18,8 @@ public final class FlameMajorVfx {
         fade=Math.min(1,(age+1)/2)*Math.min(1,(p.life()-age)/Math.min(8,p.life()*.35));}
     public static boolean owns(AbilityVfxPayload p){return p.theme()==2&&p.variant()>=4&&p.variant()<=7
             &&(p.kind()==SEAL||p.kind()==BURST||p.kind()==CHARGE||p.kind()==SHIELD||p.kind()==TRAIL);}
+    public static boolean persistent(AbilityVfxPayload p){return owns(p)&&p.variant()==6&&p.kind()==SEAL
+            &&(p.angle()==WARN_NORMAL||p.angle()==WARN_RED||p.angle()==WARN_OVERHEAT);}
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean low){
         if(!owns(p)||!p.valid()||age<0||age>=p.life())return List.of();var g=new FlameMajorVfx(p,age,low);g.draw();return List.copyOf(g.out);}
     public static int sceneLight(int light,boolean ground){
@@ -62,23 +65,42 @@ public final class FlameMajorVfx {
         FlameGroundFlipbook.add(out,p.from(),radius,time,(float)(alpha*fade),ring?FENJUE_FLOW_RING:FENJUE_FLOW_FIELD,low,low?80:192);
     }
     private void draw(){
-        double r=Math.max(.1,p.radius());boolean warning=p.kind()==SEAL&&p.angle()==359;
+        double r=Math.max(.1,p.radius());
+        int signal=(int)Math.round(p.angle());
+        boolean warning=p.kind()==SEAL&&(signal==WARN_NORMAL||signal==WARN_RED||signal==WARN_OVERHEAT);
         if(p.personal()){rim(r,.66);return;}
-        if(warning){flow(r,.44,true);return;}
+        if(warning){
+            flow(r,signal==WARN_OVERHEAT?.72:signal==WARN_RED?.56:.44,true);
+            if(signal==WARN_RED&&p.variant()==5){
+                flow(Math.min(r,com.myriad.character.skills.fenjue.FlameBurstSkill.INNER_SLOW_RADIUS),.62,true);
+            }else if(signal==WARN_RED&&p.variant()==6){
+                flow(r*.58,.48,true);
+            }else if(signal==WARN_OVERHEAT&&p.variant()==6){
+                flow(r*.55,.64,true);
+                if(!low)flow(r*.28,.55,true);
+            }
+            return;
+        }
         if(p.kind()==TRAIL){flame(p.from(),.36,0,.68);return;}
         if(p.kind()==CHARGE){
-            flow(Math.min(r,1.5),.46,false);
-            for(int i=0;i<(low?3:5);i++){double a=i*2.399+time*.015;flame(at(.55,a),.38,i,.62);}return;
+            boolean redCharge=p.angle()>=1&&p.angle()<300;
+            flow(Math.min(r,redCharge?1.9:1.5),redCharge?.62:.46,false);
+            for(int i=0;i<(low?3:5);i++){double a=i*2.399+time*.015;flame(at(redCharge?.68:.55,a),redCharge?.48:.38,i,redCharge?.76:.62);}return;
         }
         if(p.kind()==SHIELD){
-            flow(.9,.48,true);
-            for(int i=0;i<(low?3:5);i++){double a=i*Math.PI*2/(low?3:5)+time*.025;
-                flame(at(.5,a).add(0,.25+.15*Math.sin(time*.12+i),0),.82,i,.76);}return;
+            boolean locked=p.angle()>=1&&p.angle()<300;
+            flow(locked?1.25:.9,locked?.66:.48,true);
+            if(locked&&!low)flow(.75,.52,false);
+            int flames=low?(locked?4:3):(locked?6:5);
+            for(int i=0;i<flames;i++){double a=i*Math.PI*2/flames+time*.025;
+                flame(at(locked?.62:.5,a).add(0,.25+.15*Math.sin(time*.12+i),0),locked?.96:.82,i,locked?.86:.76);}return;
         }
         if(p.kind()==BURST){
             double reach=r*(.20+.80*FlameSkillEase.out(t));
             flow(reach,.84*(1-t*.55),true);
             flow(reach*.70,.50*(1-t*.75),false);
+            if(signal==WARN_OVERHEAT&&!low)flow(reach*.88,.72*(1-t*.55),true);
+            else if(signal==WARN_RED&&!low)flow(reach*.65,.64*(1-t*.60),true);
             for(int i=0;i<(low?4:8);i++)flame(at(reach*.70,i*2.399),Math.min(1.6,.45+r*.16)*(1-t*.45),i,.86*(1-t*.65));
             return;
         }

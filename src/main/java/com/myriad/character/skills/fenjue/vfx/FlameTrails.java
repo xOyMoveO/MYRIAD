@@ -188,6 +188,10 @@ public final class FlameTrails {
 
     /** Detonates and consumes every friendly trail touching a circular landing area (R-A). */
     public static int detonateInRadius(Cast cast, Vec3 center, double radius, float detonateDamage) {
+        return detonateInRadius(cast, center, radius, detonateDamage, Set.of());
+    }
+
+    public static int detonateInRadius(Cast cast, Vec3 center, double radius, float detonateDamage, Set<UUID> struck) {
         List<Trail> list = TRAILS.get(cast.player.getUUID());
         if (list == null || list.isEmpty()) return 0;
         ServerLevel level = (ServerLevel) cast.player.level();
@@ -208,7 +212,7 @@ public final class FlameTrails {
             }
         }
         if (list.isEmpty()) TRAILS.remove(cast.player.getUUID());
-        return igniteTrails(cast, matched, detonateDamage, Set.of());
+        return igniteTrails(cast, matched, detonateDamage, struck);
     }
 
     public static void tick(ServerPlayer player) {

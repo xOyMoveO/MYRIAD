@@ -35,6 +35,10 @@ public final class AbilityVisuals {
     public static void groundWarning(Cast c, Vec3 from, Vec3 to, double radius, int signal, int instance) {
         send(c, BURST, from, to, radius, signal, 120, false, -1, instance);
     }
+    /** Cancellable ground seal (e.g. leap landing outline held from takeoff until impact or cancel). */
+    public static void groundSeal(Cast c, Vec3 at, double radius, int signal, int life, int instance) {
+        send(c, SEAL, at.add(0, .055, 0), facing(c, at), radius, signal, life, false, -1, instance);
+    }
 
     public static void following(Cast c,int kind,net.minecraft.world.entity.LivingEntity target,double radius,int life){
         following(c,kind,target,radius,0,life);

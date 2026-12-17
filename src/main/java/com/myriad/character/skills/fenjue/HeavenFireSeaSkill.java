@@ -1,5 +1,6 @@
 package com.myriad.character.skills.fenjue;
 
+import com.myriad.character.skills.fenjue.vfx.FlameMajorVfx;
 import com.myriad.character.skills.fenjue.vfx.FlameSkillPresentation;
 import com.myriad.character.skills.fenjue.vfx.FlameTrails;
 import com.myriad.character.ability.AbilityDamageFormula;
@@ -7,9 +8,13 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityTargeting;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.network.payload.FlameSkillViewPayload;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -45,8 +50,7 @@ public final class HeavenFireSeaSkill extends AbilitySkill {
     @Override public boolean hasOwnCastSound() { return true; }
 
     @Override public void present(Cast c) {
-        double r = (FurnaceHeat.isRedBlade(c.player) || FurnaceHeat.isOverheated(c.player)) ? ENHANCED_RADIUS : IMPACT_RADIUS;
-        AbilityVisuals.warning(c, c.point, r, 10);
+        // Persistent landing outline is emitted in release() so it survives slow-time flight and clears on impact/cancel.
     }
 
     @Override public boolean requiresStandingPoint() { return true; }
@@ -81,27 +85,39 @@ public final class HeavenFireSeaSkill extends AbilitySkill {
         float trailDmg = FlameSlashSkill.trailDetonateDamage(c);
 
         Vec3 at = c.point;
+        int landingOutline = FlameTrails.nextVisualId();
+        int outlineSignal = wasOverheat ? FlameMajorVfx.WARN_OVERHEAT
+                : wasRedBlade ? FlameMajorVfx.WARN_RED : FlameMajorVfx.WARN_NORMAL;
+        AbilityVisuals.groundSeal(c, at, radius, outlineSignal, 120, landingOutline);
         FlameMajorAudio.seaJump(c);
         int gesture = FlameSkillPresentation.play(c, FlameSkillViewPayload.SEA_FLIGHT, 32);
         boolean[] landedOnce = {false};
 
         c.actionLeap(at, FLIGHT_TICKS, arcHeight(c.player.position(), at), () -> {
             landedOnce[0] = true;
+            AbilityVisuals.finishFlight(c, landingOutline);
             FlameSkillPresentation.play(c, FlameSkillViewPayload.SEA_LAND, 10, gesture);
             Vec3 landed = c.player.position();
             FlameMajorAudio.seaImpact(c, landed);
             AbilityVisuals.field(c, landed, radius, FIELD_TICKS);
+            Set<UUID> struck = new HashSet<>();
+            for (var enemy : c.enemies(landed, radius)) struck.add(enemy.getUUID());
             c.area(landed, radius, landingDmg, LANDING.kind());
             if (wasOverheat) {
+                AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, landed.add(0, .06, 0), landed.add(c.forward(1)),
+                        radius, FlameMajorVfx.WARN_OVERHEAT, 10, false);
+                FlameMajorAudio.seaOverheatStun(c, landed);
                 for (var enemy : c.enemies(landed, radius)) {
                     c.root(enemy, OVERHEAT_STUN_TICKS, true);
                 }
             } else if (wasRedBlade) {
+                AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, landed.add(0, .06, 0), landed.add(c.forward(1)),
+                        radius, FlameMajorVfx.WARN_RED, 9, false);
                 for (var enemy : c.enemies(landed, radius)) {
                     c.slow(enemy, RED_SLOW_RATE, RED_SLOW_TICKS);
                 }
             }
-            FlameTrails.detonateInRadius(c, landed, radius, trailDmg);
+            FlameTrails.detonateInRadius(c, landed, radius, trailDmg, struck);
             c.repeat(FIELD_TICKS, 30, i -> FlameMajorAudio.burning(c, landed));
             int[] lastPulse = {0};
             c.repeat(FIELD_TICKS, PULSE_TICKS, pulse -> {
@@ -111,13 +127,18 @@ public final class HeavenFireSeaSkill extends AbilitySkill {
             });
         });
 
-        c.whileActive(32, age -> {
+        Runnable clearAir = () -> {
+            if (landedOnce[0]) return;
+            AbilityVisuals.finishFlight(c, landingOutline);
+            FlameSkillPresentation.play(c, FlameSkillViewPayload.CANCEL, 0, gesture);
+        };
+        c.whileActive(80, age -> {
             if (landedOnce[0]) return false;
             if (age > 0 && !AbilityRuntime.moving(c.player)) {
-                FlameSkillPresentation.play(c, FlameSkillViewPayload.CANCEL, 0, gesture);
+                clearAir.run();
                 return false;
             }
             return true;
-        });
+        }, clearAir);
     }
 }
