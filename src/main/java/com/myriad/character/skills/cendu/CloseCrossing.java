@@ -13,7 +13,7 @@ import static com.myriad.character.ability.AbilityVfxGeometry.ARC;
 public final class CloseCrossing extends CrossingUltimate {
     public static final String ID = "cendu_close_crossing";
     public static final double REACH = 5.2, EDGE = 3.6, DEGREES = 110, PUSH_DISTANCE = 1.4;
-    public static final double EMPOWERED_REACH = 5.8, EMPOWERED_DEGREES = 140, PERFECT_TIP_LINE = 4.0;
+    public static final double EMPOWERED_REACH = 5.8, EMPOWERED_DEGREES = 140, PERFECT_TIP_LINE = 5.0;
     public static final int PURSUIT_TICKS = 40, PURSUIT_WINDUP = 2;
     public static final float EDGE_SCALE = 1.15f, REMAINING_REFUND = .5f;
     public static final float EMPOWERED_SLOW = 0.40f;
@@ -84,7 +84,8 @@ public final class CloseCrossing extends CrossingUltimate {
         if (tipHero != null) {
             if (empowered) {
                 int remaining = c.data.getCooldown(MeasureTide.ID);
-                c.data.setCooldown(MeasureTide.ID, remaining - Math.round(remaining * REMAINING_REFUND));
+                if (remaining > 0) c.data.setCooldown(MeasureTide.ID, remaining - Math.round(remaining * REMAINING_REFUND));
+                SidestepThrust.refundRemainingCharge(c.player, REMAINING_REFUND);
                 c.buff("g1_cendu_pursuit", PURSUIT_TICKS);
                 CenduVfx.refund(c);
             }

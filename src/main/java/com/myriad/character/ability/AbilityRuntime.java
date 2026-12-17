@@ -926,8 +926,11 @@ public final class AbilityRuntime {
                     if(owner.channelToken!=expected||phase==Phase.CANCELLED){cancel();return false;}
                     double rate=ActionTime.multiplier(player.getUUID(),time);
                     boolean finished=progress.advance(time,rate,ticks);
-                    if (!finished && skill instanceof com.myriad.character.skills.cendu.MeasureTide && !committed)
-                        finished=com.myriad.character.skills.cendu.MeasureTide.released(Cast.this,progress.completed());
+                    if (skill instanceof com.myriad.character.skills.cendu.MeasureTide && !committed) {
+                        com.myriad.character.skills.cendu.MeasureTide.recordCharge(Cast.this, progress.completed());
+                        if (!finished)
+                            finished = com.myriad.character.skills.cendu.MeasureTide.released(Cast.this, progress.completed());
+                    }
                     windupProgress=(float)(progress.completed()/ticks);
                     if(finished){
                         if(owner.winding==Cast.this)owner.winding=null;
@@ -1255,10 +1258,6 @@ public final class AbilityRuntime {
                     finishOwnedMotion(owner, token, preserveVelocity ? player.getDeltaMovement() : Vec3.ZERO);
                     if (!completed) {
                         clearBuffered();
-                    } else if (skill instanceof com.myriad.character.skills.cendu.SidestepThrust) {
-                        // Keep the queue open for the last rotation packet, then resolve E before Q.
-                        owner.groundWorkLeft = 0;
-                        actionLater(1, () -> arrive(contact));
                     } else arrive(contact);
                     return false;
                 }

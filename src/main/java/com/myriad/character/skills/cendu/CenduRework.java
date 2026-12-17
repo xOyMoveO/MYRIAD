@@ -21,10 +21,10 @@ public final class CenduRework {
         return switch (definition.index()) {
             case 0 -> new KeepDistance(definition);
             case 1 -> new BraceShore(definition);
-            case 2 -> new MeasureTide(definition);
+            case 2 -> new SidestepThrust(definition);
             case 3 -> new YieldShore(definition);
             case 4 -> new BridgeGuard(definition);
-            case 5 -> new SidestepThrust(definition);
+            case 5 -> new MeasureTide(definition);
             case 6 -> new CloseCrossing(definition);
             case 7 -> new BreakTide(definition);
             default -> throw new IllegalArgumentException("Unknown Cendu candidate " + definition.index());

@@ -43,7 +43,7 @@ public final class CenduClientChecks implements FabricClientGameTest {
                     && mc.player.getMainHandItem().is(ModItems.LIANGCHAO_SPEAR.get()), 200);
             client.runOnClient(mc -> {
                 MyriadClient.KEY_SKILL_W.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_O));
-                MyriadClient.KEY_SKILL_Q.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_U));
+                MyriadClient.KEY_SKILL_E.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_U));
                 KeyMapping.resetMapping();
                 mc.options.guiScale().set(1);
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -91,7 +91,7 @@ public final class CenduClientChecks implements FabricClientGameTest {
             client.takeScreenshot("cendu-spear-inventory");
             client.runOnClient(mc -> mc.setScreenAndShow(null));
             for (int i=0;i<4;i++) {
-                double distance=new double[]{1.8,2.8,3.4,3.95}[i];
+                double distance=new double[]{1.8,3.0,5.0,6.5}[i];
                 server.runOnServer(mc -> {
                     var dummy=mc.overworld().getEntity(fixture.dummy());
                     dummy.setPos(origin.add(0,0,distance+dummy.getBbWidth()*.5));
@@ -101,7 +101,7 @@ public final class CenduClientChecks implements FabricClientGameTest {
             }
             client.runOnClient(mc -> {
                 if (!com.myriad.client.input.TideInput.hasActiveHint(mc.level.getGameTime()))
-                    throw new AssertionError("Expected visible dummy at 3.95 blocks to produce crosshair hint");
+                    throw new AssertionError("Expected visible dummy at 6.5 blocks to produce crosshair hint");
             });
             server.runOnServer(mc -> mc.overworld().getEntity(fixture.dummy()).setInvisible(true));
             client.waitTicks(8);
@@ -121,17 +121,17 @@ public final class CenduClientChecks implements FabricClientGameTest {
             client.waitTicks(9);
             server.runOnServer(mc -> {
                 var dummy=mc.overworld().getEntity(fixture.dummy());
-                dummy.setPos(origin.add(0,0,3.95+dummy.getBbWidth()*.5));
+                dummy.setPos(origin.add(0,0,5.0+dummy.getBbWidth()*.5));
             });
             client.waitTicks(4);
-            client.runOnClient(mc -> MyriadClient.KEY_SKILL_Q.setDown(true));
+            client.runOnClient(mc -> MyriadClient.KEY_SKILL_E.setDown(true));
             press(client,InputConstants.KEY_U,'u');
             client.waitTicks(10);
             client.takeScreenshot("tide-hold");
             client.runOnClient(mc -> {
                 var mouse=new com.myriad.client.platform.MouseInput(InputConstants.MOUSE_BUTTON_RIGHT,InputConstants.PRESS);
                 MyriadClient.onMouseButton(mouse);
-                MyriadClient.KEY_SKILL_Q.setDown(false);
+                MyriadClient.KEY_SKILL_E.setDown(false);
                 if (!mouse.isCanceled()) throw new AssertionError("Right click did not cancel the held spear");
             });
             client.waitTicks(5);
@@ -170,9 +170,9 @@ public final class CenduClientChecks implements FabricClientGameTest {
                 double displacement = origin.z - player.getZ();
                 float damage = JiarenManager.MAX_HP - JiarenManager.hp(fixture.dummy());
                 int elapsedCooldown = data.getCooldown(FirstGroupSkills.node("cendu", 3).getId());
-                if (Math.abs(displacement - 4) > .22 || Math.abs(damage - 105) > .1
+                if (Math.abs(displacement - 4) > .22 || Math.abs(damage - 115.5) > .2
                         || elapsedCooldown <= 0 || elapsedCooldown > 181) {
-                    throw new AssertionError("Client W/Q: displacement=" + displacement + ", damage=" + damage
+                    throw new AssertionError("Client W/E: displacement=" + displacement + ", damage=" + damage
                             + ", W remaining=" + elapsedCooldown);
                 }
             });
@@ -459,7 +459,7 @@ public final class CenduClientChecks implements FabricClientGameTest {
         TrainingMode.setNoCooldown(false);
         PlayerDataProvider.chooseCharacter(p, CharacterType.CENDU);
         var data = PlayerDataProvider.get(p);
-        for (int i : new int[]{0, 2, 3}) data.setSkillLevel(FirstGroupSkills.node("cendu", i).getId(), 1);
+        for (int i : new int[]{0, 2, 3, 5}) data.setSkillLevel(FirstGroupSkills.node("cendu", i).getId(), 1);
         data.setMana(700);
         p.setYRot(0);
         p.setXRot(0);

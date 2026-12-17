@@ -28,13 +28,13 @@ final class CenduSkillEffects {
     static String damageCondition(AbilitySkill skill, String id) {
         return switch (skill) {
             case MeasureTide ignored -> switch (id) {
-                case "tip" -> "矛尖段（≥3.4 格）、满峰释放或必中矛尖窗口内命中首个合法非小兵敌人";
+                case "tip" -> "矛尖段（≥4 格）、满峰释放或必中矛尖窗口内贯穿路径所有合法敌人，随蓄力提升射程（7–11 格）与伤害（100%–160%）";
                 case "tide_wave" -> "满峰（3 层潮峰）释放量潮时，额外释放贯穿直线的裂潮穿刺波";
-                default -> "矛杆段（<3.4 格）命中敌人，小兵受半伤且穿透";
+                default -> "近段（<4 格）贯穿路径所有敌人，随蓄力提升伤害（100%–160%）";
             };
             case BridgeGuard ignored -> "架矛 0.75 秒内成功拦停首个冲入前方窄区的敌方英雄";
-            case SidestepThrust ignored -> "侧移停步后沿当前视角直刺 4.5 格命中敌人（≥3.1 格为矛尖）";
-            case CloseCrossing ignored -> id.equals("outer") ? "普通外缘或满峰全范围，覆盖基础伤害" : "蓄势横扫范围内合法敌人；满峰范围增至 140° / 5.8 格并定距 4.0 格";
+            case SidestepThrust ignored -> "向前冲刺 6 格并在停步后 7 格攻击范围内锁定一名敌方英雄突刺；学习留距时按距离判定留距增伤";
+            case CloseCrossing ignored -> id.equals("outer") ? "普通外缘或满峰全范围，覆盖基础伤害" : "蓄势横扫范围内合法敌人；满峰范围增至 140° / 5.8 格并定距 5.0 格";
             case BreakTide ignored -> id.equals("shockwave")
                     ? "满峰（3 层潮峰）释放破潮，突进出矛后释放贯穿沿途敌人的裂潮贯穿冲击波"
                     : "蓄势突进撞停或抵达终点后接 4.4 格直刺";
@@ -52,6 +52,12 @@ final class CenduSkillEffects {
     static void add(JsonArray effects, AbilitySkill skill) {
         switch (skill) {
             case KeepDistance ignored -> {
+                add(effects, skill, "tip_damage_bonus", "damage_ratio",
+                        SkillEffects.rankValues(skill, KeepDistance::tipDamageBonus), "ratio",
+                        KeepDistance.class, "tipDamageBonus", "留距矛尖增伤（随等级提升）", "on_tip_hit", NONE);
+                add(effects, skill, "perfect_damage_bonus", "damage_ratio",
+                        SkillEffects.rankValues(skill, KeepDistance::perfectDamageBonus), "ratio",
+                        KeepDistance.class, "perfectDamageBonus", "留距完美距离增伤（随等级提升）", "on_tip_hit", NONE);
                 own(effects, skill, "basic_refund", "cooldown_refund", KeepDistance.BASIC_REFUND, "ratio", "BASIC_REFUND", "普攻尖返还系数", NONE);
                 own(effects, skill, "basic_perfect_refund", "cooldown_refund", KeepDistance.BASIC_PERFECT, "ratio", "BASIC_PERFECT", "普攻完美返还系数", NONE);
                 own(effects, skill, "skill_perfect_refund", "cooldown_refund", KeepDistance.SKILL_PERFECT, "ratio", "SKILL_PERFECT", "技能完美返还系数", NONE);
@@ -115,17 +121,21 @@ final class CenduSkillEffects {
                 add(effects, skill, "perfect_start", "range", MeasureTide.PERFECT_START, "blocks",
                         MeasureTide.class, "PERFECT_START", "完美起点", "on_effect", NONE);
                 add(effects, skill, "perfect_end", "range", MeasureTide.PERFECT_END, "blocks",
-                        MeasureTide.class, "PERFECT_END", "完美终点", "on_effect", NONE);
+                        MeasureTide.class, "PERFECT_END", "轻按完美终点", "on_effect", NONE);
+                add(effects, skill, "max_range", "range", MeasureTide.MAX_RANGE, "blocks",
+                        MeasureTide.class, "MAX_RANGE", "满蓄直刺射程", "on_effect", NONE);
+                add(effects, skill, "max_charge_damage_scale", "damage_ratio", MeasureTide.MAX_CHARGE_DAMAGE_SCALE, "ratio",
+                        MeasureTide.class, "MAX_CHARGE_DAMAGE_SCALE", "满蓄伤害倍率", "on_effect", NONE);
                 add(effects, skill, "wave_range", "range", MeasureTide.WAVE_RANGE, "blocks",
                         MeasureTide.class, "WAVE_RANGE", "贯穿波长", "on_effect", NONE);
                 add(effects, skill, "wave_radius", "range", MeasureTide.WAVE_RADIUS, "blocks",
                         MeasureTide.class, "WAVE_RADIUS", "贯穿波半径", "on_effect", NONE);
                 add(effects, skill, "hold_ticks", "timing", MeasureTide.HOLD_TICKS, "ticks",
-                        MeasureTide.class, "HOLD_TICKS", "最长持矛", "on_effect", ACTION);
+                        MeasureTide.class, "HOLD_TICKS", "最长蓄力时长", "on_effect", ACTION);
                 add(effects, skill, "walk", "movement_speed", MeasureTide.WALK, "ratio",
-                        MeasureTide.class, "WALK", "持矛移速系数", "on_effect", NONE);
+                        MeasureTide.class, "WALK", "蓄力移速系数", "on_effect", NONE);
                 own(effects, skill, "windup", "windup", MeasureTide.WINDUP_TICKS, "ticks", "WINDUP_TICKS", "常规抬手前摇（必中矛尖窗内为 0）", ACTION);
-                own(effects, skill, "range", "range", MeasureTide.RANGE, "blocks", "RANGE", "直刺射程", NONE);
+                own(effects, skill, "range", "range", MeasureTide.RANGE, "blocks", "RANGE", "轻按直刺射程", NONE);
                 own(effects, skill, "tip_start", "range", MeasureTide.TIP_START, "blocks", "TIP_START", "常规矛尖起算距离", NONE);
                 own(effects, skill, "full_slow_rate", "movement_slow", MeasureTide.FULL_SLOW, "ratio", "FULL_SLOW", "满峰【裂潮穿刺波】命中减速比例", NONE);
                 own(effects, skill, "full_slow_duration", "control_duration", MeasureTide.FULL_SLOW_TICKS, "ticks", "FULL_SLOW_TICKS", "满峰减速持续时间", REAL);
@@ -158,16 +168,11 @@ final class CenduSkillEffects {
                 inapplicable(effects, skill, "shield", "heal");
             }
             case SidestepThrust ignored -> {
-                own(effects, skill, "evade_gain", "trigger", SidestepThrust.EVADE_GAIN, "stack", "EVADE_GAIN", "错身避锋潮峰", NONE);
-                own(effects, skill, "evade_refund", "cooldown_refund", SidestepThrust.EVADE_REFUND, "ratio", "EVADE_REFUND", "错身避锋剩余冷却返还", REAL);
-                own(effects, skill, "angle", "angle", SidestepThrust.ANGLE, "degrees", "ANGLE", "斜移角度", NONE);
-                add(effects, skill, "perfect_start", "range", TideRange.SIDE_PERFECT, "blocks", TideRange.class, "SIDE_PERFECT", "完美起点", "on_effect", NONE);
-                add(effects, skill, "perfect_end", "range", TideRange.SIDE_PERFECT_END, "blocks", TideRange.class, "SIDE_PERFECT_END", "完美终点", "on_effect", NONE);
-                own(effects, skill, "sidestep_range", "displacement", SidestepThrust.STEP_RANGE, "blocks", "STEP_RANGE", "侧滑距离", ACTION);
-                own(effects, skill, "thrust_range", "range", SidestepThrust.THRUST_RANGE, "blocks", "THRUST_RANGE", "停步后直刺射程", NONE);
-                own(effects, skill, "tip_start", "range", SidestepThrust.TIP_START, "blocks", "TIP_START", "矛尖起算距离", NONE);
-                own(effects, skill, "tip_crest_gain", "trigger", SidestepThrust.CREST_GAIN, "stack", "CREST_GAIN", "矛尖命中敌方英雄直接叠加潮峰层数", NONE);
-                own(effects, skill, "tip_cooldown_refund", "cooldown_refund", SidestepThrust.TIP_COOLDOWN_REFUND, "ratio", "TIP_COOLDOWN_REFUND", "矛尖命中敌方英雄返还自身剩余冷却比例", REAL);
+                own(effects, skill, "max_charges", "trigger", SidestepThrust.MAX_CHARGES, "stack", "MAX_CHARGES", "最大充能层数", NONE);
+                own(effects, skill, "dash_range", "displacement", SidestepThrust.DASH_RANGE, "blocks", "DASH_RANGE", "向前冲刺距离", ACTION);
+                own(effects, skill, "dash_duration", "displacement_duration", SidestepThrust.DASH_TICKS, "ticks", "DASH_TICKS", "向前冲刺时长", ACTION);
+                own(effects, skill, "strike_range", "range", SidestepThrust.STRIKE_RANGE, "blocks", "STRIKE_RANGE", "停步后自动锁敌突刺范围", NONE);
+                own(effects, skill, "tip_crest_gain", "trigger", SidestepThrust.CREST_GAIN, "stack", "CREST_GAIN", "矛尖或完美距离命中敌方英雄叠加潮峰层数", NONE);
                 inapplicable(effects, skill, "control", "shield", "heal");
             }
             case CloseCrossing ignored -> {

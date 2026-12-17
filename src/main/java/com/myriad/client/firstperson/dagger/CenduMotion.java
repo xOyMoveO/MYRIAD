@@ -118,7 +118,7 @@ public final class CenduMotion {
             case ARC -> v.life()>3 ? Cue.SWEEP : Cue.CHARGE;
             case BURST -> v.variant()==4 ? Cue.RECOIL : null;
             case TRAIL -> v.variant()==3 ? Cue.RETREAT : v.variant()==5 ? Cue.TURN : Cue.RUSH;
-            case BEAM -> v.variant()==4 ? Cue.BRACE : v.variant()==5 ? Cue.TURN
+            case BEAM -> v.variant()==4 ? Cue.BRACE
                     : v.angle()==CenduVfx.LOCKED ? Cue.CHARGE : Cue.SEND;
             default -> null;
         };

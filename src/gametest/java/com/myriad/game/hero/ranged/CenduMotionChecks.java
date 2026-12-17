@@ -38,7 +38,7 @@ public final class CenduMotionChecks {
         var p=CenduChecks.mockPlayer(h,cues::add);
         var other=CenduChecks.mockPlayer(h,v->{});
         var origin=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7,4,9)));
-        for(int x=-4;x<=4;x++) for(int z=-6;z<=9;z++) level.setBlockAndUpdate(BlockPos.containing(origin).offset(x,-1,z),Blocks.STONE.defaultBlockState());
+        for(int x=-4;x<=4;x++) for(int z=-6;z<=14;z++) level.setBlockAndUpdate(BlockPos.containing(origin).offset(x,-1,z),Blocks.STONE.defaultBlockState());
         p.setPos(origin);
         p.setNoGravity(true);
         p.setYRot(0);
@@ -48,7 +48,7 @@ public final class CenduMotionChecks {
         PlayerDataProvider.chooseCharacter(other,CharacterType.CHIXIAO);
         var data=PlayerDataProvider.get(p);
         var skills=FirstGroupSkills.candidates("cendu");
-        for(int index:new int[]{0,2,3}) data.setSkillLevel(skills.get(index).getId(),1);
+        for(int index:new int[]{0,2,3,5}) data.setSkillLevel(skills.get(index).getId(),1);
         data.setMana(700);
         JiarenManager.create(p);
         var dummy=level.getEntitiesOfClass(Villager.class,new AABB(origin,origin.add(0,2,6)).inflate(2),
@@ -59,9 +59,9 @@ public final class CenduMotionChecks {
         PlayerDataProvider.chooseCharacter(second, CharacterType.CHIXIAO);
         second.setNoGravity(true);
         var w = skills.get(3);
-        var q = skills.get(2);
+        var q = skills.get(2); // SidestepThrust (逐潮刺)
         var guard = skills.get(4);
-        var side = skills.get(5);
+        var measure = skills.get(5); // MeasureTide (量潮)
         var dash = FirstGroupSkills.node("chixiao",3);
         var incoming = new Vec3(0,0,-4);
         var ray = origin.add(0,1,0);
@@ -94,11 +94,11 @@ public final class CenduMotionChecks {
                     switch(age) {
                         case 1 -> {
                             other.setPos(origin.add(4,0,0));
-                            dummy.setPos(origin.add(0,0,3.4));
+                            dummy.setPos(origin.add(0,0,4.5));
                             SkillSystem.cast(p,CharacterType.SLOT_W);
                             SkillSystem.cast(p,CharacterType.SLOT_W);
-                            SkillSystem.cast(p,CharacterType.SLOT_Q);
-                            SkillSystem.cast(p,CharacterType.SLOT_Q);
+                            SkillSystem.cast(p,CharacterType.SLOT_E);
+                            SkillSystem.cast(p,CharacterType.SLOT_E);
                             AbilityRuntime.attackTrace(other,ray.add(-3,0,2),ray.add(3,0,2),.1);
                             h.assertTrue(CenduTideCrests.crests(p)==0,"Original miss cannot grant evasion");
                             for(int i=0;i<2;i++) AbilityRuntime.attackTrace(other,ray.add(-3,0,0),ray.add(3,0,0),.1);
@@ -107,13 +107,14 @@ public final class CenduMotionChecks {
                         case 2 -> h.assertTrue(Math.abs(p.getZ()-origin.z+1)<.01 && AbilityRuntime.channeling(p),
                                 "Brake at 1 and queue from four ticks remaining");
                         case 4 -> {
-                            h.assertTrue(data.getMana()==630 && CenduTideCrests.crests(p)==3,
-                                    "Two ticks to Q, +1 dodge +2 tip: mana="+data.getMana()+" stacks="+CenduTideCrests.crests(p));
+                            h.assertTrue(data.getMana()==625 && CenduTideCrests.crests(p)==3,
+                                    "Two ticks to MeasureTide, +1 dodge +2 tip: mana="+data.getMana()+" stacks="+CenduTideCrests.crests(p));
                             CenduTideCrests.clear(p);
                             p.setPos(origin);
                             dummy.setPos(origin.add(4,0,4));
                         }
                         case 9 -> {
+                            data.setSkillLevel(measure.getId(),0);
                             data.setSkillLevel(guard.getId(),1);
                             SkillSystem.cast(p,CharacterType.SLOT_E);
                         }
@@ -139,39 +140,42 @@ public final class CenduMotionChecks {
                             AbilityRuntime.context(second,dash).actionGroundDash(incoming,5,false,false,x->{});
                             h.assertTrue(!AbilityRuntime.moving(other) && AbilityRuntime.moving(second)
                                     && enemy.getBuff("g1_stun")==16 && CenduTideCrests.crests(p)==3
-                                    && data.getBuff("g1_cendu_tip_window")==60 && data.getCooldown(q.getId())==0,
+                                    && data.getBuff("g1_cendu_tip_window")==60,
                                     "Perfect at +3, only first stopped, fixed direction, stun="+enemy.getBuff("g1_stun")
                                             +" stacks="+CenduTideCrests.crests(p)+" window="+data.getBuff("g1_cendu_tip_window"));
                             dummy.setPos(origin.add(0,0,-2));
-                            h.assertTrue(Math.abs(CenduTideCrests.modifyBasicDamage(p,dummy,true,true,DamageCalc.Kind.PHYSICAL)-1.4)<.001,
+                            // Counter replaces shaft multiplier: 1.4 * KeepDistance Lv.1 TIP (1.06) = 1.484
+                            h.assertTrue(Math.abs(CenduTideCrests.modifyBasicDamage(p,dummy,true,true,DamageCalc.Kind.PHYSICAL)-1.4*1.06)<.005,
                                     "Counter replaces shaft multiplier");
-                            SkillSystem.cast(p,CharacterType.SLOT_Q);
+                            data.setSkillLevel(guard.getId(),0);
+                            data.setSkillLevel(measure.getId(),1);
+                            data.setCooldown(measure.getId(),0);
+                            SkillSystem.cast(p,CharacterType.SLOT_E);
                             h.assertTrue(!CenduTideCrests.hasTipWindow(p) && CenduTideCrests.crests(p)==0
-                                    && !AbilityRuntime.channeling(p),"Instant full Q consumes both");
+                                    && !AbilityRuntime.channeling(p),"Instant full MeasureTide consumes both");
                         }
                         case 24 -> {
                             p.setYRot(0);
-                            data.setCooldown(q.getId(),0);
-                            data.setSkillLevel(guard.getId(),0);
-                            data.setSkillLevel(side.getId(),1);
-                            dummy.setPos(origin.add(-3,0,-4.25));
-                            SkillSystem.cast(p,CharacterType.SLOT_E);
-                        }
-                        case 28 -> {
-                            p.setYRot(180);
+                            p.setPos(origin);
+                            SidestepThrust.refillCharges(p);
+                            data.setCooldown(measure.getId(),0);
+                            dummy.setPos(origin.add(0,0,11.3)); // after 6m Q dash -> 5.0m PERFECT
                             SkillSystem.cast(p,CharacterType.SLOT_Q);
                         }
-                        case 29 -> h.assertTrue(CenduTideCrests.crests(p)==2 && AbilityRuntime.channeling(p)
-                                && data.getCooldown(side.getId())==126,"180 degree thrust before Q, 30% refund, stacks="
-                                +CenduTideCrests.crests(p)+" cooldown="+data.getCooldown(side.getId()));
-                        case 32 -> h.assertTrue(AbilityRuntime.channeling(p),"Side follow-up has ordinary windup");
-                        case 33 -> h.assertTrue(!AbilityRuntime.channeling(p) && CenduTideCrests.crests(p)==3,"Normal Q adds one");
+                        case 28 -> {
+                            SkillSystem.cast(p,CharacterType.SLOT_E);
+                        }
+                        case 30 -> h.assertTrue(CenduTideCrests.crests(p)==1 && AbilityRuntime.channeling(p)
+                                && SidestepThrust.charges(p)==1,"Q forward dash-strike hits at 5m, buffers MeasureTide, stacks="
+                                +CenduTideCrests.crests(p)+" charges="+SidestepThrust.charges(p));
+                        case 32 -> h.assertTrue(AbilityRuntime.channeling(p),"MeasureTide follow-up has ordinary windup");
+                        case 34 -> h.assertTrue(!AbilityRuntime.channeling(p) && CenduTideCrests.crests(p)==2,"Normal MeasureTide adds one");
                         case 39 -> {
                             p.setYRot(0);
                             p.setPos(origin);
                             CenduTideCrests.clear(p);
                             data.setCooldown(w.getId(),0);
-                            data.setCooldown(q.getId(),0);
+                            data.setCooldown(measure.getId(),0);
                             SkillSystem.cast(p,CharacterType.SLOT_W);
                             MeasureTide.input(p,new TideInputPayload(10,TideInputPayload.Edge.PRESS));
                             MeasureTide.input(p,new TideInputPayload(9,TideInputPayload.Edge.CANCEL));
@@ -183,7 +187,7 @@ public final class CenduMotionChecks {
                             data.setMana(0);
                         }
                         case 46 -> {
-                            h.assertTrue(!AbilityRuntime.channeling(p) && data.getCooldown(q.getId())==0
+                            h.assertTrue(!AbilityRuntime.channeling(p) && data.getCooldown(measure.getId())==0
                                     && data.getBuff("g1_cendu_queue")==0,"Insufficient mana discards queue");
                             data.setMana(700);
                             p.setPos(origin);
@@ -198,38 +202,21 @@ public final class CenduMotionChecks {
                             p.setPos(origin);
                             data.setCooldown(w.getId(),0);
                             SkillSystem.cast(p,CharacterType.SLOT_W);
-                            SkillSystem.cast(p,CharacterType.SLOT_Q);
+                            SkillSystem.cast(p,CharacterType.SLOT_E);
                             AbilityRuntime.clear(p);
                             h.assertTrue(!AbilityRuntime.moving(p) && data.getBuff("g1_cendu_queue")==0,"Reset clears queue");
                         }
                         case 60 -> {
-                            h.assertTrue(data.getCooldown(q.getId())==0 && CenduTideCrests.crests(p)==0,"No late release");
+                            h.assertTrue(data.getCooldown(measure.getId())==0 && CenduTideCrests.crests(p)==0,"No late release");
                             p.setPos(origin);
-                            dummy.setPos(origin.add(4,0,4));
-                            other.setPos(origin.add(-3,0,4.25));
-                            enemy.setBuff("g1_stun",0);
-                            enemy.setBuff("g1_root",0);
-                            level.addNewPlayer(other);
-                            data.setCooldown(side.getId(),0);
-                            SkillSystem.cast(p,CharacterType.SLOT_E);
-                        }
-                        case 62 -> {
-                            AbilityRuntime.attackTrace(other,ray.add(0,0,4),ray.add(0,0,-1),.1);
-                            h.assertTrue(CenduTideCrests.crests(p)==0,"No E reward before counter");
-                        }
-                        case 65 -> {
-                            h.assertTrue(CenduTideCrests.crests(p)==3 && data.getCooldown(side.getId())==108,
-                                    "Same attacker tip grants +3 and 40% refund, stacks="+CenduTideCrests.crests(p)
-                                            +" remaining="+data.getCooldown(side.getId()));
-                            CenduTideCrests.clear(p);
-                            dummy.setPos(p.position().add(0,0,1.5));
+                            dummy.setPos(origin.add(0,0,1.5));
                             CenduTideCrests.openTipWindow(p,50);
                             CenduTideCrests.onBasicHit(p,dummy);
                             CenduTideCrests.onBasicHit(p,dummy);
                             h.assertTrue(!CenduTideCrests.hasTipWindow(p) && CenduTideCrests.crests(p)==1,"Basic spends window once");
                         }
                         case 70 -> {
-                            data.setSkillLevel(side.getId(),0);
+                            data.setSkillLevel(measure.getId(),0);
                             data.setSkillLevel(guard.getId(),1);
                             data.setCooldown(guard.getId(),0);
                             SkillSystem.cast(p,CharacterType.SLOT_E);
@@ -384,8 +371,10 @@ public final class CenduMotionChecks {
                             p.setPos(origin);
                             slowTarget[0]=JiarenManager.createPracticeTarget(p);
                             slowTarget[0].setNoGravity(true);
-                            slowTarget[0].setPos(origin.add(0,0,4.2));
-                            data.setCooldown(q.getId(),0);
+                            slowTarget[0].setPos(origin.add(0,0,5.0));
+                            data.setSkillLevel(guard.getId(),0);
+                            data.setSkillLevel(measure.getId(),1);
+                            data.setCooldown(measure.getId(),0);
                             MeasureTide.input(p,new TideInputPayload(500,TideInputPayload.Edge.PRESS));
                         }
                         case 221 -> MeasureTide.input(p,new TideInputPayload(500,TideInputPayload.Edge.RELEASE));
@@ -394,18 +383,17 @@ public final class CenduMotionChecks {
                                 "Slow-time MeasureTide releases once: ch="+AbilityRuntime.channeling(p)+" crests="+CenduTideCrests.crests(p));
                         case 235 -> {
                             p.setPos(origin);
-                            slowTarget[0].setPos(origin.add(-3,0,4.2));
-                            data.setSkillLevel(guard.getId(),0);
-                            data.setSkillLevel(side.getId(),1);
-                            data.setCooldown(side.getId(),0);
-                            SkillSystem.cast(p,CharacterType.SLOT_E);
+                            slowTarget[0].setPos(origin.add(0,0,11.3));
+                            SidestepThrust.refillCharges(p);
+                            SkillSystem.cast(p,CharacterType.SLOT_Q);
                         }
-                        case 241 -> h.assertTrue(AbilityRuntime.moving(p),"Slow-time stretches SidestepThrust");
-                        case 250 -> h.assertTrue(!AbilityRuntime.moving(p) && CenduTideCrests.crests(p)==3,
-                                "Slow-time SidestepThrust fires once: mv="+AbilityRuntime.moving(p)+" crests="+CenduTideCrests.crests(p));
+                        case 241 -> h.assertTrue(AbilityRuntime.moving(p),"Slow-time stretches Q dash");
+                        case 252 -> h.assertTrue(!AbilityRuntime.moving(p) && CenduTideCrests.crests(p)==2,
+                                "Slow-time Q dash-strike fires once: mv="+AbilityRuntime.moving(p)+" crests="+CenduTideCrests.crests(p));
                         case 255 -> {
                             p.setPos(origin);
                             slowTarget[0].setPos(origin.add(0,0,2.0));
+                            CenduTideCrests.add(p,1);
                             data.setSkillLevel(skills.get(6).getId(),1);
                             data.setCooldown(skills.get(6).getId(),0);
                             data.setMana(700);

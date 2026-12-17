@@ -20,7 +20,7 @@ public final class TideEvasion {
     }
 
     public static TideEvasion begin(Cast cast) {
-        return cast.skill instanceof YieldShore || cast.skill instanceof SidestepThrust ? new TideEvasion(cast) : null;
+        return cast.skill instanceof YieldShore ? new TideEvasion(cast) : null;
     }
 
     private static boolean intersects(AABB box, Vec3 from, Vec3 to) {

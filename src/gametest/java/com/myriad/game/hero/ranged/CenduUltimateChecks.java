@@ -25,7 +25,7 @@ public final class CenduUltimateChecks {
     private static double contact(ServerPlayer p,Villager target) {
         var from = p.getEyePosition().add(0,-.12,0);
         Vec3 dir = target.position().subtract(p.position()).multiply(1,0,1).normalize();
-        var at = TideRange.surface(p,target.getBoundingBox(),from,from.add(dir.scale(4.8)),.4);
+        var at = TideRange.surface(p,target.getBoundingBox(),from,from.add(dir.scale(7.0)),.4);
         return at == null ? -1 : at.distanceTo(from);
     }
 
@@ -51,7 +51,7 @@ public final class CenduUltimateChecks {
         PlayerDataProvider.chooseCharacter(p,CharacterType.CENDU);
         var data=PlayerDataProvider.get(p);
         var skills=FirstGroupSkills.candidates("cendu");
-        for(int index:new int[]{0,2,6}) data.setSkillLevel(skills.get(index).getId(),1);
+        for(int index:new int[]{0,2,5,6}) data.setSkillLevel(skills.get(index).getId(),1);
         var dummies=new java.util.ArrayList<Villager>();
         for(int i=0;i<3;i++) {
             JiarenManager.create(p);
@@ -121,7 +121,8 @@ public final class CenduUltimateChecks {
                         case 13 -> {
                             double inner=JiarenManager.MAX_HP-JiarenManager.hp(first.getUUID());
                             double edge=JiarenManager.MAX_HP-JiarenManager.hp(second.getUUID());
-                            h.assertTrue(Math.abs(inner-145)<.1 && Math.abs(edge-166.75)<.1 && data.getCooldown(q)==90,
+                            // Outer edge (tip) scales by KeepDistance Lv.1 TIP (1.06): 145 * 1.15 * 1.06 = 176.755
+                            h.assertTrue(Math.abs(inner-145)<.1 && Math.abs(edge-176.755)<.2 && data.getCooldown(q)==90,
                                     "Locked sweep inner="+inner+" edge="+edge);
                         }
                         case 24 -> {
@@ -136,17 +137,17 @@ public final class CenduUltimateChecks {
                         case 46 -> {
                             for(var target:dummies) {
                                 double value=contact(p,target);
-                                System.out.println("[CENDU-R] width="+target.getBbWidth()+" Q="+value+" error="+Math.abs(value-4));
-                                h.assertTrue(Math.abs(value-4)<.035,"Q distance after sweep "+value);
+                                System.out.println("[CENDU-R] width="+target.getBbWidth()+" Q="+value+" error="+Math.abs(value-CloseCrossing.PERFECT_TIP_LINE));
+                                h.assertTrue(Math.abs(value-CloseCrossing.PERFECT_TIP_LINE)<.05,"Distance after sweep "+value);
                             }
                             h.assertTrue(data.getCooldown(q)==45 && data.getBuff("g1_cendu_pursuit")>0,"Remaining 90 -> 45 once");
                             data.setCooldown(q,0);
                             hp[0]=JiarenManager.hp(first.getUUID());
-                            SkillSystem.cast(p,CharacterType.SLOT_Q);
+                            SkillSystem.cast(p,CharacterType.SLOT_E);
                         }
                         case 47 -> h.assertTrue(AbilityRuntime.channeling(p),"Pursuit still winding after 1");
                         case 48 -> h.assertTrue(!AbilityRuntime.channeling(p) && data.getBuff("g1_cendu_pursuit")==0
-                                && Math.abs(hp[0]-JiarenManager.hp(first.getUUID())-105)<.1,"Pursuit Q actually contacts tip");
+                                && Math.abs(hp[0]-JiarenManager.hp(first.getUUID())-115.5)<.2,"Pursuit MeasureTide actually contacts perfect (105*1.10=115.5)");
                         case 55,80 -> {
                             reset.run();
                             first.setPos(origin.add(0,0,1.8));

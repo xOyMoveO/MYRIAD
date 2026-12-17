@@ -37,7 +37,7 @@ public final class CenduBuildChecks {
         var p=CenduChecks.mockPlayer(h,v->{});
         var other=CenduChecks.mockPlayer(h,v->{});
         var origin=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7,4,9)));
-        for(int x=-4;x<=4;x++) for(int z=-6;z<=9;z++) level.setBlockAndUpdate(BlockPos.containing(origin).offset(x,-1,z),Blocks.STONE.defaultBlockState());
+        for(int x=-4;x<=4;x++) for(int z=-6;z<=14;z++) level.setBlockAndUpdate(BlockPos.containing(origin).offset(x,-1,z),Blocks.STONE.defaultBlockState());
         p.setPos(origin);
         p.setNoGravity(true);
         p.setYRot(0);
@@ -57,7 +57,8 @@ public final class CenduBuildChecks {
 
         var rear=JiarenManager.createPracticeTarget(p);
         rear.setNoGravity(true);
-        var q=skills.get(2);
+        var q=skills.get(2); // SidestepThrust (逐潮刺)
+        var mt=skills.get(5); // MeasureTide (量潮)
         boolean[] done={false};
         Runnable cleanup=()->{
             done[0]=true;
@@ -106,6 +107,7 @@ public final class CenduBuildChecks {
                                 data.setCooldown(node.getId(),0);
                             }
                             for (int i:new int[]{brace?1:0,2,3,side?5:4,deep?7:6}) data.setSkillLevel(skills.get(i).getId(),1);
+                            SidestepThrust.refillCharges(p);
                             data.setMana(700);
                             other.setPos(origin.add(0,0,5));
                             var enemy=PlayerDataProvider.get(other);
@@ -113,7 +115,7 @@ public final class CenduBuildChecks {
                             enemy.setBuff("g1_root",0);
                             other.setHealth(other.getMaxHealth());
                             rear.setPos(origin.add(4,0,5));
-                            dummy.setPos(origin.add(0,0,brace?1.7:4.1));
+                            dummy.setPos(origin.add(0,0,brace?1.7:5.0));
                             initial[0]=JiarenManager.hp(dummy.getUUID());
                             initial[1]=JiarenManager.hp(rear.getUUID());
                             CenduTideCrests.onBasicHit(p,dummy);
@@ -125,20 +127,12 @@ public final class CenduBuildChecks {
                                 absorbed[0]=support[0]-ModShieldSystem.value(p);
                                 h.assertTrue(data.getBuff("g1_cendu_shock")>0,"Countershock");
                             }
-                            if (build==7) {
-                                CenduTideCrests.clear(p);
-                                other.setPos(origin.add(-3,0,4.2));
-                                level.addNewPlayer(other);
-                                dummy.setPos(origin.add(4,0,3));
+                            if (side) {
+                                dummy.setPos(origin.add(0,0,5.0));
                             } else {
-                                dummy.setPos(side?origin.add(-3,0,4.2):origin.add(4,0,3));
+                                dummy.setPos(origin.add(4,0,3));
                             }
                             SkillSystem.cast(p,CharacterType.SLOT_E);
-                        }
-                        case 2 -> {
-                            if (build==7) {
-                                AbilityRuntime.attackTrace(other,origin.add(0,1,4),origin.add(0,1,-1),.1);
-                            }
                         }
                         case 7 -> {
                             if(!side) {
@@ -146,42 +140,41 @@ public final class CenduBuildChecks {
                                 dash.actionGroundDash(new Vec3(0,0,-4),5,false,false,v->{});
                                 h.assertTrue(CenduTideCrests.hasTipWindow(p) && PlayerDataProvider.get(other).getBuff("g1_stun")==16,
                                         "Intercept "+build);
+                                other.setPos(origin.add(20,0,0));
+                            } else {
+                                CenduTideCrests.add(p,1); // 1 from basic + 1 from MeasureTide + 1 -> 3 crests for full R test
                             }
                             if (build==0) {
                                 dummy.setPos(p.position().add(0,0,1.7));
-                                h.assertTrue(Math.abs(CenduTideCrests.modifyBasicDamage(p,dummy,true,true,DamageCalc.Kind.PHYSICAL)-BridgeGuard.COUNTER_SCALE)<.001,
+                                h.assertTrue(Math.abs(CenduTideCrests.modifyBasicDamage(p,dummy,true,true,DamageCalc.Kind.PHYSICAL)-BridgeGuard.COUNTER_SCALE*1.06)<.005,
                                         "Build 0 counter-thrust multiplier");
                                 CenduTideCrests.onBasicHit(p,dummy);
                                 h.assertTrue(!CenduTideCrests.hasTipWindow(p),"Build 0 counter-thrust consumes tip window");
                             }
                             if (build==7) {
-                                h.assertTrue(data.getCooldown(skills.get(5).getId())<=108,
-                                        "Build 7 flank evade 40% refund cd="+data.getCooldown(skills.get(5).getId()));
-                                if (level.players().contains(other)) level.removePlayerImmediately(other,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                                 dummy.getAttribute(com.myriad.registry.ModAttributes.PHYSICAL_DEFENSE).setBaseValue(25.0);
                             }
                             h.assertTrue(CenduTideCrests.crests(p)==3,"Full from E "+build+" stacks="+CenduTideCrests.crests(p));
                             dummy.setPos(p.position().add(0,0,deep?4:2));
                             rear.setPos(p.position().add(deep?0:1.5,0,deep?6:4));
-                            h.assertTrue(data.getCooldown(q.getId())==0,"Q initially ready");
-                            if (build==0) data.setCooldown(q.getId(),90);
+                            if (build==0) data.setCooldown(mt.getId(),90);
                         }
                         case 10 -> SkillSystem.cast(p,CharacterType.SLOT_R);
                         case 21 -> {
                             if (build==0) {
                                 // 90 set at age=7 -> 76 at release (age=21) -> halved to 38 by empowered CloseCrossing.
-                                h.assertTrue(data.getCooldown(q.getId())==38,
-                                        "Build 0 full R halves remaining Q cd 76->38 got "+data.getCooldown(q.getId()));
+                                h.assertTrue(data.getCooldown(mt.getId())==38,
+                                        "Build 0 full R halves remaining MeasureTide cd 76->38 got "+data.getCooldown(mt.getId()));
                             }
                         }
                         case 36 -> {
                             if (build==0) {
-                                h.assertTrue(CenduTideCrests.crests(p)==0 && data.getCooldown(q.getId())==23,
-                                        "Build 0 full R drained Q cd=23 got "+data.getCooldown(q.getId()));
-                                data.setCooldown(q.getId(),0);
+                                h.assertTrue(CenduTideCrests.crests(p)==0 && data.getCooldown(mt.getId())==23,
+                                        "Build 0 full R drained MeasureTide cd=23 got "+data.getCooldown(mt.getId()));
+                                data.setCooldown(mt.getId(),0);
                             } else {
-                                h.assertTrue(CenduTideCrests.crests(p)==0 && data.getCooldown(q.getId())==0,
-                                        "Full R "+build+" Q="+data.getCooldown(q.getId()));
+                                h.assertTrue(CenduTideCrests.crests(p)==0 && (!side || data.getCooldown(mt.getId())<110),
+                                        "Full R "+build+" mt="+data.getCooldown(mt.getId()));
                             }
                             if (build==7) {
                                 double def=dummy.getAttributeValue(com.myriad.registry.ModAttributes.PHYSICAL_DEFENSE);
@@ -189,26 +182,30 @@ public final class CenduBuildChecks {
                             }
                             h.assertTrue(data.getBuff(deep?"g1_cendu_flurry":"g1_cendu_pursuit")>0,"Follow-up "+build);
                             h.assertTrue(JiarenManager.hp(rear.getUUID())<initial[1],"Multi-target "+build);
-                            if(!deep) h.assertTrue(Math.abs(dummy.getZ()-p.getZ()-dummy.getBbWidth()*.5-4)<.04,"Spacing "+build);
+                            if(!side) rear.setPos(origin.add(15,0,0));
+                            if(!deep) h.assertTrue(Math.abs(dummy.getZ()-p.getZ()-dummy.getBbWidth()*.5-CloseCrossing.PERFECT_TIP_LINE)<.05,"Spacing "+build);
                             burst[0]=initial[0]-JiarenManager.hp(dummy.getUUID());
 
                             if(build==2 || build==6) {
-                                dummy.setPos(p.position().add(0,0,.65));
+                                data.setCooldown(mt.getId(),0);
+                                dummy.setPos(p.position().add(0,0,1.0));
                                 SkillSystem.cast(p,CharacterType.SLOT_W);
-                            } else SkillSystem.cast(p,CharacterType.SLOT_Q);
-                        }
-                        case 37 -> {
-                            if (build==0) h.assertTrue(AbilityRuntime.channeling(p),"Build 0 pursuit Q has 2-tick windup");
+                            } else {
+                                if (side) {
+                                    data.setCooldown(mt.getId(),0);
+                                    SkillSystem.cast(p,CharacterType.SLOT_E);
+                                } else {
+                                    SkillSystem.cast(p,CharacterType.SLOT_Q);
+                                }
+                            }
                         }
                         case 38 -> {
-                            if (build==0) h.assertTrue(!AbilityRuntime.channeling(p) && data.getBuff("g1_cendu_pursuit")==0,
-                                    "Build 0 pursuit Q completes on tick 2");
-                            if (build==2 || build==6) SkillSystem.cast(p,CharacterType.SLOT_Q);
+                            if (build==2 || build==6) SkillSystem.cast(p,CharacterType.SLOT_E);
                         }
                         case 50 -> {
                             double direct=initial[0]-JiarenManager.hp(dummy.getUUID());
                             double assist=initial[1]-JiarenManager.hp(rear.getUUID());
-                            h.assertTrue(direct>burst[0] && !CenduTideCrests.hasTipWindow(p),"Q follow-up "+build+" damage="+direct);
+                            h.assertTrue(direct>burst[0] && !CenduTideCrests.hasTipWindow(p),"Follow-up "+build+" damage="+direct);
                             if (build==2) h.assertTrue(data.getCooldown(skills.get(3).getId())<180,
                                     "Build 2 Keep Distance refunds W cd="+data.getCooldown(skills.get(3).getId()));
                             System.out.println("[CENDU-BUILD] "+build+" primary="+direct+" burst="+burst[0]+" rear="+assist+
@@ -223,11 +220,11 @@ public final class CenduBuildChecks {
                         }
                     }
                     if (age>=50 && age<199) {
-                        // Maintain the same tip contact to isolate sustained output from enemy movement.
-                        dummy.setPos(p.position().add(0,0,3.9+dummy.getBbWidth()*.5));
+                        // Maintain the same perfect contact (5.0 blocks) to isolate sustained output from enemy movement.
+                        dummy.setPos(p.position().add(0,0,5.0+dummy.getBbWidth()*.5));
                         rear.setPos(p.position().add(4,0,0));
                         if (!AbilityRuntime.channeling(p)) {
-                            if (data.getCooldown(q.getId())==0) SkillSystem.cast(p,CharacterType.SLOT_Q);
+                            if (side && data.getCooldown(mt.getId())==0) SkillSystem.cast(p,CharacterType.SLOT_E);
                             else if(age>=nextBasic[0]) {
                                 double speed=p.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED);
                                 float attack=(float)p.getAttributeValue(com.myriad.registry.ModAttributes.PHYSICAL_ATTACK);

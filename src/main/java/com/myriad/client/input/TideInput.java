@@ -199,8 +199,16 @@ public final class TideInput {
             }
         }
     }
+    private static boolean measureTideSelected() {
+        var data = ClientDataHolder.get();
+        if (data == null || !"cendu".equals(data.characterId())) return false;
+        return com.myriad.character.FirstGroupSkills.resolve(
+                CharacterType.CENDU, CharacterType.SLOT_E, data.skillLevels())
+                instanceof com.myriad.character.skills.cendu.MeasureTide;
+    }
+
     public static boolean press(Minecraft mc,int slot) {
-        if (slot!=CharacterType.SLOT_Q || !"cendu".equals(ClientDataHolder.characterId())) return false;
+        if (slot!=CharacterType.SLOT_E || !measureTideSelected()) return false;
         if (owner!=mc.player) {
             owner=mc.player;
             Packets.sendToServer(new TideInputPayload(++sequence,TideInputPayload.Edge.PRESS));
@@ -219,7 +227,7 @@ public final class TideInput {
     }
     public static void tick(Minecraft mc) {
         if (owner==null) return;
-        if (owner!=mc.player || mc.gui.screen()!=null || !"cendu".equals(ClientDataHolder.characterId())) end(true);
-        else if (!MyriadClient.KEY_SKILL_Q.isDown()) end(false);
+        if (owner!=mc.player || mc.gui.screen()!=null || !measureTideSelected()) end(true);
+        else if (!MyriadClient.KEY_SKILL_E.isDown()) end(false);
     }
 }

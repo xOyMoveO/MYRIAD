@@ -56,7 +56,7 @@ public final class CenduVfx {
             var hit = TideRange.surface(p,target.getBoundingBox(),start,end,.4);
             if (hit != null) nearest = Math.min(nearest, start.distanceTo(hit));
         }
-        var zone = TideRange.thrust(nearest,false,CenduTideCrests.hasTipWindow(p) || CenduTideCrests.isFull(p));
+        var zone = TideRange.thrust(nearest,MeasureTide.RANGE,CenduTideCrests.hasTipWindow(p) || CenduTideCrests.isFull(p));
         AbilityVisuals.emit(c, SEAL, at, at, 0, RETREAT + zone.ordinal(), 3, true);
     }
 
@@ -66,68 +66,90 @@ public final class CenduVfx {
                 && p.angle()<RETREAT+TideRange.Zone.values().length));
     }
 
+    private static int hintPriority(TideRange.Zone z) {
+        return switch (z) {
+            case PERFECT -> 4;
+            case TIP -> 3;
+            case NORMAL -> 2;
+            case SHAFT -> 1;
+            case MISS -> 0;
+        };
+    }
+
     static void aim(ServerPlayer p) {
         if (!CenduRework.holdsSpear(p)) return;
         String preparing=AbilityRuntime.preparingSkill(p);
-        var c=AbilityRuntime.context(p,FirstGroupSkills.node(CenduRework.ID,2));
+        var measureNode=FirstGroupSkills.node(CenduRework.ID,5);
+        var c=AbilityRuntime.context(p,measureNode);
         var guardNode=FirstGroupSkills.node(CenduRework.ID,4);
         var cGuard=AbilityRuntime.context(p,guardNode);
-        var sideNode=FirstGroupSkills.node(CenduRework.ID,5);
-        boolean q=MeasureTide.ID.equals(preparing);
-        boolean side=!q && AbilityRuntime.context(p,sideNode).movingWith(sideNode);
-        boolean guard=!q && !side && (guardNode.getId().equals(preparing) || cGuard.guarding());
-        boolean close=!q && !side && !guard && CloseCrossing.ID.equals(preparing);
-        boolean rush=!q && !side && !guard && !close && BreakTide.ID.equals(preparing);
-        boolean skillMode=q || side || guard || close || rush;
+        var dashNode=FirstGroupSkills.node(CenduRework.ID,2);
+        boolean measure=MeasureTide.ID.equals(preparing);
+        boolean side=!measure && AbilityRuntime.context(p,dashNode).movingWith(dashNode);
+        boolean guard=!measure && !side && (guardNode.getId().equals(preparing) || cGuard.guarding());
+        boolean close=!measure && !side && !guard && CloseCrossing.ID.equals(preparing);
+        boolean rush=!measure && !side && !guard && !close && BreakTide.ID.equals(preparing);
+        boolean skillMode=measure || side || guard || close || rush;
         var start=p.getEyePosition().add(0,skillMode?-.12:0,0);
-        var aim=q && c.memory("input").until==0 && c.memory().point!=null ? c.memory().point : p.getLookAngle();
+        var aim=measure && c.memory("input").until==0 && c.memory().point!=null ? c.memory().point : p.getLookAngle();
+        double measureRange=measure ? MeasureTide.currentRange(c) : MeasureTide.RANGE;
         double probeReach=rush ? BreakTide.DASH_RANGE + BreakTide.SHOCKWAVE_RANGE + 1
-                : close ? CloseCrossing.EMPOWERED_REACH + 1 : 6;
-        double pad=rush ? BreakTide.SHOCKWAVE_RADIUS : guard ? BridgeGuard.HALF_WIDTH : skillMode ? .4 : 0;
+                : close ? CloseCrossing.EMPOWERED_REACH + 1
+                : measure ? measureRange + 1
+                : TideRange.REACH + 1;
+        double pad=rush ? BreakTide.SHOCKWAVE_RADIUS : guard ? BridgeGuard.HALF_WIDTH : skillMode ? .4 : .35;
         var end=SpearCombat.limit(c,start,start.add(aim.scale(probeReach)),pad,false);
-        double nearest=Double.POSITIVE_INFINITY;
+        double bestDist=Double.POSITIVE_INFINITY;
+        TideRange.Zone bestZone=TideRange.Zone.MISS;
+        boolean measureForced=measure && (CenduTideCrests.empowered(c)||CenduTideCrests.hasTipWindow(p));
+        boolean tipWindow=CenduTideCrests.hasTipWindow(p);
         for (var target:p.level().getEntitiesOfClass(LivingEntity.class,
                 new net.minecraft.world.phys.AABB(start,end).inflate(Math.max(.45,pad)),
                 t -> t!=p && t.isAlive() && !t.isSpectator() && !t.isInvisibleTo(p)
                         && com.myriad.game.lane.VisionSystem.canSee(p,t) && com.myriad.combat.SkillTargets.enemy(p,t))) {
-            if ((q || rush) && target instanceof com.myriad.game.lane.LaneMinionEntity) continue;
+            if (rush && target instanceof com.myriad.game.lane.LaneMinionEntity) continue;
             if (target instanceof net.minecraft.world.entity.player.Player hero && hero.isCreative()) continue;
             var hit=skillMode ? TideRange.surface(p,target.getBoundingBox(),start,end,pad) : TideRange.basicPoint(p,target);
             if (!skillMode && hit==null && p.hasLineOfSight(target)) {
-                var far=TideRange.surface(p,target.getBoundingBox(),start,end,target.getPickRadius());
-                if (far!=null && start.distanceTo(far)>TideRange.REACH && SpearCombat.blocker(p,start,far,0)==null)
-                    nearest=Math.min(nearest,start.distanceTo(far));
+                var pierce=TideRange.surface(p,target.getBoundingBox(),start,end,pad);
+                if (pierce!=null && SpearCombat.blocker(p,start,pierce,pad)==null) hit=pierce;
             }
             if (hit==null || (skillMode ? SpearCombat.blocker(p,start,hit,pad)!=null
-                    : !p.hasLineOfSight(target) || !TideRange.first(p,target))) continue;
-            nearest=Math.min(nearest,start.distanceTo(hit));
+                    : !p.hasLineOfSight(target) || SpearCombat.blocker(p,start,hit,0)!=null)) continue;
+            double d=start.distanceTo(hit);
+            TideRange.Zone cand;
+            if (measure) {
+                cand=TideRange.thrust(d,measureRange,measureForced);
+            } else if (side) {
+                cand=TideRange.basic(d,tipWindow);
+            } else if (guard) {
+                cand=d>BridgeGuard.STRIP_FAR+1e-7 ? TideRange.Zone.MISS
+                        : d<BridgeGuard.STRIP_NEAR-1e-7 ? TideRange.Zone.SHAFT
+                        : cGuard.guarding() ? TideRange.Zone.PERFECT : TideRange.Zone.TIP;
+            } else if (close) {
+                boolean emp=CenduTideCrests.empowered(AbilityRuntime.context(p,FirstGroupSkills.node(CenduRework.ID,6)));
+                double reach=emp ? CloseCrossing.EMPOWERED_REACH : CloseCrossing.REACH;
+                cand=d>reach+1e-7 ? TideRange.Zone.MISS
+                        : emp ? (Math.abs(d-CloseCrossing.PERFECT_TIP_LINE)<=.5 ? TideRange.Zone.PERFECT : TideRange.Zone.TIP)
+                        : d>=CloseCrossing.EDGE-1e-7 ? TideRange.Zone.TIP : TideRange.Zone.SHAFT;
+            } else if (rush) {
+                boolean emp=CenduTideCrests.empowered(AbilityRuntime.context(p,FirstGroupSkills.node(CenduRework.ID,7)));
+                double reach=BreakTide.DASH_RANGE + (emp ? BreakTide.SHOCKWAVE_RANGE : BreakTide.THRUST_RANGE);
+                cand=d>reach+1e-7 ? TideRange.Zone.MISS
+                        : d<=BreakTide.DASH_RANGE+BreakTide.THRUST_RANGE+1e-7
+                        ? (emp ? TideRange.Zone.PERFECT : TideRange.Zone.TIP) : TideRange.Zone.TIP;
+            } else {
+                cand=TideRange.basic(d,tipWindow);
+            }
+            int pCand=hintPriority(cand), pBest=hintPriority(bestZone);
+            if (pCand>pBest || (pCand==pBest && d<bestDist)) {
+                bestZone=cand;
+                bestDist=d;
+            }
         }
-        TideRange.Zone zone;
-        if (q) {
-            zone=TideRange.thrust(nearest,false,CenduTideCrests.empowered(c)||CenduTideCrests.hasTipWindow(p));
-        } else if (side) {
-            zone=TideRange.thrust(nearest,true,false);
-        } else if (guard) {
-            zone=!Double.isFinite(nearest) || nearest>BridgeGuard.STRIP_FAR+1e-7 ? TideRange.Zone.MISS
-                    : nearest<BridgeGuard.STRIP_NEAR-1e-7 ? TideRange.Zone.SHAFT
-                    : cGuard.guarding() ? TideRange.Zone.PERFECT : TideRange.Zone.TIP;
-        } else if (close) {
-            boolean emp=CenduTideCrests.empowered(AbilityRuntime.context(p,FirstGroupSkills.node(CenduRework.ID,6)));
-            double reach=emp ? CloseCrossing.EMPOWERED_REACH : CloseCrossing.REACH;
-            zone=!Double.isFinite(nearest) || nearest>reach+1e-7 ? TideRange.Zone.MISS
-                    : emp ? (Math.abs(nearest-CloseCrossing.PERFECT_TIP_LINE)<=.4 ? TideRange.Zone.PERFECT : TideRange.Zone.TIP)
-                    : nearest>=CloseCrossing.EDGE-1e-7 ? TideRange.Zone.TIP : TideRange.Zone.SHAFT;
-        } else if (rush) {
-            boolean emp=CenduTideCrests.empowered(AbilityRuntime.context(p,FirstGroupSkills.node(CenduRework.ID,7)));
-            double reach=BreakTide.DASH_RANGE + (emp ? BreakTide.SHOCKWAVE_RANGE : BreakTide.THRUST_RANGE);
-            zone=!Double.isFinite(nearest) || nearest>reach+1e-7 ? TideRange.Zone.MISS
-                    : nearest<=BreakTide.DASH_RANGE+BreakTide.THRUST_RANGE+1e-7
-                    ? (emp ? TideRange.Zone.PERFECT : TideRange.Zone.TIP) : TideRange.Zone.TIP;
-        } else {
-            zone=TideRange.basic(nearest,CenduTideCrests.hasTipWindow(p));
-        }
+        TideRange.Zone zone=bestZone;
         var memory=c.memory("hint");
-        double distance = Double.isFinite(nearest) ? nearest : 0;
+        double distance = Double.isFinite(bestDist) ? bestDist : 0;
         if (memory.count!=zone.ordinal()+1 || Math.abs(distance-memory.distance)>.08 || distance>0 && c.now()>=memory.until) {
             memory.distance=distance;
             memory.count=zone.ordinal()+1;
