@@ -30,6 +30,7 @@ final class OverheadSamples {
         int percent = heat ? FurnaceHeat.heat(target) : max > 0 ? (int)Math.round(data.getMana() * 100 / max) : 0;
         int flags = target.getAbilities().invulnerable || target.isPermanentlyInvulnerable()
                 ? EnemyHealthPayload.IMMUNE : 0;
+        if (heat && FurnaceHeat.isLockedRed(target)) flags |= EnemyHealthPayload.LOCKED_RED;
         // Only flag genuine dimension/load protection. A normal hero return grants no extra immunity.
         if (target.isChangingDimension() || target.connection != null && !target.connection.hasClientLoaded())
             flags |= EnemyHealthPayload.PROTECTED;

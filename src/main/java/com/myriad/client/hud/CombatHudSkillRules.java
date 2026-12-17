@@ -1,6 +1,8 @@
 package com.myriad.client.hud;
 
 import com.myriad.character.Skill;
+import com.myriad.character.CharacterType;
+import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.yike.RainbowShell;
@@ -10,6 +12,12 @@ import java.util.Map;
 /** Shared with the headless HUD regression. These are display rules; the server owns casts. */
 public final class CombatHudSkillRules {
     private CombatHudSkillRules() {}
+
+    public static boolean furnaceBlocked(AbilitySkill skill, Map<String, Integer> buffs) {
+        return skill.getId().startsWith("g1_fenjue_") && skill.slot() >= CharacterType.SLOT_Q
+                && skill.slot() <= CharacterType.SLOT_E
+                && buffs.getOrDefault(FurnaceHeat.STATE_KEY, 0) == FurnaceHeat.STATE_OVERHEAT;
+    }
 
     public static boolean learned(AbilitySkill skill, int rank, boolean training) {
         // Rainbow Shell requires a paid rank at release even in training.

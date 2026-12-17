@@ -141,6 +141,10 @@ public final class BattleSnapshots {
                 attrs.put(key, value);
             }
         }
+        var buffs = data.getBuffs();
+        if ("fenjue".equals(data.getCharacterId())) {
+            com.myriad.character.skills.fenjue.FurnaceHeat.appendTimers(player, buffs);
+        }
         var snapshot = new PlayerDataPayload(
                 data.getLevel(),
                 data.getXp(),
@@ -162,7 +166,7 @@ public final class BattleSnapshots {
                 TrainingMode.isNoCooldown(player),
                 TrainingMode.isNoGoldCost(player),
                 TrainingMode.isNoMana(player),
-                data.getBuffs(),
+                buffs,
                 takenByOthers(player, force),
                 data.getSkillPoints(),
                 data.getPlacementType(),

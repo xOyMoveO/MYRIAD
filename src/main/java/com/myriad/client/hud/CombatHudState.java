@@ -72,8 +72,8 @@ public final class CombatHudState {
                 || data.maxHealth() <= 0 || data.buffs().getOrDefault("hero_respawn", 0) > 0) return null;
 
         double maxMana = data.attrs().getOrDefault(ModAttributes.MAX_MANA.value().getDescriptionId(), 0.0);
-        if (maxMana <= 0) return null;
         var character = CharacterType.byId(data.characterId());
+        if (maxMana <= 0 && character != CharacterType.FENJUE) return null;
         var control = ControlStatusOverlay.current();
         var yike = character == CharacterType.YIKE ? YikeClientState.get(player.getId()) : null;
         boolean unlimitedMana = data.training() && data.noMana();
@@ -109,6 +109,7 @@ public final class CombatHudState {
         boolean inPhase = (data.combatActive() || anchorInPreparation)
                 && (yike == null || yike.mode() != 3 || recastTicks > 0);
         boolean controlled = !skill.canCastWhileControlled() && (control.stun() > 0 || control.silence() > 0);
+        controlled |= CombatHudSkillRules.furnaceBlocked(skill, data.buffs());
         SkillStatus status = CombatHudSkillRules.status(CombatHudSkillRules.learned(skill, rank, data.training()),
                 inPhase, cooldown, recastTicks, charges,
                 CombatHudSkillRules.enoughMana(skill, rank, data.mana(), unlimitedMana, anchorInPreparation, recastTicks),

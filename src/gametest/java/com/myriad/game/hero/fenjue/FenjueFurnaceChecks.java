@@ -60,6 +60,7 @@ public final class FenjueFurnaceChecks {
     }
 
     public static void run(GameTestHelper h) {
+        com.myriad.client.firstperson.FlameDaoViewChecks.verify(h);
         new FenjueFurnaceChecks(h).start();
     }
 
@@ -95,6 +96,17 @@ public final class FenjueFurnaceChecks {
             Vec3 cleanOrigin = arena();
             ServerPlayer clearActor = hero(cleanOrigin, "fenjue", Faction.GUARDIAN, false);
             learn(clearActor, 3);
+            for (int initial : new int[]{49, 50, 99}) {
+                FurnaceHeat.setHeat(clearActor, initial);
+                boolean red = FurnaceHeat.spendRedBladeAndAddHeat(clearActor, 1);
+                h.assertTrue(red == (initial >= 50), "Cast uses pre-gain heat at " + initial);
+                var buffs = Map.of(FurnaceHeat.STATE_KEY, PlayerDataProvider.get(clearActor).getBuff(FurnaceHeat.STATE_KEY));
+                for (int index = 2; index <= 7; index++) {
+                    var skill = FirstGroupSkills.node("fenjue", index);
+                    h.assertTrue(com.myriad.client.hud.CombatHudSkillRules.furnaceBlocked(skill, buffs)
+                            == (initial == 99 && index < 6), "Overheat blocks only Q/W/E on HUD: " + index);
+                }
+            }
             FurnaceHeat.setHeat(clearActor, 75);
             FlameTrails.spawn(AbilityRuntime.context(clearActor, FirstGroupSkills.node("fenjue", 3)),
                     cleanOrigin, cleanOrigin.add(0, 0, 5), true, 16f);
@@ -112,7 +124,7 @@ public final class FenjueFurnaceChecks {
 
             ServerPlayer switchActor = hero(cleanOrigin.add(4, 0, 0), "fenjue", Faction.GUARDIAN, false);
             FurnaceHeat.setHeat(switchActor, 65);
-            PlayerDataProvider.get(switchActor).setCharacterId("sulan");
+            PlayerDataProvider.get(switchActor).setCharacterId("");
             AbilityRuntime.tick(switchActor);
             h.assertTrue(FurnaceHeat.heat(switchActor) == 0
                     && PlayerDataProvider.get(switchActor).getBuff(FurnaceHeat.HEAT_KEY) == 0
@@ -130,75 +142,75 @@ public final class FenjueFurnaceChecks {
             // 2. Classic Rumble boundary: 85 heat + Q (+25) fires Red Blade Q (2 cross cuts + 3rd Fissure Wave) -> 100 Overheat.
             Vec3 rumbleOrigin = arena();
             ServerPlayer rumbleActor = hero(rumbleOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer rumbleClose = hero(rumbleOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer rumbleFar = hero(rumbleOrigin.add(0, 0, 9), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer rumbleClose = hero(rumbleOrigin.add(0, 0, 4), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer rumbleFar = hero(rumbleOrigin.add(0, 0, 9), "fenjue", Faction.DESTRUCTION, true);
             learn(rumbleActor, 2);
 
             // 3. Overheat: blocks Q/W/E, +25% AS, 2.5b molten cleave, resets heat to 0 after 70t.
             Vec3 ohOrigin = arena();
             ServerPlayer ohActor = hero(ohOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer ohPrimary = hero(ohOrigin.add(0, 0, 2), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer ohSplash = hero(ohOrigin.add(2.0, 0, 2), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer ohFar = hero(ohOrigin.add(3.0, 0, 2), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ohPrimary = hero(ohOrigin.add(0, 0, 2), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer ohSplash = hero(ohOrigin.add(2.0, 0, 2), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer ohFar = hero(ohOrigin.add(3.0, 0, 2), "fenjue", Faction.DESTRUCTION, true);
             ServerPlayer ohCtrlActor = hero(ohOrigin.add(-5, 0, 0), "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer ohCtrlEnemy = hero(ohOrigin.add(-5, 0, 2), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ohCtrlEnemy = hero(ohOrigin.add(-5, 0, 2), "fenjue", Faction.DESTRUCTION, true);
             learn(ohActor, 2, 3, 4);
             double ohBaseAs = ohActor.getAttributeValue(ModAttributes.ATTACK_SPEED);
 
             // 4. Q + W loop: normal trail, Red Blade Magma trail, Q sweeping & detonating trail once.
             Vec3 wNormOrigin = arena();
             ServerPlayer wNormActor = hero(wNormOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer wNormEnemy = hero(wNormOrigin.add(0, 0, 5), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer wNormEnemy = hero(wNormOrigin.add(0, 0, 5), "fenjue", Faction.DESTRUCTION, true);
             learn(wNormActor, 3);
 
             Vec3 wRedOrigin = arena();
             ServerPlayer wRedActor = hero(wRedOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer wRedEnemy = hero(wRedOrigin.add(0, 0, 5), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer wRedRingEnemy = hero(wRedOrigin.add(0, 0, 10), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer wRedEnemy = hero(wRedOrigin.add(0, 0, 5), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer wRedRingEnemy = hero(wRedOrigin.add(0, 0, 10), "fenjue", Faction.DESTRUCTION, true);
             learn(wRedActor, 3);
 
             Vec3 wqOrigin = arena();
             ServerPlayer wqActor = hero(wqOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer wqEnemy = hero(wqOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer wqEnemy = hero(wqOrigin.add(0, 0, 4), "fenjue", Faction.DESTRUCTION, true);
             learn(wqActor, 2, 3);
 
             // 5. E-A (g1_fenjue_ma): normal rim root (0.7s) & max once per hero; Red Blade 1.0s root + 35% rim burst.
             Vec3 eaNormOrigin = arena();
             ServerPlayer eaNormActor = hero(eaNormOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer eaNormEnemy = hero(eaNormOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer eaNormEnemy = hero(eaNormOrigin.add(0, 0, 4), "fenjue", Faction.DESTRUCTION, true);
             learn(eaNormActor, 4);
 
             Vec3 eaRedOrigin = arena();
             ServerPlayer eaRedActor = hero(eaRedOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer eaRedEnemy = hero(eaRedOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer eaRedBystander = hero(eaRedOrigin.add(0, 0, 8.8), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer eaRedEnemy = hero(eaRedOrigin.add(0, 0, 4), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer eaRedBystander = hero(eaRedOrigin.add(0, 0, 8.8), "fenjue", Faction.DESTRUCTION, true);
             learn(eaRedActor, 4);
 
             // 6. E-B (g1_fenjue_mb): normal (+30 heat, 6b) vs Red Blade (vents to 0, +6%/10 heat up to +54%, 7b, inner 3.8b 40% slow).
             Vec3 ebNormOrigin = arena();
             ServerPlayer ebNormActor = hero(ebNormOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer ebNormClose = hero(ebNormOrigin.add(0, 0, 5), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer ebNormFar = hero(ebNormOrigin.add(0, 0, 6.5), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ebNormClose = hero(ebNormOrigin.add(0, 0, 5), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer ebNormFar = hero(ebNormOrigin.add(0, 0, 6.5), "fenjue", Faction.DESTRUCTION, true);
             learn(ebNormActor, 5);
 
             Vec3 ebRedOrigin = arena();
             ServerPlayer ebRedActor = hero(ebRedOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer ebRedInner = hero(ebRedOrigin.add(0, 0, 3.0), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer ebRedOuter = hero(ebRedOrigin.add(0, 0, 6.5), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ebRedInner = hero(ebRedOrigin.add(0, 0, 3.0), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer ebRedOuter = hero(ebRedOrigin.add(0, 0, 6.5), "fenjue", Faction.DESTRUCTION, true);
             learn(ebRedActor, 5);
 
             // 7. R-A (g1_fenjue_ua): Red Blade vent (+25%, 6b, 40% slow, auto-ignite trail) & Overheat vent (+45%, 6b, 0.6s stun).
             Vec3 raRedOrigin = arena();
             ServerPlayer raRedActor = hero(raRedOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer raRedTarget = hero(raRedOrigin.add(0, 0, 12), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer raRedOuter = hero(raRedOrigin.add(5.6, 0, 12), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer raRedTrailEnemy = hero(raRedOrigin.add(0, 0, 3), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer raRedTarget = hero(raRedOrigin.add(0, 0, 12), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer raRedOuter = hero(raRedOrigin.add(5.6, 0, 12), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer raRedTrailEnemy = hero(raRedOrigin.add(0, 0, 3), "fenjue", Faction.DESTRUCTION, true);
             learn(raRedActor, 3, 6);
 
             Vec3 raOhOrigin = arena();
             ServerPlayer raOhActor = hero(raOhOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer raOhTarget = hero(raOhOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer raOhOuter = hero(raOhOrigin.add(5.6, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer raOhTarget = hero(raOhOrigin.add(0, 0, 6), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer raOhOuter = hero(raOhOrigin.add(5.6, 0, 6), "fenjue", Faction.DESTRUCTION, true);
             learn(raOhActor, 6);
 
             // 8. R-B (g1_fenjue_ub): BONUS_PHYSICAL shield, normal -> 50 heat; Overheat -> clears Overheat, +30% shield, 75 lock (state=3) for 100t.
@@ -211,7 +223,7 @@ public final class FenjueFurnaceChecks {
 
             Vec3 rbLockOrigin = arena();
             ServerPlayer rbLockActor = hero(rbLockOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer rbLockFar = hero(rbLockOrigin.add(0, 0, 9), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer rbLockFar = hero(rbLockOrigin.add(0, 0, 9), "fenjue", Faction.DESTRUCTION, true);
             learn(rbLockActor, 2, 3, 7);
 
             // 9. Passives: PA (Red Blade true burn + lost HP heal on burning hero / vent with 100t ICD); PB (heat basic + Overheat haste/DR/3.2b cleave).
@@ -223,17 +235,36 @@ public final class FenjueFurnaceChecks {
             paData.setModMaxHealth(BASE_HP);
             paActor.getAttribute(Attributes.MAX_HEALTH).setBaseValue(BASE_HP);
             paActor.setHealth(5000f);
-            ServerPlayer paEnemy = hero(paOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer paEnemy = hero(paOrigin.add(0, 0, 4), "fenjue", Faction.DESTRUCTION, true);
             learn(paActor, 0, 2, 5);
 
             Vec3 pbOrigin = arena();
             ServerPlayer pbActor = hero(pbOrigin, "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer pbEnemy = hero(pbOrigin.add(0, 0, 2), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer pbWideSplash = hero(pbOrigin.add(2.9, 0, 2), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer pbEnemy = hero(pbOrigin.add(0, 0, 2), "fenjue", Faction.DESTRUCTION, true);
+            ServerPlayer pbWideSplash = hero(pbOrigin.add(2.9, 0, 2), "fenjue", Faction.DESTRUCTION, true);
             ServerPlayer pbCtrlActor = hero(pbOrigin.add(-5, 0, 0), "fenjue", Faction.GUARDIAN, false);
-            ServerPlayer pbCtrlEnemy = hero(pbOrigin.add(-5, 0, 2), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer pbCtrlEnemy = hero(pbOrigin.add(-5, 0, 2), "fenjue", Faction.DESTRUCTION, true);
             learn(pbActor, 1);
 
+            // Mirror-match fixtures keep training isolated to this role. Half-speed actions must
+            // never stretch either of the two real-time heat windows.
+            var slow = hero(cleanOrigin.add(0, 0, 6), "fenjue", Faction.GUARDIAN, false);
+            var locked = hero(cleanOrigin.add(0, 0, 8), "fenjue", Faction.GUARDIAN, false);
+            var cooling = hero(cleanOrigin.add(0, 0, 10), "fenjue", Faction.GUARDIAN, false);
+            var slowOrigin = arena();
+            var slowSlash = hero(slowOrigin, "fenjue", Faction.GUARDIAN, false);
+            learn(slowSlash, 2);
+            var farTarget = hero(slowOrigin.add(0, 0, 9), "fenjue", Faction.DESTRUCTION, true);
+            var resetActor = hero(cleanOrigin.add(-3, 0, 6), "fenjue", Faction.GUARDIAN, false);
+            FurnaceHeat.setHeat(resetActor, 100);
+            com.myriad.player.PlayerLifecycleSystem.clearMatchPlayerState(resetActor);
+            h.assertTrue(FurnaceHeat.canCastMinor(resetActor) && FurnaceHeat.heat(resetActor) == 0,
+                    "Match reset removes overheat");
+            FurnaceHeat.lockRedBlade(resetActor, 100);
+            com.myriad.player.PlayerLifecycleSystem.onPlayerLoggedOut(resetActor);
+            h.assertTrue(FurnaceHeat.lockRemaining(resetActor) == 0
+                    && PlayerDataProvider.get(resetActor).getBuff(FurnaceHeat.STATE_KEY) == 0,
+                    "Logout drops locked heat and counters");
             boolean[] rumbleWaveSlow = {false};
             boolean[] wNormSlow = {false};
             boolean[] wRedSlow = {false};
@@ -249,7 +280,7 @@ public final class FenjueFurnaceChecks {
                     if (done) return;
                     try {
                         for (ServerPlayer p : actors) {
-                            if (p == clearActor || p == switchActor || p == deadActor) continue;
+                            if (p == clearActor || p == switchActor || p == deadActor || p == resetActor) continue;
                             if (AbilityRuntime.moving(p)) {
                                 p.move(MoverType.SELF, p.getDeltaMovement());
                                 p.setOnGround(true);
@@ -257,8 +288,34 @@ public final class FenjueFurnaceChecks {
                             AbilityRuntime.tick(p);
                         }
 
+                        if (age > 1 && age <= 102) {
+                            int elapsed = age - 1;
+                            h.assertTrue(FurnaceHeat.overheatRemaining(slow) == Math.max(0, 70 - elapsed)
+                                    && FurnaceHeat.lockRemaining(locked) == Math.max(0, 100 - elapsed),
+                                    "Half-speed heat deadlines at " + elapsed);
+                            if (elapsed == 19 || elapsed == 20)
+                                h.assertTrue((farTarget.getHealth() < BASE_HP) == (elapsed == 20)
+                                        && FurnaceHeat.overheatRemaining(slowSlash) == 70 - elapsed,
+                                        "Half-speed fissure hits on tick 20 without slowing the fuse");
+                            if (elapsed == 70) h.assertTrue(FurnaceHeat.heat(slow) == 0 && FurnaceHeat.canCastMinor(slow),
+                                    "Half-speed unlocks minor skills on real tick 70");
+                            if (elapsed == 100) h.assertTrue(FurnaceHeat.state(locked) == FurnaceHeat.STATE_RED_BLADE,
+                                    "Half-speed releases locked blade on real tick 100");
+                            if (elapsed == 81 || elapsed == 82)
+                                h.assertTrue(FurnaceHeat.heat(cooling) == (elapsed == 81 ? 50 : 49),
+                                        "Natural cooling leaves red on the first decay step");
+                        }
                         // --- Tick 1: start core scenarios ---
                         if (age == 1) {
+                            for (var actor : java.util.List.of(slow, locked, slowSlash))
+                                com.myriad.character.ability.ActionTime.apply(actor.getUUID(), actor.getUUID(),
+                                        "fenjue_test", .5, actor.level().getGameTime() + 120);
+                            FurnaceHeat.setHeat(slowSlash, 85);
+                            SkillSystem.cast(slowSlash, CharacterType.SLOT_Q);
+                            FurnaceHeat.setHeat(slow, 99);
+                            FurnaceHeat.addHeat(slow, 1);
+                            FurnaceHeat.lockRedBlade(locked, FurnaceHeat.LOCKED_RED_TICKS);
+                            FurnaceHeat.setHeat(cooling, 50);
                             // 1. Zero-mana casts
                             SkillSystem.cast(zeroQ, CharacterType.SLOT_Q);
                             h.assertTrue(PlayerDataProvider.get(zeroQ).getMana() == 0
@@ -642,7 +699,7 @@ public final class FenjueFurnaceChecks {
 
                         if (age == FINISH_TICK) {
                             cleanup();
-                            System.out.println("[MYRIAD-FENJUE-FURNACE] PASS: 0-mana heat buildup, 80t delay + -10/s decay, clear/switch/death cleanup, 85+25 Rumble boundary, 70t Overheat lock/AS/2.5b cleave/reset, W normal+Magma trail + Q single detonation, E-A rim root/Red burst/once-per-hero, E-B normal+Red vent scaling/7b/slow, R-A Red/Overheat vent+stun+trail ignition, R-B physical shield+100t 75-lock, PA burn+ICD heal, PB heat basic+Overheat haste/DR/3.2b cleave");
+                            System.out.println("[MYRIAD-FENJUE-FURNACE] PASS: Fenjue-only mirror fixtures, half-speed wave/real-time heat, logout and match reset, 0-mana heat buildup, 80t delay + -10/s decay, clear/switch/death cleanup, 85+25 Rumble boundary, 70t Overheat lock/AS/2.5b cleave/reset, W normal+Magma trail + Q single detonation, E-A rim root/Red burst/once-per-hero, E-B normal+Red vent scaling/7b/slow, R-A Red/Overheat vent+stun+trail ignition, R-B physical shield+100t 75-lock, PA burn+ICD heal, PB heat basic+Overheat haste/DR/3.2b cleave");
                             h.succeed();
                         }
                     } catch (Throwable failure) {

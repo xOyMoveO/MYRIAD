@@ -15,12 +15,14 @@ public final class MyriadClientChecks implements ClientModInitializer {
     private static void run() {
         var checks = new LinkedHashMap<String, java.util.function.Consumer<ClientAssertions>>();
         checks.put("flame_pipeline", FlamePipelineClientChecks::verify);
-        checks.put("cendu_grip", com.myriad.client.firstperson.dagger.CenduGripChecks::verify);
-        checks.put("sulan_grip", com.myriad.client.firstperson.hand.SulanGripChecks::verify);
-        checks.put("shuo_arm_model", ShuoArmClientChecks::verify);
-        checks.put("shuo_sheathed_grip", ShuoSheathedGripChecks::verify);
-        checks.put("shuo_held_transform", ShuoHeldHookClientChecks::verify);
-        checks.put("lobby_visuals", LobbyVisualsClientChecks::verify);
+        if (!Boolean.getBoolean("myriad.fenjueClientTest")) {
+            checks.put("cendu_grip", com.myriad.client.firstperson.dagger.CenduGripChecks::verify);
+            checks.put("sulan_grip", com.myriad.client.firstperson.hand.SulanGripChecks::verify);
+            checks.put("shuo_arm_model", ShuoArmClientChecks::verify);
+            checks.put("shuo_sheathed_grip", ShuoSheathedGripChecks::verify);
+            checks.put("shuo_held_transform", ShuoHeldHookClientChecks::verify);
+            checks.put("lobby_visuals", LobbyVisualsClientChecks::verify);
+        }
         var results = new LinkedHashMap<String, Object>();
         var assertions = new ClientAssertions();
         Throwable failure = null;

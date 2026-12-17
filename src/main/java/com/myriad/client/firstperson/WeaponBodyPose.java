@@ -230,6 +230,17 @@ public final class WeaponBodyPose {
         if(level==null || !(state instanceof AvatarRenderState avatar) || state.isInvisible || avatar.isSpectator
                 || !(level.getEntity(avatar.id) instanceof LivingEntity actor) || !visible(actor))return;
         var held=actor.getMainHandItem();
+        if (held.is(ModItems.LIEYANJIAN.get()) && ClientDataHolder.modEnabled()
+                && !actor.isSwimming() && !actor.isFallFlying() && !actor.isUsingItem()) {
+            boolean left = state.mainArm == HumanoidArm.LEFT;
+            var hand = left ? model.leftArm : model.rightArm;
+            float side = left ? -1 : 1;
+            // Keep vanilla attack and walk motion, open the guard so opponents can see the cutting edge.
+            hand.xRot -= .42f;
+            hand.yRot -= side * .68f;
+            hand.zRot += side * .18f;
+            return;
+        }
         if (held.is(ModItems.LIANGCHAO_SPEAR.get())) {
             com.myriad.client.firstperson.dagger.CenduHeldView.pose(model,state);
             return;

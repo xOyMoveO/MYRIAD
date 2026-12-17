@@ -194,7 +194,8 @@ final class NetworkClientSetup {
             if (payload.kind() == com.myriad.character.ability.AbilityVfxGeometry.CANCEL && payload.angle() == 0)
                 com.myriad.client.state.SulanClientState.clearOwner(payload.owner());
             com.myriad.client.firstperson.heavy.FlameDaoView.receive(payload);
-            com.myriad.client.particle.AbilityMeshParticle.receive(payload);
+            if (!com.myriad.character.skills.fenjue.FurnaceFeedback.contact(payload))
+                com.myriad.client.particle.AbilityMeshParticle.receive(payload);
         });
         ClientPlayNetworking.registerGlobalReceiver(LeapStepPayload.TYPE,
                 (payload, context) -> com.myriad.client.input.LeapMotionClient.receive(payload));

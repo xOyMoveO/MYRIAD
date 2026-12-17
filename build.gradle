@@ -43,12 +43,18 @@ loom {
             def keyHintTest = providers.gradleProperty('myriadKeyHintClientTest').isPresent()
             def minimapTest = providers.gradleProperty('myriadMinimapClientTest').isPresent()
             def cenduTest = providers.gradleProperty('myriadCenduClientTest').isPresent()
-            if (keyHintTest || minimapTest || cenduTest || providers.gradleProperty('myriadBattleClientTest').isPresent()) {
+            def fenjueTest = providers.gradleProperty('myriadFenjueClientTest').isPresent()
+            if (fenjueTest) {
+                vmArg '-Dmyriad.fenjueClientTest=true'
+                if (providers.gradleProperty('myriadFenjueCapture').isPresent()) vmArg '-Dmyriad.fenjueCapture=true'
+                vmArg '-Dmyriad.clientChecksReport=../build/reports/fenjue-client-checks.json'
+            }
+            if (keyHintTest || minimapTest || cenduTest || fenjueTest || providers.gradleProperty('myriadBattleClientTest').isPresent()) {
                 vmArg '-Dfabric.client.gametest'
             }
-            if (keyHintTest) vmArg '-Dmyriad.keyHintClientTest=true'
-            if (minimapTest) vmArg '-Dmyriad.minimapClientTest=true'
-            if (cenduTest) vmArg '-Dmyriad.cenduClientTest=true'
+            if (!fenjueTest && keyHintTest) vmArg '-Dmyriad.keyHintClientTest=true'
+            if (!fenjueTest && minimapTest) vmArg '-Dmyriad.minimapClientTest=true'
+            if (!fenjueTest && cenduTest) vmArg '-Dmyriad.cenduClientTest=true'
         }
         clientRenderSmoke {
             client()

@@ -22,6 +22,12 @@ public abstract class ServerDamageMixin {
                 && DeathEventSystem.onMatchVoid(player)) ci.cancel();
     }
 
+    @Inject(method="playHurtSound", at=@At("HEAD"), cancellable=true)
+    private void myriad$fenjueBonusSound(DamageSource source, CallbackInfo ci) {
+        if (com.myriad.character.skills.fenjue.FurnaceFeedback.duplicateHurt((LivingEntity)(Object)this, source))
+            ci.cancel();
+    }
+
     @WrapMethod(method="actuallyHurt")
     private void myriad$damage(ServerLevel level,DamageSource source,float amount,Operation<Void> original) {
         LivingEntity entity=(LivingEntity)(Object)this;

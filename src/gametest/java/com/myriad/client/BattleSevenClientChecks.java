@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 public final class BattleSevenClientChecks implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext client) {
         if (Boolean.getBoolean("myriad.keyHintClientTest") || Boolean.getBoolean("myriad.minimapClientTest")
+                || Boolean.getBoolean("myriad.fenjueClientTest")
                 || Boolean.getBoolean("myriad.cenduClientTest")) return;
         try (var world = client.worldBuilder().setUseConsistentSettings(true).create()) {
             var server = world.getServer();

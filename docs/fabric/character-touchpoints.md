@@ -65,6 +65,13 @@ bash ./gradlew --offline compileJava compileGametestJava
 bash ./gradlew --offline runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:<test_id> \
   > build/reports/gametest-<test_id>.log 2>&1 || rg -n "FAILED|Exception|Error:|Assertion" build/reports/gametest-<test_id>.log | head -n 60
 
+# 焚诀专用客户端检查，独立世界内验证炉温倒计时、过热拒招、重劈与空挥、泄压回血、85 温 Q 裂地波及左右手截图，不运行跨维度烟测
+bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest
+
+# 焚诀对练取证，双方各 88 帧。独立复测并记录实际音效事件，生成带声短片需要 FFmpeg、中文字体和本地游戏音效缓存
+bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest -PmyriadFenjueCapture
+python tools/firstperson/assemble_fenjue_duel.py
+
 # 3) 本地 3–4 秒确定性快检（资源、命名空间、文档、术语、平衡覆盖、协议版本）
 python3 tools/fabric/verify-fast.py
 
