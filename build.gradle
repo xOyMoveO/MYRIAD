@@ -46,6 +46,7 @@ loom {
             def fenjueTest = providers.gradleProperty('myriadFenjueClientTest').isPresent()
             if (fenjueTest) {
                 vmArg '-Dmyriad.fenjueClientTest=true'
+                if (providers.gradleProperty('myriadFenjueRoutes').isPresent()) vmArg '-Dmyriad.fenjueRoutes=true'
                 if (providers.gradleProperty('myriadFenjueCapture').isPresent()) vmArg '-Dmyriad.fenjueCapture=true'
                 vmArg '-Dmyriad.clientChecksReport=../build/reports/fenjue-client-checks.json'
             }

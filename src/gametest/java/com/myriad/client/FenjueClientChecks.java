@@ -58,6 +58,10 @@ public final class FenjueClientChecks implements FabricClientGameTest {
                 mc.gui.hud.getChat().clearMessages(true);
             });
             client.waitTicks(38);
+            if (Boolean.getBoolean("myriad.fenjueRoutes")) {
+                FenjueRouteCapture.record(client, world, origin);
+                return;
+            }
             if (Boolean.getBoolean("myriad.fenjueCapture")) {
                 FenjueDuelCapture.record(client, world, origin);
                 return;

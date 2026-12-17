@@ -27,10 +27,14 @@ public final class FurnaceFeedback {
 
     /** Only the primary target already heard the vanilla melee hit. Keep nearby victims audible. */
     static void bonusHit(AbilityRuntime.Cast cast, LivingEntity primary, float damage) {
+        secondary(cast, primary, () -> cast.damage(primary, damage, DamageCalc.Kind.PHYSICAL, false));
+    }
+
+    public static void secondary(AbilityRuntime.Cast cast, LivingEntity primary, Runnable apply) {
         var previous = EXTRA.get();
         EXTRA.set(new ExtraHit(cast.player, primary));
         try {
-            cast.damage(primary, damage, DamageCalc.Kind.PHYSICAL, false);
+            apply.run();
         } finally {
             if (previous == null) EXTRA.remove();
             else EXTRA.set(previous);
@@ -57,6 +61,10 @@ public final class FurnaceFeedback {
     static void tone(ServerPlayer p, SoundEvent sound, float volume, float pitch) {
         if (p.connection != null) p.connection.send(new ClientboundSoundPacket(Holder.direct(sound),
                 SoundSource.PLAYERS, p.getX(), p.getEyeY(), p.getZ(), volume, pitch, p.level().getGameTime()));
+    }
+
+    public static void cool(ServerPlayer caster) {
+        tone(caster, SoundEvents.FIRE_EXTINGUISH, .17f, .92f);
     }
 
     static void transition(ServerPlayer p, int before, int after, boolean vent) {

@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Two mirrored, scripted Fenjue duels. Capture only the game window and its resolved sound events. */
 final class FenjueDuelCapture {
-    private record Actor(ServerPlayer player, EmbeddedChannel channel) {}
+    record Actor(ServerPlayer player, EmbeddedChannel channel) {}
 
     static void record(ClientGameTestContext client, TestSingleplayerContext world, Vec3 origin) {
         var server = world.getServer();
@@ -165,7 +165,7 @@ final class FenjueDuelCapture {
         }
     }
 
-    private static Actor spawn(ServerPlayer viewer, Vec3 origin) {
+    static Actor spawn(ServerPlayer viewer, Vec3 origin) {
         var level = viewer.level();
         var p = new ServerPlayer(level.getServer(), level, new com.mojang.authlib.GameProfile(UUID.randomUUID(),
                 "Fenjue"), net.minecraft.server.level.ClientInformation.createDefault());

@@ -28,7 +28,7 @@ public final class FlameSlashMotion {
         if(p.kind()==CANCEL&&(p.angle()==0||p.angle()==1&&p.theme()==2&&p.variant()==2)){
             if(p.started()<latest)return false;latest=p.started();interrupt();return true;
         }
-        double gestureTicks=Math.min(8,p.life());
+        double gestureTicks=Math.min(8, p.life()) * Math.max(1, p.life() / 14.0);
         if(!owns(p)||p.started()<=latest||elapsed<0||elapsed>=gestureTicks)return false;
         entry=fallback.pose();right=FlameDaoRig.turn(fallback,false);left=FlameDaoRig.turn(fallback,true);
         latest=p.started();duration=gestureTicks;start=now-elapsed;return true;

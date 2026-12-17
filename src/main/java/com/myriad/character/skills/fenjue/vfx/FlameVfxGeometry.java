@@ -69,6 +69,7 @@ public final class FlameVfxGeometry {
         embers(at,Math.min(2.5,radius*.58),0,true);
     }
     private void draw(){
+        if(FlameRouteVfx.owns(p)){out.addAll(FlameRouteVfx.build(p,(float)age,low));return;}
         if(FlameHitVfx.owns(p)){out.addAll(FlameHitVfx.build(p,(float)age,low));return;}
         if(FlameMajorVfx.owns(p)){out.addAll(FlameMajorVfx.build(p,(float)age,low));return;}
         if(FlameStepVfx.owns(p)){out.addAll(FlameStepVfx.build(p,(float)age,low));return;}

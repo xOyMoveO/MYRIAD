@@ -72,6 +72,10 @@ bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClien
 bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest -PmyriadFenjueCapture
 python tools/firstperson/assemble_fenjue_duel.py
 
+# 焚诀 W→Q 焦径导火取证（25 温流焰导火 + 50 温低粒子横移避开 + 撞墙短停/过期）
+bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest -PmyriadFenjueRoutes
+python tools/firstperson/assemble_fenjue_duel.py --routes
+
 # 3) 本地 3–4 秒确定性快检（资源、命名空间、文档、术语、平衡覆盖、协议版本）
 python3 tools/fabric/verify-fast.py
 

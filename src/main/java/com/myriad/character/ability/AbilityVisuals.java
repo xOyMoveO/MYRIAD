@@ -31,6 +31,11 @@ public final class AbilityVisuals {
     public static void emit(Cast c,int kind,Vec3 from,Vec3 to,double radius,double angle,int life,boolean personal) {
         send(c,kind,from,to,radius,angle,life,personal,-1);
     }
+    /** A cancellable ground warning shares the instance lifetime used by flight visuals. */
+    public static void groundWarning(Cast c, Vec3 from, Vec3 to, double radius, int signal, int instance) {
+        send(c, BURST, from, to, radius, signal, 120, false, -1, instance);
+    }
+
     public static void following(Cast c,int kind,net.minecraft.world.entity.LivingEntity target,double radius,int life){
         following(c,kind,target,radius,0,life);
     }

@@ -11,7 +11,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.core.particles.ParticleTypes;
+import com.myriad.character.skills.fenjue.vfx.FlameRouteVfx;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.ActionTime;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -62,7 +64,9 @@ public final class FlameSlashSkill extends AbilitySkill {
 
     @Override public void present(Cast c) {
         var p = FlameSlashAim.recipe(c.player.getId(), c.player.getEyePosition(), c.player.getLookAngle(), c.player.getYRot(), c.now());
-        AbilityVisuals.emit(c, p.kind(), p.from(), p.to(), p.radius(), p.angle(), p.life(), false);
+        double rate = ActionTime.multiplier(c.player.getUUID(), c.now());
+        int life = Math.min(120, (int)Math.ceil(p.life() / rate));
+        AbilityVisuals.emit(c, p.kind(), p.from(), p.to(), p.radius(), p.angle(), life, false);
         FlameSlashAudio.play(c);
     }
 
@@ -80,31 +84,44 @@ public final class FlameSlashSkill extends AbilitySkill {
         for (int cut = 0; cut < 2; cut++) {
             var sweep = FlameSlashAim.sweep(visual, cut);
             c.actionLater(FlameSlashAim.hitTick(cut), () -> {
+                Set<UUID> struck = new HashSet<>();
                 for (var target : c.player.level().getEntitiesOfClass(LivingEntity.class, sweep.bounds(),
                         t -> SkillTargets.enemy(c.player, t))) {
                     if (sweep.contains(target.getBoundingBox())
                             && c.player.level().clip(new ClipContext(visual.from(), target.getBoundingBox().getCenter(),
                                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player)).getType() == HitResult.Type.MISS) {
-                        c.damage(target, sweepDmg, SWEEP.kind());
+                        if (c.damage(target, sweepDmg, SWEEP.kind())) struck.add(target.getUUID());
                     }
                 }
-                FlameTrails.detonateIntersectingSweep(c, sweep, trailDmg);
+                FlameTrails.detonateIntersectingSweep(c, sweep, trailDmg, struck);
             });
         }
 
         if (redBlade) {
             float waveDmg = WAVE.value(c);
-            c.actionLater(WAVE_HIT_TICK, () -> fireFissureWave(c, castOrigin, flatDir, waveDmg, trailDmg));
+            int warning = FlameTrails.nextVisualId();
+            AbilityVisuals.groundWarning(c, castOrigin, waveEnd(c, castOrigin, flatDir),
+                    WAVE_HALF_WIDTH, FlameRouteVfx.WAVE_AIM, warning);
+            c.actionLater(WAVE_HIT_TICK, () -> {
+                AbilityVisuals.finishFlight(c, warning);
+                fireFissureWave(c, castOrigin, flatDir, waveDmg, trailDmg);
+            });
         }
     }
 
-    private void fireFissureWave(Cast c, Vec3 origin, Vec3 direction, float waveDmg, float trailDmg) {
+    private static Vec3 waveEnd(Cast c, Vec3 origin, Vec3 direction) {
         ServerLevel level = (ServerLevel) c.player.level();
         Vec3 rayStart = origin.add(0, 0.8, 0);
         Vec3 rayDesired = rayStart.add(direction.scale(WAVE_RANGE));
         var block = level.clip(new ClipContext(rayStart, rayDesired, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player));
         Vec3 rayEnd = block.getType() == HitResult.Type.MISS ? rayDesired : block.getLocation();
-        Vec3 groundEnd = new Vec3(rayEnd.x, origin.y, rayEnd.z);
+        return new Vec3(rayEnd.x, origin.y, rayEnd.z);
+    }
+
+    private void fireFissureWave(Cast c, Vec3 origin, Vec3 direction, float waveDmg, float trailDmg) {
+        ServerLevel level = (ServerLevel) c.player.level();
+        Vec3 rayStart = origin.add(0, 0.8, 0);
+        Vec3 groundEnd = waveEnd(c, origin, direction);
         double length = origin.distanceTo(groundEnd);
 
         AABB search = new AABB(origin, groundEnd).inflate(WAVE_HALF_WIDTH + 0.5, 2.2, WAVE_HALF_WIDTH + 0.5);
@@ -125,16 +142,10 @@ public final class FlameSlashSkill extends AbilitySkill {
                 c.slow(target, WAVE_SLOW_RATE, WAVE_SLOW_TICKS);
             }
         }
-        FlameTrails.detonateIntersectingLine(c, origin, groundEnd, WAVE_HALF_WIDTH, trailDmg);
+        FlameTrails.detonateIntersectingLine(c, origin, groundEnd, WAVE_HALF_WIDTH, trailDmg, hit);
 
-        AbilityVisuals.beam(c, origin.add(0, 0.35, 0), groundEnd.add(0, 0.35, 0), 0.55);
-        int steps = Math.max(3, (int) Math.ceil(length / 2.0));
-        for (int i = 1; i <= steps; i++) {
-            Vec3 pt = origin.lerp(groundEnd, i / (double) steps);
-            AbilityVisuals.burst(c, pt, 1.45);
-            level.sendParticles(ParticleTypes.LAVA, pt.x, pt.y + 0.3, pt.z, 4, 0.4, 0.2, 0.4, 0.04);
-            level.sendParticles(ParticleTypes.FLAME, pt.x, pt.y + 0.25, pt.z, 6, 0.5, 0.2, 0.5, 0.04);
-        }
+        AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, origin, groundEnd,
+                WAVE_HALF_WIDTH, FlameRouteVfx.WAVE_HIT, 8, false);
         level.playSound(null, origin.x, origin.y + 0.5, origin.z,
                 SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.85f, 0.85f);
     }

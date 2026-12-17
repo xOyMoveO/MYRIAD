@@ -62,6 +62,47 @@ public final class FlameCrossSlashVfx {
         }
         return List.copyOf(out);
     }
+    /** Seen down its own plane the painted arc collapses to a hairline. Add a short
+     * tapered edge on the exact sweeping contour, leaving the original side view intact. */
+    public static List<Quad> forView(AbilityVfxPayload p, float age, boolean low, Vec3 camera) {
+        var base = build(p, age, low);
+        if (base.isEmpty()) return base;
+        var out = new ArrayList<>(base);
+        Vec3 f = p.to().subtract(p.from()).normalize();
+        for (int cut = 0; cut < 2; cut++) {
+            var w = window(age, cut, p.life());
+            if (w.head() <= w.tail()) continue;
+            Vec3 d = diagonal(p, cut), normal = f.cross(d).normalize();
+            Vec3 center = center(p, cut, age);
+            Vec3 toCam = camera.subtract(center);
+            double dist = toCam.length();
+            double grazing = dist < 1e-4 ? 0 : Math.abs(toCam.dot(normal)) / dist;
+            double weight = 1 - Math.clamp(grazing / .52, 0, 1);
+            if (weight < .04) continue;
+            double start = cut == 0 ? w.tail() : 1 - w.head();
+            double end = cut == 0 ? w.head() : 1 - w.tail();
+            var cell = FlameFlipbook.loop(p.started(), age, cut * 3);
+            int segments = low ? 5 : 8;
+            Vec3 prevA = null, prevB = null;
+            for (int i = 0; i <= segments && out.size() <= 190; i++) {
+                double t = start + (end - start) * i / segments;
+                Vec3 at = world(center, f, d, localPoint(t, sourceEdge(t) / 512, p.radius()));
+                Vec3 half = normal.scale(.032 + .28 * Math.sin(Math.PI * i / segments));
+                Vec3 a = at.subtract(half), b = at.add(half);
+                if (i > 0) {
+                    float alpha = (float)(weight * w.opacity() * .87);
+                    float u0 = cell.u0() + (cell.u1() - cell.u0()) * (i - 1) / segments;
+                    float u1 = cell.u0() + (cell.u1() - cell.u0()) * i / segments;
+                    out.add(new Quad(prevA, a, b, prevB, 0xffe7a6, alpha, FENJUE_PIXEL_STREAM, false, u0, u1, cell.v0(), cell.v1()));
+                    out.add(new Quad(prevB, b, a, prevA, 0xffe7a6, alpha, FENJUE_PIXEL_STREAM, true, u0, u1, cell.v0(), cell.v1()));
+                }
+                prevA = a;
+                prevB = b;
+            }
+        }
+        return out;
+    }
+
     /** Brighter painted fire and warm inner image, preserving world sky light; other recipes are unchanged. */
     public static int sceneLight(int packed,int tint){
         int block=(packed>>4)&15,sky=(packed>>20)&15;

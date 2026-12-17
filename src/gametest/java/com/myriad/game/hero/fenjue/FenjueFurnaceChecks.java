@@ -265,6 +265,41 @@ public final class FenjueFurnaceChecks {
             h.assertTrue(FurnaceHeat.lockRemaining(resetActor) == 0
                     && PlayerDataProvider.get(resetActor).getBuff(FurnaceHeat.STATE_KEY) == 0,
                     "Logout drops locked heat and counters");
+            // Independent Fenjue owners crossing the same ground. Only the first owner's wave
+            // intersects the remote segment; repeated sweep / line requests must not resurrect it.
+            var routeOrigin = arena();
+            var routeOwner = hero(routeOrigin, "fenjue", Faction.GUARDIAN, false);
+            var crossing = hero(routeOrigin.add(-4, 0, 4), "fenjue", Faction.DESTRUCTION, false);
+            var routeCast = AbilityRuntime.context(routeOwner, FirstGroupSkills.node("fenjue", 2));
+            var crossCast = AbilityRuntime.context(crossing, FirstGroupSkills.node("fenjue", 3));
+            Vec3 east = routeOrigin.add(5, 0, 4), west = routeOrigin.add(-5, 0, 4);
+            FlameTrails.spawn(crossCast, west, east, false, 16);
+            FlameTrails.spawn(routeCast, routeOrigin, routeOrigin.add(0, 0, 8), true, 16);
+            var heading = com.myriad.character.skills.fenjue.FlameSlashAim.recipe(routeOwner.getId(),
+                    routeOwner.getEyePosition(), new Vec3(0, 0, 1), 0, routeCast.now());
+            for (int cut = 0; cut < 2; cut++) {
+                var sweep = com.myriad.character.skills.fenjue.FlameSlashAim.sweep(heading, cut);
+                h.assertTrue(FlameTrails.detonateIntersectingSweep(routeCast, sweep, 35) == (cut == 0 ? 1 : 0),
+                        "A second crossing slash cannot consume the same path twice");
+            }
+            Vec3 far = routeOrigin.add(0, 0, 10);
+            h.assertTrue(FlameTrails.detonateIntersectingLine(routeCast, routeOrigin, far, 1.6, 35) == 0
+                    && FlameTrails.count(crossing) == 1, "A third stroke cannot ignite another owner's path");
+            FlameTrails.spawn(routeCast, far.add(-1, 0, 1), far.add(1, 0, 1), false, 16);
+            var first = com.myriad.character.skills.fenjue.FlameSlashAim.sweep(heading, 0);
+            h.assertTrue(FlameTrails.detonateIntersectingSweep(routeCast, first, 35) == 0
+                    && FlameTrails.detonateIntersectingLine(routeCast, routeOrigin, far, 1.6, 35) == 1,
+                    "The wave alone consumes a distant crossing");
+            FlameTrails.spawn(routeCast, routeOrigin.add(3.11, 0, 0), far.add(3.11, 0, 0), true, 16);
+            h.assertTrue(FlameTrails.detonateIntersectingLine(routeCast, routeOrigin, far, 1.6, 35) == 0,
+                    "Outside the 3.1-block combined half widths");
+            var stopOrigin = arena();
+            var stopped = hero(stopOrigin, "fenjue", Faction.GUARDIAN, false);
+            var interrupted = hero(stopOrigin.add(-5, 0, 0), "fenjue", Faction.GUARDIAN, false);
+            var rooted = hero(stopOrigin.add(5, 0, 0), "fenjue", Faction.GUARDIAN, false);
+            for (var actor : java.util.List.of(stopped, interrupted, rooted)) learn(actor, 3);
+            for (int y = 0; y < 3; y++)
+                h.getLevel().setBlockAndUpdate(BlockPos.containing(stopOrigin.add(0, y, 4)), Blocks.STONE.defaultBlockState());
             boolean[] rumbleWaveSlow = {false};
             boolean[] wNormSlow = {false};
             boolean[] wRedSlow = {false};
@@ -305,6 +340,21 @@ public final class FenjueFurnaceChecks {
                                 h.assertTrue(FurnaceHeat.heat(cooling) == (elapsed == 81 ? 50 : 49),
                                         "Natural cooling leaves red on the first decay step");
                         }
+                        if (age == 3) PlayerDataProvider.get(interrupted).setBuff("g1_root", 10);
+                        if (age == 14) {
+                            for (var actor : java.util.List.of(stopped, interrupted)) {
+                                var routes = FlameTrails.active(actor);
+                                h.assertTrue(!AbilityRuntime.moving(actor) && routes.size() == 1
+                                        && routes.getFirst().end.distanceTo(actor.position()) < .1
+                                        && routes.getFirst().end.z < stopOrigin.z + 6,
+                                        "W wall stop and mid-dash root end at recorded position");
+                            }
+                        }
+                        if (age == 65) {
+                            h.assertTrue(FlameTrails.count(crossing) == 0 && FlameTrails.count(routeOwner) == 0
+                                    && FlameTrails.detonateIntersectingSweep(crossCast, first, 35) == 0,
+                                    "Expired paths cannot detonate");
+                        }
                         // --- Tick 1: start core scenarios ---
                         if (age == 1) {
                             for (var actor : java.util.List.of(slow, locked, slowSlash))
@@ -316,6 +366,18 @@ public final class FenjueFurnaceChecks {
                             FurnaceHeat.addHeat(slow, 1);
                             FurnaceHeat.lockRedBlade(locked, FurnaceHeat.LOCKED_RED_TICKS);
                             FurnaceHeat.setHeat(cooling, 50);
+                            SkillSystem.cast(stopped, CharacterType.SLOT_W);
+                            SkillSystem.cast(interrupted, CharacterType.SLOT_W);
+                            PlayerDataProvider.get(rooted).setBuff("g1_root", 20);
+                            SkillSystem.cast(rooted, CharacterType.SLOT_W);
+                            h.assertTrue(!AbilityRuntime.moving(rooted) && FlameTrails.count(rooted) == 0
+                                    && FurnaceHeat.heat(rooted) == 0, "Rooted W is silent and starts no trail");
+                            // Place a real projectile wall on the half-speed wave line. This fixture
+                            // only uses Fenjue owners and does not invoke another role's loadout.
+                            var blocker = hero(slowOrigin.add(0, 0, 4), "fenjue", Faction.DESTRUCTION, false);
+                            com.myriad.combat.effect.WindWallSystem.createWall(blocker, PlayerDataProvider.get(blocker), 42, false);
+                            h.assertTrue(com.myriad.combat.effect.WindWallSystem.blocksProjectile(h.getLevel(),
+                                    slowOrigin.add(0, 1, 0), slowOrigin.add(0, 1, 9)), "Wall covers the tested path");
                             // 1. Zero-mana casts
                             SkillSystem.cast(zeroQ, CharacterType.SLOT_Q);
                             h.assertTrue(PlayerDataProvider.get(zeroQ).getMana() == 0
@@ -810,6 +872,7 @@ public final class FenjueFurnaceChecks {
     private void cleanup() {
         done = true;
         for (ServerPlayer p : actors) {
+            com.myriad.combat.effect.WindWallSystem.clearFor(p.getUUID());
             AbilityRuntime.clear(p);
             ModShieldSystem.clearFor(p);
             h.getLevel().getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID());

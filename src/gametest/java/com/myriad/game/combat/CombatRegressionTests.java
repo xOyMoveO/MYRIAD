@@ -158,6 +158,7 @@ public final class CombatRegressionTests {
         register("chixiao_opening_pace", ChixiaoOpeningPaceChecks::run);
         register("chixiao_valor", ChixiaoValorChecks::run);
         register("fenjue_furnace", FenjueFurnaceChecks::run);
+        register("fenjue_routes", com.myriad.game.hero.fenjue.FlameRouteChecks::run);
         register("fenjue_leap", FenjueLeapChecks::run);
         register("first_group", FirstGroupRegressionChecks::run);
         register("hanze_shatter", HanzeShatterChecks::run);
