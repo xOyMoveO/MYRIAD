@@ -2,10 +2,14 @@
 import argparse
 import json
 import os
-from pathlib import Path
+import re
 import shutil
+import signal
 import subprocess
+import time
 import xml.etree.ElementTree as ET
+
+from hero_index import ROOT, hero_tests, instances, roster
 
 
 CORE_TESTS = (
@@ -13,93 +17,148 @@ CORE_TESTS = (
     "keheng", "yike", "rivet", "roster_delivery", "world_time", "hero_action_time",
     "arena_fixture", "arena_tower_5v5", "arena_tower_3v3",
 )
-EXTRA_TESTS = ("damage_growth", "balance_damage_support", "balance_control_supply",
-               "balance_calibration_damage", "calibration_keheng", "calibration_qingluo",
-               "match_economy", "match_assists", "balance_haste", "balance_vertical",
-               "wind_cast_animation", "fenjue_leap", "balance_tianxing", "balance_sulan_fenjue",
-               "balance_shuo_chixiao", "balance_roster_lane", "balance_roster_camps", "balance_roster_towers",
-               *(f"balance_roster_{roster}_{scene}" for roster in (112, 113) for scene in ("lane", "camps", "towers")))
-EXTRA_TESTS += ("balance_roster_sword_frost", "balance_mage_support_113", "ink_cast_animation",
-                "balance_small_modes", "mode_supply_rift", "mode_supply_cherry",
-                *(f"balance_roster_114_{scene}" for scene in ("lane", "camps", "towers")))
-def format_filter_catalog():
-    return (
-        "Available filters:\n"
-        "  core  (default): " + ", ".join(CORE_TESTS) + "\n"
-        "  extra (opt-in) : " + ", ".join(EXTRA_TESTS)
-    )
 
 
-parser = argparse.ArgumentParser(
-    description=__doc__,
-    epilog=format_filter_catalog(),
-    formatter_class=argparse.RawDescriptionHelpFormatter,
-)
-parser.add_argument("--list", action="store_true", help="List available core and extra GameTest filters and exit")
-parser.add_argument("--offline", action="store_true", help="Use only already cached Gradle dependencies")
-parser.add_argument("filters", nargs="*", help="Explicit check filters; default is all core checks")
-args = parser.parse_args()
-if args.list:
-    print(format_filter_catalog())
-    raise SystemExit(0)
-unknown = set(args.filters) - set(CORE_TESTS + EXTRA_TESTS)
-if unknown:
-    parser.error("Unknown filters: " + ", ".join(sorted(unknown)) + "\n" + format_filter_catalog())
-root = Path(__file__).resolve().parents[2]
-output = root / "build/reports/fabric-ci"
-output.mkdir(parents=True, exist_ok=True)
-report = root / "build/reports/fabric-gametest.xml"
-results = []
+def run(command, log_path, timeout):
+    with log_path.open("w", encoding="utf-8") as log:
+        with subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                              start_new_session=os.name != "nt") as proc:
+            try:
+                return proc.wait(timeout=timeout)
+            except (subprocess.TimeoutExpired, KeyboardInterrupt) as error:
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], check=False)
+                else:
+                    try:
+                        os.killpg(proc.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                if isinstance(error, KeyboardInterrupt):
+                    raise
+                return None
 
-for name in args.filters or CORE_TESTS:
-    target = output / name
-    target.mkdir(parents=True, exist_ok=True)
-    report.unlink(missing_ok=True)  # A stale XML must not stand in for this process.
-    (target / "report.xml").unlink(missing_ok=True)
-    command = ["bash", "./gradlew", "runGameTestServer", "-PmyriadGameTests", f"-PgameTestFilter=myriad:{name}"]
-    if args.offline:
-        command.append("--offline")
-    print(f"\nRunning isolated myriad:{name}", flush=True)
-    with (target / "stdout.txt").open("w") as log:
-        process = subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        for line in process.stdout:
-            print(line, end="", flush=True)
-            log.write(line)
-        code = process.wait()
-    text = (target / "stdout.txt").read_text()
+
+def check_xml(report, name):
+    if not report.is_file():
+        return 0, ["GameTest XML report is missing"]
+    try:
+        xml = ET.parse(report).getroot()
+    except ET.ParseError as error:
+        return 0, [f"Invalid XML: {error}"]
+    names = [case.get("name") for case in xml.iter("testcase")]
     problems = []
-    if code:
-        problems.append(f"Gradle exit {code}")
-    for expected in (f"Will run tests matching myriad:{name} (1 tests)", "1 GAME TESTS COMPLETE", "All 1 required tests passed"):
-        if expected not in text:
-            problems.append("Missing actual execution evidence: " + expected)
-    cases = 0
-    if report.exists():
-        shutil.copyfile(report, target / "report.xml")
-        try:
-            xml = ET.parse(report).getroot()
-            names = [case.get("name") for case in xml.iter("testcase")]
-            cases = len(names)
-            if names != [f"myriad:{name}"]:
-                problems.append(f"Expected one named XML case for myriad:{name}, found {names!r}")
-            if list(xml.iter("failure")) or list(xml.iter("error")) or list(xml.iter("skipped")):
-                problems.append("XML reports a failure, error or skipped check")
-        except ET.ParseError as error:
-            problems.append(f"Invalid XML: {error}")
-    else:
-        problems.append("GameTest XML report is missing")
-    result = {"filter": "myriad:" + name, "exit_code": code, "passed": not problems,
-              "xml_testcases": cases, "problems": problems}
-    results.append(result)
-    (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-    print(json.dumps(result), flush=True)
+    if names != [f"myriad:{name}"]:
+        problems.append(f"Expected only myriad:{name}, found {names!r}")
+    for tag in ("failure", "error", "skipped"):
+        for node in xml.iter(tag):
+            problems.append(f"{tag}: {node.get('message', '')[:300]}")
+    return len(names), problems
 
-passed = sum(result["passed"] for result in results)
-print(f"Fabric CI GameTests: {passed}/{len(results)} passed; isolated logs/XML: {output}")
-if os.environ.get("GITHUB_STEP_SUMMARY"):
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-        summary.write(f"Fabric isolated GameTests: **{passed}/{len(results)}**\n\n| Filter | Result | XML cases |\n| --- | --- | --- |\n")
-        for result in results:
-            summary.write(f"| `{result['filter']}` | {'passed' if result['passed'] else 'failed'} | {result['xml_testcases']} |\n")
-        summary.write("\nEmpty Fabric XML suites are recorded; success also requires this process to match, complete and pass exactly one required test. These server fixtures do not cover real dual clients, original maps or human visual/subjective acceptance.\n")
-raise SystemExit(0 if passed == len(results) else 1)
+
+def execute(name, target, args):
+    target.mkdir(parents=True, exist_ok=True)
+    log = target / "stdout.txt"
+    report = ROOT / "build/reports/fabric-gametest.xml"
+    report.unlink(missing_ok=True)
+    saved = target / "report.xml"
+    saved.unlink(missing_ok=True)
+    wrapper = [str(ROOT / "gradlew.bat")] if os.name == "nt" else ["bash", "./gradlew"]
+    cmd = [*wrapper, "runGameTestServer", "-PmyriadGameTests", f"-PgameTestFilter=myriad:{name}"]
+    if args.offline:
+        cmd.append("--offline")
+    started = time.monotonic()
+    code = run(cmd, log, args.timeout)
+    text = log.read_text(encoding="utf-8", errors="replace")
+    if report.exists():
+        shutil.copyfile(report, saved)
+    cases, problems = check_xml(saved, name)
+    if code != 0:
+        problems.insert(0, f"Timeout after {args.timeout}s" if code is None else f"Gradle exit {code}")
+    for marker in (f"Will run tests matching myriad:{name} (1 tests)", "1 GAME TESTS COMPLETE", "All 1 required tests passed"):
+        if marker not in text:
+            problems.append("Missing execution evidence: " + marker)
+    if problems:
+        errors = [line.strip()[:250] for line in text.splitlines()
+                  if re.search(r"AssertionError|Exception:|error:|/ERROR\]|FAILED|Caused by:", line)]
+        problems.extend(list(dict.fromkeys(errors))[:4])
+    return {"filter": "myriad:" + name, "exit_code": code, "passed": not problems,
+            "seconds": round(time.monotonic() - started, 2), "xml_testcases": cases,
+            "problems": problems, "log": str(log.relative_to(ROOT))}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--list", action="store_true", help="Show selected tests without running Gradle")
+    parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--hero", action="append", choices=sorted(roster()), default=[])
+    parser.add_argument("--group", action="append", default=[], help="Exact test name prefix, e.g. balance or arena")
+    parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--timeout", type=int, default=300, help="Seconds per JVM")
+    parser.add_argument("filters", nargs="*", help="Exact IDs, with or without myriad: (default: core)")
+    args = parser.parse_args()
+    if min(args.repeat, args.timeout) <= 0:
+        parser.error("repeat and timeout must be positive")
+    available = instances()
+    selected = [f.removeprefix("myriad:") for f in args.filters]
+    for hero in args.hero:
+        matches = hero_tests(hero, available)
+        if not matches:
+            parser.error(f"No tests for {hero}")
+        selected.extend(matches)
+    for group in args.group:
+        matches = [f for f in available if f == group or f.startswith(group + "_")]
+        if not matches:
+            parser.error(f"No matching group: {group}")
+        selected.extend(matches)
+    if not selected and args.list:
+        print("Core:", ", ".join(CORE_TESTS))
+        print(f"Available ({len(available)}):", ", ".join(available))
+        return 0
+    selected = list(dict.fromkeys(selected or CORE_TESTS))
+    unknown = set(selected) - set(available)
+    if unknown:
+        parser.error("Unknown filters: " + ", ".join(sorted(unknown)) + " (see --list)")
+    if args.list:
+        print("\n".join(selected))
+        return 0
+    output = ROOT / "build/reports/fabric-ci"
+    output.mkdir(parents=True, exist_ok=True)
+    results = []
+    summary = output / "results.json"
+    summary.write_text("[]\n", encoding="utf-8")
+    for i in range(1, args.repeat + 1):
+        for name in selected:
+            target = output / name
+            if args.repeat > 1:
+                target /= f"run-{i}"
+            print(f"[{i}/{args.repeat}] myriad:{name}", flush=True)
+            result = execute(name, target, args)
+            results.append(dict(result, iteration=i))
+            summary.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+            status = "PASS" if result["passed"] else "FAIL"
+            print(f"  {status} {result['seconds']}s  {result['log']}", flush=True)
+            for problem in result["problems"]:
+                print("  " + problem, flush=True)
+            if result["exit_code"] is None:
+                break  # Never start another JVM while a cancelled Gradle build may still own the world.
+        else:
+            continue
+        break
+    passed = sum(r["passed"] for r in results)
+    total = len(selected) * args.repeat
+    message = f"Fabric isolated GameTests: {passed}/{total} passed"
+    print(f"{message}. Reports: {output}")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+            print(message, "\n\n| Filter | Run | Result | XML cases |\n| --- | --- | --- | --- |", file=out)
+            for r in results:
+                print(f"| {r['filter']} | {r['iteration']} | {'PASS' if r['passed'] else 'FAIL'} | {r['xml_testcases']} |", file=out)
+    return 0 if passed == total else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

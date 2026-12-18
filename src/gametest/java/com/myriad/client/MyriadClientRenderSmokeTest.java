@@ -35,6 +35,10 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
         List<String> renderedDimensions = new ArrayList<>();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(FRAMES_PER_DIMENSION);
+            context.runOnClient(mc -> {
+                if (org.lwjgl.sdl.SDLMouse.SDL_GetWindowRelativeMouseMode(mc.getWindow().handle()))
+                    throw new AssertionError("Render smoke must leave the desktop cursor free");
+            });
             renderedDimensions.add(Level.OVERWORLD.identifier().toString());
 
             List<ResourceKey<Level>> customDimensions = singleplayer.getServer().computeOnServer(server ->

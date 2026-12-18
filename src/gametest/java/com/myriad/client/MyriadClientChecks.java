@@ -10,7 +10,10 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 /** Physical-client objective assertions only; no screenshot or subjective acceptance. */
 public final class MyriadClientChecks implements ClientModInitializer {
     @Override public void onInitializeClient() {
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> run());
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            run();
+            if (Boolean.getBoolean("myriad.clientChecksOnly")) client.stop();
+        });
     }
     private static void run() {
         var checks = new LinkedHashMap<String, java.util.function.Consumer<ClientAssertions>>();

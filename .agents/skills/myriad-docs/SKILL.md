@@ -51,7 +51,7 @@ python .agents/skills/myriad-docs/scripts/validate_docs.py
 ```
 
 该脚本同时已接入 `python tools/fabric/verify-fast.py`。检查范围：
-- **ERROR（阻断）**：根目录与 `docs/` 顶层白名单、严格子目录固定文件与命名、ADR 序号唯一性与标题、半严格区 `docs/balance/` 核心文件与交接名约束、全仓 Markdown 相对链接完整性、`docs/fabric/codebase-map.md` 目录路径真实性、`docs/协作开发与内部命名.md` 与 `CharacterType.java`/`role_rework/*.json` 角色事实一致性、个人本机路径泄漏。
+- **ERROR（阻断）**：根目录与 `docs/` 顶层白名单、严格子目录固定文件与命名、ADR 序号唯一性与标题、半严格区 `docs/balance/` 核心文件与交接名约束、全仓 Markdown 相对链接完整性、`docs/fabric/codebase-map.md` 目录路径真实性、`docs/协作开发与内部命名.md` 与 `CharacterType.java`/`role_rework/*.json` 角色事实一致性、公开网络协议与发行包名、Fabric ID 与资源命名空间、个人本机路径泄漏。
 - **WARN（提示）**：自由区/平衡区出现带日期的疑似一次性过程文件名、`docs/` 单文件超过 10 MB、ADR 序号跳号。收到 `WARN` 时逐条核对是否应清理或瘦身，再决定留存。
 
 ## 4. 主动演进本技能

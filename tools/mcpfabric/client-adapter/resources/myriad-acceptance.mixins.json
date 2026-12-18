@@ -4,6 +4,9 @@
   "package": "com.myriad.acceptance.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "BackgroundWindowMixin", "FreeCursorMixin",
+    "FixtureWorldMixin",
+    "CaptureHintsMixin",
     "NativeKeyboardCounterMixin",
     "NativeMouseCounterMixin",
     "ShuoPresentationMixin",

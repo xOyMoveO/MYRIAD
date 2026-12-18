@@ -20,6 +20,8 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from session_control import adapter_command, gradle_command, process_options
+
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parents[1]
 SUPPORT = TOOLS / "firstperson"
@@ -106,10 +108,10 @@ def lobby_screen_coords(gui_w, gui_h):
 
 def prepare(run_dir, bridge):
     run([sys.executable, TOOLS / "prepare-assets.py"])
-    run(["bash", TOOLS / "build-fabric-adapter.sh", bridge])
+    run(adapter_command(bridge), **process_options())
     launch_file = run_dir / "launch.json"
-    run(["bash", "./gradlew", "--offline", "--console=plain", "-x", "downloadAssets",
-         "-I", SUPPORT / "launch.gradle", f"-PmyriadCaptureLaunch={launch_file}", "jar", "runClient"])
+    run(gradle_command("--offline", "--console=plain", "-x", "downloadAssets",
+         "-I", SUPPORT / "launch.gradle", f"-PmyriadCaptureLaunch={launch_file}", "jar", "runClient"), **process_options())
     launch = json.loads(launch_file.read_text(encoding="utf-8"))
     mods = run_dir / "mods"
     mods.mkdir()
@@ -130,14 +132,15 @@ def prepare(run_dir, bridge):
     config = next(arg.split("=", 1)[1] for arg in launch["jvm"] if arg.startswith("-Dfabric.dli.config="))
     isolated_config = run_dir / "launch.cfg"
     isolated_config.write_text(
-        "\n".join(line for line in Path(config).read_text().splitlines()
+        "\n".join(line for line in Path(config).read_text(encoding="utf-8").splitlines()
                   if "fabric.classPathGroups=" not in line) + "\n",
         encoding="utf-8",
     )
     jvm = [f"-Dfabric.dli.config={isolated_config}" if arg.startswith("-Dfabric.dli.config=") else arg
            for arg in launch["jvm"]]
+    jvm.extend(["-Dmyriad.freeCursor=true", "-Dmyriad.acceptance=true", f"-Dmyriad.fixture={WORLD}"])
     cp_file = run_dir / "classpath.args"
-    cp_file.write_text('-classpath\n"' + os.pathsep.join(launch["cp"]).replace("\\", "/").replace('"', '\\"') + '"\n')
+    cp_file.write_text('-classpath\n"' + os.pathsep.join(launch["cp"]).replace("\\", "/").replace('"', '\\"') + '"\n', encoding="utf-8")
     command = [launch["java"], "-Xmx2048m", *jvm, f"@{cp_file}", launch["main"],
                "--username", PILOT, "--width", "1280", "--height", "720"]
     return command, jar
@@ -639,7 +642,7 @@ def main():
 
             client = Client(run_dir, output, manifest)
             with (output / "client.log").open("w", encoding="utf-8") as log:
-                client.process = subprocess.Popen(command, cwd=run_dir, stdout=log, stderr=subprocess.STDOUT)
+                client.process = subprocess.Popen(command, cwd=run_dir, stdout=log, stderr=subprocess.STDOUT, **process_options())
                 try:
                     client.enter_lobby()
                     client.capture_views()
@@ -671,6 +674,9 @@ def main():
 
 
 if __name__ == "__main__":
+    # Preserve existing CLI usage while keeping one owner for hidden sessions.
+    if not os.environ.get("MYRIAD_SESSION_ID"):
+        os.execv(sys.executable, [sys.executable, str(TOOLS / "dev-session.py"), Path(__file__).stem, *sys.argv[1:]])
     try:
         main()
     except (OSError, ValueError, RuntimeError, AssertionError, subprocess.CalledProcessError, TimeoutError) as error:

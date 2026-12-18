@@ -23,7 +23,8 @@
 
 - 原版 `GameTestServer`（`runGameTestServer`）**不加载**模组自定义维度（如 `myriad:training_ground`、`myriad:lobby`）。
   - 服务端自定义维度行为验证使用 `runArenaFixtureServer`（合成独立服夹具）。
-  - 客户端渲染帧与 Mixin 烟测使用 `bash ./gradlew --offline runClientRenderSmoke -PmyriadGameTests`（加载真实单人世界并在主世界与所有 `myriad:*` 自定义维度各渲染 5 帧，不代签主观视觉）。
+  - 客户端渲染帧与 Mixin 烟测使用 `python tools/mcpfabric/dev-session.py smoke`（加载真实单人世界并在主世界与所有 `myriad:*` 自定义维度各渲染 5 帧，不代签主观视觉）。
+- 无人值守的标题页断言用 `python tools/mcpfabric/dev-session.py check`。本轮报告通过后正常退出。世界测试和渲染烟测保持各自的生命周期。
 - 普通 `runGameTestClient` 只在 `CLIENT_STARTED` 标题页运行资源与纯逻辑断言，**不会**触发世界渲染帧。
 
 ## 5. 超出 48×48×48 的 `.nbt` 结构导出
@@ -50,6 +51,14 @@ git config core.hooksPath .githooks
 ```
 
 ## 8. Java 大文件 AST 导航与 MC 26.3 类/源码速查
+
+跨类调查先取签名与行号，再对目标方法去掉 `--sig-only`。同名类有多个候选时改用文件路径，任一符号未命中会返回非零状态。
+
+```sh
+uv run tools/fabric/code-nav.py hero sulan
+uv run tools/fabric/code-nav.py batch 'WindEyes#snapshotFor' 'RivetRework#bind,handleInput' --sig-only
+uv run tools/fabric/code-nav.py symbol RivetRework bind handleInput
+```
 
 基于 `tree-sitter-java`（PEP 723 内联依赖，零仓库 venv 污染、Swarm 多 worktree 无状态可用）与 Fabric Loom 缓存，减少大文件反复通读与临时手写 `javap`：
 
