@@ -1,9 +1,11 @@
 package com.myriad.character.skills.fenjue;
 
+import com.myriad.character.skills.fenjue.vfx.FlameMajorVfx;
 import com.myriad.character.skills.fenjue.vfx.FlameSkillPresentation;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.combat.InputFailure;
 import com.myriad.combat.SkillTargets;
@@ -71,7 +73,6 @@ public final class LavaCageSkill extends AbilitySkill {
         FlameSkillPresentation.play(c, FlameSkillViewPayload.CAGE_FIRE, 10);
         Vec3 at = c.point;
         FlameMajorAudio.cageCast(c, at);
-        c.ring(at, RADIUS, false);
 
         float pulseDmg = PULSE_DAMAGE.value(c);
         float rimDmg = RIM_DAMAGE.value(c);
@@ -87,6 +88,10 @@ public final class LavaCageSkill extends AbilitySkill {
             AABB monitorBox = new AABB(at, at).inflate(RADIUS + 3.0, 3.0, RADIUS + 3.0);
 
             c.tickFor(FIELD_TICKS, age -> {
+                if (age == FIELD_TICKS) {
+                    FlameMajorAudio.cageExpire(c, at);
+                    return;
+                }
                 if (age % REFRESH_TICKS == 0) {
                     c.ring(at, RADIUS, false);
                     for (var t : c.enemies(at, RADIUS)) {
@@ -106,12 +111,20 @@ public final class LavaCageSkill extends AbilitySkill {
                         triggeredHeroes.add(target.getUUID());
                         c.damageRapid(target, rimDmg, RIM_DAMAGE.kind());
                         c.root(target, rootDuration, false);
-                        AbilityVisuals.burst(c, target.position(), redBlade ? RED_RIM_BURST_RADIUS : 1.1);
+                        FlameMajorAudio.cageRim(c, target.position(), redBlade);
                         if (redBlade) {
+                            AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, target.position().add(0, .06, 0),
+                                    target.position().add(c.forward(1)), RED_RIM_BURST_RADIUS, FlameMajorVfx.WARN_RED, 9, false);
                             float fissureDmg = rimDmg * RED_RIM_BURST_SCALE;
                             for (var nearby : c.enemies(target.position(), RED_RIM_BURST_RADIUS)) {
-                                c.damageRapid(nearby, fissureDmg, RIM_DAMAGE.kind());
+                                if (nearby.getUUID().equals(target.getUUID())) {
+                                    FurnaceFeedback.secondary(c, target, () -> c.damageRapid(nearby, fissureDmg, RIM_DAMAGE.kind()));
+                                } else {
+                                    c.damageRapid(nearby, fissureDmg, RIM_DAMAGE.kind());
+                                }
                             }
+                        } else {
+                            AbilityVisuals.burst(c, target.position(), 1.1);
                         }
                     }
                 }

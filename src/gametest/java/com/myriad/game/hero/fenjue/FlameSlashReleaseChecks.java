@@ -30,8 +30,15 @@ public final class FlameSlashReleaseChecks {
     private static final float AFTER_FIRST_STROKE = 867.55f;
     private static final float AFTER_BOTH_STROKES = 735.10f;
 
-    public static void verify(GameTestHelper h){new Fixture(h).start();}
+    public static void verify(GameTestHelper h){new Fixture(h, () -> {}).start();}
+    public static void standalone(GameTestHelper h) {
+        ModState.setEnabled(true);
+        TrainingMode.setEnabled(true);
+        new Fixture(h, h::succeed).start();
+    }
+
     private static final class Fixture {
+        final Runnable completed;
         final GameTestHelper h;
         final List<LivingEntity> targets=new ArrayList<>();
         final Map<BlockPos,BlockState> blocks=new HashMap<>();
@@ -40,7 +47,8 @@ public final class FlameSlashReleaseChecks {
         final ServerPlayer actor;
         final Vec3 origin;
         boolean ended;
-        Fixture(GameTestHelper h){
+        Fixture(GameTestHelper h, Runnable completed){
+            this.completed = completed;
             this.h=h;actor=(ServerPlayer)h.makeMockServerPlayer(GameType.SURVIVAL);
             var connection=new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
             new io.netty.channel.embedded.EmbeddedChannel(connection);
@@ -70,26 +78,29 @@ public final class FlameSlashReleaseChecks {
                     var t=h.spawn(EntityTypes.PIG,new BlockPos(45,240,110));t.setNoAi(true);t.setNoGravity(true);
                     t.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);t.setHealth(1000);targets.add(t);
                 }
-                tickActor();
-                after(2,()->runAim(0));
+                after(2, () -> runAim(0));
+                // Register before the first tick. Scheduling new GameTest callbacks while the
+                // scheduler iterates can defer a tick-2 assertion until after the tick-3 hit.
+                for (int t = 1; t <= 110; t++) h.runAfterDelay(t, this::tickActor);
             }catch(Throwable failure){cleanup();throw failure;}
         }
         // Mock ServerPlayer is not driven by Player.doTick; local action work needs every real tick.
-        void tickActor(){after(1,()->{AbilityRuntime.tick(actor);tickActor();});}
+        private final Map<Integer, List<Runnable>> pending = new HashMap<>();
+        private int clock;
+        void tickActor() {
+            if (ended) return;
+            try {
+                clock++;
+                AbilityRuntime.tick(actor);
+                var work = pending.remove(clock);
+                if (work != null) work.forEach(Runnable::run);
+            } catch (Throwable failure) {
+                cleanup();
+                throw failure;
+            }
+        }
         void after(int ticks, Runnable action) {
-            // These callbacks schedule more callbacks. In 26.3, inserting into runAfterDelay
-            // while it is being iterated can postpone unrelated first_group checks by a tick.
-            long due = h.getTick() + ticks;
-            h.startSequence().thenExecuteAfter(ticks, () -> {
-                if (ended) return;
-                try {
-                    h.assertTrue(h.getTick() == due, "Flame slash step scheduled for tick " + due);
-                    action.run();
-                } catch (Throwable failure) {
-                    cleanup();
-                    throw failure;
-                }
-            });
+            pending.computeIfAbsent(clock + ticks, ignored -> new ArrayList<>()).add(action);
         }
         void reset(float pitch,float yaw){
             AbilityRuntime.clear(actor);actor.setPos(origin.add(0,8,0));actor.setXRot(pitch);actor.setYRot(yaw);
@@ -155,12 +166,12 @@ public final class FlameSlashReleaseChecks {
                         .value(1, 312, 100, 247, 0) == 132.45f,"Tooltip computes each level-twenty stroke");
                 System.out.println("[MYRIAD-FLAME-3D-RELEASE] PASS: horizontal/sloped/vertical public casts, two 113.75-point level-twenty hits, visible 6.5-block target, exclusions and cast-locked direction");
                 System.out.println("[MYRIAD-FLAME-FORWARD-RELEASE] PASS: tick 3/7, no early/duplicate/tail damage, target enters/exits, fixed origin, walls, one cost/CD; death/role/reset/mod-off cancel");
-                cleanup();return;
+                cleanup();completed.run();return;
             }
             reset(0,0);place(0,actor.getEyePosition().add(0,0,3));
             after(1,()->{cast();
                 after(3,()->{AbilityRuntime.tick(actor);hp(0,AFTER_FIRST_STROKE,"First hit before lifecycle change");
-                    switch(test){case 0->AbilityRuntime.clear(actor);case 1->PlayerDataProvider.get(actor).setCharacterId("yingxiao");case 2->actor.setHealth(0);case 3->ModState.setEnabled(false);}
+                    switch(test){case 0->AbilityRuntime.clear(actor);case 1->PlayerDataProvider.get(actor).setCharacterId("");case 2->actor.setHealth(0);case 3->ModState.setEnabled(false);}
                     AbilityRuntime.tick(actor);
                     if(test==2)actor.setHealth(1000);
                     if(test==3)ModState.setEnabled(true);

@@ -32,8 +32,11 @@ public final class FlameDaoMotion {
     private Pose entry=IDLE;
     private Pose entryBefore=IDLE;
     public boolean attack(double tick,double recoveryTicks){
-        var previous=frame(tick);
-        return attack(tick,recoveryTicks,previous.pose(),sample(tick - MeleeStrokeTiming.ENTRY_SAMPLE),
+        return attack(tick, recoveryTicks, tick, tick - MeleeStrokeTiming.ENTRY_SAMPLE);
+    }
+    boolean attack(double tick, double recoveryTicks, double previousTime, double priorTime) {
+        var previous=frame(previousTime);
+        return attack(tick,recoveryTicks,previous.pose(),sample(priorTime),
                 FlameDaoRig.turn(previous,false),FlameDaoRig.turn(previous,true));
     }
     public boolean attack(double tick,double recoveryTicks,FlameSkillMotion.Frame previous){

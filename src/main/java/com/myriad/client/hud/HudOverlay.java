@@ -531,6 +531,8 @@ public class HudOverlay implements HudElement {
                     || "g1_sulan_mb_boost".equals(entry.getKey()) || "g1_sulan_n1_recast".equals(entry.getKey())
                     || "g2_lingyuan_ua_cap".equals(entry.getKey())
                     || "g1_fenjue_heat".equals(entry.getKey()) || "g1_fenjue_heat_state".equals(entry.getKey())
+                    || com.myriad.character.skills.fenjue.FurnaceHeat.WINDOW_TIMER.equals(entry.getKey())
+                    || com.myriad.character.skills.fenjue.EmberBurnSkill.HEAL_TIMER.equals(entry.getKey())
                     || "g1_tianxing_wedges".equals(entry.getKey()) || "g1_tianxing_pa_stacks".equals(entry.getKey())
                     || "g2_chixiao_valor".equals(entry.getKey()) || "g2_chixiao_valor_state".equals(entry.getKey())
                     || "g2_chixiao_ub_cleaves".equals(entry.getKey())

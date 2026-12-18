@@ -1,5 +1,6 @@
 package com.myriad.character.skills.fenjue;
 
+import com.myriad.character.skills.fenjue.vfx.FlameMajorVfx;
 import com.myriad.character.skills.fenjue.vfx.FlameSkillPresentation;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
@@ -44,13 +45,16 @@ public final class FlameBurstSkill extends AbilitySkill {
     }
 
     @Override public void present(Cast c) {
-        double previewRadius = FurnaceHeat.isRedBlade(c.player) ? RED_RADIUS : RADIUS;
-        c.whileActive(WINDUP_TICKS, age -> {
+        c.whileActive(WINDUP_TICKS * 4, age -> {
             if (!AbilityRuntime.channeling(c.player)) return false;
             if (age % 3 == 0) {
+                boolean red = FurnaceHeat.isRedBlade(c.player);
+                double previewRadius = red ? RED_RADIUS : RADIUS;
                 Vec3 pos = c.player.position();
-                AbilityVisuals.emit(c, AbilityVfxGeometry.CHARGE, pos.add(0, .04, 0), pos.add(c.forward(1)), previewRadius, 0, 4, false);
-                AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL, pos.add(0, .055, 0), pos.add(c.forward(1)), previewRadius, 359, 4, false);
+                AbilityVisuals.emit(c, AbilityVfxGeometry.CHARGE, pos.add(0, .04, 0), pos.add(c.forward(1)),
+                        previewRadius, red ? 1 : 0, 4, false);
+                AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL, pos.add(0, .055, 0), pos.add(c.forward(1)),
+                        previewRadius, red ? FlameMajorVfx.WARN_RED : FlameMajorVfx.WARN_NORMAL, 4, false);
             }
             return true;
         });
@@ -68,6 +72,8 @@ public final class FlameBurstSkill extends AbilitySkill {
                 double bonus = Math.min(VENT_MAX_BONUS, Math.floor(vented / (double) VENT_HEAT_STEP) * VENT_BONUS_PER_STEP);
                 float dmg = (float) (DAMAGE.value(c) * (1.0 + bonus));
                 c.area(center, RED_RADIUS, dmg, DAMAGE.kind());
+                AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, center.add(0, .06, 0), center.add(c.forward(1)),
+                        INNER_SLOW_RADIUS, FlameMajorVfx.WARN_RED, 8, false);
                 for (var enemy : c.enemies(center, INNER_SLOW_RADIUS)) {
                     c.slow(enemy, INNER_SLOW_RATE, INNER_SLOW_TICKS);
                 }

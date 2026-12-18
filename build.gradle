@@ -58,7 +58,15 @@ loom {
             def keyHintTest = providers.gradleProperty('myriadKeyHintClientTest').isPresent()
             def minimapTest = providers.gradleProperty('myriadMinimapClientTest').isPresent()
             def cenduTest = providers.gradleProperty('myriadCenduClientTest').isPresent()
-            def worldChecks = keyHintTest || minimapTest || cenduTest || providers.gradleProperty('myriadBattleClientTest').isPresent()
+            def fenjueTest = providers.gradleProperty('myriadFenjueClientTest').isPresent()
+            if (fenjueTest) {
+                vmArg '-Dmyriad.fenjueClientTest=true'
+                if (providers.gradleProperty('myriadFenjueRoutes').isPresent()) vmArg '-Dmyriad.fenjueRoutes=true'
+                if (providers.gradleProperty('myriadFenjueBuilds').isPresent()) vmArg '-Dmyriad.fenjueBuilds=true'
+                if (providers.gradleProperty('myriadFenjueCapture').isPresent()) vmArg '-Dmyriad.fenjueCapture=true'
+                vmArg '-Dmyriad.clientChecksReport=../build/reports/fenjue-client-checks.json'
+            }
+            def worldChecks = keyHintTest || minimapTest || cenduTest || fenjueTest || providers.gradleProperty('myriadBattleClientTest').isPresent()
             if (clientChecksOnly) {
                 if (worldChecks || !providers.gradleProperty('myriadGameTests').isPresent()) {
                     throw new GradleException('Use -PmyriadClientChecksOnly with -PmyriadGameTests and no world test flags')
@@ -69,9 +77,9 @@ loom {
                 vmArg '-Dfabric.client.gametest'
                 vmArg '-Dmyriad.freeCursor=true'
             }
-            if (keyHintTest) vmArg '-Dmyriad.keyHintClientTest=true'
-            if (minimapTest) vmArg '-Dmyriad.minimapClientTest=true'
-            if (cenduTest) vmArg '-Dmyriad.cenduClientTest=true'
+            if (!fenjueTest && keyHintTest) vmArg '-Dmyriad.keyHintClientTest=true'
+            if (!fenjueTest && minimapTest) vmArg '-Dmyriad.minimapClientTest=true'
+            if (!fenjueTest && cenduTest) vmArg '-Dmyriad.cenduClientTest=true'
         }
         clientRenderSmoke {
             client()

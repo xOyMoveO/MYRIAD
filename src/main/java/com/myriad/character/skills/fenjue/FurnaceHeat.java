@@ -53,11 +53,22 @@ public final class FurnaceHeat {
     public static final float OVERHEAT_CLEAVE_PER_LEVEL = 1.5f;
     public static final float OVERHEAT_CLEAVE_BONUS_AD = 0.35f;
 
+    public static final String WINDOW_TIMER = "g1_fenjue_window_remaining";
+
+    /** Snapshot-only countdowns derived from the same deadlines as gameplay. */
+    public static void appendTimers(ServerPlayer player, Map<String, Integer> snapshot) {
+        int window = Math.max(overheatRemaining(player), lockRemaining(player));
+        if (window > 0) snapshot.put(WINDOW_TIMER, window);
+        int heal = EmberBurnSkill.healRemaining(player);
+        if (heal > 0) snapshot.put(EmberBurnSkill.HEAL_TIMER, heal);
+    }
+
     public static final String HEAT_KEY = "g1_fenjue_heat";
     public static final String STATE_KEY = "g1_fenjue_heat_state";
 
     private static final Identifier OVERHEAT_AS_ID = Identifier.fromNamespaceAndPath("myriad", "fenjue_overheat_as");
     private static final Identifier OVERHEAT_MS_ID = Identifier.fromNamespaceAndPath("myriad", "fenjue_overheat_ms");
+    private static final DustParticleOptions LOCK_SPARK = new DustParticleOptions(0xFFDC65, 1.1f);
     private static final DustParticleOptions RED_SPARK = new DustParticleOptions(0xFF5A24, 1.15f);
     private static final DustParticleOptions MOLTEN_SPARK = new DustParticleOptions(0xFF2E12, 1.35f);
 
@@ -231,7 +242,7 @@ public final class FurnaceHeat {
         int vented = heat(player);
         if (respectLock && s.lockUntil > now) {
             EmberBurnSkill.onVent(player);
-            sync(player);
+            sync(player, true);
             return vented;
         }
         s.lockUntil = 0;
@@ -242,7 +253,7 @@ public final class FurnaceHeat {
         s.heat = 0;
         s.lastGainTick = now;
         s.nextDecayTick = 0;
-        sync(player);
+        sync(player, vented > 0);
         if (vented > 0) {
             EmberBurnSkill.onVent(player);
         }
@@ -285,7 +296,10 @@ public final class FurnaceHeat {
 
     /** Molten Cleave triggered on basic-attack hits during Overheat (uncritical indirect physical AoE). */
     public static void onBasicHit(ServerPlayer player, LivingEntity primaryTarget) {
-        if (player == null || primaryTarget == null || !isOverheated(player) || !AbilityRuntime.valid(player)) return;
+        if (player == null || primaryTarget == null || !isFenjue(player) || !AbilityRuntime.valid(player)) return;
+        boolean molten = isOverheated(player);
+        FurnaceFeedback.hit(player, molten);
+        if (!molten) return;
         AbilitySkill host = FirstGroupSkills.node("fenjue", 2);
         if (host == null) return;
         AbilityRuntime.Cast c = AbilityRuntime.context(player, host);
@@ -299,7 +313,7 @@ public final class FurnaceHeat {
         Set<UUID> hit = new HashSet<>();
         if (SkillTargets.enemy(player, primaryTarget)) {
             hit.add(primaryTarget.getUUID());
-            c.damage(primaryTarget, dmg, DamageCalc.Kind.PHYSICAL, false);
+            FurnaceFeedback.bonusHit(c, primaryTarget, dmg);
         }
         for (LivingEntity nearby : level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(center, center).inflate(radius, 2.0, radius),
@@ -311,8 +325,8 @@ public final class FurnaceHeat {
         }
 
         AbilityVisuals.burst(c, center, radius);
-        level.sendParticles(ParticleTypes.LAVA, center.x, center.y + 0.7, center.z, 8, radius * 0.35, 0.25, radius * 0.35, 0.04);
-        level.sendParticles(ParticleTypes.FLAME, center.x, center.y + 0.6, center.z, 12, radius * 0.35, 0.25, radius * 0.35, 0.05);
+        FurnaceFeedback.sparks(player, primaryTarget, ParticleTypes.LAVA, 8, radius * .35);
+        FurnaceFeedback.sparks(player, primaryTarget, ParticleTypes.FLAME, 12, radius * .35);
         level.playSound(null, center.x, center.y + 0.6, center.z,
                 SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.45f, 1.45f);
     }
@@ -362,10 +376,10 @@ public final class FurnaceHeat {
         if (now % 6 == 0) {
             int st = state(player);
             if (st == STATE_OVERHEAT) {
-                level.sendParticles(MOLTEN_SPARK, player.getX(), player.getY() + 1.0, player.getZ(), 5, 0.35, 0.45, 0.35, 0.03);
-                level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 1.2, player.getZ(), 3, 0.25, 0.3, 0.25, 0.02);
+                FurnaceFeedback.sparks(player, player, MOLTEN_SPARK, 5, .35);
+                FurnaceFeedback.sparks(player, player, ParticleTypes.SMOKE, 3, .25);
             } else if (st == STATE_RED_BLADE || st == STATE_LOCKED_RED) {
-                level.sendParticles(RED_SPARK, player.getX(), player.getY() + 0.9, player.getZ(), 3, 0.3, 0.35, 0.3, 0.02);
+                FurnaceFeedback.sparks(player, player, st == STATE_LOCKED_RED ? LOCK_SPARK : RED_SPARK, 3, .3);
             }
         }
         sync(player);
@@ -394,7 +408,7 @@ public final class FurnaceHeat {
         s.overheatUntil = now + OVERHEAT_TICKS;
         applyOverheatModifiers(player);
         ServerLevel level = (ServerLevel) player.level();
-        level.sendParticles(ParticleTypes.LAVA, player.getX(), player.getY() + 1.0, player.getZ(), 14, 0.45, 0.5, 0.45, 0.06);
+        FurnaceFeedback.sparks(player, player, ParticleTypes.LAVA, 10, .4);
         level.playSound(null, player.getX(), player.getY() + 0.8, player.getZ(),
                 SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.8f, 0.75f);
     }
@@ -429,9 +443,14 @@ public final class FurnaceHeat {
     }
 
     private static void sync(ServerPlayer player) {
+        sync(player, false);
+    }
+
+    private static void sync(ServerPlayer player, boolean vent) {
         PlayerData data = PlayerDataProvider.get(player);
         int h = heat(player);
         int st = state(player);
+        FurnaceFeedback.transition(player, data.getBuff(STATE_KEY), st, vent);
         boolean changed = data.getBuff(HEAT_KEY) != h || data.getBuff(STATE_KEY) != st;
         if (changed) {
             data.setBuff(HEAT_KEY, h);

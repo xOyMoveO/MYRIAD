@@ -524,6 +524,14 @@ public final class AbilityRuntime {
     }
     public static Cast winding(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?null:o.winding;}
     public static String preparingSkill(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null||o.preparing==null?"":o.preparing.skill.getId();}
+    /** Read-only HUD query. Never allocate an owner or a cast just to inspect a passive. */
+    public static int memoryCooldown(ServerPlayer p, String skillId, String key) {
+        var owner = OWNERS.get(p.getUUID());
+        if (owner == null || owner.player != p) return 0;
+        var memory = owner.memory.get(skillId + "/" + key);
+        return memory == null ? 0 : Math.clamp(memory.cooldown - p.level().getGameTime(), 0, Integer.MAX_VALUE);
+    }
+
     public static int castToken(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?0:o.castToken;}
     public static boolean channeling(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o!=null&&o.channelUntil>p.level().getGameTime();}
     /** Remaining global input-recovery (GCD) ticks before {@code skill} may start a fresh cast. */

@@ -1,6 +1,8 @@
 package com.myriad.client.firstperson;
 
 import com.myriad.client.firstperson.heavy.FlameDaoMotion;
+import com.myriad.client.firstperson.heavy.FlameDaoContact;
+import com.myriad.client.firstperson.heavy.FlameDaoHeat;
 import com.myriad.client.firstperson.heavy.FlameDaoRig;
 import com.myriad.client.firstperson.*;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -9,7 +11,94 @@ import org.joml.Vector3f;
 
 /** Real view-rig maths, not a Minecraft client visual or server hit-timing test. */
 public final class FlameDaoViewChecks {
+    private static void verifyContact(GameTestHelper h) {
+        var contact = new FlameDaoContact();
+        contact.begin(10, 4000);
+        h.assertTrue(contact.sample(11) == 11, "Whiff never stalls the blade");
+        contact.confirm(4000, 4001, 11, true);
+        contact.confirm(4001, 4001, 11, false);
+        h.assertTrue(Math.abs(contact.sample(12.5) - 11.15) < 1e-6, "One molten hold for all victims");
+        contact.begin(14, 4004);
+        contact.confirm(4003, 4004, 14, true);
+        h.assertTrue(contact.sample(15) == 15, "Previous window cannot confirm this cut");
+        contact.confirm(4007, 4008, 18, true);
+        h.assertTrue(contact.sample(19) == 19, "Late contact discarded");
+        contact.reset();
+        contact.begin(1, 20);
+        contact.confirm(20, 20, 1, false);
+        h.assertTrue(contact.sample(1.8) == 1.8 && contact.sample(2) < 2, "Early receipt waits for HIT");
+        contact.cancel();
+        h.assertTrue(contact.sample(2.1) == 2.1, "Cancel drops pending recoil");
+        contact.begin(32, 260);
+        contact.rate(32, .5);
+        contact.confirm(260, 260, 32, true);
+        h.assertTrue(Math.abs(contact.sample(33.7) - 32.85) < 1e-6, "Half-rate hit reaches the authored contact pose");
+        h.assertTrue(Math.abs(contact.sample(35.2) - 32.925) < 1e-6, "Real-time molten pause under half speed");
+        double before = contact.sample(36);
+        contact.rate(36, 1);
+        h.assertTrue(contact.sample(36) == before && Math.abs(contact.sample(42) - contact.sample(41) - 1) < 1e-6,
+                "Removing slow preserves pose and restores normal recovery");
+        contact.reset();
+        h.assertTrue(!contact.confirmed() && contact.sample(0) == 0, "Changing worlds clears contact and rate");
+    }
+
+    private static void verifyHeat(GameTestHelper h) {
+        for (int fps : new int[]{30, 60, 120}) {
+            var motion = new FlameDaoMotion();
+            var contact = new FlameDaoContact();
+            for (int i = 0; i < 3; i++) {
+                int start = 20 * i;
+                motion.attack(start, 12);
+                contact.begin(start, 9000 + start);
+                contact.confirm(9000 + start, 9000 + start, start, true);
+                for (int n = 0; n < fps; n++) {
+                    double now = start + n * 20d / fps;
+                    double t = contact.sample(now);
+                    h.assertTrue(t == contact.sample(now) && t <= now && t >= now - 1.36, "Stable visual clock");
+                    var frame = motion.frame(t);
+                    for (boolean left : new boolean[]{false, true}) {
+                        var m = FlameDaoRig.wrist(frame.pose(), 0, left).mul(FlameDaoRig.blade(frame, left));
+                        for (int state = 0; state <= 3; state++) {
+                            var quads = FlameDaoHeat.mesh(m, state, now);
+                            h.assertTrue(quads.isEmpty() == (state == 0) && quads.size() <= 14, "Heat mesh budget");
+                            for (var q : quads) for (var v : java.util.List.of(q.a(), q.b(), q.c(), q.d()))
+                                h.assertTrue(Double.isFinite(v.lengthSqr()) && v.z < -.051, "Heat clears near plane");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void verifyGarb(GameTestHelper h) {
+        h.assertTrue(FlameDaoHeat.GARB_PARTS.size() == 5, "Five Fenjue third-person garb bone groups");
+        for (String part : FlameDaoHeat.GARB_PARTS) {
+            h.assertTrue(FlameDaoViewChecks.class.getResource("/assets/myriad/models/item/" + part + ".json") != null,
+                    "Packaged garb model: " + part);
+            h.assertTrue(FlameDaoViewChecks.class.getResource("/assets/myriad/items/" + part + ".json") != null,
+                    "Packaged garb item definition: " + part);
+        }
+        h.assertTrue(FlameDaoViewChecks.class.getResource("/assets/myriad/textures/item/fenjue_garb.png") != null,
+                "Packaged fenjue_garb texture");
+        h.assertTrue(FlameDaoHeat.furnaceGlowQuads(0, 12f, false).isEmpty(), "Normal heat has dormant back furnace");
+        var red = FlameDaoHeat.furnaceGlowQuads(1, 12f, false);
+        var overheat = FlameDaoHeat.furnaceGlowQuads(2, 12f, false);
+        var locked = FlameDaoHeat.furnaceGlowQuads(3, 12f, false);
+        h.assertTrue(red.size() == 6 && locked.size() == 6 && overheat.size() == 14,
+                "Back furnace shows 3-slit core on Red/Locked and adds twin exhaust flames on Overheat");
+        h.assertTrue(FlameDaoHeat.furnaceGlowQuads(2, 12f, true).size() == 14,
+                "Reduced motion preserves finite overheat furnace glow");
+        for (var q : overheat) {
+            for (var v : java.util.List.of(q.a(), q.b(), q.c(), q.d())) {
+                h.assertTrue(Double.isFinite(v.lengthSqr()), "Finite furnace glow geometry");
+            }
+        }
+    }
+
     public static void verify(GameTestHelper h){
+        verifyContact(h);
+        verifyHeat(h);
+        verifyGarb(h);
         h.assertTrue(FlameDaoRig.allowed(true,"fenjue",true,true),"Only own living Fenjue dao view enabled");
         h.assertTrue(!FlameDaoRig.allowed(false,"fenjue",true,true)&&!FlameDaoRig.allowed(true,"tianxing",true,true)
                 &&!FlameDaoRig.allowed(true,"fenjue",false,true)&&!FlameDaoRig.allowed(true,"fenjue",true,false),"Role/mod/camera-life/item gates");

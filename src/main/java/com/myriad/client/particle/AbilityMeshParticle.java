@@ -271,6 +271,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             int sulanQuality = com.myriad.client.state.ClientPreferences.Option.SULAN_QUALITY.value();
             reduced |= sulanQuality==0 || sulanQuality==1 && distance>14;
         }
+        if (com.myriad.character.skills.fenjue.vfx.FlameRouteVfx.owns(recipe))
+            reduced |= mesh.remaining() < 192 || com.myriad.client.state.ClientPreferences.Option.EFFECTS.value() <= 1;
         boolean thunderModel=com.myriad.character.skills.tianxing.ThunderVfxGeometry.usesProjectileModel(recipe);
         boolean rosterModel=com.myriad.character.skills.keheng.KehengVfx.usesProjectileModel(recipe)
                 ||(recipe.theme()==12||recipe.theme()==14)&&recipe.kind()==AbilityVfxGeometry.FLIGHT
@@ -331,6 +333,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ? com.myriad.character.skills.rivet.RivetVfx.build(displayed, visualAge, reduced, rivetLod)
                 : cendu
                 ? CenduGeometry.build(displayed, visualAge, reduced, reduced ? 0 : cenduQuality)
+                : com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx.owns(displayed)
+                ? com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx.forView(displayed, visualAge, reduced, camera.position())
                 : AbilityVfxGeometry.build(displayed, visualAge, reduced);
         boolean warning=recipe.theme()==10 && recipe.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CHARGING
                 && recipe.owner()!=mc.player.getId();
@@ -358,7 +362,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             }
             return;
         }
-        boolean majorFlame=com.myriad.character.skills.fenjue.vfx.FlameMajorVfx.owns(recipe);
+        boolean flameRoute = com.myriad.character.skills.fenjue.vfx.FlameRouteVfx.owns(recipe);
+        boolean majorFlame = com.myriad.character.skills.fenjue.vfx.FlameMajorVfx.owns(recipe) || flameRoute;
         for(var original:geometry){
             var q=original;
             if(warning && q.material()==0 && q.color()!=0xFFFFFF){
@@ -367,7 +372,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             }
             if(majorFlame&&(com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material())
                     ||q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_HD_FIRE&&recipe.kind()!=AbilityVfxGeometry.SHIELD&&recipe.kind()!=AbilityVfxGeometry.TRAIL)){
-                q=flameSurface.project(q,level,displayed.from().y,com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material()));
+                boolean ground = com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material());
+                q = flameRoute ? flameSurface.route(q, level, displayed, ground)
+                        : flameSurface.project(q, level, displayed.from().y, ground);
                 if(q==null)continue;
             }
             int light=0xF000F0;
@@ -380,7 +387,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             }
             mesh.addMesh(q,camera.position(),sprites.get(Math.clamp(q.material(),0,
                     com.myriad.character.ability.AbilityVfxMaterials.MAX),com.myriad.character.ability.AbilityVfxMaterials.MAX),near,light,
-                    majorFlame||com.myriad.character.skills.fenjue.vfx.FlameHitVfx.owns(recipe));
+                    recipe.theme()==2||majorFlame||com.myriad.character.skills.fenjue.vfx.FlameHitVfx.owns(recipe));
         }
     }
     public static final class Provider implements ParticleProvider<SimpleParticleType> {

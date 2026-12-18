@@ -1,10 +1,14 @@
 package com.myriad.character.skills.fenjue.vfx;
 
 import com.myriad.character.skills.fenjue.FlameSlashAim;
+import com.myriad.character.skills.fenjue.FurnaceFeedback;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.SkillTargets;
@@ -18,8 +22,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -43,28 +45,34 @@ public final class FlameTrails {
     public static final float MAGMA_SLOW_RATE = 0.30f;
     public static final float MAGMA_DAMAGE_MULTIPLIER = 1.50f;
 
-    private static final DustParticleOptions TRAIL_EMBER = new DustParticleOptions(0xFF7B2E, 1.15f);
-    private static final DustParticleOptions MAGMA_EMBER = new DustParticleOptions(0xFF3314, 1.40f);
-
     public static final class Trail {
         public final int id;
         public final UUID owner;
+        final int actor;
+        final Set<UUID> viewers = new HashSet<>();
         public final ServerLevel level;
         public final Vec3 start;
         public final Vec3 end;
+        final Vec3 visibleEnd;
         public final boolean magma;
         public final float tickDamage;
         public final long createdAt;
         public final long expiresAt;
         long nextPulseTick;
 
-        Trail(int id, UUID owner, ServerLevel level, Vec3 start, Vec3 end,
+        Trail(int id, ServerPlayer caster, ServerLevel level, Vec3 start, Vec3 end,
               boolean magma, float tickDamage, long createdAt, long expiresAt) {
             this.id = id;
-            this.owner = owner;
+            this.owner = caster.getUUID();
+            this.actor = caster.getId();
             this.level = level;
             this.start = start;
             this.end = end;
+            // An immediate wall stop can leave a short fallback damage segment. Never draw through its wall.
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(start.add(0, .72, 0), end.add(0, .72, 0),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, caster));
+            this.visibleEnd = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? end
+                    : hit.getLocation().subtract(0, .72, 0).subtract(end.subtract(start).normalize().scale(.02));
             this.magma = magma;
             this.tickDamage = tickDamage;
             this.createdAt = createdAt;
@@ -81,15 +89,19 @@ public final class FlameTrails {
 
     private FlameTrails() {}
 
+    public static int nextVisualId() {
+        return NEXT_ID.updateAndGet(n -> n == Integer.MAX_VALUE ? 1 : n + 1);
+    }
+
     public static Trail spawn(Cast cast, Vec3 start, Vec3 end, boolean magma, float baseTickDamage) {
         if (cast == null || start == null || end == null || !AbilityRuntime.valid(cast.player)) return null;
         ServerLevel level = (ServerLevel) cast.player.level();
         long now = level.getGameTime();
         float damage = baseTickDamage * (magma ? MAGMA_DAMAGE_MULTIPLIER : 1.0f);
-        Trail trail = new Trail(NEXT_ID.incrementAndGet(), cast.player.getUUID(), level,
+        Trail trail = new Trail(nextVisualId(), cast.player, level,
                 start, end, magma, damage, now, now + DURATION_TICKS);
         TRAILS.computeIfAbsent(cast.player.getUUID(), ignored -> new ArrayList<>()).add(trail);
-        renderTrail(level, trail);
+        show(cast.player, trail);
         applySlow(cast, trail);
         return trail;
     }
@@ -100,7 +112,11 @@ public final class FlameTrails {
         if (list == null || list.isEmpty()) return List.of();
         ServerLevel level = (ServerLevel) player.level();
         long now = level.getGameTime();
-        list.removeIf(t -> t.level != level || now >= t.expiresAt);
+        list.removeIf(t -> {
+            if (t.level == level && now < t.expiresAt) return false;
+            end(t, t.level == level ? FlameRouteVfx.COOL : 0);
+            return true;
+        });
         if (list.isEmpty()) {
             TRAILS.remove(player.getUUID());
             return List.of();
@@ -112,8 +128,12 @@ public final class FlameTrails {
         return active(player).size();
     }
 
-    /** Detonates and consumes every friendly trail intersecting Q's blade sweep volume. */
+    /** Only the caster's paths can be consumed, including a path crossed by both cuts. */
     public static int detonateIntersectingSweep(Cast cast, FlameSlashAim.Sweep sweep, float detonateDamage) {
+        return detonateIntersectingSweep(cast, sweep, detonateDamage, Set.of());
+    }
+
+    public static int detonateIntersectingSweep(Cast cast, FlameSlashAim.Sweep sweep, float detonateDamage, Set<UUID> struck) {
         List<Trail> list = TRAILS.get(cast.player.getUUID());
         if (list == null || list.isEmpty()) return 0;
         ServerLevel level = (ServerLevel) cast.player.level();
@@ -124,6 +144,7 @@ public final class FlameTrails {
         while (it.hasNext()) {
             Trail trail = it.next();
             if (trail.level != level || now >= trail.expiresAt) {
+                end(trail, trail.level == level ? FlameRouteVfx.COOL : 0);
                 it.remove();
                 continue;
             }
@@ -133,11 +154,15 @@ public final class FlameTrails {
             }
         }
         if (list.isEmpty()) TRAILS.remove(cast.player.getUUID());
-        return igniteTrails(cast, matched, detonateDamage);
+        return igniteTrails(cast, matched, detonateDamage, struck);
     }
 
-    /** Detonates and consumes every friendly trail intersecting a corridor (e.g. Red Blade Q's 10-block Fissure Wave). */
+    /** The red-blade wave uses the clipped corridor rather than the two sweep bounds. */
     public static int detonateIntersectingLine(Cast cast, Vec3 from, Vec3 to, double halfWidth, float detonateDamage) {
+        return detonateIntersectingLine(cast, from, to, halfWidth, detonateDamage, Set.of());
+    }
+
+    public static int detonateIntersectingLine(Cast cast, Vec3 from, Vec3 to, double halfWidth, float detonateDamage, Set<UUID> struck) {
         List<Trail> list = TRAILS.get(cast.player.getUUID());
         if (list == null || list.isEmpty()) return 0;
         ServerLevel level = (ServerLevel) cast.player.level();
@@ -148,6 +173,7 @@ public final class FlameTrails {
         while (it.hasNext()) {
             Trail trail = it.next();
             if (trail.level != level || now >= trail.expiresAt) {
+                end(trail, trail.level == level ? FlameRouteVfx.COOL : 0);
                 it.remove();
                 continue;
             }
@@ -157,11 +183,15 @@ public final class FlameTrails {
             }
         }
         if (list.isEmpty()) TRAILS.remove(cast.player.getUUID());
-        return igniteTrails(cast, matched, detonateDamage);
+        return igniteTrails(cast, matched, detonateDamage, struck);
     }
 
     /** Detonates and consumes every friendly trail touching a circular landing area (R-A). */
     public static int detonateInRadius(Cast cast, Vec3 center, double radius, float detonateDamage) {
+        return detonateInRadius(cast, center, radius, detonateDamage, Set.of());
+    }
+
+    public static int detonateInRadius(Cast cast, Vec3 center, double radius, float detonateDamage, Set<UUID> struck) {
         List<Trail> list = TRAILS.get(cast.player.getUUID());
         if (list == null || list.isEmpty()) return 0;
         ServerLevel level = (ServerLevel) cast.player.level();
@@ -172,6 +202,7 @@ public final class FlameTrails {
         while (it.hasNext()) {
             Trail trail = it.next();
             if (trail.level != level || now >= trail.expiresAt) {
+                end(trail, trail.level == level ? FlameRouteVfx.COOL : 0);
                 it.remove();
                 continue;
             }
@@ -181,7 +212,7 @@ public final class FlameTrails {
             }
         }
         if (list.isEmpty()) TRAILS.remove(cast.player.getUUID());
-        return igniteTrails(cast, matched, detonateDamage);
+        return igniteTrails(cast, matched, detonateDamage, struck);
     }
 
     public static void tick(ServerPlayer player) {
@@ -201,6 +232,7 @@ public final class FlameTrails {
         while (it.hasNext()) {
             Trail trail = it.next();
             if (trail.level != level) {
+                end(trail, 0);
                 it.remove();
                 continue;
             }
@@ -213,11 +245,12 @@ public final class FlameTrails {
                 }
             }
             if (now >= trail.expiresAt) {
+                end(trail, FlameRouteVfx.COOL);
                 it.remove();
                 continue;
             }
             if ((now - trail.createdAt) % SLOW_REFRESH_TICKS == 0) {
-                renderTrail(level, trail);
+                show(player, trail);
                 if (wCast != null) applySlow(wCast, trail);
             }
         }
@@ -226,35 +259,35 @@ public final class FlameTrails {
 
     public static void clear(ServerPlayer player) {
         if (player == null) return;
-        TRAILS.remove(player.getUUID());
+        var list = TRAILS.remove(player.getUUID());
+        if (list != null) list.forEach(t -> end(t, 0));
     }
 
     public static void clearAll() {
+        TRAILS.values().forEach(list -> list.forEach(t -> end(t, 0)));
         TRAILS.clear();
     }
 
-    private static int igniteTrails(Cast cast, List<Trail> matched, float detonateDamage) {
+    private static int igniteTrails(Cast cast, List<Trail> matched, float detonateDamage, Set<UUID> struck) {
         if (matched.isEmpty()) return 0;
         ServerLevel level = (ServerLevel) cast.player.level();
         Set<UUID> damaged = new HashSet<>();
         for (Trail trail : matched) {
             for (LivingEntity enemy : enemiesOnTrail(cast, trail, HALF_WIDTH + 0.45)) {
                 if (damaged.add(enemy.getUUID())) {
-                    cast.damageRapid(enemy, detonateDamage, DamageCalc.Kind.PHYSICAL);
+                    if (struck.contains(enemy.getUUID())) {
+                        FurnaceFeedback.secondary(cast, enemy,
+                                () -> cast.damageRapid(enemy, detonateDamage, DamageCalc.Kind.PHYSICAL));
+                    } else cast.damageRapid(enemy, detonateDamage, DamageCalc.Kind.PHYSICAL);
                 }
             }
-            double len = trail.start.distanceTo(trail.end);
-            int bursts = Math.max(2, (int) Math.ceil(len / 2.2));
-            for (int i = 0; i <= bursts; i++) {
-                Vec3 pt = trail.start.lerp(trail.end, i / (double) bursts);
-                AbilityVisuals.burst(cast, pt, 1.8);
-                level.sendParticles(ParticleTypes.LAVA, pt.x, pt.y + 0.35, pt.z, 5, 0.5, 0.25, 0.5, 0.05);
-                level.sendParticles(ParticleTypes.FLAME, pt.x, pt.y + 0.25, pt.z, 8, 0.6, 0.2, 0.6, 0.05);
-            }
-            Vec3 mid = trail.start.lerp(trail.end, 0.5);
-            level.playSound(null, mid.x, mid.y + 0.5, mid.z,
-                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.75f, 1.2f);
+            end(trail, FlameRouteVfx.IGNITE);
         }
+        // One sound per sweep, even when several paths or targets overlap.
+        Trail first = matched.getFirst();
+        Vec3 mid = first.start.lerp(first.end, .5);
+        level.playSound(null, mid.x, mid.y + .25, mid.z,
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, .53f, 1.51f);
         return matched.size();
     }
 
@@ -281,19 +314,32 @@ public final class FlameTrails {
         return result;
     }
 
-    private static void renderTrail(ServerLevel level, Trail trail) {
-        double len = trail.start.distanceTo(trail.end);
-        int samples = Math.max(3, (int) Math.ceil(len / 0.9));
-        DustParticleOptions dust = trail.magma ? MAGMA_EMBER : TRAIL_EMBER;
-        for (int i = 0; i <= samples; i++) {
-            Vec3 pt = trail.start.lerp(trail.end, i / (double) samples);
-            level.sendParticles(dust, pt.x, pt.y + 0.14, pt.z, trail.magma ? 3 : 2, 0.45, 0.08, 0.45, 0.01);
-            if (trail.magma && i % 2 == 0) {
-                level.sendParticles(ParticleTypes.LAVA, pt.x, pt.y + 0.18, pt.z, 1, 0.35, 0.08, 0.35, 0.01);
-            } else if (i % 2 == 0) {
-                level.sendParticles(ParticleTypes.FLAME, pt.x, pt.y + 0.15, pt.z, 1, 0.35, 0.06, 0.35, 0.01);
-            }
+    private static void show(ServerPlayer owner, Trail t) {
+        for (var viewer : t.level.players()) {
+            if (t.viewers.contains(viewer.getUUID()) || viewer.position().distanceToSqr(t.start) > 64 * 64
+                    || viewer != owner && !VisionSystem.canSee(viewer, owner)) continue;
+            t.viewers.add(viewer.getUUID());
+            Packets.sendToPlayer(viewer, new AbilityVfxPayload(t.actor, -1, 2, 3, AbilityVfxGeometry.BURST,
+                    t.start, t.visibleEnd, (float)HALF_WIDTH, t.magma ? FlameRouteVfx.MAGMA : FlameRouteVfx.FLOW,
+                    DURATION_TICKS, t.createdAt, false, t.id));
         }
+    }
+
+    private static void end(Trail t, int effect) {
+        long now = t.level.getGameTime();
+        var cancel = new AbilityVfxPayload(t.actor, -1, 2, 3, AbilityVfxGeometry.CANCEL,
+                Vec3.ZERO, Vec3.ZERO, 0, 2, 1, now, false, t.id);
+        var owner = t.level.getEntity(t.owner);
+        if (effect == FlameRouteVfx.COOL && owner instanceof ServerPlayer caster)
+            FurnaceFeedback.cool(caster);
+        for (var viewer : t.level.players()) {
+            if (!t.viewers.contains(viewer.getUUID())) continue;
+            Packets.sendToPlayer(viewer, cancel);
+            if (effect == 0 || owner == null || !VisionSystem.canSee(viewer, owner)) continue;
+            Packets.sendToPlayer(viewer, new AbilityVfxPayload(t.actor, -1, 2, 3, AbilityVfxGeometry.BURST,
+                    t.start, t.visibleEnd, (float)HALF_WIDTH, effect, effect == FlameRouteVfx.COOL ? 5 : 8, now, false, t.id));
+        }
+        t.viewers.clear();
     }
 
     private static double distanceToSegmentHorizontal(Vec3 point, Vec3 a, Vec3 b) {

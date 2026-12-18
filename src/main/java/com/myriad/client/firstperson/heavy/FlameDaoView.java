@@ -1,6 +1,9 @@
 package com.myriad.client.firstperson.heavy;
 
 import com.myriad.client.firstperson.AttackTrailRenderer;
+import com.myriad.character.skills.fenjue.FurnaceFeedback;
+import com.myriad.character.skills.fenjue.FurnaceHeat;
+import com.myriad.client.state.ClientPreferences;
 import com.myriad.client.firstperson.FirstPersonArmVisibility;
 import com.myriad.client.firstperson.WeaponMicroMotion;
 import com.myriad.client.firstperson.dagger.NightDaggerArmModel;
@@ -22,6 +25,7 @@ import com.myriad.client.platform.HandRenderContext;
 
 /** Fenjue-only first-person cosmetics. No packets, attack cancellation, hit logic or player-model edits. */
 public final class FlameDaoView {
+    private static final FlameDaoContact CONTACT = new FlameDaoContact();
     private static final FlameDaoMotion MOTION=new FlameDaoMotion();
     private static final FlameSlashMotion SLASH=new FlameSlashMotion();
     private static final FlameStepMotion STEP=new FlameStepMotion();
@@ -42,27 +46,32 @@ public final class FlameDaoView {
     }
     private static boolean hardBusy(Minecraft mc){return mc.gui.screen()!=null||mc.player.isUsingItem()
             ||mc.gameMode!=null&&mc.gameMode.isDestroying();}
-    public static void reset(){MOTION.reset();SLASH.reset();STEP.reset();SKILL.reset();owner=null;world=null;}
+    public static void reset(){MOTION.reset();CONTACT.reset();SLASH.reset();STEP.reset();SKILL.reset();owner=null;world=null;}
     public static void receive(com.myriad.network.payload.FlameSkillViewPayload cue){
         var mc=Minecraft.getInstance();if(!enabled(mc)||hardBusy(mc))return;checkOwner(mc);
         double now=mc.player.tickCount,elapsed=Math.max(0,mc.level.getGameTime()-cue.started());
-        var fallback=STEP.active(now)?STEP.frame(now).pose():SLASH.active(now)?SLASH.frame(now).pose():MOTION.sample(now);
+        var fallback=STEP.active(now)?STEP.frame(now).pose():SLASH.active(now)?SLASH.frame(now).pose():MOTION.sample(CONTACT.sample(now));
         if(SKILL.accept(cue,now,elapsed,fallback,ClientDataHolder.placementType()==104)){
-            MOTION.reset();SLASH.interrupt();STEP.interrupt();
+            MOTION.reset();CONTACT.cancel();SLASH.interrupt();STEP.interrupt();
         }
     }
     public static void receive(com.myriad.network.payload.AbilityVfxPayload cue){
         var mc=Minecraft.getInstance();
         if(!enabled(mc)||busy(mc)||cue.owner()!=mc.player.getId())return;
         checkOwner(mc);double now=mc.player.tickCount,elapsed=Math.max(0,mc.level.getGameTime()-cue.started());
-        var fallback=STEP.active(now)?STEP.frame(now):SLASH.active(now)?SLASH.frame(now):MOTION.frame(now);
+        if (FurnaceFeedback.contact(cue)) {
+            if (cue.valid() && ClientPreferences.Option.FENJUE_HIT_STOP.on())
+                CONTACT.confirm(cue.started(), mc.level.getGameTime(), now, cue.radius() > 1);
+            return;
+        }
+        var fallback=STEP.active(now)?STEP.frame(now):SLASH.active(now)?SLASH.frame(now):MOTION.frame(CONTACT.sample(now));
         if(STEP.accept(cue,now,elapsed,fallback)){
-            MOTION.reset();
+            MOTION.reset();CONTACT.cancel();
             if(cue.kind()==com.myriad.character.ability.AbilityVfxGeometry.CANCEL)SLASH.accept(cue,now,elapsed,fallback);
             else {SLASH.interrupt();SKILL.finishRecovery();}
             return;
         }
-        if(SLASH.accept(cue,now,elapsed,fallback)){MOTION.reset();STEP.interrupt();SKILL.finishRecovery();}
+        if(SLASH.accept(cue,now,elapsed,fallback)){MOTION.reset();CONTACT.cancel();STEP.interrupt();SKILL.finishRecovery();}
     }
     private static void checkOwner(Minecraft mc){
         if(owner!=mc.player||world!=mc.level){reset();owner=mc.player;world=mc.level;}
@@ -70,9 +79,10 @@ public final class FlameDaoView {
     public static void tick(){
         var mc=Minecraft.getInstance();
         if(!enabled(mc)||hardBusy(mc)){reset();return;}checkOwner(mc);
+        CONTACT.rate(mc.player.tickCount, actionRate());
         updateGesture(mc.player.tickCount);
         SKILL.vertical(mc.player.tickCount,mc.player.getDeltaMovement().y);
-        if(busy(mc)){MOTION.reset();SLASH.interrupt();STEP.interrupt();}
+        if(busy(mc)){MOTION.reset();CONTACT.cancel();SLASH.interrupt();STEP.interrupt();}
     }
     private static void updateGesture(double now){
         if(ClientDataHolder.buffTicks("g1_stun")>0||ClientDataHolder.buffTicks("g1_silence")>0)SKILL.interrupt(now);
@@ -87,11 +97,27 @@ public final class FlameDaoView {
         checkOwner(mc);if(SKILL.active(mc.player.tickCount)||SLASH.active(mc.player.tickCount)||STEP.active(mc.player.tickCount))return;
         double now=mc.player.tickCount;
         updateGesture(now);
+        if (MOTION.started() == now) return;
         if(SKILL.recovering(now)){
             MOTION.attack(now,mc.player.getCurrentItemAttackStrengthDelay(),SKILL.frame(now));
             SKILL.finishRecovery();
-        }else MOTION.attack(now,mc.player.getCurrentItemAttackStrengthDelay());
+        } else {
+            // Carry the pose and tangent actually shown during hit-stop, then start the new clock.
+            double prior = CONTACT.sample(now - com.myriad.client.firstperson.MeleeStrokeTiming.ENTRY_SAMPLE);
+            MOTION.attack(now, mc.player.getCurrentItemAttackStrengthDelay(), CONTACT.sample(now), prior);
+        }
+        CONTACT.begin(now, mc.level.getGameTime());
+        CONTACT.rate(now, actionRate());
     }
+
+    private static double actionRate() {
+        int percent = ClientDataHolder.syncedCounter("g1_keheng_rate");
+        return percent > 0 ? Math.min(1, percent / 100d) : 1;
+    }
+    public static boolean currentCutConfirmed() {
+        return CONTACT.confirmed();
+    }
+
     public static boolean render(HandRenderContext event){
         var mc=Minecraft.getInstance();
         if(!enabled(mc)){reset();return false;}
@@ -115,29 +141,36 @@ public final class FlameDaoView {
         if(event.getHand()!=InteractionHand.MAIN_HAND||!event.getItemStack().is(ModItems.LIEYANJIAN.get()))return false;
         boolean left=mc.player.getMainArm()==HumanoidArm.LEFT,slim=mc.player.getSkin().model()==PlayerModelType.SLIM;
         boolean slash=SLASH.active(now),step=STEP.active(now);
-        var frame=step?STEP.frame(now):slash?SLASH.frame(now):MOTION.frame(now);
+        double weaponTime = CONTACT.sample(now);
+        var frame=step?STEP.frame(now):slash?SLASH.frame(now):MOTION.frame(weaponTime);
         boolean active = step || slash || frame.cut() >= 0;
         WeaponMicroMotion.apply(event, .55, active);
         if (active) event.holdEquipped();
         arm(event,FlameDaoRig.hand(frame.pose(),event.getEquipProgress(),left),slim,left);
-        var stack=event.getPoseStack();stack.pushPose();
-        try{
-            stack.mulPose(FlameDaoRig.wrist(frame.pose(),event.getEquipProgress(),left).mul(FlameDaoRig.blade(frame,left)));
-            com.myriad.client.platform.ClientItemRenderer.submit(mc.player,event.getItemStack(),ItemDisplayContext.NONE,
-                    stack,event.getSubmitNodeCollector(),event.getPackedLight());
-        }finally{stack.popPose();}
+        blade(event, FlameDaoRig.wrist(frame.pose(),event.getEquipProgress(),left).mul(FlameDaoRig.blade(frame,left)), now);
         if(step)AttackTrailRenderer.submit(event,FlameStepTrail.mesh(STEP,now,left,event.getEquipProgress()));
-        else if(!slash)AttackTrailRenderer.submit(event,FlameBasicTrail.mesh(MOTION,now,left,event.getEquipProgress()));
+        else if(!slash && ClientPreferences.Option.FENJUE_TRAIL.on())AttackTrailRenderer.submit(event,FlameBasicTrail.mesh(MOTION,weaponTime,left,event.getEquipProgress()));
         event.setCanceled(true);return true;
     }
+    private static void blade(HandRenderContext event, org.joml.Matrix4f transform, double now) {
+        var stack = event.getPoseStack();
+        stack.pushPose();
+        try {
+            stack.mulPose(transform);
+            com.myriad.client.platform.ClientItemRenderer.submit(Minecraft.getInstance().player, event.getItemStack(),
+                    ItemDisplayContext.NONE, stack, event.getSubmitNodeCollector(), event.getPackedLight());
+        } finally {
+            stack.popPose();
+        }
+        int state = ClientDataHolder.syncedCounter(FurnaceHeat.STATE_KEY);
+        AttackTrailRenderer.submit(event, FlameDaoHeat.mesh(transform, state, now));
+    }
+
     private static void renderSkill(HandRenderContext event,FlameSkillMotion.Frame f,double now){
         var mc=Minecraft.getInstance();boolean left=mc.player.getMainArm()==HumanoidArm.LEFT,slim=mc.player.getSkin().model()==PlayerModelType.SLIM;
         arm(event,FlameDaoRig.hand(f.main(),0,left),slim,left);
         if(f.showBlade()){
-            var stack=event.getPoseStack();stack.pushPose();try{
-                stack.mulPose(FlameSkillRig.main(f,left).mul(FlameSkillRig.blade(f,left)));
-                com.myriad.client.platform.ClientItemRenderer.submit(mc.player,event.getItemStack(),ItemDisplayContext.NONE,stack,event.getSubmitNodeCollector(),event.getPackedLight());
-            }finally{stack.popPose();}
+            blade(event, FlameSkillRig.main(f,left).mul(FlameSkillRig.blade(f,left)), now);
         }
         if(f.showOff() && mc.player.getOffhandItem().isEmpty())arm(event,FlameSkillRig.off(f,left),slim,!left);
         AttackTrailRenderer.submit(event,FlameSkillHandVfx.build(f,now,left));

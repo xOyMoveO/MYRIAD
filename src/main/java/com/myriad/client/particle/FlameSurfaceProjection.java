@@ -5,6 +5,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.*;
 import java.util.function.ToDoubleFunction;
 
@@ -13,6 +17,34 @@ public final class FlameSurfaceProjection {
     public static final double GROUND_OFFSET=.025;
     private record Key(int x,int y,int z){}
     private final Map<Key,Double> heights=new LinkedHashMap<>();private long refreshed=-100;
+    private final Map<Key, Boolean> blocked = new HashMap<>();
+    private long routeRefresh = -100;
+
+    /** Clip each small patch against the terrain beside its nearest point on the route.
+     * A floor on the other side of a thin wall must not receive the decal. */
+    public Quad route(Quad q, ClientLevel level, AbilityVfxPayload p, boolean ground) {
+        long now = level.getGameTime();
+        if (now - routeRefresh >= 8) {
+            blocked.clear();
+            heights.clear();
+            refreshed = routeRefresh = now;
+        }
+        Vec3 center = q.a().add(q.b()).add(q.c()).add(q.d()).scale(.25);
+        Vec3 delta = p.to().subtract(p.from());
+        double t = Math.clamp(center.subtract(p.from()).dot(delta) / Math.max(1e-8, delta.lengthSqr()), 0, 1);
+        Vec3 foot = p.from().add(delta.scale(t));
+        var key = new Key((int)Math.floor(center.x * 8), (int)Math.floor(foot.y * 2), (int)Math.floor(center.z * 8));
+        if (blocked.size() >= 512) blocked.clear();
+        if (blocked.computeIfAbsent(key, ignored -> {
+            if (!level.hasChunkAt(BlockPos.containing(center)) || !level.hasChunkAt(BlockPos.containing(foot))) return true;
+            Vec3 from = foot.add(0, .72, 0);
+            Vec3 to = new Vec3(center.x, from.y, center.z);
+            return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, CollisionContext.empty())).getType() != HitResult.Type.MISS;
+        })) return null;
+        return project(q, level, foot.y, ground);
+    }
+
     public Quad project(Quad q,ClientLevel level,double referenceY,boolean ground){
         long now=level.getGameTime();if(now-refreshed>=20){heights.clear();refreshed=now;}
         return project(q,v->height(level,v.x,referenceY,v.z),ground,referenceY);

@@ -4,6 +4,7 @@ import com.myriad.character.skills.fenjue.vfx.FlameSkillPresentation;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.network.payload.FlameSkillViewPayload;
 import java.util.List;
@@ -60,6 +61,22 @@ public final class FlameArmorSkill extends AbilitySkill {
         float shieldAmount = SHIELD.value(c) * (hot ? ENHANCED_SHIELD_MULTIPLIER : 1.0f);
         c.shield(c.player, shieldAmount, SHIELD_TICKS);
         c.buff(getId(), SHIELD_TICKS);
+        if (hot) {
+            AbilityVisuals.following(c, AbilityVfxGeometry.SHIELD, c.player, .75, 1, 10);
+        }
+
+        // Separate shield-shell / burn-pulse exit from the 100-tick locked furnace core.
+        c.whileActive(SHIELD_TICKS, age -> {
+            if (age > 0 && age < SHIELD_TICKS && !c.ownShield(c.player)) {
+                AbilityVisuals.cancelSkill(c);
+                FlameMajorAudio.armorBreak(c);
+                return false;
+            }
+            if (hot && age > 0 && age % 6 == 0 && c.ownShield(c.player)) {
+                AbilityVisuals.following(c, AbilityVfxGeometry.SHIELD, c.player, .75, 1, 8);
+            }
+            return true;
+        });
 
         float pulseDmg = DAMAGE.value(c);
         c.repeat(LAST_PULSE_TICK, PULSE_TICKS, i -> {

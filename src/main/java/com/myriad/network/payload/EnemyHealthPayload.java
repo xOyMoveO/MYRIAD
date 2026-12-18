@@ -26,7 +26,7 @@ public record EnemyHealthPayload(Identifier dimension, long sequence, List<Entry
     }
 
     public enum Resource { NONE, MANA, HEAT, OVERHEAT }
-    public static final int IMMUNE = 1, UNTARGETABLE = 2, LAST_HIT = 4, PROTECTED = 8;
+    public static final int IMMUNE = 1, UNTARGETABLE = 2, LAST_HIT = 4, PROTECTED = 8, LOCKED_RED = 16;
 
     public record Entry(int entityId, UUID playerId, float health, float maximum, boolean ally, float shield,
                         Controls controls, Kind kind, int level, Resource resource, int percent, int flags) {

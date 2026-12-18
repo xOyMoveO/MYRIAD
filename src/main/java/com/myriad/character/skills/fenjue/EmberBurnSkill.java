@@ -9,6 +9,8 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc.Kind;
 import com.myriad.player.PlayerDataProvider;
 import java.util.List;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -17,6 +19,13 @@ import net.minecraft.server.level.ServerPlayer;
  * heals 6 + 1(r-1)% lost HP (5s / 100t internal cooldown).
  */
 public final class EmberBurnSkill extends AbilitySkill {
+    public static final String HEAL_TIMER = "g1_fenjue_heal_remaining";
+    private static final String HEAL_CD = "heal_cd";
+
+    public static int healRemaining(ServerPlayer player) {
+        return AbilityRuntime.memoryCooldown(player, "g1_fenjue_pa", HEAL_CD);
+    }
+
     public static final int BURN_TICKS = 60, PULSE_TICKS = 20, HEAL_COOLDOWN_TICKS = 100;
 
     public static float healLostHpRate(int rank) {
@@ -45,13 +54,17 @@ public final class EmberBurnSkill extends AbilitySkill {
     }
 
     private static void tryHeal(Cast c) {
-        var cd = c.memory("heal_cd");
+        var cd = c.memory(HEAL_CD);
         if (cd.cooldown > c.now()) return;
         float lost = Math.max(0f, c.player.getMaxHealth() - c.player.getHealth());
         if (lost <= 0.01f) return;
         cd.cooldown = c.now() + HEAL_COOLDOWN_TICKS;
+        float before = c.player.getHealth();
         c.heal(c.player, lost * healLostHpRate(c.rank));
-        AbilityVisuals.burst(c, c.player.position(), .65);
+        if (c.player.getHealth() > before) {
+            FurnaceFeedback.sparks(c.player, c.player, ParticleTypes.HAPPY_VILLAGER, 5, .25);
+            FurnaceFeedback.tone(c.player, SoundEvents.EXPERIENCE_ORB_PICKUP, .24f, 1.25f);
+        }
     }
 
     @Override public void onHit(AbilityRuntime.Hit h) {
@@ -68,7 +81,9 @@ public final class EmberBurnSkill extends AbilitySkill {
             tryHeal(c);
         }
         m.until = c.now() + BURN_TICKS;
-        if (!alreadyBurning) {
+        if (alreadyBurning) {
+            FurnaceFeedback.sparks(c.player, h.target(), ParticleTypes.SMALL_FLAME, 3, .14);
+        } else {
             AbilityVisuals.burst(c, h.target().position(), .45);
             int token = ++m.count;
             m.last = c.now();
@@ -76,7 +91,7 @@ public final class EmberBurnSkill extends AbilitySkill {
                 if (token != m.count || !h.target().isAlive() || m.until < c.now()) return false;
                 if (c.now() - m.last >= PULSE_TICKS) {
                     m.last = c.now();
-                    AbilityVisuals.burst(c, h.target().position(), .35);
+                    FurnaceFeedback.sparks(c.player, h.target(), ParticleTypes.SMOKE, 2, .1);
                     c.damage(h.target(), DAMAGE.value(c), DAMAGE.kind(), false);
                 }
                 return true;

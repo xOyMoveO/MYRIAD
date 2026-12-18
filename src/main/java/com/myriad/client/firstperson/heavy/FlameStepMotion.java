@@ -9,7 +9,7 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 /** Hold until the actual server dash end, then release one quick cut; no movement or damage. */
 public final class FlameStepMotion {
     public static final Pose READY=new Pose(.55,-.62,-1.65,-25,-12,132);
-    private static final double HOLD_LIMIT=12,SLASH_TICKS=5;
+    private static final double HOLD_LIMIT=24,SLASH_TICKS=5;
     private record Key(double t,Pose p){}
     private static Key k(double t,double x,double y,double z,double pitch,double yaw,double roll){return new Key(t,new Pose(x,y,z,pitch,yaw,roll));}
     private static final Key[] CUT={new Key(0,READY),k(.20,.26,-.44,-1.82,-40,-6,100),

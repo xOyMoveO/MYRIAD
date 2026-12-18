@@ -1,6 +1,12 @@
 package com.myriad.client.hud;
 
 import com.myriad.client.ClientDataHolder;
+import com.myriad.character.skills.fenjue.BurningLastStandSkill;
+import com.myriad.character.skills.fenjue.EmberBurnSkill;
+import com.myriad.character.skills.fenjue.FurnaceHeat;
+import com.myriad.character.skills.fenjue.FlameSlashSkill;
+import com.myriad.character.skills.fenjue.FlameStepSkill;
+import com.myriad.character.skills.fenjue.LavaCageSkill;
 import com.myriad.character.skills.rivet.StationArmor;
 import com.myriad.client.state.LuoxiaPoseClient;
 import com.myriad.client.state.SulanClientState;
@@ -26,7 +32,7 @@ final class CombatHudRoleStatus {
     private static final Map<String, Function<CombatHudState.Snapshot, List<Row>>> PROVIDERS = Map.ofEntries(
             Map.entry("cendu", CombatHudRoleStatus::cendu),
             Map.entry("chixiao", CombatHudRoleStatus::chixiao),
-            Map.entry("fenjue", state -> fenjue()),
+            Map.entry("fenjue", CombatHudRoleStatus::fenjue),
             Map.entry("hanze", CombatHudRoleStatus::hanze),
             Map.entry("keheng", CombatHudRoleStatus::keheng),
             Map.entry("lingyuan", CombatHudRoleStatus::lingyuan),
@@ -49,6 +55,7 @@ final class CombatHudRoleStatus {
     /** Role skill-slot overlays ordered alphabetically by character ID to minimize merge conflicts. */
     private static final Map<String, SlotOverlayDrawer> SLOT_OVERLAYS = Map.ofEntries(
             Map.entry("cendu", CombatHudRoleStatus::cenduSlot),
+            Map.entry("fenjue", CombatHudRoleStatus::fenjueSlot),
             Map.entry("rivet", CombatHudRoleStatus::rivetSlot),
             Map.entry("sulan", CombatHudRoleStatus::sulanSlot));
 
@@ -321,9 +328,73 @@ final class CombatHudRoleStatus {
         return rows;
     }
 
-    private static List<Row> fenjue() {
-        int heat = Math.clamp(ClientDataHolder.syncedCounter("g1_fenjue_heat"), 0, 100);
-        int heatState = ClientDataHolder.syncedCounter("g1_fenjue_heat_state");
+    private static void fenjueSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
+        if (slot.rank() <= 0 || slot.skill() == null) return;
+        String id = slot.skill().getId();
+        if (slot.status() == CombatHudState.SkillStatus.READY && risksOverheat(slot)) {
+            // A split red cap and a bright notch distinguish the warning from a cooldown mask.
+            int mid = x + size / 2;
+            gui.fill(x + 2, y + 1, x + size - 2, y + 5, 0xff681c0c);
+            gui.fill(x + 3, y + 2, x + size - 3, y + 4, 0xffff5822);
+            gui.fill(mid - 2, y + 1, mid + 2, y + 5, 0xffffea9e);
+            gui.fill(mid - 1, y + 5, mid + 1, y + 7, 0xffffea9e);
+        } else if ("g1_fenjue_pb".equals(id)) {
+            int tiers = BurningLastStandSkill.tiers(ClientDataHolder.syncedCounter(FurnaceHeat.HEAT_KEY));
+            int width = size - 4;
+            gui.fill(x + 1, y + size - 6, x + size - 1, y + size - 1, 0xe4191010);
+            for (int i = 0; i < BurningLastStandSkill.MAX_TIERS; i++) {
+                int start = x + 2 + i * width / BurningLastStandSkill.MAX_TIERS;
+                int end = x + 1 + (i + 1) * width / BurningLastStandSkill.MAX_TIERS;
+                gui.fill(start, y + size - 5, end, y + size - 2, i < tiers ? 0xffffbb52 : 0xff59453a);
+            }
+        } else if ("g1_fenjue_pa".equals(id)) {
+            int remaining = ClientDataHolder.buffTicks(EmberBurnSkill.HEAL_TIMER);
+            if (remaining > 0) {
+                int end = Math.round((size - 4) * (1f - remaining / (float)EmberBurnSkill.HEAL_COOLDOWN_TICKS));
+                gui.fill(x + 1, y + size - 6, x + size - 1, y + size - 1, 0xe414241e);
+                gui.fill(x + 2, y + size - 5, x + 2 + end, y + size - 2, 0xff95edb4);
+            } else {
+                gui.fill(x + 3, y + 2, x + 5, y + 8, 0xff95edb4);
+                gui.fill(x + 1, y + 4, x + 7, y + 6, 0xff95edb4);
+            }
+        }
+    }
+
+    private static boolean risksOverheat(CombatHudState.Slot slot) {
+        if (ClientDataHolder.syncedCounter(FurnaceHeat.STATE_KEY) != FurnaceHeat.STATE_RED_BLADE) return false;
+        int gain = switch (slot.skill().getId()) {
+            case "g1_fenjue_n1" -> FlameSlashSkill.HEAT_GAIN;
+            case "g1_fenjue_n2" -> FlameStepSkill.HEAT_GAIN;
+            case "g1_fenjue_ma" -> LavaCageSkill.HEAT_GAIN;
+            default -> 0;
+        };
+        return gain > 0 && ClientDataHolder.syncedCounter(FurnaceHeat.HEAT_KEY) + gain >= FurnaceHeat.MAX_HEAT;
+    }
+
+    private static List<Row> fenjue(CombatHudState.Snapshot hud) {
+        int state = ClientDataHolder.syncedCounter(FurnaceHeat.STATE_KEY);
+        int remaining = ClientDataHolder.buffTicks(FurnaceHeat.WINDOW_TIMER);
+        int duration = switch (state) {
+            case FurnaceHeat.STATE_OVERHEAT -> FurnaceHeat.OVERHEAT_TICKS;
+            case FurnaceHeat.STATE_LOCKED_RED -> FurnaceHeat.LOCKED_RED_TICKS;
+            default -> 0;
+        };
+        String hint = switch (state) {
+            case FurnaceHeat.STATE_OVERHEAT -> "fenjue_cleave_hint";
+            case FurnaceHeat.STATE_LOCKED_RED -> "fenjue_lock_hint";
+            case FurnaceHeat.STATE_RED_BLADE -> hud.activeSlots().stream().anyMatch(slot ->
+                    slot.status() == CombatHudState.SkillStatus.READY && risksOverheat(slot))
+                    ? "fenjue_risk_hint" : "fenjue_vent_hint";
+            default -> "fenjue_gain_hint";
+        };
+        var text = remaining > 0 && duration > 0
+                ? secondsWithUnit(remaining).copy().append(" · ").append(label(hint)) : label(hint);
+        return List.of(new Row(text, furnace().color(), duration > 0 ? remaining / (float)duration : -1f));
+    }
+
+    static Row furnace() {
+        int heat = Math.clamp(ClientDataHolder.syncedCounter(FurnaceHeat.HEAT_KEY), 0, 100);
+        int heatState = ClientDataHolder.syncedCounter(FurnaceHeat.STATE_KEY);
         String stateKey = switch (heatState) {
             case 1 -> "fenjue_red_blade";
             case 2 -> "fenjue_overheat";
@@ -336,7 +407,7 @@ final class CombatHudRoleStatus {
             case 3 -> 0xFFFFD866;
             default -> 0xFFC0C9CD;
         };
-        return List.of(new Row(label("fenjue_heat", heat, label(stateKey)), color, heat / 100F));
+        return new Row(label("fenjue_heat", heat, label(stateKey)), color, heat / 100F);
     }
 
     private static void sulanSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {

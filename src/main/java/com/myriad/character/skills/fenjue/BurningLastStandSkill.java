@@ -36,13 +36,20 @@ public final class BurningLastStandSkill extends AbilitySkill {
         super(definition);
     }
 
+    public static int tiers(int heat) {
+        return Math.clamp(heat / HEAT_STEP, 0, MAX_TIERS);
+    }
+
     @Override public void onHit(AbilityRuntime.Hit h) {
         if (!h.basic() || !h.direct()) return;
         Cast c = AbilityRuntime.context(h.player(), this);
         if (!c.hero(h.target())) return;
-        int tiers = Math.min(MAX_TIERS, FurnaceHeat.heat(h.player()) / HEAT_STEP);
+        int tiers = tiers(FurnaceHeat.heat(h.player()));
         if (tiers > 0) {
-            c.damage(h.target(), HEAT_BASIC_DAMAGE.value(c) * tiers, HEAT_BASIC_DAMAGE.kind(), false);
+            if (!FurnaceHeat.isOverheated(h.player())) {
+                FurnaceFeedback.sparks(h.player(), h.target(), net.minecraft.core.particles.ParticleTypes.FLAME, tiers, .18);
+            }
+            FurnaceFeedback.bonusHit(c, h.target(), HEAT_BASIC_DAMAGE.value(c) * tiers);
         }
     }
 

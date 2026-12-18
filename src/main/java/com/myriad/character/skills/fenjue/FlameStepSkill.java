@@ -1,6 +1,7 @@
 package com.myriad.character.skills.fenjue;
 
 import com.myriad.character.skills.fenjue.vfx.FlameStepVfx;
+import com.myriad.character.skills.fenjue.vfx.FlameRouteVfx;
 import com.myriad.character.skills.fenjue.vfx.FlameTrails;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
@@ -83,15 +84,14 @@ public final class FlameStepSkill extends AbilitySkill {
                     Vec3 trailEnd = startPos.distanceToSqr(endPos) < 0.25
                             ? startPos.add(delta.normalize().scale(1.5))
                             : endPos;
+                    boolean interrupted = !AbilityRuntime.valid(c.player) || c.data.getBuff("g1_stun") > 0
+                            || c.data.getBuff("g1_root") > 0;
+                    if (begins && interrupted) AbilityVisuals.cancelSkill(c);
                     FlameTrails.spawn(c, startPos, trailEnd, redBlade, trailTickDmg);
-                    if (!begins) return;
-                    if (!AbilityRuntime.valid(c.player) || c.data.getBuff("g1_stun") > 0 || c.data.getBuff("g1_root") > 0) {
-                        AbilityVisuals.cancelSkill(c);
-                        return;
-                    }
+                    if (!begins || interrupted) return;
                     if (redBlade) {
-                        AbilityVisuals.burst(c, endPos, RED_FINISH_RADIUS);
-                        AbilityVisuals.seal(c, endPos, RED_FINISH_RADIUS, false);
+                        AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, endPos, endPos,
+                                RED_FINISH_RADIUS, FlameRouteVfx.LAND, 7, false);
                         for (var target : c.enemies(endPos, RED_FINISH_RADIUS)) {
                             if (hitTargets.add(target.getUUID())) {
                                 c.damage(target, dashDmg, DAMAGE.kind());
@@ -107,7 +107,7 @@ public final class FlameStepSkill extends AbilitySkill {
                 }, false, false);
 
         if (begins) {
-            c.whileActive(10, age -> {
+            c.whileActive(24, age -> {
                 if (!AbilityRuntime.moving(c.player)) return false;
                 if (age > 0 && age % 2 == 0) FlameStepVfx.follow(c, 2);
                 return true;

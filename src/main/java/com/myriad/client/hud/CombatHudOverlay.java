@@ -274,7 +274,8 @@ public final class CombatHudOverlay {
         }
 
         drawHealth(gui, font, state, x, right, skin, live);
-        var mana = state.unlimitedMana() ? label("mana_infinite")
+        var heat = state.character() == com.myriad.character.CharacterType.FENJUE ? CombatHudRoleStatus.furnace() : null;
+        var mana = heat != null ? heat.text() : state.unlimitedMana() ? label("mana_infinite")
                 : label("mana", AbilityFormulaText.amount(state.mana()), Math.round(state.maxMana()));
         int levelX = right - font.width(level) - 2;
         int badgeRight = levelX - 3;
@@ -282,9 +283,19 @@ public final class CombatHudOverlay {
         int manaEnd = layout.compact() ? levelX - 4 - badgeWidth : right;
         boolean secondLine = layout.compact() && badgeWidth > 0 && font.width(mana) + 6 > manaEnd - x;
         if (secondLine) manaEnd = right;
-        track(gui, skin, CombatHudSkin.MANA, HealthBarSkin.Frame.HUD_MANA, HealthBarSkin.Fill.MANA,
-                x, 21, manaEnd - x, 12,
-                state.unlimitedMana() ? 1F : state.mana() / (float)state.maxMana(), MANA);
+        if (heat != null) {
+            int width = manaEnd - x;
+            var fill = heat.progress() >= 1 ? HealthBarSkin.Fill.OVERHEAT : HealthBarSkin.Fill.HEAT;
+            track(gui, skin, CombatHudSkin.MANA, HealthBarSkin.Frame.HUD_MANA, fill,
+                    x, 21, width, 12, heat.progress(), heat.color());
+            int red = x + width / 2;
+            gui.fill(red - 1, 21, red + 1, 24, 0xffffdc91);
+            gui.fill(red - 1, 30, red + 1, 33, 0xffffdc91);
+        } else {
+            track(gui, skin, CombatHudSkin.MANA, HealthBarSkin.Frame.HUD_MANA, HealthBarSkin.Fill.MANA,
+                    x, 21, manaEnd - x, 12,
+                    state.unlimitedMana() ? 1F : state.mana() / (float)state.maxMana(), MANA);
+        }
         gui.text(font, mana, x + 3, 23, WHITE);
         if (layout.compact()) {
             int y = secondLine ? 33 : 21;

@@ -27,6 +27,7 @@
     "client.ShuoAmbienceMixin",
     "client.ShuoHeldLightMixin",
     "client.ClientAttackTimeMixin",
+    "client.FlameHurtSoundMixin",
     "client.YikeArmPoseMixin",
     "client.MyriadKeyboardMixin",
     "client.MyriadMouseMixin",

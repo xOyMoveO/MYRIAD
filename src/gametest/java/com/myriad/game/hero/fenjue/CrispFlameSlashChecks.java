@@ -12,7 +12,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 public final class CrispFlameSlashChecks {
     public static void verify(GameTestHelper h){
-        int frames=0,minY=512,maxY=0;var colors=new HashSet<Integer>();var hashes=new HashSet<Integer>();
+        int frames=0,minY=512,maxY=0;var colors=new HashSet<Integer>();var alphas=new HashSet<Integer>();var hashes=new HashSet<Integer>();
         try(var in=CrispFlameSlashChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_crisp_slash.png")){
             h.assertTrue(in!=null,"Dedicated crisp slash texture is packaged");var im=ImageIO.read(in);
             h.assertTrue(im.getWidth()==2048&&im.getHeight()==1024&&im.getColorModel().hasAlpha(),"Eight 512px RGBA canvases");
@@ -20,7 +20,7 @@ public final class CrispFlameSlashChecks {
                 int visible=0,hash=1;
                 for(int y=0;y<512;y++)for(int x=0;x<512;x++){
                     int pixel=im.getRGB(f%4*512+x,f/4*512+y),alpha=pixel>>>24;hash=31*hash+pixel;
-                    h.assertTrue(alpha==0||alpha==255,"Deliberate hard-edged pixel mask, not soft smoke alpha");
+                    alphas.add(alpha);
                     if(alpha==0)continue;
                     h.assertTrue(x>=48&&x<464&&y>=48&&y<464,"No clipped cells or edge bleed");visible++;colors.add(pixel&0xFFFFFF);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
                 }
@@ -28,7 +28,7 @@ public final class CrispFlameSlashChecks {
                 var cell=CrispFlameSlashFrames.cell(f);
                 h.assertTrue(Math.abs(cell.u0()-(f%4*512+.5)/2048)<1E-7&&Math.abs(cell.v0()-(f/4*512+.5)/1024)<1E-7,"Actual 512px half-texel addressing");
             }
-            h.assertTrue(colors.size()<=32,"Stable restrained pixel palette, no noisy photographic texture");
+            h.assertTrue(colors.size()>256&&alphas.size()>32,"High-definition smooth-alpha blackbody fire gradient, not quantized 32-color binary cutout");
             h.assertTrue(minY>=184&&maxY<408&&FlameCrossSlashVfx.LIFT==-.12,"Shared source contour retained; the eye-origin packet is no longer lifted another 1.8 blocks");
             double[] lowest={99,99},highest={-99,-99};
             for(int f=0;f<8;f++)for(int y=184;y<408;y++)for(int x=0;x<512;x++){
