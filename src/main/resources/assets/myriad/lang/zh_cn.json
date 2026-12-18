@@ -2141,7 +2141,6 @@
   "skill.myriad.cendu_break_tide.hover.limit": "满峰按 1 / 2 / 3 人以上去重；命中英雄获得 2.5 秒余潮连刺（攻速 +20%）。风墙仅拦贯穿波，冲锋被打断则不出矛。",
   "skill.myriad.cendu_keep_distance.hover.fields": "矛尖增伤 +{tipBonus}% · 完美增伤 +{perfectBonus}% · 让岸减冷却 {refund} 秒",
   "skill.myriad.cendu_brace_shore.hover.stat0": "护盾持续 %s 秒",
-  "skill.myriad.cendu_measure_tide.hover.stat2": "贯穿射程 %s–%s 格 · 满蓄伤害 %s%%",
   "skill.myriad.cendu_yield_shore.hover.stat0": "后撤 %s 格 · %s 秒",
   "skill.myriad.cendu_bridge_guard.hover.stat1": "前方 %s–%s 格 · 架势 %s 秒",
   "skill.myriad.cendu_sidestep_thrust.hover.stat1": "充能 %s 层 · 冲刺 %s 格 · 锁敌 %s 格",

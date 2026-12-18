@@ -76,7 +76,21 @@ public final class FlameSlashReleaseChecks {
         }
         // Mock ServerPlayer is not driven by Player.doTick; local action work needs every real tick.
         void tickActor(){after(1,()->{AbilityRuntime.tick(actor);tickActor();});}
-        void after(int ticks,Runnable action){h.runAfterDelay(ticks,()->{if(ended)return;try{action.run();}catch(Throwable failure){cleanup();throw failure;}});}
+        void after(int ticks, Runnable action) {
+            // These callbacks schedule more callbacks. In 26.3, inserting into runAfterDelay
+            // while it is being iterated can postpone unrelated first_group checks by a tick.
+            long due = h.getTick() + ticks;
+            h.startSequence().thenExecuteAfter(ticks, () -> {
+                if (ended) return;
+                try {
+                    h.assertTrue(h.getTick() == due, "Flame slash step scheduled for tick " + due);
+                    action.run();
+                } catch (Throwable failure) {
+                    cleanup();
+                    throw failure;
+                }
+            });
+        }
         void reset(float pitch,float yaw){
             AbilityRuntime.clear(actor);actor.setPos(origin.add(0,8,0));actor.setXRot(pitch);actor.setYRot(yaw);
             var d=PlayerDataProvider.get(actor);d.setCharacterId("fenjue");d.setCooldown(skill.getId(),0);d.setMana(700);

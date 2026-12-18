@@ -2189,7 +2189,6 @@
   "skill.myriad.cendu_break_tide.hover.limit": "Full Surge counts 1 / 2 / 3+ distinct heroes and grants +20% attack speed for 2.5s. Wind blocks only the wave; interrupted dash loses thrust.",
   "skill.myriad.cendu_keep_distance.hover.fields": "Tip +{tipBonus}% · Perfect +{perfectBonus}% · Yield Shore −{refund}s CD",
   "skill.myriad.cendu_brace_shore.hover.stat0": "Shield lasts %s seconds",
-  "skill.myriad.cendu_measure_tide.hover.stat2": "Piercing %s–%s blocks · Max charge %s%% damage",
   "skill.myriad.cendu_yield_shore.hover.stat0": "Retreat %s blocks in %s seconds",
   "skill.myriad.cendu_bridge_guard.hover.stat1": "%s–%s blocks ahead · %s-second stance",
   "skill.myriad.cendu_sidestep_thrust.hover.stat1": "%s charges · dash %s blocks · strike %s blocks",

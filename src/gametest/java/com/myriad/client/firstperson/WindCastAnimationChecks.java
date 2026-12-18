@@ -79,8 +79,10 @@ public final class WindCastAnimationChecks {
         var cancelled = actor(h, 193, 0, 0);
         var blocked = actor(h, 208, 0, 0);
         var slowed = actor(h, 218, 0, 0);
-        var boomerangBoosted = actor(h, 232, 0, 0);
-        var boomerangBlocked = actor(h, 246, 0, 0);
+        // first_group runs FenjueLeapChecks concurrently. Its downhill landing target
+        // sits at (8.5, 246.025, 8.2), directly in the old outbound blade's path.
+        var boomerangBoosted = actor(h, 232, -6, 0);
+        var boomerangBlocked = actor(h, 246, -6, 0);
         var actors = List.of(throwsAndSpells, visibleObserver, wallObserver, thrust, run, cancelled,
                 blocked, slowed, boomerangBoosted, boomerangBlocked);
 
