@@ -55,8 +55,26 @@ vec3 moltenRamp(float t) {
     return mix(c3, c4, (t - 0.82) / 0.18);
 }
 
+vec4 sampleBilinear(sampler2D tex, vec2 uv) {
+    vec2 size = vec2(textureSize(tex, 0));
+    vec2 pos = uv * size - 0.5;
+    vec2 f = fract(pos);
+    vec2 base = (floor(pos) + 0.5) / size;
+    vec2 d = 1.0 / size;
+    vec4 c00 = texture(tex, base);
+    vec4 c10 = texture(tex, base + vec2(d.x, 0.0));
+    vec4 c01 = texture(tex, base + vec2(0.0, d.y));
+    vec4 c11 = texture(tex, base + d);
+    vec4 p00 = vec4(c00.rgb * c00.a, c00.a);
+    vec4 p10 = vec4(c10.rgb * c10.a, c10.a);
+    vec4 p01 = vec4(c01.rgb * c01.a, c01.a);
+    vec4 p11 = vec4(c11.rgb * c11.a, c11.a);
+    vec4 pm = mix(mix(p00, p10, f.x), mix(p01, p11, f.x), f.y);
+    return vec4(pm.a > 0.001 ? pm.rgb / pm.a : vec3(0.0), pm.a);
+}
+
 void main() {
-    vec4 tex = texture(Sampler0, texCoord0);
+    vec4 tex = sampleBilinear(Sampler0, texCoord0);
     float rawAlpha = tex.a * vertexColor.a * ColorModulator.a;
     if (rawAlpha < 0.008) {
         discard;
@@ -90,20 +108,21 @@ void main() {
         float crackCore = smoothstep(0.62, 0.94, veins) * (0.20 + 0.12 * shimmer) * detailFade * smoothstep(0.28, 0.70, tintLuma);
         rgb = clamp(rgb + vec3(1.0, 0.92, 0.68) * crackCore, 0.0, 1.0);
     } else {
-        // Textured HD ground ring & swirling fire-sea field: sharpen glowing lava currents and outer rim contrast.
+        // Textured HD ground ring & swirling fire-sea field: preserve painterly brushwork + add live magma shimmer.
         float texHeat = dot(tex.rgb, vec3(0.32, 0.54, 0.14));
-        float bodyMask = smoothstep(0.08, 0.55, tex.a) * detailFade;
-        float liveHeat = clamp(texHeat + (veins * 0.26 + (flowB - 0.5) * 0.16) * bodyMask * smoothstep(0.18, 0.85, texHeat), 0.0, 1.0);
+        float bodyMask = smoothstep(0.08, 0.52, tex.a) * detailFade;
+        float liveHeat = clamp(texHeat + (veins * 0.22 + (flowB - 0.5) * 0.13) * bodyMask * smoothstep(0.20, 0.86, texHeat), 0.0, 1.0);
         vec3 tintedTex = tex.rgb * tint;
         vec3 furnace = moltenRamp(liveHeat) * tint;
-        rgb = mix(tintedTex, furnace, 0.36 * bodyMask);
+        // Keep 80% of Nano Banana's calligraphic fire currents intact while adding living flowing magma veins.
+        rgb = mix(tintedTex, furnace, 0.20 * bodyMask);
 
-        // Crisp dark outer edge contrast in daylight + subtle shimmering molten core.
-        float corePop = smoothstep(0.66, 0.96, liveHeat) * (0.14 + 0.14 * veins * detailFade);
-        rgb = clamp(rgb + vec3(1.0, 0.91, 0.68) * corePop, 0.0, 1.0);
+        // Restrained shimmering incandescent highlight along the hottest painted swirls.
+        float corePop = smoothstep(0.66, 0.96, liveHeat) * (0.12 + 0.14 * veins * detailFade);
+        rgb = clamp(rgb + vec3(1.0, 0.92, 0.70) * corePop, 0.0, 1.0);
 
-        float fringe = (1.0 - smoothstep(0.16, 0.56, tex.a)) * detailFade;
-        outAlpha = clamp(rawAlpha + ((flowB - 0.5) * 0.14 + (veins - 0.5) * 0.08) * fringe, 0.0, 1.0);
+        float fringe = (1.0 - smoothstep(0.14, 0.52, tex.a)) * detailFade;
+        outAlpha = clamp(rawAlpha + ((flowB - 0.5) * 0.11 + (veins - 0.5) * 0.07) * fringe, 0.0, 1.0);
         if (outAlpha < 0.008) {
             discard;
         }

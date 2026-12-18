@@ -56,8 +56,26 @@ vec3 blackbody(float t) {
     return mix(c3, c4, (t - 0.82) / 0.18);
 }
 
+vec4 sampleBilinear(sampler2D tex, vec2 uv) {
+    vec2 size = vec2(textureSize(tex, 0));
+    vec2 pos = uv * size - 0.5;
+    vec2 f = fract(pos);
+    vec2 base = (floor(pos) + 0.5) / size;
+    vec2 d = 1.0 / size;
+    vec4 c00 = texture(tex, base);
+    vec4 c10 = texture(tex, base + vec2(d.x, 0.0));
+    vec4 c01 = texture(tex, base + vec2(0.0, d.y));
+    vec4 c11 = texture(tex, base + d);
+    vec4 p00 = vec4(c00.rgb * c00.a, c00.a);
+    vec4 p10 = vec4(c10.rgb * c10.a, c10.a);
+    vec4 p01 = vec4(c01.rgb * c01.a, c01.a);
+    vec4 p11 = vec4(c11.rgb * c11.a, c11.a);
+    vec4 pm = mix(mix(p00, p10, f.x), mix(p01, p11, f.x), f.y);
+    return vec4(pm.a > 0.001 ? pm.rgb / pm.a : vec3(0.0), pm.a);
+}
+
 void main() {
-    vec4 tex = texture(Sampler0, texCoord0);
+    vec4 tex = sampleBilinear(Sampler0, texCoord0);
     float rawAlpha = tex.a * vertexColor.a * ColorModulator.a;
     if (rawAlpha < 0.008) {
         discard;
@@ -84,19 +102,23 @@ void main() {
         discard;
     }
 
-    // Inject crisp internal plasma veins and incandescent core brilliance while keeping dark outer contrast.
-    float bodyMask = smoothstep(0.10, 0.65, tex.a) * detailFade;
-    float veinBoost = (ridge * 0.24 + turb * 0.14) * bodyMask * smoothstep(0.16, 0.85, texHeat);
+    // Inject subtle living plasma shimmer while preserving Nano Banana's hand-painted brushwork.
+    float bodyMask = smoothstep(0.10, 0.62, tex.a) * detailFade;
+    float veinBoost = (ridge * 0.20 + turb * 0.11) * bodyMask * smoothstep(0.18, 0.86, texHeat);
     float liveHeat = clamp(texHeat + veinBoost, 0.0, 1.0);
 
     vec3 tintedTex = tex.rgb * vertexColor.rgb * ColorModulator.rgb;
     vec3 furnaceRamp = blackbody(liveHeat) * vertexColor.rgb * ColorModulator.rgb;
-    // Blend authored HD texture color with dynamic blackbody veins so hot filaments gleam smoothly.
-    vec3 rgb = mix(tintedTex, furnaceRamp, 0.34 * bodyMask);
+    // Keep 82% of authored painterly brushwork intact; blend 18% dynamic blackbody shimmer for live motion.
+    vec3 rgb = mix(tintedTex, furnaceRamp, 0.18 * bodyMask);
+
+    // Subtle fiery crimson-orange richness on translucent outer licks so daylight silhouettes stay punchy.
+    float rimMask = (1.0 - smoothstep(0.12, 0.50, tex.a)) * smoothstep(0.02, 0.12, tex.a) * detailFade;
+    rgb = clamp(rgb * (1.0 + vec3(0.08, 0.02, -0.02) * rimMask), 0.0, 1.0);
 
     // Incandescent core pop for white-gold ridges and blade leading edges (restrained to prevent whiteout).
-    float coreGlow = smoothstep(0.68, 0.96, liveHeat) * (0.14 + 0.14 * ridge * detailFade);
-    rgb = clamp(rgb + vec3(1.0, 0.93, 0.72) * coreGlow, 0.0, 1.0);
+    float coreGlow = smoothstep(0.66, 0.96, liveHeat) * (0.12 + 0.15 * ridge * detailFade);
+    rgb = clamp(rgb + vec3(1.0, 0.93, 0.74) * coreGlow, 0.0, 1.0);
 
     vec4 color = vec4(rgb, liveAlpha);
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance,
