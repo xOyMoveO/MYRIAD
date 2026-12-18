@@ -157,28 +157,30 @@ def ensure_local_server_entry(run_dir: Path, port: int, name: str = "MYRIAD Loca
 
     if servers_path.exists():
         raw = servers_path.read_bytes()
-        if raw and raw[0] == 10:
-            try:
-                _, pos = _read_str(raw, 1)
-                parsed, _ = _read_payload(10, raw, pos)
-                if isinstance(parsed, dict):
-                    root_compound = parsed
-                    existing = parsed.get("servers")
-                    if existing and existing[0] == 9:
-                        elem_type, items = existing[1]
-                        if elem_type == 10 and isinstance(items, list):
-                            entries = [item for item in items if isinstance(item, dict)]
-            except Exception:
-                root_compound = {}
-                entries = []
+        if not raw or raw[0] != 10:
+            raise SystemExit(f"Unrecognized server list, leaving {servers_path} untouched")
+        try:
+            _, pos = _read_str(raw, 1)
+            parsed, _ = _read_payload(10, raw, pos)
+            if isinstance(parsed, dict):
+                root_compound = parsed
+                existing = parsed.get("servers")
+                if existing and existing[0] == 9:
+                    elem_type, items = existing[1]
+                    if elem_type == 10 and isinstance(items, list):
+                        entries = [item for item in items if isinstance(item, dict)]
+        except Exception as exc:
+            raise SystemExit(f"Cannot read {servers_path}: {exc}") from exc
 
     matched = False
-    for entry in entries:
+    for index, entry in enumerate(entries):
         ip_field = entry.get("ip")
         if ip_field and ip_field[0] == 8 and ip_field[1] == target_ip:
             entry["hidden"] = (1, 0)
             if "name" not in entry:
                 entry["name"] = (8, name)
+            # session.worlds exposes opaque IDs in visible server order.
+            entries.insert(0, entries.pop(index))
             matched = True
             break
 
@@ -198,6 +200,51 @@ def ensure_local_server_entry(run_dir: Path, port: int, name: str = "MYRIAD Loca
     servers_path.write_bytes(bytes(out))
 
 
+def mod_metadata(path: Path) -> dict:
+    with zipfile.ZipFile(path) as archive:
+        return json.loads(archive.read("fabric.mod.json"))
+
+
+def mixin_names(metadata: dict) -> set[str]:
+    return {item if isinstance(item, str) else item["config"] for item in metadata.get("mixins", [])}
+
+
+def stage_mods(run: Path, bridge: Path, installation: dict) -> None:
+    """Leave the user's mods untouched. Fabric only scans the two staged JARs."""
+    build = ROOT / "build/mcpfabric-adapter"
+    adapter = build / "myriad-acceptance-fabric26.3.jar"
+    expected = json.loads((ROOT / "tools/mcpfabric/client-adapter/resources/fabric.mod.json").read_text(encoding="utf-8"))
+    if not adapter.is_file() or mod_metadata(adapter) != expected:
+        raise SystemExit(f"Missing or stale adapter {adapter}. Rebuild without --skip-prepare.")
+    project = json.loads((ROOT / "src/main/resources/fabric.mod.json").read_text(encoding="utf-8"))
+    known_ids = {"myriad", project["id"], "mcpfabric", expected["id"]}
+    known_mixins = mixin_names(project) | mixin_names(expected) | mixin_names(mod_metadata(bridge))
+    for path in sorted((run / "mods").glob("*.jar")):
+        if path.resolve() == bridge:
+            continue
+        try:
+            metadata = mod_metadata(path)
+            mod_id = metadata["id"]
+            overlap = sorted(known_mixins & mixin_names(metadata))
+            if mod_id in known_ids or overlap:
+                print(f"Isolated {path}: id={mod_id} version={metadata.get('version')} mixins={overlap}", flush=True)
+        except (OSError, KeyError, ValueError, TypeError, zipfile.BadZipFile) as exc:
+            print(f"Isolated unreadable mod {path}: {exc}", flush=True)
+
+    mods = build / "mods"
+    mods.mkdir(parents=True, exist_ok=True)
+    files = {f"mcpfabric-{installation['mod_version']}.jar": bridge, adapter.name: adapter}
+    extras = [str(p) for p in mods.iterdir() if p.name not in files or p.is_symlink()]
+    if mods.is_symlink() or extras:
+        raise SystemExit(f"Unexpected entries in isolated directory {mods}: {extras}")
+    for name, src in files.items():
+        target = mods / name
+        if not target.is_file() or target.read_bytes() != src.read_bytes():
+            tmp = build / (uuid.uuid4().hex + ".tmp")
+            shutil.copy2(src, tmp)
+            tmp.replace(target)
+
+
 def prepare_client(role: str, source: str | Path, server_port: int | None = DEFAULT_SERVER_PORT) -> Path:
     if role not in ("pilot", "observer"):
         raise SystemExit("Role must be pilot or observer")
@@ -213,12 +260,8 @@ def prepare_client(role: str, source: str | Path, server_port: int | None = DEFA
             raise SystemExit("MCPFabric ZIP is corrupt")
 
     run = ROOT / ("run-fabric-client" if role == "pilot" else "run-fabric-observer")
-    (run / "mods").mkdir(parents=True, exist_ok=True)
-    (run / "config").mkdir(exist_ok=True)
-    for mod_src in (bridge, ROOT / "build/mcpfabric-adapter/myriad-acceptance-fabric26.3.jar"):
-        target = run / "mods" / mod_src.name
-        if mod_src.resolve() != target.resolve():
-            shutil.copy2(mod_src, target)
+    stage_mods(run, bridge, installation)
+    (run / "config").mkdir(parents=True, exist_ok=True)
 
     config = run / "config/mcpfabric.config.json"
     if not config.exists():

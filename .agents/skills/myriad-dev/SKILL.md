@@ -14,12 +14,12 @@ description: 开发、调试、构建或验证《万象 MYRIAD》（Minecraft 26
 ## 平台与身份边界
 
 - **平台配置**（以 [gradle.properties](../../../gradle.properties) 为准）：Minecraft `26.3` / Fabric Loader `0.20.1` / Fabric API `0.166.2+26.3` / Loom `1.18.4` / Gradle Wrapper `9.7.0` / JDK `25`。
-- **内部标识**：模组 ID 与资源命名空间为 `myriad`，Java 包为 `com.myriad`，入口为 `Myriad` / `MyriadClient`，游戏命令为 `/myriad`，网络协议版本号以源码为准（联机双端必须保持版本匹配），无手臂发行包位于 `build/libs/`（文件名以 `gradle.properties` 的 `mod_name` 为准）。
+- **内部标识**：Fabric ID 为 `six_myriad`，资源命名空间为 `myriad`，Java 包为 `com.myriad`，入口为 `Myriad` / `MyriadClient`，游戏命令为 `/myriad`，网络协议版本号以源码为准（联机双端必须保持版本匹配），无手臂发行包位于 `build/libs/`（文件名以 `gradle.properties` 的 `mod_name` 为准）。
 - **兼容与测试隔离**：不自动迁移旧版《仙凡劫》/ NeoForge 存档、玩家进度、地图设施或个人 HUD，也不可让新旧模组共存于同一实例；开发验证一律使用隔离的新测试世界。
 
 ## 核心玩法与架构规则
 
-- **阵营与对局**：守护为蓝方（`guardian`）、毁灭为红方（`destruction`），双方共享 15 名正式角色 / 120 个候选技能。支持 3v3 单路「樱隙前线」（每方两塔、一水晶、一泉水，13 个野怪点）和 5v5 三路；`H` 打开大厅，`C` 打开个人面板，长按鼠标中键打开信号轮盘。
+- **阵营与对局**：守护为蓝方（`guardian`）、毁灭为红方（`destruction`），双方共享[现役角色池](../../../docs/协作开发与内部命名.md)。支持 3v3 单路「樱隙前线」（每方两塔、一水晶、一泉水，13 个野怪点）和 5v5 三路；`H` 打开大厅，`C` 打开个人面板，长按鼠标中键打开信号轮盘。
 - **角色与构筑**：正式角色上限 20 级。每名角色 8 个候选技能（2 被动 / 2 常规 Q·W / 2 主要 / 2 终极），被动、主要和终极互斥二选一，两个常规均可学习，完整构筑为 1 被动 + 4 主动。被动在英雄 1、4、7、10、13 级自动升阶，终极在 4、8、12 级开放投点。
 - **成长与经济**（[ADR 0012](../../../docs/adr/0012-role-stat-growth-budget.md)）：
   - 从 2 级起按角色线性成长，物攻、法强、物防、魔抗的每级增量总预算为 30 点；攻速、生命回复、法力回复按角色分档成长（攻速硬上限 2.0）。
@@ -54,5 +54,5 @@ Windows PowerShell 构建与独立服务端专项入口（详见 [docs/fabric/RE
 .\gradlew.bat runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:first_group
 ```
 
-- 专项存在共享状态，必须按 `-PgameTestFilter` 逐项在独立 JVM 中串行执行，等待结束后核对 `build/reports/fabric-gametest.xml` 中的实际匹配数、完成数与通过/失败用例，不能只看 Gradle 退出码。
+- 批量执行用 `python tools/fabric/run-ci-gametests.py --hero <id>`，用 `--list` 预览。手动执行时按 `-PgameTestFilter` 逐项在独立 JVM 中串行执行，等待结束后核对 `build/reports/fabric-gametest.xml` 中的实际匹配数、完成数与通过/失败用例，不能只看 Gradle 退出码。
 - 交付或交接时必须严格分开列明：**源码状态 / 构建结果 / 自动检查结果 / 安装状态 / 实机验收状态**。自动化检查与截图不能替代视觉、音效、手感、流畅性与实战平衡的人工实机验收结论。

@@ -4,14 +4,19 @@
 
 ## 一键会话编排（`dev-session.py`）
 
-推荐统一通过 `tools/mcpfabric/dev-session.py` 拉起、操控和清理隔离测试环境（完整参数见 `--help`）：
+后台游戏验收统一通过 `tools/mcpfabric/dev-session.py` 拉起、操控和清理隔离测试环境（完整参数见 `--help`）：
 
 ```bash
+# 有限任务结束自动回收
+python tools/mcpfabric/dev-session.py check
+python tools/mcpfabric/dev-session.py smoke
+python tools/mcpfabric/dev-session.py capture-lobby
+
 # 1) 单人预览（1 个 JVM，最快）：通过 --preview 启动任意 `/myriad preview <lane|mobs|supplies>` 场景
 python tools/mcpfabric/dev-session.py up --mode single --arena 3v3 --preview lane
 python tools/mcpfabric/dev-session.py up --mode single --arena 5v5 --fresh --preview lane:tower --restart
 python tools/mcpfabric/dev-session.py up --mode single --preview supplies --restart
-python tools/mcpfabric/dev-session.py cmd "myriad preview lane static"   # 切换静态陈列
+python tools/mcpfabric/dev-session.py cmd "execute as MyriadPilot at @s run myriad preview lane static"   # 切换静态陈列
 python tools/mcpfabric/dev-session.py shot --out outputs/dev-session/preview.png
 python tools/mcpfabric/dev-session.py down
 
@@ -23,9 +28,22 @@ python tools/mcpfabric/dev-session.py shot --out outputs/dev-session/match.png
 python tools/mcpfabric/dev-session.py down
 ```
 
-- `prepare-fabric-client.py` 预配 `pilot` / `observer` 时会自动写入非暂停、无新手引导的 `options.txt`（`pauseOnLostFocus:false`、`onboardAccessibility:false`、`tutorialStep:none`），并在 `servers.dat` 中写入或取消隐藏回环测试服条目（默认 `127.0.0.1:25643`）。
+- 默认在创建 SDL 窗口时即隐藏，禁用置顶和系统鼠标抓取，仍可从游戏帧缓冲截图。`up --visible` 显示窗口并保留自由鼠标，`up --grab-mouse` 显示窗口并恢复手动视角控制。调整现有窗口模式时加 `--restart`。
+- 每个检出同时管理一个会话。启动器为本轮 Gradle 和游戏 JVM 标记随机会话 ID。`status` 的 `ownedPids` 只列本轮进程。启动失败、启动器中断、子进程意外退出时回收本轮实例。退出优先释放输入，联机模式先通知独立服保存关机。无法确认退出时保留状态供再次执行 `down`。
+- `up` 返回后游戏仍在运行，结束工作立即执行 `down`。隐藏会话默认在 30 分钟没有编排命令或适配器 RPC 活动后自动回收，长时间无人操作时用 `--idle-seconds <秒>` 设置时限。显式显示的窗口不做空闲回收。`check`、`smoke` 和两种采集命令执行结束即回收。日志与证据保留，复用的合成存档不会随进程删除。
+- `up` 和 `launch-client.sh` 通过 `-PmyriadAcceptance` 启用验收配置。启动器检查原有模组的 ID 与 Mixin 名称，在 `build/mcpfabric-adapter/mods/` 只加载核验过的桥接与当前适配器，原 `mods/` 文件保留。游戏主模组来自当前检出源码。切换版本、预览选项或世界时用 `--restart`。
+- 验收默认保留系统鼠标位置，游戏内的逻辑点击和界面切换照常工作。手动试玩加 `--grab-mouse`。要检查按键指引与未绑定提示，加 `--show-hints`。两个开关可组合，普通 `runClient` 保留原行为。
+- 单人只对本次指定、已识别的合成存档自动继续实验性世界提示。旧夹具须与仓库战区配置匹配，其他存档请保留并改用新的 `--world` 名称。遇到升级、损坏或其他确认页时检查报错中的界面名称。
+- `status` 显示版本、世界刻、焦点、暂停、教程、提示开关、游戏内鼠标状态与 SDL 相对模式。验收时检查 `freeCursor=true`、`relativeMouse=false`。`windowHidden`、`windowFocused`、`windowOnTop` 反映真实窗口状态。`gameFocused` 是游戏内部的输入状态，隐藏时也可能为真。
+- `prepare-fabric-client.py` 预配 `pilot` / `observer` 时会自动写入非暂停、无新手引导的 `options.txt`（`pauseOnLostFocus:false`、`onboardAccessibility:false`、`tutorialStep:none`），并在 `servers.dat` 中将本轮回环测试服置于可见列表首位（默认 `127.0.0.1:25643`）。
 - `dev-session.py` 进程状态与回环 RCON 凭据仅保存在被忽略的 `outputs/dev-session/state.json`（`0600`），不会输出到日志或跟踪文件；`down` 先释放持有输入，再仅停止本脚本启动的进程。
 - 独立服首次创建仍要求已明确接受的 `run-fabric-server/eula.txt`（或显式传入 `--accept-eula`），不会静默代签。
+
+## Windows 与 macOS
+
+两端统一使用 Python 3.11+、JDK 25 和上面的 `dev-session.py`。在 Windows PowerShell 中也可以将 `python` 替换为 `py -3.12`。Windows 自动调用 `gradlew.bat`，适配器用 Gradle 的 `myriadAdapter` 编译打包，无需 Git Bash。后台子进程不创建控制台窗口，通过 PowerShell 的 `Get-CimInstance Win32_Process` 匹配本轮标记并用 `taskkill /T` 回收。
+
+Windows 优先读取现有 Loom 资源，再查用户共享库和 `%APPDATA%\.minecraft\assets`。也可在 PowerShell 设置 `$env:MYRIAD_ASSETS_DIR = 'D:\Minecraft Assets'` 指向已有资源目录。核验索引和全部对象后才关联 Loom。缺少符号链接权限时尝试本地目录联接，已有不同资源目录保留并提示人工核对。
 
 ## 联机 RPC 非显然约束
 
@@ -39,7 +57,7 @@ python tools/mcpfabric/dev-session.py down
 
 `client-adapter/` 是独立 Fabric 客户端测试模组，复用上游认证桥接及能力开关。通过 `KeyboardHandler.keyPress`、`MouseHandler.onButton` 发送真实 SDL 输入；技能、GUI 加点等仍由生产包和服务端校验。观察计数由测试 mixin 在真实处理函数入口采集。临时绑定使用未占用的 SDL F13–F24，1–20 tick 后恢复；鼠标 API 保持 0 左/1 右/2 中，内部映射到 SDL 常量。切世界、打开界面或玩家 STOP 会释放持有输入。
 
-手工分别启动两个独立客户端：
+以下底层脚本只供前台手动启动独立客户端。后台验收、自动化采集和清理均使用上述统一入口。
 
 ```bash
 bash tools/mcpfabric/launch-client.sh pilot /path/to/mcpfabric-0.10.0+26.3.jar
@@ -48,7 +66,7 @@ bash tools/mcpfabric/launch-client.sh observer /path/to/mcpfabric-0.10.0+26.3.ja
 
 分别运行 `runClient` / `runObserver`，目录 `run-fabric-client/` / `run-fabric-observer/`，后者用户名为 `MyriadObserver`。桥接固定回环地址，端口为 25599 / 25600，令牌由各测试目录独立保存；关闭全局发现。启动入口先完整核验 `~/.local/share/minecraft/assets` 的索引 34、5149 项资源及 Loom 别名 `26.3-34`，成功后才跳过 `downloadAssets`；存在不完整资源时停止并报告，不清空缓存。
 
-适配只单独输出到 `build/mcpfabric-adapter/myriad-acceptance-fabric26.3.jar`，运行时才复制到对应测试 `mods/`；普通 `build/libs/myriad-*.jar` 不包含适配、MCPFabric、令牌、fixture 或世界。可单独重建：
+适配只单独输出到 `build/mcpfabric-adapter/myriad-acceptance-fabric26.3.jar`，验收时复制到隔离目录。普通发行包 不包含适配、MCPFabric、令牌、fixture 或世界。可单独重建：
 
 ```bash
 bash tools/mcpfabric/build-fabric-adapter.sh /path/to/mcpfabric-0.10.0+26.3.jar
@@ -89,9 +107,9 @@ python tools/mcpfabric/call-rpc.py myriad.state --run-dir run-fabric-observer
 在仓库根目录运行以下命令。每次都把当前工作树编译为新的 JAR，启动一个独立的本地 Fabric 单人客户端，由游戏实际渲染十个角色并拍摄。朔另拍出鞘，夜影另拍午夜待机。
 
 ```sh
-python tools/mcpfabric/capture-firstperson.py
-python tools/mcpfabric/capture-firstperson.py --roles yingxiao,fenjue,shuo --motion
-python tools/mcpfabric/capture-firstperson.py --roles fenjue --reference-run "outputs/firstperson/上一轮目录名"
+python tools/mcpfabric/dev-session.py capture-firstperson
+python tools/mcpfabric/dev-session.py capture-firstperson --roles yingxiao,fenjue,shuo --motion
+python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --reference-run "outputs/firstperson/上一轮目录名"
 ```
 
 - 默认输出在 `outputs/firstperson/<时间戳>/`。轮次目录的 `overview-*.jpg` 按基线顺序汇总新版。每个角色目录含原始 PNG、实机帧状态和与 #68 固定基线的左右对照 JPG。夜影午夜图单列。要改变输出位置，用 `--output <父目录>`；每轮各有目录。

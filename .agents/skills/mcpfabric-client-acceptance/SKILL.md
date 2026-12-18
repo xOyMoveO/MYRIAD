@@ -9,7 +9,7 @@ description: 在万象 Fabric 项目中启动隔离测试游戏（单人模型/�
 
 ## 准备与连接
 
-按任务目标二选一，优先使用一站式编排脚本 `tools/mcpfabric/dev-session.py`（参数见 `--help`），不要手工串联多步启停或盲等：
+后台启动统一使用 `tools/mcpfabric/dev-session.py`（参数见 `--help`），默认隐藏窗口。标题页断言用 `check`，渲染烟测用 `smoke`，批量采集用 `capture-firstperson` 或 `capture-lobby`。持续会话用以下两种模式，结束时用 `down`，再核对 `status` 中 `ownedPids` 为空。
 
 1. **单人展示 / 模型・特效・兵线・补给预览（1 个 JVM，最快）**：
    ```sh
@@ -25,6 +25,7 @@ description: 在万象 Fabric 项目中启动隔离测试游戏（单人模型/�
    ```
    自动准备合成服与回环 RCON、为双端写入一致的未隐藏 `servers.dat` 与非暂停 `options.txt`、轮询三端就绪并按各自独立的 `worldId` 进服；`start-match` 在 `3v3` 下走完 H 大厅面板排队→1v1 提议→`PLAYING`→指定波次。
 
+- 自动验收默认隔离旧模组、保留桌面鼠标、隐藏按键教学和未绑定提示。测试按键提示时用 `up --restart --show-hints`，用户要看窗口时加 `--visible`，手动控制视角时加 `--grab-mouse`。用 `status` 查看实际版本、暂停、焦点、教程和鼠标相对模式。仅本轮合成测试世界可自动继续实验性提示。
 - 常用后续命令：`dev-session.py status`、`dev-session.py cmd "<server cmd>"`、`dev-session.py shot --out <png>`、`dev-session.py down`。
 - 需手工单启客户端时用 `bash tools/mcpfabric/launch-client.sh pilot|observer <mcpfabric-0.10.0+26.3.jar>`；第三方测试模组来源与 SHA512 在 `tools/mcpfabric/installation.json`。共享资源 `~/.local/share/minecraft/assets` 先校验完整后才跳过下载，保留共享库不清空。
 - 仅操作新建、可复现的合成测试世界/fixture。正式/原始地图及其备份实图副本、原图 3v3/5v5 整局全部由人操作验收；提供操作清单和可选证据，不索取、读取、导入、运行或代验原图。当前 fixture 和人工步骤见 `docs/fabric/arena-fixture.md`。

@@ -27,6 +27,7 @@ import zipfile
 from pathlib import Path
 from typing import Iterable, Iterator
 
+import hero_index
 import tree_sitter_java as tsjava
 from tree_sitter import Language, Node, Parser
 
@@ -204,33 +205,53 @@ def print_numbered_lines(src: bytes, start_line: int, end_line: int) -> None:
 
 
 def cmd_symbol(args: argparse.Namespace) -> int:
-    path = Path(args.file)
-    if not path.is_file():
-        print(f"[error] file not found: {args.file}", file=sys.stderr)
-        return 1
-    src = read_bytes(path)
-    tree = PARSER.parse(src)
-    target = args.name
-    matches = []
-    for _depth, kind, qname, sig, node in iter_java_symbols(src, tree.root_node, include_fields=True):
-        short_name = qname.split(".")[-1]
-        if args.substr:
-            hit = target.lower() in qname.lower()
-        else:
-            hit = (qname == target) or (short_name == target) or qname.endswith(f".{target}")
-        if hit:
-            matches.append((kind, qname, sig, node))
+    # One parse per file even when several overloaded methods are requested.
+    queries = {}
+    failed = False
+    for raw, names in args.queries:
+        path = Path(raw)
+        if not path.is_file() and re.fullmatch(r"[A-Za-z_$][\w$]*", raw):
+            matches = sorted((repo_root() / "src").rglob(raw + ".java"))
+            if len(matches) > 1:
+                print(f"[ambiguous] {raw}: " + ", ".join(str(p.relative_to(repo_root())) for p in matches),
+                      file=sys.stderr)
+                failed = True
+                continue
+            if matches:
+                path = matches[0].relative_to(Path.cwd()) if matches[0].is_relative_to(Path.cwd()) else matches[0]
+        if not path.is_file():
+            print(f"[error] file not found: {raw}", file=sys.stderr)
+            failed = True
+            continue
+        queries.setdefault(path, []).extend(names)
+    for path, targets in queries.items():
+        src = read_bytes(path)
+        tree = PARSER.parse(src)
+        symbols = list(iter_java_symbols(src, tree.root_node, include_fields=True))
+        for target in dict.fromkeys(targets):
+            matches = [(qname, sig, node) for _, _, qname, sig, node in symbols
+                       if (target.lower() in qname.lower() if args.substr
+                           else qname == target or qname.endswith(f".{target}"))]
+            if not matches:
+                print(f"[not found] '{target}' in {path}", file=sys.stderr)
+                failed = True
+            for idx, (qname, sig, node) in enumerate(matches, 1):
+                start, end = line_range(node)
+                print(f"--- [{idx}/{len(matches)}] {path}:L{start}-L{end} ({qname}) | {sig} ---")
+                if not args.sig_only:
+                    print_numbered_lines(src, start, end)
+    return int(failed)
 
-    if not matches:
-        print(f"[not found] '{target}' in {args.file}", file=sys.stderr)
-        return 1
 
-    for idx, (_kind, qname, sig, node) in enumerate(matches, 1):
-        s_line, e_line = line_range(node)
-        print(f"--- [{idx}/{len(matches)}] {args.file}:L{s_line}-L{e_line} ({qname}) | {sig} ---")
-        if not args.sig_only:
-            print_numbered_lines(src, s_line, e_line)
-    return 0
+def cmd_batch(args: argparse.Namespace) -> int:
+    args.queries = []
+    for item in args.targets:
+        raw, delim, names = item.rpartition("#")
+        if not delim or not raw or not all(names.split(",")):
+            print(f"[error] expected Class#method,method or path.java#method: {item}", file=sys.stderr)
+            return 1
+        args.queries.append((raw, names.split(",")))
+    return cmd_symbol(args)
 
 
 def iter_java_files(target: Path) -> Iterable[Path]:
@@ -491,10 +512,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_sym = sub.add_parser("symbol", aliases=["method", "show"], help="Extract exact symbol/method body with line numbers.")
     p_sym.add_argument("file", help="Path to .java file.")
-    p_sym.add_argument("name", help="Method/class/field name (or Outer.member).")
+    p_sym.add_argument("names", nargs="+", help="Method/class/field name (or Outer.member).")
     p_sym.add_argument("--substr", action="store_true", help="Case-insensitive substring match.")
     p_sym.add_argument("--sig-only", action="store_true", help="Print only matching signatures & line ranges.")
-    p_sym.set_defaults(func=cmd_symbol)
+    p_sym.set_defaults(func=lambda a: cmd_symbol(argparse.Namespace(
+        queries=[(a.file, a.names)], substr=a.substr, sig_only=a.sig_only)))
+
+    batch = sub.add_parser("batch", help="Query Class#method,method or path.java#method across files.")
+    batch.add_argument("targets", nargs="+")
+    batch.add_argument("--sig-only", action="store_true")
+    batch.add_argument("--substr", action="store_true")
+    batch.set_defaults(func=cmd_batch)
+
+    hero = sub.add_parser("hero", help="Show skill definitions, bindings, payloads and test entries.")
+    hero.add_argument("id", choices=sorted(hero_index.roster()))
+    hero.set_defaults(func=lambda a: hero_index.describe(a.id))
 
     p_find = sub.add_parser("find", help="Find Java symbol definitions across a directory (AST-only, no comment/call noise).")
     p_find.add_argument("name", help="Symbol name to search for.")

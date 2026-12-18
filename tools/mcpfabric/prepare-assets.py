@@ -6,18 +6,57 @@ import os
 from pathlib import Path
 
 
+def resource_store(link, installation, windows):
+    """Prefer a configured or already populated store. Never replace an unrelated Loom directory."""
+    configured = os.environ.get("MYRIAD_ASSETS_DIR")
+    if configured:
+        return Path(configured).expanduser()
+    shared = Path.home() / ".local/share/minecraft/assets"
+    if not windows:
+        return shared
+    candidates = [link, shared]
+    if os.environ.get("APPDATA"):
+        candidates.append(Path(os.environ["APPDATA"]) / ".minecraft/assets")
+    for store in candidates:
+        for key in ("asset_index", "loom_asset_index"):
+            index = store / "indexes" / (installation[key] + ".json")
+            if index.is_file() and hashlib.sha1(index.read_bytes()).hexdigest() == installation["asset_index_sha1"]:
+                return store
+    raise RuntimeError("No matching Minecraft asset index. Set MYRIAD_ASSETS_DIR to an existing assets directory.")
+
+
+def attach_store(link, store):
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if link.exists() or link.is_symlink():
+        if link.resolve() != store.resolve():
+            raise RuntimeError(f"Loom assets points to a different store: {link}. Reconcile it before launching.")
+        return
+    try:
+        link.symlink_to(store.resolve(), target_is_directory=True)
+    except OSError as exc:
+        if os.name != "nt" or getattr(exc, "winerror", None) != 1314:
+            raise
+        # Local directory junctions work without Windows' symbolic-link privilege.
+        import _winapi
+        _winapi.CreateJunction(str(store.resolve()), str(link.absolute()))
+
+
 def prepare():
     root = Path(__file__).resolve().parents[2]
-    installation = json.loads((root / "tools/mcpfabric/installation.json").read_text())
-    store = Path.home() / ".local/share/minecraft/assets"
+    installation = json.loads((root / "tools/mcpfabric/installation.json").read_text(encoding="utf-8"))
+    gradle_home = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
+    link = gradle_home / "caches/fabric-loom/assets"
+    store = resource_store(link, installation, os.name == "nt")
     index_id = installation["asset_index"]
     index_file = store / "indexes" / f"{index_id}.json"
+    if not index_file.is_file() and os.name == "nt":
+        index_file = store / "indexes" / (installation["loom_asset_index"] + ".json")
     if not index_file.is_file():
         raise RuntimeError(f"Shared resources not found: {index_file}. Locate existing resources before downloading.")
     if hashlib.sha1(index_file.read_bytes()).hexdigest() != installation["asset_index_sha1"]:
         raise RuntimeError(f"Resource index does not match this client: {index_file}. Download was not started.")
 
-    objects = json.loads(index_file.read_text())["objects"]
+    objects = json.loads(index_file.read_text(encoding="utf-8"))["objects"]
     invalid = []
     for name, entry in objects.items():
         resource = store / "objects" / entry["hash"][:2] / entry["hash"]
@@ -30,16 +69,7 @@ def prepare():
     if invalid:
         raise RuntimeError(f"{len(invalid)} resources missing or corrupt: {invalid[:8]}. Restore only these files.")
 
-    gradle_home = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
-    link = gradle_home / "caches/fabric-loom/assets"
-    link.parent.mkdir(parents=True, exist_ok=True)
-    if link.is_symlink():
-        if link.resolve() != store.resolve():
-            raise RuntimeError(f"Loom assets points to a different store: {link}. Reconcile it before launching.")
-    elif link.exists():
-        raise RuntimeError(f"Separate resource directory found: {link}. Reconcile it before launching.")
-    else:
-        link.symlink_to(store, target_is_directory=True)
+    attach_store(link, store)
 
     # Loom uses a version-prefixed ID; both names refer to the same verified index.
     alias = store / "indexes" / f"{installation['loom_asset_index']}.json"

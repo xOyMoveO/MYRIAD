@@ -27,12 +27,20 @@ import java.util.UUID;
 
 /** Test-launch source set only: extends the authenticated MCPFabric router, never a release JAR. */
 public final class MyriadInputBridge implements ClientModInitializer {
+    private static final boolean ACCEPTANCE = Boolean.getBoolean("myriad.acceptance");
+
+    private static String version(String id) {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(id)
+                .orElseThrow().getMetadata().getVersion().getFriendlyString();
+    }
+
     @Override public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> onTick());
     }
     private record Held(KeyMapping mapping, InputConstants.Key original, int key, int button, long until) {}
     private static final List<Held> held = new ArrayList<>();
     private static boolean registered;
+    private static volatile long lastRpc = System.nanoTime();
     private static long tick, keyEvents, mouseEvents;
     private static Object inputWorld;
     private static Capture capture;
@@ -57,6 +65,14 @@ public final class MyriadInputBridge implements ClientModInitializer {
         tick++;
         if (!registered && McpFabric.router() != null) {
             var router = McpFabric.router();
+            // Checking the lease must not itself extend it.
+            router.register("myriad.sessionIdle", c -> {
+                Gates.vision();
+                JsonObject result = new JsonObject();
+                result.addProperty("sessionId", System.getProperty("myriad.sessionId", ""));
+                result.addProperty("seconds", (System.nanoTime() - lastRpc) / 1_000_000_000L);
+                return result;
+            });
             router.register("myriad.state", c -> onClient(() -> { Gates.vision(); return state(); }));
             router.register("myriad.input", c -> onClient(() -> input(c)));
             router.register("myriad.release", c -> onClient(() -> {
@@ -76,6 +92,11 @@ public final class MyriadInputBridge implements ClientModInitializer {
         }
         Minecraft mc = Minecraft.getInstance();
         try {
+            if (ACCEPTANCE && !Takeover.paused()) {
+                mc.options.pauseOnLostFocus = false;
+                if (mc.options.tutorialStep != net.minecraft.client.tutorial.TutorialSteps.NONE)
+                    mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            }
             boolean interrupted = Takeover.paused() || mc.level != inputWorld || mc.gui.screen() != null;
             for (Held key : List.copyOf(held)) if (interrupted || tick >= key.until()) release(key);
             if (capture != null && capture.error == null && capture.frames.size() < capture.count
@@ -97,7 +118,11 @@ public final class MyriadInputBridge implements ClientModInitializer {
 
     private static JsonObject onClient(java.util.concurrent.Callable<JsonObject> task) throws RpcException {
         return ClientMc.call(() -> {
-            try { return task.call(); }
+            try {
+                JsonObject result = task.call();
+                lastRpc = System.nanoTime();
+                return result;
+            }
             catch (RpcException error) { throw error; }
             catch (Exception error) { throw new RpcException("adapter_error", error.toString()); }
         });
@@ -217,7 +242,24 @@ public final class MyriadInputBridge implements ClientModInitializer {
     private static JsonObject state() {
         Minecraft mc = Minecraft.getInstance();
         JsonObject o = new JsonObject();
-        o.addProperty("adapterVersion", 3);
+        o.addProperty("adapterVersion", 4);
+        o.addProperty("acceptance", ACCEPTANCE);
+        o.addProperty("sessionId", System.getProperty("myriad.sessionId", ""));
+        long flags = org.lwjgl.sdl.SDLVideo.SDL_GetWindowFlags(mc.getWindow().handle());
+        o.addProperty("windowHidden", (flags & org.lwjgl.sdl.SDLVideo.SDL_WINDOW_HIDDEN) != 0);
+        o.addProperty("windowOnTop", (flags & org.lwjgl.sdl.SDLVideo.SDL_WINDOW_ALWAYS_ON_TOP) != 0);
+        o.addProperty("windowFocused", (flags & org.lwjgl.sdl.SDLVideo.SDL_WINDOW_INPUT_FOCUS) != 0);
+        o.addProperty("adapterModVersion", version("myriad_acceptance"));
+        o.addProperty("myriadVersion", version("six_myriad"));
+        o.addProperty("bridgeVersion", version("mcpfabric"));
+        o.addProperty("captureHintsHidden", ACCEPTANCE && !Boolean.getBoolean("myriad.showHints"));
+        o.addProperty("tutorialStep", mc.options.tutorialStep.getName());
+        o.addProperty("pauseOnLostFocus", mc.options.pauseOnLostFocus);
+        o.addProperty("paused", mc.isPaused());
+        o.addProperty("gameFocused", mc.isWindowActive());
+        o.addProperty("freeCursor", Boolean.getBoolean("myriad.freeCursor"));
+        o.addProperty("relativeMouse", org.lwjgl.sdl.SDLMouse.SDL_GetWindowRelativeMouseMode(mc.getWindow().handle()));
+        o.addProperty("logicalMouseGrab", mc.mouseHandler.isMouseGrabbed());
         var json = new com.google.gson.Gson();
         o.add("lobby", json.toJsonTree(com.myriad.client.LobbyClient.snapshot()));
         o.add("draft", json.toJsonTree(ClientDataHolder.pickState()));

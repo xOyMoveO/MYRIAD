@@ -20,8 +20,8 @@ bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:roste
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:yike
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:rivet
 bash ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu
-bash ./gradlew runGameTestClient -PmyriadGameTests
-bash ./gradlew runClientRenderSmoke -PmyriadGameTests
+python tools/mcpfabric/dev-session.py check
+python tools/mcpfabric/dev-session.py smoke
 ```
 
 朔的 `shuo_pilot` 覆盖协议和实际请求，`shuo_iaido_rework` 覆盖刀痕、预输入和收招时序，`shuo_eclipse` 独立运行双形态、世界特效、擦身、斩弹、斩越、破招和月圆回归。`shuo_sequences` 复核跨形态连招、格挡角度、迟到手势和取消、死亡及换角清理。擦身用合成轨迹，斩弹用登记弹体，破招用模拟玩家的可中断前摇。渲染烟测在隔离训练场保存左右手、副手持物、腰挂、归鞘和月蚀截图。`build/reports/shuo-frame-samples.csv` 按客户端刻记录请求帧率上限、实际报告帧率和帧耗时，不能作为稳定帧率或真人对局结论。
@@ -64,20 +64,31 @@ PR 和推送到 `main` 时，`.github/workflows/build.yml` 并行运行两个任
 git config core.hooksPath .githooks
 ```
 
+## 客户端检查与实机预览
+
+`dev-session.py check` 调用 Gradle 的 `runGameTestClient -PmyriadGameTests -PmyriadClientChecksOnly` 执行标题页断言。重建本轮 JSON 后正常退出，Gradle 核验各组结果与断言总数，超时上限为三分钟。手动留在标题页可省略该参数。进入世界的客户端专项和 `runClientRenderSmoke` 使用各自的入口，自动运行时不抓取桌面鼠标。
+
+[实机验收工具](../../tools/mcpfabric/README.md) 提供合成世界单人预览、双端联机和验收窗口的鼠标控制。
+
 ## 本地整合验证与交付
 
-发行审计和隔离专项保留为本地工具，按实际验证范围单独运行：
+工具自身的离线回归用 `python tools/fabric/test_workflow.py`。发行审计和隔离专项按实际验证范围单独运行。
 
 ```sh
 python tools/fabric/prepare-ci-release.py
 python tools/fabric/run-ci-gametests.py
 # 本地已有缓存时，也可只复核指定入口：
 python tools/fabric/run-ci-gametests.py --offline roster_a roster_b arena_fixture
+python tools/fabric/run-ci-gametests.py --list --hero sulan
+python tools/fabric/run-ci-gametests.py --offline --hero rivet --repeat 2
+python tools/fabric/run-ci-gametests.py --group arena --timeout 300
 ```
 
 `prepare-ci-release.py` 审计单一 Fabric 主 JAR 的版本、加载器身份、ZIP 和发行排除项，将 JAR、同名 `.sha256` 与 `release.json`（源码 SHA、版本、大小和摘要）写入 `build/ci-release/`。
 
-`run-ci-gametests.py` 对每个 filter 使用独立 JVM；每次测试的 stdout、XML 和结果列表分别保存到 `build/reports/fabric-ci/<filter>/` 与 `results.json`，后一次不会覆盖前一项报告。成功同时要求 Gradle 正常退出、匹配指定的1个测试并实际完成和通过；空 XML 套件会如实记录 testcase=0，不能单独作为成功依据。失败不自动重试，后续独立专项继续运行，任一失败最终返回非零退出码。
+`run-ci-gametests.py` 默认运行核心集合。`--list` 从 `src/gametest/resources/data/myriad/test_instance/` 动态列出可用实例。可合并精确 ID、`--hero` 和按名称前缀分组的 `--group`，同一轮去重。角色集合包括同名专项、名称含角色 ID 的共享测试、历史别名和已有的技能定义组测试。用 `--list` 预览实际范围。
+
+每项独立 JVM 串行运行，终端输出摘要。日志与 XML 在 `build/reports/fabric-ci/<filter>/`，多轮执行各自放在 `run-<轮次>/`。总表为 `build/reports/fabric-ci/results.json`。成功要求本次 Gradle 正常退出、实际匹配并完成一个指定测试，且 XML 仅含该用例并通过。普通失败保留证据后继续，超时终止本批，任一失败均返回非零状态。默认每项 300 秒。
 
 这些服务端自动化不替代真实独立服务器/双客户端联验，也不运行正式/原始地图，不给任何视觉或主观项目签通过。
 

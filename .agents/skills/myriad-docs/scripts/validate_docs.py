@@ -284,6 +284,47 @@ def check_links_and_paths(errors: list[str]) -> int:
     return checked_links
 
 
+def check_runtime_identity(errors: list[str]) -> None:
+    """Check the public compatibility line and the developer identity table against the build."""
+    def read(path: str) -> str:
+        return (ROOT / path).read_text(encoding="utf-8-sig")
+
+    try:
+        properties = dict(re.findall(r"^(mod_id|mod_name)\s*=\s*(\S+)", read("gradle.properties"), re.M))
+        metadata = json.loads(read("src/main/resources/fabric.mod.json"))
+        protocol = read("src/main/java/com/myriad/network/NetworkProtocol.java")
+        entry = read("src/main/java/com/myriad/Myriad.java")
+        public = read("README.md")
+        internal = read("docs/协作开发与内部命名.md")
+        mod_id, name = properties["mod_id"], properties["mod_name"]
+        if (metadata["id"], metadata["name"]) != (mod_id, name):
+            errors.append("fabric.mod.json: id/name 与 gradle.properties 中 mod_id/mod_name 不一致")
+    except (OSError, KeyError, ValueError, TypeError) as exc:
+        errors.append(f"runtime_identity: {exc}")
+        return
+
+    def expect(path: str, text: str, pattern: str, expected: str) -> None:
+        actual = re.findall(pattern, text, re.M)
+        if not actual or any(value != expected for value in actual):
+            errors.append(f"{path}: {pattern} 应为 {expected}，实际为 {actual}")
+
+    version = re.search(r"^\s*static\s+final\s+int\s+VERSION\s*=\s*(\d+)\s*;", protocol, re.M)
+    namespace = re.search(r'^\s*public\s+static\s+final\s+String\s+MODID\s*=\s*"([^"]+)"', entry, re.M)
+    if not version or not namespace:
+        errors.append("runtime_identity: 无法解析 NetworkProtocol.VERSION 或 Myriad.MODID")
+        return
+    expect("README.md", public, r"网络协议为\s*(\d+)", version[1])
+    expect("README.md", public, r"Fabric ID\s*`([^`]+)`", mod_id)
+    expect("README.md", public, r"(?:纯无手第一人称 |发行包（|发行包输出为 )`(?:build/libs/)?([\w.-]+\.jar)`", name + ".jar")
+    expect("Myriad.java", entry, r'\bREALM_MODID\s*=\s*"([^"]+)"', mod_id)
+    doc = "docs/协作开发与内部命名.md"
+    expect(doc, internal, r"^\| Fabric 模组 ID \| `([^`]+)`", mod_id)
+    expect(doc, internal, r"^\| 资源命名空间 \| `([^`]+)`", namespace[1])
+    for value in re.findall(r"(?:联机|网络)协议为\s*(\d+)", internal):
+        if value != version[1]:
+            errors.append(f"{doc}: 联机协议 {value} 与 NetworkProtocol.VERSION {version[1]} 不一致")
+
+
 def check_roster_sync(errors: list[str]) -> dict[str, int]:
     char_java = ROOT / "src/main/java/com/myriad/character/CharacterType.java"
     rework_dir = ROOT / "src/main/resources/data/myriad/role_rework"
@@ -380,6 +421,7 @@ def main() -> int:
     check_free_dirs_and_sizes(warnings)
     checked_links = check_links_and_paths(errors)
     checked_map_dirs = check_codebase_map(errors)
+    check_runtime_identity(errors)
     roster_stats = check_roster_sync(errors)
 
     report = {

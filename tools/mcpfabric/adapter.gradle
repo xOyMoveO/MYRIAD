@@ -1,0 +1,21 @@
+import java.security.MessageDigest
+// Opt-in test adapter, with a classpath separate from the production mod.
+def bridge = file(providers.gradleProperty('myriadBridgeJar').get())
+def installation = new groovy.json.JsonSlurper().parse(file('tools/mcpfabric/installation.json'))
+if (!bridge.isFile() || bridge.length() != installation.mod_size ||
+        MessageDigest.getInstance('SHA-512').digest(bridge.bytes).encodeHex().toString() != installation.mod_sha512) {
+    throw new GradleException("Expected the pinned MCPFabric JAR: ${bridge}")
+}
+def compileAdapter = tasks.register('compileMyriadAdapter', JavaCompile) {
+    dependsOn tasks.named('classes')
+    source fileTree('tools/mcpfabric/client-adapter/java') { include '**/*.java' }
+    classpath = sourceSets.main.compileClasspath + sourceSets.main.output + files(bridge)
+    options.compilerArgs.add('-proc:none')
+    destinationDirectory = layout.buildDirectory.dir('mcpfabric-adapter/compiled')
+}
+tasks.register('myriadAdapter', Jar) {
+    from compileAdapter
+    from 'tools/mcpfabric/client-adapter/resources'
+    archiveFileName = 'myriad-acceptance-fabric26.3.jar'
+    destinationDirectory = layout.buildDirectory.dir('mcpfabric-adapter')
+}
