@@ -6,7 +6,7 @@ import java.util.List;
 
 /** A single authored moving image, tessellated only to follow slabs/terrain; no copied ghost planes. */
 public final class FlameGroundFlipbook {
-    public static final int FRAMES=8,CELL=256,WIDTH=1024,HEIGHT=512;
+    public static final int FRAMES=8,CELL=512,WIDTH=2048,HEIGHT=1024;
     private FlameGroundFlipbook(){}
     public static int frame(double time){return Math.floorMod((int)Math.floor(time*.5),FRAMES);}
     public static void add(List<Quad> out,Vec3 center,double radius,double time,float alpha,int material,boolean low,int budget){

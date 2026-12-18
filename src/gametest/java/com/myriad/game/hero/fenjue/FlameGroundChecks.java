@@ -15,15 +15,15 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class FlameGroundChecks {
     public static void verify(GameTestHelper h){
         for(String name:List.of("ring","field"))try(var in=FlameGroundChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_ground_"+name+".png")){
-            var im=ImageIO.read(in);h.assertTrue(im.getWidth()==1024&&im.getHeight()==512&&im.getColorModel().hasAlpha(),"Power-of-two eight-frame padded atlas");
+            var im=ImageIO.read(in);h.assertTrue(im.getWidth()==2048&&im.getHeight()==1024&&im.getColorModel().hasAlpha(),"Power-of-two HD eight-frame 512px padded atlas");
             var hashes=new HashSet<Integer>();
             for(int i=0;i<8;i++){int hash=1,visible=0,empty=0;
-                for(int y=0;y<256;y++)for(int x=0;x<256;x++){
-                    int p=im.getRGB(i%4*256+x,i/4*256+y),a=p>>>24;hash=31*hash+p;
+                for(int y=0;y<512;y++)for(int x=0;x<512;x++){
+                    int p=im.getRGB(i%4*512+x,i/4*512+y),a=p>>>24;hash=31*hash+p;
                     if(a>25)visible++;if(a==0)empty++;
-                    if(x<15||x>=241||y<15||y>=241)h.assertTrue(a==0,"Transparent gutters keep adjacent frames out of sampled cells");
+                    if(x<30||x>=482||y<30||y>=482)h.assertTrue(a==0,"Transparent gutters keep adjacent frames out of sampled cells");
                 }
-                h.assertTrue(visible>7_500&&empty>30_000&&hashes.add(hash),"Distinct detailed phases with substantial transparent terrain gaps, not an opaque plate");
+                h.assertTrue(visible>30_000&&empty>120_000&&hashes.add(hash),"Distinct detailed HD phases with substantial transparent terrain gaps, not an opaque plate");
             }
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
         var seen=new HashSet<Integer>();

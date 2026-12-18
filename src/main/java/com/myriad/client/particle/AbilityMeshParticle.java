@@ -387,7 +387,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             }
             mesh.addMesh(q,camera.position(),sprites.get(Math.clamp(q.material(),0,
                     com.myriad.character.ability.AbilityVfxMaterials.MAX),com.myriad.character.ability.AbilityVfxMaterials.MAX),near,light,
-                    majorFlame||com.myriad.character.skills.fenjue.vfx.FlameHitVfx.owns(recipe));
+                    recipe.theme()==2||majorFlame||com.myriad.character.skills.fenjue.vfx.FlameHitVfx.owns(recipe));
         }
     }
     public static final class Provider implements ParticleProvider<SimpleParticleType> {

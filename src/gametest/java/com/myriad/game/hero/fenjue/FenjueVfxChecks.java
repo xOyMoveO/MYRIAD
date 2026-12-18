@@ -38,7 +38,7 @@ public final class FenjueVfxChecks {
                     h.assertTrue(solid>100,"Substantial bright body, not only transparent mist");
                 }
             }
-            h.assertTrue(palette.size()<=64,"One coherent fire/ember palette across the set");
+            h.assertTrue(palette.size()>256,"High-definition true-color fire/ember gradient across the set");
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
         for(int variant=0;variant<8;variant++)for(int kind:new int[]{SEAL,BURST,ARC,BEAM,PILLAR,SHIELD,TRAIL,FLIGHT,CHARGE,WALL})
             for(Vec3 direction:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(.6,-.4,.8)))
