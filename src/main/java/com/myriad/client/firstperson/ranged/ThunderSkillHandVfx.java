@@ -38,6 +38,32 @@ public final class ThunderSkillHandVfx {
         }
         return List.copyOf(out);
     }
+    /** Model units relative to grip (8,8,8). Quillons sit just above the collar. */
+    public static List<Quad> passive(int hits, boolean ready, double tick) {
+        if (hits <= 0 && !ready) return List.of();
+        var out = new ArrayList<Quad>();
+        if (ready) {
+            for (double z : new double[]{-.012, .012}) {
+                inlay(out, new Vec3(-.014, .251, z), new Vec3(-.006, 1.394, z),
+                        new Vec3(.006, 1.394, z), new Vec3(.014, .251, z));
+            }
+        }
+        for (int i = 0; i < Math.min(2, hits); i++) {
+            double x = i == 0 ? -.104 : .104;
+            double size = .035 + .004 * Math.sin(tick * .45);
+            for (double z : new double[]{-.025, .025}) {
+                var at = new Vec3(x, .156, z);
+                inlay(out, at.add(-size, 0, 0), at.add(0, size, 0), at.add(size, 0, 0), at.add(0, -size, 0));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private static void inlay(List<Quad> out, Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
+        out.add(new Quad(a, b, c, d, 0x67FAFF, 1));
+        out.add(new Quad(d, c, b, a, 0x67FAFF, 1));
+    }
+
     public static List<Quad> blade(ThunderSkillMotion.Frame f,double tick){
         if(f.action()!=SLASH_READY&&f.action()!=SLASH_FIRE&&f.action()!=JUDGMENT_READY&&f.action()!=JUDGMENT_FIRE)return List.of();
         var out=new ArrayList<Quad>();double alpha=.55+.35*(ThunderSkillMotion.ready(f.action())?f.progress():1-f.progress());

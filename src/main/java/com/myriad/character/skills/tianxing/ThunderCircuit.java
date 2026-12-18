@@ -152,27 +152,36 @@ public final class ThunderCircuit {
             triggerParalysis(cast, target, rec);
             return true;
         }
-        ServerLevel level = (ServerLevel) cast.player.level();
-        level.sendParticles(rec.stacks >= 2 ? ARC_WHITE : ARC_BLUE,
-                target.getX(), target.getY() + target.getBbHeight() * 0.65, target.getZ(),
-                rec.stacks >= 2 ? 7 : 4, 0.35, 0.3, 0.35, 0.02);
+        mark(visualCast(cast.player), target, rec.stacks, 6);
         return false;
+    }
+
+    // Same owner, target and variant replace the previous mark. The normal vision filter
+    // applies both on send and while rendering. Stop refreshing to let it fade naturally.
+    private static void mark(Cast visual, LivingEntity target, int stage, int life) {
+        if (visual == null) return;
+        Vec3 delta = target.position().subtract(visual.player.position()).multiply(1, 0, 1);
+        AbilityVisuals.following(visual, AbilityVfxGeometry.SHIELD, target, delta.normalize(), .5, stage, life);
     }
 
     private static void triggerParalysis(Cast cast, LivingEntity target, ChargeRecord rec) {
         long now = cast.now();
         float boltDmg = paralysisDamage(cast.data.getLevel(), cast.totalSpellPower);
-        AbilityVisuals.pillar(cast, target.position(), 4.5);
-        AbilityVisuals.burst(cast, target.position().add(0, 0.5, 0), 1.35);
         ThunderAudio.play(cast, ThunderAudio.Cue.JUDGMENT, target.position());
 
         cast.damage(target, boltDmg, Kind.MAGIC, false);
-        if (now >= rec.immuneUntil) {
+        boolean stun = now >= rec.immuneUntil;
+        if (stun) {
             rec.immuneUntil = now + PARALYSIS_IMMUNE_TICKS;
             cast.root(target, PARALYSIS_STUN_TICKS, true);
         } else {
             cast.slow(target, IMMUNE_SLOW_RATE, IMMUNE_SLOW_TICKS);
         }
+
+        boolean resisted = !stun && target instanceof ServerPlayer hero
+                && com.myriad.character.skills.chixiao.ChixiaoValor.isSlowImmune(hero);
+        if (!resisted) mark(visualCast(cast.player), target,
+                stun ? ThunderVfxGeometry.STUN : ThunderVfxGeometry.SLOW, 8);
 
         ThunderBlinkSkill.onParalysisRefund(cast.player);
         ThunderThirdStrikeSkill.onParalysis(cast.player, target);
@@ -419,6 +428,7 @@ public final class ThunderCircuit {
         ServerLevel level = (ServerLevel) player.level();
         long now = level.getGameTime();
 
+        ThunderAudio.observeSwing(visualCast(player));
         Long asUntil = PA_AS_UNTIL.get(player.getUUID());
         if (asUntil != null && now >= asUntil) {
             PA_AS_UNTIL.remove(player.getUUID());
@@ -457,10 +467,8 @@ public final class ThunderCircuit {
                     if (entry.getValue().stacks <= 0 || now >= entry.getValue().expiresAt) continue;
                     var raw = level.getEntity(entry.getKey());
                     if (!(raw instanceof LivingEntity target) || !target.isAlive()) continue;
-                    int stacks = entry.getValue().stacks;
-                    level.sendParticles(stacks >= 2 ? ARC_WHITE : ARC_BLUE,
-                            target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
-                            stacks >= 2 ? 4 : 2, 0.35, 0.25, 0.35, 0.02);
+                    mark(vfxCast, target, entry.getValue().stacks,
+                            (int)Math.min(6, entry.getValue().expiresAt - now));
                     if (list != null) {
                         for (Wedge w : list) {
                             Vec3 a = w.pos().add(0, 0.9, 0);

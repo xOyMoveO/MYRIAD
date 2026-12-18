@@ -18,7 +18,38 @@ import java.util.*;
 import static com.myriad.network.payload.ThunderSkillViewPayload.*;
 
 public final class ThunderSkillViewChecks {
+    private static AbilityVfxPayload mark(int stage) {
+        return new AbilityVfxPayload(1, 2, 1, 3, com.myriad.character.ability.AbilityVfxGeometry.SHIELD,
+                Vec3.ZERO, new Vec3(0,0,1), .5f, stage, 6, 100, false);
+    }
+
     public static void verify(GameTestHelper h){
+        var one = ThunderSkillHandVfx.passive(1, false, 12);
+        var two = ThunderSkillHandVfx.passive(2, false, 12);
+        h.assertTrue(ThunderSkillHandVfx.passive(0, false, 12).isEmpty()
+                && !one.isEmpty() && two.stream().allMatch(q -> q.a().y > .08 && q.c().y < .26)
+                && two.stream().anyMatch(q -> q.c().x < 0) && two.stream().anyMatch(q -> q.a().x > 0)
+                && one.stream().noneMatch(q -> q.a().x > .06),
+                "A second hit lights the opposite quillon, reset leaves no guard mark");
+        var spine = ThunderSkillHandVfx.passive(0, true, 12);
+        h.assertTrue(spine.stream().anyMatch(q -> q.a().y < .32 && q.b().y > 1.34)
+                && ThunderSkillHandVfx.passive(0, false, 13).isEmpty(),
+                "Only a ready resonance illuminates the blade from collar to tip");
+        for (boolean low : new boolean[]{false,true}) {
+            var single = ThunderVfxGeometry.build(mark(1), 1, low);
+            var paired = ThunderVfxGeometry.build(mark(2), 1, low);
+            h.assertTrue(!single.isEmpty() && single.stream().allMatch(q -> q.a().y < 1.12)
+                    && paired.stream().anyMatch(q -> q.a().y > 1.12)
+                    && paired.stream().allMatch(q -> q.a().y < 1.55),
+                    "One low charged mark or two distinct heights below the head, including reduced effects");
+        }
+        var stun = ThunderVfxGeometry.build(mark(3), 2, true);
+        var slow = ThunderVfxGeometry.build(mark(4), 2, true);
+        h.assertTrue(stun.stream().anyMatch(q -> q.c().y > 2.3)
+                && slow.stream().anyMatch(q -> q.c().y > 2.3)
+                && slow.stream().anyMatch(q -> q.a().y < .24)
+                && stun.stream().noneMatch(q -> q.a().y < .24),
+                "Paralysis drops a short bolt, only the slow branch circles the ankles");
         var signatures=new HashSet<String>();int count=0;
         for(int action=0;action<=8;action++){
             var m=new ThunderSkillMotion();h.assertTrue(m.accept(new ThunderSkillViewPayload(action,14,100,1),100,0,ThunderSwordMotion.IDLE),"Confirmed thunder hand cue");

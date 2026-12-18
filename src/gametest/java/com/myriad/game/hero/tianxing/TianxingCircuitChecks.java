@@ -73,10 +73,11 @@ public final class TianxingCircuitChecks {
         };
 
         try {
-            // Prepare 10 isolated arenas along X (spacing 36 blocks) high above terrain with cleared air volume.
+            // Keep all ten arenas near the test origin. At 250+ blocks distant targets can
+            // disappear from entity queries even while the mock player itself remains alive.
             Vec3[] origins = new Vec3[10];
             for (int i = 0; i < 10; i++) {
-                BlockPos base = h.absolutePos(new BlockPos(4 + i * 36, 120, 4));
+                BlockPos base = h.absolutePos(new BlockPos(4 + (i % 5 - 2) * 40, 120, 4 + (i / 5) * 48));
                 CombatChunks.prepare(h.getLevel(), base);
                 for (int x = -14; x <= 14; x++) {
                     for (int z = -2; z <= 20; z++) {
@@ -160,6 +161,7 @@ public final class TianxingCircuitChecks {
             var a6Ctx = AbilityRuntime.context(a6, FirstGroupSkills.node("tianxing", 0));
             ThunderCircuit.addCharged(a6Ctx, a6TargetB, 2);
             ThunderCircuit.addCharged(a6Ctx, a6TargetC, 1);
+            ThunderCircuit.addCharged(a6Ctx, a6TargetA, 1);
 
             // Arena 7: P-B Paralysis priming -> empowered basic (44 magic + 1 Charged + 50% splash + +35 mana + W -30t CD) + 80t ICD.
             ServerPlayer a7 = tianxing(h, origins[7], 1, allPlayers);
@@ -216,7 +218,14 @@ public final class TianxingCircuitChecks {
                         if (t == 1) {
                             var ctx = AbilityRuntime.context(a0, FirstGroupSkills.node("tianxing", 2));
                             ThunderCircuit.addCharged(ctx, a0VictimA, 1);
-                            ThunderCircuit.addCharged(ctx, a0VictimB, 2);
+                            ThunderCircuit.addCharged(ctx, a0VictimB, 1);
+                            var viewer = (RecordingConnection)a0VictimA.connection;
+                            h.assertTrue(viewer.marks.getOrDefault(a0VictimA.getId(), 0) == 1
+                                    && viewer.marks.getOrDefault(a0VictimB.getId(), 0) == 1,
+                                    "Two visible single marks stay attached to different targets");
+                            ThunderCircuit.addCharged(ctx, a0VictimB, 1);
+                            h.assertTrue(viewer.marks.get(a0VictimA.getId()) == 1 && viewer.marks.get(a0VictimB.getId()) == 2,
+                                    "Only the second target gains a second mark");
                             h.assertTrue(ThunderCircuit.charged(a0, a0VictimA) == 1, "A0: 1st Charged stack");
                             h.assertTrue(ThunderCircuit.charged(a0, a0VictimB) == 2, "A0: 2 Charged stacks on victimB");
                         }
@@ -233,6 +242,8 @@ public final class TianxingCircuitChecks {
                             h.assertTrue(proc && ThunderCircuit.charged(a0, a0VictimA) == 0, "A0: 3rd stack triggers Paralysis and clears stacks");
                             near(h, HP - a0VictimA.getHealth(), 47.0, "A0: Paralysis sky bolt deals 38+0+0.30*30=47 magic");
                             h.assertTrue(PlayerDataProvider.get(a0VictimA).getBuff("g1_stun") == 17, "A0: Paralysis applies 17t stun");
+                            h.assertTrue(((RecordingConnection)a0VictimA.connection).marks.get(a0VictimA.getId()) == 3,
+                                    "Actual stun replaces both marks");
                             h.assertTrue(ThunderCircuit.isStunImmune(a0, a0VictimA), "A0: Target enters 100t stun immunity");
                             h.assertTrue(d0.getCooldown("g1_tianxing_n1") == 70, "A0: Paralysis refunds Q CD by 50t (120->70)");
                         }
@@ -247,6 +258,8 @@ public final class TianxingCircuitChecks {
                             var ctx = AbilityRuntime.context(a0, FirstGroupSkills.node("tianxing", 2));
                             boolean proc = ThunderCircuit.addCharged(ctx, a0VictimA, 3);
                             h.assertTrue(proc, "A0: Paralysis still triggers during stun immunity");
+                            h.assertTrue(((RecordingConnection)a0VictimA.connection).marks.get(a0VictimA.getId()) == 4,
+                                    "Slow indicator replaces the stun flash");
                             near(h, HP - a0VictimA.getHealth(), 47.0, "A0: Stun-immune Paralysis keeps full 47 magic damage");
                             h.assertTrue(dv.getBuff("g1_stun") == 0, "A0: Stun-immune Paralysis does NOT stun");
                             double slowedMs = a0VictimA.getAttributeValue(Attributes.MOVEMENT_SPEED);
@@ -370,7 +383,15 @@ public final class TianxingCircuitChecks {
 
                         // --- Arena 6: P-A Cross-Target 3rd Basic + Charged Splash + PA True + 60t +20% AS ---
                         if (t == 1) {
+                            var self = (RecordingConnection)a6.connection;
+                            var opponent = (RecordingConnection)a6TargetA.connection;
+                            var distant = (RecordingConnection)a0VictimA.connection;
+                            long prior = distant.impacts();
+                            AbilityRuntime.hit(a6, a6TargetA, 0, true, "", true, 0);
+                            h.assertTrue(self.impacts() == 0, "Rejected basic has no electric impact");
                             AbilityRuntime.hit(a6, a6TargetA, 1, true, "", true, 0);
+                            h.assertTrue(self.impacts() == 1 && opponent.impacts() == 1 && distant.impacts() == prior,
+                                    "First hit reaches both nearby clients once, never distant players");
                             h.assertTrue(PlayerDataProvider.get(a6).getBuff(ThunderCircuit.PA_STACKS_KEY) == 1, "A6: 1st basic sets pa_stacks=1");
                         }
                         if (t == 2) {
@@ -382,12 +403,27 @@ public final class TianxingCircuitChecks {
                             h.assertTrue(PlayerDataProvider.get(a6).getBuff(ThunderCircuit.PA_STACKS_KEY) == 0, "A6: 3rd basic resets pa_stacks=0");
                             // a6TargetB: Paralysis(47.0) + PA TRUE(0.22*30=6.6) = 53.6
                             near(h, HP - a6TargetB.getHealth(), 53.6, "A6: 3rd basic triggers Paralysis + PA true damage");
+                            near(h, HP - a6TargetA.getHealth(), 26.0, "A6: first charged neighbor takes one splash");
+                            h.assertTrue(ThunderCircuit.charged(a6, a6TargetA) == 1
+                                    && ThunderCircuit.charged(a6, a6TargetC) == 1,
+                                    "Two splash victims retain one mark each and do not advance the next basic");
                             near(h, HP - a6TargetC.getHealth(), 26.0, "A6: PA splashes 26 magic to charged neighbor");
                             near(h, HP - a6TargetD.getHealth(), 0.0, "A6: PA does NOT splash uncharged neighbor");
                             near(h, a6.getAttributeValue(ModAttributes.ATTACK_SPEED), a6BaseAs * 1.20, "A6: Paralysis grants +20% attack speed");
                         }
                         if (t == 66) {
                             near(h, a6.getAttributeValue(ModAttributes.ATTACK_SPEED), a6BaseAs, "A6: +20% attack speed expires after 60t");
+                        }
+
+                        if (t == 70 || t == 71) AbilityRuntime.hit(a6, a6TargetD, 1, true, "", true, 0);
+                        if (t == 152) {
+                            var data = PlayerDataProvider.get(a6);
+                            h.assertTrue(data.getBuff(ThunderCircuit.PA_STACKS_KEY) == 0,
+                                    "At 81 ticks the guard goes dark before another attack");
+                            AbilityRuntime.hit(a6, a6TargetC, 1, true, "", true, 0);
+                            h.assertTrue(data.getBuff(ThunderCircuit.PA_STACKS_KEY) == 1
+                                    && ThunderCircuit.charged(a6, a6TargetC) == 0,
+                                    "A hit after four seconds opens a new chain instead of discharging");
                         }
 
                         // --- Arena 7: P-B Priming + Empowered Basic + Mana/W-CD Refund + 80t ICD ---
@@ -412,6 +448,12 @@ public final class TianxingCircuitChecks {
                         if (t == 5) {
                             ThunderCircuit.addCharged(AbilityRuntime.context(a7, FirstGroupSkills.node("tianxing", 3)), a7Prime, 3);
                             h.assertTrue(PlayerDataProvider.get(a7).getBuff("g1_tianxing_pb") == 0, "A7: P-B respects 80t ICD");
+                        }
+                        if (t == 6) {
+                            var owner = (RecordingConnection)a7.connection;
+                            var enemy = (RecordingConnection)a7TargetA.connection;
+                            h.assertTrue(owner.rewards().equals(List.of(1.25f, 1.5f, .75f)) && enemy.rewards().isEmpty(),
+                                    "Only the owner hears resonance, mana, then delayed W refund");
                         }
                         if (t == 85) {
                             ThunderCircuit.addCharged(AbilityRuntime.context(a7, FirstGroupSkills.node("tianxing", 3)), a7Prime, 3);
@@ -496,14 +538,38 @@ public final class TianxingCircuitChecks {
         return mockPlayer(h, at, faction, all, true);
     }
 
+    private static final class RecordingConnection extends ServerGamePacketListenerImpl {
+        private final List<net.minecraft.network.protocol.game.ClientboundSoundPacket> sounds = new ArrayList<>();
+
+        RecordingConnection(GameTestHelper h, Connection conn, ServerPlayer p) {
+            super(h.getLevel().getServer(), conn, p, CommonListenerCookie.createInitial(p.getGameProfile(), false));
+        }
+
+        private final Map<Integer, Integer> marks = new HashMap<>();
+
+        @Override public void send(Packet<?> packet) {
+            if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket wrapped
+                    && wrapped.payload() instanceof com.myriad.network.payload.AbilityVfxPayload v
+                    && v.theme() == 1 && v.variant() == 3 && v.kind() == com.myriad.character.ability.AbilityVfxGeometry.SHIELD)
+                marks.put(v.anchor(), (int)v.angle());
+            if (packet instanceof net.minecraft.network.protocol.game.ClientboundSoundPacket sound) sounds.add(sound);
+        }
+
+        List<Float> rewards() {
+            return sounds.stream().map(s -> s.getPitch()).filter(p -> p == 1.25f || p == 1.5f || p == .75f).toList();
+        }
+
+        long impacts() {
+            return sounds.stream().filter(sound -> sound.getSound().value()
+                    == com.myriad.registry.ModSounds.TIANXING_HIT.get()).count();
+        }
+    }
+
     private static ServerPlayer mockPlayer(GameTestHelper h, Vec3 at, Faction faction, List<ServerPlayer> all, boolean add) {
         var p = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
         var conn = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(conn);
-        p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), conn, p,
-                CommonListenerCookie.createInitial(p.getGameProfile(), false)) {
-            @Override public void send(Packet<?> packet) {}
-        };
+        p.connection = new RecordingConnection(h, conn, p);
         p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
         p.setNoGravity(true);
         p.setOnGround(true);

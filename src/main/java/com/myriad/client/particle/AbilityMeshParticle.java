@@ -299,7 +299,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                     ||recipe.kind()==AbilityVfxGeometry.CHARGE))near*=.70f;
         if(com.myriad.player.LevelUpBeamGeometry.owns(recipe)&&mc.options.getCameraType().isFirstPerson()
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())near*=.22f;
-        if(recipe.theme()==1&&mc.options.getCameraType().isFirstPerson()
+        if(recipe.theme()==1 && (recipe.kind()!=AbilityVfxGeometry.SHIELD || recipe.anchor()==recipe.owner())
+                &&mc.options.getCameraType().isFirstPerson()
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())
             near*=com.myriad.character.skills.tianxing.ThunderVfxGeometry.ownerOpacity(recipe.kind());
         if(recipe.theme()==2&&mc.options.getCameraType().isFirstPerson()

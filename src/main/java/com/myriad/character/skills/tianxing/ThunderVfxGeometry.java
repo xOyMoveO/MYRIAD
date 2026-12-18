@@ -149,6 +149,29 @@ public final class ThunderVfxGeometry {
         var dir=direction(a,b);
         plane(a.lerp(b,.5),dir,side(dir),a.distanceTo(b)*.5,width,THUNDER_PIXEL_BOLT,CYAN,alpha,offset,false);
     }
+    public static final int STUN = 3, SLOW = 4;
+
+    private void charged(Vec3 at, Vec3 side) {
+        int stage = (int)p.angle();
+        if (stage == STUN || stage == SLOW) {
+            double collapse = Math.min(1, age / 2);
+            for (int sign : new int[]{-1, 1}) {
+                var point = at.add(side.scale(sign * .54 * (1 - collapse))).add(0, 1.05, 0);
+                plane(point, side, UP, .2, .2, THUNDER_PIXEL_SEAL, WHITE, 1 - progress, 0, false);
+            }
+            pillar(at.add(0, 2.7 - 2 * collapse, 0), at.add(0, 2.85, 0), .32, 0);
+            if (stage == SLOW) seal(at.add(0, .12, 0), .61, true);
+            else impact(at.add(0, 1.33, 0), side.cross(UP), .37);
+            return;
+        }
+        for (int i = 0; i < stage; i++) {
+            var center = at.add(side.scale(.54)).add(0, .88 + i * .35, 0);
+            int color = i == 0 ? CYAN : WHITE;
+            plane(center, side, UP, .17, .15, THUNDER_PIXEL_SEAL, color, 1, i, false);
+            plane(center, side.cross(UP), UP, .17, .15, THUNDER_PIXEL_SEAL, color, 1, i, false);
+        }
+    }
+
     private void draw(){
         Vec3 at=p.from(),end=p.to(),f=direction(at,end),s=side(f),v=s.cross(f).normalize();
         double r=Math.max(.08,p.radius());
@@ -217,6 +240,10 @@ public final class ThunderVfxGeometry {
             }
             case SEAL -> {seal(at,r,p.angle()==359);}
             case SHIELD -> {
+                if (p.variant() == 3 && p.anchor() >= 0 && p.angle() >= 1 && p.angle() <= SLOW) {
+                    charged(at, s);
+                    break;
+                }
                 if(p.variant()==1){
                     plane(at.add(s.scale(.48)).add(0,1.28,0),s,UP,.25,.25,THUNDER_PIXEL_SEAL,WHITE,.92,0,false);
                     plane(at.add(s.scale(.48)).add(0,1.28,.018),s,UP,.34,.34,THUNDER_PIXEL_CORONA,CYAN,.62,3,false);break;

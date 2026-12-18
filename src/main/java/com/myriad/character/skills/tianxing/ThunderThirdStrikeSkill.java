@@ -67,8 +67,7 @@ public final class ThunderThirdStrikeSkill extends AbilitySkill {
         c.data.setBuff(ThunderCircuit.PA_STACKS_KEY, 0);
         if (c.player.connection != null) PlayerDataProvider.syncToClient(c.player);
 
-        ThunderAudio.play(c, ThunderAudio.Cue.HIT, h.target().position());
-        AbilityVisuals.pillar(c, h.target().position(), 2.8);
+        AbilityVisuals.burst(c, h.target().position().add(0, .75, 0), .42);
         ThunderCircuit.addCharged(c, h.target(), 1);
 
         Vec3 from = h.target().position().add(0, .7, 0);

@@ -3,6 +3,16 @@ package com.myriad.client.firstperson.ranged;
 import com.myriad.client.firstperson.MeleeStrokeTiming;
 /** Tianxing's local cosmetic chain, not a combat timer or a shared animation framework. */
 public final class ThunderSwordMotion {
+    public record Shoulder(float lift, float sweep) {}
+
+    /** Add to the vanilla swing so the shoulder and held blade share its clock. */
+    public static Shoulder shoulder(float swing) {
+        if (!(swing > 0 && swing < 1)) return new Shoulder(0, 0);
+        float weight = (float)Math.sin(Math.PI * swing);
+        return new Shoulder(.62f * weight * (1 - swing),
+                -.86f * weight * (float)Math.cos(Math.PI * swing));
+    }
+
     public record Pose(double x,double y,double z,double pitch,double yaw,double roll) {
         Pose blend(Pose b,double t) {
             return new Pose(mix(x,b.x,t),mix(y,b.y,t),mix(z,b.z,t),

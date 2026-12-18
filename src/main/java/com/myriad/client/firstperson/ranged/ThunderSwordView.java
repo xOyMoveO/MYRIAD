@@ -132,6 +132,9 @@ public final class ThunderSwordView {
                 if (!gesture || skill.showBlade()) {
                     ClientItemRenderer.submit(mc.player, event.getItemStack(), ItemDisplayContext.NONE,
                             stack, event.getSubmitNodeCollector(), event.getPackedLight());
+                    ThunderSkillHandRenderer.inlay(event, stack, ThunderSkillHandVfx.passive(
+                            ClientDataHolder.syncedCounter("g1_tianxing_pa_stacks"),
+                            ClientDataHolder.buffTicks("g1_tianxing_pb") > 0, now));
                     if (gesture) ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.blade(skill, now));
                 }
             } finally {

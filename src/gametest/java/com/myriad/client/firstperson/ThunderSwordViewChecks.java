@@ -12,6 +12,11 @@ import org.joml.Vector3f;
 public final class ThunderSwordViewChecks {
     public static void verify(GameTestHelper h){
         verifyPrototype(h);
+        var windup = ThunderSwordMotion.shoulder(.18f);
+        var follow = ThunderSwordMotion.shoulder(.72f);
+        h.assertTrue(windup.sweep() < 0 && follow.sweep() > 0 && windup.lift() > follow.lift()
+                        && ThunderSwordMotion.shoulder(0).sweep() == 0 && ThunderSwordMotion.shoulder(1).sweep() == 0,
+                "Observer sees shoulder and sword sweep from raised outside guard across the body and settle");
         h.assertTrue(ThunderSwordRig.allowed(true,"tianxing",true,true),"Own living Tianxing sword view is enabled");
         h.assertTrue(!ThunderSwordRig.allowed(false,"tianxing",true,true)&&!ThunderSwordRig.allowed(true,"yingxiao",true,true)
                 &&!ThunderSwordRig.allowed(true,"tianxing",false,true)&&!ThunderSwordRig.allowed(true,"tianxing",true,false),"Mod/role/camera-life/item gates restore ordinary rendering");

@@ -1,11 +1,16 @@
 package com.myriad.character.skills.tianxing;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.registry.ModItems;
 import com.myriad.registry.ModSounds;
+import net.minecraft.core.Holder;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
-
-import net.minecraft.sounds.SoundEvent;
 
 /** Short recorded electrical cues, server-authoritative and positional. No tick loops/client echo. */
 public final class ThunderAudio {
@@ -18,9 +23,45 @@ public final class ThunderAudio {
         final float volume;final int spacing;
         Cue(java.util.function.Supplier<SoundEvent> event,float volume,int spacing){this.event=event;this.volume=volume;this.spacing=spacing;}
     }
+    static void personal(Cast c, Cue cue, float pitch) {
+        var player = c.player;
+        if (player.connection == null || !AbilityRuntime.valid(player)) return;
+        player.connection.send(new ClientboundSoundPacket(
+                Holder.direct(cue.event.get()), SoundSource.PLAYERS,
+                player.getX(), player.getEyeY(), player.getZ(), .30f, pitch, c.now()));
+    }
+
+    static void observeSwing(Cast c) {
+        if (c == null) return;
+        var actor = c.player;
+        var state = c.memory("tianxing_sword_swing");
+        if (!actor.isSwinging()) {
+            state.count = 0;
+            return;
+        }
+        if (state.count != 0 || !actor.getMainHandItem().is(ModItems.LEITINGJIAN.get())) return;
+        state.count = 1;
+        swordSound(actor, ModSounds.COMBAT_SWING.get(), .38f, 1.12f);
+    }
+
+    public static void basicHit(ServerPlayer actor) {
+        swordSound(actor, Cue.HIT.event.get(), Cue.HIT.volume, 1f);
+    }
+
+    private static void swordSound(ServerPlayer actor, SoundEvent sound, float volume, float pitch) {
+        var packet = new ClientboundSoundPacket(Holder.direct(sound), SoundSource.PLAYERS,
+                actor.getX(), actor.getEyeY(), actor.getZ(), volume, pitch, actor.level().getGameTime());
+        if (actor.connection != null) actor.connection.send(packet);
+        for (var viewer : actor.level().players()) {
+            if (viewer == actor || viewer.distanceToSqr(actor) > 256 || actor.isInvisibleTo(viewer)
+                    || !VisionSystem.canSee(viewer, actor)) continue;
+            viewer.connection.send(packet);
+        }
+    }
+
     public static void play(Cast c,Cue cue){play(c,cue,c.player.position());}
     public static void play(Cast c,Cue cue,Vec3 at){
-        if(!com.myriad.character.ability.AbilityRuntime.valid(c.player))return;
+        if(!AbilityRuntime.valid(c.player))return;
         if(cue.spacing>0){
             // Entity-owned cooldown: bounded contact feedback for piercing/AOE, not one sound per victim.
             String key="myriad_thunder_audio_"+cue.name();

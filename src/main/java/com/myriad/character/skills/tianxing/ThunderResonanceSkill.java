@@ -53,6 +53,7 @@ public final class ThunderResonanceSkill extends AbilitySkill {
         m.until = c.now() + READY_WINDOW;
         m.cooldown = c.now() + INTERNAL_COOLDOWN;
         c.buff(passive.getId(), READY_WINDOW);
+        ThunderAudio.personal(c, ThunderAudio.Cue.CHARGE, 1.25f);
         if (player.connection != null) PlayerDataProvider.syncToClient(player);
     }
 
@@ -70,9 +71,7 @@ public final class ThunderResonanceSkill extends AbilitySkill {
         m.until = 0;
         c.buff(getId(), 0);
 
-        ThunderAudio.play(c, ThunderAudio.Cue.HIT, h.target().position());
         AbilityVisuals.arc(c, c.player.position(), ARC_RANGE, 100);
-        AbilityVisuals.pillar(c, h.target().position(), 2.2);
         c.damage(h.target(), DAMAGE.value(c), DAMAGE.kind(), false);
         ThunderCircuit.addCharged(c, h.target(), 1);
 
@@ -98,10 +97,13 @@ public final class ThunderResonanceSkill extends AbilitySkill {
         }
 
         float maxMana = (float) c.player.getAttributeValue(ModAttributes.MAX_MANA);
-        c.data.setMana(Math.min(maxMana, c.data.getMana() + MANA_RESTORE));
+        float before = c.data.getMana();
+        c.data.setMana(Math.min(maxMana, before + MANA_RESTORE));
+        if (c.data.getMana() > before) ThunderAudio.personal(c, ThunderAudio.Cue.PULSE, 1.5f);
         int wCd = c.data.getCooldown(W_SKILL_ID);
         if (wCd > 0) {
             c.data.setCooldown(W_SKILL_ID, Math.max(0, wCd - W_CD_REFUND_TICKS));
+            c.later(4, false, () -> ThunderAudio.personal(c, ThunderAudio.Cue.CAST, .75f));
         }
         if (c.player.connection != null) PlayerDataProvider.syncToClient(c.player);
     }
