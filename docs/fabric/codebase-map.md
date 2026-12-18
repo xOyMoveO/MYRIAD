@@ -1,6 +1,6 @@
 # 万象 MYRIAD 目录索引与组织规范
 
-按功能定位源码、GameTest、工具或资源目录，或决定新增文件与拆分子包位置时查阅本文件。单文件大类符号定位改用 `uv run tools/fabric/code-nav.py`（见 [mc26-3-gotchas.md](mc26-3-gotchas.md)）；角色修改必检 12 触点见 [character-touchpoints.md](character-touchpoints.md)。
+按功能定位源码、GameTest、工具或资源目录，或决定新增文件与拆分子包位置时查阅本文件。按角色查技能映射、网络包与测试用 `uv run tools/fabric/code-nav.py hero <id>`。大类符号定位用 `uv run tools/fabric/code-nav.py`（见 [mc26-3-gotchas.md](mc26-3-gotchas.md)）；角色修改必检 12 触点见 [character-touchpoints.md](character-touchpoints.md)。
 
 ---
 
@@ -71,7 +71,7 @@
 
 | 子目录 | 职责 |
 | --- | --- |
-| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
+| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
 | `balance/calibration/` | 角色与分路数值校准脚本 |
@@ -85,7 +85,7 @@
 | `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具 |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
-| `mcpfabric/` | MCPFabric 实机客户端验收适配器、RPC 与采集脚本 |
+| `mcpfabric/` | 后台游戏统一入口 `dev-session.py`、进程归属校验 `session_control.py`、MCPFabric 实机验收适配器、RPC 与采集脚本 |
 
 ---
 

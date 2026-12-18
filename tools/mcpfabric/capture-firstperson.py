@@ -17,6 +17,8 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from session_control import adapter_command, gradle_command, process_options
+
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parents[1]
 SUPPORT = TOOLS / "firstperson"
@@ -61,11 +63,11 @@ def prepare(run_dir, bridge):
     # Build from the working tree and run the resulting copied JAR. Later compiles cannot
     # change a class or resource that this client has not loaded yet.
     run([sys.executable, TOOLS / "prepare-assets.py"])
-    run(["bash", TOOLS / "build-fabric-adapter.sh", bridge])
+    run(adapter_command(bridge), **process_options())
     launch_file = run_dir / "launch.json"
-    run(["bash", "./gradlew", "--offline", "--console=plain", "-x", "downloadAssets",
-         "-I", SUPPORT / "launch.gradle", f"-PmyriadCaptureLaunch={launch_file}", "jar", "runClient"])
-    launch = json.loads(launch_file.read_text())
+    run(gradle_command("--offline", "--console=plain", "-x", "downloadAssets",
+         "-I", SUPPORT / "launch.gradle", f"-PmyriadCaptureLaunch={launch_file}", "jar", "runClient"), **process_options())
+    launch = json.loads(launch_file.read_text(encoding="utf-8"))
     mods = run_dir / "mods"
     mods.mkdir()
     jar = Path(shutil.copy2(launch["jar"], mods))
@@ -84,13 +86,14 @@ def prepare(run_dir, bridge):
 
     config = next(arg.split("=", 1)[1] for arg in launch["jvm"] if arg.startswith("-Dfabric.dli.config="))
     isolated_config = run_dir / "launch.cfg"
-    isolated_config.write_text("\n".join(line for line in Path(config).read_text().splitlines()
-                                         if "fabric.classPathGroups=" not in line) + "\n")
+    isolated_config.write_text("\n".join(line for line in Path(config).read_text(encoding="utf-8").splitlines()
+                                         if "fabric.classPathGroups=" not in line) + "\n", encoding="utf-8")
     jvm = [f"-Dfabric.dli.config={isolated_config}" if arg.startswith("-Dfabric.dli.config=") else arg
            for arg in launch["jvm"]]
     # Java argument files also work when dependency paths exceed the Windows command-line limit.
+    jvm.extend(["-Dmyriad.freeCursor=true", "-Dmyriad.acceptance=true", f"-Dmyriad.fixture={WORLD}"])
     cp_file = run_dir / "classpath.args"
-    cp_file.write_text('-classpath\n"' + os.pathsep.join(launch["cp"]).replace("\\", "/").replace('"', '\\"') + '"\n')
+    cp_file.write_text('-classpath\n"' + os.pathsep.join(launch["cp"]).replace("\\", "/").replace('"', '\\"') + '"\n', encoding="utf-8")
     command = [launch["java"], "-Xmx1500m", *jvm, f"@{cp_file}", launch["main"],
                "--username", PILOT, "--width", "854", "--height", "480"]
     return command, jar
@@ -287,7 +290,7 @@ def run_frames(directory, manifest, labels):
         entry = manifest["captures"].get(label)
         if not entry:
             raise ValueError(f"{directory}: missing previous capture '{label}'")
-        records = json.loads(local_file(entry).read_text())
+        records = json.loads(local_file(entry).read_text(encoding="utf-8"))
         role = label.split("-", 1)[0]
         if len(records) != 1 or records[0].get("character") != role:
             raise ValueError(f"{directory}: '{label}' must be one static frame of {role}")
@@ -338,7 +341,7 @@ def encode_motion(output, roles):
     videos = {}
     for role in roles:
         folder = output / (role + "-motion")
-        frames = json.loads((folder / "frames.json").read_text())
+        frames = json.loads((folder / "frames.json").read_text(encoding="utf-8"))
         command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "20",
                    "-vcodec", "png", "-i", "pipe:0", "-c:v", "libx264", "-preset", "veryfast",
                    "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(folder / "motion.mp4")]
@@ -370,7 +373,7 @@ def main():
     roles = [item.strip() for item in args.roles.split(",")]
     if len(roles) != len(set(roles)) or any(role not in ROLES for role in roles):
         parser.error("choose unique role ids from " + ", ".join(ROLES))
-    version = json.loads((TOOLS / "installation.json").read_text())
+    version = json.loads((TOOLS / "installation.json").read_text(encoding="utf-8"))
     bridge = args.bridge_jar or ROOT / "run-fabric-client/mods" / f"mcpfabric-{version['mod_version']}.jar"
     if not bridge.is_file():
         parser.error(f"verified test mod not found at {bridge}; use --bridge-jar (see tools/mcpfabric/installation.json)")
@@ -379,7 +382,7 @@ def main():
         directory = args.reference_run.resolve()
         try:
             reference_manifest = directory / "manifest.json"
-            previous_manifest = json.loads(reference_manifest.read_text())
+            previous_manifest = json.loads(reference_manifest.read_text(encoding="utf-8"))
             if previous_manifest.get("status") != "complete" or previous_manifest.get("minecraft") != version["minecraft"]:
                 raise ValueError("reference run must be complete and use the same Minecraft version")
             labels = list(roles)
@@ -409,7 +412,7 @@ def main():
                                          ("closer-grip-1.jpg", "closer-grip-2.jpg")}
             client = Client(run_dir, output, manifest)
             with (output / "client.log").open("w") as log:
-                client.process = subprocess.Popen(command, cwd=run_dir, stdout=log, stderr=subprocess.STDOUT)
+                client.process = subprocess.Popen(command, cwd=run_dir, stdout=log, stderr=subprocess.STDOUT, **process_options())
                 try:
                     client.enter()
                     client.collect(roles, args.motion)
@@ -445,6 +448,9 @@ def main():
 
 
 if __name__ == "__main__":
+    # Preserve existing CLI usage while keeping one owner for hidden sessions.
+    if not os.environ.get("MYRIAD_SESSION_ID"):
+        os.execv(sys.executable, [sys.executable, str(TOOLS / "dev-session.py"), Path(__file__).stem, *sys.argv[1:]])
     try:
         main()
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError, TimeoutError) as error:

@@ -42,6 +42,8 @@
 
 ## 3. 受影响汇总 GameTest 快速定位
 
+先用 `uv run tools/fabric/code-nav.py hero <id>` 查看角色枚举、技能 JSON、八个绑定、直接引用或同名前缀的网络包与测试注册。共享快照、间接引用和跨角色回归还需结合实际调用链核对。
+
 只查直接命中目标角色 ID 或旧技能 ID 的测试，不要全量通读全部汇总测试：
 
 ```sh
@@ -61,9 +63,10 @@ rg -n "<hero_id>|<old_skill_id>" src/gametest/java/com/myriad/game/
 # 1) 秒级编译快检（主源码 + GameTest 源码）
 bash ./gradlew --offline compileJava compileGametestJava
 
-# 2) 单个专项 GameTest（将长日志重定向并只抽测试结论与失败行）
-bash ./gradlew --offline runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:<test_id> \
-  > build/reports/gametest-<test_id>.log 2>&1 || rg -n "FAILED|Exception|Error:|Assertion" build/reports/gametest-<test_id>.log | head -n 60
+# 2) 按角色查看并执行。也可直接传单个或多个测试 ID
+python tools/fabric/run-ci-gametests.py --list --hero sulan
+python tools/fabric/run-ci-gametests.py --offline --hero sulan
+python tools/fabric/run-ci-gametests.py --offline rivet_integration
 
 # 焚诀专用客户端检查，独立世界内验证炉温倒计时、过热拒招、重劈与空挥、泄压回血、85 温 Q 裂地波及左右手截图，不运行跨维度烟测
 bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest

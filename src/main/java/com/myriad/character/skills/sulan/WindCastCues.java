@@ -87,6 +87,8 @@ final class WindCastCues {
     private static void emitToObservers(ServerPlayer owner,int variant,int signal,double progress,int life,
                                         Vec3 from,Vec3 to,long started){
         if(owner==null||!(owner.level() instanceof ServerLevel level))return;
+        // SERVER_STOPPED cancels active casts after chunk storage has closed. A sight ray can block there.
+        if(level.getServer().isStopped())return;
         var payload=new AbilityVfxPayload(owner.getId(),-1,4,variant,CHARGE,
                 from,to,(float)progress,signal,life,started,false);
         if(!payload.valid())return;

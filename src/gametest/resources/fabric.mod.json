@@ -23,7 +23,8 @@
     ]
   },
   "mixins": [
-    "myriad-gametest.mixins.json"
+    "myriad-gametest.mixins.json",
+    "myriad-gametest-cursor.mixins.json"
   ],
   "depends": {
     "six_myriad": "*",

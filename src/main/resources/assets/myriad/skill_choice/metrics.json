@@ -86,7 +86,7 @@
   "shuo_canyue.sheathed": [{"values": [[2]]}, {"values": [[0.5]]}],
   "shuo_canyue.recast": [{"values": [[4]]}, {"values": [[0.5]]}],
   "cendu_brace_shore": [{"values":[[1.5]]}],
-  "cendu_measure_tide": [{"damage":0},{"damage":1},{"values":[[7],[11],[160]]}],
+  "cendu_measure_tide": [{"damage":0},{"damage":1}],
   "cendu_yield_shore": [{"values":[[4],[0.25]]}],
   "cendu_bridge_guard": [{"damage":0},{"values":[[2.2],[4.5],[0.75]]}],
   "cendu_sidestep_thrust": [{"damage":0},{"values":[[2],[6],[7]]}],

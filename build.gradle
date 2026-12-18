@@ -1,3 +1,6 @@
+import java.nio.file.Files
+import java.time.Duration
+
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.18.4'
     id 'maven-publish'
@@ -23,6 +26,18 @@ configurations {
     gametestImplementation.extendsFrom implementation
     gametestRuntimeOnly.extendsFrom runtimeOnly
 }
+// Only acceptance launchers opt into the curated mod directory and capture settings.
+def acceptance = providers.gradleProperty('myriadAcceptance').isPresent()
+def clientChecksOnly = providers.gradleProperty('myriadClientChecksOnly').isPresent()
+def acceptanceArgs = { run ->
+    if (acceptance) {
+        run.vmArg "-Dfabric.modsFolder=${file('build/mcpfabric-adapter/mods').absolutePath}"
+        run.vmArg '-Dmyriad.acceptance=true'
+        run.vmArg "-Dmyriad.freeCursor=${!providers.gradleProperty('myriadGrabMouse').isPresent()}"
+        run.vmArg "-Dmyriad.fixture=${providers.gradleProperty('myriadFixture').getOrElse('')}"
+        run.vmArg "-Dmyriad.showHints=${providers.gradleProperty('myriadShowHints').isPresent()}"
+    }
+}
 loom {
     mods {
         six_myriad { sourceSet sourceSets.main }
@@ -31,9 +46,9 @@ loom {
         }
     }
     runs {
-        client { client(); runDir 'run-fabric-client'; programArgs '--username', 'MyriadPilot' }
+        client { client(); runDir 'run-fabric-client'; programArgs '--username', 'MyriadPilot'; acceptanceArgs(delegate) }
         server { server(); runDir 'run-fabric-server'; programArg '--nogui' }
-        observer { client(); runDir 'run-fabric-observer'; programArgs '--username', 'MyriadObserver' }
+        observer { client(); runDir 'run-fabric-observer'; programArgs '--username', 'MyriadObserver'; acceptanceArgs(delegate) }
         gameTestClient {
             client()
             source sourceSets.gametest
@@ -51,8 +66,16 @@ loom {
                 if (providers.gradleProperty('myriadFenjueCapture').isPresent()) vmArg '-Dmyriad.fenjueCapture=true'
                 vmArg '-Dmyriad.clientChecksReport=../build/reports/fenjue-client-checks.json'
             }
-            if (keyHintTest || minimapTest || cenduTest || fenjueTest || providers.gradleProperty('myriadBattleClientTest').isPresent()) {
+            def worldChecks = keyHintTest || minimapTest || cenduTest || fenjueTest || providers.gradleProperty('myriadBattleClientTest').isPresent()
+            if (clientChecksOnly) {
+                if (worldChecks || !providers.gradleProperty('myriadGameTests').isPresent()) {
+                    throw new GradleException('Use -PmyriadClientChecksOnly with -PmyriadGameTests and no world test flags')
+                }
+                vmArg '-Dmyriad.clientChecksOnly=true'
+            }
+            if (worldChecks) {
                 vmArg '-Dfabric.client.gametest'
+                vmArg '-Dmyriad.freeCursor=true'
             }
             if (!fenjueTest && keyHintTest) vmArg '-Dmyriad.keyHintClientTest=true'
             if (!fenjueTest && minimapTest) vmArg '-Dmyriad.minimapClientTest=true'
@@ -64,6 +87,7 @@ loom {
             name 'Fabric client render-frame smoke'
             runDir 'run-fabric-client-render-smoke'
             vmArg '-Dfabric.client.gametest=true'
+            vmArg '-Dmyriad.freeCursor=true'
             vmArg '-Dmyriad.combatTests=true'
         }
         gameTestServer {
@@ -110,7 +134,44 @@ tasks.named('jar') { archiveFileName = "${project.mod_name}.jar" }
 tasks.named('processResources') { from('LICENSE') }
 tasks.named('sourcesJar') { from('LICENSE') }
 
-tasks.withType(JavaExec).configureEach { standardInput = System.in }
+// dev-session owns the lifetime of detached JVMs. Propagate its ID through the Gradle daemon.
+def sessionId = providers.environmentVariable('MYRIAD_SESSION_ID').orNull
+def hiddenSession = sessionId && providers.environmentVariable('MYRIAD_BACKGROUND').getOrElse('0') == '1'
+tasks.withType(JavaExec).configureEach {
+    standardInput = System.in
+    if (sessionId && name in ['runClient', 'runObserver', 'runServer', 'runGameTestClient', 'runClientRenderSmoke']) {
+        jvmArgs "-Dmyriad.sessionId=${sessionId}"
+        if (hiddenSession && name != 'runServer') {
+            jvmArgs '-Dmyriad.background=true', '-Dapple.awt.UIElement=true', '-Dmyriad.freeCursor=true'
+        }
+    }
+}
+
+if (clientChecksOnly) {
+    def report = file('build/reports/fabric-client-checks.json')
+    tasks.named('runGameTestClient') {
+        timeout = Duration.ofMinutes(3)
+        doFirst { Files.deleteIfExists(report.toPath()) }
+        doLast {
+            def result = new groovy.json.JsonSlurper().parse(report)
+            if (result.passed != true || !(result.assertions > 0) || !result.checks ||
+                    !result.checks.values().every { it.passed == true && it.assertions > 0 } ||
+                    result.checks.values().sum { it.assertions } != result.assertions) {
+                throw new GradleException("Invalid client check report: ${report}")
+            }
+        }
+    }
+}
+
+// Reuse only the cursor hook in automated world tests. The bridge is not on this classpath.
+tasks.named('compileGametestJava') {
+    source 'tools/mcpfabric/client-adapter/java/com/myriad/acceptance/mixin/FreeCursorMixin.java'
+    source 'tools/mcpfabric/client-adapter/java/com/myriad/acceptance/mixin/BackgroundWindowMixin.java'
+}
+
+if (providers.gradleProperty('myriadBridgeJar').isPresent()) {
+    apply from: 'tools/mcpfabric/adapter.gradle'
+}
 
 tasks.named('check') { dependsOn tasks.named('compileGametestJava') }
 
