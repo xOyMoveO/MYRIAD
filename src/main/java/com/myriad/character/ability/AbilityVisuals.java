@@ -5,6 +5,8 @@ import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.Packets;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.level.ServerPlayer;
+import java.util.function.Predicate;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
 
 /** Skill-owned recipes, authoritative endpoints, client-side tessellation and fading. */
@@ -57,14 +59,22 @@ public final class AbilityVisuals {
         if(theme(c)==10&&!com.myriad.character.skills.shuo.ShuoVisuals.allowsSkill(kind))return;
         var packet=new AbilityVfxPayload(c.player.getId(),anchor,theme(c),c.skill.index(),kind,from,to,
                 (float)radius,(float)angle,life,c.now(),personal,instance);
-        if(!packet.valid())return;
-        if(personal){Packets.sendToPlayer(c.player,packet);return;}
-        for(var viewer:c.player.level().players()) {
-            if(viewer.position().distanceToSqr(from)>Math.pow(64+radius,2)
-                    &&viewer.position().distanceToSqr(to)>Math.pow(64+radius,2))continue;
-            var attached=anchor<0?null:c.player.level().getEntity(anchor);
-            if(attached!=null&&!VisionSystem.canSee(viewer,attached))continue;
-            if(viewer==c.player||VisionSystem.canSee(viewer,c.player))Packets.sendToPlayer(viewer,packet);
+        var attached=anchor<0?null:c.player.level().getEntity(anchor);
+        broadcast(c.player, packet, viewer -> (attached == null || VisionSystem.canSee(viewer, attached))
+                && c.skill.visibleEffect(viewer, packet));
+    }
+
+    public static void broadcast(ServerPlayer owner, AbilityVfxPayload packet, Predicate<ServerPlayer> visible) {
+        if (!packet.valid()) return;
+        if (packet.personal()) {
+            Packets.sendToPlayer(owner, packet);
+            return;
+        }
+        double limit = Math.pow(64 + packet.radius(), 2);
+        for (var viewer : owner.level().players()) {
+            if (viewer.distanceToSqr(packet.from()) > limit && viewer.distanceToSqr(packet.to()) > limit) continue;
+            if ((viewer == owner || VisionSystem.canSee(viewer, owner)) && visible.test(viewer))
+                Packets.sendToPlayer(viewer, packet);
         }
     }
     private static Vec3 facing(Cast c,Vec3 at){return at.add(c.forward(1));}

@@ -81,6 +81,18 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn("pauseOnLostFocus:false", options.read_text())
             self.assertIn("tutorialStep:none", options.read_text())
 
+    def test_game_sessions_do_not_leave_reusable_gradle_daemons(self):
+        import session_control as control
+        for windows in (False, True):
+            with patch.object(control, "WINDOWS", windows):
+                for task in ("runClient", "runObserver", "runServer", "myriadAdapter"):
+                    with self.subTest(windows=windows, task=task):
+                        cmd = (control.adapter_command(Path("bridge.jar")) if task == "myriadAdapter"
+                               else control.gradle_command("--offline", task))
+                        self.assertIn("--no-daemon", cmd)
+                        self.assertNotIn("--daemon", cmd)
+
+
     def test_windows_background_commands(self):
         import session_control as control
         with patch.object(control, "WINDOWS", True):

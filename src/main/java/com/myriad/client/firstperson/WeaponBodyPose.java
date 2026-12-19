@@ -230,6 +230,19 @@ public final class WeaponBodyPose {
         if(level==null || !(state instanceof AvatarRenderState avatar) || state.isInvisible || avatar.isSpectator
                 || !(level.getEntity(avatar.id) instanceof LivingEntity actor) || !visible(actor))return;
         var held=actor.getMainHandItem();
+        if (held.is(ModItems.LEITINGJIAN.get()) && ClientDataHolder.modEnabled()
+                && !actor.isSwimming() && !actor.isFallFlying() && !actor.isUsingItem()) {
+            var cut = com.myriad.client.firstperson.ranged.ThunderSwordMotion.shoulder(
+                    state.swingAnimation, com.myriad.client.LobbyClient.reducedMotion());
+            boolean left = state.mainArm == HumanoidArm.LEFT;
+            var arm = left ? model.leftArm : model.rightArm;
+            float sweep = left ? -cut.sweep() : cut.sweep();
+            model.body.yRot += sweep * .48f;
+            arm.yRot += sweep;
+            arm.zRot -= sweep * .45f;
+            arm.xRot -= cut.lift();
+            return;
+        }
         if (held.is(ModItems.LIEYANJIAN.get()) && ClientDataHolder.modEnabled()
                 && !actor.isSwimming() && !actor.isFallFlying() && !actor.isUsingItem()) {
             boolean left = state.mainArm == HumanoidArm.LEFT;

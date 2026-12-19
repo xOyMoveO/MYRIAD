@@ -24,7 +24,7 @@ import static com.myriad.network.payload.ThunderSkillViewPayload.*;
  * Piercing a friendly wedge overloads & consumes it (60% 9-block circuit + 1 Charged).
  * Plants 1 distant wedge ~2 blocks behind first enemy hero hit (or at end/pre-wall if no hero hit; none on Wind Wall).
  */
-public final class ThunderSlashSkill extends AbilitySkill {
+public final class ThunderSlashSkill extends ThunderSkill {
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.spellPower(MAGIC, 90, 28, .85f);
 
@@ -42,8 +42,8 @@ public final class ThunderSlashSkill extends AbilitySkill {
 
     @Override public boolean hasOwnCastSound() { return true; }
 
-    @Override public void present(Cast c) {
-        AbilityVisuals.charging(c, WINDUP, RANGE, .45);
+    @Override public void windupPose(Cast c, boolean winding) {
+        if (winding) ThunderSkillPresentation.windup(c, RANGE, true);
     }
 
     @Override public void release(Cast c) {
@@ -64,7 +64,7 @@ public final class ThunderSlashSkill extends AbilitySkill {
         final int visual = c.newVisualInstance();
         final int safetyTicks = Math.max(40, 4 * (int) Math.ceil(RANGE / velocity));
 
-        final Vec3[] pos = {launchEye.add(direction.scale(0.4))};
+        final Vec3[] pos = {launchEye.add(direction.scale(ThunderSkillPresentation.MUZZLE_OFFSET))};
         final double[] traveled = {0.0};
         final double[] flightAge = {0.0};
         final int[] stepIndex = {0};
@@ -124,7 +124,8 @@ public final class ThunderSlashSkill extends AbilitySkill {
                         c.player, pos[0], end, ThunderCircuit.WEDGE_HIT_RADIUS, newlyPlantedId[0]);
                 if (pierced == null) break;
                 if (!ThunderCircuit.consumeWedge(c.player, pierced.id())) break;
-                AbilityVisuals.burst(c, pierced.pos().add(0, .6, 0), 1.6);
+                AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, pierced.pos().add(0, .9, 0), pierced.pos(),
+                        1.6, ThunderVfxGeometry.OVERLOAD, 6, false);
                 ThunderAudio.play(c, ThunderAudio.Cue.JUDGMENT, pierced.pos());
                 float overloadDmg = baseDmg * OVERLOAD_RATIO;
                 ThunderCircuit.propagateCircuit(c, null, pierced, overloadDmg, overloadDmg);
