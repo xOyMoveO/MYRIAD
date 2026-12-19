@@ -27,13 +27,21 @@ public final class ThunderVfxGeometry {
     static final int OVERLOAD = 2;
 
     public static boolean overload(AbilityVfxPayload p) {
-        return p.theme() == 1 && p.variant() == 5 && p.kind() == BURST && p.angle() == OVERLOAD;
+        return p.theme() == 1 && (p.variant() == 5 || p.variant() == 7) && p.kind() == BURST && p.angle() == OVERLOAD;
+    }
+
+    public static boolean collapse(AbilityVfxPayload p) {
+        return p.theme() == 1 && p.variant() == 6 && p.kind() == SEAL && p.angle() == COLLAPSE;
     }
 
     /** Overload carries the consumed node center and foot. Live arcs and other wedges survive. */
     public static boolean retires(AbilityVfxPayload flash, AbilityVfxPayload old) {
-        if (!overload(flash) || old.owner() != flash.owner() || old.theme() != 1 || old.variant() != 3
-                || old.started() > flash.started()) return false;
+        if (old.owner() != flash.owner() || old.theme() != 1 || old.started() > flash.started()) return false;
+        if (collapse(flash)) {
+            return old.variant() == 6 && old.kind() == SEAL && !old.personal()
+                    && old.from().distanceToSqr(flash.from()) < .01;
+        }
+        if (!overload(flash) || old.variant() != 3) return false;
         if (old.kind() == BEAM && old.radius() < .05f)
             return old.from().distanceToSqr(flash.from()) < .0001 || old.to().distanceToSqr(flash.from()) < .0001;
         return (old.kind() == PILLAR || old.kind() == SEAL) && old.from().distanceToSqr(flash.to()) < .01;
@@ -67,9 +75,26 @@ public final class ThunderVfxGeometry {
         out.add(new Quad(a,b,c,d,tint,alpha,material,false,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
         out.add(new Quad(d,c,b,a,tint,alpha,material,true,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
     }
-    private void guardPulse(Vec3 center, double radius) {
+    static final int COLLAPSE = 357;
+
+    private void stormRim(Vec3 center, double radius) {
+        boolean warning = p.angle() == 359;
+        boolean closing = p.angle() == COLLAPSE;
+        double reach = closing ? radius * (1 - progress) : radius;
+        int count = low ? 16 : 32;
+        double step = Math.PI * 2 / count;
+        for (int i = 0; i < count; i++) {
+            Vec3 radial = fanDirection(Z, i * step);
+            Vec3 rim = center.add(radial.scale(reach * Math.cos(step / 2)));
+            plane(rim, side(radial), radial, reach * Math.sin(step / 2) * (warning ? .78 : 1.08),
+                    closing ? .19 : .09, THUNDER_PIXEL_BOLT, warning ? CYAN : WHITE, .94, i, false);
+        }
+        if (warning) seal(center, radius * (.15 + .75 * progress), true);
+    }
+
+    private void pulseRim(Vec3 center, double radius) {
         boolean relay = radius < ThunderGuardSkill.PULSE_RADIUS;
-        int segments = low ? 20 : 36;
+        int segments = low ? (p.variant() == 4 ? 20 : 16) : 36;
         double step = Math.PI * 2 / segments;
         double wave = radius * (.24 + .76 * progress);
         for (int i = 0; i < segments; i++) {
@@ -299,6 +324,12 @@ public final class ThunderVfxGeometry {
                     plane(core,Z,UP,.23,.23,THUNDER_PIXEL_SEAL,CYAN,.95,0,false);
                     break;
                 }
+                if (p.variant() == 6 && r < NineThunderSkill.RADIUS) {
+                    pillar(at, end, .34, 0);
+                    if (r == NineThunderSkill.WEDGE_RESONANCE_RADIUS) pulseRim(at, r);
+                    else impact(at.add(0, .4, 0), Z, r);
+                    break;
+                }
                 pillar(at,end,p.variant()==6?.82:.42,0);
                 if(p.variant()==6){
                     int count=low?2:5;double spread=Math.min(4,r*.73);
@@ -313,7 +344,10 @@ public final class ThunderVfxGeometry {
             case ARC -> {if(p.variant()==7)fan(at,f,r,false);else {slash(at.add(f.scale(r*.35)),f,r*.70,.65,false);impact(at.add(f.scale(r*.5)),f,r*.32);}}
             case BURST -> {
                 if (overload(p)) {
-                    impact(at, Z, r * (1 - .65 * progress));
+                    if (p.variant() == 7) {
+                        impact(at, Z, 1.1 * (1 - .65 * progress));
+                        pulseRim(end.add(0, .065, 0), r);
+                    } else impact(at, Z, r * (1 - .65 * progress));
                     break;
                 }
                 if(p.angle()==1){impact(at,f,.26);break;}
@@ -323,7 +357,8 @@ public final class ThunderVfxGeometry {
                     pillar(at,at.add(0,p.variant()==6?1.6:1,0),Math.min(.42,r*.3),2);
             }
             case SEAL -> {
-                if (p.variant() == 4 && !p.personal()) guardPulse(at, r);
+                if (p.variant() == 4 && !p.personal()) pulseRim(at, r);
+                else if (p.variant() == 6 && !p.personal()) stormRim(at, r);
                 else seal(at,r,p.angle()==359);
             }
             case SHIELD -> {

@@ -403,7 +403,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         @Override public boolean add(Particle particle) {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
-            if (ThunderVfxGeometry.overload(incoming.recipe)) {
+            if (ThunderVfxGeometry.overload(incoming.recipe) || ThunderVfxGeometry.collapse(incoming.recipe)) {
                 particles.removeIf(old -> {
                     if (!ThunderVfxGeometry.retires(incoming.recipe, old.recipe)) return false;
                     old.remove();
@@ -455,8 +455,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         &&old.recipe.to().equals(incoming.recipe.to());
                     if(same)old.remove();return same;});
             }
-            if(incoming.recipe.theme()==5&&incoming.recipe.kind()==AbilityVfxGeometry.CHARGE)
-                particles.removeIf(old->{boolean same=old.recipe.theme()==5&&old.recipe.kind()==AbilityVfxGeometry.CHARGE
+            if((incoming.recipe.theme()==5 || incoming.recipe.theme()==1 && incoming.recipe.variant()==7)
+                    && incoming.recipe.kind()==AbilityVfxGeometry.CHARGE)
+                particles.removeIf(old->{boolean same=old.recipe.theme()==incoming.recipe.theme()&&old.recipe.kind()==AbilityVfxGeometry.CHARGE
                         &&old.recipe.owner()==incoming.recipe.owner()&&old.recipe.variant()==incoming.recipe.variant();
                     if(same)old.remove();return same;});
             if(incoming.recipe.theme()==5&&incoming.recipe.kind()==AbilityVfxGeometry.FLIGHT&&incoming.recipe.instance()==0)

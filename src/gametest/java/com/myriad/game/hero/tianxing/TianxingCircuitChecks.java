@@ -89,9 +89,9 @@ public final class TianxingCircuitChecks {
 
         try {
             verifySwordTip(h);
-            // Keep all eleven arenas near the test origin. At 250+ blocks distant targets can
+            // Keep all twelve arenas near the test origin. At 250+ blocks distant targets can
             // disappear from entity queries even while the mock player itself remains alive.
-            Vec3[] origins = new Vec3[11];
+            Vec3[] origins = new Vec3[12];
             for (int i = 0; i < origins.length; i++) {
                 BlockPos base = h.absolutePos(new BlockPos(4 + (i % 5 - 2) * 40, 120, 4 + (i / 5) * 48));
                 CombatChunks.prepare(h.getLevel(), base);
@@ -218,6 +218,10 @@ public final class TianxingCircuitChecks {
             learn(a8, 6);
             Vec3 a8Center = origins[8].add(0, 0, 4);
             ServerPlayer a8Main = dummy(h, a8Center, Faction.DESTRUCTION, allPlayers);
+            var rootOnly = dummy(h, a8Center.add(-10, 0, 0), Faction.DESTRUCTION, allPlayers);
+            var firstStun = dummy(h, a8Center.add(-10, 0, 2), Faction.DESTRUCTION, allPlayers);
+            var storm = new ArrayList<AbilityVfxPayload>();
+            ((RecordingConnection)a8Main.connection).effects = storm;
             ThunderCircuit.plantWedgeAt(a8, a8Center.add(0, 0, 12));
             ServerPlayer a8WedgeEnemy = dummy(h, a8Center.add(0, 0, 14), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a8ChargedHero = dummy(h, a8Center.add(12, 0, 0), Faction.DESTRUCTION, allPlayers);
@@ -235,6 +239,8 @@ public final class TianxingCircuitChecks {
             ServerPlayer a9ChargedFan = dummy(h, origins[9].add(2, 0, 4), Faction.DESTRUCTION, allPlayers);
             ThunderCircuit.addCharged(ubCtx, a9ChargedFan, 2);
             ThunderCircuit.plantWedgeAt(a9, origins[9].add(0, 0, 12));
+            var overlap = dummy(h, origins[9].add(0, 0, 7.8), Faction.DESTRUCTION, allPlayers);
+            ThunderCircuit.addCharged(ubCtx, overlap, 1);
             ServerPlayer a9WedgeVictim = dummy(h, origins[9].add(0, 0, 14), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a9FarCharged = dummy(h, origins[9].add(12, 0, 0), Faction.DESTRUCTION, allPlayers);
             ThunderCircuit.addCharged(ubCtx, a9FarCharged, 1);
@@ -252,7 +258,17 @@ public final class TianxingCircuitChecks {
             }
             ((RecordingConnection) chainHits.getFirst().connection).effects = route;
 
-            List<ServerPlayer> casters = List.of(a0, a1, a2, a3Wall, a3Wind, a4, a5, a6, a7, a8, a9, chain);
+            var verdict = new ArrayList<AbilityVfxPayload>();
+            ((RecordingConnection)a9UnchargedFan.connection).effects = verdict;
+            var stopped = tianxing(h, origins[11], 4, allPlayers);
+            learn(stopped, 7);
+            var spared = dummy(h, origins[11].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
+            var cancelledFan = new ArrayList<AbilityVfxPayload>();
+            ((RecordingConnection)spared.connection).effects = cancelledFan;
+            ThunderCircuit.plantWedgeAt(stopped, spared.position());
+            ThunderCircuit.addCharged(AbilityRuntime.context(stopped, ubSkill), spared, 2);
+
+            List<ServerPlayer> casters = List.of(a0, a1, a2, a3Wall, a3Wind, a4, a5, a6, a7, a8, a9, chain, stopped);
             boolean[] done = {false};
 
             for (int tick = 1; tick <= FINISH_TICK; tick++) {
@@ -866,7 +882,61 @@ public final class TianxingCircuitChecks {
                         if (t == 12) {
                             h.assertTrue(ThunderCircuit.wedgeCount(a8) == 2, "A8: U-A strike 1 plants center wedge (total 2)");
                         }
+                        if (t == 56) {
+                            rootOnly.setPos(a8Center.add(2, 0, 0));
+                            firstStun.setPos(a8Center.add(-2, 0, 0));
+                            ThunderCircuit.addCharged(AbilityRuntime.context(a8, FirstGroupSkills.node("tianxing", 6)), firstStun, 2);
+                        }
+                        if (t == 59) {
+                            h.assertTrue(PlayerDataProvider.get(rootOnly).getBuff("g1_root") == 16
+                                    && PlayerDataProvider.get(rootOnly).getBuff("g1_stun") == 0, "Sixth hit alone roots without stun");
+                            h.assertTrue(PlayerDataProvider.get(firstStun).getBuff("g1_stun") == 17
+                                    && PlayerDataProvider.get(firstStun).getBuff("g1_root") == 16, "Third stack adds separate paralysis");
+                            h.assertTrue(((RecordingConnection)a8Main.connection).marks.get(a8Main.getId()) == 4,
+                                    "Repeat paralysis shows slow during immunity");
+                        }
                         if (t == 66) {
+                            var bolts = storm.stream().filter(p -> p.owner() == a8.getId() && p.variant() == 6 && p.kind() == PILLAR).toList();
+                            var main = bolts.stream().filter(p -> p.radius() == 5.5f).toList();
+                            h.assertTrue(main.size() == 6 && bolts.size() == 11, "Six main, three wedge and two charged bolts");
+                            h.assertTrue(ThunderCircuit.activeWedges(a8).stream().anyMatch(w -> w.pos().distanceTo(main.getFirst().from()) < .15),
+                                    "First strike plants at the actual impact center");
+                            h.assertTrue(sounds.stream().filter(sound -> sound.getPosition().distanceTo(main.getFirst().from()) < .2
+                                    && sound.getSound().value() == com.myriad.registry.ModSounds.TIANXING_HIT.get()).count() == 6,
+                                    "One contact sound per damaging strike even with several victims");
+                            var rings = storm.stream().filter(p -> p.owner() == a8.getId() && p.variant() == 6
+                                    && p.kind() == SEAL && !p.personal()).toList();
+                            h.assertTrue(rings.size() == 3 && rings.getFirst().life() == 8
+                                    && rings.getFirst().started() + 8 == main.getFirst().started()
+                                    && rings.get(1).started() == main.getFirst().started() && rings.get(1).life() == 50
+                                    && rings.getLast().started() == main.getLast().started(), "Warning, live rim, collapse do not overlap");
+                            for (boolean low : List.of(false, true)) {
+                                var end = rings.getLast();
+                                h.assertTrue(ThunderVfxGeometry.retires(end, rings.get(1))
+                                        && !ThunderVfxGeometry.retires(end, main.getLast()),
+                                        "Final collapse displaces the field even if the last frame is still queued");
+                                h.assertTrue(build(end, 0, low).stream().anyMatch(q -> q.a().distanceTo(end.from()) > 5.4)
+                                        && build(end, 6, low).stream().allMatch(q -> q.a().distanceTo(end.from()) < 3)
+                                        && !build(end, 6, low).isEmpty(), "Final rim contracts after the last hit");
+                            }
+                            h.assertTrue(sounds.stream().anyMatch(sound -> sound.getPosition().distanceTo(main.getLast().from()) < .2
+                                    && sound.getSound().value() == com.myriad.registry.ModSounds.TIANXING_JUDGMENT.get()
+                                    && sound.getOriginalPitch() < .9f), "Low thunder at final strike");
+                            for (int i = 0; i < 6; i++) {
+                                var strike = main.get(i);
+                                h.assertTrue(strike.started() == main.getFirst().started() + i * 10
+                                        && strike.from().equals(main.getFirst().from()), "Fixed main strike " + i);
+                                var remote = bolts.stream().filter(p -> p.started() == strike.started() && p != strike).toList();
+                                h.assertTrue(remote.size() == (i == 0 || i == 2 ? 2 : i == 5 ? 1 : 0), "Resonance cadence");
+                                for (var bolt : remote) {
+                                    h.assertTrue(bolt.radius() == 3.5f && bolt.from().distanceTo(a8Center.add(0,0,12)) < .1
+                                            || bolt.radius() < 1 && bolt.from().distanceTo(a8ChargedHero.position()) < .1,
+                                            "Wedge marks 3.5 blocks and charged bolt marks only its victim");
+                                    for (boolean low : List.of(false,true))
+                                        h.assertTrue(build(bolt, 1, low).stream().noneMatch(q -> q.a().y() > bolt.from().y()+3
+                                                && q.a().subtract(bolt.from()).horizontalDistance() > 1), "No satellite pillars on remote bolt");
+                                }
+                            }
                             // Lv4 Tianxing innate S=66: strike=61.5, sub=33.825, paralysis=69.8
                             // a8Main inside 5.5b ring: 6*61.5 + 2*69.8 = 508.6
                             near(h, HP - a8Main.getHealth(), 508.6, "A8: U-A 6 strikes + 2 Paralysis on center target");
@@ -879,7 +949,32 @@ public final class TianxingCircuitChecks {
 
                         // --- Arena 9: U-B 120-deg Fan + 16b Charged & Wedge Detonation ---
                         if (t == 1) {
+                            a9.setYRot(-90);
                             SkillSystem.cast(a9, CharacterType.SLOT_R);
+                            SkillSystem.cast(stopped, CharacterType.SLOT_R);
+                        }
+                        if (t == 6) {
+                            a9.setYRot(0);
+                            PlayerDataProvider.get(stopped).setBuff("g1_stun", 20);
+                        }
+                        if (t == 7) {
+                            var frames = cancelledFan.stream().filter(p -> p.owner() == stopped.getId() && p.variant() == 7).toList();
+                            h.assertTrue(frames.stream().anyMatch(p -> p.kind() == CHARGE)
+                                    && frames.getLast().kind() == CANCEL && frames.getLast().started() == stopped.level().getGameTime(),
+                                    "Interrupt immediately clears Judgment warning");
+                        }
+                        if (t == 16) {
+                            h.assertTrue(ThunderCircuit.wedgeCount(stopped) == 1 && ThunderCircuit.charged(stopped, spared) == 2
+                                    && spared.getHealth() == HP && cancelledFan.stream().noneMatch(p -> p.owner() == stopped.getId()
+                                    && p.variant() == 7 && p.kind() != CHARGE && p.kind() != CANCEL)
+                                    && sounds.stream().noneMatch(sound -> sound.getPosition().distanceTo(stopped.position()) < 1
+                                    && sound.getSound().value() == com.myriad.registry.ModSounds.TIANXING_JUDGMENT.get()),
+                                    "Interrupted verdict preserves wedge and stacks without impact or sound");
+                            var aim = verdict.stream().filter(p -> p.owner() == a9.getId() && p.kind() == CHARGE).toList();
+                            h.assertTrue(aim.size() == 12 && aim.getFirst().to().x > aim.getFirst().from().x + .99
+                                    && aim.getLast().to().z > aim.getLast().from().z + .99
+                                    && aim.stream().allMatch(p -> p.radius() == 8 && p.angle() == 120 && p.life() <= 3),
+                                    "One rotating fan per action tick, no stale headings");
                         }
                         if (t == 14) {
                             near(h, HP - a9UnchargedFan.getHealth(), a9BaseSector, "A9: U-B uncharged fan target takes base sector damage");
@@ -887,6 +982,25 @@ public final class TianxingCircuitChecks {
                             near(h, HP - a9ChargedFan.getHealth(), a9BaseSector * 1.36, "A9: U-B 2-Charged fan target takes +36% damage");
                             h.assertTrue(PlayerDataProvider.get(a9ChargedFan).getBuff("g1_stun") >= 21, "A9: U-B Charged fan stun extends 16->22t");
                             h.assertTrue(ThunderCircuit.charged(a9, a9ChargedFan) == 0, "A9: U-B consumes Charged on fan target");
+                            near(h, HP - overlap.getHealth(), (a9BaseSector + a9BaseBurst) * 1.18,
+                                    "Overlap reuses one stack for sector and wedge, no third detonation");
+                            h.assertTrue(ThunderCircuit.charged(a9, overlap) == 0 && PlayerDataProvider.get(overlap).getBuff("g1_stun") >= 21
+                                    && PlayerDataProvider.get(a9WedgeVictim).getBuff("g1_stun") == 0
+                                    && PlayerDataProvider.get(a9FarCharged).getBuff("g1_stun") == 0, "Only sector stuns");
+                            var impacts = verdict.stream().filter(p -> p.owner() == a9.getId() && p.variant() == 7
+                                    && (p.kind() == ARC || p.kind() == BURST || p.kind() == PILLAR)).toList();
+                            h.assertTrue(impacts.size() == 3 && impacts.getFirst().kind() == ARC && impacts.getFirst().angle() == 120
+                                    && impacts.getFirst().radius() == 8 && impacts.get(1).kind() == BURST
+                                    && impacts.get(1).to().distanceTo(origins[9].add(0,0,12)) < .1
+                                    && impacts.getLast().kind() == PILLAR && impacts.getLast().from().distanceTo(a9FarCharged.position()) < .1,
+                                    "Sector, one wedge explosion and one isolated charged strike");
+                            for (boolean low : List.of(false, true)) {
+                                var explosion = impacts.get(1);
+                                h.assertTrue(build(explosion, 0, low).stream().anyMatch(q ->
+                                        Math.abs(q.a().distanceTo(explosion.to()) - 4.5) < .15), "Wedge rim visible at impact");
+                            }
+                            h.assertTrue(sounds.stream().anyMatch(sound -> sound.getPosition().distanceTo(origins[9]) < .1
+                                    && sound.getSound().value() == com.myriad.registry.ModSounds.TIANXING_HIT.get()), "Confirmed verdict contact");
                             near(h, HP - a9WedgeVictim.getHealth(), a9BaseBurst, "A9: U-B detonates 12b wedge for 4.5b magic aftershock");
                             near(h, HP - a9FarCharged.getHealth(), a9BaseBurst * 1.18, "A9: U-B detonates 12b charged enemy for +18% magic");
                             h.assertTrue(ThunderCircuit.charged(a9, a9FarCharged) == 0, "A9: U-B consumes Charged on distant enemy");
@@ -896,7 +1010,7 @@ public final class TianxingCircuitChecks {
                         if (t == FINISH_TICK) {
                             done[0] = true;
                             cleanup.run();
-                            System.out.println("[MYRIAD-TIANXING-CIRCUIT] PASS: all 11 High-Voltage Circuit arenas verified");
+                            System.out.println("[MYRIAD-TIANXING-CIRCUIT] PASS: all 12 High-Voltage Circuit arenas verified");
                             h.succeed();
                         }
                     } catch (Throwable failure) {

@@ -846,7 +846,19 @@ public final class AbilityRuntime {
                 return receipt.confirmed;
             }finally{if(old==null)SOURCE.remove();else SOURCE.set(old);}
         }
-        public void area(Vec3 at,double radius,float amount,DamageCalc.Kind kind){for(var t:enemies(at,radius))damage(t,amount,kind);com.myriad.character.skills.yike.RefractionPrisms.onSkillArea(this,at,radius);com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(this,at,at,radius);AbilityVisuals.burst(this,at,radius);AbilityVisuals.seal(this,at,radius,false);}
+        public void area(Vec3 at,double radius,float amount,DamageCalc.Kind kind){
+            areaDamage(at, radius, amount, kind);
+            AbilityVisuals.burst(this,at,radius);
+            AbilityVisuals.seal(this,at,radius,false);
+        }
+        /** Same area interactions for skills that supply their own impact and perimeter. */
+        public boolean areaDamage(Vec3 at, double radius, float amount, DamageCalc.Kind kind) {
+            boolean confirmed = false;
+            for (var target : enemies(at, radius)) confirmed |= damage(target, amount, kind);
+            com.myriad.character.skills.yike.RefractionPrisms.onSkillArea(this, at, radius);
+            com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(this, at, at, radius);
+            return confirmed;
+        }
         public void pulse(Vec3 at,double radius,float amount,DamageCalc.Kind kind){
             for(var t:enemies(at,radius))damage(t,amount,kind,false);com.myriad.character.skills.yike.RefractionPrisms.onSkillArea(this,at,radius);com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(this,at,at,radius);AbilityVisuals.seal(this,at,radius,false);}
         public void shield(LivingEntity target,float amount,int ticks){

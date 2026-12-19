@@ -42,7 +42,7 @@ public final class NineThunderSkill extends AbilitySkill {
     @Override public boolean hasOwnCastSound() { return true; }
 
     @Override public void present(Cast c) {
-        AbilityVisuals.warning(c, c.point, RADIUS, WARNING_TICKS);
+        AbilityVisuals.groundSeal(c, c.point, RADIUS, 359, WARNING_TICKS, 0);
     }
 
     @Override public boolean needsPoint() { return true; }
@@ -56,18 +56,21 @@ public final class NineThunderSkill extends AbilitySkill {
         ThunderSkillPresentation.play(c, ThunderSkillViewPayload.NINE_FIRE, 10);
         Vec3 at = c.point;
         float strikeDmg = DAMAGE.value(c);
-        c.later(WARNING_TICKS, false, () -> AbilityVisuals.field(c, at, RADIUS, 51));
+        c.later(WARNING_TICKS, false, () -> AbilityVisuals.field(c, at, RADIUS, (STRIKES - 1) * STRIKE_INTERVAL));
 
         for (int hit = 0; hit < STRIKES; hit++) {
             final int i = hit;
             c.later(WARNING_TICKS + hit * STRIKE_INTERVAL, false, () -> {
-                ThunderAudio.play(c, i == STRIKES - 1 ? ThunderAudio.Cue.JUDGMENT : ThunderAudio.Cue.PULSE, at);
+                if (i == STRIKES - 1) {
+                    AbilityVisuals.groundSeal(c, at, RADIUS, ThunderVfxGeometry.COLLAPSE, 9, 0);
+                    ThunderAudio.play(c, ThunderAudio.Cue.FINALE, at);
+                } else ThunderAudio.play(c, ThunderAudio.Cue.PULSE, at);
                 AbilityVisuals.emit(c, AbilityVfxGeometry.PILLAR, at.add(0, .05, 0), at.add(0, 6, 0),
                         RADIUS, i == STRIKES - 1 ? 1 : 0, 9, false);
 
                 var mainTargets = c.enemies(at, RADIUS);
                 Set<UUID> mainHitIds = new HashSet<>();
-                c.area(at, RADIUS, strikeDmg, DAMAGE.kind());
+                boolean confirmed = c.areaDamage(at, RADIUS, strikeDmg, DAMAGE.kind());
                 for (var t : mainTargets) {
                     mainHitIds.add(t.getUUID());
                     ThunderCircuit.addCharged(c, t, 1);
@@ -81,25 +84,26 @@ public final class NineThunderSkill extends AbilitySkill {
                     }
                 }
                 if (i == 0 || i == 2 || i == 5) {
-                    triggerResonanceBolts(c, at, strikeDmg * RESONANCE_RATIO, mainHitIds);
+                    confirmed |= triggerResonanceBolts(c, at, strikeDmg * RESONANCE_RATIO, mainHitIds);
                 }
+                if (confirmed) ThunderAudio.play(c, ThunderAudio.Cue.HIT, at);
             });
         }
     }
 
-    private void triggerResonanceBolts(Cast c, Vec3 center, float subDmg, Set<UUID> mainHitIds) {
+    private boolean triggerResonanceBolts(Cast c, Vec3 center, float subDmg, Set<UUID> mainHitIds) {
         Set<UUID> alreadyStruck = new HashSet<>(mainHitIds);
         int resonantNodes = 0;
+        boolean confirmed = false;
 
         for (var wedge : ThunderCircuit.wedgesInRange(c.player, center, RESONANCE_RANGE, false)) {
             if (wedge.pos().distanceToSqr(center) < 1.0) continue;
             resonantNodes++;
             Vec3 wPos = wedge.pos();
-            AbilityVisuals.emit(c, AbilityVfxGeometry.PILLAR, wPos.add(0, .05, 0), wPos.add(0, 5.5, 0), 2.5, 0, 8, false);
-            AbilityVisuals.burst(c, wPos.add(0, .3, 0), WEDGE_RESONANCE_RADIUS);
+            AbilityVisuals.emit(c, AbilityVfxGeometry.PILLAR, wPos.add(0, .05, 0), wPos.add(0, 5.5, 0), WEDGE_RESONANCE_RADIUS, 0, 8, false);
             for (var enemy : c.enemies(wPos, WEDGE_RESONANCE_RADIUS)) {
                 if (alreadyStruck.add(enemy.getUUID())) {
-                    c.damage(enemy, subDmg, DAMAGE.kind(), false);
+                    confirmed |= c.damage(enemy, subDmg, DAMAGE.kind(), false);
                     ThunderCircuit.addCharged(c, enemy, 1);
                 }
             }
@@ -113,13 +117,14 @@ public final class NineThunderSkill extends AbilitySkill {
             alreadyStruck.add(enemy.getUUID());
             resonantNodes++;
             AbilityVisuals.emit(c, AbilityVfxGeometry.PILLAR, enemy.position().add(0, .05, 0),
-                    enemy.position().add(0, 5.5, 0), 1.6, 0, 8, false);
-            c.damage(enemy, subDmg, DAMAGE.kind(), false);
+                    enemy.position().add(0, 5.5, 0), .55, 0, 8, false);
+            confirmed |= c.damage(enemy, subDmg, DAMAGE.kind(), false);
             ThunderCircuit.addCharged(c, enemy, 1);
         }
 
         if (resonantNodes > 0) {
             ThunderResonanceSkill.onCircuitOrParalysis(c.player);
         }
+        return confirmed;
     }
 }

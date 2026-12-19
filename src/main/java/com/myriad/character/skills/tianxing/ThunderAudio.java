@@ -25,6 +25,7 @@ public final class ThunderAudio {
     public enum Cue {
         CHARGE(ModSounds.TIANXING_CHARGE,.25f,0), CAST(ModSounds.TIANXING_CAST,.55f,0),
         HIT(ModSounds.TIANXING_HIT,.35f,3), GUARD(ModSounds.TIANXING_GUARD,.45f,0),
+        FINALE(ModSounds.TIANXING_JUDGMENT,.8f,0),
         PULSE(ModSounds.TIANXING_PULSE,.28f,8), JUDGMENT(ModSounds.TIANXING_JUDGMENT,.75f,0);
         final java.util.function.Supplier<SoundEvent> event;
         final float volume;final int spacing;
@@ -76,6 +77,6 @@ public final class ThunderAudio {
             if(last!=Long.MIN_VALUE&&c.now()>=last&&c.now()-last<cue.spacing)return;
             com.myriad.player.EntityState.data(c.player).putLong(key,c.now());
         }
-        c.player.level().playSound(null,at.x,at.y,at.z,cue.event.get(),SoundSource.PLAYERS,cue.volume,1f);
+        c.player.level().playSound(null,at.x,at.y,at.z,cue.event.get(),SoundSource.PLAYERS,cue.volume,cue == Cue.FINALE ? .76f : 1f);
     }
 }
