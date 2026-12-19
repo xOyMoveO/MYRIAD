@@ -51,7 +51,8 @@
     "client.BuildingAnimRendererMixin",
     "client.BuildingDisplayEventMixin",
     "client.TrainingDummyRenderStateMixin",
-    "client.TrainingDummyRendererMixin"
+    "client.TrainingDummyRendererMixin",
+    "client.IntegratedServerViewDistanceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

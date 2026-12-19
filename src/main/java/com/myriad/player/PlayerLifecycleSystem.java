@@ -72,12 +72,53 @@ import net.minecraft.world.phys.Vec3;
  * 集中编排服务端起停、逐刻调度以及玩家登录、退出、重生克隆与会话/对局重置规则。
  */
 public final class PlayerLifecycleSystem {
+    public static final int MAX_VIEW_DISTANCE = 10;
+    public static final int MAX_SIMULATION_DISTANCE = 8;
+
     private static final Set<UUID> SESSION_PLAYERS = new HashSet<>();
+    private static Integer savedDedicatedViewDistance;
+    private static Integer savedDedicatedSimulationDistance;
 
     private PlayerLifecycleSystem() { }
 
+    public static boolean shouldCapServerDistances() {
+        return !RealmSession.isManaged() && ModState.isEnabled();
+    }
+
+    /** 独立服启用模组时仅收紧上限（不抬高原本更低的设置），并记录原值以便关闭时恢复。 */
+    public static void enforceDedicatedServerDistanceCap(MinecraftServer server) {
+        if (!server.isDedicatedServer() || !shouldCapServerDistances()) return;
+        var distances = server.getPlayerList();
+        int view = distances.getViewDistance();
+        if (view > MAX_VIEW_DISTANCE) {
+            if (savedDedicatedViewDistance == null) savedDedicatedViewDistance = view;
+            distances.setViewDistance(MAX_VIEW_DISTANCE);
+        }
+        int sim = distances.getSimulationDistance();
+        if (sim > MAX_SIMULATION_DISTANCE) {
+            if (savedDedicatedSimulationDistance == null) savedDedicatedSimulationDistance = sim;
+            distances.setSimulationDistance(MAX_SIMULATION_DISTANCE);
+        }
+    }
+
+    /** 独立服关闭模组时恢复先前记录的视距与模拟距离。 */
+    public static void restoreDedicatedServerDistances(MinecraftServer server) {
+        if (!server.isDedicatedServer()) return;
+        var distances = server.getPlayerList();
+        if (savedDedicatedViewDistance != null) {
+            distances.setViewDistance(savedDedicatedViewDistance);
+            savedDedicatedViewDistance = null;
+        }
+        if (savedDedicatedSimulationDistance != null) {
+            distances.setSimulationDistance(savedDedicatedSimulationDistance);
+            savedDedicatedSimulationDistance = null;
+        }
+    }
+
     public static void onServerStarting(MinecraftServer server) {
         SESSION_PLAYERS.clear();
+        savedDedicatedViewDistance = null;
+        savedDedicatedSimulationDistance = null;
         GameManager.create();
         MatchArena.initialize(server);
     }
@@ -104,6 +145,8 @@ public final class PlayerLifecycleSystem {
         AbilityRuntime.clearAll();
         BaseRules.clear();
         SESSION_PLAYERS.clear();
+        savedDedicatedViewDistance = null;
+        savedDedicatedSimulationDistance = null;
         RealmSession.clearRuntime();
         DamageEventSystem.clearAll();
         DeathEventSystem.clearAll();
@@ -128,11 +171,7 @@ public final class PlayerLifecycleSystem {
         AbilityRuntime.cleanup();
         boolean managedRealm = RealmSession.isManaged();
         if (server.overworld().getGameTime() % 20 == 0) MatchTeams.sync(server);
-        if (!managedRealm && ModState.isEnabled()) {
-            var distances = server.getPlayerList();
-            if (distances.getViewDistance() != 10) distances.setViewDistance(10);
-            if (distances.getSimulationDistance() != 8) distances.setSimulationDistance(8);
-        }
+        enforceDedicatedServerDistanceCap(server);
         if (ModState.isEnabled()) TrainingGround.tick(server);
         LobbyEntities.tick(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
