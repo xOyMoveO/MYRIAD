@@ -10,6 +10,13 @@ import net.minecraft.sounds.SoundEvent;
 /** Short recorded electrical cues, server-authoritative and positional. No tick loops/client echo. */
 public final class ThunderAudio {
     private ThunderAudio(){}
+    static void returnEcho(Cast cast, Vec3 wedge) {
+        var level = cast.player.level();
+        cast.later(2, false, () -> {
+            if (cast.player.level() == level && com.myriad.character.ability.AbilityRuntime.valid(cast.player))
+                level.playSound(null, wedge.x, wedge.y, wedge.z, ModSounds.TIANXING_HIT.get(), SoundSource.PLAYERS, .19f, 1.55f);
+        });
+    }
     public enum Cue {
         CHARGE(ModSounds.TIANXING_CHARGE,.25f,0), CAST(ModSounds.TIANXING_CAST,.55f,0),
         HIT(ModSounds.TIANXING_HIT,.35f,3), GUARD(ModSounds.TIANXING_GUARD,.45f,0),

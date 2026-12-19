@@ -11,6 +11,9 @@ import com.myriad.combat.SkillTargets;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -152,10 +155,7 @@ public final class ThunderCircuit {
             triggerParalysis(cast, target, rec);
             return true;
         }
-        ServerLevel level = (ServerLevel) cast.player.level();
-        level.sendParticles(rec.stacks >= 2 ? ARC_WHITE : ARC_BLUE,
-                target.getX(), target.getY() + target.getBbHeight() * 0.65, target.getZ(),
-                rec.stacks >= 2 ? 7 : 4, 0.35, 0.3, 0.35, 0.02);
+        chargeDust(cast.player, target, rec.stacks, true);
         return false;
     }
 
@@ -308,70 +308,75 @@ public final class ThunderCircuit {
         ServerPlayer player = cast.player;
         ServerLevel level = (ServerLevel) player.level();
 
-        record Node(Vec3 pos, UUID enemyId, int wedgeId) {}
-        Queue<Node> queue = new ArrayDeque<>();
+        int order = 0;
+        Queue<Endpoint> queue = new ArrayDeque<>();
         Set<UUID> visitedEnemies = new HashSet<>();
         Map<Integer, Wedge> visitedWedges = new LinkedHashMap<>();
         int totalNodes = 0;
 
         if (startEnemy != null) {
             visitedEnemies.add(startEnemy.getUUID());
-            queue.add(new Node(startEnemy.getBoundingBox().getCenter(), startEnemy.getUUID(), 0));
+            queue.add(new Endpoint(startEnemy.getBoundingBox().getCenter(), startEnemy));
             totalNodes++;
         }
         if (startWedge != null) {
             visitedWedges.put(startWedge.id(), startWedge);
-            queue.add(new Node(startWedge.pos().add(0, 0.9, 0), null, startWedge.id()));
+            queue.add(new Endpoint(startWedge.pos().add(0, 0.9, 0), null));
             totalNodes++;
         }
 
         List<Wedge> allWedges = activeWedges(player);
 
         while (!queue.isEmpty() && totalNodes < MAX_CIRCUIT_NODES) {
-            Node current = queue.poll();
+            Endpoint current = queue.poll();
             List<LivingEntity> chargedNeighbors = level.getEntitiesOfClass(LivingEntity.class,
-                    new AABB(current.pos, current.pos).inflate(CIRCUIT_RANGE),
+                    new AABB(current.center, current.center).inflate(CIRCUIT_RANGE),
                     e -> !visitedEnemies.contains(e.getUUID()) && SkillTargets.enemy(player, e)
                             && charged(player, e) > 0
-                            && e.position().distanceToSqr(current.pos) <= CIRCUIT_RANGE * CIRCUIT_RANGE + 1.0E-4
-                            && clearBlockLine(player, current.pos, e.getBoundingBox().getCenter()));
-            chargedNeighbors.sort(Comparator.comparingDouble(e -> e.position().distanceToSqr(current.pos)));
+                            && e.position().distanceToSqr(current.center) <= CIRCUIT_RANGE * CIRCUIT_RANGE + 1.0E-4
+                            && clearBlockLine(player, current.center, e.getBoundingBox().getCenter()));
+            chargedNeighbors.sort(Comparator.comparingDouble(e -> e.position().distanceToSqr(current.center)));
 
             for (LivingEntity next : chargedNeighbors) {
                 if (totalNodes >= MAX_CIRCUIT_NODES) break;
                 visitedEnemies.add(next.getUUID());
                 totalNodes++;
                 Vec3 nextCenter = next.getBoundingBox().getCenter();
-                AbilityVisuals.beam(cast, current.pos, nextCenter, 0.14);
+                Endpoint destination = new Endpoint(nextCenter, next);
+                if (cast.skill instanceof ThunderArcSkill) edge(player, current, destination, ++order, 0.14f, 7);
+                else AbilityVisuals.beam(cast, current.center, nextCenter, 0.14);
                 AbilityVisuals.burst(cast, next.position().add(0, 0.5, 0), 0.55);
                 cast.damage(next, circuitDamage, Kind.MAGIC, false);
                 addCharged(cast, next, 1);
-                queue.add(new Node(nextCenter, next.getUUID(), 0));
+                queue.add(destination);
             }
 
             List<Wedge> nearbyWedges = new ArrayList<>();
             for (Wedge w : allWedges) {
                 if (visitedWedges.containsKey(w.id())) continue;
                 Vec3 wCenter = w.pos().add(0, 0.9, 0);
-                if (wCenter.distanceToSqr(current.pos) <= CIRCUIT_RANGE * CIRCUIT_RANGE + 1.0E-4
-                        && clearBlockLine(player, current.pos, wCenter)) {
+                if (wCenter.distanceToSqr(current.center) <= CIRCUIT_RANGE * CIRCUIT_RANGE + 1.0E-4
+                        && clearBlockLine(player, current.center, wCenter)) {
                     nearbyWedges.add(w);
                 }
             }
-            nearbyWedges.sort(Comparator.comparingDouble(w -> w.pos().distanceToSqr(current.pos)));
+            nearbyWedges.sort(Comparator.comparingDouble(w -> w.pos().distanceToSqr(current.center)));
 
             for (Wedge w : nearbyWedges) {
                 if (totalNodes >= MAX_CIRCUIT_NODES) break;
                 visitedWedges.put(w.id(), w);
                 totalNodes++;
                 Vec3 wCenter = w.pos().add(0, 0.9, 0);
-                AbilityVisuals.beam(cast, current.pos, wCenter, 0.16);
+                Endpoint destination = new Endpoint(wCenter, null);
+                if (cast.skill instanceof ThunderArcSkill) edge(player, current, destination, ++order, 0.16f, 7);
+                else AbilityVisuals.beam(cast, current.center, wCenter, 0.16);
                 AbilityVisuals.burst(cast, wCenter, 0.65);
-                queue.add(new Node(wCenter, null, w.id()));
+                queue.add(destination);
             }
         }
 
         // Each participating wedge executes at most 1 relay arc to the nearest visible enemy within 9 blocks.
+        boolean echoed = false;
         for (Wedge w : visitedWedges.values()) {
             Vec3 wCenter = w.pos().add(0, 0.9, 0);
             List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class,
@@ -389,9 +394,15 @@ public final class ThunderCircuit {
                             .orElse(null));
             if (relayTarget == null) continue;
             if (visitedEnemies.add(relayTarget.getUUID())) totalNodes++;
-            AbilityVisuals.beam(cast, wCenter, relayTarget.getBoundingBox().getCenter(), 0.15);
+            if (cast.skill instanceof ThunderArcSkill) {
+                edge(player, new Endpoint(wCenter, null), new Endpoint(relayTarget.getBoundingBox().getCenter(), relayTarget),
+                        ThunderVfxGeometry.RELAY + ++order, .15f, 7);
+            } else AbilityVisuals.beam(cast, wCenter, relayTarget.getBoundingBox().getCenter(), 0.15);
             AbilityVisuals.burst(cast, relayTarget.position().add(0, 0.5, 0), 0.6);
-            ThunderAudio.play(cast, ThunderAudio.Cue.HIT, relayTarget.position());
+            if (cast.skill instanceof ThunderArcSkill) {
+                if (!echoed) ThunderAudio.returnEcho(cast, wCenter);
+                echoed = true;
+            } else ThunderAudio.play(cast, ThunderAudio.Cue.HIT, relayTarget.position());
             cast.damage(relayTarget, relayDamage, Kind.MAGIC, false);
             addCharged(cast, relayTarget, 1);
         }
@@ -438,6 +449,10 @@ public final class ThunderCircuit {
             if (chargeMap.isEmpty()) CHARGES.remove(player.getUUID());
         }
 
+        if (list != null || chargeMap != null) {
+            preview(player, list, chargeMap, now);
+        }
+
         if (now % 4 == 0) {
             Cast vfxCast = visualCast(player);
             if (list != null && !list.isEmpty() && vfxCast != null) {
@@ -457,22 +472,57 @@ public final class ThunderCircuit {
                     if (entry.getValue().stacks <= 0 || now >= entry.getValue().expiresAt) continue;
                     var raw = level.getEntity(entry.getKey());
                     if (!(raw instanceof LivingEntity target) || !target.isAlive()) continue;
-                    int stacks = entry.getValue().stacks;
-                    level.sendParticles(stacks >= 2 ? ARC_WHITE : ARC_BLUE,
-                            target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
-                            stacks >= 2 ? 4 : 2, 0.35, 0.25, 0.35, 0.02);
-                    if (list != null) {
-                        for (Wedge w : list) {
-                            Vec3 a = w.pos().add(0, 0.9, 0);
-                            Vec3 b = target.getBoundingBox().getCenter();
-                            if (a.distanceToSqr(b) <= CIRCUIT_RANGE * CIRCUIT_RANGE && clearBlockLine(player, a, b)) {
-                                Vec3 mid = a.lerp(b, 0.5);
-                                level.sendParticles(ARC_BLUE, mid.x, mid.y, mid.z, 1, 0.15, 0.1, 0.15, 0.01);
-                            }
-                        }
-                    }
+                    chargeDust(player, target, entry.getValue().stacks, false);
                 }
             }
+        }
+    }
+
+    private static void chargeDust(ServerPlayer player, LivingEntity target, int stacks, boolean hit) {
+        Endpoint node = new Endpoint(target.getBoundingBox().getCenter(), target);
+        for (ServerPlayer viewer : player.level().players()) {
+            if (viewer.distanceToSqr(target) > 32 * 32 || !VisionSystem.canSee(viewer, player) || !node.visible(viewer)) continue;
+            player.level().sendParticles(viewer, stacks >= 2 ? ARC_WHITE : ARC_BLUE, false, false,
+                    target.getX(), target.getY() + target.getBbHeight() * (hit ? .65 : .6), target.getZ(),
+                    stacks >= 2 ? (hit ? 7 : 4) : (hit ? 4 : 2), .35, hit ? .3 : .25, .35, .02);
+        }
+    }
+
+    private record Endpoint(Vec3 center, LivingEntity target) {
+        boolean visible(ServerPlayer viewer) {
+            if (target == null) return VisionSystem.canSeePosition(viewer, center);
+            return viewer == target || (VisionSystem.canSee(viewer, target)
+                    && clearBlockLine(viewer, viewer.getEyePosition(), center));
+        }
+    }
+
+    private static void preview(ServerPlayer player, List<Wedge> wedges, Map<UUID, ChargeRecord> charges, long now) {
+        List<Endpoint> nodes = new ArrayList<>();
+        if (wedges != null) for (Wedge wedge : wedges) nodes.add(new Endpoint(wedge.pos().add(0, .9, 0), null));
+        if (charges != null) charges.forEach((id, record) -> {
+            if (record.stacks > 0 && now < record.expiresAt && player.level().getEntity(id) instanceof LivingEntity target
+                    && SkillTargets.enemy(player, target)) nodes.add(new Endpoint(target.getBoundingBox().getCenter(), target));
+        });
+        for (int i = 0; i < nodes.size(); i++) {
+            Endpoint a = nodes.get(i);
+            for (int j = i + 1; j < nodes.size(); j++) {
+                Endpoint b = nodes.get(j);
+                // Enemy discovery measures to feet. A wedge is discovered at its center.
+                if (a.center.distanceToSqr(b.center) > CIRCUIT_RANGE * CIRCUIT_RANGE + .0001
+                        && (b.target == null || a.center.distanceToSqr(b.target.position()) > CIRCUIT_RANGE * CIRCUIT_RANGE + .0001)
+                        && (a.target == null || b.center.distanceToSqr(a.target.position()) > CIRCUIT_RANGE * CIRCUIT_RANGE + .0001)) continue;
+                if (clearBlockLine(player, a.center, b.center)) edge(player, a, b, 0, .035f, 2);
+            }
+        }
+    }
+
+    private static void edge(ServerPlayer player, Endpoint a, Endpoint b, int signal, float width, int life) {
+        var packet = new AbilityVfxPayload(player.getId(), -1, 1, 3, AbilityVfxGeometry.BEAM, a.center, b.center,
+                width, signal, life, player.level().getGameTime(), false);
+        if (!packet.valid()) return;
+        for (var viewer : player.level().players()) {
+            if (viewer.distanceToSqr(a.center) > 4096 && viewer.distanceToSqr(b.center) > 4096) continue;
+            if (VisionSystem.canSee(viewer, player) && a.visible(viewer) && b.visible(viewer)) Packets.sendToPlayer(viewer, packet);
         }
     }
 

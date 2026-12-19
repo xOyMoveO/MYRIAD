@@ -11,7 +11,7 @@
 | `.` | 模组入口与配置（`Myriad`、`MyriadClient`、`Config`、`ServerCallbacks`） |
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
 | `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
-| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包） |
+| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。天刑的雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线与逐跳电弧见 `ThunderVfxGeometry` |
 | `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测 |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
@@ -44,8 +44,8 @@
 | `client/firstperson/` | 纯无手第一人称公共框架（握点、姿态、刀光、轨迹、微动态与镜像） |
 | `client/firstperson/blade/` | 刀剑类第一人称视图与动作，朔的第三人称腰挂与拔刀矩阵在 `ShuoHeldView`，身体动作在上级目录 `WeaponBodyPose` |
 | `client/firstperson/dagger/` | 匕首/刺客类第一人称视图与动作（夜影等），以及沿用原目录的岑渡量潮矛（`CenduMotion`、`CenduHeldView`、`CenduSpearView`）。分区判定见 `character/skills/cendu/TideRange`，量潮输入与准星见 `client/input/TideInput`。让岸地形预测、避锋轨迹与架渡分别见 `character/skills/cendu/` 下的 `YieldShore`、`TideEvasion` 与 `BridgeGuard`，联测入口为 `myriad:cendu_motion`。终极技的锁向、定距和贯穿结算见 `CrossingUltimate`、`CloseCrossing`、`BreakTide`，专项为 `myriad:cendu_ultimate`。训练假人由 `TideDrill` 管理，`CenduAudio` 调度音效，`tools/audio/prepare_cendu.py` 生成素材。八构筑回归为 `myriad:cendu_builds` |
-| `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉冲击锤分件与第三人称背架、天刑雷剑、焚诀长刀等）。焚诀的 `FlameDaoHeat` 绘制刃线，`FlameHeldView` 按可见的头顶资源数据绘制第三人称刀光与可隐藏玄铁熔炉服饰（`fenjue_garb_*`），`FlameDaoContact` 依据 `character/skills/fenjue/FurnaceFeedback` 的本人普攻回执调整武器采样时间 |
-| `client/firstperson/ranged/` | 远程类第一人称视图与动作（落霞弓、伊珂、刻衡等） |
+| `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉冲击锤分件与第三人称背架、焚诀长刀等）。焚诀的 `FlameDaoHeat` 绘制刃线，`FlameHeldView` 按可见的头顶资源数据绘制第三人称刀光与可隐藏玄铁熔炉服饰（`fenjue_garb_*`），`FlameDaoContact` 依据 `character/skills/fenjue/FurnaceFeedback` 的本人普攻回执调整武器采样时间 |
+| `client/firstperson/ranged/` | 远程类第一人称视图与动作（落霞弓、伊珂、刻衡等），以及天刑雷剑与剑尖特效（ThunderSkillHandVfx） |
 | `client/firstperson/hand/` | 法器/阵旗/手势类第一人称视图与动作（墨尘、凌渊、素岚、法杖、战魂等）。素岚青瓷羽刃与可分羽/可隐藏第三人称服饰在 `WindBladeView`、`SulanBladeDetails`、`SulanBladeContact`、`SulanMotion`、`SulanHeldView`，客户端第三人称持握与骨架自穿模验收在 `gametest/.../client/firstperson/hand/SulanGripChecks`（挂载于 `MyriadClientChecks`），本地预览见 `client/render/SulanWorldPreview`，风眼快照与序列围栏见 `network/payload/SulanEyesPayload` 与 `client/state/SulanClientState`。技能与风眼系统在 `character/skills/sulan/`（`WindEyes`、`GaleThrustSkill`、`SpiritWindMarkSkill`、`WindBarrierSkill`、`ReturningWindBladeSkill`、`ThousandWindDashSkill`、`WindDomainSkill`、`SulanAudio`、`SulanDrill`），音频合成脚本为 `tools/audio/prepare_sulan.py`，专项与八构筑回归为 `myriad:sulan_wind_eye`、`myriad:sulan_passives`、`myriad:sulan_builds` 与 `myriad:wind_cast_animation` |
 
 ---

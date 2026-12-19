@@ -24,6 +24,8 @@ public final class ThunderVfxGeometry {
     public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(Math.max(2.5,p.radius()*1.6+1));}
     public static float ownerOpacity(int kind){return kind==SHIELD?.24f:kind==CHARGE?.32f:1;}
     public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==1&&p.kind()==FLIGHT&&(p.variant()==3||p.variant()==5);}
+    // W BEAM angle stores traversal order. Relay arcs continue the sequence with this offset.
+    static final int RELAY = 100;
     private static final int WAKE_MARKER=358;
     /** Local decoration of a received authoritative segment; never extrapolate past its clipped end. */
     public static AbilityVfxPayload wakeForFlight(AbilityVfxPayload flight){
@@ -177,6 +179,32 @@ public final class ThunderVfxGeometry {
             }
             case BEAM,TRAIL -> {
                 if(at.distanceToSqr(end)<1E-9)return;
+                if(p.variant()==3 && p.kind()==BEAM && p.radius()<.05f){
+                    double length=at.distanceTo(end);
+                    int dashes=(int)Math.ceil(length/(low?.82:.60));
+                    for(int i=0;i<dashes;i++){
+                        Vec3 mid=at.lerp(end,(i+.5)/dashes);
+                        double half=length/dashes*.29;
+                        plane(mid,f,s,half,.035,THUNDER_PIXEL_BOLT,CYAN,.52,0,false);
+                        plane(mid,f,v,half,.035,THUNDER_PIXEL_BOLT,BLUE,.46,0,false);
+                    }
+                    break;
+                }
+                if(p.variant()==3 && p.kind()==BEAM && p.angle()>0 && p.angle()%RELAY<=6){
+                    boolean relay=p.angle()>RELAY;
+                    double elapsed=age-(p.angle()%RELAY-1)*.6;
+                    if(elapsed<0)break;
+                    double travel=Math.min(1,(elapsed+.08)/1.6);
+                    Vec3 head=at.lerp(end,travel);
+                    double width=relay?.075:.11;
+                    bolt(at,head,width,false);
+                    // A bright leading point and converging wings mark direction even on a return path.
+                    plane(head,s,v,.18,.18,THUNDER_PIXEL_CORONA,relay?CYAN:WHITE,1,0,false);
+                    Vec3 back=head.subtract(f.scale(Math.min(.38,at.distanceTo(head))));
+                    for(int sign:new int[]{-1,1})
+                        ribbon(back.add(s.scale(sign*.17)),head,.055,relay?BLUE:CYAN,.95,2);
+                    break;
+                }
                 double width=p.variant()==7?Math.max(.30,r*.32):p.variant()==5?.28:.11;
                 bolt(at,end,width,true);
                 if(p.variant()==7){
@@ -196,6 +224,14 @@ public final class ThunderVfxGeometry {
                 else if(p.variant()==2){seal(at,.6,false);impact(end,f,.65);}
             }
             case PILLAR -> {
+                if(p.variant()==3 && p.angle()==0 && at.distanceTo(end)<=2.2){
+                    // Anchored node, separate from the expanding Q shock and tall paralysis strike.
+                    pillar(at,end,.16,0);
+                    Vec3 core=at.add(0,.8,0);
+                    plane(core,X,UP,.23,.23,THUNDER_PIXEL_SEAL,CYAN,.95,0,false);
+                    plane(core,Z,UP,.23,.23,THUNDER_PIXEL_SEAL,CYAN,.95,0,false);
+                    break;
+                }
                 pillar(at,end,p.variant()==6?.82:.42,0);
                 if(p.variant()==6){
                     int count=low?2:5;double spread=Math.min(4,r*.73);
@@ -212,7 +248,7 @@ public final class ThunderVfxGeometry {
                 if(p.angle()==1){impact(at,f,.26);break;}
                 impact(at.add(0,.18,0),f,Math.min(1.5,r*.72));
                 seal(at.add(0,.01,0),r*(.5+.45*progress),false);
-                if(p.variant()==2||p.variant()==6)
+                if(p.variant()==6)
                     pillar(at,at.add(0,p.variant()==6?1.6:1,0),Math.min(.42,r*.3),2);
             }
             case SEAL -> {seal(at,r,p.angle()==359);}
@@ -233,6 +269,14 @@ public final class ThunderVfxGeometry {
             }
             case CHARGE -> {
                 if(p.variant()==7){fan(at,f,r,true);break;}
+                if(p.variant()==3){
+                    double length=at.distanceTo(end);
+                    Vec3 mid=at.lerp(end,.5);
+                    plane(mid,f,s,length*.5,r,THUNDER_PIXEL_BOLT,CYAN,.38,0,false);
+                    plane(mid,f,v,length*.5,r,THUNDER_PIXEL_BOLT,BLUE,.32,1,false);
+                    plane(at.add(f.scale(Math.min(length,.65))),s,v,r*1.6,r*1.6,THUNDER_PIXEL_CORONA,WHITE,.85,0,false);
+                    break;
+                }
                 seal(at.add(0,.035,0),.68,false);
                 var center=at.add(f.scale(.65)).add(0,.85,0);
                 plane(center,s,UP,.38,.38,THUNDER_PIXEL_CORONA,WHITE,.97,0,false);
