@@ -12,7 +12,6 @@ import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import com.myriad.game.lane.VisionSystem;
-import com.myriad.network.Packets;
 import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -92,7 +91,7 @@ public final class ThunderCircuit {
 
     private ThunderCircuit() {}
 
-    private static boolean isTianxing(ServerPlayer player) {
+    static boolean isTianxing(ServerPlayer player) {
         return player != null && "tianxing".equals(PlayerDataProvider.get(player).getCharacterId());
     }
 
@@ -239,7 +238,7 @@ public final class ThunderCircuit {
             AbilityVisuals.emit(vfxCast, AbilityVfxGeometry.SEAL, pos.add(0, 0.06, 0),
                     pos.add(vfxCast.forward(1)).add(0, 0.06, 0), 0.75, 360, 8, false);
         }
-        level.sendParticles(ARC_WHITE, pos.x, pos.y + 0.8, pos.z, 8, 0.25, 0.4, 0.25, 0.03);
+        sparks(player, pos.add(0, .8, 0), ARC_WHITE, 8, .25, .03);
         return wedge;
     }
 
@@ -355,7 +354,7 @@ public final class ThunderCircuit {
                 totalNodes++;
                 Vec3 nextCenter = next.getBoundingBox().getCenter();
                 Endpoint destination = new Endpoint(nextCenter, next);
-                edge(player, current, destination, ++order, 0.14f, 7);
+                edge(player, cast.skill.index(), current, destination, ThunderVfxGeometry.hop(++order, false), 0.14f, 7);
                 AbilityVisuals.burst(cast, next.position().add(0, 0.5, 0), 0.55);
                 cast.damage(next, circuitDamage, Kind.MAGIC, false);
                 addCharged(cast, next, 1);
@@ -379,7 +378,7 @@ public final class ThunderCircuit {
                 totalNodes++;
                 Vec3 wCenter = w.pos().add(0, 0.9, 0);
                 Endpoint destination = new Endpoint(wCenter, null);
-                edge(player, current, destination, ++order, 0.16f, 7);
+                edge(player, cast.skill.index(), current, destination, ThunderVfxGeometry.hop(++order, false), 0.16f, 7);
                 AbilityVisuals.burst(cast, wCenter, 0.65);
                 queue.add(destination);
             }
@@ -404,8 +403,8 @@ public final class ThunderCircuit {
                             .orElse(null));
             if (relayTarget == null) continue;
             if (visitedEnemies.add(relayTarget.getUUID())) totalNodes++;
-            edge(player, new Endpoint(wCenter, null), new Endpoint(relayTarget.getBoundingBox().getCenter(), relayTarget),
-                    ThunderVfxGeometry.RELAY + ++order, .15f, 7);
+            edge(player, cast.skill.index(), new Endpoint(wCenter, null), new Endpoint(relayTarget.getBoundingBox().getCenter(), relayTarget),
+                    ThunderVfxGeometry.hop(++order, true), .15f, 7);
             AbilityVisuals.burst(cast, relayTarget.position().add(0, 0.5, 0), 0.6);
             if (cast.skill instanceof ThunderArcSkill) {
                 if (!echoed) ThunderAudio.returnEcho(cast, wCenter);
@@ -472,8 +471,7 @@ public final class ThunderCircuit {
                         AbilityVisuals.emit(vfxCast, AbilityVfxGeometry.SEAL, w.pos().add(0, 0.06, 0),
                                 w.pos().add(vfxCast.forward(1)).add(0, 0.06, 0), 0.65, 360, 5, false);
                     }
-                    level.sendParticles(expiringSoon ? ARC_WHITE : ARC_BLUE,
-                            w.pos().x, w.pos().y + 0.9, w.pos().z, 2, 0.14, 0.4, 0.14, 0.01);
+                    sparks(player, w.pos().add(0, .9, 0), expiringSoon ? ARC_WHITE : ARC_BLUE, 2, .14, .01);
                 }
             }
             if (chargeMap != null && !chargeMap.isEmpty()) {
@@ -490,9 +488,8 @@ public final class ThunderCircuit {
 
     private record Endpoint(Vec3 center, LivingEntity target) {
         boolean visible(ServerPlayer viewer) {
-            if (target == null) return VisionSystem.canSeePosition(viewer, center);
-            return viewer == target || (VisionSystem.canSee(viewer, target)
-                    && clearBlockLine(viewer, viewer.getEyePosition(), center));
+            return viewer == target || ((target == null || VisionSystem.canSee(viewer, target))
+                    && ThunderSkill.visiblePoint(viewer, center));
         }
     }
 
@@ -511,18 +508,22 @@ public final class ThunderCircuit {
                 if (a.center.distanceToSqr(b.center) > CIRCUIT_RANGE * CIRCUIT_RANGE + .0001
                         && (b.target == null || a.center.distanceToSqr(b.target.position()) > CIRCUIT_RANGE * CIRCUIT_RANGE + .0001)
                         && (a.target == null || b.center.distanceToSqr(a.target.position()) > CIRCUIT_RANGE * CIRCUIT_RANGE + .0001)) continue;
-                if (clearBlockLine(player, a.center, b.center)) edge(player, a, b, 0, .035f, 2);
+                if (clearBlockLine(player, a.center, b.center)) edge(player, ThunderVfxGeometry.ARC_SKILL, a, b, 0, .035f, 2);
             }
         }
     }
 
-    private static void edge(ServerPlayer player, Endpoint a, Endpoint b, int signal, float width, int life) {
-        var packet = new AbilityVfxPayload(player.getId(), -1, 1, 3, AbilityVfxGeometry.BEAM, a.center, b.center,
+    private static void edge(ServerPlayer player, int variant, Endpoint a, Endpoint b, int signal, float width, int life) {
+        var packet = new AbilityVfxPayload(player.getId(), -1, ThunderVfxGeometry.THEME, variant, AbilityVfxGeometry.BEAM, a.center, b.center,
                 width, signal, life, player.level().getGameTime(), false);
-        if (!packet.valid()) return;
-        for (var viewer : player.level().players()) {
-            if (viewer.distanceToSqr(a.center) > 4096 && viewer.distanceToSqr(b.center) > 4096) continue;
-            if (VisionSystem.canSee(viewer, player) && a.visible(viewer) && b.visible(viewer)) Packets.sendToPlayer(viewer, packet);
+        AbilityVisuals.broadcast(player, packet, viewer -> a.visible(viewer) && b.visible(viewer));
+    }
+
+    private static void sparks(ServerPlayer owner, Vec3 at, DustParticleOptions dust, int count, double spread, double speed) {
+        for (var viewer : owner.level().players()) {
+            if (viewer.distanceToSqr(at) > 32 * 32 || !VisionSystem.canSee(viewer, owner)
+                    || !ThunderSkill.visiblePoint(viewer, at)) continue;
+            owner.level().sendParticles(viewer, dust, false, false, at.x, at.y, at.z, count, spread, .4, spread, speed);
         }
     }
 
@@ -578,7 +579,7 @@ public final class ThunderCircuit {
     }
 
     private static Cast visualCast(ServerPlayer player) {
-        AbilitySkill node = FirstGroupSkills.node("tianxing", 3);
+        AbilitySkill node = FirstGroupSkills.node("tianxing", ThunderVfxGeometry.ARC_SKILL);
         return node == null ? null : AbilityRuntime.context(player, node);
     }
 
@@ -607,19 +608,15 @@ public final class ThunderCircuit {
                 new Vec3(clipped.x, clipped.y + 1.5, clipped.z),
                 new Vec3(clipped.x, clipped.y - 3.0, clipped.z),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        Vec3 settled = clipped;
         if (floor.getType() == HitResult.Type.BLOCK && floor.getDirection() == Direction.UP) {
             Vec3 candidate = new Vec3(clipped.x, floor.getLocation().y + 0.05, clipped.z);
-            BlockPos inside = BlockPos.containing(candidate.add(0, 0.25, 0));
-            if (level.getBlockState(inside).getCollisionShape(level, inside).isEmpty()) {
-                settled = candidate;
-            }
-        } else {
-            BlockPos inside = BlockPos.containing(settled.add(0, 0.25, 0));
-            if (!level.getBlockState(inside).getCollisionShape(level, inside).isEmpty()) {
-                settled = safeOrigin;
-            }
+            if (clearBase(level, candidate)) return candidate;
         }
-        return settled;
+        return clearBase(level, clipped) ? clipped : safeOrigin;
+    }
+
+    // A lower slab shares its block cell with the empty space above its collision surface.
+    private static boolean clearBase(ServerLevel level, Vec3 at) {
+        return !level.getBlockCollisions(null, new AABB(at, at.add(0, .25, 0)).inflate(.001)).iterator().hasNext();
     }
 }

@@ -2,7 +2,6 @@ package com.myriad.character.skills.tianxing;
 
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
@@ -25,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
  * Deals 3.0-block spell-power-to-physical AoE + 1 Charged and plants 1 Thunder Wedge at landing.
  * Each Thunder Paralysis refunds Q remaining cooldown by 50t (2.5s).
  */
-public final class ThunderBlinkSkill extends AbilitySkill {
+public final class ThunderBlinkSkill extends ThunderSkill {
     public static final double HORIZONTAL = 6.5, RISE = 2.5, DROP = 4, IMPACT_RADIUS = 3.0;
     private static final double FOOT_GAP = .025;
 
@@ -122,7 +121,7 @@ public final class ThunderBlinkSkill extends AbilitySkill {
     @Override public void release(Cast c) {
         ThunderSkillPresentation.play(c, ThunderSkillViewPayload.GROUND, 14);
         AbilityVisuals.burst(c, c.player.position(), .6);
-        Vec3 tip = c.player.getEyePosition().add(c.player.getLookAngle().scale(.65)).add(0, -.18, 0);
+        Vec3 tip = ThunderSkillPresentation.swordTip(c, ThunderSwordKinematics.IDLE, 0);
         AbilityVisuals.emit(c, AbilityVfxGeometry.TRAIL, tip, c.point.add(0, .08, 0), .12, 0, 4, false);
         c.player.teleportTo(c.point.x, c.point.y, c.point.z);
         ThunderAudio.play(c, ThunderAudio.Cue.CAST);

@@ -2,7 +2,6 @@ package com.myriad.character.skills.tianxing;
 
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.combat.SkillTargets;
@@ -22,7 +21,7 @@ import static com.myriad.combat.DamageCalc.Kind.*;
  * 1st strike plants 1 Thunder Wedge at domain center.
  * Strikes 1, 3, and 6 also call down 55% resonance bolts (+1 Charged) onto all friendly wedges and charged enemy heroes within 20 blocks.
  */
-public final class NineThunderSkill extends AbilitySkill {
+public final class NineThunderSkill extends ThunderSkill {
     public static final int WARNING_TICKS = 8, STRIKE_INTERVAL = 10, STRIKES = 6, ROOT_TICKS = 16;
     public static final double RANGE = 14, RADIUS = 5.5, RESONANCE_RANGE = 20.0, WEDGE_RESONANCE_RADIUS = 3.5;
     public static final float RESONANCE_RATIO = 0.55f;
@@ -42,7 +41,7 @@ public final class NineThunderSkill extends AbilitySkill {
     @Override public boolean hasOwnCastSound() { return true; }
 
     @Override public void present(Cast c) {
-        AbilityVisuals.groundSeal(c, c.point, RADIUS, 359, WARNING_TICKS, 0);
+        AbilityVisuals.groundSeal(c, c.point, RADIUS, ThunderVfxGeometry.WARNING, WARNING_TICKS, 0);
     }
 
     @Override public boolean needsPoint() { return true; }

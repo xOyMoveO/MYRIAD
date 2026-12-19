@@ -53,6 +53,7 @@ public final class ThunderAudio {
     }
 
     public static void basicHit(ServerPlayer actor) {
+        if (!ThunderCircuit.isTianxing(actor)) return;
         swordSound(actor, Cue.HIT.event.get(), Cue.HIT.volume, 1f);
     }
 

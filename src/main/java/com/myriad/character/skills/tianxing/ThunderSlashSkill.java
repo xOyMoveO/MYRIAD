@@ -24,7 +24,7 @@ import static com.myriad.network.payload.ThunderSkillViewPayload.*;
  * Piercing a friendly wedge overloads & consumes it (60% 9-block circuit + 1 Charged).
  * Plants 1 distant wedge ~2 blocks behind first enemy hero hit (or at end/pre-wall if no hero hit; none on Wind Wall).
  */
-public final class ThunderSlashSkill extends AbilitySkill {
+public final class ThunderSlashSkill extends ThunderSkill {
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.spellPower(MAGIC, 90, 28, .85f);
 
@@ -32,7 +32,6 @@ public final class ThunderSlashSkill extends AbilitySkill {
         return List.of(DAMAGE);
     }
 
-    private static final double MUZZLE_OFFSET = .4;
     public static final int WINDUP = 10, ROOT_TICKS = 12, CHARGED_BONUS_THRESHOLD = 2;
     public static final double RANGE = 20, SPEED = 4, RADIUS = 1, BEHIND_HERO_OFFSET = 2.0;
     public static final float CHARGED_BONUS_RATE = 0.25f, OVERLOAD_RATIO = 0.60f;
@@ -44,10 +43,7 @@ public final class ThunderSlashSkill extends AbilitySkill {
     @Override public boolean hasOwnCastSound() { return true; }
 
     @Override public void windupPose(Cast c, boolean winding) {
-        if (!winding) return;
-        Vec3 eye = c.player.getEyePosition();
-        var line = ProjectileBasicAttack.clip(c.player, eye, eye.add(c.player.getLookAngle().scale(MUZZLE_OFFSET + RANGE)));
-        AbilityVisuals.emit(c, AbilityVfxGeometry.CHARGE, eye, line.end(), .32 - .22 * c.windupProgress(), 0, 2, false);
+        if (winding) ThunderSkillPresentation.windup(c, RANGE, true);
     }
 
     @Override public void release(Cast c) {
@@ -68,7 +64,7 @@ public final class ThunderSlashSkill extends AbilitySkill {
         final int visual = c.newVisualInstance();
         final int safetyTicks = Math.max(40, 4 * (int) Math.ceil(RANGE / velocity));
 
-        final Vec3[] pos = {launchEye.add(direction.scale(MUZZLE_OFFSET))};
+        final Vec3[] pos = {launchEye.add(direction.scale(ThunderSkillPresentation.MUZZLE_OFFSET))};
         final double[] traveled = {0.0};
         final double[] flightAge = {0.0};
         final int[] stepIndex = {0};

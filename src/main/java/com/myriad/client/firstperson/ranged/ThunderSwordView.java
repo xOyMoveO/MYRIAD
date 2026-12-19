@@ -109,6 +109,8 @@ public final class ThunderSwordView {
         checkOwner(mc);
         double now=mc.player.tickCount+event.getPartialTick();
         var skill = skill(now);
+        boolean reduced = com.myriad.client.LobbyClient.reducedMotion();
+        double effectTime = reduced ? 0 : now;
         if (event.getHand() != InteractionHand.MAIN_HAND) return false;
         if (!event.getItemStack().is(ModItems.LEITINGJIAN.get())) return false;
         boolean gesture = skill.action() >= 0;
@@ -125,23 +127,24 @@ public final class ThunderSwordView {
             var camera = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
             stack.setIdentity();
             stack.mulPose(new Matrix4f(camera.viewRotationMatrix).invert());
-            if (!gesture) addMicroMotion(stack, mc, now, event.getPartialTick(), left);
+            if (!gesture && !reduced) addMicroMotion(stack, mc, now, event.getPartialTick(), left);
+            var sword = displayedSword(mc, now);
             stack.pushPose();
             try {
-                stack.mulPose(displayedSword(mc, now));
+                stack.mulPose(sword);
                 if (!gesture || skill.showBlade()) {
                     ClientItemRenderer.submit(mc.player, event.getItemStack(), ItemDisplayContext.NONE,
                             stack, event.getSubmitNodeCollector(), event.getPackedLight());
                     ThunderSkillHandRenderer.inlay(event, stack, ThunderSkillHandVfx.passive(
                             ClientDataHolder.syncedCounter("g1_tianxing_pa_stacks"),
-                            ClientDataHolder.buffTicks("g1_tianxing_pb") > 0, now));
-                    if (gesture) ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.blade(skill, now));
+                            ClientDataHolder.buffTicks("g1_tianxing_pb") > 0, now, reduced));
+                    if (gesture) ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.blade(skill, effectTime));
                 }
             } finally {
                 stack.popPose();
             }
-            if (gesture) ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.camera(skill, now, left));
-            else if (!busy(mc)) AttackTrailRenderer.submit(event, ThunderBasicTrail.prototype(MOTION, now, left));
+            if (gesture) ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.camera(skill, now, left, sword, reduced));
+            else if (!reduced && !busy(mc)) AttackTrailRenderer.submit(event, ThunderBasicTrail.prototype(MOTION, now, left));
         } finally {
             stack.popPose();
         }

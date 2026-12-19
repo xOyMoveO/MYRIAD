@@ -1,14 +1,15 @@
 package com.myriad.client.firstperson.ranged;
 
 import com.myriad.network.payload.ThunderSkillViewPayload;
-import com.myriad.client.firstperson.ranged.ThunderSwordMotion.Pose;
+import com.myriad.character.skills.tianxing.ThunderSwordKinematics;
+import com.myriad.character.skills.tianxing.ThunderSwordKinematics.Pose;
 import static com.myriad.network.payload.ThunderSkillViewPayload.*;
 
 /** Six skill-specific own-camera gestures. No combat, input prediction or shared player-model pose. */
 public final class ThunderSkillMotion {
     public static final int AIM=10;
-    public static final Pose OFF_REST=p(.9,-.7,-1.2,0,0,35),LOW=p(.58,-.56,-1.14,-10,-10,48),
-            LEFT_GUARD=p(-.34,.01,-1.48,-10,-8,110),WIPE_GUARD=p(.40,-.42,-1.50,-6,-4,65),
+    public static final Pose OFF_REST=p(.9,-.7,-1.2,0,0,35),LOW=ThunderSwordKinematics.LOW,
+            LEFT_GUARD=ThunderSwordKinematics.LEFT_GUARD,WIPE_GUARD=p(.40,-.42,-1.50,-6,-4,65),
             LEFT_PALM=p(.34,-.18,-1.20,-8,5,38),AIM_PALM=p(.26,-.23,-1.35,-8,5,32);
     public record Frame(Pose main,Pose off,Pose before,Pose after,boolean showOff,boolean showBlade,int action,double progress,double bladeFlip){}
     private record Key(double t,Pose p){}
@@ -18,11 +19,11 @@ public final class ThunderSkillMotion {
     private static final Key[][] MAIN={
         {k(0,IDLE),k(.20,p(.17,-.20,-1.44,-4,0,65)),k(.36,p(.14,.04,-1.52,8,0,65)),
                 k(.62,p(.13,-.56,-1.53,8,0,65)),k(.75,p(.13,-.56,-1.53,8,0,65)),k(1,IDLE)},
-        {k(0,IDLE),k(.30,LOW),k(1,LOW)},
+        {k(0,IDLE),k(ThunderSwordKinematics.ARC_SETTLE,LOW),k(1,LOW)},
         {k(0,LOW),k(.33,p(.45,-.45,-1.44,-34,-4,64)),k(.58,p(.50,-.51,-1.37,-22,-4,52)),k(1,IDLE)},
         {k(0,IDLE),k(.27,p(.27,-.57,-1.32,-26,-7,103)),k(.55,p(.27,-.57,-1.32,-26,-7,103)),
                 k(.76,p(.43,-.53,-1.26,-17,-6,63)),k(1,IDLE)},
-        {k(0,IDLE),k(.32,LEFT_GUARD),k(1,LEFT_GUARD)},
+        {k(0,IDLE),k(ThunderSwordKinematics.SLASH_SETTLE,LEFT_GUARD),k(1,LEFT_GUARD)},
         {k(0,LEFT_GUARD),k(.25,p(-.15,-.04,-1.52,-20,-5,92)),k(.47,p(.10,-.24,-1.64,-42,0,55)),
                 k(.67,p(.50,-.53,-1.46,-65,8,5)),k(.80,p(.51,-.48,-1.42,-56,5,12)),k(1,IDLE)},
         {k(0,IDLE),k(.18,WIPE_GUARD),k(1,WIPE_GUARD)},

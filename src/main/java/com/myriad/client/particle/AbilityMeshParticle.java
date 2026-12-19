@@ -455,7 +455,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         &&old.recipe.to().equals(incoming.recipe.to());
                     if(same)old.remove();return same;});
             }
-            if((incoming.recipe.theme()==5 || incoming.recipe.theme()==1 && incoming.recipe.variant()==7)
+            if((incoming.recipe.theme()==5 || ThunderVfxGeometry.judgmentAim(incoming.recipe))
                     && incoming.recipe.kind()==AbilityVfxGeometry.CHARGE)
                 particles.removeIf(old->{boolean same=old.recipe.theme()==incoming.recipe.theme()&&old.recipe.kind()==AbilityVfxGeometry.CHARGE
                         &&old.recipe.owner()==incoming.recipe.owner()&&old.recipe.variant()==incoming.recipe.variant();

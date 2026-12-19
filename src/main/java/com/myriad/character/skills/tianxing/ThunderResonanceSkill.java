@@ -1,9 +1,9 @@
 package com.myriad.character.skills.tianxing;
 
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.FirstGroupSkills;
@@ -25,7 +25,7 @@ import static com.myriad.combat.DamageCalc.Kind.*;
  * primes a 4s (80t) ranged 5.5-block thunder blade basic attack (80t ICD) that deals bonus magic damage + 1 Charged,
  * splashes 50% to up to 2 charged enemies/wedges within 6 blocks, restores 35 mana, and refunds W CD by 30t (1.5s).
  */
-public final class ThunderResonanceSkill extends AbilitySkill {
+public final class ThunderResonanceSkill extends ThunderSkill {
     public static final int READY_WINDOW = 80, INTERNAL_COOLDOWN = 80, SPLASH_LIMIT = 2, W_CD_REFUND_TICKS = 30;
     public static final double ARC_RANGE = 5.5, SPLASH_RADIUS = 6.0;
     public static final float MANA_RESTORE = 35f;

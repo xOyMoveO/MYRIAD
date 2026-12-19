@@ -680,7 +680,7 @@ public final class AbilityRuntime {
             var receipt=SOURCE.get();if(receipt!=null&&receipt.skill.equals(source))receipt.confirmed=true;
         }
         if(!valid(p)||damage<=0||!direct)return;
-        if (basic && "tianxing".equals(PlayerDataProvider.get(p).getCharacterId()))
+        if (basic)
             com.myriad.character.skills.tianxing.ThunderAudio.basicHit(p);
         if(basic && ShuoCombat.isShuo(p))
             com.myriad.character.skills.shuo.ShuoVisuals.contact(p,0,target,.64f);

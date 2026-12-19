@@ -14,6 +14,7 @@ import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.tianxing.ThunderCircuit;
@@ -139,6 +140,10 @@ public final class TianxingCircuitChecks {
             ServerPlayer a3Wall = tianxing(h, origins[3], 1, allPlayers);
             learn(a3Wall, 3);
             ServerPlayer a3WallEnemy = dummy(h, origins[3].add(3, 0, 4), Faction.DESTRUCTION, allPlayers);
+            var wedgeObserver = dummy(h, origins[3].add(3, 0, 0), Faction.GUARDIAN, allPlayers);
+            var blind = (RecordingConnection) wedgeObserver.connection;
+            blind.effects = new ArrayList<>();
+            blind.dust = new ArrayList<>();
             var behindCorner = dummy(h, origins[3], Faction.GUARDIAN, allPlayers);
             var cornerListener = (RecordingConnection) behindCorner.connection;
             cornerListener.effects = new ArrayList<>();
@@ -525,6 +530,26 @@ public final class TianxingCircuitChecks {
                             SkillSystem.cast(a3Wind, CharacterType.SLOT_W);
                         }
                         if (t == 15) {
+                            // The other side of the corner sees the enemy but not the wedge.
+                            Vec3 victim = a3WallEnemy.position();
+                            AbilityVisuals.burst(AbilityRuntime.context(a3Wall, FirstGroupSkills.node("tianxing", 0)),
+                                    victim.add(0, .75, 0), .42);
+                            AbilityVisuals.pillar(AbilityRuntime.context(a3Wall, FirstGroupSkills.node("tianxing", 6)), victim, 5);
+                            for (int variant : List.of(0, 6)) {
+                                h.assertTrue(blind.effects.stream().anyMatch(p -> p.owner() == a3Wall.getId()
+                                                && p.variant() == variant && p.from().distanceTo(victim) < 1)
+                                                && cornerListener.effects.stream().noneMatch(p -> p.owner() == a3Wall.getId()
+                                                && p.variant() == variant && p.from().distanceTo(victim) < 1),
+                                        "Third strike and storm only disclose visible targets: " + variant);
+                            }
+                            Vec3 hidden = origins[3].add(0, .95, 4);
+                            h.assertTrue(ThunderCircuit.clearBlockLine(wedgeObserver, wedgeObserver.getEyePosition(), a3WallEnemy.getEyePosition())
+                                            && !ThunderCircuit.clearBlockLine(wedgeObserver, wedgeObserver.getEyePosition(), hidden)
+                                            && blind.effects.stream().anyMatch(p -> p.owner() == a3Wall.getId() && p.anchor() == a3WallEnemy.getId())
+                                            && blind.effects.stream().noneMatch(p -> p.owner() == a3Wall.getId()
+                                                    && (p.from().distanceTo(hidden) < 1 || p.to().distanceTo(hidden) < 1))
+                                            && blind.dust.stream().noneMatch(at -> at.distanceTo(hidden) < 1),
+                                    "Visible enemy must not reveal hidden wedge via flight, relay, preview, seal or dust");
                             h.assertTrue(cornerListener.effects.stream().anyMatch(p -> p.owner() == a3Wall.getId() && p.kind() == FLIGHT)
                                             && cornerListener.effects.stream().noneMatch(p -> p.owner() == a3Wall.getId()
                                                     && (p.anchor() == a3WallEnemy.getId() || p.from().distanceTo(a3WallEnemy.position()) < 1 || p.to().distanceTo(a3WallEnemy.position()) < 1))
@@ -609,13 +634,15 @@ public final class TianxingCircuitChecks {
                                 var warning = events.stream().filter(p -> p.kind() == CHARGE).findFirst().orElseThrow();
                                 h.assertTrue(warning.to().distanceTo(stop) < .01, "Slash telegraph ends at the obstruction");
                                 for (boolean low : List.of(false, true)) {
+                                    double length = stop.distanceTo(warning.from());
                                     var axis = stop.subtract(warning.from()).normalize();
+                                    var side = axis.cross(new Vec3(0,1,0)).normalize();
                                     var sides = build(warning, .5f, low).stream()
-                                            .filter(q -> q.a().distanceTo(q.b()) > 1)
-                                            .map(q -> q.a().lerp(q.d(), .5).subtract(warning.from()).dot(axis.cross(new Vec3(0,1,0))))
+                                            .filter(q -> q.a().distanceTo(q.b()) >= length - .001)
+                                            .map(q -> q.a().lerp(q.d(), .5).subtract(warning.from()).dot(side))
                                             .toList();
                                     h.assertTrue(sides.stream().anyMatch(x -> x > .1) && sides.stream().anyMatch(x -> x < -.1),
-                                            "Paired blade guides flank the launch ray in both detail modes");
+                                            "Paired guides span the full tip-to-wall segment in both detail modes: " + warning + sides);
                                 }
                                 var placed = ThunderCircuit.activeWedges(caster);
                                 if (caster == a3Wall) {
@@ -635,6 +662,8 @@ public final class TianxingCircuitChecks {
 
                         if (t == 85) {
                             cornerListener.effects.clear();
+                            setBlock(h, savedBlocks, BlockPos.containing(origins[3].add(0, 0, 20)),
+                                    Blocks.STONE_SLAB.defaultBlockState());
                             ((RecordingConnection) a3Wind.connection).gestures.clear();
                             a3Wall.setYRot(0);
                             for (var caster : List.of(a3Wall, a3Wind)) {
@@ -657,12 +686,12 @@ public final class TianxingCircuitChecks {
                             var miss = cornerListener.effects.stream().filter(p -> p.owner() == a3Wall.getId()).toList();
                             var end = a3Wall.getEyePosition().add(0, 0, 20.4);
                             var placed = ThunderCircuit.activeWedges(a3Wall);
-                            h.assertTrue(placed.size() == 1 && placed.getFirst().pos().distanceTo(origins[3].add(0,0,20.4)) < .1
+                            h.assertTrue(placed.size() == 1 && placed.getFirst().pos().distanceTo(origins[3].add(0,.55,20.4)) < .001
                                             && miss.stream().anyMatch(p -> p.kind() == BURST && p.angle() == 1
                                                 && p.from().distanceTo(end) < .01 && p.started() == placed.getFirst().createdAt())
                                             && miss.stream().anyMatch(p -> p.kind() == PILLAR && p.started() == placed.getFirst().createdAt()
                                                 && p.from().distanceTo(placed.getFirst().pos()) < .1),
-                                    "Empty slash plants and lights one wedge only on actual arrival");
+                                    "Horizontal slash plants and lights one wedge on the lower slab at arrival");
                         }
 
                         // --- Arena 4: E-A DR + 4 Pulses + Wedge 50% Burst + Paralysis Haste ---
@@ -741,7 +770,8 @@ public final class TianxingCircuitChecks {
                             var oldNode = oldWedge.pos().add(0, .9, 0);
                             var arcs = slash.stream().filter(p -> p.owner() == a5.getId() && p.kind() == BEAM
                                     && p.from().distanceTo(oldNode) < .01 && p.radius() > .1).toList();
-                            h.assertTrue(arcs.size() == 2 && arcs.getFirst().angle() == 1 && arcs.getLast().angle() > 100
+                            h.assertTrue(arcs.size() == 2 && arcs.stream().allMatch(p -> p.variant() == 5)
+                                            && arcs.getFirst().angle() == 1 && arcs.getLast().angle() > 100
                                             && arcs.getFirst().to().distanceTo(chargedSide.getBoundingBox().getCenter()) < .01
                                             && arcs.getLast().to().distanceTo(a5Side.getBoundingBox().getCenter()) < .01,
                                     "Consumed wedge launches a distinct ordered arc then a return arc");
@@ -979,9 +1009,11 @@ public final class TianxingCircuitChecks {
                                     "Re-selecting Tianxing starts a new circuit");
                             var step = origins[11].add(1, 0, 6);
                             setBlock(h, savedBlocks, BlockPos.containing(step), Blocks.STONE_SLAB.defaultBlockState());
-                            var wedge = ThunderCircuit.plantWedgeAt(stopped, step.add(0, .5, 0));
-                            h.assertTrue(wedge != null && wedge.pos().y >= step.y + .5 && wedge.pos().y < step.y + .6,
-                                    "Wedge sits above the lower slab collision surface");
+                            for (double height : new double[]{0, .5}) {
+                                var wedge = ThunderCircuit.plantWedgeAt(stopped, step.add(0, height, 0));
+                                h.assertTrue(wedge != null && wedge.pos().distanceTo(step.add(0, .55, 0)) < .001,
+                                        "Lower slab surface from height " + height + ": " + wedge);
+                            }
                         }
                         if (t == 17) {
                             h.assertTrue(AbilityRuntime.channeling(slowed), "Half-speed Judgment is still winding after 16 ticks");

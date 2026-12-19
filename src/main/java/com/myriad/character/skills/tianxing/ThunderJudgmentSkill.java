@@ -23,7 +23,7 @@ import static com.myriad.network.payload.ThunderSkillViewPayload.*;
  * each Charged stack adds +18% damage (consuming stacks) and extends sector stun to 1.1s (22t);
  * each consumed wedge erupts a 4.5-block magic aftershock.
  */
-public final class ThunderJudgmentSkill extends AbilitySkill {
+public final class ThunderJudgmentSkill extends ThunderSkill {
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.physicalFromSpell(200, 90, 1.40f, .8f)
                     .segment("skill.myriad.damage.segment.primary", 1);

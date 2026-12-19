@@ -1,5 +1,6 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.character.skills.tianxing.ThunderSwordKinematics;
 import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.client.firstperson.ranged.ThunderSkillHandVfx;
@@ -31,6 +32,10 @@ public final class ThunderSkillViewChecks {
                 && two.stream().anyMatch(q -> q.c().x < 0) && two.stream().anyMatch(q -> q.a().x > 0)
                 && one.stream().noneMatch(q -> q.a().x > .06),
                 "A second hit lights the opposite quillon, reset leaves no guard mark");
+        var still = ThunderSkillHandVfx.passive(2, true, 0, true);
+        h.assertTrue(!still.isEmpty() && still.equals(ThunderSkillHandVfx.passive(2, true, 9, true))
+                        && !two.equals(ThunderSkillHandVfx.passive(2, false, 9)),
+                "Reduced motion freezes the guard pulse without dropping the count or spine");
         var spine = ThunderSkillHandVfx.passive(0, true, 12);
         h.assertTrue(spine.stream().anyMatch(q -> q.a().y < .32 && q.b().y > 1.34)
                 && ThunderSkillHandVfx.passive(0, false, 13).isEmpty(),
@@ -50,6 +55,18 @@ public final class ThunderSkillViewChecks {
                 && slow.stream().anyMatch(q -> q.a().y < .24)
                 && stun.stream().noneMatch(q -> q.a().y < .24),
                 "Paralysis drops a short bolt, only the slow branch circles the ankles");
+        for (int fps : new int[]{30, 60, 120}) {
+            var motion = new ThunderSkillMotion();
+            motion.accept(new ThunderSkillViewPayload(ARC_READY,6,100,1),100,0,ThunderSwordMotion.IDLE);
+            for (int i = 0; i < fps * .3; i++) {
+                var frame = motion.sample(100 + i * 20.0 / fps);
+                var right = ThunderSkillRig.sword(frame, false).transformPosition(new Vector3f(0, ThunderSwordKinematics.TIP, 0));
+                var left = ThunderSkillRig.sword(frame, true).transformPosition(new Vector3f(0, ThunderSwordKinematics.TIP, 0));
+                h.assertTrue(right.isFinite() && left.isFinite() && right.z < -.05 && left.z < -.05
+                                && right.distance(-left.x, left.y, left.z) < .0001,
+                        "Mirrored W tip stays ahead of near plane at " + fps + " fps");
+            }
+        }
         var signatures=new HashSet<String>();int count=0;
         for(int action=0;action<=8;action++){
             var m=new ThunderSkillMotion();h.assertTrue(m.accept(new ThunderSkillViewPayload(action,14,100,1),100,0,ThunderSwordMotion.IDLE),"Confirmed thunder hand cue");
@@ -57,6 +74,18 @@ public final class ThunderSkillViewChecks {
             h.assertTrue(peak.showBlade(),"Each skill keeps the weapon readable with player arms hidden");
             for(int i=0;i<120;i++)for(boolean left:new boolean[]{false,true})for(boolean slim:new boolean[]{false,true}){
                 double time=100+14*i/120.0;var f=m.sample(time);var sword=ThunderSkillRig.sword(f,left);
+                if (action == ARC_READY || action == SLASH_READY) {
+                    boolean slash = action == SLASH_READY;
+                    var expected = ThunderSwordKinematics.tip(slash ? ThunderSwordKinematics.LEFT_GUARD : ThunderSwordKinematics.LOW,
+                            f.progress() / (slash ? ThunderSwordKinematics.SLASH_SETTLE : ThunderSwordKinematics.ARC_SETTLE), left);
+                    var q = ThunderSkillHandVfx.camera(f,time,left).getFirst();
+                    var center = q.a().lerp(q.c(), .5);
+                    h.assertTrue(center.distanceTo(new Vec3(expected.x,expected.y,expected.z)) < 1E-5,
+                            "Both hands share the server windup tip");
+                }
+                if (action == GROUND && i == 0)
+                    h.assertTrue(ThunderSkillHandVfx.camera(f,time,left,sword,true).size() == 2,
+                            "Reduced blink retains the tip marker without its streak");
                 var arm=ThunderSkillRig.main(f,left).mul(ThunderSwordRig.arm(slim,left));
                 var palm=arm.transformPosition(new Vector3f((slim?.5f:1f)/16*(left?1:-1),.5f,0));
                 h.assertTrue(sword.determinant()>0&&palm.distance(sword.transformPosition(new Vector3f()))<1E-6,"Every skill: same palm and real sword grip, no inverted model");

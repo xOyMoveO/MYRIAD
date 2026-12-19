@@ -3,7 +3,6 @@ package com.myriad.character.skills.tianxing;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.ActionTime;
@@ -23,9 +22,8 @@ import net.minecraft.world.phys.Vec3;
  * Can hit an enemy OR directly strike a friendly Thunder Wedge to conduct around walls/Wind Walls!
  * Triggers 9-block BFS circuit (40% conduction + 1 Charged + 45% wedge relay bounce-back).
  */
-public final class ThunderArcSkill extends AbilitySkill {
+public final class ThunderArcSkill extends ThunderSkill {
     public static final double CHAIN_RADIUS = ThunderCircuit.CIRCUIT_RANGE;
-    private static final double MUZZLE_OFFSET = .4;
     public static final double RANGE = 18, SPEED = 2.5, RADIUS = .9;
     public static final int WINDUP = 6, SLOW_TICKS = 30, MAX_CHAIN_NODES = ThunderCircuit.MAX_CIRCUIT_NODES;
     public static final float SLOW_RATE = .25f, CHAIN_RATIO = .40f, WEDGE_RELAY_RATIO = ThunderCircuit.WEDGE_RELAY_RATIO;
@@ -46,10 +44,7 @@ public final class ThunderArcSkill extends AbilitySkill {
     @Override public boolean hasOwnCastSound() { return true; }
 
     @Override public void windupPose(Cast c, boolean winding) {
-        if (!winding) return;
-        Vec3 eye = c.player.getEyePosition();
-        var line = ProjectileBasicAttack.clip(c.player, eye, eye.add(c.player.getLookAngle().scale(MUZZLE_OFFSET + RANGE)));
-        AbilityVisuals.emit(c, AbilityVfxGeometry.CHARGE, eye, line.end(), .19 - .14 * c.windupProgress(), 0, 2, false);
+        if (winding) ThunderSkillPresentation.windup(c, RANGE, false);
     }
 
     @Override public void release(Cast c) {
@@ -70,7 +65,7 @@ public final class ThunderArcSkill extends AbilitySkill {
         final int visual = c.newVisualInstance();
         final int safetyTicks = Math.max(40, 4 * (int) Math.ceil(RANGE / velocity));
 
-        final Vec3[] pos = {launchEye.add(direction.scale(MUZZLE_OFFSET))};
+        final Vec3[] pos = {launchEye.add(direction.scale(ThunderSkillPresentation.MUZZLE_OFFSET))};
         final double[] traveled = {0.0};
         final double[] flightAge = {0.0};
         final int[] stepIndex = {0};

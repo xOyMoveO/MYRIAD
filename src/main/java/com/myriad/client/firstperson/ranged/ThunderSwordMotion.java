@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.ranged;
 
+import com.myriad.character.skills.tianxing.ThunderSwordKinematics;
+import com.myriad.character.skills.tianxing.ThunderSwordKinematics.Pose;
 import com.myriad.client.firstperson.MeleeStrokeTiming;
 /** Tianxing's local cosmetic chain, not a combat timer or a shared animation framework. */
 public final class ThunderSwordMotion {
@@ -7,19 +9,16 @@ public final class ThunderSwordMotion {
 
     /** Add to the vanilla swing so the shoulder and held blade share its clock. */
     public static Shoulder shoulder(float swing) {
+        return shoulder(swing, false);
+    }
+    public static Shoulder shoulder(float swing, boolean reduced) {
         if (!(swing > 0 && swing < 1)) return new Shoulder(0, 0);
-        float weight = (float)Math.sin(Math.PI * swing);
+        float weight = (float)Math.sin(Math.PI * swing) * (reduced ? .25f : 1);
         return new Shoulder(.62f * weight * (1 - swing),
                 -.86f * weight * (float)Math.cos(Math.PI * swing));
     }
 
-    public record Pose(double x,double y,double z,double pitch,double yaw,double roll) {
-        Pose blend(Pose b,double t) {
-            return new Pose(mix(x,b.x,t),mix(y,b.y,t),mix(z,b.z,t),
-                    mix(pitch,b.pitch,t),mix(yaw,b.yaw,t),mix(roll,b.roll,t));
-        }
-    }
-    public static final Pose IDLE=new Pose(.48,-.475,-1.08,-18,-6,56);
+    public static final Pose IDLE = ThunderSwordKinematics.IDLE;
     /** Neighbouring centre-line poses define actual blade travel, not a guessed wrist roll. */
     public record Frame(Pose pose,Pose before,Pose after,double cuttingWeight,int cut){}
     private record Key(double t,Pose pose){}
@@ -76,6 +75,5 @@ public final class ThunderSwordMotion {
     public double started(){return start;}
     public double progress(double tick){return Double.isFinite(tick)&&index>=0&&tick>=start&&tick<start+duration?(tick-start)/duration:-1;}
     public void reset(){index=-1;start=Double.NEGATIVE_INFINITY;duration=0;entry=IDLE;}
-    private static double mix(double a,double b,double t){return a+(b-a)*t;}
     private static double smooth(double t){t=Math.clamp(t,0,1);return t*t*(3-2*t);}
 }

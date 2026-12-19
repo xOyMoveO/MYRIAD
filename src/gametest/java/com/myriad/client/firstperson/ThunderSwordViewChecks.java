@@ -13,6 +13,9 @@ public final class ThunderSwordViewChecks {
     public static void verify(GameTestHelper h){
         verifyPrototype(h);
         var windup = ThunderSwordMotion.shoulder(.18f);
+        var reduced = ThunderSwordMotion.shoulder(.18f, true);
+        h.assertTrue(reduced.lift() == windup.lift() * .25f && reduced.sweep() == windup.sweep() * .25f,
+                "Reduced motion scales the entire additional shoulder swing");
         var follow = ThunderSwordMotion.shoulder(.72f);
         h.assertTrue(windup.sweep() < 0 && follow.sweep() > 0 && windup.lift() > follow.lift()
                         && ThunderSwordMotion.shoulder(0).sweep() == 0 && ThunderSwordMotion.shoulder(1).sweep() == 0,
@@ -230,7 +233,7 @@ public final class ThunderSwordViewChecks {
         var tip = bladeTip(sword);
         return tip.div(-tip.z);
     }
-    private static Vector3f tip(ThunderSwordMotion.Pose p){
+    private static Vector3f tip(com.myriad.character.skills.tianxing.ThunderSwordKinematics.Pose p){
         return ThunderSwordRig.wrist(p,0,false).mul(ThunderSwordRig.blade(false)).transformPosition(new Vector3f(0,1.40625f,0));
     }
 }

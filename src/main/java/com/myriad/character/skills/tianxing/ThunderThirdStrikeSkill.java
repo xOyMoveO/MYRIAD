@@ -1,9 +1,9 @@
 package com.myriad.character.skills.tianxing;
 
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.player.PlayerDataProvider;
@@ -20,7 +20,7 @@ import static com.myriad.combat.DamageCalc.Kind.*;
  * to up to 2 other charged enemies or friendly wedges within 6 blocks (splash does not add Charged).
  * Every Thunder Paralysis deals bonus [22+7(r-1)]%S true damage and grants +20% attack speed for 3s (60t).
  */
-public final class ThunderThirdStrikeSkill extends AbilitySkill {
+public final class ThunderThirdStrikeSkill extends ThunderSkill {
     public static final int REQUIRED_HITS = 3, HIT_WINDOW = 80, SPLASH_LIMIT = 2, AS_TICKS = 60;
     public static final double SPLASH_RADIUS = 6.0, AS_BONUS = 0.20;
 

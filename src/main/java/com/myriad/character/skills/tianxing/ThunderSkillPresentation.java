@@ -4,10 +4,37 @@ import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.network.Packets;
+import com.myriad.combat.ProjectileBasicAttack;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.phys.Vec3;
+import static com.myriad.character.skills.tianxing.ThunderSwordKinematics.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Role-owned first-person cue scheduling. Gameplay still belongs to each separate skill. */
 public final class ThunderSkillPresentation {
+    static final double MUZZLE_OFFSET = .4;
+
+    static Vec3 swordTip(Cast c, Pose pose, double progress) {
+        var player = c.player;
+        var local = tip(pose, progress, player.getMainArm() == HumanoidArm.LEFT);
+        Vec3 eye = player.getEyePosition();
+        Vec3 forward = player.getLookAngle();
+        Vec3 up = player.getUpVector(1);
+        Vec3 right = forward.cross(up);
+        Vec3 at = eye.add(right.scale(local.x)).add(up.scale(local.y)).subtract(forward.scale(local.z));
+        // A close wall may be nearer than the cosmetic sword. Never start a cue beyond it.
+        return ProjectileBasicAttack.clip(player, eye, at).end();
+    }
+
+    static void windup(Cast c, double range, boolean slash) {
+        Vec3 eye = c.player.getEyePosition();
+        var line = ProjectileBasicAttack.clip(c.player, eye, eye.add(c.player.getLookAngle().scale(MUZZLE_OFFSET + range)));
+        double t = c.windupProgress();
+        Vec3 tip = swordTip(c, slash ? LEFT_GUARD : LOW, t / (slash ? SLASH_SETTLE : ARC_SETTLE));
+        double width = slash ? .32 - .22*t : .19 - .14*t;
+        AbilityVisuals.emit(c, AbilityVfxGeometry.CHARGE, tip, line.end(), width, 0, 2, false);
+    }
+
     private static final AtomicInteger SEQUENCE=new AtomicInteger();
     private ThunderSkillPresentation(){}
     public static int play(Cast c,int action,int ticks){

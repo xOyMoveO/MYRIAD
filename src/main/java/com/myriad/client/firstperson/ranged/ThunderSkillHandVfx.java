@@ -4,6 +4,8 @@ import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.character.skills.tianxing.ThunderFlipbook;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import org.joml.Matrix4f;
+import static com.myriad.character.skills.tianxing.ThunderSwordKinematics.TIP;
 import java.util.*;
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 import static com.myriad.network.payload.ThunderSkillViewPayload.*;
@@ -13,32 +15,38 @@ public final class ThunderSkillHandVfx {
     private static final Vec3 X=new Vec3(1,0,0),Y=new Vec3(0,1,0),Z=new Vec3(0,0,1);
     private ThunderSkillHandVfx(){}
     public static List<Quad> camera(ThunderSkillMotion.Frame f,double tick,boolean left){
+        return camera(f, tick, left, ThunderSkillRig.sword(f,left), false);
+    }
+    public static List<Quad> camera(ThunderSkillMotion.Frame f,double tick,boolean left,Matrix4f sword,boolean reduced){
+        if (reduced) tick = 0;
         var out=new ArrayList<Quad>();int action=f.action();double t=f.progress();
         if(action<0)return List.of();
-        if(action==GROUND){
+        if(action==GROUND || action==ARC_READY || action==ARC_FIRE || action==SLASH_READY){
+            var point=sword.transformPosition(new Vector3f(0,TIP,0));
+            Vec3 tip=new Vec3(point.x,point.y,point.z);
+            if (action != GROUND) {
+                double power = action == ARC_FIRE ? 1-t : .45+.5*t;
+                double size = reduced ? .08 : .16-.07*t;
+                plane(out,tip,X,Y,size,size,THUNDER_PIXEL_CORONA,tick,0,power);
+                return List.copyOf(out);
+            }
             double fade=1-t*14/4;
             if(fade<=0)return List.of();
-            var point=ThunderSkillRig.sword(f,left).transformPosition(new Vector3f(0,1.40625f,0));
-            Vec3 tip=new Vec3(point.x,point.y,point.z);
             Vec3 end=new Vec3(0,-1.62,tip.z-1.8);
             Vec3 axis=end.subtract(tip);
-            plane(out,tip.lerp(end,.5),axis.normalize(),axis.cross(Y).normalize(),axis.length()*.5,.058,
+            if (!reduced) plane(out,tip.lerp(end,.5),axis.normalize(),axis.cross(Y).normalize(),axis.length()*.5,.058,
                     THUNDER_PIXEL_BOLT,tick,0,.85*fade);
             plane(out,tip,X,Y,.11,.11,THUNDER_PIXEL_CORONA,tick,1,fade);
             return List.copyOf(out);
         }
         var palm=ThunderSkillRig.main(f,left).transformPosition(new Vector3f(0,.12f,-.06f));
         var at=new Vec3(palm.x,palm.y,palm.z);
-        if(action==ARC_READY||action==ARC_FIRE||action==ThunderSkillMotion.AIM||action==NINE_FIRE){
-            double power=action==ARC_READY?.45+.5*t:action==ARC_FIRE||action==NINE_FIRE?1-t:t;
+        if(action==ThunderSkillMotion.AIM||action==NINE_FIRE){
+            double power=action==NINE_FIRE?1-t:t;
             double size=action==ThunderSkillMotion.AIM?.13:.17;
             plane(out,at,X,Y,size,size,THUNDER_PIXEL_CORONA,tick,0,power*.85);
             plane(out,at.add(0,0,-.015),X,Y,size*.48,size*.48,THUNDER_PIXEL_IMPACT,tick,3,power*.82);
             plane(out,at.add(0,0,-.025),X,Z,size*.78,size*.78,THUNDER_PIXEL_SEAL,tick,2,power*.65);
-            if(action==ARC_FIRE&&t<.45){
-                var end=at.add((left?-1:1)*.11,0,-.32*t/.45);var mid=at.lerp(end,.5);
-                plane(out,mid,end.subtract(at).normalize(),Y,.14,.055,THUNDER_PIXEL_BOLT,tick,0,(1-t/.45)*.75);
-            }
         }else if(action==GUARD){
             double power=Math.sin(Math.PI*t);var center=at;
             double angle=tick*.07;var r=new Vec3(Math.cos(angle),Math.sin(angle),0);var up=new Vec3(-Math.sin(angle),Math.cos(angle),0);
@@ -52,6 +60,9 @@ public final class ThunderSkillHandVfx {
     }
     /** Model units relative to grip (8,8,8). Quillons sit just above the collar. */
     public static List<Quad> passive(int hits, boolean ready, double tick) {
+        return passive(hits, ready, tick, false);
+    }
+    public static List<Quad> passive(int hits, boolean ready, double tick, boolean reduced) {
         if (hits <= 0 && !ready) return List.of();
         var out = new ArrayList<Quad>();
         if (ready) {
@@ -62,7 +73,7 @@ public final class ThunderSkillHandVfx {
         }
         for (int i = 0; i < Math.min(2, hits); i++) {
             double x = i == 0 ? -.104 : .104;
-            double size = .035 + .004 * Math.sin(tick * .45);
+            double size = reduced ? .035 : .035 + .004 * Math.sin(tick * .45);
             for (double z : new double[]{-.025, .025}) {
                 var at = new Vec3(x, .156, z);
                 inlay(out, at.add(-size, 0, 0), at.add(0, size, 0), at.add(size, 0, 0), at.add(0, -size, 0));

@@ -232,7 +232,8 @@ public final class WeaponBodyPose {
         var held=actor.getMainHandItem();
         if (held.is(ModItems.LEITINGJIAN.get()) && ClientDataHolder.modEnabled()
                 && !actor.isSwimming() && !actor.isFallFlying() && !actor.isUsingItem()) {
-            var cut = com.myriad.client.firstperson.ranged.ThunderSwordMotion.shoulder(state.swingAnimation);
+            var cut = com.myriad.client.firstperson.ranged.ThunderSwordMotion.shoulder(
+                    state.swingAnimation, com.myriad.client.LobbyClient.reducedMotion());
             boolean left = state.mainArm == HumanoidArm.LEFT;
             var arm = left ? model.leftArm : model.rightArm;
             float sweep = left ? -cut.sweep() : cut.sweep();
