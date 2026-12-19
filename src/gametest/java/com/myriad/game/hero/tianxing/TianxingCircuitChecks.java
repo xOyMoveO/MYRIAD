@@ -194,6 +194,7 @@ public final class TianxingCircuitChecks {
 
             // Arena 7: P-B Paralysis priming -> empowered basic (44 magic + 1 Charged + 50% splash + +35 mana + W -30t CD) + 80t ICD.
             ServerPlayer a7 = tianxing(h, origins[7], 1, allPlayers);
+            com.myriad.player.InitialLoadout.applyWeaponLock(a7, PlayerDataProvider.get(a7));
             learn(a7, 1);
             learn(a7, 3);
             ServerPlayer a7TargetA = dummy(h, origins[7].add(0, 0, 2), Faction.DESTRUCTION, allPlayers);
@@ -666,6 +667,24 @@ public final class TianxingCircuitChecks {
                         if (t == 85) {
                             ThunderCircuit.addCharged(AbilityRuntime.context(a7, FirstGroupSkills.node("tianxing", 3)), a7Prime, 3);
                             h.assertTrue(PlayerDataProvider.get(a7).getBuff("g1_tianxing_pb") > 0, "A7: P-B primes again after 80t ICD");
+                            near(h, a7.entityInteractionRange(), 5.5, "A7: resonance extends native reach to 5.5");
+                        }
+                        if (t == 165) {
+                            near(h, a7.entityInteractionRange(), 3, "A7: unused resonance expires after four seconds");
+                            ThunderCircuit.addCharged(AbilityRuntime.context(a7, FirstGroupSkills.node("tianxing", 3)), a7Prime, 3);
+                            near(h, a7.entityInteractionRange(), 5.5, "A7: can prime again on expiry");
+                            AbilityRuntime.clear(a7);
+                            near(h, a7.entityInteractionRange(), 3, "A7: resetting the hero removes resonance reach");
+                        }
+                        if (t == 166) {
+                            ThunderCircuit.addCharged(AbilityRuntime.context(a7, FirstGroupSkills.node("tianxing", 3)), a7Prime, 3);
+                            a7TargetA.setPos(a7.position().add(0, 0, 5));
+                            float before = a7TargetA.getHealth();
+                            com.myriad.game.balance.DamageGrowthChecks.swing(a7, a7TargetA);
+                            h.assertTrue(a7TargetA.getHealth() < before && PlayerDataProvider.get(a7).getBuff("g1_tianxing_pb") == 0,
+                                    "A7: native basic at five blocks hits and consumes resonance");
+                            h.assertTrue(!a7.isWithinEntityInteractionRange(a7TargetA, 0),
+                                    "A7: consuming resonance immediately restores melee reach");
                         }
 
                         // --- Arena 8: U-A Center Wedge + Strikes 1/3/6 20b Global Resonance Bolts ---

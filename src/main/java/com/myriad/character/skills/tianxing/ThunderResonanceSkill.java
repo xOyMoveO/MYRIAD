@@ -11,7 +11,10 @@ import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.Comparator;
 import java.util.List;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -27,6 +30,8 @@ public final class ThunderResonanceSkill extends AbilitySkill {
     public static final double ARC_RANGE = 5.5, SPLASH_RADIUS = 6.0;
     public static final float MANA_RESTORE = 35f;
     public static final String W_SKILL_ID = "g1_tianxing_n2";
+
+    private static final Identifier REACH_ID = Identifier.parse("myriad:tianxing_resonance_reach");
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.spellPower(MAGIC, 35, 14.4f, .30f).segment("skill.myriad.damage.segment.primary", 1);
@@ -53,8 +58,22 @@ public final class ThunderResonanceSkill extends AbilitySkill {
         m.until = c.now() + READY_WINDOW;
         m.cooldown = c.now() + INTERNAL_COOLDOWN;
         c.buff(passive.getId(), READY_WINDOW);
+        // Vanilla shares this attribute between client picking and server melee validation.
+        var reach = player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
+        reach.removeModifier(REACH_ID);
+        reach.addTransientModifier(new AttributeModifier(REACH_ID, ARC_RANGE - player.entityInteractionRange(),
+                AttributeModifier.Operation.ADD_VALUE));
+        c.later(READY_WINDOW, false, () -> {
+            if (m.until > c.now()) return;
+            clearReach(player);
+            c.buff(passive.getId(), 0);
+        });
         ThunderAudio.personal(c, ThunderAudio.Cue.CHARGE, 1.25f);
         if (player.connection != null) PlayerDataProvider.syncToClient(player);
+    }
+
+    static void clearReach(ServerPlayer player) {
+        player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE).removeModifier(REACH_ID);
     }
 
     @Override public void tickPassive(Cast c) {
@@ -68,6 +87,7 @@ public final class ThunderResonanceSkill extends AbilitySkill {
         Cast c = AbilityRuntime.context(h.player(), this);
         var m = c.memory();
         if (m.until <= c.now()) return;
+        clearReach(c.player);
         m.until = 0;
         c.buff(getId(), 0);
 

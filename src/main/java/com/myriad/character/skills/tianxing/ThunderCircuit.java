@@ -536,6 +536,7 @@ public final class ThunderCircuit {
                 | CHARGES.remove(player.getUUID()) != null
                 | PA_AS_UNTIL.remove(player.getUUID()) != null;
         removePaAttackSpeed(player);
+        ThunderResonanceSkill.clearReach(player);
         PlayerData data = PlayerDataProvider.get(player);
         boolean changed = data.getBuff(WEDGE_COUNTER_KEY) != 0 || data.getBuff(PA_STACKS_KEY) != 0;
         if (changed) {
