@@ -5,9 +5,10 @@ import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.world.phys.*;
 import java.util.*;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
+import static com.myriad.character.skills.tianxing.ThunderLayers.*;
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
-/** White lightning cores, cyan forks, blue afterimages: authored layered 2D art, no cube beams. */
+/** Spatially layered sprites. Only physical projectiles have solid faces. */
 public final class ThunderVfxGeometry {
     static final int THEME = 1;
     static final int RESONANCE = 1, BLINK = 2, ARC_SKILL = 3, GUARD = 4, SLASH = 5, STORM = 6, JUDGMENT = 7;
@@ -21,19 +22,24 @@ public final class ThunderVfxGeometry {
         return p.kind() == BEAM && (p.variant() == ARC_SKILL || p.variant() == SLASH);
     }
 
-    private static final Vec3 UP=new Vec3(0,1,0),X=new Vec3(1,0,0),Z=new Vec3(0,0,1);
-    private static final int WHITE=0xFFFFFF,CYAN=0xB8FDFF,BLUE=0x8FC8FF;
+    private final ThunderLayers layers;
     private final List<Quad> out=new ArrayList<>();
     private final AbilityVfxPayload p;
-    private final double age,progress,phase;
+    private final double age,progress,phase,clock;
     private final float fade;
     private final boolean low;
     private ThunderVfxGeometry(AbilityVfxPayload p,float age,boolean low){
         this.p=p;this.age=age;this.low=low;progress=Math.clamp(age/p.life(),0,1);
-        phase=(Math.floorMod(p.started(),160)+age)*.075;
+        clock = Math.floorMod(p.started(), 24000) + age;
+        phase = clock * .075;
         fade=(float)Math.min(1,(p.life()-age)/Math.max(1,p.life()*.25));
+        layers = new ThunderLayers(out,clock,fade,budget(p,low));
     }
-    public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(Math.max(2.5,p.radius()*1.6+1));}
+    public static AABB bounds(AbilityVfxPayload p) {
+        // The oblique trailing crescent extends 2.68 longitudinally and 1.38 transversely.
+        double envelope = usesProjectileModel(p) && p.variant()==SLASH ? 3.1 : 2.5;
+        return new AABB(p.from(),p.to()).inflate(Math.max(envelope,p.radius()*1.6+1));
+    }
     public static float ownerOpacity(int kind){return kind==SHIELD?.24f:kind==CHARGE?.32f:1;}
     public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==THEME&&p.kind()==FLIGHT&&(p.variant()==ARC_SKILL||p.variant()==SLASH);}
     static final int OVERLOAD = 2;
@@ -75,6 +81,7 @@ public final class ThunderVfxGeometry {
             return new Hop(order, signal >= RELAY);
         }
     }
+    public static final int RESONANCE_TRAVEL = 3;
     private static final int WAKE_MARKER=358;
     /** Local decoration of a received authoritative segment; never extrapolate past its clipped end. */
     public static AbilityVfxPayload wakeForFlight(AbilityVfxPayload flight){
@@ -91,407 +98,549 @@ public final class ThunderVfxGeometry {
         var g=new ThunderVfxGeometry(p,age,reduced);g.draw();return List.copyOf(g.out);
     }
     private static Vec3 direction(Vec3 from,Vec3 to){var d=to.subtract(from);return d.lengthSqr()<1E-9?Z:d.normalize();}
-    private static Vec3 side(Vec3 f){var s=f.cross(UP);return s.lengthSqr()<1E-9?X:s.normalize();}
-    private void plane(Vec3 at,Vec3 right,Vec3 up,double w,double h,int material,int tint,double opacity,int offset,boolean once){
-        if(out.size()+2>budget(p,low)||w<=0||h<=0||right.lengthSqr()<1E-9||up.lengthSqr()<1E-9)return;
-        var cell=once?ThunderFlipbook.once(progress,offset):ThunderFlipbook.loop(p.started(),age,offset,material==THUNDER_PIXEL_SEAL||material==THUNDER_PIXEL_CORONA);
-        var r=right.normalize().scale(w);var u=up.normalize().scale(h);
-        var a=at.subtract(r).subtract(u);var b=at.add(r).subtract(u);var c=at.add(r).add(u);var d=at.subtract(r).add(u);
-        float alpha=(float)Math.clamp(opacity*fade,0,1);if(alpha<=0)return;
-        out.add(new Quad(a,b,c,d,tint,alpha,material,false,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
-        out.add(new Quad(d,c,b,a,tint,alpha,material,true,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
-    }
     static final int COLLAPSE = 357;
+    public static final int STUN = 3, SLOW = 4;
 
-    private void stormRim(Vec3 center, double radius) {
-        boolean warning = p.angle() == WARNING;
-        boolean closing = p.angle() == COLLAPSE;
-        double reach = closing ? radius * (1 - progress) : radius;
-        int count = low ? 16 : 32;
-        double step = Math.PI * 2 / count;
-        for (int i = 0; i < count; i++) {
-            Vec3 radial = fanDirection(Z, i * step);
-            Vec3 rim = center.add(radial.scale(reach * Math.cos(step / 2)));
-            plane(rim, side(radial), radial, reach * Math.sin(step / 2) * (warning ? .78 : 1.08),
-                    closing ? .19 : .09, THUNDER_PIXEL_BOLT, warning ? CYAN : WHITE, .94, i, false);
-        }
-        if (warning) seal(center, radius * (.15 + .75 * progress), true);
+    public static boolean wedge(AbilityVfxPayload p) {
+        return p.theme() == THEME && p.variant() == ARC_SKILL && p.kind() == PILLAR && p.angle() == 0
+                && p.from().distanceTo(p.to()) <= 2.2;
     }
 
-    private void pulseRim(Vec3 center, double radius) {
-        boolean relay = radius < ThunderGuardSkill.PULSE_RADIUS;
-        int segments = low ? (p.variant() == GUARD ? 20 : 16) : 36;
-        double step = Math.PI * 2 / segments;
-        double wave = radius * (.24 + .76 * progress);
-        for (int i = 0; i < segments; i++) {
-            double angle = (i + .5) * step;
-            Vec3 radial = new Vec3(Math.cos(angle), 0, Math.sin(angle));
-            Vec3 tangent = radial.cross(UP);
-            Vec3 rim = center.add(radial.scale(radius * Math.cos(step / 2)));
-            double half = radius * Math.sin(step / 2) * (relay ? .85 : 1.15);
-            plane(rim, tangent, radial, half, .07, THUNDER_PIXEL_BOLT, relay ? CYAN : WHITE, .95, i, false);
-            Vec3 front = center.add(radial.scale(wave)).add(0, .03, 0);
-            plane(front, tangent, radial, wave * Math.tan(step / 2) * 1.1, .11,
-                    THUNDER_PIXEL_BOLT, 0x38BDFF, .72, i + 2, false);
-        }
+    /** Replace the previous pulse at this anchor without resetting its phase. */
+    public static boolean sameWedge(AbilityVfxPayload fresh, AbilityVfxPayload old) {
+        return wedge(fresh) && wedge(old) && fresh.owner() == old.owner()
+                && fresh.started() >= old.started() && fresh.from().distanceToSqr(old.from()) < 1e-6;
     }
-    private void seal(Vec3 at,double r,boolean warning){
-        var right=new Vec3(Math.cos(phase*.17),0,Math.sin(phase*.17));var up=right.cross(UP);
-        plane(at,right,up,r,r,THUNDER_PIXEL_SEAL,WHITE,warning?.9:.98,0,false);
-        if(!low)plane(at.add(0,.028,0),up,right.scale(-1),r*.88,r*.88,THUNDER_PIXEL_CORONA,CYAN,warning?.36:.66,3,false);
-        if(!warning&&!p.personal()){
-            int count=low?2:4;
-            for(int i=0;i<count;i++){
-                double a=i*Math.PI*2/count+phase*.2;
-                Vec3 s=new Vec3(Math.cos(a),0,Math.sin(a));
-                plane(at.add(s.scale(r*.78)).add(0,.20,0),s,UP,.12,.22,THUNDER_PIXEL_BOLT,CYAN,.8,i,false);
-            }
-        }
-    }
-    private void impact(Vec3 at,Vec3 f,double r){
-        var s=side(f);var v=s.cross(f).normalize();
-        plane(at,s,v,r,r,THUNDER_PIXEL_IMPACT,WHITE,1,0,true);
-        plane(at.add(f.scale(.025)),f,v,r*.87,r*.87,THUNDER_PIXEL_IMPACT,CYAN,.82,1,true);
-        if(!low)plane(at.add(0,.018,0),X,Z,r*1.08,r*1.08,THUNDER_PIXEL_CORONA,BLUE,.65,2,false);
-    }
-    private void ribbon(Vec3 a,Vec3 b,double w,int tint,double alpha,int offset){
-        if(a.distanceToSqr(b)<1E-9)return;
-        var f=direction(a,b);var s=side(f);var v=s.cross(f).normalize();var center=a.lerp(b,.5);
-        double length=a.distanceTo(b)*.56;
-        plane(center,f,s,length,w,THUNDER_PIXEL_BOLT,tint,alpha,offset,false);
-        plane(center.add(s.scale(.012)),f,v,length,w*.85,THUNDER_PIXEL_BOLT,tint,alpha*.86,offset+2,false);
-    }
-    // Material zero samples a single texel, so each dash has a solid core throughout its lifetime.
+
     private void dash(Vec3 start,Vec3 end,Vec3 across,int tint,float opacity){
         Vec3 a=start.subtract(across),b=end.subtract(across),c=end.add(across),d=start.add(across);
         out.add(new Quad(a,b,c,d,tint,opacity*fade));
         out.add(new Quad(d,c,b,a,tint,opacity*fade));
     }
-    private void bolt(Vec3 from,Vec3 to,double w,boolean branches){
-        if(from.distanceToSqr(to)<1E-9)return;
-        Vec3 f=direction(from,to),s=side(f),v=s.cross(f).normalize(),last=from;
-        int count=low?3:5;
-        for(int i=1;i<=count;i++){
-            Vec3 next=from.lerp(to,i/(double)count);
-            if(i<count)next=next.add(s.scale(Math.sin(i*7.3+Math.floor(phase))*.11)).add(v.scale(Math.cos(i*4.7)*.07));
-            ribbon(last,next,w,WHITE,1,i);
-            if(!low)ribbon(last.add(s.scale(.022)),next.add(s.scale(.022)),w*1.65,BLUE,.22,i+3);
-            if(branches&&i<count&&(low?i==1:i%2==0))
-                ribbon(next,next.add(s.scale((i%2==0?1:-1)*.42)).add(v.scale(.20)),w*.55,CYAN,.82,i+1);
-            last=next;
+
+    private void hint(Vec3 at, Vec3 end, Vec3 f, Vec3 s, Vec3 v) {
+        // Keep both detail modes evenly spaced. Two crossed strips remain visible from above and side-on.
+        double length=at.distanceTo(end);
+        int count=Math.clamp((int)Math.round(length/.47),1,20);
+        Vec3 half=f.scale(Math.min(.14,length/count*.29));
+        for(int i=0;i<count;i++){
+            Vec3 mid=at.lerp(end,(i+.5)/count);
+            Vec3 start=mid.subtract(half),finish=mid.add(half);
+            if(!low){
+                dash(start,finish,s.scale(.033),0x238EFF,.28f);
+                dash(start,finish,v.scale(.033),0x238EFF,.28f);
+            }
+            dash(start,finish,s.scale(.018),0x71E7FF,.62f);
+            dash(start,finish,v.scale(.018),0x71E7FF,.62f);
         }
     }
-    /** Convex crescent edge is +U; both crossed planes map +U to real travel. */
-    private void slash(Vec3 at,Vec3 f,double r,double roll,boolean flight){
-        var s=side(f);var v=s.cross(f).normalize();
-        var u=v.scale(Math.cos(roll)).add(s.scale(Math.sin(roll)));
-        var cross=v.scale(-Math.sin(roll)).add(s.scale(Math.cos(roll)));
-        plane(at,f,u,r,r*.72,THUNDER_PIXEL_SLASH,WHITE,1,0,!flight);
-        plane(at.subtract(f.scale(.04)),f,cross,r*.92,r*.65,THUNDER_PIXEL_SLASH,CYAN,.88,2,!flight);
-        if(!low)plane(at.subtract(f.scale(.12)),f,u,r*1.13,r*.81,THUNDER_PIXEL_SLASH,BLUE,.48,4,false);
+
+    private static Vec3 radial(double angle) {
+        return new Vec3(Math.cos(angle),0,Math.sin(angle));
     }
-    private void pillar(Vec3 from,Vec3 to,double width,int offset){
-        if(from.distanceToSqr(to)<1E-9)return;
-        var axis=direction(from,to);var s=side(axis);var v=s.cross(axis).normalize();
-        var center=from.lerp(to,.5);double height=from.distanceTo(to)*.54;
-        plane(center,s,axis,width,height,THUNDER_PIXEL_PILLAR,WHITE,1,offset,true);
-        plane(center.add(s.scale(.025)),v,axis,width*.9,height,THUNDER_PIXEL_PILLAR,CYAN,.86,offset+1,true);
-        if(!low)plane(center.add(v.scale(.04)),s,axis,width*1.45,height,THUNDER_PIXEL_PILLAR,BLUE,.24,offset+2,true);
-    }
-    private Vec3 fanDirection(Vec3 forward,double angle){
+
+    private static Vec3 fanDirection(Vec3 forward, double angle) {
         return forward.scale(Math.cos(angle)).add(side(forward).scale(Math.sin(angle)));
     }
-    /** The warning and release share the actual 120-degree sector, never a full circle. */
-    private void fan(Vec3 at,Vec3 forward,double radius,boolean warning){
-        Vec3 flat=new Vec3(forward.x,0,forward.z);flat=flat.lengthSqr()<1E-9?Z:flat.normalize();
+
+    private void star(Vec3 center, double size, int tint, int seed, double alpha) {
+        Vec3 across = radial(seed*2.4 + phase);
+        layers.sheet(center,across.scale(size),UP.scale(size),THUNDER_PIXEL_CORONA,tint,alpha,seed);
+        if (!low) layers.sheet(center,side(across).scale(size*.78),UP.scale(size*.88),
+                THUNDER_PIXEL_CORONA,tint,alpha*.79,seed+2);
+    }
+
+    private void spray(Vec3 center, double radius, int count) {
+        for (int i=0; i<count; i++) {
+            double t = Math.clamp((progress - .043*(i%4))*1.12,0,1);
+            Vec3 dir = radial(i*2.4+p.started()%11);
+            double distance = radius*(.13+t*(.64+.12*(i%3)));
+            double lift = radius*t*(1-t)*(1.1+.48*(i%5));
+            Vec3 point = center.add(dir.scale(distance)).add(0,lift,0);
+            double size = (.085 + .08*radius)*(1-.58*t);
+            star(point,size,i%4==0 ? GOLD : i%2==0 ? CYAN : ICE,i,1-.55*t);
+            if (!low && i%2==0)
+                layers.span(point.subtract(dir.scale(distance*.38)), point, UP.scale(size*.7),
+                        THUNDER_PIXEL_SEAL,CYAN,.78*(1-t),i);
+        }
+    }
+
+    /** Two thin filaments cross at the centerline. The slower, wider wake drifts behind them. */
+    private void bolt(Vec3 a, Vec3 b, double half, int seed) {
+        if (a.distanceToSqr(b)<1e-9) return;
+        Vec3 f=direction(a,b), s=side(f), up=s.cross(f);
+        double roll = phase*1.6 + seed;
+        Vec3 width = up.scale(Math.cos(roll)).add(s.scale(Math.sin(roll)));
+        layers.span(a,b,width.scale(half),THUNDER_PIXEL_BOLT,ICE,1,seed);
+        layers.span(a,b,width.cross(f).scale(half*.76),THUNDER_PIXEL_BOLT,CYAN,.89,seed+3);
+        if (!low) {
+            Vec3 delta = width.cross(f).scale(.095*half);
+            layers.span(a.add(delta),b.add(delta),width.scale(half*1.42),THUNDER_PIXEL_SEAL,BLUE,.58,seed+1);
+        }
+    }
+
+    /** Unwrap a single stroke around the orbit. Back and front portions sort independently. */
+    private void orbit(Vec3 center, double r, double angle, double sweep, double tilt, double half,
+                       int material, int color, int seed, double alpha) {
+        int count = low ? 5 : 10;
+        Vec3 previous = null, width = null;
+        for (int i=0; i<=count; i++) {
+            double t = (double)i/count;
+            Vec3 dir = radial(angle + t*sweep);
+            double rise = tilt*(2*t-1) + half*.24*Math.sin(8*t+angle);
+            Vec3 point = center.add(dir.scale(r)).add(0,rise,0);
+            Vec3 edge = UP.add(dir.scale(.36*Math.cos(phase+5*t))).scale(half*(.51+.49*Math.sin(Math.PI*t)));
+            if (i>0) layers.strip(previous,point,width,edge,t-1.0/count,t,material,color,alpha,seed);
+            previous=point;
+            width=edge;
+        }
+    }
+
+    private void guard(Vec3 feet, double r) {
+        // Driven by the shared clock, so the six-tick status refresh never rewinds a sweep.
+        double angle = clock*.17, pulse = .5+.5*Math.cos(clock*Math.PI/10);
+        double radius = r*(1.18+.22*pulse);
+        orbit(feet.add(0,.94,0),radius,angle,5.54,.53,.46,THUNDER_PIXEL_SEAL,ICE,0,1);
+        orbit(feet.add(0,1.08,0),radius*1.12,-angle*.81,4.8,-.4,.34,THUNDER_PIXEL_BOLT,CYAN,4,.92);
+        orbit(feet.add(0,.86,0),radius*1.04,angle-.46,5.28,.52,.56,THUNDER_PIXEL_SEAL,BLUE,3,.52);
+        if (!low) orbit(feet.add(0,.41,0),radius*.91,angle*1.3,3.7,.24,.23,THUNDER_PIXEL_BOLT,ICE,6,.92);
+        rim(feet.add(0,.055,0),radius*1.08,.17,-angle*.42,1,CYAN);
+        for (int i=0; i<(low?4:10); i++) {
+            double t = (clock*.047+i*.31)%1;
+            star(feet.add(radial(angle+i*2.4).scale(radius+.08)).add(0,.16+1.78*t,0),
+                    .12,i%5==0 ? GOLD : ICE,i,Math.sin(Math.PI*t));
+        }
+    }
+
+    /** A broken edge lies on the ground. Its brighter front and echoes can expand separately. */
+    private void rim(Vec3 at, double radius, double width, double angle, double fill, int color) {
+        int count = low ? 10 : 20;
+        double step = Math.PI*2/count;
+        for (int i=0; i<count; i++) {
+            double a = angle+step*i;
+            Vec3 u=radial(a), v=radial(a+step*fill);
+            // Keep one edge anchored at the true radius, even for low detail and collapsing rings.
+            double half = Math.min(width,radius*.31);
+            int part = i%5;
+            layers.strip(at.add(u.scale(radius-half)),at.add(v.scale(radius-half)),
+                    u.scale(-half),v.scale(-half),part/5.0,(part+1)/5.0,
+                    fill<1 ? THUNDER_PIXEL_BOLT : THUNDER_PIXEL_SEAL,color,.98,i/5);
+        }
+    }
+
+    private void pulse(Vec3 at, double r) {
+        boolean relay = r < ThunderGuardSkill.PULSE_RADIUS;
+        rim(at,r,.148,phase*.16,relay ? .73 : 1,relay ? CYAN : ICE);
+        double spread = r*(.24+.76*progress);
+        rim(at.add(0,.042,0),spread,.22,-phase*.32,1,relay ? ICE : CYAN);
+        if (!low) rim(at.add(0,.024,0),spread*.965,.159,phase*.37,.82,BLUE);
+        for (int i=0; i<(low ? 4 : 10); i++) {
+            Vec3 dir = radial(i*2.4+phase);
+            Vec3 point = at.add(dir.scale(spread));
+            layers.span(point,point.add(0,.18+.32*Math.sin(progress*Math.PI),0),
+                    side(dir).scale(.18),THUNDER_PIXEL_BOLT,CYAN,.82,i);
+        }
+    }
+
+    private void stormRim(Vec3 at, double r) {
+        boolean warning = p.angle()==WARNING, closing=collapse(p);
+        double reach = closing ? r*(1-progress) : r;
+        rim(at,reach,warning ? .24 : .22,phase*.16,warning ? .72 : 1,ICE);
+        if (warning) {
+            rim(at.add(0,.012,0),r*(.2+.74*progress),.21,-phase*.34,.69,BLUE);
+        } else if (!closing) {
+            rim(at.add(0,.018,0),r*.96,.14,-phase*.26,.8,BLUE);
+            for (int i=0; i<(low ? 5 : 12); i++) {
+                Vec3 dir=radial(Math.PI*2*i/(low ? 5 : 12));
+                double power=.5+.5*Math.sin(clock*.63+i);
+                Vec3 foot=at.add(dir.scale(r));
+                layers.span(foot,foot.add(dir.scale(.18)).add(0,.18+.44*power,0),side(dir).scale(.2),
+                        THUNDER_PIXEL_BOLT,CYAN,.45+.55*power,i);
+            }
+        } else {
+            rim(at.add(0,.024,0),reach*.88,.28,-phase,.86,CYAN);
+        }
+    }
+
+    private void impact(Vec3 at, Vec3 f, double r) {
+        Vec3 s=side(f), v=s.cross(f);
+        double scale=r*(.8+.48*Math.sin(progress*Math.PI));
+        layers.flash(at,s.scale(scale),v.scale(scale),progress,ICE,1);
+        layers.flash(at.add(f.scale(.035)),f.scale(scale*.85),v.scale(scale*.82),progress-.08,CYAN,.91);
+        star(at,scale*.54,ICE,1,1-progress);
+        spray(at,r,low ? 4 : 10);
+    }
+
+    /** The center is the circuit endpoint, 0.9 above the foot. Only the surrounding sparks drift. */
+    private void wedgeSpark(Vec3 at) {
+        Vec3 core=at.add(0,.85,0);
+        double pulse=.5+.5*Math.sin(clock*.39);
+        double radius=.21+.045*pulse;
+        star(core,.31+.11*pulse,ICE,2,1);
+        // A pair of open, counter-facing kites holds the silhouette at grazing angles.
+        for (int i=0; i<2; i++) {
+            Vec3 axis=radial(clock*.062+i*Math.PI*.5);
+            Vec3 tip=core.add(0,.37+.04*pulse,0);
+            Vec3 bottom=core.add(0,-.38,0);
+            for (int sign : new int[]{-1,1}) {
+                Vec3 edge=axis.scale(sign*radius);
+                Vec3 corner=core.add(edge).add(0,.04*sign,0);
+                Vec3 half=axis.scale(.126);
+                layers.span(tip,corner,half,THUNDER_PIXEL_SEAL,i==0 ? ICE : CYAN,1,i+sign);
+                layers.span(corner,bottom,half,THUNDER_PIXEL_BOLT,ICE,.97,i+sign+2);
+            }
+            layers.span(at,core,axis.scale(.15+.05*pulse),THUNDER_PIXEL_BOLT,CYAN,.94,i+1);
+        }
+        orbit(core,.29,phase*2.2,4.9,.16,.13,THUNDER_PIXEL_SEAL,BLUE,2,.92);
+        if (!low) orbit(core,.32,-phase*1.6,3.6,-.18,.098,THUNDER_PIXEL_BOLT,ICE,5,.87);
+        for (int i=0; i<(low ? 3 : 7); i++) {
+            double t=(clock*.041+i*.33)%1;
+            Vec3 point=at.add(radial(phase*2+i*2.4).scale(.46-.28*t)).add(0,.08+t*1.16,0);
+            star(point,.085+.056*t,i%3==0 ? GOLD : CYAN,i,Math.sin(Math.PI*t));
+        }
+    }
+
+    private void strike(Vec3 at, Vec3 end, double r) {
+        boolean storm=p.variant()==STORM, main=storm && r>=NineThunderSkill.RADIUS;
+        boolean finale=main && p.angle()==1;
+        Vec3 axis=direction(at,end), s=side(axis), v=s.cross(axis);
+        Vec3 center=at.lerp(end,.5), vertical=end.subtract(at).scale(.5);
+        double width=(main ? (finale ? 2.44 : 2.09) : .82)*(1-.67*progress);
+        int seed=(int)Math.floorMod(p.started(),7);
+        // Main downstroke, transverse fork and the preceding blue exposure dissipate out of phase.
+        layers.sheet(center,s.scale(width),vertical,THUNDER_PIXEL_PILLAR,ICE,1,seed);
+        layers.sheet(center,v.scale(width*.89),vertical,THUNDER_PIXEL_PILLAR,CYAN,.94,seed+3);
+        if (!low) layers.sheet(center.add(s.scale(width*.13)),s.add(v.scale(.37)).scale(width*1.19),
+                vertical,THUNDER_PIXEL_PILLAR,BLUE,.68*(1-progress),seed-1);
+        if (main) {
+            int forks=low ? 3 : 6;
+            for (int i=0; i<forks; i++) {
+                Vec3 dir=radial(i*Math.PI*2/forks+seed);
+                Vec3 base=at.add(dir.scale(r*(.32+.51*progress)));
+                bolt(at.lerp(end,.36+.13*(i%4)),base,.83*(1-.65*progress),i);
+                layers.span(at,base,side(dir).scale(.71),THUNDER_PIXEL_BOLT,ICE,.94,i);
+                layers.flash(base.add(0,.13,0),side(dir).scale(.64),UP.scale(.72),progress-i*.026,ICE,.98);
+            }
+            rim(at.add(0,.028,0),r*(.15+.83*progress),.26,phase,.85,CYAN);
+        } else if (storm && r==NineThunderSkill.WEDGE_RESONANCE_RADIUS) {
+            pulse(at,r);
+        }
+        layers.flash(at.add(0,.05,0),X.scale(main?2.8:.82),Z.scale(main?2.8:.82),progress,ICE,1);
+        if (main || !storm || r!=NineThunderSkill.WEDGE_RESONANCE_RADIUS)
+            spray(at.add(0,.09,0),main ? 2.5 : .83,low ? 4 : 12);
+    }
+
+    private void fan(Vec3 at, Vec3 f, double r, boolean warning) {
+        Vec3 forward=direction(Vec3.ZERO,new Vec3(f.x,0,f.z));
         double half=Math.toRadians(Math.clamp(p.angle(),1,180)*.5);
-        int arcs=low?8:16;
-        if(warning){
-            for(double a:new double[]{-half,half})groundLine(at,at.add(fanDirection(flat,a).scale(radius)),.035,.62,0);
-            for(int i=0;i<arcs;i++)groundLine(at.add(fanDirection(flat,-half+2*half*i/arcs).scale(radius)),
-                    at.add(fanDirection(flat,-half+2*half*(i+1)/arcs).scale(radius)),.035,.52,i);
-            return;
-        }
-        int rays=low?3:7;
-        for(int i=0;i<rays;i++){
-            var dir=fanDirection(flat,-half+2*half*i/(rays-1));
-            Vec3 previous=at.add(dir.scale(.4));
-            for(int j=1;j<=3;j++){
-                Vec3 next=at.add(dir.scale(.4+(radius-.4)*j/3));
-                if(j<3)next=next.add(side(dir).scale(Math.sin(i*3.1+j*6.7+Math.floor(phase))*.16)).add(0,.18+j*.12,0);
-                ribbon(previous,next,.27,WHITE,1,i+j);previous=next;
+        double reach=warning ? r : r*(.52+.48*Math.min(1,progress*1.65));
+        int count=low ? 8 : 16;
+        for (int i=0; i<count; i++) {
+            Vec3 a=fanDirection(forward,half*(2.0*i/count-1));
+            Vec3 b=fanDirection(forward,half*(2.0*(i+1)/count-1));
+            Vec3 from=at.add(a.scale(reach)), to=at.add(b.scale(reach));
+            if (warning) {
+                layers.span(from,from.lerp(to,.87),a.scale(.17),THUNDER_PIXEL_SEAL,CYAN,.95,i+3);
+                layers.span(from,to,a.scale(.13),THUNDER_PIXEL_BOLT,ICE,.87,i);
+            } else {
+                double height=.69+.56*Math.sin(progress*Math.PI);
+                int j=i%4;
+                layers.strip(from.add(0,.17,0),to.add(0,.17,0),UP.scale(height),UP.scale(height),
+                        j*.25,(j+1)*.25,THUNDER_PIXEL_SEAL,BLUE,.89,i/4);
+                if (!low) layers.span(from,to,a.scale(.27),THUNDER_PIXEL_BOLT,CYAN,.92,i);
             }
         }
-        // A rising curved shock front makes the fan readable in perspective, with gaps between forks.
-        double reach=radius*(.62+.38*progress);
-        for(int i=0;i<arcs;i++){
-            Vec3 a=at.add(fanDirection(flat,-half+2*half*i/arcs).scale(reach)),
-                    b=at.add(fanDirection(flat,-half+2*half*(i+1)/arcs).scale(reach));
-            ribbon(a,b,.20,CYAN,.88,i);
+        if (warning) {
+            for (int sign:new int[]{-1,1}) {
+                Vec3 dir=fanDirection(forward,half*sign);
+                layers.span(at,at.add(dir.scale(r)),side(dir).scale(.19),THUNDER_PIXEL_SEAL,CYAN,.94,sign+3);
+                layers.span(at,at.add(dir.scale(r)),side(dir).scale(.16),THUNDER_PIXEL_BOLT,ICE,.78,sign);
+            }
+            return;
         }
-        impact(at.add(flat.scale(.8)),flat,.58);
-        if(!low)slash(at.add(flat.scale(radius*.45)).add(0,.5,0),flat,1.6,.5,false);
-        for(int i=0;i<(low?1:3);i++){
-            var hit=at.add(fanDirection(flat,(i-(low?0:1))*half*.65).scale(radius*.76));
-            pillar(hit,hit.add(0,1.4,0),.20,i);
+        int rays=low ? 3 : 5;
+        for (int i=0; i<rays; i++) {
+            Vec3 dir=fanDirection(forward,half*(2.0*i/(rays-1)-1));
+            Vec3 start=at.add(dir.scale(.26)), end=at.add(dir.scale(r));
+            Vec3 mid=at.add(dir.scale(r*.48)).add(0,.14,0).add(side(dir).scale(.16*Math.sin(i+progress*8)));
+            bolt(start,mid,.68,i);
+            bolt(mid,end,.76,i+1);
+            layers.span(start,end,side(dir).scale(.88),THUNDER_PIXEL_SEAL,CYAN,.84,i);
+            layers.flash(end.add(0,.22,0),side(dir).scale(.81),UP.scale(.93),progress-i*.027,GOLD,.9);
         }
+        spray(at.add(forward.scale(.62)),.91,low ? 2 : 6);
     }
-    private void groundLine(Vec3 a,Vec3 b,double width,double alpha,int offset){
-        var dir=direction(a,b);
-        plane(a.lerp(b,.5),dir,side(dir),a.distanceTo(b)*.5,width,THUNDER_PIXEL_BOLT,CYAN,alpha,offset,false);
-    }
-    public static final int STUN = 3, SLOW = 4;
 
-    private void charged(Vec3 at, Vec3 side) {
-        int stage = (int)p.angle();
-        if (stage == STUN || stage == SLOW) {
-            double collapse = Math.min(1, age / 2);
-            for (int sign : new int[]{-1, 1}) {
-                var point = at.add(side.scale(sign * .54 * (1 - collapse))).add(0, 1.05, 0);
-                plane(point, side, UP, .2, .2, THUNDER_PIXEL_SEAL, WHITE, 1 - progress, 0, false);
-            }
-            pillar(at.add(0, 2.7 - 2 * collapse, 0), at.add(0, 2.85, 0), .32, 0);
-            if (stage == SLOW) seal(at.add(0, .12, 0), .61, true);
-            else impact(at.add(0, 1.33, 0), side.cross(UP), .37);
+    private void charge(Vec3 at, Vec3 end, Vec3 f, Vec3 s, Vec3 v, double r) {
+        if (p.variant()==JUDGMENT) {
+            fan(at,f,r,true);
             return;
         }
-        for (int i = 0; i < stage; i++) {
-            var center = at.add(side.scale(.54)).add(0, .88 + i * .35, 0);
-            int color = i == 0 ? CYAN : WHITE;
-            plane(center, side, UP, .17, .15, THUNDER_PIXEL_SEAL, color, 1, i, false);
-            plane(center, side.cross(UP), UP, .17, .15, THUNDER_PIXEL_SEAL, color, 1, i, false);
+        for (int sign:new int[]{-1,1}) {
+            Vec3 offset=s.scale(sign*r);
+            Vec3 a=at.add(offset), b=end.add(offset.scale(p.variant()==SLASH ? .5 : .1));
+            layers.span(a,b,s.scale(.093),THUNDER_PIXEL_BOLT,CYAN,.89,0);
+            layers.span(a,b,v.scale(.105),THUNDER_PIXEL_BOLT,ICE,.86,2);
+            double t=(clock*.14+.5)%1;
+            layers.span(a.lerp(b,t*.72),a.lerp(b,t),v.scale(.19),THUNDER_PIXEL_SEAL,ICE,.94,sign);
         }
     }
 
-    private void draw(){
-        Vec3 at=p.from(),end=p.to(),f=direction(at,end),s=side(f),v=s.cross(f).normalize();
+    private void shield(Vec3 at, Vec3 s, double r) {
+        if (p.variant()==ARC_SKILL && p.anchor()>=0 && p.angle()>=1 && p.angle()<=SLOW) {
+            int stage=(int)p.angle();
+            if (stage==STUN || stage==SLOW) {
+                double length=.15+2*Math.min(1,age/2);
+                Vec3 center=at.add(0,2.85-length*.5,0);
+                layers.sheet(center,s.scale(.61),UP.scale(length*.5),THUNDER_PIXEL_PILLAR,ICE,1,1);
+                layers.sheet(center,s.cross(UP).scale(.49),UP.scale(length*.5),THUNDER_PIXEL_PILLAR,CYAN,.9,4);
+                if (stage==SLOW) rim(at.add(0,.12,0),.59,.12,phase,1,CYAN);
+                else impact(at.add(0,1.33,0),s.cross(UP),.37);
+            } else {
+                for (int i=0; i<stage; i++) {
+                    Vec3 center=at.add(0,.85+i*.39,0);
+                    double angle=phase*1.9+i*Math.PI;
+                    orbit(center,.49,angle,5.6,.05,.136,THUNDER_PIXEL_BOLT,ICE,2*i,1);
+                    orbit(center,.51,angle-.27,4.2,.06,.147,THUNDER_PIXEL_SEAL,BLUE,i,.64);
+                    star(center.add(s.scale(.51)),.115,i==0 ? CYAN : GOLD,i,1);
+                }
+            }
+        } else if (p.variant()==RESONANCE) {
+            Vec3 center=at.add(s.scale(.48)).add(0,1.3,0);
+            orbit(center,.18,phase*3,5,.15,.14,THUNDER_PIXEL_BOLT,CYAN,0,.98);
+            star(center,.24,ICE,0,1);
+        } else guard(at,r);
+    }
+
+    private void beam(Vec3 at, Vec3 end, Vec3 f, Vec3 s, Vec3 v) {
+        if (at.distanceToSqr(end)<1e-9) return;
+        if (circuitBeam(p) && p.radius()<.05f) {
+            hint(at,end,f,s,v);
+            return;
+        }
+        if (p.variant()==BLINK) {
+            // Streaks detach from the arrival and disintegrate along the original blink path.
+            bolt(at,end,.48*(1-.65*progress),1);
+            int count=low ? 6 : 14;
+            for (int i=0; i<count; i++) {
+                double t=(i+.5)/count;
+                Vec3 drift=s.scale(Math.sin(i*2.4)*(.16+progress*.31)).add(v.scale(.34*Math.cos(i*2.1)));
+                Vec3 start=at.lerp(end,t*.7).add(drift);
+                Vec3 dest=at.lerp(end,t).add(drift.scale(.81));
+                layers.span(start,dest,v.scale(.13),THUNDER_PIXEL_SEAL,i%2==0 ? ICE : BLUE,.95,i);
+                star(dest,.1,CYAN,i,.8);
+            }
+            return;
+        }
+        Hop hop=Hop.decode(p);
+        boolean splash=p.variant()==RESONANCE && p.kind()==BEAM && p.angle()==RESONANCE_TRAVEL;
+        double delay=hop!=null ? (hop.order()-1)*.6 : splash ? RESONANCE_TRAVEL : 0;
+        double elapsed=age-delay;
+        if (elapsed<0) return;
+        boolean moving=hop!=null || splash;
+        Vec3 head=moving ? at.lerp(end,Math.min(1,(elapsed+.08)/1.6)) : end;
+        boolean relay=hop!=null && hop.relay();
+        double width=relay ? .44 : .61;
+        double distance=at.distanceTo(head);
+        int parts=Math.clamp((int)Math.ceil(distance/2.2),1,low ? 3 : 5);
+        Vec3 last=at;
+        for (int i=1; i<=parts; i++) {
+            Vec3 next=at.lerp(head,(double)i/parts);
+            if (i<parts) next=next.add(s.scale(.17*Math.sin(i*2.4+Math.floor(clock*.5))))
+                    .add(v.scale(.15*Math.cos(i*4.5+phase)));
+            bolt(last,next,Math.min(distance*.39,width),i);
+            if (i<parts) {
+                Vec3 tip=next.add(s.scale(i%2==0 ? .42 : -.42)).add(v.scale(.28)).add(f.scale(.3));
+                layers.span(next,tip,v.scale(.18),THUNDER_PIXEL_BOLT,CYAN,.89,i+3);
+                star(tip,.087,ICE,i,.8);
+            }
+            last=next;
+        }
+        star(head,.21,relay ? GOLD : ICE,0,1);
+        if (!moving || elapsed>=1.52)
+            layers.flash(head,s.scale(.31),v.scale(.31),moving ? (elapsed-1.52)/4 : progress,ICE,1);
+    }
+
+    /** Two crossed traces and separated curling filaments, all transverse to the received path.
+     * Even an extremely short final segment ends at its wall-contact plane. */
+    private void flightWake(Vec3 from, Vec3 to, Vec3 s, Vec3 v, boolean sword) {
+        double energy=Math.pow(1-progress,1.15), shrink=.48+.52*energy;
+        int segments=low ? 2 : 5;
+        for (int i=0; i<segments; i++) {
+            double t=(double)i/segments, u=(double)(i+1)/segments;
+            Vec3 a=from.lerp(to,t), b=from.lerp(to,u);
+            double width=(sword ? .28 : .19)*shrink;
+            layers.strip(a,b,s.scale(width*(.5+t)),s.scale(width*(.5+u)),t,u,THUNDER_PIXEL_BOLT,ICE,.96*energy,0);
+            layers.strip(a,b,v.scale(width),v.scale(width),t,u,THUNDER_PIXEL_BOLT,BLUE,.8*energy,2);
+            for (int sign:new int[]{-1,1}) {
+                double height=sign*(sword ? .58 : .29)*shrink;
+                Vec3 left=a.add(v.scale(height*(.5+.5*t))).add(s.scale(.09*Math.sin(phase+5*t)));
+                Vec3 right=b.add(v.scale(height*(.5+.5*u))).add(s.scale(.09*Math.sin(phase+5*u)));
+                layers.strip(left,right,v.scale(width*.55),v.scale(width*.74),t,u,THUNDER_PIXEL_BOLT,CYAN,.84*energy,sign+4);
+            }
+        }
+    }
+
+    private void flight(Vec3 at, Vec3 end, Vec3 f, Vec3 s, Vec3 v, boolean sword) {
+        if (at.distanceToSqr(end)<1e-9) return;
+        Vec3 head=at.lerp(end,Math.min(1,age));
+        if (age<1 && usesProjectileModel(p)) ThunderProjectileModels.append(out,head,f,sword,low,fade);
+        bolt(at.subtract(f.scale(.6)),head,sword ? .23 : .17,0);
+        if (age>=1) return;
+        if (sword) {
+            int count=low ? 2 : 3;
+            for (int i=0; i<count; i++) {
+                Vec3 center=head.subtract(f.scale(.91+i*.28));
+                Vec3 axis=v.add(s.scale((i-1)*.24)).normalize();
+                layers.sheet(center,f.scale(1.45-i*.12),axis.scale(1.58-i*.1),THUNDER_PIXEL_SLASH,
+                        i==0 ? ICE : i==1 ? CYAN : BLUE,1-.24*i,-i*2);
+            }
+        } else {
+            star(head.subtract(f.scale(.24)),.39,ICE,1,1);
+        }
+        for (int sign:new int[]{-1,1}) {
+            Vec3 tip=head.subtract(f.scale(sword ? .46 : .34)).add(v.scale(sign*(sword ? .72 : .21)));
+            Vec3 tail=tip.subtract(f.scale(sword ? 1.05 : .8)).add(s.scale(sign*.13));
+            bolt(tail,tip,.22,sign+2);
+            if (!low) bolt(tip,head.subtract(f.scale(.1)),.15,sign+3);
+        }
+    }
+
+    static int resonanceTravel(Vec3 origin, Vec3 target) {
+        return origin.distanceToSqr(target)<1e-8 ? 0 : RESONANCE_TRAVEL;
+    }
+
+    /** Recorded single-target hit. A narrow crescent stays on the hit line in any view. */
+    private void resonance(Vec3 at, Vec3 end, Vec3 f, Vec3 side, Vec3 up) {
+        double distance=at.distanceTo(end);
+        double travel=resonanceTravel(at,end);
+        if (age>=travel) {
+            double t=(age-travel)/(p.life()-travel);
+            layers.flash(end,side.scale(.36),up.scale(.69),t,ICE,1);
+            layers.flash(end,f.scale(.34),up.scale(.6),t,CYAN,.85);
+            star(end,.24,ICE,1,1-t);
+            return;
+        }
+        // A slight yaw keeps the edge readable along the caster's line of sight.
+        double t=age/travel;
+        double reach=Math.min(.68,distance*.4);
+        double front=reach+(distance-reach)*t;
+        Vec3 head=at.add(f.scale(front));
+        double height=.76+.26*Math.sin(t*Math.PI);
+        for (int i=0; i<(low ? 2 : 3); i++) {
+            double lag=Math.min(front*.35,i*.19);
+            double half=Math.min((front-lag)*.5,reach*(.76-.1*i));
+            Vec3 center=head.subtract(f.scale(lag+half));
+            Vec3 right=f.scale(half).add(side.scale(i==1 ? -.18 : .22));
+            Vec3 vertical=up.scale(height*(1-.1*i)).add(side.scale(.055));
+            layers.sheet(center,right,vertical,THUNDER_PIXEL_SLASH,
+                    i==0 ? ICE : i==1 ? CYAN : BLUE,1-.28*i,-2*i);
+        }
+        for (int sign : new int[]{-1,1}) {
+            Vec3 wing=head.add(up.scale(sign*height*.41)).subtract(f.scale(front*.2));
+            Vec3 tail=wing.subtract(f.scale(Math.min(front*.72,1.1))).add(side.scale(sign*.09));
+            layers.span(tail,wing,up.scale(.18),THUNDER_PIXEL_BOLT,CYAN,.86,sign+1);
+            if (!low) layers.span(tail,wing,side.scale(.14),THUNDER_PIXEL_SEAL,BLUE,.64,sign+3);
+        }
+    }
+
+    private void arc(Vec3 at, Vec3 f, double r) {
+        if (p.variant()==JUDGMENT) {
+            fan(at,f,r,false);
+            return;
+        }
+        double half=Math.toRadians(p.angle()*.5);
+        double reach=r*(.27+.73*Math.min(1,progress*2.5));
+        int steps=low ? 7 : 14;
+        for (int i=0; i<steps; i++) {
+            double t=(double)i/steps, u=(double)(i+1)/steps;
+            Vec3 a=fanDirection(f,half*(2*t-1)), b=fanDirection(f,half*(2*u-1));
+            Vec3 start=at.add(a.scale(reach)).add(0,t*.48,0), end=at.add(b.scale(reach)).add(0,u*.48,0);
+            layers.strip(start,end,UP.scale(.38),UP.scale(.38),t,u,THUNDER_PIXEL_BOLT,ICE,1,0);
+            layers.strip(start,end,a.scale(.61),b.scale(.61),t,u,THUNDER_PIXEL_SEAL,CYAN,.96,2);
+            if (!low) layers.strip(start.subtract(a.scale(.27)),end.subtract(b.scale(.27)),
+                    UP.scale(.53),UP.scale(.53),t,u,THUNDER_PIXEL_SEAL,BLUE,.7,5);
+            if (i%3==1) star(start,.14,ICE,i,.9);
+        }
+    }
+
+    private void burst(Vec3 at, Vec3 end, Vec3 f, double r) {
+        if (overload(p) && p.variant()==JUDGMENT) {
+            pulse(end.add(0,.065,0),r);
+            impact(at,Z,1.18);
+        } else if (p.variant()==BLINK && r>1) {
+            rim(at,r,.23,phase,.86,CYAN);
+            int rays=low ? 5 : 9;
+            for (int i=0; i<rays; i++) {
+                Vec3 dir=radial(i*2.4);
+                Vec3 tip=at.add(dir.scale(r*(.42+.57*progress)));
+                layers.span(at,tip,side(dir).scale(.37),THUNDER_PIXEL_BOLT,ICE,.96,i);
+                layers.span(at,tip.add(0,.82*(1-progress),0),UP.scale(.32),THUNDER_PIXEL_SEAL,CYAN,.88,i);
+            }
+            spray(at,1.9,low ? 4 : 11);
+        } else {
+            impact(at,f,Math.min(1.45,r));
+            if (p.variant()==0) {
+                for (int i=0; i<3; i++)
+                    orbit(at.add(0,i*.26,0),.45,phase*2+i*2.1,4.7,.08,.19,THUNDER_PIXEL_BOLT,ICE,i,1);
+            }
+        }
+    }
+
+    /** Retain an exact, stationary boundary underneath the circulating selection highlights. */
+    private void reticle(Vec3 at, double r) {
+        int steps=low ? 16 : 28;
+        for (int i=0; i<steps; i++) {
+            Vec3 a=radial(2*Math.PI*i/steps), b=radial(2*Math.PI*(i+1)/steps);
+            dash(at.add(a.scale(r)),at.add(b.scale(r)),a.add(b).normalize().scale(.014),CYAN,.8f);
+        }
+        rim(at.add(0,.007,0),r,.14,phase*.56,.85,ICE);
+        for (int i=0; i<4; i++) {
+            Vec3 dir=radial(i*Math.PI*.5);
+            dash(at.add(dir.scale(.12)),at.add(dir.scale(.4)),side(dir).scale(.022),ICE,.97f);
+            Vec3 center=at.add(radial(phase+i*Math.PI*.5).scale(r));
+            layers.sheet(center,X.scale(.22),Z.scale(.22),THUNDER_PIXEL_CORONA,CYAN,.89,i);
+        }
+    }
+
+    private void draw() {
+        Vec3 at=p.from(), end=p.to(), f=direction(at,end), s=side(f), v=s.cross(f);
         double r=Math.max(.08,p.radius());
-        if(isProjectileWake(p)){flightWake(at,end,f,s,v,p.variant()==SLASH);return;}
-        switch(p.kind()){
-            case FLIGHT -> {
-                if(at.distanceToSqr(end)<1E-9)return;
-                Vec3 head=at.lerp(end,Math.clamp(age,0,1));
-                boolean sword=p.variant()==SLASH;
-                ribbon(at.subtract(f.scale(.8)),head,sword?.35:.23,WHITE,1,0);
-                if(!low)ribbon(at.subtract(f.scale(1.1)).add(v.scale(.035)),head,.34,BLUE,.55,3);
-                // Only one tick owns the moving crescent. Remaining lifetime contains a decaying wake, never a parked body.
-                if(age<1){
-                    if(usesProjectileModel(p)){
-                        ThunderProjectileModels.append(out,head,f,sword,low,fade);
-                        impact(head.subtract(f.scale(sword?.25:.4)),f,sword?.20:.14);
-                        // Separate animated forks/tails decorate the solid core instead of replacing it.
-                        for(int i=0;i<(low?1:2);i++){
-                            double sign=i==0?1:-1;
-                            var branch=head.add(v.scale(sign*(sword?.72:.28))).subtract(f.scale(sword?.45:.4));
-                            ribbon(branch.subtract(f.scale(sword?1.1:.75)).add(v.scale(sign*.15)),branch,.10,WHITE,.85,i+2);
-                        }
-                        flightLayers(head,f,s,v,sword);
-                    }else {slash(head,f,sword?.95:.53,sword?.6:phase*.13,true);impact(head,f,sword?.24:.16);}
-                }
+        if (isProjectileWake(p)) {
+            flightWake(at,end,s,v,p.variant()==SLASH);
+            return;
+        }
+        switch (p.kind()) {
+            case RETICLE -> reticle(at,r);
+            case FLIGHT -> flight(at,end,f,s,v,p.variant()==SLASH);
+            case BEAM, TRAIL -> beam(at,end,f,s,v);
+            case ARC -> {
+                if (p.variant()==RESONANCE) resonance(at,end,f,s,v);
+                else arc(at,f,r);
             }
-            case BEAM,TRAIL -> {
-                if(at.distanceToSqr(end)<1E-9)return;
-                if(circuitBeam(p) && p.radius()<.05f){
-                    // Keep both detail modes evenly spaced. Two crossed strips remain visible from above and side-on.
-                    double length=at.distanceTo(end);
-                    int count=Math.clamp((int)Math.round(length/.47),1,20);
-                    Vec3 half=f.scale(Math.min(.14,length/count*.29));
-                    for(int i=0;i<count;i++){
-                        Vec3 mid=at.lerp(end,(i+.5)/count);
-                        Vec3 start=mid.subtract(half),finish=mid.add(half);
-                        if(!low){
-                            dash(start,finish,s.scale(.033),0x238EFF,.28f);
-                            dash(start,finish,v.scale(.033),0x238EFF,.28f);
-                        }
-                        dash(start,finish,s.scale(.018),0x71E7FF,.62f);
-                        dash(start,finish,v.scale(.018),0x71E7FF,.62f);
-                    }
-                    break;
-                }
-                Hop hop = Hop.decode(p);
-                if (hop != null) {
-                    boolean relay = hop.relay();
-                    double elapsed = age - (hop.order() - 1) * .6;
-                    if(elapsed<0)break;
-                    double travel=Math.min(1,(elapsed+.08)/1.6);
-                    Vec3 head=at.lerp(end,travel);
-                    double width=relay?.075:.11;
-                    bolt(at,head,width,false);
-                    // A bright leading point and converging wings mark direction even on a return path.
-                    plane(head,s,v,.18,.18,THUNDER_PIXEL_CORONA,relay?CYAN:WHITE,1,0,false);
-                    Vec3 back=head.subtract(f.scale(Math.min(.38,at.distanceTo(head))));
-                    for(int sign:new int[]{-1,1})
-                        ribbon(back.add(s.scale(sign*.17)),head,.055,relay?BLUE:CYAN,.95,2);
-                    break;
-                }
-                double width=p.variant()==JUDGMENT?Math.max(.30,r*.32):p.variant()==SLASH?.28:.11;
-                bolt(at,end,width,true);
-                if(p.variant()==JUDGMENT){
-                    plane(at.lerp(end,.5),f,v,at.distanceTo(end)*.53,Math.max(.65,r*.72),THUNDER_PIXEL_SLASH,WHITE,.96,0,true);
-                    slash(end,f,1.05,-.55,false);impact(end,f,.75);
-                    if(!low)ribbon(at,end,Math.max(.35,r*.58),BLUE,.25,4);
-                }else if(p.variant()==SLASH){
-                    impact(end,f,.48);
-                    int count=low?1:3;
-                    for(int i=0;i<count;i++){
-                        var center=at.lerp(end,Math.clamp(.18+progress*.60+i*.11,0,1));
-                        plane(center,s,v,.42,.42,THUNDER_PIXEL_CORONA,WHITE,.88,i,false);
-                        if(!low)plane(center.add(f.scale(.025)),v,s,.29,.29,THUNDER_PIXEL_SEAL,CYAN,.7,i+3,false);
-                    }
-                    if(!low)ribbon(at,end,.40,CYAN,.60,4);
-                }
-                else if(p.variant()==BLINK){seal(at,.6,false);impact(end,f,.65);}
-            }
+            case CHARGE -> charge(at,end,f,s,v,r);
+            case BURST -> burst(at,end,f,r);
+            case SHIELD -> shield(at,s,r);
             case PILLAR -> {
-                if(p.variant()==ARC_SKILL && p.angle()==0 && at.distanceTo(end)<=2.2){
-                    // Anchored node, separate from the expanding Q shock and tall paralysis strike.
-                    pillar(at,end,.16,0);
-                    Vec3 core=at.add(0,.8,0);
-                    plane(core,X,UP,.23,.23,THUNDER_PIXEL_SEAL,CYAN,.95,0,false);
-                    plane(core,Z,UP,.23,.23,THUNDER_PIXEL_SEAL,CYAN,.95,0,false);
-                    break;
-                }
-                if (p.variant() == STORM && r < NineThunderSkill.RADIUS) {
-                    pillar(at, end, .34, 0);
-                    if (r == NineThunderSkill.WEDGE_RESONANCE_RADIUS) pulseRim(at, r);
-                    else impact(at.add(0, .4, 0), Z, r);
-                    break;
-                }
-                pillar(at,end,p.variant()==STORM?.82:.42,0);
-                if(p.variant()==STORM){
-                    int count=low?2:5;double spread=Math.min(4,r*.73);
-                    for(int i=0;i<count;i++){
-                        double a=i*Math.PI*2/count+phase*.13;
-                        var delta=new Vec3(Math.cos(a)*spread,0,Math.sin(a)*spread);
-                        pillar(at.add(delta),end.add(delta).add(0,-.8-i*.14,0),.44,i%2);
-                    }
-                }
-                seal(at,Math.min(1.3,Math.max(.65,r*.5)),false);impact(at.add(0,.25,0),Z,Math.min(1,r));
-            }
-            case ARC -> {if(p.variant()==JUDGMENT)fan(at,f,r,false);else {slash(at.add(f.scale(r*.35)),f,r*.70,.65,false);impact(at.add(f.scale(r*.5)),f,r*.32);}}
-            case BURST -> {
-                if (overload(p)) {
-                    if (p.variant() == JUDGMENT) {
-                        impact(at, Z, 1.1 * (1 - .65 * progress));
-                        pulseRim(end.add(0, .065, 0), r);
-                    } else impact(at, Z, r * (1 - .65 * progress));
-                    break;
-                }
-                if(p.angle()==1){impact(at,f,.26);break;}
-                impact(at.add(0,.18,0),f,Math.min(1.5,r*.72));
-                seal(at.add(0,.01,0),r*(.5+.45*progress),false);
-                if(p.variant()==STORM)
-                    pillar(at,at.add(0,1.6,0),Math.min(.42,r*.3),2);
+                if (wedge(p)) wedgeSpark(at);
+                else strike(at,end,r);
             }
             case SEAL -> {
-                if (p.variant() == GUARD && !p.personal()) pulseRim(at, r);
-                else if (p.variant() == STORM && !p.personal()) stormRim(at, r);
-                else seal(at,r,p.angle()==WARNING);
-            }
-            case SHIELD -> {
-                if (p.variant() == ARC_SKILL && p.anchor() >= 0 && p.angle() >= 1 && p.angle() <= SLOW) {
-                    charged(at, s);
-                    break;
-                }
-                if(p.variant()==RESONANCE){
-                    plane(at.add(s.scale(.48)).add(0,1.28,0),s,UP,.25,.25,THUNDER_PIXEL_SEAL,WHITE,.92,0,false);
-                    plane(at.add(s.scale(.48)).add(0,1.28,.018),s,UP,.34,.34,THUNDER_PIXEL_CORONA,CYAN,.62,3,false);break;
-                }
-                seal(at.add(0,.035,0),r,false);
-                int count=low?3:5;
-                for(int i=0;i<count;i++){
-                    double a=i*Math.PI*2/count+phase*.45;
-                    var radial=new Vec3(Math.cos(a),0,Math.sin(a));var tangent=radial.cross(UP);
-                    var center=at.add(radial.scale(r*.93)).add(0,.87+Math.sin(phase+i)*.18,0);
-                    plane(center,tangent,UP,.32,.64,THUNDER_PIXEL_CORONA,WHITE,.92,i,false);
-                    if(!low)plane(center.add(radial.scale(.025)),tangent,UP,.20,.51,THUNDER_PIXEL_PILLAR,CYAN,.68,i,false);
-                }
-            }
-            case CHARGE -> {
-                if(p.variant()==JUDGMENT){fan(at,f,r,true);break;}
-                if (p.variant() == SLASH) {
-                    // Two converging blade edges leave the crosshair open until the actual shot.
-                    double length = at.distanceTo(end);
-                    if (length < .01) break;
-                    for (int sign : new int[]{-1, 1}) {
-                        Vec3 offset = s.scale(sign * r);
-                        Vec3 a = at.add(offset), b = end.add(offset.scale(.5));
-                        Vec3 mid = a.lerp(b, .5);
-                        double half = a.distanceTo(b) * .5;
-                        plane(mid, b.subtract(a), s, half, .065, THUNDER_PIXEL_BOLT, CYAN, .72, 0, false);
-                        plane(mid, b.subtract(a), v, half, .085, THUNDER_PIXEL_BOLT, BLUE, .65, 1, false);
+                if (p.variant()==GUARD && !p.personal()) pulse(at,r);
+                else if (p.variant()==STORM && !p.personal()) stormRim(at,r);
+                else {
+                    rim(at,r,.105,phase*.62,.64,CYAN);
+                    for (int i=0; i<4; i++) {
+                        Vec3 base=at.add(radial(phase*.62+i*Math.PI/2).scale(r));
+                        layers.span(base,base.add(0,.22+.06*Math.sin(clock*.38+i),0),
+                                radial(i+phase).scale(.12),THUNDER_PIXEL_BOLT,ICE,.92,i);
                     }
-                    break;
                 }
-                if(p.variant()==ARC_SKILL){
-                    double length=at.distanceTo(end);
-                    Vec3 mid=at.lerp(end,.5);
-                    plane(mid,f,s,length*.5,r,THUNDER_PIXEL_BOLT,CYAN,.38,0,false);
-                    plane(mid,f,v,length*.5,r,THUNDER_PIXEL_BOLT,BLUE,.32,1,false);
-                    plane(at.add(f.scale(Math.min(length,.65))),s,v,r*1.6,r*1.6,THUNDER_PIXEL_CORONA,WHITE,.85,0,false);
-                    break;
-                }
-                seal(at.add(0,.035,0),.68,false);
-                var center=at.add(f.scale(.65)).add(0,.85,0);
-                plane(center,s,UP,.38,.38,THUNDER_PIXEL_CORONA,WHITE,.97,0,false);
-                plane(center.add(f.scale(.025)),v,s,.27,.27,THUNDER_PIXEL_SEAL,CYAN,.83,3,false);
-                // Telegraph is deliberately thin/faint, not an already damaging full thunder beam.
-                ribbon(at.add(0,.015,0),end.add(0,.015,0),Math.clamp(r,.06,.20),CYAN,.30,4);
             }
-            case WALL -> {bolt(at,end,.09,false);impact(at,f,.45);}
-        }
-    }
-    /** Segmented electric ribbons persist briefly after the body has passed, then narrow and fade.
-     * No solid body, detached crescent or particles beyond the actual swept path. */
-    private void flightWake(Vec3 from,Vec3 to,Vec3 f,Vec3 s,Vec3 v,boolean sword){
-        double energy=Math.pow(1-progress,1.15),shrink=.55+.45*energy;
-        int segments=low?2:4;
-        for(int i=0;i<segments;i++){
-            double t0=i/(double)segments,t1=(i+1)/(double)segments;
-            Vec3 a=from.lerp(to,t0),b=from.lerp(to,t1);
-            double taper=.45+.55*t1;
-            ribbon(a,b,(sword?.18:.16)*taper*shrink,WHITE,.98*energy,i);
-            if(!low)ribbon(a.add(s.scale(.018)),b.add(s.scale(.018)),(sword?.50:.40)*taper*shrink,BLUE,.46*energy,i+3);
-            int wings=low?1:2;
-            for(int wing=0;wing<wings;wing++){
-                double sign=wing==0?1:-1;
-                double spread=sword?.52:.27;
-                // A split, wavy sheath. Both ends remain behind or at this segment's tip.
-                Vec3 left=a.add(v.scale(sign*spread*(.55+.45*t0)*shrink)).add(s.scale(Math.sin(t0*5+phase)*.06));
-                Vec3 right=b.add(v.scale(sign*spread*(.55+.45*t1)*shrink)).add(s.scale(Math.sin(t1*5+phase)*.06));
-                ribbon(left,right,(sword?.16:.12)*taper*shrink,CYAN,.86*energy,i+wing+2);
+            case WALL -> {
+                bolt(at,end,.32,1);
+                impact(at,f,.45);
             }
-        }
-        // The general ribbon deliberately overlaps neighbours. A contact wake must instead
-        // stop at the authoritative swept segment's end plane, including tilted wide wings.
-        double length=from.distanceTo(to);
-        out.replaceAll(q->new Quad(wakePoint(q.a(),from,f,length),wakePoint(q.b(),from,f,length),
-                wakePoint(q.c(),from,f,length),wakePoint(q.d(),from,f,length),q.color(),q.alpha(),q.material(),q.reverseV(),
-                q.startU(),q.endU(),q.startV(),q.endV()));
-        out.removeIf(q->q.b().subtract(q.a()).cross(q.c().subtract(q.a())).lengthSqr()<=1E-12);
-    }
-    private static Vec3 wakePoint(Vec3 point,Vec3 from,Vec3 forward,double length){
-        double along=point.subtract(from).dot(forward);
-        return point.add(forward.scale(Math.clamp(along,0,length)-along));
-    }
-    /** Native 256px animated planes: thin curved filaments for Slash, crossed sheath for Arc. */
-    private void flightLayers(Vec3 head,Vec3 f,Vec3 s,Vec3 v,boolean sword){
-        if(sword){
-            for(int sign:new int[]{-1,1}){
-                var tip=head.add(v.scale(sign*.98)).subtract(f.scale(.66));
-                var bend=head.add(v.scale(sign*.52)).subtract(f.scale(.20));
-                var middle=head.subtract(f.scale(.10));
-                if(low)ribbon(tip,middle,.045,CYAN,.90,sign+3);
-                else {ribbon(tip,bend,.055,WHITE,.90,sign+3);ribbon(bend,middle,.045,CYAN,.82,sign+5);}
-            }
-            plane(head.subtract(f.scale(.14)),s,v,.16,.26,THUNDER_PIXEL_CORONA,WHITE,.58,4,false);
-        }else{
-            var center=head.subtract(f.scale(.85));
-            plane(center,f,v,.85,.13,THUNDER_PIXEL_BOLT,WHITE,.86,0,false);
-            plane(center.add(s.scale(.035)),f,s,.85,.11,THUNDER_PIXEL_BOLT,CYAN,.75,3,false);
-            var ring=head.subtract(f.scale(.65));
-            plane(ring,s,v,.31,.31,THUNDER_PIXEL_CORONA,CYAN,.84,1,false);
-            if(!low)plane(ring.subtract(f.scale(.04)),v,s,.23,.23,THUNDER_PIXEL_SEAL,WHITE,.62,4,false);
         }
     }
 }

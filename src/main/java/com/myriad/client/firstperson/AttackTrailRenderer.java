@@ -20,6 +20,7 @@ public final class AttackTrailRenderer {
             Map.entry(AbilityVfxMaterials.LINGYUAN_PIXEL_STREAM,id("lingyuan_pixel_stream")),
             Map.entry(AbilityVfxMaterials.WAR_HD_EDGE,id("war_hd_edge")),
             Map.entry(AbilityVfxMaterials.WAR_HD_RIBBON,id("war_hd_ribbon")),
+            Map.entry(AbilityVfxMaterials.THUNDER_PIXEL_SEAL,id("thunder_pixel_seal")),
             Map.entry(AbilityVfxMaterials.THUNDER_PIXEL_SLASH,id("thunder_pixel_slash")),
             Map.entry(AbilityVfxMaterials.THUNDER_PIXEL_BOLT,id("thunder_pixel_bolt")),
             Map.entry(AbilityVfxMaterials.FENJUE_PIXEL_SLASH,id("fenjue_pixel_slash")),

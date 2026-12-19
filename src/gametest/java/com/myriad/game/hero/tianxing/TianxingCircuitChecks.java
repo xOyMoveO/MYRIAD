@@ -211,9 +211,11 @@ public final class TianxingCircuitChecks {
             // Arena 7: P-B Paralysis priming -> empowered basic (44 magic + 1 Charged + 50% splash + +35 mana + W -30t CD) + 80t ICD.
             ServerPlayer a7 = tianxing(h, origins[7], 1, allPlayers);
             com.myriad.player.InitialLoadout.applyWeaponLock(a7, PlayerDataProvider.get(a7));
+            var resonance = new ArrayList<AbilityVfxPayload>();
             learn(a7, 1);
             learn(a7, 3);
             ServerPlayer a7TargetA = dummy(h, origins[7].add(0, 0, 2), Faction.DESTRUCTION, allPlayers);
+            ((RecordingConnection) a7TargetA.connection).effects = resonance;
             ServerPlayer a7TargetB = dummy(h, origins[7].add(2, 0, 2), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a7Prime = dummy(h, origins[7].add(-4, 0, 2), Faction.DESTRUCTION, allPlayers);
             ThunderCircuit.addCharged(AbilityRuntime.context(a7, FirstGroupSkills.node("tianxing", 3)), a7TargetB, 1);
@@ -861,7 +863,20 @@ public final class TianxingCircuitChecks {
                         if (t == 2) {
                             var d7 = PlayerDataProvider.get(a7);
                             int wCdBefore = d7.getCooldown("g1_tianxing_n2");
+                            Vec3 contact = a7TargetA.getBoundingBox().getCenter();
                             AbilityRuntime.hit(a7, a7TargetA, 1, true, "", true, 0);
+                            var blade = resonance.stream().filter(p -> p.owner()==a7.getId() && p.variant()==1
+                                    && p.kind()==ARC).findFirst().orElseThrow(() -> new AssertionError("A7: missing resonance crescent"));
+                            var spark = resonance.stream().filter(p -> p.owner()==a7.getId() && p.variant()==1
+                                    && p.kind()==BEAM).findFirst().orElseThrow(() -> new AssertionError("A7: missing resonance splash"));
+                            h.assertTrue(blade.to().equals(contact) && spark.from().equals(contact)
+                                    && blade.started()==spark.started(), "Resonance and splash share the exact primary contact");
+                            for (boolean low : new boolean[]{false,true}) {
+                                int arrival = ThunderVfxGeometry.RESONANCE_TRAVEL;
+                                h.assertTrue(build(spark,arrival-.01f,low).isEmpty() && !build(spark,arrival,low).isEmpty()
+                                        && build(blade,arrival,low).stream().anyMatch(q -> q.a().lerp(q.c(),.5).distanceTo(contact)<.001),
+                                        "Only the visual splash waits for the primary contact flash");
+                            }
                             h.assertTrue(d7.getBuff("g1_tianxing_pb") == 0, "A7: Empowered basic consumes P-B ready buff");
                             near(h, HP - a7TargetA.getHealth(), 44.0, "A7: P-B deals 44 magic primary damage");
                             h.assertTrue(ThunderCircuit.charged(a7, a7TargetA) == 1, "A7: P-B applies +1 Charged");
