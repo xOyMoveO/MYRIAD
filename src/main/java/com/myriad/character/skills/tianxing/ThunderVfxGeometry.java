@@ -24,7 +24,22 @@ public final class ThunderVfxGeometry {
     public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(Math.max(2.5,p.radius()*1.6+1));}
     public static float ownerOpacity(int kind){return kind==SHIELD?.24f:kind==CHARGE?.32f:1;}
     public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==1&&p.kind()==FLIGHT&&(p.variant()==3||p.variant()==5);}
-    // W BEAM angle stores traversal order. Relay arcs continue the sequence with this offset.
+    static final int OVERLOAD = 2;
+
+    public static boolean overload(AbilityVfxPayload p) {
+        return p.theme() == 1 && p.variant() == 5 && p.kind() == BURST && p.angle() == OVERLOAD;
+    }
+
+    /** Overload carries the consumed node center and foot. Live arcs and other wedges survive. */
+    public static boolean retires(AbilityVfxPayload flash, AbilityVfxPayload old) {
+        if (!overload(flash) || old.owner() != flash.owner() || old.theme() != 1 || old.variant() != 3
+                || old.started() > flash.started()) return false;
+        if (old.kind() == BEAM && old.radius() < .05f)
+            return old.from().distanceToSqr(flash.from()) < .0001 || old.to().distanceToSqr(flash.from()) < .0001;
+        return (old.kind() == PILLAR || old.kind() == SEAL) && old.from().distanceToSqr(flash.to()) < .01;
+    }
+
+    // Circuit BEAM angle stores traversal order. Relay arcs continue the sequence with this offset.
     static final int RELAY = 100;
     private static final int WAKE_MARKER=358;
     /** Local decoration of a received authoritative segment; never extrapolate past its clipped end. */
@@ -51,6 +66,23 @@ public final class ThunderVfxGeometry {
         float alpha=(float)Math.clamp(opacity*fade,0,1);if(alpha<=0)return;
         out.add(new Quad(a,b,c,d,tint,alpha,material,false,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
         out.add(new Quad(d,c,b,a,tint,alpha,material,true,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
+    }
+    private void guardPulse(Vec3 center, double radius) {
+        boolean relay = radius < ThunderGuardSkill.PULSE_RADIUS;
+        int segments = low ? 20 : 36;
+        double step = Math.PI * 2 / segments;
+        double wave = radius * (.24 + .76 * progress);
+        for (int i = 0; i < segments; i++) {
+            double angle = (i + .5) * step;
+            Vec3 radial = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            Vec3 tangent = radial.cross(UP);
+            Vec3 rim = center.add(radial.scale(radius * Math.cos(step / 2)));
+            double half = radius * Math.sin(step / 2) * (relay ? .85 : 1.15);
+            plane(rim, tangent, radial, half, .07, THUNDER_PIXEL_BOLT, relay ? CYAN : WHITE, .95, i, false);
+            Vec3 front = center.add(radial.scale(wave)).add(0, .03, 0);
+            plane(front, tangent, radial, wave * Math.tan(step / 2) * 1.1, .11,
+                    THUNDER_PIXEL_BOLT, 0x38BDFF, .72, i + 2, false);
+        }
     }
     private void seal(Vec3 at,double r,boolean warning){
         var right=new Vec3(Math.cos(phase*.17),0,Math.sin(phase*.17));var up=right.cross(UP);
@@ -280,13 +312,20 @@ public final class ThunderVfxGeometry {
             }
             case ARC -> {if(p.variant()==7)fan(at,f,r,false);else {slash(at.add(f.scale(r*.35)),f,r*.70,.65,false);impact(at.add(f.scale(r*.5)),f,r*.32);}}
             case BURST -> {
+                if (overload(p)) {
+                    impact(at, Z, r * (1 - .65 * progress));
+                    break;
+                }
                 if(p.angle()==1){impact(at,f,.26);break;}
                 impact(at.add(0,.18,0),f,Math.min(1.5,r*.72));
                 seal(at.add(0,.01,0),r*(.5+.45*progress),false);
                 if(p.variant()==6)
                     pillar(at,at.add(0,p.variant()==6?1.6:1,0),Math.min(.42,r*.3),2);
             }
-            case SEAL -> {seal(at,r,p.angle()==359);}
+            case SEAL -> {
+                if (p.variant() == 4 && !p.personal()) guardPulse(at, r);
+                else seal(at,r,p.angle()==359);
+            }
             case SHIELD -> {
                 if (p.variant() == 3 && p.anchor() >= 0 && p.angle() >= 1 && p.angle() <= SLOW) {
                     charged(at, s);
@@ -308,6 +347,21 @@ public final class ThunderVfxGeometry {
             }
             case CHARGE -> {
                 if(p.variant()==7){fan(at,f,r,true);break;}
+                if (p.variant() == 5) {
+                    // Two converging blade edges leave the crosshair open until the actual shot.
+                    double length = at.distanceTo(end);
+                    if (length < .01) break;
+                    Vec3 start = at.add(f.scale(Math.min(.55, length * .25)));
+                    for (int sign : new int[]{-1, 1}) {
+                        Vec3 offset = s.scale(sign * r);
+                        Vec3 a = start.add(offset), b = end.add(offset.scale(.5));
+                        Vec3 mid = a.lerp(b, .5);
+                        double half = a.distanceTo(b) * .5;
+                        plane(mid, b.subtract(a), s, half, .065, THUNDER_PIXEL_BOLT, CYAN, .72, 0, false);
+                        plane(mid, b.subtract(a), v, half, .085, THUNDER_PIXEL_BOLT, BLUE, .65, 1, false);
+                    }
+                    break;
+                }
                 if(p.variant()==3){
                     double length=at.distanceTo(end);
                     Vec3 mid=at.lerp(end,.5);

@@ -355,8 +355,7 @@ public final class ThunderCircuit {
                 totalNodes++;
                 Vec3 nextCenter = next.getBoundingBox().getCenter();
                 Endpoint destination = new Endpoint(nextCenter, next);
-                if (cast.skill instanceof ThunderArcSkill) edge(player, current, destination, ++order, 0.14f, 7);
-                else AbilityVisuals.beam(cast, current.center, nextCenter, 0.14);
+                edge(player, current, destination, ++order, 0.14f, 7);
                 AbilityVisuals.burst(cast, next.position().add(0, 0.5, 0), 0.55);
                 cast.damage(next, circuitDamage, Kind.MAGIC, false);
                 addCharged(cast, next, 1);
@@ -380,8 +379,7 @@ public final class ThunderCircuit {
                 totalNodes++;
                 Vec3 wCenter = w.pos().add(0, 0.9, 0);
                 Endpoint destination = new Endpoint(wCenter, null);
-                if (cast.skill instanceof ThunderArcSkill) edge(player, current, destination, ++order, 0.16f, 7);
-                else AbilityVisuals.beam(cast, current.center, wCenter, 0.16);
+                edge(player, current, destination, ++order, 0.16f, 7);
                 AbilityVisuals.burst(cast, wCenter, 0.65);
                 queue.add(destination);
             }
@@ -406,10 +404,8 @@ public final class ThunderCircuit {
                             .orElse(null));
             if (relayTarget == null) continue;
             if (visitedEnemies.add(relayTarget.getUUID())) totalNodes++;
-            if (cast.skill instanceof ThunderArcSkill) {
-                edge(player, new Endpoint(wCenter, null), new Endpoint(relayTarget.getBoundingBox().getCenter(), relayTarget),
-                        ThunderVfxGeometry.RELAY + ++order, .15f, 7);
-            } else AbilityVisuals.beam(cast, wCenter, relayTarget.getBoundingBox().getCenter(), 0.15);
+            edge(player, new Endpoint(wCenter, null), new Endpoint(relayTarget.getBoundingBox().getCenter(), relayTarget),
+                    ThunderVfxGeometry.RELAY + ++order, .15f, 7);
             AbilityVisuals.burst(cast, relayTarget.position().add(0, 0.5, 0), 0.6);
             if (cast.skill instanceof ThunderArcSkill) {
                 if (!echoed) ThunderAudio.returnEcho(cast, wCenter);

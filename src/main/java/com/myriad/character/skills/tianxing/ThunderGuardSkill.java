@@ -79,7 +79,7 @@ public final class ThunderGuardSkill extends AbilitySkill {
                 for (var wedge : wedges) {
                     Vec3 wPos = wedge.pos();
                     AbilityVisuals.beam(c, from, wPos.add(0, 0.9, 0), 0.14);
-                    AbilityVisuals.burst(c, wPos.add(0, 0.3, 0), WEDGE_BURST_RADIUS);
+                    AbilityVisuals.seal(c, wPos, WEDGE_BURST_RADIUS, false);
                     var wedgeTargets = c.enemies(wPos, WEDGE_BURST_RADIUS);
                     for (var enemy : wedgeTargets) {
                         c.damage(enemy, wedgeDmg, DAMAGE.kind(), false);

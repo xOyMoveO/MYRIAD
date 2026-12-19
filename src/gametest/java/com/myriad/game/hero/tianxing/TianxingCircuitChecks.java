@@ -17,6 +17,7 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.tianxing.ThunderCircuit;
+import com.myriad.character.skills.tianxing.ThunderVfxGeometry;
 import com.myriad.combat.DamageCalc;
 import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -169,6 +170,11 @@ public final class TianxingCircuitChecks {
             ServerPlayer a4Near = dummy(h, origins[4].add(0, 0, 3), Faction.DESTRUCTION, allPlayers);
             ThunderCircuit.plantWedgeAt(a4, origins[4].add(0, 0, 8));
             ServerPlayer a4WedgeEnemy = dummy(h, origins[4].add(0, 0, 10), Faction.DESTRUCTION, allPlayers);
+            var east = origins[4].add(8, 0, 0);
+            ThunderCircuit.plantWedgeAt(a4, east);
+            var eastEnemy = dummy(h, east.add(2, 0, 0), Faction.DESTRUCTION, allPlayers);
+            var pulses = new ArrayList<AbilityVfxPayload>();
+            ((RecordingConnection) a4Near.connection).effects = pulses;
             boolean[] a4SawHaste = {false};
 
             // Arena 5: E-B >=2 Charged +25% bonus, plants wedge ~2b behind first hero hit, pierces existing wedge -> 60% overload.
@@ -176,7 +182,12 @@ public final class TianxingCircuitChecks {
             learn(a5, 5);
             ServerPlayer a5Hero = dummy(h, origins[5].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
             ThunderCircuit.addCharged(AbilityRuntime.context(a5, FirstGroupSkills.node("tianxing", 5)), a5Hero, 2);
-            ThunderCircuit.plantWedgeAt(a5, origins[5].add(0, 0, 16));
+            var oldWedge = ThunderCircuit.plantWedgeAt(a5, origins[5].add(0, 0, 16));
+            var chargedSide = dummy(h, origins[5].add(-4, 0, 16), Faction.DESTRUCTION, allPlayers);
+            ThunderCircuit.addCharged(AbilityRuntime.context(a5, FirstGroupSkills.node("tianxing", 5)), chargedSide, 1);
+            var secondHero = dummy(h, origins[5].add(0, 0, 6.5), Faction.DESTRUCTION, allPlayers);
+            var slash = new ArrayList<AbilityVfxPayload>();
+            ((RecordingConnection) a5Hero.connection).effects = slash;
             ServerPlayer a5Side = dummy(h, origins[5].add(3, 0, 16), Faction.DESTRUCTION, allPlayers);
 
             // Arena 6: P-A cross-target 3rd basic + charged splash + pa_stacks counter + Paralysis true dmg & 60t +20% AS.
@@ -556,6 +567,86 @@ public final class TianxingCircuitChecks {
                                     "Empty W fades at full travel from the muzzle without a conducting arc");
                         }
 
+                        if (t == 60) {
+                            cornerListener.effects.clear();
+                            a3Wall.setYRot(-45);
+                            PlayerDataProvider.get(a3Wind).setBuff("g1_stun", 0);
+                            for (var caster : List.of(a3Wall, a3Wind)) {
+                                learn(caster, 5);
+                                SkillSystem.cast(caster, CharacterType.SLOT_E);
+                            }
+                        }
+                        if (t == 76) {
+                            for (var caster : List.of(a3Wall, a3Wind)) {
+                                var events = cornerListener.effects.stream().filter(p -> p.owner() == caster.getId()
+                                        && p.variant() == 5).toList();
+                                var flights = events.stream().filter(p -> p.kind() == FLIGHT).toList();
+                                h.assertTrue(!flights.isEmpty(), "Intercepted slash launches before contact, stone="
+                                        + (caster == a3Wall) + " events=" + events.size());
+                                Vec3 stop = flights.getLast().to();
+                                h.assertTrue(events.stream().anyMatch(p -> p.kind() == BURST && p.angle() == 1
+                                                && p.from().distanceTo(stop) < .01)
+                                                && events.stream().filter(p -> p.kind() == CHARGE).count() == 10,
+                                        "Slash telegraphs, then fades at the actual interception");
+                                var warning = events.stream().filter(p -> p.kind() == CHARGE).findFirst().orElseThrow();
+                                h.assertTrue(warning.to().distanceTo(stop) < .01, "Slash telegraph ends at the obstruction");
+                                for (boolean low : List.of(false, true)) {
+                                    var axis = stop.subtract(warning.from()).normalize();
+                                    var sides = build(warning, .5f, low).stream()
+                                            .filter(q -> q.a().distanceTo(q.b()) > 1)
+                                            .map(q -> q.a().lerp(q.d(), .5).subtract(warning.from()).dot(axis.cross(new Vec3(0,1,0))))
+                                            .toList();
+                                    h.assertTrue(sides.stream().anyMatch(x -> x > .1) && sides.stream().anyMatch(x -> x < -.1),
+                                            "Paired blade guides flank the launch ray in both detail modes");
+                                }
+                                var placed = ThunderCircuit.activeWedges(caster);
+                                if (caster == a3Wall) {
+                                    near(h, stop.z - origins[3].z, 1.5, "Slash hits the stone face");
+                                    h.assertTrue(placed.size() == 1 && placed.getFirst().pos().z < stop.z
+                                                    && placed.getFirst().pos().z > stop.z - .5,
+                                            "Solid wall leaves a wedge just before contact");
+                                    ThunderCircuit.consumeWedge(caster, placed.getFirst().id());
+                                } else {
+                                    h.assertTrue(stop.z - a3WindOrigin.z >= 3.69 && stop.z - a3WindOrigin.z <= 5.71
+                                                    && placed.isEmpty(), "Wind wall intercepts slash without a wedge");
+                                }
+                            }
+                            near(h, HP - a3WallEnemy.getHealth(), 32.85, "No slash damage behind stone");
+                            near(h, HP - a3WindEnemy.getHealth(), 32.85, "No slash damage behind wind wall");
+                        }
+
+                        if (t == 85) {
+                            cornerListener.effects.clear();
+                            ((RecordingConnection) a3Wind.connection).gestures.clear();
+                            a3Wall.setYRot(0);
+                            for (var caster : List.of(a3Wall, a3Wind)) {
+                                PlayerDataProvider.get(caster).setCooldown("g1_tianxing_mb", 0);
+                                SkillSystem.cast(caster, CharacterType.SLOT_E);
+                            }
+                        }
+                        if (t == 88) PlayerDataProvider.get(a3Wind).setBuff("g1_stun", 20);
+                        if (t == 105) {
+                            var hand = ((RecordingConnection) a3Wind.connection).gestures;
+                            h.assertTrue(hand.size() == 2 && hand.getFirst().action() == ThunderSkillViewPayload.SLASH_READY
+                                            && hand.getLast().action() == ThunderSkillViewPayload.CANCEL
+                                            && hand.getFirst().token() == hand.getLast().token(),
+                                    "Interrupt cancels the same hand gesture without a release");
+                            var cancelled = cornerListener.effects.stream().filter(p -> p.owner() == a3Wind.getId()
+                                    && p.variant() == 5).toList();
+                            h.assertTrue(!cancelled.isEmpty() && cancelled.stream().allMatch(p -> p.kind() == CHARGE)
+                                            && ThunderCircuit.activeWedges(a3Wind).isEmpty(),
+                                    "Cancelled slash leaves no sword, hit, or wedge");
+                            var miss = cornerListener.effects.stream().filter(p -> p.owner() == a3Wall.getId()).toList();
+                            var end = a3Wall.getEyePosition().add(0, 0, 20.4);
+                            var placed = ThunderCircuit.activeWedges(a3Wall);
+                            h.assertTrue(placed.size() == 1 && placed.getFirst().pos().distanceTo(origins[3].add(0,0,20.4)) < .1
+                                            && miss.stream().anyMatch(p -> p.kind() == BURST && p.angle() == 1
+                                                && p.from().distanceTo(end) < .01 && p.started() == placed.getFirst().createdAt())
+                                            && miss.stream().anyMatch(p -> p.kind() == PILLAR && p.started() == placed.getFirst().createdAt()
+                                                && p.from().distanceTo(placed.getFirst().pos()) < .1),
+                                    "Empty slash plants and lights one wedge only on actual arrival");
+                        }
+
                         // --- Arena 4: E-A DR + 4 Pulses + Wedge 50% Burst + Paralysis Haste ---
                         if (t == 1) {
                             SkillSystem.cast(a4, CharacterType.SLOT_E);
@@ -563,6 +654,41 @@ public final class TianxingCircuitChecks {
                             float before = a4.getHealth();
                             DamageCalc.dealDamage(a4Near, a4, 100, DamageCalc.Kind.PHYSICAL);
                             near(h, before - a4.getHealth(), 85.0, "A4: E-A reduces incoming non-true damage by 15%");
+                        }
+                        if (t == 10 || t == 30 || t == 50 || t == 70) {
+                            // East wedge: in range, out of range, back in, then occluded at the same distance.
+                            a4.setPos(origins[4].add(t == 30 ? -2 : 2, 0, 0));
+                            if (t == 70) setBlock(h, savedBlocks, BlockPos.containing(origins[4].add(5, 0, 0)),
+                                    Blocks.STONE.defaultBlockState());
+                            pulses.clear();
+                        }
+                        if (t == 21 || t == 41 || t == 61 || t == 81) {
+                            boolean inRange = t == 21 || t == 61;
+                            int hits = t <= 41 ? 1 : 2;
+                            var rings = pulses.stream().filter(p -> p.owner() == a4.getId() && p.variant() == 4
+                                    && p.kind() == SEAL && p.started() == a4.level().getGameTime()).toList();
+                            h.assertTrue(rings.size() == (inRange ? 3 : 2)
+                                    && rings.stream().anyMatch(p -> p.radius() == 4.5f && p.from().distanceTo(a4.position()) < .12)
+                                    && rings.stream().anyMatch(p -> p.radius() == 3.5f && p.from().distanceTo(origins[4].add(0,0,8)) < .12)
+                                    && rings.stream().anyMatch(p -> p.radius() == 3.5f && p.from().distanceTo(east) < .12) == inRange,
+                                    "Guard rings match caster and only active relays on pulse tick " + t);
+                            var beams = pulses.stream().filter(p -> p.owner() == a4.getId() && p.variant() == 4
+                                    && p.kind() == BEAM).toList();
+                            h.assertTrue(beams.size() == (inRange ? 2 : 1)
+                                            && beams.stream().allMatch(p -> p.started() == a4.level().getGameTime()
+                                                && p.from().distanceTo(a4.position().add(0, .9, 0)) < .01)
+                                            && beams.stream().anyMatch(p -> p.to().distanceTo(east.add(0, .95, 0)) < .01) == inRange,
+                                    "Out-of-range and occluded relays never light up");
+                            for (var ring : rings) for (boolean low : List.of(false, true)) {
+                                var start = build(ring, .1f, low);
+                                var finish = build(ring, 4f, low);
+                                h.assertTrue(start.stream().anyMatch(q -> Math.abs(q.a().distanceTo(ring.from()) - ring.radius()) < .08)
+                                        && start.stream().anyMatch(q -> q.a().distanceTo(ring.from()) < ring.radius() * .45)
+                                        && finish.stream().noneMatch(q -> q.a().distanceTo(ring.from()) < ring.radius() * .7),
+                                        "Guard shows full perimeter immediately and sweeps outwards in both detail modes");
+                            }
+                            near(h, HP - eastEnemy.getHealth(), hits * 13.7, "Only in-range relays deal damage");
+                            h.assertTrue(ThunderCircuit.charged(a4, eastEnemy) == hits, "Only in-range relays add Charged");
                         }
                         if (t >= 20 && t <= 75 && a4.getAttributeValue(Attributes.MOVEMENT_SPEED) > a4BaseMs * 1.15) {
                             a4SawHaste[0] = true;
@@ -577,12 +703,53 @@ public final class TianxingCircuitChecks {
 
                         // --- Arena 5: E-B >=2 Charged +25%, Wedge Behind First Hero, Piercing Wedge Overload ---
                         if (t == 1) {
+                            a5.setYRot(-90);
                             SkillSystem.cast(a5, CharacterType.SLOT_E);
                         }
+                        if (t == 5) a5.setYRot(0);
                         if (t == 22) {
+                            var cues = slash.stream().filter(p -> p.owner() == a5.getId() && p.kind() == CHARGE).toList();
+                            h.assertTrue(cues.size() == 10 && cues.getFirst().to().x > origins[5].x + 20
+                                            && cues.getLast().to().z > origins[5].z + 20
+                                            && cues.getLast().radius() < cues.getFirst().radius()
+                                            && cues.stream().allMatch(p -> p.life() <= 2),
+                                    "Slash tracks turning for ten ticks, narrowing along the actual launch ray");
+                            h.assertTrue(PlayerDataProvider.get(a5Hero).getBuff("g1_root") > 0
+                                            && PlayerDataProvider.get(secondHero).getBuff("g1_root") == 0,
+                                    "Only the first hero is rooted");
+                            near(h, HP - secondHero.getHealth(), 115.5, "Sword wave pierces a second hero");
                             // a5Hero had 2 Charged: 115.5 * 1.25 = 144.375 + Paralysis(47.0) = 191.375
                             near(h, HP - a5Hero.getHealth(), 191.375, "A5: E-B deals +25% bonus to >=2 Charged hero + Paralysis");
-                            // Existing wedge at z=10 overloaded for 60% (69.3) onto a5Side
+                            var oldNode = oldWedge.pos().add(0, .9, 0);
+                            var arcs = slash.stream().filter(p -> p.owner() == a5.getId() && p.kind() == BEAM
+                                    && p.from().distanceTo(oldNode) < .01 && p.radius() > .1).toList();
+                            h.assertTrue(arcs.size() == 2 && arcs.getFirst().angle() == 1 && arcs.getLast().angle() > 100
+                                            && arcs.getFirst().to().distanceTo(chargedSide.getBoundingBox().getCenter()) < .01
+                                            && arcs.getLast().to().distanceTo(a5Side.getBoundingBox().getCenter()) < .01,
+                                    "Consumed wedge launches a distinct ordered arc then a return arc");
+                            long overload = arcs.getFirst().started();
+                            var flashes = slash.stream().filter(p -> p.owner() == a5.getId() && ThunderVfxGeometry.overload(p)
+                                    && p.from().distanceTo(oldNode) < .01 && p.started() == overload).toList();
+                            h.assertTrue(flashes.size() == 1, "One overload flash identifies the consumed node");
+                            var flash = flashes.getFirst();
+                            h.assertTrue(slash.stream().anyMatch(p -> p.owner() == a5.getId() && p.kind() == FLIGHT
+                                            && p.started() == overload && p.to().z >= oldNode.z - .01 && Math.abs(p.to().x - oldNode.x) < .01),
+                                    "Sword continues straight while arcs leave the wedge sideways");
+                            var oldHints = slash.stream().filter(p -> p.owner() == a5.getId() && p.kind() == BEAM
+                                    && p.radius() < .05 && p.from().distanceTo(oldNode) < .01).toList();
+                            h.assertTrue(!oldHints.isEmpty() && oldHints.stream().allMatch(p -> p.started() < overload
+                                            && p.started() + p.life() <= overload + 1),
+                                    "Old preview stops refreshing when the wave consumes the wedge");
+                            var pillars = slash.stream().filter(p -> p.owner() == a5.getId() && p.kind() == PILLAR
+                                    && p.started() <= overload).toList();
+                            h.assertTrue(oldHints.stream().allMatch(p -> ThunderVfxGeometry.retires(flash, p))
+                                            && pillars.stream().anyMatch(p -> p.from().distanceTo(oldWedge.pos()) < .1
+                                                && ThunderVfxGeometry.retires(flash, p))
+                                            && pillars.stream().anyMatch(p -> p.from().distanceTo(origins[5].add(0,0,6)) < .2
+                                                && !ThunderVfxGeometry.retires(flash, p))
+                                            && arcs.stream().noneMatch(p -> ThunderVfxGeometry.retires(flash, p)),
+                                    "Flash retires the old pillar and its hints, preserving new wedge and active arcs");
+                            near(h, HP - chargedSide.getHealth(), 69.3, "Overload conducts to charged enemy");
                             near(h, HP - a5Side.getHealth(), 69.3, "A5: E-B piercing wedge triggers 60% overload circuit");
                             h.assertTrue(ThunderCircuit.charged(a5, a5Side) == 1, "A5: E-B overload applies +1 Charged");
                             var wedges = ThunderCircuit.activeWedges(a5);
@@ -788,10 +955,13 @@ public final class TianxingCircuitChecks {
 
         private final Map<Integer, Integer> marks = new HashMap<>();
 
+        final List<ThunderSkillViewPayload> gestures = new ArrayList<>();
         List<AbilityVfxPayload> effects;
         List<Vec3> dust;
 
         @Override public void send(Packet<?> packet) {
+            if (packet instanceof ClientboundCustomPayloadPacket custom
+                    && custom.payload() instanceof ThunderSkillViewPayload gesture) gestures.add(gesture);
             if (dust != null && packet instanceof net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket fx)
                 dust.add(new Vec3(fx.x(), fx.y(), fx.z()));
             if (effects != null && packet instanceof ClientboundCustomPayloadPacket custom

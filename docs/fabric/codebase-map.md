@@ -11,7 +11,7 @@
 | `.` | 模组入口与配置（`Myriad`、`MyriadClient`、`Config`、`ServerCallbacks`） |
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
 | `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
-| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。天刑的雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线与逐跳电弧见 `ThunderVfxGeometry` |
+| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。天刑的雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲与斩雷引爆见 `ThunderVfxGeometry` |
 | `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测 |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |

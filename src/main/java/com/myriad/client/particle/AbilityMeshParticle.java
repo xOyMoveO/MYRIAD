@@ -4,6 +4,7 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.FrostHerbLayers;
 import com.myriad.character.ability.StaffHandCues;
 import com.myriad.character.skills.cendu.CenduGeometry;
+import com.myriad.character.skills.tianxing.ThunderVfxGeometry;
 import com.myriad.character.skills.cendu.CenduVfx;
 import com.myriad.client.firstperson.hand.StaffHandView;
 import com.myriad.character.skills.lingyuan.LingyuanHandCues;
@@ -402,6 +403,13 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         @Override public boolean add(Particle particle) {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
+            if (ThunderVfxGeometry.overload(incoming.recipe)) {
+                particles.removeIf(old -> {
+                    if (!ThunderVfxGeometry.retires(incoming.recipe, old.recipe)) return false;
+                    old.remove();
+                    return true;
+                });
+            }
             if(CenduGeometry.refreshes(incoming.recipe)){
                 if(particles.stream().anyMatch(old->CenduGeometry.replaces(incoming.recipe,old.recipe)
                         &&incoming.recipe.started()<old.recipe.started()))return false;

@@ -32,6 +32,7 @@ public final class ThunderSlashSkill extends AbilitySkill {
         return List.of(DAMAGE);
     }
 
+    private static final double MUZZLE_OFFSET = .4;
     public static final int WINDUP = 10, ROOT_TICKS = 12, CHARGED_BONUS_THRESHOLD = 2;
     public static final double RANGE = 20, SPEED = 4, RADIUS = 1, BEHIND_HERO_OFFSET = 2.0;
     public static final float CHARGED_BONUS_RATE = 0.25f, OVERLOAD_RATIO = 0.60f;
@@ -42,8 +43,11 @@ public final class ThunderSlashSkill extends AbilitySkill {
 
     @Override public boolean hasOwnCastSound() { return true; }
 
-    @Override public void present(Cast c) {
-        AbilityVisuals.charging(c, WINDUP, RANGE, .45);
+    @Override public void windupPose(Cast c, boolean winding) {
+        if (!winding) return;
+        Vec3 eye = c.player.getEyePosition();
+        var line = ProjectileBasicAttack.clip(c.player, eye, eye.add(c.player.getLookAngle().scale(MUZZLE_OFFSET + RANGE)));
+        AbilityVisuals.emit(c, AbilityVfxGeometry.CHARGE, eye, line.end(), .32 - .22 * c.windupProgress(), 0, 2, false);
     }
 
     @Override public void release(Cast c) {
@@ -64,7 +68,7 @@ public final class ThunderSlashSkill extends AbilitySkill {
         final int visual = c.newVisualInstance();
         final int safetyTicks = Math.max(40, 4 * (int) Math.ceil(RANGE / velocity));
 
-        final Vec3[] pos = {launchEye.add(direction.scale(0.4))};
+        final Vec3[] pos = {launchEye.add(direction.scale(MUZZLE_OFFSET))};
         final double[] traveled = {0.0};
         final double[] flightAge = {0.0};
         final int[] stepIndex = {0};
@@ -124,7 +128,8 @@ public final class ThunderSlashSkill extends AbilitySkill {
                         c.player, pos[0], end, ThunderCircuit.WEDGE_HIT_RADIUS, newlyPlantedId[0]);
                 if (pierced == null) break;
                 if (!ThunderCircuit.consumeWedge(c.player, pierced.id())) break;
-                AbilityVisuals.burst(c, pierced.pos().add(0, .6, 0), 1.6);
+                AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, pierced.pos().add(0, .9, 0), pierced.pos(),
+                        1.6, ThunderVfxGeometry.OVERLOAD, 6, false);
                 ThunderAudio.play(c, ThunderAudio.Cue.JUDGMENT, pierced.pos());
                 float overloadDmg = baseDmg * OVERLOAD_RATIO;
                 ThunderCircuit.propagateCircuit(c, null, pierced, overloadDmg, overloadDmg);
