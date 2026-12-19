@@ -52,10 +52,6 @@ public final class ThunderBlinkSkill extends AbilitySkill {
 
     @Override public boolean hasOwnCastSound() { return true; }
 
-    @Override public void present(Cast c) {
-        AbilityVisuals.burst(c, c.player.position(), 1.2);
-    }
-
     @Override public boolean canRelease(Cast c) {
         if (c.data.getBuff("g1_root") > 0) return false;
         if (c.point == null) c.point = landing(c.player);
@@ -126,7 +122,8 @@ public final class ThunderBlinkSkill extends AbilitySkill {
     @Override public void release(Cast c) {
         ThunderSkillPresentation.play(c, ThunderSkillViewPayload.GROUND, 14);
         AbilityVisuals.burst(c, c.player.position(), .6);
-        AbilityVisuals.emit(c, AbilityVfxGeometry.TRAIL, c.player.position().add(0, .4, 0), c.point.add(0, .4, 0), .22, 0, 8, false);
+        Vec3 tip = c.player.getEyePosition().add(c.player.getLookAngle().scale(.65)).add(0, -.18, 0);
+        AbilityVisuals.emit(c, AbilityVfxGeometry.TRAIL, tip, c.point.add(0, .08, 0), .12, 0, 4, false);
         c.player.teleportTo(c.point.x, c.point.y, c.point.z);
         ThunderAudio.play(c, ThunderAudio.Cue.CAST);
 

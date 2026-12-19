@@ -15,6 +15,18 @@ public final class ThunderSkillHandVfx {
     public static List<Quad> camera(ThunderSkillMotion.Frame f,double tick,boolean left){
         var out=new ArrayList<Quad>();int action=f.action();double t=f.progress();
         if(action<0)return List.of();
+        if(action==GROUND){
+            double fade=1-t*14/4;
+            if(fade<=0)return List.of();
+            var point=ThunderSkillRig.sword(f,left).transformPosition(new Vector3f(0,1.40625f,0));
+            Vec3 tip=new Vec3(point.x,point.y,point.z);
+            Vec3 end=new Vec3(0,-1.62,tip.z-1.8);
+            Vec3 axis=end.subtract(tip);
+            plane(out,tip.lerp(end,.5),axis.normalize(),axis.cross(Y).normalize(),axis.length()*.5,.058,
+                    THUNDER_PIXEL_BOLT,tick,0,.85*fade);
+            plane(out,tip,X,Y,.11,.11,THUNDER_PIXEL_CORONA,tick,1,fade);
+            return List.copyOf(out);
+        }
         var palm=ThunderSkillRig.main(f,left).transformPosition(new Vector3f(0,.12f,-.06f));
         var at=new Vec3(palm.x,palm.y,palm.z);
         if(action==ARC_READY||action==ARC_FIRE||action==ThunderSkillMotion.AIM||action==NINE_FIRE){

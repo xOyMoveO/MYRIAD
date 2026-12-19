@@ -62,8 +62,15 @@ public final class AbilityVisuals {
         for(var viewer:c.player.level().players()) {
             if(viewer.position().distanceToSqr(from)>Math.pow(64+radius,2)
                     &&viewer.position().distanceToSqr(to)>Math.pow(64+radius,2))continue;
+            // A W relay can turn a corner even when the viewer only sees its first leg.
+            if(theme(c)==1 && (c.skill.index()==3 || (kind==BURST && angle==0)) && (kind==BURST || kind==PILLAR)
+                    && (!VisionSystem.canSeePosition(viewer,from)
+                    || !com.myriad.character.skills.tianxing.ThunderCircuit.clearBlockLine(viewer,viewer.getEyePosition(),from)))continue;
             var attached=anchor<0?null:c.player.level().getEntity(anchor);
             if(attached!=null&&!VisionSystem.canSee(viewer,attached))continue;
+            if(packet.theme()==1 && packet.variant()==3 && kind==SHIELD && attached!=null && viewer!=attached
+                    && !com.myriad.character.skills.tianxing.ThunderCircuit.clearBlockLine(
+                            viewer,viewer.getEyePosition(),attached.getBoundingBox().getCenter()))continue;
             if(viewer==c.player||VisionSystem.canSee(viewer,c.player))Packets.sendToPlayer(viewer,packet);
         }
     }
