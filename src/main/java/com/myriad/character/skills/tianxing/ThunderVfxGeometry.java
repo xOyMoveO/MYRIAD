@@ -78,6 +78,12 @@ public final class ThunderVfxGeometry {
         plane(center,f,s,length,w,THUNDER_PIXEL_BOLT,tint,alpha,offset,false);
         plane(center.add(s.scale(.012)),f,v,length,w*.85,THUNDER_PIXEL_BOLT,tint,alpha*.86,offset+2,false);
     }
+    // Material zero samples a single texel, so each dash has a solid core throughout its lifetime.
+    private void dash(Vec3 start,Vec3 end,Vec3 across,int tint,float opacity){
+        Vec3 a=start.subtract(across),b=end.subtract(across),c=end.add(across),d=start.add(across);
+        out.add(new Quad(a,b,c,d,tint,opacity*fade));
+        out.add(new Quad(d,c,b,a,tint,opacity*fade));
+    }
     private void bolt(Vec3 from,Vec3 to,double w,boolean branches){
         if(from.distanceToSqr(to)<1E-9)return;
         Vec3 f=direction(from,to),s=side(f),v=s.cross(f).normalize(),last=from;
@@ -203,13 +209,19 @@ public final class ThunderVfxGeometry {
             case BEAM,TRAIL -> {
                 if(at.distanceToSqr(end)<1E-9)return;
                 if(p.variant()==3 && p.kind()==BEAM && p.radius()<.05f){
+                    // Keep both detail modes evenly spaced. Two crossed strips remain visible from above and side-on.
                     double length=at.distanceTo(end);
-                    int dashes=(int)Math.ceil(length/(low?.82:.60));
-                    for(int i=0;i<dashes;i++){
-                        Vec3 mid=at.lerp(end,(i+.5)/dashes);
-                        double half=length/dashes*.29;
-                        plane(mid,f,s,half,.035,THUNDER_PIXEL_BOLT,CYAN,.52,0,false);
-                        plane(mid,f,v,half,.035,THUNDER_PIXEL_BOLT,BLUE,.46,0,false);
+                    int count=Math.clamp((int)Math.round(length/.47),1,20);
+                    Vec3 half=f.scale(Math.min(.14,length/count*.29));
+                    for(int i=0;i<count;i++){
+                        Vec3 mid=at.lerp(end,(i+.5)/count);
+                        Vec3 start=mid.subtract(half),finish=mid.add(half);
+                        if(!low){
+                            dash(start,finish,s.scale(.033),0x238EFF,.28f);
+                            dash(start,finish,v.scale(.033),0x238EFF,.28f);
+                        }
+                        dash(start,finish,s.scale(.018),0x71E7FF,.62f);
+                        dash(start,finish,v.scale(.018),0x71E7FF,.62f);
                     }
                     break;
                 }

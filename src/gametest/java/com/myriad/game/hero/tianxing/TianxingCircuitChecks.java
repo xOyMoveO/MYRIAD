@@ -393,8 +393,24 @@ public final class TianxingCircuitChecks {
                                 var hint = hints.stream().filter(p -> p.to().z > origins[1].z + 10).findFirst().orElseThrow();
                                 for (boolean reduced : new boolean[]{false, true}) {
                                     var quads = build(hint, .5f, reduced);
+                                    Vec3 axis = hint.to().subtract(hint.from()).normalize();
+                                    var starts = new java.util.TreeSet<Double>();
+                                    for (var q : quads) {
+                                        double a = q.a().subtract(hint.from()).dot(axis);
+                                        double b = q.b().subtract(hint.from()).dot(axis);
+                                        starts.add(Math.round(Math.min(a, b) * 1000) / 1000.0);
+                                    }
+                                    h.assertTrue(starts.size() >= 17 && starts.first() < .2
+                                                    && starts.last() > hint.from().distanceTo(hint.to()) - .5,
+                                            "Short dashes span the full 8.9-block link in either detail mode: " + starts);
+                                    double previous = starts.first();
+                                    for (double start : starts.tailSet(previous, false)) {
+                                        h.assertTrue(start - previous > .4 && start - previous <= .51,
+                                                "Dashes keep their gaps all the way to the target");
+                                        previous = start;
+                                    }
                                     h.assertTrue(!quads.isEmpty() && quads.stream().allMatch(q -> q.alpha() < .65
-                                                    && q.a().distanceTo(q.b()) < .6 && q.a().distanceTo(q.d()) < .1),
+                                                    && q.a().distanceTo(q.b()) <= .30 && q.a().distanceTo(q.d()) <= .07),
                                             "Potential conduction is a faint, thin, broken line in both detail modes");
                                 }
                             }
