@@ -19,12 +19,15 @@ public final class ThunderSkillPresentation {
     /** Same interruptible charge/lock as existing skills; the completion cue is never predicted. */
     public static void charged(Cast c,int ticks,int ready,int fire,Runnable release){
         ThunderAudio.play(c,ThunderAudio.Cue.CHARGE);
-        int token=play(c,ready,ticks);boolean[] resolved={false};
-        c.windup(ticks,0,()->{resolved[0]=true;play(c,fire,10,token);release.run();});
-        c.whileActive(ticks,age->{
-            if(resolved[0])return false;
-            if(age>0&&!AbilityRuntime.channeling(c.player)){play(c,ThunderSkillViewPayload.CANCEL,0,token);return false;}
-            return true;
+        int token = play(c, ready, ticks);
+        c.windup(ticks, 0, () -> {
+            play(c, fire, 10, token);
+            release.run();
+        });
+        // Local action time can stretch the windup past its nominal world-tick duration.
+        c.whileActive(Integer.MAX_VALUE, age -> {
+            if (c.phase() == AbilityRuntime.Phase.CANCELLED) play(c, ThunderSkillViewPayload.CANCEL, 0, token);
+            return c.phase() == AbilityRuntime.Phase.WINDUP;
         });
     }
 }

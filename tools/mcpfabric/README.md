@@ -2,6 +2,8 @@
 
 当前目标为 MC 26.3 / Fabric Loader 0.20.1 / Fabric API 0.166.2+26.3、Java 25。MCPFabric 使用官方 0.10.0+26.3 Fabric JAR，大小与 SHA512 固定在 `installation.json`。先核对已有文件；仅缺少这个测试模组时，从其中的官方 URL 下载并核验，不重下共享游戏资源。
 
+`myriad.state` 与逐帧采集记录含 `frameTimeNs`（引擎上报的最近一帧时间）、`fps` 和 `particles`（原版粒子档位）。按客户端刻去重，区分采样值和全帧统计。做性能对照时保持画质与场景一致，避免同时录屏。
+
 ## 一键会话编排（`dev-session.py`）
 
 后台游戏验收统一通过 `tools/mcpfabric/dev-session.py` 拉起、操控和清理隔离测试环境（完整参数见 `--help`）：

@@ -262,13 +262,15 @@ public final class TianxingCircuitChecks {
             ((RecordingConnection)a9UnchargedFan.connection).effects = verdict;
             var stopped = tianxing(h, origins[11], 4, allPlayers);
             learn(stopped, 7);
+            var slowed = tianxing(h, origins[11].add(3, 0, 0), 4, allPlayers);
+            learn(slowed, 7);
             var spared = dummy(h, origins[11].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
             var cancelledFan = new ArrayList<AbilityVfxPayload>();
             ((RecordingConnection)spared.connection).effects = cancelledFan;
             ThunderCircuit.plantWedgeAt(stopped, spared.position());
             ThunderCircuit.addCharged(AbilityRuntime.context(stopped, ubSkill), spared, 2);
 
-            List<ServerPlayer> casters = List.of(a0, a1, a2, a3Wall, a3Wind, a4, a5, a6, a7, a8, a9, chain, stopped);
+            List<ServerPlayer> casters = List.of(a0, a1, a2, a3Wall, a3Wind, a4, a5, a6, a7, a8, a9, chain, stopped, slowed);
             boolean[] done = {false};
 
             for (int tick = 1; tick <= FINISH_TICK; tick++) {
@@ -952,6 +954,45 @@ public final class TianxingCircuitChecks {
                             a9.setYRot(-90);
                             SkillSystem.cast(a9, CharacterType.SLOT_R);
                             SkillSystem.cast(stopped, CharacterType.SLOT_R);
+                            com.myriad.character.ability.ActionTime.apply(slowed.getUUID(), slowed.getUUID(),
+                                    "slow-judgment", .5, slowed.level().getGameTime() + 40);
+                            SkillSystem.cast(slowed, CharacterType.SLOT_R);
+                        }
+                        if (t == 30) {
+                            stopped.setHealth(0);
+                        }
+                        if (t == 31) {
+                            h.assertTrue(ThunderCircuit.wedgeCount(stopped) == 0 && ThunderCircuit.charged(stopped, spared) == 0,
+                                    "Death removes both wedges and enemy stacks");
+                            stopped.setHealth(HP);
+                        }
+                        if (t == 33) {
+                            ThunderCircuit.plantWedgeAt(stopped, spared.position());
+                            ThunderCircuit.addCharged(AbilityRuntime.context(stopped, ubSkill), spared, 1);
+                            PlayerDataProvider.get(stopped).setCharacterId("rivet");
+                        }
+                        if (t == 35) {
+                            PlayerDataProvider.get(stopped).setCharacterId("tianxing");
+                        }
+                        if (t == 36) {
+                            h.assertTrue(ThunderCircuit.wedgeCount(stopped) == 0 && ThunderCircuit.charged(stopped, spared) == 0,
+                                    "Re-selecting Tianxing starts a new circuit");
+                            var step = origins[11].add(1, 0, 6);
+                            setBlock(h, savedBlocks, BlockPos.containing(step), Blocks.STONE_SLAB.defaultBlockState());
+                            var wedge = ThunderCircuit.plantWedgeAt(stopped, step.add(0, .5, 0));
+                            h.assertTrue(wedge != null && wedge.pos().y >= step.y + .5 && wedge.pos().y < step.y + .6,
+                                    "Wedge sits above the lower slab collision surface");
+                        }
+                        if (t == 17) {
+                            h.assertTrue(AbilityRuntime.channeling(slowed), "Half-speed Judgment is still winding after 16 ticks");
+                            PlayerDataProvider.get(slowed).setBuff("g1_stun", 20);
+                        }
+                        if (t == 19) {
+                            var hand = ((RecordingConnection)slowed.connection).gestures;
+                            h.assertTrue(hand.size() == 2 && hand.getFirst().action() == ThunderSkillViewPayload.JUDGMENT_READY
+                                    && hand.getLast().action() == ThunderSkillViewPayload.CANCEL
+                                    && hand.getFirst().token() == hand.getLast().token(),
+                                    "Late interruption of a slowed Judgment cancels the original hand cue");
                         }
                         if (t == 6) {
                             a9.setYRot(0);
