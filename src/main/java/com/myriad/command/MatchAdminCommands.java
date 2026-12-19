@@ -19,6 +19,7 @@ import com.myriad.game.training.TrainingGround;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.game.VanillaSession;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.player.PlayerLifecycleSystem;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -86,8 +87,7 @@ public final class MatchAdminCommands {
                 .then(Commands.literal("on").executes(ctx -> {
                     var server = ctx.getSource().getServer();
                     ModState.setEnabled(true, server);
-                    server.getPlayerList().setViewDistance(10);
-                    server.getPlayerList().setSimulationDistance(8);
+                    PlayerLifecycleSystem.enforceDedicatedServerDistanceCap(server);
                     for (ServerPlayer participant : server.getPlayerList().getPlayers()) {
                         if (!TrainingGround.isTraining(participant)
                                 && !participant.isCreative()
@@ -115,6 +115,7 @@ public final class MatchAdminCommands {
                     }
                     TrainingGround.closeAll(server);
                     ModState.setEnabled(false);
+                    PlayerLifecycleSystem.restoreDedicatedServerDistances(server);
                     var arena = MatchArena.arenaLevel(server);
                     if (arena != null) LaneSystem.clearPreview(arena);
                     if (GameManager.get() != null) GameManager.get().resetToLobby(server, false);
