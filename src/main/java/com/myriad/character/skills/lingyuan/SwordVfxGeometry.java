@@ -28,9 +28,10 @@ public final class SwordVfxGeometry {
                 // A volley packet describes ONE tick of travel, not a sword parked at its endpoint
                 // for the entire three-tick trail lifetime. A missed renewal leaves only fading light.
                 boolean volley=p.variant()==4;
-                Vec3 tip=volley?at.lerp(p.to(),Math.clamp(age,0,1)):p.to();
+                boolean basic = p.variant()==0;
+                Vec3 tip=basic ? at.lerp(p.to(), Math.clamp(age/.85,0,1)) : volley?at.lerp(p.to(),Math.clamp(age,0,1)):p.to();
                 double length=p.variant()==7?3.2:1.6;Vec3 center=SwordModelAsset.centerAtTip(tip,f,length);
-                if(!volley||age<1)sword(out,center,f,length,phase,b.fade,reduced);
+                if(basic ? age<2.35 : !volley||age<1)sword(out,center,f,length,phase,b.fade,reduced);
                 if(p.variant()==7)pixels.halo(center.subtract(f.scale(length*.25)),f,.7,phase*.3);
                 pixels.wake(center.subtract(f.scale(length*.8)),tip,p.variant()==7?.24:volley?.19:.13,phase);
                 if(volley&&age<1&&!reduced){

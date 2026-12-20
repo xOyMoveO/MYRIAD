@@ -99,12 +99,17 @@ public final class LingyuanHandMotion {
         Move move = phase == BASIC ? BASIC_MOVES[combo] : phase == FINISH ? DASH_END : phase == IMPACT ? LAND :
                 switch (skill) { case 3 -> SHEATHE_GUARD; case 4 -> volley((int)value); case 5 -> STAMP;
                     case 6 -> RAIN; default -> null; };
-        if (phase == BASIC) move = new Move(move.ready, move.beat, move.follow,
+        if (phase == BASIC) move = new Move(guide(move.ready, MANTLE_IN), guide(move.beat, MANTLE_OUT),
+                guide(move.follow, MANTLE_HOOK),
                 MeleeStrokeTiming.HIT, MeleeStrokeTiming.END_OF_CUT, MeleeStrokeTiming.recovery(value));
         if (move != null) {
             prior = before;
             clip = new Clip(skill,phase,now,now+move.length,from,now,0,0,move);
         }
+    }
+
+    private static Pose guide(Pose sword, Pose fingers) {
+        return new Pose(sword.grip, sword.axis, fingers.palm, fingers.palmRoll, fingers.point);
     }
 
     private static Move volley(int shot) {

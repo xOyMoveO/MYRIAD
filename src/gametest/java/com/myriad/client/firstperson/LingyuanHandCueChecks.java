@@ -69,6 +69,11 @@ public final class LingyuanHandCueChecks {
             ticker.setInt(hero.player,200);
             hero.player.attack(target);
             h.assertTrue(hero.at(0,BASIC).size()==1,"Accepted vanilla melee emits exactly one cue");
+            var flights = hero.cues.stream().filter(p -> p.kind()==AbilityVfxGeometry.FLIGHT).toList();
+            h.assertTrue(flights.size()==1 && !flights.getFirst().personal()
+                    && flights.getFirst().started()==hero.at(0,BASIC).getFirst().started()
+                    && flights.getFirst().to().distanceTo(target.getBoundingBox().getCenter())<.01,
+                    "Only the accepted gesture launches one world blade at its target on the same tick");
             target.discard();
             var aim=FirstGroupSkills.node("lingyuan",5);
             var d=PlayerDataProvider.get(hero.player);
@@ -104,7 +109,7 @@ public final class LingyuanHandCueChecks {
                             && hero.at(7,IMPACT).getFirst().started()-chop==6,"Long charge, downstroke and impact match server timeline");
                     h.assertTrue(interrupted.at(7,STOP).size()==1&&interrupted.at(7,IMPACT).isEmpty(),"Interrupted downstroke never signals impact");
                     h.assertTrue(!dasher.at(2,DASH).isEmpty()&&dasher.at(2,FINISH).size()==1,"Real dash starts and stops once");
-                    for(var a:List.of(hero,interrupted,dasher)) for(var p:a.cues)
+                    for(var a:List.of(hero,interrupted,dasher)) for(var p:a.cues) if(LingyuanHandCues.owns(p))
                         h.assertTrue(p.valid()&&p.personal()&&AbilityVfxGeometry.build(p,.5f,false).isEmpty(),"No duplicate world VFX");
                     done[0]=true;
                     clean.run();
@@ -131,7 +136,7 @@ public final class LingyuanHandCueChecks {
                 CommonListenerCookie.createInitial(p.getGameProfile(),false)){
             @Override public void send(Packet<?> packet){
                 if(packet instanceof ClientboundCustomPayloadPacket custom&&custom.payload() instanceof AbilityVfxPayload cue
-                        &&cue.owner()==p.getId()&&LingyuanHandCues.owns(cue))cues.add(cue);
+                        &&cue.owner()==p.getId()&&(LingyuanHandCues.owns(cue) || cue.kind()==AbilityVfxGeometry.FLIGHT))cues.add(cue);
             }
         };
         p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
