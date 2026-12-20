@@ -63,6 +63,7 @@ public final class LingyuanSwordChecks {
         if (e.getSound()!=null && e.getSound().value().location().getPath().equals("block.anvil.land"))
             landingsHeard.add(e.getPosition());
     };
+    private final Map<AbilityVfxPayload,Integer> hitTargets = new LinkedHashMap<>();
     private final List<AbilityVfxPayload> effects = new ArrayList<>();
     private List<AbilityVfxPayload> effects(ServerPlayer owner, int variant, int kind) {
         return effects.stream().filter(v -> v.owner()==owner.getId() && v.variant()==variant && v.kind()==kind).toList();
@@ -377,6 +378,13 @@ public final class LingyuanSwordChecks {
                 EmbeddedSwords.embedAt(ubIntActor, ubIntOrigin.add(i - 1, 0, 4));
             }
 
+            var two = recallCase(new int[]{0,0},false,0);
+            var split = recallCase(new int[]{-6,0,6},false,-3,0,3);
+            var intercepted = recallCase(new int[]{0,0,2},true,0);
+            var same = recallCase(new int[]{0,0,2},false,0);
+            var missed = recallCase(new int[]{0,0,6},false,0);
+            var cases = List.of(two,split,intercepted,missed,same);
+
             Vec3 slow = arena();
             var slowActor = hero(slow,"lingyuan",Faction.GUARDIAN,true);
             learn(slowActor,3);
@@ -406,6 +414,10 @@ public final class LingyuanSwordChecks {
 
                         // --- Tick 1: kick off core scenarios ---
                         if (age == 1) {
+                            for (var sample:cases) {
+                                PlayerDataProvider.get(sample.owner()).setCooldown("g2_lingyuan_n1",100);
+                                SkillSystem.cast(sample.owner(),CharacterType.SLOT_W);
+                            }
                             SkillSystem.cast(slowActor, CharacterType.SLOT_W);
                             h.assertTrue(EmbeddedSwords.active(slowActor).equals(List.of(outside)),
                                     "W takes seven including 22, leaves 22.1");
@@ -617,6 +629,19 @@ public final class LingyuanSwordChecks {
                                     && beats.getLast().from().equals(qSwords.getLast().pos())
                                     && effects(qWall,2,AbilityVfxGeometry.SEAL).size()==1,
                                     "Q marks exactly the confirmed departure and first-hero sockets: "+beats);
+                            for (var sample:cases) {
+                                var owner=sample.owner();
+                                int expected=sample==split?1:sample==same?3:2;
+                                for (var target:sample.targets()) {
+                                    near(BASE_HP-target.getHealth(),54.6*(1+.55*(expected-1)),.2,"Distinct sword hits");
+                                    checkLock(owner,3,target,expected);
+                                }
+                                h.assertTrue(PlayerDataProvider.get(owner).getCooldown("g2_lingyuan_n1")==
+                                        (sample==same?70:100),"Only three hits on one target refund Q");
+                                long arrived=effects(owner,3,AbilityVfxGeometry.FLIGHT).stream()
+                                        .filter(v->v.to().distanceTo(owner.position().add(0,.85,0))<.001).count();
+                                h.assertTrue(arrived==(sample==intercepted||sample==two?2:3),"Actual arrivals "+arrived);
+                            }
                             for(var actor:List.of(wRedirActor,wWallActor,wWindActor)) {
                                 var path=effects(actor,3,AbilityVfxGeometry.FLIGHT);
                                 boolean arrives=actor==wRedirActor;
@@ -692,6 +717,7 @@ public final class LingyuanSwordChecks {
                                     "U-A recast buff active after 15t delay");
                             var activeDomain=domain(uaActor);
                             h.assertTrue(!ended(uaActor,activeDomain),"Domain visible until recast");
+                            uaData.setCooldown("g2_lingyuan_n1",100);
                             float uaManaBefore = uaData.getMana();
                             SkillSystem.cast(uaActor, CharacterType.SLOT_R);
                             h.assertTrue(uaData.getMana() == uaManaBefore
@@ -700,6 +726,8 @@ public final class LingyuanSwordChecks {
                                     && uaData.getBuff(EmbeddedSwords.UA_CAP_KEY) == 0
                                     && uaData.getBuff(ThousandSwordsSkill.RECAST_BUFF) == 0,
                                     "U-A recast converges all 8 swords free, restores cap 6 and clears recast buff");
+                            checkLock(uaActor,6,uaEnemy,8);
+                            h.assertTrue(uaData.getCooldown("g2_lingyuan_n1")==100,"Domain lock leaves Q unchanged");
                             checkDomain(uaActor,8,15);
                             h.assertTrue(!ended(autoActor,domain(autoActor)),"Other owner's field remains");
                             near(BASE_HP - uaEnemy.getHealth(), 240.3, 0.25,
@@ -851,6 +879,19 @@ public final class LingyuanSwordChecks {
                         }
 
                         if (age == FINISH_TICK) {
+                            h.assertTrue(effects(uaActor,6,AbilityVfxGeometry.TRAIL).isEmpty()
+                                    && effects(same.owner(),3,AbilityVfxGeometry.BEAM).isEmpty(),"No independent lock lines");
+                            trace("two",two.owner(),3);
+                            trace("split",split.owner(),3);
+                            trace("intercepted",intercepted.owner(),3);
+                            trace("missed",missed.owner(),3);
+                            trace("same",same.owner(),3);
+                            trace("redirect",wRedirActor,3);
+                            trace("wall",wWallActor,3);
+                            trace("wind",wWindActor,3);
+                            trace("slow",slowActor,3);
+                            trace("manual",uaActor,6);
+                            trace("auto",autoActor,6);
                             cleanup();
                             System.out.println("[MYRIAD-LINGYUAN-SWORDS] PASS: 6 FIFO/160t/U-A 8 cap, clear/switch/death cleanup, P-A 3rd basic wave+sword, P-B +18% ms + >=3 recall arc/shield/W-40t, Q start+behind-hero 2 swords + lock Q-30%, W 0-block/55% repeat/root/shield+DR/W->Q redirect/wall+WindWall stop, E-A 3 behind-hero/WindWall no-embed, E-B 4 swords + early stop <2, U-A 8 cap+recast converge root, U-B 0-base/+60% 4.5w stun/interrupt 0-consume");
                             h.succeed();
@@ -865,6 +906,49 @@ public final class LingyuanSwordChecks {
             cleanup();
             throw failure;
         }
+    }
+
+    private void trace(String scenario,ServerPlayer owner,int variant) {
+        var contacts=effects(owner,variant,AbilityVfxGeometry.BURST);
+        var paths=effects(owner,variant,AbilityVfxGeometry.FLIGHT);
+        Vec3 origin=paths.getFirst().from();
+        for (var path:paths) {
+            h.assertTrue(com.myriad.character.ability.AbilityVisualLifetime.expired(path,owner.level().getGameTime()),
+                    "No residual flight after settlement");
+            var targets=contacts.stream().filter(v->v.instance()==path.instance() && v.started()==path.started())
+                    .map(hitTargets::get).toList();
+            Vec3 a=path.from().subtract(origin), b=path.to().subtract(origin);
+            System.out.printf(java.util.Locale.ROOT,"[LY-SEG] %s %d %d %.3f,%.3f,%.3f %.3f,%.3f,%.3f %s%n",
+                    scenario,path.instance(),path.started(),a.x,a.y,a.z,b.x,b.y,b.z,targets);
+        }
+    }
+
+    private record RecallCase(ServerPlayer owner,List<ServerPlayer> targets) {}
+
+    private RecallCase recallCase(int[] swords,boolean wall,int... targets) {
+        Vec3 pos=arena();
+        var owner=hero(pos,"lingyuan",Faction.GUARDIAN,true);
+        learn(owner,2,3);
+        if (wall) buildWall(pos,2,2,8,8,0,2);
+        for (int x:swords) EmbeddedSwords.embedAt(owner,pos.add(x,0,10));
+        var enemies=new ArrayList<ServerPlayer>();
+        for (int x:targets) enemies.add(hero(pos.add(x,0,5),"shuo",Faction.DESTRUCTION,true));
+        return new RecallCase(owner,enemies);
+    }
+
+    private void checkLock(ServerPlayer owner,int variant,ServerPlayer target,int count) {
+        var bursts=effects(owner,variant,AbilityVfxGeometry.BURST);
+        var locks=bursts.stream().filter(v->v.anchor()==target.getId() && v.angle()==3).toList();
+        h.assertTrue(locks.size()==(count>=3?1:0)
+                && PlayerDataProvider.get(target).getBuff("g1_root")== (count>=3?24:0),
+                "Only qualifying target shows one lock at "+count+" hits");
+        var contacts=bursts.stream().filter(v->v.instance()>0 && v.from().distanceTo(target.position().add(0,.66,0))<.001).toList();
+        h.assertTrue(contacts.size()==count && contacts.stream().map(AbilityVfxPayload::instance).distinct().count()==count,
+                "One contact per sword per target, expected "+count+" got "+contacts.size());
+        for (var hit:contacts) h.assertTrue(effects(owner,variant,AbilityVfxGeometry.FLIGHT).stream()
+                .anyMatch(v->v.instance()==hit.instance() && v.started()==hit.started()),"Matched settlement segment");
+        if (!locks.isEmpty()) h.assertTrue(locks.getFirst().started()==contacts.get(2).started()
+                && !AbilityVfxGeometry.build(locks.getFirst(),1,true).isEmpty(),"Visible lock on third contact");
     }
 
     private AbilityVfxPayload domain(ServerPlayer p) {
@@ -918,7 +1002,13 @@ public final class LingyuanSwordChecks {
             @Override public void send(Packet<?> packet) {
                 if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket event
                         && event.payload() instanceof AbilityVfxPayload cue && cue.owner()==p.getId() && cue.theme()==5
-                        && !cue.personal()) effects.add(cue);
+                        && !cue.personal()) {
+                    effects.add(cue);
+                    if (cue.kind()==AbilityVfxGeometry.BURST && cue.instance()>0) {
+                        actors.stream().filter(actor->actor.position().add(0,.66,0).distanceTo(cue.from())<.001)
+                                .findFirst().ifPresent(actor->hitTargets.put(cue,actor.getId()));
+                    }
+                }
                 if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
                         && custom.payload() instanceof AbilityVfxPayload v && v.theme()==5 && v.variant()==3
                         && v.kind()==AbilityVfxGeometry.SEAL && v.instance()>0) markers.add(v);

@@ -67,7 +67,13 @@ public final class SwordVisuals {
 
     static void convergeBeam(Cast c, Vec3 from, Vec3 to) {
         if (from.distanceToSqr(to) < 1.0E-6) return;
-        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .18, 180, 4, c.newVisualInstance());
+        AbilityVisuals.beam(c, from, to, .18);
+        AbilityVisuals.emit(c, TRAIL, from, to, .24, 0, 7, false);
+    }
+
+    static void convergeFlight(Cast c, Vec3 from, Vec3 to, int visualId) {
+        if (from.distanceToSqr(to) < 1.0E-6) return;
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .18, 180, 4, visualId);
     }
 
     static void heavenGatherStreams(Cast c, Vec3 origin) {

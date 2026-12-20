@@ -1,5 +1,7 @@
 package com.myriad.character.skills.lingyuan;
 
+import static com.myriad.character.ability.AbilityVfxGeometry.BURST;
+
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
@@ -259,7 +261,7 @@ public final class EmbeddedSwords {
                 var segment = ProjectileBasicAttack.clip(player, f.pos, desired);
                 Vec3 end = segment.end();
 
-                sweepSwordSegment(wCast, f.pos, end, segment, f.hit, targetHits, lockedTargets,
+                sweepSwordSegment(wCast, f.pos, end, segment, f.visualId, f.hit, targetHits, lockedTargets,
                         swordDamage, RECALL_REPEAT_MULTIPLIER, true);
                 SwordVisuals.recallStep(wCast, f.pos, end, f.visualId);
                 f.pos = end;
@@ -308,9 +310,10 @@ public final class EmbeddedSwords {
             var segment = ProjectileBasicAttack.clip(player, from, goal);
             Vec3 end = segment.end();
             Set<UUID> hitThisSword = new HashSet<>();
-            sweepSwordSegment(uaCast, from, end, segment, hitThisSword, targetHits, lockedTargets,
+            int visualId = uaCast.newVisualInstance();
+            sweepSwordSegment(uaCast, from, end, segment, visualId, hitThisSword, targetHits, lockedTargets,
                     swordDamage, CONVERGE_REPEAT_MULTIPLIER, false);
-            SwordVisuals.convergeBeam(uaCast, from, end);
+            SwordVisuals.convergeFlight(uaCast, from, end, visualId);
             if (segment.windBlocked() || segment.blocked()) {
                 if (segment.windBlocked()) segment.showWindIntercept();
                 AbilityVisuals.dissipate(uaCast, end);
@@ -322,7 +325,7 @@ public final class EmbeddedSwords {
     }
 
     private static void sweepSwordSegment(Cast cast, Vec3 from, Vec3 end, ProjectileBasicAttack.Segment segment,
-            Set<UUID> hitBySword, Map<UUID, Integer> targetHits, Set<UUID> lockedTargets,
+            int visualId, Set<UUID> hitBySword, Map<UUID, Integer> targetHits, Set<UUID> lockedTargets,
             float baseDamage, float repeatMultiplier, boolean refundQOnLock) {
         ServerPlayer player = cast.player;
         AABB search = new AABB(from, end).inflate(RECALL_HIT_RADIUS + 0.4, 1.5, RECALL_HIT_RADIUS + 0.4);
@@ -337,10 +340,13 @@ public final class EmbeddedSwords {
             int hitNum = targetHits.merge(target.getUUID(), 1, Integer::sum);
             float dmg = baseDamage * (hitNum == 1 ? 1.0f : repeatMultiplier);
             cast.damageRapid(target, dmg, DamageCalc.Kind.MAGIC);
-            AbilityVisuals.burst(cast, target.position().add(0, 0.6, 0), 0.55);
+            Vec3 contact = target.position().add(0, .66, 0);
+            AbilityVisuals.fieldLayer(cast, BURST,
+                    contact, contact.add(cast.forward(1)), .55, 360, 9, visualId);
             if (hitNum == SWORD_LOCK_MIN_HITS && lockedTargets.add(target.getUUID())) {
                 cast.root(target, SWORD_LOCK_ROOT_TICKS, false);
-                AbilityVisuals.burst(cast, target.position().add(0, 0.4, 0), 1.25);
+                AbilityVisuals.following(cast, BURST,
+                        target, 1.25, SWORD_LOCK_MIN_HITS, 8);
                 if (refundQOnLock) {
                     CloudBreakSkill.onSwordLock(player);
                 }

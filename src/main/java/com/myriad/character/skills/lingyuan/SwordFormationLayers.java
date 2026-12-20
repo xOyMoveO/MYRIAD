@@ -16,6 +16,20 @@ final class SwordFormationLayers {
 
     static boolean append(AbilityVfxPayload p,AbilityMeshBuilder b,SwordPixelLayers px,List<Quad> out,double phase){
         Vec3 at=p.from(),f=direction(at,p.to());
+        if ((p.variant()==3 || p.variant()==6) && p.kind()==BURST && p.anchor()>=0
+                && p.angle()==EmbeddedSwords.SWORD_LOCK_MIN_HITS) {
+            double radius = .48 + .55 * Math.max(0,1-b.age/3);
+            Vec3 feet = at.add(0,.16,0);
+            for (int i=0;i<3;i++) {
+                double angle = i*2*Math.PI/3;
+                Vec3 joint = circle(feet,radius,angle,0);
+                Vec3 next = circle(feet,radius,angle+2*Math.PI/3,0);
+                b.line(joint,next,UP,.075,GOLD,1);
+                b.line(joint,joint.add(0,.67,0),side(joint.subtract(feet)),.065,ICE,1);
+                px.chip(joint,.13,ICE,.95);
+            }
+            return true;
+        }
         if ((p.variant()==3 || p.variant()==6) && p.kind()==FLIGHT && p.angle()==180) {
             double travel = p.variant()==3 ? b.progress : Math.min(1,b.progress*1.2);
             Vec3 tip = at.lerp(p.to(),travel);
