@@ -81,15 +81,20 @@ public final class WarBladeSkill extends AbilitySkill {
         var m = c.memory();
         long until = c.now() + WINDOW_TICKS;
         m.until = until;
-        AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, 0.62, Math.min(3, BONUS_HITS), 7);
+        showMarks(c, BONUS_HITS);
         c.whileActive(WINDOW_TICKS, age -> {
             int left = ChixiaoValor.remainingUbCleaves(c.player);
             if (m.until != until || !ChixiaoValor.isWarGodActive(c.player) || left <= 0) return false;
             if (age > 0 && age % 7 == 0) {
-                AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, 0.62, Math.min(3, left), 7);
+                showMarks(c, left);
             }
             return true;
         });
+    }
+
+    private void showMarks(Cast c, int count) {
+        int life = (int) Math.clamp(c.memory().until - c.now(), 1, 8);
+        AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, .62, count, life);
     }
 
     @Override
@@ -119,11 +124,12 @@ public final class WarBladeSkill extends AbilitySkill {
         float damage = CLEAVE_DAMAGE.value(c);
         boolean hitHero = false;
         for (var target : targets) {
-            ChixiaoValor.shatterShield(target, CLEAVE_SHATTER_RATIO);
+            ChixiaoValor.shatterShield(c, target, CLEAVE_SHATTER_RATIO);
             c.damage(target, damage, CLEAVE_DAMAGE.kind(), false);
             if (c.hero(target)) hitHero = true;
         }
         ChixiaoValor.addValor(h.player(), CLEAVE_VALOR, hitHero);
+        showMarks(c, ChixiaoValor.remainingUbCleaves(h.player()));
         AbilityVisuals.arc(c, origin, CLEAVE_RANGE, CLEAVE_DEGREES);
     }
 

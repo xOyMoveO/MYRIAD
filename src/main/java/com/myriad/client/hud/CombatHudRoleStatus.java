@@ -678,12 +678,18 @@ final class CombatHudRoleStatus {
             case 2 -> 0xFFFF5544;
             default -> 0xFFC0C9CD;
         };
-        var rows = new ArrayList<Row>(2);
+        var rows = new ArrayList<Row>(4);
         rows.add(new Row(label("chixiao_valor", valor, label(stateKey)), color, valor / 100F));
         int uaRecast = ClientDataHolder.buffTicks("g2_chixiao_ua_recast");
         int ubForm = ClientDataHolder.buffTicks("g2_chixiao_ub_form");
         int cleaves = Math.clamp(ClientDataHolder.syncedCounter("g2_chixiao_ub_cleaves"), 0, 4);
+        int lastVent = Math.clamp(ClientDataHolder.syncedCounter("g2_chixiao_last_vent"), 0, 100);
+        int lastRetained = Math.clamp(ClientDataHolder.syncedCounter("g2_chixiao_last_retained"), 0, 100);
+        int paBurst = ClientDataHolder.buffTicks("g2_chixiao_pa_burst");
         int pbCd = ClientDataHolder.buffTicks("g2_chixiao_pb_cd");
+        int pbShield = Math.max(0, ClientDataHolder.syncedCounter("g2_chixiao_pb_shield"));
+        int maShield = Math.max(0, ClientDataHolder.syncedCounter("g2_chixiao_ma_shield"));
+        int ubShield = Math.max(0, ClientDataHolder.syncedCounter("g2_chixiao_ub_shield"));
         var passive = state.passive();
         if (uaRecast > 0) {
             rows.add(new Row(label("chixiao_ua_recast", secondsWithUnit(uaRecast)), AMBER));
@@ -691,8 +697,25 @@ final class CombatHudRoleStatus {
             var text = label("chixiao_ub_cleaves", cleaves);
             if (ubForm > 0) text.append(" · ").append(secondsWithUnit(ubForm));
             rows.add(new Row(text, AMBER, cleaves / 4F));
-        } else if (passive != null && passive.rank() > 0 && "g2_chixiao_pb".equals(passive.skill().getId()) && pbCd > 0) {
+        }
+        if (paBurst > 0) {
+            rows.add(new Row(label("chixiao_pa_burst", lastVent, lastRetained, secondsWithUnit(paBurst)),
+                    0xFFFFC168, Math.clamp(paBurst / 60F, 0F, 1F)));
+        } else if (lastVent > 0) {
+            rows.add(new Row(label("chixiao_last_vent", lastVent, lastRetained), 0xFFC0C9CD));
+        }
+        if (passive != null && passive.rank() > 0 && "g2_chixiao_pb".equals(passive.skill().getId()) && pbCd > 0) {
             rows.add(new Row(label("chixiao_pb_cd", secondsWithUnit(pbCd)), 0xFFC0C9CD));
+        }
+        if (pbShield > 0 && maShield > 0) {
+            rows.add(new Row(label("chixiao_shields_both", pbShield, maShield), CYAN));
+        } else if (pbShield > 0) {
+            rows.add(new Row(label("chixiao_pb_shield", pbShield), CYAN));
+        } else if (maShield > 0) {
+            rows.add(new Row(label("chixiao_ma_shield", maShield), AMBER));
+        }
+        if (ubShield > 0) {
+            rows.add(new Row(label("chixiao_ub_shield", ubShield), AMBER));
         }
         return rows;
     }

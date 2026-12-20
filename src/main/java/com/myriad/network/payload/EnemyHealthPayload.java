@@ -28,11 +28,15 @@ public record EnemyHealthPayload(Identifier dimension, long sequence, List<Entry
     public enum Resource { NONE, MANA, HEAT, OVERHEAT }
     public static final int IMMUNE = 1, UNTARGETABLE = 2, LAST_HIT = 4, PROTECTED = 8, LOCKED_RED = 16;
 
+    // The upper three bits carry visible blade inlays, never exact Valor or private timers.
+    public static int inlayFlags(int segments) { return Math.clamp(segments, 0, 4) << 5; }
+
     public record Entry(int entityId, UUID playerId, float health, float maximum, boolean ally, float shield,
                         Controls controls, Kind kind, int level, Resource resource, int percent, int flags) {
         public Entry(int id, UUID uuid, float hp, float max, boolean ally, float shield, Controls controls) {
             this(id, uuid, hp, max, ally, shield, controls, Kind.HERO, 0, Resource.NONE, 0, 0);
         }
+        public int inlays() { return (flags >>> 5) & 7; }
         public boolean has(int flag) { return (flags & flag) != 0; }
         public float capacity() { return Math.max(1, Math.max(maximum, health + shield)); }
 

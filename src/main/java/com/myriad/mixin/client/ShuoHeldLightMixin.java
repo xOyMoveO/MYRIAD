@@ -25,6 +25,7 @@ public abstract class ShuoHeldLightMixin {
     }
     @Inject(method="submitArmWithItem",at=@At(value="INVOKE",target="Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"))
     private void myriad$bladeLight(ArmedEntityRenderState state,ItemStackRenderState rendered,ItemStack item,HumanoidArm arm,PoseStack stack,SubmitNodeCollector collector,int light,CallbackInfo ci){
+        com.myriad.client.firstperson.hand.WarBladeHeldView.submit(state,item,arm,stack,collector);
         com.myriad.client.firstperson.blade.ShuoHeldLight.submit(state,item,arm,stack,collector);
     }
 }

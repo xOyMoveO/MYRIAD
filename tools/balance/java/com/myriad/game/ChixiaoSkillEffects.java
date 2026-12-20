@@ -29,7 +29,7 @@ final class ChixiaoSkillEffects {
             case MountainCleaveSkill ignored -> "前方6格100°扇区、视线未受阻；豪烈势>=50先碎50%护盾（满势100%），成功破盾增伤20%";
             case SoulPursuitSkill ignored -> "前冲7.5格沿实际去程扫掠命中每名目标一次，遇实心障碍停";
             case CrimsonParrySkill ignored -> "0.8s架势结束必泄空豪烈势，7格100°扇形波按泄势追加伤害，2.2格中轴追加伤害转真伤";
-            case RendingWaveSkill ignored -> "15格贯穿刀罡遇墙或风墙终止，每泄10势+8%（满势+80%），满势最远敌方英雄处爆4格40%裂地";
+            case RendingWaveSkill ignored -> "15格贯穿刀罡遇墙或风墙终止，每泄10势+8%（满势+80%），满势最远敌方英雄处爆4格40%裂地，敌方风墙阻断裂地";
             case UnreturningLeapSkill ignored -> "12格抛物线落地前先碎50%护盾，每泄10势+6%（满势+60%），低于16%-28%生命线转等额真伤";
             case WarBladeSkill ignored -> id.endsWith("bonus_basic")
                     ? "6s战神态内前4次有效普攻化作5.5格范围横劈，先碎40%护盾并+15豪烈势"
@@ -67,6 +67,8 @@ final class ChixiaoSkillEffects {
                 add(effects, skill, "missing_hp_heal", "heal", UnbrokenWillSkill.HEAL_MISSING_RATIO, "ratio", "HEAL_MISSING_RATIO", "触发时按已损生命回复比例", NONE);
             }
             case MountainCleaveSkill ignored -> {
+                add(effects, skill, "windup", "windup", MountainCleaveSkill.WINDUP_TICKS, "ticks", "WINDUP_TICKS",
+                        "提交时锁定朝向，可移动起手，出刀时读取豪烈势", ACTION);
                 add(effects, skill, "range", "range", MountainCleaveSkill.RANGE, "blocks", "RANGE", "朝向100°扇区，障碍物可挡住目标", NONE);
                 add(effects, skill, "first_hero_valor", "resource", MountainCleaveSkill.FIRST_HERO_VALOR, "valor", "FIRST_HERO_VALOR", "命中首名敌方英雄获得的豪烈势", NONE);
                 add(effects, skill, "extra_hero_valor", "resource", MountainCleaveSkill.EXTRA_HERO_VALOR, "valor", "EXTRA_HERO_VALOR", "每额外命中一名敌方英雄追加豪烈势", NONE);
@@ -112,7 +114,7 @@ final class ChixiaoSkillEffects {
                 add(effects, skill, "damage_bonus_per_10_valor", "damage_multiplier", RendingWaveSkill.DAMAGE_BONUS_PER_10_VALOR, "ratio", "DAMAGE_BONUS_PER_10_VALOR", "每泄10势提升的刀罡伤害比例", NONE);
                 add(effects, skill, "sunder_duration", "timing", RendingWaveSkill.SUNDER_TICKS, "ticks", "SUNDER_TICKS", "泄>=50势命中敌方英雄施加+15%破甲时长", REAL);
                 add(effects, skill, "shield_shatter", "shield_shatter", RendingWaveSkill.SHIELD_SHATTER_RATIO, "ratio", "SHIELD_SHATTER_RATIO", "泄>=50势结算前碎盾比例", NONE);
-                add(effects, skill, "fissure_radius", "range", RendingWaveSkill.FISSURE_RADIUS, "blocks", "FISSURE_RADIUS", "满100势在最远命中英雄处的裂地半径", NONE);
+                add(effects, skill, "fissure_radius", "range", RendingWaveSkill.FISSURE_RADIUS, "blocks", "FISSURE_RADIUS", "满100势在最远命中英雄处裂地，敌方风墙阻断裂地伤害与禁锢", NONE);
                 add(effects, skill, "fissure_root_duration", "control_duration", RendingWaveSkill.FISSURE_ROOT_TICKS, "ticks", "FISSURE_ROOT_TICKS", "满100势裂地禁锢时长", REAL);
             }
             case UnreturningLeapSkill ignored -> {
