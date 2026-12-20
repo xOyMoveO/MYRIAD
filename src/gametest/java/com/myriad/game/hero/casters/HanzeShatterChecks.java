@@ -436,7 +436,10 @@ public final class HanzeShatterChecks {
                                     + " stacks=" + FrostShatter.stacks(a9Pb, a9AtkA));
 
                             // Arena 10: Q casts (10a miss shot 2, 10b wind wall, 10c/10d wall vs enemy contact point).
+                            a10aSnd.clear();
                             SkillSystem.cast(a10a, FirstGroupSkills.node("hanze", 2).slot());
+                            h.assertTrue(countSoundNear(a10aSnd, ModSounds.foley("ice"), a10a.position(), 1.5) == 0,
+                                    "A10a: Q launch must suppress generic ice cast sound");
                             FrostShatter.directBrittleFreeze(AbilityRuntime.context(a10b, FirstGroupSkills.node("hanze", 2)), t10b);
                             w10b.setYRot(180);
                             WindWallSystem.createWall(w10b, PlayerDataProvider.get(w10b), 60, false);
@@ -761,8 +764,16 @@ public final class HanzeShatterChecks {
                                             && hasVfx(a8Vfx, a8Stack.getId(), AbilityVfxGeometry.BURST, IceVfxGeometry.ANGLE_BRITTLE_CRACK)
                                             && !hasVfx(a8Vfx, a8Stack.getId(), AbilityVfxGeometry.SEAL, IceVfxGeometry.ANGLE_ROOT_SHACKLE),
                                     "A8: At tick 27 enemy can move (g1_root=0), foot shackle gone, torso brittle crack persists");
+                            PlayerDataProvider.get(a8Direct).setBuff("g1_root", 20);
+                            a8Vfx.clear();
                             logEvent("A8-T27", a8, a8Stack, age,
                                     "root=0 brittle=true crackVfx=true rootVfx=false");
+                        }
+
+                        if (age == 30) {
+                            h.assertTrue(PlayerDataProvider.get(a8Direct).getBuff("g1_root") > 0
+                                    && !hasVfx(a8Vfx, a8Direct.getId(), AbilityVfxGeometry.SEAL, IceVfxGeometry.ANGLE_ROOT_SHACKLE),
+                                    "A8: A different source's root cannot restore the expired frost cuff");
                         }
 
                         if (age == 51) {

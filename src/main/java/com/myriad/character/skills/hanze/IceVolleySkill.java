@@ -11,7 +11,6 @@ import com.myriad.character.ability.StaffHandCues;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.combat.ProjectileBasicAttack;
 import com.myriad.combat.SkillTargets;
-import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.registry.ModSounds;
 import java.util.Comparator;
 import java.util.List;
@@ -45,6 +44,8 @@ public final class IceVolleySkill extends AbilitySkill {
     public IceVolleySkill(Definition definition) {
         super(definition);
     }
+
+    @Override public boolean hasOwnCastSound() { return true; }
 
     @Override public void release(Cast c) {
         float dmg = DAMAGE.value(c);
@@ -107,12 +108,11 @@ public final class IceVolleySkill extends AbilitySkill {
             }
             if (stepIndex[0] == 1) {
                 var muzzle = ProjectileBasicAttack.clip(c.player, launchEye, pos[0]);
-                var barrierMuzzle = IceBarriers.firstFriendlyHit(c.player, launchEye, muzzle.end(), HIT_RADIUS * 0.5);
+                var barrierMuzzle = IceBarriers.firstFriendlyContact(c.player, launchEye, muzzle.end(), HIT_RADIUS * 0.5);
                 if (barrierMuzzle != null) {
-                    Vec3 hitPoint = firstBarrierHitPoint(barrierMuzzle, launchEye, muzzle.end(), HIT_RADIUS * 0.5);
-                    emitHeavyFlight(c, launchEye, hitPoint != null ? hitPoint : barrierMuzzle.center, visual);
+                    emitHeavyFlight(c, launchEye, barrierMuzzle.point(), visual);
                     finish.run();
-                    IceBarriers.shatter(c, barrierMuzzle, direction, false, 0f, null);
+                    IceBarriers.shatter(c, barrierMuzzle.barrier(), direction, false, 0f, null);
                     return false;
                 }
                 if (muzzle.blocked()) {
@@ -142,10 +142,9 @@ public final class IceVolleySkill extends AbilitySkill {
                     .min(Comparator.comparingDouble(EnemyHit::distSqr))
                     .orElse(null);
 
-            var hitBarrier = IceBarriers.firstFriendlyHit(c.player, pos[0], end, HIT_RADIUS * 0.5);
-            Vec3 barrierPoint = firstBarrierHitPoint(hitBarrier, pos[0], end, HIT_RADIUS * 0.5);
-            double barrierDistSqr = hitBarrier == null || barrierPoint == null ? Double.POSITIVE_INFINITY
-                    : pos[0].distanceToSqr(barrierPoint);
+            var hitBarrier = IceBarriers.firstFriendlyContact(c.player, pos[0], end, HIT_RADIUS * 0.5);
+            double barrierDistSqr = hitBarrier == null ? Double.POSITIVE_INFINITY
+                    : pos[0].distanceToSqr(hitBarrier.point());
             double enemyDistSqr = bestEnemy == null ? Double.POSITIVE_INFINITY : bestEnemy.distSqr();
 
             if (bestEnemy != null && enemyDistSqr <= barrierDistSqr) {
@@ -163,9 +162,9 @@ public final class IceVolleySkill extends AbilitySkill {
             }
 
             if (hitBarrier != null) {
-                emitHeavyFlight(c, pos[0], barrierPoint != null ? barrierPoint : hitBarrier.center, visual);
+                emitHeavyFlight(c, pos[0], hitBarrier.point(), visual);
                 finish.run();
-                IceBarriers.shatter(c, hitBarrier, direction, false, 0f, null);
+                IceBarriers.shatter(c, hitBarrier.barrier(), direction, false, 0f, null);
                 return false;
             }
 
@@ -187,27 +186,9 @@ public final class IceVolleySkill extends AbilitySkill {
         }, finish);
     }
 
-    private static Vec3 firstBarrierHitPoint(IceBarriers.Barrier barrier, Vec3 from, Vec3 to, double pad) {
-        if (barrier == null) return null;
-        Vec3 best = null;
-        double bestDist = Double.POSITIVE_INFINITY;
-        for (IceBarriers.Segment seg : barrier.segments) {
-            Vec3 hit = seg.segmentHit(from, to, pad);
-            if (hit != null) {
-                double d = from.distanceToSqr(hit);
-                if (d < bestDist) {
-                    bestDist = d;
-                    best = hit;
-                }
-            }
-        }
-        return best;
-    }
-
     private static void emitHeavyFlight(Cast c, Vec3 from, Vec3 to, int instance) {
-        var packet = new AbilityVfxPayload(c.player.getId(), -1, 6, c.skill.index(), AbilityVfxGeometry.FLIGHT,
-                from, to, 0.38f, IceVfxGeometry.ANGLE_HEAVY_ICICLE, 3, c.now(), false, instance);
-        AbilityVisuals.broadcast(c.player, packet, viewer -> c.skill.visibleEffect(viewer, packet));
+        AbilityVisuals.emitInstance(c, instance, AbilityVfxGeometry.FLIGHT, from, to,
+                0.38, IceVfxGeometry.ANGLE_HEAVY_ICICLE, 3);
     }
 
     @Override public void present(Cast c) {

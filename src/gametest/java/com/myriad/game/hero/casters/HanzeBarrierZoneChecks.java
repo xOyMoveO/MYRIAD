@@ -5,6 +5,7 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
+import com.myriad.character.ability.AbilityVisualLifetime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.character.skills.hanze.AbsoluteZeroSkill;
@@ -251,6 +252,8 @@ public final class HanzeBarrierZoneChecks {
                             h.assertTrue(AbilityTargeting.clearArc(wDashEnemy, o0.add(0, 0, 9.0), 10, 4.0),
                                     "A0: High leap clears 3b W wall");
 
+                            verifyNarrowPassage(o1.add(-7, 0, 0));
+
                             // Arena 1: Spawn W wall at (0,0,6) and corner-trap W wall at cOwnerPos+(0,0,5).
                             aimGround(tOwner, 6.0);
                             SkillSystem.cast(tOwner, FirstGroupSkills.node("hanze", 3).slot());
@@ -376,8 +379,6 @@ public final class HanzeBarrierZoneChecks {
                             h.assertTrue(clearOfBoth, "A1: Enemy pushed clear of overlapping Wall+Bastion");
 
                             // Arena 4: Fire Glacier Lance through Wall & Bastion.
-                            clearLogs(lWallOwner);
-                            clearLogs(lBastOwner);
                             lWallOwner.setXRot(0);
                             lBastOwner.setXRot(0);
                             SkillSystem.cast(lWallOwner, FirstGroupSkills.node("hanze", 5).slot());
@@ -417,19 +418,19 @@ public final class HanzeBarrierZoneChecks {
                             double dFarFront = BASE_HP - sFarFront.getHealth();
                             double dLos = BASE_HP - sLosBlock.getHealth();
                             long collapseSounds = countSound(sOwner, ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get().location().toString());
-                            log("BASTION_COLLAPSE_MATRIX front=%.1f flank=%.1f farFront_7.5b=%.1f losBlocked=%.1f hasRect312=%b burstSounds=%d",
+                            log("BASTION_COLLAPSE_MATRIX front=%.1f flank=%.1f farFront_7.5b=%.1f losBlocked=%.1f hasCollapse312=%b burstSounds=%d",
                                     dFront, dFlank, dFarFront, dLos,
-                                    hasVfx(sOwner, AbilityVfxGeometry.BURST, 4, IceBarrierVfxGeometry.ANGLE_BASTION_COLLAPSE_RECT),
+                                    hasVfx(sOwner, AbilityVfxGeometry.BURST, 4, IceBarrierVfxGeometry.ANGLE_BASTION_COLLAPSE),
                                     collapseSounds);
                             near(dFront, 63.5, 0.2, "A3: Bastion collapse hits front (fwd=5.0)");
                             near(dFlank, 63.5, 0.2, "A3: Bastion collapse hits flank near wing (5b panel radius)");
                             near(dFarFront, 0.0, 0.01,
                                     "A3: Bastion collapse MISSES fwd=7.5 (within r=8 of center, outside actual 6.5 rect - documented discrepancy)");
                             near(dLos, 0.0, 0.01, "A3: Bastion collapse respects block LOS from center");
-                            h.assertTrue(hasVfx(sOwner, AbilityVfxGeometry.BURST, 4, IceBarrierVfxGeometry.ANGLE_BASTION_COLLAPSE_RECT),
-                                    "A3: Bastion collapse emits directional rect BURST(312)");
-                            h.assertTrue(hasVfx(sOwner, AbilityVfxGeometry.CANCEL, 7, 1),
-                                    "A3: Bastion shatter emits CANCEL(variant=7) to clear old WALL immediately");
+                            h.assertTrue(hasVfx(sOwner, AbilityVfxGeometry.BURST, 4, IceBarrierVfxGeometry.ANGLE_BASTION_COLLAPSE),
+                                    "A3: Bastion collapse emits the full collapse boundary BURST(312)");
+                            h.assertTrue(hasVfx(sOwner, AbilityVfxGeometry.CANCEL, 7, 2),
+                                    "A3: Bastion shatter retires its own wall instance");
                             h.assertTrue(collapseSounds == 1,
                                     "A3: Active Bastion shatter plays HANZE_ABSOLUTE_ZERO_BURST once (got=" + collapseSounds + ")");
                         }
@@ -441,11 +442,11 @@ public final class HanzeBarrierZoneChecks {
                             AbilityRuntime.tick(eCancel);
                             h.assertTrue(AbsoluteZeroSkill.activeWarningRadius(eCancel) == 0.0,
                                     "A5: Interrupted E-A clears active warning radius to 0");
-                            h.assertTrue(hasVfx(eCancel, AbilityVfxGeometry.CANCEL, 4, 1),
+                            h.assertTrue(hasVfx(eCancel, AbilityVfxGeometry.CANCEL, 4, 2),
                                     "A5: Interrupted E-A emits CANCEL(variant=4)");
                             log("EA_INTERRUPT warningRadius=%.1f cancelled=%b wallAlive=%b",
                                     AbsoluteZeroSkill.activeWarningRadius(eCancel),
-                                    hasVfx(eCancel, AbilityVfxGeometry.CANCEL, 4, 1),
+                                    hasVfx(eCancel, AbilityVfxGeometry.CANCEL, 4, 2),
                                     IceBarriers.hasWall(eCancel));
                         }
 
@@ -457,6 +458,8 @@ public final class HanzeBarrierZoneChecks {
                         }
 
                         if (age == 16) {
+                            verifyShieldSurvivesShatter(lWallOwner, 3);
+                            verifyShieldSurvivesShatter(lBastOwner, 7);
                             // Arena 4: Verify Glacier Lance directional rectangle codes 310 & 311!
                             h.assertTrue(!IceBarriers.hasWall(lWallOwner), "A4: Lance shattered W Wall");
                             h.assertTrue(!IceBarriers.hasBastion(lBastOwner), "A4: Lance shattered Winter Bastion");
@@ -470,6 +473,8 @@ public final class HanzeBarrierZoneChecks {
                         }
 
                         if (age == 22) {
+                            verifyWarningRetired(eEmpty);
+                            verifyWarningRetired(eOrder);
                             // Arena 5: eEmpty settled on empty ground (4.5b) -> eEmptyFar (5.4b) MUST NOT be hit.
                             near(BASE_HP - eEmptyFar.getHealth(), 0.0, 0.01, "A5: E-A empty ground stays 4.5b (misses 5.4b)");
                             // eCancel never fired fake hit after stun.
@@ -635,10 +640,16 @@ public final class HanzeBarrierZoneChecks {
 
                             // Arena 5: eShrink's wall ALSO expired on tick 91 -> warning MUST shrink back to 4.5b immediately!
                             double warnAfterExpire = AbsoluteZeroSkill.activeWarningRadius(eShrink);
-                            boolean revoked = hasVfx(eShrink, AbilityVfxGeometry.CANCEL, 4, 1);
+                            boolean revoked = hasVfx(eShrink, AbilityVfxGeometry.CANCEL, 4, 2);
                             log("EA_SHRINK_ON_EXPIRE tick=91 warningRadius=%.1f cancelledOldRim=%b", warnAfterExpire, revoked);
                             near(warnAfterExpire, 4.5, 0.01, "A5: Warning shrinks immediately from 6.0 to 4.5 when wall expires mid-windup");
-                            h.assertTrue(revoked, "A5: Shrinking warning emits CANCEL(variant=4) to clear stale 6.0 rim");
+                            h.assertTrue(revoked, "A5: Shrinking warning retires stale 6.0 rim");
+                            var oldRim = effect(eShrink, AbilityVfxGeometry.SEAL, 4, IceBarrierVfxGeometry.ANGLE_EXPANDED_WARNING);
+                            var end = effect(eShrink, AbilityVfxGeometry.CANCEL, 4, 2);
+                            h.assertTrue(end.instance() == oldRim.instance() && vfxLog.get(eShrink.getUUID()).stream()
+                                    .anyMatch(p -> p.owner() == eShrink.getId() && p.kind() == AbilityVfxGeometry.SEAL
+                                            && p.angle() == 359 && p.radius() == 4.5f && p.instance() != oldRim.instance()
+                                            && p.started() == end.started()), "A5: Shrink replaces expanded rim with independent 4.5b ring");
                         }
                         if (age == 92) {
                             h.assertTrue(AbilityTargeting.clearSweep(wDashEnemy, new Vec3(0, 0, 3.5)),
@@ -712,6 +723,51 @@ public final class HanzeBarrierZoneChecks {
         }
     }
 
+    private void verifyNarrowPassage(Vec3 origin) {
+        var caster = hero(origin, "hanze", Faction.GUARDIAN, true);
+        learn(caster, 3);
+        var previous = origin.add(0, 0, 5.81);
+        var walker = hero(previous, "shuo", Faction.DESTRUCTION, true);
+        setBlock(BlockPos.containing(origin).offset(0, 0, 5), Blocks.STONE.defaultBlockState());
+        var cast = AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 3));
+        var wall = IceBarriers.spawnWall(cast, origin.add(0, 0, 6.63), new Vec3(0, 0, 1));
+        IceBarriers.tick(caster);
+        h.assertTrue(wall.lastSafe(walker.getUUID()) != null, "Narrow passage seeds an entry-side stop");
+        walker.teleportTo(origin.x, origin.y, origin.z + 5.95);
+        IceBarriers.tick(caster);
+        h.assertTrue(walker.position().distanceToSqr(previous) < 1e-6
+                && walker.level().noCollision(walker, walker.getBoundingBox()),
+                "Narrow passage: blocked entry face must fall back to last safe point, never cross wall");
+        log("NARROW_PASSAGE previous=%.2f wall=%.2f selected=%.2f", previous.z, wall.center.z, walker.getZ());
+    }
+
+    private AbilityVfxPayload effect(ServerPlayer caster, int kind, int variant, int angle) {
+        return vfxLog.get(caster.getUUID()).stream().filter(p -> p.owner() == caster.getId()
+                && p.kind() == kind && p.variant() == variant && (angle < 0 || p.angle() == angle))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing effect " + kind + "/" + variant + "/" + angle));
+    }
+
+    private void verifyShieldSurvivesShatter(ServerPlayer caster, int variant) {
+        var wall = effect(caster, AbilityVfxGeometry.WALL, variant, -1);
+        var shield = effect(caster, AbilityVfxGeometry.SHIELD, variant, -1);
+        var cancel = effect(caster, AbilityVfxGeometry.CANCEL, variant, 2);
+        var lifetime = new AbilityVisualLifetime();
+        lifetime.end(cancel, cancel.started());
+        h.assertTrue(!hasVfx(caster, AbilityVfxGeometry.CANCEL, variant, 1)
+                && lifetime.finished(wall, cancel.started()) && !lifetime.finished(shield, cancel.started())
+                && ModShieldSystem.value(caster) > 0, "Shattering wall " + variant + " must leave shield intact");
+    }
+
+    private void verifyWarningRetired(ServerPlayer caster) {
+        var warning = effect(caster, AbilityVfxGeometry.SEAL, 4, 359);
+        var cancel = effect(caster, AbilityVfxGeometry.CANCEL, 4, 2);
+        var lifetime = new AbilityVisualLifetime();
+        lifetime.end(cancel, cancel.started());
+        h.assertTrue(lifetime.finished(warning, cancel.started())
+                && !lifetime.finished(effect(caster, AbilityVfxGeometry.SEAL, 4, 360), cancel.started()),
+                "E-A settlement retires warning only");
+    }
+
     private void verifyGeometryRecipes() {
         Vec3 base = new Vec3(0, 90, 0);
         Vec3 fwd = new Vec3(0, 0, 1);
@@ -722,14 +778,14 @@ public final class HanzeBarrierZoneChecks {
         AbilityVfxPayload meltP = vfx(AbilityVfxGeometry.BURST, 3, base.add(0, 0.08, 0), base.add(fwd).add(0, 0.08, 0), 2.5f, IceBarrierVfxGeometry.ANGLE_DISSIPATE, 14);
         AbilityVfxPayload rect310 = vfx(AbilityVfxGeometry.BURST, 5, base.add(0, 0.08, 0), base.add(fwd).add(0, 0.08, 0), 7.0f, IceBarrierVfxGeometry.ANGLE_WALL_LANCE_RECT, 12);
         AbilityVfxPayload rect311 = vfx(AbilityVfxGeometry.BURST, 5, base.add(0, 0.08, 0), base.add(fwd).add(0, 0.08, 0), 7.5f, IceBarrierVfxGeometry.ANGLE_BASTION_LANCE_RECT, 12);
-        AbilityVfxPayload rect312 = vfx(AbilityVfxGeometry.BURST, 4, base.add(0, 0.08, 0), base.add(fwd).add(0, 0.08, 0), 6.5f, IceBarrierVfxGeometry.ANGLE_BASTION_COLLAPSE_RECT, 12);
+        AbilityVfxPayload collapse312 = vfx(AbilityVfxGeometry.BURST, 4, base.add(0, 0.08, 0), base.add(fwd).add(0, 0.08, 0), 9.75f, IceBarrierVfxGeometry.ANGLE_BASTION_COLLAPSE, 12);
         AbilityVfxPayload expandWarn = vfx(AbilityVfxGeometry.SEAL, 4, base.add(0, 0.065, 0), base.add(fwd).add(0, 0.065, 0), 6.0f, IceBarrierVfxGeometry.ANGLE_EXPANDED_WARNING, 4);
         AbilityVfxPayload baseWarn = vfx(AbilityVfxGeometry.SEAL, 4, base.add(0, 0.055, 0), base.add(fwd).add(0, 0.055, 0), 4.5f, 359, 4);
         AbilityVfxPayload circleBurst = vfx(AbilityVfxGeometry.BURST, 4, base.add(0, 0.06, 0), base.add(fwd).add(0, 0.06, 0), 5.0f, 360, 9);
 
         h.assertTrue(IceBarrierVfxGeometry.handles(wallP) && IceBarrierVfxGeometry.handles(bastionP)
                 && IceBarrierVfxGeometry.handles(meltP) && IceBarrierVfxGeometry.handles(rect310)
-                && IceBarrierVfxGeometry.handles(rect311) && IceBarrierVfxGeometry.handles(rect312)
+                && IceBarrierVfxGeometry.handles(rect311) && IceBarrierVfxGeometry.handles(collapse312)
                 && IceBarrierVfxGeometry.handles(expandWarn),
                 "GEO: handles() accepts all barrier/melt/rect/expanded-warning codes");
         h.assertTrue(!IceBarrierVfxGeometry.handles(baseWarn) && !IceBarrierVfxGeometry.handles(circleBurst),
@@ -753,7 +809,15 @@ public final class HanzeBarrierZoneChecks {
 
             assertRectMesh(IceBarrierVfxGeometry.build(rect310, 2f, reduced), -1.0, 7.0, 3.0, "RECT310 reduced=" + reduced);
             assertRectMesh(IceBarrierVfxGeometry.build(rect311, 2f, reduced), -1.0, 7.5, 4.0, "RECT311 reduced=" + reduced);
-            assertRectMesh(IceBarrierVfxGeometry.build(rect312, 2f, reduced), -2.5, 6.5, 4.0, "RECT312 reduced=" + reduced);
+            var collapse = IceBarrierVfxGeometry.build(collapse312, 2f, reduced);
+            assertValidMesh(collapse, "Bastion collapse");
+            near(maxZ(collapse), 6.5, 0.1, "Bastion front boundary");
+            h.assertTrue(maxAbsX(collapse) > 9.0 && maxAbsX(collapse) < 9.5, "Bastion 5b wing splash is visible");
+            var wallCollapse = IceBarrierVfxGeometry.build(vfx(AbilityVfxGeometry.BURST, 2, base, base.add(fwd),
+                    8, IceBarrierVfxGeometry.ANGLE_WALL_COLLAPSE, 12), 2f, reduced);
+            assertValidMesh(wallCollapse, "Wall collapse");
+            near(maxAbsX(wallCollapse), 7.5, 0.1, "Wall splash extends 5b past both tips");
+            near(maxZ(wallCollapse), 5.45, 0.1, "Wall splash extends 5b past front face");
 
             // Confirm directional rectangle mesh differs from IceVfxGeometry circular burst.
             List<Quad> cq = IceVfxGeometry.build(circleBurst, 2f, reduced);
@@ -763,6 +827,9 @@ public final class HanzeBarrierZoneChecks {
             List<Quad> eq = IceBarrierVfxGeometry.build(expandWarn, 1f, reduced);
             List<Quad> bwq = IceVfxGeometry.build(baseWarn, 1f, reduced);
             assertValidMesh(eq, "EXPANDED_WARN reduced=" + reduced);
+            for (float age : new float[]{0, 1, 2, 3.9f}) {
+                near(maxAbsX(IceVfxGeometry.build(baseWarn, age, reduced)), 4.5, 0.001, "Stable 4.5b rim age=" + age);
+            }
             // IceVfxGeometry.seal uses an inscribed-circle square quad (axial extent = 4.5, diagonal corner = 4.5*sqrt(2));
             // compare true axial radius (6.0 vs 4.5) so reduced=true is checked against actual circle size.
             h.assertTrue(maxAbsX(eq) >= 5.9 && maxAbsX(eq) > maxAbsX(bwq) + 1.2,
@@ -771,7 +838,7 @@ public final class HanzeBarrierZoneChecks {
             log("GEO_OK reduced=%b wall=%d bastion=%d melt=%d r310=%d r311=%d r312=%d warn358=%d",
                     reduced, wq.size(), bq.size(), mq.size(), rq.size(),
                     IceBarrierVfxGeometry.build(rect311, 2f, reduced).size(),
-                    IceBarrierVfxGeometry.build(rect312, 2f, reduced).size(),
+                    collapse.size(),
                     eq.size());
         }
     }

@@ -56,23 +56,53 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
         if (winding == null || !"g2_hanze_ma".equals(winding.skill.getId()) || winding.point == null) {
             return 0.0;
         }
-        return IceBarriers.overlapping(owner, winding.point, RADIUS).isEmpty() ? RADIUS : EXPANDED_RADIUS;
+        return blastRadius(IceBarriers.overlapping(owner, winding.point, RADIUS));
+    }
+
+    private static double blastRadius(List<IceBarriers.Barrier> barriers) {
+        return barriers.isEmpty() ? RADIUS : EXPANDED_RADIUS;
     }
 
     @Override public void windupPose(Cast c, boolean active) {
         StaffHandCues.charge(c, active);
         if (!active) {
-            AbilityVisuals.cancelSkill(c);
+            endWarning(c);
+            return;
         }
+        // The runtime calls this on every windup tick, including during local slow time.
+        var warning = c.memory("zeroWarning");
+        double radius = blastRadius(IceBarriers.overlapping(c.player, c.point, RADIUS));
+        if (warning.count != 0 && warning.distance != radius) endWarning(c);
+        if (warning.count == 0) {
+            warning.count = c.newVisualInstance();
+            warning.distance = radius;
+        } else if (c.now() - warning.last < 2) {
+            return;
+        }
+        warning.last = c.now();
+        double fill = Math.clamp(c.windupProgress(), 0.03, 1.0);
+        AbilityVisuals.groundSeal(c, c.point, RADIUS, 359, 4, warning.count);
+        AbilityVisuals.groundSeal(c, c.point.add(0, 0.015, 0), RADIUS * fill, 359, 4, warning.count);
+        if (radius == EXPANDED_RADIUS) {
+            AbilityVisuals.groundSeal(c, c.point.add(0, 0.01, 0), radius,
+                    IceBarrierVfxGeometry.ANGLE_EXPANDED_WARNING, 4, warning.count);
+        }
+    }
+
+    private static void endWarning(Cast c) {
+        var warning = c.memory("zeroWarning");
+        if (warning.count != 0) AbilityVisuals.finishFlight(c, warning.count);
+        warning.count = 0;
     }
 
     @Override public void release(Cast c) {
         Vec3 at = c.point;
         if (at == null) return;
         c.windup(WINDUP_TICKS, 0, () -> {
+            endWarning(c);
             StaffHandCues.release(c);
             List<IceBarriers.Barrier> barriers = IceBarriers.overlapping(c.player, at, RADIUS);
-            double blastRadius = barriers.isEmpty() ? RADIUS : EXPANDED_RADIUS;
+            double blastRadius = blastRadius(barriers);
             for (var b : barriers) {
                 IceBarriers.shatter(c, b, b.center.subtract(at), false, 0f, null);
             }
@@ -88,43 +118,5 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
             Vec3 heading = c.forward(1).multiply(1, 0, 1).normalize();
             AbilityVisuals.emit(c, PILLAR, at, at.add(heading).add(0, 3, 0), .75, 0, 13, false);
         });
-    }
-
-    @Override public void present(Cast c) {
-        Vec3 at = c.point;
-        if (at == null) return;
-        int warningInstance = c.newVisualInstance();
-        boolean[] wasExpanded = {emitWarningFrame(c, at, 0f, warningInstance, false)};
-        c.whileActive(WINDUP_TICKS + 40, age -> {
-            if (!AbilityRuntime.valid(c.player) || !AbilityRuntime.channeling(c.player)) return false;
-            Cast winding = AbilityRuntime.winding(c.player);
-            if (winding == null || !"g2_hanze_ma".equals(winding.skill.getId())) return false;
-            boolean expanded = !IceBarriers.overlapping(c.player, at, RADIUS).isEmpty();
-            if (age % 2 == 0 || expanded != wasExpanded[0]) {
-                wasExpanded[0] = emitWarningFrame(c, at, winding.windupProgress(), warningInstance, wasExpanded[0]);
-            }
-            return true;
-        }, () -> {
-            Cast winding = AbilityRuntime.winding(c.player);
-            if (winding != null && "g2_hanze_ma".equals(winding.skill.getId())) {
-                AbilityVisuals.cancelSkill(c);
-            }
-        });
-    }
-
-    private static boolean emitWarningFrame(Cast c, Vec3 at, float progress, int instance, boolean wasExpanded) {
-        boolean expanded = !IceBarriers.overlapping(c.player, at, RADIUS).isEmpty();
-        if (wasExpanded && !expanded) {
-            // Synchronously revoke the stale 6.0b rim as soon as the covered barrier disappears.
-            AbilityVisuals.cancelSkill(c);
-        }
-        double fill = Math.clamp(progress, 0.03, 1.0);
-        AbilityVisuals.groundSeal(c, at, RADIUS, 359, 4, instance);
-        AbilityVisuals.groundSeal(c, at.add(0, 0.015, 0), RADIUS * fill, 359, 4, instance);
-        if (expanded) {
-            AbilityVisuals.groundSeal(c, at.add(0, 0.01, 0), EXPANDED_RADIUS,
-                    IceBarrierVfxGeometry.ANGLE_EXPANDED_WARNING, 4, instance);
-        }
-        return expanded;
     }
 }

@@ -108,7 +108,7 @@ public final class IceVfxGeometry {
             chips(b,at,r,.39,FROST_HD_SHARD,clock,4,.78);
             return;
         }
-        double open = p.life()>25 ? Math.min(1,.8+b.progress*2.1) : .79+b.progress*.21;
+        double open = warning ? 1.0 : p.life()>25 ? Math.min(1,.8+b.progress*2.1) : .79+b.progress*.21;
         rim(b,at,r*open,FROST_HD_RIM,clock*.34,warning?.70:.94);
         if (p.variant()==6 || p.variant()==7 || warning) {
             double inset = p.variant()==6 ? .88 : .80;

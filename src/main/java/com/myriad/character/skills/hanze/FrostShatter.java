@@ -62,6 +62,7 @@ public final class FrostShatter {
         long stackExpiresAt;
         long brittleUntil;
         long rootUntil;
+        String rootKey;
         long rootImmunityUntil;
         Level level;
         LivingEntity entity;
@@ -166,12 +167,10 @@ public final class FrostShatter {
         entry.stackExpiresAt = 0;
         entry.brittleUntil = now + BRITTLE_TICKS;
         if (now < entry.rootImmunityUntil) {
-            entry.rootUntil = 0;
             c.slow(target, IMMUNITY_SLOW_RATE, IMMUNITY_SLOW_TICKS);
         } else {
             entry.rootImmunityUntil = now + IMMUNITY_TICKS;
-            entry.rootUntil = now + FREEZE_ROOT_TICKS;
-            c.root(target, FREEZE_ROOT_TICKS, false);
+            applyFreezeRoot(c, target, entry);
         }
         showBrittle(c, target, false, rootRemainingTicks(target, entry, now));
         playFreezeSound(c.player, target.position(), false);
@@ -191,8 +190,7 @@ public final class FrostShatter {
         entry.stackExpiresAt = 0;
         entry.brittleUntil = now + BRITTLE_TICKS;
         entry.rootImmunityUntil = Math.max(entry.rootImmunityUntil, now + IMMUNITY_TICKS);
-        entry.rootUntil = now + FREEZE_ROOT_TICKS;
-        c.root(target, FREEZE_ROOT_TICKS, false);
+        applyFreezeRoot(c, target, entry);
         showBrittle(c, target, true, rootRemainingTicks(target, entry, now));
         playFreezeSound(c.player, target.position(), true);
         onFreezeTriggered(c, target);
@@ -299,9 +297,14 @@ public final class FrostShatter {
         }
     }
 
+    private static void applyFreezeRoot(Cast c, LivingEntity target, Entry entry) {
+        entry.rootUntil = c.now() + FREEZE_ROOT_TICKS;
+        entry.rootKey = c.rootFrom(target, FREEZE_ROOT_TICKS, "hanze/" + c.player.getUUID());
+    }
+
     private static int rootRemainingTicks(LivingEntity target, Entry entry, long now) {
         if (target instanceof ServerPlayer hero) {
-            return Math.max(0, PlayerDataProvider.get(hero).getBuff("g1_root"));
+            return entry.rootKey == null ? 0 : PlayerDataProvider.get(hero).getDirectBuff(entry.rootKey);
         }
         return (int) Math.max(0, entry.rootUntil - now);
     }

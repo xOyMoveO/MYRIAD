@@ -13,6 +13,7 @@ public final class AbilityVisualLifetime {
     }
     public boolean finished(AbilityVfxPayload p,long now){
         if(p.instance()<=0||(p.kind()!=AbilityVfxGeometry.FLIGHT
+                &&!com.myriad.character.skills.hanze.IceBarrierVfxGeometry.persistent(p)
                 &&!com.myriad.character.skills.fenjue.vfx.FlameRouteVfx.persistent(p)
                 &&!com.myriad.character.skills.fenjue.vfx.FlameMajorVfx.persistent(p)
                 &&!com.myriad.character.skills.keheng.KehengVfx.persistent(p)))return false;

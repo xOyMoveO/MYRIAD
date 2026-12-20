@@ -22,7 +22,8 @@ public final class IceBarrierVfxGeometry {
     public static final int ANGLE_DISSIPATE = 305;
     public static final int ANGLE_WALL_LANCE_RECT = 310;
     public static final int ANGLE_BASTION_LANCE_RECT = 311;
-    public static final int ANGLE_BASTION_COLLAPSE_RECT = 312;
+    public static final int ANGLE_BASTION_COLLAPSE = 312;
+    public static final int ANGLE_WALL_COLLAPSE = 313;
     public static final int ANGLE_EXPANDED_WARNING = 358;
 
     private static final int FOOT_HARD_EDGE = 0xF1FCFF;
@@ -35,6 +36,11 @@ public final class IceBarrierVfxGeometry {
 
     private IceBarrierVfxGeometry() {}
 
+    public static boolean persistent(AbilityVfxPayload p) {
+        return p.theme() == THEME && (p.kind() == WALL || (p.kind() == SEAL && p.variant() == 4
+                && (p.angle() == 359 || p.angle() == ANGLE_EXPANDED_WARNING)));
+    }
+
     public static boolean handles(AbilityVfxPayload p) {
         if (p == null || p.theme() != THEME) return false;
         int angle = Math.round(p.angle());
@@ -43,7 +49,7 @@ public final class IceBarrierVfxGeometry {
             case BURST -> angle == ANGLE_DISSIPATE
                     || angle == ANGLE_WALL_LANCE_RECT
                     || angle == ANGLE_BASTION_LANCE_RECT
-                    || angle == ANGLE_BASTION_COLLAPSE_RECT;
+                    || angle == ANGLE_BASTION_COLLAPSE || angle == ANGLE_WALL_COLLAPSE;
             case SEAL -> angle == ANGLE_EXPANDED_WARNING;
             default -> false;
         };
@@ -71,6 +77,8 @@ public final class IceBarrierVfxGeometry {
             case BURST -> {
                 if (angle == ANGLE_DISSIPATE) {
                     dissipateSnow(b, at, forward, right, Math.max(0.8, p.radius()), clock);
+                } else if (angle == ANGLE_BASTION_COLLAPSE || angle == ANGLE_WALL_COLLAPSE) {
+                    collapse(b, at, forward, right, angle == ANGLE_BASTION_COLLAPSE, clock);
                 } else {
                     directionalRect(b, at, forward, right, angle, clock);
                 }
@@ -175,25 +183,51 @@ public final class IceBarrierVfxGeometry {
         }
     }
 
+    // Every expanded panel and the bastion rectangle contain the origin. Their union therefore
+    // has one outer edge per ray. Sample the server predicate once in local coordinates.
+    private static final class Outlines {
+        static final Vec3[] WALL = sample(IceBarriers.KindType.WALL);
+        static final Vec3[] BASTION = sample(IceBarriers.KindType.BASTION);
+
+        private static Vec3[] sample(IceBarriers.KindType kind) {
+            Vec3 right = X.scale(-1);
+            var panels = kind == IceBarriers.KindType.BASTION
+                    ? IceBarriers.bastionSegments(Vec3.ZERO, Z)
+                    : IceBarriers.wallSegments(Vec3.ZERO, Z, right);
+            Vec3[] points = new Vec3[80];
+            for (int i = 0; i < points.length; i++) {
+                double angle = i * Math.PI * 2 / points.length;
+                Vec3 ray = right.scale(Math.cos(angle)).add(Z.scale(Math.sin(angle)));
+                double low = 0, high = IceBarriers.collapseBound(kind);
+                for (int step = 0; step < 14; step++) {
+                    double mid = (low + high) * 0.5;
+                    if (IceBarriers.inCollapse(kind, panels, Vec3.ZERO, Z, right, ray.scale(mid))) low = mid;
+                    else high = mid;
+                }
+                points[i] = new Vec3(-ray.x * low, 0, ray.z * low);
+            }
+            return points;
+        }
+    }
+
+    private static void collapse(AbilityMeshBuilder b, Vec3 at, Vec3 forward, Vec3 right, boolean bastion, double clock) {
+        Vec3[] outline = bastion ? Outlines.BASTION : Outlines.WALL;
+        Vec3 previous = at.add(right.scale(outline[0].x));
+        for (int i = 1; i <= outline.length; i++) {
+            Vec3 local = outline[i % outline.length];
+            Vec3 next = at.add(right.scale(local.x)).add(forward.scale(local.z));
+            b.line(previous, next, UP, 0.12, FOOT_HARD_EDGE, 0.94);
+            previous = next;
+        }
+        if (!b.reduced) chips(b, at, IceBarriers.SHATTER_RADIUS, 0.8, FROST_HD_SHARD, clock, 6, 0.82);
+    }
+
     /** Directed rectangular shatter area (never a circle) matching actual hit OBB edges. */
     private static void directionalRect(AbilityMeshBuilder b, Vec3 at, Vec3 dir, Vec3 right, int angle, double clock) {
-        double back;
-        double front;
-        double halfW;
-        if (angle == ANGLE_WALL_LANCE_RECT) {
-            back = -1.0;
-            front = IceBarriers.LANCE_SHOTGUN_DEPTH;
-            halfW = IceBarriers.LANCE_SHOTGUN_WIDTH * 0.5;
-        } else if (angle == ANGLE_BASTION_LANCE_RECT) {
-            back = -1.0;
-            front = 7.5;
-            halfW = IceBarriers.BASTION_BLAST_WIDTH * 0.5;
-        } else {
-            // ANGLE_BASTION_COLLAPSE_RECT: normal collapse box (-2.5 behind .. +6.5 ahead, width 8.0).
-            back = -2.5;
-            front = IceBarriers.BASTION_BLAST_DEPTH;
-            halfW = IceBarriers.BASTION_BLAST_WIDTH * 0.5;
-        }
+        boolean bastion = angle == ANGLE_BASTION_LANCE_RECT;
+        double back = -1.0;
+        double front = bastion ? 7.5 : IceBarriers.LANCE_SHOTGUN_DEPTH;
+        double halfW = (bastion ? IceBarriers.BASTION_BLAST_WIDTH : IceBarriers.LANCE_SHOTGUN_WIDTH) * 0.5;
 
         double y = 0.07;
         Vec3 base = at.add(0, y, 0);
