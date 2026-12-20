@@ -696,7 +696,8 @@ final class CombatHudRoleStatus {
             var text = label("chixiao_ub_cleaves", cleaves);
             if (ubForm > 0) text.append(" · ").append(secondsWithUnit(ubForm));
             rows.add(new Row(text, AMBER, cleaves / 4F));
-        } else if (paBurst > 0) {
+        }
+        if (paBurst > 0) {
             rows.add(new Row(label("chixiao_pa_burst", lastVent, lastRetained, secondsWithUnit(paBurst)),
                     0xFFFFC168, Math.clamp(paBurst / 60F, 0F, 1F)));
         } else if (lastVent > 0) {

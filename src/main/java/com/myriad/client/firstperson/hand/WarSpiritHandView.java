@@ -122,7 +122,6 @@ public final class WarSpiritHandView {
         if (id==WAR) {
             AttackTrailRenderer.submit(event, WarBladeValorGeometry.mesh(item,
                     ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_VALOR),
-                    ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_VALOR_STATE),
                     now, LobbyClient.reducedMotion()));
             AttackTrailRenderer.submit(event,MeleeBladeLight.swept(now,DAO.basicStart(now),.36,2.8,
                     MeleeBladeLight.COPPER,new org.joml.Vector3f(0,.30f,0),new org.joml.Vector3f(0,1.474f,0),

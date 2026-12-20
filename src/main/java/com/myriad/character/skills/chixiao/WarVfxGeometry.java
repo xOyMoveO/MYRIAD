@@ -13,7 +13,18 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Scarlet lacquer and forged edges. Payload phases identify actual action events. */
 public final class WarVfxGeometry {
+    public static final int VALOR_DUST = 215;
     private static final int IVORY=0xFFF5DF, VERMILION=0xF84963, BRONZE=0xFFC895, DARK=0x842742;
+
+    public static boolean indicator(AbilityVfxPayload p) {
+        if (p.theme() != 8 || p.anchor() != p.owner()) return false;
+        return p.variant() == 2 && p.kind() == CHARGE
+                || p.variant() == 7 && p.kind() == SEAL && p.radius() < 1 && p.angle() <= WarBladeSkill.BONUS_HITS;
+    }
+
+    public static boolean sameIndicator(AbilityVfxPayload a, AbilityVfxPayload b) {
+        return a.owner() == b.owner() && a.variant() == b.variant() && indicator(a) && indicator(b);
+    }
 
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
         var b=new AbilityMeshBuilder(p,age,reduced,maxQuads(p));
@@ -21,6 +32,16 @@ public final class WarVfxGeometry {
         double r=Math.max(.16,p.radius()),t=b.progress;
         int k=(int)(p.started()%16+age);
         switch(p.kind()) {
+            case CHARGE -> {
+                if (p.variant() != 2) break;
+                double half = Math.toRadians(p.angle() * .5);
+                double yaw = Math.atan2(f.z, f.x);
+                Vec3 floor = at.add(0, .055, 0);
+                b.bladeArc(floor, r, yaw - half, 2 * half, .11, .025, BRONZE, VERMILION);
+                for (double a : new double[]{yaw - half, yaw + half}) {
+                    b.line(floor, circle(floor, r, a, 0), UP, .06, IVORY, .88);
+                }
+            }
             case FLIGHT -> {
                 if(at.distanceToSqr(end)<1e-8)break;
                 Vec3 head=at.lerp(end,Math.clamp(age,0,1));
@@ -105,10 +126,10 @@ public final class WarVfxGeometry {
             }
             case SEAL -> {
                 if (p.variant() == 6 && p.angle() == UnreturningLeapSkill.RECAST_READY_ANGLE) {
-                    b.frame(at, s, UP, r * 0.68, r * 0.68, WAR_HD_SIGIL, k, 0.96);
-                    if (!reduced) {
-                        b.frame(at.add(0, 0.08, 0), X, Z, r * 0.95, r * 0.95, WAR_HD_RIM, k, 0.88);
-                    }
+                    double lift = reduced ? 1.25 : .45 + .95 * Math.sin(Math.min(1, t * 1.8) * Math.PI / 2);
+                    Vec3 ring = at.add(0, lift, 0);
+                    b.frame(ring, s, UP, r * .68, r * .68, WAR_HD_SIGIL, k, .96);
+                    if (!reduced) b.frame(ring, X, Z, r * .95, r * .95, WAR_HD_RIM, k, .88);
                     break;
                 }
                 if (p.variant() == 5 && p.angle() == RendingWaveSkill.SUNDER_MARK_ANGLE) {
@@ -124,7 +145,7 @@ public final class WarVfxGeometry {
                         Vec3 pos=at.add(s.scale((i-1)*.26)).add(0,.22,0);
                         b.frame(pos,s,UP,.125,.245,WAR_HD_SIGIL,k+i,marks==3?.99:.74);
                     }
-                } else if (p.variant() == 7 && p.angle() >= 1 && p.angle() <= 4 && r < 1) {
+                } else if (p.variant() == 7 && p.angle() >= 0 && p.angle() <= WarBladeSkill.BONUS_HITS && r < 1) {
                     int marks = (int) p.angle();
                     double center = (marks - 1) * 0.5;
                     for (int i = 0; i < marks; i++) {
@@ -138,6 +159,15 @@ public final class WarVfxGeometry {
                 }
             }
             case SHIELD -> {
+                if (p.variant() == 0 && p.angle() == VALOR_DUST) {
+                    if (!reduced) {
+                        for (int i = 0; i < 4; i++) {
+                            Vec3 pos = circle(at, r, i * Math.PI / 2 + p.started() * .07, .28 + i * .29 + t * .18);
+                            b.plane(pos, s, UP, .045, .06, 0, i % 2 == 0 ? 0xB8894B : 0x524542, .8);
+                        }
+                    }
+                    break;
+                }
                 if(p.variant()==4) {
                     Vec3 pos=at.add(f.scale(.78)).add(0,1,0);
                     b.frame(pos,s,UP,.57,.62,WAR_HD_SIGIL,k,.85);

@@ -7,7 +7,7 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.combat.DamageCalc;
-import com.myriad.player.ModShieldSystem;
+import com.myriad.combat.effect.WindWallSystem;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -67,16 +67,7 @@ public final class RendingWaveSkill extends AbilitySkill {
 
         c.actionProjectile(RANGE, SPEED, RADIUS, true, false, (target, back) -> {
             if (empowered) {
-                float shattered = ChixiaoValor.shatterShield(c.player, target, SHIELD_SHATTER_RATIO);
-                if (shattered > 0.001f) {
-                    boolean fullBreak = ModShieldSystem.value(target) <= 0.001f;
-                    Vec3 hitPos = target.position().add(0, 0.9, 0);
-                    AbilityVisuals.emit(c, AbilityVfxGeometry.BURST,
-                            hitPos, hitPos.add(c.forward(1)),
-                            fullBreak ? 0.95 : 0.68,
-                            fullBreak ? MountainCleaveSkill.SHATTER_BREAK_ANGLE : MountainCleaveSkill.SHATTER_CRACK_ANGLE,
-                            fullBreak ? 9 : 7, false);
-                }
+                ChixiaoValor.shatterShield(c, target, SHIELD_SHATTER_RATIO);
             }
             c.damage(target, waveDamage, DAMAGE.kind());
             if (target.isAlive()) {
@@ -101,8 +92,13 @@ public final class RendingWaveSkill extends AbilitySkill {
             if (!fullValor || farthestPos[0] == null) return;
             Vec3 epicenter = (farthestHero[0] != null && farthestHero[0].isAlive())
                     ? farthestHero[0].position() : farthestPos[0];
+            // A live target may have crossed the wall since contact. Keep the fissure on the hit side.
+            if (WindWallSystem.firstEnemyHit(c.player, farthestPos[0], epicenter) != null) {
+                epicenter = farthestPos[0];
+            }
             float fissureDamage = waveDamage * FISSURE_DAMAGE_RATIO;
             for (var enemy : c.enemies(epicenter, FISSURE_RADIUS)) {
+                if (WindWallSystem.firstEnemyHit(c.player, epicenter, enemy.position()) != null) continue;
                 c.damage(enemy, fissureDamage, DamageCalc.Kind.PHYSICAL, false);
                 if (enemy.isAlive()) {
                     c.root(enemy, FISSURE_ROOT_TICKS, false);

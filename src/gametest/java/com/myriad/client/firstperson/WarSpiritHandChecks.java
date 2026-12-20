@@ -15,6 +15,8 @@ import com.myriad.character.skills.chixiao.MountainCleaveSkill;
 import com.myriad.character.skills.chixiao.RendingWaveSkill;
 import com.myriad.character.skills.chixiao.UnreturningLeapSkill;
 import com.myriad.character.skills.chixiao.WarVfxGeometry;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.network.payload.EnemyHealthPayload;
 import com.myriad.client.firstperson.hand.WarBladeValorGeometry;
 import com.myriad.client.firstperson.hand.WarSpiritHandMotion;
 import com.myriad.client.firstperson.hand.WarSpiritHandRig;
@@ -60,6 +62,7 @@ public final class WarSpiritHandChecks {
     public static void run(GameTestHelper h) {
         verifyPoses(h);
         verifyChixiaoValorBladeAndAudio(h);
+        verifyWarIndicators(h);
         boolean enabled=ModState.isEnabled(),training=TrainingMode.isEnabled();
         ModState.setEnabled(true);TrainingMode.setEnabled(true);
         var war=actor(h,"chixiao",24);
@@ -102,7 +105,9 @@ public final class WarSpiritHandChecks {
             AbilityRuntime.request(bell.player,data,aim);AbilityRuntime.cancel(bell.player);
             h.assertTrue(bell.count(4,AIM)==1&&bell.count(4,STOP)==1&&bell.count(4,CAST)==0&&data.getMana()==700,
                     "Cancelled beacon preview has no release or mana cost");
-            cast(war,2);cast(war,3);
+            cast(war,2);
+            h.assertTrue(war.count(2,HOLD)==1 && war.count(2,CAST)==0, "Q raises first and strikes after windup");
+            cast(war,3);
             var parry=cast(war,4);parry.skill.incomingMultiplier(parry);
             cast(war,5);cast(war,7);cast(emptyParry,4);
             cast(bell,2);cast(bell,3);cast(bell,4);cast(courier,5);cast(bell,6);cast(bell,7);
@@ -183,7 +188,8 @@ public final class WarSpiritHandChecks {
             var skills=new HashSet<Vec3>();
             for(int i=2;i<=7;i++){
                 motion.reset();double begin=0;
-                if(war&&i==3||!war&&i==5){motion.cue(i,MOVE,0,7,0);begin=2;motion.cue(i,FINISH,begin,7,0);}
+                if(war&&i==2){motion.cue(i,HOLD,0,20,0);begin=4;motion.cue(i,CAST,begin,10,0);}
+                else if(war&&i==3||!war&&i==5){motion.cue(i,MOVE,0,7,0);begin=2;motion.cue(i,FINISH,begin,7,0);}
                 else if(war&&i==4){motion.cue(i,HOLD,0,20,0);begin=2;motion.cue(i,FOLLOW,begin,8,0);}
                 else if(war&&i==6){motion.cue(i,MOVE,0,7,.8);begin=2;motion.cue(i,FINISH,begin,7,0);}
                 else motion.cue(i,CAST,0,10,0);
@@ -210,6 +216,47 @@ public final class WarSpiritHandChecks {
                     "Both hands and sleeve widths keep the native grip in the palm");
             if(!war)h.assertTrue(item.transformPosition(new Vector3f(shell)).y<grip.y-.20f,
                     "The shell hangs beneath the top grip throughout every pose");
+        }
+    }
+
+    private static void verifyWarIndicators(GameTestHelper h) {
+        AbilityVfxPayload previous = null;
+        for (int left = 4; left >= 0; left--) {
+            var mark = new AbilityVfxPayload(1, 1, 8, 7, AbilityVfxGeometry.SEAL,
+                    Vec3.ZERO, new Vec3(0, 0, 1), .62f, left, 8, 5L * (4 - left), false);
+            h.assertTrue(WarVfxGeometry.indicator(mark)
+                    && WarVfxGeometry.build(mark, 0, false).size() == left * 2, "Zero marks remove all geometry");
+            if (previous != null) {
+                h.assertTrue(WarVfxGeometry.sameIndicator(mark, previous), "New count replaces live marks");
+            }
+            previous = mark;
+        }
+        var dust = new AbilityVfxPayload(1, 1, 8, 0, AbilityVfxGeometry.SHIELD, Vec3.ZERO,
+                new Vec3(0, 0, 1), .55f, WarVfxGeometry.VALOR_DUST, 6, 1, false);
+        h.assertTrue(!AbilityVfxGeometry.build(dust, .5f, false).isEmpty()
+                && AbilityVfxGeometry.build(dust, .5f, true).isEmpty(), "Reduced motion omits decorative dust");
+        var warning = new AbilityVfxPayload(1, 1, 8, 2, AbilityVfxGeometry.CHARGE, Vec3.ZERO,
+                new Vec3(0, 0, 1), 6, 100, 2, 1, false);
+        h.assertTrue(WarVfxGeometry.indicator(warning) && !WarVfxGeometry.sameIndicator(warning, previous)
+                && !WarVfxGeometry.sameIndicator(dust, previous), "Q and dust never retire War Blade marks");
+        var edge = AbilityVfxGeometry.build(warning, .5f, true);
+        for (int side : new int[]{-1, 1}) {
+            double yaw = Math.toRadians(side * 50);
+            Vec3 tip = new Vec3(6 * Math.sin(yaw), .055, 6 * Math.cos(yaw));
+            h.assertTrue(edge.stream().flatMap(q -> java.util.stream.Stream.of(q.a(), q.b(), q.c(), q.d()))
+                            .anyMatch(vertex -> vertex.distanceTo(tip) < .08),
+                    "Reduced Q retains both 6-block cone boundaries");
+        }
+        int[] tiers = {0, 49, 50, 99, 100};
+        for (int i = 0; i < tiers.length; i++) {
+            int flags = EnemyHealthPayload.IMMUNE | EnemyHealthPayload.inlayFlags(ChixiaoValor.inlaySegments(tiers[i]));
+            var sample = new EnemyHealthPayload.Entry(1, java.util.UUID.randomUUID(), 100, 100, false, 0,
+                    EnemyHealthPayload.Controls.NONE, EnemyHealthPayload.Kind.HERO, 1,
+                    EnemyHealthPayload.Resource.MANA, 43, flags);
+            h.assertTrue(sample.inlays() == i && sample.percent() == 43 && sample.has(EnemyHealthPayload.IMMUNE)
+                    && WarBladeValorGeometry.segments(new org.joml.Matrix4f(), i, 0, true)
+                    .equals(WarBladeValorGeometry.mesh(new org.joml.Matrix4f(), tiers[i], 0, true)),
+                    "Public inlays match first person without replacing mana or status bits");
         }
     }
 
@@ -282,9 +329,9 @@ public final class WarSpiritHandChecks {
         h.assertTrue(!execQuads.isEmpty() && execQuads.stream().anyMatch(q -> (q.color() & 0xFFFFFF) == 0xFFF5DF),
                 "U-A execute hit burst highlights with ivory lethal accent");
         var recastQuads = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.SEAL,
-                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, 1L, true), 0.2f, false);
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, 1L, false), 0.2f, false);
         var recastReduced = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.SEAL,
-                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, 1L, true), 0.2f, true);
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, 1L, false), 0.2f, true);
         h.assertTrue(recastQuads.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_SIGIL),
                 "U-A recast-ready seal renders WAR_HD_SIGIL");
         h.assertTrue(recastReduced.size() <= recastQuads.size(), "Reduced motion simplifies U-A recast-ready seal");
@@ -302,11 +349,11 @@ public final class WarSpiritHandChecks {
 
         // Seam B: Segmented gold spine inlay driven by exact server Valor thresholds (0, 49, 50, 99, 100).
         var identity = new org.joml.Matrix4f();
-        var q0 = WarBladeValorGeometry.mesh(identity, 0, 0, 1.0, false);
-        var q49 = WarBladeValorGeometry.mesh(identity, 49, 0, 1.0, false);
-        var q50 = WarBladeValorGeometry.mesh(identity, 50, 1, 1.0, false);
-        var q99 = WarBladeValorGeometry.mesh(identity, 99, 1, 1.0, false);
-        var q100 = WarBladeValorGeometry.mesh(identity, 100, 2, 1.0, false);
+        var q0 = WarBladeValorGeometry.mesh(identity, 0, 1.0, false);
+        var q49 = WarBladeValorGeometry.mesh(identity, 49, 1.0, false);
+        var q50 = WarBladeValorGeometry.mesh(identity, 50, 1.0, false);
+        var q99 = WarBladeValorGeometry.mesh(identity, 99, 1.0, false);
+        var q100 = WarBladeValorGeometry.mesh(identity, 100, 1.0, false);
         h.assertTrue(q0.isEmpty(), "0 Valor shows no glowing gold spine inlay");
         h.assertTrue(!q49.isEmpty() && q49.size() < q50.size(), "49 Valor stays below half-empowered inlays");
         h.assertTrue(!WarBladeValorGeometry.hasFullSpineLine(q49), "49 Valor has no full spine line");
@@ -317,8 +364,8 @@ public final class WarSpiritHandChecks {
         h.assertTrue(q100.size() > q99.size(), "100 Valor adds the linking spine line over 99 Valor");
 
         // Reduced motion disables dynamic pulsing (identical quads across ticks).
-        var rA = WarBladeValorGeometry.mesh(identity, 100, 2, 0.0, true);
-        var rB = WarBladeValorGeometry.mesh(identity, 100, 2, 37.5, true);
+        var rA = WarBladeValorGeometry.mesh(identity, 100, 0.0, true);
+        var rB = WarBladeValorGeometry.mesh(identity, 100, 37.5, true);
         h.assertTrue(rA.size() == rB.size(), "Reduced motion keeps spine inlay quad count stable");
         for (int i = 0; i < rA.size(); i++) {
             h.assertTrue(Math.abs(rA.get(i).alpha() - rB.get(i).alpha()) < 1e-6f,

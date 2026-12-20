@@ -128,6 +128,11 @@ public final class WeaponBodyPose {
             case IAI_SPAWN -> new Pose(.46f,.57f,-.25f,.18f,.45f,.22f).times(beat);
             case IAI_WATCH -> new Pose(.96f,.34f,(float)Math.sin(t*Math.PI)*.9f,.24f,.26f,0)
                     .times(smooth(t/.3)*(1-smooth((t-.63)/.37)));
+            case CLEAVE_READY -> new Pose(1.18f, .92f, .58f, .20f, .42f, .12f).times(smooth(t * 2));
+            case CLEAVE -> new Pose(.82f, (float)(.9 - 1.85 * smooth(t * 2)), -.38f, .72f, .32f, .34f)
+                    .times(1 - smooth((t - .48) / .52));
+            case RECAST_LIFT -> new Pose(1.32f, .38f, .28f, .16f, .66f, -.14f)
+                    .times(smooth(t / .35) * (1 - smooth((t - .55) / .45)));
             case RELAX,DROP_FIELD -> IDLE;
         };
     }
@@ -230,16 +235,17 @@ public final class WeaponBodyPose {
         if(level==null || !(state instanceof AvatarRenderState avatar) || state.isInvisible || avatar.isSpectator
                 || !(level.getEntity(avatar.id) instanceof LivingEntity actor) || !visible(actor))return;
         var held=actor.getMainHandItem();
-        if (held.is(ModItems.LIEYANJIAN.get()) && ClientDataHolder.modEnabled()
+        boolean warBlade = held.is(ModItems.CHIXIAO_BLADE.get());
+        if ((held.is(ModItems.LIEYANJIAN.get()) || warBlade) && ClientDataHolder.modEnabled()
                 && !actor.isSwimming() && !actor.isFallFlying() && !actor.isUsingItem()) {
             boolean left = state.mainArm == HumanoidArm.LEFT;
             var hand = left ? model.leftArm : model.rightArm;
             float side = left ? -1 : 1;
             // Keep vanilla attack and walk motion, open the guard so opponents can see the cutting edge.
-            hand.xRot -= .42f;
+            hand.xRot -= warBlade ? .30f : .42f;
             hand.yRot -= side * .68f;
             hand.zRot += side * .18f;
-            return;
+            if (!warBlade) return;
         }
         if (held.is(ModItems.LIANGCHAO_SPEAR.get())) {
             com.myriad.client.firstperson.dagger.CenduHeldView.pose(model,state);
@@ -253,7 +259,7 @@ public final class WeaponBodyPose {
             com.myriad.client.firstperson.heavy.RivetHeldView.pose(model,state,actor);
             return;
         }
-        if(!(held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
+        if(!(warBlade||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
         var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
         boolean left=state.mainArm==HumanoidArm.LEFT;
         var main=left?model.leftArm:model.rightArm;var other=left?model.rightArm:model.leftArm;int sign=left?-1:1;
@@ -278,8 +284,11 @@ public final class WeaponBodyPose {
         }
         main.xRot-=p.lift()+p.reach()*.38f;main.yRot+=p.sweep()*sign;main.zRot+=p.roll()*sign;
         var track=tracks.get(actor.getId());
-        if(track!=null && track.action!=null && track.action.move()==Move.LINE_READY && frame(track.action,level.getGameTime())!=IDLE)
-            main.yRot+=(float)Math.toRadians(Mth.wrapDegrees(track.action.yaw()-state.bodyRot));
+        if (track != null && valid(track) && track.action != null && frame(track.action, level.getGameTime()) != IDLE) {
+            var move = track.action.move();
+            if (move == Move.LINE_READY || move == Move.CLEAVE_READY || move == Move.CLEAVE)
+                main.yRot += (float)Math.toRadians(Mth.wrapDegrees(track.action.yaw() - state.bodyRot));
+        }
         if(actor.getOffhandItem().isEmpty()){
             other.xRot-=p.support()*1.12f;other.yRot-=sign*p.support()*.58f;other.zRot+=sign*p.support()*.22f;
         }

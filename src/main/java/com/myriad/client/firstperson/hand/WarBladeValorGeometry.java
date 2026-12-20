@@ -40,14 +40,13 @@ public final class WarBladeValorGeometry {
 
     private WarBladeValorGeometry() {}
 
-    public static List<Quad> mesh(Matrix4f blade, int valor, int valorState, double now, boolean reduced) {
-        int clamped = Math.clamp(valor, 0, ChixiaoValor.MAX_VALOR);
-        if (clamped <= 0) return List.of();
-        int activeSegments = clamped >= ChixiaoValor.MAX_VALOR ? 4
-                : clamped >= 75 ? 3
-                : clamped >= ChixiaoValor.EMPOWERED_THRESHOLD ? 2
-                : 1;
-        boolean fullLine = clamped >= ChixiaoValor.MAX_VALOR || valorState >= 2 && clamped >= ChixiaoValor.MAX_VALOR;
+    public static List<Quad> mesh(Matrix4f blade, int valor, double now, boolean reduced) {
+        return segments(blade, ChixiaoValor.inlaySegments(valor), now, reduced);
+    }
+
+    public static List<Quad> segments(Matrix4f blade, int activeSegments, double now, boolean reduced) {
+        if (activeSegments <= 0 || activeSegments > SEGMENTS.length) return List.of();
+        boolean fullLine = activeSegments == SEGMENTS.length;
         float pulse = reduced ? 1.0f : (0.90f + 0.10f * (float) Math.sin(now * 0.22));
         int color = fullLine ? COLOR_FULL_GOLD : activeSegments >= 2 ? COLOR_HALF_GOLD : COLOR_WARM_BRONZE;
         float alpha = (fullLine ? 0.94f : activeSegments >= 2 ? 0.84f : 0.62f) * pulse;

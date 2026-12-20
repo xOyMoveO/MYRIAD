@@ -1,20 +1,22 @@
 package com.myriad.character.skills.chixiao;
 
 import com.myriad.character.CharacterType;
-import com.myriad.character.ability.AbilityRuntime;
-import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.combat.SkillTargets;
 import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.Packets;
 import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -122,6 +124,14 @@ public final class ChixiaoValor {
         if (!isChixiao(player)) return 0.0;
         State s = STATES.get(player.getUUID());
         return s == null ? 0.0 : s.valor;
+    }
+
+    /** Public blade decoration only. Mana remains the primary overhead resource. */
+    public static int inlaySegments(int valor) {
+        if (valor >= MAX_VALOR) return 4;
+        if (valor >= 75) return 3;
+        if (valor >= EMPOWERED_THRESHOLD) return 2;
+        return valor > 0 ? 1 : 0;
     }
 
     public static int valorState(ServerPlayer player) {
@@ -258,21 +268,19 @@ public final class ChixiaoValor {
     /**
      * 按比例击碎目标当前模组护盾，返回实际击碎的护盾值（>0 表示成功破盾）。
      */
-    public static float shatterShield(LivingEntity target, double ratio) {
-        return shatterShield(null, target, ratio);
-    }
+    static float shatterShield(Cast cast, LivingEntity target, double ratio) {
+        if (target == null || ratio <= 0) return 0;
+        float amount = (float) (ModShieldSystem.value(target) * Math.min(1, ratio));
+        if (amount <= 0.001f) return 0;
+        float shattered = ModShieldSystem.consume(target, amount);
+        if (shattered <= 0.001f) return shattered;
 
-    public static float shatterShield(ServerPlayer attacker, LivingEntity target, double ratio) {
-        if (target == null || ratio <= 0.0) return 0.0f;
-        float current = ModShieldSystem.value(target);
-        if (current <= 0.001f) return 0.0f;
-        float toBreak = (float) (current * Math.clamp(ratio, 0.0, 1.0));
-        if (toBreak <= 0.001f) return 0.0f;
-        float shattered = ModShieldSystem.consume(target, toBreak);
-        if (shattered > 0.001f) {
-            boolean fullBreak = ModShieldSystem.value(target) <= 0.001f;
-            ChixiaoAudio.shieldShatter(attacker, target, shattered, fullBreak);
-        }
+        boolean full = ModShieldSystem.value(target) <= 0.001f;
+        ChixiaoAudio.shieldShatter(cast.player, target, shattered, full);
+        var hit = target.position().add(0, target.getBbHeight() * 0.55, 0);
+        AbilityVisuals.emit(cast, AbilityVfxGeometry.BURST, hit, hit.add(cast.forward(1)),
+                full ? 1.05 : 0.72, full ? MountainCleaveSkill.SHATTER_BREAK_ANGLE : MountainCleaveSkill.SHATTER_CRACK_ANGLE,
+                full ? 10 : 7, false);
         return shattered;
     }
 
@@ -379,11 +387,18 @@ public final class ChixiaoValor {
         s.lastDecayTick = now;
         s.uaRecastUntil = now + UA_RECAST_WINDOW_TICKS;
         PlayerDataProvider.get(killer).setBuff(BUFF_UA_RECAST, UA_RECAST_WINDOW_TICKS);
-        Packets.sendToPlayer(killer, new AbilityVfxPayload(
-                killer.getId(), -1, 8, 6, AbilityVfxGeometry.SEAL,
-                killer.position().add(0, 0.8, 0),
-                killer.position().add(killer.getLookAngle()).add(0, 0.8, 0),
-                1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, now, true));
+        // One visible lift per granted reset. The eight-second countdown remains private.
+        WeaponPosePayload.play(killer, WeaponPosePayload.Move.RECAST_LIFT, 16);
+        var origin = killer.position();
+        var ring = new AbilityVfxPayload(killer.getId(), killer.getId(), 8, 6, AbilityVfxGeometry.SEAL,
+                origin, origin.add(killer.getLookAngle()), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, now, false);
+        Packets.sendToPlayer(killer, ring);
+        for (var viewer : killer.level().players()) {
+            if (viewer != killer && viewer.distanceToSqr(killer) <= 64 * 64
+                    && VisionSystem.canSee(viewer, killer) && viewer.hasLineOfSight(killer)) {
+                Packets.sendToPlayer(viewer, ring);
+            }
+        }
         sync(killer, s, true);
     }
 
@@ -603,14 +618,9 @@ public final class ChixiaoValor {
             s.uaMarkedHeroes.values().removeIf(until -> now > until);
         }
 
-        // Full-valor heavy iron & gilt dust silhouette (no sustained flame obscuring the blade edge).
-        if (toInt(s.valor) >= MAX_VALOR && now % 6 == 0 && player.level() instanceof ServerLevel level) {
-            level.sendParticles(new DustParticleOptions(0xB8894B, 0.85f),
-                    player.getX(), player.getY() + 0.85, player.getZ(),
-                    2, 0.42, 0.45, 0.42, 0.01);
-            level.sendParticles(new DustParticleOptions(0x524542, 0.90f),
-                    player.getX(), player.getY() + 0.55, player.getZ(),
-                    2, 0.48, 0.35, 0.48, 0.01);
+        if (toInt(s.valor) >= MAX_VALOR && now % 6 == 0) {
+            var cast = AbilityRuntime.context(player, FirstGroupSkills.node("chixiao", 0));
+            AbilityVisuals.following(cast, AbilityVfxGeometry.SHIELD, player, .55, WarVfxGeometry.VALOR_DUST, 6);
         }
 
         sync(player, s);

@@ -9,7 +9,6 @@ import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.combat.DamageCalc;
 import com.myriad.game.arena.JiarenManager;
-import com.myriad.player.ModShieldSystem;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -97,16 +96,7 @@ public final class UnreturningLeapSkill extends AbilitySkill {
             AbilityVisuals.seal(c, impactPos, RADIUS, false);
 
             for (var target : c.enemies(impactPos, RADIUS)) {
-                float shattered = ChixiaoValor.shatterShield(c.player, target, SHIELD_SHATTER_RATIO);
-                if (shattered > 0.001f) {
-                    boolean fullBreak = ModShieldSystem.value(target) <= 0.001f;
-                    Vec3 hitPos = target.position().add(0, 0.9, 0);
-                    AbilityVisuals.emit(c, AbilityVfxGeometry.BURST,
-                            hitPos, hitPos.add(c.forward(1)),
-                            fullBreak ? 1.05 : 0.72,
-                            fullBreak ? MountainCleaveSkill.SHATTER_BREAK_ANGLE : MountainCleaveSkill.SHATTER_CRACK_ANGLE,
-                            fullBreak ? 9 : 7, false);
-                }
+                ChixiaoValor.shatterShield(c, target, SHIELD_SHATTER_RATIO);
                 boolean heroTarget = c.hero(target);
                 if (heroTarget) {
                     ChixiaoValor.markUaTarget(c.player, target);

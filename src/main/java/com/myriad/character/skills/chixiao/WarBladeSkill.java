@@ -8,7 +8,6 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.combat.SkillTargets;
-import com.myriad.player.ModShieldSystem;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -82,15 +81,20 @@ public final class WarBladeSkill extends AbilitySkill {
         var m = c.memory();
         long until = c.now() + WINDOW_TICKS;
         m.until = until;
-        AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, 0.62, BONUS_HITS, 7);
+        showMarks(c, BONUS_HITS);
         c.whileActive(WINDOW_TICKS, age -> {
             int left = ChixiaoValor.remainingUbCleaves(c.player);
             if (m.until != until || !ChixiaoValor.isWarGodActive(c.player) || left <= 0) return false;
             if (age > 0 && age % 7 == 0) {
-                AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, 0.62, left, 7);
+                showMarks(c, left);
             }
             return true;
         });
+    }
+
+    private void showMarks(Cast c, int count) {
+        int life = (int) Math.clamp(c.memory().until - c.now(), 1, 8);
+        AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, .62, count, life);
     }
 
     @Override
@@ -120,24 +124,12 @@ public final class WarBladeSkill extends AbilitySkill {
         float damage = CLEAVE_DAMAGE.value(c);
         boolean hitHero = false;
         for (var target : targets) {
-            float shattered = ChixiaoValor.shatterShield(c.player, target, CLEAVE_SHATTER_RATIO);
-            if (shattered > 0.001f) {
-                boolean fullBreak = ModShieldSystem.value(target) <= 0.001f;
-                Vec3 hitPos = target.position().add(0, 0.9, 0);
-                AbilityVisuals.emit(c, AbilityVfxGeometry.BURST,
-                        hitPos, hitPos.add(c.forward(1)),
-                        fullBreak ? 0.95 : 0.68,
-                        fullBreak ? MountainCleaveSkill.SHATTER_BREAK_ANGLE : MountainCleaveSkill.SHATTER_CRACK_ANGLE,
-                        fullBreak ? 9 : 7, false);
-            }
+            ChixiaoValor.shatterShield(c, target, CLEAVE_SHATTER_RATIO);
             c.damage(target, damage, CLEAVE_DAMAGE.kind(), false);
             if (c.hero(target)) hitHero = true;
         }
         ChixiaoValor.addValor(h.player(), CLEAVE_VALOR, hitHero);
-        int leftAfter = ChixiaoValor.remainingUbCleaves(h.player());
-        if (leftAfter > 0) {
-            AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, 0.62, leftAfter, 7);
-        }
+        showMarks(c, ChixiaoValor.remainingUbCleaves(h.player()));
         AbilityVisuals.arc(c, origin, CLEAVE_RANGE, CLEAVE_DEGREES);
     }
 
