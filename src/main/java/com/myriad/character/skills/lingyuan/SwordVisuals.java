@@ -99,8 +99,8 @@ public final class SwordVisuals {
             return true;
         });
     }
-    public static void volley(Cast c){
-        AbilityVisuals.emit(c,SEAL,c.player.position().add(0,1.0,0),c.player.position().add(c.forward(1)).add(0,1.0,0),.8,360,9,false);
+    static void volley(Cast c, Vec3 eye, Vec3 direction){
+        AbilityVisuals.emit(c, SEAL, eye, eye.add(direction), .55, 360, 3, false);
     }
     public static void array(Cast c){AbilityVisuals.field(c,c.point,SwordArraySkill.RADIUS,SwordArraySkill.DURATION_TICKS);}
     static void arrayPulse(Cast c,Vec3 at,int round){

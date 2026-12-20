@@ -51,6 +51,11 @@ public final class LingyuanSwordChecks {
     private static final int FINISH_TICK = 165;
 
     private final Map<ServerPlayer, List<String>> sounds = new LinkedHashMap<>();
+    private final List<Vec3> landingsHeard = new ArrayList<>();
+    private final java.util.function.Consumer<com.myriad.game.GameTestSounds.PlayedSound> landingListener = e -> {
+        if (e.getSound()!=null && e.getSound().value().location().getPath().equals("block.anvil.land"))
+            landingsHeard.add(e.getPosition());
+    };
     private final List<AbilityVfxPayload> effects = new ArrayList<>();
     private List<AbilityVfxPayload> effects(ServerPlayer owner, int variant, int kind) {
         return effects.stream().filter(v -> v.owner()==owner.getId() && v.variant()==variant && v.kind()==kind).toList();
@@ -283,14 +288,21 @@ public final class LingyuanSwordChecks {
             ServerPlayer eaHeroActor = hero(eaHeroOrigin, "lingyuan", Faction.GUARDIAN, false);
             ServerPlayer eaHeroEnemy = hero(eaHeroOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
             learn(eaHeroActor, 4);
+            Vec3 pivot = eaHeroOrigin.add(4,0,-3);
+            var turn = hero(pivot, "lingyuan", Faction.GUARDIAN, true);
+            learn(turn,4);
+            turn.setYRot(90);
+            var pierced = hero(pivot.add(-4,0,0), "shuo", Faction.DESTRUCTION, true);
+            buildWall(pivot,4,4,0,0,0,2);
 
             Vec3 eaWindOrigin = arena();
-            ServerPlayer eaWindActor = hero(eaWindOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer eaWindActor = hero(eaWindOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer eaWindSulan = hero(eaWindOrigin.add(0, 0, 4), "sulan", Faction.DESTRUCTION, false);
             eaWindSulan.setYRot(180);
             PlayerDataProvider.get(eaWindSulan).setSkillLevel("g1_sulan_ma", 1);
             SkillSystem.cast(eaWindSulan, CharacterType.SLOT_E);
             learn(eaWindActor, 4);
+            com.myriad.game.GameTestSounds.addListener(landingListener);
 
             // 7. E-B (g2_lingyuan_mb): 4 formation swords on 4b ring + full 4 pulses vs early stop when W pulls swords (<2 remain).
             Vec3 ebFullOrigin = arena();
@@ -407,6 +419,7 @@ public final class LingyuanSwordChecks {
 
                             // E-A hero
                             SkillSystem.cast(eaHeroActor, CharacterType.SLOT_E);
+                            SkillSystem.cast(turn, CharacterType.SLOT_E);
 
                             // E-B full & early pull
                             aimGround(ebFullActor, 6);
@@ -442,6 +455,26 @@ public final class LingyuanSwordChecks {
                             SkillSystem.cast(eaWindActor, CharacterType.SLOT_E);
                         }
 
+                        if (age == 2) turn.setYRot(-90);
+                        if (age == 5) turn.setYRot(0);
+                        if (age == 35) {
+                            var landings = EmbeddedSwords.active(turn);
+                            h.assertTrue(landings.size()==3 && pierced.getHealth()<BASE_HP
+                                    && landings.stream().anyMatch(s -> s.pos().x < pivot.x-5 && s.pos().x > pivot.x-7)
+                                    && landings.stream().anyMatch(s -> Math.abs(s.pos().x-pivot.x-3.15)<.05)
+                                    && landings.stream().anyMatch(s -> Math.abs(s.pos().z-pivot.z-16.4)<.05),
+                                    "Turning volley places behind hero, before wall, then at full travel: "+landings);
+                            var gates = effects(turn,4,AbilityVfxGeometry.SEAL);
+                            h.assertTrue(gates.size()==3 && gates.get(0).to().x<pivot.x && gates.get(1).to().x>pivot.x
+                                    && gates.get(2).to().z>pivot.z && gates.get(0).started()<gates.get(1).started()
+                                    && gates.get(1).started()<gates.get(2).started(),
+                                    "Each launch gate follows that shot's actual direction: "+gates);
+                            h.assertTrue(effects(eaWindActor,3,AbilityVfxGeometry.SEAL).isEmpty()
+                                    && EmbeddedSwords.count(eaWindActor)==0
+                                    && landingsHeard.stream().noneMatch(pos -> pos.distanceToSqr(eaWindOrigin)<17*17)
+                                    && landings.stream().allMatch(s -> landingsHeard.contains(s.pos())),
+                                    "Each real landing sounds, wind intercept leaves neither hilt nor landing sound");
+                        }
                         // P-A basic #2 at tick 3
                         if (age == 3) {
                             basic(paActor, paPrimary);
@@ -784,6 +817,7 @@ public final class LingyuanSwordChecks {
 
     private void cleanup() {
         done = true;
+        com.myriad.game.GameTestSounds.removeListener(landingListener);
         for (ServerPlayer p : actors) {
             AbilityRuntime.clear(p);
             ActionTime.clearTarget(p.getUUID());
