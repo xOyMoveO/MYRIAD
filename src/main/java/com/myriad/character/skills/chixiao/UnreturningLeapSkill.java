@@ -4,6 +4,7 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityTargeting;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.combat.DamageCalc;
@@ -32,6 +33,8 @@ public final class UnreturningLeapSkill extends AbilitySkill {
     public static final float DAMAGE_BONUS_PER_10_VALOR = 0.06f;
     public static final double EXECUTE_BASE_RATIO = 0.16;
     public static final double EXECUTE_PER_10_VALOR = 0.012;
+    public static final int EXECUTE_HIT_ANGLE = 230;
+    public static final int RECAST_READY_ANGLE = 231;
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.bonusPhysical(165, 75, 0.85f);
@@ -93,12 +96,18 @@ public final class UnreturningLeapSkill extends AbilitySkill {
             AbilityVisuals.seal(c, impactPos, RADIUS, false);
 
             for (var target : c.enemies(impactPos, RADIUS)) {
-                ChixiaoValor.shatterShield(target, SHIELD_SHATTER_RATIO);
+                ChixiaoValor.shatterShield(c, target, SHIELD_SHATTER_RATIO);
                 boolean heroTarget = c.hero(target);
                 if (heroTarget) {
                     ChixiaoValor.markUaTarget(c.player, target);
                 }
                 boolean execute = heroTarget && healthRatio(target) < executeThreshold;
+                if (execute) {
+                    Vec3 execPos = target.position().add(0, 0.85, 0);
+                    AbilityVisuals.emit(c, AbilityVfxGeometry.BURST,
+                            execPos, execPos.add(c.forward(1)),
+                            1.2, EXECUTE_HIT_ANGLE, 10, false);
+                }
                 c.damage(target, impactDamage, execute ? DamageCalc.Kind.TRUE : DAMAGE.kind());
                 if (target.isAlive()) {
                     c.slow(target, SLOW, SLOW_TICKS);

@@ -13,7 +13,18 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Scarlet lacquer and forged edges. Payload phases identify actual action events. */
 public final class WarVfxGeometry {
+    public static final int VALOR_DUST = 215;
     private static final int IVORY=0xFFF5DF, VERMILION=0xF84963, BRONZE=0xFFC895, DARK=0x842742;
+
+    public static boolean indicator(AbilityVfxPayload p) {
+        if (p.theme() != 8 || p.anchor() != p.owner()) return false;
+        return p.variant() == 2 && p.kind() == CHARGE
+                || p.variant() == 7 && p.kind() == SEAL && p.radius() < 1 && p.angle() <= WarBladeSkill.BONUS_HITS;
+    }
+
+    public static boolean sameIndicator(AbilityVfxPayload a, AbilityVfxPayload b) {
+        return a.owner() == b.owner() && a.variant() == b.variant() && indicator(a) && indicator(b);
+    }
 
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
         var b=new AbilityMeshBuilder(p,age,reduced,maxQuads(p));
@@ -21,6 +32,16 @@ public final class WarVfxGeometry {
         double r=Math.max(.16,p.radius()),t=b.progress;
         int k=(int)(p.started()%16+age);
         switch(p.kind()) {
+            case CHARGE -> {
+                if (p.variant() != 2) break;
+                double half = Math.toRadians(p.angle() * .5);
+                double yaw = Math.atan2(f.z, f.x);
+                Vec3 floor = at.add(0, .055, 0);
+                b.bladeArc(floor, r, yaw - half, 2 * half, .11, .025, BRONZE, VERMILION);
+                for (double a : new double[]{yaw - half, yaw + half}) {
+                    b.line(floor, circle(floor, r, a, 0), UP, .06, IVORY, .88);
+                }
+            }
             case FLIGHT -> {
                 if(at.distanceToSqr(end)<1e-8)break;
                 Vec3 head=at.lerp(end,Math.clamp(age,0,1));
@@ -33,6 +54,28 @@ public final class WarVfxGeometry {
                 }
             }
             case ARC -> {
+                if (p.variant() == 5 && (p.angle() == RendingWaveSkill.WAVE_LOW_ANGLE
+                        || p.angle() == RendingWaveSkill.WAVE_HALF_ANGLE
+                        || p.angle() == RendingWaveSkill.WAVE_FULL_ANGLE)) {
+                    boolean half = p.angle() >= RendingWaveSkill.WAVE_HALF_ANGLE;
+                    boolean full = p.angle() >= RendingWaveSkill.WAVE_FULL_ANGLE;
+                    Vec3 center = at.add(f.scale(r * 0.52));
+                    b.frame(center, s, f, r * 0.42, r * 0.24, WAR_HD_EDGE, k, half ? 0.96 : 0.84);
+                    if (half) {
+                        for (int sign : new int[]{-1, 1}) {
+                            Vec3 edge = s.scale(sign * 0.72);
+                            b.line(at.add(edge), at.add(f.scale(r * 0.95)).add(edge), UP, 0.06, BRONZE, 0.90);
+                        }
+                    }
+                    if (full) {
+                        b.frame(center.add(UP.scale(0.08)), s, f, r * 0.52, r * 0.30, WAR_HD_LACQUER, k + 1, 0.92);
+                        b.line(at.add(0, 0.06, 0), at.add(f.scale(r * 1.15)).add(0, 0.06, 0), UP, 0.09, IVORY, 0.96);
+                        if (!reduced) {
+                            b.frame(center.add(0, 0.14, 0), s, f, r * 0.38, r * 0.22, WAR_HD_FLAKES, k + 2, 0.82);
+                        }
+                    }
+                    break;
+                }
                 double span=Math.toRadians(p.angle()==0?80:p.angle()),yaw=Math.atan2(f.z,f.x);
                 double extent=r*Math.sin(span*.5),front=r*Math.cos(span*.5);
                 Vec3 center=at.add(f.scale(front*.82));
@@ -49,6 +92,24 @@ public final class WarVfxGeometry {
             }
             case BEAM,TRAIL -> {
                 if(at.distanceToSqr(end)<1e-8)break;
+                if (p.variant() == 4 && (p.angle() == CrimsonParrySkill.SWEETSPOT_ANGLE
+                        || p.angle() == CrimsonParrySkill.SWEETSPOT_STUN_ANGLE)) {
+                    boolean stunned = p.angle() == CrimsonParrySkill.SWEETSPOT_STUN_ANGLE;
+                    double halfWidth = Math.max(0.25, p.radius());
+                    for (int sign : new int[]{-1, 1}) {
+                        Vec3 offset = s.scale(sign * halfWidth);
+                        ribbon(b, at.add(offset), end.add(offset), up, stunned ? 0.20 : 0.14, k, stunned ? 0.95 : 0.80);
+                        b.line(at.add(offset).add(0, 0.025, 0), end.add(offset).add(0, 0.025, 0), UP,
+                                stunned ? 0.075 : 0.055, stunned ? VERMILION : DARK, stunned ? 0.94 : 0.78);
+                    }
+                    if (stunned) {
+                        b.line(at.add(0, 0.04, 0), end.add(0, 0.04, 0), UP, 0.095, IVORY, 0.96);
+                        if (!reduced) {
+                            b.frame(at.lerp(end, 0.5), s, up, halfWidth * 0.82, 0.30, WAR_HD_FLAKES, k, 0.78);
+                        }
+                    }
+                    break;
+                }
                 boolean returning=p.angle()==180;
                 if(p.variant()==6) {
                     ribbon(b,at,end,up,.37,k,.95);
@@ -64,17 +125,32 @@ public final class WarVfxGeometry {
                 }
             }
             case SEAL -> {
+                if (p.variant() == 6 && p.angle() == UnreturningLeapSkill.RECAST_READY_ANGLE) {
+                    double lift = reduced ? 1.25 : .45 + .95 * Math.sin(Math.min(1, t * 1.8) * Math.PI / 2);
+                    Vec3 ring = at.add(0, lift, 0);
+                    b.frame(ring, s, UP, r * .68, r * .68, WAR_HD_SIGIL, k, .96);
+                    if (!reduced) b.frame(ring, X, Z, r * .95, r * .95, WAR_HD_RIM, k, .88);
+                    break;
+                }
+                if (p.variant() == 5 && p.angle() == RendingWaveSkill.SUNDER_MARK_ANGLE) {
+                    b.frame(at, s, UP, r * 0.56, r * 0.62, WAR_HD_SIGIL, k, 0.94);
+                    if (!reduced) {
+                        ribbon(b, at.subtract(s.scale(r * 0.52)), at.add(s.scale(r * 0.52)), UP, 0.08, k, 0.86);
+                    }
+                    break;
+                }
                 if(p.variant()==0) {
                     int marks=(int)Math.clamp(p.angle(),1,3);
                     for(int i=0;i<marks;i++) {
                         Vec3 pos=at.add(s.scale((i-1)*.26)).add(0,.22,0);
                         b.frame(pos,s,UP,.125,.245,WAR_HD_SIGIL,k+i,marks==3?.99:.74);
                     }
-                } else if(p.variant()==7&&p.angle()<=3&&r<1) {
-                    int marks=(int)p.angle();
-                    for(int i=0;i<marks;i++) {
-                        Vec3 pos=at.add(s.scale((i-1)*.27)).add(f.scale(.64)).add(0,.18,0);
-                        b.frame(pos,s,UP,.09,.19,WAR_HD_SIGIL,i,.97);
+                } else if (p.variant() == 7 && p.angle() >= 0 && p.angle() <= WarBladeSkill.BONUS_HITS && r < 1) {
+                    int marks = (int) p.angle();
+                    double center = (marks - 1) * 0.5;
+                    for (int i = 0; i < marks; i++) {
+                        Vec3 pos = at.add(s.scale((i - center) * 0.24)).add(f.scale(0.64)).add(0, 0.18, 0);
+                        b.frame(pos, s, UP, 0.09, 0.19, WAR_HD_SIGIL, i, 0.97);
                     }
                 } else {
                     double grow=p.angle()==359?1:.83+t*.17;
@@ -83,6 +159,15 @@ public final class WarVfxGeometry {
                 }
             }
             case SHIELD -> {
+                if (p.variant() == 0 && p.angle() == VALOR_DUST) {
+                    if (!reduced) {
+                        for (int i = 0; i < 4; i++) {
+                            Vec3 pos = circle(at, r, i * Math.PI / 2 + p.started() * .07, .28 + i * .29 + t * .18);
+                            b.plane(pos, s, UP, .045, .06, 0, i % 2 == 0 ? 0xB8894B : 0x524542, .8);
+                        }
+                    }
+                    break;
+                }
                 if(p.variant()==4) {
                     Vec3 pos=at.add(f.scale(.78)).add(0,1,0);
                     b.frame(pos,s,UP,.57,.62,WAR_HD_SIGIL,k,.85);
@@ -101,7 +186,28 @@ public final class WarVfxGeometry {
                 }
             }
             case BURST -> {
-                if(p.variant()==6&&p.angle()!=1) {
+                if (p.angle() == MountainCleaveSkill.SHATTER_CRACK_ANGLE) {
+                    // Partial shatter: crack sigil & tension split only, never full-break shards.
+                    b.frame(at, s, up, r * 0.78, r * 0.56, WAR_HD_SIGIL, k, 0.94);
+                    ribbon(b, at.subtract(s.scale(r * 0.65)), at.add(s.scale(r * 0.65)), up, 0.14, k, 0.88);
+                } else if (p.angle() == MountainCleaveSkill.SHATTER_BREAK_ANGLE) {
+                    // Full shatter: crack sigil plus flying metal/shield shards.
+                    b.frame(at, s, up, r * 0.92, r * 0.72, WAR_HD_SIGIL, k, 0.98);
+                    int shards = reduced ? 2 : 5;
+                    for (int i = 0; i < shards; i++) {
+                        double a = i * (Math.PI * 2.0 / shards) + t * 0.4;
+                        Vec3 offset = s.scale(Math.cos(a) * r * (0.35 + t * 0.55))
+                                .add(up.scale(Math.sin(a) * r * (0.28 + t * 0.42)));
+                        b.frame(at.add(offset), s, up, r * 0.28, r * 0.22, WAR_HD_FLAKES, k + i, 0.92);
+                    }
+                } else if (p.variant() == 6 && p.angle() == UnreturningLeapSkill.EXECUTE_HIT_ANGLE) {
+                    // Lethal execute accent: crimson burst with ivory core cross-line.
+                    b.frame(at, s, up, r * 0.82, r * 0.64, WAR_HD_SIGIL, k, 0.99);
+                    b.line(at.subtract(s.scale(r * 0.68)), at.add(s.scale(r * 0.68)), UP, 0.095, IVORY, 0.98);
+                    if (!reduced) {
+                        b.frame(at.add(0, 0.05, 0), X, Z, r * 0.95, r * 0.95, WAR_HD_RIM, k, 0.86);
+                    }
+                } else if (p.variant()==6&&p.angle()!=1) {
                     double travel=.34+t*.65;
                     b.frame(at.add(0,.02,0),X,Z,r*travel,r*travel,WAR_HD_RIM,k,.98);
                     for(int i=0;i<(reduced?4:7);i++) {

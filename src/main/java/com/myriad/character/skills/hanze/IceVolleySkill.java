@@ -187,8 +187,8 @@ public final class IceVolleySkill extends AbilitySkill {
     }
 
     private static void emitHeavyFlight(Cast c, Vec3 from, Vec3 to, int instance) {
-        AbilityVisuals.emitInstance(c, instance, AbilityVfxGeometry.FLIGHT, from, to,
-                0.38, IceVfxGeometry.ANGLE_HEAVY_ICICLE, 3);
+        AbilityVisuals.fieldLayer(c, AbilityVfxGeometry.FLIGHT, from, to,
+                0.38, IceVfxGeometry.ANGLE_HEAVY_ICICLE, 3, instance);
     }
 
     @Override public void present(Cast c) {

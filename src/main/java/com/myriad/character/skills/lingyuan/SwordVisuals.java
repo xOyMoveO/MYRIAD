@@ -2,7 +2,6 @@ package com.myriad.character.skills.lingyuan;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -12,10 +11,16 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 
 /** Lingyuan's authored cues only. No damage, costs, collision or movement. */
 public final class SwordVisuals {
-    private static final DustParticleOptions SWORD_CYAN = new DustParticleOptions(0x7FE4FF, 1.05f);
-    private static final DustParticleOptions SWORD_GOLD = new DustParticleOptions(0xF6F3D1, 1.15f);
-
     private SwordVisuals() {}
+
+    // Role-local signals on the existing visual packet. A single open edge owns both caps.
+    static final int BOTH_CAPS = 1, RETURNING = 180, DASH_START = 1, DASH_BEHIND = 2;
+    static final int RETIRED_RADIUS = 0;
+
+    public static String ticks(int swords, int cap) {
+        int active = Math.clamp(swords, 0, cap);
+        return "|".repeat(active) + "·".repeat(cap - active);
+    }
     static Vec3 passiveSlot(int blade){double a=blade*Math.PI/2;return new Vec3(Math.cos(a)*.8,1.4,Math.sin(a)*.8);}
     public static void passiveBlades(Cast c,int count){
         if(count>0&&c.now()%6==0)AbilityVisuals.following(c,SHIELD,c.player,.8,Math.min(4,count),7);
@@ -25,24 +30,41 @@ public final class SwordVisuals {
     }
     static void clearResonance(Cast c){AbilityVisuals.following(c,SHIELD,c.player,.8,0,1);}
 
-    static void embeddedSpawn(Cast c, Vec3 pos) {
-        AbilityVisuals.emit(c, PILLAR, pos.add(0, 1.75, 0), pos.add(0, .06, 0), .28, 0, 8, false);
-        AbilityVisuals.emit(c, SEAL, pos.add(0, .06, 0), pos.add(c.forward(1)).add(0, .06, 0), .52, 360, 8, false);
-        ServerLevel level = (ServerLevel) c.player.level();
-        level.sendParticles(SWORD_CYAN, pos.x, pos.y + .7, pos.z, 6, .18, .35, .18, .02);
-        level.playSound(null, pos.x, pos.y + .5, pos.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, .22f, 1.85f);
+    static void personal(Cast c, net.minecraft.sounds.SoundEvent sound, float pitch) {
+        var player = c.player;
+        if (player.connection == null) return;
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                net.minecraft.core.Holder.direct(sound), SoundSource.PLAYERS, player.getX(), player.getEyeY(),
+                player.getZ(), .42f, pitch, c.now()));
     }
 
-    static void embeddedIdle(Cast c, Vec3 pos, int remainingTicks) {
-        boolean expiringSoon = remainingTicks <= 30;
-        if (expiringSoon && (c.now() / 4) % 2 == 0) {
-            AbilityVisuals.emit(c, SEAL, pos.add(0, .06, 0), pos.add(c.forward(1)).add(0, .06, 0), .42, 360, 4, false);
-        } else {
-            AbilityVisuals.emit(c, PILLAR, pos.add(0, 1.65, 0), pos.add(0, .06, 0), .22, 0, 5, false);
-            AbilityVisuals.emit(c, SEAL, pos.add(0, .06, 0), pos.add(c.forward(1)).add(0, .06, 0), .48, 360, 5, false);
+    static void embeddedSpawn(Cast c, EmbeddedSwords.Sword sword) {
+        Vec3 pos = sword.pos();
+        embeddedIdle(c, sword);
+        c.player.level().playSound(null, pos.x, pos.y, pos.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, .22f, 1.85f);
+    }
+
+    static void embeddedIdle(Cast c, EmbeddedSwords.Sword sword) {
+        int remaining = sword.remainingTicks(c.now());
+        if (remaining > 0) {
+            AbilityVisuals.fieldLayer(c, SEAL, sword.pos(), sword.pos(), remaining <= 30 ? .42 : .48, 0,
+                    Math.min(5, remaining), sword.id());
         }
-        ServerLevel level = (ServerLevel) c.player.level();
-        level.sendParticles(expiringSoon ? SWORD_GOLD : SWORD_CYAN, pos.x, pos.y + .85, pos.z, 2, .12, .35, .12, .01);
+    }
+
+    // Cleanup may run after a world change or runtime teardown. Never recreate a Cast or reveal old coordinates.
+    static void retire(net.minecraft.server.level.ServerPlayer owner, EmbeddedSwords.Sword sword) {
+        var packet = new com.myriad.network.payload.AbilityVfxPayload(owner.getId(), -1, LingyuanHandCues.THEME,
+                3, SEAL, Vec3.ZERO, Vec3.ZERO, RETIRED_RADIUS, 0, 1, sword.level().getGameTime(), false, sword.id());
+        for (var viewer : sword.level().players()) {
+            if (viewer.position().distanceToSqr(sword.pos())<=80*80)
+                com.myriad.network.Packets.sendToPlayer(viewer, packet);
+        }
+    }
+
+    static void retire(Cast c, EmbeddedSwords.Sword sword) {
+        // A zero-radius renewal supersedes the last visible seal without replaying an impact.
+        AbilityVisuals.fieldLayer(c, SEAL, sword.pos(), sword.pos(), RETIRED_RADIUS, 0, 1, sword.id());
     }
 
     static void embeddedExpire(Cast c, Vec3 pos) {
@@ -53,21 +75,35 @@ public final class SwordVisuals {
 
     static void recallStep(Cast c, Vec3 from, Vec3 to, int visualId) {
         if (from.distanceToSqr(to) < 1.0E-6) return;
-        AbilityVisuals.flight(c, from, to, 1, true, visualId);
-        AbilityVisuals.beam(c, from, to, .14);
+        // The last sample must survive its own tick even on impact. No independent beam tail.
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .14, RETURNING, 1, visualId);
     }
 
     static void convergeBeam(Cast c, Vec3 from, Vec3 to) {
         if (from.distanceToSqr(to) < 1.0E-6) return;
-        AbilityVisuals.beam(c, from, to, .18);
-        AbilityVisuals.emit(c, TRAIL, from, to, .24, 0, 7, false);
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .22, RETURNING, HeavenSwordSkill.CHOP_TICKS, c.newVisualInstance());
     }
 
-    static void heavenGatherStreams(Cast c, Vec3 origin) {
-        Vec3 sky = origin.add(0, 4.2, 0);
-        for (EmbeddedSwords.Sword s : EmbeddedSwords.withinRange(c.player, origin, HeavenSwordSkill.ABSORB_RANGE)) {
-            AbilityVisuals.beam(c, s.pos().add(0, .9, 0), sky, .12);
+    static void convergeFlight(Cast c, Vec3 from, Vec3 to, int visualId) {
+        if (from.distanceToSqr(to) < 1.0E-6) return;
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .18, RETURNING, 4, visualId);
+    }
+
+    static void heavenGatherStreams(Cast c, Vec3 origin, java.util.List<EmbeddedSwords.Sword> eligible) {
+        Vec3 sky = origin.add(0, HeavenSwordSkill.SKY_HEIGHT, 0);
+        for (EmbeddedSwords.Sword s : eligible) {
+            AbilityVisuals.emit(c, TRAIL, s.pos().add(0, .85, 0), sky, .10, RETURNING, 4, false);
         }
+    }
+
+    static void heavenStun(Cast c, net.minecraft.world.entity.LivingEntity target) {
+        AbilityVisuals.following(c, BURST, target, .95, HeavenSwordSkill.STUN_TICKS, HeavenSwordSkill.STUN_TICKS);
+    }
+
+    static void placement(Cast c, EmbeddedSwords.Sword sword, int beat) {
+        if (sword == null) return;
+        Vec3 root = sword.pos();
+        AbilityVisuals.emit(c, SEAL, root, root.add(c.forward(1)), .62, beat, 6, false);
     }
 
     public static void dash(Cast c){
@@ -85,15 +121,26 @@ public final class SwordVisuals {
             return true;
         });
     }
-    public static void volley(Cast c){
-        AbilityVisuals.emit(c,SEAL,c.player.position().add(0,1.0,0),c.player.position().add(c.forward(1)).add(0,1.0,0),.8,360,9,false);
+    static void volley(Cast c, Vec3 eye, Vec3 direction){
+        AbilityVisuals.emit(c, SEAL, eye, eye.add(direction), .55, 360, 3, false);
     }
-    public static void array(Cast c){AbilityVisuals.field(c,c.point,SwordArraySkill.RADIUS,SwordArraySkill.DURATION_TICKS);}
-    static void arrayPulse(Cast c,Vec3 at,int round){
+    static void array(Cast c, java.util.List<EmbeddedSwords.Sword> stakes, int life, int instance) {
+        if (stakes.size()<2) return;
+        int edges = stakes.size()==2 ? 1 : stakes.size();
+        for (int i=0; i<edges; i++) {
+            AbilityVisuals.fieldLayer(c, TRAIL, stakes.get(i).pos(), stakes.get((i+1)%stakes.size()).pos(),
+                    .12, edges==1 ? BOTH_CAPS : 0, life, instance);
+        }
+    }
+    static void arrayPulse(Cast c,Vec3 at,int round,int instance){
         Vec3 ground=at.add(0,.075,0);
-        AbilityVisuals.emit(c,BURST,ground,ground.add(c.forward(1)),SwordArraySkill.RADIUS,round,10,false);
+        AbilityVisuals.fieldLayer(c, BURST, ground, ground.add(c.forward(1)),
+                SwordArraySkill.RADIUS, round, instance==0 ? 4 : 8, instance);
     }
-    public static void rain(Cast c){AbilityVisuals.field(c,c.point,ThousandSwordsSkill.RADIUS,ThousandSwordsSkill.DURATION_TICKS);}
+    public static void rain(Cast c) {
+        AbilityVisuals.fieldLayer(c, SEAL, c.point.add(0,.06,0), c.point.add(c.forward(1)),
+                ThousandSwordsSkill.RADIUS, 360, ThousandSwordsSkill.DURATION_TICKS, c.memory().count);
+    }
     public static void rainPulse(Cast c,Vec3 at,int round){
         // Always show a small shower, including an empty field; authoritative damage stays in the skill.
         for(int i=0;i<3;i++){
@@ -102,19 +149,32 @@ public final class SwordVisuals {
             AbilityVisuals.emit(c,PILLAR,feet.add(-Math.cos(a)*1.6,4.2,-Math.sin(a)*1.6),feet,.55,round,9,false);
         }
     }
+    private static double heavenHalfWidth(int count) {
+        return count >= HeavenSwordSkill.ENHANCE_MIN_SWORDS
+                ? HeavenSwordSkill.ENHANCED_WIDTH / 2 : HeavenSwordSkill.WIDTH / 2;
+    }
+
     public static void heaven(Cast c){
-        Vec3 from=c.player.position(),end=from.add(c.forward(HeavenSwordSkill.REACH));
-        AbilityVisuals.emit(c,CHARGE,from,end,HeavenSwordSkill.WIDTH/2,0,4,false);
+        Vec3 from=c.player.position(),delta=c.forward(HeavenSwordSkill.REACH);
+        var initial=EmbeddedSwords.withinRange(c.player,from,HeavenSwordSkill.ABSORB_RANGE);
+        java.util.Set<Integer> lastIds=new java.util.HashSet<>();
+        for(var s:initial)lastIds.add(s.id());
+        AbilityVisuals.emit(c,CHARGE,from,from.add(delta),heavenHalfWidth(initial.size()),0,4,false);
+        heavenGatherStreams(c,from,initial);
         c.whileActive(HeavenSwordSkill.CHARGE_TICKS,age->{
             if(age>=HeavenSwordSkill.CHARGE_TICKS)return false;
             if(!AbilityRuntime.channeling(c.player)){AbilityVisuals.cancelSkill(c);return false;}
-            if(age>0&&age%3==0){
-                Vec3 grounded=new Vec3(from.x,c.player.getY(),from.z);
-                double halfWidth=EmbeddedSwords.withinRange(c.player,grounded,HeavenSwordSkill.ABSORB_RANGE).size()
-                        >=HeavenSwordSkill.ENHANCE_MIN_SWORDS
-                        ?HeavenSwordSkill.ENHANCED_WIDTH/2:HeavenSwordSkill.WIDTH/2;
-                AbilityVisuals.emit(c,CHARGE,grounded,grounded.add(end.subtract(from)),halfWidth,age*360.0/HeavenSwordSkill.CHARGE_TICKS,4,false);
-                heavenGatherStreams(c,grounded);
+            Vec3 grounded=new Vec3(from.x,c.player.getY(),from.z);
+            var eligible=EmbeddedSwords.withinRange(c.player,grounded,HeavenSwordSkill.ABSORB_RANGE);
+            java.util.Set<Integer> ids=new java.util.HashSet<>();
+            for(var s:eligible)ids.add(s.id());
+            boolean changed=!ids.equals(lastIds);
+            if(age>0&&(age%3==0||changed)){
+                if(changed&&!lastIds.isEmpty()&&!ids.containsAll(lastIds))AbilityVisuals.cancelSkill(c);
+                lastIds.clear();lastIds.addAll(ids);
+                AbilityVisuals.emit(c,CHARGE,grounded,grounded.add(delta),heavenHalfWidth(eligible.size()),
+                        age*360.0/HeavenSwordSkill.CHARGE_TICKS,4,false);
+                heavenGatherStreams(c,grounded,eligible);
             }
             return true;});
     }
@@ -122,7 +182,6 @@ public final class SwordVisuals {
         heavenRelease(c,origin,forward,HeavenSwordSkill.WIDTH);
     }
     public static void heavenRelease(Cast c,Vec3 origin,Vec3 forward,double width){
-        AbilityVisuals.cancelSkill(c);
         AbilityVisuals.emit(c,ARC,origin,origin.add(forward.scale(HeavenSwordSkill.REACH)),width/2,110,14,false);
         c.whileActive(HeavenSwordSkill.CHOP_TICKS,age->{
             if(age>=HeavenSwordSkill.CHOP_TICKS)return false;

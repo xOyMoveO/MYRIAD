@@ -4,6 +4,8 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.Packets;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.level.ServerPlayer;
 import java.util.function.Predicate;
@@ -33,10 +35,9 @@ public final class AbilityVisuals {
     public static void emit(Cast c,int kind,Vec3 from,Vec3 to,double radius,double angle,int life,boolean personal) {
         send(c,kind,from,to,radius,angle,life,personal,-1);
     }
-    /** A renewable world effect that can be retired without cancelling its skill's other effects. */
-    public static void emitInstance(Cast c, int instance, int kind, Vec3 from, Vec3 to, double radius, double angle, int life) {
+    public static void fieldLayer(Cast c, int kind, Vec3 from, Vec3 to, double radius, int signal, int life, int instance) {
         if (kind == FLIGHT && instance > 0) AbilityRuntime.bindFlightVisual(c, instance);
-        send(c, kind, from, to, radius, angle, life, false, -1, instance);
+        send(c, kind, from, to, radius, signal, life, false, -1, instance);
     }
     /** A cancellable ground warning shares the instance lifetime used by flight visuals. */
     public static void groundWarning(Cast c, Vec3 from, Vec3 to, double radius, int signal, int instance) {
@@ -67,6 +68,13 @@ public final class AbilityVisuals {
         var attached=anchor<0?null:c.player.level().getEntity(anchor);
         broadcast(c.player, packet, viewer -> (attached == null || VisionSystem.canSee(viewer, attached))
                 && c.skill.visibleEffect(viewer, packet));
+    }
+
+    /** World-space target cue. The endpoint stays fixed even if its visibility subject moves. */
+    public static void targeted(ServerPlayer owner, AbilityVfxPayload packet, Entity target) {
+        if (!packet.valid() || packet.personal() || target == null || target.level() != owner.level()) return;
+        Packets.sendToPlayer(owner, packet);
+        broadcast(owner, packet, viewer -> viewer != owner && VisionSystem.canSee(viewer, target));
     }
 
     public static void broadcast(ServerPlayer owner, AbilityVfxPayload packet, Predicate<ServerPlayer> visible) {
@@ -116,8 +124,8 @@ public final class AbilityVisuals {
         flight(c,from,to,age,returning,0);
     }
     public static void flight(Cast c,Vec3 from,Vec3 to,int age,boolean returning,int instance){
-        emitInstance(c,instance,FLIGHT,from,to,c.skill.role().equals("sulan")?.45:.22,returning?180:0,
-                c.skill.role().equals("yingxiao")?2:3);
+        fieldLayer(c,FLIGHT,from,to,c.skill.role().equals("sulan")?.45:.22,returning?180:0,
+                c.skill.role().equals("yingxiao")?2:3,instance);
     }
     public static void warning(Cast c,Vec3 at,double radius,int ticks){
         emit(c,SEAL,at.add(0,.055,0),facing(c,at),radius,359,5,false);

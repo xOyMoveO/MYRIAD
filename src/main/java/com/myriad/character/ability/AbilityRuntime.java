@@ -853,14 +853,24 @@ public final class AbilityRuntime {
         }
         /** Same area interactions for skills that supply their own impact and perimeter. */
         public boolean areaDamage(Vec3 at, double radius, float amount, DamageCalc.Kind kind) {
+            return areaDamage(at, radius, amount, kind, true);
+        }
+
+        public boolean indirectAreaDamage(Vec3 at, double radius, float amount, DamageCalc.Kind kind) {
+            return areaDamage(at, radius, amount, kind, false);
+        }
+
+        private boolean areaDamage(Vec3 at, double radius, float amount, DamageCalc.Kind kind, boolean direct) {
             boolean confirmed = false;
-            for (var target : enemies(at, radius)) confirmed |= damage(target, amount, kind);
+            for (var target : enemies(at, radius)) confirmed |= damage(target, amount, kind, direct);
             com.myriad.character.skills.yike.RefractionPrisms.onSkillArea(this, at, radius);
             com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(this, at, at, radius);
             return confirmed;
         }
         public void pulse(Vec3 at,double radius,float amount,DamageCalc.Kind kind){
-            for(var t:enemies(at,radius))damage(t,amount,kind,false);com.myriad.character.skills.yike.RefractionPrisms.onSkillArea(this,at,radius);com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(this,at,at,radius);AbilityVisuals.seal(this,at,radius,false);}
+            indirectAreaDamage(at,radius,amount,kind);
+            AbilityVisuals.seal(this,at,radius,false);
+        }
         public void shield(LivingEntity target,float amount,int ticks){
             shield(target,amount,ticks,()->{});
         }

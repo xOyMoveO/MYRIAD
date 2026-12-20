@@ -711,11 +711,11 @@ public final class IceBarriers {
         if (c == null) return;
         int life = Math.min(5, Math.max(1, b.remainingTicks(now)));
         if (b.kind == KindType.BASTION) {
-            AbilityVisuals.emitInstance(c, b.id, AbilityVfxGeometry.WALL, b.center, b.center.add(b.forward),
-                    4.5, IceBarrierVfxGeometry.ANGLE_BASTION, life);
+            AbilityVisuals.fieldLayer(c, AbilityVfxGeometry.WALL, b.center, b.center.add(b.forward),
+                    4.5, IceBarrierVfxGeometry.ANGLE_BASTION, life, b.id);
         } else {
-            AbilityVisuals.emitInstance(c, b.id, AbilityVfxGeometry.WALL, b.center, b.center.add(b.forward),
-                    WALL_WIDTH * 0.5, IceBarrierVfxGeometry.ANGLE_WALL, life);
+            AbilityVisuals.fieldLayer(c, AbilityVfxGeometry.WALL, b.center, b.center.add(b.forward),
+                    WALL_WIDTH * 0.5, IceBarrierVfxGeometry.ANGLE_WALL, life, b.id);
         }
         for (Segment seg : b.segments) {
             Vec3 a = seg.center().add(seg.right.scale(-seg.halfWidth * 0.85)).add(0, 1.2, 0);

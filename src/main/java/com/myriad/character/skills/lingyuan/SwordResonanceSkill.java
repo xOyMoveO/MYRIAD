@@ -102,6 +102,7 @@ public final class SwordResonanceSkill extends AbilitySkill {
         if (m.until <= c.now()) return;
         m.until = 0;
         SwordVisuals.clearResonance(c);
+        SwordVisuals.personal(c, net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_CRIT, .78f);
         c.buff(READY_BUFF, 0);
 
         float dmg = DAMAGE.value(c);

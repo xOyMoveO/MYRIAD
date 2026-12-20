@@ -43,6 +43,7 @@ public final class LingyuanHandCueChecks {
         ModState.setEnabled(true);
         TrainingMode.setEnabled(true);
         var hero=actor(h,24);
+        var chargeInterrupted=actor(h,35);
         var interrupted=actor(h,46);
         var dasher=actor(h,66);
         var origin=hero.player.position();
@@ -50,7 +51,7 @@ public final class LingyuanHandCueChecks {
         target.setNoAi(true);
         target.setNoGravity(true);
         Runnable clean=()->{
-            for(var a:List.of(hero,interrupted,dasher)){
+            for(var a:List.of(hero,chargeInterrupted,interrupted,dasher)){
                 AbilityRuntime.clear(a.player);
                 com.myriad.combat.BasicAttackSystem.clearFor(a.player.getUUID());
                 a.player.discard();
@@ -60,6 +61,10 @@ public final class LingyuanHandCueChecks {
             TrainingMode.setEnabled(training);
         };
         try {
+            LingyuanHandCues.basic(hero.player,"lingyuan",null);
+            target.setPos(origin.add(0,0,150));
+            LingyuanHandCues.basic(hero.player,"lingyuan",target);
+            h.assertTrue(hero.cues.isEmpty(),"Missing and invalid endpoints produce no gesture or blade");
             target.setPos(origin.add(0,0,1.5));
             var ticker=net.minecraft.world.entity.LivingEntity.class.getDeclaredField("attackStrengthTicker");
             ticker.setAccessible(true);
@@ -69,6 +74,11 @@ public final class LingyuanHandCueChecks {
             ticker.setInt(hero.player,200);
             hero.player.attack(target);
             h.assertTrue(hero.at(0,BASIC).size()==1,"Accepted vanilla melee emits exactly one cue");
+            var flights = hero.cues.stream().filter(p -> p.kind()==AbilityVfxGeometry.FLIGHT).toList();
+            h.assertTrue(flights.size()==1 && !flights.getFirst().personal()
+                    && flights.getFirst().started()==hero.at(0,BASIC).getFirst().started()
+                    && flights.getFirst().to().distanceTo(target.getBoundingBox().getCenter())<.01,
+                    "Only the accepted gesture launches one world blade at its target on the same tick");
             target.discard();
             var aim=FirstGroupSkills.node("lingyuan",5);
             var d=PlayerDataProvider.get(hero.player);
@@ -80,6 +90,7 @@ public final class LingyuanHandCueChecks {
             h.assertTrue(hero.at(5,STOP).size()==1&&hero.at(5,CAST).isEmpty()&&d.getMana()==700,
                     "Cancelling a point selection settles with no release or mana cost");
             for(int i=3;i<=7;i++)start(hero,i);
+            start(chargeInterrupted,7);
             start(interrupted,7);
             start(dasher,2);
         } catch(Exception e){clean.run();throw new IllegalStateException(e);}
@@ -91,8 +102,9 @@ public final class LingyuanHandCueChecks {
             h.runAfterDelay(t,()->{
                 if(done[0])return;
                 try{
+                    if(tick==10)AbilityRuntime.cancel(chargeInterrupted.player);
                     if(tick==26)AbilityRuntime.cancel(interrupted.player);
-                    for(var a:List.of(hero,interrupted,dasher))AbilityRuntime.tick(a.player);
+                    for(var a:List.of(hero,chargeInterrupted,interrupted,dasher))AbilityRuntime.tick(a.player);
                     if(tick!=33)return;
                     h.assertTrue(hero.at(3,CAST).size()==1&&hero.at(5,CAST).size()==1&&hero.at(6,CAST).size()==1,
                             "Shield and placed fields each drive one release even after pulses");
@@ -102,9 +114,12 @@ public final class LingyuanHandCueChecks {
                     long charge=hero.at(7,GATHER).getFirst().started(), chop=hero.at(7,CHOP).getFirst().started();
                     h.assertTrue(chop-charge==24 && hero.at(7,IMPACT).size()==1
                             && hero.at(7,IMPACT).getFirst().started()-chop==6,"Long charge, downstroke and impact match server timeline");
+                    h.assertTrue(!chargeInterrupted.at(7,GATHER).isEmpty()&&chargeInterrupted.at(7,STOP).size()==1
+                            &&chargeInterrupted.at(7,CHOP).isEmpty()&&chargeInterrupted.at(7,IMPACT).isEmpty(),
+                            "Interrupted charge cancels to STOP without chop or impact");
                     h.assertTrue(interrupted.at(7,STOP).size()==1&&interrupted.at(7,IMPACT).isEmpty(),"Interrupted downstroke never signals impact");
                     h.assertTrue(!dasher.at(2,DASH).isEmpty()&&dasher.at(2,FINISH).size()==1,"Real dash starts and stops once");
-                    for(var a:List.of(hero,interrupted,dasher)) for(var p:a.cues)
+                    for(var a:List.of(hero,chargeInterrupted,interrupted,dasher)) for(var p:a.cues) if(LingyuanHandCues.owns(p))
                         h.assertTrue(p.valid()&&p.personal()&&AbilityVfxGeometry.build(p,.5f,false).isEmpty(),"No duplicate world VFX");
                     done[0]=true;
                     clean.run();
@@ -131,7 +146,7 @@ public final class LingyuanHandCueChecks {
                 CommonListenerCookie.createInitial(p.getGameProfile(),false)){
             @Override public void send(Packet<?> packet){
                 if(packet instanceof ClientboundCustomPayloadPacket custom&&custom.payload() instanceof AbilityVfxPayload cue
-                        &&cue.owner()==p.getId()&&LingyuanHandCues.owns(cue))cues.add(cue);
+                        &&cue.owner()==p.getId()&&(LingyuanHandCues.owns(cue) || cue.kind()==AbilityVfxGeometry.FLIGHT))cues.add(cue);
             }
         };
         p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());

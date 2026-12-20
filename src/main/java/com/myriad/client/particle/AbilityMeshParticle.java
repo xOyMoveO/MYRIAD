@@ -4,10 +4,12 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.FrostHerbLayers;
 import com.myriad.character.ability.StaffHandCues;
 import com.myriad.character.skills.cendu.CenduGeometry;
+import com.myriad.character.skills.chixiao.WarVfxGeometry;
 import com.myriad.character.skills.tianxing.ThunderVfxGeometry;
 import com.myriad.character.skills.cendu.CenduVfx;
 import com.myriad.client.firstperson.hand.StaffHandView;
 import com.myriad.character.skills.lingyuan.LingyuanHandCues;
+import com.myriad.character.skills.lingyuan.SwordVfxGeometry;
 import com.myriad.client.firstperson.blade.LingyuanHandView;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.client.firstperson.hand.WarSpiritHandView;
@@ -53,7 +55,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ?com.myriad.character.skills.lingyuan.HeavenSwordVfx.bounds(p)
                 :new AABB(p.from(),p.to()).inflate(Math.max(p.radius()+.5,p.theme()==5?5:2));
     }
-    private final AbilityVfxPayload recipe;
+    private AbilityVfxPayload recipe;
     private final FlameSurfaceProjection flameSurface=new FlameSurfaceProjection();
     private final net.minecraft.world.phys.Vec3 anchorOrigin;
     private AbilityMeshParticle(ClientLevel level,AbilityVfxPayload recipe) {
@@ -170,6 +172,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             return;
         }
         if(sprites==null)return;
+        // Removal carries no world position and only discards a previously accepted instance.
+        if (SwordVfxGeometry.retires(p)) {
+            mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
+            return;
+        }
         if(!p.personal()&&!FogOfWarClient.shouldRenderPlayer(p.owner())
                 &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(p)&&p.owner()==mc.player.getId())
                 &&!(p.theme()==12&&p.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(p))return;
@@ -325,7 +332,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
                     port,recipe.to(),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());
         }
-        float visualAge=Math.max(0,age-1+partial);
+        // A recall sample expires next world tick, before it can reach particle age one.
+        boolean recall=SwordVfxGeometry.recallSample(recipe);
+        float visualAge=recall ? partial : Math.max(0,age-1+partial);
         var rivetLod = displayed.theme()==com.myriad.character.skills.rivet.RivetVfx.THEME
                 ? com.myriad.character.skills.rivet.RivetVfx.lodTier(distance,
                         com.myriad.client.state.ClientPreferences.Option.EFFECTS.value(),
@@ -403,6 +412,22 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         @Override public boolean add(Particle particle) {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
+            if (SwordVfxGeometry.planted(incoming.recipe)) {
+                var merged = SwordVfxGeometry.mergeMarker(incoming.recipe, particles, old -> old.recipe, old -> old.remove());
+                if (merged==null) return false;
+                incoming.recipe = merged;
+            }
+            if (WarVfxGeometry.indicator(incoming.recipe)) {
+                // Replace on admission to the render group. Queued packets must not hide the current frame.
+                if (particles.stream().anyMatch(old -> WarVfxGeometry.sameIndicator(incoming.recipe, old.recipe)
+                        && old.recipe.started() > incoming.recipe.started())) return false;
+                particles.removeIf(old -> {
+                    if (!WarVfxGeometry.sameIndicator(incoming.recipe, old.recipe)) return false;
+                    old.remove();
+                    return true;
+                });
+                if (incoming.recipe.angle() == 0) return false;
+            }
             if (ThunderVfxGeometry.overload(incoming.recipe) || ThunderVfxGeometry.collapse(incoming.recipe)) {
                 particles.removeIf(old -> {
                     if (!ThunderVfxGeometry.retires(incoming.recipe, old.recipe)) return false;

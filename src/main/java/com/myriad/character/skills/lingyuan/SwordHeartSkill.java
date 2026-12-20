@@ -49,6 +49,9 @@ public final class SwordHeartSkill extends AbilitySkill {
         if (m.last == c.now()) return;
         m.last = c.now();
         m.count++;
+        SwordVisuals.personal(c, m.count == HITS_PER_WAVE
+                ? net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP
+                : net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_HIT, m.count == 1 ? .95f : 1.28f);
         if (m.count < HITS_PER_WAVE) {
             c.data.setSwordQi(m.count);
             if (c.player.connection != null) PlayerDataProvider.syncToClient(c.player);

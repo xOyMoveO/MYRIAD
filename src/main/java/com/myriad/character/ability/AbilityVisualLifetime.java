@@ -2,6 +2,7 @@ package com.myriad.character.ability;
 
 import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.*;
+import com.myriad.character.skills.lingyuan.SwordVfxGeometry;
 
 /** Client-independent rules for ended flight/field instances and queued-frame expiry. */
 public final class AbilityVisualLifetime {
@@ -9,10 +10,11 @@ public final class AbilityVisualLifetime {
     private final Map<Key,Long> ended=new HashMap<>();
     private static Key key(AbilityVfxPayload p){return new Key(p.owner(),p.theme(),p.variant(),p.instance());}
     public void end(AbilityVfxPayload p,long now){
-        prune(now);if(p.instance()>0)ended.put(key(p),now+32);
+        prune(now);
+        if(p.instance()>0)ended.put(key(p),now+(SwordVfxGeometry.persistent(p) ? 80 : 32));
     }
     public boolean finished(AbilityVfxPayload p,long now){
-        if(p.instance()<=0||(p.kind()!=AbilityVfxGeometry.FLIGHT
+        if(p.instance()<=0||(p.kind()!=AbilityVfxGeometry.FLIGHT && !SwordVfxGeometry.persistent(p)
                 &&!com.myriad.character.skills.hanze.IceBarrierVfxGeometry.persistent(p)
                 &&!com.myriad.character.skills.fenjue.vfx.FlameRouteVfx.persistent(p)
                 &&!com.myriad.character.skills.fenjue.vfx.FlameMajorVfx.persistent(p)

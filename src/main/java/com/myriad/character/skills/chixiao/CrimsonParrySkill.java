@@ -26,6 +26,8 @@ public final class CrimsonParrySkill extends AbilitySkill {
     public static final double DEGREES = 100.0;
     public static final double SWEETSPOT_WIDTH = 2.2;
     public static final double SWEETSPOT_HALF_WIDTH = SWEETSPOT_WIDTH * 0.5;
+    public static final int SWEETSPOT_ANGLE = 213;
+    public static final int SWEETSPOT_STUN_ANGLE = 214;
     public static final double DAMAGE_TAKEN_RATE = 0.65;
     public static final double BRACE_VALOR_MULTIPLIER = 2.0;
     public static final int BRACE_TICKS = 16;
@@ -67,6 +69,9 @@ public final class CrimsonParrySkill extends AbilitySkill {
         c.whileActive(BRACE_TICKS, age -> {
             if (age % 4 == 0) emitTelegraph(c);
             return true;
+        }, () -> {
+            m.until = 0;
+            ChixiaoValor.endBrace(c.player);
         });
 
         c.later(BRACE_TICKS, false, () -> {
@@ -110,8 +115,9 @@ public final class CrimsonParrySkill extends AbilitySkill {
             }
 
             AbilityVisuals.arc(c, origin, RANGE, DEGREES);
-            AbilityVisuals.beam(c, origin.add(0, 0.35, 0),
-                    origin.add(facing.scale(RANGE)).add(0, 0.35, 0), SWEETSPOT_HALF_WIDTH);
+            AbilityVisuals.emit(c, AbilityVfxGeometry.BEAM, origin.add(0, 0.35, 0),
+                    origin.add(facing.scale(RANGE)).add(0, 0.35, 0),
+                    SWEETSPOT_HALF_WIDTH, stunCenter ? SWEETSPOT_STUN_ANGLE : SWEETSPOT_ANGLE, 6, false);
         });
     }
 

@@ -12,6 +12,55 @@ import static com.myriad.character.ability.AbilityMeshBuilder.*;
 public final class SwordVfxGeometry {
     private static final int WHITE=0xF5FAF6,CYAN=0x30E5D9,BLUE=0x337CF3,GOLD=0xFFD45C,VIOLET=0x9A69E5;
     private SwordVfxGeometry(){}
+    public static boolean persistent(AbilityVfxPayload p) {
+        return p.theme()==LingyuanHandCues.THEME && (p.variant()==5
+                || p.variant()==6 && (p.kind()==SEAL || p.kind()==CANCEL));
+    }
+
+    public static boolean recallSample(AbilityVfxPayload p) {
+        return p.theme()==LingyuanHandCues.THEME && p.variant()==3 && p.kind()==FLIGHT;
+    }
+
+    public static boolean retires(AbilityVfxPayload p) {
+        return planted(p) && p.radius()==SwordVisuals.RETIRED_RADIUS;
+    }
+
+    /** Merge by owner and sword, keeping the local hilt slot only across live renewals. */
+    public static <T> AbilityVfxPayload mergeMarker(AbilityVfxPayload next, Collection<T> current,
+            java.util.function.Function<T,AbilityVfxPayload> recipe, java.util.function.Consumer<T> remove) {
+        var markers = retires(next) ? null : current.stream().map(recipe).filter(SwordVfxGeometry::planted).toList();
+        if (markers!=null && markers.stream().anyMatch(p -> sameMarker(next,p) && p.started()>next.started())) return null;
+        current.removeIf(old -> {
+            var p = recipe.apply(old);
+            if (!sameMarker(next,p) || p.started()>next.started()) return false;
+            remove.accept(old);
+            return true;
+        });
+        return markers==null ? null : placeHilt(next,markers);
+    }
+
+    private static boolean sameMarker(AbilityVfxPayload a,AbilityVfxPayload b) {
+        return planted(a) && planted(b) && a.owner()==b.owner() && a.instance()==b.instance();
+    }
+
+    public static boolean planted(AbilityVfxPayload p) {
+        return p.theme()==5 && p.variant()==3 && p.kind()==SEAL && p.instance()>0;
+    }
+
+    /** Assign only among locally visible swords. The angle field is unused by stationary seals. */
+    public static AbilityVfxPayload placeHilt(AbilityVfxPayload p, List<AbilityVfxPayload> visible) {
+        BitSet occupied = new BitSet();
+        int previous = -1;
+        for (var old : visible) {
+            if (!planted(old) || old.from().distanceToSqr(p.from()) > .09) continue;
+            if (old.owner()==p.owner() && old.instance()==p.instance()) previous = (int)old.angle();
+            else occupied.set((int)old.angle());
+        }
+        int slot = previous >= 0 && !occupied.get(previous) ? previous : occupied.nextClearBit(0);
+        return new AbilityVfxPayload(p.owner(),p.anchor(),p.theme(),p.variant(),p.kind(),p.from(),p.to(),
+                p.radius(),slot,p.life(),p.started(),p.personal(),p.instance());
+    }
+
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced){
         if(HeavenSwordVfx.owns(p))return HeavenSwordVfx.build(p,age,reduced);
         var b=new AbilityMeshBuilder(p,age,reduced);var out=new ArrayList<Quad>();
@@ -19,6 +68,25 @@ public final class SwordVfxGeometry {
         var pixels=new SwordPixelLayers(out,b.fade,reduced,p.started(),age);
         // Repeated short-life packets must share a phase instead of restarting the orbit every tick.
         double phase=((p.started()%80)+age)*Math.PI/40;
+        if (planted(p)) {
+            if (retires(p)) return List.of();
+            Vec3 root = at;
+            Vec3 down = UP.scale(-1);
+            sword(out, SwordModelAsset.centerAtTip(root, down, 1.45), down, 1.45, 0, b.fade, reduced);
+            int slot = (int)p.angle();
+            Vec3 hilt = root.add(0,1.52 + .24*(slot%4),0);
+            if (slot >= 4) hilt = circle(hilt, .28*(1+slot/24), slot/4*Math.PI/3, 0);
+            int tint = net.minecraft.util.Mth.hsvToRgb((float)((p.owner()*.61803398875)%1), .58f, 1f) & 0xffffff;
+            for (Vec3 normal : List.of(X, Z)) {
+                b.line(hilt, hilt.add(0,.18,0), normal, .105, tint, 1);
+            }
+            if (!reduced) {
+                pixels.chip(hilt.add(0,.21,0), .065, GOLD, .85);
+                pixels.ring(root.add(0,.02,0), r, phase*.1, CYAN);
+            }
+            out.addAll(b.result());
+            return List.copyOf(out);
+        }
         if(SwordFormationLayers.append(p,b,pixels,out,phase)){
             out.addAll(b.result());
             return List.copyOf(out);
@@ -28,9 +96,10 @@ public final class SwordVfxGeometry {
                 // A volley packet describes ONE tick of travel, not a sword parked at its endpoint
                 // for the entire three-tick trail lifetime. A missed renewal leaves only fading light.
                 boolean volley=p.variant()==4;
-                Vec3 tip=volley?at.lerp(p.to(),Math.clamp(age,0,1)):p.to();
+                boolean basic = p.variant()==0;
+                Vec3 tip=basic ? at.lerp(p.to(), Math.clamp(age/.85,0,1)) : volley?at.lerp(p.to(),Math.clamp(age,0,1)):p.to();
                 double length=p.variant()==7?3.2:1.6;Vec3 center=SwordModelAsset.centerAtTip(tip,f,length);
-                if(!volley||age<1)sword(out,center,f,length,phase,b.fade,reduced);
+                if(basic ? age<2.35 : !volley||age<1)sword(out,center,f,length,phase,b.fade,reduced);
                 if(p.variant()==7)pixels.halo(center.subtract(f.scale(length*.25)),f,.7,phase*.3);
                 pixels.wake(center.subtract(f.scale(length*.8)),tip,p.variant()==7?.24:volley?.19:.13,phase);
                 if(volley&&age<1&&!reduced){
@@ -50,6 +119,15 @@ public final class SwordVfxGeometry {
                 pixels.slash(at.add(f.scale(r*.55)),f,r*.85,Math.PI/2+phase*.08);
                 if(!reduced)pixels.slash(at.add(f.scale(r*.5)).add(0,.09,0),f,r*.5,-phase*.06);
                 Vec3 center=at.add(f.scale(r*.55)).add(0,.12,0);
+                if (p.variant()==1 && age<4) {
+                    double spread = 1 - age/4;
+                    Vec3 wing = side(f).scale(.95*spread);
+                    for (int sign : new int[]{-1,1}) {
+                        Vec3 offset = wing.scale(sign);
+                        sword(out,center.add(offset),f.subtract(offset.scale(.35)).normalize(),
+                                1.25,phase,b.fade*(float)spread,true);
+                    }
+                }
                 sword(out,center,f,1.25,phase,b.fade,reduced);
                 pixels.impact(at.add(f.scale(r*.65)),f,.4,b.progress);
                 if(p.variant()==7)pixels.ring(at.add(0,-.3,0),r*.65,phase,GOLD);
