@@ -27,7 +27,7 @@ public final class HeavenSwordSkill extends AbilitySkill {
     public static final int CHARGE_TICKS = 24, CHOP_TICKS = 6,
             MAX_DAMAGE_SWORDS = 6, ENHANCE_MIN_SWORDS = 3, STUN_TICKS = 16;
     public static final double REACH = 15, WIDTH = 3, ENHANCED_WIDTH = 4.5,
-            ABSORB_RANGE = EmbeddedSwords.RECALL_RANGE;
+            SKY_HEIGHT = 4.5, ABSORB_RANGE = EmbeddedSwords.RECALL_RANGE;
     public static final float DAMAGE_BONUS_PER_SWORD = 0.10f;
 
     @Override public Map<String, Number> descriptionFields(int rank) {
@@ -51,7 +51,7 @@ public final class HeavenSwordSkill extends AbilitySkill {
         c.windup(CHARGE_TICKS, 0, () -> {
             Vec3 chopOrigin = new Vec3(origin.x, c.player.getY(), origin.z);
             List<EmbeddedSwords.Sword> absorbed = EmbeddedSwords.absorbWithinRange(c.player, chopOrigin, ABSORB_RANGE);
-            Vec3 sky = chopOrigin.add(0, 4.5, 0);
+            Vec3 sky = chopOrigin.add(0, SKY_HEIGHT, 0);
             for (EmbeddedSwords.Sword s : absorbed) {
                 SwordVisuals.convergeBeam(c, s.pos().add(0, 0.85, 0), sky);
             }
@@ -72,6 +72,7 @@ public final class HeavenSwordSkill extends AbilitySkill {
                     c.damage(target, finalDamage, DAMAGE.kind());
                     if (enhanced) {
                         c.root(target, STUN_TICKS, true);
+                        SwordVisuals.heavenStun(c, target);
                     }
                 }
             });

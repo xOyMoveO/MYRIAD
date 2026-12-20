@@ -67,8 +67,7 @@ public final class SwordVisuals {
 
     static void convergeBeam(Cast c, Vec3 from, Vec3 to) {
         if (from.distanceToSqr(to) < 1.0E-6) return;
-        AbilityVisuals.beam(c, from, to, .18);
-        AbilityVisuals.emit(c, TRAIL, from, to, .24, 0, 7, false);
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .22, 180, HeavenSwordSkill.CHOP_TICKS, c.newVisualInstance());
     }
 
     static void convergeFlight(Cast c, Vec3 from, Vec3 to, int visualId) {
@@ -76,11 +75,15 @@ public final class SwordVisuals {
         AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .18, 180, 4, visualId);
     }
 
-    static void heavenGatherStreams(Cast c, Vec3 origin) {
-        Vec3 sky = origin.add(0, 4.2, 0);
-        for (EmbeddedSwords.Sword s : EmbeddedSwords.withinRange(c.player, origin, HeavenSwordSkill.ABSORB_RANGE)) {
-            AbilityVisuals.beam(c, s.pos().add(0, .9, 0), sky, .12);
+    static void heavenGatherStreams(Cast c, Vec3 origin, java.util.List<EmbeddedSwords.Sword> eligible) {
+        Vec3 sky = origin.add(0, HeavenSwordSkill.SKY_HEIGHT, 0);
+        for (EmbeddedSwords.Sword s : eligible) {
+            AbilityVisuals.emit(c, TRAIL, s.pos().add(0, .85, 0), sky, .10, 180, 4, false);
         }
+    }
+
+    static void heavenStun(Cast c, net.minecraft.world.entity.LivingEntity target) {
+        AbilityVisuals.following(c, BURST, target, .95, HeavenSwordSkill.STUN_TICKS, HeavenSwordSkill.STUN_TICKS);
     }
 
     static void placement(Cast c, EmbeddedSwords.Sword sword, int beat) {
@@ -132,19 +135,32 @@ public final class SwordVisuals {
             AbilityVisuals.emit(c,PILLAR,feet.add(-Math.cos(a)*1.6,4.2,-Math.sin(a)*1.6),feet,.55,round,9,false);
         }
     }
+    private static double heavenHalfWidth(int count) {
+        return count >= HeavenSwordSkill.ENHANCE_MIN_SWORDS
+                ? HeavenSwordSkill.ENHANCED_WIDTH / 2 : HeavenSwordSkill.WIDTH / 2;
+    }
+
     public static void heaven(Cast c){
-        Vec3 from=c.player.position(),end=from.add(c.forward(HeavenSwordSkill.REACH));
-        AbilityVisuals.emit(c,CHARGE,from,end,HeavenSwordSkill.WIDTH/2,0,4,false);
+        Vec3 from=c.player.position(),delta=c.forward(HeavenSwordSkill.REACH);
+        var initial=EmbeddedSwords.withinRange(c.player,from,HeavenSwordSkill.ABSORB_RANGE);
+        java.util.Set<Integer> lastIds=new java.util.HashSet<>();
+        for(var s:initial)lastIds.add(s.id());
+        AbilityVisuals.emit(c,CHARGE,from,from.add(delta),heavenHalfWidth(initial.size()),0,4,false);
+        heavenGatherStreams(c,from,initial);
         c.whileActive(HeavenSwordSkill.CHARGE_TICKS,age->{
             if(age>=HeavenSwordSkill.CHARGE_TICKS)return false;
             if(!AbilityRuntime.channeling(c.player)){AbilityVisuals.cancelSkill(c);return false;}
-            if(age>0&&age%3==0){
-                Vec3 grounded=new Vec3(from.x,c.player.getY(),from.z);
-                double halfWidth=EmbeddedSwords.withinRange(c.player,grounded,HeavenSwordSkill.ABSORB_RANGE).size()
-                        >=HeavenSwordSkill.ENHANCE_MIN_SWORDS
-                        ?HeavenSwordSkill.ENHANCED_WIDTH/2:HeavenSwordSkill.WIDTH/2;
-                AbilityVisuals.emit(c,CHARGE,grounded,grounded.add(end.subtract(from)),halfWidth,age*360.0/HeavenSwordSkill.CHARGE_TICKS,4,false);
-                heavenGatherStreams(c,grounded);
+            Vec3 grounded=new Vec3(from.x,c.player.getY(),from.z);
+            var eligible=EmbeddedSwords.withinRange(c.player,grounded,HeavenSwordSkill.ABSORB_RANGE);
+            java.util.Set<Integer> ids=new java.util.HashSet<>();
+            for(var s:eligible)ids.add(s.id());
+            boolean changed=!ids.equals(lastIds);
+            if(age>0&&(age%3==0||changed)){
+                if(changed&&!lastIds.isEmpty()&&!ids.containsAll(lastIds))AbilityVisuals.cancelSkill(c);
+                lastIds.clear();lastIds.addAll(ids);
+                AbilityVisuals.emit(c,CHARGE,grounded,grounded.add(delta),heavenHalfWidth(eligible.size()),
+                        age*360.0/HeavenSwordSkill.CHARGE_TICKS,4,false);
+                heavenGatherStreams(c,grounded,eligible);
             }
             return true;});
     }

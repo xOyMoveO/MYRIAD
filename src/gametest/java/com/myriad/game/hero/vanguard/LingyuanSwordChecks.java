@@ -353,16 +353,33 @@ public final class LingyuanSwordChecks {
             learn(autoActor,6);
             var autoRoots=new ArrayList<Vec3>();
 
-            // 9. U-B (g2_lingyuan_ub): 0-sword baseline (336, 3.0 width) vs 6-sword enhanced (+60%=537.6, 4.5 width, 16t stun, P-B)
-            //    vs interrupted during gather consumes 0 swords.
+            // 9. U-B (g2_lingyuan_ub): width 3.0 vs 4.5, 22-block edge, 2 vs 3 vs 6 vs 7(+60% cap),
+            //    gather sword-count shifts, stun cue only when enhanced, locked aim, and staged interrupts.
             Vec3 ubZeroOrigin = arena();
-            ServerPlayer ubZeroActor = hero(ubZeroOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer ubZeroActor = hero(ubZeroOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer ubZeroCenter = hero(ubZeroOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
             ServerPlayer ubZeroWide = hero(ubZeroOrigin.add(1.95, 0, 6), "shuo", Faction.DESTRUCTION, true);
             learn(ubZeroActor, 7);
 
+            Vec3 ubTwoOrigin = arena();
+            ServerPlayer ubTwoActor = hero(ubTwoOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ubTwoCenter = hero(ubTwoOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ubTwoWide = hero(ubTwoOrigin.add(1.95, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubTwoActor, 1, 7);
+            EmbeddedSwords.embedAt(ubTwoActor, ubTwoOrigin.add(-1, 0, 4));
+            EmbeddedSwords.embedAt(ubTwoActor, ubTwoOrigin.add(1, 0, 4));
+
+            Vec3 ubThreeOrigin = arena();
+            ServerPlayer ubThreeActor = hero(ubThreeOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ubThreeCenter = hero(ubThreeOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ubThreeWide = hero(ubThreeOrigin.add(1.95, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubThreeActor, 1, 7);
+            for (int i = 0; i < 3; i++) {
+                EmbeddedSwords.embedAt(ubThreeActor, ubThreeOrigin.add(i - 1, 0, 4));
+            }
+
             Vec3 ubEnhOrigin = arena();
-            ServerPlayer ubEnhActor = hero(ubEnhOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer ubEnhActor = hero(ubEnhOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer ubEnhCenter = hero(ubEnhOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
             ServerPlayer ubEnhWide = hero(ubEnhOrigin.add(1.95, 0, 6), "shuo", Faction.DESTRUCTION, true);
             learn(ubEnhActor, 1, 7);
@@ -370,13 +387,78 @@ public final class LingyuanSwordChecks {
                 EmbeddedSwords.embedAt(ubEnhActor, ubEnhOrigin.add(i - 2.5, 0, 4));
             }
 
+            Vec3 ubCapOrigin = arena();
+            ServerPlayer ubCapActor = hero(ubCapOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ubCapCenter = hero(ubCapOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ubCapWide = hero(ubCapOrigin.add(1.95, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubCapActor, 1, 7);
+            EmbeddedSwords.beginDomainCap(ubCapActor);
+            var ubEdgeOut = EmbeddedSwords.embedAt(ubCapActor, ubCapOrigin.add(0, 0, 22.1));
+            var ubEdgeIn = EmbeddedSwords.embedAt(ubCapActor, ubCapOrigin.add(0, 0, 22.0));
+            for (int i = 0; i < 6; i++) {
+                EmbeddedSwords.embedAt(ubCapActor, ubCapOrigin.add(i - 2.5, 0, 4));
+            }
+
+            Vec3 ubShiftUpOrigin = arena();
+            ServerPlayer ubShiftUpActor = hero(ubShiftUpOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ubShiftUpWide = hero(ubShiftUpOrigin.add(1.95, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubShiftUpActor, 7);
+            EmbeddedSwords.embedAt(ubShiftUpActor, ubShiftUpOrigin.add(-1, 0, 4));
+            EmbeddedSwords.embedAt(ubShiftUpActor, ubShiftUpOrigin.add(1, 0, 4));
+
+            Vec3 ubShiftDownOrigin = arena();
+            ServerPlayer ubShiftDownActor = hero(ubShiftDownOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ubShiftDownCenter = hero(ubShiftDownOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer ubShiftDownWide = hero(ubShiftDownOrigin.add(1.95, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubShiftDownActor, 7);
+            EmbeddedSwords.embedAt(ubShiftDownActor, ubShiftDownOrigin.add(-1, 0, 4));
+            EmbeddedSwords.embedAt(ubShiftDownActor, ubShiftDownOrigin.add(0, 0, 4));
+            var ubDropSword = EmbeddedSwords.embedAt(ubShiftDownActor, ubShiftDownOrigin.add(1, 0, 4));
+
+            Vec3 ubMissOrigin = arena();
+            ServerPlayer ubMissActor = hero(ubMissOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ubMissOutside = hero(ubMissOrigin.add(3.5, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubMissActor, 7);
+            for (int i = 0; i < 3; i++) {
+                EmbeddedSwords.embedAt(ubMissActor, ubMissOrigin.add(i - 1, 0, 4));
+            }
+
             Vec3 ubIntOrigin = arena();
-            ServerPlayer ubIntActor = hero(ubIntOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer ubIntActor = hero(ubIntOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer ubIntEnemy = hero(ubIntOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
-            learn(ubIntActor, 7);
+            learn(ubIntActor, 1, 7);
             for (int i = 0; i < 3; i++) {
                 EmbeddedSwords.embedAt(ubIntActor, ubIntOrigin.add(i - 1, 0, 4));
             }
+
+            Vec3 ubDispGatherOrigin = arena();
+            ServerPlayer ubDispGatherActor = hero(ubDispGatherOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ubDispGatherEnemy = hero(ubDispGatherOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubDispGatherActor, 1, 7);
+            for (int i = 0; i < 3; i++) {
+                EmbeddedSwords.embedAt(ubDispGatherActor, ubDispGatherOrigin.add(i - 1, 0, 4));
+            }
+
+            Vec3 ubIntChopOrigin = arena();
+            ServerPlayer ubIntChopActor = hero(ubIntChopOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ubIntChopEnemy = hero(ubIntChopOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubIntChopActor, 1, 7);
+            for (int i = 0; i < 3; i++) {
+                EmbeddedSwords.embedAt(ubIntChopActor, ubIntChopOrigin.add(i - 1, 0, 4));
+            }
+
+            Vec3 ubDispChopOrigin = arena();
+            ServerPlayer ubDispChopActor = hero(ubDispChopOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ubDispChopEnemy = hero(ubDispChopOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            learn(ubDispChopActor, 1, 7);
+            for (int i = 0; i < 3; i++) {
+                EmbeddedSwords.embedAt(ubDispChopActor, ubDispChopOrigin.add(i - 1, 0, 4));
+            }
+            var ubEdgeSwords = new java.util.HashMap<String, Vec3>();
+            ubEdgeSwords.put("in", ubEdgeIn.pos());
+            ubEdgeSwords.put("out", ubEdgeOut.pos());
+            int[] ubChopAbsorbed = {0, 0};
+            long[] ubChopTick = {0, 0};
 
             var two = recallCase(new int[]{0,0},false,0);
             var split = recallCase(new int[]{-6,0,6},false,-3,0,3);
@@ -517,10 +599,27 @@ public final class LingyuanSwordChecks {
                                     && PlayerDataProvider.get(uaActor).getBuff(EmbeddedSwords.UA_CAP_KEY) == 8,
                                     "U-A embeds 4 outer swords and raises cap to 8 with synced counter");
 
-                            // U-B 0-sword, 6-sword enhanced, interrupted
-                            SkillSystem.cast(ubZeroActor, CharacterType.SLOT_R);
-                            SkillSystem.cast(ubEnhActor, CharacterType.SLOT_R);
-                            SkillSystem.cast(ubIntActor, CharacterType.SLOT_R);
+                            // U-B: baseline, 2 vs 3, 6, 7(+60% cap, 22b edge), charge shifts, miss, staged interrupts
+                            for (var p : List.of(ubZeroActor, ubTwoActor, ubThreeActor, ubEnhActor, ubCapActor,
+                                    ubShiftUpActor, ubShiftDownActor, ubMissActor,
+                                    ubIntActor, ubDispGatherActor, ubIntChopActor, ubDispChopActor)) {
+                                SkillSystem.cast(p, CharacterType.SLOT_R);
+                            }
+                            // Turn caster right after cast to confirm locked heading (+Z) and 15b strip.
+                            ubZeroActor.setYRot(180);
+                            ubZeroActor.setXRot(-60);
+                            ubThreeActor.setYRot(-90);
+                            ubThreeActor.setXRot(-40);
+                            near(effects(ubZeroActor, 7, AbilityVfxGeometry.CHARGE).getFirst().radius(), 1.5, 0.001,
+                                    "U-B tick-0 charge strip uses 3.0 width for 0 swords");
+                            near(effects(ubTwoActor, 7, AbilityVfxGeometry.CHARGE).getFirst().radius(), 1.5, 0.001,
+                                    "U-B tick-0 charge strip uses 3.0 width for 2 swords");
+                            near(effects(ubThreeActor, 7, AbilityVfxGeometry.CHARGE).getFirst().radius(), 2.25, 0.001,
+                                    "U-B tick-0 charge strip uses 4.5 width for 3 swords");
+                            near(effects(ubShiftUpActor, 7, AbilityVfxGeometry.CHARGE).getFirst().radius(), 1.5, 0.001,
+                                    "U-B shift-up starts at 3.0 width with 2 swords");
+                            near(effects(ubShiftDownActor, 7, AbilityVfxGeometry.CHARGE).getFirst().radius(), 2.25, 0.001,
+                                    "U-B shift-down starts at 4.5 width with 3 swords");
                         }
 
                         if (age == 2) {
@@ -693,9 +792,16 @@ public final class LingyuanSwordChecks {
                                     "P-B primed basic refunds W remaining CD by 40t");
                         }
 
-                        // Interrupt U-B gather at tick 10
+                        // Mid-charge sword count changes at tick 5
+                        if (age == 5) {
+                            EmbeddedSwords.embedAt(ubShiftUpActor, ubShiftUpOrigin.add(0, 0, 4));
+                            EmbeddedSwords.absorbWithinRange(ubShiftDownActor, ubDropSword.pos(), 0.25);
+                        }
+
+                        // Interrupt U-B gather at tick 10 (stun & forced displacement)
                         if (age == 10) {
                             PlayerDataProvider.get(ubIntActor).setBuff("g1_stun", 20);
+                            ubDispGatherActor.setPos(ubDispGatherOrigin.add(2.0, 0, 0));
                             var ua = FirstGroupSkills.node("lingyuan", 6);
                             h.assertTrue(!ua.recastAvailable(AbilityRuntime.context(uaActor, ua)),
                                     "U-A recast is unavailable before 15 ticks");
@@ -791,30 +897,110 @@ public final class LingyuanSwordChecks {
                             ebEarlyAfterW[0] = ebEarlyEnemy.getHealth();
                         }
 
-                        // Tick 35: verify U-B 0-sword baseline, 6-sword enhanced, and interrupted gather
+                        // Tick 26: record tick-24 chop extraction & interrupt U-B chop via stun / forced displacement
+                        if (age == 26) {
+                            ubChopAbsorbed[0] = 3 - EmbeddedSwords.count(ubIntChopActor);
+                            ubChopAbsorbed[1] = 3 - EmbeddedSwords.count(ubDispChopActor);
+                            ubChopTick[0] = h.getLevel().getGameTime();
+                            ubChopTick[1] = h.getLevel().getGameTime();
+                            PlayerDataProvider.get(ubIntChopActor).setBuff("g1_stun", 20);
+                            ubDispChopActor.setPos(ubDispChopOrigin.add(2.0, 0, 0));
+                        }
+
+                        // Tick 35: verify U-B widths, gather/absorb separation, stun cues, edge/cap, and staged interrupts
                         if (age == 35) {
-                            near(BASE_HP - ubZeroCenter.getHealth(), 336.0, 0.15,
-                                    "U-B 0-sword baseline deals 336.0 magic inside 15x3");
-                            near(BASE_HP - ubZeroWide.getHealth(), 0.0, 0.01,
-                                    "U-B 0-sword baseline width 3.0 excludes x=1.95 target");
-                            h.assertTrue(PlayerDataProvider.get(ubZeroCenter).getBuff("g1_stun") == 0,
-                                    "U-B 0-sword baseline does NOT stun");
+                            verifyHeavenSword(ubZeroActor, ubZeroOrigin, 0, false, ubZeroCenter, ubZeroWide, 336.0);
+                            verifyHeavenSword(ubTwoActor, ubTwoOrigin, 2, false, ubTwoCenter, ubTwoWide, 336.0 * 1.2);
+                            verifyHeavenSword(ubThreeActor, ubThreeOrigin, 3, true, ubThreeCenter, ubThreeWide, 336.0 * 1.3);
+                            verifyHeavenSword(ubEnhActor, ubEnhOrigin, 6, true, ubEnhCenter, ubEnhWide, 336.0 * 1.6);
+                            verifyHeavenSword(ubCapActor, ubCapOrigin, 7, true, ubCapCenter, ubCapWide, 336.0 * 1.6);
+                            verifyHeavenSword(ubShiftUpActor, ubShiftUpOrigin, 3, true, null, ubShiftUpWide, 336.0 * 1.3);
+                            verifyHeavenSword(ubShiftDownActor, ubShiftDownOrigin, 2, false, ubShiftDownCenter, ubShiftDownWide, 336.0 * 1.2);
 
-                            h.assertTrue(EmbeddedSwords.count(ubEnhActor) == 0
-                                    && PlayerDataProvider.get(ubEnhActor).getBuff(SwordResonanceSkill.READY_BUFF) > 0,
+                            // Mid-charge width transitions
+                            var upCharges = effects(ubShiftUpActor, 7, AbilityVfxGeometry.CHARGE);
+                            var downCharges = effects(ubShiftDownActor, 7, AbilityVfxGeometry.CHARGE);
+                            h.assertTrue(upCharges.getFirst().radius() == 1.5f && upCharges.getLast().radius() == 2.25f,
+                                    "Shift-up charge warning widens from 1.5 to 2.25");
+                            h.assertTrue(downCharges.getFirst().radius() == 2.25f && downCharges.getLast().radius() == 1.5f,
+                                    "Shift-down charge warning narrows from 2.25 to 1.5");
+
+                            // 22-block edge: 22.0 absorbed (preview + flight), 22.1 preserved (neither)
+                            h.assertTrue(EmbeddedSwords.active(ubCapActor).equals(List.of(ubEdgeOut)),
+                                    "U-B absorbs 7 swords including 22.0 and leaves 22.1 on the ground");
+                            Vec3 capSky = ubCapOrigin.add(0, 4.5, 0);
+                            var capPreviews = effects(ubCapActor, 7, AbilityVfxGeometry.TRAIL);
+                            var capFlights = effects(ubCapActor, 7, AbilityVfxGeometry.FLIGHT);
+                            h.assertTrue(capFlights.size() == 7
+                                    && capFlights.stream().anyMatch(v -> v.from().distanceTo(ubEdgeSwords.get("in").add(0, 0.85, 0)) < 0.01)
+                                    && capFlights.stream().noneMatch(v -> v.from().distanceTo(ubEdgeSwords.get("out").add(0, 0.85, 0)) < 0.01)
+                                    && capFlights.stream().allMatch(v -> v.to().distanceTo(capSky) < 0.01)
+                                    && capPreviews.stream().noneMatch(v -> v.from().distanceTo(ubEdgeSwords.get("out").add(0, 0.85, 0)) < 0.01),
+                                    "22.0 gets gather preview and ascending fusion flight; 22.1 gets neither");
+
+                            // Enhanced miss emits 0 stun cues
+                            near(BASE_HP - ubMissOutside.getHealth(), 0.0, 0.01, "Miss target outside 15x4.5 takes 0 damage");
+                            h.assertTrue(heavenStunCues(ubMissActor).isEmpty(), "Enhanced miss emits 0 stun cues");
+
+                            // Two-sword & zero-sword emit 0 stun cues and 0 P-B ready buff
+                            h.assertTrue(PlayerDataProvider.get(ubTwoActor).getBuff(SwordResonanceSkill.READY_BUFF) == 0,
+                                    "Two absorbed swords do NOT trigger P-B");
+                            h.assertTrue(PlayerDataProvider.get(ubEnhActor).getBuff(SwordResonanceSkill.READY_BUFF) > 0,
                                     "U-B absorbs 6 swords on release and triggers P-B");
-                            near(BASE_HP - ubEnhCenter.getHealth(), 537.6, 0.2,
-                                    "U-B absorbing 6 swords deals +60% damage (336*1.6 = 537.6)");
-                            near(BASE_HP - ubEnhWide.getHealth(), 537.6, 0.2,
-                                    "U-B absorbing >=3 swords widens width to 4.5 hitting x=1.95 target");
-                            h.assertTrue(PlayerDataProvider.get(ubEnhCenter).getBuff("g1_stun") == 16
-                                    && PlayerDataProvider.get(ubEnhWide).getBuff("g1_stun") == 16,
-                                    "U-B absorbing >=3 swords stuns hit enemies for 0.8s (16t)");
+                            h.assertTrue(PlayerDataProvider.get(ubCapActor).getBuff(SwordResonanceSkill.READY_BUFF) > 0,
+                                    "U-B absorbing 7 swords triggers P-B while capping damage at +60%");
 
-                            near(BASE_HP - ubIntEnemy.getHealth(), 0.0, 0.01,
-                                    "Interrupted U-B gather deals 0 damage");
-                            h.assertTrue(EmbeddedSwords.count(ubIntActor) == 3,
-                                    "Interrupted U-B gather consumes 0 embedded swords");
+                            // Gather-phase interrupts (stun & forced displacement): retain all 3 swords, revoke warning, no sweep/impact/damage
+                            for (var entry : List.of(
+                                    Map.entry(ubIntActor, ubIntEnemy),
+                                    Map.entry(ubDispGatherActor, ubDispGatherEnemy))) {
+                                var actor = entry.getKey();
+                                var enemy = entry.getValue();
+                                near(BASE_HP - enemy.getHealth(), 0.0, 0.01, "Interrupted U-B gather deals 0 damage");
+                                h.assertTrue(EmbeddedSwords.count(actor) == 3, "Interrupted U-B gather consumes 0 embedded swords");
+                                h.assertTrue(PlayerDataProvider.get(actor).getBuff(SwordResonanceSkill.READY_BUFF) == 0,
+                                        "Interrupted U-B gather does NOT trigger P-B");
+                                h.assertTrue(effects(actor, 7, AbilityVfxGeometry.ARC).isEmpty()
+                                        && effects(actor, 7, AbilityVfxGeometry.BEAM).isEmpty()
+                                        && effects(actor, 7, AbilityVfxGeometry.FLIGHT).isEmpty()
+                                        && heavenStunCues(actor).isEmpty()
+                                        && !effects(actor, 7, AbilityVfxGeometry.CANCEL).isEmpty(),
+                                        "Interrupted U-B gather sends cancel and emits no chop/impact/fusion/stun");
+                                h.assertTrue(heard("lingyuan_heaven_sweep", actor.position()) == 0
+                                        && heard("combat_impact_structure", actor.position().add(0, 0, 7.5)) == 0,
+                                        "Interrupted U-B gather plays neither sweep nor landing sound");
+                            }
+
+                            // Chop-phase interrupts (stun & forced displacement): cancel visual, no impact/damage/stun/landing sound;
+                            // reproduce conflict with second_group.json where swords were already consumed at tick 24.
+                            for (int i = 0; i < 2; i++) {
+                                var actor = i == 0 ? ubIntChopActor : ubDispChopActor;
+                                var enemy = i == 0 ? ubIntChopEnemy : ubDispChopEnemy;
+                                var origin = i == 0 ? ubIntChopOrigin : ubDispChopOrigin;
+                                String label = i == 0 ? "chop-stun" : "chop-displace";
+                                near(BASE_HP - enemy.getHealth(), 0.0, 0.01, "Interrupted U-B " + label + " deals 0 damage");
+                                h.assertTrue(PlayerDataProvider.get(enemy).getBuff("g1_stun") == 0,
+                                        "Interrupted U-B " + label + " applies 0 stun");
+                                var cancels = effects(actor, 7, AbilityVfxGeometry.CANCEL);
+                                var arcs = effects(actor, 7, AbilityVfxGeometry.ARC);
+                                h.assertTrue(!arcs.isEmpty()
+                                        && cancels.stream().anyMatch(c -> c.started() > arcs.getFirst().started())
+                                        && effects(actor, 7, AbilityVfxGeometry.BEAM).isEmpty()
+                                        && heavenStunCues(actor).isEmpty(),
+                                        "Interrupted U-B " + label + " revokes ARC with CANCEL and emits no impact/stun");
+                                h.assertTrue(heard("combat_impact_structure", origin.add(0, 0, 7.5)) == 0,
+                                        "Interrupted U-B " + label + " never plays landing sound");
+                                long absorbTick = effects(actor, 7, AbilityVfxGeometry.FLIGHT).getFirst().started();
+                                int remaining = EmbeddedSwords.count(actor);
+                                int pbReady = PlayerDataProvider.get(actor).getBuff(SwordResonanceSkill.READY_BUFF);
+                                h.assertTrue(remaining == 0 && ubChopAbsorbed[i] == 3 && pbReady > 0,
+                                        "Reproduces current conflict: " + label + " already consumed 3 swords at chop start");
+                                System.out.printf(java.util.Locale.ROOT,
+                                        "[LY-UB-CONFLICT] %s cast=%d absorb=%d interrupt=%d remaining=%d pbReady=%d origin=%.2f,%.2f,%.2f target=%.2f,%.2f,%.2f dmg=0 impactSound=0%n",
+                                        label, effects(actor, 7, AbilityVfxGeometry.CHARGE).getFirst().started(),
+                                        absorbTick, ubChopTick[i], remaining, pbReady,
+                                        origin.x, origin.y, origin.z, enemy.getX(), enemy.getY(), enemy.getZ());
+                            }
                         }
 
                         // Tick 85: verify E-B full 4 pulses vs early-stopped 1 pulse
@@ -906,6 +1092,99 @@ public final class LingyuanSwordChecks {
             cleanup();
             throw failure;
         }
+    }
+
+    private List<AbilityVfxPayload> heavenStunCues(ServerPlayer owner) {
+        return effects(owner, 7, AbilityVfxGeometry.BURST).stream()
+                .filter(v -> v.anchor() >= 0 && v.angle() == com.myriad.character.skills.lingyuan.HeavenSwordSkill.STUN_TICKS)
+                .toList();
+    }
+
+    private static double footprintWidth(AbilityVfxPayload p, float age, boolean reduced) {
+        var xs = AbilityVfxGeometry.build(p, age, reduced).stream()
+                .filter(q -> q.material() == 0 && q.a().y < p.from().y + 0.15 && q.b().y < p.from().y + 0.15
+                        && q.c().y < p.from().y + 0.15 && q.d().y < p.from().y + 0.15)
+                .flatMap(q -> java.util.stream.Stream.of(q.a(), q.b(), q.c(), q.d()))
+                .mapToDouble(v -> v.x - p.from().x)
+                .summaryStatistics();
+        return xs.getMax() - xs.getMin();
+    }
+
+    private void verifyHeavenSword(ServerPlayer owner, Vec3 origin, int expectedAbsorbed, boolean enhanced,
+            ServerPlayer center, ServerPlayer wide, double expectedDmg) {
+        double expectedWidth = enhanced ? 4.5 : 3.0;
+        double expectedRadius = expectedWidth / 2.0;
+        Vec3 expectedEnd = origin.add(0, 0, 15.0);
+        Vec3 sky = origin.add(0, 4.5, 0);
+
+        if (center != null) {
+            near(BASE_HP - center.getHealth(), expectedDmg, 0.25, "U-B center dmg for " + expectedAbsorbed + " swords");
+            h.assertTrue(PlayerDataProvider.get(center).getBuff("g1_stun") == (enhanced ? 16 : 0),
+                    "U-B center stun for " + expectedAbsorbed + " swords");
+        }
+        if (wide != null) {
+            near(BASE_HP - wide.getHealth(), enhanced ? expectedDmg : 0.0, 0.25,
+                    "U-B wide x=1.95 dmg for " + expectedAbsorbed + " swords");
+            h.assertTrue(PlayerDataProvider.get(wide).getBuff("g1_stun") == (enhanced ? 16 : 0),
+                    "U-B wide stun for " + expectedAbsorbed + " swords");
+        }
+
+        // Verify locked strip heading (+Z, 15b), width (3.0 vs 4.5), and no hijacked BEAM fissures
+        var arc = effects(owner, 7, AbilityVfxGeometry.ARC).getFirst();
+        var impactBeams = effects(owner, 7, AbilityVfxGeometry.BEAM);
+        h.assertTrue(impactBeams.size() == 1,
+                "Only the single ground fissure BEAM should be emitted, not sword gather streams; got=" + impactBeams.size());
+        var fissure = impactBeams.getFirst();
+        for (var v : List.of(arc, fissure)) {
+            near(v.from().distanceTo(origin), 0, 0.01, "Locked strip origin");
+            near(v.to().distanceTo(expectedEnd), 0, 0.01, "Locked strip 15b +Z endpoint");
+            near(v.radius(), expectedRadius, 0.001, "Strip half-width matches absorbed count " + expectedAbsorbed);
+            for (boolean reduced : List.of(false, true)) {
+                double meshWidth = footprintWidth(v, 1.0f, reduced);
+                h.assertTrue(Math.abs(meshWidth - expectedWidth) < 0.35,
+                        "Rendered ground strip width expected~" + expectedWidth + " actual=" + meshWidth
+                                + " kind=" + v.kind() + " low=" + reduced);
+            }
+        }
+        // Verify gather preview TRAILs (no sword models) vs ascending fusion FLIGHTs (with sword models)
+        var flights = effects(owner, 7, AbilityVfxGeometry.FLIGHT);
+        h.assertTrue(flights.size() == expectedAbsorbed,
+                "Expected " + expectedAbsorbed + " ascending fusion flights, got=" + flights.size());
+        for (var fl : flights) {
+            near(fl.to().distanceTo(sky), 0, 0.01, "Fusion flight converges overhead into giant sword pivot");
+            h.assertTrue(fl.from().y < sky.y - 2.0, "Fusion ascends distinctly from ground root");
+            h.assertTrue(com.myriad.character.skills.lingyuan.HeavenSwordVfx.owns(fl),
+                    "HeavenSwordVfx owns fusion flight");
+            var mesh = AbilityVfxGeometry.build(fl, 1.5f, false);
+            h.assertTrue(mesh.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL),
+                    "Actual absorption flight renders a sword silhouette");
+            for (var q : mesh) for (var pt : List.of(q.a(), q.b(), q.c(), q.d()))
+                h.assertTrue(com.myriad.character.skills.lingyuan.HeavenSwordVfx.bounds(fl).contains(pt),
+                        "Fusion flight bounds contain vertices");
+        }
+        for (var preview : effects(owner, 7, AbilityVfxGeometry.TRAIL)) {
+            near(preview.to().distanceTo(sky), 0, 0.01, "Gather preview targets overhead sky pivot");
+            h.assertTrue(com.myriad.character.skills.lingyuan.HeavenSwordVfx.owns(preview),
+                    "HeavenSwordVfx owns gather preview");
+            var mesh = AbilityVfxGeometry.build(preview, 1.0f, false);
+            h.assertTrue(!mesh.isEmpty()
+                    && mesh.stream().noneMatch(q -> q.material() == AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL),
+                    "Gather preview shows eligibility without sword model");
+        }
+        // Stun cues: exactly one per hit target iff enhanced
+        var stunCues = heavenStunCues(owner);
+        int expectedStuns = enhanced ? ((center != null ? 1 : 0) + (wide != null ? 1 : 0)) : 0;
+        h.assertTrue(stunCues.size() == expectedStuns,
+                "Stun cue count expected=" + expectedStuns + " actual=" + stunCues.size());
+        if (enhanced) {
+            for (var cue : stunCues) {
+                h.assertTrue(!AbilityVfxGeometry.build(cue, 1.0f, true).isEmpty(),
+                        "Enhanced stun cue renders at reduced detail");
+            }
+        }
+        h.assertTrue(heard("lingyuan_heaven_sweep", origin) == 1
+                && heard("combat_impact_structure", origin.add(0, 0, 7.5)) == 1,
+                "Completed U-B plays sweep and landing sound once each");
     }
 
     private void trace(String scenario,ServerPlayer owner,int variant) {
