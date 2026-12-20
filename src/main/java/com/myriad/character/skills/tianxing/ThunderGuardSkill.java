@@ -1,9 +1,9 @@
 package com.myriad.character.skills.tianxing;
 
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.FirstGroupSkills;
@@ -20,7 +20,7 @@ import static com.myriad.combat.DamageCalc.Kind.*;
  * Each pulse arcs to all friendly wedges within 9 blocks, making them erupt a 3.5-block 50% pulse (+1 Charged).
  * Any Thunder Paralysis during guard grants +20% move speed for 1.5s (30t).
  */
-public final class ThunderGuardSkill extends AbilitySkill {
+public final class ThunderGuardSkill extends ThunderSkill {
     public static final int GUARD_TICKS = 80, PULSE_INTERVAL = 20, PARALYSIS_HASTE_TICKS = 30;
     public static final double PULSE_RADIUS = 4.5, WEDGE_LINK_RANGE = 9.0, WEDGE_BURST_RADIUS = 3.5;
     public static final float WEDGE_BURST_RATIO = 0.50f, PARALYSIS_HASTE_RATE = 0.20f;
@@ -79,7 +79,7 @@ public final class ThunderGuardSkill extends AbilitySkill {
                 for (var wedge : wedges) {
                     Vec3 wPos = wedge.pos();
                     AbilityVisuals.beam(c, from, wPos.add(0, 0.9, 0), 0.14);
-                    AbilityVisuals.burst(c, wPos.add(0, 0.3, 0), WEDGE_BURST_RADIUS);
+                    AbilityVisuals.seal(c, wPos, WEDGE_BURST_RADIUS, false);
                     var wedgeTargets = c.enemies(wPos, WEDGE_BURST_RADIUS);
                     for (var enemy : wedgeTargets) {
                         c.damage(enemy, wedgeDmg, DAMAGE.kind(), false);
