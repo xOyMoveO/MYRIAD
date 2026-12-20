@@ -51,6 +51,8 @@ public final class HeavenSwordSkill extends AbilitySkill {
         c.windup(CHARGE_TICKS, 0, () -> {
             Vec3 chopOrigin = new Vec3(origin.x, c.player.getY(), origin.z);
             List<EmbeddedSwords.Sword> absorbed = EmbeddedSwords.absorbWithinRange(c.player, chopOrigin, ABSORB_RANGE);
+            // End the gather epoch before emitting any chop visuals, including fusion flights.
+            AbilityVisuals.cancelSkill(c);
             Vec3 sky = chopOrigin.add(0, SKY_HEIGHT, 0);
             for (EmbeddedSwords.Sword s : absorbed) {
                 SwordVisuals.convergeBeam(c, s.pos().add(0, 0.85, 0), sky);

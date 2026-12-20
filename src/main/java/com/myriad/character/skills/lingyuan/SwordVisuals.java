@@ -168,7 +168,6 @@ public final class SwordVisuals {
         heavenRelease(c,origin,forward,HeavenSwordSkill.WIDTH);
     }
     public static void heavenRelease(Cast c,Vec3 origin,Vec3 forward,double width){
-        AbilityVisuals.cancelSkill(c);
         AbilityVisuals.emit(c,ARC,origin,origin.add(forward.scale(HeavenSwordSkill.REACH)),width/2,110,14,false);
         c.whileActive(HeavenSwordSkill.CHOP_TICKS,age->{
             if(age>=HeavenSwordSkill.CHOP_TICKS)return false;

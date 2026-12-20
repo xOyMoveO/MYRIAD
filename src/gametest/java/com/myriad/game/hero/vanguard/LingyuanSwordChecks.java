@@ -1148,6 +1148,14 @@ public final class LingyuanSwordChecks {
         }
         // Verify gather preview TRAILs (no sword models) vs ascending fusion FLIGHTs (with sword models)
         var flights = effects(owner, 7, AbilityVfxGeometry.FLIGHT);
+        // Replay the client skill epoch in receive order. A skill cancel invalidates all prior kinds.
+        var visible = new ArrayList<AbilityVfxPayload>();
+        for (var packet : effects) {
+            if (packet.owner()!=owner.getId() || packet.variant()!=7) continue;
+            if (packet.kind()==AbilityVfxGeometry.CANCEL && packet.angle()==1) visible.clear();
+            if (packet.kind()==AbilityVfxGeometry.FLIGHT) visible.add(packet);
+        }
+        h.assertTrue(visible.size()==expectedAbsorbed, "Fusion must survive gather cancellation: "+visible.size());
         h.assertTrue(flights.size() == expectedAbsorbed,
                 "Expected " + expectedAbsorbed + " ascending fusion flights, got=" + flights.size());
         for (var fl : flights) {
