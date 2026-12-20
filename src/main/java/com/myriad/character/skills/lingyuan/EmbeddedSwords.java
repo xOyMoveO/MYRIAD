@@ -64,6 +64,21 @@ public final class EmbeddedSwords {
     private static final Map<UUID, List<Sword>> SWORDS = new HashMap<>();
     private static final Map<UUID, Set<Integer>> ACTIVE_DOMAINS = new HashMap<>();
 
+    private record Formation(UUID owner, int id) {}
+    private static final Map<Formation, Runnable> FORMATION_CHANGES = new HashMap<>();
+
+    static void watchFormation(UUID owner, int number, Runnable changed) {
+        var id = new Formation(owner, number);
+        if (changed == null) FORMATION_CHANGES.remove(id);
+        else FORMATION_CHANGES.put(id, changed);
+    }
+
+    private static void formationChanged(UUID owner, int number) {
+        var id = new Formation(owner, number);
+        Runnable changed = FORMATION_CHANGES.get(id);
+        if (changed != null) changed.run();
+    }
+
     private EmbeddedSwords() {}
 
     public static int nextFormationId() {
@@ -122,6 +137,7 @@ public final class EmbeddedSwords {
         Cast visualCast = visualCast(player);
         while (list.size() >= limit) {
             Sword evicted = list.removeFirst();
+            formationChanged(evicted.owner(), evicted.formationId());
             if (visualCast != null) {
                 SwordVisuals.retire(visualCast, evicted);
                 SwordVisuals.embeddedExpire(visualCast, evicted.pos());
@@ -350,6 +366,7 @@ public final class EmbeddedSwords {
         }
         if (list.isEmpty()) SWORDS.remove(player.getUUID());
         if (!removed.isEmpty()) {
+            removed.stream().map(Sword::formationId).distinct().forEach(id -> formationChanged(player.getUUID(), id));
             Cast visual = visualCast(player);
             if (visual != null) removed.forEach(sword -> SwordVisuals.retire(visual, sword));
         }
@@ -364,6 +381,7 @@ public final class EmbeddedSwords {
         Cast visualCast = null;
         while (list.size() > limit) {
             Sword evicted = list.removeFirst();
+            formationChanged(evicted.owner(), evicted.formationId());
             if (visualCast == null) visualCast = visualCast(player);
             if (visualCast != null) {
                 SwordVisuals.retire(visualCast, evicted);
@@ -421,6 +439,7 @@ public final class EmbeddedSwords {
     }
 
     public static void clearAll() {
+        FORMATION_CHANGES.clear();
         SWORDS.clear();
         ACTIVE_DOMAINS.clear();
     }

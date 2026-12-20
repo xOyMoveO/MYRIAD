@@ -123,7 +123,8 @@ public final class ChargeFlightLifecycleChecks {
         return new AbilityVfxPayload(owner,-1,5,4,kind,Vec3.ZERO,new Vec3(0,0,1),.2f,kind==CANCEL?2:0,3,time,false,instance);
     }
     private static void verifyVolleyPresentation(GameTestHelper h,List<AbilityVfxPayload> packets){
-        int flights=0,gates=0;
+        int flights=0;
+        var gates = new java.util.ArrayList<Long>();
         for(var p:packets){
             if(p.theme()!=5||p.variant()!=4||p.kind()==CANCEL)continue;
             for(boolean reduced:new boolean[]{false,true}){
@@ -141,9 +142,13 @@ public final class ChargeFlightLifecycleChecks {
                 }
             }
             if(p.kind()==FLIGHT)flights++;
-            if(p.kind()==SEAL){gates++;h.assertTrue(p.life()==9,"Launch light ends with the third launch, not a lingering sword array");}
+            if (p.kind()==SEAL) {
+                gates.add(p.started());
+                h.assertTrue(p.life()==3 && AbilityVfxGeometry.build(p,3,false).isEmpty(),
+                        "Each launch light expires after its own three-tick shot window");
+            }
         }
-        h.assertTrue(flights>3&&gates==1,"The real three-shot release and its actual presentation are covered");
+        h.assertTrue(flights>3 && gates.size()==3 && gates.get(0)<gates.get(1) && gates.get(1)<gates.get(2),"The real three-shot release and its actual presentation are covered");
         // The real replacement recipes must retain the intentionally persistent swords.
         for(int variant:new int[]{0,3,5}){
             int kind=variant==5?SEAL:variant==3?WALL:SHIELD;

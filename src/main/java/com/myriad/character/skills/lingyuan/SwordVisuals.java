@@ -102,10 +102,18 @@ public final class SwordVisuals {
     static void volley(Cast c, Vec3 eye, Vec3 direction){
         AbilityVisuals.emit(c, SEAL, eye, eye.add(direction), .55, 360, 3, false);
     }
-    public static void array(Cast c){AbilityVisuals.field(c,c.point,SwordArraySkill.RADIUS,SwordArraySkill.DURATION_TICKS);}
-    static void arrayPulse(Cast c,Vec3 at,int round){
+    static void array(Cast c, java.util.List<EmbeddedSwords.Sword> stakes, int life, int instance) {
+        if (stakes.size()<2) return;
+        int edges = stakes.size()==2 ? 1 : stakes.size();
+        for (int i=0; i<edges; i++) {
+            AbilityVisuals.fieldLayer(c, TRAIL, stakes.get(i).pos(), stakes.get((i+1)%stakes.size()).pos(),
+                    .12, 0, life, instance);
+        }
+    }
+    static void arrayPulse(Cast c,Vec3 at,int round,int instance){
         Vec3 ground=at.add(0,.075,0);
-        AbilityVisuals.emit(c,BURST,ground,ground.add(c.forward(1)),SwordArraySkill.RADIUS,round,10,false);
+        AbilityVisuals.fieldLayer(c, BURST, ground, ground.add(c.forward(1)),
+                SwordArraySkill.RADIUS, round, instance==0 ? 4 : 8, instance);
     }
     public static void rain(Cast c){AbilityVisuals.field(c,c.point,ThousandSwordsSkill.RADIUS,ThousandSwordsSkill.DURATION_TICKS);}
     public static void rainPulse(Cast c,Vec3 at,int round){

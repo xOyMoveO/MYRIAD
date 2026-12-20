@@ -56,10 +56,32 @@ public final class SwordArraySkill extends AbilitySkill {
             Vec3 offset = new Vec3(Math.cos(angle) * RADIUS, 0, Math.sin(angle) * RADIUS);
             EmbeddedSwords.embed(c.player, at.add(offset), at, formationId);
         }
+        // Rebuild only the affected formation, synchronously with recall, absorption or eviction.
+        long end = c.now()+DURATION_TICKS;
+        class Links {
+            int instance;
+            void close() {
+                EmbeddedSwords.watchFormation(c.player.getUUID(), formationId, null);
+                if (instance!=0) AbilityVisuals.finishFlight(c, instance);
+                instance = 0;
+            }
+            void refresh() {
+                close();
+                var stakes = EmbeddedSwords.active(c.player).stream()
+                        .filter(s -> s.formationId()==formationId).toList();
+                int left = (int)(end-c.now());
+                if (stakes.size()<MIN_ACTIVE_SWORDS || left<=0) return;
+                instance = c.newVisualInstance();
+                SwordVisuals.array(c, stakes, left, instance);
+                EmbeddedSwords.watchFormation(c.player.getUUID(), formationId, this::refresh);
+            }
+        }
+        var links = new Links();
+        links.refresh();
         float pulseDmg = DAMAGE.value(c);
         c.whileActive(DURATION_TICKS, age -> {
             if (EmbeddedSwords.countFormation(c.player, formationId) < MIN_ACTIVE_SWORDS) {
-                AbilityVisuals.cancelSkill(c);
+                links.close();
                 return false;
             }
             if (age > 0 && age % PULSE_TICKS == 0) {
@@ -67,13 +89,12 @@ public final class SwordArraySkill extends AbilitySkill {
                 for (var t : c.enemies(at, RADIUS)) {
                     c.slow(t, SLOW, SLOW_TICKS);
                 }
-                SwordVisuals.arrayPulse(c, at, age / PULSE_TICKS);
+                // The last confirmed hit can finish flashing after its links have expired.
+                SwordVisuals.arrayPulse(c, at, age / PULSE_TICKS, age==DURATION_TICKS ? 0 : links.instance);
             }
+            if (age==DURATION_TICKS) links.close();
             return true;
-        });
+        }, links::close);
     }
 
-    @Override public void present(Cast c) {
-        SwordVisuals.array(c);
-    }
 }

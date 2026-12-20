@@ -89,7 +89,16 @@ final class SwordFormationLayers {
                 }
             }
             case 5 -> {
-                if(p.kind()==SEAL&&p.angle()!=359&&p.life()>=20){
+                if (p.kind()==TRAIL) {
+                    Vec3 start = at.add(0,.045,0), end = p.to().add(0,.045,0);
+                    b.line(start,end,UP,.065,CYAN,.92);
+                    for (var foot : List.of(start,end)) {
+                        b.ring(foot,.31,.04,GOLD,.95);
+                        Vec3 cap = foot.add(0,1.15,0);
+                        b.line(cap.subtract(X.scale(.23)),cap.add(X.scale(.23)),Z,.08,GOLD,.95);
+                        b.line(cap.subtract(Z.scale(.23)),cap.add(Z.scale(.23)),X,.08,GOLD,.95);
+                    }
+                } else if(p.kind()==SEAL&&p.angle()!=359&&p.life()>=20){
                     for(int i=0;i<4;i++){
                         Vec3 end=stake(at,p.radius(),i),rim=direction(at,end);
                         Vec3 tip=end.add(0,.9*Math.pow(1-Math.min(1,b.age/5),2),0);
@@ -99,14 +108,13 @@ final class SwordFormationLayers {
                         b.line(end.subtract(rim.scale(.27)),end.add(rim.scale(.27)),UP,.045,GOLD,.95);
                         if(!b.reduced||i%2==0)px.chip(tip.add(0,.03,0),.12,GOLD,.8);
                     }
-                }else if(p.kind()==BURST&&p.radius()>3){
-                    for(int i=0;i<4;i++){
-                        Vec3 a=stake(at,p.radius(),i),z=stake(at,p.radius(),i+1);
-                        Vec3 end=a.lerp(z,Math.min(1,.16+b.progress*2.6));
-                        b.line(a,end,UP,.058,ICE,.98);
-                        px.wake(a.add(0,.035,0),end.add(0,.035,0),.10,phase);
-                        if(!b.reduced)b.line(a.add(0,.105,0),end.add(0,.105,0),UP,.035,VIOLET,.74);
-                    }
+                } else if (p.kind()==SEAL && p.angle()==360 && p.life()==5 && !p.personal()) {
+                    // Cast.pulse also sends a generic seal. Only the instance-bound impact should draw.
+                    return true;
+                } else if (p.kind()==BURST && p.radius()>3) {
+                    b.ring(at, p.radius(), .075, ICE, .95);
+                    b.ring(at, p.radius()*(.22+.78*b.progress), .10, GOLD, .85);
+                    if (!b.reduced) px.ring(at.add(0,.05,0),p.radius(),phase*.2,CYAN);
                 }else return false;
             }
             case 6 -> {

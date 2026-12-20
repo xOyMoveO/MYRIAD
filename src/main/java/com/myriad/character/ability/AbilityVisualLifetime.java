@@ -9,10 +9,14 @@ public final class AbilityVisualLifetime {
     private final Map<Key,Long> ended=new HashMap<>();
     private static Key key(AbilityVfxPayload p){return new Key(p.owner(),p.theme(),p.variant(),p.instance());}
     public void end(AbilityVfxPayload p,long now){
-        prune(now);if(p.instance()>0)ended.put(key(p),now+32);
+        prune(now);
+        if(p.instance()>0)ended.put(key(p),now+(swordArray(p) ? 80 : 32));
+    }
+    private static boolean swordArray(AbilityVfxPayload p) {
+        return p.theme()==5 && p.variant()==5;
     }
     public boolean finished(AbilityVfxPayload p,long now){
-        if(p.instance()<=0||(p.kind()!=AbilityVfxGeometry.FLIGHT
+        if(p.instance()<=0||(p.kind()!=AbilityVfxGeometry.FLIGHT && !swordArray(p)
                 &&!com.myriad.character.skills.fenjue.vfx.FlameRouteVfx.persistent(p)
                 &&!com.myriad.character.skills.fenjue.vfx.FlameMajorVfx.persistent(p)
                 &&!com.myriad.character.skills.keheng.KehengVfx.persistent(p)))return false;

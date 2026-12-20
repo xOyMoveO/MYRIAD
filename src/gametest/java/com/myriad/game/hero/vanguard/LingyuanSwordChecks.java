@@ -61,6 +61,14 @@ public final class LingyuanSwordChecks {
         return effects.stream().filter(v -> v.owner()==owner.getId() && v.variant()==variant && v.kind()==kind).toList();
     }
 
+    private boolean ended(ServerPlayer owner, AbilityVfxPayload effect) {
+        var lifetime = new com.myriad.character.ability.AbilityVisualLifetime();
+        for (var end : effects(owner,5,AbilityVfxGeometry.CANCEL)) {
+            if (end.angle()==2) lifetime.end(end, owner.level().getGameTime());
+        }
+        return lifetime.finished(effect, owner.level().getGameTime());
+    }
+
     private final List<AbilityVfxPayload> markers = new ArrayList<>();
     private final GameTestHelper h;
     private final boolean prevMod = ModState.isEnabled();
@@ -306,15 +314,17 @@ public final class LingyuanSwordChecks {
 
             // 7. E-B (g2_lingyuan_mb): 4 formation swords on 4b ring + full 4 pulses vs early stop when W pulls swords (<2 remain).
             Vec3 ebFullOrigin = arena();
-            ServerPlayer ebFullActor = hero(ebFullOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer ebFullActor = hero(ebFullOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer ebFullEnemy = hero(ebFullOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
             learn(ebFullActor, 5);
 
             Vec3 ebEarlyOrigin = arena();
-            ServerPlayer ebEarlyActor = hero(ebEarlyOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer ebEarlyActor = hero(ebEarlyOrigin, "lingyuan", Faction.GUARDIAN, true);
             // Place enemy at (2.2, 0, 6): inside 4b array centered at (0,0,6), outside W recall paths from cardinal ring points to (0,0,0)!
             ServerPlayer ebEarlyEnemy = hero(ebEarlyOrigin.add(2.2, 0, 6), "shuo", Faction.DESTRUCTION, true);
             learn(ebEarlyActor, 3, 5);
+            var partial = hero(ebEarlyOrigin.add(7,0,0), "lingyuan", Faction.GUARDIAN, true);
+            learn(partial,5);
 
             // 8. U-A (g2_lingyuan_ua): 4 outer swords + cap 8 (g2_lingyuan_ua_cap=8) + recast after 15t converges all <=16b + root + P-B.
             Vec3 uaOrigin = arena();
@@ -428,10 +438,21 @@ public final class LingyuanSwordChecks {
                             ebFullActor.setXRot(0);
                             h.assertTrue(EmbeddedSwords.count(ebFullActor) == 4, "E-B embeds 4 symmetric formation swords");
 
+                            var stakes = EmbeddedSwords.active(ebFullActor);
+                            var edges = effects(ebFullActor,5,AbilityVfxGeometry.TRAIL);
+                            h.assertTrue(edges.size()==4 && stakes.getFirst().formationId()>0
+                                    && stakes.stream().allMatch(s -> s.formationId()==stakes.getFirst().formationId()
+                                    && edges.stream().anyMatch(e -> e.from().equals(s.pos()))
+                                    && edges.stream().anyMatch(e -> e.to().equals(s.pos()))),
+                                    "Four connected array edges follow the actual planted sword positions");
                             aimGround(ebEarlyActor, 6);
                             SkillSystem.cast(ebEarlyActor, CharacterType.SLOT_E);
                             AbilityRuntime.confirm(ebEarlyActor);
                             ebEarlyActor.setXRot(0);
+                            aimGround(partial, 6);
+                            SkillSystem.cast(partial, CharacterType.SLOT_E);
+                            AbilityRuntime.confirm(partial);
+                            partial.setXRot(0);
 
                             // U-A open (4 pre-embedded + 4 outer = 8!)
                             aimGround(uaActor, 8);
@@ -609,11 +630,45 @@ public final class LingyuanSwordChecks {
                             ebSlowObserved[0] = true;
                         }
 
+                        if (age == 15) {
+                            var four = EmbeddedSwords.active(partial);
+                            var mid = four.get(0).pos().lerp(four.get(1).pos(),.5);
+                            EmbeddedSwords.absorbWithinRange(partial,mid,3);
+                            var links = effects(partial,5,AbilityVfxGeometry.TRAIL);
+                            h.assertTrue(EmbeddedSwords.count(partial)==2 && links.size()==5
+                                    && links.subList(0,4).stream().allMatch(e -> ended(partial,e))
+                                    && !ended(partial,links.getLast())
+                                    && links.getLast().from().equals(four.get(2).pos())
+                                    && links.getLast().to().equals(four.get(3).pos()),
+                                    "Absorbing two stakes immediately replaces the four edges with one live link");
+                        }
+                        if (age == 24) {
+                            var pair = EmbeddedSwords.active(partial);
+                            var pulses = effects(partial,5,AbilityVfxGeometry.BURST);
+                            h.assertTrue(pulses.size()==1 && !ended(partial,pulses.getFirst()),
+                                    "Two remaining blades still pulse once at the real damage tick");
+                            var other = pair.getLast().pos().add(1,0,0);
+                            EmbeddedSwords.embedAt(partial,other);
+                            EmbeddedSwords.embed(partial,other,other,EmbeddedSwords.nextFormationId());
+                            EmbeddedSwords.embed(ally,other,other,pair.getFirst().formationId());
+                            EmbeddedSwords.absorbWithinRange(ally,other,.2);
+                            h.assertTrue(!ended(partial,pulses.getFirst()) && effects(partial,5,AbilityVfxGeometry.TRAIL).size()==5,
+                                    "Removing a different owner's sword cannot reset this formation or interrupt its pulse");
+                            EmbeddedSwords.embed(ally,other,other,pair.getFirst().formationId());
+                            EmbeddedSwords.absorbWithinRange(partial,pair.getFirst().pos(),.2);
+                            var links = effects(partial,5,AbilityVfxGeometry.TRAIL);
+                            h.assertTrue(EmbeddedSwords.count(partial)==3 && ended(partial,links.getLast())
+                                    && ended(partial,pulses.getFirst()),
+                                    "Two to one cancels immediately despite ordinary, other formation and allied blades");
+                        }
+
                         // Tick 25: pull formation swords out of ebEarlyActor's E-B via W so <2 remain -> early stop!
                         if (age == 25) {
                             near(BASE_HP - ebEarlyEnemy.getHealth(), 43.8, 0.1,
                                     "E-B delivered 1st pulse before W pulled its formation swords");
                             SkillSystem.cast(ebEarlyActor, CharacterType.SLOT_W);
+                            h.assertTrue(ended(ebEarlyActor,effects(ebEarlyActor,5,AbilityVfxGeometry.BURST).getFirst()),
+                                    "W cancels the active pulse on the recall tick");
                             h.assertTrue(EmbeddedSwords.count(ebEarlyActor) == 0,
                                     "W pulled all 4 formation swords");
                         }
@@ -651,6 +706,21 @@ public final class LingyuanSwordChecks {
 
                         // Tick 85: verify E-B full 4 pulses vs early-stopped 1 pulse
                         if (age == 85) {
+                            var rounds = effects(ebFullActor,5,AbilityVfxGeometry.BURST);
+                            var fullEdges = effects(ebFullActor,5,AbilityVfxGeometry.TRAIL);
+                            h.assertTrue(fullEdges.stream().allMatch(edge ->
+                                    AbilityVfxGeometry.build(edge,1,true).stream().anyMatch(q ->
+                                            q.a().y>edge.from().y+1 && q.color()==0xFFD987))
+                                    && effects(ebFullActor,5,AbilityVfxGeometry.SEAL).stream()
+                                    .filter(v -> v.life()==5).allMatch(v -> AbilityVfxGeometry.build(v,1,false).isEmpty()),
+                                    "Low detail retains gold stake caps and never draws extra pulse swords");
+                            h.assertTrue(rounds.size()==4 && rounds.get(0).started()==fullEdges.getFirst().started()+20
+                                    && rounds.get(3).started()==fullEdges.getFirst().started()+80
+                                    && rounds.get(3).life()<=4 && fullEdges.stream().allMatch(e -> ended(ebFullActor,e))
+                                    && effects(ebEarlyActor,5,AbilityVfxGeometry.BURST).size()==1
+                                    && effects(partial,5,AbilityVfxGeometry.BURST).size()==1
+                                    && effects(ebEarlyActor,5,AbilityVfxGeometry.TRAIL).stream().allMatch(e -> ended(ebEarlyActor,e)),
+                                    "Natural completion gives four pulses, W and absorption stop after one without stale edges");
                             h.assertTrue(ebSlowObserved[0], "E-B pulses apply 25% slow");
                             near(BASE_HP - ebFullEnemy.getHealth(), 175.2, 0.2,
                                     "Uninterrupted E-B delivers all 4 pulses (4*43.8 = 175.2)");
