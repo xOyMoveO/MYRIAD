@@ -68,6 +68,14 @@ final class SwordFormationLayers {
                 }
             }
             case 3 -> {
+                if (p.kind()==FLIGHT && p.angle()==180) {
+                    Vec3 tip = at.lerp(p.to(), b.progress);
+                    double length = Math.min(1.45, at.distanceTo(p.to()));
+                    SwordModelAsset.append(out,"body_lod",SwordModelAsset.centerAtTip(tip,f,length),f,length,0,b.fade);
+                    px.clippedWake(at,tip,.12,phase);
+                    px.chip(tip,.13,ICE,1);
+                    break;
+                }
                 if(p.kind()==SHIELD&&p.anchor()>=0)return true; // Replaced by the timed shield fan.
                 if(p.kind()!=WALL)return false;
                 Vec3 flat=horizontal(f),right=side(flat);

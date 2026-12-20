@@ -252,6 +252,7 @@ public final class EmbeddedSwords {
 
             Vec3 liveGoal = player.position().add(0, 0.85, 0);
             boolean anyAlive = false;
+            int arrived = 0;
             for (FlyingSword f : flights) {
                 if (!f.alive) continue;
                 Vec3 desired = f.pos.lerp(liveGoal, frac);
@@ -263,27 +264,26 @@ public final class EmbeddedSwords {
                 SwordVisuals.recallStep(wCast, f.pos, end, f.visualId);
                 f.pos = end;
 
-                if (segment.windBlocked()) {
-                    segment.showWindIntercept();
+                if (segment.windBlocked() || segment.blocked()) {
+                    if (segment.windBlocked()) segment.showWindIntercept();
                     f.alive = false;
-                    AbilityVisuals.finishFlight(wCast, f.visualId);
-                    AbilityVisuals.dissipate(wCast, end);
-                } else if (segment.blocked()) {
-                    f.alive = false;
-                    AbilityVisuals.finishFlight(wCast, f.visualId);
                     AbilityVisuals.dissipate(wCast, end);
                 } else if (progress + 1.0E-9 >= RECALL_ACTION_TICKS) {
                     f.alive = false;
-                    AbilityVisuals.finishFlight(wCast, f.visualId);
+                    arrived++;
                 } else {
                     anyAlive = true;
                 }
+            }
+            if (arrived > 0) {
+                player.level().playSound(null, liveGoal.x, liveGoal.y, liveGoal.z,
+                        SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, .85f, 1.35f);
             }
             return anyAlive && progress + 1.0E-9 < RECALL_ACTION_TICKS;
         });
 
         player.level().playSound(null, player.getX(), player.getY() + 0.8, player.getZ(),
-                SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 0.85f, 1.35f);
+                SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, .55f, 1.15f);
         return recalled.size();
     }
 
@@ -332,6 +332,8 @@ public final class EmbeddedSwords {
                 continue;
             }
             hitBySword.add(target.getUUID());
+            player.level().playSound(null, target.getX(), target.getY()+.6, target.getZ(),
+                    SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, .3f, 1.6f);
             int hitNum = targetHits.merge(target.getUUID(), 1, Integer::sum);
             float dmg = baseDamage * (hitNum == 1 ? 1.0f : repeatMultiplier);
             cast.damageRapid(target, dmg, DamageCalc.Kind.MAGIC);

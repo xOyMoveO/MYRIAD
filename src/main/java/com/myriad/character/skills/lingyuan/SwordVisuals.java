@@ -61,8 +61,8 @@ public final class SwordVisuals {
 
     static void recallStep(Cast c, Vec3 from, Vec3 to, int visualId) {
         if (from.distanceToSqr(to) < 1.0E-6) return;
-        AbilityVisuals.flight(c, from, to, 1, true, visualId);
-        AbilityVisuals.beam(c, from, to, .14);
+        // The last sample must survive its own tick even on impact. No independent beam tail.
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .14, 180, 1, visualId);
     }
 
     static void convergeBeam(Cast c, Vec3 from, Vec3 to) {

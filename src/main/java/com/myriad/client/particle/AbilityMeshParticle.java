@@ -325,7 +325,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
                     port,recipe.to(),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());
         }
-        float visualAge=Math.max(0,age-1+partial);
+        // A recall sample expires next world tick, before it can reach particle age one.
+        boolean recall=recipe.theme()==5 && recipe.variant()==3 && recipe.kind()==AbilityVfxGeometry.FLIGHT;
+        float visualAge=recall ? partial : Math.max(0,age-1+partial);
         var rivetLod = displayed.theme()==com.myriad.character.skills.rivet.RivetVfx.THEME
                 ? com.myriad.character.skills.rivet.RivetVfx.lodTier(distance,
                         com.myriad.client.state.ClientPreferences.Option.EFFECTS.value(),

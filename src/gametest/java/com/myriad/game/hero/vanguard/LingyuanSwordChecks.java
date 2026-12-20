@@ -51,8 +51,15 @@ public final class LingyuanSwordChecks {
     private static final int FINISH_TICK = 165;
 
     private final Map<ServerPlayer, List<String>> sounds = new LinkedHashMap<>();
+    private record Cue(String path, Vec3 pos, long tick) {}
+    private final List<Cue> heard = new ArrayList<>();
+    private long heard(String path, Vec3 point) {
+        return heard.stream().filter(c -> c.path().equals(path) && c.pos().distanceTo(point)<1.5).count();
+    }
     private final List<Vec3> landingsHeard = new ArrayList<>();
     private final java.util.function.Consumer<com.myriad.game.GameTestSounds.PlayedSound> landingListener = e -> {
+        if (e.getSound()!=null) heard.add(new Cue(e.getSound().value().location().getPath(),
+                e.getPosition(), e.getLevel().getGameTime()));
         if (e.getSound()!=null && e.getSound().value().location().getPath().equals("block.anvil.land"))
             landingsHeard.add(e.getPosition());
     };
@@ -87,6 +94,12 @@ public final class LingyuanSwordChecks {
 
     public static void run(GameTestHelper h) {
         new LingyuanSwordChecks(h).start();
+    }
+
+    private static double bladeZ(AbilityVfxPayload v,float age,boolean reduced) {
+        return AbilityVfxGeometry.build(v,age,reduced).stream()
+                .filter(q->q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL)
+                .mapToDouble(q->q.a().z).min().orElseThrow();
     }
 
     private static double bladeWidth(AbilityVfxPayload effect, float age) {
@@ -259,7 +272,7 @@ public final class LingyuanSwordChecks {
             learn(wZeroActor, 3);
 
             Vec3 wLockOrigin = arena();
-            ServerPlayer wLockActor = hero(wLockOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer wLockActor = hero(wLockOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer wLockEnemy = hero(wLockOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
             learn(wLockActor, 2, 3);
             EmbeddedSwords.embedAt(wLockActor, wLockOrigin.add(0, 0, 8));
@@ -267,7 +280,7 @@ public final class LingyuanSwordChecks {
             EmbeddedSwords.embedAt(wLockActor, wLockOrigin.add(0, 0, 10));
 
             Vec3 wRedirOrigin = arena();
-            ServerPlayer wRedirActor = hero(wRedirOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer wRedirActor = hero(wRedirOrigin, "lingyuan", Faction.GUARDIAN, true);
             // Enemy at (1.4, 0, 1.8): missed by straight W (x=0, dist 1.4 > 1.15) AND Q dash (z=0, dist 1.8 > 1.5),
             // hit cleanly by live-tracking W->Q curved recall from (0,0,16) when Q starts at tick 4!
             ServerPlayer wRedirEnemy = hero(wRedirOrigin.add(1.4, 0, 1.8), "shuo", Faction.DESTRUCTION, true);
@@ -275,14 +288,14 @@ public final class LingyuanSwordChecks {
             EmbeddedSwords.embedAt(wRedirActor, wRedirOrigin.add(0, 0, 16));
 
             Vec3 wWallOrigin = arena();
-            ServerPlayer wWallActor = hero(wWallOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer wWallActor = hero(wWallOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer wWallEnemy = hero(wWallOrigin.add(0, 0, 2), "shuo", Faction.DESTRUCTION, true);
             buildWall(wWallOrigin, -2, 2, 4, 4, 0, 2);
             learn(wWallActor, 3);
             EmbeddedSwords.embedAt(wWallActor, wWallOrigin.add(0, 0, 8));
 
             Vec3 wWindOrigin = arena();
-            ServerPlayer wWindActor = hero(wWindOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer wWindActor = hero(wWindOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer wWindEnemy = hero(wWindOrigin.add(0, 0, 2), "shuo", Faction.DESTRUCTION, true);
             ServerPlayer wWindSulan = hero(wWindOrigin.add(0, 0, 4), "sulan", Faction.DESTRUCTION, false);
             wWindSulan.setYRot(180);
@@ -360,6 +373,14 @@ public final class LingyuanSwordChecks {
                 EmbeddedSwords.embedAt(ubIntActor, ubIntOrigin.add(i - 1, 0, 4));
             }
 
+            Vec3 slow = arena();
+            var slowActor = hero(slow,"lingyuan",Faction.GUARDIAN,true);
+            learn(slowActor,3);
+            ActionTime.apply(slowActor.getUUID(),slowActor.getUUID(),"recall",.5,h.getLevel().getGameTime()+30);
+            EmbeddedSwords.beginDomainCap(slowActor);
+            var outside = EmbeddedSwords.embedAt(slowActor, slow.add(0,0,22.1));
+            var edgeSword = EmbeddedSwords.embedAt(slowActor, slow.add(0,0,22));
+            for (int i=0;i<6;i++) EmbeddedSwords.embedAt(slowActor,slow.add(i-3,0,9));
             boolean[] ebSlowObserved = {false};
             float[] ebEarlyAfterW = {BASE_HP};
 
@@ -381,6 +402,11 @@ public final class LingyuanSwordChecks {
 
                         // --- Tick 1: kick off core scenarios ---
                         if (age == 1) {
+                            SkillSystem.cast(slowActor, CharacterType.SLOT_W);
+                            h.assertTrue(EmbeddedSwords.active(slowActor).equals(List.of(outside)),
+                                    "W takes seven including 22, leaves 22.1");
+                            near(ModShieldSystem.value(slowActor),93.5*2.2,.1,"Seven drawn, shield caps at six");
+                            h.assertTrue(heard("item.trident.return",slow)==0,"No arrival at extraction");
                             // P-A basic #1
                             basic(paActor, paPrimary);
                             h.assertTrue(PlayerDataProvider.get(paActor).getSwordQi() == 1
@@ -529,6 +555,31 @@ public final class LingyuanSwordChecks {
                                     "P-A 3rd basic embeds 1 sword ~2 blocks behind primary enemy: " + paSwords);
                         }
 
+                        if (age==7) slowActor.setPos(slow.add(2,0,0));
+                        if (age==12) {
+                            var paths=effects(slowActor,3,AbilityVfxGeometry.FLIGHT);
+                            h.assertTrue(paths.size()==70,"Half speed seven swords x ten ticks "+paths.size());
+                            var firstStep=paths.getFirst();
+                            near(firstStep.from().distanceTo(edgeSword.pos().add(0,.85,0)),0,.001,"Starts at edge sword");
+                            var path=paths.stream().filter(v->v.instance()==firstStep.instance()).toList();
+                            for (boolean reduced : List.of(true,false)) {
+                                var startZ = bladeZ(firstStep,.2f,reduced);
+                                near(startZ-bladeZ(firstStep,.8f,reduced),firstStep.from().distanceTo(firstStep.to())*.6,
+                                        .005,"Sword travels down the segment at both detail levels");
+                            }
+                            Vec3 prev=firstStep.from();
+                            for(int i=0;i<10;i++) {
+                                var v=path.get(i);
+                                var goal=slow.add(i<6?0:2,.85,0);
+                                near(v.from().distanceTo(prev),0,.001,"Continuous recall");
+                                near(v.to().distanceTo(prev.lerp(goal,1.0/(10-i))),0,.001,"Live goal step "+i);
+                                prev=v.to();
+                            }
+                            h.assertTrue(heard("item.trident.return",slowActor.position())==1
+                                    && heard.stream().anyMatch(c->c.path().equals("item.trident.return")
+                                    && c.pos().distanceTo(slowActor.position())<1.5 && c.tick()==path.getLast().started()),
+                                    "Seven arrivals share a single sound on last step");
+                        }
                         // Tick 8: verify Q, W lock/Q-refund, W->Q redirect, W wall/wind block, P-B primed basic!
                         if (age == 8) {
                             // Q hero & Q empty
@@ -552,6 +603,22 @@ public final class LingyuanSwordChecks {
                                     && beats.getLast().from().equals(qSwords.getLast().pos())
                                     && effects(qWall,2,AbilityVfxGeometry.SEAL).size()==1,
                                     "Q marks exactly the confirmed departure and first-hero sockets: "+beats);
+                            for(var actor:List.of(wRedirActor,wWallActor,wWindActor)) {
+                                var path=effects(actor,3,AbilityVfxGeometry.FLIGHT);
+                                boolean arrives=actor==wRedirActor;
+                                h.assertTrue((arrives?path.size()==5:!path.isEmpty()&&path.size()<5)
+                                        && path.stream().allMatch(v->v.life()==1)
+                                        && effects(actor,3,AbilityVfxGeometry.BEAM).isEmpty(),
+                                        "No overlapping segments or stale beams "+path.size());
+                                var last=path.getLast();
+                                h.assertTrue(arrives?last.to().x>wRedirOrigin.x+.1:last.to().z>actor.getZ()+2,
+                                        "Last point follows Q or stops before target");
+                                h.assertTrue(heard("item.trident.return",last.to())==(arrives?1:0)
+                                        && (arrives||heard("item.trident.return",actor.position())==0),
+                                        "Only actual returns sound");
+                            }
+                            h.assertTrue(heard("item.trident.hit",wLockEnemy.position())==3,
+                                    "One contact sound per piercing sword");
                             // W 3-sword lock + 55% repeat + Q -30% CD
                             near(BASE_HP - wLockEnemy.getHealth(), 114.66, 0.2,
                                     "W 3-sword recall deals 54.6 + 2*(54.6*0.55) = 114.66");
