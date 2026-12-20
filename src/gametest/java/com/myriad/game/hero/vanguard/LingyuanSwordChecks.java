@@ -983,7 +983,12 @@ public final class LingyuanSwordChecks {
                             }
 
                             // Chop-phase interrupts (stun & forced displacement): cancel visual, no impact/damage/stun/landing sound;
-                            // reproduce conflict with second_group.json where swords were already consumed at tick 24.
+                            // Option B: swords are absorbed when entering chop (tick 24) and are not refunded if interrupted mid-chop.
+                            String ubDesc = FirstGroupSkills.byId("g2_lingyuan_ub").description();
+                            h.assertTrue(ubDesc.contains("蓄力期间打断不消耗插地飞剑")
+                                            && ubDesc.contains("进入下劈后已吸收的飞剑不返还")
+                                            && ubDesc.contains("进入下劈时吸收"),
+                                    "U-B tooltip reflects Option B chop-start absorb and no refund after entering chop");
                             for (int i = 0; i < 2; i++) {
                                 var actor = i == 0 ? ubIntChopActor : ubDispChopActor;
                                 var enemy = i == 0 ? ubIntChopEnemy : ubDispChopEnemy;
@@ -1005,9 +1010,9 @@ public final class LingyuanSwordChecks {
                                 int remaining = EmbeddedSwords.count(actor);
                                 int pbReady = PlayerDataProvider.get(actor).getBuff(SwordResonanceSkill.READY_BUFF);
                                 h.assertTrue(remaining == 0 && ubChopAbsorbed[i] == 3 && pbReady > 0,
-                                        "Reproduces current conflict: " + label + " already consumed 3 swords at chop start");
+                                        "Option B: " + label + " keeps 3 swords absorbed at chop start without refunding them");
                                 System.out.printf(java.util.Locale.ROOT,
-                                        "[LY-UB-CONFLICT] %s cast=%d absorb=%d interrupt=%d remaining=%d pbReady=%d origin=%.2f,%.2f,%.2f target=%.2f,%.2f,%.2f dmg=0 impactSound=0%n",
+                                        "[LY-UB-CHOP-INT] %s cast=%d absorb=%d interrupt=%d remaining=%d pbReady=%d origin=%.2f,%.2f,%.2f target=%.2f,%.2f,%.2f dmg=0 impactSound=0%n",
                                         label, effects(actor, 7, AbilityVfxGeometry.CHARGE).getFirst().started(),
                                         absorbTick, ubChopTick[i], remaining, pbReady,
                                         origin.x, origin.y, origin.z, enemy.getX(), enemy.getY(), enemy.getZ());
