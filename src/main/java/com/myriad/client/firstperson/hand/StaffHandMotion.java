@@ -20,22 +20,25 @@ public final class StaffHandMotion {
         return new Pose(new Vec3(x,y,z), new Vec3(ax,ay,az), new Vec3(lx,ly,lz), roll, palmRoll);
     }
 
+    public static final double FROST_LIGHT_Y = 0.16;
+    public static final double FROST_LIGHT_LEN = 0.16;
+
     public static final Pose FROST_IDLE = p(.54,-.54,-1.09, .12,.94,-.32, -.67,-1.32,-.91, -.24,0);
     public static final Pose HERB_IDLE = p(.57,-.57,-1.08, .49,.78,-.39, -.67,-1.32,-.91, -.30,0);
 
-    private static final Pose LOCK = p(.54,-.56,-1.11, .19,.76,-.62, -.37,-.47,-1.38, -.06,.12);
-    private static final Pose COMPRESS = p(.38,-.60,-1.16, -.12,.69,-.71, -.19,-.50,-1.22, .22,.39);
-    private static final Pose PLANT = p(.41,-.72,-1.38, -.08,.74,-.67, -.30,-.62,-1.44, -.04,-.54);
+    private static final Pose LOCK = p(.52,-.56,-1.10, .16,.78,-.60, -.37,-.47,-1.38, -.08,.12);
+    private static final Pose COMPRESS = p(.36,-.64,-1.18, -.22,.56,-.80, -.19,-.50,-1.22, .32,.46);
+    private static final Pose PLANT = p(.40,-.74,-1.40, -.06,.68,-.73, -.30,-.62,-1.44, -.08,-.54);
     private static final Pose ICE_AIM = p(.60,-.62,-1.06, .35,.66,-.66, -.53,-.53,-1.38, -.16,.85);
     private static final Pose SEED_AIM = p(.62,-.60,-1.10, .30,.72,-.62, -.45,-.49,-1.38, -.32,-.85);
     private static final Pose GROVE_AIM = p(.66,-.66,-1.06, .38,.62,-.68, -.48,-.55,-1.37, -.38,.42);
 
     private static final Move BRACE = frost(
-            p(.49,-.56,-1.10, -.14,.83,-.54, -.50,-.55,-1.18, -.14,.40),
-            p(.41,-.51,-1.26, -.28,.77,-.57, -.31,-.43,-1.41, .16,1.16),
-            p(.42,-.53,-1.28, -.26,.76,-.59, -.33,-.50,-1.39, .08,1.06), 9);
+            p(.44,-.66,-1.04, -.18,.66,-.73, -.50,-.55,-1.18, .06,.40),
+            p(.56,-.43,-1.22, -.36,.91,-.20, -.31,-.43,-1.41, .40,1.16),
+            p(.54,-.46,-1.20, -.28,.92,-.27, -.33,-.50,-1.39, .28,1.06), 10.5);
     private static final Move ZERO = frost(
-            p(.39,-.50,-1.16, -.11,.84,-.53, -.21,-.46,-1.22, .16,.26), PLANT, PLANT, 10);
+            p(.37,-.50,-1.14, -.14,.82,-.55, -.21,-.46,-1.22, .20,.26), PLANT, PLANT, 10);
     private static final Move LANCE = frost(
             p(.66,-.64,-.96, .11,.24,-.96, -.52,-.66,-1.18, -.06,-.50),
             p(.34,-.57,-1.50, .02,.22,-.97, -.61,-.68,-1.30, -.30,.20),
@@ -107,10 +110,19 @@ public final class StaffHandMotion {
     }
 
     private static Move volley(int shot) {
-        double y = shot == 1 ? -.49 : shot == 2 ? -.62 : -.55;
-        Pose beat = p(.50,y,-1.36, .12,.64,-.76, -.44,y+.10,-1.36, -.06+shot*.13,.20);
-        Pose follow = p(.55,y-.04,-1.21, .21,.70,-.68, -.48,y+.02,-1.26, -.16,.04);
-        return frost(FROST_IDLE, beat, follow, shot == 2 ? 7 : 5.5);
+        if (shot == 2) {
+            // Heavy 3rd icicle: drawback anticipation -> deep low forward spear thrust.
+            Pose ready = p(.62,-.60,-.96, .30,.78,-.55, -.46,-.56,-1.24, -.42,.10);
+            Pose beat = p(.48,-.63,-1.42, -.06,.46,-.89, -.44,-.52,-1.38, .44,.28);
+            Pose follow = p(.51,-.65,-1.27, .02,.56,-.83, -.48,-.58,-1.28, .26,.08);
+            return frost(ready, beat, follow, 8.5);
+        }
+        boolean second = shot == 1;
+        Pose beat = p(second?.46:.56, second?-.52:-.54, second?-1.35:-1.34,
+                second?-.04:.24, second?.76:.74, second?-.65:-.63, -.44, -.45, -1.34, second?.06:-.14, .18);
+        Pose follow = p(second?.50:.58, -.56, -1.21,
+                second?.04:.26, second?.80:.78, second?-.60:-.57, -.48, -.52, -1.24, second?-.04:-.18, .04);
+        return frost(FROST_IDLE, beat, follow, second ? 5.5 : 5.2);
     }
 
     private record Clip(int ability, int signal, double start, double until, Pose from,

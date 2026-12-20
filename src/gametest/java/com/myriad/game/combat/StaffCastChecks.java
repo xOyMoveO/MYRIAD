@@ -6,10 +6,12 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.StaffHandCues;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.hanze.IceVfxGeometry;
 import com.myriad.combat.MagicBullet;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModItems;
+import com.myriad.registry.ModSounds;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,17 +21,19 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import static com.myriad.character.ability.StaffHandCues.*;
 
 public final class StaffCastChecks {
-    private record Actor(ServerPlayer player, List<AbilityVfxPayload> visuals) {
+    private record Actor(ServerPlayer player, List<AbilityVfxPayload> visuals, List<ClientboundSoundPacket> sounds) {
         List<AbilityVfxPayload> cues(int skill, int signal) {
             return visuals.stream().filter(StaffHandCues::owns)
                     .filter(p -> p.variant() == skill && p.angle() == signal).toList();
@@ -92,11 +96,25 @@ public final class StaffCastChecks {
                         h.assertTrue(actor.visuals.stream().filter(StaffHandCues::owns)
                                 .allMatch(p -> p.valid() && AbilityVfxGeometry.build(p, .5f, false).isEmpty()),
                                 "Private hand cues do not render duplicate world effects");
+                    var heavyFlights = frost.visuals.stream()
+                            .filter(p -> p.theme() == 6 && p.variant() == 2 && p.kind() == AbilityVfxGeometry.FLIGHT
+                                    && Math.round(p.angle()) == IceVfxGeometry.ANGLE_HEAVY_ICICLE).toList();
+                    h.assertTrue(!heavyFlights.isEmpty() && heavyFlights.getFirst().radius() > 0.30f,
+                            "Q 3rd icicle emits heavy flight visual");
+                    var qLaunchSounds = frost.sounds.stream()
+                            .filter(s -> s.getSound().value() == ModSounds.HANZE_ICE_SPIKE_CAST.get()).toList();
+                    h.assertTrue(qLaunchSounds.size() == 3
+                                    && qLaunchSounds.get(0).getPitch() > 1.2f
+                                    && qLaunchSounds.get(1).getPitch() > 1.2f
+                                    && qLaunchSounds.get(2).getPitch() < 0.85f,
+                            "Q emits two light launch tones and one low heavy 3rd-shot tone");
+                    h.assertTrue(frost.sounds.stream().noneMatch(s -> s.getSound().value() == SoundEvents.GLASS_BREAK),
+                            "Empty Q volley emits zero shatter sounds");
                     finished[0] = true;
                     cleanup(frost, herb, stopped);
                     ModState.setEnabled(mod);
                     TrainingMode.setEnabled(training);
-                    System.out.println("[MYRIAD-STAFF-VIEW] PASS: casts, volley, windup cancellation, confirmed basics and mirrored grips");
+                    System.out.println("[MYRIAD-STAFF-VIEW] PASS: casts, volley (heavy 3rd flight/tone), windup cancellation, confirmed basics and mirrored grips");
                     h.succeed();
                 } catch (Throwable e) {
                     finished[0] = true;
@@ -119,6 +137,7 @@ public final class StaffCastChecks {
     private static Actor actor(GameTestHelper h, String role, int y) {
         var p = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
         var packets = new ArrayList<AbilityVfxPayload>();
+        var sounds = new ArrayList<ClientboundSoundPacket>();
         var connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
         p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), connection, p,
@@ -126,6 +145,7 @@ public final class StaffCastChecks {
             @Override public void send(Packet<?> packet) {
                 if (packet instanceof ClientboundCustomPayloadPacket custom
                         && custom.payload() instanceof AbilityVfxPayload v && v.owner() == p.getId()) packets.add(v);
+                else if (packet instanceof ClientboundSoundPacket s) sounds.add(s);
             }
         };
         p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
@@ -135,7 +155,8 @@ public final class StaffCastChecks {
         p.setXRot(0);
         PlayerDataProvider.get(p).setCharacterId(role);
         p.level().players().add(p);
-        return new Actor(p, packets);
+        h.getLevel().getServer().getPlayerList().getPlayers().add(p);
+        return new Actor(p, packets, sounds);
     }
 
     private static void cleanup(Actor... actors) {
@@ -143,6 +164,7 @@ public final class StaffCastChecks {
             AbilityRuntime.clear(actor.player);
             MagicBullet.clearFor(actor.player.getUUID());
             actor.player.level().players().remove(actor.player);
+            actor.player.level().getServer().getPlayerList().getPlayers().remove(actor.player);
             actor.player.discard();
         }
     }

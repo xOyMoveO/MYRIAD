@@ -130,8 +130,8 @@ public final class StaffHandView {
             stack.popPose();
         }
         if (frost) {
-            WeaponCastLight.submit(event, item, new Vector3f(0, 1.24f, 0), new Vector3f(0, 1, 0),
-                    motion().releaseAge(now), 2.5, .12, .017, 0x9DDDFF);
+            WeaponCastLight.submit(event, item, new Vector3f(0, (float) StaffHandMotion.FROST_LIGHT_Y, 0),
+                    new Vector3f(0, -1, 0), motion().releaseAge(now), 2.5, StaffHandMotion.FROST_LIGHT_LEN, .022, 0x9DDDFF);
         } else {
             WeaponCastLight.submit(event, item, new Vector3f(0, 1.18f, 0), new Vector3f(.45f, .3f, -.55f),
                     motion().releaseAge(now), 3.5, .09, .031, 0xA5F1AD);
