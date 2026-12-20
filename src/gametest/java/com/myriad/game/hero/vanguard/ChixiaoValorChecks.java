@@ -12,8 +12,11 @@ import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.chixiao.ChixiaoAudio;
 import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.character.skills.chixiao.CrimsonParrySkill;
 import com.myriad.character.skills.chixiao.MountainCleaveSkill;
+import com.myriad.character.skills.chixiao.RendingWaveSkill;
 import com.myriad.combat.DamageCalc;
+import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
@@ -87,12 +90,12 @@ public final class ChixiaoValorChecks {
         };
 
         try {
-            // Prepare 9 isolated arenas stacked vertically (y=100..228) inside the ticking chunk with cleared air volume.
-            Vec3[] origins = new Vec3[9];
-            for (int i = 0; i < 9; i++) {
+            // Prepare 13 isolated arenas stacked vertically (y=100..292) inside the ticking chunk with cleared air volume.
+            Vec3[] origins = new Vec3[13];
+            for (int i = 0; i < 13; i++) {
                 BlockPos base = h.absolutePos(new BlockPos(4, 100 + i * 16, 4));
                 CombatChunks.prepare(h.getLevel(), base);
-                for (int x = -8; x <= 8; x++) {
+                for (int x = -11; x <= 11; x++) {
                     for (int z = -2; z <= 18; z++) {
                         setBlock(h, savedBlocks, base.offset(x, -1, z), Blocks.STONE.defaultBlockState());
                         for (int y = 0; y <= 4; y++) {
@@ -146,6 +149,7 @@ public final class ChixiaoValorChecks {
             // Arena 3: E-A 0.8s brace (35% DR + 2x valor) + mandatory vent shield + 2.2b center TRUE + 15t stun vs side PHYS.
             ServerPlayer a3 = chixiao(h, origins[3], 1, allPlayers);
             learn(a3, 4);
+            ServerPlayer a3Observer = dummy(h, origins[3].add(2, 0, -1), Faction.GUARDIAN, allPlayers);
             ServerPlayer a3Center = dummy(h, origins[3].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
             a3Center.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
             ServerPlayer a3Side = dummy(h, origins[3].add(3, 0, 4), Faction.DESTRUCTION, allPlayers);
@@ -155,6 +159,7 @@ public final class ChixiaoValorChecks {
             // Arena 4: E-B vent scaling (+80% at 100) + >=50 4s Sunder (+15%) & 35% shatter + 100 valor 4b quake & 12t root.
             ServerPlayer a4 = chixiao(h, origins[4], 1, allPlayers);
             learn(a4, 5);
+            ServerPlayer a4Observer = dummy(h, origins[4].add(2, 0, -1), Faction.GUARDIAN, allPlayers);
             ServerPlayer a4Hero = dummy(h, origins[4].add(0, 0, 6), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a4Side = dummy(h, origins[4].add(2.5, 0, 6), Faction.DESTRUCTION, allPlayers);
 
@@ -204,8 +209,88 @@ public final class ChixiaoValorChecks {
             ServerPlayer a8CleaveFar = dummy(h, origins[8].add(0, 0, 5), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a8Attacker = dummy(h, origins[8].add(-2, 0, 0), Faction.DESTRUCTION, allPlayers);
 
-            List<ServerPlayer> casters = List.of(a0, a1, a2, a2Empty, a2Wall, a2Canceled, a3, a4, a5, a6, a6Drop, a7, a8);
+            // Arena 9: E-A 2x2 matrix (noHit/hit x low/high Valor), center/edge/outer cone, facing turn, and death cleanup.
+            ServerPlayer a9Observer = dummy(h, origins[9].add(0, 1, 7), Faction.GUARDIAN, allPlayers);
+            ServerPlayer a9NoHitLow = chixiao(h, origins[9].add(-6, 0, 0), 1, allPlayers);
+            learn(a9NoHitLow, 4);
+            ServerPlayer a9NhlCenter = dummy(h, origins[9].add(-6, 0, 4), Faction.DESTRUCTION, allPlayers);
+            a9NhlCenter.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            ServerPlayer a9NhlEdge = dummy(h, origins[9].add(-6 - 1.05, 0, 4), Faction.DESTRUCTION, allPlayers);
+            a9NhlEdge.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            ServerPlayer a9NhlOuter = dummy(h, origins[9].add(-6 - 2.4, 0, 4), Faction.DESTRUCTION, allPlayers);
+            a9NhlOuter.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+
+            ServerPlayer a9HitLow = chixiao(h, origins[9].add(-6, 0, 10), 1, allPlayers);
+            learn(a9HitLow, 4);
+            ServerPlayer a9HlCenter = dummy(h, origins[9].add(-6, 0, 14), Faction.DESTRUCTION, allPlayers);
+            a9HlCenter.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            ServerPlayer a9HlOuter = dummy(h, origins[9].add(-6 - 2.2, 0, 14), Faction.DESTRUCTION, allPlayers);
+            a9HlOuter.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+
+            ServerPlayer a9NoHitHigh = chixiao(h, origins[9].add(6, 0, 0), 1, allPlayers);
+            learn(a9NoHitHigh, 4);
+            ServerPlayer a9NhhCenter = dummy(h, origins[9].add(6, 0, 4), Faction.DESTRUCTION, allPlayers);
+            a9NhhCenter.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            ServerPlayer a9NhhOuter = dummy(h, origins[9].add(6 + 2.2, 0, 4), Faction.DESTRUCTION, allPlayers);
+            a9NhhOuter.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+
+            ServerPlayer a9Turn = chixiao(h, origins[9].add(6, 0, 10), 1, allPlayers);
+            learn(a9Turn, 4);
+            ServerPlayer a9TurnSide = dummy(h, origins[9].add(10, 0, 10), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a9TurnOld = dummy(h, origins[9].add(6, 0, 14), Faction.DESTRUCTION, allPlayers);
+
+            ServerPlayer a9Dead = chixiao(h, origins[9].add(0, 0, 10), 1, allPlayers);
+            learn(a9Dead, 4);
+
+            // Arena 10..12: E-B low/half/empty (10), multi-hero/non-hero (11), wind wall after/before hit (12). All lanes >=10b apart.
+            ServerPlayer a10Observer = dummy(h, origins[10].add(0, 1, 5), Faction.GUARDIAN, allPlayers);
+            ServerPlayer a10Low = chixiao(h, origins[10].add(-6, 0, 0), 1, allPlayers);
+            learn(a10Low, 5);
+            ServerPlayer a10LowHero = dummy(h, origins[10].add(-6, 0, 4), Faction.DESTRUCTION, allPlayers);
+            ModShieldSystem.grantMaxSource(a10LowHero, "test_eb_low", 200, 200);
+
+            ServerPlayer a10Half = chixiao(h, origins[10].add(0, 0, 0), 1, allPlayers);
+            learn(a10Half, 5);
+            ServerPlayer a10HalfHero = dummy(h, origins[10].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
+            ModShieldSystem.grantMaxSource(a10HalfHero, "test_eb_half", 200, 200);
+
+            ServerPlayer a10Empty = chixiao(h, origins[10].add(6, 0, 0), 1, allPlayers);
+            learn(a10Empty, 5);
+
+            ServerPlayer a11Observer = dummy(h, origins[11].add(0, 1, 5), Faction.GUARDIAN, allPlayers);
+            ServerPlayer a10Multi = chixiao(h, origins[11].add(-5, 0, 0), 1, allPlayers);
+            learn(a10Multi, 5);
+            ServerPlayer a10Near = dummy(h, origins[11].add(-5, 0, 4), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a10Far = dummy(h, origins[11].add(-5, 0, 10), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a10FarSide = dummy(h, origins[11].add(-2.5, 0, 10), Faction.DESTRUCTION, allPlayers);
+
+            ServerPlayer a10MobCast = chixiao(h, origins[11].add(6, 0, 0), 1, allPlayers);
+            learn(a10MobCast, 5);
+            var a10Pig = h.spawn(EntityTypes.PIG, BlockPos.containing(origins[11].add(6, 0, 4)));
+            a10Pig.setNoAi(true);
+            a10Pig.setNoGravity(true);
+
+            ServerPlayer a12Observer = dummy(h, origins[12].add(0, 1, 5), Faction.GUARDIAN, allPlayers);
+            ServerPlayer a10WallAfter = chixiao(h, origins[12].add(-5, 0, 0), 1, allPlayers);
+            learn(a10WallAfter, 5);
+            ServerPlayer a10WaBefore = dummy(h, origins[12].add(-5, 0, 4), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a10WaBehind = dummy(h, origins[12].add(-5, 0, 11), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a10WaWallOwner = mockPlayer(h, origins[12].add(-5, 0, 6.5), Faction.DESTRUCTION, allPlayers, false);
+            PlayerDataProvider.get(a10WaWallOwner).setCharacterId("sulan");
+            a10WaWallOwner.setYRot(180);
+
+            ServerPlayer a10WallBefore = chixiao(h, origins[12].add(5, 0, 0), 1, allPlayers);
+            learn(a10WallBefore, 5);
+            ServerPlayer a10WbBehind = dummy(h, origins[12].add(5, 0, 8), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a10WbWallOwner = mockPlayer(h, origins[12].add(5, 0, 2.5), Faction.DESTRUCTION, allPlayers, false);
+            PlayerDataProvider.get(a10WbWallOwner).setCharacterId("sulan");
+            a10WbWallOwner.setYRot(180);
+
+            List<ServerPlayer> casters = List.of(a0, a1, a2, a2Empty, a2Wall, a2Canceled, a3, a4, a5, a6, a6Drop, a7, a8,
+                    a9NoHitLow, a9HitLow, a9NoHitHigh, a9Turn, a9Dead,
+                    a10Low, a10Half, a10Multi, a10MobCast, a10Empty, a10WallAfter, a10WallBefore);
             boolean[] done = {false};
+            int[] a9HlVented = {0};
 
             for (int tick = 1; tick <= FINISH_TICK; tick++) {
                 int t = tick;
@@ -488,9 +573,11 @@ public final class ChixiaoValorChecks {
 
                         // --- Arena 3: E-A Brace (35% DR + 2x Valor) + Mandatory Vent Shield + Center TRUE & Stun vs Side PHYS ---
                         if (t == 1) {
+                            SENT_PACKETS.computeIfAbsent(a3Observer.getUUID(), id -> new ArrayList<>()).clear();
                             SkillSystem.cast(a3, CharacterType.SLOT_E);
                         }
                         if (t == 5) {
+                            h.assertTrue(ChixiaoValor.isBracing(a3), "A3: E-A stays in brace during 0.8s window");
                             float hpBefore = a3.getHealth();
                             a3.damageCooldownTime = 0;
                             DamageCalc.dealDamage(a3Center, a3, 200, DamageCalc.Kind.PHYSICAL);
@@ -501,19 +588,31 @@ public final class ChixiaoValorChecks {
                         }
                         if (t == 20) {
                             int v = a3Vented[0];
+                            h.assertTrue(!ChixiaoValor.isBracing(a3), "A3: E-A clears brace state after 0.8s");
                             h.assertTrue(ChixiaoValor.valor(a3) == 0, "A3: E-A vents all Valor at brace end");
                             // Shield = 70 + 1000 * 0.018 * v
                             near(h, ModShieldSystem.value(a3), 70.0 + 18.0 * v, "A3: E-A grants 70 + 1.8%*maxHP*vented shield");
+                            near(h, ChixiaoValor.maShield(a3), 70.0 + 18.0 * v, "A3: E-A shield is isolated under ma source");
+                            near(h, ChixiaoValor.pbShield(a3), 0.0, "A3: E-A shield never leaks into pb source");
                             // a3Center (100 PD = 0.5x phys): 75*0.5 + v*1.2(TRUE)
                             near(h, HP - a3Center.getHealth(), 37.5 + 1.2 * v, "A3: E-A 2.2b center sweetspot converts Valor damage to TRUE");
                             h.assertTrue(PlayerDataProvider.get(a3Center).getBuff("g1_stun") >= 12, "A3: E-A center stuns for 15t");
                             // a3Side (100 PD = 0.5x phys): (75 + v*1.2)*0.5
                             near(h, HP - a3Side.getHealth(), (75.0 + 1.2 * v) * 0.5, "A3: E-A side cone deals physical (not true) damage");
                             h.assertTrue(PlayerDataProvider.get(a3Side).getBuff("g1_stun") == 0, "A3: E-A side cone does NOT stun");
+                            h.assertTrue(hasOwnerVfxKind(a3Observer, a3.getId(), 4, AbilityVfxGeometry.BEAM, CrimsonParrySkill.SWEETSPOT_STUN_ANGLE),
+                                    "A3: E-A triggered stun emits SWEETSPOT_STUN_ANGLE beam");
+                            System.out.println("[MYRIAD-CHIXIAO-EA] case=hit_high vented=" + v
+                                    + " maShield=" + ChixiaoValor.maShield(a3)
+                                    + " pbShield=" + ChixiaoValor.pbShield(a3)
+                                    + " centerStun=" + PlayerDataProvider.get(a3Center).getBuff("g1_stun")
+                                    + " sideStun=" + PlayerDataProvider.get(a3Side).getBuff("g1_stun"));
                         }
 
                         // --- Arena 4: E-B Vent Scaling + >=50 Sunder & 35% Shatter + 100 Valor 4b Quake & Root ---
                         if (t == 1) {
+                            SENT_PACKETS.computeIfAbsent(a4.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a4Observer.getUUID(), id -> new ArrayList<>()).clear();
                             ModShieldSystem.grantMaxSource(a4Hero, "test_eb", 200, 200);
                             ChixiaoValor.setValor(a4, 100);
                             SkillSystem.cast(a4, CharacterType.SLOT_E);
@@ -527,6 +626,14 @@ public final class ChixiaoValorChecks {
                             // 4b quake at a4Hero hits a4Side for 40% of 153 = 61.2 + 12t root
                             near(h, HP - a4Side.getHealth(), 61.2, "A4: E-B 100 Valor triggers 4b quake (40% AoE)");
                             h.assertTrue(PlayerDataProvider.get(a4Side).getBuff("g1_root") >= 6, "A4: E-B 100 Valor quake roots for 12t");
+                            h.assertTrue(hasOwnerVfxKind(a4Observer, a4.getId(), 5, AbilityVfxGeometry.ARC, RendingWaveSkill.WAVE_FULL_ANGLE),
+                                    "A4: E-B full Valor emits WAVE_FULL_ANGLE wave front");
+                            h.assertTrue(hasOwnerVfxKind(a4Observer, a4.getId(), 5, AbilityVfxGeometry.BURST, MountainCleaveSkill.SHATTER_CRACK_ANGLE),
+                                    "A4: E-B 35% shatter emits partial crack burst before damage");
+                            h.assertTrue(hasSound(a4, SoundEvents.GRINDSTONE_USE),
+                                    "A4: E-B 35% shatter plays grindstone crack sound");
+                            h.assertTrue(hasOwnerVfxKind(a4Observer, a4.getId(), 5, AbilityVfxGeometry.SEAL, RendingWaveSkill.SUNDER_MARK_ANGLE),
+                                    "A4: E-B hero hit emits SUNDER_MARK_ANGLE seal");
                             float hpBefore = a4Hero.getHealth();
                             DamageCalc.dealDamage(a4, a4Hero, 100, DamageCalc.Kind.PHYSICAL);
                             near(h, hpBefore - a4Hero.getHealth(), 115.0, "A4: E-B Sunder amplifies Chixiao damage by +15%");
@@ -700,16 +807,178 @@ public final class ChixiaoValorChecks {
                             h.assertTrue(ChixiaoValor.remainingUbCleaves(a8) == 3, "A8: U-B decrements remaining cleaves 4->3");
                         }
 
+                        // --- Arena 9: E-A 2x2 matrix + facing turn + death cleanup ---
+                        if (t == 1) {
+                            SENT_PACKETS.computeIfAbsent(a9Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            ChixiaoValor.setValor(a9NoHitLow, 30);
+                            SkillSystem.cast(a9NoHitLow, CharacterType.SLOT_E);
+                            ChixiaoValor.setValor(a9HitLow, 0);
+                            SkillSystem.cast(a9HitLow, CharacterType.SLOT_E);
+                            ChixiaoValor.setValor(a9NoHitHigh, 50);
+                            SkillSystem.cast(a9NoHitHigh, CharacterType.SLOT_E);
+                            SkillSystem.cast(a9Turn, CharacterType.SLOT_E);
+                            SkillSystem.cast(a9Dead, CharacterType.SLOT_E);
+                        }
+                        if (t == 5) {
+                            // Small hit on a9HitLow: 60 raw * 0.65 = 39 HP (3.9% * 2.5 * 2 = 19.5 -> 19 Valor, <50).
+                            a9HitLow.damageCooldownTime = 0;
+                            DamageCalc.dealDamage(a9HlCenter, a9HitLow, 60, DamageCalc.Kind.PHYSICAL);
+                            a9HlVented[0] = ChixiaoValor.valor(a9HitLow);
+                            // Turn a9Turn toward +X (yaw -90) mid-brace.
+                            a9Turn.setYRot(-90);
+                            // Kill a9Dead mid-brace to verify no lingering brace state or delayed parry.
+                            a9Dead.setHealth(0);
+                            AbilityRuntime.tick(a9Dead);
+                            h.assertTrue(!ChixiaoValor.isBracing(a9Dead), "A9: Death clears E-A brace immediately");
+                        }
+                        if (t == 20) {
+                            // (1) noHit, vented=30 (<50): center TRUE dmg but NO stun; edge inside 1.1b gets TRUE; outer gets PHYS.
+                            near(h, HP - a9NhlCenter.getHealth(), 37.5 + 36.0, "A9: noHit+low center deals TRUE bonus");
+                            near(h, HP - a9NhlEdge.getHealth(), 37.5 + 36.0, "A9: noHit+low edge (1.05b) is inside 2.2b sweetspot");
+                            near(h, HP - a9NhlOuter.getHealth(), (75.0 + 36.0) * 0.5, "A9: noHit+low outer cone deals PHYS");
+                            h.assertTrue(PlayerDataProvider.get(a9NhlCenter).getBuff("g1_stun") == 0
+                                    && PlayerDataProvider.get(a9NhlEdge).getBuff("g1_stun") == 0
+                                    && PlayerDataProvider.get(a9NhlOuter).getBuff("g1_stun") == 0,
+                                    "A9: noHit+low must NOT stun any target");
+                            h.assertTrue(hasOwnerVfxKind(a9Observer, a9NoHitLow.getId(), 4, AbilityVfxGeometry.BEAM, CrimsonParrySkill.SWEETSPOT_ANGLE),
+                                    "A9: noHit+low emits SWEETSPOT_ANGLE (no stun control line)");
+
+                            // (2) hit, vented<50: center STUNNED, outer NOT stunned.
+                            int hv = a9HlVented[0];
+                            h.assertTrue(hv > 0 && hv < 50, "A9: hit+low vented < 50: " + hv);
+                            h.assertTrue(PlayerDataProvider.get(a9HlCenter).getBuff("g1_stun") >= 12,
+                                    "A9: hit+low center stuns because tookHit=true");
+                            h.assertTrue(PlayerDataProvider.get(a9HlOuter).getBuff("g1_stun") == 0,
+                                    "A9: hit+low outer cone does NOT stun");
+                            h.assertTrue(hasOwnerVfxKind(a9Observer, a9HitLow.getId(), 4, AbilityVfxGeometry.BEAM, CrimsonParrySkill.SWEETSPOT_STUN_ANGLE),
+                                    "A9: hit+low emits SWEETSPOT_STUN_ANGLE");
+
+                            // (3) noHit, vented=50 (>=50): center STUNNED, outer NOT stunned.
+                            near(h, HP - a9NhhCenter.getHealth(), 37.5 + 60.0, "A9: noHit+high center deals TRUE bonus");
+                            near(h, HP - a9NhhOuter.getHealth(), (75.0 + 60.0) * 0.5, "A9: noHit+high outer cone deals PHYS");
+                            h.assertTrue(PlayerDataProvider.get(a9NhhCenter).getBuff("g1_stun") >= 12,
+                                    "A9: noHit+high center stuns because vented>=50");
+                            h.assertTrue(PlayerDataProvider.get(a9NhhOuter).getBuff("g1_stun") == 0,
+                                    "A9: noHit+high outer cone does NOT stun");
+                            h.assertTrue(hasOwnerVfxKind(a9Observer, a9NoHitHigh.getId(), 4, AbilityVfxGeometry.BEAM, CrimsonParrySkill.SWEETSPOT_STUN_ANGLE),
+                                    "A9: noHit+high emits SWEETSPOT_STUN_ANGLE");
+
+                            // (4) Mid-brace facing turn settles along final facing (+X), missing old +Z target.
+                            near(h, HP - a9TurnSide.getHealth(), 75.0, "A9: E-A settles along final facing (+X)");
+                            near(h, HP - a9TurnOld.getHealth(), 0.0, "A9: E-A does not hit old facing (+Z) after turn");
+                            System.out.println("[MYRIAD-CHIXIAO-EA] matrix=done nhlStun="
+                                    + PlayerDataProvider.get(a9NhlCenter).getBuff("g1_stun")
+                                    + " hlVented=" + hv + " hlStun=" + PlayerDataProvider.get(a9HlCenter).getBuff("g1_stun")
+                                    + " nhhStun=" + PlayerDataProvider.get(a9NhhCenter).getBuff("g1_stun"));
+                        }
+
+                        // --- Arena 10..12: E-B low/half/full tiers, farthest fissure, non-hero, empty, wind walls ---
+                        if (t == 1) {
+                            SENT_PACKETS.computeIfAbsent(a10Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a11Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a12Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a10Half.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a10Low.getUUID(), id -> new ArrayList<>()).clear();
+                            WindWallSystem.createWall(a10WaWallOwner, PlayerDataProvider.get(a10WaWallOwner), 40, false);
+                            WindWallSystem.createWall(a10WbWallOwner, PlayerDataProvider.get(a10WbWallOwner), 40, false);
+
+                            ChixiaoValor.setValor(a10Low, 20);
+                            SkillSystem.cast(a10Low, CharacterType.SLOT_E);
+                            ChixiaoValor.setValor(a10Half, 50);
+                            SkillSystem.cast(a10Half, CharacterType.SLOT_E);
+                            ChixiaoValor.setValor(a10Multi, 100);
+                            SkillSystem.cast(a10Multi, CharacterType.SLOT_E);
+                            ChixiaoValor.setValor(a10MobCast, 100);
+                            SkillSystem.cast(a10MobCast, CharacterType.SLOT_E);
+                            ChixiaoValor.setValor(a10Empty, 100);
+                            SkillSystem.cast(a10Empty, CharacterType.SLOT_E);
+                            ChixiaoValor.setValor(a10WallAfter, 100);
+                            SkillSystem.cast(a10WallAfter, CharacterType.SLOT_E);
+                            ChixiaoValor.setValor(a10WallBefore, 100);
+                            SkillSystem.cast(a10WallBefore, CharacterType.SLOT_E);
+                        }
+                        if (t == 18) {
+                            // Low (20): 85 * 1.16 = 98.6, NO shatter, NO sunder, NO fissure.
+                            near(h, ModShieldSystem.value(a10LowHero), 200.0 - 98.6,
+                                    "A10: Low E-B absorbs normally without 35% shatter");
+                            h.assertTrue(!ChixiaoValor.isSunderedBy(a10Low, a10LowHero), "A10: Low E-B applies NO sunder");
+                            h.assertTrue(hasOwnerVfxKind(a10Observer, a10Low.getId(), 5, AbilityVfxGeometry.ARC, RendingWaveSkill.WAVE_LOW_ANGLE),
+                                    "A10: Low E-B emits WAVE_LOW_ANGLE");
+                            h.assertTrue(!hasSound(a10Low, SoundEvents.GRINDSTONE_USE) && !hasSound(a10Low, SoundEvents.SHIELD_BREAK),
+                                    "A10: Low E-B plain absorb plays NO shatter sound");
+                            h.assertTrue(!hasOwnerVfxKind(a10Observer, a10Low.getId(), 5, AbilityVfxGeometry.SEAL, RendingWaveSkill.SUNDER_MARK_ANGLE),
+                                    "A10: Low E-B emits NO sunder mark");
+
+                            // Half (50): 35% of 200 shattered (70 -> 130 left), then 85 * 1.40 = 119 absorbed -> 11 left, Sunder ON, NO fissure.
+                            near(h, ModShieldSystem.value(a10HalfHero), 11.0,
+                                    "A10: Half E-B shatters 35% then absorbs 119 -> 11 shield left");
+                            h.assertTrue(ChixiaoValor.isSunderedBy(a10Half, a10HalfHero), "A10: Half E-B applies Sunder");
+                            h.assertTrue(hasOwnerVfxKind(a10Observer, a10Half.getId(), 5, AbilityVfxGeometry.ARC, RendingWaveSkill.WAVE_HALF_ANGLE),
+                                    "A10: Half E-B emits WAVE_HALF_ANGLE");
+                            h.assertTrue(hasOwnerVfxKind(a10Observer, a10Half.getId(), 5, AbilityVfxGeometry.BURST, MountainCleaveSkill.SHATTER_CRACK_ANGLE),
+                                    "A10: Half E-B partial shatter emits SHATTER_CRACK_ANGLE");
+                            h.assertTrue(hasSound(a10Half, SoundEvents.GRINDSTONE_USE),
+                                    "A10: Half E-B partial shatter plays grindstone sound");
+                            h.assertTrue(hasOwnerVfxKind(a10Observer, a10Half.getId(), 5, AbilityVfxGeometry.SEAL, RendingWaveSkill.SUNDER_MARK_ANGLE),
+                                    "A10: Half E-B hero hit emits SUNDER_MARK_ANGLE");
+                            h.assertTrue(!hasOwnerVfxBurstRadius(a10Observer, a10Half.getId(), 5, RendingWaveSkill.FISSURE_RADIUS),
+                                    "A10: Half E-B triggers NO fissure");
+
+                            // Multi-hero full (100): fissure at farthest hero (z=10), NOT near (z=4); farSide takes 61.2 + root.
+                            near(h, HP - a10Near.getHealth(), 153.0, "A10: Near hero (z=4) takes wave only, outside z=10 fissure");
+                            near(h, HP - a10Far.getHealth(), 153.0 + 70.38, "A10: Farthest hero (z=10) takes wave + sundered fissure");
+                            near(h, HP - a10FarSide.getHealth(), 61.2, "A10: Side enemy near farthest hero takes 4b fissure");
+                            h.assertTrue(PlayerDataProvider.get(a10FarSide).getBuff("g1_root") >= 4, "A10: Far side rooted by fissure");
+                            h.assertTrue(hasOwnerVfxAt(a11Observer, a10Multi.getId(), 5, AbilityVfxGeometry.BURST, 360,
+                                            RendingWaveSkill.FISSURE_RADIUS, a10Far.position()),
+                                    "A11: Farthest fissure BURST centers on farthest hero");
+
+                            // Non-hero only (full 100): no sunder mark, no fissure.
+                            h.assertTrue(!hasOwnerVfxKind(a11Observer, a10MobCast.getId(), 5, AbilityVfxGeometry.SEAL, RendingWaveSkill.SUNDER_MARK_ANGLE),
+                                    "A11: Non-hero E-B emits NO sunder mark");
+                            h.assertTrue(!hasOwnerVfxBurstRadius(a11Observer, a10MobCast.getId(), 5, RendingWaveSkill.FISSURE_RADIUS),
+                                    "A11: Non-hero E-B triggers NO fissure");
+
+                            // Empty (full 100): no fissure.
+                            h.assertTrue(!hasOwnerVfxBurstRadius(a10Observer, a10Empty.getId(), 5, RendingWaveSkill.FISSURE_RADIUS),
+                                    "A10: Empty E-B triggers NO fissure");
+
+                            // Wind wall after first hit: before-wall hero hit + fissure at z=4; behind-wall z=11 untouched.
+                            near(h, HP - a10WaBefore.getHealth(), 153.0 + 70.38,
+                                    "A12: Wind-wall-after-hit keeps hit & fissure on pre-wall hero");
+                            near(h, HP - a10WaBehind.getHealth(), 0.0,
+                                    "A12: Enemy behind wind wall takes NO damage");
+                            h.assertTrue(!ChixiaoValor.isSunderedBy(a10WallAfter, a10WaBehind)
+                                    && PlayerDataProvider.get(a10WaBehind).getBuff("g1_root") == 0,
+                                    "A12: Enemy behind wind wall receives NO sunder or root");
+                            h.assertTrue(hasOwnerVfxAt(a12Observer, a10WallAfter.getId(), 5, AbilityVfxGeometry.BURST, 360,
+                                            RendingWaveSkill.FISSURE_RADIUS, a10WaBefore.position()),
+                                    "A12: Wind-wall-after-hit fissure centers on pre-wall hero");
+
+                            // Wind wall before first hit: completely intercepted, no damage or fissure.
+                            near(h, HP - a10WbBehind.getHealth(), 0.0,
+                                    "A12: Wind-wall-before-first-hit blocks damage completely");
+                            h.assertTrue(!ChixiaoValor.isSunderedBy(a10WallBefore, a10WbBehind)
+                                    && !hasOwnerVfxBurstRadius(a12Observer, a10WallBefore.getId(), 5, RendingWaveSkill.FISSURE_RADIUS),
+                                    "A12: Wind-wall-before-first-hit produces NO sunder or fissure");
+                            System.out.println("[MYRIAD-CHIXIAO-EB] multiFarDmg=" + (HP - a10Far.getHealth())
+                                    + " waBeforeDmg=" + (HP - a10WaBefore.getHealth())
+                                    + " waBehindDmg=" + (HP - a10WaBehind.getHealth())
+                                    + " wbBehindDmg=" + (HP - a10WbBehind.getHealth()));
+                        }
+
                         if (t == FINISH_TICK) {
                             done[0] = true;
                             a6Mob.discard();
+                            a10Pig.discard();
                             cleanup.run();
-                            System.out.println("[MYRIAD-CHIXIAO-VALOR] PASS: all 9 Valor & 8-skill arenas verified");
+                            System.out.println("[MYRIAD-CHIXIAO-VALOR] PASS: all 13 Valor & 8-skill arenas verified");
                             h.succeed();
                         }
                     } catch (Throwable failure) {
                         done[0] = true;
                         a6Mob.discard();
+                        a10Pig.discard();
                         cleanup.run();
                         throw failure;
                     }
@@ -807,6 +1076,26 @@ public final class ChixiaoValorChecks {
                         && cp.payload() instanceof AbilityVfxPayload vfx
                         && vfx.owner() == ownerId && vfx.theme() == 8 && vfx.variant() == variant
                         && vfx.kind() == kind && (int) vfx.angle() == angle);
+    }
+
+    private static boolean hasOwnerVfxBurstRadius(ServerPlayer observer, int ownerId, int variant, double radius) {
+        return SENT_PACKETS.getOrDefault(observer.getUUID(), List.of()).stream()
+                .anyMatch(pkt -> pkt instanceof ClientboundCustomPayloadPacket cp
+                        && cp.payload() instanceof AbilityVfxPayload vfx
+                        && vfx.owner() == ownerId && vfx.theme() == 8 && vfx.variant() == variant
+                        && vfx.kind() == AbilityVfxGeometry.BURST && (int) vfx.angle() == 360
+                        && Math.abs(vfx.radius() - radius) < 0.2);
+    }
+
+    private static boolean hasOwnerVfxAt(ServerPlayer observer, int ownerId, int variant, int kind, int angle,
+                                         double radius, Vec3 target) {
+        return SENT_PACKETS.getOrDefault(observer.getUUID(), List.of()).stream()
+                .anyMatch(pkt -> pkt instanceof ClientboundCustomPayloadPacket cp
+                        && cp.payload() instanceof AbilityVfxPayload vfx
+                        && vfx.owner() == ownerId && vfx.theme() == 8 && vfx.variant() == variant
+                        && vfx.kind() == kind && (int) vfx.angle() == angle
+                        && Math.abs(vfx.radius() - radius) < 0.2
+                        && vfx.from().multiply(1, 0, 1).distanceTo(target.multiply(1, 0, 1)) < 0.35);
     }
 
     private static void near(GameTestHelper h, double actual, double expected, String msg) {

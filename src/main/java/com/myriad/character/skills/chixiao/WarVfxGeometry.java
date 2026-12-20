@@ -33,6 +33,28 @@ public final class WarVfxGeometry {
                 }
             }
             case ARC -> {
+                if (p.variant() == 5 && (p.angle() == RendingWaveSkill.WAVE_LOW_ANGLE
+                        || p.angle() == RendingWaveSkill.WAVE_HALF_ANGLE
+                        || p.angle() == RendingWaveSkill.WAVE_FULL_ANGLE)) {
+                    boolean half = p.angle() >= RendingWaveSkill.WAVE_HALF_ANGLE;
+                    boolean full = p.angle() >= RendingWaveSkill.WAVE_FULL_ANGLE;
+                    Vec3 center = at.add(f.scale(r * 0.52));
+                    b.frame(center, s, f, r * 0.42, r * 0.24, WAR_HD_EDGE, k, half ? 0.96 : 0.84);
+                    if (half) {
+                        for (int sign : new int[]{-1, 1}) {
+                            Vec3 edge = s.scale(sign * 0.72);
+                            b.line(at.add(edge), at.add(f.scale(r * 0.95)).add(edge), UP, 0.06, BRONZE, 0.90);
+                        }
+                    }
+                    if (full) {
+                        b.frame(center.add(UP.scale(0.08)), s, f, r * 0.52, r * 0.30, WAR_HD_LACQUER, k + 1, 0.92);
+                        b.line(at.add(0, 0.06, 0), at.add(f.scale(r * 1.15)).add(0, 0.06, 0), UP, 0.09, IVORY, 0.96);
+                        if (!reduced) {
+                            b.frame(center.add(0, 0.14, 0), s, f, r * 0.38, r * 0.22, WAR_HD_FLAKES, k + 2, 0.82);
+                        }
+                    }
+                    break;
+                }
                 double span=Math.toRadians(p.angle()==0?80:p.angle()),yaw=Math.atan2(f.z,f.x);
                 double extent=r*Math.sin(span*.5),front=r*Math.cos(span*.5);
                 Vec3 center=at.add(f.scale(front*.82));
@@ -49,6 +71,24 @@ public final class WarVfxGeometry {
             }
             case BEAM,TRAIL -> {
                 if(at.distanceToSqr(end)<1e-8)break;
+                if (p.variant() == 4 && (p.angle() == CrimsonParrySkill.SWEETSPOT_ANGLE
+                        || p.angle() == CrimsonParrySkill.SWEETSPOT_STUN_ANGLE)) {
+                    boolean stunned = p.angle() == CrimsonParrySkill.SWEETSPOT_STUN_ANGLE;
+                    double halfWidth = Math.max(0.25, p.radius());
+                    for (int sign : new int[]{-1, 1}) {
+                        Vec3 offset = s.scale(sign * halfWidth);
+                        ribbon(b, at.add(offset), end.add(offset), up, stunned ? 0.20 : 0.14, k, stunned ? 0.95 : 0.80);
+                        b.line(at.add(offset).add(0, 0.025, 0), end.add(offset).add(0, 0.025, 0), UP,
+                                stunned ? 0.075 : 0.055, stunned ? VERMILION : DARK, stunned ? 0.94 : 0.78);
+                    }
+                    if (stunned) {
+                        b.line(at.add(0, 0.04, 0), end.add(0, 0.04, 0), UP, 0.095, IVORY, 0.96);
+                        if (!reduced) {
+                            b.frame(at.lerp(end, 0.5), s, up, halfWidth * 0.82, 0.30, WAR_HD_FLAKES, k, 0.78);
+                        }
+                    }
+                    break;
+                }
                 boolean returning=p.angle()==180;
                 if(p.variant()==6) {
                     ribbon(b,at,end,up,.37,k,.95);
@@ -64,6 +104,13 @@ public final class WarVfxGeometry {
                 }
             }
             case SEAL -> {
+                if (p.variant() == 5 && p.angle() == RendingWaveSkill.SUNDER_MARK_ANGLE) {
+                    b.frame(at, s, UP, r * 0.56, r * 0.62, WAR_HD_SIGIL, k, 0.94);
+                    if (!reduced) {
+                        ribbon(b, at.subtract(s.scale(r * 0.52)), at.add(s.scale(r * 0.52)), UP, 0.08, k, 0.86);
+                    }
+                    break;
+                }
                 if(p.variant()==0) {
                     int marks=(int)Math.clamp(p.angle(),1,3);
                     for(int i=0;i<marks;i++) {

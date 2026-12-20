@@ -10,7 +10,9 @@ import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityVfxMaterials;
 import com.myriad.character.skills.chixiao.ChixiaoAudio;
+import com.myriad.character.skills.chixiao.CrimsonParrySkill;
 import com.myriad.character.skills.chixiao.MountainCleaveSkill;
+import com.myriad.character.skills.chixiao.RendingWaveSkill;
 import com.myriad.character.skills.chixiao.WarVfxGeometry;
 import com.myriad.client.firstperson.hand.WarBladeValorGeometry;
 import com.myriad.client.firstperson.hand.WarSpiritHandMotion;
@@ -232,6 +234,46 @@ public final class WarSpiritHandChecks {
         h.assertTrue(breakQuads.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_FLAKES),
                 "Full shield break renders shard flakes");
         h.assertTrue(breakReduced.size() <= breakQuads.size(), "Reduced motion simplifies full-break shard count");
+
+        // Seam D: E-A sweetspot beam matches 2.2b (half-width 1.1) and separates stunned vs non-stunned control line.
+        var sweetPlain = new AbilityVfxPayload(1, -1, 8, 4, AbilityVfxGeometry.BEAM,
+                new Vec3(0, 0.35, 0), new Vec3(0, 0.35, 7), (float) CrimsonParrySkill.SWEETSPOT_HALF_WIDTH,
+                CrimsonParrySkill.SWEETSPOT_ANGLE, 6, 1L, false);
+        var sweetStun = new AbilityVfxPayload(1, -1, 8, 4, AbilityVfxGeometry.BEAM,
+                new Vec3(0, 0.35, 0), new Vec3(0, 0.35, 7), (float) CrimsonParrySkill.SWEETSPOT_HALF_WIDTH,
+                CrimsonParrySkill.SWEETSPOT_STUN_ANGLE, 6, 1L, false);
+        var plainQuads = WarVfxGeometry.build(sweetPlain, 0.2f, false);
+        var stunQuads = WarVfxGeometry.build(sweetStun, 0.2f, false);
+        double plainSpanX = plainQuads.stream()
+                .flatMap(q -> java.util.stream.Stream.of(q.a().x, q.b().x, q.c().x, q.d().x))
+                .mapToDouble(Double::doubleValue).max().orElse(0.0)
+                - plainQuads.stream()
+                .flatMap(q -> java.util.stream.Stream.of(q.a().x, q.b().x, q.c().x, q.d().x))
+                .mapToDouble(Double::doubleValue).min().orElse(0.0);
+        h.assertTrue(plainSpanX >= 2.15 && plainSpanX <= 2.65,
+                "E-A sweetspot beam spans ~2.2b width: spanX=" + plainSpanX);
+        boolean plainHasIvory = plainQuads.stream().anyMatch(q -> (q.color() & 0xFFFFFF) == 0xFFF5DF);
+        boolean stunHasIvory = stunQuads.stream().anyMatch(q -> (q.color() & 0xFFFFFF) == 0xFFF5DF);
+        h.assertTrue(!plainHasIvory && stunHasIvory,
+                "Only stunned E-A sweetspot shows ivory control line (plain=" + plainHasIvory + " stun=" + stunHasIvory + ")");
+
+        // Seam D: E-B wave front clearly differentiates low, half, and full Valor tiers, and sunder mark renders sigil.
+        var waveLow = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.ARC,
+                new Vec3(0, 0.65, 0), new Vec3(0, 0.65, 1), 3.0f, RendingWaveSkill.WAVE_LOW_ANGLE, 8, 1L, false), 0.2f, false);
+        var waveHalf = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.ARC,
+                new Vec3(0, 0.65, 0), new Vec3(0, 0.65, 1), 3.0f, RendingWaveSkill.WAVE_HALF_ANGLE, 8, 1L, false), 0.2f, false);
+        var waveFull = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.ARC,
+                new Vec3(0, 0.65, 0), new Vec3(0, 0.65, 1), 3.0f, RendingWaveSkill.WAVE_FULL_ANGLE, 8, 1L, false), 0.2f, false);
+        h.assertTrue(!waveLow.isEmpty() && waveHalf.size() > waveLow.size() && waveFull.size() > waveHalf.size(),
+                "E-B wave front scales visibly low<half<full: " + waveLow.size() + "/" + waveHalf.size() + "/" + waveFull.size());
+        var sunderQuads = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.SEAL,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 0.65f, RendingWaveSkill.SUNDER_MARK_ANGLE, 14, 1L, false), 0.2f, false);
+        var sunderReduced = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.SEAL,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 0.65f, RendingWaveSkill.SUNDER_MARK_ANGLE, 14, 1L, false), 0.2f, true);
+        h.assertTrue(sunderQuads.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_SIGIL),
+                "E-B sunder mark renders WAR_HD_SIGIL");
+        h.assertTrue(sunderReduced.size() <= sunderQuads.size(),
+                "Reduced motion keeps E-B sunder mark compact");
 
         // Seam B: Segmented gold spine inlay driven by exact server Valor thresholds (0, 49, 50, 99, 100).
         var identity = new org.joml.Matrix4f();
