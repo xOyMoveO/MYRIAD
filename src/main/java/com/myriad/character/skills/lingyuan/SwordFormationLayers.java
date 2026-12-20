@@ -16,6 +16,16 @@ final class SwordFormationLayers {
 
     static boolean append(AbilityVfxPayload p,AbilityMeshBuilder b,SwordPixelLayers px,List<Quad> out,double phase){
         Vec3 at=p.from(),f=direction(at,p.to());
+        if ((p.variant()==3 || p.variant()==6) && p.kind()==FLIGHT && p.angle()==180) {
+            double travel = p.variant()==3 ? b.progress : Math.min(1,b.progress*1.2);
+            Vec3 tip = at.lerp(p.to(),travel);
+            double length = Math.min(1.45,at.distanceTo(p.to()));
+            if (travel<1) SwordModelAsset.append(out,"body_lod",SwordModelAsset.centerAtTip(tip,f,length),f,length,0,b.fade);
+            Vec3 tail = at.distanceToSqr(tip)>4 ? tip.subtract(f.scale(2)) : at;
+            px.clippedWake(tail,tip,.12,phase);
+            px.chip(tip,.13,ICE,1);
+            return true;
+        }
         switch(p.variant()){
             case 0 -> {
                 if(p.kind()!=SHIELD||p.angle()<1||p.angle()>4)return false;
@@ -68,14 +78,6 @@ final class SwordFormationLayers {
                 }
             }
             case 3 -> {
-                if (p.kind()==FLIGHT && p.angle()==180) {
-                    Vec3 tip = at.lerp(p.to(), b.progress);
-                    double length = Math.min(1.45, at.distanceTo(p.to()));
-                    SwordModelAsset.append(out,"body_lod",SwordModelAsset.centerAtTip(tip,f,length),f,length,0,b.fade);
-                    px.clippedWake(at,tip,.12,phase);
-                    px.chip(tip,.13,ICE,1);
-                    break;
-                }
                 if(p.kind()==SHIELD&&p.anchor()>=0)return true; // Replaced by the timed shield fan.
                 if(p.kind()!=WALL)return false;
                 Vec3 flat=horizontal(f),right=side(flat);
@@ -127,6 +129,8 @@ final class SwordFormationLayers {
             }
             case 6 -> {
                 if(p.kind()==SEAL&&p.angle()!=359&&p.life()>=20){
+                    b.ring(at,.55,.065,GOLD,.95);
+                    b.ring(at,.28,.045,ICE,.95);
                     // Broken edge only: never fill the playable area with a decal.
                     for(int i=0;i<16;i++){
                         double a=i*Math.PI/8;

@@ -13,7 +13,7 @@ public final class AbilityVisualLifetime {
         if(p.instance()>0)ended.put(key(p),now+(swordArray(p) ? 80 : 32));
     }
     private static boolean swordArray(AbilityVfxPayload p) {
-        return p.theme()==5 && p.variant()==5;
+        return p.theme()==5 && (p.variant()==5 || p.variant()==6 && (p.kind()==AbilityVfxGeometry.SEAL || p.kind()==AbilityVfxGeometry.CANCEL));
     }
     public boolean finished(AbilityVfxPayload p,long now){
         if(p.instance()<=0||(p.kind()!=AbilityVfxGeometry.FLIGHT && !swordArray(p)

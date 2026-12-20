@@ -89,7 +89,9 @@ public final class ThousandSwordsSkill extends AbilitySkill {
             EmbeddedSwords.embed(c.player, at.add(offset), at);
         }
 
-        int token = ++m.count;
+        if (m.until > 0) AbilityVisuals.finishFlight(c, m.count);
+        int token = c.newVisualInstance();
+        m.count = token;
         m.point = at;
         m.last = c.now() + RECAST_DELAY_TICKS;
         m.until = c.now() + DURATION_TICKS;
@@ -115,7 +117,8 @@ public final class ThousandSwordsSkill extends AbilitySkill {
             }
             return true;
         }, () -> {
-            if (m.count == token) {
+            if (m.count == token && m.until > 0) {
+                AbilityVisuals.finishFlight(c, token);
                 m.until = 0;
                 c.buff(RECAST_BUFF, 0);
                 if (capMem.count == capToken) {
@@ -131,6 +134,7 @@ public final class ThousandSwordsSkill extends AbilitySkill {
         if (m.count != token || m.until <= 0) return;
         m.until = 0;
         c.buff(RECAST_BUFF, 0);
+        AbilityVisuals.finishFlight(c, token);
         Vec3 center = m.point != null ? m.point : c.player.position();
         EmbeddedSwords.convergeToPoint(c, center, CONVERGE_RANGE, CONVERGE_DAMAGE.value(c));
         var capMem = c.memory("cap_token");

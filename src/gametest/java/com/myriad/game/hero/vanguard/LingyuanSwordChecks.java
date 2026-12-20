@@ -70,7 +70,7 @@ public final class LingyuanSwordChecks {
 
     private boolean ended(ServerPlayer owner, AbilityVfxPayload effect) {
         var lifetime = new com.myriad.character.ability.AbilityVisualLifetime();
-        for (var end : effects(owner,5,AbilityVfxGeometry.CANCEL)) {
+        for (var end : effects(owner,effect.variant(),AbilityVfxGeometry.CANCEL)) {
             if (end.angle()==2) lifetime.end(end, owner.level().getGameTime());
         }
         return lifetime.finished(effect, owner.level().getGameTime());
@@ -341,12 +341,16 @@ public final class LingyuanSwordChecks {
 
             // 8. U-A (g2_lingyuan_ua): 4 outer swords + cap 8 (g2_lingyuan_ua_cap=8) + recast after 15t converges all <=16b + root + P-B.
             Vec3 uaOrigin = arena();
-            ServerPlayer uaActor = hero(uaOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer uaActor = hero(uaOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer uaEnemy = hero(uaOrigin.add(0, 0, 8), "shuo", Faction.DESTRUCTION, true);
             learn(uaActor, 1, 6);
             for (int i = 0; i < 4; i++) {
                 EmbeddedSwords.embedAt(uaActor, uaOrigin.add((i - 1.5) * 1.5, 0, 12));
             }
+
+            var autoActor=hero(arena(),"lingyuan",Faction.GUARDIAN,true);
+            learn(autoActor,6);
+            var autoRoots=new ArrayList<Vec3>();
 
             // 9. U-B (g2_lingyuan_ub): 0-sword baseline (336, 3.0 width) vs 6-sword enhanced (+60%=537.6, 4.5 width, 16t stun, P-B)
             //    vs interrupted during gather consumes 0 swords.
@@ -481,6 +485,16 @@ public final class LingyuanSwordChecks {
                             partial.setXRot(0);
 
                             // U-A open (4 pre-embedded + 4 outer = 8!)
+                            aimGround(autoActor,8);
+                            SkillSystem.cast(autoActor,CharacterType.SLOT_R);
+                            AbilityRuntime.confirm(autoActor);
+                            var center=AbilityRuntime.context(autoActor,FirstGroupSkills.node("lingyuan",6)).memory().point;
+                            h.assertTrue(EmbeddedSwords.count(autoActor)==4,"Four outer blades before rain");
+                            EmbeddedSwords.embedAt(autoActor,center.add(0,0,15.99));
+                            EmbeddedSwords.embedAt(autoActor,center.add(0,0,16.1));
+                            EmbeddedSwords.withinRange(autoActor,center,16).forEach(s->autoRoots.add(s.pos().add(0,.85,0)));
+                            h.assertTrue(autoRoots.size()==5,"Five blades inside, one outside");
+                            autoActor.setPos(autoActor.position().add(6,0,0));
                             aimGround(uaActor, 8);
                             SkillSystem.cast(uaActor, CharacterType.SLOT_R);
                             AbilityRuntime.confirm(uaActor);
@@ -662,8 +676,8 @@ public final class LingyuanSwordChecks {
                                     "U-A recast is unavailable before 15 ticks");
                         }
 
-                        // Tick 18: U-A recast (converges all 8 swords, drops cap to 6, triggers root & P-B); verify E-A!
-                        if (age == 18) {
+                        // Tick 16: U-A recast (converges all 8 swords, drops cap to 6, triggers root & P-B); verify E-A!
+                        if (age == 16) {
                             near(BASE_HP - eaHeroEnemy.getHealth(), 131.4, 0.2,
                                     "E-A 3 piercing swords hit enemy hero for 3*43.8 = 131.4");
                             var eaSwords = EmbeddedSwords.active(eaHeroActor);
@@ -676,6 +690,8 @@ public final class LingyuanSwordChecks {
                             var uaData = PlayerDataProvider.get(uaActor);
                             h.assertTrue(uaData.getBuff(ThousandSwordsSkill.RECAST_BUFF) > 0,
                                     "U-A recast buff active after 15t delay");
+                            var activeDomain=domain(uaActor);
+                            h.assertTrue(!ended(uaActor,activeDomain),"Domain visible until recast");
                             float uaManaBefore = uaData.getMana();
                             SkillSystem.cast(uaActor, CharacterType.SLOT_R);
                             h.assertTrue(uaData.getMana() == uaManaBefore
@@ -684,6 +700,8 @@ public final class LingyuanSwordChecks {
                                     && uaData.getBuff(EmbeddedSwords.UA_CAP_KEY) == 0
                                     && uaData.getBuff(ThousandSwordsSkill.RECAST_BUFF) == 0,
                                     "U-A recast converges all 8 swords free, restores cap 6 and clears recast buff");
+                            checkDomain(uaActor,8,15);
+                            h.assertTrue(!ended(autoActor,domain(autoActor)),"Other owner's field remains");
                             near(BASE_HP - uaEnemy.getHealth(), 240.3, 0.25,
                                     "U-A 8-sword convergence deals 53.4*(1 + 7*0.50) = 240.3");
                             h.assertTrue(PlayerDataProvider.get(uaEnemy).getBuff("g1_root") == 24,
@@ -772,6 +790,19 @@ public final class LingyuanSwordChecks {
                         }
 
                         // Tick 85: verify E-B full 4 pulses vs early-stopped 1 pulse
+                        if (age==82) {
+                            checkDomain(autoActor,5,80);
+                            var rain=effects(autoActor,6,AbilityVfxGeometry.PILLAR);
+                            h.assertTrue(rain.size()==12 && rain.stream().allMatch(v->v.from().y>v.to().y)
+                                    && rain.stream().map(AbilityVfxPayload::started).distinct().count()==4
+                                    && effects(uaActor,6,AbilityVfxGeometry.PILLAR).isEmpty(),
+                                    "Auto four descending showers, manual no late rain");
+                            var flights=effects(autoActor,6,AbilityVfxGeometry.FLIGHT);
+                            for (var root:autoRoots) h.assertTrue(flights.stream().anyMatch(v->v.from().distanceTo(root)<.001),
+                                    "Real ground sword start "+root);
+                            h.assertTrue(EmbeddedSwords.count(autoActor)==1,"Outside sword remains");
+                        }
+
                         if (age == 85) {
                             var rounds = effects(ebFullActor,5,AbilityVfxGeometry.BURST);
                             var fullEdges = effects(ebFullActor,5,AbilityVfxGeometry.TRAIL);
@@ -834,6 +865,19 @@ public final class LingyuanSwordChecks {
             cleanup();
             throw failure;
         }
+    }
+
+    private AbilityVfxPayload domain(ServerPlayer p) {
+        return effects(p,6,AbilityVfxGeometry.SEAL).stream().filter(v->v.life()==80).findFirst().orElseThrow();
+    }
+
+    private void checkDomain(ServerPlayer p,int count,int elapsed) {
+        var field=domain(p);
+        h.assertTrue(ended(p,field) && EmbeddedSwords.cap(p)==6,"End field instance and restore capacity");
+        var flights=effects(p,6,AbilityVfxGeometry.FLIGHT);
+        h.assertTrue(flights.size()==count && flights.stream().allMatch(v->v.started()==field.started()+elapsed
+                && v.to().distanceTo(field.from().add(0,.79,0))<.001 && v.life()<=4 && !ended(p,v)),
+                "Convergence ends at stationary domain center on settlement tick "+elapsed);
     }
 
     private Vec3 arena() {

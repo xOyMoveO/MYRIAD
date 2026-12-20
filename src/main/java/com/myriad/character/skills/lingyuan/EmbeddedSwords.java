@@ -311,8 +311,8 @@ public final class EmbeddedSwords {
             sweepSwordSegment(uaCast, from, end, segment, hitThisSword, targetHits, lockedTargets,
                     swordDamage, CONVERGE_REPEAT_MULTIPLIER, false);
             SwordVisuals.convergeBeam(uaCast, from, end);
-            if (segment.windBlocked()) {
-                segment.showWindIntercept();
+            if (segment.windBlocked() || segment.blocked()) {
+                if (segment.windBlocked()) segment.showWindIntercept();
                 AbilityVisuals.dissipate(uaCast, end);
             }
         }

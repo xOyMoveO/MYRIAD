@@ -67,8 +67,7 @@ public final class SwordVisuals {
 
     static void convergeBeam(Cast c, Vec3 from, Vec3 to) {
         if (from.distanceToSqr(to) < 1.0E-6) return;
-        AbilityVisuals.beam(c, from, to, .18);
-        AbilityVisuals.emit(c, TRAIL, from, to, .24, 0, 7, false);
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .18, 180, 4, c.newVisualInstance());
     }
 
     static void heavenGatherStreams(Cast c, Vec3 origin) {
@@ -115,7 +114,10 @@ public final class SwordVisuals {
         AbilityVisuals.fieldLayer(c, BURST, ground, ground.add(c.forward(1)),
                 SwordArraySkill.RADIUS, round, instance==0 ? 4 : 8, instance);
     }
-    public static void rain(Cast c){AbilityVisuals.field(c,c.point,ThousandSwordsSkill.RADIUS,ThousandSwordsSkill.DURATION_TICKS);}
+    public static void rain(Cast c) {
+        AbilityVisuals.fieldLayer(c, SEAL, c.point.add(0,.06,0), c.point.add(c.forward(1)),
+                ThousandSwordsSkill.RADIUS, 360, ThousandSwordsSkill.DURATION_TICKS, c.memory().count);
+    }
     public static void rainPulse(Cast c,Vec3 at,int round){
         // Always show a small shower, including an empty field; authoritative damage stays in the skill.
         for(int i=0;i<3;i++){
