@@ -34,6 +34,20 @@ public final class LingyuanHandChecks {
         var point = LingyuanHandRig.sword(m,MeleeStrokeTiming.HIT,false,0).transformPosition(new Vector3f(0,1.20625f,0));
         h.assertTrue(point.z < idle.z - .7 && point.y < -.28 && Math.abs(point.x) < .28,
                 "First attack presents a clear forward thrust under the reticle");
+        for (int swing = 0; swing < 3; swing++) {
+            double start = 4 * swing;
+            var before = m.pose(start);
+            if (swing > 0) m.cue(0, BASIC, start, 9, 6);
+            h.assertTrue(m.pose(start).equals(before) && m.pose(start + MeleeStrokeTiming.HIT).point() > .95
+                    && m.pose(start + MeleeStrokeTiming.END_OF_CUT).point() >= .7,
+                    "Each renewed flight guides with two fingers through contact and follow-through");
+        }
+        var guided = m.pose(10);
+        m.cue(3, CAST, 10, 12, 0);
+        h.assertTrue(m.pose(10).equals(guided) && m.pose(20).equals(LingyuanHandMotion.IDLE),
+                "Recall picks up the current gesture and releases it");
+        m.reset();
+        m.cue(0,BASIC,0,9,20);
         var earlier = m.pose(1-MeleeStrokeTiming.ENTRY_SAMPLE);
         var during = m.pose(1);
         m.cue(0,BASIC,1,9,20);

@@ -57,6 +57,7 @@ public final class SwordVolleySkill extends AbilitySkill {
         Vec3 aim = c.player.getLookAngle();
         Vec3 direction = aim.lengthSqr() < 1.0E-8 ? c.forward(1) : aim.normalize();
         final Vec3 launchEye = c.player.getEyePosition();
+        SwordVisuals.volley(c, launchEye, direction);
         final double eyeOffset = launchEye.y - c.player.getY();
         final double velocity = SPEED * HeroProjectileTuning.SPEED;
         final double padding = HIT_RADIUS * HeroProjectileTuning.ENTITY_PADDING;
@@ -175,7 +176,4 @@ public final class SwordVolleySkill extends AbilitySkill {
         }, finish);
     }
 
-    @Override public void present(Cast c) {
-        SwordVisuals.volley(c);
-    }
 }

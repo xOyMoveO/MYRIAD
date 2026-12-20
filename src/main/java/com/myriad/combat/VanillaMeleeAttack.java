@@ -154,7 +154,7 @@ public final class VanillaMeleeAttack {
         com.myriad.character.skills.sulan.SulanAudio.swing(player);
         com.myriad.character.skills.keheng.KehengBasic.swing(player);
         com.myriad.character.skills.yingxiao.NightBasicVisuals.swing(player);
-        com.myriad.character.skills.lingyuan.LingyuanHandCues.basic(player,data.getCharacterId());
+        com.myriad.character.skills.lingyuan.LingyuanHandCues.basic(player,data.getCharacterId(),target);
         com.myriad.character.ability.WarSpiritHandCues.basic(player,data.getCharacterId(),
                 (int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));
         return true;

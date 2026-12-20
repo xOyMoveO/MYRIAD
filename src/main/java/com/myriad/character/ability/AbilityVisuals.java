@@ -4,6 +4,8 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.Packets;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.level.ServerPlayer;
 import java.util.function.Predicate;
@@ -32,6 +34,9 @@ public final class AbilityVisuals {
         case "lingyuan"->5;case "hanze"->6;case "qingluo"->7;case "chixiao"->8;case "yunsheng"->9;case "shuo"->10;case "keheng"->11;case "yike"->12;case "rivet"->13;case "luoxia"->14;case "cendu"->15;default->0;};}
     public static void emit(Cast c,int kind,Vec3 from,Vec3 to,double radius,double angle,int life,boolean personal) {
         send(c,kind,from,to,radius,angle,life,personal,-1);
+    }
+    public static void fieldLayer(Cast c, int kind, Vec3 from, Vec3 to, double radius, int signal, int life, int instance) {
+        send(c, kind, from, to, radius, signal, life, false, -1, instance);
     }
     /** A cancellable ground warning shares the instance lifetime used by flight visuals. */
     public static void groundWarning(Cast c, Vec3 from, Vec3 to, double radius, int signal, int instance) {
@@ -62,6 +67,13 @@ public final class AbilityVisuals {
         var attached=anchor<0?null:c.player.level().getEntity(anchor);
         broadcast(c.player, packet, viewer -> (attached == null || VisionSystem.canSee(viewer, attached))
                 && c.skill.visibleEffect(viewer, packet));
+    }
+
+    /** World-space target cue. The endpoint stays fixed even if its visibility subject moves. */
+    public static void targeted(ServerPlayer owner, AbilityVfxPayload packet, Entity target) {
+        if (!packet.valid() || packet.personal() || target == null || target.level() != owner.level()) return;
+        Packets.sendToPlayer(owner, packet);
+        broadcast(owner, packet, viewer -> viewer != owner && VisionSystem.canSee(viewer, target));
     }
 
     public static void broadcast(ServerPlayer owner, AbilityVfxPayload packet, Predicate<ServerPlayer> visible) {

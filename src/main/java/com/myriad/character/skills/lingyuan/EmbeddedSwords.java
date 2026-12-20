@@ -1,5 +1,7 @@
 package com.myriad.character.skills.lingyuan;
 
+import static com.myriad.character.ability.AbilityVfxGeometry.BURST;
+
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
@@ -64,6 +66,21 @@ public final class EmbeddedSwords {
     private static final Map<UUID, List<Sword>> SWORDS = new HashMap<>();
     private static final Map<UUID, Set<Integer>> ACTIVE_DOMAINS = new HashMap<>();
 
+    private record Formation(UUID owner, int id) {}
+    private static final Map<Formation, Runnable> FORMATION_CHANGES = new HashMap<>();
+
+    static void watchFormation(UUID owner, int number, Runnable changed) {
+        var id = new Formation(owner, number);
+        if (changed == null) FORMATION_CHANGES.remove(id);
+        else FORMATION_CHANGES.put(id, changed);
+    }
+
+    private static void formationChanged(UUID owner, int number) {
+        var id = new Formation(owner, number);
+        Runnable changed = FORMATION_CHANGES.get(id);
+        if (changed != null) changed.run();
+    }
+
     private EmbeddedSwords() {}
 
     public static int nextFormationId() {
@@ -122,14 +139,18 @@ public final class EmbeddedSwords {
         Cast visualCast = visualCast(player);
         while (list.size() >= limit) {
             Sword evicted = list.removeFirst();
-            if (visualCast != null) SwordVisuals.embeddedExpire(visualCast, evicted.pos());
+            formationChanged(evicted.owner(), evicted.formationId());
+            if (visualCast != null) {
+                SwordVisuals.retire(visualCast, evicted);
+                SwordVisuals.embeddedExpire(visualCast, evicted.pos());
+            }
         }
 
         Sword sword = new Sword(NEXT_SWORD_ID.incrementAndGet(), player.getUUID(), level, pos,
                 now, now + LIFETIME_TICKS, formationId);
         list.add(sword);
         sync(player);
-        if (visualCast != null) SwordVisuals.embeddedSpawn(visualCast, pos);
+        if (visualCast != null) SwordVisuals.embeddedSpawn(visualCast, sword);
         return sword;
     }
 
@@ -233,38 +254,38 @@ public final class EmbeddedSwords {
 
             Vec3 liveGoal = player.position().add(0, 0.85, 0);
             boolean anyAlive = false;
+            int arrived = 0;
             for (FlyingSword f : flights) {
                 if (!f.alive) continue;
                 Vec3 desired = f.pos.lerp(liveGoal, frac);
                 var segment = ProjectileBasicAttack.clip(player, f.pos, desired);
                 Vec3 end = segment.end();
 
-                sweepSwordSegment(wCast, f.pos, end, segment, f.hit, targetHits, lockedTargets,
+                sweepSwordSegment(wCast, f.pos, end, segment, f.visualId, f.hit, targetHits, lockedTargets,
                         swordDamage, RECALL_REPEAT_MULTIPLIER, true);
                 SwordVisuals.recallStep(wCast, f.pos, end, f.visualId);
                 f.pos = end;
 
-                if (segment.windBlocked()) {
-                    segment.showWindIntercept();
+                if (segment.windBlocked() || segment.blocked()) {
+                    if (segment.windBlocked()) segment.showWindIntercept();
                     f.alive = false;
-                    AbilityVisuals.finishFlight(wCast, f.visualId);
-                    AbilityVisuals.dissipate(wCast, end);
-                } else if (segment.blocked()) {
-                    f.alive = false;
-                    AbilityVisuals.finishFlight(wCast, f.visualId);
                     AbilityVisuals.dissipate(wCast, end);
                 } else if (progress + 1.0E-9 >= RECALL_ACTION_TICKS) {
                     f.alive = false;
-                    AbilityVisuals.finishFlight(wCast, f.visualId);
+                    arrived++;
                 } else {
                     anyAlive = true;
                 }
+            }
+            if (arrived > 0) {
+                player.level().playSound(null, liveGoal.x, liveGoal.y, liveGoal.z,
+                        SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, .85f, 1.35f);
             }
             return anyAlive && progress + 1.0E-9 < RECALL_ACTION_TICKS;
         });
 
         player.level().playSound(null, player.getX(), player.getY() + 0.8, player.getZ(),
-                SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 0.85f, 1.35f);
+                SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, .55f, 1.15f);
         return recalled.size();
     }
 
@@ -289,11 +310,12 @@ public final class EmbeddedSwords {
             var segment = ProjectileBasicAttack.clip(player, from, goal);
             Vec3 end = segment.end();
             Set<UUID> hitThisSword = new HashSet<>();
-            sweepSwordSegment(uaCast, from, end, segment, hitThisSword, targetHits, lockedTargets,
+            int visualId = uaCast.newVisualInstance();
+            sweepSwordSegment(uaCast, from, end, segment, visualId, hitThisSword, targetHits, lockedTargets,
                     swordDamage, CONVERGE_REPEAT_MULTIPLIER, false);
-            SwordVisuals.convergeBeam(uaCast, from, end);
-            if (segment.windBlocked()) {
-                segment.showWindIntercept();
+            SwordVisuals.convergeFlight(uaCast, from, end, visualId);
+            if (segment.windBlocked() || segment.blocked()) {
+                if (segment.windBlocked()) segment.showWindIntercept();
                 AbilityVisuals.dissipate(uaCast, end);
             }
         }
@@ -303,7 +325,7 @@ public final class EmbeddedSwords {
     }
 
     private static void sweepSwordSegment(Cast cast, Vec3 from, Vec3 end, ProjectileBasicAttack.Segment segment,
-            Set<UUID> hitBySword, Map<UUID, Integer> targetHits, Set<UUID> lockedTargets,
+            int visualId, Set<UUID> hitBySword, Map<UUID, Integer> targetHits, Set<UUID> lockedTargets,
             float baseDamage, float repeatMultiplier, boolean refundQOnLock) {
         ServerPlayer player = cast.player;
         AABB search = new AABB(from, end).inflate(RECALL_HIT_RADIUS + 0.4, 1.5, RECALL_HIT_RADIUS + 0.4);
@@ -313,13 +335,18 @@ public final class EmbeddedSwords {
                 continue;
             }
             hitBySword.add(target.getUUID());
+            player.level().playSound(null, target.getX(), target.getY()+.6, target.getZ(),
+                    SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, .3f, 1.6f);
             int hitNum = targetHits.merge(target.getUUID(), 1, Integer::sum);
             float dmg = baseDamage * (hitNum == 1 ? 1.0f : repeatMultiplier);
             cast.damageRapid(target, dmg, DamageCalc.Kind.MAGIC);
-            AbilityVisuals.burst(cast, target.position().add(0, 0.6, 0), 0.55);
+            Vec3 contact = target.position().add(0, .66, 0);
+            AbilityVisuals.fieldLayer(cast, BURST,
+                    contact, contact.add(cast.forward(1)), .55, 360, 9, visualId);
             if (hitNum == SWORD_LOCK_MIN_HITS && lockedTargets.add(target.getUUID())) {
                 cast.root(target, SWORD_LOCK_ROOT_TICKS, false);
-                AbilityVisuals.burst(cast, target.position().add(0, 0.4, 0), 1.25);
+                AbilityVisuals.following(cast, BURST,
+                        target, 1.25, SWORD_LOCK_MIN_HITS, 8);
                 if (refundQOnLock) {
                     CloudBreakSkill.onSwordLock(player);
                 }
@@ -346,6 +373,11 @@ public final class EmbeddedSwords {
             }
         }
         if (list.isEmpty()) SWORDS.remove(player.getUUID());
+        if (!removed.isEmpty()) {
+            removed.stream().map(Sword::formationId).distinct().forEach(id -> formationChanged(player.getUUID(), id));
+            Cast visual = visualCast(player);
+            if (visual != null) removed.forEach(sword -> SwordVisuals.retire(visual, sword));
+        }
         sync(player);
         return removed;
     }
@@ -357,8 +389,12 @@ public final class EmbeddedSwords {
         Cast visualCast = null;
         while (list.size() > limit) {
             Sword evicted = list.removeFirst();
+            formationChanged(evicted.owner(), evicted.formationId());
             if (visualCast == null) visualCast = visualCast(player);
-            if (visualCast != null) SwordVisuals.embeddedExpire(visualCast, evicted.pos());
+            if (visualCast != null) {
+                SwordVisuals.retire(visualCast, evicted);
+                SwordVisuals.embeddedExpire(visualCast, evicted.pos());
+            }
         }
         if (list.isEmpty()) SWORDS.remove(player.getUUID());
     }
@@ -383,7 +419,7 @@ public final class EmbeddedSwords {
             Cast visualCast = visualCast(player);
             if (visualCast != null) {
                 for (Sword s : list) {
-                    SwordVisuals.embeddedIdle(visualCast, s.pos(), s.remainingTicks(now));
+                    SwordVisuals.embeddedIdle(visualCast, s);
                 }
             }
         }
@@ -391,7 +427,13 @@ public final class EmbeddedSwords {
 
     public static void clear(ServerPlayer player) {
         if (player == null) return;
-        boolean had = SWORDS.remove(player.getUUID()) != null | ACTIVE_DOMAINS.remove(player.getUUID()) != null;
+        UUID owner = player.getUUID();
+        var removed = SWORDS.remove(owner);
+        boolean had = ACTIVE_DOMAINS.remove(owner) != null || removed != null;
+        // Detach before invoking callbacks: refresh reads the live sword list and may unregister itself.
+        var formations = FORMATION_CHANGES.keySet().stream().filter(key -> key.owner().equals(owner)).toList();
+        for (var formation : formations) FORMATION_CHANGES.remove(formation).run();
+        if (removed != null) removed.forEach(sword -> SwordVisuals.retire(player, sword));
         SwordResonanceSkill.clearMoveSpeed(player);
         PlayerData data = PlayerDataProvider.get(player);
         boolean changed = data.getFlyingSwords() != 0 || data.getSwordQi() != 0
@@ -411,12 +453,14 @@ public final class EmbeddedSwords {
     }
 
     public static void clearAll() {
+        FORMATION_CHANGES.clear();
         SWORDS.clear();
         ACTIVE_DOMAINS.clear();
     }
 
     private static boolean pruneExpired(ServerPlayer player, List<Sword> list, ServerLevel level, long now, boolean emitExpire) {
         boolean changed = false;
+        Set<Integer> affected = null;
         Cast visualCast = null;
         Iterator<Sword> it = list.iterator();
         while (it.hasNext()) {
@@ -424,12 +468,18 @@ public final class EmbeddedSwords {
             if (s.level() != level || now >= s.expiresAt()) {
                 it.remove();
                 changed = true;
+                SwordVisuals.retire(player, s);
+                if (s.formationId() > 0) {
+                    if (affected == null) affected = new HashSet<>();
+                    affected.add(s.formationId());
+                }
                 if (emitExpire && s.level() == level) {
                     if (visualCast == null) visualCast = visualCast(player);
                     if (visualCast != null) SwordVisuals.embeddedExpire(visualCast, s.pos());
                 }
             }
         }
+        if (affected != null) affected.forEach(id -> formationChanged(player.getUUID(), id));
         return changed;
     }
 
