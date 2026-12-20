@@ -111,6 +111,10 @@ public final class BalanceSwordFrostChecks {
                 h.runAfterDelay(age, () -> {
                     if (done) return;
                     try {
+                        // The scene lasts longer than the 60-tick simulation tickets.
+                        if (age % 40 == 0) {
+                            for (var actor : players) CombatChunks.hold(h.getLevel(), actor.blockPosition());
+                        }
                         PlayerDataProvider.get(first.player()).tickBuffs();
                         PlayerDataProvider.get(second.player()).tickBuffs();
                         if (age == 1) {
@@ -150,6 +154,12 @@ public final class BalanceSwordFrostChecks {
                         for (var player : List.of(frost, swordField, swordChop, swordPrep, swordZero, frostField))
                             AbilityRuntime.tick(player);
                         MagicBullet.tickBullets(frost, PlayerDataProvider.get(frost));
+                        if (age >= 21 && age <= 101 && (age - 1) % 20 == 0) {
+                            long hits = frozen.hits().stream().filter(hit -> hit.tick() == started + age
+                                    && hit.skill().equals("g2_hanze_ua") && Math.abs(hit.amount() - 55.2) < 0.05).count();
+                            h.assertTrue(hits == 1, "Expected one ice field pulse at " + age
+                                    + ", target=" + frozen.player().position() + ", events=" + frozen.hits());
+                        }
                         if (age == 29) {
                             long shots = count(first, "g2_hanze_n1");
                             h.assertTrue(shots >= 3, "All three ice shards must actually land with the lance interleaved: " + first.hits());
@@ -234,6 +244,8 @@ public final class BalanceSwordFrostChecks {
     }
 
     private ServerPlayer actor(CharacterType role, Vec3 position, Faction faction) {
+        // Depending on the test origin, the field target can be across a chunk edge from the lane anchor.
+        CombatChunks.prepare(h.getLevel(), BlockPos.containing(position));
         var player = ShuoChecks.player(h, position, new ArrayList<>());
         var data = PlayerDataProvider.get(player);
         data.setCharacterId(role.getId());
