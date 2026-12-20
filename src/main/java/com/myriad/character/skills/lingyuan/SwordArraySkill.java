@@ -90,7 +90,7 @@ public final class SwordArraySkill extends AbilitySkill {
                 return false;
             }
             if (age > 0 && age % PULSE_TICKS == 0) {
-                c.areaDamage(at, RADIUS, pulseDmg, DAMAGE.kind());
+                c.indirectAreaDamage(at, RADIUS, pulseDmg, DAMAGE.kind());
                 for (var t : c.enemies(at, RADIUS)) {
                     c.slow(t, SLOW, SLOW_TICKS);
                 }

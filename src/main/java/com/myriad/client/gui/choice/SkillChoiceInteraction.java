@@ -17,17 +17,15 @@ public final class SkillChoiceInteraction {
 
     public static final class SubmissionGate {
         private Object connection;
-        private long next, pending, submitted;
+        private long next, pending;
         public void connect(Object current) {
             if (connection == current) return;
             connection = current;
             next = pending = 0;
         }
         public boolean pending() { return pending != 0; }
-        public boolean cooling(long now) { return next > 0 && now - submitted < 1_000_000_000L; }
-        public long begin(long now) {
-            if (connection == null || pending() || cooling(now)) return 0;
-            submitted = now;
+        public long begin() {
+            if (connection == null || pending()) return 0;
             pending = ++next;
             return pending;
         }
@@ -63,6 +61,8 @@ public final class SkillChoiceInteraction {
         if(twice&&same&&!doubleConsumed){doubleConsumed=true;return eligible;}
         return false;
     }
-    /** The second event in a double-click on the explicit button must not buy twice. */
-    public boolean confirm(String id,boolean twice,boolean eligible){return !twice&&eligible&&selected.equals(id);}
+    /** Each explicit click may submit once the previous request has been acknowledged. */
+    public boolean confirm(String id, boolean eligible) {
+        return eligible && selected.equals(id);
+    }
 }

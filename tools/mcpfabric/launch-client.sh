@@ -16,4 +16,4 @@ fi
 python tools/mcpfabric/prepare-assets.py
 bash tools/mcpfabric/build-fabric-adapter.sh "$bridge_jar"
 python tools/mcpfabric/prepare-fabric-client.py "$role" "$bridge_jar"
-exec bash ./gradlew --offline -x downloadAssets -PmyriadAcceptance "$run_task"
+exec bash ./gradlew --no-daemon --offline -x downloadAssets -PmyriadAcceptance "$run_task"

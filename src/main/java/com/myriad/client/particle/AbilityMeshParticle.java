@@ -4,6 +4,7 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.FrostHerbLayers;
 import com.myriad.character.ability.StaffHandCues;
 import com.myriad.character.skills.cendu.CenduGeometry;
+import com.myriad.character.skills.tianxing.ThunderVfxGeometry;
 import com.myriad.character.skills.cendu.CenduVfx;
 import com.myriad.client.firstperson.hand.StaffHandView;
 import com.myriad.character.skills.lingyuan.LingyuanHandCues;
@@ -305,7 +306,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                     ||recipe.kind()==AbilityVfxGeometry.CHARGE))near*=.70f;
         if(com.myriad.player.LevelUpBeamGeometry.owns(recipe)&&mc.options.getCameraType().isFirstPerson()
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())near*=.22f;
-        if(recipe.theme()==1&&mc.options.getCameraType().isFirstPerson()
+        if(recipe.theme()==1 && (recipe.kind()!=AbilityVfxGeometry.SHIELD || recipe.anchor()==recipe.owner())
+                &&mc.options.getCameraType().isFirstPerson()
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())
             near*=com.myriad.character.skills.tianxing.ThunderVfxGeometry.ownerOpacity(recipe.kind());
         if(recipe.theme()==2&&mc.options.getCameraType().isFirstPerson()
@@ -414,6 +416,13 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 if (merged==null) return false;
                 incoming.recipe = merged;
             }
+            if (ThunderVfxGeometry.overload(incoming.recipe) || ThunderVfxGeometry.collapse(incoming.recipe)) {
+                particles.removeIf(old -> {
+                    if (!ThunderVfxGeometry.retires(incoming.recipe, old.recipe)) return false;
+                    old.remove();
+                    return true;
+                });
+            }
             if(CenduGeometry.refreshes(incoming.recipe)){
                 if(particles.stream().anyMatch(old->CenduGeometry.replaces(incoming.recipe,old.recipe)
                         &&incoming.recipe.started()<old.recipe.started()))return false;
@@ -459,8 +468,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         &&old.recipe.to().equals(incoming.recipe.to());
                     if(same)old.remove();return same;});
             }
-            if(incoming.recipe.theme()==5&&incoming.recipe.kind()==AbilityVfxGeometry.CHARGE)
-                particles.removeIf(old->{boolean same=old.recipe.theme()==5&&old.recipe.kind()==AbilityVfxGeometry.CHARGE
+            if((incoming.recipe.theme()==5 || ThunderVfxGeometry.judgmentAim(incoming.recipe))
+                    && incoming.recipe.kind()==AbilityVfxGeometry.CHARGE)
+                particles.removeIf(old->{boolean same=old.recipe.theme()==incoming.recipe.theme()&&old.recipe.kind()==AbilityVfxGeometry.CHARGE
                         &&old.recipe.owner()==incoming.recipe.owner()&&old.recipe.variant()==incoming.recipe.variant();
                     if(same)old.remove();return same;});
             if(incoming.recipe.theme()==5&&incoming.recipe.kind()==AbilityVfxGeometry.FLIGHT&&incoming.recipe.instance()==0)

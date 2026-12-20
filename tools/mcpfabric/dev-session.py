@@ -208,7 +208,7 @@ def find_bridge_jar(explicit: str | None) -> Path:
     )
 
 
-def spawn_gradle_daemon(task: str, log_path: Path, *flags: str) -> int:
+def spawn_gradle_task(task: str, log_path: Path, *flags: str) -> int:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_fh = log_path.open("w", encoding="utf-8")
     cmd = gradle_command("--offline", "-x", "downloadAssets", task)
@@ -539,7 +539,7 @@ def cmd_up(args: argparse.Namespace) -> int:
         pilot_pid = state.get("pids", {}).get("pilot")
         if pilot.try_status() is None:
             log = STATE_DIR / "pilot.log"
-            pilot_pid = spawn_gradle_daemon("runClient", log, *flags)
+            pilot_pid = spawn_gradle_task("runClient", log, *flags)
             launched_procs["pilot"] = (pilot_pid, log)
             print(f"Started runClient (pid {pilot_pid}), waiting for MCPFabric bridge...", flush=True)
 
@@ -625,17 +625,17 @@ def cmd_up(args: argparse.Namespace) -> int:
         raise SystemExit("An unmanaged server is already using the configured test port.")
     if not pid_alive(pids.get("server")):
         log = STATE_DIR / "server.log"
-        pids["server"] = spawn_gradle_daemon("runServer", log)
+        pids["server"] = spawn_gradle_task("runServer", log)
         launched_procs["server"] = (pids["server"], log)
         print(f"Started runServer on 127.0.0.1:{args.port} (pid {pids['server']})", flush=True)
     if pilot.try_status() is None:
         log = STATE_DIR / "pilot.log"
-        pids["pilot"] = spawn_gradle_daemon("runClient", log, *flags)
+        pids["pilot"] = spawn_gradle_task("runClient", log, *flags)
         launched_procs["pilot"] = (pids["pilot"], log)
         print(f"Started runClient (pid {pids['pilot']})", flush=True)
     if observer.try_status() is None:
         log = STATE_DIR / "observer.log"
-        pids["observer"] = spawn_gradle_daemon("runObserver", log, *flags)
+        pids["observer"] = spawn_gradle_task("runObserver", log, *flags)
         launched_procs["observer"] = (pids["observer"], log)
         print(f"Started runObserver (pid {pids['observer']})", flush=True)
 

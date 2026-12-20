@@ -9,6 +9,18 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** White lightning cores, cyan forks, blue afterimages: authored layered 2D art, no cube beams. */
 public final class ThunderVfxGeometry {
+    static final int THEME = 1;
+    static final int RESONANCE = 1, BLINK = 2, ARC_SKILL = 3, GUARD = 4, SLASH = 5, STORM = 6, JUDGMENT = 7;
+    static final int WARNING = 359;
+
+    public static boolean judgmentAim(AbilityVfxPayload p) {
+        return p.theme() == THEME && p.variant() == JUDGMENT && p.kind() == CHARGE;
+    }
+
+    private static boolean circuitBeam(AbilityVfxPayload p) {
+        return p.kind() == BEAM && (p.variant() == ARC_SKILL || p.variant() == SLASH);
+    }
+
     private static final Vec3 UP=new Vec3(0,1,0),X=new Vec3(1,0,0),Z=new Vec3(0,0,1);
     private static final int WHITE=0xFFFFFF,CYAN=0xB8FDFF,BLUE=0x8FC8FF;
     private final List<Quad> out=new ArrayList<>();
@@ -23,16 +35,55 @@ public final class ThunderVfxGeometry {
     }
     public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(Math.max(2.5,p.radius()*1.6+1));}
     public static float ownerOpacity(int kind){return kind==SHIELD?.24f:kind==CHARGE?.32f:1;}
-    public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==1&&p.kind()==FLIGHT&&(p.variant()==3||p.variant()==5);}
+    public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==THEME&&p.kind()==FLIGHT&&(p.variant()==ARC_SKILL||p.variant()==SLASH);}
+    static final int OVERLOAD = 2;
+
+    public static boolean overload(AbilityVfxPayload p) {
+        return p.theme() == THEME && (p.variant() == SLASH || p.variant() == JUDGMENT) && p.kind() == BURST && p.angle() == OVERLOAD;
+    }
+
+    public static boolean collapse(AbilityVfxPayload p) {
+        return p.theme() == THEME && p.variant() == STORM && p.kind() == SEAL && p.angle() == COLLAPSE;
+    }
+
+    /** Overload carries the consumed node center and foot. Live arcs and other wedges survive. */
+    public static boolean retires(AbilityVfxPayload flash, AbilityVfxPayload old) {
+        if (old.owner() != flash.owner() || old.theme() != THEME || old.started() > flash.started()) return false;
+        if (collapse(flash)) {
+            return old.variant() == STORM && old.kind() == SEAL && !old.personal()
+                    && old.from().distanceToSqr(flash.from()) < .01;
+        }
+        if (!overload(flash) || old.variant() != ARC_SKILL) return false;
+        if (old.kind() == BEAM && old.radius() < .05f)
+            return old.from().distanceToSqr(flash.from()) < .0001 || old.to().distanceToSqr(flash.from()) < .0001;
+        return (old.kind() == PILLAR || old.kind() == SEAL) && old.from().distanceToSqr(flash.to()) < .01;
+    }
+
+    // Circuit BEAM angle stores traversal order. Relay arcs continue the sequence with this offset.
+    private static final int RELAY = 100;
+    static int hop(int order, boolean relay) {
+        return order + (relay ? RELAY : 0);
+    }
+
+    private record Hop(int order, boolean relay) {
+        static Hop decode(AbilityVfxPayload p) {
+            if (!circuitBeam(p) || p.angle() <= 0) return null;
+            int signal = (int)p.angle();
+            int order = signal >= RELAY ? signal - RELAY : signal;
+            // Four outward edges plus at most two wedge returns. Other angles are ordinary beams.
+            if (signal != p.angle() || order < 1 || order > ThunderCircuit.MAX_CIRCUIT_NODES - 1 + ThunderCircuit.MAX_WEDGES) return null;
+            return new Hop(order, signal >= RELAY);
+        }
+    }
     private static final int WAKE_MARKER=358;
     /** Local decoration of a received authoritative segment; never extrapolate past its clipped end. */
     public static AbilityVfxPayload wakeForFlight(AbilityVfxPayload flight){
         if(!flight.valid()||!usesProjectileModel(flight)||flight.from().distanceToSqr(flight.to())<1E-8)return null;
-        return new AbilityVfxPayload(flight.owner(),-1,1,flight.variant(),TRAIL,flight.from(),flight.to(),
-                flight.radius(),WAKE_MARKER,flight.variant()==5?7:6,flight.started(),flight.personal(),0);
+        return new AbilityVfxPayload(flight.owner(),-1,THEME,flight.variant(),TRAIL,flight.from(),flight.to(),
+                flight.radius(),WAKE_MARKER,flight.variant()==SLASH?7:6,flight.started(),flight.personal(),0);
     }
     public static boolean isProjectileWake(AbilityVfxPayload p){
-        return p.theme()==1&&p.kind()==TRAIL&&(p.variant()==3||p.variant()==5)&&p.angle()==WAKE_MARKER;
+        return p.theme()==THEME&&p.kind()==TRAIL&&(p.variant()==ARC_SKILL||p.variant()==SLASH)&&p.angle()==WAKE_MARKER;
     }
     public static int budget(AbilityVfxPayload p,boolean low){return usesProjectileModel(p)?(low?320:1200):(low?80:192);}
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced){
@@ -49,6 +100,40 @@ public final class ThunderVfxGeometry {
         float alpha=(float)Math.clamp(opacity*fade,0,1);if(alpha<=0)return;
         out.add(new Quad(a,b,c,d,tint,alpha,material,false,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
         out.add(new Quad(d,c,b,a,tint,alpha,material,true,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
+    }
+    static final int COLLAPSE = 357;
+
+    private void stormRim(Vec3 center, double radius) {
+        boolean warning = p.angle() == WARNING;
+        boolean closing = p.angle() == COLLAPSE;
+        double reach = closing ? radius * (1 - progress) : radius;
+        int count = low ? 16 : 32;
+        double step = Math.PI * 2 / count;
+        for (int i = 0; i < count; i++) {
+            Vec3 radial = fanDirection(Z, i * step);
+            Vec3 rim = center.add(radial.scale(reach * Math.cos(step / 2)));
+            plane(rim, side(radial), radial, reach * Math.sin(step / 2) * (warning ? .78 : 1.08),
+                    closing ? .19 : .09, THUNDER_PIXEL_BOLT, warning ? CYAN : WHITE, .94, i, false);
+        }
+        if (warning) seal(center, radius * (.15 + .75 * progress), true);
+    }
+
+    private void pulseRim(Vec3 center, double radius) {
+        boolean relay = radius < ThunderGuardSkill.PULSE_RADIUS;
+        int segments = low ? (p.variant() == GUARD ? 20 : 16) : 36;
+        double step = Math.PI * 2 / segments;
+        double wave = radius * (.24 + .76 * progress);
+        for (int i = 0; i < segments; i++) {
+            double angle = (i + .5) * step;
+            Vec3 radial = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            Vec3 tangent = radial.cross(UP);
+            Vec3 rim = center.add(radial.scale(radius * Math.cos(step / 2)));
+            double half = radius * Math.sin(step / 2) * (relay ? .85 : 1.15);
+            plane(rim, tangent, radial, half, .07, THUNDER_PIXEL_BOLT, relay ? CYAN : WHITE, .95, i, false);
+            Vec3 front = center.add(radial.scale(wave)).add(0, .03, 0);
+            plane(front, tangent, radial, wave * Math.tan(step / 2) * 1.1, .11,
+                    THUNDER_PIXEL_BOLT, 0x38BDFF, .72, i + 2, false);
+        }
     }
     private void seal(Vec3 at,double r,boolean warning){
         var right=new Vec3(Math.cos(phase*.17),0,Math.sin(phase*.17));var up=right.cross(UP);
@@ -75,6 +160,12 @@ public final class ThunderVfxGeometry {
         double length=a.distanceTo(b)*.56;
         plane(center,f,s,length,w,THUNDER_PIXEL_BOLT,tint,alpha,offset,false);
         plane(center.add(s.scale(.012)),f,v,length,w*.85,THUNDER_PIXEL_BOLT,tint,alpha*.86,offset+2,false);
+    }
+    // Material zero samples a single texel, so each dash has a solid core throughout its lifetime.
+    private void dash(Vec3 start,Vec3 end,Vec3 across,int tint,float opacity){
+        Vec3 a=start.subtract(across),b=end.subtract(across),c=end.add(across),d=start.add(across);
+        out.add(new Quad(a,b,c,d,tint,opacity*fade));
+        out.add(new Quad(d,c,b,a,tint,opacity*fade));
     }
     private void bolt(Vec3 from,Vec3 to,double w,boolean branches){
         if(from.distanceToSqr(to)<1E-9)return;
@@ -149,15 +240,38 @@ public final class ThunderVfxGeometry {
         var dir=direction(a,b);
         plane(a.lerp(b,.5),dir,side(dir),a.distanceTo(b)*.5,width,THUNDER_PIXEL_BOLT,CYAN,alpha,offset,false);
     }
+    public static final int STUN = 3, SLOW = 4;
+
+    private void charged(Vec3 at, Vec3 side) {
+        int stage = (int)p.angle();
+        if (stage == STUN || stage == SLOW) {
+            double collapse = Math.min(1, age / 2);
+            for (int sign : new int[]{-1, 1}) {
+                var point = at.add(side.scale(sign * .54 * (1 - collapse))).add(0, 1.05, 0);
+                plane(point, side, UP, .2, .2, THUNDER_PIXEL_SEAL, WHITE, 1 - progress, 0, false);
+            }
+            pillar(at.add(0, 2.7 - 2 * collapse, 0), at.add(0, 2.85, 0), .32, 0);
+            if (stage == SLOW) seal(at.add(0, .12, 0), .61, true);
+            else impact(at.add(0, 1.33, 0), side.cross(UP), .37);
+            return;
+        }
+        for (int i = 0; i < stage; i++) {
+            var center = at.add(side.scale(.54)).add(0, .88 + i * .35, 0);
+            int color = i == 0 ? CYAN : WHITE;
+            plane(center, side, UP, .17, .15, THUNDER_PIXEL_SEAL, color, 1, i, false);
+            plane(center, side.cross(UP), UP, .17, .15, THUNDER_PIXEL_SEAL, color, 1, i, false);
+        }
+    }
+
     private void draw(){
         Vec3 at=p.from(),end=p.to(),f=direction(at,end),s=side(f),v=s.cross(f).normalize();
         double r=Math.max(.08,p.radius());
-        if(isProjectileWake(p)){flightWake(at,end,f,s,v,p.variant()==5);return;}
+        if(isProjectileWake(p)){flightWake(at,end,f,s,v,p.variant()==SLASH);return;}
         switch(p.kind()){
             case FLIGHT -> {
                 if(at.distanceToSqr(end)<1E-9)return;
                 Vec3 head=at.lerp(end,Math.clamp(age,0,1));
-                boolean sword=p.variant()==5;
+                boolean sword=p.variant()==SLASH;
                 ribbon(at.subtract(f.scale(.8)),head,sword?.35:.23,WHITE,1,0);
                 if(!low)ribbon(at.subtract(f.scale(1.1)).add(v.scale(.035)),head,.34,BLUE,.55,3);
                 // Only one tick owns the moving crescent. Remaining lifetime contains a decaying wake, never a parked body.
@@ -177,13 +291,46 @@ public final class ThunderVfxGeometry {
             }
             case BEAM,TRAIL -> {
                 if(at.distanceToSqr(end)<1E-9)return;
-                double width=p.variant()==7?Math.max(.30,r*.32):p.variant()==5?.28:.11;
+                if(circuitBeam(p) && p.radius()<.05f){
+                    // Keep both detail modes evenly spaced. Two crossed strips remain visible from above and side-on.
+                    double length=at.distanceTo(end);
+                    int count=Math.clamp((int)Math.round(length/.47),1,20);
+                    Vec3 half=f.scale(Math.min(.14,length/count*.29));
+                    for(int i=0;i<count;i++){
+                        Vec3 mid=at.lerp(end,(i+.5)/count);
+                        Vec3 start=mid.subtract(half),finish=mid.add(half);
+                        if(!low){
+                            dash(start,finish,s.scale(.033),0x238EFF,.28f);
+                            dash(start,finish,v.scale(.033),0x238EFF,.28f);
+                        }
+                        dash(start,finish,s.scale(.018),0x71E7FF,.62f);
+                        dash(start,finish,v.scale(.018),0x71E7FF,.62f);
+                    }
+                    break;
+                }
+                Hop hop = Hop.decode(p);
+                if (hop != null) {
+                    boolean relay = hop.relay();
+                    double elapsed = age - (hop.order() - 1) * .6;
+                    if(elapsed<0)break;
+                    double travel=Math.min(1,(elapsed+.08)/1.6);
+                    Vec3 head=at.lerp(end,travel);
+                    double width=relay?.075:.11;
+                    bolt(at,head,width,false);
+                    // A bright leading point and converging wings mark direction even on a return path.
+                    plane(head,s,v,.18,.18,THUNDER_PIXEL_CORONA,relay?CYAN:WHITE,1,0,false);
+                    Vec3 back=head.subtract(f.scale(Math.min(.38,at.distanceTo(head))));
+                    for(int sign:new int[]{-1,1})
+                        ribbon(back.add(s.scale(sign*.17)),head,.055,relay?BLUE:CYAN,.95,2);
+                    break;
+                }
+                double width=p.variant()==JUDGMENT?Math.max(.30,r*.32):p.variant()==SLASH?.28:.11;
                 bolt(at,end,width,true);
-                if(p.variant()==7){
+                if(p.variant()==JUDGMENT){
                     plane(at.lerp(end,.5),f,v,at.distanceTo(end)*.53,Math.max(.65,r*.72),THUNDER_PIXEL_SLASH,WHITE,.96,0,true);
                     slash(end,f,1.05,-.55,false);impact(end,f,.75);
                     if(!low)ribbon(at,end,Math.max(.35,r*.58),BLUE,.25,4);
-                }else if(p.variant()==5){
+                }else if(p.variant()==SLASH){
                     impact(end,f,.48);
                     int count=low?1:3;
                     for(int i=0;i<count;i++){
@@ -193,11 +340,25 @@ public final class ThunderVfxGeometry {
                     }
                     if(!low)ribbon(at,end,.40,CYAN,.60,4);
                 }
-                else if(p.variant()==2){seal(at,.6,false);impact(end,f,.65);}
+                else if(p.variant()==BLINK){seal(at,.6,false);impact(end,f,.65);}
             }
             case PILLAR -> {
-                pillar(at,end,p.variant()==6?.82:.42,0);
-                if(p.variant()==6){
+                if(p.variant()==ARC_SKILL && p.angle()==0 && at.distanceTo(end)<=2.2){
+                    // Anchored node, separate from the expanding Q shock and tall paralysis strike.
+                    pillar(at,end,.16,0);
+                    Vec3 core=at.add(0,.8,0);
+                    plane(core,X,UP,.23,.23,THUNDER_PIXEL_SEAL,CYAN,.95,0,false);
+                    plane(core,Z,UP,.23,.23,THUNDER_PIXEL_SEAL,CYAN,.95,0,false);
+                    break;
+                }
+                if (p.variant() == STORM && r < NineThunderSkill.RADIUS) {
+                    pillar(at, end, .34, 0);
+                    if (r == NineThunderSkill.WEDGE_RESONANCE_RADIUS) pulseRim(at, r);
+                    else impact(at.add(0, .4, 0), Z, r);
+                    break;
+                }
+                pillar(at,end,p.variant()==STORM?.82:.42,0);
+                if(p.variant()==STORM){
                     int count=low?2:5;double spread=Math.min(4,r*.73);
                     for(int i=0;i<count;i++){
                         double a=i*Math.PI*2/count+phase*.13;
@@ -207,17 +368,32 @@ public final class ThunderVfxGeometry {
                 }
                 seal(at,Math.min(1.3,Math.max(.65,r*.5)),false);impact(at.add(0,.25,0),Z,Math.min(1,r));
             }
-            case ARC -> {if(p.variant()==7)fan(at,f,r,false);else {slash(at.add(f.scale(r*.35)),f,r*.70,.65,false);impact(at.add(f.scale(r*.5)),f,r*.32);}}
+            case ARC -> {if(p.variant()==JUDGMENT)fan(at,f,r,false);else {slash(at.add(f.scale(r*.35)),f,r*.70,.65,false);impact(at.add(f.scale(r*.5)),f,r*.32);}}
             case BURST -> {
+                if (overload(p)) {
+                    if (p.variant() == JUDGMENT) {
+                        impact(at, Z, 1.1 * (1 - .65 * progress));
+                        pulseRim(end.add(0, .065, 0), r);
+                    } else impact(at, Z, r * (1 - .65 * progress));
+                    break;
+                }
                 if(p.angle()==1){impact(at,f,.26);break;}
                 impact(at.add(0,.18,0),f,Math.min(1.5,r*.72));
                 seal(at.add(0,.01,0),r*(.5+.45*progress),false);
-                if(p.variant()==2||p.variant()==6)
-                    pillar(at,at.add(0,p.variant()==6?1.6:1,0),Math.min(.42,r*.3),2);
+                if(p.variant()==STORM)
+                    pillar(at,at.add(0,1.6,0),Math.min(.42,r*.3),2);
             }
-            case SEAL -> {seal(at,r,p.angle()==359);}
+            case SEAL -> {
+                if (p.variant() == GUARD && !p.personal()) pulseRim(at, r);
+                else if (p.variant() == STORM && !p.personal()) stormRim(at, r);
+                else seal(at,r,p.angle()==WARNING);
+            }
             case SHIELD -> {
-                if(p.variant()==1){
+                if (p.variant() == ARC_SKILL && p.anchor() >= 0 && p.angle() >= 1 && p.angle() <= SLOW) {
+                    charged(at, s);
+                    break;
+                }
+                if(p.variant()==RESONANCE){
                     plane(at.add(s.scale(.48)).add(0,1.28,0),s,UP,.25,.25,THUNDER_PIXEL_SEAL,WHITE,.92,0,false);
                     plane(at.add(s.scale(.48)).add(0,1.28,.018),s,UP,.34,.34,THUNDER_PIXEL_CORONA,CYAN,.62,3,false);break;
                 }
@@ -232,7 +408,29 @@ public final class ThunderVfxGeometry {
                 }
             }
             case CHARGE -> {
-                if(p.variant()==7){fan(at,f,r,true);break;}
+                if(p.variant()==JUDGMENT){fan(at,f,r,true);break;}
+                if (p.variant() == SLASH) {
+                    // Two converging blade edges leave the crosshair open until the actual shot.
+                    double length = at.distanceTo(end);
+                    if (length < .01) break;
+                    for (int sign : new int[]{-1, 1}) {
+                        Vec3 offset = s.scale(sign * r);
+                        Vec3 a = at.add(offset), b = end.add(offset.scale(.5));
+                        Vec3 mid = a.lerp(b, .5);
+                        double half = a.distanceTo(b) * .5;
+                        plane(mid, b.subtract(a), s, half, .065, THUNDER_PIXEL_BOLT, CYAN, .72, 0, false);
+                        plane(mid, b.subtract(a), v, half, .085, THUNDER_PIXEL_BOLT, BLUE, .65, 1, false);
+                    }
+                    break;
+                }
+                if(p.variant()==ARC_SKILL){
+                    double length=at.distanceTo(end);
+                    Vec3 mid=at.lerp(end,.5);
+                    plane(mid,f,s,length*.5,r,THUNDER_PIXEL_BOLT,CYAN,.38,0,false);
+                    plane(mid,f,v,length*.5,r,THUNDER_PIXEL_BOLT,BLUE,.32,1,false);
+                    plane(at.add(f.scale(Math.min(length,.65))),s,v,r*1.6,r*1.6,THUNDER_PIXEL_CORONA,WHITE,.85,0,false);
+                    break;
+                }
                 seal(at.add(0,.035,0),.68,false);
                 var center=at.add(f.scale(.65)).add(0,.85,0);
                 plane(center,s,UP,.38,.38,THUNDER_PIXEL_CORONA,WHITE,.97,0,false);

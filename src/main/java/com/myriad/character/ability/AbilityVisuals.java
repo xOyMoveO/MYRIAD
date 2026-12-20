@@ -7,6 +7,8 @@ import com.myriad.network.Packets;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.level.ServerPlayer;
+import java.util.function.Predicate;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
 
 /** Skill-owned recipes, authoritative endpoints, client-side tessellation and fading. */
@@ -62,26 +64,29 @@ public final class AbilityVisuals {
         if(theme(c)==10&&!com.myriad.character.skills.shuo.ShuoVisuals.allowsSkill(kind))return;
         var packet=new AbilityVfxPayload(c.player.getId(),anchor,theme(c),c.skill.index(),kind,from,to,
                 (float)radius,(float)angle,life,c.now(),personal,instance);
-        if(!packet.valid())return;
-        if(personal){Packets.sendToPlayer(c.player,packet);return;}
-        broadcast(c.player,packet,anchor<0 ? null : c.player.level().getEntity(anchor),false);
+        var attached=anchor<0?null:c.player.level().getEntity(anchor);
+        broadcast(c.player, packet, viewer -> (attached == null || VisionSystem.canSee(viewer, attached))
+                && c.skill.visibleEffect(viewer, packet));
     }
 
     /** World-space target cue. The endpoint stays fixed even if its visibility subject moves. */
     public static void targeted(ServerPlayer owner, AbilityVfxPayload packet, Entity target) {
-        if (!packet.valid() || packet.personal() || target==null || target.level()!=owner.level()) return;
-        Packets.sendToPlayer(owner,packet);
-        broadcast(owner,packet,target,true);
+        if (!packet.valid() || packet.personal() || target == null || target.level() != owner.level()) return;
+        Packets.sendToPlayer(owner, packet);
+        broadcast(owner, packet, viewer -> viewer != owner && VisionSystem.canSee(viewer, target));
     }
 
-    private static void broadcast(ServerPlayer owner,AbilityVfxPayload packet,Entity subject,boolean sentToOwner) {
-        double rangeSqr=Math.pow(64+packet.radius(),2);
-        for (var viewer:owner.level().players()) {
-            if (sentToOwner && viewer==owner) continue;
-            if (viewer.position().distanceToSqr(packet.from())>rangeSqr
-                    && viewer.position().distanceToSqr(packet.to())>rangeSqr) continue;
-            if (subject!=null && !VisionSystem.canSee(viewer,subject)) continue;
-            if (viewer==owner || VisionSystem.canSee(viewer,owner)) Packets.sendToPlayer(viewer,packet);
+    public static void broadcast(ServerPlayer owner, AbilityVfxPayload packet, Predicate<ServerPlayer> visible) {
+        if (!packet.valid()) return;
+        if (packet.personal()) {
+            Packets.sendToPlayer(owner, packet);
+            return;
+        }
+        double limit = Math.pow(64 + packet.radius(), 2);
+        for (var viewer : owner.level().players()) {
+            if (viewer.distanceToSqr(packet.from()) > limit && viewer.distanceToSqr(packet.to()) > limit) continue;
+            if ((viewer == owner || VisionSystem.canSee(viewer, owner)) && visible.test(viewer))
+                Packets.sendToPlayer(viewer, packet);
         }
     }
     private static Vec3 facing(Cast c,Vec3 at){return at.add(c.forward(1));}

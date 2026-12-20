@@ -13,7 +13,7 @@ WINDOWS = os.name == "nt"
 def gradle_command(*args):
     # cwd is the repository root. Keep user-provided paths as single argv entries.
     wrapper = [".\\gradlew.bat"] if WINDOWS else ["bash", "./gradlew"]
-    return [*wrapper, *args]
+    return [*wrapper, "--no-daemon", *args]
 
 
 def adapter_command(bridge):

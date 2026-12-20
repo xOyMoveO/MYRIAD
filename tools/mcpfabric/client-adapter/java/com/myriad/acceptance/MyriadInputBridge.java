@@ -294,6 +294,9 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("nativeMouseEvents", mouseEvents);
         o.addProperty("heldInputs", held.size());
         o.addProperty("clientTick", tick);
+        o.addProperty("frameTimeNs", mc.getFrameTimeNs());
+        o.addProperty("fps", mc.getFps());
+        o.addProperty("particles", mc.options.particles().get().name());
         o.addProperty("guiWidth", mc.getWindow().getGuiScaledWidth());
         o.addProperty("guiHeight", mc.getWindow().getGuiScaledHeight());
         o.addProperty("placementType", ClientDataHolder.placementType());
