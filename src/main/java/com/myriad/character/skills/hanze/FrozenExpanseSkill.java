@@ -6,12 +6,14 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.StaffHandCues;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModSounds;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
@@ -103,9 +105,11 @@ public final class FrozenExpanseSkill extends AbilitySkill {
             }
             return true;
         }, () -> {
-            if (m.count == token) {
+            if (m.count == token && m.until > 0) {
                 m.until = 0;
+                m.point = null;
                 c.buff(RECAST_BUFF, 0);
+                AbilityVisuals.cancelSkill(c);
             }
         });
     }
@@ -115,23 +119,33 @@ public final class FrozenExpanseSkill extends AbilitySkill {
         if (m.count != expectedToken || m.until <= 0 || m.point == null) return;
         Vec3 at = m.point;
         m.until = 0;
+        m.point = null;
         m.count++;
         c.buff(RECAST_BUFF, 0);
         if (c.player.connection != null) PlayerDataProvider.syncToClient(c.player);
 
+        // Retire the remaining blizzard perimeter before emitting the final detonation bursts.
+        AbilityVisuals.cancelSkill(c);
+
         Map<UUID, Integer> overlapCounts = new HashMap<>();
         List<IceBarriers.Barrier> barriers = IceBarriers.overlapping(c.player, at, RADIUS);
+        boolean detonated = !barriers.isEmpty();
         for (var b : barriers) {
-            IceBarriers.shatter(c, b, b.center.subtract(at), false, 0f, overlapCounts);
+            IceBarriers.shatter(c, b, b.center.subtract(at), false, 0f, overlapCounts, false);
         }
         List<LivingEntity> targets = c.enemies(at, RADIUS);
         for (LivingEntity t : targets) {
             if (FrostShatter.isBrittle(c.player, t)) {
-                FrostShatter.shatterBrittle(c, t, overlapCounts);
+                // INTEGRATOR: pass playSound=false once FrostShatter 4-arg overload is merged
+                detonated |= FrostShatter.shatterBrittle(c, t, overlapCounts);
             }
         }
         AbilityVisuals.burst(c, at, RADIUS);
         AbilityVisuals.seal(c, at, RADIUS, false);
+        if (detonated) {
+            c.player.level().playSound(null, at.x, at.y + 0.8, at.z,
+                    ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get(), SoundSource.PLAYERS, 0.9f, 0.88f);
+        }
     }
 
     private static void spawnPulsePillar(Cast c, Vec3 at, int i) {
