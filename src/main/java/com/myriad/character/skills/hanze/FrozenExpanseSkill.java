@@ -136,8 +136,7 @@ public final class FrozenExpanseSkill extends AbilitySkill {
         List<LivingEntity> targets = c.enemies(at, RADIUS);
         for (LivingEntity t : targets) {
             if (FrostShatter.isBrittle(c.player, t)) {
-                // INTEGRATOR: pass playSound=false once FrostShatter 4-arg overload is merged
-                detonated |= FrostShatter.shatterBrittle(c, t, overlapCounts);
+                detonated |= FrostShatter.shatterBrittle(c, t, overlapCounts, false);
             }
         }
         AbilityVisuals.burst(c, at, RADIUS);

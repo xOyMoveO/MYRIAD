@@ -29,6 +29,7 @@ public final class IceVfxGeometry {
     }
 
     public static List<Quad> build(AbilityVfxPayload p, float age, boolean reduced) {
+        if (IceBarrierVfxGeometry.handles(p)) return IceBarrierVfxGeometry.build(p, age, reduced);
         var b = new AbilityMeshBuilder(p,age,reduced,maxQuads(p));
         Vec3 at = p.from(), end = p.to(), forward = direction(at,end), side = side(forward);
         double clock = p.started()%240 + age;
@@ -82,7 +83,7 @@ public final class IceVfxGeometry {
                     chips(b,brace,r*.55,.60,FROST_HD_SHARD,clock,5,.93);
                 }
             }
-            // Extension hook: case WALL and directional barrier rectangle will delegate to IceBarrierVfxGeometry on integration.
+            // WALL and directional barrier bursts/warning are delegated to IceBarrierVfxGeometry above.
             default -> {
                 rim(b,at,r,FROST_HD_RIM,clock,.85);
                 chips(b,at,r,.49,FROST_HD_SHARD,clock,4,.9);
