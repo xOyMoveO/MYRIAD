@@ -7,11 +7,14 @@ import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.chixiao.ChixiaoAudio;
 import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.character.skills.chixiao.MountainCleaveSkill;
 import com.myriad.combat.DamageCalc;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
@@ -26,6 +29,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
@@ -109,15 +113,35 @@ public final class ChixiaoValorChecks {
             // Arena 1: Q non-venting + hero valor (+15/+5) + >=50 50% shatter / 100 100% shatter + +20% bonus.
             ServerPlayer a1 = chixiao(h, origins[1], 1, allPlayers);
             learn(a1, 2);
+            ServerPlayer a1Observer = dummy(h, origins[1].add(2, 0, -1), Faction.GUARDIAN, allPlayers);
             ServerPlayer a1Enemy1 = dummy(h, origins[1].add(0, 0, 3), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a1Enemy2 = dummy(h, origins[1].add(1, 0, 3), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a1Occluded = dummy(h, origins[1].add(-2.5, 0, 4), Faction.DESTRUCTION, allPlayers);
+            setBlock(h, savedBlocks, BlockPos.containing(origins[1].add(-1.2, 0, 2)), Blocks.STONE.defaultBlockState());
+            setBlock(h, savedBlocks, BlockPos.containing(origins[1].add(-1.2, 1, 2)), Blocks.STONE.defaultBlockState());
+            setBlock(h, savedBlocks, BlockPos.containing(origins[1].add(-1.2, 2, 2)), Blocks.STONE.defaultBlockState());
 
             // Arena 2: W no return recast + 7.5b dash + 35% slow + +20 valor + 15% DR + 3.5b endpoint pull.
             ServerPlayer a2 = chixiao(h, origins[2], 1, allPlayers);
             learn(a2, 3);
+            ServerPlayer a2Observer = dummy(h, origins[2].add(0, 1, 5), Faction.GUARDIAN, allPlayers);
             ServerPlayer a2Hero = dummy(h, origins[2].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
             double a2HeroBaseMs = a2Hero.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            ServerPlayer a2Hero2 = dummy(h, origins[2].add(0.4, 0, 5), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a2EndEnemy = dummy(h, origins[2].add(0, 0, 10), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a2Empty = chixiao(h, origins[2].add(-5, 0, 0), 1, allPlayers);
+            learn(a2Empty, 3);
+            ServerPlayer a2Wall = chixiao(h, origins[2].add(5, 0, 0), 1, allPlayers);
+            learn(a2Wall, 3);
+            ServerPlayer a2WallBehind = dummy(h, origins[2].add(5, 0, 5), Faction.DESTRUCTION, allPlayers);
+            setBlock(h, savedBlocks, BlockPos.containing(origins[2].add(5, 0, 4)), Blocks.STONE.defaultBlockState());
+            setBlock(h, savedBlocks, BlockPos.containing(origins[2].add(5, 1, 4)), Blocks.STONE.defaultBlockState());
+            setBlock(h, savedBlocks, BlockPos.containing(origins[2].add(5, 2, 4)), Blocks.STONE.defaultBlockState());
+            ServerPlayer a2Canceled = chixiao(h, origins[2].add(-5, 0, 10), 1, allPlayers);
+            learn(a2Canceled, 3);
+            ServerPlayer a2Graze = dummy(h, origins[2].add(-3.0, 0, 7.5), Faction.DESTRUCTION, allPlayers);
+            double a2WallBehindStartZ = a2WallBehind.getZ();
+            double a2GrazeStartX = a2Graze.getX();
 
             // Arena 3: E-A 0.8s brace (35% DR + 2x valor) + mandatory vent shield + 2.2b center TRUE + 15t stun vs side PHYS.
             ServerPlayer a3 = chixiao(h, origins[3], 1, allPlayers);
@@ -180,7 +204,7 @@ public final class ChixiaoValorChecks {
             ServerPlayer a8CleaveFar = dummy(h, origins[8].add(0, 0, 5), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a8Attacker = dummy(h, origins[8].add(-2, 0, 0), Faction.DESTRUCTION, allPlayers);
 
-            List<ServerPlayer> casters = List.of(a0, a1, a2, a3, a4, a5, a6, a6Drop, a7, a8);
+            List<ServerPlayer> casters = List.of(a0, a1, a2, a2Empty, a2Wall, a2Canceled, a3, a4, a5, a6, a6Drop, a7, a8);
             boolean[] done = {false};
 
             for (int tick = 1; tick <= FINISH_TICK; tick++) {
@@ -273,46 +297,122 @@ public final class ChixiaoValorChecks {
                                     "A0: AbilityRuntime.clear resets Valor and synced counters");
                         }
 
-                        // --- Arena 1: Q Non-Venting + Shatter 50%/100% + +20% Bonus ---
+                        // --- Arena 1: Q Non-Venting + Shatter 50%/100% + +20% Bonus + Occlusion + No Retro Replay ---
                         if (t == 1) {
                             SENT_PACKETS.computeIfAbsent(a1.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a1Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            int before = ChixiaoValor.valor(a1);
                             SkillSystem.cast(a1, CharacterType.SLOT_Q);
-                            h.assertTrue(ChixiaoValor.valor(a1) == 20, "A1: Q hitting 2 heroes grants +15+5=20 Valor: " + ChixiaoValor.valor(a1));
+                            int after = ChixiaoValor.valor(a1);
+                            System.out.println("[MYRIAD-CHIXIAO-Q] case=unshielded_low before=" + before + " shattered=0 after=" + after);
+                            h.assertTrue(after == 20, "A1: Q hitting 2 visible heroes (pillar blocks 3rd) grants +15+5=20 Valor: " + after);
                             near(h, HP - a1Enemy1.getHealth(), 88.0, "A1: Q base damage 88 on unshielded hero");
                             near(h, HP - a1Enemy2.getHealth(), 88.0, "A1: Q hits 2nd hero in 100-deg cone");
+                            near(h, HP - a1Occluded.getHealth(), 0.0, "A1: Q blocked by stone pillar does not damage occluded hero");
                             h.assertTrue(!hasSound(a1, SoundEvents.SHIELD_BREAK) && !hasSound(a1, SoundEvents.GRINDSTONE_USE),
                                     "A1: Unshielded Q must not play shield shatter cues");
+                            h.assertTrue(!hasOwnerVfxAngle(a1Observer, a1.getId(), MountainCleaveSkill.SHATTER_CRACK_ANGLE)
+                                    && !hasOwnerVfxAngle(a1Observer, a1.getId(), MountainCleaveSkill.SHATTER_BREAK_ANGLE),
+                                    "A1: Unshielded Q emits neither shatter crack nor shatter shards");
                         }
-                        if (t == 5) {
+                        if (t == 6) {
+                            // Crossing 50 Valor mid-swing (40 -> 60) must NOT retroactively trigger empowered shatter on this cast.
+                            a1Enemy1.setHealth(HP);
+                            a1Enemy2.setHealth(HP);
+                            a1Enemy1.damageCooldownTime = 0;
+                            a1Enemy2.damageCooldownTime = 0;
+                            ModShieldSystem.clearFor(a1Enemy1);
+                            ModShieldSystem.grantMaxSource(a1Enemy1, "test_q_cross50", 200, 200);
+                            SENT_PACKETS.computeIfAbsent(a1.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a1Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            ChixiaoValor.setValor(a1, 40);
+                            PlayerDataProvider.get(a1).setCooldown("g2_chixiao_n1", 0);
+                            SkillSystem.cast(a1, CharacterType.SLOT_Q);
+                            System.out.println("[MYRIAD-CHIXIAO-Q] case=cross50 before=40 shieldLeft="
+                                    + ModShieldSystem.value(a1Enemy1) + " after=" + ChixiaoValor.valor(a1));
+                            near(h, ModShieldSystem.value(a1Enemy1), 112.0, "A1: Q starting at 40 does plain 88 absorb (no shatter) despite crossing 50");
+                            h.assertTrue(ChixiaoValor.valor(a1) == 60, "A1: Q crosses 50 after hit (40+20=60)");
+                            h.assertTrue(!hasOwnerVfxAngle(a1Observer, a1.getId(), MountainCleaveSkill.SHATTER_CRACK_ANGLE)
+                                    && !hasOwnerVfxAngle(a1Observer, a1.getId(), MountainCleaveSkill.SHATTER_BREAK_ANGLE),
+                                    "A1: Q crossing 50 mid-swing must not replay higher-tier shatter VFX");
+                            h.assertTrue(!hasSound(a1, SoundEvents.SHIELD_BREAK) && !hasSound(a1, SoundEvents.GRINDSTONE_USE),
+                                    "A1: Q crossing 50 mid-swing must not play shatter sound");
+                        }
+                        if (t == 11) {
                             a1Enemy2.setPos(origins[1].add(0, 0, -10));
                             a1Enemy1.setHealth(HP);
                             ModShieldSystem.clearFor(a1Enemy1);
                             ModShieldSystem.grantMaxSource(a1Enemy1, "test_q1", 200, 200);
                             SENT_PACKETS.computeIfAbsent(a1.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a1Observer.getUUID(), id -> new ArrayList<>()).clear();
                             ChixiaoValor.setValor(a1, 60);
                             PlayerDataProvider.get(a1).setCooldown("g2_chixiao_n1", 0);
                             SkillSystem.cast(a1, CharacterType.SLOT_Q);
+                            System.out.println("[MYRIAD-CHIXIAO-Q] case=thick_half before=60 shattered=100 absorbed=100 hpLoss="
+                                    + (HP - a1Enemy1.getHealth()) + " after=" + ChixiaoValor.valor(a1));
                             // 50% of 200 shattered -> 100 shield left; 88*1.20=105.6 -> consumes 100 shield + 5.6 HP!
                             near(h, ModShieldSystem.value(a1Enemy1), 0.0, "A1: Q >=50 shatters 50% shield then breaks remainder");
                             near(h, HP - a1Enemy1.getHealth(), 5.6, "A1: Q >=50 shatter deals +20% (105.6) overflow to HP");
                             h.assertTrue(ChixiaoValor.valor(a1) == 75, "A1: Q does NOT vent Valor (60+15=75): " + ChixiaoValor.valor(a1));
+                            h.assertTrue(hasOwnerVfxAngle(a1Observer, a1.getId(), MountainCleaveSkill.SHATTER_CRACK_ANGLE)
+                                    && !hasOwnerVfxAngle(a1Observer, a1.getId(), MountainCleaveSkill.SHATTER_BREAK_ANGLE),
+                                    "A1: Partial 50% shatter emits crack VFX only, no shard VFX");
                             h.assertTrue(hasSound(a1, SoundEvents.GRINDSTONE_USE) && !hasSound(a1, SoundEvents.SHIELD_BREAK),
                                     "A1: Partial 50% shatter emits crack cue, not full-break cue");
                         }
-                        if (t == 10) {
+                        if (t == 16) {
+                            // Thin shield at 50 Valor: 50% shatter leaves 20 -> non-full shatter crack only.
+                            a1Enemy1.setHealth(HP);
+                            a1Enemy1.damageCooldownTime = 0;
+                            ModShieldSystem.clearFor(a1Enemy1);
+                            ModShieldSystem.grantMaxSource(a1Enemy1, "test_q_thin", 40, 200);
+                            SENT_PACKETS.computeIfAbsent(a1.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a1Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            ChixiaoValor.setValor(a1, 50);
+                            PlayerDataProvider.get(a1).setCooldown("g2_chixiao_n1", 0);
+                            SkillSystem.cast(a1, CharacterType.SLOT_Q);
+                            System.out.println("[MYRIAD-CHIXIAO-Q] case=thin_half before=50 shattered=20 hpLoss="
+                                    + (HP - a1Enemy1.getHealth()) + " after=" + ChixiaoValor.valor(a1));
+                            near(h, HP - a1Enemy1.getHealth(), 85.6, "A1: Q thin shield 50% shatter deals 105.6 - 20 = 85.6 HP");
+                            h.assertTrue(hasOwnerVfxAngle(a1Observer, a1.getId(), MountainCleaveSkill.SHATTER_CRACK_ANGLE),
+                                    "A1: Thin shield partial shatter emits crack VFX");
+                        }
+                        if (t == 21) {
+                            // Crossing 100 mid-swing (90 -> 100) still uses 50% shatter, not 100%.
+                            a1Enemy1.setHealth(HP);
+                            a1Enemy1.damageCooldownTime = 0;
+                            ModShieldSystem.clearFor(a1Enemy1);
+                            ModShieldSystem.grantMaxSource(a1Enemy1, "test_q_cross100", 200, 200);
+                            SENT_PACKETS.computeIfAbsent(a1.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a1Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            ChixiaoValor.setValor(a1, 90);
+                            PlayerDataProvider.get(a1).setCooldown("g2_chixiao_n1", 0);
+                            SkillSystem.cast(a1, CharacterType.SLOT_Q);
+                            near(h, HP - a1Enemy1.getHealth(), 5.6, "A1: Q starting at 90 still uses 50% shatter even when crossing 100");
+                            h.assertTrue(!hasOwnerVfxAngle(a1Observer, a1.getId(), MountainCleaveSkill.SHATTER_BREAK_ANGLE),
+                                    "A1: Q crossing 100 mid-swing must not replay full-break shard VFX");
+                        }
+                        if (t == 26) {
                             a1Enemy1.setHealth(HP);
                             ModShieldSystem.clearFor(a1Enemy1);
                             ModShieldSystem.grantMaxSource(a1Enemy1, "test_q2", 200, 200);
                             SENT_PACKETS.computeIfAbsent(a1.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a1Observer.getUUID(), id -> new ArrayList<>()).clear();
                             ChixiaoValor.setValor(a1, 100);
                             PlayerDataProvider.get(a1).setCooldown("g2_chixiao_n1", 0);
                             SkillSystem.cast(a1, CharacterType.SLOT_Q);
+                            System.out.println("[MYRIAD-CHIXIAO-Q] case=thick_full before=100 shattered=200 hpLoss="
+                                    + (HP - a1Enemy1.getHealth()) + " after=" + ChixiaoValor.valor(a1));
                             // 100% of 200 shattered -> 0 shield left; full 105.6 hits HP directly!
                             near(h, ModShieldSystem.value(a1Enemy1), 0.0, "A1: Q 100 Valor shatters 100% shield");
                             near(h, HP - a1Enemy1.getHealth(), 105.6, "A1: Q 100 Valor deals full 105.6 to HP after 100% shatter");
                             h.assertTrue(ChixiaoValor.valor(a1) == 100, "A1: Q at 100 Valor stays 100 (never vents)");
+                            h.assertTrue(hasOwnerVfxAngle(a1Observer, a1.getId(), MountainCleaveSkill.SHATTER_BREAK_ANGLE),
+                                    "A1: Full 100% shatter emits full-break shard VFX");
                             h.assertTrue(hasSound(a1, SoundEvents.SHIELD_BREAK),
                                     "A1: Full 100% shatter emits full shield-break cue");
+                            h.assertTrue(!hasSound(a1, SoundEvents.LAVA_EXTINGUISH),
+                                    "A1: Q must never play a Valor vent sound");
                             // Plain shield absorb (no shatter) must NOT emit shatter cues.
                             ModShieldSystem.grantMaxSource(a1Enemy1, "test_q_plain", 200, 200);
                             SENT_PACKETS.computeIfAbsent(a1.getUUID(), id -> new ArrayList<>()).clear();
@@ -321,23 +421,69 @@ public final class ChixiaoValorChecks {
                                     "A1: Plain shield absorption must not play shatter cues");
                         }
 
-                        // --- Arena 2: W 7.5b Dash, No Recast, +20 Valor, 15% DR, Endpoint Pull ---
+                        // --- Arena 2: W 7.5b Dash, Multi-hit, Empty, Graze, Wall-Stop, Cancel (no stomp!) ---
                         if (t == 1) {
+                            SENT_PACKETS.computeIfAbsent(a2.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a2Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a2Empty.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a2Wall.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a2Canceled.getUUID(), id -> new ArrayList<>()).clear();
                             SkillSystem.cast(a2, CharacterType.SLOT_W);
+                            SkillSystem.cast(a2Empty, CharacterType.SLOT_W);
+                            SkillSystem.cast(a2Wall, CharacterType.SLOT_W);
+                            SkillSystem.cast(a2Canceled, CharacterType.SLOT_W);
+                        }
+                        if (t == 3) {
+                            // Apply stun mid-dash to verify controlled interruption cancels stomp.
+                            PlayerDataProvider.get(a2Canceled).setBuff("g1_stun", 15);
                         }
                         if (t == 10) {
-                            near(h, a2.position().z - origins[2].z, 7.5, "A2: W dashes 7.5 blocks forward");
-                            h.assertTrue(ChixiaoValor.valor(a2) == 20, "A2: W hero hit grants +20 Valor: " + ChixiaoValor.valor(a2));
+                            double a2EndZ = a2.position().z - origins[2].z;
+                            double a2EmptyEndZ = a2Empty.position().z - origins[2].z;
+                            double a2WallEndZ = a2Wall.position().z - origins[2].z;
+                            double a2CancelEndZ = a2Canceled.position().z - (origins[2].z + 10.0);
+                            System.out.println("[MYRIAD-CHIXIAO-W] hitEndZ=" + a2EndZ + " emptyEndZ=" + a2EmptyEndZ
+                                    + " wallEndZ=" + a2WallEndZ + " cancelEndZ=" + a2CancelEndZ
+                                    + " valor=" + ChixiaoValor.valor(a2)
+                                    + " wallBehindMoved=" + Math.abs(a2WallBehind.getZ() - a2WallBehindStartZ)
+                                    + " grazeMovedX=" + Math.abs(a2Graze.getX() - a2GrazeStartX));
+                            near(h, a2EndZ, 7.5, "A2: W dashes 7.5 blocks forward");
+                            h.assertTrue(ChixiaoValor.valor(a2) == 20, "A2: W hitting 2 heroes grants +20 Valor once: " + ChixiaoValor.valor(a2));
                             near(h, HP - a2Hero.getHealth(), 55.0, "A2: W deals 55 physical along path");
+                            near(h, HP - a2Hero2.getHealth(), 55.0, "A2: W hits 2nd hero along path");
                             near(h, a2Hero.getAttributeValue(Attributes.MOVEMENT_SPEED) / a2HeroBaseMs, 0.65, "A2: W applies 35% slow");
+                            near(h, a2Hero2.getAttributeValue(Attributes.MOVEMENT_SPEED) / a2HeroBaseMs, 0.65, "A2: W slows 2nd hero 35%");
                             h.assertTrue(a2EndEnemy.getZ() < origins[2].z + 9.5,
                                     "A2: W endpoint 3.5b stomp pulls enemy inward: z=" + (a2EndEnemy.getZ() - origins[2].z));
+                            h.assertTrue(!hasSound(a2, SoundEvents.LAVA_EXTINGUISH),
+                                    "A2: W must never play a Valor vent sound");
                             float hpBefore = a2.getHealth();
                             a2.damageCooldownTime = 0;
                             DamageCalc.dealDamage(a2Hero, a2, 100, DamageCalc.Kind.PHYSICAL);
                             near(h, hpBefore - a2.getHealth(), 85.0, "A2: W hero hit grants 1.5s 15% non-true DR");
                             SkillSystem.cast(a2, CharacterType.SLOT_W);
                             near(h, a2.position().z - origins[2].z, 7.5, "A2: W has NO return-to-origin recast");
+
+                            // Empty dash completes with stomp and 0 Valor; graze target pulled by stomp, not dash-hit.
+                            near(h, a2EmptyEndZ, 7.5, "A2: Empty W reaches 7.5 blocks");
+                            h.assertTrue(ChixiaoValor.valor(a2Empty) == 0, "A2: Empty W grants 0 Valor");
+                            h.assertTrue(hasOwnerVfxKind(a2Observer, a2Empty.getId(), 3, AbilityVfxGeometry.BURST, 360),
+                                    "A2: Empty W triggers stomp burst at endpoint");
+                            near(h, HP - a2Graze.getHealth(), 0.0, "A2: Graze target outside dash hitbox takes no dash damage");
+                            h.assertTrue(a2Graze.getX() < a2GrazeStartX,
+                                    "A2: Graze target within 3.5b of empty stop is pulled inward by stomp");
+
+                            // Wall-stopped W halts before wall, stomps at actual stop, and does not pull enemy through wall.
+                            h.assertTrue(a2WallEndZ < 4.0 && a2WallEndZ > 1.0, "A2: Wall-stopped W stops before z=4 wall: " + a2WallEndZ);
+                            h.assertTrue(hasOwnerVfxKind(a2Observer, a2Wall.getId(), 3, AbilityVfxGeometry.BURST, 360),
+                                    "A2: Wall-stopped W triggers stomp dust at actual stop");
+                            near(h, a2WallBehind.getZ(), a2WallBehindStartZ,
+                                    "A2: Wall blocks W stomp pull behind wall (no through-wall pull)");
+
+                            // Stun-canceled W must NOT trigger endpoint stomp burst.
+                            h.assertTrue(a2CancelEndZ < 7.0, "A2: Stun-canceled W stops early: " + a2CancelEndZ);
+                            h.assertTrue(!hasOwnerVfxKind(a2Observer, a2Canceled.getId(), 3, AbilityVfxGeometry.BURST, 360),
+                                    "A2: Stun-canceled W must NOT trigger endpoint stomp");
                         }
 
                         // --- Arena 3: E-A Brace (35% DR + 2x Valor) + Mandatory Vent Shield + Center TRUE & Stun vs Side PHYS ---
@@ -646,6 +792,21 @@ public final class ChixiaoValorChecks {
         return SENT_PACKETS.getOrDefault(p.getUUID(), List.of()).stream()
                 .anyMatch(pkt -> pkt instanceof ClientboundSoundPacket sp
                         && sp.getSound().value().location().equals(event.location()));
+    }
+
+    private static boolean hasOwnerVfxAngle(ServerPlayer observer, int ownerId, int angle) {
+        return SENT_PACKETS.getOrDefault(observer.getUUID(), List.of()).stream()
+                .anyMatch(pkt -> pkt instanceof ClientboundCustomPayloadPacket cp
+                        && cp.payload() instanceof AbilityVfxPayload vfx
+                        && vfx.owner() == ownerId && vfx.theme() == 8 && (int) vfx.angle() == angle);
+    }
+
+    private static boolean hasOwnerVfxKind(ServerPlayer observer, int ownerId, int variant, int kind, int angle) {
+        return SENT_PACKETS.getOrDefault(observer.getUUID(), List.of()).stream()
+                .anyMatch(pkt -> pkt instanceof ClientboundCustomPayloadPacket cp
+                        && cp.payload() instanceof AbilityVfxPayload vfx
+                        && vfx.owner() == ownerId && vfx.theme() == 8 && vfx.variant() == variant
+                        && vfx.kind() == kind && (int) vfx.angle() == angle);
     }
 
     private static void near(GameTestHelper h, double actual, double expected, String msg) {

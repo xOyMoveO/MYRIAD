@@ -8,7 +8,10 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityVfxMaterials;
 import com.myriad.character.skills.chixiao.ChixiaoAudio;
+import com.myriad.character.skills.chixiao.MountainCleaveSkill;
+import com.myriad.character.skills.chixiao.WarVfxGeometry;
 import com.myriad.client.firstperson.hand.WarBladeValorGeometry;
 import com.myriad.client.firstperson.hand.WarSpiritHandMotion;
 import com.myriad.client.firstperson.hand.WarSpiritHandRig;
@@ -215,6 +218,20 @@ public final class WarSpiritHandChecks {
                 "Chixiao plain shield hit routes to SHIELD impact profile");
         h.assertTrue(CombatImpactProfile.choose(CharacterType.CHIXIAO, 0, false, false, false) == CombatImpactProfile.BLUNT,
                 "Chixiao flesh hit routes to BLUNT impact profile");
+
+        // Seam C: Q shatter VFX separates crack-only partial shatter from shard-burst full break.
+        var crackPayload = new AbilityVfxPayload(1, -1, 8, 2, AbilityVfxGeometry.BURST,
+                new Vec3(0, 1, 0), new Vec3(0, 1, 1), 0.72f, MountainCleaveSkill.SHATTER_CRACK_ANGLE, 7, 1L, false);
+        var breakPayload = new AbilityVfxPayload(1, -1, 8, 2, AbilityVfxGeometry.BURST,
+                new Vec3(0, 1, 0), new Vec3(0, 1, 1), 1.05f, MountainCleaveSkill.SHATTER_BREAK_ANGLE, 10, 1L, false);
+        var crackQuads = WarVfxGeometry.build(crackPayload, 0.2f, false);
+        var breakQuads = WarVfxGeometry.build(breakPayload, 0.2f, false);
+        var breakReduced = WarVfxGeometry.build(breakPayload, 0.2f, true);
+        h.assertTrue(!crackQuads.isEmpty() && crackQuads.stream().noneMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_FLAKES),
+                "Partial shatter renders crack sigils without full-break shards");
+        h.assertTrue(breakQuads.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_FLAKES),
+                "Full shield break renders shard flakes");
+        h.assertTrue(breakReduced.size() <= breakQuads.size(), "Reduced motion simplifies full-break shard count");
 
         // Seam B: Segmented gold spine inlay driven by exact server Valor thresholds (0, 49, 50, 99, 100).
         var identity = new org.joml.Matrix4f();

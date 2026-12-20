@@ -101,7 +101,21 @@ public final class WarVfxGeometry {
                 }
             }
             case BURST -> {
-                if(p.variant()==6&&p.angle()!=1) {
+                if (p.angle() == MountainCleaveSkill.SHATTER_CRACK_ANGLE) {
+                    // Partial shatter: crack sigil & tension split only, never full-break shards.
+                    b.frame(at, s, up, r * 0.78, r * 0.56, WAR_HD_SIGIL, k, 0.94);
+                    ribbon(b, at.subtract(s.scale(r * 0.65)), at.add(s.scale(r * 0.65)), up, 0.14, k, 0.88);
+                } else if (p.angle() == MountainCleaveSkill.SHATTER_BREAK_ANGLE) {
+                    // Full shatter: crack sigil plus flying metal/shield shards.
+                    b.frame(at, s, up, r * 0.92, r * 0.72, WAR_HD_SIGIL, k, 0.98);
+                    int shards = reduced ? 2 : 5;
+                    for (int i = 0; i < shards; i++) {
+                        double a = i * (Math.PI * 2.0 / shards) + t * 0.4;
+                        Vec3 offset = s.scale(Math.cos(a) * r * (0.35 + t * 0.55))
+                                .add(up.scale(Math.sin(a) * r * (0.28 + t * 0.42)));
+                        b.frame(at.add(offset), s, up, r * 0.28, r * 0.22, WAR_HD_FLAKES, k + i, 0.92);
+                    }
+                } else if (p.variant()==6&&p.angle()!=1) {
                     double travel=.34+t*.65;
                     b.frame(at.add(0,.02,0),X,Z,r*travel,r*travel,WAR_HD_RIM,k,.98);
                     for(int i=0;i<(reduced?4:7);i++) {

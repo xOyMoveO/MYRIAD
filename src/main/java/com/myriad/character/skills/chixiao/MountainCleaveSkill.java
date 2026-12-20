@@ -4,6 +4,7 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityFormulaText;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.player.ModShieldSystem;
@@ -26,6 +27,8 @@ public final class MountainCleaveSkill extends AbilitySkill {
     public static final double EMPOWERED_SHATTER_RATIO = 0.50;
     public static final double FULL_SHATTER_RATIO = 1.00;
     public static final float SHIELD_BREAK_BONUS = 0.20f;
+    public static final int SHATTER_CRACK_ANGLE = 211;
+    public static final int SHATTER_BREAK_ANGLE = 212;
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.bonusPhysical(88, 26, 0.55f);
@@ -65,6 +68,13 @@ public final class MountainCleaveSkill extends AbilitySkill {
             if (to.lengthSqr() >= 0.01 && to.normalize().dot(facing) < cos) continue;
 
             float shattered = shatterRatio > 0.0 ? ChixiaoValor.shatterShield(cast.player, target, shatterRatio) : 0.0f;
+            if (shattered > 0.001f) {
+                boolean fullBreak = ModShieldSystem.value(target) <= 0.001f;
+                Vec3 hitAt = target.position().add(0, target.getBbHeight() * 0.55, 0);
+                AbilityVisuals.emit(cast, AbilityVfxGeometry.BURST, hitAt, hitAt.add(facing),
+                        fullBreak ? 1.05 : 0.72, fullBreak ? SHATTER_BREAK_ANGLE : SHATTER_CRACK_ANGLE,
+                        fullBreak ? 10 : 7, false);
+            }
             float amount = shattered > 0.0f ? baseDamage * (1.0f + SHIELD_BREAK_BONUS) : baseDamage;
             float hpBefore = target.getHealth();
             float shieldBefore = ModShieldSystem.value(target);
