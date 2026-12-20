@@ -64,7 +64,7 @@ public final class MountainCleaveSkill extends AbilitySkill {
             Vec3 to = target.position().subtract(cast.player.position()).multiply(1, 0, 1);
             if (to.lengthSqr() >= 0.01 && to.normalize().dot(facing) < cos) continue;
 
-            float shattered = shatterRatio > 0.0 ? ChixiaoValor.shatterShield(target, shatterRatio) : 0.0f;
+            float shattered = shatterRatio > 0.0 ? ChixiaoValor.shatterShield(cast.player, target, shatterRatio) : 0.0f;
             float amount = shattered > 0.0f ? baseDamage * (1.0f + SHIELD_BREAK_BONUS) : baseDamage;
             float hpBefore = target.getHealth();
             float shieldBefore = ModShieldSystem.value(target);

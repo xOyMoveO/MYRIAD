@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.hand;
 
+import com.myriad.character.skills.chixiao.ChixiaoAudio;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
 import com.myriad.client.firstperson.AttackTrailRenderer;
 import com.myriad.client.firstperson.FirstPersonArmVisibility;
 import com.myriad.client.firstperson.MeleeBladeLight;
@@ -7,11 +9,13 @@ import com.myriad.client.firstperson.WeaponCastLight;
 import com.myriad.client.firstperson.WeaponMicroMotion;
 import com.myriad.client.firstperson.dagger.NightDaggerArmModel;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.LobbyClient;
 import com.myriad.client.RespawnSpectatorView;
 import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.platform.HandRenderContext;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.registry.ModItems;
+import com.myriad.registry.ModSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -84,6 +88,7 @@ public final class WarSpiritHandView {
         attach(mc, WAR);
         DAO.cue(0, com.myriad.character.ability.WarSpiritHandCues.BASIC, mc.player.tickCount, 9,
                 mc.player.getCurrentItemAttackStrengthDelay());
+        mc.player.playSound(ModSounds.COMBAT_SWING.get(), ChixiaoAudio.SWING_VOLUME, ChixiaoAudio.SWING_PITCH);
     }
 
     public static void receive(AbilityVfxPayload cue) {
@@ -114,10 +119,15 @@ public final class WarSpiritHandView {
             ClientItemRenderer.submit(owner,event.getItemStack(),ItemDisplayContext.NONE,stack,
                     event.getSubmitNodeCollector(),event.getPackedLight());
         } finally {stack.popPose();}
-        if (id==WAR) AttackTrailRenderer.submit(event,MeleeBladeLight.swept(now,DAO.basicStart(now),.36,2.8,
-                MeleeBladeLight.COPPER,new org.joml.Vector3f(0,.30f,0),new org.joml.Vector3f(0,1.474f,0),
-                at->WarSpiritHandRig.item(DAO,at,true,left,equip)));
-        else WeaponCastLight.submit(event,item,new org.joml.Vector3f(0,.47f,0),new org.joml.Vector3f(0,-1,0),
+        if (id==WAR) {
+            AttackTrailRenderer.submit(event, WarBladeValorGeometry.mesh(item,
+                    ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_VALOR),
+                    ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_VALOR_STATE),
+                    now, LobbyClient.reducedMotion()));
+            AttackTrailRenderer.submit(event,MeleeBladeLight.swept(now,DAO.basicStart(now),.36,2.8,
+                    MeleeBladeLight.COPPER,new org.joml.Vector3f(0,.30f,0),new org.joml.Vector3f(0,1.474f,0),
+                    at->WarSpiritHandRig.item(DAO,at,true,left,equip)));
+        } else WeaponCastLight.submit(event,item,new org.joml.Vector3f(0,.47f,0),new org.joml.Vector3f(0,-1,0),
                 motion().releaseAge(now),3.1,.065,.045,0xFBE1A7);
         drawArm(event,pose,item,left,false);
         if(owner.getOffhandItem().isEmpty() && pose.palm().y> -1.10)drawArm(event,pose,item,left,true);

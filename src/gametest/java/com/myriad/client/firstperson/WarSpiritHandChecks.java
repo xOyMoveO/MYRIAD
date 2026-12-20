@@ -3,13 +3,17 @@ package com.myriad.client.firstperson;
 import com.myriad.game.ModState;
 import com.myriad.game.training.TrainingMode;
 import com.google.gson.JsonParser;
+import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.chixiao.ChixiaoAudio;
+import com.myriad.client.firstperson.hand.WarBladeValorGeometry;
 import com.myriad.client.firstperson.hand.WarSpiritHandMotion;
 import com.myriad.client.firstperson.hand.WarSpiritHandRig;
 import com.myriad.combat.BasicAttackSystem;
+import com.myriad.combat.CombatImpactProfile;
 import com.myriad.combat.MagicBullet;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
@@ -49,6 +53,7 @@ public final class WarSpiritHandChecks {
 
     public static void run(GameTestHelper h) {
         verifyPoses(h);
+        verifyChixiaoValorBladeAndAudio(h);
         boolean enabled=ModState.isEnabled(),training=TrainingMode.isEnabled();
         ModState.setEnabled(true);TrainingMode.setEnabled(true);
         var war=actor(h,"chixiao",24);
@@ -199,6 +204,75 @@ public final class WarSpiritHandChecks {
                     "Both hands and sleeve widths keep the native grip in the palm");
             if(!war)h.assertTrue(item.transformPosition(new Vector3f(shell)).y<grip.y-.20f,
                     "The shell hangs beneath the top grip throughout every pose");
+        }
+    }
+
+    private static void verifyChixiaoValorBladeAndAudio(GameTestHelper h) {
+        // Seam C: Audio routing contract (empty swing low-freq whoosh, shield hard clang, flesh heavy thud).
+        h.assertTrue(ChixiaoAudio.SWING_PITCH < 0.85f && ChixiaoAudio.SWING_VOLUME > 0f,
+                "Chixiao empty swing uses a low-frequency wind whoosh");
+        h.assertTrue(CombatImpactProfile.choose(CharacterType.CHIXIAO, 0, false, false, true) == CombatImpactProfile.SHIELD,
+                "Chixiao plain shield hit routes to SHIELD impact profile");
+        h.assertTrue(CombatImpactProfile.choose(CharacterType.CHIXIAO, 0, false, false, false) == CombatImpactProfile.BLUNT,
+                "Chixiao flesh hit routes to BLUNT impact profile");
+
+        // Seam B: Segmented gold spine inlay driven by exact server Valor thresholds (0, 49, 50, 99, 100).
+        var identity = new org.joml.Matrix4f();
+        var q0 = WarBladeValorGeometry.mesh(identity, 0, 0, 1.0, false);
+        var q49 = WarBladeValorGeometry.mesh(identity, 49, 0, 1.0, false);
+        var q50 = WarBladeValorGeometry.mesh(identity, 50, 1, 1.0, false);
+        var q99 = WarBladeValorGeometry.mesh(identity, 99, 1, 1.0, false);
+        var q100 = WarBladeValorGeometry.mesh(identity, 100, 2, 1.0, false);
+        h.assertTrue(q0.isEmpty(), "0 Valor shows no glowing gold spine inlay");
+        h.assertTrue(!q49.isEmpty() && q49.size() < q50.size(), "49 Valor stays below half-empowered inlays");
+        h.assertTrue(!WarBladeValorGeometry.hasFullSpineLine(q49), "49 Valor has no full spine line");
+        h.assertTrue(!WarBladeValorGeometry.hasFullSpineLine(q50), "50 Valor keeps a visible half-threshold gap");
+        h.assertTrue(!WarBladeValorGeometry.hasFullSpineLine(q99), "99 Valor keeps an unclosed gap before full Valor");
+        h.assertTrue(q99.size() > q50.size(), "99 Valor illuminates more segments than 50 Valor");
+        h.assertTrue(WarBladeValorGeometry.hasFullSpineLine(q100), "100 Valor closes into a single full spine line");
+        h.assertTrue(q100.size() > q99.size(), "100 Valor adds the linking spine line over 99 Valor");
+
+        // Reduced motion disables dynamic pulsing (identical quads across ticks).
+        var rA = WarBladeValorGeometry.mesh(identity, 100, 2, 0.0, true);
+        var rB = WarBladeValorGeometry.mesh(identity, 100, 2, 37.5, true);
+        h.assertTrue(rA.size() == rB.size(), "Reduced motion keeps spine inlay quad count stable");
+        for (int i = 0; i < rA.size(); i++) {
+            h.assertTrue(Math.abs(rA.get(i).alpha() - rB.get(i).alpha()) < 1e-6f,
+                    "Reduced motion disables spine inlay pulsing");
+        }
+
+        // All spine quads stay strictly on the back/spine side (never covering the silver cutting edge at +X).
+        for (var q : q100) {
+            for (var v : new Vec3[]{q.a(), q.b(), q.c(), q.d()}) {
+                h.assertTrue(Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z),
+                        "Spine inlay vertex must be finite");
+                h.assertTrue(v.x < 0.03, "Spine inlay must not cover the outer silver cutting edge: x=" + v.x);
+            }
+        }
+
+        // Continuity across 30/60/120 fps sampling for Chixiao's 3-hit heavy dao combo.
+        var motion = new WarSpiritHandMotion(true);
+        for (int fps : new int[]{30, 60, 120}) {
+            double step = 20.0 / fps;
+            motion.reset();
+            for (int hit = 0; hit < 3; hit++) {
+                double start = hit * 10.0;
+                motion.cue(0, BASIC, start, 9, 13);
+                Vec3 prev = null;
+                for (double now = start; now < start + 9.0; now += step) {
+                    var item = WarSpiritHandRig.item(motion, now, true, false, 0f);
+                    var pos = item.transformPosition(new Vector3f());
+                    h.assertTrue(Float.isFinite(pos.x) && Float.isFinite(pos.y) && Float.isFinite(pos.z),
+                            "Heavy dao grip matrix must stay finite at " + fps + "fps");
+                    h.assertTrue(pos.z < -0.25f, "Heavy dao must stay clear of near clipping plane: z=" + pos.z);
+                    Vec3 cur = new Vec3(pos.x, pos.y, pos.z);
+                    if (prev != null) {
+                        h.assertTrue(cur.distanceTo(prev) < 0.65,
+                                "Heavy dao stroke must stay continuous at " + fps + "fps: jump=" + cur.distanceTo(prev));
+                    }
+                    prev = cur;
+                }
+            }
         }
     }
 

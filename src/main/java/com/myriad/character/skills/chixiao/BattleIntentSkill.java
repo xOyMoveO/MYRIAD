@@ -57,6 +57,7 @@ public final class BattleIntentSkill extends AbilitySkill {
         AbilitySkill skill = FirstGroupSkills.node("chixiao", 0);
         Cast c = AbilityRuntime.context(player, skill);
         ChixiaoValor.setValor(player, RETAINED_VALOR);
+        ChixiaoValor.recordPaRetain(player, RETAINED_VALOR, BURST_TICKS);
         c.haste(MOVE_SPEED_BONUS, BURST_TICKS);
         ChixiaoValor.grantPaAttackSpeed(player, BURST_TICKS);
     }
