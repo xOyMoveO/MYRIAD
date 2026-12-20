@@ -2,9 +2,12 @@ package com.myriad.character.skills.chixiao;
 
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.SkillTargets;
 import com.myriad.game.arena.JiarenManager;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -376,6 +379,11 @@ public final class ChixiaoValor {
         s.lastDecayTick = now;
         s.uaRecastUntil = now + UA_RECAST_WINDOW_TICKS;
         PlayerDataProvider.get(killer).setBuff(BUFF_UA_RECAST, UA_RECAST_WINDOW_TICKS);
+        Packets.sendToPlayer(killer, new AbilityVfxPayload(
+                killer.getId(), -1, 8, 6, AbilityVfxGeometry.SEAL,
+                killer.position().add(0, 0.8, 0),
+                killer.position().add(killer.getLookAngle()).add(0, 0.8, 0),
+                1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, now, true));
         sync(killer, s, true);
     }
 

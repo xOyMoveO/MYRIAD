@@ -15,6 +15,7 @@ import com.myriad.character.skills.chixiao.ChixiaoValor;
 import com.myriad.character.skills.chixiao.CrimsonParrySkill;
 import com.myriad.character.skills.chixiao.MountainCleaveSkill;
 import com.myriad.character.skills.chixiao.RendingWaveSkill;
+import com.myriad.character.skills.chixiao.UnreturningLeapSkill;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.network.payload.AbilityVfxPayload;
@@ -52,7 +53,7 @@ import net.minecraft.world.phys.Vec3;
 /** Comprehensive GameTest for Issue #154 Chixiao Valor rework. */
 public final class ChixiaoValorChecks {
     private static final float HP = 1000f;
-    private static final int FINISH_TICK = 120;
+    private static final int FINISH_TICK = 200;
 
     private static final Map<java.util.UUID, List<Packet<?>>> SENT_PACKETS = new HashMap<>();
 
@@ -188,23 +189,47 @@ public final class ChixiaoValorChecks {
             // Arena 7: U-A 50% shield shatter + 28% full-valor TRUE execute + kill refills 100 valor & 8s free recast (max 2).
             ServerPlayer a7 = chixiao(h, origins[7], 4, allPlayers);
             learn(a7, 6);
+            ServerPlayer a7Observer = dummy(h, origins[7].add(2, 0, 4), Faction.GUARDIAN, allPlayers);
             ServerPlayer a7Victim1 = dummy(h, origins[7].add(0, 0, 6), Faction.DESTRUCTION, allPlayers);
             a7Victim1.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
             a7Victim1.setHealth(200);
             ModShieldSystem.grantMaxSource(a7Victim1, "test_shield_ua", 200, 200);
             ServerPlayer a7Victim2 = dummy(h, origins[7].add(0, 0, 12), Faction.DESTRUCTION, allPlayers);
             a7Victim2.setHealth(100);
+            ServerPlayer a7Victim3 = dummy(h, origins[7].add(0, 0, 15), Faction.DESTRUCTION, allPlayers);
             float[] a7ManaBeforeRecast = {0};
+
+            // Threshold & attribution fixtures separated cleanly on Arena 7 flanks.
+            ServerPlayer a7Thresh = chixiao(h, origins[7].add(-8, 0, 0), 4, allPlayers);
+            learn(a7Thresh, 6);
+            var uaSkill = FirstGroupSkills.node("chixiao", 6);
+            float a7ThBasePhys = uaSkill.damageFormulas().get(0).value(AbilityRuntime.context(a7Thresh, uaSkill)) * 0.5f;
+            ServerPlayer a7ThLow = dummy(h, origins[7].add(-8, 0, 4), Faction.DESTRUCTION, allPlayers);
+            a7ThLow.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            ServerPlayer a7ThEq = dummy(h, origins[7].add(-8, 0, 4.4), Faction.DESTRUCTION, allPlayers);
+            a7ThEq.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            ServerPlayer a7ThHigh = dummy(h, origins[7].add(-8, 0, 4.8), Faction.DESTRUCTION, allPlayers);
+            a7ThHigh.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+
+            ServerPlayer a7Rules = chixiao(h, origins[7].add(8, 0, 0), 4, allPlayers);
+            learn(a7Rules, 6);
+            ServerPlayer a7Ally = dummy(h, origins[7].add(8, 0, 2), Faction.GUARDIAN, allPlayers);
+            ServerPlayer a7Marked = dummy(h, origins[7].add(8, 0, 5), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a7Unmarked = dummy(h, origins[7].add(8, 0, 7), Faction.DESTRUCTION, allPlayers);
 
             // Arena 8: U-B 5b roar + valor >=60 + shield (+25% if >=50) + slow immunity + 40% tenacity + 4x 5.5b shatter cleaves.
             ServerPlayer a8 = chixiao(h, origins[8], 4, allPlayers);
             learn(a8, 7);
+            ServerPlayer a8Observer = dummy(h, origins[8].add(2, 0, 2), Faction.GUARDIAN, allPlayers);
+            ServerPlayer a8Low = chixiao(h, origins[8].add(-8, 0, 0), 4, allPlayers);
+            learn(a8Low, 7);
             var ubSkill = FirstGroupSkills.node("chixiao", 7);
             var ubCtx = AbilityRuntime.context(a8, ubSkill);
             float a8RoarBase = ubSkill.damageFormulas().get(0).value(ubCtx);
             float a8CleaveBase = ubSkill.damageFormulas().get(1).value(ubCtx);
             float a8ShieldBase = ubSkill.supportAmounts().get(0).value(ubCtx);
             double a8BaseMs = a8.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            double a8BaseTenacity = a8.getAttributeValue(ModAttributes.TENACITY);
             ServerPlayer a8RoarEnemy = dummy(h, origins[8].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a8CleaveFar = dummy(h, origins[8].add(0, 0, 5), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a8Attacker = dummy(h, origins[8].add(-2, 0, 0), Faction.DESTRUCTION, allPlayers);
@@ -286,7 +311,7 @@ public final class ChixiaoValorChecks {
             PlayerDataProvider.get(a10WbWallOwner).setCharacterId("sulan");
             a10WbWallOwner.setYRot(180);
 
-            List<ServerPlayer> casters = List.of(a0, a1, a2, a2Empty, a2Wall, a2Canceled, a3, a4, a5, a6, a6Drop, a7, a8,
+            List<ServerPlayer> casters = List.of(a0, a1, a2, a2Empty, a2Wall, a2Canceled, a3, a4, a5, a6, a6Drop, a7, a7Thresh, a7Rules, a8, a8Low,
                     a9NoHitLow, a9HitLow, a9NoHitHigh, a9Turn, a9Dead,
                     a10Low, a10Half, a10Multi, a10MobCast, a10Empty, a10WallAfter, a10WallBefore);
             boolean[] done = {false};
@@ -748,43 +773,114 @@ public final class ChixiaoValorChecks {
 
                         // --- Arena 7: U-A 50% Shatter + 28% TRUE Execute + Kill Refill 100 Valor & Free Recast ---
                         if (t == 1) {
+                            SENT_PACKETS.computeIfAbsent(a7.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a7Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            SENT_PACKETS.computeIfAbsent(a7Rules.getUUID(), id -> new ArrayList<>()).clear();
                             ChixiaoValor.setValor(a7, 100);
                             a7.setYRot(0);
                             a7.setXRot((float) Math.toDegrees(Math.atan2(a7.getEyeHeight(), 6.0)));
                             SkillSystem.cast(a7, CharacterType.SLOT_R);
                             AbilityRuntime.confirm(a7);
                             h.assertTrue(AbilityRuntime.moving(a7), "A7: U-A leap started");
+
+                            // Threshold check (0 Valor -> 16% execute line: 159 TRUE vs 160/161 PHYS; none killed => no recast cue).
+                            ChixiaoValor.setValor(a7Thresh, 0);
+                            a7ThLow.setHealth(159);
+                            a7ThEq.setHealth(160);
+                            a7ThHigh.setHealth(161);
+                            // Attribution checks: ally kill & unmarked kill never grant refresh.
+                            ChixiaoValor.markUaTarget(a7Rules, a7Marked);
+                            ChixiaoValor.onHeroKilled(a7Ally, a7Marked);
+                            ChixiaoValor.onHeroKilled(a7Rules, a7Unmarked);
+                            h.assertTrue(!ChixiaoValor.hasUaRecast(a7Rules) && countPersonalVfx(a7Rules, 6, AbilityVfxGeometry.SEAL, UnreturningLeapSkill.RECAST_READY_ANGLE) == 0,
+                                    "A7: Ally kill and unmarked kill never unlock U-A recast");
+                            // Land threshold leap at t=15 via direct look toward z=4.4.
+                            a7Thresh.setYRot(0);
+                            a7Thresh.setXRot((float) Math.toDegrees(Math.atan2(a7Thresh.getEyeHeight(), 4.4)));
+                            SkillSystem.cast(a7Thresh, CharacterType.SLOT_R);
+                            AbilityRuntime.confirm(a7Thresh);
                         }
                         if (t == 18) {
                             // Victim1 had 200 HP (<28% of 1000) & 200 shield: 50% shatter -> 100 shield, then 317.04 TRUE execute -> lethal kill (TrainingMode revives to 20 HP)!
                             h.assertTrue(!a7Victim1.isAlive() || a7Victim1.getHealth() <= 20.0f,
                                     "A7: U-A 100-Valor TRUE execute kills 20% HP shielded hero through 100 PD: hp=" + a7Victim1.getHealth());
+                            h.assertTrue(hasOwnerVfxKind(a7Observer, a7.getId(), 6, AbilityVfxGeometry.BURST, MountainCleaveSkill.SHATTER_CRACK_ANGLE),
+                                    "A7: U-A 50% shatter emits partial crack burst");
+                            h.assertTrue(hasSound(a7, SoundEvents.GRINDSTONE_USE),
+                                    "A7: U-A 50% shatter plays grindstone crack sound");
+                            h.assertTrue(hasOwnerVfxKind(a7Observer, a7.getId(), 6, AbilityVfxGeometry.BURST, UnreturningLeapSkill.EXECUTE_HIT_ANGLE),
+                                    "A7: U-A TRUE execute emits EXECUTE_HIT_ANGLE burst");
                             h.assertTrue(ChixiaoValor.valor(a7) == 100, "A7: U-A kill refills Valor to 100: " + ChixiaoValor.valor(a7));
                             h.assertTrue(ChixiaoValor.hasUaRecast(a7) && ChixiaoValor.uaRefreshesUsed(a7) == 1,
                                     "A7: U-A kill unlocks 8s free recast (refresh 1/2)");
+                            h.assertTrue(countPersonalVfx(a7, 6, AbilityVfxGeometry.SEAL, UnreturningLeapSkill.RECAST_READY_ANGLE) == 1,
+                                    "A7: 1st U-A refresh sends exactly one RECAST_READY_ANGLE cue");
                             a7ManaBeforeRecast[0] = PlayerDataProvider.get(a7).getMana();
                             a7.setYRot(0);
                             a7.setXRot((float) Math.toDegrees(Math.atan2(a7.getEyeHeight(), 6.0)));
                             SkillSystem.cast(a7, CharacterType.SLOT_R);
                             AbilityRuntime.confirm(a7);
                             near(h, PlayerDataProvider.get(a7).getMana(), a7ManaBeforeRecast[0], "A7: U-A refreshed recast costs 0 mana");
+
+                            // Threshold check (0 Valor => 16% = 160 HP; 159 is TRUE execute, 160 & 161 are physical 0.5x).
+                            h.assertTrue(!a7ThLow.isAlive() || a7ThLow.getHealth() <= 20.0f,
+                                    "A7: Empty-Valor 159 HP (<16%) takes TRUE execute: hp=" + a7ThLow.getHealth());
+                            near(h, 160.0 - a7ThEq.getHealth(), a7ThBasePhys, "A7: Empty-Valor 160 HP (==16%) takes PHYS (not TRUE)");
+                            near(h, 161.0 - a7ThHigh.getHealth(), a7ThBasePhys, "A7: Empty-Valor 161 HP (>16%) takes PHYS (not TRUE)");
+                            // Mid-window (t=18 <= 30) kill of marked hero grants refresh!
+                            ChixiaoValor.onHeroKilled(a7Rules, a7Marked);
+                            h.assertTrue(ChixiaoValor.hasUaRecast(a7Rules) && ChixiaoValor.valor(a7Rules) == 100
+                                    && countPersonalVfx(a7Rules, 6, AbilityVfxGeometry.SEAL, UnreturningLeapSkill.RECAST_READY_ANGLE) == 1,
+                                    "A7: Kill within 1.5s window refreshes Valor to 100 and emits RECAST_READY_ANGLE");
+                            // Reset rules actor for expired-window test at t=35.
+                            ChixiaoValor.clear(a7Rules);
+                            ChixiaoValor.markUaTarget(a7Rules, a7Unmarked);
                         }
                         if (t == 36) {
                             h.assertTrue(!a7Victim2.isAlive() || a7Victim2.getHealth() <= 20.0f, "A7: U-A recast kills 2nd hero: hp=" + a7Victim2.getHealth());
                             h.assertTrue(ChixiaoValor.valor(a7) == 100 && ChixiaoValor.uaRefreshesUsed(a7) == 2
                                     && ChixiaoValor.hasUaRecast(a7),
                                     "A7: 2nd U-A kill refills 100 Valor and unlocks 2nd/final refresh");
+                            h.assertTrue(countPersonalVfx(a7, 6, AbilityVfxGeometry.SEAL, UnreturningLeapSkill.RECAST_READY_ANGLE) == 2,
+                                    "A7: 2nd U-A refresh emits 2nd RECAST_READY_ANGLE cue");
+                            // 3rd marked kill hits refresh cap (2) and emits no 3rd cue.
+                            ChixiaoValor.markUaTarget(a7, a7Victim3);
+                            ChixiaoValor.onHeroKilled(a7, a7Victim3);
+                            h.assertTrue(ChixiaoValor.uaRefreshesUsed(a7) == 2
+                                    && countPersonalVfx(a7, 6, AbilityVfxGeometry.SEAL, UnreturningLeapSkill.RECAST_READY_ANGLE) == 2,
+                                    "A7: 3rd kill respects max-2 refresh cap and sends NO 3rd cue");
+                            System.out.println("[MYRIAD-CHIXIAO-UA] refreshes=" + ChixiaoValor.uaRefreshesUsed(a7)
+                                    + " cues=" + countPersonalVfx(a7, 6, AbilityVfxGeometry.SEAL, UnreturningLeapSkill.RECAST_READY_ANGLE)
+                                    + " thEqHp=" + a7ThEq.getHealth() + " thHighHp=" + a7ThHigh.getHealth());
+                        }
+                        if (t == 50) {
+                            // 50 - 18 = 32 > UA_KILL_WINDOW_TICKS (30): expired window must NOT refresh.
+                            long cuesBefore = countPersonalVfx(a7Rules, 6, AbilityVfxGeometry.SEAL, UnreturningLeapSkill.RECAST_READY_ANGLE);
+                            ChixiaoValor.onHeroKilled(a7Rules, a7Unmarked);
+                            h.assertTrue(!ChixiaoValor.hasUaRecast(a7Rules)
+                                    && countPersonalVfx(a7Rules, 6, AbilityVfxGeometry.SEAL, UnreturningLeapSkill.RECAST_READY_ANGLE) == cuesBefore,
+                                    "A7: Kill after 1.5s window (32t) must NOT refresh U-A");
+                        }
+                        if (t == 196) {
+                            // 160t recast window from 2nd kill (t=32 -> t=192) must expire cleanly.
+                            h.assertTrue(!ChixiaoValor.hasUaRecast(a7) && ChixiaoValor.uaRefreshesUsed(a7) == 0
+                                    && PlayerDataProvider.get(a7).getBuff(ChixiaoValor.BUFF_UA_RECAST) == 0,
+                                    "A7: U-A recast expires cleanly after 160t");
                         }
 
                         // --- Arena 8: U-B Roar + >=60 Valor + +25% Shield + Slow Immune + 40% Tenacity + 4x 5.5b Shatter Cleave ---
                         if (t == 1) {
+                            SENT_PACKETS.computeIfAbsent(a8Observer.getUUID(), id -> new ArrayList<>()).clear();
                             ChixiaoValor.setValor(a8, 60);
                             SkillSystem.cast(a8, CharacterType.SLOT_R);
                             near(h, ModShieldSystem.value(a8), a8ShieldBase * 1.25, "A8: U-B >=50 Valor on cast boosts shield by +25%");
+                            near(h, ChixiaoValor.ubShield(a8), a8ShieldBase * 1.25, "A8: U-B shield tracked independently under ub source");
                             h.assertTrue(ChixiaoValor.valor(a8) >= 60, "A8: U-B keeps/boosts Valor >=60 without venting");
                             h.assertTrue(ChixiaoValor.isWarGodActive(a8) && ChixiaoValor.isSlowImmune(a8)
                                     && ChixiaoValor.remainingUbCleaves(a8) == 4,
                                     "A8: U-B enters 6s War God form with 4 cleaves & slow immunity");
+                            h.assertTrue(hasOwnerVfxKind(a8Observer, a8.getId(), 7, AbilityVfxGeometry.SEAL, 4),
+                                    "A8: U-B cast emits exact 4-tick SEAL");
                             near(h, HP - a8RoarEnemy.getHealth(), a8RoarBase, "A8: U-B 5b roar deals primary physical damage");
                             var atkCtx = AbilityRuntime.context(a8Attacker, FirstGroupSkills.node("chixiao", 2));
                             atkCtx.slow(a8, 0.50f, 30);
@@ -792,6 +888,13 @@ public final class ChixiaoValorChecks {
                             atkCtx.root(a8, 20, true);
                             h.assertTrue(PlayerDataProvider.get(a8).getBuff("g1_stun") == 12,
                                     "A8: U-B 40% Tenacity reduces 20t stun to 12t: " + PlayerDataProvider.get(a8).getBuff("g1_stun"));
+
+                            // Pre-cast 49 Valor: NO +25% shield bonus, yet Valor is raised to >=60 after checking condition.
+                            ChixiaoValor.setValor(a8Low, 49);
+                            SkillSystem.cast(a8Low, CharacterType.SLOT_R);
+                            near(h, ModShieldSystem.value(a8Low), a8ShieldBase, "A8: U-B 49 Valor on cast gives base shield (no +25%)");
+                            h.assertTrue(ChixiaoValor.valor(a8Low) == 60 && ChixiaoValor.remainingUbCleaves(a8Low) == 4,
+                                    "A8: U-B 49 Valor still boosts floor to 60 after checking shield condition");
                         }
                         if (t == 5) {
                             PlayerDataProvider.get(a8).setBuff("g1_stun", 0);
@@ -805,6 +908,59 @@ public final class ChixiaoValorChecks {
                                     "A8: U-B 5.5b cleave shatters 40% shield and damages far target");
                             h.assertTrue(ChixiaoValor.valor(a8) == 25, "A8: U-B cleave basic grants +15 Valor (10->25): " + ChixiaoValor.valor(a8));
                             h.assertTrue(ChixiaoValor.remainingUbCleaves(a8) == 3, "A8: U-B decrements remaining cleaves 4->3");
+                            h.assertTrue(hasOwnerVfxKind(a8Observer, a8.getId(), 7, AbilityVfxGeometry.BURST, MountainCleaveSkill.SHATTER_CRACK_ANGLE),
+                                    "A8: U-B cleave shatter emits SHATTER_CRACK_ANGLE");
+                            h.assertTrue(hasOwnerVfxKind(a8Observer, a8.getId(), 7, AbilityVfxGeometry.SEAL, 3),
+                                    "A8: U-B emits exact 3-tick SEAL after 1st cleave");
+                            // Exhaust U-B shield early; War God form and remaining cleaves stay active independently.
+                            ModShieldSystem.clearFor(a8);
+                            h.assertTrue(ChixiaoValor.ubShield(a8) == 0.0f && ChixiaoValor.isWarGodActive(a8)
+                                    && ChixiaoValor.remainingUbCleaves(a8) == 3,
+                                    "A8: Depleting U-B shield leaves War God form and cleaves intact");
+                        }
+                        if (t == 10) {
+                            AbilityRuntime.hit(a8, a8RoarEnemy, 1, true, "", true, 0);
+                            h.assertTrue(ChixiaoValor.remainingUbCleaves(a8) == 2
+                                    && hasOwnerVfxKind(a8Observer, a8.getId(), 7, AbilityVfxGeometry.SEAL, 2),
+                                    "A8: U-B decrements 3->2 and emits 2-tick SEAL");
+                        }
+                        if (t == 15) {
+                            AbilityRuntime.hit(a8, a8RoarEnemy, 1, true, "", true, 0);
+                            h.assertTrue(ChixiaoValor.remainingUbCleaves(a8) == 1
+                                    && hasOwnerVfxKind(a8Observer, a8.getId(), 7, AbilityVfxGeometry.SEAL, 1),
+                                    "A8: U-B decrements 2->1 and emits 1-tick SEAL");
+                        }
+                        if (t == 20) {
+                            AbilityRuntime.hit(a8, a8RoarEnemy, 1, true, "", true, 0);
+                            h.assertTrue(ChixiaoValor.remainingUbCleaves(a8) == 0
+                                    && ChixiaoValor.isWarGodActive(a8) && ChixiaoValor.isSlowImmune(a8),
+                                    "A8: After 4th cleave, cleaves=0 while War God & slow immunity remain until 6s");
+                        }
+                        if (t == 25) {
+                            int vBefore = ChixiaoValor.valor(a8);
+                            float farHpBefore = a8CleaveFar.getHealth();
+                            AbilityRuntime.hit(a8, a8RoarEnemy, 1, true, "", true, 0);
+                            h.assertTrue(ChixiaoValor.remainingUbCleaves(a8) == 0, "A8: 5th hit keeps cleaves at 0");
+                            h.assertTrue(ChixiaoValor.valor(a8) == vBefore + 8,
+                                    "A8: 5th hit grants ordinary +8 basic Valor (not +15 cleave): " + (ChixiaoValor.valor(a8) - vBefore));
+                            near(h, farHpBefore - a8CleaveFar.getHealth(), 0.0,
+                                    "A8: 5th hit does NOT trigger 5.5b AoE cleave");
+                            // Unused low-valor actor never loses cleaves on empty air (no hit).
+                            h.assertTrue(ChixiaoValor.remainingUbCleaves(a8Low) == 4,
+                                    "A8: Empty swings without hit never consume U-B cleaves");
+                            System.out.println("[MYRIAD-CHIXIAO-UB] shield49=" + a8ShieldBase
+                                    + " shield60=" + (a8ShieldBase * 1.25)
+                                    + " post4Form=" + ChixiaoValor.isWarGodActive(a8)
+                                    + " hit5DeltaValor=" + (ChixiaoValor.valor(a8) - vBefore));
+                        }
+                        if (t == 125) {
+                            // 6s (120t) expiry cleans up both exhausted-cleave (a8) and unused-cleave (a8Low).
+                            h.assertTrue(!ChixiaoValor.isWarGodActive(a8) && !ChixiaoValor.isSlowImmune(a8)
+                                    && ChixiaoValor.remainingUbCleaves(a8) == 0
+                                    && Math.abs(a8.getAttributeValue(ModAttributes.TENACITY) - a8BaseTenacity) < 0.01,
+                                    "A8: U-B expiry removes War God, slow immunity, cleaves, and 40% tenacity");
+                            h.assertTrue(!ChixiaoValor.isWarGodActive(a8Low) && ChixiaoValor.remainingUbCleaves(a8Low) == 0,
+                                    "A8: Unused U-B cleaves also expire cleanly after 120t");
                         }
 
                         // --- Arena 9: E-A 2x2 matrix + facing turn + death cleanup ---
@@ -1076,6 +1232,15 @@ public final class ChixiaoValorChecks {
                         && cp.payload() instanceof AbilityVfxPayload vfx
                         && vfx.owner() == ownerId && vfx.theme() == 8 && vfx.variant() == variant
                         && vfx.kind() == kind && (int) vfx.angle() == angle);
+    }
+
+    private static long countPersonalVfx(ServerPlayer player, int variant, int kind, int angle) {
+        return SENT_PACKETS.getOrDefault(player.getUUID(), List.of()).stream()
+                .filter(pkt -> pkt instanceof ClientboundCustomPayloadPacket cp
+                        && cp.payload() instanceof AbilityVfxPayload vfx
+                        && vfx.personal() && vfx.owner() == player.getId() && vfx.theme() == 8
+                        && vfx.variant() == variant && vfx.kind() == kind && (int) vfx.angle() == angle)
+                .count();
     }
 
     private static boolean hasOwnerVfxBurstRadius(ServerPlayer observer, int ownerId, int variant, double radius) {

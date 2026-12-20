@@ -1336,6 +1336,7 @@
   "hud.myriad.combat.chixiao_last_vent": "Spent %s → Kept %s",
   "hud.myriad.combat.chixiao_pb_shield": "Will Shield %s",
   "hud.myriad.combat.chixiao_ma_shield": "Riposte Shield %s",
+  "hud.myriad.combat.chixiao_ub_shield": "Bastion Shield %s",
   "hud.myriad.combat.chixiao_shields_both": "Will %s · Riposte %s",
   "hud.myriad.combat.chixiao_pb_cd": "Will CD · %s",
   "hud.myriad.combat.sulan_wind_eyes": "Wind Eyes %s/3",

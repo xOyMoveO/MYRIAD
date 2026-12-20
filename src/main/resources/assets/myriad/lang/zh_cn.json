@@ -1301,6 +1301,7 @@
   "hud.myriad.combat.chixiao_last_vent": "消费 %s → 余势 %s",
   "hud.myriad.combat.chixiao_pb_shield": "不屈盾 %s",
   "hud.myriad.combat.chixiao_ma_shield": "反锋盾 %s",
+  "hud.myriad.combat.chixiao_ub_shield": "镇岳盾 %s",
   "hud.myriad.combat.chixiao_shields_both": "不屈盾 %s · 反锋盾 %s",
   "hud.myriad.combat.chixiao_pb_cd": "不屈冷却 · %s",
   "hud.myriad.combat.sulan_wind_eyes": "风眼 %s/3",

@@ -688,6 +688,7 @@ final class CombatHudRoleStatus {
         int pbCd = ClientDataHolder.buffTicks("g2_chixiao_pb_cd");
         int pbShield = Math.max(0, ClientDataHolder.syncedCounter("g2_chixiao_pb_shield"));
         int maShield = Math.max(0, ClientDataHolder.syncedCounter("g2_chixiao_ma_shield"));
+        int ubShield = Math.max(0, ClientDataHolder.syncedCounter("g2_chixiao_ub_shield"));
         var passive = state.passive();
         if (uaRecast > 0) {
             rows.add(new Row(label("chixiao_ua_recast", secondsWithUnit(uaRecast)), AMBER));
@@ -710,6 +711,9 @@ final class CombatHudRoleStatus {
             rows.add(new Row(label("chixiao_pb_shield", pbShield), CYAN));
         } else if (maShield > 0) {
             rows.add(new Row(label("chixiao_ma_shield", maShield), AMBER));
+        }
+        if (ubShield > 0) {
+            rows.add(new Row(label("chixiao_ub_shield", ubShield), AMBER));
         }
         return rows;
     }

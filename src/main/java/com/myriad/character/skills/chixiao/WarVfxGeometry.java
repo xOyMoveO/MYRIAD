@@ -104,6 +104,13 @@ public final class WarVfxGeometry {
                 }
             }
             case SEAL -> {
+                if (p.variant() == 6 && p.angle() == UnreturningLeapSkill.RECAST_READY_ANGLE) {
+                    b.frame(at, s, UP, r * 0.68, r * 0.68, WAR_HD_SIGIL, k, 0.96);
+                    if (!reduced) {
+                        b.frame(at.add(0, 0.08, 0), X, Z, r * 0.95, r * 0.95, WAR_HD_RIM, k, 0.88);
+                    }
+                    break;
+                }
                 if (p.variant() == 5 && p.angle() == RendingWaveSkill.SUNDER_MARK_ANGLE) {
                     b.frame(at, s, UP, r * 0.56, r * 0.62, WAR_HD_SIGIL, k, 0.94);
                     if (!reduced) {
@@ -117,11 +124,12 @@ public final class WarVfxGeometry {
                         Vec3 pos=at.add(s.scale((i-1)*.26)).add(0,.22,0);
                         b.frame(pos,s,UP,.125,.245,WAR_HD_SIGIL,k+i,marks==3?.99:.74);
                     }
-                } else if(p.variant()==7&&p.angle()<=3&&r<1) {
-                    int marks=(int)p.angle();
-                    for(int i=0;i<marks;i++) {
-                        Vec3 pos=at.add(s.scale((i-1)*.27)).add(f.scale(.64)).add(0,.18,0);
-                        b.frame(pos,s,UP,.09,.19,WAR_HD_SIGIL,i,.97);
+                } else if (p.variant() == 7 && p.angle() >= 1 && p.angle() <= 4 && r < 1) {
+                    int marks = (int) p.angle();
+                    double center = (marks - 1) * 0.5;
+                    for (int i = 0; i < marks; i++) {
+                        Vec3 pos = at.add(s.scale((i - center) * 0.24)).add(f.scale(0.64)).add(0, 0.18, 0);
+                        b.frame(pos, s, UP, 0.09, 0.19, WAR_HD_SIGIL, i, 0.97);
                     }
                 } else {
                     double grow=p.angle()==359?1:.83+t*.17;
@@ -161,6 +169,13 @@ public final class WarVfxGeometry {
                         Vec3 offset = s.scale(Math.cos(a) * r * (0.35 + t * 0.55))
                                 .add(up.scale(Math.sin(a) * r * (0.28 + t * 0.42)));
                         b.frame(at.add(offset), s, up, r * 0.28, r * 0.22, WAR_HD_FLAKES, k + i, 0.92);
+                    }
+                } else if (p.variant() == 6 && p.angle() == UnreturningLeapSkill.EXECUTE_HIT_ANGLE) {
+                    // Lethal execute accent: crimson burst with ivory core cross-line.
+                    b.frame(at, s, up, r * 0.82, r * 0.64, WAR_HD_SIGIL, k, 0.99);
+                    b.line(at.subtract(s.scale(r * 0.68)), at.add(s.scale(r * 0.68)), UP, 0.095, IVORY, 0.98);
+                    if (!reduced) {
+                        b.frame(at.add(0, 0.05, 0), X, Z, r * 0.95, r * 0.95, WAR_HD_RIM, k, 0.86);
                     }
                 } else if (p.variant()==6&&p.angle()!=1) {
                     double travel=.34+t*.65;

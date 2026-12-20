@@ -13,6 +13,7 @@ import com.myriad.character.skills.chixiao.ChixiaoAudio;
 import com.myriad.character.skills.chixiao.CrimsonParrySkill;
 import com.myriad.character.skills.chixiao.MountainCleaveSkill;
 import com.myriad.character.skills.chixiao.RendingWaveSkill;
+import com.myriad.character.skills.chixiao.UnreturningLeapSkill;
 import com.myriad.character.skills.chixiao.WarVfxGeometry;
 import com.myriad.client.firstperson.hand.WarBladeValorGeometry;
 import com.myriad.client.firstperson.hand.WarSpiritHandMotion;
@@ -274,6 +275,30 @@ public final class WarSpiritHandChecks {
                 "E-B sunder mark renders WAR_HD_SIGIL");
         h.assertTrue(sunderReduced.size() <= sunderQuads.size(),
                 "Reduced motion keeps E-B sunder mark compact");
+
+        // Seam E: U-A execute burst & recast-ready seal, and U-B exact 4->3->2->1 cleave ticks.
+        var execQuads = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.BURST,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.EXECUTE_HIT_ANGLE, 10, 1L, false), 0.2f, false);
+        h.assertTrue(!execQuads.isEmpty() && execQuads.stream().anyMatch(q -> (q.color() & 0xFFFFFF) == 0xFFF5DF),
+                "U-A execute hit burst highlights with ivory lethal accent");
+        var recastQuads = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.SEAL,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, 1L, true), 0.2f, false);
+        var recastReduced = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.SEAL,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, 1L, true), 0.2f, true);
+        h.assertTrue(recastQuads.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_SIGIL),
+                "U-A recast-ready seal renders WAR_HD_SIGIL");
+        h.assertTrue(recastReduced.size() <= recastQuads.size(), "Reduced motion simplifies U-A recast-ready seal");
+
+        int[] tickCounts = new int[5];
+        for (int marks = 1; marks <= 4; marks++) {
+            var tickQuads = WarVfxGeometry.build(new AbilityVfxPayload(1, 1, 8, 7, AbilityVfxGeometry.SEAL,
+                    new Vec3(0, 0, 0), new Vec3(0, 0, 1), 0.62f, marks, 7, 1L, false), 0.2f, false);
+            tickCounts[marks] = (int) tickQuads.stream().filter(q -> q.material() == AbilityVfxMaterials.WAR_HD_SIGIL).count();
+        }
+        // Each double-sided sigil frame emits 2 quads (front + back), so 1..4 ticks produce 2/4/6/8 quads.
+        h.assertTrue(tickCounts[1] == 2 && tickCounts[2] == 4 && tickCounts[3] == 6 && tickCounts[4] == 8,
+                "U-B cleave seal renders exact 1/2/3/4 ticks (double-sided quads 2/4/6/8): "
+                        + tickCounts[1] + "/" + tickCounts[2] + "/" + tickCounts[3] + "/" + tickCounts[4]);
 
         // Seam B: Segmented gold spine inlay driven by exact server Valor thresholds (0, 49, 50, 99, 100).
         var identity = new org.joml.Matrix4f();
