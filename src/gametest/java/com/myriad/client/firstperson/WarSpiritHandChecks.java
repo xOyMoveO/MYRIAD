@@ -3,13 +3,25 @@ package com.myriad.client.firstperson;
 import com.myriad.game.ModState;
 import com.myriad.game.training.TrainingMode;
 import com.google.gson.JsonParser;
+import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityVfxMaterials;
+import com.myriad.character.skills.chixiao.ChixiaoAudio;
+import com.myriad.character.skills.chixiao.CrimsonParrySkill;
+import com.myriad.character.skills.chixiao.MountainCleaveSkill;
+import com.myriad.character.skills.chixiao.RendingWaveSkill;
+import com.myriad.character.skills.chixiao.UnreturningLeapSkill;
+import com.myriad.character.skills.chixiao.WarVfxGeometry;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.network.payload.EnemyHealthPayload;
+import com.myriad.client.firstperson.hand.WarBladeValorGeometry;
 import com.myriad.client.firstperson.hand.WarSpiritHandMotion;
 import com.myriad.client.firstperson.hand.WarSpiritHandRig;
 import com.myriad.combat.BasicAttackSystem;
+import com.myriad.combat.CombatImpactProfile;
 import com.myriad.combat.MagicBullet;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
@@ -49,6 +61,8 @@ public final class WarSpiritHandChecks {
 
     public static void run(GameTestHelper h) {
         verifyPoses(h);
+        verifyChixiaoValorBladeAndAudio(h);
+        verifyWarIndicators(h);
         boolean enabled=ModState.isEnabled(),training=TrainingMode.isEnabled();
         ModState.setEnabled(true);TrainingMode.setEnabled(true);
         var war=actor(h,"chixiao",24);
@@ -91,7 +105,9 @@ public final class WarSpiritHandChecks {
             AbilityRuntime.request(bell.player,data,aim);AbilityRuntime.cancel(bell.player);
             h.assertTrue(bell.count(4,AIM)==1&&bell.count(4,STOP)==1&&bell.count(4,CAST)==0&&data.getMana()==700,
                     "Cancelled beacon preview has no release or mana cost");
-            cast(war,2);cast(war,3);
+            cast(war,2);
+            h.assertTrue(war.count(2,HOLD)==1 && war.count(2,CAST)==0, "Q raises first and strikes after windup");
+            cast(war,3);
             var parry=cast(war,4);parry.skill.incomingMultiplier(parry);
             cast(war,5);cast(war,7);cast(emptyParry,4);
             cast(bell,2);cast(bell,3);cast(bell,4);cast(courier,5);cast(bell,6);cast(bell,7);
@@ -172,7 +188,8 @@ public final class WarSpiritHandChecks {
             var skills=new HashSet<Vec3>();
             for(int i=2;i<=7;i++){
                 motion.reset();double begin=0;
-                if(war&&i==3||!war&&i==5){motion.cue(i,MOVE,0,7,0);begin=2;motion.cue(i,FINISH,begin,7,0);}
+                if(war&&i==2){motion.cue(i,HOLD,0,20,0);begin=4;motion.cue(i,CAST,begin,10,0);}
+                else if(war&&i==3||!war&&i==5){motion.cue(i,MOVE,0,7,0);begin=2;motion.cue(i,FINISH,begin,7,0);}
                 else if(war&&i==4){motion.cue(i,HOLD,0,20,0);begin=2;motion.cue(i,FOLLOW,begin,8,0);}
                 else if(war&&i==6){motion.cue(i,MOVE,0,7,.8);begin=2;motion.cue(i,FINISH,begin,7,0);}
                 else motion.cue(i,CAST,0,10,0);
@@ -199,6 +216,194 @@ public final class WarSpiritHandChecks {
                     "Both hands and sleeve widths keep the native grip in the palm");
             if(!war)h.assertTrue(item.transformPosition(new Vector3f(shell)).y<grip.y-.20f,
                     "The shell hangs beneath the top grip throughout every pose");
+        }
+    }
+
+    private static void verifyWarIndicators(GameTestHelper h) {
+        AbilityVfxPayload previous = null;
+        for (int left = 4; left >= 0; left--) {
+            var mark = new AbilityVfxPayload(1, 1, 8, 7, AbilityVfxGeometry.SEAL,
+                    Vec3.ZERO, new Vec3(0, 0, 1), .62f, left, 8, 5L * (4 - left), false);
+            h.assertTrue(WarVfxGeometry.indicator(mark)
+                    && WarVfxGeometry.build(mark, 0, false).size() == left * 2, "Zero marks remove all geometry");
+            if (previous != null) {
+                h.assertTrue(WarVfxGeometry.sameIndicator(mark, previous), "New count replaces live marks");
+            }
+            previous = mark;
+        }
+        var dust = new AbilityVfxPayload(1, 1, 8, 0, AbilityVfxGeometry.SHIELD, Vec3.ZERO,
+                new Vec3(0, 0, 1), .55f, WarVfxGeometry.VALOR_DUST, 6, 1, false);
+        h.assertTrue(!AbilityVfxGeometry.build(dust, .5f, false).isEmpty()
+                && AbilityVfxGeometry.build(dust, .5f, true).isEmpty(), "Reduced motion omits decorative dust");
+        var warning = new AbilityVfxPayload(1, 1, 8, 2, AbilityVfxGeometry.CHARGE, Vec3.ZERO,
+                new Vec3(0, 0, 1), 6, 100, 2, 1, false);
+        h.assertTrue(WarVfxGeometry.indicator(warning) && !WarVfxGeometry.sameIndicator(warning, previous)
+                && !WarVfxGeometry.sameIndicator(dust, previous), "Q and dust never retire War Blade marks");
+        var edge = AbilityVfxGeometry.build(warning, .5f, true);
+        for (int side : new int[]{-1, 1}) {
+            double yaw = Math.toRadians(side * 50);
+            Vec3 tip = new Vec3(6 * Math.sin(yaw), .055, 6 * Math.cos(yaw));
+            h.assertTrue(edge.stream().flatMap(q -> java.util.stream.Stream.of(q.a(), q.b(), q.c(), q.d()))
+                            .anyMatch(vertex -> vertex.distanceTo(tip) < .08),
+                    "Reduced Q retains both 6-block cone boundaries");
+        }
+        int[] tiers = {0, 49, 50, 99, 100};
+        for (int i = 0; i < tiers.length; i++) {
+            int flags = EnemyHealthPayload.IMMUNE | EnemyHealthPayload.inlayFlags(ChixiaoValor.inlaySegments(tiers[i]));
+            var sample = new EnemyHealthPayload.Entry(1, java.util.UUID.randomUUID(), 100, 100, false, 0,
+                    EnemyHealthPayload.Controls.NONE, EnemyHealthPayload.Kind.HERO, 1,
+                    EnemyHealthPayload.Resource.MANA, 43, flags);
+            h.assertTrue(sample.inlays() == i && sample.percent() == 43 && sample.has(EnemyHealthPayload.IMMUNE)
+                    && WarBladeValorGeometry.segments(new org.joml.Matrix4f(), i, 0, true)
+                    .equals(WarBladeValorGeometry.mesh(new org.joml.Matrix4f(), tiers[i], 0, true)),
+                    "Public inlays match first person without replacing mana or status bits");
+        }
+    }
+
+    private static void verifyChixiaoValorBladeAndAudio(GameTestHelper h) {
+        // Seam C: Audio routing contract (empty swing low-freq whoosh, shield hard clang, flesh heavy thud).
+        h.assertTrue(ChixiaoAudio.SWING_PITCH < 0.85f && ChixiaoAudio.SWING_VOLUME > 0f,
+                "Chixiao empty swing uses a low-frequency wind whoosh");
+        h.assertTrue(CombatImpactProfile.choose(CharacterType.CHIXIAO, 0, false, false, true) == CombatImpactProfile.SHIELD,
+                "Chixiao plain shield hit routes to SHIELD impact profile");
+        h.assertTrue(CombatImpactProfile.choose(CharacterType.CHIXIAO, 0, false, false, false) == CombatImpactProfile.BLUNT,
+                "Chixiao flesh hit routes to BLUNT impact profile");
+
+        // Seam C: Q shatter VFX separates crack-only partial shatter from shard-burst full break.
+        var crackPayload = new AbilityVfxPayload(1, -1, 8, 2, AbilityVfxGeometry.BURST,
+                new Vec3(0, 1, 0), new Vec3(0, 1, 1), 0.72f, MountainCleaveSkill.SHATTER_CRACK_ANGLE, 7, 1L, false);
+        var breakPayload = new AbilityVfxPayload(1, -1, 8, 2, AbilityVfxGeometry.BURST,
+                new Vec3(0, 1, 0), new Vec3(0, 1, 1), 1.05f, MountainCleaveSkill.SHATTER_BREAK_ANGLE, 10, 1L, false);
+        var crackQuads = WarVfxGeometry.build(crackPayload, 0.2f, false);
+        var breakQuads = WarVfxGeometry.build(breakPayload, 0.2f, false);
+        var breakReduced = WarVfxGeometry.build(breakPayload, 0.2f, true);
+        h.assertTrue(!crackQuads.isEmpty() && crackQuads.stream().noneMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_FLAKES),
+                "Partial shatter renders crack sigils without full-break shards");
+        h.assertTrue(breakQuads.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_FLAKES),
+                "Full shield break renders shard flakes");
+        h.assertTrue(breakReduced.size() <= breakQuads.size(), "Reduced motion simplifies full-break shard count");
+
+        // Seam D: E-A sweetspot beam matches 2.2b (half-width 1.1) and separates stunned vs non-stunned control line.
+        var sweetPlain = new AbilityVfxPayload(1, -1, 8, 4, AbilityVfxGeometry.BEAM,
+                new Vec3(0, 0.35, 0), new Vec3(0, 0.35, 7), (float) CrimsonParrySkill.SWEETSPOT_HALF_WIDTH,
+                CrimsonParrySkill.SWEETSPOT_ANGLE, 6, 1L, false);
+        var sweetStun = new AbilityVfxPayload(1, -1, 8, 4, AbilityVfxGeometry.BEAM,
+                new Vec3(0, 0.35, 0), new Vec3(0, 0.35, 7), (float) CrimsonParrySkill.SWEETSPOT_HALF_WIDTH,
+                CrimsonParrySkill.SWEETSPOT_STUN_ANGLE, 6, 1L, false);
+        var plainQuads = WarVfxGeometry.build(sweetPlain, 0.2f, false);
+        var stunQuads = WarVfxGeometry.build(sweetStun, 0.2f, false);
+        double plainSpanX = plainQuads.stream()
+                .flatMap(q -> java.util.stream.Stream.of(q.a().x, q.b().x, q.c().x, q.d().x))
+                .mapToDouble(Double::doubleValue).max().orElse(0.0)
+                - plainQuads.stream()
+                .flatMap(q -> java.util.stream.Stream.of(q.a().x, q.b().x, q.c().x, q.d().x))
+                .mapToDouble(Double::doubleValue).min().orElse(0.0);
+        h.assertTrue(plainSpanX >= 2.15 && plainSpanX <= 2.65,
+                "E-A sweetspot beam spans ~2.2b width: spanX=" + plainSpanX);
+        boolean plainHasIvory = plainQuads.stream().anyMatch(q -> (q.color() & 0xFFFFFF) == 0xFFF5DF);
+        boolean stunHasIvory = stunQuads.stream().anyMatch(q -> (q.color() & 0xFFFFFF) == 0xFFF5DF);
+        h.assertTrue(!plainHasIvory && stunHasIvory,
+                "Only stunned E-A sweetspot shows ivory control line (plain=" + plainHasIvory + " stun=" + stunHasIvory + ")");
+
+        // Seam D: E-B wave front clearly differentiates low, half, and full Valor tiers, and sunder mark renders sigil.
+        var waveLow = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.ARC,
+                new Vec3(0, 0.65, 0), new Vec3(0, 0.65, 1), 3.0f, RendingWaveSkill.WAVE_LOW_ANGLE, 8, 1L, false), 0.2f, false);
+        var waveHalf = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.ARC,
+                new Vec3(0, 0.65, 0), new Vec3(0, 0.65, 1), 3.0f, RendingWaveSkill.WAVE_HALF_ANGLE, 8, 1L, false), 0.2f, false);
+        var waveFull = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.ARC,
+                new Vec3(0, 0.65, 0), new Vec3(0, 0.65, 1), 3.0f, RendingWaveSkill.WAVE_FULL_ANGLE, 8, 1L, false), 0.2f, false);
+        h.assertTrue(!waveLow.isEmpty() && waveHalf.size() > waveLow.size() && waveFull.size() > waveHalf.size(),
+                "E-B wave front scales visibly low<half<full: " + waveLow.size() + "/" + waveHalf.size() + "/" + waveFull.size());
+        var sunderQuads = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.SEAL,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 0.65f, RendingWaveSkill.SUNDER_MARK_ANGLE, 14, 1L, false), 0.2f, false);
+        var sunderReduced = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.SEAL,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 0.65f, RendingWaveSkill.SUNDER_MARK_ANGLE, 14, 1L, false), 0.2f, true);
+        h.assertTrue(sunderQuads.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_SIGIL),
+                "E-B sunder mark renders WAR_HD_SIGIL");
+        h.assertTrue(sunderReduced.size() <= sunderQuads.size(),
+                "Reduced motion keeps E-B sunder mark compact");
+
+        // Seam E: U-A execute burst & recast-ready seal, and U-B exact 4->3->2->1 cleave ticks.
+        var execQuads = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.BURST,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.EXECUTE_HIT_ANGLE, 10, 1L, false), 0.2f, false);
+        h.assertTrue(!execQuads.isEmpty() && execQuads.stream().anyMatch(q -> (q.color() & 0xFFFFFF) == 0xFFF5DF),
+                "U-A execute hit burst highlights with ivory lethal accent");
+        var recastQuads = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.SEAL,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, 1L, false), 0.2f, false);
+        var recastReduced = WarVfxGeometry.build(new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.SEAL,
+                new Vec3(0, 0.8, 0), new Vec3(0, 0.8, 1), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, 1L, false), 0.2f, true);
+        h.assertTrue(recastQuads.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_SIGIL),
+                "U-A recast-ready seal renders WAR_HD_SIGIL");
+        h.assertTrue(recastReduced.size() <= recastQuads.size(), "Reduced motion simplifies U-A recast-ready seal");
+
+        int[] tickCounts = new int[5];
+        for (int marks = 1; marks <= 4; marks++) {
+            var tickQuads = WarVfxGeometry.build(new AbilityVfxPayload(1, 1, 8, 7, AbilityVfxGeometry.SEAL,
+                    new Vec3(0, 0, 0), new Vec3(0, 0, 1), 0.62f, marks, 7, 1L, false), 0.2f, false);
+            tickCounts[marks] = (int) tickQuads.stream().filter(q -> q.material() == AbilityVfxMaterials.WAR_HD_SIGIL).count();
+        }
+        // Each double-sided sigil frame emits 2 quads (front + back), so 1..4 ticks produce 2/4/6/8 quads.
+        h.assertTrue(tickCounts[1] == 2 && tickCounts[2] == 4 && tickCounts[3] == 6 && tickCounts[4] == 8,
+                "U-B cleave seal renders exact 1/2/3/4 ticks (double-sided quads 2/4/6/8): "
+                        + tickCounts[1] + "/" + tickCounts[2] + "/" + tickCounts[3] + "/" + tickCounts[4]);
+
+        // Seam B: Segmented gold spine inlay driven by exact server Valor thresholds (0, 49, 50, 99, 100).
+        var identity = new org.joml.Matrix4f();
+        var q0 = WarBladeValorGeometry.mesh(identity, 0, 1.0, false);
+        var q49 = WarBladeValorGeometry.mesh(identity, 49, 1.0, false);
+        var q50 = WarBladeValorGeometry.mesh(identity, 50, 1.0, false);
+        var q99 = WarBladeValorGeometry.mesh(identity, 99, 1.0, false);
+        var q100 = WarBladeValorGeometry.mesh(identity, 100, 1.0, false);
+        h.assertTrue(q0.isEmpty(), "0 Valor shows no glowing gold spine inlay");
+        h.assertTrue(!q49.isEmpty() && q49.size() < q50.size(), "49 Valor stays below half-empowered inlays");
+        h.assertTrue(!WarBladeValorGeometry.hasFullSpineLine(q49), "49 Valor has no full spine line");
+        h.assertTrue(!WarBladeValorGeometry.hasFullSpineLine(q50), "50 Valor keeps a visible half-threshold gap");
+        h.assertTrue(!WarBladeValorGeometry.hasFullSpineLine(q99), "99 Valor keeps an unclosed gap before full Valor");
+        h.assertTrue(q99.size() > q50.size(), "99 Valor illuminates more segments than 50 Valor");
+        h.assertTrue(WarBladeValorGeometry.hasFullSpineLine(q100), "100 Valor closes into a single full spine line");
+        h.assertTrue(q100.size() > q99.size(), "100 Valor adds the linking spine line over 99 Valor");
+
+        // Reduced motion disables dynamic pulsing (identical quads across ticks).
+        var rA = WarBladeValorGeometry.mesh(identity, 100, 0.0, true);
+        var rB = WarBladeValorGeometry.mesh(identity, 100, 37.5, true);
+        h.assertTrue(rA.size() == rB.size(), "Reduced motion keeps spine inlay quad count stable");
+        for (int i = 0; i < rA.size(); i++) {
+            h.assertTrue(Math.abs(rA.get(i).alpha() - rB.get(i).alpha()) < 1e-6f,
+                    "Reduced motion disables spine inlay pulsing");
+        }
+
+        // All spine quads stay strictly on the back/spine side (never covering the silver cutting edge at +X).
+        for (var q : q100) {
+            for (var v : new Vec3[]{q.a(), q.b(), q.c(), q.d()}) {
+                h.assertTrue(Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z),
+                        "Spine inlay vertex must be finite");
+                h.assertTrue(v.x < 0.03, "Spine inlay must not cover the outer silver cutting edge: x=" + v.x);
+            }
+        }
+
+        // Continuity across 30/60/120 fps sampling for Chixiao's 3-hit heavy dao combo.
+        var motion = new WarSpiritHandMotion(true);
+        for (int fps : new int[]{30, 60, 120}) {
+            double step = 20.0 / fps;
+            motion.reset();
+            for (int hit = 0; hit < 3; hit++) {
+                double start = hit * 10.0;
+                motion.cue(0, BASIC, start, 9, 13);
+                Vec3 prev = null;
+                for (double now = start; now < start + 9.0; now += step) {
+                    var item = WarSpiritHandRig.item(motion, now, true, false, 0f);
+                    var pos = item.transformPosition(new Vector3f());
+                    h.assertTrue(Float.isFinite(pos.x) && Float.isFinite(pos.y) && Float.isFinite(pos.z),
+                            "Heavy dao grip matrix must stay finite at " + fps + "fps");
+                    h.assertTrue(pos.z < -0.25f, "Heavy dao must stay clear of near clipping plane: z=" + pos.z);
+                    Vec3 cur = new Vec3(pos.x, pos.y, pos.z);
+                    if (prev != null) {
+                        h.assertTrue(cur.distanceTo(prev) < 0.65,
+                                "Heavy dao stroke must stay continuous at " + fps + "fps: jump=" + cur.distanceTo(prev));
+                    }
+                    prev = cur;
+                }
+            }
         }
     }
 

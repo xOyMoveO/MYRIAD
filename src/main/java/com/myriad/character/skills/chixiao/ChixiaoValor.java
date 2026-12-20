@@ -1,18 +1,22 @@
 package com.myriad.character.skills.chixiao;
 
 import com.myriad.character.CharacterType;
-import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.combat.SkillTargets;
 import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -52,7 +56,13 @@ public final class ChixiaoValor {
     public static final String COUNTER_VALOR = "g2_chixiao_valor";
     public static final String COUNTER_VALOR_STATE = "g2_chixiao_valor_state";
     public static final String COUNTER_UB_CLEAVES = "g2_chixiao_ub_cleaves";
+    public static final String COUNTER_LAST_VENT = "g2_chixiao_last_vent";
+    public static final String COUNTER_LAST_RETAINED = "g2_chixiao_last_retained";
+    public static final String COUNTER_PB_SHIELD = "g2_chixiao_pb_shield";
+    public static final String COUNTER_MA_SHIELD = "g2_chixiao_ma_shield";
+    public static final String COUNTER_UB_SHIELD = "g2_chixiao_ub_shield";
     public static final String BUFF_UA_RECAST = "g2_chixiao_ua_recast";
+    public static final String BUFF_PA_BURST = "g2_chixiao_pa_burst";
     public static final String BUFF_PB_CD = "g2_chixiao_pb_cd";
     public static final String BUFF_UB_FORM = "g2_chixiao_ub_form";
 
@@ -67,6 +77,15 @@ public final class ChixiaoValor {
         double valor;
         int syncedValor = -1;
         int syncedState = -1;
+        int lastVentAmount;
+        int lastVentRetained;
+        long lastVentUntil;
+        int syncedLastVent = -1;
+        int syncedLastRetained = -1;
+        int syncedPaBurst = -1;
+        int syncedPbShield = -1;
+        int syncedMaShield = -1;
+        int syncedUbShield = -1;
         long lastCombatTick = Long.MIN_VALUE / 4;
         long lastDecayTick = Long.MIN_VALUE / 4;
         long braceUntil;
@@ -105,6 +124,14 @@ public final class ChixiaoValor {
         if (!isChixiao(player)) return 0.0;
         State s = STATES.get(player.getUUID());
         return s == null ? 0.0 : s.valor;
+    }
+
+    /** Public blade decoration only. Mana remains the primary overhead resource. */
+    public static int inlaySegments(int valor) {
+        if (valor >= MAX_VALOR) return 4;
+        if (valor >= 75) return 3;
+        if (valor >= EMPOWERED_THRESHOLD) return 2;
+        return valor > 0 ? 1 : 0;
     }
 
     public static int valorState(ServerPlayer player) {
@@ -171,6 +198,50 @@ public final class ChixiaoValor {
         sync(player, s);
     }
 
+    public static int lastVentAmount(ServerPlayer player) {
+        if (!isChixiao(player)) return 0;
+        State s = STATES.get(player.getUUID());
+        return s == null || s.lastVentUntil <= player.level().getGameTime() ? 0 : s.lastVentAmount;
+    }
+
+    public static int lastVentRetained(ServerPlayer player) {
+        if (!isChixiao(player)) return 0;
+        State s = STATES.get(player.getUUID());
+        return s == null || s.lastVentUntil <= player.level().getGameTime() ? 0 : s.lastVentRetained;
+    }
+
+    public static String pbShieldSource(ServerPlayer player) {
+        return "g2_chixiao_pb/" + player.getUUID();
+    }
+
+    public static String maShieldSource(ServerPlayer player) {
+        return "g2_chixiao_ma/" + player.getUUID();
+    }
+
+    public static String ubShieldSource(ServerPlayer player) {
+        return "g2_chixiao_ub/" + player.getUUID();
+    }
+
+    public static float pbShield(ServerPlayer player) {
+        return player == null ? 0.0f : ModShieldSystem.sourceValue(player, pbShieldSource(player));
+    }
+
+    public static float maShield(ServerPlayer player) {
+        return player == null ? 0.0f : ModShieldSystem.sourceValue(player, maShieldSource(player));
+    }
+
+    public static float ubShield(ServerPlayer player) {
+        return player == null ? 0.0f : ModShieldSystem.sourceValue(player, ubShieldSource(player));
+    }
+
+    public static void recordPaRetain(ServerPlayer player, int retained, int ticks) {
+        if (!isChixiao(player)) return;
+        State s = state(player);
+        s.lastVentRetained = Math.clamp(retained, 0, MAX_VALOR);
+        s.lastVentUntil = player.level().getGameTime() + Math.max(0, ticks);
+        sync(player, s);
+    }
+
     /**
      * 泄空当前全部豪烈势，返回本次泄出的豪烈势数值（0–100）。
      * 若一次泄出 ≥50 势，自动触发被动 A 余势追斩或被动 B 低血不屈护盾治疗。
@@ -183,24 +254,34 @@ public final class ChixiaoValor {
         long now = player.level().getGameTime();
         s.lastCombatTick = now;
         s.lastDecayTick = now;
+        s.lastVentAmount = vented;
+        s.lastVentRetained = 0;
+        s.lastVentUntil = vented > 0 ? now + BattleIntentSkill.BURST_TICKS : 0;
         if (vented >= EMPOWERED_THRESHOLD) {
             BattleIntentSkill.onVent(player, vented);
             UnbrokenWillSkill.onVent(player, vented);
         }
-        sync(player, s);
+        sync(player, s, true);
         return vented;
     }
 
     /**
      * 按比例击碎目标当前模组护盾，返回实际击碎的护盾值（>0 表示成功破盾）。
      */
-    public static float shatterShield(LivingEntity target, double ratio) {
-        if (target == null || ratio <= 0.0) return 0.0f;
-        float current = ModShieldSystem.value(target);
-        if (current <= 0.001f) return 0.0f;
-        float toBreak = (float) (current * Math.clamp(ratio, 0.0, 1.0));
-        if (toBreak <= 0.001f) return 0.0f;
-        return ModShieldSystem.consume(target, toBreak);
+    static float shatterShield(Cast cast, LivingEntity target, double ratio) {
+        if (target == null || ratio <= 0) return 0;
+        float amount = (float) (ModShieldSystem.value(target) * Math.min(1, ratio));
+        if (amount <= 0.001f) return 0;
+        float shattered = ModShieldSystem.consume(target, amount);
+        if (shattered <= 0.001f) return shattered;
+
+        boolean full = ModShieldSystem.value(target) <= 0.001f;
+        ChixiaoAudio.shieldShatter(cast.player, target, shattered, full);
+        var hit = target.position().add(0, target.getBbHeight() * 0.55, 0);
+        AbilityVisuals.emit(cast, AbilityVfxGeometry.BURST, hit, hit.add(cast.forward(1)),
+                full ? 1.05 : 0.72, full ? MountainCleaveSkill.SHATTER_BREAK_ANGLE : MountainCleaveSkill.SHATTER_CRACK_ANGLE,
+                full ? 10 : 7, false);
+        return shattered;
     }
 
     public static void startBrace(ServerPlayer player, int ticks) {
@@ -306,6 +387,18 @@ public final class ChixiaoValor {
         s.lastDecayTick = now;
         s.uaRecastUntil = now + UA_RECAST_WINDOW_TICKS;
         PlayerDataProvider.get(killer).setBuff(BUFF_UA_RECAST, UA_RECAST_WINDOW_TICKS);
+        // One visible lift per granted reset. The eight-second countdown remains private.
+        WeaponPosePayload.play(killer, WeaponPosePayload.Move.RECAST_LIFT, 16);
+        var origin = killer.position();
+        var ring = new AbilityVfxPayload(killer.getId(), killer.getId(), 8, 6, AbilityVfxGeometry.SEAL,
+                origin, origin.add(killer.getLookAngle()), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, now, false);
+        Packets.sendToPlayer(killer, ring);
+        for (var viewer : killer.level().players()) {
+            if (viewer != killer && viewer.distanceToSqr(killer) <= 64 * 64
+                    && VisionSystem.canSee(viewer, killer) && viewer.hasLineOfSight(killer)) {
+                Packets.sendToPlayer(viewer, ring);
+            }
+        }
         sync(killer, s, true);
     }
 
@@ -352,7 +445,9 @@ public final class ChixiaoValor {
         if (!isChixiao(player) || ticks <= 0) return;
         State s = state(player);
         s.paAsUntil = player.level().getGameTime() + ticks;
+        PlayerDataProvider.get(player).setBuff(BUFF_PA_BURST, ticks);
         applyPaAttackSpeed(player);
+        sync(player, s, true);
     }
 
     private static void applyPaAttackSpeed(ServerPlayer player) {
@@ -490,6 +585,12 @@ public final class ChixiaoValor {
         if (s.paAsUntil > 0 && now >= s.paAsUntil) {
             s.paAsUntil = 0;
             removePaAttackSpeed(player);
+            data.setBuff(BUFF_PA_BURST, 0);
+        }
+        if (s.lastVentUntil > 0 && now >= s.lastVentUntil) {
+            s.lastVentUntil = 0;
+            s.lastVentAmount = 0;
+            s.lastVentRetained = 0;
         }
 
         if (s.warGodUntil > 0) {
@@ -517,14 +618,9 @@ public final class ChixiaoValor {
             s.uaMarkedHeroes.values().removeIf(until -> now > until);
         }
 
-        // Full-valor crimson-gold war aura VFX.
-        if (toInt(s.valor) >= MAX_VALOR && now % 6 == 0 && player.level() instanceof ServerLevel level) {
-            level.sendParticles(ParticleTypes.FLAME,
-                    player.getX(), player.getY() + 0.9, player.getZ(),
-                    4, 0.42, 0.55, 0.42, 0.02);
-            level.sendParticles(new DustParticleOptions(0xF84963, 1.1f),
-                    player.getX(), player.getY() + 0.75, player.getZ(),
-                    5, 0.48, 0.45, 0.48, 0.01);
+        if (toInt(s.valor) >= MAX_VALOR && now % 6 == 0) {
+            var cast = AbilityRuntime.context(player, FirstGroupSkills.node("chixiao", 0));
+            AbilityVisuals.following(cast, AbilityVfxGeometry.SHIELD, player, .55, WarVfxGeometry.VALOR_DUST, 6);
         }
 
         sync(player, s);
@@ -536,16 +632,38 @@ public final class ChixiaoValor {
 
     private static void sync(ServerPlayer player, State s, boolean force) {
         PlayerData data = PlayerDataProvider.get(player);
+        long now = player.level().getGameTime();
         int v = toInt(s.valor);
         int st = stateOf(v);
-        int cleaves = s.warGodUntil > player.level().getGameTime() ? Math.max(0, s.ubCleaves) : 0;
-        boolean changed = force || v != s.syncedValor || st != s.syncedState || cleaves != s.syncedCleaves;
+        int cleaves = s.warGodUntil > now ? Math.max(0, s.ubCleaves) : 0;
+        int lastVent = s.lastVentUntil > now ? s.lastVentAmount : 0;
+        int lastRetained = s.lastVentUntil > now ? s.lastVentRetained : 0;
+        int paBurst = s.paAsUntil > now ? (int) Math.min(Integer.MAX_VALUE, s.paAsUntil - now) : 0;
+        int pbShieldVal = (int) Math.ceil(pbShield(player));
+        int maShieldVal = (int) Math.ceil(maShield(player));
+        int ubShieldVal = (int) Math.ceil(ubShield(player));
+        boolean changed = force || v != s.syncedValor || st != s.syncedState || cleaves != s.syncedCleaves
+                || lastVent != s.syncedLastVent || lastRetained != s.syncedLastRetained
+                || (paBurst == 0) != (s.syncedPaBurst == 0)
+                || pbShieldVal != s.syncedPbShield || maShieldVal != s.syncedMaShield || ubShieldVal != s.syncedUbShield;
         data.setBuff(COUNTER_VALOR, v);
         data.setBuff(COUNTER_VALOR_STATE, st);
         data.setBuff(COUNTER_UB_CLEAVES, cleaves);
+        data.setBuff(COUNTER_LAST_VENT, lastVent);
+        data.setBuff(COUNTER_LAST_RETAINED, lastRetained);
+        data.setBuff(BUFF_PA_BURST, paBurst);
+        data.setBuff(COUNTER_PB_SHIELD, pbShieldVal);
+        data.setBuff(COUNTER_MA_SHIELD, maShieldVal);
+        data.setBuff(COUNTER_UB_SHIELD, ubShieldVal);
         s.syncedValor = v;
         s.syncedState = st;
         s.syncedCleaves = cleaves;
+        s.syncedLastVent = lastVent;
+        s.syncedLastRetained = lastRetained;
+        s.syncedPaBurst = paBurst;
+        s.syncedPbShield = pbShieldVal;
+        s.syncedMaShield = maShieldVal;
+        s.syncedUbShield = ubShieldVal;
         if (changed) {
             PlayerDataProvider.syncToClient(player);
         }
@@ -561,7 +679,13 @@ public final class ChixiaoValor {
             data.setBuff(COUNTER_VALOR, 0);
             data.setBuff(COUNTER_VALOR_STATE, 0);
             data.setBuff(COUNTER_UB_CLEAVES, 0);
+            data.setBuff(COUNTER_LAST_VENT, 0);
+            data.setBuff(COUNTER_LAST_RETAINED, 0);
+            data.setBuff(COUNTER_PB_SHIELD, 0);
+            data.setBuff(COUNTER_MA_SHIELD, 0);
+            data.setBuff(COUNTER_UB_SHIELD, 0);
             data.setBuff(BUFF_UA_RECAST, 0);
+            data.setBuff(BUFF_PA_BURST, 0);
             data.setBuff(BUFF_PB_CD, 0);
             data.setBuff(BUFF_UB_FORM, 0);
         }

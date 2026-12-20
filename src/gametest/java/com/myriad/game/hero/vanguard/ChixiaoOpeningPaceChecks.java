@@ -54,6 +54,8 @@ public final class ChixiaoOpeningPaceChecks {
         final Vec3 origin;
         final boolean farm;
         int basics, casts;
+        CherryRiftMonsterEntity pendingTarget;
+        float healthAtWindup;
         int previousAction = -ACTION_GAP;
         int finishedAt = -1;
 
@@ -110,7 +112,13 @@ public final class ChixiaoOpeningPaceChecks {
                         if (trial.finishedAt >= 0) continue;
                         trial.actor.doTick();
                         PlayerDataProvider.onPlayerTick(trial.actor);
-                        if (tick >= 0 && tick - trial.previousAction >= ACTION_GAP) act(h, trial, tick);
+                        if (trial.pendingTarget != null) {
+                            int age = tick - trial.previousAction;
+                            if (age == com.myriad.character.skills.chixiao.MountainCleaveSkill.WINDUP_TICKS) {
+                                recordDamage(h, trial, tick, trial.pendingTarget, trial.healthAtWindup, true);
+                                trial.pendingTarget = null;
+                            }
+                        } else if (tick >= 0 && tick - trial.previousAction >= ACTION_GAP) act(h, trial, tick);
                     }
                     h.assertTrue(tick < TEST_LIMIT, "Timed out before clearing the first-spawn camp fixture");
                     if (trials.stream().anyMatch(trial -> trial.finishedAt < 0)) return;
@@ -205,6 +213,10 @@ public final class ChixiaoOpeningPaceChecks {
             SkillSystem.cast(actor, CharacterType.SLOT_Q);
             h.assertTrue(data.getMana() == mana - 60 && data.getCooldown(cleaveId()) > 0, "Q spends real mana and starts cooldown");
             trial.casts++;
+            trial.pendingTarget = target;
+            trial.healthAtWindup = before;
+            trial.previousAction = tick;
+            return;
         } else if (actor.getAttackStrengthScale(.5F) >= 1 && (trial.farm || trial.basics < 3)) {
             h.assertTrue(actor.onGround() && actor.fallDistance == 0, "Only grounded, full-recovery swings are measured");
             Vec3 aim = target.position().subtract(trial.origin);
@@ -214,6 +226,14 @@ public final class ChixiaoOpeningPaceChecks {
             trial.basics++;
         } else return;
 
+        trial.previousAction = tick;
+        recordDamage(h, trial, tick, target, before, false);
+    }
+
+    private static void recordDamage(GameTestHelper h, Trial trial, int tick, CherryRiftMonsterEntity target,
+                                     float before, boolean cleave) {
+        var actor = trial.actor;
+        var data = PlayerDataProvider.get(actor);
         float damage = before - MonsterManager.modHealth(target);
         if (damage <= 0) h.assertTrue(false, (cleave ? "Q" : "Basic") + " failed at tick " + tick
                 + " farm=" + trial.farm + " strength=" + data.firstGroupAttribute("strength")
@@ -223,7 +243,6 @@ public final class ChixiaoOpeningPaceChecks {
                 + " initialWeapon=" + PlayerDataProvider.isInitialWeapon(actor.getMainHandItem())
                 + " recovered=" + actor.getAttackStrengthScale(.5F) + " attackable=" + target.isAttackable()
                 + " managed=" + MonsterManager.isMonster(target));
-        trial.previousAction = tick;
         if (trial.farm) {
             int defeated = (int) trial.targets.stream().filter(mob -> !mob.isAlive()).count();
             while (trial.kills.size() < defeated) trial.kills.add(tick);

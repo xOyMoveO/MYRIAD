@@ -1,6 +1,7 @@
 package com.myriad.game.lane;
 
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
 import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.combat.LastHitEstimate;
 import com.myriad.game.HeroRespawnSystem;
@@ -30,6 +31,9 @@ final class OverheadSamples {
         int percent = heat ? FurnaceHeat.heat(target) : max > 0 ? (int)Math.round(data.getMana() * 100 / max) : 0;
         int flags = target.getAbilities().invulnerable || target.isPermanentlyInvulnerable()
                 ? EnemyHealthPayload.IMMUNE : 0;
+        if (ChixiaoValor.isChixiao(target)) {
+            flags |= EnemyHealthPayload.inlayFlags(ChixiaoValor.inlaySegments(ChixiaoValor.valor(target)));
+        }
         if (heat && FurnaceHeat.isLockedRed(target)) flags |= EnemyHealthPayload.LOCKED_RED;
         // Only flag genuine dimension/load protection. A normal hero return grants no extra immunity.
         if (target.isChangingDimension() || target.connection != null && !target.connection.hasClientLoaded())

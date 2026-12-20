@@ -2,6 +2,7 @@ package com.myriad.character.skills.chixiao;
 
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.character.ability.AbilityRuntime.DashOutcome;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.ability.AbilityVisuals;
@@ -75,9 +76,10 @@ public final class SoulPursuitSkill extends AbilitySkill {
                 heroHit[0] = true;
                 ChixiaoValor.addValor(c.player, HERO_VALOR, true);
                 c.memory("guard").until = c.now() + GUARD_TICKS;
+                AbilityVisuals.seal(c, c.player.position(), 1.15, true);
             }
-        }, () -> {
-            if (c.memory("dashCanceled").count == 0) {
+        }, (from, to) -> {}, outcome -> {
+            if (outcome == DashOutcome.COMPLETED || outcome == DashOutcome.WALL_STOPPED) {
                 stomp(c);
             }
         }, false, false);

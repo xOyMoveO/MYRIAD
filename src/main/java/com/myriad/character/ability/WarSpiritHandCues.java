@@ -21,7 +21,8 @@ public final class WarSpiritHandCues {
         int phase = (int) p.angle();
         if (p.theme() == WAR) return switch (p.variant()) {
             case 0 -> phase == BASIC;
-            case 2, 5, 7 -> phase == CAST;
+            case 2 -> phase == CAST || phase == HOLD;
+            case 5, 7 -> phase == CAST;
             case 3 -> phase == MOVE || phase == RETURN || phase == FINISH || phase == STOP;
             case 4 -> phase == HOLD || phase == FOLLOW;
             case 6 -> phase == AIM || phase == MOVE || phase == STOP || phase == FINISH;

@@ -4,6 +4,7 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.FrostHerbLayers;
 import com.myriad.character.ability.StaffHandCues;
 import com.myriad.character.skills.cendu.CenduGeometry;
+import com.myriad.character.skills.chixiao.WarVfxGeometry;
 import com.myriad.character.skills.tianxing.ThunderVfxGeometry;
 import com.myriad.character.skills.cendu.CenduVfx;
 import com.myriad.client.firstperson.hand.StaffHandView;
@@ -403,6 +404,17 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         @Override public boolean add(Particle particle) {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
+            if (WarVfxGeometry.indicator(incoming.recipe)) {
+                // Replace on admission to the render group. Queued packets must not hide the current frame.
+                if (particles.stream().anyMatch(old -> WarVfxGeometry.sameIndicator(incoming.recipe, old.recipe)
+                        && old.recipe.started() > incoming.recipe.started())) return false;
+                particles.removeIf(old -> {
+                    if (!WarVfxGeometry.sameIndicator(incoming.recipe, old.recipe)) return false;
+                    old.remove();
+                    return true;
+                });
+                if (incoming.recipe.angle() == 0) return false;
+            }
             if (ThunderVfxGeometry.overload(incoming.recipe) || ThunderVfxGeometry.collapse(incoming.recipe)) {
                 particles.removeIf(old -> {
                     if (!ThunderVfxGeometry.retires(incoming.recipe, old.recipe)) return false;

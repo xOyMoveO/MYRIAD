@@ -142,7 +142,7 @@ public final class WarSpiritHandMotion {
     private Pose hold(int variant,int signal,double value) {
         if (war) return switch(signal) {
             case AIM -> p(.65,-.70,-.82, .48,.60,-.64,-.63);
-            case HOLD -> WAR_BRACE;
+            case HOLD -> variant == 2 ? p(.60,-.39,-.87, .65,.71,-.27,-.81) : WAR_BRACE;
             case RETURN -> WAR_RETURN;
             case MOVE -> variant==6?WAR_ASCEND.toward(WAR_DESCEND,smooth((value-.24)/.65)):WAR_DASH;
             default -> null;

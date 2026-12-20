@@ -3,9 +3,11 @@ package com.myriad.character.skills.chixiao;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.combat.DamageCalc;
+import com.myriad.combat.effect.WindWallSystem;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,6 +32,10 @@ public final class RendingWaveSkill extends AbilitySkill {
     public static final double FISSURE_RADIUS = 4.0;
     public static final float FISSURE_DAMAGE_RATIO = 0.40f;
     public static final int FISSURE_ROOT_TICKS = 12;
+    public static final int WAVE_LOW_ANGLE = 220;
+    public static final int WAVE_HALF_ANGLE = 221;
+    public static final int WAVE_FULL_ANGLE = 222;
+    public static final int SUNDER_MARK_ANGLE = 223;
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.bonusPhysical(85, 26, 0.55f);
@@ -49,6 +55,11 @@ public final class RendingWaveSkill extends AbilitySkill {
         float waveDamage = DAMAGE.value(c) * (1.0f + (DAMAGE_BONUS_PER_10_VALOR / 10.0f) * vented);
         boolean empowered = vented >= ChixiaoValor.EMPOWERED_THRESHOLD;
         boolean fullValor = vented >= ChixiaoValor.MAX_VALOR;
+        int waveAngle = fullValor ? WAVE_FULL_ANGLE : (empowered ? WAVE_HALF_ANGLE : WAVE_LOW_ANGLE);
+        AbilityVisuals.emit(c, AbilityVfxGeometry.ARC,
+                c.player.position().add(0, 0.65, 0),
+                c.player.position().add(c.forward(1)).add(0, 0.65, 0),
+                3.0, waveAngle, 8, false);
         Vec3 launchPos = c.player.position();
         LivingEntity[] farthestHero = {null};
         Vec3[] farthestPos = {null};
@@ -56,7 +67,7 @@ public final class RendingWaveSkill extends AbilitySkill {
 
         c.actionProjectile(RANGE, SPEED, RADIUS, true, false, (target, back) -> {
             if (empowered) {
-                ChixiaoValor.shatterShield(target, SHIELD_SHATTER_RATIO);
+                ChixiaoValor.shatterShield(c, target, SHIELD_SHATTER_RATIO);
             }
             c.damage(target, waveDamage, DAMAGE.kind());
             if (target.isAlive()) {
@@ -64,6 +75,10 @@ public final class RendingWaveSkill extends AbilitySkill {
             }
             if (empowered && c.hero(target)) {
                 ChixiaoValor.applySunder(c.player, target, SUNDER_TICKS);
+                Vec3 markPos = target.position().add(0, 0.8, 0);
+                AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL,
+                        markPos, markPos.add(c.forward(1)),
+                        0.65, SUNDER_MARK_ANGLE, 14, false);
             }
             if (fullValor && c.hero(target)) {
                 double d2 = target.position().distanceToSqr(launchPos);
@@ -77,8 +92,13 @@ public final class RendingWaveSkill extends AbilitySkill {
             if (!fullValor || farthestPos[0] == null) return;
             Vec3 epicenter = (farthestHero[0] != null && farthestHero[0].isAlive())
                     ? farthestHero[0].position() : farthestPos[0];
+            // A live target may have crossed the wall since contact. Keep the fissure on the hit side.
+            if (WindWallSystem.firstEnemyHit(c.player, farthestPos[0], epicenter) != null) {
+                epicenter = farthestPos[0];
+            }
             float fissureDamage = waveDamage * FISSURE_DAMAGE_RATIO;
             for (var enemy : c.enemies(epicenter, FISSURE_RADIUS)) {
+                if (WindWallSystem.firstEnemyHit(c.player, epicenter, enemy.position()) != null) continue;
                 c.damage(enemy, fissureDamage, DamageCalc.Kind.PHYSICAL, false);
                 if (enemy.isAlive()) {
                     c.root(enemy, FISSURE_ROOT_TICKS, false);
@@ -92,6 +112,5 @@ public final class RendingWaveSkill extends AbilitySkill {
     @Override
     public void present(Cast c) {
         WarSpiritHandCues.cast(c);
-        AbilityVisuals.arc(c, c.player.position(), 3, 110);
     }
 }
