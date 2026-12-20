@@ -78,6 +78,12 @@ public final class SwordVisuals {
         }
     }
 
+    static void placement(Cast c, EmbeddedSwords.Sword sword, int beat) {
+        if (sword == null) return;
+        Vec3 root = sword.pos();
+        AbilityVisuals.emit(c, SEAL, root, root.add(c.forward(1)), .62, beat, 6, false);
+    }
+
     public static void dash(Cast c){
         Vec3 at=c.player.position().add(0,.72,0);
         AbilityVisuals.emit(c,ARC,at,at.add(c.forward(1)),.65,80,5,false);

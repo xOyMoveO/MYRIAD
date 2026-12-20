@@ -46,6 +46,13 @@ final class SwordFormationLayers {
                 }
             }
             case 2 -> {
+                if (p.kind()==SEAL && !p.personal() && (p.angle()==1 || p.angle()==2)) {
+                    Vec3 root = at.add(0,.035,0);
+                    double radius = p.radius()*(.35+.65*b.progress);
+                    b.ring(root,radius,.055,p.angle()==1 ? CYAN : GOLD,.95);
+                    if (p.angle()==2) b.ring(root,radius*.62,.035,ICE,.9);
+                    break;
+                }
                 if(p.kind()!=TRAIL&&p.kind()!=ARC)return false;
                 if(p.kind()==ARC){px.slash(at.add(f.scale(.24)),f,.56,Math.PI/2);break;}
                 Vec3 to=p.to(),right=side(f);

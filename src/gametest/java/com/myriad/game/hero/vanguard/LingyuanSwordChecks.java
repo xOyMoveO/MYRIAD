@@ -51,6 +51,11 @@ public final class LingyuanSwordChecks {
     private static final int FINISH_TICK = 165;
 
     private final Map<ServerPlayer, List<String>> sounds = new LinkedHashMap<>();
+    private final List<AbilityVfxPayload> effects = new ArrayList<>();
+    private List<AbilityVfxPayload> effects(ServerPlayer owner, int variant, int kind) {
+        return effects.stream().filter(v -> v.owner()==owner.getId() && v.variant()==variant && v.kind()==kind).toList();
+    }
+
     private final List<AbilityVfxPayload> markers = new ArrayList<>();
     private final GameTestHelper h;
     private final boolean prevMod = ModState.isEnabled();
@@ -219,9 +224,16 @@ public final class LingyuanSwordChecks {
 
             // 4. Q (g2_lingyuan_n1): embeds at start + ~2b behind first enemy hero hit (max 2); empty dash embeds 1.
             Vec3 qHeroOrigin = arena();
-            ServerPlayer qHeroActor = hero(qHeroOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer qHeroActor = hero(qHeroOrigin, "lingyuan", Faction.GUARDIAN, true);
             ServerPlayer qHeroTarget = hero(qHeroOrigin.add(0, 0, 4), "shuo", Faction.DESTRUCTION, true);
+            var nextHero = hero(qHeroOrigin.add(0,0,6.5), "shuo", Faction.DESTRUCTION, true);
             learn(qHeroActor, 2);
+            var wallOrigin = qHeroOrigin.add(6,0,0);
+            var qWall = hero(wallOrigin, "lingyuan", Faction.GUARDIAN, true);
+            buildWall(wallOrigin,0,0,4,4,0,2);
+            var rooted = hero(qHeroOrigin.add(-5,0,0), "lingyuan", Faction.GUARDIAN, true);
+            learn(qWall,2);
+            learn(rooted,2);
 
             Vec3 qEmptyOrigin = arena();
             ServerPlayer qEmptyActor = hero(qEmptyOrigin, "lingyuan", Faction.GUARDIAN, false);
@@ -362,6 +374,9 @@ public final class LingyuanSwordChecks {
                             // Q hero & Q empty
                             SkillSystem.cast(qHeroActor, CharacterType.SLOT_Q);
                             SkillSystem.cast(qEmptyActor, CharacterType.SLOT_Q);
+                            SkillSystem.cast(qWall, CharacterType.SLOT_Q);
+                            PlayerDataProvider.get(rooted).setBuff("g1_root", 20);
+                            SkillSystem.cast(rooted, CharacterType.SLOT_Q);
 
                             // W 0-sword refusal
                             SkillSystem.cast(wZeroActor, CharacterType.SLOT_W);
@@ -473,6 +488,16 @@ public final class LingyuanSwordChecks {
                             h.assertTrue(EmbeddedSwords.count(qEmptyActor) == 1,
                                     "Q empty dash embeds only 1 sword at start");
 
+                            h.assertTrue(nextHero.getHealth()<BASE_HP && EmbeddedSwords.count(qWall)==1
+                                    && qWall.getZ()<wallOrigin.z+4 && qWall.getZ()>wallOrigin.z
+                                    && EmbeddedSwords.count(rooted)==0 && effects(rooted,2,AbilityVfxGeometry.SEAL).isEmpty(),
+                                    "Q hits both heroes, stops at stone and refuses root");
+                            var beats = effects(qHeroActor,2,AbilityVfxGeometry.SEAL);
+                            h.assertTrue(beats.size()==2 && beats.getFirst().started()<beats.getLast().started()
+                                    && beats.getFirst().from().equals(qSwords.getFirst().pos())
+                                    && beats.getLast().from().equals(qSwords.getLast().pos())
+                                    && effects(qWall,2,AbilityVfxGeometry.SEAL).size()==1,
+                                    "Q marks exactly the confirmed departure and first-hero sockets: "+beats);
                             // W 3-sword lock + 55% repeat + Q -30% CD
                             near(BASE_HP - wLockEnemy.getHealth(), 114.66, 0.2,
                                     "W 3-sword recall deals 54.6 + 2*(54.6*0.55) = 114.66");
@@ -677,6 +702,9 @@ public final class LingyuanSwordChecks {
         p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), connection, p,
                 CommonListenerCookie.createInitial(p.getGameProfile(), false)) {
             @Override public void send(Packet<?> packet) {
+                if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket event
+                        && event.payload() instanceof AbilityVfxPayload cue && cue.owner()==p.getId() && cue.theme()==5
+                        && !cue.personal()) effects.add(cue);
                 if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
                         && custom.payload() instanceof AbilityVfxPayload v && v.theme()==5 && v.variant()==3
                         && v.kind()==AbilityVfxGeometry.SEAL && v.instance()>0) markers.add(v);
