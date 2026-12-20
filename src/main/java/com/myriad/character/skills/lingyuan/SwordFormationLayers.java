@@ -30,7 +30,7 @@ final class SwordFormationLayers {
             }
             return true;
         }
-        if ((p.variant()==3 || p.variant()==6) && p.kind()==FLIGHT && p.angle()==180) {
+        if ((p.variant()==3 || p.variant()==6) && p.kind()==FLIGHT && p.angle()==SwordVisuals.RETURNING) {
             double travel = p.variant()==3 ? b.progress : Math.min(1,b.progress*1.2);
             Vec3 tip = at.lerp(p.to(),travel);
             double length = Math.min(1.45,at.distanceTo(p.to()));
@@ -70,11 +70,11 @@ final class SwordFormationLayers {
                 }
             }
             case 2 -> {
-                if (p.kind()==SEAL && !p.personal() && (p.angle()==1 || p.angle()==2)) {
+                if (p.kind()==SEAL && !p.personal() && (p.angle()==SwordVisuals.DASH_START || p.angle()==SwordVisuals.DASH_BEHIND)) {
                     Vec3 root = at.add(0,.035,0);
                     double radius = p.radius()*(.35+.65*b.progress);
-                    b.ring(root,radius,.055,p.angle()==1 ? CYAN : GOLD,.95);
-                    if (p.angle()==2) b.ring(root,radius*.62,.035,ICE,.9);
+                    b.ring(root,radius,.055,p.angle()==SwordVisuals.DASH_START ? CYAN : GOLD,.95);
+                    if (p.angle()==SwordVisuals.DASH_BEHIND) b.ring(root,radius*.62,.035,ICE,.9);
                     break;
                 }
                 if(p.kind()!=TRAIL&&p.kind()!=ARC)return false;
@@ -116,7 +116,7 @@ final class SwordFormationLayers {
                 if (p.kind()==TRAIL) {
                     Vec3 start = at.add(0,.045,0), end = p.to().add(0,.045,0);
                     b.line(start,end,UP,.065,CYAN,.92);
-                    for (var foot : List.of(start,end)) {
+                    for (var foot : p.angle()==SwordVisuals.BOTH_CAPS ? List.of(start,end) : List.of(start)) {
                         b.ring(foot,.31,.04,GOLD,.95);
                         Vec3 cap = foot.add(0,1.15,0);
                         b.line(cap.subtract(X.scale(.23)),cap.add(X.scale(.23)),Z,.08,GOLD,.95);
@@ -132,9 +132,6 @@ final class SwordFormationLayers {
                         b.line(end.subtract(rim.scale(.27)),end.add(rim.scale(.27)),UP,.045,GOLD,.95);
                         if(!b.reduced||i%2==0)px.chip(tip.add(0,.03,0),.12,GOLD,.8);
                     }
-                } else if (p.kind()==SEAL && p.angle()==360 && p.life()==5 && !p.personal()) {
-                    // Cast.pulse also sends a generic seal. Only the instance-bound impact should draw.
-                    return true;
                 } else if (p.kind()==BURST && p.radius()>3) {
                     b.ring(at, p.radius(), .075, ICE, .95);
                     b.ring(at, p.radius()*(.22+.78*b.progress), .10, GOLD, .85);

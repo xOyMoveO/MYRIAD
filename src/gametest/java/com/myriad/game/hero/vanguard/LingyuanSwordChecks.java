@@ -126,7 +126,7 @@ public final class LingyuanSwordChecks {
                     "Empowered blades converge visibly even at reduced detail");
             // 1. Embedded Swords lifecycle: 6 FIFO cap, 160 real-tick expiry under ActionTime 0.5x, clear/switch/death cleanup.
             Vec3 lifeOrigin = arena();
-            ServerPlayer lifeActor = hero(lifeOrigin, "lingyuan", Faction.GUARDIAN, false);
+            ServerPlayer lifeActor = hero(lifeOrigin, "lingyuan", Faction.GUARDIAN, true);
             List<Integer> spawnedIds = new ArrayList<>();
             for (int i = 0; i < 7; i++) {
                 var s = EmbeddedSwords.embedAt(lifeActor, lifeOrigin.add(i - 3, 0, 3));
@@ -154,6 +154,8 @@ public final class LingyuanSwordChecks {
                     "Two visible owners share the exact raised root but receive independent hilt markers");
             var a = markers.stream().filter(v -> v.instance()==first.id()).findFirst().orElseThrow();
             var b = markers.stream().filter(v -> v.instance()==second.id()).findFirst().orElseThrow();
+            h.assertTrue(a.from().equals(first.pos()) && a.to().equals(first.pos()),
+                    "A planted marker carries its exact root without a raised generic seal");
             var nearBlade = AbilityVfxGeometry.build(a, 0, false);
             var farBlade = AbilityVfxGeometry.build(a, 3, true);
             for (var mesh : List.of(nearBlade, farBlade)) {
@@ -180,6 +182,10 @@ public final class LingyuanSwordChecks {
             h.assertTrue(markers.stream().anyMatch(v -> v.owner()==ally.getId() && v.instance()==second.id()
                     && AbilityVfxGeometry.build(v,0,false).isEmpty()),
                     "Capacity rollback immediately retires the displaced marker");
+            var tombstone = markers.stream().filter(v->v.instance()==second.id() && v.radius()==0).findFirst().orElseThrow();
+            var visibleMarkers = new ArrayList<>(List.of(a,placed));
+            h.assertTrue(SwordVfxGeometry.mergeMarker(tombstone,visibleMarkers,v->v,v->{})==null
+                    && visibleMarkers.equals(List.of(a)),"Retirement discards just one marker with no replacement");
             buildWall(cleanOrigin, 2, 2, 4, 4, 0, 1);
             var impacts = new ArrayList<com.myriad.game.GameTestSounds.PlayedSound>();
             java.util.function.Consumer<com.myriad.game.GameTestSounds.PlayedSound> listener = impacts::add;
@@ -196,6 +202,9 @@ public final class LingyuanSwordChecks {
             }
             var far = EmbeddedSwords.embed(observer, cleanOrigin.add(-2,0,8), cleanOrigin.add(-2,0,6));
             near(far.pos().z-cleanOrigin.z, 8, .001, "Unblocked long insertion retains the requested endpoint");
+            EmbeddedSwords.clear(observer);
+            h.assertTrue(markers.stream().anyMatch(v->v.instance()==first.id() && v.radius()==0),
+                    "Direct sword cleanup retires visible markers without a runtime reset");
             ServerPlayer clearActor = hero(cleanOrigin, "lingyuan", Faction.GUARDIAN, false);
             EmbeddedSwords.embedAt(clearActor, cleanOrigin.add(0, 0, 2));
             EmbeddedSwords.embedAt(clearActor, cleanOrigin.add(0, 0, 4));
@@ -849,10 +858,12 @@ public final class LingyuanSwordChecks {
                             ebSlowObserved[0] = true;
                         }
 
-                        if (age == 15) {
+                        if (age == 22) {
                             var four = EmbeddedSwords.active(partial);
                             var mid = four.get(0).pos().lerp(four.get(1).pos(),.5);
                             EmbeddedSwords.absorbWithinRange(partial,mid,3);
+                            var livePulse = effects(partial,5,AbilityVfxGeometry.BURST).getFirst();
+                            h.assertTrue(!ended(partial,livePulse), "Reconnecting viable stakes must preserve a playing pulse");
                             var links = effects(partial,5,AbilityVfxGeometry.TRAIL);
                             h.assertTrue(EmbeddedSwords.count(partial)==2 && links.size()==5
                                     && links.subList(0,4).stream().allMatch(e -> ended(partial,e))
@@ -1024,8 +1035,11 @@ public final class LingyuanSwordChecks {
                                     AbilityVfxGeometry.build(edge,1,true).stream().anyMatch(q ->
                                             q.a().y>edge.from().y+1 && q.color()==0xFFD987))
                                     && effects(ebFullActor,5,AbilityVfxGeometry.SEAL).stream()
-                                    .filter(v -> v.life()==5).allMatch(v -> AbilityVfxGeometry.build(v,1,false).isEmpty()),
+                                    .noneMatch(v -> v.life()==5),
                                     "Low detail retains gold stake caps and never draws extra pulse swords");
+                            long caps = fullEdges.stream().flatMap(v->AbilityVfxGeometry.build(v,1,true).stream())
+                                    .filter(q->q.color()==0xFFD987 && q.a().y>fullEdges.getFirst().from().y+1).count();
+                            h.assertTrue(caps==16,"One two-bar cap per stake: "+caps);
                             h.assertTrue(rounds.size()==4 && rounds.get(0).started()==fullEdges.getFirst().started()+20
                                     && rounds.get(3).started()==fullEdges.getFirst().started()+80
                                     && rounds.get(3).life()<=4 && fullEdges.stream().allMatch(e -> ended(ebFullActor,e))
@@ -1059,6 +1073,8 @@ public final class LingyuanSwordChecks {
                                     "Embedded swords remain alive at real tick 159");
                         }
                         if (age == 160) {
+                            h.assertTrue(activeIds.stream().allMatch(id->markers.stream()
+                                    .anyMatch(v->v.instance()==id && v.radius()==0)), "Expired swords explicitly retire");
                             h.assertTrue(EmbeddedSwords.count(lifeActor) == 0
                                     && PlayerDataProvider.get(lifeActor).getFlyingSwords() == 0,
                                     "Embedded swords expire at real tick 160 regardless of ActionTime 0.5x");

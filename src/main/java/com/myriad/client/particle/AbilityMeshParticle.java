@@ -53,8 +53,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ?com.myriad.character.skills.lingyuan.HeavenSwordVfx.bounds(p)
                 :new AABB(p.from(),p.to()).inflate(Math.max(p.radius()+.5,p.theme()==5?5:2));
     }
-    private final AbilityVfxPayload recipe;
-    private AbilityVfxPayload plantedSword;
+    private AbilityVfxPayload recipe;
     private final FlameSurfaceProjection flameSurface=new FlameSurfaceProjection();
     private final net.minecraft.world.phys.Vec3 anchorOrigin;
     private AbilityMeshParticle(ClientLevel level,AbilityVfxPayload recipe) {
@@ -171,6 +170,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             return;
         }
         if(sprites==null)return;
+        // Removal carries no world position and only discards a previously accepted instance.
+        if (SwordVfxGeometry.retires(p)) {
+            mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
+            return;
+        }
         if(!p.personal()&&!FogOfWarClient.shouldRenderPlayer(p.owner())
                 &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(p)&&p.owner()==mc.player.getId())
                 &&!(p.theme()==12&&p.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(p))return;
@@ -315,7 +319,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())return;
         if(recipe.theme()==10&&com.myriad.client.state.ClientPreferences.Option.FLASH_LIMIT.on()
                 &&recipe.kind()==AbilityVfxGeometry.BURST)near*=.45f;
-        AbilityVfxPayload displayed=plantedSword==null ? recipe : plantedSword;var anchor=level.getEntity(recipe.anchor());
+        AbilityVfxPayload displayed=recipe;var anchor=level.getEntity(recipe.anchor());
         if(anchor!=null){var offset=anchor.getPosition(partial).subtract(anchorOrigin);
             displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
                     recipe.from().add(offset),recipe.to().add(offset),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());}
@@ -326,7 +330,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                     port,recipe.to(),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());
         }
         // A recall sample expires next world tick, before it can reach particle age one.
-        boolean recall=recipe.theme()==5 && recipe.variant()==3 && recipe.kind()==AbilityVfxGeometry.FLIGHT;
+        boolean recall=SwordVfxGeometry.recallSample(recipe);
         float visualAge=recall ? partial : Math.max(0,age-1+partial);
         var rivetLod = displayed.theme()==com.myriad.character.skills.rivet.RivetVfx.THEME
                 ? com.myriad.character.skills.rivet.RivetVfx.lodTier(distance,
@@ -406,21 +410,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
             if (SwordVfxGeometry.planted(incoming.recipe)) {
-                var visible = particles.stream().map(old -> old.plantedSword)
-                        .filter(java.util.Objects::nonNull).toList();
-                var next = incoming.recipe;
-                incoming.plantedSword = SwordVfxGeometry.placeHilt(next, visible);
-                for (var old : visible) {
-                    if (old.owner()==next.owner() && old.instance()==next.instance()
-                            && old.started()>next.started()) return false;
-                }
-                particles.removeIf(old -> {
-                    var prior = old.plantedSword;
-                    if (prior==null || prior.owner()!=next.owner() || prior.instance()!=next.instance()) return false;
-                    old.remove();
-                    return true;
-                });
-                if (next.radius()==0) return false;
+                var merged = SwordVfxGeometry.mergeMarker(incoming.recipe, particles, old -> old.recipe, old -> old.remove());
+                if (merged==null) return false;
+                incoming.recipe = merged;
             }
             if(CenduGeometry.refreshes(incoming.recipe)){
                 if(particles.stream().anyMatch(old->CenduGeometry.replaces(incoming.recipe,old.recipe)

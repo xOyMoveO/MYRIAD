@@ -8,12 +8,11 @@ import com.myriad.network.Packets;
 import com.myriad.registry.ModItems;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import com.myriad.game.lane.VisionSystem;
 import static com.myriad.character.ability.AbilityVfxGeometry.FLIGHT;
 
 import static com.myriad.character.ability.AbilityVfxGeometry.CHARGE;
 
-/** Private presentation signals on the existing packet; never a world-effect recipe. */
+/** Private hand signals plus the accepted basic attack’s world-space blade. */
 public final class LingyuanHandCues {
     public static final int THEME = 5;
     public static final int BASIC = 281, AIM = 282, CAST = 283, STOP = 284,
@@ -56,20 +55,15 @@ public final class LingyuanHandCues {
     static void impact(Cast c) { emit(c, IMPACT, 0, 10); }
 
     public static void basic(ServerPlayer p, String role, LivingEntity target) {
-        if (!"lingyuan".equals(role) || !p.getMainHandItem().is(ModItems.LINGYUAN_SWORD.get())) return;
+        if (target==null || target.level()!=p.level() || !"lingyuan".equals(role) || !p.getMainHandItem().is(ModItems.LINGYUAN_SWORD.get())) return;
         var pos = p.position();
         float cadence = (float) Math.clamp(p.getCurrentItemAttackStrengthDelay(), 1, 24);
-        Packets.sendToPlayer(p, new AbilityVfxPayload(p.getId(), -1, THEME, 0, CHARGE, pos, pos,
-                cadence, BASIC, 9, p.level().getGameTime(), true));
         var flight = new AbilityVfxPayload(p.getId(), -1, THEME, 0, FLIGHT, pos.add(0, 1.2, 0),
                 target.getBoundingBox().getCenter(), .12f, 0, 3, p.level().getGameTime(), false);
-        Packets.sendToPlayer(p, flight);
-        for (var viewer : p.level().players()) {
-            if (viewer != p && viewer.distanceToSqr(p) <= 64 * 64
-                    && VisionSystem.canSee(viewer, p) && VisionSystem.canSee(viewer, target)) {
-                Packets.sendToPlayer(viewer, flight);
-            }
-        }
+        if (!flight.valid()) return;
+        Packets.sendToPlayer(p, new AbilityVfxPayload(p.getId(), -1, THEME, 0, CHARGE, pos, pos,
+                cadence, BASIC, 9, p.level().getGameTime(), true));
+        AbilityVisuals.targeted(p,flight,target);
     }
 
     private static void emit(Cast c, int phase, double value, int life) {

@@ -12,6 +12,37 @@ import static com.myriad.character.ability.AbilityMeshBuilder.*;
 public final class SwordVfxGeometry {
     private static final int WHITE=0xF5FAF6,CYAN=0x30E5D9,BLUE=0x337CF3,GOLD=0xFFD45C,VIOLET=0x9A69E5;
     private SwordVfxGeometry(){}
+    public static boolean persistent(AbilityVfxPayload p) {
+        return p.theme()==LingyuanHandCues.THEME && (p.variant()==5
+                || p.variant()==6 && (p.kind()==SEAL || p.kind()==CANCEL));
+    }
+
+    public static boolean recallSample(AbilityVfxPayload p) {
+        return p.theme()==LingyuanHandCues.THEME && p.variant()==3 && p.kind()==FLIGHT;
+    }
+
+    public static boolean retires(AbilityVfxPayload p) {
+        return planted(p) && p.radius()==SwordVisuals.RETIRED_RADIUS;
+    }
+
+    /** Merge by owner and sword, keeping the local hilt slot only across live renewals. */
+    public static <T> AbilityVfxPayload mergeMarker(AbilityVfxPayload next, Collection<T> current,
+            java.util.function.Function<T,AbilityVfxPayload> recipe, java.util.function.Consumer<T> remove) {
+        var markers = retires(next) ? null : current.stream().map(recipe).filter(SwordVfxGeometry::planted).toList();
+        if (markers!=null && markers.stream().anyMatch(p -> sameMarker(next,p) && p.started()>next.started())) return null;
+        current.removeIf(old -> {
+            var p = recipe.apply(old);
+            if (!sameMarker(next,p) || p.started()>next.started()) return false;
+            remove.accept(old);
+            return true;
+        });
+        return markers==null ? null : placeHilt(next,markers);
+    }
+
+    private static boolean sameMarker(AbilityVfxPayload a,AbilityVfxPayload b) {
+        return planted(a) && planted(b) && a.owner()==b.owner() && a.instance()==b.instance();
+    }
+
     public static boolean planted(AbilityVfxPayload p) {
         return p.theme()==5 && p.variant()==3 && p.kind()==SEAL && p.instance()>0;
     }
@@ -38,15 +69,14 @@ public final class SwordVfxGeometry {
         // Repeated short-life packets must share a phase instead of restarting the orbit every tick.
         double phase=((p.started()%80)+age)*Math.PI/40;
         if (planted(p)) {
-            if (p.radius()==0) return List.of();
-            // groundSeal raises the first endpoint above the floor. Its heading retains the exact Y.
-            Vec3 root = new Vec3(at.x, p.to().y, at.z);
+            if (retires(p)) return List.of();
+            Vec3 root = at;
             Vec3 down = UP.scale(-1);
             sword(out, SwordModelAsset.centerAtTip(root, down, 1.45), down, 1.45, 0, b.fade, reduced);
             int slot = (int)p.angle();
             Vec3 hilt = root.add(0,1.52 + .24*(slot%4),0);
             if (slot >= 4) hilt = circle(hilt, .28*(1+slot/24), slot/4*Math.PI/3, 0);
-            int tint = java.awt.Color.HSBtoRGB((float)((p.owner()*.61803398875)%1), .58f, 1f) & 0xffffff;
+            int tint = net.minecraft.util.Mth.hsvToRgb((float)((p.owner()*.61803398875)%1), .58f, 1f) & 0xffffff;
             for (Vec3 normal : List.of(X, Z)) {
                 b.line(hilt, hilt.add(0,.18,0), normal, .105, tint, 1);
             }

@@ -4,6 +4,8 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.Packets;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
 
@@ -62,12 +64,24 @@ public final class AbilityVisuals {
                 (float)radius,(float)angle,life,c.now(),personal,instance);
         if(!packet.valid())return;
         if(personal){Packets.sendToPlayer(c.player,packet);return;}
-        for(var viewer:c.player.level().players()) {
-            if(viewer.position().distanceToSqr(from)>Math.pow(64+radius,2)
-                    &&viewer.position().distanceToSqr(to)>Math.pow(64+radius,2))continue;
-            var attached=anchor<0?null:c.player.level().getEntity(anchor);
-            if(attached!=null&&!VisionSystem.canSee(viewer,attached))continue;
-            if(viewer==c.player||VisionSystem.canSee(viewer,c.player))Packets.sendToPlayer(viewer,packet);
+        broadcast(c.player,packet,anchor<0 ? null : c.player.level().getEntity(anchor),false);
+    }
+
+    /** World-space target cue. The endpoint stays fixed even if its visibility subject moves. */
+    public static void targeted(ServerPlayer owner, AbilityVfxPayload packet, Entity target) {
+        if (!packet.valid() || packet.personal() || target==null || target.level()!=owner.level()) return;
+        Packets.sendToPlayer(owner,packet);
+        broadcast(owner,packet,target,true);
+    }
+
+    private static void broadcast(ServerPlayer owner,AbilityVfxPayload packet,Entity subject,boolean sentToOwner) {
+        double rangeSqr=Math.pow(64+packet.radius(),2);
+        for (var viewer:owner.level().players()) {
+            if (sentToOwner && viewer==owner) continue;
+            if (viewer.position().distanceToSqr(packet.from())>rangeSqr
+                    && viewer.position().distanceToSqr(packet.to())>rangeSqr) continue;
+            if (subject!=null && !VisionSystem.canSee(viewer,subject)) continue;
+            if (viewer==owner || VisionSystem.canSee(viewer,owner)) Packets.sendToPlayer(viewer,packet);
         }
     }
     private static Vec3 facing(Cast c,Vec3 at){return at.add(c.forward(1));}

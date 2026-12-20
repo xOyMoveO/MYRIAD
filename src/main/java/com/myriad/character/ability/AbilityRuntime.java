@@ -846,7 +846,14 @@ public final class AbilityRuntime {
         }
         public void area(Vec3 at,double radius,float amount,DamageCalc.Kind kind){for(var t:enemies(at,radius))damage(t,amount,kind);com.myriad.character.skills.yike.RefractionPrisms.onSkillArea(this,at,radius);com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(this,at,at,radius);AbilityVisuals.burst(this,at,radius);AbilityVisuals.seal(this,at,radius,false);}
         public void pulse(Vec3 at,double radius,float amount,DamageCalc.Kind kind){
-            for(var t:enemies(at,radius))damage(t,amount,kind,false);com.myriad.character.skills.yike.RefractionPrisms.onSkillArea(this,at,radius);com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(this,at,at,radius);AbilityVisuals.seal(this,at,radius,false);}
+            areaDamage(at,radius,amount,kind);
+            AbilityVisuals.seal(this,at,radius,false);
+        }
+        public void areaDamage(Vec3 at,double radius,float amount,DamageCalc.Kind kind){
+            for(var t:enemies(at,radius))damage(t,amount,kind,false);
+            com.myriad.character.skills.yike.RefractionPrisms.onSkillArea(this,at,radius);
+            com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(this,at,at,radius);
+        }
         public void shield(LivingEntity target,float amount,int ticks){
             shield(target,amount,ticks,()->{});
         }

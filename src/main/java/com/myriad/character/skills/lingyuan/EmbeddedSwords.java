@@ -427,7 +427,13 @@ public final class EmbeddedSwords {
 
     public static void clear(ServerPlayer player) {
         if (player == null) return;
-        boolean had = SWORDS.remove(player.getUUID()) != null | ACTIVE_DOMAINS.remove(player.getUUID()) != null;
+        UUID owner = player.getUUID();
+        var removed = SWORDS.remove(owner);
+        boolean had = ACTIVE_DOMAINS.remove(owner) != null || removed != null;
+        // Detach before invoking callbacks: refresh reads the live sword list and may unregister itself.
+        var formations = FORMATION_CHANGES.keySet().stream().filter(key -> key.owner().equals(owner)).toList();
+        for (var formation : formations) FORMATION_CHANGES.remove(formation).run();
+        if (removed != null) removed.forEach(sword -> SwordVisuals.retire(player, sword));
         SwordResonanceSkill.clearMoveSpeed(player);
         PlayerData data = PlayerDataProvider.get(player);
         boolean changed = data.getFlyingSwords() != 0 || data.getSwordQi() != 0
@@ -454,6 +460,7 @@ public final class EmbeddedSwords {
 
     private static boolean pruneExpired(ServerPlayer player, List<Sword> list, ServerLevel level, long now, boolean emitExpire) {
         boolean changed = false;
+        Set<Integer> affected = null;
         Cast visualCast = null;
         Iterator<Sword> it = list.iterator();
         while (it.hasNext()) {
@@ -461,12 +468,18 @@ public final class EmbeddedSwords {
             if (s.level() != level || now >= s.expiresAt()) {
                 it.remove();
                 changed = true;
+                SwordVisuals.retire(player, s);
+                if (s.formationId() > 0) {
+                    if (affected == null) affected = new HashSet<>();
+                    affected.add(s.formationId());
+                }
                 if (emitExpire && s.level() == level) {
                     if (visualCast == null) visualCast = visualCast(player);
                     if (visualCast != null) SwordVisuals.embeddedExpire(visualCast, s.pos());
                 }
             }
         }
+        if (affected != null) affected.forEach(id -> formationChanged(player.getUUID(), id));
         return changed;
     }
 

@@ -13,6 +13,10 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 public final class SwordVisuals {
     private SwordVisuals() {}
 
+    // Role-local signals on the existing visual packet. A single open edge owns both caps.
+    static final int BOTH_CAPS = 1, RETURNING = 180, DASH_START = 1, DASH_BEHIND = 2;
+    static final int RETIRED_RADIUS = 0;
+
     public static String ticks(int swords, int cap) {
         int active = Math.clamp(swords, 0, cap);
         return "|".repeat(active) + "·".repeat(cap - active);
@@ -43,14 +47,24 @@ public final class SwordVisuals {
     static void embeddedIdle(Cast c, EmbeddedSwords.Sword sword) {
         int remaining = sword.remainingTicks(c.now());
         if (remaining > 0) {
-            AbilityVisuals.groundSeal(c, sword.pos(), remaining <= 30 ? .42 : .48, 0,
+            AbilityVisuals.fieldLayer(c, SEAL, sword.pos(), sword.pos(), remaining <= 30 ? .42 : .48, 0,
                     Math.min(5, remaining), sword.id());
+        }
+    }
+
+    // Cleanup may run after a world change or runtime teardown. Never recreate a Cast or reveal old coordinates.
+    static void retire(net.minecraft.server.level.ServerPlayer owner, EmbeddedSwords.Sword sword) {
+        var packet = new com.myriad.network.payload.AbilityVfxPayload(owner.getId(), -1, LingyuanHandCues.THEME,
+                3, SEAL, Vec3.ZERO, Vec3.ZERO, RETIRED_RADIUS, 0, 1, sword.level().getGameTime(), false, sword.id());
+        for (var viewer : sword.level().players()) {
+            if (viewer.position().distanceToSqr(sword.pos())<=80*80)
+                com.myriad.network.Packets.sendToPlayer(viewer, packet);
         }
     }
 
     static void retire(Cast c, EmbeddedSwords.Sword sword) {
         // A zero-radius renewal supersedes the last visible seal without replaying an impact.
-        AbilityVisuals.groundSeal(c, sword.pos(), 0, 0, 1, sword.id());
+        AbilityVisuals.fieldLayer(c, SEAL, sword.pos(), sword.pos(), RETIRED_RADIUS, 0, 1, sword.id());
     }
 
     static void embeddedExpire(Cast c, Vec3 pos) {
@@ -62,23 +76,23 @@ public final class SwordVisuals {
     static void recallStep(Cast c, Vec3 from, Vec3 to, int visualId) {
         if (from.distanceToSqr(to) < 1.0E-6) return;
         // The last sample must survive its own tick even on impact. No independent beam tail.
-        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .14, 180, 1, visualId);
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .14, RETURNING, 1, visualId);
     }
 
     static void convergeBeam(Cast c, Vec3 from, Vec3 to) {
         if (from.distanceToSqr(to) < 1.0E-6) return;
-        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .22, 180, HeavenSwordSkill.CHOP_TICKS, c.newVisualInstance());
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .22, RETURNING, HeavenSwordSkill.CHOP_TICKS, c.newVisualInstance());
     }
 
     static void convergeFlight(Cast c, Vec3 from, Vec3 to, int visualId) {
         if (from.distanceToSqr(to) < 1.0E-6) return;
-        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .18, 180, 4, visualId);
+        AbilityVisuals.fieldLayer(c, FLIGHT, from, to, .18, RETURNING, 4, visualId);
     }
 
     static void heavenGatherStreams(Cast c, Vec3 origin, java.util.List<EmbeddedSwords.Sword> eligible) {
         Vec3 sky = origin.add(0, HeavenSwordSkill.SKY_HEIGHT, 0);
         for (EmbeddedSwords.Sword s : eligible) {
-            AbilityVisuals.emit(c, TRAIL, s.pos().add(0, .85, 0), sky, .10, 180, 4, false);
+            AbilityVisuals.emit(c, TRAIL, s.pos().add(0, .85, 0), sky, .10, RETURNING, 4, false);
         }
     }
 
@@ -115,7 +129,7 @@ public final class SwordVisuals {
         int edges = stakes.size()==2 ? 1 : stakes.size();
         for (int i=0; i<edges; i++) {
             AbilityVisuals.fieldLayer(c, TRAIL, stakes.get(i).pos(), stakes.get((i+1)%stakes.size()).pos(),
-                    .12, 0, life, instance);
+                    .12, edges==1 ? BOTH_CAPS : 0, life, instance);
         }
     }
     static void arrayPulse(Cast c,Vec3 at,int round,int instance){

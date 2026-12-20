@@ -61,7 +61,7 @@ public final class CloudBreakSkill extends AbilitySkill {
     @Override public void release(Cast c) {
         Vec3 startPos = c.player.position();
         Vec3 dir = c.forward(1);
-        SwordVisuals.placement(c, EmbeddedSwords.embed(c.player, startPos, startPos), 1);
+        SwordVisuals.placement(c, EmbeddedSwords.embed(c.player, startPos, startPos), SwordVisuals.DASH_START);
 
         boolean[] embeddedHeroSword = {false};
         float dmg = DAMAGE.value(c);
@@ -72,7 +72,7 @@ public final class CloudBreakSkill extends AbilitySkill {
             if (!embeddedHeroSword[0] && c.hero(t)) {
                 embeddedHeroSword[0] = true;
                 SwordVisuals.placement(c, EmbeddedSwords.embed(c.player,
-                        t.position().add(dir.scale(BEHIND_HERO_OFFSET)), t.position()), 2);
+                        t.position().add(dir.scale(BEHIND_HERO_OFFSET)), t.position()), SwordVisuals.DASH_BEHIND);
             }
         }, () -> {}, false, false);
     }

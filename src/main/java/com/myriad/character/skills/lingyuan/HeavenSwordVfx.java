@@ -14,8 +14,8 @@ public final class HeavenSwordVfx {
     public static boolean owns(AbilityVfxPayload p){
         if(p.theme()!=5||p.variant()!=7)return false;
         return p.kind()==CHARGE||p.kind()==ARC||p.kind()==BEAM
-                ||(p.kind()==TRAIL&&p.angle()==180)
-                ||(p.kind()==FLIGHT&&p.angle()==180)
+                ||(p.kind()==TRAIL&&p.angle()==SwordVisuals.RETURNING)
+                ||(p.kind()==FLIGHT&&p.angle()==SwordVisuals.RETURNING)
                 ||(p.kind()==BURST&&p.anchor()>=0&&p.angle()==HeavenSwordSkill.STUN_TICKS);
     }
     public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(11,19,11);}

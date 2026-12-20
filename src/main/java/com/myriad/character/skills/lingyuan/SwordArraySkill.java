@@ -60,17 +60,22 @@ public final class SwordArraySkill extends AbilitySkill {
         long end = c.now()+DURATION_TICKS;
         class Links {
             int instance;
+            final int pulse = c.newVisualInstance();
             void close() {
                 EmbeddedSwords.watchFormation(c.player.getUUID(), formationId, null);
+                AbilityVisuals.finishFlight(c, pulse);
+                clearEdges();
+            }
+            void clearEdges() {
                 if (instance!=0) AbilityVisuals.finishFlight(c, instance);
                 instance = 0;
             }
             void refresh() {
-                close();
+                clearEdges();
                 var stakes = EmbeddedSwords.active(c.player).stream()
                         .filter(s -> s.formationId()==formationId).toList();
                 int left = (int)(end-c.now());
-                if (stakes.size()<MIN_ACTIVE_SWORDS || left<=0) return;
+                if (stakes.size()<MIN_ACTIVE_SWORDS || left<=0) { close(); return; }
                 instance = c.newVisualInstance();
                 SwordVisuals.array(c, stakes, left, instance);
                 EmbeddedSwords.watchFormation(c.player.getUUID(), formationId, this::refresh);
@@ -85,12 +90,12 @@ public final class SwordArraySkill extends AbilitySkill {
                 return false;
             }
             if (age > 0 && age % PULSE_TICKS == 0) {
-                c.pulse(at, RADIUS, pulseDmg, DAMAGE.kind());
+                c.areaDamage(at, RADIUS, pulseDmg, DAMAGE.kind());
                 for (var t : c.enemies(at, RADIUS)) {
                     c.slow(t, SLOW, SLOW_TICKS);
                 }
                 // The last confirmed hit can finish flashing after its links have expired.
-                SwordVisuals.arrayPulse(c, at, age / PULSE_TICKS, age==DURATION_TICKS ? 0 : links.instance);
+                SwordVisuals.arrayPulse(c, at, age / PULSE_TICKS, age==DURATION_TICKS ? 0 : links.pulse);
             }
             if (age==DURATION_TICKS) links.close();
             return true;

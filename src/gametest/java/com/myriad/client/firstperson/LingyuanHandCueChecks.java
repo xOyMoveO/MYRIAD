@@ -61,6 +61,10 @@ public final class LingyuanHandCueChecks {
             TrainingMode.setEnabled(training);
         };
         try {
+            LingyuanHandCues.basic(hero.player,"lingyuan",null);
+            target.setPos(origin.add(0,0,150));
+            LingyuanHandCues.basic(hero.player,"lingyuan",target);
+            h.assertTrue(hero.cues.isEmpty(),"Missing and invalid endpoints produce no gesture or blade");
             target.setPos(origin.add(0,0,1.5));
             var ticker=net.minecraft.world.entity.LivingEntity.class.getDeclaredField("attackStrengthTicker");
             ticker.setAccessible(true);
