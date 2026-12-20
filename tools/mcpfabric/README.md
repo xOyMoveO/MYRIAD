@@ -2,6 +2,8 @@
 
 当前目标为 MC 26.3 / Fabric Loader 0.20.1 / Fabric API 0.166.2+26.3、Java 25。MCPFabric 使用官方 0.10.0+26.3 Fabric JAR，大小与 SHA512 固定在 `installation.json`。先核对已有文件；仅缺少这个测试模组时，从其中的官方 URL 下载并核验，不重下共享游戏资源。
 
+`myriad.state` 与逐帧采集记录含 `frameTimeNs`（引擎上报的最近一帧时间）、`fps` 和 `particles`（原版粒子档位）。按客户端刻去重，区分采样值和全帧统计。做性能对照时保持画质与场景一致，避免同时录屏。
+
 ## 一键会话编排（`dev-session.py`）
 
 后台游戏验收统一通过 `tools/mcpfabric/dev-session.py` 拉起、操控和清理隔离测试环境（完整参数见 `--help`）：
@@ -30,7 +32,7 @@ python tools/mcpfabric/dev-session.py down
 
 - 在 macOS 或 Linux 运行 `MYRIAD_CHIXIAO_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 可额外采集赤霄训练场的 49、50、99、100 势第一及第三人称定帧、断岳斩预警和横刀镇岳期间的消费反馈。截图位于 `run-fabric-client-render-smoke/screenshots/`。该场景由测试服设置技能与势值，仅检查本机渲染和状态同步，双端体验仍需单独验收。
 - 默认在创建 SDL 窗口时即隐藏，禁用置顶和系统鼠标抓取，仍可从游戏帧缓冲截图。`up --visible` 显示窗口并保留自由鼠标，`up --grab-mouse` 显示窗口并恢复手动视角控制。调整现有窗口模式时加 `--restart`。
-- 每个检出同时管理一个会话。启动器为本轮 Gradle 和游戏 JVM 标记随机会话 ID。`status` 的 `ownedPids` 只列本轮进程。启动失败、启动器中断、子进程意外退出时回收本轮实例。退出优先释放输入，联机模式先通知独立服保存关机。无法确认退出时保留状态供再次执行 `down`。
+- 每个检出同时管理一个会话。验收命令使用 `--no-daemon`，Gradle 可能为每个启动任务创建一个一次性 JVM，任务结束后自行退出。双端运行期间最多可同时看到三组启动器、Gradle 和游戏 Java 进程。启动器为本轮 Gradle 和游戏 JVM 标记随机会话 ID。`status` 的 `ownedPids` 只列本轮进程。启动失败、启动器中断、子进程意外退出时回收本轮实例。退出优先释放输入，联机模式先通知独立服保存关机。无法确认退出时保留状态供再次执行 `down`。
 - `up` 返回后游戏仍在运行，结束工作立即执行 `down`。隐藏会话默认在 30 分钟没有编排命令或适配器 RPC 活动后自动回收，长时间无人操作时用 `--idle-seconds <秒>` 设置时限。显式显示的窗口不做空闲回收。`check`、`smoke` 和两种采集命令执行结束即回收。日志与证据保留，复用的合成存档不会随进程删除。
 - `up` 和 `launch-client.sh` 通过 `-PmyriadAcceptance` 启用验收配置。启动器检查原有模组的 ID 与 Mixin 名称，在 `build/mcpfabric-adapter/mods/` 只加载核验过的桥接与当前适配器，原 `mods/` 文件保留。游戏主模组来自当前检出源码。切换版本、预览选项或世界时用 `--restart`。
 - 验收默认保留系统鼠标位置，游戏内的逻辑点击和界面切换照常工作。手动试玩加 `--grab-mouse`。要检查按键指引与未绑定提示，加 `--show-hints`。两个开关可组合，普通 `runClient` 保留原行为。
