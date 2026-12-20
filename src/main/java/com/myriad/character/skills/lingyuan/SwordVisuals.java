@@ -2,7 +2,6 @@ package com.myriad.character.skills.lingyuan;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -12,9 +11,6 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 
 /** Lingyuan's authored cues only. No damage, costs, collision or movement. */
 public final class SwordVisuals {
-    private static final DustParticleOptions SWORD_CYAN = new DustParticleOptions(0x7FE4FF, 1.05f);
-    private static final DustParticleOptions SWORD_GOLD = new DustParticleOptions(0xF6F3D1, 1.15f);
-
     private SwordVisuals() {}
 
     public static String ticks(int swords, int cap) {
@@ -38,24 +34,23 @@ public final class SwordVisuals {
                 player.getZ(), .42f, pitch, c.now()));
     }
 
-    static void embeddedSpawn(Cast c, Vec3 pos) {
-        AbilityVisuals.emit(c, PILLAR, pos.add(0, 1.75, 0), pos.add(0, .06, 0), .28, 0, 8, false);
-        AbilityVisuals.emit(c, SEAL, pos.add(0, .06, 0), pos.add(c.forward(1)).add(0, .06, 0), .52, 360, 8, false);
-        ServerLevel level = (ServerLevel) c.player.level();
-        level.sendParticles(SWORD_CYAN, pos.x, pos.y + .7, pos.z, 6, .18, .35, .18, .02);
-        level.playSound(null, pos.x, pos.y + .5, pos.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, .22f, 1.85f);
+    static void embeddedSpawn(Cast c, EmbeddedSwords.Sword sword) {
+        Vec3 pos = sword.pos();
+        embeddedIdle(c, sword);
+        c.player.level().playSound(null, pos.x, pos.y, pos.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, .22f, 1.85f);
     }
 
-    static void embeddedIdle(Cast c, Vec3 pos, int remainingTicks) {
-        boolean expiringSoon = remainingTicks <= 30;
-        if (expiringSoon && (c.now() / 4) % 2 == 0) {
-            AbilityVisuals.emit(c, SEAL, pos.add(0, .06, 0), pos.add(c.forward(1)).add(0, .06, 0), .42, 360, 4, false);
-        } else {
-            AbilityVisuals.emit(c, PILLAR, pos.add(0, 1.65, 0), pos.add(0, .06, 0), .22, 0, 5, false);
-            AbilityVisuals.emit(c, SEAL, pos.add(0, .06, 0), pos.add(c.forward(1)).add(0, .06, 0), .48, 360, 5, false);
+    static void embeddedIdle(Cast c, EmbeddedSwords.Sword sword) {
+        int remaining = sword.remainingTicks(c.now());
+        if (remaining > 0) {
+            AbilityVisuals.groundSeal(c, sword.pos(), remaining <= 30 ? .42 : .48, 0,
+                    Math.min(5, remaining), sword.id());
         }
-        ServerLevel level = (ServerLevel) c.player.level();
-        level.sendParticles(expiringSoon ? SWORD_GOLD : SWORD_CYAN, pos.x, pos.y + .85, pos.z, 2, .12, .35, .12, .01);
+    }
+
+    static void retire(Cast c, EmbeddedSwords.Sword sword) {
+        // A zero-radius renewal supersedes the last visible seal without replaying an impact.
+        AbilityVisuals.groundSeal(c, sword.pos(), 0, 0, 1, sword.id());
     }
 
     static void embeddedExpire(Cast c, Vec3 pos) {

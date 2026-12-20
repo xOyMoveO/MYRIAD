@@ -14,6 +14,7 @@ import com.myriad.character.ability.ActionTime;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.lingyuan.EmbeddedSwords;
 import com.myriad.character.skills.lingyuan.SwordResonanceSkill;
+import com.myriad.character.skills.lingyuan.SwordVfxGeometry;
 import com.myriad.character.skills.lingyuan.ThousandSwordsSkill;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.effect.WindWallSystem;
@@ -50,6 +51,7 @@ public final class LingyuanSwordChecks {
     private static final int FINISH_TICK = 165;
 
     private final Map<ServerPlayer, List<String>> sounds = new LinkedHashMap<>();
+    private final List<AbilityVfxPayload> markers = new ArrayList<>();
     private final GameTestHelper h;
     private final boolean prevMod = ModState.isEnabled();
     private final boolean prevTraining = TrainingMode.isEnabled();
@@ -107,6 +109,61 @@ public final class LingyuanSwordChecks {
                     h.getLevel().getGameTime() + 200);
 
             Vec3 cleanOrigin = arena();
+            ServerPlayer observer = hero(cleanOrigin, "lingyuan", Faction.GUARDIAN, true);
+            ServerPlayer ally = hero(cleanOrigin.add(1,0,0), "lingyuan", Faction.GUARDIAN, false);
+            Vec3 step = cleanOrigin.add(0,0,3);
+            buildWall(cleanOrigin, 0, 0, 3, 3, 0, 0);
+            var first = EmbeddedSwords.embedAt(observer, step);
+            var second = EmbeddedSwords.embedAt(ally, step);
+            h.assertTrue(first.pos().equals(second.pos()) && !first.owner().equals(second.owner())
+                    && Math.abs(first.pos().y-step.y-1.05)<.001
+                    && markers.stream().anyMatch(v -> v.owner()==observer.getId() && v.instance()==first.id())
+                    && markers.stream().anyMatch(v -> v.owner()==ally.getId() && v.instance()==second.id()),
+                    "Two visible owners share the exact raised root but receive independent hilt markers");
+            var a = markers.stream().filter(v -> v.instance()==first.id()).findFirst().orElseThrow();
+            var b = markers.stream().filter(v -> v.instance()==second.id()).findFirst().orElseThrow();
+            var nearBlade = AbilityVfxGeometry.build(a, 0, false);
+            var farBlade = AbilityVfxGeometry.build(a, 3, true);
+            for (var mesh : List.of(nearBlade, farBlade)) {
+                double root = mesh.stream().filter(q -> q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL)
+                        .flatMap(q -> java.util.stream.Stream.of(q.a(),q.b(),q.c(),q.d()))
+                        .mapToDouble(v -> v.y).min().orElseThrow();
+                near(root, first.pos().y, .001, "Blade stays planted from spawn through low-detail renewal");
+            }
+            h.assertTrue(nearBlade.size()>farBlade.size() && !farBlade.equals(AbilityVfxGeometry.build(b, 3, true)),
+                    "Far view sheds detail but preserves owner colors");
+            var placed = SwordVfxGeometry.placeHilt(b, List.of(a));
+            var shifted = AbilityVfxGeometry.build(placed, 3, true);
+            h.assertTrue(shifted.stream().filter(q -> q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL).toList()
+                    .equals(farBlade.stream().filter(q -> q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL).toList())
+                    && shifted.stream().mapToDouble(q -> q.a().y).max().orElseThrow()
+                    > farBlade.stream().mapToDouble(q -> q.a().y).max().orElseThrow()+.15
+                    && SwordVfxGeometry.placeHilt(b, List.of(a,placed)).equals(placed),
+                    "Renewed overlapping markers keep their lane above identical blade geometry");
+            var token = EmbeddedSwords.beginDomainCap(ally);
+            for (int i=0; i<7; i++) EmbeddedSwords.embedAt(ally, step);
+            EmbeddedSwords.endDomainCap(ally, token);
+            h.assertTrue(EmbeddedSwords.count(ally)==6 && !EmbeddedSwords.active(ally).contains(second)
+                    && EmbeddedSwords.active(observer).equals(List.of(first)), "Capacity rollback only evicts the owner's oldest swords");
+            h.assertTrue(markers.stream().anyMatch(v -> v.owner()==ally.getId() && v.instance()==second.id()
+                    && AbilityVfxGeometry.build(v,0,false).isEmpty()),
+                    "Capacity rollback immediately retires the displaced marker");
+            buildWall(cleanOrigin, 2, 2, 4, 4, 0, 1);
+            var impacts = new ArrayList<com.myriad.game.GameTestSounds.PlayedSound>();
+            java.util.function.Consumer<com.myriad.game.GameTestSounds.PlayedSound> listener = impacts::add;
+            com.myriad.game.GameTestSounds.addListener(listener);
+            try {
+                var wall = EmbeddedSwords.embed(observer, cleanOrigin.add(2,0,5), cleanOrigin.add(2,0,3));
+                near(wall.pos().z-cleanOrigin.z, 3.1, .001, "Wall clips insertion before stone");
+                h.assertTrue(impacts.stream().filter(e -> e.getSound()!=null
+                        && e.getSound().value().location().getPath().equals("block.anvil.land")
+                        && e.getPosition().distanceToSqr(wall.pos()) < .001).count()==1,
+                        "One metallic strike at the resolved wall landing");
+            } finally {
+                com.myriad.game.GameTestSounds.removeListener(listener);
+            }
+            var far = EmbeddedSwords.embed(observer, cleanOrigin.add(-2,0,8), cleanOrigin.add(-2,0,6));
+            near(far.pos().z-cleanOrigin.z, 8, .001, "Unblocked long insertion retains the requested endpoint");
             ServerPlayer clearActor = hero(cleanOrigin, "lingyuan", Faction.GUARDIAN, false);
             EmbeddedSwords.embedAt(clearActor, cleanOrigin.add(0, 0, 2));
             EmbeddedSwords.embedAt(clearActor, cleanOrigin.add(0, 0, 4));
@@ -620,6 +677,9 @@ public final class LingyuanSwordChecks {
         p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), connection, p,
                 CommonListenerCookie.createInitial(p.getGameProfile(), false)) {
             @Override public void send(Packet<?> packet) {
+                if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+                        && custom.payload() instanceof AbilityVfxPayload v && v.theme()==5 && v.variant()==3
+                        && v.kind()==AbilityVfxGeometry.SEAL && v.instance()>0) markers.add(v);
                 if (packet instanceof net.minecraft.network.protocol.game.ClientboundSoundPacket sound) {
                     sounds.computeIfAbsent(p, ignored -> new ArrayList<>()).add(sound.getSound().value().location().getPath());
                 }

@@ -7,6 +7,7 @@ import com.myriad.character.skills.cendu.CenduGeometry;
 import com.myriad.character.skills.cendu.CenduVfx;
 import com.myriad.client.firstperson.hand.StaffHandView;
 import com.myriad.character.skills.lingyuan.LingyuanHandCues;
+import com.myriad.character.skills.lingyuan.SwordVfxGeometry;
 import com.myriad.client.firstperson.blade.LingyuanHandView;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.client.firstperson.hand.WarSpiritHandView;
@@ -53,6 +54,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 :new AABB(p.from(),p.to()).inflate(Math.max(p.radius()+.5,p.theme()==5?5:2));
     }
     private final AbilityVfxPayload recipe;
+    private AbilityVfxPayload plantedSword;
     private final FlameSurfaceProjection flameSurface=new FlameSurfaceProjection();
     private final net.minecraft.world.phys.Vec3 anchorOrigin;
     private AbilityMeshParticle(ClientLevel level,AbilityVfxPayload recipe) {
@@ -313,7 +315,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())return;
         if(recipe.theme()==10&&com.myriad.client.state.ClientPreferences.Option.FLASH_LIMIT.on()
                 &&recipe.kind()==AbilityVfxGeometry.BURST)near*=.45f;
-        AbilityVfxPayload displayed=recipe;var anchor=level.getEntity(recipe.anchor());
+        AbilityVfxPayload displayed=plantedSword==null ? recipe : plantedSword;var anchor=level.getEntity(recipe.anchor());
         if(anchor!=null){var offset=anchor.getPosition(partial).subtract(anchorOrigin);
             displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
                     recipe.from().add(offset),recipe.to().add(offset),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());}
@@ -401,6 +403,23 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         @Override public boolean add(Particle particle) {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
+            if (SwordVfxGeometry.planted(incoming.recipe)) {
+                var visible = particles.stream().map(old -> old.plantedSword)
+                        .filter(java.util.Objects::nonNull).toList();
+                var next = incoming.recipe;
+                incoming.plantedSword = SwordVfxGeometry.placeHilt(next, visible);
+                for (var old : visible) {
+                    if (old.owner()==next.owner() && old.instance()==next.instance()
+                            && old.started()>next.started()) return false;
+                }
+                particles.removeIf(old -> {
+                    var prior = old.plantedSword;
+                    if (prior==null || prior.owner()!=next.owner() || prior.instance()!=next.instance()) return false;
+                    old.remove();
+                    return true;
+                });
+                if (next.radius()==0) return false;
+            }
             if(CenduGeometry.refreshes(incoming.recipe)){
                 if(particles.stream().anyMatch(old->CenduGeometry.replaces(incoming.recipe,old.recipe)
                         &&incoming.recipe.started()<old.recipe.started()))return false;

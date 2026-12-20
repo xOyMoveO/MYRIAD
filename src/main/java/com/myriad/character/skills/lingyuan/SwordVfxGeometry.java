@@ -12,6 +12,24 @@ import static com.myriad.character.ability.AbilityMeshBuilder.*;
 public final class SwordVfxGeometry {
     private static final int WHITE=0xF5FAF6,CYAN=0x30E5D9,BLUE=0x337CF3,GOLD=0xFFD45C,VIOLET=0x9A69E5;
     private SwordVfxGeometry(){}
+    public static boolean planted(AbilityVfxPayload p) {
+        return p.theme()==5 && p.variant()==3 && p.kind()==SEAL && p.instance()>0;
+    }
+
+    /** Assign only among locally visible swords. The angle field is unused by stationary seals. */
+    public static AbilityVfxPayload placeHilt(AbilityVfxPayload p, List<AbilityVfxPayload> visible) {
+        BitSet occupied = new BitSet();
+        int previous = -1;
+        for (var old : visible) {
+            if (!planted(old) || old.from().distanceToSqr(p.from()) > .09) continue;
+            if (old.owner()==p.owner() && old.instance()==p.instance()) previous = (int)old.angle();
+            else occupied.set((int)old.angle());
+        }
+        int slot = previous >= 0 && !occupied.get(previous) ? previous : occupied.nextClearBit(0);
+        return new AbilityVfxPayload(p.owner(),p.anchor(),p.theme(),p.variant(),p.kind(),p.from(),p.to(),
+                p.radius(),slot,p.life(),p.started(),p.personal(),p.instance());
+    }
+
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced){
         if(HeavenSwordVfx.owns(p))return HeavenSwordVfx.build(p,age,reduced);
         var b=new AbilityMeshBuilder(p,age,reduced);var out=new ArrayList<Quad>();
@@ -19,6 +37,26 @@ public final class SwordVfxGeometry {
         var pixels=new SwordPixelLayers(out,b.fade,reduced,p.started(),age);
         // Repeated short-life packets must share a phase instead of restarting the orbit every tick.
         double phase=((p.started()%80)+age)*Math.PI/40;
+        if (planted(p)) {
+            if (p.radius()==0) return List.of();
+            // groundSeal raises the first endpoint above the floor. Its heading retains the exact Y.
+            Vec3 root = new Vec3(at.x, p.to().y, at.z);
+            Vec3 down = UP.scale(-1);
+            sword(out, SwordModelAsset.centerAtTip(root, down, 1.45), down, 1.45, 0, b.fade, reduced);
+            int slot = (int)p.angle();
+            Vec3 hilt = root.add(0,1.52 + .24*(slot%4),0);
+            if (slot >= 4) hilt = circle(hilt, .28*(1+slot/24), slot/4*Math.PI/3, 0);
+            int tint = java.awt.Color.HSBtoRGB((float)((p.owner()*.61803398875)%1), .58f, 1f) & 0xffffff;
+            for (Vec3 normal : List.of(X, Z)) {
+                b.line(hilt, hilt.add(0,.18,0), normal, .105, tint, 1);
+            }
+            if (!reduced) {
+                pixels.chip(hilt.add(0,.21,0), .065, GOLD, .85);
+                pixels.ring(root.add(0,.02,0), r, phase*.1, CYAN);
+            }
+            out.addAll(b.result());
+            return List.copyOf(out);
+        }
         if(SwordFormationLayers.append(p,b,pixels,out,phase)){
             out.addAll(b.result());
             return List.copyOf(out);

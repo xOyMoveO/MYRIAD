@@ -122,14 +122,17 @@ public final class EmbeddedSwords {
         Cast visualCast = visualCast(player);
         while (list.size() >= limit) {
             Sword evicted = list.removeFirst();
-            if (visualCast != null) SwordVisuals.embeddedExpire(visualCast, evicted.pos());
+            if (visualCast != null) {
+                SwordVisuals.retire(visualCast, evicted);
+                SwordVisuals.embeddedExpire(visualCast, evicted.pos());
+            }
         }
 
         Sword sword = new Sword(NEXT_SWORD_ID.incrementAndGet(), player.getUUID(), level, pos,
                 now, now + LIFETIME_TICKS, formationId);
         list.add(sword);
         sync(player);
-        if (visualCast != null) SwordVisuals.embeddedSpawn(visualCast, pos);
+        if (visualCast != null) SwordVisuals.embeddedSpawn(visualCast, sword);
         return sword;
     }
 
@@ -346,6 +349,10 @@ public final class EmbeddedSwords {
             }
         }
         if (list.isEmpty()) SWORDS.remove(player.getUUID());
+        if (!removed.isEmpty()) {
+            Cast visual = visualCast(player);
+            if (visual != null) removed.forEach(sword -> SwordVisuals.retire(visual, sword));
+        }
         sync(player);
         return removed;
     }
@@ -358,7 +365,10 @@ public final class EmbeddedSwords {
         while (list.size() > limit) {
             Sword evicted = list.removeFirst();
             if (visualCast == null) visualCast = visualCast(player);
-            if (visualCast != null) SwordVisuals.embeddedExpire(visualCast, evicted.pos());
+            if (visualCast != null) {
+                SwordVisuals.retire(visualCast, evicted);
+                SwordVisuals.embeddedExpire(visualCast, evicted.pos());
+            }
         }
         if (list.isEmpty()) SWORDS.remove(player.getUUID());
     }
@@ -383,7 +393,7 @@ public final class EmbeddedSwords {
             Cast visualCast = visualCast(player);
             if (visualCast != null) {
                 for (Sword s : list) {
-                    SwordVisuals.embeddedIdle(visualCast, s.pos(), s.remainingTicks(now));
+                    SwordVisuals.embeddedIdle(visualCast, s);
                 }
             }
         }
