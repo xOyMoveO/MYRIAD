@@ -7,6 +7,9 @@ import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.AbilityVfxMaterials;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.character.ability.ActionTime;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.lingyuan.EmbeddedSwords;
@@ -46,6 +49,7 @@ public final class LingyuanSwordChecks {
     private static final float BASE_HP = 10000f;
     private static final int FINISH_TICK = 165;
 
+    private final Map<ServerPlayer, List<String>> sounds = new LinkedHashMap<>();
     private final GameTestHelper h;
     private final boolean prevMod = ModState.isEnabled();
     private final boolean prevTraining = TrainingMode.isEnabled();
@@ -65,6 +69,13 @@ public final class LingyuanSwordChecks {
         new LingyuanSwordChecks(h).start();
     }
 
+    private static double bladeWidth(AbilityVfxPayload effect, float age) {
+        var xs = AbilityVfxGeometry.build(effect, age, true).stream()
+                .filter(q -> q.material() == AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL)
+                .mapToDouble(q -> q.a().x).summaryStatistics();
+        return xs.getMax() - xs.getMin();
+    }
+
     private void start() {
         ModState.setEnabled(true);
         TrainingMode.setEnabled(true);
@@ -72,6 +83,13 @@ public final class LingyuanSwordChecks {
         TrainingMode.setNoCooldown(false);
 
         try {
+            h.assertTrue(com.myriad.character.skills.lingyuan.SwordVisuals.ticks(3, 6).equals("|||···")
+                    && com.myriad.character.skills.lingyuan.SwordVisuals.ticks(7, 8).equals("|||||||·"),
+                    "One short HUD tick per active sword, including temporary capacity");
+            var heavy = new AbilityVfxPayload(1, -1, 5, 1, AbilityVfxGeometry.ARC,
+                    Vec3.ZERO, new Vec3(0,0,1), 6, 110, 8, 0, false);
+            h.assertTrue(bladeWidth(heavy, 0) > bladeWidth(heavy, 4) + 1,
+                    "Empowered blades converge visibly even at reduced detail");
             // 1. Embedded Swords lifecycle: 6 FIFO cap, 160 real-tick expiry under ActionTime 0.5x, clear/switch/death cleanup.
             Vec3 lifeOrigin = arena();
             ServerPlayer lifeActor = hero(lifeOrigin, "lingyuan", Faction.GUARDIAN, false);
@@ -129,6 +147,12 @@ public final class LingyuanSwordChecks {
             ServerPlayer pbCtrlActor = hero(pbOrigin.add(-5, 0, 0), "lingyuan", Faction.GUARDIAN, false);
             ServerPlayer pbCtrlEnemy = hero(pbOrigin.add(-5, 0, 2), "shuo", Faction.DESTRUCTION, true);
             learn(pbActor, 1, 3);
+            ServerPlayer expire = hero(pbOrigin.add(-7, 0, -2), "lingyuan", Faction.GUARDIAN, false);
+            learn(expire, 1);
+            SwordResonanceSkill.onMassRecall(expire, 2);
+            h.assertTrue(PlayerDataProvider.get(expire).getBuff(SwordResonanceSkill.READY_BUFF) == 0,
+                    "Two blades cannot prime the next hit");
+            SwordResonanceSkill.onMassRecall(expire, 3);
             for (int i = 0; i < 6; i++) {
                 EmbeddedSwords.embedAt(pbActor, pbOrigin.add(i - 2.5, 0, -3));
             }
@@ -367,6 +391,12 @@ public final class LingyuanSwordChecks {
                                     "P-A basic #3 resets stacks to 0");
                             near(BASE_HP - paBehind.getHealth(), 43.6, 0.1,
                                     "P-A 3rd basic fires 8-block piercing sword wave (43.6 magic)");
+                            AbilityRuntime.hit(paActor, paBehind, 1, true, "", true, 0);
+                            var cues = sounds.getOrDefault(paActor, List.of());
+                            h.assertTrue(java.util.Collections.frequency(cues, "block.amethyst_block.hit") == 2
+                                    && java.util.Collections.frequency(cues, "entity.player.attack.sweep") == 1
+                                    && PlayerDataProvider.get(paActor).getSwordQi() == 0,
+                                    "Two heart ticks and one piercing accent despite repeated hit receipts: " + cues);
                             var paSwords = EmbeddedSwords.active(paActor);
                             h.assertTrue(paSwords.size() == 1
                                     && Math.abs(paSwords.getFirst().pos().z - (paOrigin.z + 4.0)) < 0.75,
@@ -513,6 +543,18 @@ public final class LingyuanSwordChecks {
                                     "E-B stops pulsing early when <2 formation swords remain (0 further pulses after W pull)");
                         }
 
+                        if (age == 79) {
+                            h.assertTrue(PlayerDataProvider.get(expire).getBuff(SwordResonanceSkill.READY_BUFF) > 0,
+                                    "Three blades keep the edge through tick 79");
+                        }
+                        if (age == 80) {
+                            h.assertTrue(PlayerDataProvider.get(expire).getBuff(SwordResonanceSkill.READY_BUFF) == 0
+                                    && ModShieldSystem.value(expire) == 0
+                                    && !sounds.getOrDefault(expire, List.of()).contains("entity.player.attack.crit")
+                                    && java.util.Collections.frequency(sounds.getOrDefault(pbActor, List.of()),
+                                            "entity.player.attack.crit") == 1,
+                                    "Only the consumed edge sounds once, expiry is silent at tick 80");
+                        }
                         // 160 real-tick embedded sword expiry (independent of ActionTime 0.5x)
                         if (age == 159) {
                             h.assertTrue(EmbeddedSwords.count(lifeActor) == 6
@@ -577,7 +619,11 @@ public final class LingyuanSwordChecks {
         new EmbeddedChannel(connection);
         p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), connection, p,
                 CommonListenerCookie.createInitial(p.getGameProfile(), false)) {
-            @Override public void send(Packet<?> packet) {}
+            @Override public void send(Packet<?> packet) {
+                if (packet instanceof net.minecraft.network.protocol.game.ClientboundSoundPacket sound) {
+                    sounds.computeIfAbsent(p, ignored -> new ArrayList<>()).add(sound.getSound().value().location().getPath());
+                }
+            }
         };
         p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
         var data = PlayerDataProvider.get(p);

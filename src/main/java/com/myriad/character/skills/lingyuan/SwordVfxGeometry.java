@@ -51,6 +51,15 @@ public final class SwordVfxGeometry {
                 pixels.slash(at.add(f.scale(r*.55)),f,r*.85,Math.PI/2+phase*.08);
                 if(!reduced)pixels.slash(at.add(f.scale(r*.5)).add(0,.09,0),f,r*.5,-phase*.06);
                 Vec3 center=at.add(f.scale(r*.55)).add(0,.12,0);
+                if (p.variant()==1 && age<4) {
+                    double spread = 1 - age/4;
+                    Vec3 wing = side(f).scale(.95*spread);
+                    for (int sign : new int[]{-1,1}) {
+                        Vec3 offset = wing.scale(sign);
+                        sword(out,center.add(offset),f.subtract(offset.scale(.35)).normalize(),
+                                1.25,phase,b.fade*(float)spread,true);
+                    }
+                }
                 sword(out,center,f,1.25,phase,b.fade,reduced);
                 pixels.impact(at.add(f.scale(r*.65)),f,.4,b.progress);
                 if(p.variant()==7)pixels.ring(at.add(0,-.3,0),r*.65,phase,GOLD);

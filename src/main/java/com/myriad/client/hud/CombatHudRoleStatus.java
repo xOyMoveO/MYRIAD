@@ -621,7 +621,8 @@ final class CombatHudRoleStatus {
         var data = ClientDataHolder.get();
         int cap = ClientDataHolder.syncedCounter("g2_lingyuan_ua_cap") == 8 ? 8 : 6;
         int swords = Math.clamp(data.flyingSwords(), 0, cap);
-        var text = label("lingyuan_swords", swords, cap);
+        var text = label("lingyuan_swords", swords, cap).append(" ")
+                .append(com.myriad.character.skills.lingyuan.SwordVisuals.ticks(swords, cap));
         int recast = ClientDataHolder.buffTicks("g2_lingyuan_ua_recast");
         if (recast > 0) {
             text.append(" · ").append(label("lingyuan_converge"));

@@ -16,6 +16,11 @@ public final class SwordVisuals {
     private static final DustParticleOptions SWORD_GOLD = new DustParticleOptions(0xF6F3D1, 1.15f);
 
     private SwordVisuals() {}
+
+    public static String ticks(int swords, int cap) {
+        int active = Math.clamp(swords, 0, cap);
+        return "|".repeat(active) + "·".repeat(cap - active);
+    }
     static Vec3 passiveSlot(int blade){double a=blade*Math.PI/2;return new Vec3(Math.cos(a)*.8,1.4,Math.sin(a)*.8);}
     public static void passiveBlades(Cast c,int count){
         if(count>0&&c.now()%6==0)AbilityVisuals.following(c,SHIELD,c.player,.8,Math.min(4,count),7);
@@ -24,6 +29,14 @@ public final class SwordVisuals {
         if(stacks>0&&c.now()%5==0)AbilityVisuals.following(c,SHIELD,c.player,.8,Math.min(3,stacks),6);
     }
     static void clearResonance(Cast c){AbilityVisuals.following(c,SHIELD,c.player,.8,0,1);}
+
+    static void personal(Cast c, net.minecraft.sounds.SoundEvent sound, float pitch) {
+        var player = c.player;
+        if (player.connection == null) return;
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                net.minecraft.core.Holder.direct(sound), SoundSource.PLAYERS, player.getX(), player.getEyeY(),
+                player.getZ(), .42f, pitch, c.now()));
+    }
 
     static void embeddedSpawn(Cast c, Vec3 pos) {
         AbilityVisuals.emit(c, PILLAR, pos.add(0, 1.75, 0), pos.add(0, .06, 0), .28, 0, 8, false);
