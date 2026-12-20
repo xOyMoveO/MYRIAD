@@ -8,6 +8,7 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.skills.lingyuan.EmbeddedSwords;
 import com.myriad.character.skills.lingyuan.HeavenSwordSkill;
 import com.myriad.character.skills.lingyuan.SwordResonanceSkill;
+import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
 import com.myriad.game.lane.CombatChunks;
@@ -47,7 +48,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class LingyuanBuildChecks {
     private static final float BASE_HP = 10000f;
-    private static final int FINISH_TICK = 128;
+    private static final int COMBO_END = 128, FINISH_TICK = 175;
 
     private record Build(String label, int passive, int major, int ultimate,
                          ServerPlayer caster, ServerPlayer enemy, Vec3 origin,
@@ -97,6 +98,7 @@ public final class LingyuanBuildChecks {
                 }
             }
 
+            var walls = new ArrayList<ServerPlayer>();
             float[] hpAfterQ = new float[8];
             float[] hpBeforeW = new float[8];
             float[] hpAfterBasic = new float[8];
@@ -162,8 +164,8 @@ public final class LingyuanBuildChecks {
                                 qCdAfterW[i] = PlayerDataProvider.get(b.caster).getCooldown("g2_lingyuan_n1");
                                 wArrived[i] = (int) b.vfx.stream()
                                         .filter(v -> v.variant() == 3 && v.kind() == AbilityVfxGeometry.FLIGHT
-                                                && v.to().distanceTo(b.caster.position().add(0, 0.85, 0)) < 0.05)
-                                        .count();
+                                                && v.to().distanceTo(b.caster.position().add(0, 0.85, 0)) < .001)
+                                        .map(AbilityVfxPayload::instance).distinct().count();
                                 // Move to melee range of enemy for basic attack (checks P-A qi stack / P-B primed heavy slash)
                                 b.caster.setPos(b.origin.add(0, 0, 2.2));
                                 wCdBeforeBasic[i] = PlayerDataProvider.get(b.caster).getCooldown("g2_lingyuan_n2");
@@ -184,7 +186,7 @@ public final class LingyuanBuildChecks {
                             }
                         }
 
-                        if (age == FINISH_TICK) {
+                        if (age == COMBO_END) {
                             for (int i = 0; i < builds.size(); i++) {
                                 Build b = builds.get(i);
                                 hpFinal[i] = b.enemy.getHealth();
@@ -204,6 +206,14 @@ public final class LingyuanBuildChecks {
                                                 && v.angle() == HeavenSwordSkill.STUN_TICKS)
                                         .count();
 
+                                h.assertTrue(wArrived[i]==recalled[i], b.key()+" arrivals "+wArrived[i]+" drawn "+recalled[i]);
+                                long contacts = b.vfx.stream().filter(v->v.variant()==3 && v.kind()==AbilityVfxGeometry.BURST
+                                        && v.instance()>0 && v.from().distanceTo(b.enemy.position().add(0,.66,0))<.001)
+                                        .map(AbilityVfxPayload::instance).distinct().count();
+                                h.assertTrue(contacts==(b.major==4?4:2),b.key()+" distinct hits "+contacts);
+                                int expectedLocks=(b.major==4?1:0)+(b.ultimate==6?1:0);
+                                h.assertTrue(swordLockCount==expectedLocks,b.key()+" locks "+swordLockCount);
+                                h.assertTrue(Math.abs(wShield[i]-93.5*(1+.2*recalled[i]))<.15,b.key()+" W shield");
                                 // Branch isolation assertions
                                 h.assertTrue(totalDmg > 350.0, b.key() + " deals meaningful combo damage: " + totalDmg);
                                 h.assertTrue(qDmg > 50.0 && eDmg > 30.0 && rDmg > 50.0,
@@ -229,15 +239,25 @@ public final class LingyuanBuildChecks {
                                 h.assertTrue(EmbeddedSwords.count(b.caster) <= 6, b.key() + " no stale overflow swords");
 
                                 System.out.printf(Locale.ROOT,
-                                        "[LY-BUILD] %s origin=%.1f,%.1f,%.1f peak=%d recalled=%d arrived=%d lock=%d stunCue=%d "
+                                        "[LY-BUILD] %s origin=%.1f,%.1f,%.1f peak=%d recalled=%d arrived=%d contacts=%d lock=%d stunCue=%d "
                                                 + "q=%.1f e=%.1f wBasic=%.1f r=%.1f total=%.1f wShield=%.1f pbShield=%.1f "
                                                 + "rootMax=%d stunMax=%d qCd=%d->%d wCd=%d->%d%n",
                                         b.key(), b.origin.x, b.origin.y, b.origin.z,
-                                        peakSwords[i], recalled[i], wArrived[i], swordLockCount, heavenStunCount,
+                                        peakSwords[i], recalled[i], wArrived[i], contacts, swordLockCount, heavenStunCount,
                                         qDmg, eDmg, wBasicDmg, rDmg, totalDmg, wShield[i], pbShield[i],
                                         rootMax[i], stunMax[i], qCdBeforeW[i], qCdAfterW[i],
                                         wCdBeforeBasic[i], wCdAfterBasic[i]);
                             }
+                            for (var b : builds) {
+                                walls.add(hero(b.origin.add(2,0,6),"sulan",Faction.DESTRUCTION,null));
+                            }
+                        }
+                        if (age>COMBO_END) {
+                            for (int i=0;i<builds.size();i++) {
+                                checkCounters(builds.get(i),walls.get(i),age,hpFinal[i]);
+                            }
+                        }
+                        if (age==FINISH_TICK) {
                             cleanup();
                             System.out.println("[MYRIAD-LINGYUAN-BUILDS] PASS: 8/8 P-A/B x E-A/B x R-A/B builds verified");
                             h.succeed();
@@ -251,6 +271,55 @@ public final class LingyuanBuildChecks {
         } catch (Throwable failure) {
             cleanup();
             throw failure;
+        }
+    }
+
+    // Use the same eight learned builds after the clean combo. Reset only resources between probes.
+    private void checkCounters(Build b,ServerPlayer sulan,int age,float hp) {
+        var caster=b.caster;
+        var data=PlayerDataProvider.get(caster);
+        var block=BlockPos.containing(b.origin.add(0,0,6));
+        if (age==129 || age==137 || age==145) {
+            data.clearSkillCooldowns();
+            data.setMana(700);
+            b.vfx.clear();
+            h.assertTrue(EmbeddedSwords.count(caster)==0,b.key()+" no previous swords");
+            if (age==145) {
+                if (b.ultimate==7) {
+                    for (int x=-1;x<=1;x++) EmbeddedSwords.embedAt(caster,b.origin.add(x,0,8));
+                    SkillSystem.cast(caster,CharacterType.SLOT_R);
+                }
+                return;
+            }
+            if (age==129) h.getLevel().setBlockAndUpdate(block,Blocks.STONE.defaultBlockState());
+            else WindWallSystem.createWall(sulan,PlayerDataProvider.get(sulan),8,false);
+            EmbeddedSwords.embedAt(caster,b.origin.add(0,0,9));
+            SkillSystem.cast(caster,CharacterType.SLOT_W);
+        }
+        if (age>=137 && age<=143) WindWallSystem.tick(sulan,PlayerDataProvider.get(sulan));
+        if (age==135 || age==143) {
+            var segments=b.vfx.stream().filter(v->v.variant()==3 && v.kind()==AbilityVfxGeometry.FLIGHT).toList();
+            String barrier=age==135?"stone":"wind";
+            h.assertTrue(!segments.isEmpty() && segments.size()<5 && Math.abs(segments.getLast().to().z-b.origin.z-(age==135?6.5:6.7))<.01
+                    && EmbeddedSwords.count(caster)==0 && b.enemy.getHealth()==hp
+                    && b.vfx.stream().noneMatch(v->v.variant()==3 && v.anchor()==b.enemy.getId()),
+                    b.key()+" one intercepted, zero arrived or locked: "+barrier);
+            System.out.printf(Locale.ROOT,"[LY-COUNTER] %s %s blocked=1 arrived=0 endZ=%.3f%n",
+                    b.key(),barrier,segments.getLast().to().z-b.origin.z);
+            if (age==135) h.getLevel().setBlockAndUpdate(block,Blocks.AIR.defaultBlockState());
+            else WindWallSystem.clearFor(sulan.getUUID());
+        }
+        if (age==FINISH_TICK && b.ultimate==7) {
+            long flights=b.vfx.stream().filter(v->v.variant()==7 && v.kind()==AbilityVfxGeometry.FLIGHT)
+                    .map(AbilityVfxPayload::instance).distinct().count();
+            long stun=b.vfx.stream().filter(v->v.variant()==7 && v.kind()==AbilityVfxGeometry.BURST
+                    && v.anchor()==b.enemy.getId() && v.angle()==HeavenSwordSkill.STUN_TICKS).count();
+            float damage=hp-b.enemy.getHealth();
+            h.assertTrue(flights==3 && EmbeddedSwords.count(caster)==0 && Math.abs(damage-436.8)<.2
+                    && stun==1 && PlayerDataProvider.get(b.enemy).getBuff("g1_stun")==16
+                    && (data.getBuff(SwordResonanceSkill.READY_BUFF)>0)==(b.passive==1),
+                    b.key()+" enhanced R-B flights="+flights+" stun="+stun+" damage="+damage);
+            System.out.printf(Locale.ROOT,"[LY-ENHANCED] %s absorbed=%d damage=%.1f stun=16%n",b.key(),flights,damage);
         }
     }
 
@@ -341,6 +410,7 @@ public final class LingyuanBuildChecks {
     private void cleanup() {
         done = true;
         for (ServerPlayer p : actors) {
+            WindWallSystem.clearFor(p.getUUID());
             AbilityRuntime.clear(p);
             ModShieldSystem.clearFor(p);
             h.getLevel().getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID());
