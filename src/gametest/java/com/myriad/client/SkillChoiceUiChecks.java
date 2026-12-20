@@ -210,13 +210,14 @@ public final class SkillChoiceUiChecks {
         var gate = new SkillChoiceInteraction.SubmissionGate();
         var connection = new Object();
         gate.connect(connection);
-        long first = gate.begin(0);
-        h.assertTrue(first > 0 && !gate.receive(first + 1) && gate.begin(2_000_000_000L) == 0,
-                "Unrelated or delayed snapshot cannot authorize a second submit");
-        h.assertTrue(gate.receive(first) && !gate.receive(first), "One receipt per action");
+        long first = gate.begin();
         gate.connect(connection);
-        h.assertTrue(gate.begin(999_999_999L) == 0 && gate.begin(1_000_000_000L) == first + 1,
-                "Reopening preserves the real-time one-second boundary");
+        h.assertTrue(first > 0 && !gate.receive(first + 1) && gate.begin() == 0,
+                "Reopening and unrelated receipts cannot authorize a second submit");
+        h.assertTrue(gate.receive(first) && !gate.receive(first), "One receipt per action");
+        long second = gate.begin();
+        h.assertTrue(second == first + 1 && !gate.receive(first) && gate.begin() == 0 && gate.receive(second),
+                "Immediately accept the next action but never unlock it with a stale receipt");
         h.assertTrue(!SkillChoiceInteraction.sameActionTwice("skill-a", "confirm", true)
                 && SkillChoiceInteraction.sameActionTwice("confirm", "confirm", true),
                 "A quick selection followed by the explicit button is two distinct actions");
@@ -226,11 +227,18 @@ public final class SkillChoiceUiChecks {
         h.assertTrue(!clicks.select("skill-b", true, true), "Two different cards are not a purchase double-click");
         h.assertTrue(!clicks.select("skill-b", false, false) && !clicks.select("skill-b", true, false),
                 "Unavailable choices remain inspectable without spending");
-        h.assertTrue(!clicks.confirm("skill-b", false, false), "A disabled explicit button cannot spend");
-        h.assertTrue(clicks.confirm("skill-b", false, true) && !clicks.confirm("skill-b", true, true),
-                "Double-clicking the explicit action submits once");
+        h.assertTrue(!clicks.confirm("skill-b", false), "A disabled explicit button cannot spend");
+        for (String id : List.of("skill-b", "g1_attribute_strength")) {
+            clicks.select(id, false, true);
+            for (int i = 0; i < 2; i++) {
+                h.assertTrue(clicks.confirm(id, !gate.pending()), "Ready to confirm " + id);
+                long sequence = gate.begin();
+                h.assertTrue(sequence > 0 && !clicks.confirm(id, !gate.pending()) && gate.receive(sequence),
+                        "Block only until the matching receipt for " + id);
+            }
+        }
         clicks.reset();
-        h.assertTrue(clicks.selected().isEmpty() && !clicks.confirm("skill-b", false, true), "Page changes clear stale selections");
+        h.assertTrue(clicks.selected().isEmpty() && !clicks.confirm("skill-b", true), "Page changes clear stale selections");
         var ids = List.of("page:0", "skill-a", "skill-b", "confirm", "close");
         h.assertTrue(SkillChoiceInteraction.stepFocus(ids, "close", false) == 0
                 && SkillChoiceInteraction.stepFocus(ids, "page:0", true) == 4

@@ -126,7 +126,6 @@ public final class FirstGroupScreen extends Screen {
         if (data == null) return "screen.myriad.g1.loading";
         if (!TacticalSupplySystem.isSupply(id)) {
             if (pending()) return "screen.myriad.g1.wait_server";
-            if (progressGate().cooling(System.nanoTime())) return "screen.myriad.g1.interval";
         } else if (supplySnapshot == data && System.nanoTime() - supplySubmitted < 1_500_000_000L) {
             return "screen.myriad.g1.processing";
         }
@@ -159,7 +158,7 @@ public final class FirstGroupScreen extends Screen {
             supplySubmitted = System.nanoTime();
             Packets.sendToServer(new NetworkSetup.ShopBuyPayload(id));
         } else {
-            long sequence = progressGate().begin(System.nanoTime());
+            long sequence = progressGate().begin();
             if (sequence == 0) return;
             boolean attribute = id.startsWith(ATTRIBUTE_PREFIX);
             var option = AttributeSpecializations.fromAction(id);
@@ -197,7 +196,7 @@ public final class FirstGroupScreen extends Screen {
             }
             case CONFIRM -> {
                 String id = selection.selected();
-                if (selection.confirm(id, twice, !id.isEmpty() && error(id) == null)) submit(id);
+                if (selection.confirm(id, !id.isEmpty() && error(id) == null)) submit(id);
             }
             case SUPPLY, SPECIALIZATION -> {
                 if (!twice && error(action.id) == null) submit(action.id);
