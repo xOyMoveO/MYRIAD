@@ -139,6 +139,8 @@ public final class ThunderSwordView {
                             ClientDataHolder.syncedCounter("g1_tianxing_pa_stacks"),
                             ClientDataHolder.buffTicks("g1_tianxing_pb") > 0, now, reduced));
                     if (gesture) ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.blade(skill, effectTime));
+                    else if (!reduced && ClientDataHolder.buffTicks("g1_tianxing_pb") > 0)
+                        ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.winding(now, 1.36, .77));
                 }
             } finally {
                 stack.popPose();

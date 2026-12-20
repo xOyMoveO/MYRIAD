@@ -351,7 +351,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             geometry=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,geometry);
         else if(ownerHoldingHammer)
             geometry=com.myriad.character.skills.rivet.RivetVfx.withoutDuplicateHammer(recipe,geometry);
-        if(recipe.theme()==3||recipe.theme()==4||FrostHerbLayers.owns(recipe)||recipe.theme()==8||recipe.theme()==9||recipe.theme()==11||recipe.theme()==12||recipe.theme()==13||com.myriad.player.LevelUpBeamGeometry.owns(recipe)
+        if(recipe.theme()==1||recipe.theme()==3||recipe.theme()==4||FrostHerbLayers.owns(recipe)||recipe.theme()==8||recipe.theme()==9||recipe.theme()==11||recipe.theme()==12||recipe.theme()==13||com.myriad.player.LevelUpBeamGeometry.owns(recipe)
                 ||cendu||com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe))mesh.sortTranslucent();
         if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
             if(!mesh.addModelBatch(geometry,camera.position(),sprites,near)&&!reduced){
@@ -403,6 +403,13 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         @Override public boolean add(Particle particle) {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
+            if (ThunderVfxGeometry.wedge(incoming.recipe)) {
+                particles.removeIf(old -> {
+                    if (!ThunderVfxGeometry.sameWedge(incoming.recipe, old.recipe)) return false;
+                    old.remove();
+                    return true;
+                });
+            }
             if (ThunderVfxGeometry.overload(incoming.recipe) || ThunderVfxGeometry.collapse(incoming.recipe)) {
                 particles.removeIf(old -> {
                     if (!ThunderVfxGeometry.retires(incoming.recipe, old.recipe)) return false;
