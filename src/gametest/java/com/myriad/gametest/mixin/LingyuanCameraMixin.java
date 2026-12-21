@@ -1,6 +1,6 @@
 package com.myriad.gametest.mixin;
 
-import com.myriad.client.LingyuanCapture;
+import com.myriad.client.TrainingCamera;
 import net.minecraft.client.Camera;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,8 +16,8 @@ abstract class LingyuanCameraMixin {
     @Shadow protected abstract void setRotation(float yaw,float pitch);
 
     @Inject(method="alignWithEntity",at=@At("RETURN"))
-    private void myriadTest$frameSwordCast(float partial,CallbackInfo ci){
-        var shot=LingyuanCapture.view;
+    private void myriadTest$frameTrainingCast(float partial,CallbackInfo ci){
+        var shot=TrainingCamera.view;
         if(shot!=null){
             setRotation(shot.yaw(),shot.pitch());
             setPosition(shot.eye());

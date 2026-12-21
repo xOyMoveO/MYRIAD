@@ -214,6 +214,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             var rainbowWake=com.myriad.character.skills.yike.YikeVfxGeometry.wakeForFlight(p);
             if(rainbowWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(rainbowWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,rainbowWake));
+            var warWake = WarVfxGeometry.wakeForFlight(p);
+            if (warWake != null && !com.myriad.character.ability.AbilityVisualLifetime.expired(warWake, mc.level.getGameTime()))
+                mc.particleEngine.add(new AbilityMeshParticle(mc.level, warWake));
             var frostHerbWake=FrostHerbLayers.wakeForFlight(p);
             if(frostHerbWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(frostHerbWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,frostHerbWake));
@@ -263,6 +266,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 mc.options.particles().get()==net.minecraft.server.level.ParticleStatus.ALL,
                 distance,
                 com.myriad.client.LobbyClient.reducedMotion());
+        if (recipe.theme() == 8) {
+            reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value() <= 1 || mesh.remaining() < 192;
+        }
         boolean cendu=recipe.theme()==CenduVfx.THEME;
         if(recipe.theme()==10){
             int quality=com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
@@ -426,7 +432,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                     old.remove();
                     return true;
                 });
-                if (incoming.recipe.angle() == 0) return false;
+                if (WarVfxGeometry.clearsIndicator(incoming.recipe)) return false;
             }
             if (ThunderVfxGeometry.wedge(incoming.recipe)) {
                 particles.removeIf(old -> {

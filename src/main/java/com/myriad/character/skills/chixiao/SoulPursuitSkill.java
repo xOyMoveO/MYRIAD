@@ -6,6 +6,8 @@ import com.myriad.character.ability.AbilityRuntime.DashOutcome;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.game.arena.MatchAssists;
@@ -70,6 +72,9 @@ public final class SoulPursuitSkill extends AbilitySkill {
         c.memory("dashCanceled").count = 0;
         boolean[] heroHit = {false};
         c.actionDash(c.forward(DASH_RANGE), DASH_TICKS, HIT_RADIUS, (target, first) -> {
+            Vec3 contact = target.position().add(0, target.getBbHeight() * .48, 0);
+            AbilityVisuals.targeted(c.player, new AbilityVfxPayload(c.player.getId(), -1, 8, c.skill.index(),
+                    AbilityVfxGeometry.BURST, contact, contact.add(c.forward(1)), .52f, 360, 5, c.now(), false), target);
             c.damage(target, DAMAGE.value(c), DAMAGE.kind());
             c.slow(target, SLOW, SLOW_TICKS);
             if (!heroHit[0] && c.hero(target)) {

@@ -117,7 +117,7 @@ public final class HanzeCapture {
                     double[] v = CAMERA[id];
                     Vec3 eye = HOME.add(v[0], v[1], v[2]);
                     Vec3 look = HOME.add(v[3], v[4], v[5]).subtract(eye);
-                    LingyuanCapture.view = new LingyuanCapture.View(eye,
+                    TrainingCamera.view = new TrainingCamera.View(eye,
                             (float) Math.toDegrees(Math.atan2(-look.x, look.z)),
                             (float) -Math.toDegrees(Math.asin(look.y / look.length())));
                 });
@@ -178,13 +178,13 @@ public final class HanzeCapture {
                     });
                     total += 2;
                 }
-                client.runOnClient(mc -> LingyuanCapture.view = null);
+                client.runOnClient(mc -> TrainingCamera.view = null);
             }
             int expected = total;
             client.waitFor(mc -> completed.get() == expected);
         } finally {
             client.runOnClient(mc -> {
-                LingyuanCapture.view = null;
+                TrainingCamera.view = null;
                 mc.options.fovEffectScale().set(fovScale);
                 Option.DAMAGE.set(saved[2]);
                 Option.EFFECTS.set(saved[3]);

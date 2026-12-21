@@ -7,8 +7,6 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.combat.DamageCalc;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -67,7 +65,7 @@ public final class CrimsonParrySkill extends AbilitySkill {
 
         // 0.8s 地面预警：7 格 100° 扇形与正中 2.2 格真伤甜区。
         c.whileActive(BRACE_TICKS, age -> {
-            if (age % 4 == 0) emitTelegraph(c);
+            if (age > 0 && age < BRACE_TICKS && age % 2 == 0) emitTelegraph(c, age);
             return true;
         }, () -> {
             m.until = 0;
@@ -121,29 +119,10 @@ public final class CrimsonParrySkill extends AbilitySkill {
         });
     }
 
-    private void emitTelegraph(Cast c) {
-        if (!(c.player.level() instanceof ServerLevel level)) return;
-        Vec3 origin = c.player.position();
-        Vec3 facing = c.forward(1);
-        Vec3 right = new Vec3(-facing.z, 0, facing.x);
-        var centerDust = new DustParticleOptions(0xFFF5DF, 1.15f);
-        var coneDust = new DustParticleOptions(0xF84963, 0.95f);
-
-        for (double dist = 1.0; dist <= RANGE; dist += 1.2) {
-            Vec3 center = origin.add(facing.scale(dist)).add(0, 0.12, 0);
-            level.sendParticles(centerDust, center.x, center.y, center.z, 1, 0, 0, 0, 0);
-            for (int sign : new int[]{-1, 1}) {
-                Vec3 edge = center.add(right.scale(sign * SWEETSPOT_HALF_WIDTH));
-                level.sendParticles(centerDust, edge.x, edge.y, edge.z, 1, 0, 0, 0, 0);
-            }
-        }
-        double halfRad = Math.toRadians(DEGREES * 0.5);
-        for (int i = -4; i <= 4; i++) {
-            double ang = halfRad * (i / 4.0);
-            Vec3 ray = facing.scale(Math.cos(ang)).add(right.scale(Math.sin(ang)));
-            Vec3 rim = origin.add(ray.scale(RANGE)).add(0, 0.12, 0);
-            level.sendParticles(coneDust, rim.x, rim.y, rim.z, 1, 0, 0, 0, 0);
-        }
+    private void emitTelegraph(Cast c, int age) {
+        // Parry can turn until release, unlike Q. Keep only the latest observed heading.
+        AbilityVisuals.following(c, AbilityVfxGeometry.CHARGE, c.player, RANGE, DEGREES,
+                Math.min(4, BRACE_TICKS - age));
     }
 
     @Override
@@ -158,6 +137,6 @@ public final class CrimsonParrySkill extends AbilitySkill {
 
     @Override
     public void present(Cast c) {
-        AbilityVisuals.following(c, AbilityVfxGeometry.SHIELD, c.player, 0.8, BRACE_TICKS);
+        emitTelegraph(c, 0);
     }
 }

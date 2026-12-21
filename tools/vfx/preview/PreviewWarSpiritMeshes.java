@@ -27,14 +27,26 @@ public class PreviewWarSpiritMeshes {
         }
         Vec3 chest=new Vec3(0,.65,0),end=FORWARD.add(chest);
         var war=new Shot[]{
-            shot("Battle Intent / ready",0,SEAL,.43f,3,8,2),shot("Unbroken Will / armor plates",1,SHIELD,.65f,360,12,2),
+            shot("Battle Intent / full valor",0,BURST,.95f,360,9,2),shot("Unbroken Will / armor plates",1,SHIELD,.65f,360,12,2),
             new Shot("Mountain Cleave / forged edge",2,ARC,6,100,8,2,chest,end),
-            new Shot("Soul Pursuit / return trails",3,TRAIL,.18f,180,7,2,chest,new Vec3(1.75,.75,3.5)),
-            shot("Crimson Parry / crossed guard",4,SHIELD,.8f,0,20,3),
+            new Shot("Soul Pursuit / dash",3,TRAIL,.18f,0,7,2,chest,new Vec3(1.75,.75,3.5)),
+            shot("Crimson Parry / guard + center",4,CHARGE,7,100,4,1),
             new Shot("Rending Wave / model + VFX",5,FLIGHT,.22f,0,3,.8f,chest,end),
             shot("Unreturning Leap / landing",6,BURST,4.5f,360,9,4),
-            new Shot("War Blade / empowered cut",7,ARC,3,80,8,2,chest,end)
+            new Shot("War Blade / empowered cut",7,ARC,5.5f,130,8,2,chest,end)
         };
+        var phases = new Shot[]{
+            shot("Q / warning",2,CHARGE,6,100,6,1),
+            new Shot("Q / stroke",2,ARC,6,100,8,0,chest,end),
+            war[2], new Shot("Q / decay",2,ARC,6,100,8,6.8f,chest,end),
+            shot("Q / crack",2,BURST,.72f,211,7,1),shot("Q / break",2,BURST,1.05f,212,10,4),
+            shot("W / stomp",3,BURST,3.5f,360,9,4),shot("W / pull",3,BEAM,.09f,0,6,1),
+            war[4], new Shot("E-A / counter",4,ARC,7,100,8,2,chest,end),
+            war[5], shot("E-B / fissure",5,BURST,4,360,9,4),
+            shot("R-A / warning",6,SEAL,4.5f,359,4,1),war[6],
+            shot("R-A / recast granted",6,SEAL,1.2f,231,16,6),war[7]
+        };
+        board(out.resolve("chixiao-phases.png"),8,phases);
         var spirit=new Shot[]{
             shot("Spirit Echo / contract pages",0,SHIELD,.65f,360,12,3),shot("Spirit Chime / echo pair",1,SEAL,1.3f,2,8,3),
             new Shot("Paper Crane / model + VFX",2,FLIGHT,.22f,0,3,.8f,chest,end),
@@ -52,7 +64,7 @@ public class PreviewWarSpiritMeshes {
     }
 
     private static void board(Path out,int theme,Shot[] shots)throws Exception {
-        var image=PreviewElementMeshes.board(2);var g=image.createGraphics();var gson=new Gson();
+        var image=PreviewElementMeshes.board(shots.length / 4);var g=image.createGraphics();var gson=new Gson();
         for(int i=0;i<shots.length;i++) {
             var s=shots[i];
             var p=new AbilityVfxPayload(1,-1,theme,s.skill,s.kind,s.from,s.to,s.radius,s.angle,s.life,100,false,5);
