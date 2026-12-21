@@ -93,7 +93,37 @@ public final class ZeroRealmChecks {
         overworld.addFreshEntity(core);
         RealmSession.setCoreGameId(server, core, 0);
 
-        // Prepare 3v3 arena configs + solid fountain terrain in minecraft:arena_3v3.
+        // Verify all three migrated dimensions are registered under myriad:* and runnable via /execute in.
+        check.accept("myriad:lobby".equals(LobbyMap.ID.toString())
+                        && "myriad:arena_3v3".equals(MatchArena.ARENA_3V3_ID.toString())
+                        && "myriad:training_ground".equals(TrainingGroundMap.ID.toString()),
+                "Canonical dimension IDs use myriad:lobby, myriad:arena_3v3, myriad:training_ground");
+        for (String dim : List.of("myriad:lobby", "myriad:arena_3v3", "myriad:training_ground")) {
+            int queried = server.getCommands().getDispatcher().execute(
+                    "execute in " + dim + " run time query gametime", server.createCommandSourceStack());
+            check.accept(queried >= 0, "Command execute in " + dim + " run time query gametime succeeds");
+        }
+
+        // Verify MatchArena legacy dimension compatibility and rewrite.
+        Path selectionFile = world.resolve("myriad_arena_selection.json");
+        byte[] selectionBackup = Files.isRegularFile(selectionFile) ? Files.readAllBytes(selectionFile) : null;
+        try {
+            for (String legacyDim : List.of("six_myriad:arena_3v3", "minecraft:arena_3v3")) {
+                Files.writeString(selectionFile, "{\"mode\":\"3v3\",\"dimension\":\"" + legacyDim + "\"}\n");
+                MatchArena.initialize(server);
+                check.accept(MatchArena.arenaLevel(server) == server.getLevel(MatchArena.ARENA_3V3_KEY),
+                        "MatchArena.initialize resolves legacy dimension " + legacyDim + " to myriad:arena_3v3");
+                String rewritten = Files.readString(selectionFile);
+                check.accept(rewritten.contains("\"myriad:arena_3v3\"") && !rewritten.contains(legacyDim),
+                        "MatchArena.initialize rewrites legacy dimension " + legacyDim + " back as myriad:arena_3v3");
+            }
+        } finally {
+            if (selectionBackup != null) Files.write(selectionFile, selectionBackup);
+            else Files.deleteIfExists(selectionFile);
+            MatchArena.initialize(server);
+        }
+
+        // Prepare 3v3 arena configs + solid fountain terrain in myriad:arena_3v3.
         Path arenaDir = world.resolve("myriad_arenas/3v3");
         Files.createDirectories(arenaDir);
         Path fixture3v3 = Path.of("src/gametest/resources/arena-fixture/myriad_arenas/3v3");
@@ -126,11 +156,11 @@ public final class ZeroRealmChecks {
             check.accept(!RealmSession.isManaged() && !ModState.isEnabled()
                             && RealmSession.readCoreGameId(server, core) == 0
                             && playerA.level() == overworld && !active.test(playerA),
-                    "Missing terrain in minecraft:arena_3v3 rejects entry cleanly without mutating core or player");
+                    "Missing terrain in myriad:arena_3v3 rejects entry cleanly without mutating core or player");
 
             // Place solid support blocks at fixture 3v3 guardian (264, 64, 72) & destruction (408, 64, 72) fountains.
             ServerLevel arena3v3 = server.getLevel(MatchArena.ARENA_3V3_KEY);
-            check.accept(arena3v3 != null, "minecraft:arena_3v3 dimension is loaded");
+            check.accept(arena3v3 != null, "myriad:arena_3v3 dimension is loaded");
             placePlatform(arena3v3, 264, 64, 72);
             placePlatform(arena3v3, 408, 64, 72);
 
@@ -148,7 +178,7 @@ public final class ZeroRealmChecks {
                             && RealmSession.readCoreGameId(server, core) == 6
                             && active.test(playerA) && !active.test(playerB)
                             && LobbyMap.isLobby(playerA.level()) && playerB.level() == overworld,
-                    "Player A enters minecraft:myriad (you_xi=6) while Player B stays isolated in overworld");
+                    "Player A enters myriad:lobby (you_xi=6) while Player B stays isolated in overworld");
             check.accept(playerB.getInventory().getItem(2).getCount() == 7
                             && playerB.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
                             && !VanillaSession.hasSnapshot(playerB),
@@ -164,7 +194,22 @@ public final class ZeroRealmChecks {
                     e -> e.entityTags().contains(LobbyEntities.TAG_REALM_EXIT_INTERACTION))
                     .stream().findFirst().orElse(null);
             check.accept(exitInteraction != null,
-                    "Zero Realm exit Interaction entity spawns at (0.5, 65.0, 16.5) in minecraft:myriad");
+                    "Zero Realm exit Interaction entity spawns at (0.5, 65.0, 16.5) in myriad:lobby");
+
+            // Verify LobbyWorldData persists under data/minecraft/myriad.dat without touching data/myriad/lobby.dat.
+            Path lobbyDimDir = world.resolve("dimensions/myriad/lobby");
+            Path siblingLobbyDat = lobbyDimDir.resolve("data/myriad/lobby.dat");
+            Files.createDirectories(siblingLobbyDat.getParent());
+            byte[] sentinelBytes = new byte[]{1, 2, 3, 4};
+            Files.write(siblingLobbyDat, sentinelBytes);
+            lobby.getDataStorage().saveAndJoin();
+            Path myriadSavedDat = lobbyDimDir.resolve("data/minecraft/myriad.dat");
+            check.accept(Files.isRegularFile(myriadSavedDat)
+                            && java.util.Arrays.equals(Files.readAllBytes(siblingLobbyDat), sentinelBytes),
+                    "LobbyWorldData saves to dimensions/myriad/lobby/data/minecraft/myriad.dat and preserves data/myriad/lobby.dat");
+            check.accept(LobbyMap.placedVersion(lobby) == LobbyMap.STRUCTURE_VERSION && LobbyMap.prepare(lobby),
+                    "LobbyMap.prepare recognizes existing minecraft:myriad SavedData without re-initializing");
+            Files.deleteIfExists(siblingLobbyDat);
 
             // 4. Player B joins, Player A exits via 3D anchor -> B remains in Myriad, you_xi remains 6.
             connector.accept(playerB);
@@ -182,7 +227,7 @@ public final class ZeroRealmChecks {
             // 5. Player B enters training ground and disconnects while WAITING (last online member) -> releases core (0).
             check.accept(TrainingGround.enter(playerB) && TrainingGround.isTraining(playerB)
                             && playerB.level().dimension().equals(TrainingGroundMap.KEY),
-                    "Player B enters minecraft:training_ground");
+                    "Player B enters myriad:training_ground");
             disconnectPlayer(server, playerB);
             check.accept(!RealmSession.isManaged() && !ModState.isEnabled()
                             && RealmSession.readCoreGameId(server, core) == 0,
@@ -217,13 +262,13 @@ public final class ZeroRealmChecks {
             }
             check.accept(gm.getPhase() == GameManager.Phase.PLAYING
                             && playerA.level() == arena3v3 && playerB.level() == arena3v3,
-                    "Active match places participants inside minecraft:arena_3v3");
+                    "Active match places participants inside myriad:arena_3v3");
 
             // Mid-match joiner C allowed in lobby; active participant A blocked from /myriad exit.
             connector.accept(playerC);
             check.accept(active.test(playerC) && LobbyMap.isLobby(playerC.level())
                             && gm.getPhase() == GameManager.Phase.PLAYING,
-                    "Mid-match joiner C enters minecraft:myriad without disturbing ongoing match");
+                    "Mid-match joiner C enters myriad:lobby without disturbing ongoing match");
             check.accept(!RealmSession.exitPlayer(playerA) && active.test(playerA),
                     "Active match participant A cannot exit during PLAYING");
             check.accept(RealmSession.exitPlayer(playerC) && !active.test(playerC),
@@ -239,15 +284,26 @@ public final class ZeroRealmChecks {
             boolean claimedA = reconnect.test(playerA);
             check.accept(claimedA && active.test(playerA) && playerA.level() == arena3v3
                             && playerA.isSpectator() && HeroRespawnSystem.isWaiting(playerA),
-                    "Reconnecting during respawn wait returns true and keeps spectator wait in minecraft:arena_3v3");
+                    "Reconnecting during respawn wait returns true and keeps spectator wait in myriad:arena_3v3");
 
             // Finish match & exit both -> core returns to 0.
             gm.resetToLobby(server, true);
             check.accept(LobbyMap.isLobby(playerA.level()) && LobbyMap.isLobby(playerB.level()),
-                    "Post-match reset returns participants to minecraft:myriad");
+                    "Post-match reset returns participants to myriad:lobby");
             check.accept(RealmSession.exitPlayer(playerA) && RealmSession.exitPlayer(playerB)
                             && !RealmSession.isManaged() && RealmSession.readCoreGameId(server, core) == 0,
                     "Both members exiting releases core back to you_xi=0");
+
+            // Verify retired dimension directories were not created.
+            for (String retiredDir : List.of(
+                    "dimensions/minecraft/myriad",
+                    "dimensions/minecraft/arena_3v3",
+                    "dimensions/minecraft/training_ground",
+                    "dimensions/six_myriad/arena_3v3",
+                    "dimensions/six_myriad/training_ground")) {
+                check.accept(!Files.exists(world.resolve(retiredDir)),
+                        "Retired dimension directory not created: " + retiredDir);
+            }
         } finally {
             for (ServerPlayer p : players) {
                 p.setGameMode(GameType.SURVIVAL);

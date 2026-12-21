@@ -23,10 +23,11 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.Vec3;
 
-/** Canonical coordinates and versioned structure lifecycle for the built-in minecraft:myriad lobby dimension. */
+/** Canonical coordinates and versioned structure lifecycle for the built-in myriad:lobby dimension. */
 public final class LobbyMap {
-    public static final Identifier ID = Identifier.withDefaultNamespace("myriad");
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "lobby");
     public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, ID);
+    private static final Identifier DATA_ID = Identifier.withDefaultNamespace("myriad");
     public static final ResourceKey<DimensionType> DIMENSION_TYPE = ResourceKey.create(
             Registries.DIMENSION_TYPE, Identifier.fromNamespaceAndPath(Myriad.MODID, "lobby"));
     public static final Identifier STRUCTURE_ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "lobby");
@@ -76,7 +77,7 @@ public final class LobbyMap {
     }
 
     private static final SavedDataType<LobbyWorldData> DATA_TYPE = new SavedDataType<>(
-            ID,
+            DATA_ID,
             LobbyWorldData::new,
             LobbyWorldData.CODEC,
             DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES);
