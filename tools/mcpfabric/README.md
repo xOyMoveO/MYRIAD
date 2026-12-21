@@ -33,6 +33,8 @@ python tools/mcpfabric/dev-session.py down
 - 设置 `MYRIAD_LINGYUAN_CAPTURE=1` 后运行 `python tools/mcpfabric/dev-session.py smoke`，由 `LingyuanCapture` 在隔离训练场自动施法，`LingyuanCameraMixin` 仅在采集时固定第三人称机位。每刻采集两帧，PNG 和声音事件 `events.csv` 写入 `build/lingyuan-film/final/`。同时设置 `MYRIAD_LINGYUAN_ULTIMATE_ONLY=1` 可单独采集一剑开天，输出到 `build/lingyuan-film/ultimate/`。采集帧率不代表实际游戏性能。
 - 在 macOS 或 Linux 运行 `MYRIAD_CHIXIAO_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 可额外采集赤霄训练场的 49、50、99、100 势第一及第三人称定帧、断岳斩预警和横刀镇岳期间的消费反馈。截图位于 `run-fabric-client-render-smoke/screenshots/`。该场景由测试服设置技能与势值，仅检查本机渲染和状态同步，双端体验仍需单独验收。
 - 默认在创建 SDL 窗口时即隐藏，禁用置顶和系统鼠标抓取，仍可从游戏帧缓冲截图。`up --visible` 显示窗口并保留自由鼠标，`up --grab-mouse` 显示窗口并恢复手动视角控制。调整现有窗口模式时加 `--restart`。
+- 赤霄的动态取景用 `MYRIAD_CHIXIAO_VFX=1 python tools/mcpfabric/dev-session.py smoke`。在合成训练场依次采集普攻、半势与满势 Q、W、E-A、E-B、R-A 和 R-B，服务端设置构筑、假人和势值。每刻渲染两个子帧，按 40 fps 播放，输出到 `build/chixiao-film/`。例如 `ffmpeg -framerate 40 -i build/chixiao-film/q-full-%03d.png -pix_fmt yuv420p build/q-full.mp4`。这一组使用测试相机和服务端触发，不含音轨，原生输入和双端同步另用下方场景核对。
+
 - 每个检出同时管理一个会话。验收命令使用 `--no-daemon`，Gradle 可能为每个启动任务创建一个一次性 JVM，任务结束后自行退出。双端运行期间最多可同时看到三组启动器、Gradle 和游戏 Java 进程。启动器为本轮 Gradle 和游戏 JVM 标记随机会话 ID。`status` 的 `ownedPids` 只列本轮进程。启动失败、启动器中断、子进程意外退出时回收本轮实例。退出优先释放输入，联机模式先通知独立服保存关机。无法确认退出时保留状态供再次执行 `down`。
 - `up` 返回后游戏仍在运行，结束工作立即执行 `down`。隐藏会话默认在 30 分钟没有编排命令或适配器 RPC 活动后自动回收，长时间无人操作时用 `--idle-seconds <秒>` 设置时限。显式显示的窗口不做空闲回收。`check`、`smoke` 和各采集命令执行结束即回收。日志与证据保留，复用的合成存档不会随进程删除。
 - `up` 和 `launch-client.sh` 通过 `-PmyriadAcceptance` 启用验收配置。启动器检查原有模组的 ID 与 Mixin 名称，在 `build/mcpfabric-adapter/mods/` 只加载核验过的桥接与当前适配器，原 `mods/` 文件保留。游戏主模组来自当前检出源码。切换版本、预览选项或世界时用 `--restart`。

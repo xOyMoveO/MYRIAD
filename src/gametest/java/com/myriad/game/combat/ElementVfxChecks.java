@@ -32,6 +32,13 @@ public final class ElementVfxChecks {
                         int height = i == CENDU_IMPACT || i == CENDU_RIM || i == CENDU_GLOW_BURST || i == CENDU_GLOW_RIM ? 256 : 128;
                         h.assertTrue(atlas.getWidth() == width && atlas.getHeight() == height
                                 && atlas.getColorModel().hasAlpha(), "Cendu four-frame RGBA atlas: " + id);
+                    } else if (i >= WAR_HD_EDGE && i <= WAR_HD_FLAKES) {
+                        var atlas = javax.imageio.ImageIO.read(png);
+                        int width = i == WAR_HD_RIM ? 384 : i == WAR_HD_SIGIL || i == WAR_HD_FLAKES ? 256 : 512;
+                        int height = width == 512 ? 128 : width;
+                        h.assertTrue(atlas.getWidth() == width * 4 && atlas.getHeight() == height
+                                && atlas.getColorModel().hasAlpha(), "Chixiao four-frame RGBA atlas: " + id);
+                        verifyLayerAtlas(h, atlas, i, id);
                     } else if(i>=INK_HD_PAPER&&i<VOLLEY_CHARGE){
                         var atlas=javax.imageio.ImageIO.read(png);
                         h.assertTrue(atlas.getWidth()==512&&atlas.getHeight()==128&&atlas.getColorModel().hasAlpha(),
@@ -110,7 +117,8 @@ public final class ElementVfxChecks {
     private static void verifyLayerAtlas(GameTestHelper h,java.awt.image.BufferedImage atlas,int id,String name){
         var variants=new HashSet<Integer>();
         for(int i=0;i<4;i++){
-            var samples=atlas.getRGB(i*128,0,128,128,null,0,128);
+            int width = atlas.getWidth() / 4;
+            var samples=atlas.getRGB(i*width,0,width,atlas.getHeight(),null,0,width);
             variants.add(Arrays.hashCode(samples));
             long clear=Arrays.stream(samples).filter(pixel->(pixel>>>24)==0).count();
             if(id==INK_HD_HEAD_MODEL||id==INK_BANNER_MODEL||id==WIND_HD_WING_MODEL||id==FROST_HD_MODEL

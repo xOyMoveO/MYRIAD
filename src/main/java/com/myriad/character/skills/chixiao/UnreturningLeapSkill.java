@@ -124,11 +124,6 @@ public final class UnreturningLeapSkill extends AbilitySkill {
     }
 
     @Override
-    public void present(Cast c) {
-        AbilityVisuals.warning(c, c.point, RADIUS, LEAP_TICKS);
-    }
-
-    @Override
     public void selectionPose(Cast c, boolean selecting) {
         WarSpiritHandCues.aim(c, selecting);
     }
@@ -136,5 +131,13 @@ public final class UnreturningLeapSkill extends AbilitySkill {
     @Override
     public void leapPose(Cast c, DashPose phase, double progress) {
         WarSpiritHandCues.leap(c, phase, progress);
+        // Follow the action clock, including slow time. Clear only the two ground layers on exit.
+        boolean end = phase == DashPose.CANCEL || phase == DashPose.FINISH;
+        if (!end && phase == DashPose.MOVING && c.now() % 2 != 0) return;
+        Vec3 floor = c.point.add(0, .055, 0);
+        AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL, floor, floor,
+                end ? 0 : RADIUS, WarVfxGeometry.LANDING, 4, false);
+        AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL, floor.add(0, .015, 0), floor.add(0, .015, 0),
+                end ? 0 : RADIUS * Math.max(.03, progress), WarVfxGeometry.FILL, 4, false);
     }
 }

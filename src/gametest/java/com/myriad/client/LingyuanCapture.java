@@ -17,8 +17,6 @@ import net.minecraft.world.phys.Vec3;
 /** Opt-in training-world footage, two rendered subframes per client tick. */
 public final class LingyuanCapture {
     private LingyuanCapture(){}
-    public record View(Vec3 eye,float yaw,float pitch){}
-    public static View view;
     private static final Vec3 HOME=new Vec3(.5,65,10.5);
     private static final int[] LENGTH={63,32,51,35,53,78,55};
     private static final double[][] CAMERA={
@@ -92,7 +90,7 @@ public final class LingyuanCapture {
                 client.runOnClient(mc->{
                     double[] v=CAMERA[id];
                     Vec3 eye=HOME.add(v[0],v[1],v[2]),look=HOME.add(v[3],v[4],v[5]).subtract(eye);
-                    view=new View(eye,(float)Math.toDegrees(Math.atan2(-look.x,look.z)),
+                    TrainingCamera.view=new TrainingCamera.View(eye,(float)Math.toDegrees(Math.atan2(-look.x,look.z)),
                             (float)-Math.toDegrees(Math.asin(look.y/look.length())));
                 });
                 client.waitTicks(10);
@@ -124,24 +122,13 @@ public final class LingyuanCapture {
                     client.waitTicks(1);
                     client.runOnClient(mc->{
                         for(int k=0;k<2;k++){
-                            var stamp=new Sample(.25f+.5f*k);
-                            var renderer=mc.gameRenderer;
-                            renderer.update(stamp);
-                            renderer.extract(stamp,true);
-                            renderer.render();
-                            com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().submit();
                             var path=out.resolve("jade-%d-%03d.png".formatted(id,2*tick+k));
-                            net.minecraft.client.Screenshot.takeScreenshot(renderer.mainRenderTarget(),image->{
-                                try(image){
-                                    image.writeToFile(path);
-                                    completed.incrementAndGet();
-                                }catch(java.io.IOException e){throw new IllegalStateException(e);}
-                            });
+                            TrainingCamera.capture(mc, .25f+.5f*k, path, completed);
                         }
                     });
                     total+=2;
                 }
-                client.runOnClient(mc->view=null);
+                client.runOnClient(mc->TrainingCamera.view=null);
             }
             int expected=total;
             client.waitFor(mc->completed.get()==expected);
@@ -150,7 +137,7 @@ public final class LingyuanCapture {
         finally{
             client.runOnClient(mc->mc.getSoundManager().removeListener(listener));
             client.runOnClient(mc->{
-                view=null;
+                TrainingCamera.view=null;
                 mc.options.fovEffectScale().set(fovScale);
                 Option.DAMAGE.set(saved[2]);
                 Option.EFFECTS.set(saved[3]);
@@ -166,11 +153,5 @@ public final class LingyuanCapture {
                 TrainingGround.teleportToSpawn(p,(net.minecraft.server.level.ServerLevel)p.level());
             });
         }
-    }
-
-    private record Sample(float value) implements net.minecraft.client.DeltaTracker {
-        public float getGameTimeDeltaTicks(){return .5f;}
-        public float getGameTimeDeltaPartialTick(boolean frozen){return value;}
-        public float getRealtimeDeltaTicks(){return .5f;}
     }
 }

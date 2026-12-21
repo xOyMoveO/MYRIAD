@@ -536,6 +536,12 @@ public final class ChixiaoValor {
         long now = attacker.level().getGameTime();
         markCombat(attacker);
         if (basic) {
+            var direction = target.position().subtract(attacker.position()).multiply(1, 0, 1).normalize();
+            var contact = target.position().add(0, target.getBbHeight() * .55, 0)
+                    .subtract(direction.scale(target.getBbWidth() * .5 + .06));
+            AbilityVisuals.targeted(attacker, new AbilityVfxPayload(attacker.getId(), -1, 8, 0,
+                    AbilityVfxGeometry.BURST, contact, contact.add(direction), .7f,
+                    WarVfxGeometry.BASIC_CONTACT, 5, now, false), target);
             if (s.lastUbCleaveTick == now) return;
             addValor(attacker, BASIC_HERO_VALOR, true);
             return;

@@ -39,7 +39,7 @@
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器 |
 | `client/render/` | [头顶血条](../design/overhead-health-bars.md)与动态预览、大厅星盘/星云、小兵/樱谷野怪渲染器及角色专属客户端视图 |
 | `client/state/` | 本机偏好与迁移（`ClientPreferences`）、客户端状态存储（死亡回放、结算、DPS、充能与角色态） |
-| `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子。凌渊流光和碎光的加色绘制见 `AbilityMeshState`，菱纹与光带见 `character/skills/lingyuan/JadeInlay`，序列帧混合见 `SwordFlipbook`。定岳剑阵的圆形边界与脉冲共用实例，插剑连线独立更新 |
+| `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子。赤霄的刃弧、扇区和中轴见 `character/skills/chixiao/WarLayers`，冲撞、盾甲、刀罡和落区见同目录的 `WarVfxGeometry`。凌渊流光和碎光的加色绘制见 `AbilityMeshState`，菱纹与光带见 `character/skills/lingyuan/JadeInlay`，序列帧混合见 `SwordFlipbook`。定岳剑阵的圆形边界与脉冲共用实例，插剑连线独立更新 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
 | `client/firstperson/` | 纯无手第一人称公共框架（握点、姿态、刀光、轨迹、微动态与镜像） |
 | `client/firstperson/blade/` | 刀剑类第一人称视图与动作，凌渊的并指引剑在 `LingyuanHandMotion`、`LingyuanHandRig`、`LingyuanHandView`，普攻飞剑由 `character/skills/lingyuan/LingyuanHandCues` 同步。破云式、万剑诀与定岳剑阵的布剑分别见 `CloudBreakSkill`、`SwordVolleySkill` 和 `SwordArraySkill`，阵缘与结算脉冲分别管理实例，区域伤害走 `AbilityRuntime.Cast.areaDamage`，绘制见 `SwordFormationLayers`，撤阵通过 `character/ability/AbilityVisualLifetime` 区分阵次。三千归宗的固定域心和撤阵见 `ThousandSwordsSkill`，归心路径见 `EmbeddedSwords.convergeToPoint`。一剑开天的锁定条带宽度、可融合预览（`TRAIL`）、升空融剑（`FLIGHT`）与强化眩晕提示（`BURST`）见 `HeavenSwordSkill`、`SwordVisuals` 和 `HeavenSwordVfx`，`LingyuanSwordChecks` 输出 `[LY-UB-CHOP-INT]` 验证进入下劈抽剑且下劈中断不返还，八构筑矩阵 `lingyuan_builds` 见 `LingyuanBuildChecks`，按剑实例统计抵达与穿身，另测实体墙、风墙和三剑开天。归剑化甲逐段追踪见 `EmbeddedSwords.recallToCaster`，一刻内的剑尖插值见 `SwordFormationLayers` 和 `AbilityMeshParticle`。剑锁按目标和剑实例在 `EmbeddedSwords.sweepSwordSegment` 结算，`LingyuanSwordChecks` 输出 `[LY-SEG]` 逐段记录。插点归属见 `EmbeddedSwords` 和 `SwordVisuals`，`client/particle/AbilityMeshParticle` 调用 `SwordVfxGeometry.mergeMarker` 处理插剑续期、撤除与剑柄错位，剑数刻度见 `client/hud/CombatHudRoleStatus`。朔的第三人称腰挂与拔刀矩阵在 `ShuoHeldView`，身体动作在上级目录 `WeaponBodyPose` |
@@ -61,7 +61,7 @@
 | `game/balance/` | 数值平衡校准、伤害公式、成长与经济检查 |
 | `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
 | `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归。寒泽的状态与弹道见 `casters/HanzeShatterChecks`（`hanze_shatter`），墙体与范围技能见 `casters/HanzeBarrierZoneChecks`（`hanze_barriers`） |
-| `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口 |
+| `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口。赤霄连续施法采集见 `ChixiaoVfxCapture`，与凌渊共用测试相机 `TrainingCamera` |
 | `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查 |
 | `gametest/mixin/` | 测试专用 Mixin（受 Fabric Mixin 隔离规范保留） |
 
@@ -82,7 +82,7 @@
 | `assets/weapons/` | 角色武器与弹体模型生成脚本 |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |
 | `firstperson/` | 离线第一人称预览公共框架（`heroes/`、`shuo/` 为分角色预览，`shuo/EclipsePreview.java` 使用无手矩阵投影朔月刀鞘，`shuo/assemble_capture.py` 合成训练场演示） |
-| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具。天刑的六组八帧贴图由 `tools/vfx/textures/` 中的 `draw_thunder_pixel_frames.py` 和 `prepare_thunder_pixel_flipbooks.py` 依次生成、打包；`PreviewThunderPixelVfx.java` 可离线预览 |
+| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具。赤霄六组四帧图集用 `java tools/vfx/textures/DrawChixiao.java` 生成，分阶段投影见 `PreviewWarSpiritMeshes.java`。天刑的六组八帧贴图由 `tools/vfx/textures/` 中的 `draw_thunder_pixel_frames.py` 和 `prepare_thunder_pixel_flipbooks.py` 依次生成、打包；`PreviewThunderPixelVfx.java` 可离线预览 |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
 | `mcpfabric/` | 后台游戏统一入口 `dev-session.py`、进程归属校验 `session_control.py`、停止小窗 `session_panel.py` 与 `StopGame.java`、双端场景 `capture_scene.py`、训练场操作 `scene_setup.py`、视频合成 `scene_media.py`、MCPFabric 验收适配器与 RPC |
