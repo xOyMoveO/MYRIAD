@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from session_panel import spawn_capture
 from session_control import adapter_command, gradle_command, process_options
 
 TOOLS = Path(__file__).resolve().parent
@@ -412,7 +413,7 @@ def main():
                                          ("closer-grip-1.jpg", "closer-grip-2.jpg")}
             client = Client(run_dir, output, manifest)
             with (output / "client.log").open("w") as log:
-                client.process = subprocess.Popen(command, cwd=run_dir, stdout=log, stderr=subprocess.STDOUT, **process_options())
+                client.process = spawn_capture(ROOT, command, cwd=run_dir, stdout=log, stderr=subprocess.STDOUT, **process_options())
                 try:
                     client.enter()
                     client.collect(roles, args.motion)

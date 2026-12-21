@@ -44,6 +44,8 @@ public final class MyriadInputBridge implements ClientModInitializer {
     private static long tick, keyEvents, mouseEvents;
     private static Object inputWorld;
     private static Capture capture;
+    private static volatile String progress = "";
+    private static long sequence;
     private static final java.util.ArrayDeque<JsonObject> presentation = new java.util.ArrayDeque<>();
 
     private static final class Capture {
@@ -70,6 +72,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
                 Gates.vision();
                 JsonObject result = new JsonObject();
                 result.addProperty("sessionId", System.getProperty("myriad.sessionId", ""));
+                result.addProperty("capture", progress);
                 result.addProperty("seconds", (System.nanoTime() - lastRpc) / 1_000_000_000L);
                 return result;
             });
@@ -85,7 +88,10 @@ public final class MyriadInputBridge implements ClientModInitializer {
             router.register("myriad.captureStatus", c -> onClient(() -> captureStatus(c)));
             router.register("myriad.presentation", c -> onClient(() -> {
                 Gates.vision(); JsonArray events=new JsonArray(); presentation.forEach(events::add);
-                JsonObject result=new JsonObject(); result.add("events",events); return result;
+                JsonObject result = new JsonObject();
+                result.add("events", events);
+                result.addProperty("lastSequence", sequence);
+                return result;
             }));
             registered = true;
             McpFabric.LOGGER.info("[myriad-acceptance] native input and frame capture registered");
@@ -112,6 +118,9 @@ public final class MyriadInputBridge implements ClientModInitializer {
     /** Observes production presentation entry points; never changes a skill or its result. */
     public static void observePresentation(String type, JsonObject detail) {
         detail.addProperty("type",type); detail.addProperty("clientTick",tick);
+        detail.addProperty("sequence", ++sequence);
+        var level = Minecraft.getInstance().level;
+        if (level != null) detail.addProperty("worldTick", level.getGameTime());
         if(presentation.size()>=128)presentation.removeFirst();
         presentation.addLast(detail);
     }
@@ -361,6 +370,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
         if (count < 1 || count > 40 || interval < 1 || interval > 10)
             throw RpcException.badRequest("captureFrames must be 1..40; intervalTicks must be 1..10");
         capture = new Capture(count, interval);
+        progress = "0/" + count;
         return captureInfo(capture);
     }
 
@@ -374,6 +384,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
                 image.writeToFile(file);
                 frame.addProperty("path", file.toAbsolutePath().toString());
                 job.frames.add(frame);
+                progress = job.frames.size() + "/" + job.count;
             } catch (Exception error) { job.error = error.toString(); }
             finally { image.close(); job.inFlight = false; job.next = tick + job.interval; }
         });
