@@ -27,14 +27,14 @@ final class TianxingSkillEffects {
     static String damageCondition(AbilitySkill skill, String id) {
         return switch (skill) {
             case ThunderThirdStrikeSkill ignored -> id.endsWith(".splash")
-                    ? "4 秒内任意目标第 3 次有效普攻挂 +1 感电，并向 6 格内至多 2 个其他感电敌人或雷楔溅射魔法电弧（溅射不计层）"
+                    ? "4 秒内任意目标第 3 次有效普攻挂 +1 感电，并向 6 格内其他感电敌人溅射魔法伤害，不足 2 个时可连至雷楔（仅连线，溅射不计层）"
                     : "每次触发 3 层感电「雷劫麻痹」时追加真实伤害并获得 3 秒 +20% 攻速";
             case ThunderResonanceSkill ignored -> id.endsWith(".splash")
-                    ? "消耗 5.5 格远程雷电剑弧后，向目标 6 格内至多 2 个感电敌人/雷楔溅射 50% 导电余波"
+                    ? "消耗 5.5 格远程雷电剑弧后，向目标 6 格内其他感电敌人溅射 50% 魔法伤害，不足 2 个时可连至雷楔（仅连线）"
                     : "主动技能触发电路串联（≥2 节点）或雷劫麻痹后，4 秒窗内下次有效普攻附伤并挂 +1 感电、回蓝 35、返 W 冷却 1.5 秒";
             case ThunderBlinkSkill ignored -> "合法立体落点完成闪烁后，3 格内敌人各受一次法强转物理伤害并挂 +1 感电，同时在落点埋下 1 枚雷楔";
             case ThunderArcSkill ignored -> id.endsWith(".chain")
-                    ? "命中敌人或己方雷楔后，沿 9 格无遮挡感电敌人与雷楔 BFS 串联跳跃（40% 传导 + 雷楔 45% 折返中继，各挂 +1 感电）"
+                    ? "命中敌人或己方雷楔后，沿 9 格无遮挡感电敌人与雷楔 BFS 串联跳跃（按主电弧原始伤害的 40% 结算法术传导、45% 结算雷楔法术折返，各挂 +1 感电）"
                     : "6 行动刻蓄力掷出 18 格电弧命中的首个敌方目标（亦可直接射中己方雷楔触发绕墙/绕风墙导电）";
             case ThunderGuardSkill ignored -> "4 秒内每秒对 4.5 格敌人放电并挂 +1 感电，同时与 9 格内己方雷楔连线使雷楔爆开 3.5 格 50% 磁暴电波";
             case ThunderSlashSkill ignored -> "10 行动刻蓄力 20 格穿透剑气挂 +1 感电；穿过己方雷楔立刻超载引爆（60% 9 格串联）；对 ≥2 层感电目标 +25% 伤害；首名英雄身后埋 1 枚雷楔";

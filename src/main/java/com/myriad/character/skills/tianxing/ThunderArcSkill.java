@@ -31,7 +31,8 @@ public final class ThunderArcSkill extends ThunderSkill {
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.physicalFromSpell(55, 20, .60f, .5f).segment("skill.myriad.damage.segment.primary", 1);
     private static final AbilityDamageFormula CHAIN =
-            DAMAGE.scaled(CHAIN_RATIO).segment("skill.myriad.damage.segment.chain", 1);
+            DAMAGE.withKind(ThunderCircuit.CIRCUIT_DAMAGE_KIND).scaled(CHAIN_RATIO)
+                    .segment("skill.myriad.damage.segment.chain", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(DAMAGE, CHAIN);
