@@ -38,7 +38,7 @@ def export(folder, report, config):
     from PIL import Image, ImageDraw
     line = timeline(report["frames"], report["anchor"])
     report["timeline"] = line
-    width, height = 768, 432
+    width, height = 960, 540
 
     def pair(tick, paths):
         result = Image.new("RGB", (2 * width, height + 32), "#141922")

@@ -14,7 +14,7 @@ ENFORCED_OPTIONS = {
     "pauseOnLostFocus": "false",
     "onboardAccessibility": "false",
     "tutorialStep": "none",
-    "guiScale": "2",
+    "guiScale": "3",
 }
 INITIAL_OPTIONS = {
     "lang": "zh_cn",

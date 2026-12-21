@@ -108,7 +108,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn("key_key.myriad.skill_q:key.keyboard.z", options.read_text())
             self.assertIn("pauseOnLostFocus:false", options.read_text())
             self.assertIn("tutorialStep:none", options.read_text())
-            self.assertIn("guiScale:2", options.read_text())
+            self.assertIn("guiScale:3", options.read_text())
 
     def test_game_sessions_do_not_leave_reusable_gradle_daemons(self):
         import session_control as control
