@@ -52,6 +52,9 @@ public final class ModSounds {
     public static final java.util.function.Supplier<SoundEvent> BGM_MATCH_START = register("bgm_match_start");
     public static final java.util.function.Supplier<SoundEvent> BGM_MATCH_VICTORY = register("bgm_match_victory");
     public static final java.util.function.Supplier<SoundEvent> BGM_MATCH_DEFEAT = register("bgm_match_defeat");
+    public static final java.util.function.Supplier<SoundEvent> BGM_LOBBY_CLOUD_FLUTE = register("bgm_lobby_cloud_flute");
+    public static final java.util.function.Supplier<SoundEvent> BGM_LOBBY_STARLIGHT_PULSE = register("bgm_lobby_starlight_pulse");
+    public static final java.util.function.Supplier<SoundEvent> BGM_LOBBY_MYRIAD_HORIZON = register("bgm_lobby_myriad_horizon");
     public static final java.util.function.Supplier<SoundEvent> COMBAT_SWING = register("combat_swing");
     public static final java.util.function.Supplier<SoundEvent> LINGYUAN_HEAVEN_SWEEP = register("lingyuan_heaven_sweep");
     public static final java.util.function.Supplier<SoundEvent> TIANXING_CHARGE = register("skill_tianxing_charge");
