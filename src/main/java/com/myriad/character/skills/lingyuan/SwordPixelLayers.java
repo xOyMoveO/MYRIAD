@@ -14,47 +14,61 @@ final class SwordPixelLayers {
         this.out=out;this.fade=fade;this.low=low;this.started=started;this.age=age;
     }
     private void plane(Vec3 at,Vec3 right,Vec3 up,double width,double height,int material,double alpha){
-        plane(at,right,up,width,height,material,alpha,SwordFlipbook.loop(material,started,age,0));
+        plane(at,right,up,width,height,material,alpha,SwordFlipbook.sample(material,started,age,0));
     }
-    private void plane(Vec3 at,Vec3 right,Vec3 up,double width,double height,int material,double alpha,SwordFlipbook.Cell cell){
-        if(count+2>(low?32:128)||out.size()+2>4096||alpha*fade<=0)return;
+    private void plane(Vec3 at,Vec3 right,Vec3 up,double width,double height,int material,double alpha,SwordFlipbook.Blend frames){
+        double mix=low?0:frames.mix();
+        int cost=mix>0?4:2;
+        // Reserve room for simultaneous impacts and the terminal seal.
+        if(count+cost>(low?32:128)||out.size()+cost>4096||alpha*fade<=0)return;
         Vec3 r=right.normalize().scale(width),u=up.normalize().scale(height);
         Vec3 a=at.subtract(r).subtract(u),b=at.add(r).subtract(u),c=at.add(r).add(u),d=at.subtract(r).add(u);
-        float opacity=(float)Math.clamp(alpha*fade,0,1);
-        out.add(new Quad(a,b,c,d,0xFFFFFF,opacity,material,false,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
-        out.add(new Quad(d,c,b,a,0xFFFFFF,opacity,material,true,cell.u0(),cell.u1(),cell.v0(),cell.v1()));count+=2;
+        double opacity=Math.clamp(alpha*fade,0,1);
+        faces(a,b,c,d,material,(float)(opacity*(1-mix)),frames.current());
+        if(mix>0)faces(a,b,c,d,material,(float)(opacity*mix),frames.next());
+        count+=cost;
+    }
+    private void faces(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int material,float opacity,SwordFlipbook.Cell cell){
+        int tint=switch(material){
+            case LINGYUAN_PIXEL_SEAL -> 0xFFF4DD;
+            case LINGYUAN_PIXEL_IMPACT -> 0xC6F7FF;
+            default -> 0x8CFFFA;
+        };
+        out.add(new Quad(a,b,c,d,tint,opacity,material,false,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
+        out.add(new Quad(d,c,b,a,tint,opacity,material,true,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
+    }
+    // Separate axial depth and roll give the rings parallax from oblique viewpoints.
+    private void orbit(Vec3 at,Vec3 s,Vec3 u,double angle,double radius,int material,double alpha,int offset){
+        Vec3 x=s.scale(Math.cos(angle)).add(u.scale(Math.sin(angle)));
+        Vec3 y=u.scale(Math.cos(angle)).subtract(s.scale(Math.sin(angle)));
+        plane(at,x,y,radius,radius,material,alpha,SwordFlipbook.sample(material,started,age,offset));
     }
     /** Narrow crossed energy ribbon; preserves footprint, not the discarded cuboid. */
     void bar(Vec3 at,Vec3 forward,double length,double width,double depth,int ignored,double alpha){
         Vec3 f=forward.lengthSqr()<1E-8?Z:forward.normalize(),s=side(f),u=s.cross(f).normalize();
         plane(at,f,s,length*.8,Math.max(width,depth)*2.5,LINGYUAN_PIXEL_STREAM,alpha);
-        if(!low)plane(at,f,u,length*.8,Math.max(width,depth)*2.1,LINGYUAN_PIXEL_STREAM,alpha*.7,SwordFlipbook.loop(LINGYUAN_PIXEL_STREAM,started,age,3));
+        if(!low)plane(at,f,u,length*.8,Math.max(width,depth)*2.1,LINGYUAN_PIXEL_STREAM,alpha*.7,SwordFlipbook.sample(LINGYUAN_PIXEL_STREAM,started,age,3));
     }
     void chip(Vec3 at,double size,int ignored,double alpha){
         plane(at,X,UP,size*2,size*2,LINGYUAN_PIXEL_MOTES,alpha);
-        if(!low)plane(at,Z,UP,size*1.6,size*1.6,LINGYUAN_PIXEL_MOTES,alpha*.65,SwordFlipbook.loop(LINGYUAN_PIXEL_MOTES,started,age,4));
+        if(!low)plane(at,Z,UP,size*1.6,size*1.6,LINGYUAN_PIXEL_MOTES,alpha*.65,SwordFlipbook.sample(LINGYUAN_PIXEL_MOTES,started,age,4));
     }
     void ring(Vec3 at,double radius,double phase,int ignored){
-        Vec3 right=new Vec3(Math.cos(phase),0,Math.sin(phase)),up=new Vec3(-Math.sin(phase),0,Math.cos(phase));
-        plane(at,right,up,radius,radius,LINGYUAN_PIXEL_SEAL,.9);
-        if(!low)plane(at.add(0,.065,0),new Vec3(Math.cos(-phase),0,Math.sin(-phase)),new Vec3(-Math.sin(-phase),0,Math.cos(-phase)),radius*.9,radius*.9,LINGYUAN_PIXEL_FILAMENT,.85);
+        // Small accents only. Sustained sword arrays draw a separate open rim.
+        orbit(at,X,Z,phase,radius*.53,LINGYUAN_PIXEL_SEAL,.26,0);
+        if(!low)orbit(at.add(0,.05,0),X,Z,phase,radius,LINGYUAN_PIXEL_FILAMENT,.54,2);
     }
     void halo(Vec3 at,Vec3 forward,double radius,double phase){
         Vec3 f=forward.lengthSqr()<1E-8?Z:forward.normalize(),s=side(f),u=s.cross(f).normalize();
-        Vec3 right=s.scale(Math.cos(phase)).add(u.scale(Math.sin(phase))),up=u.scale(Math.cos(phase)).subtract(s.scale(Math.sin(phase)));
-        plane(at,right,up,radius,radius,LINGYUAN_PIXEL_SEAL,.95);
-        if(!low)plane(at.add(f.scale(.06)),up,right.scale(-1),radius*.9,radius*.9,LINGYUAN_PIXEL_FILAMENT,.9);
+        orbit(at,s,u,phase,radius,LINGYUAN_PIXEL_FILAMENT,.72,0);
     }
-    void crown(Vec3 at,Vec3 forward,double radius,double phase,int n){
-        Vec3 f=forward.lengthSqr()<1E-8?Z:forward.normalize();
-        n=low?Math.min(2,n):n;
-        for(int i=0;i<n;i++){
-            double a=i*Math.PI*2/n+phase;Vec3 p=circle(at,radius,a,.25+Math.sin(phase+a)*.06);
-            if(i%3==0||low)crescent(p,f,.28,.4,a,.85);
-            else {
-                Vec3 s=side(f),u=s.cross(f).normalize();int material=i%3==1?LINGYUAN_PIXEL_FILAMENT:LINGYUAN_PIXEL_MOTES;
-                plane(p,s,u,.4,.4,material,.85,SwordFlipbook.loop(material,started,age,i*2));
-            }
+    void crown(Vec3 at,Vec3 forward,double radius,double phase){
+        // One pair of aligned crescents replaces the independent satellite rings.
+        int blades=low?1:2;
+        for(int i=0;i<blades;i++){
+            double a=phase+i*Math.PI;
+            Vec3 p=circle(at,radius,a,.12);
+            crescent(p,forward,.24,.34,a,.68);
         }
     }
     void wake(Vec3 from,Vec3 to,double width,double phase){
@@ -69,17 +83,18 @@ final class SwordPixelLayers {
         double half=from.distanceTo(to)*coverage;
         for(int i=0;i<(low?1:2);i++){
             double a=phase*.25+i*Math.PI/3;Vec3 up=s.scale(Math.cos(a)).add(u.scale(Math.sin(a)));
-            plane(center.add(up.scale(i==0?0:width*.25)),f,up,half,width*(i==0?2.5:1.8),LINGYUAN_PIXEL_STREAM,i==0?.95:.65,SwordFlipbook.loop(LINGYUAN_PIXEL_STREAM,started,age,i*3));
+            plane(center.add(up.scale(i==0?0:width*.25)),f,up,half,width*(i==0?2.05:1.45),LINGYUAN_PIXEL_STREAM,i==0?.9:.45,SwordFlipbook.sample(LINGYUAN_PIXEL_STREAM,started,age,i*3));
         }
-        if(!low)plane(to.subtract(f.scale(width)),s,u,width*2,width*2,LINGYUAN_PIXEL_MOTES,.8);
     }
     void impact(Vec3 at,Vec3 forward,double radius,double progress){
         Vec3 f=forward.lengthSqr()<1E-8?Z:forward.normalize(),s=side(f),u=s.cross(f).normalize();
-        double size=radius*(.55+progress*.65);
-        plane(at,s,u,size,size,LINGYUAN_PIXEL_IMPACT,.96,SwordFlipbook.burst(progress));
+        double t=Math.clamp(progress,0,1);
+        double bloom=1-Math.pow(1-t,3);
+        double size=radius*(.48+.72*bloom);
+        plane(at,s,u,size,size,LINGYUAN_PIXEL_IMPACT,.96,SwordFlipbook.impact(progress));
         if(!low){
-            plane(at.add(f.scale(.045)),s.add(u).normalize(),u.subtract(s).normalize(),size*.95,size*.95,LINGYUAN_PIXEL_MOTES,.8*(1-Math.clamp(progress,0,1)));
-            if(progress<.7)crescent(at.add(0,.035,0),f,size*.8,size*.8,Math.PI/2,.75*(1-progress));
+            // Keep one edge-on wave. The painted burst already contains the scatter.
+            orbit(at,s,f,t*.8,radius*(.19+1.04*bloom),LINGYUAN_PIXEL_FILAMENT,.58*(1-t),6);
         }
     }
     void slash(Vec3 at,Vec3 forward,double size,double phase){
@@ -87,8 +102,6 @@ final class SwordPixelLayers {
         crescent(at,f,size,size,phase,.97);
         if(!low){
             crescent(at.add(f.scale(.06)),f,size*.82,size*.82,phase+Math.PI/2,.65);
-            Vec3 s=side(f),u=s.cross(f).normalize();
-            plane(at,s,u,size*.65,size*.65,LINGYUAN_PIXEL_FILAMENT,.8);
         }
     }
     /** The texture's convex front is -U (left), and its opening/tips are +U.

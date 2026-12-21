@@ -83,6 +83,8 @@ public final class SwordArraySkill extends AbilitySkill {
         }
         var links = new Links();
         links.refresh();
+        // The circular damage boundary survives edge rebuilds, but ends with the pulses.
+        if(links.instance!=0)SwordVisuals.arrayRim(c,at,forward,links.pulse);
         float pulseDmg = DAMAGE.value(c);
         c.whileActive(DURATION_TICKS, age -> {
             if (EmbeddedSwords.countFormation(c.player, formationId) < MIN_ACTIVE_SWORDS) {

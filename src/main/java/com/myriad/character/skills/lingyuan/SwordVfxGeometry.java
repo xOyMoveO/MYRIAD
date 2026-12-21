@@ -10,7 +10,7 @@ import static com.myriad.character.ability.AbilityMeshBuilder.*;
 
 /** Approved sword model plus richly painted, multi-plane pixel-art VFX. */
 public final class SwordVfxGeometry {
-    private static final int WHITE=0xF5FAF6,CYAN=0x30E5D9,BLUE=0x337CF3,GOLD=0xFFD45C,VIOLET=0x9A69E5;
+    private static final int WHITE=0xF5FAF6,CYAN=0x30E5D9,BLUE=0x46BACA,GOLD=0xFFD45C,MIST=0x99DFED;
     private SwordVfxGeometry(){}
     public static boolean persistent(AbilityVfxPayload p) {
         return p.theme()==LingyuanHandCues.THEME && (p.variant()==5
@@ -63,11 +63,12 @@ public final class SwordVfxGeometry {
 
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced){
         if(HeavenSwordVfx.owns(p))return HeavenSwordVfx.build(p,age,reduced);
-        var b=new AbilityMeshBuilder(p,age,reduced);var out=new ArrayList<Quad>();
+        int limit=p.kind()==SEAL&&!reduced?switch(p.variant()){case 5->768;case 6->320;default->192;}:192;
+        var b=new AbilityMeshBuilder(p,age,reduced,limit);var out=new ArrayList<Quad>();
         Vec3 at=p.from(),f=direction(at,p.to());double r=Math.max(.25,p.radius());
         var pixels=new SwordPixelLayers(out,b.fade,reduced,p.started(),age);
         // Repeated short-life packets must share a phase instead of restarting the orbit every tick.
-        double phase=((p.started()%80)+age)*Math.PI/40;
+        double phase=SwordFlipbook.phase(p.started(),age);
         if (planted(p)) {
             if (retires(p)) return List.of();
             Vec3 root = at;
@@ -82,7 +83,7 @@ public final class SwordVfxGeometry {
             }
             if (!reduced) {
                 pixels.chip(hilt.add(0,.21,0), .065, GOLD, .85);
-                pixels.ring(root.add(0,.02,0), r, phase*.1, CYAN);
+                JadeInlay.gate(b,root.add(0,.02,0),UP,r*.82,phase);
             }
             out.addAll(b.result());
             return List.copyOf(out);
@@ -102,22 +103,37 @@ public final class SwordVfxGeometry {
                 if(basic ? age<2.35 : !volley||age<1)sword(out,center,f,length,phase,b.fade,reduced);
                 if(p.variant()==7)pixels.halo(center.subtract(f.scale(length*.25)),f,.7,phase*.3);
                 pixels.wake(center.subtract(f.scale(length*.8)),tip,p.variant()==7?.24:volley?.19:.13,phase);
+                if((volley||basic)&&!reduced){
+                    JadeInlay.stroke(b,center.subtract(f.scale(length)),tip,side(f),volley?.145:.095,.94);
+                }
                 if(volley&&age<1&&!reduced){
                     Vec3 shoulder=tip.subtract(f.scale(length*.14));
                     pixels.wake(shoulder.subtract(f.scale(length*.75)).add(0,.06,0),shoulder,.085,-phase);
                 }
-                if(p.variant()==7)pixels.crown(center,f,.4,phase,4);
+                if(p.variant()==7)pixels.crown(center,f,.4,phase);
             }
             case BEAM->{
                 double t=Math.clamp(age/Math.max(1,p.life()*.75),0,1),length=p.variant()==0?.95:1.5;
                 Vec3 tip=at.lerp(p.to(),t),center=SwordModelAsset.centerAtTip(tip,f,length);
                 if(t<1)sword(out,center,f,length,phase,b.fade,reduced);
                 pixels.wake(at,tip,.12,phase);
+                if(p.variant()==0)JadeInlay.stroke(b,at,tip,side(f),.19,.96);
                 if(p.variant()==6&&t>.65)pixels.impact(p.to(),f,.4,(t-.65)/.35);
             }
             case ARC->{
-                pixels.slash(at.add(f.scale(r*.55)),f,r*.85,Math.PI/2+phase*.08);
-                if(!reduced)pixels.slash(at.add(f.scale(r*.5)).add(0,.09,0),f,r*.5,-phase*.06);
+                if(p.variant()<=1){
+                    // Sweep from the wielder towards the arc edge, above the floor.
+                    Vec3 start=at.add(0,.85,0),right=side(f);
+                    double reach=r*(.28+.72*(1-Math.pow(1-b.progress,3)));
+                    Vec3 front=start.add(f.scale(reach));
+                    pixels.slash(front.subtract(f.scale(r*.29)),f,r*.51,Math.PI/2);
+                    for(int sign=-1;sign<=1;sign+=2){
+                        Vec3 wing=front.add(right.scale(sign*r*.42)).subtract(f.scale(r*.16));
+                        JadeInlay.stroke(b,start,wing,right,.135,.88);
+                        JadeInlay.gem(b,wing,f,right,.17,.92);
+                    }
+                }else pixels.slash(at.add(f.scale(r*.55)),f,r*.85,Math.PI/2+phase*.08);
+                if(!reduced&&p.variant()>1)pixels.slash(at.add(f.scale(r*.5)).add(0,.09,0),f,r*.5,-phase*.06);
                 Vec3 center=at.add(f.scale(r*.55)).add(0,.12,0);
                 if (p.variant()==1 && age<4) {
                     double spread = 1 - age/4;
@@ -134,14 +150,15 @@ public final class SwordVfxGeometry {
             }
             case SEAL->{
                 boolean warning=p.angle()==359||p.personal();
-                b.ring(at,r,.065,warning?CYAN:p.variant()==6?BLUE:GOLD,.95);
+                if(warning||p.variant()!=4)b.ring(at,r,.065,warning?CYAN:p.variant()==6?BLUE:GOLD,.95);
                 if(warning)b.decal(at.add(0,.015,0),r,SWORD_SIGIL,WHITE,.8);
                 if(!warning&&p.variant()==4){
                     // Launch gate is light only. The three swords exist exclusively as real FLIGHT
                     // instances; do not leave a second, stationary copy of them at the cast point.
                     Vec3 center=at.add(f.scale(.65));
-                    pixels.halo(center,f,1.15,phase*.2);
-                    pixels.crown(center,f,.65,phase,3);
+                    JadeInlay.gate(b,center,f,.54+.38*b.progress,phase);
+                    pixels.halo(center,f,.78,phase*.2);
+                    pixels.crown(center,f,.65,phase);
                 }else if(!warning){
                     int n=reduced?2:3;
                     for(int i=0;i<n;i++){
@@ -150,8 +167,8 @@ public final class SwordVfxGeometry {
                         Vec3 center=circle(at,r*.86,a,p.variant()==6?.55+3*(1-descent):.65);
                         sword(out,center,p.variant()==6?UP.scale(-1):UP,p.variant()==6?1.3:.9,phase,b.fade,reduced||p.variant()==6);
                     }
-                    pixels.ring(at.add(0,.07,0),r*.94,phase*.08,p.variant()==6?BLUE:VIOLET);
-                    pixels.crown(at,f,r*.68,phase*.3,6);
+                    pixels.ring(at.add(0,.07,0),r*.94,phase*.08,p.variant()==6?BLUE:MIST);
+                    pixels.crown(at,f,r*.68,phase*.3);
                     if(p.variant()==5){
                         for(int i=0;i<(reduced?2:4);i++){
                             double a=i*Math.PI/2;Vec3 edge=circle(at,r*.72,a,0);
@@ -186,7 +203,7 @@ public final class SwordVfxGeometry {
                         sword(out,center,new Vec3(-Math.sin(a),.3,Math.cos(a)),.95,phase,b.fade,reduced);
                     }
                     pixels.ring(at.add(0,.12,0),r+.12,-phase*.25,GOLD);
-                    pixels.crown(at,f,r+.18,phase,4);
+                    pixels.crown(at,f,r+.18,phase);
                 }
                 b.ring(at.add(0,.075,0),r,.04,CYAN,.9);
             }
@@ -197,7 +214,7 @@ public final class SwordVfxGeometry {
                 Vec3 center=SwordModelAsset.centerAtTip(tip,f,length);
                 sword(out,center,f,length,phase,b.fade,reduced);
                 pixels.halo(center.subtract(f.scale(length*.2)),f,.65+stage*.35,phase*.25);
-                pixels.crown(center,f,.38+stage*.2,-phase,6);
+                pixels.crown(center,f,.38+stage*.2,-phase);
                 pixels.wake(at.add(0,1.15,0),tip,.25,phase);
             }
             case TRAIL->{
@@ -213,7 +230,7 @@ public final class SwordVfxGeometry {
             }
             case BURST->{
                 pixels.impact(at.add(0,.2,0),f,p.angle()==1?r*.65:r,b.progress);
-                if(p.variant()==1||p.variant()==3||p.variant()==7)pixels.ring(at,r*(.4+b.progress*.6),phase*.1,p.variant()==1?VIOLET:GOLD);
+                if(p.variant()==1||p.variant()==3||p.variant()==7)JadeInlay.gate(b,at.add(0,.04,0),UP,r*(.4+b.progress*.6),phase);
             }
             default->{b.ring(at,r,.07,CYAN,.9);b.decal(at,r,SWORD_SIGIL,WHITE,.9);}
         }

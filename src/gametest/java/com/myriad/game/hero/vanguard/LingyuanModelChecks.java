@@ -123,6 +123,15 @@ public final class LingyuanModelChecks {
         h.assertTrue(modelFaces(first)==5*SwordModelAsset.faceCount("body_lod")
                 &&modelFaces(second)==3*SwordModelAsset.faceCount("body_lod"),"Damage reduction has five fan blades; remaining shield has three");
         var field=profile(5);
+        for(boolean low:new boolean[]{false,true}){
+            var rim=AbilityVfxGeometry.build(field,20,low);
+            h.assertTrue(rim.stream().noneMatch(q->q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_SEAL
+                    ||q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_FILAMENT),
+                    "Resting array keeps ornate seals and spinning rings off the battlefield");
+            h.assertTrue(rim.stream().filter(q->q.material()==0).flatMap(q->List.of(q.a(),q.b(),q.c(),q.d()).stream())
+                    .allMatch(v->Math.hypot(v.x,v.z)>.65*field.radius()),
+                    "The field leaves the inner two thirds clear");
+        }
         var pulse=new AbilityVfxPayload(1,-1,5,5,BURST,field.from(),field.to(),4,1,10,120,false);
         h.assertTrue(modelFaces(AbilityVfxGeometry.build(field,20,false))==4*SwordModelAsset.faceCount("body_lod")
                 &&modelFaces(AbilityVfxGeometry.build(pulse,2,false))==0,"Four persistent stakes are separate from the short ground-cut pulse");
@@ -144,6 +153,39 @@ public final class LingyuanModelChecks {
         for(var q:mesh)if(q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL)for(var v:List.of(q.a(),q.b(),q.c(),q.d())){min=Math.min(min,v.z);max=Math.max(max,v.z);}
         return max-min;
     }
+    /** Replay the live array, including actual edge positions, marker renewals and the first pulse. */
+    static void exportArray(List<AbilityVfxPayload> packets){
+        String file=System.getProperty("myriad.lingyuanPreview","");
+        if(file.isBlank())return;
+        var rim=packets.stream().filter(p->p.variant()==5&&p.kind()==SEAL&&p.angle()==360).findFirst().orElseThrow();
+        var directory=java.nio.file.Path.of(file).resolveSibling("array");
+        var gson=new com.google.gson.Gson();
+        try{
+            java.nio.file.Files.createDirectories(directory);
+            for(int frame=0;frame<64;frame++){
+                var markers=new LinkedHashMap<Integer,AbilityVfxPayload>();
+                var visible=new ArrayList<AbilityVfxPayload>();
+                for(var p:packets){
+                    long age=rim.started()+frame/2-p.started();
+                    if(age<0||age>=p.life())continue;
+                    if(p.variant()==3&&p.kind()==SEAL&&p.radius()>0)markers.put(p.instance(),p);
+                    if(p.variant()==5&&(p.kind()==TRAIL||p.kind()==BURST||p==rim))visible.add(p);
+                }
+                visible.addAll(markers.values());
+                var mesh=new ArrayList<Quad>();
+                for(var p:visible){
+                    var local=new AbilityVfxPayload(p.owner(),p.anchor(),p.theme(),p.variant(),p.kind(),
+                            p.from().subtract(rim.from()),p.to().subtract(rim.from()),p.radius(),p.angle(),
+                            p.life(),p.started(),p.personal(),p.instance());
+                    mesh.addAll(AbilityVfxGeometry.build(local,(rim.started()-p.started())+frame*.5f,false));
+                }
+                try(var writer=java.nio.file.Files.newBufferedWriter(directory.resolve(frame+".json"))){
+                    gson.toJson(Map.of("kind",SEAL,"mesh",mesh,"swords",markers.size()),writer);
+                }
+            }
+        }catch(java.io.IOException e){throw new IllegalStateException(e);}
+    }
+
     private static void exportPreview(){
         String file=System.getProperty("myriad.lingyuanPreview","");if(file.isBlank())return;
         var shots=new ArrayList<Map<String,Object>>();
@@ -159,13 +201,15 @@ public final class LingyuanModelChecks {
         try{var path=java.nio.file.Path.of(file);java.nio.file.Files.createDirectories(path.getParent());
             java.nio.file.Files.writeString(path,new com.google.gson.Gson().toJson(shots));
             var animation=new ArrayList<Map<String,Object>>();
-            for(int tick=0;tick<32;tick++){
+            for(int frame=0;frame<64;frame++){
+                int tick=frame/2;
+                float partial=frame%2*.5f;
                 var field=new AbilityVfxPayload(1,-1,5,5,SEAL,Vec3.ZERO,new Vec3(0,0,1),4,360,80,100,false);
                 var flight=new AbilityVfxPayload(1,-1,5,7,FLIGHT,Vec3.ZERO,new Vec3(0,.2,2),.25f,0,3,100+tick,false);
                 var hit=new AbilityVfxPayload(1,-1,5,2,BURST,Vec3.ZERO,new Vec3(0,0,1),1,0,8,100+tick/16*16,false);
-                animation.add(Map.of("sequence",0,"frame",tick,"kind",SEAL,"label","Sword array / flowing seal + filaments", "mesh",AbilityVfxGeometry.build(field,tick+.25f,false)));
-                animation.add(Map.of("sequence",1,"frame",tick,"kind",FLIGHT,"label","Giant flying blade / renewed short packets", "mesh",AbilityVfxGeometry.build(flight,.25f,false)));
-                animation.add(Map.of("sequence",2,"frame",tick,"kind",BURST,"label","Impact / one shot then eight-tick pause", "mesh",AbilityVfxGeometry.build(hit,tick%16+.25f,false)));
+                animation.add(Map.of("sequence",0,"frame",frame,"kind",SEAL,"label","Jade sword array / travelling edge light", "mesh",AbilityVfxGeometry.build(field,tick+partial,false)));
+                animation.add(Map.of("sequence",1,"frame",frame,"kind",FLIGHT,"label","Giant flying blade / renewed short packets", "mesh",AbilityVfxGeometry.build(flight,partial,false)));
+                animation.add(Map.of("sequence",2,"frame",frame,"kind",BURST,"label","Impact / one shot then eight-tick pause", "mesh",AbilityVfxGeometry.build(hit,tick%16+partial,false)));
             }
             java.nio.file.Files.writeString(path.resolveSibling("runtime-animation.json"),new com.google.gson.Gson().toJson(animation));
         }catch(java.io.IOException e){throw new IllegalStateException(e);}

@@ -20,12 +20,12 @@ public final class PreviewLingyuanAnimation {
             }
         }
         Path out=Path.of(args[3]);Files.createDirectories(out);
-        for(int frame=0;frame<32;frame++){
-            var image=new BufferedImage(1200,325,BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();
+        for(int frame=0;frame<shots.size()/3;frame++){
+            var image=new BufferedImage(2400,650,BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
             for(int seq=0;seq<3;seq++){
                 var shot=shots.get(frame*3+seq).getAsJsonObject();
-                g.drawImage(PreviewLingyuanMeshes.render(shot,seq==1,bounds[seq]),seq*400,0,400,325,null);
+                g.drawImage(PreviewLingyuanMeshes.render(shot,seq==1,bounds[seq]),seq*800,0,800,650,null);
             }
             g.dispose();ImageIO.write(image,"png",out.resolve(String.format("frame_%02d.png",frame)).toFile());
         }

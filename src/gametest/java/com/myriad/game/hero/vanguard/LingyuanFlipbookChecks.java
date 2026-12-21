@@ -18,13 +18,13 @@ public final class LingyuanFlipbookChecks {
                 try(var stream=LingyuanFlipbookChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/lingyuan_anim_"+name+".png")){
                     h.assertTrue(stream!=null,"Animated material is packaged: "+name);
                     var image=ImageIO.read(stream);var hashes=new HashSet<Integer>();
-                    h.assertTrue(image.getWidth()==1024&&image.getHeight()==512&&image.getColorModel().hasAlpha(),"Four by two RGBA atlas: "+name);
+                    h.assertTrue(image.getWidth()==1536&&image.getHeight()==768&&image.getColorModel().hasAlpha(),"Four by two RGBA atlas: "+name);
                     for(int i=0;i<8;i++){
-                        int[] pixels=image.getRGB(i%4*256,i/4*256,256,256,null,0,256);int occupied=0;
+                        int[] pixels=image.getRGB(i%4*384,i/4*384,384,384,null,0,384);int occupied=0;
                         hashes.add(Arrays.hashCode(pixels));
-                        for(int y=0;y<256;y++)for(int x=0;x<256;x++){
-                            int alpha=pixels[y*256+x]>>>24;if(alpha>0)occupied++;
-                            if(x<12||y<12||x>=244||y>=244)h.assertTrue(alpha==0,"No clipped glow or neighbouring frame bleed: "+name+"/"+i);
+                        for(int y=0;y<384;y++)for(int x=0;x<384;x++){
+                            int alpha=pixels[y*384+x]>>>24;if(alpha>0)occupied++;
+                            if(x<12||y<12||x>=372||y>=372)h.assertTrue(alpha==0,"No clipped glow or neighbouring frame bleed: "+name+"/"+i);
                         }
                         h.assertTrue(occupied>0,"Every authored frame contains real artwork");
                     }
@@ -40,14 +40,18 @@ public final class LingyuanFlipbookChecks {
                 h.assertTrue(c.u1()-c.u0()==.25f&&c.v1()-c.v0()==.5f,"Samples one cell, not the whole sheet");
                 h.assertTrue(SwordFlipbook.loop(material,0,(float)(frame*step+step*8+.01),0).equals(c),"Exact wrap without skipping frames");
             }
+            var wrap=SwordFlipbook.sample(material,0,(float)(step*7.5),0);
+            h.assertTrue(wrap.current().frame()==7&&wrap.next().frame()==0&&wrap.mix()==.5,
+                    "Loop blends through the last-to-first seam");
             h.assertTrue(visited.size()==8,"No frozen material");
             for(long time:new long[]{0,11,23,79,100,1_000_000_003L,Long.MAX_VALUE-100}){
-                h.assertTrue(SwordFlipbook.loop(material,time,1.25f,2).equals(SwordFlipbook.loop(material,time+1,.25f,2)),"Short packet renewal shares continuous world phase, including late worlds");
+                h.assertTrue(SwordFlipbook.sample(material,time,1.25f,2).equals(SwordFlipbook.sample(material,time+1,.25f,2)),"Short packet renewal shares continuous world phase, including late worlds");
                 h.assertTrue(SwordFlipbook.loop(material,time,.25f,0).frame()!=SwordFlipbook.loop(material,time,.25f,3).frame(),"Crossed layers have independent phase offsets");
             }
         }
         for(int frame=0;frame<8;frame++)h.assertTrue(SwordFlipbook.burst((frame+.1)/8).frame()==frame,"One-shot keeps ignition/bloom/dispersal order");
         h.assertTrue(SwordFlipbook.burst(-1).frame()==0&&SwordFlipbook.burst(1).frame()==7&&SwordFlipbook.burst(2).frame()==7,"Impact clamps instead of looping back to an explosion");
+        h.assertTrue(SwordFlipbook.impact(.99).mix()==0,"Terminal impact never blends back to ignition");
         var from=Vec3.ZERO;var to=new Vec3(0,0,2);
         for(int material:new int[]{LINGYUAN_PIXEL_STREAM,LINGYUAN_PIXEL_SEAL,LINGYUAN_PIXEL_FILAMENT,LINGYUAN_PIXEL_MOTES}){
             int kind=material==LINGYUAN_PIXEL_STREAM?AbilityVfxGeometry.FLIGHT:AbilityVfxGeometry.CHARGE;
@@ -56,6 +60,16 @@ public final class LingyuanFlipbookChecks {
             var a=uv(AbilityVfxGeometry.build(p,1.25f,false),material);
             h.assertTrue(!a.isEmpty()&&a.equals(uv(AbilityVfxGeometry.build(q,.25f,false),material)),"Actual runtime composition continues its frame across packets");
         }
+        var fissure=new AbilityVfxPayload(1,-1,5,7,AbilityVfxGeometry.BEAM,from,to,1.5f,0,10,101,false);
+        for(float t=.25f;t<10;t+=.5f){
+            var mesh=AbilityVfxGeometry.build(fissure,t,false);
+            h.assertTrue(mesh.stream().anyMatch(q->q.material()==LINGYUAN_PIXEL_SEAL),
+                    "The end seal survives all five simultaneous interpolated impacts");
+        }
+        var before=new AbilityVfxPayload(1,-1,5,7,AbilityVfxGeometry.CHARGE,from,to,1.2f,360,8,79,false);
+        var after=new AbilityVfxPayload(1,-1,5,7,AbilityVfxGeometry.CHARGE,from,to,1.2f,360,8,80,false);
+        h.assertTrue(AbilityVfxGeometry.build(before,1.25f,false).equals(AbilityVfxGeometry.build(after,.25f,false)),
+                "Slow counter-rotation and UV weights survive the old 80-tick seam");
         for(int i=0;i<8;i++){
             var p=new AbilityVfxPayload(1,-1,5,2,AbilityVfxGeometry.BURST,from,to,1,0,8,100,false);
             var mesh=AbilityVfxGeometry.build(p,i+.1f,false);

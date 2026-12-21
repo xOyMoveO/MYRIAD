@@ -20,12 +20,12 @@ public final class HeavenSwordVfx {
     }
     public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(11,19,11);}
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean low){
-        var b=new AbilityMeshBuilder(p,age,low);var out=new ArrayList<Quad>();
+        var b=new AbilityMeshBuilder(p,age,low,256);var out=new ArrayList<Quad>();
         var px=new SwordPixelLayers(out,b.fade,low,p.started(),age);
         Vec3 raw=direction(p.from(),p.to()),f=raw.multiply(1,0,1).normalize();
         if(f.lengthSqr()<1E-8)f=Z;
         Vec3 right=side(f),at=p.from(),end=at.add(f.scale(HeavenSwordSkill.REACH));
-        double phase=((p.started()%80)+age)*Math.PI/40;
+        double phase=SwordFlipbook.phase(p.started(),age);
         double halfWidth=p.radius()>0?p.radius():HeavenSwordSkill.WIDTH/2;
         if(p.kind()==TRAIL){
             // Eligible-sword gather preview: light ascending guide only (no flying sword model).
@@ -43,7 +43,7 @@ public final class HeavenSwordVfx {
             if(travel<1)SwordModelAsset.append(out,"body_lod",SwordModelAsset.centerAtTip(tip,raw,length),raw,length,0,b.fade);
             Vec3 tail=p.from().distanceToSqr(tip)>6?tip.subtract(raw.scale(2.4)):p.from();
             px.clippedWake(tail,tip,.18,phase);
-            b.line(tail,tip,side(raw),.065,GOLD,.92);
+            JadeInlay.stroke(b,tail,tip,side(raw),.16,.95);
             px.chip(tip,.16,WHITE,.95);
         }else if(p.kind()==BURST){
             // Enhanced hit stun cue only (distinct from W/R-A ground triangle lock).
@@ -66,8 +66,23 @@ public final class HeavenSwordVfx {
             Vec3 pivot=at.subtract(f.scale(.6)).add(0,1.2,0);
             append(out,low,pivot,blade,right,length,(float)(b.fade*(.45+.5*progress)));
             Vec3 middle=pivot.add(blade.scale(length*.42));
+            // A collar transverse to the rising blade reads from both flanks.
+            JadeInlay.gate(b,middle,blade,1.8+progress*1.13,phase);
+            if(!low){
+                for(int sign=-1;sign<=1;sign+=2){
+                    Vec3 edge=cuttingEdge(blade,f).scale(sign*.93);
+                    Vec3 base=pivot.add(edge).add(blade.scale(2));
+                    Vec3 crest=base.add(blade.scale((length-4)*(.3+.7*progress)));
+                    JadeInlay.stroke(b,base,crest,f,.24,.91);
+                    JadeInlay.gem(b,crest,blade,f,.39,.98);
+                }
+            }
             px.halo(middle,raw,1.0+progress*.45,phase*.2);
-            px.crown(middle,raw,.65+progress*.25,-phase,6);
+            JadeInlay.stroke(b,pivot.add(blade.scale(1.6)),pivot.add(blade.scale(length-1.7)),
+                    right,.34,.88);
+            px.ring(pivot.add(0,-1.1,0),.52+progress*.22,phase*.2,GOLD);
+            if(!low)px.chip(middle,.16,WHITE,.55);
+            px.crown(middle,raw,.65+progress*.25,-phase);
             px.wake(pivot.add(blade),pivot.add(blade.scale(length-2)),.3+progress*.08,phase);
             footprint(b,at,end,right,halfWidth,progress,true);
         }else if(p.kind()==ARC){
@@ -95,6 +110,12 @@ public final class HeavenSwordVfx {
                 px.impact(hit,raw,low?.8:1.15,b.progress);
                 if(!low)px.chip(hit.add(right.scale((i%2==0?1:-1)*(1+b.progress*.35))).add(0,.3+b.progress,0),.2,GOLD,1-b.progress*.7);
             }
+            if(!low){
+                for(int sign=-1;sign<=1;sign+=2){
+                    Vec3 offset=right.scale(sign*halfWidth*.82).add(0,.13,0);
+                    JadeInlay.stroke(b,at.add(offset),end.add(offset),right,.22,.93);
+                }
+            }
             px.ring(end.add(0,.08,0),1.4*(.65+b.progress*.35),phase*.2,GOLD);
         }
         out.addAll(b.result());
@@ -116,7 +137,7 @@ public final class HeavenSwordVfx {
     private static void footprint(AbilityMeshBuilder b,Vec3 from,Vec3 to,Vec3 right,double halfWidth,double progress,boolean warning){
         Vec3 a=from.add(0,.065,0),z=to.add(0,.065,0),s=right.scale(halfWidth);
         boolean enhanced=halfWidth>HeavenSwordSkill.WIDTH/2+.01;
-        int color=warning&&!enhanced?CYAN:GOLD;
+        int color=enhanced?JadeInlay.ICE:CYAN;
         b.quad(a.subtract(s),z.subtract(s),z.add(s),a.add(s),color,warning?(enhanced?.14:.10):.18,0);
         b.line(a.subtract(s),z.subtract(s),UP,.07,color,.95);
         b.line(a.add(s),z.add(s),UP,.07,color,.95);
@@ -126,6 +147,7 @@ public final class HeavenSwordVfx {
         // Sparse inward chevrons keep the warning legible without a filled opaque floor.
         for(int i=1;i<=4;i++){
             Vec3 mid=a.lerp(z,i/5.0),back=mid.subtract(to.subtract(from).normalize().scale(.45));
+            if(!b.reduced)JadeInlay.gem(b,mid.add(0,.015,0),direction(from,to),right,.27,.88);
             b.line(back.add(s.scale(.6)),mid,UP,.045,color,.8);
             b.line(back.subtract(s.scale(.6)),mid,UP,.045,color,.8);
         }

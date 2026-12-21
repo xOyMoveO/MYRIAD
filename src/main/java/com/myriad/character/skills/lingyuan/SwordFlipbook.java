@@ -21,14 +21,30 @@ public final class SwordFlipbook {
             default->2;
         };
     }
+    // The slowest rotations use hundredths of a turn per 80 ticks.
+    static double phase(long started,float age){
+        return (Math.floorMod(started,8000L)+(double)age)*Math.PI/40;
+    }
+    public record Blend(Cell current,Cell next,double mix){}
+    private static Blend interpolate(double frame,boolean loop){
+        int i=(int)Math.floor(frame);
+        int next=loop?(i+1)%FRAMES:Math.min(i+1,FRAMES-1);
+        return new Blend(cell(i),cell(next),next==i?0:frame-i);
+    }
     /** Whole-tick loop periods stay exact at large world times; age remains fractional. */
-    public static Cell loop(int material,long started,float age,int phase){
+    public static Blend sample(int material,long started,float age,int phase){
         double step=ticksPerFrame(material);
         long period=Math.round(step*FRAMES);
-        double local=Math.floorMod(started,period)+Math.max(0,age);
-        return cell(Math.floorMod((int)Math.floor(local/step)+phase,FRAMES));
+        double local=(Math.floorMod(started,period)+Math.max(0.0,age))%period;
+        return interpolate((local/step+Math.floorMod(phase,FRAMES))%FRAMES,true);
+    }
+    public static Cell loop(int material,long started,float age,int phase){
+        return sample(material,started,age,phase).current();
+    }
+    public static Blend impact(double progress){
+        return interpolate(Math.clamp(progress,0,1)*FRAMES,false);
     }
     public static Cell burst(double progress){
-        return cell((int)Math.floor(Math.clamp(progress,0,1)*FRAMES));
+        return impact(progress).current();
     }
 }
