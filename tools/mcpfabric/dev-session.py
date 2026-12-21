@@ -9,7 +9,7 @@ Subcommands:
   up          Launch a hidden test session. Use --visible to see it, --grab-mouse to play.
   check       Run title-screen assertions and exit.
   smoke       Render test frames in each dimension and exit.
-  capture-*   Run first-person or lobby captures and exit.
+  capture-*   Run a scene, first-person or lobby capture and exit.
   start-match Drive H-lobby queue -> 1v1 proposal -> PLAYING (and optional --wave N) on a duo session.
   cmd         Run a server command (via loopback RCON in duo mode, or command.run in single mode).
   shot        Capture a raw PNG via myriad.capture and copy it to --out.
@@ -177,7 +177,18 @@ def write_current(state):
         raise RuntimeError("Session cancelled or replaced")
     tmp = STATE_FILE.with_suffix(f".{os.getpid()}.tmp")
     reserve(tmp, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
-    tmp.replace(STATE_FILE)
+    try:
+        # A concurrent Windows reader can briefly prevent replacing the file.
+        for attempt in range(10):
+            try:
+                tmp.replace(STATE_FILE)
+                break
+            except PermissionError:
+                if os.name != "nt" or attempt == 9:
+                    raise
+                time.sleep(.05)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def wait_for(description: str, predicate, timeout: float = 120.0, interval: float = 0.5, procs: dict[str, tuple[int, Path]] | None = None):
@@ -216,7 +227,7 @@ def find_bridge_jar(explicit: str | None) -> Path:
 
 def require_session(sid):
     state = load_state()
-    if state.get("sessionId") != sid:
+    if state.get("sessionId") != sid or state.get("checkout", str(ROOT)) != str(ROOT):
         raise RuntimeError("Session cancelled or replaced")
     return state
 
@@ -1009,6 +1020,7 @@ def run_managed(args):
     """One owner for interactive sessions and finite, hidden client checks."""
     existing = load_state()
     persistent = args.subcommand == "up"
+    scene = args.subcommand == "capture-scene"
     if existing and getattr(args, "restart", False):
         stop_session(existing.get("sessionId"))
         existing = {}
@@ -1023,19 +1035,28 @@ def run_managed(args):
         return result
     sid = secrets.token_hex(16)
     args.sid = sid
-    state = {"sessionId": sid, "checkout": str(ROOT), "created": time.time(), "starting": os.getpid(), "hidden": args.hidden, "pids": {},
-             "mode": args.mode if persistent else args.subcommand, "revision": checkout_id(),
+    state = {"sessionId": sid, "checkout": str(ROOT), "created": time.time(),
+             "starting": os.getpid(), "hidden": args.hidden, "pids": {},
+             "mode": args.mode if persistent or scene else args.subcommand, "revision": checkout_id(),
              "idleSeconds": args.idle_seconds if persistent and args.hidden else 0}
     state["panel"] = args.panel if args.panel is not None else persistent and args.hidden
-    if persistent:
+    if persistent or scene:
         state.update(arena=args.arena, world=args.world, port=args.port)
     with session_panel.lifecycle_lock(STATE_DIR):
         reserve(STATE_FILE, json.dumps(state))
     keep = False
     try:
-        with (STATE_DIR / "watch.log").open("w") as log:
+        with (STATE_DIR / "watch.log").open("w", encoding="utf-8") as log:
             subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "_watch", sid],
                              stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **process_options(detach=True))
+        if scene:
+            import capture_scene
+            cmd_up(args)
+            state = require_session(sid)
+            server = RconClient("127.0.0.1", state["rconPort"], state["rconPassword"])
+            clients = {role: BridgeClient(role) for role in capture_scene.VIEWS}
+            return capture_scene.run(args.config, args.performance, state, clients, server.command,
+                                     click_lobby_action, lambda text: stage(sid, text), ROOT / "outputs/scenes")
         if persistent:
             result = cmd_up(args)
             state = load_state()
@@ -1098,7 +1119,16 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("options", nargs=argparse.REMAINDER)
         p.set_defaults(func=run_managed)
 
-    for entry in (p_up, *(sub.choices[name] for name in ("check", "smoke", "capture-firstperson", "capture-lobby"))):
+    p_scene = sub.add_parser("capture-scene", help="Record a two-client scenario in outputs/scenes")
+    selector = p_scene.add_mutually_exclusive_group(required=True)
+    selector.add_argument("preset", nargs="?", help="chixiao-q, chixiao-wave, chixiao-locked or lingyuan-fusion")
+    selector.add_argument("--file", type=Path, help="Short JSON preset configuration")
+    p_scene.add_argument("--case", help="Run one case only, e.g. blocked")
+    p_scene.add_argument("--performance", action="store_true", help="Separate frame time sampling, no PNG/MP4")
+    p_scene.add_argument("--accept-eula", action="store_true")
+    p_scene.set_defaults(func=run_managed, mode="duo", arena="3v3", world=None, port=DEFAULT_SERVER_PORT,
+                         bridge_jar=None, fresh=False, skip_prepare=False, show_hints=False, grab_mouse=False)
+    for entry in (p_up, p_scene, *(sub.choices[name] for name in ("check", "smoke", "capture-firstperson", "capture-lobby"))):
         entry.add_argument("--panel", action=argparse.BooleanOptionalAction, help="One-click stop window (default: hidden up only)")
     p_match = sub.add_parser("start-match", help="Queue both clients, propose 1v1, and sprint into PLAYING (duo mode)")
     p_match.add_argument("--arena", choices=("3v3", "5v5"), default="3v3")
@@ -1139,6 +1169,13 @@ def main() -> int:
         args.options = [a for a in sys.argv[2:] if a not in flags]
     else:
         args = parser.parse_args()
+    if args.subcommand == "capture-scene":
+        import capture_scene
+        try:
+            raw = json.loads(args.file.read_text(encoding="utf-8-sig")) if args.file else {"preset": args.preset}
+            args.config = capture_scene.configuration(raw, args.case)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     if getattr(args, "idle_seconds", 1) < 1:
         parser.error("idle-seconds must be positive")
     args.hidden = not (getattr(args, "visible", False) or getattr(args, "grab_mouse", False))

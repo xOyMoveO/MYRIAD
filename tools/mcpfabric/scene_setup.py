@@ -1,0 +1,144 @@
+"""Native controls for the two-player training fixture. No direct skill execution."""
+import json
+import time
+from pathlib import Path
+
+GROUND = "minecraft:training_ground"
+SKILLS = Path(__file__).resolve().parents[2] / "src/main/resources/data/myriad/role_rework"
+SLOTS = {"n1": "q", "n2": "w", "ma": "e", "mb": "e", "ua": "r", "ub": "r"}
+
+
+def definition(skill):
+    group = "first" if skill.startswith("g1_") else "second"
+    source = json.loads((SKILLS / f"{group}_group.json").read_text(encoding="utf-8"))
+    return next(item for item in source["skills"] if item["id"] == skill)
+
+
+class LockedUltimate(ValueError):
+    pass
+
+
+def ready(state, skill):
+    spec = definition(skill)
+    slot = SLOTS[skill.split("_")[-1]]
+    if state["character"] != spec["role"] or state["dimension"] != GROUND or not state["lobby"]["sparring"]:
+        raise ValueError("Wrong character, training world or sparring state")
+    if state["screen"] != "none" or state["heldInputs"] or state["placementType"]:
+        raise ValueError("UI, input or placement still active")
+    if slot == "r" and state["level"] < 4:
+        raise LockedUltimate(f"{skill}: ultimate locked at level {state['level']}")
+    if not state["skills"].get(skill):
+        raise ValueError(f"{skill}: not learned")
+    if state["noMana"] or state["noCooldown"]:
+        raise ValueError("Turn off free mana and no-cooldown training options")
+    if state["mana"] < spec["mana"]:
+        raise ValueError(f"{skill}: insufficient mana {state['mana']} < {spec['mana']}")
+    if state["cooldowns"]["qwer".index(slot)]:
+        raise ValueError(f"{skill}: cooldown active")
+    return slot
+
+
+def wait_state(client, predicate, description, timeout=6):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        st = client.state()
+        if predicate(st):
+            return st
+        time.sleep(.1)
+    raise RuntimeError(f"{client.role}: {description} (screen={st['screen']}, level={st.get('level')}, skills={st.get('skills')})")
+
+
+def native(client, **params):
+    client.ensure_active()
+    return client.rpc("myriad.input", params)
+
+
+def key(client, name):
+    return native(client, kind="key", key="key." + name)
+
+
+def click(client, x, y):
+    native(client, kind="mouse", button=0, x=x, y=y)
+    time.sleep(.18)
+
+
+def close(client):
+    for _ in range(3):
+        if client.state()["screen"] == "none":
+            return
+        key(client, "keyboard.escape")
+        time.sleep(.2)
+    wait_state(client, lambda s: s["screen"] == "none", "close UI")
+
+
+def train(client, lobby_action, level):
+    lobby_action(client, 1)
+    st = wait_state(client, lambda s: s["screen"] == "TrainScreen", "open training controls")
+    # TrainLayout: 24px rows at 28px intervals, independent of GUI scale.
+    w, h = st["guiWidth"], st["guiHeight"]
+    if w < 380 or h < 240:
+        raise ValueError(f"Training UI too small: {w}x{h}")
+    width, height = min(416, w - 24), min(352, h - 20)
+    right = (w - width) // 2 + width - 21
+    y = (h - height) // 2 + 58
+    if st["level"] != level:
+        click(client, right - 88, y + 28)  # toggles between levels 1 and 20
+        click(client, right - 16, y + 28)
+    wait_state(client, lambda s: s["level"] == level, f"apply level {level}")
+    for row in (2, 3, 4):  # refund, refresh, heal
+        click(client, right - 68, y + row * 28)
+    # Scroll just far enough to expose mana (12) through sparring (15).
+    native(client, kind="scroll", x=w // 2, y=h // 2, amount=-12)
+    time.sleep(.2)
+    y -= min(12 * 28, 528 - (height - 78))
+    click(client, right - 68, y + 12 * 28)
+    if not st["lobby"]["sparring"]:
+        click(client, right - 29, y + 15 * 28)
+    wait_state(client, lambda s: s["lobby"]["sparring"] and not s["skills"], "enable sparring and reset skills")
+    close(client)
+
+
+def learn(client, skills):
+    if not skills:
+        return
+    key(client, "myriad.info")
+    st = wait_state(client, lambda s: s["screen"] == "FirstGroupScreen", "open skills")
+    # Aim inside the two cards, away from their tooltip and +/- boundaries.
+    width, height = st["guiWidth"], st["guiHeight"]
+    w = min(640, width - 24, max(360, round(width * .86)))
+    h = min(440, height - 12)
+    top, right = (height - h) // 2 + 57, (width - w) // 2 + w - 14
+    row = min(64, max(34, (h - 88) // 4))
+    view = w - 36 - max(52, min(64, w // 8))
+    for skill in skills:
+        suffix = skill.split("_")[-1]
+        index = definition(skill)["index"]
+        x = right - 8 - int(view * (.19 if index % 2 else .56))
+        y = top + row * {"n": 2, "m": 1, "u": 3}[suffix[0]] + row // 2
+        click(client, x, y)
+        click(client, right - 50, top + h - 74)
+        wait_state(client, lambda s: s["skills"].get(skill), f"learn {skill}")
+    close(client)
+
+
+def prepare(client, hero, skills, command, lobby_action, level=20):
+    client.ensure_active()
+    close(client)
+    name = {"pilot": "MyriadPilot", "observer": "MyriadObserver"}[client.role]
+    prefix = f"execute as {name} at @s run "
+    if client.state()["dimension"] != GROUND:
+        command(prefix + "myriad train enter")
+        wait_state(client, lambda s: s.get("dimension") == GROUND and s["screen"] == "none", "enter training", 20)
+    if client.state()["character"] != hero:
+        command(prefix + "myriad char " + hero)
+        wait_state(client, lambda s: s["character"] == hero, "switch to " + hero)
+    train(client, lobby_action, level)
+    learn(client, skills)
+
+
+def pose(client, command, z, yaw, pitch):
+    name = {"pilot": "MyriadPilot", "observer": "MyriadObserver"}[client.role]
+    command(f"execute in {GROUND} run tp {name} 4.5 65 {z:.3f} {yaw} {pitch}")
+    wait_state(client, lambda s: abs(s["z"] - z) < .1 and abs(s["x"] - 4.5) < .1
+               and abs(s["y"] - 65) < .1 and abs(s["pitch"] - pitch) < .5
+               and abs((s["yaw"] - yaw + 180) % 360 - 180) < .5, "verify position and aim")

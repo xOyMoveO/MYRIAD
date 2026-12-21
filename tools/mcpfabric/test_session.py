@@ -9,6 +9,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
+import session_control
 import session_panel
 
 session = runpy.run_path(str(Path(__file__).with_name("dev-session.py")))
@@ -66,6 +67,25 @@ class LifecycleTests(unittest.TestCase):
         with patch.dict(globals_, BridgeClient=client), patch("time.sleep"):
             session["watch_session"](self.state["sessionId"])
         self.stop.assert_called_once_with(self.state["sessionId"])
+
+    def test_windows_window_is_one_background_process(self):
+        with patch.object(session_control, "WINDOWS", True), patch("sys.platform", "win32"), \
+                patch.object(session_panel, "__file__", str(self.path.parent / "万象 工具/session_panel.py")), \
+                patch("subprocess.Popen") as spawn:
+            session_panel.launch()
+        spawn.assert_called_once()
+        cmd = spawn.call_args.args[0]
+        self.assertEqual(cmd[-1], str(self.path.parent / "万象 工具/StopGame.java"))
+        self.assertEqual(cmd[0], "java")
+        self.assertEqual(spawn.call_args.kwargs["creationflags"], 0x08000000)
+
+    def test_windows_command_line_isolation(self):
+        sid = self.state["sessionId"]
+        listing = f'12 cmd.exe /c ".\\gradlew.bat runServer -PmyriadRun={sid}"\n' + (
+            f'13 "C:\\Program Files\\Java\\java.exe" "-Dmyriad.sessionId={sid}" player\n'
+            f'14 java -Dmyriad.sessionId={sid}0 game\n15 java MineCraft')
+        with patch.object(session_control, "WINDOWS", True), patch("subprocess.check_output", return_value=listing):
+            self.assertEqual(session_control.owned_processes(sid), {12, 13})
 
     def test_button_or_close_requests_stop_once(self):
         window = Mock(returncode=42)

@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from scene_media import encode_pngs
 from session_panel import spawn_capture
 from session_control import adapter_command, gradle_command, process_options
 
@@ -343,22 +344,17 @@ def encode_motion(output, roles):
     for role in roles:
         folder = output / (role + "-motion")
         frames = json.loads((folder / "frames.json").read_text(encoding="utf-8"))
-        command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe", "-framerate", "20",
-                   "-vcodec", "png", "-i", "pipe:0", "-c:v", "libx264", "-preset", "veryfast",
-                   "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(folder / "motion.mp4")]
-        with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
-            try:
-                for index, frame in enumerate(frames):
-                    repeats = frames[index + 1]["clientTick"] - frame["clientTick"] if index + 1 < len(frames) else 1
-                    if repeats < 1:
-                        raise RuntimeError(f"{role}: invalid frame tick order")
-                    pixels = (output / frame["path"]).read_bytes()
-                    for _ in range(repeats):
-                        encoder.stdin.write(pixels)
-            finally:
-                encoder.stdin.close()
-            if encoder.wait() != 0:
-                raise RuntimeError(f"{role}: ffmpeg could not encode the motion MP4")
+
+        def images():
+            for index, frame in enumerate(frames):
+                repeats = frames[index + 1]["clientTick"] - frame["clientTick"] if index + 1 < len(frames) else 1
+                if repeats < 1:
+                    raise RuntimeError(f"{role}: invalid frame tick order")
+                pixels = (output / frame["path"]).read_bytes()
+                for _ in range(repeats):
+                    yield pixels
+
+        encode_pngs(folder / "motion.mp4", images())
         videos[role] = str((folder / "motion.mp4").relative_to(output))
     return videos
 
