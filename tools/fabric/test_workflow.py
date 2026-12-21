@@ -296,5 +296,271 @@ class WorkflowTests(unittest.TestCase):
         )
 
 
+class MockGitHubBackend:
+    """In-memory GitHub backend with fault injection and operation log for Issue #310 #9 tests."""
+
+    def __init__(self, issues, sub_issues=None, blocked_by=None, prs=None):
+        self.issues = {int(k): json.loads(json.dumps(v)) for k, v in issues.items()}
+        self.sub_issues = {int(k): list(v) for k, v in (sub_issues or {}).items()}
+        self.blocked_by = {int(k): list(v) for k, v in (blocked_by or {}).items()}
+        self.prs = list(prs or [])
+        self.ops = []
+        self.fail_once = set()  # set of (op_name, issue_number)
+
+    def _maybe_fail(self, op, number):
+        key = (op, int(number))
+        if key in self.fail_once:
+            self.fail_once.remove(key)
+            raise RuntimeError(f"Injected transient error on {op} #{number}")
+
+    def get_issue(self, repo, number):
+        return json.loads(json.dumps(self.issues[int(number)]))
+
+    def get_sub_issues(self, repo, number):
+        return json.loads(json.dumps(self.sub_issues.get(int(number), [])))
+
+    def get_blocked_by(self, repo, number):
+        return json.loads(json.dumps(self.blocked_by.get(int(number), [])))
+
+    def list_related_prs(self, repo, issue_numbers):
+        return json.loads(json.dumps(self.prs))
+
+    def edit_issue_body(self, repo, number, body):
+        self._maybe_fail("edit", number)
+        self.ops.append(("edit", int(number)))
+        iss = self.issues[int(number)]
+        iss["body"] = body
+        iss["updated_at"] = f"2026-12-21T05:00:{len(self.ops):02d}Z"
+
+    def comment_issue(self, repo, number, body):
+        self._maybe_fail("comment", number)
+        self.ops.append(("comment", int(number)))
+        iss = self.issues[int(number)]
+        c = {"id": f"c{len(iss['comments']) + 1}", "body": body, "updated_at": f"2026-12-21T05:01:{len(self.ops):02d}Z"}
+        iss["comments"].append(c)
+        return c
+
+    def close_issue(self, repo, number):
+        self._maybe_fail("close", number)
+        self.ops.append(("close", int(number)))
+        iss = self.issues[int(number)]
+        iss["state"] = "CLOSED"
+        iss["updated_at"] = f"2026-12-21T05:02:{len(self.ops):02d}Z"
+
+
+class ProgressSyncTests(unittest.TestCase):
+    def _sample_fixture(self):
+        import sync_progress
+
+        issues = {
+            310: {
+                "number": 310,
+                "title": "父票：角色精修工具",
+                "state": "OPEN",
+                "updated_at": "2026-12-21T04:00:00Z",
+                "body": (
+                    "## 人工手写备注\n"
+                    "请保留这段人工编辑的说明与链接。\n\n"
+                    "- [ ] 自动化回归通过\n"
+                    "- [ ] 跳过项示例\n"
+                    "- [ ] 人工确认手感与听感\n"
+                    "- [ ] 版本过旧待复测项\n"
+                ),
+                "comments": [],
+            },
+            311: {
+                "number": 311,
+                "title": "子票：长场景稳定性",
+                "state": "OPEN",
+                "updated_at": "2026-12-21T04:05:00Z",
+                "body": "Part of #310\n\n- [ ] 天刑与寒泽重复验证\n",
+                "comments": [],
+            },
+        }
+        sub_issues = {
+            310: [{"number": 311, "title": "子票：长场景稳定性", "state": "OPEN", "blocked_by_open": 0}],
+        }
+        blocked_by = {
+            310: [{"number": 300, "title": "前置基础设施", "state": "CLOSED"}],
+            311: [{"number": 309, "title": "寒泽重做 PR 依赖", "state": "OPEN"}],
+        }
+        prs = [
+            {
+                "number": 320,
+                "title": "feat: refinement tools",
+                "state": "OPEN",
+                "head": "feat/310-refinement-tools",
+                "base": "main",
+                "url": "https://github.com/xOyMoveO/MYRIAD/pull/320",
+                "is_pr": True,
+            }
+        ]
+        diff_report = {
+            "schema": "myriad.evidence.v1",
+            "target_commit": "4117df92",
+            "sections": {
+                "automated": [
+                    {
+                        "test_id": "myriad:tianxing_circuit",
+                        "hero": "tianxing",
+                        "evidence_commit": "4117df92",
+                        "status": "current",
+                        "result": "passed",
+                        "advice": "",
+                    },
+                    {
+                        "test_id": "myriad:chixiao_valor",
+                        "hero": "chixiao",
+                        "evidence_commit": "20350992",
+                        "status": "stale",
+                        "result": "passed",
+                        "advice": "受源码变更影响，建议复测",
+                    },
+                ],
+                "offline": [],
+                "live": [],
+                "skipped": [
+                    {
+                        "test_id": "scene:windows-panel",
+                        "hero": "",
+                        "evidence_commit": "4117df92",
+                        "status": "skipped",
+                        "result": "skipped",
+                        "advice": "当前为 macOS 环境，按要求跳过",
+                    }
+                ],
+                "manual": [
+                    {
+                        "test_id": "manual:feel-audio",
+                        "hero": "chixiao",
+                        "evidence_commit": "4117df92",
+                        "status": "pending_manual",
+                        "result": "pending_manual",
+                        "advice": "待人工确认手感与听感",
+                    }
+                ],
+            },
+            "rerun": {"gametests": ["chixiao_valor"], "scenes": []},
+        }
+        rules = [
+            {"issue": 310, "match": "自动化回归通过", "evidence_ids": ["myriad:tianxing_circuit"]},
+            {"issue": 310, "match": "跳过项示例", "evidence_ids": ["scene:windows-panel"]},
+            {"issue": 310, "match": "人工确认手感与听感", "evidence_ids": ["manual:feel-audio"]},
+            {"issue": 310, "match": "版本过旧待复测项", "evidence_ids": ["myriad:chixiao_valor"]},
+            {"issue": 311, "match": "天刑与寒泽重复验证", "evidence_ids": ["myriad:tianxing_circuit"]},
+        ]
+        backend = MockGitHubBackend(issues, sub_issues, blocked_by, prs)
+        return sync_progress, backend, diff_report, rules
+
+    def test_preview_only_and_guards_skipped_manual_stale(self):
+        sync_progress, backend, diff_report, rules = self._sample_fixture()
+        plan = sync_progress.build_plan(
+            backend, repo="xOyMoveO/MYRIAD", parent_issue=310, diff_report=diff_report, rules=rules
+        )
+        # Default preview must perform zero writes.
+        self.assertEqual(backend.ops, [])
+        preview = sync_progress.render_preview(plan)
+        self.assertIn("仅预览", preview)
+        self.assertIn("PR `#320`", preview)
+        self.assertIn("未关闭阻塞：#309", preview)
+        self.assertIn("未关闭阻塞：无", preview)
+
+        # Only the current passed automated item is checked; skipped, manual, and stale stay unchecked.
+        p310 = plan["issues"]["310"]
+        self.assertEqual(len(p310["checkbox_changes"]), 1)
+        self.assertIn("- [x] 自动化回归通过", p310["proposed_body"])
+        self.assertIn("- [ ] 跳过项示例", p310["proposed_body"])
+        self.assertIn("- [ ] 人工确认手感与听感", p310["proposed_body"])
+        self.assertIn("- [ ] 版本过旧待复测项", p310["proposed_body"])
+        self.assertIn("请保留这段人工编辑的说明与链接。", p310["proposed_body"])
+        held_reasons = " | ".join(h["reason"] for h in p310["held_back"])
+        self.assertIn("skipped", held_reasons)
+        self.assertIn("manual", held_reasons)
+        self.assertIn("stale", held_reasons)
+
+    def test_idempotent_repeat_publish_and_explicit_target_scope(self):
+        sync_progress, backend, diff_report, rules = self._sample_fixture()
+        plan = sync_progress.build_plan(
+            backend, repo="xOyMoveO/MYRIAD", parent_issue=310, diff_report=diff_report, rules=rules
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "state.json"
+            # Publish only #310; #311 must remain untouched.
+            res1 = sync_progress.publish_plan(backend, plan, targets=[310], state_file=state_path)
+            self.assertTrue(res1["ok"])
+            self.assertEqual(res1["results"][0]["body"], "updated_and_verified")
+            self.assertEqual(res1["results"][0]["comment"], "posted_and_verified")
+            self.assertEqual(backend.issues[311]["comments"], [])
+            self.assertIn("- [ ] 天刑与寒泽重复验证", backend.issues[311]["body"])
+            self.assertEqual(len(backend.issues[310]["comments"]), 1)
+
+            # Re-run publish (even with a fresh plan and no state file): zero duplicate comments.
+            plan2 = sync_progress.build_plan(
+                backend, repo="xOyMoveO/MYRIAD", parent_issue=310, diff_report=diff_report, rules=rules
+            )
+            res2 = sync_progress.publish_plan(backend, plan2, targets=[310])
+            self.assertTrue(res2["ok"])
+            self.assertEqual(res2["results"][0]["body"], "noop")
+            self.assertEqual(res2["results"][0]["comment"], "skipped_duplicate")
+            self.assertEqual(len(backend.issues[310]["comments"]), 1)
+
+            # Attempting to publish to a PR number is rejected by PR body policy.
+            res_pr = sync_progress.publish_plan(backend, plan, targets=[320])
+            self.assertFalse(res_pr["ok"])
+            self.assertEqual(res_pr["results"][0]["status"], "rejected_pr_body_policy")
+
+    def test_concurrent_remote_edit_is_never_overwritten(self):
+        sync_progress, backend, diff_report, rules = self._sample_fixture()
+        plan = sync_progress.build_plan(
+            backend, repo="xOyMoveO/MYRIAD", parent_issue=310, diff_report=diff_report, rules=rules
+        )
+        # Simulate concurrent human edit after preview was built.
+        backend.issues[310]["body"] += "\n人工刚刚补充的新结论。\n"
+        backend.issues[310]["updated_at"] = "2026-12-21T04:59:59Z"
+
+        res = sync_progress.publish_plan(backend, plan, targets=[310])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["results"][0]["status"], "conflict")
+        self.assertEqual(backend.ops, [])
+        self.assertIn("人工刚刚补充的新结论。", backend.issues[310]["body"])
+        self.assertIn("- [ ] 自动化回归通过", backend.issues[310]["body"])
+
+    def test_partial_failure_recovery_and_standalone_close_comment(self):
+        sync_progress, backend, diff_report, rules = self._sample_fixture()
+        plan = sync_progress.build_plan(
+            backend,
+            repo="xOyMoveO/MYRIAD",
+            parent_issue=310,
+            diff_report=diff_report,
+            rules=rules,
+            close_issues=[311],
+            close_reason="子任务全部自动验证通过，按规范先独立说明后关闭。",
+        )
+        # Inject transient failure on #311 comment; #310 succeeds while #311 fails before close.
+        backend.fail_once.add(("comment", 311))
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / "resume.json"
+            res1 = sync_progress.publish_plan(backend, plan, targets=[310, 311], state_file=state_path)
+            self.assertFalse(res1["ok"])
+            self.assertEqual(res1["results"][0]["status"], "ok")
+            self.assertEqual(res1["results"][1]["status"], "failed")
+            self.assertEqual(backend.issues[311]["state"], "OPEN")  # Must NOT close when standalone comment failed!
+
+            # Resume same plan with same state file: #310 skipped cleanly, #311 finishes comment -> close in order.
+            ops_before = len(backend.ops)
+            res2 = sync_progress.publish_plan(backend, plan, targets=[310, 311], state_file=state_path)
+            self.assertTrue(res2["ok"])
+            self.assertEqual(res2["results"][0]["body"], "resumed_already_done")
+            self.assertEqual(res2["results"][0]["comment"], "skipped_duplicate")
+            self.assertEqual(res2["results"][1]["body"], "resumed_already_done")
+            self.assertEqual(res2["results"][1]["comment"], "posted_and_verified")
+            self.assertEqual(res2["results"][1]["close"], "closed_and_verified")
+            self.assertEqual(backend.issues[311]["state"], "CLOSED")
+            self.assertEqual(len(backend.issues[310]["comments"]), 1)
+            self.assertEqual(len(backend.issues[311]["comments"]), 1)
+            # Standalone comment precedes close_issue.
+            self.assertEqual(backend.ops[ops_before:], [("comment", 311), ("close", 311)])
+
+
 if __name__ == "__main__":
     unittest.main()
