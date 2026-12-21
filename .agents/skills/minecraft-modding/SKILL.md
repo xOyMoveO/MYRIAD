@@ -1,13 +1,12 @@
 ---
 name: minecraft-modding
-description: |
-  Full-stack Minecraft mod development skill for both NeoForge (1.21+) and Fabric (1.21+). Scaffolds new mods, adds custom blocks, items, entities, recipes, commands, GUIs, dimensions, and data generation. Knows the NeoForge DeferredRegister + event-bus system and the Fabric Registry + ModInitializer system. Use when the user asks to create a Minecraft mod, add a feature to an existing mod, fix a mod bug, generate JSON assets/data, or migrate between modding platforms. Prefer NeoForge unless the user specifies Fabric or Multiloader.
+description: 用于新建独立 Minecraft 模组、跨加载器迁移或需要通用注册及数据生成示例的任务。MYRIAD 日常角色修改、实机采集与项目构建走仓库专项。
 metadata:
   mcpmarket-version: 1.0.0
 ---
 # Minecraft Modding Skill
 
-Bundled `scripts/` and `references/` paths are relative to this skill directory. Run build commands from the project root. This repository's `AGENTS.md` and `myriad-neoforge` rules take precedence over generic version, license, and publishing examples below; inspect current build configuration rather than changing this project to an example version. For MYRIAD, use Fabric / Minecraft 26.3 and the commands in `docs/fabric/README.md`; the generic NeoForge preference and 1.21 examples below apply only to other projects. `myriad-neoforge` remains a compatible skill name for the current Fabric rules.
+Bundled `scripts/` and `references/` paths are relative to this skill directory. Run build commands from the project root. This repository's `AGENTS.md` and `myriad-dev` rules take precedence over generic version, license, and publishing examples below; inspect current build configuration rather than changing this project to an example version. For MYRIAD, use Fabric / Minecraft 26.3 and the commands in `docs/fabric/README.md`; the generic NeoForge preference and 1.21 examples below apply only to other projects. `myriad-neoforge` remains a compatible skill name for the current Fabric rules.
 
 ## Overview
 
@@ -24,7 +23,7 @@ Always confirm the platform and Minecraft version from `gradle.properties` or `b
 before writing any mod-specific code.
 
 ### Routing Boundaries
-- `Use when`: the task is Java/Kotlin mod code, registry/event work, networking, datagen wiring, and loader APIs.
+- `Use when`: scaffolding a mod, comparing loaders, or looking up generic registry or datagen examples.
 - `Do not use when`: the task is command-only vanilla logic (`minecraft-commands-scripting`) or pure datapacks (`minecraft-datapack`).
 - `Do not use when`: the task targets Paper/Bukkit plugins (`minecraft-plugin-dev`).
 

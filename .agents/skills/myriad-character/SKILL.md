@@ -1,11 +1,19 @@
 ---
 name: myriad-character
-description: 为《万象 MYRIAD》Fabric 版设计、制作或补完可玩角色。用于角色策划、核心手感原型、八个候选技能接入，以及从角色资源到游戏内验收的交付。
+description: 万象 MYRIAD 角色精修、局部机制修改、角色制作和整合验收入口。按当前工作阶段选择专项。
 ---
 
 # 万象角色制作
 
 以仓库当前分支的配置、角色定义和测试入口为准。在改动前按项目协作约定建立独立分支。按需求从相应阶段开始，完成用户指定的阶段。只给出策划时，交付角色方案即可；制作完整角色时，走到游戏内验收与交付。[协作约定](../../../AGENTS.md) · [内部命名与代码入口](../../../docs/协作开发与内部命名.md) · [角色术语](../../../GLOSSARY.md)
+
+## 先按本次交付选入口
+
+- **局部修改**。改角色机制先读[角色触点](../../../docs/fabric/character-touchpoints.md)，用 `uv run tools/fabric/code-nav.py hero <id>` 核对实际绑定、调用链和关联测试。按需看下方第 2、3、5 节。变更涉及共享存储、网络或跨系统边界时再查[综合开发](../myriad-dev/SKILL.md)对应段落。
+- **整套制作**。从第 1 节起，按阶段进入专项。开始改模型用 `minecraft-ai-generate-bbmodel`，生成图像用 `game-image-generation-rules`，调整第一人称动作先用 [myriad-firstperson-animation](../myriad-firstperson-animation/SKILL.md)，制作或修改技能特效先读[分层特效规范](../myriad-neoforge/references/layered-vfx.md)。按实际变更分别选音效、图标、数值或文档治理。
+- **整合验收**。从第 5 节开始。只做实机采集可直接用 [mcpfabric-client-acceptance](../mcpfabric-client-acceptance/SKILL.md)，复用已有验收和版本信息，注明需复测项。仅观察动作、声音或模型时无需加载对应制作技能。
+
+同一会话切换子票时先核对差异，已读且仍适用的规则直接沿用。用户点名的技能和 `AGENTS.md` 必读条件始终保留。不要把链接列表当作开工阅读清单。
 
 ## 1. 定义角色与首测规则
 
