@@ -886,13 +886,6 @@ def cmd_status(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_panel(args):
-    sid = args.session or load_state().get("sessionId")
-    if not sid:
-        raise SystemExit("No managed session")
-    return session_panel.monitor(sid, STATE_FILE, load_state, BridgeClient, stop_session)
-
-
 def cmd_down(args):
     return stop_session(args.session or load_state().get("sessionId"))
 
@@ -938,7 +931,6 @@ def shutdown(state):
     stop_owned(sid)
     if load_state().get("sessionId") == sid:
         STATE_FILE.unlink(missing_ok=True)
-    (STATE_DIR / f"{sid}.command").unlink(missing_ok=True)
     print("Dev session stopped. No tagged processes remain.", flush=True)
     return 0
 
@@ -959,8 +951,30 @@ def active_bridge(state, idle):
 
 def watch_session(sid):
     """Reclaim an abandoned startup, a partially crashed duo or an idle hidden session."""
+    state = load_state()
+    window = session_panel.launch() if state.get("sessionId") == sid and state.get("panel") else None
+    try:
+        return watch_loop(sid, window)
+    finally:
+        if window:
+            window.stdin.close()
+            window.wait(timeout=15)
+
+
+def watch_loop(sid, window):
     while True:
-        time.sleep(2)
+        if window and window.poll() is None:
+            try:
+                window.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                pass
+        elif not window:
+            time.sleep(2)
+        if window and window.poll() is not None:
+            if window.returncode == 42:
+                return stop_session(sid)
+            print("Stop window unavailable. Use dev-session.py down.", flush=True)
+            window = None
         state = load_state()
         if state.get("sessionId") != sid:
             return 0
@@ -1012,6 +1026,7 @@ def run_managed(args):
     state = {"sessionId": sid, "checkout": str(ROOT), "created": time.time(), "starting": os.getpid(), "hidden": args.hidden, "pids": {},
              "mode": args.mode if persistent else args.subcommand, "revision": checkout_id(),
              "idleSeconds": args.idle_seconds if persistent and args.hidden else 0}
+    state["panel"] = args.panel if args.panel is not None else persistent and args.hidden
     if persistent:
         state.update(arena=args.arena, world=args.world, port=args.port)
     with session_panel.lifecycle_lock(STATE_DIR):
@@ -1021,9 +1036,6 @@ def run_managed(args):
         with (STATE_DIR / "watch.log").open("w") as log:
             subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "_watch", sid],
                              stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **process_options(detach=True))
-        show_panel = args.panel if args.panel is not None else persistent and args.hidden
-        if show_panel:
-            session_panel.launch(Path(__file__).resolve(), STATE_DIR, sid)
         if persistent:
             result = cmd_up(args)
             state = load_state()
@@ -1087,11 +1099,7 @@ def build_parser() -> argparse.ArgumentParser:
         p.set_defaults(func=run_managed)
 
     for entry in (p_up, *(sub.choices[name] for name in ("check", "smoke", "capture-firstperson", "capture-lobby"))):
-        entry.add_argument("--panel", action=argparse.BooleanOptionalAction, help="Detached status terminal (default: hidden up only)")
-    panel = sub.add_parser("panel", help="Attach a passive terminal to this checkout")
-    panel.add_argument("--session")
-    panel.set_defaults(func=cmd_panel)
-
+        entry.add_argument("--panel", action=argparse.BooleanOptionalAction, help="One-click stop window (default: hidden up only)")
     p_match = sub.add_parser("start-match", help="Queue both clients, propose 1v1, and sprint into PLAYING (duo mode)")
     p_match.add_argument("--arena", choices=("3v3", "5v5"), default="3v3")
     p_match.add_argument("--wave", type=int, default=0, help="Optional wave number to sprint to after PLAYING (e.g. 3)")

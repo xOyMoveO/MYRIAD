@@ -67,11 +67,17 @@ class LifecycleTests(unittest.TestCase):
             session["watch_session"](self.state["sessionId"])
         self.stop.assert_called_once_with(self.state["sessionId"])
 
-    def test_detach_and_log_do_not_stop(self):
-        from contextlib import nullcontext
-        with patch("sys.stdin.isatty", return_value=True), patch.object(
-                session_panel, "keyboard", return_value=nullcontext(iter("ld").__next__)):
-            session_panel.monitor(self.state["sessionId"], self.path, lambda: self.state, Mock(), self.stop)
+    def test_button_or_close_requests_stop_once(self):
+        window = Mock(returncode=42)
+        window.poll.return_value = 42
+        session["watch_loop"](self.state["sessionId"], window)
+        self.stop.assert_called_once_with(self.state["sessionId"])
+
+    def test_window_failure_does_not_stop_game(self):
+        window = Mock(returncode=1)
+        window.poll.return_value = 1
+        with patch("time.sleep", side_effect=InterruptedError), self.assertRaises(InterruptedError):
+            session["watch_loop"](self.state["sessionId"], window)
         self.stop.assert_not_called()
 
 

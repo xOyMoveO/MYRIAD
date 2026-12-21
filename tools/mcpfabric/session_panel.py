@@ -1,14 +1,14 @@
-"""Detached, passive terminal for a single checkout and session."""
+"""Stop window and passive CLI status for a single checkout and session."""
 from contextlib import contextmanager
 import json
 import errno
 import os
-import shlex
+from pathlib import Path
 import subprocess
 import sys
 import time
 
-from session_control import pid_alive
+from session_control import pid_alive, process_options
 
 
 @contextmanager
@@ -33,25 +33,16 @@ def lifecycle_lock(directory):
         yield  # Closing the file releases the lock even after process failure.
 
 
-def launch(script, directory, sid):
-    cmd = [sys.executable, str(script), "panel", "--session", sid]
+def launch():
+    cmd = ["java", "-Xmx48m"]
+    if sys.platform == "darwin":
+        cmd.append("-Dapple.awt.UIElement=true")
+    cmd.append(str(Path(__file__).with_name("StopGame.java")))
     try:
-        if sys.platform == "darwin":
-            entry = directory / f"{sid}.command"
-            entry.write_text("#!/bin/sh\nexec " + shlex.join(cmd) + "\n", encoding="utf-8")
-            entry.chmod(0o700)
-            subprocess.run(["open", "-g", "-a", "Terminal", str(entry)], check=True, timeout=5)
-        elif os.name == "nt":
-            info = subprocess.STARTUPINFO()
-            info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            info.wShowWindow = 4  # SW_SHOWNOACTIVATE
-            subprocess.Popen(cmd, startupinfo=info, creationflags=subprocess.CREATE_NEW_CONSOLE)
-        elif os.environ.get("DISPLAY"):
-            subprocess.Popen(["xterm", "-xrm", "XTerm*focusOnMap: false", "-e", *cmd], start_new_session=True)
-        else:
-            raise OSError("No desktop")
-    except (OSError, subprocess.SubprocessError):
-        print("Terminal unavailable. Run python tools/mcpfabric/dev-session.py panel or down.", flush=True)
+        return subprocess.Popen(cmd, stdin=subprocess.PIPE, **process_options())
+    except OSError:
+        print("Stop window unavailable. Use dev-session.py down.", flush=True)
+        return None
 
 
 def snapshot(state, path, client):
@@ -85,71 +76,6 @@ def snapshot(state, path, client):
                 stage=state.get("stage", "starting" if state.get("starting") else "ready"),
                 elapsed=int(now - state.get("created", last)),
                 idleRemaining=max(0, int(idle - age)) if idle and not state.get("starting") else None)
-
-
-@contextmanager
-def keyboard():
-    if os.name == "nt":
-        import msvcrt
-        def read():
-            for _ in range(10):
-                if msvcrt.kbhit():
-                    return msvcrt.getwch()
-                time.sleep(.1)
-            return ""
-        yield read
-    else:
-        import select
-        import tty
-        import termios
-        original = termios.tcgetattr(sys.stdin)
-        tty.setcbreak(sys.stdin)
-        try:
-            yield lambda: os.read(sys.stdin.fileno(), 1).decode("ascii", errors="ignore") if select.select([sys.stdin], [], [], 1)[0] else ""
-        finally:
-            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, original)
-
-
-def log_summary(path):
-    # Only display known progress markers, never arbitrary log lines or arguments.
-    import re
-    with path.open("rb") as f:
-        f.seek(max(0, path.stat().st_size - 32768))
-        lines = f.read().decode("utf-8", errors="replace")
-    return re.findall(r"> Task :[\w:]+|BUILD (?:SUCCESSFUL|FAILED)|\[(?:WARN|ERROR)\]|Done \([\d.]+s\)", lines)[-6:]
-
-
-def monitor(sid, path, load, client, stop):
-    if not sys.stdin.isatty():
-        raise SystemExit("Run panel in a terminal. For non-interactive use: status --passive")
-    logs = False
-    error = ""
-    with keyboard() as read:
-        while True:
-            state = load()
-            if state.get("sessionId") != sid:
-                print("Session ended or replaced.")
-                return 0
-            data = snapshot(state, path, client)
-            print("\033[2J\033[HMYRIAD  ", path.parents[2], " ", sid[:8])
-            print(json.dumps(data, ensure_ascii=False, indent=2))
-            if logs:
-                for role in state["pids"]:
-                    log = path.parent / f"{role}.log"
-                    if log.is_file():
-                        print(log, *log_summary(log))
-            print(error, "\n[S] stop session  [D] detach  [L] toggle log highlights", flush=True)
-            key = read().lower()
-            if key == "d":
-                return 0
-            if key == "l":
-                logs = not logs
-            if key == "s":
-                print("Stopping ...", flush=True)
-                try:
-                    return stop(sid)
-                except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
-                    error = f"{exc}. Retry S or run dev-session.py down --session {sid}"
 
 
 def spawn_capture(root, command, **kwargs):
