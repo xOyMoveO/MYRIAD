@@ -144,6 +144,7 @@ public final class CombatRegressionTests {
         register("rift_crab_minimap", RiftCrabMinimapChecks::run);
         register("tower_cover", TowerCoverChecks::run);
         register("training_ui", TrainingUiChecks::run);
+        register("vfx_lifecycle_visibility", VfxLifecycleAndVisibilityChecks::run);
         register("world_time", WorldTimeChecks::run);
     }
 
