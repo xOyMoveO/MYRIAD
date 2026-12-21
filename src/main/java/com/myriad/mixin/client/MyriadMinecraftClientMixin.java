@@ -34,10 +34,21 @@ public abstract class MyriadMinecraftClientMixin {
     private void myriad$consumeMeleePress(CallbackInfo ci) {
         com.myriad.client.input.LuoxiaInput.afterKeybinds();
         var mc = (Minecraft)(Object)this;
-        if (!com.myriad.client.input.MeleeAttackBuffer.ready(mc) || missTime > 0) return;
-        pick(1.0f);
-        if (com.myriad.client.input.MeleeAssistInput.hasAttackTarget(mc)) MyriadClient.submitBufferedMelee(mc);
-        else com.myriad.client.input.InputFeedback.show(com.myriad.combat.InputFailure.ATTACK_TARGET);
+        if (com.myriad.client.input.MeleeAttackBuffer.ready(mc)) {
+            if (missTime > 0) return;
+            pick(1.0f);
+            if (com.myriad.client.input.MeleeAssistInput.hasAttackTarget(mc)) MyriadClient.submitBufferedMelee(mc);
+            else com.myriad.client.input.InputFeedback.show(com.myriad.combat.InputFailure.ATTACK_TARGET);
+            return;
+        }
+        if (missTime <= 0 && com.myriad.client.input.MeleeAttackBuffer.canHoldAutoAttack(mc)) {
+            pick(1.0f);
+            if (com.myriad.client.input.MeleeAssistInput.hasAttackTarget(mc)) {
+                MyriadClient.submitBufferedMelee(mc);
+                return;
+            }
+        }
+        MyriadClient.tickHoldRangedAutoAttack(mc);
     }
 
 
@@ -62,6 +73,8 @@ public abstract class MyriadMinecraftClientMixin {
         if(!com.myriad.client.ClientDataHolder.modEnabled()
                 || com.myriad.client.ClientDataHolder.characterId().isEmpty())return;
         if(com.myriad.client.input.MeleeAttackBuffer.suppressMining() && held
+                || held && com.myriad.client.ClientDataHolder.canFight()
+                        && com.myriad.client.input.MeleeAssistInput.hasAttackTarget((Minecraft)(Object)this)
                 || com.myriad.client.RespawnSpectatorView.isActive()
                 || com.myriad.client.ClientDataHolder.placementType()!=0
                 || com.myriad.client.ClientDataHolder.isChanneling()

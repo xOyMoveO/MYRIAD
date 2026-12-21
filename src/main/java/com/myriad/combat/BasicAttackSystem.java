@@ -27,7 +27,7 @@ import net.minecraft.world.phys.HitResult;
  */
 public final class BasicAttackSystem {
     private static final Map<UUID, AttackCooldown> ATTACK_COOLDOWNS = new HashMap<>();
-    public static final double MELEE_REACH = 3.0;
+    public static final double MELEE_REACH = 3.7;
     public static final double MELEE_HALF_ANGLE = Math.toRadians(40);
 
     private BasicAttackSystem() { }

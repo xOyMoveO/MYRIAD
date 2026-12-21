@@ -20,11 +20,19 @@ import java.util.WeakHashMap;
 /** Vanilla handles picking, swing and immediate attack. Only validate game rules
  * and retain pre-reset strength for the existing mod-attribute damage pipeline. */
 public final class VanillaMeleeAttack {
+    public static final double MELEE_LATENCY_BUFFER = 0.45;
+
     public interface AttackRecoveryAccess {
         void myriad$resetAttackRecovery();
     }
 
     public static void resetAttackRecovery(ServerPlayer player) {
+        if (player instanceof AttackRecoveryAccess access) {
+            access.myriad$resetAttackRecovery();
+        }
+    }
+
+    public static void restoreClientRecovery(net.minecraft.world.entity.player.Player player) {
         if (player instanceof AttackRecoveryAccess access) {
             access.myriad$resetAttackRecovery();
         }
@@ -83,24 +91,29 @@ public final class VanillaMeleeAttack {
     /** Only the dedicated buffered intent receives grace. The target is never reserved. */
     public static void tryBuffered(ServerPlayer player) {
         if (PENDING.containsKey(player) || !canSubmitIntent(player)) return;
-        if (player.getAttackStrengthScale(1.5f) < 1) {
-            InputFailure.RECOVERING.send(player);
-            return;
+        int neededTicks = 0;
+        if (player.getAttackStrengthScale(.5f) < 1) {
+            if (player.getAttackStrengthScale(1.5f) >= 1) neededTicks = 1;
+            else if (player.getAttackStrengthScale(2.5f) >= 1) neededTicks = 2;
+            else {
+                InputFailure.RECOVERING.send(player);
+                return;
+            }
         }
         LivingEntity target = MeleeAssistTargeting.buffered(player);
-        if (target == null || player.getAttackStrengthScale(.5f) >= 1) {
+        if (target == null || neededTicks == 0) {
             strike(player, target);
             return;
         }
         var data = PlayerDataProvider.get(player);
-        PENDING.put(player, new Pending(player.tickCount + 1, player.level().dimension(),
+        PENDING.put(player, new Pending(player.tickCount + neededTicks, player.level().dimension(),
                 player.getInventory().getSelectedSlot(), player.getMainHandItem(), data, data.getCharacterId()));
     }
 
     /** Observe native recovery only after this player's next simulation step and accepted position. */
     public static void tickBuffered(ServerPlayer player) {
         var pending = PENDING.get(player);
-        if (pending == null || player.tickCount == pending.dueTick() - 1) return;
+        if (pending == null || player.tickCount < pending.dueTick()) return;
         PENDING.remove(player);
         var data = PlayerDataProvider.get(player);
         if (player.tickCount != pending.dueTick() || !player.level().dimension().equals(pending.dimension())
@@ -116,6 +129,9 @@ public final class VanillaMeleeAttack {
         if (target == null) {
             if (com.myriad.character.skills.rivet.RivetBarricades.tryMeleeHit(player)) return;
             if (com.myriad.character.skills.yike.RefractionPrisms.tryMeleeHit(player)) return;
+            if (player.getAttackStrengthScale(.5f) >= 1) {
+                com.myriad.network.payload.UiFeedbackPayload.restoreMeleeRecovery(player);
+            }
             InputFailure.ATTACK_TARGET.send(player);
             return;
         }
@@ -129,7 +145,7 @@ public final class VanillaMeleeAttack {
     static boolean validTarget(ServerPlayer player, LivingEntity target) {
         return target.isAlive() && target != player && SkillTargets.hostile(player, target)
                 && !(target instanceof net.minecraft.world.entity.player.Player victim && (victim.isCreative() || victim.isSpectator()))
-                && player.isWithinEntityInteractionRange(target, 0) && player.hasLineOfSight(target)
+                && player.isWithinEntityInteractionRange(target, MELEE_LATENCY_BUFFER) && player.hasLineOfSight(target)
                 && VisionSystem.canSee(player, target) && !target.isInvisibleTo(player);
     }
 

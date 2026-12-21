@@ -71,7 +71,8 @@ public final class TideRange {
         var box=target.getBoundingBox();
         Vec3 point=surface(player,box,eye,end,target.getPickRadius());
         if (point!=null) return point;
-        var graze=BasicAttackAssist.contact(eye,end,false,REACH,box,target.getPickRadius());
+        var graze=BasicAttackAssist.meleeConeContact(eye,end,false,REACH,box,true,
+                BasicAttackAssist.enabled() ? BasicAttackAssist.DEFAULT_FRACTION : 0);
         return graze!=null && clear(player,eye,graze.originalPoint()) ? graze.originalPoint() : null;
     }
 

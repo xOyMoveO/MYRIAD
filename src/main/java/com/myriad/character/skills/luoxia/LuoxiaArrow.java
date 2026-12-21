@@ -110,13 +110,16 @@ final class LuoxiaArrow {
                                        java.util.function.Function<LivingEntity, Impact> impact) {
         UUID clock = UUID.randomUUID();
         int id = c.newVisualInstance();
-        Vec3 direction = aim.normalize();
         double radius = entityPadding(shape);
+        Vec3 direction = basic
+                ? com.myriad.combat.BasicAttackAssist.magnetizedAim(c.player, origin, aim, range, 4.5, radius)
+                : aim.normalize();
         double speed=velocity*com.myriad.combat.HeroProjectileTuning.SPEED;
 
         class Flight {
             Vec3 pos = origin;
             double remaining = range;
+            double traveled = 0;
             long last = c.now();
             boolean piercing = shape == Shape.LANCE;
             final Set<UUID> struck = new HashSet<>();
@@ -162,7 +165,7 @@ final class LuoxiaArrow {
                         segment.contact(bounds, radius, remaining).ifPresent(at -> hits.add(new Contact(target, at)));
                     }
                     if (hits.isEmpty()) {
-                        var assisted = ProjectileBasicAttack.firstAssistedHit(segment, candidates, radius, remaining);
+                        var assisted = ProjectileBasicAttack.firstAssistedHit(segment, candidates, radius, remaining, traveled);
                         if (assisted != null) hits.add(new Contact(assisted.target(), assisted.point()));
                     }
                 } else {
@@ -201,7 +204,9 @@ final class LuoxiaArrow {
                 }
                 if (stopsAtPrism(segmentStart, end)) return false;
                 LuoxiaVfx.wake(c, pos, end, shape, lane, sweetSpot);
-                remaining -= pos.distanceTo(end);
+                double stepLength = pos.distanceTo(end);
+                remaining -= stepLength;
+                traveled += stepLength;
                 if (segment.blocked() || remaining <= 1E-6) {
                     segment.showWindIntercept();
                     finish();

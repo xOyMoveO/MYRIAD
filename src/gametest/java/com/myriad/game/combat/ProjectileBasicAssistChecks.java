@@ -110,7 +110,7 @@ public final class ProjectileBasicAssistChecks {
 
         float[] before = {JiarenManager.hp(dummy.getUUID())};
         boolean[] done = {false};
-        for (int tick = 1; tick <= 47; tick++) {
+        for (int tick = 1; tick <= 80; tick++) {
             int current = tick;
             h.runAfterDelay(tick, () -> {
                 if (done[0]) return;
@@ -128,22 +128,45 @@ public final class ProjectileBasicAssistChecks {
                     if (current == 13) {
                         h.assertTrue(pig.getHealth() < 1000 && JiarenManager.hp(dummy.getUUID()) == before[0],
                                 "A later baseline contact beats an earlier assist contact in the same step");
+                        AbilityRuntime.clear(player);
+                        com.myriad.character.skills.yike.YikeBasicAttack.clear(player);
+                        before[0] = JiarenManager.hp(dummy.getUUID());
+                        dummy.damageCooldownTime = 0;
+                        // Horizontal grazing for Yike: 0.30 blocks outside box edge at 4 blocks forward.
+                        dummy.setPos(origin.x + dummy.getBbWidth() / 2 + 0.30, origin.y, origin.z + 4.0);
+                        pig.discard();
+                        BasicAttackSystem.tryAttack(player, 0);
+                    }
+                    if (current == 21) {
+                        assertGrazing(h, dummy, before[0], "Yike horizontal");
+                        AbilityRuntime.clear(player);
+                        before[0] = JiarenManager.hp(dummy.getUUID());
+                        dummy.damageCooldownTime = 0;
                         PlayerDataProvider.chooseCharacter(player, CharacterType.LUOXIA);
                         var data = PlayerDataProvider.get(player);
                         data.setSkillLevel(FirstGroupSkills.node("luoxia", 2).getId(), 1);
                         data.setMana(700);
-                        pig.discard();
                         lower(dummy, player, .30, 4);
                         SkillSystem.cast(player, CharacterType.SLOT_Q);
                     }
-                    if (current == 23) {
+                    if (current == 31) {
                         h.assertTrue(JiarenManager.hp(dummy.getUUID()) == before[0], "Luoxia's skill arrow stays within its .108 radius");
                         BasicAttackSystem.tryAttack(player, LuoxiaBow.PRESS);
                     }
-                    if (current == 39) BasicAttackSystem.tryAttack(player, LuoxiaBow.RELEASE);
-                    AbilityRuntime.tick(player);
-                    if (current == 47) {
+                    if (current == 47) BasicAttackSystem.tryAttack(player, LuoxiaBow.RELEASE);
+                    if (current == 55) {
                         assertGrazing(h, dummy, before[0], "Luoxia");
+                        AbilityRuntime.clear(player);
+                        before[0] = JiarenManager.hp(dummy.getUUID());
+                        dummy.damageCooldownTime = 0;
+                        // Horizontal grazing + mild magnetism for Luoxia basic arrow at 6 blocks forward.
+                        dummy.setPos(origin.x + dummy.getBbWidth() / 2 + 0.32, origin.y, origin.z + 6.0);
+                        BasicAttackSystem.tryAttack(player, LuoxiaBow.PRESS);
+                    }
+                    if (current == 71) BasicAttackSystem.tryAttack(player, LuoxiaBow.RELEASE);
+                    AbilityRuntime.tick(player);
+                    if (current == 80) {
+                        assertGrazing(h, dummy, before[0], "Luoxia horizontal");
                         done[0] = true;
                         cleanup.run();
                         h.succeed();

@@ -195,6 +195,7 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.FEEDBACK,
                 () -> com.myriad.client.input.TideInput.draw(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.PROMPTS, () -> {
+            renderBasicCrosshairCue(gui);
             renderPlacementHint(gui, font);
             renderSulanCrosshairCue(gui, font);
             renderHeroRespawn(gui, font);
@@ -546,6 +547,87 @@ public class HudOverlay implements HudElement {
         int defenseX = cx - defenseWidth / 2;
         gui.text(font, physical, defenseX, by + h + 4, 0xFFE6BF7A);
         gui.text(font, magic, defenseX + font.width(physical) + gap, by + h + 4, 0xFF78C9FF);
+    }
+
+    /** 准星命中态提示：目标处于普攻有效射程与容错锥内时，在准星四角显示细微就绪/冷却提示。 */
+    private void renderBasicCrosshairCue(GuiGraphicsExtractor gui) {
+        Minecraft mc = Minecraft.getInstance();
+        var player = mc.player;
+        if (player == null || mc.level == null || mc.gui.screen() != null
+                || !mc.options.getCameraType().isFirstPerson()
+                || mc.getCameraEntity() != player
+                || !ClientDataHolder.canFight()
+                || ClientDataHolder.placementType() != 0
+                || !player.isAlive() || player.isSpectator()
+                || !com.myriad.player.PlayerDataProvider.isInitialWeapon(player.getMainHandItem())) {
+            return;
+        }
+        CharacterType role = CharacterType.byId(ClientDataHolder.characterId());
+        if (role == null) return;
+        boolean inTarget = com.myriad.combat.VanillaMeleeAttack.usesVanilla(role)
+                ? com.myriad.client.input.MeleeAssistInput.hasAttackTarget(mc)
+                : hasRangedBasicTarget(mc, role);
+        if (!inTarget) return;
+
+        boolean ready = role == CharacterType.LUOXIA
+                || com.myriad.client.input.BasicAttackReadiness.canAttack(player);
+        int color = ready ? 0xEEFF5555 : 0x99FFD088;
+        int cx = mc.getWindow().getGuiScaledWidth() / 2;
+        int cy = mc.getWindow().getGuiScaledHeight() / 2;
+        // 4 compact 2px corner ticks around the reticle without covering the center pixel.
+        gui.fill(cx - 7, cy - 6, cx - 5, cy - 5, color);
+        gui.fill(cx - 6, cy - 7, cx - 5, cy - 5, color);
+        gui.fill(cx + 5, cy - 6, cx + 7, cy - 5, color);
+        gui.fill(cx + 5, cy - 7, cx + 6, cy - 5, color);
+        gui.fill(cx - 7, cy + 5, cx - 5, cy + 6, color);
+        gui.fill(cx - 6, cy + 5, cx - 5, cy + 7, color);
+        gui.fill(cx + 5, cy + 5, cx + 7, cy + 6, color);
+        gui.fill(cx + 5, cy + 5, cx + 6, cy + 7, color);
+    }
+
+    private boolean hasRangedBasicTarget(Minecraft mc, CharacterType role) {
+        var player = mc.player;
+        if (player == null || mc.level == null) return false;
+        double range = switch (role) {
+            case YIKE -> com.myriad.character.skills.yike.YikeBasicAttack.RANGE;
+            case LUOXIA -> com.myriad.character.skills.luoxia.LuoxiaBow.NORMAL_RANGE;
+            case XUANCHEN, HANZE, QINGLUO, YUNSHENG -> com.myriad.combat.MagicBullet.MAX_RANGE;
+            default -> 0;
+        };
+        if (range <= 0) return false;
+        var eye = player.getEyePosition();
+        var look = player.getLookAngle().normalize();
+        if (look.lengthSqr() < 1e-6) return false;
+        var desired = eye.add(look.scale(range));
+        var block = mc.level.clip(new net.minecraft.world.level.ClipContext(
+                eye, desired, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        var end = block.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? desired : block.getLocation();
+        double maxDistSqr = eye.distanceToSqr(end);
+        if (maxDistSqr < 0.25) return false;
+        double minCos = Math.cos(Math.toRadians(5.0));
+        double directPad = role == CharacterType.YIKE ? 0.38 : role == CharacterType.LUOXIA ? 0.35 : 0.90;
+        var search = new net.minecraft.world.phys.AABB(eye, end).inflate(2.5);
+        for (var candidate : mc.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, search,
+                e -> e != player && e.isAlive() && !e.isSpectator()
+                        && (com.myriad.client.input.MeleeAssistInput.visibleOpponent(player, e)
+                                || e instanceof com.myriad.game.lane.DefenseTowerEntity))) {
+            var box = candidate.getBoundingBox();
+            var expanded = box.inflate(directPad);
+            var aimPoint = new net.minecraft.world.phys.Vec3(
+                    box.getCenter().x, box.minY + box.getYsize() * 0.58, box.getCenter().z);
+            var delta = aimPoint.subtract(eye);
+            double distSqr = delta.lengthSqr();
+            if (distSqr > maxDistSqr) continue;
+            boolean direct = expanded.contains(eye) || expanded.clip(eye, end).isPresent();
+            boolean inCone = distSqr >= 0.16 && look.dot(delta.normalize()) >= minCos;
+            if (!direct && !inCone) continue;
+            var los = mc.level.clip(new net.minecraft.world.level.ClipContext(
+                    eye, aimPoint, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+            if (los.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+        }
+        return false;
     }
 
     /** 屏幕中央：墨尘布阵提示（左键释放 / 右键取消） */

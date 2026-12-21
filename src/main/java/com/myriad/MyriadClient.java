@@ -167,6 +167,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.ClientDataHolder.resetConnection();});
     }
 
+    private static int lastHoldRangedTick = Integer.MIN_VALUE;
+
     /** Called at Minecraft.startAttack, including keyboard or mouse rebound attacks. */
     public static AttackInput attack(boolean allowMeleeAssist) {
         AttackInput event = new AttackInput();
@@ -175,8 +177,61 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         event.setMeleeAssist(allowMeleeAssist && !event.isCanceled()
                 && com.myriad.client.input.MeleeAssistInput.shouldAssist(mc));
         predictAttack(event);
-        if (event.isMeleeAssist()) com.myriad.client.input.MeleeAssistInput.send(mc.player, false);
+        if (event.isMeleeAssist()) {
+            com.myriad.client.input.MeleeAssistInput.send(mc.player, false);
+        } else if (!event.isCanceled() && com.myriad.client.input.MeleeAssistInput.consumeCombatAirWhiff(mc)) {
+            event.setCanceled(true);
+        }
         return event;
+    }
+
+    /** Allow holding attack/use in combat to seamlessly fire basic attacks on full recovery. */
+    public static void tickHoldRangedAutoAttack(Minecraft mc) {
+        var lp = mc.player;
+        if (lp == null || mc.level == null || mc.gui.screen() != null
+                || !com.myriad.client.ClientDataHolder.canFight()
+                || com.myriad.client.RespawnSpectatorView.isActive()
+                || com.myriad.client.ClientDataHolder.placementType() != 0
+                || com.myriad.client.ClientDataHolder.isChanneling()
+                || com.myriad.client.ClientDataHolder.buffTicks("g1_stun") > 0) return;
+        if (lp.tickCount - lastHoldRangedTick < 2) return;
+        String role = com.myriad.client.ClientDataHolder.characterId();
+        if ("yike".equals(role)) {
+            if (mc.options.keyAttack.isDown() && com.myriad.client.input.BasicAttackReadiness.canAttack(lp)
+                    && lp.getMainHandItem().is(com.myriad.registry.ModItems.HONG_LIE.get())) {
+                lastHoldRangedTick = lp.tickCount;
+                Packets.sendToServer(new NetworkSetup.BasicAttackPayload(-1));
+            }
+            return;
+        }
+        if (mc.options.keyUse.isDown()
+                && ("xuanchen".equalsIgnoreCase(role) || "hanze".equalsIgnoreCase(role)
+                        || "qingluo".equalsIgnoreCase(role) || "yunsheng".equalsIgnoreCase(role))
+                && isInitialWeaponClient(lp.getMainHandItem())
+                && com.myriad.client.ClientDataHolder.magicBulletCooldownNow() <= 0
+                && !isMageRightClickInteractTarget(mc.hitResult)) {
+            lastHoldRangedTick = lp.tickCount;
+            com.myriad.client.firstperson.hand.InkFlagView.prepareBasic();
+            Packets.sendToServer(new NetworkSetup.MagicBulletFirePayload());
+        }
+    }
+
+    private static boolean isMageRightClickInteractTarget(net.minecraft.world.phys.HitResult hit) {
+        if (hit instanceof net.minecraft.world.phys.EntityHitResult entityHit
+                && entityHit.getEntity() instanceof net.minecraft.world.entity.npc.villager.Villager villager
+                && villager.hasCustomName()) {
+            String dummyName = villager.getName().getString();
+            if (dummyName.equals(net.minecraft.network.chat.Component
+                            .translatable("entity.myriad.jiaren").getString())
+                    || dummyName.equals("友方灵偶")) {
+                return true;
+            }
+        }
+        return hit instanceof net.minecraft.world.phys.EntityHitResult entityHit
+                && entityHit.getEntity() instanceof net.minecraft.world.entity.decoration.ArmorStand stand
+                && stand.getTeam() != null
+                && com.myriad.character.skills.xuanchen.ChuanSongZhenSkill.ARRAY_TEAM
+                        .equals(stand.getTeam().getName());
     }
 
     /** The reservation was already validated and consumed after repicking the current crosshair. */
@@ -231,6 +286,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             event.setSwingHand(false);event.setCanceled(true);return;
         }
         if("yike".equals(com.myriad.client.ClientDataHolder.characterId())){
+            lastHoldRangedTick = mc.player.tickCount;
             Packets.sendToServer(new NetworkSetup.BasicAttackPayload(-1));
             event.setSwingHand(false);event.setCanceled(true);return;
         }
@@ -363,28 +419,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                             || "qingluo".equalsIgnoreCase(com.myriad.client.ClientDataHolder.characterId())
                             || "yunsheng".equalsIgnoreCase(com.myriad.client.ClientDataHolder.characterId()))
                     && isInitialWeaponClient(lp.getMainHandItem())) {
-                // 准星指向传送阵盔甲架（专用队伍标记）：不拦截，走原版实体交互（传送）
-                net.minecraft.world.phys.HitResult hit = Minecraft.getInstance().hitResult;
-                // 训练假人的右键设置优先于法术弹，避免法师手持初始武器时无法打开界面。
-                if (hit instanceof net.minecraft.world.phys.EntityHitResult entityHit
-                        && entityHit.getEntity() instanceof net.minecraft.world.entity.npc.villager.Villager villager
-                        && villager.hasCustomName()) {
-                    String dummyName = villager.getName().getString();
-                    if (dummyName.equals(net.minecraft.network.chat.Component
-                                    .translatable("entity.myriad.jiaren").getString())
-                            || dummyName.equals("友方灵偶")) {
-                        return;
-                    }
-                }
-                if (hit != null && hit.getType() == net.minecraft.world.phys.HitResult.Type.ENTITY
-                        && ((net.minecraft.world.phys.EntityHitResult) hit).getEntity()
-                                instanceof net.minecraft.world.entity.decoration.ArmorStand stand
-                        && stand.getTeam() != null
-                        && com.myriad.character.skills.xuanchen.ChuanSongZhenSkill.ARRAY_TEAM
-                                .equals(stand.getTeam().getName())) {
+                if (isMageRightClickInteractTarget(Minecraft.getInstance().hitResult)) {
                     return;
                 }
                 event.setCanceled(true);
+                lastHoldRangedTick = lp.tickCount;
                 com.myriad.client.firstperson.hand.InkFlagView.prepareBasic();
                 Packets.sendToServer(new NetworkSetup.MagicBulletFirePayload());
             }
