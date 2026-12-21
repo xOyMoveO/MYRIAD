@@ -1,12 +1,14 @@
 package com.myriad.character.skills.hanze;
 
 import com.myriad.character.ability.AbilityDamageFormula;
+import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.StaffHandCues;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -48,16 +50,59 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
         StaffHandCues.select(c, active);
     }
 
+    /** Returns the active windup blast radius (4.5 base, 6.0 when overlapping own barrier), or 0 if not winding up. */
+    public static double activeWarningRadius(ServerPlayer owner) {
+        Cast winding = AbilityRuntime.winding(owner);
+        if (winding == null || !"g2_hanze_ma".equals(winding.skill.getId()) || winding.point == null) {
+            return 0.0;
+        }
+        return blastRadius(IceBarriers.overlapping(owner, winding.point, RADIUS));
+    }
+
+    private static double blastRadius(List<IceBarriers.Barrier> barriers) {
+        return barriers.isEmpty() ? RADIUS : EXPANDED_RADIUS;
+    }
+
     @Override public void windupPose(Cast c, boolean active) {
         StaffHandCues.charge(c, active);
+        if (!active) {
+            endWarning(c);
+            return;
+        }
+        // The runtime calls this on every windup tick, including during local slow time.
+        var warning = c.memory("zeroWarning");
+        double radius = blastRadius(IceBarriers.overlapping(c.player, c.point, RADIUS));
+        if (warning.count != 0 && warning.distance != radius) endWarning(c);
+        if (warning.count == 0) {
+            warning.count = c.newVisualInstance();
+            warning.distance = radius;
+        } else if (c.now() - warning.last < 2) {
+            return;
+        }
+        warning.last = c.now();
+        double fill = Math.clamp(c.windupProgress(), 0.03, 1.0);
+        AbilityVisuals.groundSeal(c, c.point, RADIUS, 359, 4, warning.count);
+        AbilityVisuals.groundSeal(c, c.point.add(0, 0.015, 0), RADIUS * fill, 359, 4, warning.count);
+        if (radius == EXPANDED_RADIUS) {
+            AbilityVisuals.groundSeal(c, c.point.add(0, 0.01, 0), radius,
+                    IceBarrierVfxGeometry.ANGLE_EXPANDED_WARNING, 4, warning.count);
+        }
+    }
+
+    private static void endWarning(Cast c) {
+        var warning = c.memory("zeroWarning");
+        if (warning.count != 0) AbilityVisuals.finishFlight(c, warning.count);
+        warning.count = 0;
     }
 
     @Override public void release(Cast c) {
         Vec3 at = c.point;
+        if (at == null) return;
         c.windup(WINDUP_TICKS, 0, () -> {
+            endWarning(c);
             StaffHandCues.release(c);
             List<IceBarriers.Barrier> barriers = IceBarriers.overlapping(c.player, at, RADIUS);
-            double blastRadius = barriers.isEmpty() ? RADIUS : EXPANDED_RADIUS;
+            double blastRadius = blastRadius(barriers);
             for (var b : barriers) {
                 IceBarriers.shatter(c, b, b.center.subtract(at), false, 0f, null);
             }
@@ -73,9 +118,5 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
             Vec3 heading = c.forward(1).multiply(1, 0, 1).normalize();
             AbilityVisuals.emit(c, PILLAR, at, at.add(heading).add(0, 3, 0), .75, 0, 13, false);
         });
-    }
-
-    @Override public void present(Cast c) {
-        AbilityVisuals.warning(c, c.point, RADIUS, WINDUP_TICKS);
     }
 }

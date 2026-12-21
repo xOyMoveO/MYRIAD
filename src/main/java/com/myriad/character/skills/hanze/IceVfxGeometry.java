@@ -14,6 +14,14 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 import static com.myriad.character.ability.FrostHerbLayers.*;
 
 public final class IceVfxGeometry {
+    /** Distinct angle markers carried on existing theme=6 payloads. */
+    public static final int ANGLE_STACK_BASE = 200;
+    public static final int ANGLE_ROOT_SHACKLE = 210;
+    public static final int ANGLE_BRITTLE_CRACK = 211;
+    public static final int ANGLE_FREEZE_SNAP_STACK = 212;
+    public static final int ANGLE_FREEZE_DIRECT = 213;
+    public static final int ANGLE_HEAVY_ICICLE = 220;
+
     private IceVfxGeometry() {}
 
     public static boolean usesSpikeModel(AbilityVfxPayload p) {
@@ -21,6 +29,7 @@ public final class IceVfxGeometry {
     }
 
     public static List<Quad> build(AbilityVfxPayload p, float age, boolean reduced) {
+        if (IceBarrierVfxGeometry.handles(p)) return IceBarrierVfxGeometry.build(p, age, reduced);
         var b = new AbilityMeshBuilder(p,age,reduced,maxQuads(p));
         Vec3 at = p.from(), end = p.to(), forward = direction(at,end), side = side(forward);
         double clock = p.started()%240 + age;
@@ -30,17 +39,23 @@ public final class IceVfxGeometry {
                 if (at.distanceToSqr(end) < 1e-8) break;
                 Vec3 head = at.lerp(end,Math.clamp(age,0,1));
                 boolean lance = p.variant()==5;
+                boolean heavyIcicle = p.variant()==2 && Math.round(p.angle())==ANGLE_HEAVY_ICICLE;
                 Vec3 normal = side.cross(forward);
-                double rotation = clock*(lance?.17:.41);
+                double rotation = clock*(lance?.17:heavyIcicle?.28:.41);
                 Vec3 wing = side.scale(Math.cos(rotation)).add(normal.scale(Math.sin(rotation)));
                 Vec3 up = wing.cross(forward);
                 com.myriad.character.ability.FrostHerbModels.frost(b,head,forward,p.variant(),clock);
-                double size=p.variant()==0?.71:lance?1.33:1;
-                Vec3 rear = head.subtract(forward.scale((lance?.75:.31)*size));
+                double size=p.variant()==0?.71:lance?1.33:heavyIcicle?1.45:1;
+                if (heavyIcicle) {
+                    prism(b,head.subtract(forward.scale(.10)),forward,wing,up,1.18,.24);
+                    b.frame(head.subtract(forward.scale(.12)),forward,wing,.52,.22,FROST_HD_PLATE,(int)(clock*.7),.92);
+                    b.frame(head.subtract(forward.scale(.12)),forward,up,.52,.22,FROST_HD_SHIVER,(int)(clock*.7+1),.88);
+                }
+                Vec3 rear = head.subtract(forward.scale((lance?.75:heavyIcicle?.48:.31)*size));
                 Vec3 tail = rear.subtract(forward.scale(.92*size));
-                ribbon(b,tail,rear,wing,.20*size,FROST_HD_STREAM,clock,.96);
-                ribbon(b,tail.add(up.scale(.027)),rear.add(up.scale(.027)),up,.25*size,FROST_HD_MIST,clock+2,.72);
-                if(!reduced)b.frame(rear.subtract(forward.scale(.21)),forward,up,.55*size,.23*size,FROST_HD_SHARD,(int)(clock*.8+2),.87);
+                ribbon(b,tail,rear,wing,(heavyIcicle?.28:.20)*size,FROST_HD_STREAM,clock,.96);
+                ribbon(b,tail.add(up.scale(.027)),rear.add(up.scale(.027)),up,(heavyIcicle?.34:.25)*size,FROST_HD_MIST,clock+2,.72);
+                if(!reduced)b.frame(rear.subtract(forward.scale(.21)),forward,up,.55*size,(heavyIcicle?.30:.23)*size,FROST_HD_SHARD,(int)(clock*.8+2),.87);
             }
             case TRAIL, BEAM -> {
                 Vec3 up = side.cross(forward);
@@ -59,11 +74,16 @@ public final class IceVfxGeometry {
             }
             case BURST -> impact(b,p,at,r,clock);
             case ARC -> {
-                Vec3 brace = at.add(forward.scale(.33));
-                b.frame(brace,forward,UP,r*.71,r*.23,FROST_HD_SHIVER,(int)(clock),.91);
-                b.frame(brace.add(side.scale(.024)),forward,side,r*.77,r*.32,FROST_HD_STREAM,(int)(clock+1),.90);
-                chips(b,brace,r*.55,.60,FROST_HD_SHARD,clock,5,.93);
+                if (p.angle() > 0 && p.angle() < 180) {
+                    sectorArc(b, p, at, end, r, clock);
+                } else {
+                    Vec3 brace = at.add(forward.scale(.33));
+                    b.frame(brace,forward,UP,r*.71,r*.23,FROST_HD_SHIVER,(int)(clock),.91);
+                    b.frame(brace.add(side.scale(.024)),forward,side,r*.77,r*.32,FROST_HD_STREAM,(int)(clock+1),.90);
+                    chips(b,brace,r*.55,.60,FROST_HD_SHARD,clock,5,.93);
+                }
             }
+            // WALL and directional barrier bursts/warning are delegated to IceBarrierVfxGeometry above.
             default -> {
                 rim(b,at,r,FROST_HD_RIM,clock,.85);
                 chips(b,at,r,.49,FROST_HD_SHARD,clock,4,.9);
@@ -73,6 +93,10 @@ public final class IceVfxGeometry {
     }
 
     private static void seal(AbilityMeshBuilder b, AbilityVfxPayload p, Vec3 at, double r, double clock) {
+        if (Math.round(p.angle()) == ANGLE_ROOT_SHACKLE) {
+            rootShackle(b, at, r, clock);
+            return;
+        }
         boolean warning = p.angle()==359;
         if (p.variant()==1) {
             chips(b,at,r*1.35,.55,FROST_HD_SHARD,clock,3,.71);
@@ -84,7 +108,7 @@ public final class IceVfxGeometry {
             chips(b,at,r,.39,FROST_HD_SHARD,clock,4,.78);
             return;
         }
-        double open = p.life()>25 ? Math.min(1,.8+b.progress*2.1) : .79+b.progress*.21;
+        double open = warning ? 1.0 : p.life()>25 ? Math.min(1,.8+b.progress*2.1) : .79+b.progress*.21;
         rim(b,at,r*open,FROST_HD_RIM,clock*.34,warning?.70:.94);
         if (p.variant()==6 || p.variant()==7 || warning) {
             double inset = p.variant()==6 ? .88 : .80;
@@ -105,23 +129,84 @@ public final class IceVfxGeometry {
         }
     }
 
-    private static void shield(AbilityMeshBuilder b, int variant, Vec3 at, double r, double clock) {
-        int count = b.reduced ? 3 : variant==7 ? 6 : 4;
-        for (int i=0;i<count;i++) {
-            double a = i * 2*Math.PI/count + clock*.043;
-            Vec3 tangent = new Vec3(-Math.sin(a),0,Math.cos(a));
-            Vec3 outward = new Vec3(Math.cos(a),0,Math.sin(a));
-            Vec3 center = circle(at,r+.17,a,variant==1?.72:.84+.14*(i%2));
-            double w = variant==7?.38:variant==1?.22:.30;
-            Vec3 lean = UP.add(outward.scale(i%2==0?.18:-.11)).normalize();
-            double h = variant==7?.65:variant==1?.38:.56;
-            b.frame(center,tangent,lean,w,h,FROST_HD_PLATE,(int)(clock*.48+i),.94);
-            b.frame(center.add(outward.scale(.031)).add(0,.051,0),lean,tangent,h*.87,w*1.13,
-                    FROST_HD_SHIVER,(int)(clock*.73+i),.71);
-            if (!b.reduced && variant!=1 && i%2==0)
-                prism(b,center.add(outward.scale(.065)),lean,tangent,tangent.cross(lean),h*1.21,w*.29);
+    /** Ankle-level ice cuff strictly tied to real root (g1_root > 0); kept below y=0.35. */
+    private static void rootShackle(AbilityMeshBuilder b, Vec3 at, double r, double clock) {
+        double cuffR = Math.clamp(r, .40, .58);
+        Vec3 floor = at.add(0, .06, 0);
+        rim(b, floor, cuffR, FROST_HD_FISSURE, clock * .3, .95);
+        int clamps = 4;
+        for (int i = 0; i < clamps; i++) {
+            double a = i * Math.PI * .5 + Math.PI * .25;
+            Vec3 radial = new Vec3(Math.cos(a), 0, Math.sin(a));
+            Vec3 tangent = new Vec3(-Math.sin(a), 0, Math.cos(a));
+            Vec3 cuff = circle(at, cuffR * .92, a, .18);
+            Vec3 tilt = UP.subtract(radial.scale(.28)).normalize();
+            b.frame(cuff, tangent, tilt, .20, .14, FROST_HD_PLATE, (int)(clock * .4 + i), .94);
+            b.frame(cuff.add(radial.scale(.03)), radial, UP, .13, .13, FROST_HD_SHARD, (int)(clock * .5 + i), .90);
         }
-        chips(b,at,r+.28,1.37,FROST_HD_SHARD,clock*.86,5,.79);
+    }
+
+    /** Horizontal fan sector anchored at `at` along horizontal heading toward `end` (e.g. E-B 60deg / 6b). */
+    private static void sectorArc(AbilityMeshBuilder b, AbilityVfxPayload p, Vec3 at, Vec3 end, double r, double clock) {
+        Vec3 flat = end.subtract(at).multiply(1, 0, 1);
+        Vec3 heading = flat.lengthSqr() < 1e-8 ? Z : flat.normalize();
+        double halfRad = Math.toRadians(p.angle() * 0.5);
+        double baseYaw = Math.atan2(heading.z, heading.x);
+        Vec3 leftDir = new Vec3(Math.cos(baseYaw - halfRad), 0, Math.sin(baseYaw - halfRad));
+        Vec3 rightDir = new Vec3(Math.cos(baseYaw + halfRad), 0, Math.sin(baseYaw + halfRad));
+        Vec3 ground = new Vec3(at.x, at.y, at.z);
+
+        // Two crisp side edge beams defining the exact angular cone boundary.
+        ribbon(b, ground, ground.add(leftDir.scale(r)), UP, .14, FROST_HD_RIM, clock, .95);
+        ribbon(b, ground, ground.add(rightDir.scale(r)), UP, .14, FROST_HD_RIM, clock + 1, .95);
+
+        int segs = b.reduced ? 5 : 8;
+        double waveR = r * (0.30 + 0.68 * b.progress);
+        for (int i = 0; i < segs; i++) {
+            double a0 = baseYaw - halfRad + (2 * halfRad) * i / segs;
+            double a1 = baseYaw - halfRad + (2 * halfRad) * (i + 1) / segs;
+            Vec3 o0 = ground.add(Math.cos(a0) * r, 0, Math.sin(a0) * r);
+            Vec3 o1 = ground.add(Math.cos(a1) * r, 0, Math.sin(a1) * r);
+            ribbon(b, o0, o1, UP, .16, FROST_HD_FISSURE, clock + i, .92);
+            Vec3 w0 = ground.add(Math.cos(a0) * waveR, .04, Math.sin(a0) * waveR);
+            Vec3 w1 = ground.add(Math.cos(a1) * waveR, .04, Math.sin(a1) * waveR);
+            ribbon(b, w0, w1, UP, .22, FROST_HD_STREAM, clock + i * .7, .88);
+        }
+
+        int rays = b.reduced ? 3 : 5;
+        for (int i = 0; i < rays; i++) {
+            double frac = rays == 1 ? .5 : i / (double)(rays - 1);
+            double a = baseYaw - halfRad + (2 * halfRad) * frac;
+            Vec3 dir = new Vec3(Math.cos(a), 0, Math.sin(a));
+            double startD = r * (.14 + .22 * b.progress);
+            double endD = r * (.55 + .43 * b.progress);
+            ribbon(b, ground.add(dir.scale(startD)).add(0, .03, 0), ground.add(dir.scale(endD)).add(0, .03, 0),
+                    UP, .13, FROST_HD_SHIVER, clock + i, .82);
+            if (!b.reduced) {
+                Vec3 shardPos = ground.add(dir.scale(r * (.35 + .52 * b.progress))).add(0, .18, 0);
+                b.frame(shardPos, dir, UP, .32, .16, FROST_HD_SHARD, (int)(clock + i), .90);
+            }
+        }
+    }
+
+    /** Smooth curved protective frost shell for real shields (P-B v=1, W v=3, U-B v=7), kept below head/health bar. */
+    private static void shield(AbilityMeshBuilder b, int variant, Vec3 at, double r, double clock) {
+        double shellR = Math.max(.62, r + .18);
+        double bandY = variant == 1 ? .68 : .76;
+        rim(b, at.add(0, bandY, 0), shellR, FROST_HD_RIM, clock * .28, variant == 1 ? .62 : .74);
+        int count = b.reduced ? 3 : variant == 7 ? 6 : 4;
+        for (int i = 0; i < count; i++) {
+            double a = i * 2 * Math.PI / count + clock * .038;
+            Vec3 tangent = new Vec3(-Math.sin(a), 0, Math.cos(a));
+            Vec3 outward = new Vec3(Math.cos(a), 0, Math.sin(a));
+            double h = variant == 7 ? .52 : variant == 1 ? .36 : .46;
+            double w = variant == 7 ? .34 : variant == 1 ? .26 : .30;
+            double centerY = variant == 1 ? .82 : variant == 7 ? .90 : .86;
+            Vec3 center = circle(at, shellR, a, centerY);
+            b.frame(center, tangent, UP, w, h, FROST_HD_PLATE, (int)(clock * .35 + i), .86);
+            b.frame(center.add(outward.scale(.028)), tangent, UP, w * .84, h * .76,
+                    FROST_HD_MIST, (int)(clock * .5 + i), .54);
+        }
     }
 
     private static void eruption(AbilityMeshBuilder b, AbilityVfxPayload p, Vec3 at, Vec3 end, double clock) {
@@ -159,16 +244,49 @@ public final class IceVfxGeometry {
     }
 
     private static void impact(AbilityMeshBuilder b, AbilityVfxPayload p, Vec3 at, double r, double clock) {
+        int code = Math.round(p.angle());
+        if (code == ANGLE_BRITTLE_CRACK) {
+            // Jagged diagonal torso fracture lines (y=0.58..1.34), distinctly open vs smooth protective shield shells.
+            int cracks = b.reduced ? 3 : 4;
+            for (int i = 0; i < cracks; i++) {
+                double a = i * (2 * Math.PI / cracks) + .45 + clock * .02;
+                Vec3 tangent = new Vec3(-Math.sin(a), 0, Math.cos(a));
+                Vec3 radial = new Vec3(Math.cos(a), 0, Math.sin(a));
+                Vec3 tilt = UP.scale(.78).add(tangent.scale(i % 2 == 0 ? .62 : -.62)).normalize();
+                Vec3 pos = circle(at, .42, a, .84 + (i % 2) * .20);
+                b.frame(pos, tilt, radial, .34, .11, FROST_HD_FISSURE, (int)(clock * .6 + i), .96);
+                b.frame(pos.add(radial.scale(.035)), tilt, tangent, .18, .08, FROST_HD_SHARD, (int)(clock * .7 + i), .90);
+            }
+            return;
+        }
+        if (code == ANGLE_FREEZE_SNAP_STACK) {
+            double snapR = Math.max(.28, r * (1.25 - .55 * b.progress));
+            rim(b, at.add(0, .72, 0), snapR, FROST_HD_SHIVER, clock * .9, .92);
+            chips(b, at.add(0, .35, 0), snapR, .95, FROST_HD_SHARD, clock, 4, .88);
+            return;
+        }
+        if (code == ANGLE_FREEZE_DIRECT) {
+            // Direct freeze flash (E-A / U-B): crisp radial ground burst + slim frost core, distinct from 3-stack snap.
+            double spread = r * (.52 + .60 * b.progress);
+            rim(b, at.add(0, .09, 0), spread, FROST_HD_RIM, clock * .6, .95);
+            rim(b, at.add(0, .14, 0), spread * .72, FROST_HD_FISSURE, clock * .8, .92);
+            b.frame(at.add(0, .82, 0), X, UP, .18, .66, FROST_HD_STREAM, (int)(clock), .92);
+            b.frame(at.add(0, .82, 0), Z, UP, .18, .66, FROST_HD_SHIVER, (int)(clock + 1), .88);
+            return;
+        }
         double reach = r*(.68+.24*b.progress);
         if (p.variant()==4 || p.variant()==7) {
             rim(b,at,reach,FROST_HD_FISSURE,clock*.93,.91);
             rim(b,at.add(0,.024,0),reach*1.08,FROST_HD_RIM,clock,.87);
-        } else if (p.angle()>=201&&p.angle()<=203) {
-            int count = (int)p.angle()-200;
+        } else if (code>=ANGLE_STACK_BASE+1&&code<=ANGLE_STACK_BASE+3) {
+            int count = code-ANGLE_STACK_BASE;
             for (int i=0;i<count;i++) {
-                Vec3 point = at.add((i-(count-1)*.5)*.14,.56,0);
-                b.frame(point,X,UP,.11,.16,FROST_HD_SHARD,(int)(clock+i),.87);
+                double a = i * (Math.PI * 2 / count) + clock * .12;
+                Vec3 point = circle(at, .36, a, .66);
+                Vec3 tangent = new Vec3(-Math.sin(a), 0, Math.cos(a));
+                b.frame(point,tangent,UP,.12,.17,FROST_HD_SHARD,(int)(clock+i),.90);
             }
+            return;
         } else {
             b.frame(at.add(0,.19,0),X,UP,.40+reach*.44,.27+reach*.26,FROST_HD_SHIVER,(int)(clock),.91);
         }
