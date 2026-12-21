@@ -56,6 +56,11 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
             if (customDimensions.isEmpty()) {
                 throw new AssertionError("Expected at least one registered MYRIAD custom dimension");
             }
+            List<String> customIds = customDimensions.stream().map(k -> k.identifier().toString()).toList();
+            if (!customIds.equals(List.of("myriad:arena_3v3", "myriad:lobby", "myriad:training_ground"))) {
+                throw new AssertionError("Unexpected MYRIAD dimensions: " + customIds);
+            }
+            singleplayer.getServer().runOnServer(MyriadClientRenderSmokeTest::verifyDimensionMigration);
 
             for (ResourceKey<Level> dimension : customDimensions) {
                 singleplayer.getServer().runOnServer(server -> {
@@ -75,6 +80,24 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                 });
                 context.waitFor(mc -> mc.level != null && mc.level.dimension().equals(dimension));
                 context.waitTicks(FRAMES_PER_DIMENSION);
+                if (dimension.equals(com.myriad.game.lobby.LobbyMap.KEY)) {
+                    context.runOnClient(mc -> {
+                        MatchBgm.Track active = MatchBgm.activeLobbyTrack();
+                        if (active == null || !active.isLobby()) {
+                            throw new AssertionError("Expected a lobby BGM track to be playing inside myriad:lobby");
+                        }
+                        if (com.myriad.client.state.LobbyHudPolicy.resolveLobbyBgmBanner(active) == null) {
+                            throw new AssertionError("Expected lobby BGM HUD banner for active track: " + active);
+                        }
+                    });
+                } else {
+                    context.runOnClient(mc -> {
+                        if (MatchBgm.activeLobbyTrack() != null) {
+                            throw new AssertionError("Lobby BGM should stop outside myriad:lobby (in "
+                                    + dimension.identifier() + ")");
+                        }
+                    });
+                }
                 renderedDimensions.add(dimension.identifier().toString());
                 if (dimension.equals(com.myriad.game.training.TrainingGroundMap.KEY)) {
                     captureShuo(context,singleplayer);
@@ -87,6 +110,84 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
 
         writeReport(renderedDimensions);
         System.out.println("[MYRIAD-CLIENT-RENDER-SMOKE] PASS: dimensions=" + renderedDimensions);
+    }
+
+    private static void verifyDimensionMigration(net.minecraft.server.MinecraftServer server) {
+        try {
+            var lobby = server.getLevel(com.myriad.game.lobby.LobbyMap.KEY);
+            var arena = server.getLevel(com.myriad.game.arena.MatchArena.ARENA_3V3_KEY);
+            var training = server.getLevel(com.myriad.game.training.TrainingGroundMap.KEY);
+            if (lobby == null || arena == null || training == null) {
+                throw new AssertionError("Missing myriad:* ServerLevel");
+            }
+            if (!lobby.dimensionTypeRegistration().is(com.myriad.game.lobby.LobbyMap.DIMENSION_TYPE)) {
+                throw new AssertionError("myriad:lobby must keep dimension type myriad:lobby");
+            }
+            var overworldType = net.minecraft.resources.Identifier.withDefaultNamespace("overworld");
+            if (!arena.dimensionTypeRegistration().is(overworldType)
+                    || !training.dimensionTypeRegistration().is(overworldType)) {
+                throw new AssertionError("arena_3v3 and training_ground must keep dimension type minecraft:overworld");
+            }
+            for (String dim : List.of("myriad:lobby", "myriad:arena_3v3", "myriad:training_ground")) {
+                int queried = server.getCommands().getDispatcher().execute(
+                        "execute in " + dim + " run time query gametime", server.createCommandSourceStack());
+                if (queried < 0) throw new AssertionError("gametime query failed for " + dim);
+            }
+            Path world = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+            Path lobbyDimDir = world.resolve("dimensions/myriad/lobby");
+            Path siblingLobbyDat = lobbyDimDir.resolve("data/myriad/lobby.dat");
+            Files.createDirectories(siblingLobbyDat.getParent());
+            byte[] sentinel = new byte[]{7, 14, 21, 28};
+            Files.write(siblingLobbyDat, sentinel);
+            if (!com.myriad.game.lobby.LobbyMap.prepare(lobby)) {
+                throw new AssertionError("LobbyMap.prepare failed on myriad:lobby");
+            }
+            lobby.getDataStorage().saveAndJoin();
+            Path myriadSavedDat = lobbyDimDir.resolve("data/minecraft/myriad.dat");
+            if (!Files.isRegularFile(myriadSavedDat)) {
+                throw new AssertionError("Expected LobbyWorldData at " + myriadSavedDat);
+            }
+            if (!java.util.Arrays.equals(Files.readAllBytes(siblingLobbyDat), sentinel)) {
+                throw new AssertionError("Existing data/myriad/lobby.dat was modified");
+            }
+            Files.deleteIfExists(siblingLobbyDat);
+            int[] rebuilds = {0};
+            com.myriad.game.lobby.LobbyMap.onRebuild(level -> { if (level == lobby) rebuilds[0]++; });
+            if (!com.myriad.game.lobby.LobbyMap.prepare(lobby) || rebuilds[0] != 0) {
+                throw new AssertionError("LobbyMap.prepare re-initialized lobby despite existing minecraft:myriad SavedData");
+            }
+            Path selectionFile = world.resolve("myriad_arena_selection.json");
+            byte[] selectionBackup = Files.isRegularFile(selectionFile) ? Files.readAllBytes(selectionFile) : null;
+            try {
+                for (String legacyDim : List.of("six_myriad:arena_3v3", "minecraft:arena_3v3")) {
+                    Files.writeString(selectionFile, "{\"mode\":\"3v3\",\"dimension\":\"" + legacyDim + "\"}\n");
+                    com.myriad.game.arena.MatchArena.initialize(server);
+                    if (com.myriad.game.arena.MatchArena.arenaLevel(server) != arena) {
+                        throw new AssertionError("MatchArena.initialize did not resolve " + legacyDim + " to myriad:arena_3v3");
+                    }
+                    String rewritten = Files.readString(selectionFile);
+                    if (!rewritten.contains("\"myriad:arena_3v3\"") || rewritten.contains(legacyDim)) {
+                        throw new AssertionError("MatchArena.initialize did not rewrite " + legacyDim + " to myriad:arena_3v3");
+                    }
+                }
+            } finally {
+                if (selectionBackup != null) Files.write(selectionFile, selectionBackup);
+                else Files.deleteIfExists(selectionFile);
+                com.myriad.game.arena.MatchArena.initialize(server);
+            }
+            for (String retiredDir : List.of(
+                    "dimensions/minecraft/myriad",
+                    "dimensions/minecraft/arena_3v3",
+                    "dimensions/minecraft/training_ground",
+                    "dimensions/six_myriad/arena_3v3",
+                    "dimensions/six_myriad/training_ground")) {
+                if (Files.exists(world.resolve(retiredDir))) {
+                    throw new AssertionError("Retired dimension directory was created: " + retiredDir);
+                }
+            }
+        } catch (Exception e) {
+            throw new AssertionError("Dimension migration verification failed", e);
+        }
     }
 
     /** Disposable integrated world, server-authored poses. No simulated input or damage acceptance. */

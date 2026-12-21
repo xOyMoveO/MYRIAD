@@ -5,7 +5,9 @@ import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lane.VisionSystem;
+import com.myriad.game.lobby.LobbyMap;
 import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.training.TrainingGroundMap;
 import com.myriad.integration.RealmSession;
 import com.google.gson.JsonParser;
 import com.myriad.Myriad;
@@ -41,8 +43,26 @@ public final class MatchArena {
             return null;
         }
     }
-    public static final Identifier ARENA_3V3_ID = Identifier.withDefaultNamespace("arena_3v3");
+    public static final Identifier ARENA_3V3_ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "arena_3v3");
     public static final ResourceKey<Level> ARENA_3V3_KEY = ResourceKey.create(Registries.DIMENSION, ARENA_3V3_ID);
+    private static final Identifier LEGACY_LOBBY_ID = Identifier.withDefaultNamespace("myriad");
+    private static final Identifier LEGACY_ARENA_3V3_REALM_ID = Identifier.fromNamespaceAndPath(Myriad.REALM_MODID, "arena_3v3");
+    private static final Identifier LEGACY_ARENA_3V3_DEFAULT_ID = Identifier.withDefaultNamespace("arena_3v3");
+    private static final Identifier LEGACY_TRAINING_REALM_ID = Identifier.fromNamespaceAndPath(Myriad.REALM_MODID, "training_ground");
+    private static final Identifier LEGACY_TRAINING_DEFAULT_ID = Identifier.withDefaultNamespace("training_ground");
+
+    /** Maps retired MYRIAD dimension IDs to their canonical myriad:* IDs; leaves all other IDs untouched. */
+    public static Identifier canonicalDimensionId(Identifier id) {
+        if (id == null) return null;
+        if (LEGACY_LOBBY_ID.equals(id)) return LobbyMap.ID;
+        if (LEGACY_ARENA_3V3_REALM_ID.equals(id) || LEGACY_ARENA_3V3_DEFAULT_ID.equals(id)) return ARENA_3V3_ID;
+        if (LEGACY_TRAINING_REALM_ID.equals(id) || LEGACY_TRAINING_DEFAULT_ID.equals(id)) return TrainingGroundMap.ID;
+        return id;
+    }
+
+    public static boolean isLegacyMyriadDimension(Identifier id) {
+        return id != null && !canonicalDimensionId(id).equals(id);
+    }
     private static final String SELECTION = "myriad_arena_selection.json";
     private static final String[] CONFIGS = {"myriad_lane_layout.json", "myriad_brush_zones.json",
             "myriad_monster_spawns.json", "myriad_vein_spawns.json", "myriad_minimap.json", "myriad_match_tempo.json"};
@@ -77,7 +97,7 @@ public final class MatchArena {
         return level != null && level == arenaLevel(level.getServer());
     }
 
-    /** Strict validation for Zero Realm entry: requires minecraft:arena_3v3, 3v3 configs, and solid base terrain. */
+    /** Strict validation for Zero Realm entry: requires myriad:arena_3v3, 3v3 configs, and solid base terrain. */
     public static String validateZeroRealmArena(MinecraftServer server) {
         if (server == null) return "server unavailable";
         ServerLevel arena = server.getLevel(ARENA_3V3_KEY);
@@ -202,7 +222,14 @@ public final class MatchArena {
             var root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
             if (root.has("dimension") && root.get("dimension").isJsonPrimitive()) {
                 Identifier dimId = Identifier.tryParse(root.get("dimension").getAsString());
-                if (dimId != null) configuredDimension = ResourceKey.create(Registries.DIMENSION, dimId);
+                if (dimId != null) {
+                    Identifier canonical = canonicalDimensionId(dimId);
+                    configuredDimension = ResourceKey.create(Registries.DIMENSION, canonical);
+                    if (!canonical.equals(dimId)) {
+                        root.addProperty("dimension", canonical.toString());
+                        ArenaConfigFile.save(path, root);
+                    }
+                }
             }
             Mode saved = Mode.byId(root.get("mode").getAsString());
             if (saved == Mode.DUEL) {

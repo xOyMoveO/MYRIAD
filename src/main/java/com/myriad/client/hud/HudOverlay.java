@@ -6,8 +6,11 @@ import com.myriad.client.DpsTracker;
 import com.myriad.client.HitFeedback;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.LobbyClient;
+import com.myriad.client.MatchBgm;
 import com.myriad.client.RespawnSpectatorView;
 import com.myriad.client.TeamSignalClient;
+import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.overlay.CombatStatsPanel;
 import com.myriad.client.overlay.ControlStatusOverlay;
 import com.myriad.client.overlay.DamageFloater;
@@ -232,9 +235,88 @@ public class HudOverlay implements HudElement {
         Component notice = LobbyHudPolicy.resolveNotice(
                 true, LobbyClient.snapshot(), seconds, ClientDataHolder.characterId());
         drawNoticeBanner(gui, font, notice);
+        drawLobbyBgmPlaque(gui, font, MatchBgm.activeLobbyTrack(), MatchBgm.activeTrackStartedAtMs(), notice);
         if (ClientDataHolder.modEnabled() && ClientDataHolder.inGame()) {
             HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
         }
+    }
+
+    private static void drawLobbyBgmPlaque(
+            GuiGraphicsExtractor gui,
+            Font font,
+            MatchBgm.Track track,
+            long startedAtMs,
+            Component notice) {
+        Component banner = LobbyHudPolicy.resolveLobbyBgmBanner(track);
+        if (banner == null) {
+            return;
+        }
+        boolean reduced = MenuMotion.reducedMotion();
+        long elapsedMs = startedAtMs > 0L ? Math.max(0L, MenuMotion.nowMs() - startedAtMs) : 6000L;
+        float enter = reduced ? 1.0f : MenuMotion.easeOutCubic(elapsedMs / 320.0f);
+        if (enter <= 0.05f) {
+            return;
+        }
+        float emphasis = reduced ? 0.0f : 1.0f - Math.clamp((elapsedMs - 5000.0f) / 1200.0f, 0.0f, 1.0f);
+        float alpha = enter * (0.86f + 0.14f * emphasis);
+
+        int guiWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int textW = font.width(banner);
+        int plaqueW = textW + 30;
+        int plaqueH = 18;
+        int baseLeft = Math.max(10, guiWidth - 10 - plaqueW);
+        int top = 10;
+        if (notice != null) {
+            int noticeRight = (guiWidth + font.width(notice)) / 2 + 5;
+            if (baseLeft < noticeRight + 8) {
+                top = 36;
+            }
+        }
+        int slideX = reduced ? 0 : Math.round((1.0f - enter) * 14.0f);
+        int left = baseLeft + slideX;
+        int right = left + plaqueW;
+        int bottom = top + plaqueH;
+
+        gui.fill(left, top, right, bottom, scaleArgb(0xCC, 0x0C161C, alpha));
+        int borderCol = scaleArgb(0xB8, 0xC4A068, alpha);
+        gui.fill(left, top, right, top + 1, borderCol);
+        gui.fill(left, bottom - 1, right, bottom, borderCol);
+        gui.fill(left, top + 1, left + 1, bottom - 1, borderCol);
+        gui.fill(right - 1, top + 1, right, bottom - 1, borderCol);
+
+        int topSheenA = Math.round((0x2C + 0x38 * emphasis) * alpha);
+        gui.fill(left + 1, top + 1, right - 1, top + 2, (Math.clamp(topSheenA, 0, 255) << 24) | 0x00FFF2C0);
+
+        // 左侧金玉双色竖标（呼应 LobbyTheme 标题栏风格）
+        gui.fill(left + 4, top + 4, left + 6, bottom - 6, scaleArgb(0xFF, LobbyTheme.GOLD, alpha));
+        gui.fill(left + 4, bottom - 6, left + 6, bottom - 4, scaleArgb(0xFF, LobbyTheme.JADE, alpha));
+
+        // 3 条律动音柱（减动效开启时保持静止均衡高度）
+        int barX = left + 9;
+        int barBottom = bottom - 4;
+        int h0, h1, h2;
+        if (reduced) {
+            h0 = 5;
+            h1 = 8;
+            h2 = 6;
+        } else {
+            double sec = MenuMotion.nowMs() / 1000.0;
+            h0 = 3 + (int) Math.round(5.0 * (0.5 + 0.5 * Math.sin(sec * 3.8)));
+            h1 = 4 + (int) Math.round(5.0 * (0.5 + 0.5 * Math.sin(sec * 4.6 + 1.4)));
+            h2 = 3 + (int) Math.round(5.0 * (0.5 + 0.5 * Math.sin(sec * 3.4 + 2.8)));
+        }
+        int jadeBar = scaleArgb(0xEB, LobbyTheme.JADE, alpha);
+        int goldBar = scaleArgb(0xF5, LobbyTheme.GOLD, alpha);
+        gui.fill(barX, barBottom - h0, barX + 2, barBottom, jadeBar);
+        gui.fill(barX + 3, barBottom - h1, barX + 5, barBottom, goldBar);
+        gui.fill(barX + 6, barBottom - h2, barX + 8, barBottom, jadeBar);
+
+        gui.text(font, banner, left + 22, top + 5, scaleArgb(0xFF, LobbyTheme.MUTED, alpha));
+    }
+
+    private static int scaleArgb(int baseAlpha, int rgb, float scale) {
+        int a = Math.clamp(Math.round(baseAlpha * scale), 8, 255);
+        return (a << 24) | (rgb & 0x00FFFFFF);
     }
 
     private static void drawNoticeBanner(GuiGraphicsExtractor gui, Font font, Component notice) {

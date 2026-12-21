@@ -108,9 +108,11 @@ public final class VanillaSession {
     public static void initialize() {}
 
     private static boolean isSpecialDimension(ResourceKey<Level> dimension) {
+        if (dimension == null) return false;
         return LobbyMap.KEY.equals(dimension)
                 || TrainingGroundMap.KEY.equals(dimension)
-                || MatchArena.ARENA_3V3_KEY.equals(dimension);
+                || MatchArena.ARENA_3V3_KEY.equals(dimension)
+                || MatchArena.isLegacyMyriadDimension(dimension.identifier());
     }
 
     public static boolean hasSnapshot(ServerPlayer player) {

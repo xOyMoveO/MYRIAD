@@ -80,7 +80,7 @@ public final class ClientDataHolder {
         data = payload;
         if (!payload.modEnabled()) {
             com.myriad.client.state.SulanClientState.reset();
-            MatchBgm.reset();
+            MatchBgm.onModDisabled();
             MatchTabOverlay.clear();
             TeamHudOverlay.clear();
             CombatHudOverlay.resetMotion();

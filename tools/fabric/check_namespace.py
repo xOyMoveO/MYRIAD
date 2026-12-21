@@ -40,13 +40,21 @@ if args.jar:
                          "com/myriad/integration/RealmParticipation.class",
                          "com/myriad/integration/RealmReconnect.class",
                          "com/myriad/client/integration/RealmClientParticipation.class",
-                         "data/minecraft/dimension/myriad.json",
-                         "data/minecraft/dimension/training_ground.json",
-                         "data/minecraft/dimension/arena_3v3.json",
+                         "data/myriad/dimension/lobby.json",
+                         "data/myriad/dimension/training_ground.json",
+                         "data/myriad/dimension/arena_3v3.json",
+                         "data/myriad/dimension_type/lobby.json",
                          "myriad.mixins.json", "assets/myriad/lang/zh_cn.json",
                          "data/myriad/role_rework/shuo.json", "data/myriad/role_rework/rivet.json"):
             if required not in names:
                 errors.append("Missing JAR entry: " + required)
+        for retired in ("data/minecraft/dimension/myriad.json",
+                        "data/minecraft/dimension/training_ground.json",
+                        "data/minecraft/dimension/arena_3v3.json",
+                        "data/six_myriad/dimension/training_ground.json",
+                        "data/six_myriad/dimension/arena_3v3.json"):
+            if retired in names:
+                errors.append("Retired dimension JAR entry: " + retired)
         for name in names:
             if old in name.lower():
                 errors.append("Old JAR path: " + name)
