@@ -35,6 +35,7 @@ RELATED = {
     "roster_a": ("keheng", "shuo", "tianxing", "fenjue", "xuanchen", "qingluo", "chixiao"),
     "roster_b": ("yike", "rivet", "yingxiao", "sulan", "lingyuan", "hanze", "yunsheng"),
     "vfx_lifecycle_visibility": ("lingyuan", "rivet", "hanze", "chixiao"),
+    "long_arena_stability": ("tianxing", "hanze"),
 }
 
 

@@ -1,9 +1,7 @@
 package com.myriad.game.hero.casters;
 
-import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.GameTestArena;
 import com.myriad.game.Faction;
-import com.myriad.game.ModState;
-import com.myriad.game.training.TrainingMode;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
@@ -19,9 +17,7 @@ import com.myriad.registry.ModAttributes;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -31,12 +27,9 @@ import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /** Comprehensive server GameTest for Hanze's Issue #155 Brittle Freeze & Ice Barrier Shatter rework. */
@@ -45,18 +38,13 @@ public final class HanzeShatterChecks {
     private static final int FINISH_TICK = 165;
 
     private final GameTestHelper h;
-    private final boolean prevMod = ModState.isEnabled();
-    private final boolean prevTraining = TrainingMode.isEnabled();
-    private final boolean prevNoMana = TrainingMode.isNoMana();
-    private final boolean prevNoCooldown = TrainingMode.isNoCooldown();
+    private final GameTestArena arena;
     private final List<ServerPlayer> actors = new ArrayList<>();
-    private final List<ServerPlayer> levelPlayers = new ArrayList<>();
-    private final Map<BlockPos, BlockState> savedBlocks = new LinkedHashMap<>();
     private int arenaIndex;
-    private boolean done;
 
     private HanzeShatterChecks(GameTestHelper h) {
         this.h = h;
+        this.arena = GameTestArena.open(h, "hanze_shatter");
     }
 
     public static void run(GameTestHelper h) {
@@ -64,11 +52,6 @@ public final class HanzeShatterChecks {
     }
 
     private void start() {
-        ModState.setEnabled(true);
-        TrainingMode.setEnabled(true);
-        TrainingMode.setNoMana(false);
-        TrainingMode.setNoCooldown(false);
-
         try {
             // Arena 0: Frost 3-stack Brittle Freeze, 100t immunity slow, 120t expiry & cleanup.
             Vec3 o0 = arena();
@@ -150,6 +133,7 @@ public final class HanzeShatterChecks {
             ServerPlayer a6 = hero(o6, "hanze", Faction.GUARDIAN, false);
             learn(a6, 3, 6);
             ServerPlayer a6Enemy = hero(o6.add(0, 0, 6.0), "shuo", Faction.DESTRUCTION, true);
+            GameTestArena.DamageTracker a6Tracker = arena.watchDamage("hanze_ua_a6", a6Enemy);
 
             // Arena 7: U-B (g2_hanze_ub) ally 6b shield + 5b direct Brittle freeze + 8b curved Winter Bastion & collapse + clear().
             Vec3 o7 = arena();
@@ -160,12 +144,9 @@ public final class HanzeShatterChecks {
             ServerPlayer a7BastionVictim = hero(o7.add(3.0, 0, 8.0), "shuo", Faction.DESTRUCTION, true);
             ServerPlayer a7DashEnemy = hero(o7.add(0, 0, 3.0), "chixiao", Faction.DESTRUCTION, true);
 
-            final int[] ticksDone = {0};
             for (int tick = 1; tick <= FINISH_TICK; tick++) {
                 final int age = tick;
-                h.runAfterDelay(tick, () -> {
-                    if (done) return;
-                    try {
+                arena.scheduleTick(age, () -> {
                         for (ServerPlayer p : actors) {
                             PlayerDataProvider.get(p).tickBuffs();
                             AbilityRuntime.tick(p);
@@ -173,6 +154,13 @@ public final class HanzeShatterChecks {
                         }
                         // Tick damage cooldowns clean.
                         for (ServerPlayer p : actors) p.damageCooldownTime = 0;
+
+                        if (age == 24 || age == 44 || age == 64) {
+                            int pulse = (age - 4) / 20;
+                            arena.assertChunksReady("A6 U-A pulse " + pulse, a6.position(), a6Enemy.position());
+                            arena.assertPulseHit(a6Tracker, a6, o6.add(0, 0, 5.0), 7.0, "g2_hanze_ua",
+                                    age, pulse, 55.2, 0.25, "A6: U-A Frozen Expanse pulse " + pulse);
+                        }
 
                         if (age == 1) {
                             // Arena 1 Q casts
@@ -388,44 +376,22 @@ public final class HanzeShatterChecks {
                             h.assertTrue(!IceBarriers.hasBastion(a7) && !IceBarriers.hasWall(a7)
                                     && FrostShatter.stacks(a7, a7BastionVictim) == 0,
                                     "A7: AbilityRuntime.clear removes all barriers and Frost entries");
-                            ticksDone[0] = age;
-                            cleanup();
-                            System.out.println("[MYRIAD-HANZE-SHATTER] PASS: all 8 Brittle Freeze & Ice Barrier Shatter arenas verified");
-                            h.succeed();
+                            h.assertTrue(arena.renewCount() >= 8,
+                                    "Hanze 165t suite periodically renews chunk tickets; renewCount=" + arena.renewCount());
+                            arena.succeed("[MYRIAD-HANZE-SHATTER] PASS: all 8 Brittle Freeze & Ice Barrier Shatter arenas verified");
                         }
-                    } catch (Throwable failure) {
-                        cleanup();
-                        throw failure;
-                    }
                 });
             }
         } catch (Throwable failure) {
-            cleanup();
+            arena.failFirst(failure);
             throw failure;
         }
     }
 
     private Vec3 arena() {
         int i = arenaIndex++;
-        BlockPos base = h.absolutePos(new BlockPos(4, 90 + i * 18, 4));
-        CombatChunks.prepare(h.getLevel(), base);
-        for (int x = -10; x <= 10; x++) {
-            for (int z = -2; z <= 18; z++) {
-                setBlock(base.offset(x, -1, z), Blocks.STONE.defaultBlockState());
-                for (int y = 0; y <= 4; y++) {
-                    BlockPos airPos = base.offset(x, y, z);
-                    if (!h.getLevel().getBlockState(airPos).isAir()) {
-                        setBlock(airPos, Blocks.AIR.defaultBlockState());
-                    }
-                }
-            }
-        }
-        return Vec3.atBottomCenterOf(base);
-    }
-
-    private void setBlock(BlockPos pos, BlockState state) {
-        savedBlocks.putIfAbsent(pos, h.getLevel().getBlockState(pos));
-        h.getLevel().setBlockAndUpdate(pos, state);
+        return arena.allocateFloor("hanze-arena-" + i, new BlockPos(4, 90 + i * 18, 4),
+                -10, 10, -2, 18, 4);
     }
 
     private ServerPlayer hero(Vec3 at, String role, Faction faction, boolean addToLevel) {
@@ -461,8 +427,8 @@ public final class HanzeShatterChecks {
         h.getLevel().getServer().getPlayerList().getPlayersByUUID().put(p.getUUID(), p);
         if (addToLevel) {
             h.getLevel().addNewPlayer(p);
-            levelPlayers.add(p);
         }
+        arena.trackActor(p, addToLevel);
         actors.add(p);
         return p;
     }
@@ -508,28 +474,5 @@ public final class HanzeShatterChecks {
     private void near(double actual, double expected, double tolerance, String label) {
         h.assertTrue(Math.abs(actual - expected) <= tolerance,
                 label + " expected=" + expected + " actual=" + actual);
-    }
-
-    private void cleanup() {
-        done = true;
-        for (ServerPlayer p : actors) {
-            AbilityRuntime.clear(p);
-            ModShieldSystem.clearFor(p);
-            MagicBullet.clearFor(p.getUUID());
-            h.getLevel().getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID());
-            if (levelPlayers.contains(p) && h.getLevel().getPlayerByUUID(p.getUUID()) != null) {
-                h.getLevel().removePlayerImmediately(p, Entity.RemovalReason.DISCARDED);
-            } else if (!p.isRemoved()) {
-                p.discard();
-            }
-        }
-        actors.clear();
-        levelPlayers.clear();
-        savedBlocks.forEach((pos, state) -> h.getLevel().setBlockAndUpdate(pos, state));
-        savedBlocks.clear();
-        TrainingMode.setNoCooldown(prevNoCooldown);
-        TrainingMode.setNoMana(prevNoMana);
-        TrainingMode.setEnabled(prevTraining);
-        ModState.setEnabled(prevMod);
     }
 }

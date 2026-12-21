@@ -1,6 +1,6 @@
 package com.myriad.game.hero.tianxing;
 
-import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.GameTestArena;
 import com.myriad.game.Faction;
 import com.myriad.client.firstperson.ranged.ThunderSkillHandVfx;
 import com.myriad.client.firstperson.ranged.ThunderSkillMotion;
@@ -9,9 +9,7 @@ import com.myriad.client.firstperson.ranged.ThunderSwordMotion;
 import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.game.GameTestSounds;
 import java.util.function.Consumer;
-import com.myriad.game.ModState;
 import com.myriad.game.combat.BehaviorAssertions;
-import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
@@ -41,11 +39,9 @@ import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /** Comprehensive GameTest for Issue #153 Tianxing High-Voltage Circuit rework. */
@@ -56,59 +52,22 @@ public final class TianxingCircuitChecks {
     private TianxingCircuitChecks() {}
 
     public static void run(GameTestHelper h) {
-        boolean prevMod = ModState.isEnabled();
-        boolean prevTraining = TrainingMode.isEnabled();
-        boolean prevNoCd = TrainingMode.isNoCooldown();
-        boolean prevNoMana = TrainingMode.isNoMana();
-        ModState.setEnabled(true);
-        TrainingMode.setEnabled(true);
-        TrainingMode.setNoCooldown(false);
-        TrainingMode.setNoMana(false);
-
+        GameTestArena arena = GameTestArena.open(h, "tianxing_circuit");
         List<ServerPlayer> allPlayers = new ArrayList<>();
-        Map<BlockPos, BlockState> savedBlocks = new HashMap<>();
         var sounds = new ArrayList<GameTestSounds.PlayedSound>();
         Consumer<GameTestSounds.PlayedSound> listener = sounds::add;
         GameTestSounds.addListener(listener);
-        Runnable cleanup = () -> {
-            GameTestSounds.removeListener(listener);
-            for (ServerPlayer p : allPlayers) {
-                AbilityRuntime.clear(p);
-                WindWallSystem.clearFor(p.getUUID());
-                h.getLevel().getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID());
-                if (h.getLevel().getPlayerByUUID(p.getUUID()) != null) {
-                    h.getLevel().removePlayerImmediately(p, Entity.RemovalReason.DISCARDED);
-                } else {
-                    p.discard();
-                }
-            }
-            savedBlocks.forEach((pos, state) -> h.getLevel().setBlockAndUpdate(pos, state));
-            TrainingMode.setNoCooldown(prevNoCd);
-            TrainingMode.setNoMana(prevNoMana);
-            TrainingMode.setEnabled(prevTraining);
-            ModState.setEnabled(prevMod);
-        };
+        arena.onCleanup(() -> GameTestSounds.removeListener(listener));
 
         try {
             verifySwordTip(h);
-            // Keep all twelve arenas near the test origin. At 250+ blocks distant targets can
-            // disappear from entity queries even while the mock player itself remains alive.
+            // Allocate 12 isolated arenas with managed multi-chunk preparation & periodic ticket renewal.
             Vec3[] origins = new Vec3[12];
             for (int i = 0; i < origins.length; i++) {
-                BlockPos base = h.absolutePos(new BlockPos(4 + (i % 5 - 2) * 40, 120, 4 + (i / 5) * 48));
-                CombatChunks.prepare(h.getLevel(), base);
-                for (int x = -14; x <= 14; x++) {
-                    for (int z = -2; z <= 20; z++) {
-                        setBlock(h, savedBlocks, base.offset(x, -1, z), Blocks.STONE.defaultBlockState());
-                        for (int y = 0; y <= 3; y++) {
-                            BlockPos airPos = base.offset(x, y, z);
-                            if (!h.getLevel().getBlockState(airPos).isAir()) {
-                                setBlock(h, savedBlocks, airPos, Blocks.AIR.defaultBlockState());
-                            }
-                        }
-                    }
-                }
-                origins[i] = Vec3.atBottomCenterOf(base);
+                int maxZ = i == 8 ? 24 : 20;
+                origins[i] = arena.allocateFloor("tx-arena-" + i,
+                        new BlockPos(4 + (i % 5 - 2) * 40, 120, 4 + (i / 5) * 48),
+                        -14, 14, -2, maxZ, 3);
             }
 
             // Arena 0: Charged 1-3, 120t expiry, Paralysis bolt + 17t stun + Q -50t CD + 100t stun immunity -> 16t 30% slow.
@@ -153,7 +112,7 @@ public final class TianxingCircuitChecks {
             BlockPos base3 = BlockPos.containing(origins[3]);
             for (int x = 1; x <= 2; x++) {
                 for (int y = 0; y <= 2; y++) {
-                    setBlock(h, savedBlocks, base3.offset(x, y, 2), Blocks.STONE.defaultBlockState());
+                    arena.setBlock(base3.offset(x, y, 2), Blocks.STONE.defaultBlockState());
                 }
             }
             ThunderCircuit.plantWedgeAt(a3Wall, origins[3].add(0, 0, 4));
@@ -219,7 +178,7 @@ public final class TianxingCircuitChecks {
             ServerPlayer a7Prime = dummy(h, origins[7].add(-4, 0, 2), Faction.DESTRUCTION, allPlayers);
             ThunderCircuit.addCharged(AbilityRuntime.context(a7, FirstGroupSkills.node("tianxing", 3)), a7TargetB, 1);
 
-            // Arena 8: U-A strike 1 center wedge + strikes 1/3/6 20b global resonance bolts on distant wedge & charged hero.
+            // Arena 8: U-A strike 1 center wedge + strikes 1/3/6 20b global resonance bolts on distant cross-chunk targets.
             ServerPlayer a8 = tianxing(h, origins[8], 4, allPlayers);
             learn(a8, 6);
             Vec3 a8Center = origins[8].add(0, 0, 4);
@@ -233,6 +192,14 @@ public final class TianxingCircuitChecks {
             ServerPlayer a8ChargedHero = dummy(h, a8Center.add(12, 0, 0), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a8UnchargedHero = dummy(h, a8Center.add(-12, 0, 0), Faction.DESTRUCTION, allPlayers);
             ThunderCircuit.addCharged(AbilityRuntime.context(a8, FirstGroupSkills.node("tianxing", 6)), a8ChargedHero, 1);
+            ServerPlayer a8LateWedgeEnemy = dummy(h, a8Center.add(0, 0, 17.5), Faction.DESTRUCTION, allPlayers);
+            arena.preparePoint(a8Center, 22);
+            h.assertTrue(!GameTestArena.chunkOf(a8.blockPosition()).equals(GameTestArena.chunkOf(a8WedgeEnemy.blockPosition())),
+                    "A8: distant wedge target resides in a different chunk from caster");
+            GameTestArena.DamageTracker a8MainTracker = arena.watchDamage("tx_ua_main", a8Main);
+            GameTestArena.DamageTracker a8WedgeTracker = arena.watchDamage("tx_ua_wedge_remote", a8WedgeEnemy);
+            GameTestArena.DamageTracker a8ChargedTracker = arena.watchDamage("tx_ua_charged_remote", a8ChargedHero);
+            GameTestArena.DamageTracker a8LateTracker = arena.watchDamage("tx_ua_late_remote", a8LateWedgeEnemy);
 
             // Arena 9: U-B 120-deg 8b fan + 16b detonation (+18%/stack & consumes Charged, 16->22t stun, wedge 4.5b aftershock).
             ServerPlayer a9 = tianxing(h, origins[9], 4, allPlayers);
@@ -277,13 +244,13 @@ public final class TianxingCircuitChecks {
             ThunderCircuit.addCharged(AbilityRuntime.context(stopped, ubSkill), spared, 2);
 
             List<ServerPlayer> casters = List.of(a0, a1, a2, a3Wall, a3Wind, a4, a5, a6, a7, a8, a9, chain, stopped, slowed);
-            boolean[] done = {false};
+            for (ServerPlayer p : allPlayers) {
+                arena.trackActor(p, h.getLevel().getPlayerByUUID(p.getUUID()) != null);
+            }
 
             for (int tick = 1; tick <= FINISH_TICK; tick++) {
                 int t = tick;
-                h.runAfterDelay(tick, () -> {
-                    if (done[0]) return;
-                    try {
+                arena.scheduleTick(tick, () -> {
                         for (ServerPlayer c : casters) AbilityRuntime.tick(c);
                         for (ServerPlayer p : allPlayers) {
                             if (p != a0 && p != a1 && p != a2 && p != a3Wall && p != a3Wind
@@ -294,7 +261,7 @@ public final class TianxingCircuitChecks {
 
                         if (t == 1) {
                             chain.setYRot(-90);
-                            setBlock(h, savedBlocks, BlockPos.containing(origins[10].add(3, 1, 0)), Blocks.STONE.defaultBlockState());
+                            arena.setBlock(BlockPos.containing(origins[10].add(3, 1, 0)), Blocks.STONE.defaultBlockState());
                             SkillSystem.cast(chain, CharacterType.SLOT_W);
                         }
                         if (t == 2) chain.setYRot(0);
@@ -452,7 +419,7 @@ public final class TianxingCircuitChecks {
                             }
                             if (t == 4) mobile.setPos(origins[1].add(4, 0, 11.1));
                             if (t == 5) mobile.setPos(origins[1].add(4, 0, 10.9));
-                            if (t == 5 || t == 6) setBlock(h, savedBlocks, BlockPos.containing(origins[1].add(4, 0, 6)),
+                            if (t == 5 || t == 6) arena.setBlock(BlockPos.containing(origins[1].add(4, 0, 6)),
                                     (t == 5 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
                         }
                         if (t == 7 || t == 8) {
@@ -460,7 +427,7 @@ public final class TianxingCircuitChecks {
                                     && p.started() == h.getLevel().getGameTime() && p.to().z > origins[1].z + 10).count();
                             h.assertTrue(seen == (t == 7 ? 1 : 0), "Wall hides the charged endpoint from the observer only");
                             if (t == 7) for (int y = 0; y <= 2; y++)
-                                setBlock(h, savedBlocks, BlockPos.containing(origins[1].add(1, y, 10.9)), Blocks.STONE.defaultBlockState());
+                                arena.setBlock(BlockPos.containing(origins[1].add(1, y, 10.9)), Blocks.STONE.defaultBlockState());
                         }
                         if (t == 165) {
                             h.assertTrue(ThunderCircuit.wedgeCount(a1) == 0
@@ -663,7 +630,7 @@ public final class TianxingCircuitChecks {
 
                         if (t == 85) {
                             cornerListener.effects.clear();
-                            setBlock(h, savedBlocks, BlockPos.containing(origins[3].add(0, 0, 20)),
+                            arena.setBlock(BlockPos.containing(origins[3].add(0, 0, 20)),
                                     Blocks.STONE_SLAB.defaultBlockState());
                             ((RecordingConnection) a3Wind.connection).gestures.clear();
                             a3Wall.setYRot(0);
@@ -706,7 +673,7 @@ public final class TianxingCircuitChecks {
                         if (t == 10 || t == 30 || t == 50 || t == 70) {
                             // East wedge: in range, out of range, back in, then occluded at the same distance.
                             a4.setPos(origins[4].add(t == 30 ? -2 : 2, 0, 0));
-                            if (t == 70) setBlock(h, savedBlocks, BlockPos.containing(origins[4].add(5, 0, 0)),
+                            if (t == 70) arena.setBlock(BlockPos.containing(origins[4].add(5, 0, 0)),
                                     Blocks.STONE.defaultBlockState());
                             pulses.clear();
                         }
@@ -938,6 +905,22 @@ public final class TianxingCircuitChecks {
                                 AbilityRuntime.confirm(a8);
                             }
                         }
+                        if (t == 9 || t == 19 || t == 29 || t == 39 || t == 49 || t == 59) {
+                            int strikeIdx = (t - 9) / 10 + 1;
+                            arena.assertChunksReady("A8 U-A strike " + strikeIdx, a8.position(), a8WedgeEnemy.position(), a8ChargedHero.position());
+                            arena.assertPulseHit(a8MainTracker, a8, a8Center, 5.5, "g1_tianxing_ua",
+                                    t, strikeIdx, 61.5, 0.25, "A8: U-A center strike " + strikeIdx);
+                            if (strikeIdx == 1 || strikeIdx == 3 || strikeIdx == 6) {
+                                int expectedWedgeHits = strikeIdx == 1 ? 1 : strikeIdx == 3 ? 2 : 3;
+                                arena.assertPulseHit(a8WedgeTracker, a8, a8Center.add(0, 0, 12), 3.5, "g1_tianxing_ua",
+                                        t, expectedWedgeHits, 33.825, 0.25, "A8: U-A cross-chunk wedge strike " + strikeIdx);
+                            }
+                            if (strikeIdx == 1 || strikeIdx == 3) {
+                                int expectedChargedHits = strikeIdx == 1 ? 1 : 2;
+                                arena.assertPulseHit(a8ChargedTracker, a8, a8Center, 20.0, "g1_tianxing_ua",
+                                        t, expectedChargedHits, 33.825, 0.25, "A8: U-A cross-chunk charged hero strike " + strikeIdx);
+                            }
+                        }
                         if (t == 12) {
                             h.assertTrue(ThunderCircuit.wedgeCount(a8) == 2, "A8: U-A strike 1 plants center wedge (total 2)");
                         }
@@ -1005,6 +988,28 @@ public final class TianxingCircuitChecks {
                             near(h, HP - a8ChargedHero.getHealth(), 137.45, "A8: U-A strikes 1/3 trigger 55% resonance bolts on distant charged hero");
                             near(h, HP - a8UnchargedHero.getHealth(), 0.0, "A8: U-A does NOT resonance-strike distant uncharged hero");
                         }
+                        // Post-60t TTL check: cast U-A again at t=90 and verify 17.5b cross-chunk remote wedge target still lands every resonance strike.
+                        if (t == 90) {
+                            h.assertTrue(arena.renewCount() >= 4, "A8 post-TTL check requires active ticket renewal; renewCount=" + arena.renewCount());
+                            for (var w : List.copyOf(ThunderCircuit.activeWedges(a8))) {
+                                ThunderCircuit.consumeWedge(a8, w.id());
+                            }
+                            PlayerDataProvider.get(a8).setCooldown("g1_tianxing_ua", 0);
+                            PlayerDataProvider.get(a8).setMana(700);
+                            a8LateWedgeEnemy.setHealth(HP);
+                            ThunderCircuit.plantWedgeAt(a8, a8Center.add(0, 0, 16.0));
+                            a8.setYRot(0);
+                            a8.setXRot(22);
+                            BehaviorAssertions.castAndConfirm(h, a8, CharacterType.SLOT_R, "tianxing", true,
+                                    "A8: post-TTL U-A recast for distant cross-chunk target");
+                        }
+                        if (t == 98 || t == 118 || t == 148) {
+                            int expectedLateHits = t == 98 ? 1 : t == 118 ? 2 : 3;
+                            arena.assertChunksReady("A8 post-TTL remote strike t=" + t, a8.position(), a8LateWedgeEnemy.position());
+                            arena.assertPulseHit(a8LateTracker, a8, a8Center.add(0, 0, 16.0), 3.5, "g1_tianxing_ua",
+                                    t, expectedLateHits, 33.825, 0.25,
+                                    "A8: post-60t TTL cross-chunk remote wedge strike #" + expectedLateHits);
+                        }
 
                         // --- Arena 9: U-B 120-deg Fan + 16b Charged & Wedge Detonation ---
                         if (t == 1) {
@@ -1035,7 +1040,7 @@ public final class TianxingCircuitChecks {
                             h.assertTrue(ThunderCircuit.wedgeCount(stopped) == 0 && ThunderCircuit.charged(stopped, spared) == 0,
                                     "Re-selecting Tianxing starts a new circuit");
                             var step = origins[11].add(1, 0, 6);
-                            setBlock(h, savedBlocks, BlockPos.containing(step), Blocks.STONE_SLAB.defaultBlockState());
+                            arena.setBlock(BlockPos.containing(step), Blocks.STONE_SLAB.defaultBlockState());
                             for (double height : new double[]{0, .5}) {
                                 var wedge = ThunderCircuit.plantWedgeAt(stopped, step.add(0, height, 0));
                                 h.assertTrue(wedge != null && wedge.pos().distanceTo(step.add(0, .55, 0)) < .001,
@@ -1108,20 +1113,14 @@ public final class TianxingCircuitChecks {
                         }
 
                         if (t == FINISH_TICK) {
-                            done[0] = true;
-                            cleanup.run();
-                            System.out.println("[MYRIAD-TIANXING-CIRCUIT] PASS: all 12 High-Voltage Circuit arenas verified");
-                            h.succeed();
+                            h.assertTrue(arena.renewCount() >= 9,
+                                    "Tianxing 180t suite periodically renews chunk tickets past 60t TTL; renewCount=" + arena.renewCount());
+                            arena.succeed("[MYRIAD-TIANXING-CIRCUIT] PASS: all 12 High-Voltage Circuit arenas verified");
                         }
-                    } catch (Throwable failure) {
-                        done[0] = true;
-                        cleanup.run();
-                        throw failure;
-                    }
                 });
             }
         } catch (Throwable failure) {
-            cleanup.run();
+            arena.failFirst(failure);
             throw failure;
         }
     }
@@ -1226,11 +1225,6 @@ public final class TianxingCircuitChecks {
     private static void learn(ServerPlayer p, int nodeIndex) {
         var skill = FirstGroupSkills.node("tianxing", nodeIndex);
         PlayerDataProvider.get(p).setSkillLevel(skill.getId(), 1);
-    }
-
-    private static void setBlock(GameTestHelper h, Map<BlockPos, BlockState> saved, BlockPos pos, BlockState state) {
-        saved.putIfAbsent(pos, h.getLevel().getBlockState(pos));
-        h.getLevel().setBlockAndUpdate(pos, state);
     }
 
     private static void near(GameTestHelper h, double actual, double expected, String msg) {

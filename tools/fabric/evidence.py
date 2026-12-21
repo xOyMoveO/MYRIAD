@@ -31,6 +31,7 @@ SHARED_RUNTIME_PREFIXES = (
     "src/main/java/com/myriad/game/lane/VisionSystem.java",
     "src/main/java/com/myriad/game/lane/OverheadSamples.java",
     "src/main/java/com/myriad/client/particle/",
+    "src/gametest/java/com/myriad/game/GameTestArena.java",
     "src/gametest/java/com/myriad/game/combat/BehaviorAssertions.java",
 )
 
