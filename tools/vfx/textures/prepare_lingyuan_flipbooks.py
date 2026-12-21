@@ -37,35 +37,36 @@ def prepare(source, output, art):
         assert all(b[0] > 0 and b[1] > 0 and b[2] < cell and b[3] < cell for b in bounds), \
             f'Source sheet crosses/clips a cell: {name} {bounds}'
         extent = max(max(abs(v - cell / 2) for v in b) for b in bounds)
-        # Common pivot (centre of cell), maximum extent 56 native pixels.
-        size = int(cell * 56 / extent)
+        # Common pivot (centre of cell), reserve 1/16 of each edge as a transparent gutter.
+        side = 384
+        size = int(cell * (side * 7 // 16) / extent)
         native = []
         for f in frames:
-            result = Image.new('RGBA', (128, 128))
-            result.paste(f.resize((size, size), Image.Resampling.NEAREST),
-                         ((128 - size) // 2, (128 - size) // 2))
-            native.append(result.resize((256, 256), Image.Resampling.NEAREST))
-        atlas = Image.new('RGBA', (1024, 512))
+            result = Image.new('RGBA', (side, side))
+            result.paste(f.resize((size, size), Image.Resampling.LANCZOS),
+                         ((side - size) // 2, (side - size) // 2))
+            native.append(result)
+        atlas = Image.new('RGBA', (4 * side, 2 * side))
         directory = art / 'frames' / name
         directory.mkdir(parents=True, exist_ok=True)
         metrics = []
         for i, frame in enumerate(native):
-            atlas.paste(frame, (i % 4 * 256, i // 4 * 256))
+            atlas.paste(frame, (i % 4 * side, i // 4 * side))
             frame.save(directory / f'frame_{i:02d}.png')
             b = frame.getchannel('A').getbbox()
-            assert min(b[0], b[1], 256-b[2], 256-b[3]) >= 12, (name, i, b)
+            assert min(b[0], b[1], side-b[2], side-b[3]) >= 12, (name, i, b)
             metrics.append({'frame': i, 'bounds': b, 'sha256': hashlib.sha256(frame.tobytes()).hexdigest()})
         assert len({m['sha256'] for m in metrics}) == 8, f'Duplicated painted frames: {name}'
         atlas.save(output / f'lingyuan_anim_{name}.png')
         preview = []
         for f in native:
-            bg = Image.new('RGBA', (256, 256), '#172b31')
+            bg = Image.new('RGBA', (side, side), '#172b31')
             bg.alpha_composite(f)
             preview.append(bg.convert('RGB'))
         preview[0].save(art / f'{name}.gif', save_all=True, append_images=preview[1:],
                         duration=duration, loop=0 if name != 'impact' else 1, disposal=2)
-        summary[name] = {'sourceSize': list(src.size), 'grid': [4, 2], 'cell': [256, 256],
-                         'pivot': [.5, .5], 'nativeSize': [128, 128], 'durationMs': duration,
+        summary[name] = {'sourceSize': list(src.size), 'grid': [4, 2], 'cell': [side, side],
+                         'pivot': [.5, .5], 'nativeSize': [side, side], 'durationMs': duration,
                          'playback': 'one-shot; mapped to effect life' if name == 'impact' else 'loop',
                          'commonScaleSize': size, 'frames': metrics}
         sequences[name] = native

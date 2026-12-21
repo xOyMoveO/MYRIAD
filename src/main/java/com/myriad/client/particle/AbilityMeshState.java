@@ -33,7 +33,9 @@ final class AbilityMeshState extends QuadParticleRenderState {
         double dz=(q.a().z+q.b().z+q.c().z+q.d().z)*.25-camera.z;
         if(mesh.size()<16384){
             SingleQuadParticle.Layer layer;
-            if (AbilityVfxMaterials.cenduGlow(q.material())) {
+            if (AbilityVfxMaterials.cenduGlow(q.material())
+                    || q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_FILAMENT
+                    || q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MOTES) {
                 layer = CenduGlowLayer.LAYER;
                 hasGlow = true;
             } else if (flame && AbilityVfxMaterials.flameGround(q.material())) {

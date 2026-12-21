@@ -132,6 +132,10 @@ public final class SwordVisuals {
                     .12, edges==1 ? BOTH_CAPS : 0, life, instance);
         }
     }
+    static void arrayRim(Cast c,Vec3 at,Vec3 forward,int instance){
+        AbilityVisuals.fieldLayer(c,SEAL,at,at.add(forward),SwordArraySkill.RADIUS,360,
+                SwordArraySkill.DURATION_TICKS,instance);
+    }
     static void arrayPulse(Cast c,Vec3 at,int round,int instance){
         Vec3 ground=at.add(0,.075,0);
         AbilityVisuals.fieldLayer(c, BURST, ground, ground.add(c.forward(1)),

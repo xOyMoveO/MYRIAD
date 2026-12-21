@@ -12,7 +12,7 @@ public final class PreviewLingyuanMeshes {
     static BufferedImage[] textures;
     static double[] point(JsonObject q,String key){return PreviewNightMeshes.point(q.getAsJsonObject(key));}
     static boolean visible(JsonObject q){
-        if(q.get("material").getAsInt()!=43)return true;
+        if(q.get("material").getAsInt()!=3)return !q.get("reverseV").getAsBoolean();
         double[] a=point(q,"a"),b=point(q,"b"),c=point(q,"c");
         double x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=c[0]-a[0],Y=c[1]-a[1],Z=c[2]-a[2];
         return (y*Z-z*Y)*.462+(z*X-x*Z)*.555+(x*Y-y*X)*.693>1E-10;
@@ -56,7 +56,9 @@ public final class PreviewLingyuanMeshes {
         }
         g.setComposite(AlphaComposite.SrcOver);g.setColor(new Color(16,25,30));g.fillRect(0,0,w,36);g.setColor(Color.WHITE);
         String label=shot.has("label")?shot.get("label").getAsString():"kind="+shot.get("kind");
-        g.drawString(label+" / adaptive scale / OFFLINE, NOT IN-GAME",12,24);g.dispose();return image;
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setFont(new Font(Font.SANS_SERIF,Font.BOLD,17));
+        g.drawString(label+" / offline preview",12,24);g.dispose();return image;
     }
     public static void main(String[] args)throws Exception{
         var shots=JsonParser.parseString(Files.readString(Path.of(args[0]))).getAsJsonArray();

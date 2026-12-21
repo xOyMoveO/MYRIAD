@@ -94,6 +94,7 @@ public final class LingyuanSwordChecks {
     }
 
     public static void run(GameTestHelper h) {
+        LingyuanModelChecks.verify(h);
         new LingyuanSwordChecks(h).start();
     }
 
@@ -1052,6 +1053,18 @@ public final class LingyuanSwordChecks {
                                     && effects(partial,5,AbilityVfxGeometry.BURST).size()==1
                                     && effects(ebEarlyActor,5,AbilityVfxGeometry.TRAIL).stream().allMatch(e -> ended(ebEarlyActor,e)),
                                     "Natural completion gives four pulses, W and absorption stop after one without stale edges");
+                            for(var owner:List.of(ebFullActor,ebEarlyActor,partial)){
+                                var rims=effects(owner,5,AbilityVfxGeometry.SEAL).stream().filter(v->v.angle()==360).toList();
+                                h.assertTrue(rims.size()==1 && ended(owner,rims.getFirst()),
+                                        "Exactly one circular boundary per cast, removed on expiry or early collapse");
+                                var rim=rims.getFirst();
+                                var mesh=AbilityVfxGeometry.build(rim,12,false);
+                                h.assertTrue(mesh.size()>AbilityVfxGeometry.build(rim,12,true).size() && mesh.size()<768
+                                        && mesh.stream().allMatch(q->q.material()==0)
+                                        && !mesh.equals(AbilityVfxGeometry.build(rim,13,false)),
+                                        "Moving jade border fits its budget and never duplicates planted swords");
+                            }
+                            LingyuanModelChecks.exportArray(effects.stream().filter(v->v.owner()==ebFullActor.getId()).toList());
                             h.assertTrue(ebSlowObserved[0], "E-B pulses apply 25% slow");
                             near(BASE_HP - ebFullEnemy.getHealth(), 175.2, 0.2,
                                     "Uninterrupted E-B delivers all 4 pulses (4*43.8 = 175.2)");

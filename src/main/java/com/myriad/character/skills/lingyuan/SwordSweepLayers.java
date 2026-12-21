@@ -18,18 +18,26 @@ final class SwordSweepLayers {
         double tail=Math.max(Math.toRadians(-18),angle-Math.toRadians(55));
         // Each layer has a different material, radius, offset, phase and hue. Never a full opaque fan.
         ribbon(out,p,age,low,pivot,forward,tail,angle,7.5,15.6,0,LINGYUAN_PIXEL_STREAM,0x8DF7FF,.67*fade*linger,0);
-        ribbon(out,p,age,low,pivot,forward,tail,angle,13.9,15.85,.055,LINGYUAN_PIXEL_FILAMENT,0xC8B3FF,.90*fade*linger,3);
-        if(!low)ribbon(out,p,age,false,pivot,forward,tail,angle,10.5,14.1,-.065,LINGYUAN_PIXEL_MOTES,0xBE89FF,.48*fade*linger,5);
+        ribbon(out,p,age,low,pivot,forward,tail,angle,13.9,15.85,.055,LINGYUAN_PIXEL_FILAMENT,0xA0FFEF,.72*fade*linger,3);
+        if(!low)ribbon(out,p,age,false,pivot,forward,tail,angle,10.5,14.1,-.065,LINGYUAN_PIXEL_MOTES,0xCDFFF9,.25*fade*linger,5);
         // A short bright leading edge makes the direction of travel readable.
         ribbon(out,p,age,low,pivot,forward,Math.max(tail,angle-.035),angle,4.8,15.75,.02,
                 LINGYUAN_PIXEL_STREAM,0xFFFFFF,.95*fade*linger,2);
     }
     private static void ribbon(List<Quad> out,AbilityVfxPayload p,float age,boolean low,Vec3 pivot,Vec3 f,
                                double from,double to,double inner,double outer,double offset,int material,int color,double alpha,int phase){
-        int steps=low?6:12;Vec3 normal=side(f);var cell=SwordFlipbook.loop(material,p.started(),age,phase);
+        var frames=SwordFlipbook.sample(material,p.started(),age,phase);
+        int steps=low?6:12;
+        double mix=low?0:frames.mix();
+        Vec3 center=pivot.add(side(f).scale(offset));
+        strip(out,center,f,from,to,inner,outer,material,color,alpha*(1-mix),steps,frames.current());
+        if(mix>0)strip(out,center,f,from,to,inner,outer,material,color,alpha*mix,steps,frames.next());
+    }
+    private static void strip(List<Quad> out,Vec3 center,Vec3 f,double from,double to,double inner,double outer,
+                              int material,int color,double alpha,int steps,SwordFlipbook.Cell cell){
         for(int i=0;i<steps;i++){
             double t=i/(double)steps,u=(i+1.0)/steps;
-            Vec3 a=axis(f,from+(to-from)*t),b=axis(f,from+(to-from)*u),center=pivot.add(normal.scale(offset));
+            Vec3 a=axis(f,from+(to-from)*t),b=axis(f,from+(to-from)*u);
             Vec3 v0=center.add(a.scale(inner)),v1=center.add(a.scale(outer)),v2=center.add(b.scale(outer)),v3=center.add(b.scale(inner));
             float opacity=(float)Math.clamp(alpha*(.15+.85*u),0,1);
             // Stream texture U is its long axis: flow continuously around the arc, not across
