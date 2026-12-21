@@ -39,6 +39,11 @@ public record AbilityDamageFormula(Kind kind, float base, float rankGrowth, floa
         return new AbilityDamageFormula(kind, base, rankGrowth, scale, perRank, scaling, weight, labelKey, maxHits);
     }
 
+    /** Change damage type without changing the amount or its attribute scaling. */
+    public AbilityDamageFormula withKind(Kind damageKind) {
+        return new AbilityDamageFormula(damageKind, base, rankGrowth, scale, scaleGrowth, scaling, weight, labelKey, maxHits);
+    }
+
     public AbilityDamageFormula scaled(float multiplier) {
         return new AbilityDamageFormula(kind, base, rankGrowth, scale, scaleGrowth, scaling, weight * multiplier,
                 labelKey, maxHits);

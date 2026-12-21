@@ -49,7 +49,7 @@ public final class FirstTenDamageFormulaChecks {
             new Expected("g1_tianxing_pb", MAGIC, 1, 22, 50.8, 0, 3, 3),
             new Expected("g1_tianxing_n1", PHYSICAL, 1, 58.5, 118.5, 7.5, 0, 0),
             new Expected("g1_tianxing_n2", PHYSICAL, 1, 73, 153, 7.5, 0, 0),
-            new Expected("g1_tianxing_n2", PHYSICAL, 1, 29.2, 61.2, 3, 0, 0),
+            new Expected("g1_tianxing_n2", MAGIC, 1, 29.2, 61.2, 3, 0, 0),
             new Expected("g1_tianxing_ma", MAGIC, 4, 27.4, 87.4, 0, 3.6, 3.6),
             new Expected("g1_tianxing_mb", MAGIC, 1, 115.5, 283.5, 0, 17, 17),
             new Expected("g1_tianxing_ua", MAGIC, 6, 52.5, 92.5, 0, 5, 5),

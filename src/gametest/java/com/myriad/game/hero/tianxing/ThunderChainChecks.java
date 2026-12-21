@@ -8,6 +8,7 @@ import com.myriad.character.ability.*;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.tianxing.ThunderCircuit;
+import com.myriad.combat.DamageCalc.Kind;
 import com.myriad.player.*;
 import com.myriad.registry.*;
 import net.minecraft.core.BlockPos;
@@ -62,6 +63,9 @@ public final class ThunderChainChecks {
                             for(var t:f.excluded)h.assertTrue(Math.abs(t.getHealth()-1000)<.02,"Friends, towers, uncharged, outside radius and blocked targets are untouched: case="+i+" hp="+t.getHealth());
                         }
                         var skill=FirstGroupSkills.node("tianxing",3);
+                        h.assertTrue(skill.damageFormulas().get(0).kind() == Kind.PHYSICAL
+                                        && skill.damageFormulas().get(1).kind() == Kind.MAGIC,
+                                "W preview and balance export distinguish physical primary and magic chain");
                         h.assertTrue(skill.displayName().equals("雷电劫")&&Math.abs(skill.damageFormulas().get(1).value(5, 80, 100, 15, 0) - 64.2) < .02,"Current UI resolves both main and 40% chain formulas");
                         done[0]=true;fixtures.forEach(f->cleanup(h,f));
                         System.out.println("[MYRIAD-THUNDER-CHAIN] PASS: actual W, 6-tick windup, ranks/S, all 4-block secondaries incl. vertical/boundary, lethal primary, no piercing/recursion, allies/buildings/LOS/range exclusions, wall and stun");
@@ -94,6 +98,11 @@ public final class ThunderChainChecks {
             var side = player(h,contact.add(delta),Faction.DESTRUCTION,players,true);
             ThunderCircuit.addCharged(chargeCtx, side, 1);
             chained.add(side);
+        }
+        // Opposite defenses expose a mistaken damage kind without changing expected losses.
+        if(index==0){
+            primary.getAttribute(ModAttributes.MAGIC_RESISTANCE).setBaseValue(100);
+            for(var side:chained)side.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
         }
         var excluded=new ArrayList<LivingEntity>();
         excluded.add(player(h,contact.add(-2,0,0),Faction.GUARDIAN,players,true));

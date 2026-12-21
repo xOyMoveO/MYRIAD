@@ -63,6 +63,7 @@ public final class ThunderCircuit {
     public static final double CIRCUIT_RANGE = 9.0;
     public static final int MAX_CIRCUIT_NODES = 5;
     public static final float WEDGE_RELAY_RATIO = 0.45f;
+    static final Kind CIRCUIT_DAMAGE_KIND = Kind.MAGIC;
     public static final double WEDGE_HIT_RADIUS = 1.1;
 
     public static final String WEDGE_COUNTER_KEY = "g1_tianxing_wedges";
@@ -356,7 +357,7 @@ public final class ThunderCircuit {
                 Endpoint destination = new Endpoint(nextCenter, next);
                 edge(player, cast.skill.index(), current, destination, ThunderVfxGeometry.hop(++order, false), 0.14f, 7);
                 AbilityVisuals.burst(cast, next.position().add(0, 0.5, 0), 0.55);
-                cast.damage(next, circuitDamage, Kind.MAGIC, false);
+                cast.damage(next, circuitDamage, CIRCUIT_DAMAGE_KIND, false);
                 addCharged(cast, next, 1);
                 queue.add(destination);
             }
@@ -410,7 +411,7 @@ public final class ThunderCircuit {
                 if (!echoed) ThunderAudio.returnEcho(cast, wCenter);
                 echoed = true;
             } else ThunderAudio.play(cast, ThunderAudio.Cue.HIT, relayTarget.position());
-            cast.damage(relayTarget, relayDamage, Kind.MAGIC, false);
+            cast.damage(relayTarget, relayDamage, CIRCUIT_DAMAGE_KIND, false);
             addCharged(cast, relayTarget, 1);
         }
 
