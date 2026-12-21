@@ -32,6 +32,10 @@ public final class ElementVfxChecks {
                         int height = i == CENDU_IMPACT || i == CENDU_RIM || i == CENDU_GLOW_BURST || i == CENDU_GLOW_RIM ? 256 : 128;
                         h.assertTrue(atlas.getWidth() == width && atlas.getHeight() == height
                                 && atlas.getColorModel().hasAlpha(), "Cendu four-frame RGBA atlas: " + id);
+                    } else if (i >= HANZE_ANIM_STREAM && i <= HANZE_ANIM_MOTES) {
+                        var atlas = javax.imageio.ImageIO.read(png);
+                        h.assertTrue(atlas.getWidth() == 1536 && atlas.getHeight() == 768
+                                && atlas.getColorModel().hasAlpha(), "Hanze 4x2 HD RGBA atlas: " + id);
                     } else if(i>=INK_HD_PAPER&&i<VOLLEY_CHARGE){
                         var atlas=javax.imageio.ImageIO.read(png);
                         h.assertTrue(atlas.getWidth()==512&&atlas.getHeight()==128&&atlas.getColorModel().hasAlpha(),
