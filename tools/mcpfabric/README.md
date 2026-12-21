@@ -38,7 +38,7 @@ python tools/mcpfabric/dev-session.py down
 - 验收默认保留系统鼠标位置，游戏内的逻辑点击和界面切换照常工作。手动试玩加 `--grab-mouse`。要检查按键指引与未绑定提示，加 `--show-hints`。两个开关可组合，普通 `runClient` 保留原行为。
 - 单人只对本次指定、已识别的合成存档自动继续实验性世界提示。旧夹具须与仓库战区配置匹配，其他存档请保留并改用新的 `--world` 名称。遇到升级、损坏或其他确认页时检查报错中的界面名称。
 - `status` 显示版本、世界刻、焦点、暂停、教程、提示开关、游戏内鼠标状态与 SDL 相对模式。验收时检查 `freeCursor=true`、`relativeMouse=false`。`windowHidden`、`windowFocused`、`windowOnTop` 反映真实窗口状态。`gameFocused` 是游戏内部的输入状态，隐藏时也可能为真。
-- `prepare-fabric-client.py` 预配 `pilot` / `observer` 时会自动写入非暂停、无新手引导的 `options.txt`（`pauseOnLostFocus:false`、`onboardAccessibility:false`、`tutorialStep:none`），并在 `servers.dat` 中将本轮回环测试服置于可见列表首位（默认 `127.0.0.1:25643`）。
+- `prepare-fabric-client.py` 预配 `pilot` / `observer` 时会自动写入非暂停、无新手引导且缩放一致的 `options.txt`（`pauseOnLostFocus:false`、`onboardAccessibility:false`、`tutorialStep:none`、`guiScale:2`），并在 `servers.dat` 中将本轮回环测试服置于可见列表首位（默认 `127.0.0.1:25643`）；验收适配器同时屏蔽本地离线测试服的「无法验证聊天消息」弹窗。
 - `dev-session.py` 进程状态与回环 RCON 凭据仅保存在被忽略的 `outputs/dev-session/state.json`（`0600`），不会输出到日志或跟踪文件；`down` 先释放持有输入，再仅停止本脚本启动的进程。
 - 独立服首次创建仍要求已明确接受的 `run-fabric-server/eula.txt`（或显式传入 `--accept-eula`），不会静默代签。
 

@@ -103,11 +103,12 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual([s["ip"][1] for s in servers["servers"][1][1]],
                              ["127.0.0.1:25643", "127.0.0.1:25655"])
             options = run / "options.txt"
-            options.write_text("pauseOnLostFocus:true\ntutorialStep:movement\nkey_key.myriad.skill_q:key.keyboard.z\n")
+            options.write_text("pauseOnLostFocus:true\ntutorialStep:movement\nguiScale:4\nkey_key.myriad.skill_q:key.keyboard.z\n")
             prep.ensure_client_options(run)
             self.assertIn("key_key.myriad.skill_q:key.keyboard.z", options.read_text())
             self.assertIn("pauseOnLostFocus:false", options.read_text())
             self.assertIn("tutorialStep:none", options.read_text())
+            self.assertIn("guiScale:2", options.read_text())
 
     def test_game_sessions_do_not_leave_reusable_gradle_daemons(self):
         import session_control as control

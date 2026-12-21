@@ -7,6 +7,7 @@
     "BackgroundWindowMixin", "FreeCursorMixin",
     "FixtureWorldMixin",
     "CaptureHintsMixin",
+    "UnsecureServerToastMixin",
     "NativeKeyboardCounterMixin",
     "NativeMouseCounterMixin",
     "ShuoPresentationMixin",
