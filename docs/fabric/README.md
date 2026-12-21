@@ -68,7 +68,11 @@ git config core.hooksPath .githooks
 
 `dev-session.py check` 调用 Gradle 的 `runGameTestClient -PmyriadGameTests -PmyriadClientChecksOnly` 执行标题页断言。重建本轮 JSON 后正常退出，Gradle 核验各组结果与断言总数，超时上限为三分钟。手动留在标题页可省略该参数。进入世界的客户端专项和 `runClientRenderSmoke` 使用各自的入口，自动运行时不抓取桌面鼠标。
 
-[实机验收工具](../../tools/mcpfabric/README.md) 提供合成世界单人预览、双端联机和场景采集。隐藏的长驻会话只显示一个停止按钮，关窗也会结束游戏。查询剩余空闲时间用 `status --passive`。
+[实机验收工具](../../tools/mcpfabric/README.md) 提供合成世界单人预览、双端联机和场景采集：
+
+- **最短场景采集示例**：`python tools/mcpfabric/dev-session.py capture-scene chixiao-q`（或 `--file case.json`，按失败项重跑加 `--case <名称>`），产物位于 `outputs/scenes/<运行目录>/`（含 `contact.png`、`duo.mp4`、双端原帧、`report.json` 与 `evidence.json`）。
+- **后台停止方式**：隐藏长驻 `up` 在有桌面的 macOS/Windows 上只显示“停止游戏”小窗，点按钮或关窗即回收本轮进程；无桌面或需命令行停止时执行 `python tools/mcpfabric/dev-session.py down`，用 `status --passive` 查询剩余空闲时间与 `ownedPids=[]`。
+- **已知限制**：双端采集使用合成训练场与本地回环服，不代签视觉/音效/手感/平衡结论；当前 `audio.track=none`（只记声音提交 `events_only` 或无声 `silent`，不合成实录音轨）；正式/原始地图整局由人工验收。
 
 ## 本地整合验证与交付
 
@@ -82,11 +86,13 @@ python tools/fabric/run-ci-gametests.py --offline roster_a roster_b arena_fixtur
 python tools/fabric/run-ci-gametests.py --list --hero sulan
 python tools/fabric/run-ci-gametests.py --offline --hero rivet --repeat 2
 python tools/fabric/run-ci-gametests.py --group arena --timeout 300
+python tools/fabric/evidence.py diff --manifest build/reports/fabric-ci/evidence-latest.json
+python tools/fabric/sync_progress.py --issue <编号> --manifest build/reports/fabric-ci/evidence-latest.json
 ```
 
 `prepare-ci-release.py` 审计单一 Fabric 主 JAR 的版本、加载器身份、ZIP 和发行排除项，将 JAR、同名 `.sha256` 与 `release.json`（源码 SHA、版本、大小和摘要）写入 `build/ci-release/`。
 
-`run-ci-gametests.py` 默认运行核心集合。`--list` 从 `src/gametest/resources/data/myriad/test_instance/` 动态列出可用实例。可合并精确 ID、`--hero` 和按名称前缀分组的 `--group`，同一轮去重。角色集合包括同名专项、名称含角色 ID 的共享测试、历史别名、技能定义组与 `hero_index.py` 中列出的跨角色回归。用 `--list` 预览实际范围。
+`run-ci-gametests.py` 默认运行核心集合，并在每次运行后将统一版本证据归档到 `build/reports/fabric-ci/runs/<run_id>/evidence.json` 与 `evidence-latest.json`。长耗时/多场地 GameTest 统一复用 `GameTestArena`（自动准备参测区块、按 ≤20 刻续期 60 刻加载票、校验跨场地无重叠、逐跳断言并保留首次失败，组合基准见 `myriad:long_arena_stability`）。`evidence.py diff/rerun` 按自动化、离线材料、实机证据、跳过与人工确认五类比对版本差异并支持仅重跑受影响项；`sync_progress.py` 默认只生成父子票、原生依赖、关联 PR 与待勾选预览，显式 `--publish --target <编号>` 才写远端且带写前冲突检测与写后回读。`--list` 从 `src/gametest/resources/data/myriad/test_instance/` 动态列出可用实例。可合并精确 ID、`--hero` 和按名称前缀分组的 `--group`，同一轮去重。角色集合包括同名专项、名称含角色 ID 的共享测试、历史别名、技能定义组与 `hero_index.py` 中列出的跨角色回归。用 `--list` 预览实际范围。
 
 每项独立 JVM 串行运行，终端输出摘要。日志与 XML 在 `build/reports/fabric-ci/<filter>/`，多轮执行各自放在 `run-<轮次>/`。总表为 `build/reports/fabric-ci/results.json`。成功要求本次 Gradle 正常退出、实际匹配并完成一个指定测试，且 XML 仅含该用例并通过。普通失败保留证据后继续，超时终止本批，任一失败均返回非零状态。默认每项 300 秒。
 

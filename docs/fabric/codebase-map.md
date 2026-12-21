@@ -54,7 +54,7 @@
 
 | 子目录 | 职责 |
 | --- | --- |
-| `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestTicks`、`GameTestSounds`） |
+| `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
 | `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查 |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归 |
@@ -71,7 +71,7 @@
 
 | 子目录 | 职责 |
 | --- | --- |
-| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、版本与验收证据比对 `evidence.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
+| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、版本与验收证据比对 `evidence.py`、Issue/PR 进度同步 `sync_progress.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
 | `balance/calibration/` | 角色与分路数值校准脚本 |

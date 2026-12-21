@@ -80,6 +80,13 @@ python tools/mcpfabric/dev-session.py capture-scene --file case.json
 - `audio.track=none` 表示没有音轨。仅记录声音提交时标为 `events_only`，无事件为 `silent`。工具不生成实录或重建音轨。另加 `--performance` 仅按客户端刻采集帧耗时样本，不截图、不编码。自动化状态不代签人工观感、听感和流畅性。
 - 统一版本与证据比对：`run-ci-gametests.py`（归档于 `build/reports/fabric-ci/runs/<run_id>/evidence.json`）与 `capture-scene`（归档于 `outputs/scenes/<run_id>/evidence.json`）使用同一套 `myriad.evidence.v1` 结构。运行 `python tools/fabric/evidence.py diff --manifest <evidence.json>...` 可按自动化、离线材料、实机证据、跳过与人工确认五类比对当前提交与历史证据差异；运行 `python tools/fabric/evidence.py rerun --manifest <evidence.json>...`（或 `run-ci-gametests.py --stale-from <evidence.json>`）仅重跑受影响或缺失项，历史归档原样保留。
 
+### 已知限制
+
+- 后台采集与预览均基于合成测试世界与回环独立服，不替代原图 3v3/5v5 整局体验，也不代签视觉、听感、手感或平衡结论。
+- 场景短片目前仅记录声音提交事件（`audio.track=none`，证据标记为 `events_only` 或 `silent`），不录制系统音频也不合成重建音轨。
+- 一键停止小窗依赖本地桌面图形环境（macOS / Windows）；远程无桌面或小窗启动异常时须通过 `python tools/mcpfabric/dev-session.py down` 回收并用 `status --passive` 核对 `ownedPids=[]`。
+- 训练场菜单自动点击要求最小 GUI 逻辑尺寸 `380×240`（默认 `1708×960` + `guiScale:3` 即 `569×320`），若训练 UI 布局调整需同步核对 `scene_setup.py`。
+
 ## Windows 与 macOS
 
 两端统一使用 Python 3.11+、JDK 25 和上面的 `dev-session.py`。在 Windows PowerShell 中也可以将 `python` 替换为 `py -3.12`。Windows 自动调用 `gradlew.bat`，适配器用 Gradle 的 `myriadAdapter` 编译打包，无需 Git Bash。后台子进程不创建控制台窗口，通过 PowerShell 的 `Get-CimInstance Win32_Process` 匹配本轮标记并用 `taskkill /T` 回收。

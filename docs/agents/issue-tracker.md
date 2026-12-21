@@ -32,6 +32,8 @@
 
 测试失败时保留失败摘要、复现命令及后续复测结果。验收后代码又有变化时标明证据对应的版本和仍需复测的部分。父任务的技术交付进度与人工验收结果分别统计。
 
+- **进度同步预览工具**：`python tools/fabric/sync_progress.py --issue <编号> --manifest <evidence.json>` 可读取父票、子票、原生依赖、关联 PR 与 `evidence.py` 证据清单，默认仅输出待勾选变更、版本差异与未验收项预览并保留正文人工编辑内容；显式写入需 `--publish --target <编号>`，写前核对远端并发修改、写后回读，跳过项与待人工项永不误记为通过，关闭任务时先独立发表说明评论再执行 `gh issue close`，PR 正文仍按完整差异与仓库 PR 规范单独处理。
+
 ## 父子任务与阻塞关系
 
 - **子任务**：创建时使用 `gh issue create --repo xOyMoveO/MYRIAD --parent <父任务编号> ...`，或创建后运行 `gh issue edit <父任务编号> --repo xOyMoveO/MYRIAD --add-sub-issue <子任务编号>`。

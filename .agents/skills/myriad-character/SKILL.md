@@ -41,6 +41,6 @@ description: 万象 MYRIAD 角色精修、局部机制修改、角色制作和�
 
 ## 5. 验证与交付
 
-- 构建并按角色专项、共用战斗和玩家入口的受影响范围运行 GameTest。有共享状态的专项用独立进程逐项运行，核对报告中的实际匹配与通过用例。检查发行包内的模型、贴图、声音、语言和技能绑定。[Fabric 构建与测试入口](../../../docs/fabric/README.md)
-- 用独立客户端测试实例复核键鼠输入、视角、可读预警、碰撞与连招。改动网络或跨玩家表现时，验证施放者和观察者两端。用客观测试记录判定与同步，用人工试玩判断手感、视觉、听感及对抗平衡。[客户端验收专项](../mcpfabric-client-acceptance/SKILL.md)
-- 交付时注明源码提交、构建产物、自动验证、安装与实机验收各自的实际状态。按仓库协作约定更新受影响的说明并提交 PR。
+- 构建并按角色专项、共用战斗和玩家入口的受影响范围运行 GameTest（`python tools/fabric/run-ci-gametests.py --offline --hero <id>`）。行为断言复用 `BehaviorAssertions`，长时间/跨区块多场地复用 `GameTestArena`。有共享状态的专项用独立进程逐项运行，核对报告中的实际匹配与通过用例。检查发行包内的模型、贴图、声音、语言和技能绑定。[Fabric 构建与测试入口](../../../docs/fabric/README.md)
+- 用独立客户端测试实例复核键鼠输入、视角、可读预警、碰撞与连招（最短采集示例：`python tools/mcpfabric/dev-session.py capture-scene chixiao-q`，结果在 `outputs/scenes/<运行目录>/`；后台会话由“停止游戏”小窗或 `dev-session.py down` 回收）。改动网络或跨玩家表现时，验证施放者和观察者两端。用客观测试记录判定与同步，用人工试玩判断手感、视觉、听感及对抗平衡。[客户端验收专项](../mcpfabric-client-acceptance/SKILL.md)
+- 交付时用 `tools/fabric/evidence.py diff` 与 `tools/fabric/sync_progress.py`（默认仅预览）核对源码提交、构建产物、自动验证、实机证据、跳过项与待人工项，按仓库协作约定更新受影响的说明并提交 PR。
