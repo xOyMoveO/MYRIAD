@@ -93,6 +93,12 @@ final class WarLayers {
             sweep(floor.add(0, .015, 0), r * (.68 + .26 * u), span, .58, .02, 0,
                     WAR_HD_RIBBON, phase(clock * .5), .68 * sin(PI * u));
         }
+        if (p.variant() == 2) {
+            // Inside the cone, the far rim may be behind the target's camera.
+            Vec3 shoulder = at.add(forward.scale(.51)).add(side.scale(.51)).add(0, 1.18, 0);
+            Vec3 bevel = side.scale(.58).add(0, .82, 0);
+            sheet(shoulder, bevel, forward.cross(bevel), .62, .23, WAR_HD_EDGE, phase(clock * .5), .92);
+        }
         if (p.variant() == 4) {
             axis(floor, CrimsonParrySkill.SWEETSPOT_HALF_WIDTH, r, false, true);
             Vec3 guard = at.add(forward.scale(.76)).add(0, .94, 0);
@@ -132,11 +138,18 @@ final class WarLayers {
         // The sloped inner face remains visible edge-on while the upper bevel falls.
         sweep(blade.add(0, -.11, 0), r * .94, span, width * 1.5, -.59, slope,
                 WAR_HD_LACQUER, frame, .96 - t * .38);
+        if (p.variant() == 2) {
+            // A short falling stroke stays on the weapon side of a nearby opponent.
+            sweep(blade.add(0, .17, 0), min(r, 1.25 + fall * .64), span, .77, -.35, slope * .56,
+                    WAR_HD_RIBBON, frame, .94 * (1 - .65 * t));
+        }
         if (low) return;
         sweep(at.add(0, -.56, 0), r, span, .43, .035, 0, WAR_HD_RIBBON, frame, .93);
         double tail = max(0, (t - .1) / .9);
-        sweep(blade.add(0, .14, 0), r * (.61 + .22 * tail), span * .91, width * .66, .37, slope * .63,
-                WAR_HD_RIBBON, phase(tail * 4), .84 * (1 - tail));
+        if (p.variant() != 2) {
+            sweep(blade.add(0, .14, 0), r * (.61 + .22 * tail), span * .91, width * .66, .37, slope * .63,
+                    WAR_HD_RIBBON, phase(tail * 4), .84 * (1 - tail));
+        }
         if (heavy) sweep(blade.add(0, .29, 0), r * .95, span, width, .23, slope, WAR_HD_EDGE, frame, .8);
         double yaw = atan2(forward.z, forward.x);
         for (int i = 0; i < 5; i++) {

@@ -235,6 +235,9 @@ public final class WarSpiritHandChecks {
                 h.assertTrue(before.endU() == after.startU() && before.b().equals(after.a())
                                 && before.c().equals(after.d()), "No UV or geometry gaps between blade segments");
             }
+            h.assertTrue(mesh.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_RIBBON
+                            && q.a().horizontalDistance() < 2 && q.b().horizontalDistance() < 2),
+                    "The near blade remains visible inside the Q sector");
             var brace = new AbilityVfxPayload(1, 1, 8, 4, AbilityVfxGeometry.CHARGE,
                     Vec3.ZERO, forward, 7, 100, 4, 100, false);
             var refreshed = new AbilityVfxPayload(1, 1, 8, 4, AbilityVfxGeometry.CHARGE,

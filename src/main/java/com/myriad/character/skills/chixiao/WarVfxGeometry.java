@@ -15,7 +15,6 @@ import static java.lang.Math.*;
 /** Scarlet lacquer, beveled gold and iron dust. Only a confirmed break throws shards. */
 public final class WarVfxGeometry {
     public static final int VALOR_DUST = 215;
-    static final int BASIC_CONTACT = 216;
     static final int LANDING = 359, FILL = 358;
 
     private WarVfxGeometry() {}
@@ -193,11 +192,12 @@ public final class WarVfxGeometry {
                 w.sheet(badge, w.side, w.up, w.r, w.r, WAR_HD_FLAKES, cell, .99);
                 if (!w.low) w.sheet(badge, w.forward, w.up, w.r * .8, w.r, WAR_HD_FLAKES, cell, .9);
             }
-        } else if (p.variant() == 0 && p.angle() == BASIC_CONTACT) {
+        } else if (p.variant() == 0 && p.angle() == 0) {
             // A single close contact glint, never the broad empowered cleave.
             Vec3 edge = w.side.add(0, -.43, 0);
-            w.sheet(w.at, edge, UP, .7, .27, WAR_HD_EDGE, cell, .98);
-            if (!w.low) w.sheet(w.at, w.forward, UP, .41, .24, WAR_HD_RIBBON, cell, .89);
+            Vec3 contact = w.at.subtract(w.forward.scale(.38));
+            w.sheet(contact, edge, UP, .7, .27, WAR_HD_EDGE, cell, .98);
+            if (!w.low) w.sheet(contact, w.forward, UP, .41, .24, WAR_HD_RIBBON, cell, .89);
         } else if (p.variant() == 6 && p.angle() == UnreturningLeapSkill.EXECUTE_HIT_ANGLE) {
             for (int sign : new int[]{-1, 1}) {
                 Vec3 blade = w.side.add(0, sign * 1.3, 0).normalize().scale(w.r * .79);
