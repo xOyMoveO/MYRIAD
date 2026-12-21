@@ -5,6 +5,7 @@ import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.payload.EnemyHealthPayload;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
+import com.myriad.game.combat.BehaviorAssertions;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
@@ -75,6 +76,7 @@ public final class ChixiaoValorChecks {
         Runnable cleanup = () -> {
             for (ServerPlayer p : allPlayers) {
                 SENT_PACKETS.remove(p.getUUID());
+                WindWallSystem.clearFor(p.getUUID());
                 AbilityRuntime.clear(p);
                 ModShieldSystem.clearFor(p);
                 h.getLevel().getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID());
@@ -92,10 +94,10 @@ public final class ChixiaoValorChecks {
         };
 
         try {
-            // Prepare 13 isolated arenas stacked vertically (y=100..292) inside the ticking chunk with cleared air volume.
-            Vec3[] origins = new Vec3[13];
-            for (int i = 0; i < 13; i++) {
-                BlockPos base = h.absolutePos(new BlockPos(4, 100 + i * 16, 4));
+            // Prepare 16 isolated arenas stacked vertically (y=60..240) inside the ticking chunk with cleared air volume.
+            Vec3[] origins = new Vec3[16];
+            for (int i = 0; i < origins.length; i++) {
+                BlockPos base = h.absolutePos(new BlockPos(4, 60 + i * 12, 4));
                 CombatChunks.prepare(h.getLevel(), base);
                 for (int x = -11; x <= 11; x++) {
                     for (int z = -2; z <= 18; z++) {
@@ -319,9 +321,44 @@ public final class ChixiaoValorChecks {
             PlayerDataProvider.get(a10WbWallOwner).setCharacterId("sulan");
             a10WbWallOwner.setYRot(180);
 
+            // Arena 13: Q 49 vs 50 Valor exact boundary pair + real Q whiff (lanes >=9b apart).
+            ServerPlayer a13Observer = dummy(h, origins[13].add(0, 1, 5), Faction.GUARDIAN, allPlayers);
+            ServerPlayer a13Q49 = chixiao(h, origins[13].add(-9, 0, 0), 1, allPlayers);
+            learn(a13Q49, 2);
+            ServerPlayer a13Q49Target = dummy(h, origins[13].add(-9, 0, 3), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a13Q50 = chixiao(h, origins[13].add(0, 0, 0), 1, allPlayers);
+            learn(a13Q50, 2);
+            ServerPlayer a13Q50Target = dummy(h, origins[13].add(0, 0, 3), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a13QMiss = chixiao(h, origins[13].add(9, 0, 0), 1, allPlayers);
+            learn(a13QMiss, 2);
+            ServerPlayer a13QMissTarget = dummy(h, origins[13].add(9, 0, 3), Faction.DESTRUCTION, allPlayers);
+
+            // Arena 14: E-B 49 vs 50 Valor exact boundary pair (lanes 12b apart).
+            ServerPlayer a14EbObserver = dummy(h, origins[14].add(0, 1, 5), Faction.GUARDIAN, allPlayers);
+            ServerPlayer a13Eb49 = chixiao(h, origins[14].add(-6, 0, 0), 1, allPlayers);
+            learn(a13Eb49, 5);
+            ServerPlayer a13Eb49Target = dummy(h, origins[14].add(-6, 0, 4), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a13Eb50 = chixiao(h, origins[14].add(6, 0, 0), 1, allPlayers);
+            learn(a13Eb50, 5);
+            ServerPlayer a13Eb50Target = dummy(h, origins[14].add(6, 0, 4), Faction.DESTRUCTION, allPlayers);
+
+            // Arena 15: Same-coordinate E-B direct hit vs enemy wind-wall interception control pair (offset +7.5z).
+            ServerPlayer a14Observer = dummy(h, origins[15].add(0, 1, 5), Faction.GUARDIAN, allPlayers);
+            ServerPlayer a14Direct = chixiao(h, origins[15].add(-6, 0, 0), 1, allPlayers);
+            learn(a14Direct, 5);
+            ServerPlayer a14DirectTarget = dummy(h, origins[15].add(-6, 0, 7.5), Faction.DESTRUCTION, allPlayers);
+
+            ServerPlayer a14Blocked = chixiao(h, origins[15].add(6, 0, 0), 1, allPlayers);
+            learn(a14Blocked, 5);
+            ServerPlayer a14BlockedTarget = dummy(h, origins[15].add(6, 0, 7.5), Faction.DESTRUCTION, allPlayers);
+            ServerPlayer a14WallOwner = mockPlayer(h, origins[15].add(6, 0, 4.5), Faction.DESTRUCTION, allPlayers, false);
+            PlayerDataProvider.get(a14WallOwner).setCharacterId("sulan");
+            a14WallOwner.setYRot(180);
+
             List<ServerPlayer> casters = List.of(a0, a1, a2, a2Empty, a2Wall, a2Canceled, a3, a4, a5, a6, a6Drop, a7, a7Thresh, a7Rules, a8, a8Low,
                     a9NoHitLow, a9HitLow, a9NoHitHigh, a9Turn, a9Dead,
-                    a10Low, a10Half, a10Multi, a10MobCast, a10Empty, a10WallAfter, a10WallBefore);
+                    a10Low, a10Half, a10Multi, a10MobCast, a10Empty, a10WallAfter, a10WallBefore,
+                    a13Q49, a13Q50, a13Eb49, a13Eb50, a13QMiss, a14Direct, a14Blocked);
             boolean[] done = {false};
             int[] a9HlVented = {0};
 
@@ -1129,6 +1166,98 @@ public final class ChixiaoValorChecks {
                                     + " waBeforeDmg=" + (HP - a10WaBefore.getHealth())
                                     + " waBehindDmg=" + (HP - a10WaBehind.getHealth())
                                     + " wbBehindDmg=" + (HP - a10WbBehind.getHealth()));
+                        }
+
+                        // --- Arena 13: 49 vs 50 Valor exact boundary pairs (Q & E-B) + real Q whiff ---
+                        if (t == 1) {
+                            for (ServerPlayer actor : List.of(a13Observer, a14EbObserver, a13Q49, a13Q50, a13Eb49, a13Eb50, a13QMiss)) {
+                                SENT_PACKETS.computeIfAbsent(actor.getUUID(), id -> new ArrayList<>()).clear();
+                            }
+                            ModShieldSystem.grantMaxSource(a13Q49Target, "a13_q49", 200, 100);
+                            ModShieldSystem.grantMaxSource(a13Q50Target, "a13_q50", 200, 100);
+                            ModShieldSystem.grantMaxSource(a13Eb49Target, "a13_eb49", 200, 100);
+                            ModShieldSystem.grantMaxSource(a13Eb50Target, "a13_eb50", 200, 100);
+                            ModShieldSystem.grantMaxSource(a13QMissTarget, "a13_miss", 200, 100);
+
+                            ChixiaoValor.setValor(a13Q49, 49);
+                            BehaviorAssertions.castAndConfirm(h, a13Q49, CharacterType.SLOT_Q, "chixiao", false, "A13 Q@49");
+                            ChixiaoValor.setValor(a13Q50, 50);
+                            BehaviorAssertions.castAndConfirm(h, a13Q50, CharacterType.SLOT_Q, "chixiao", false, "A13 Q@50");
+
+                            ChixiaoValor.setValor(a13Eb49, 49);
+                            BehaviorAssertions.castAndConfirm(h, a13Eb49, CharacterType.SLOT_E, "chixiao", false, "A13 EB@49");
+                            ChixiaoValor.setValor(a13Eb50, 50);
+                            BehaviorAssertions.castAndConfirm(h, a13Eb50, CharacterType.SLOT_E, "chixiao", false, "A13 EB@50");
+
+                            // Real whiff: cast Q facing directly away (180 deg) from the target at +Z.
+                            ChixiaoValor.setValor(a13QMiss, 50);
+                            a13QMiss.setYRot(180);
+                            BehaviorAssertions.castAndConfirm(h, a13QMiss, CharacterType.SLOT_Q, "chixiao", false, "A13 Q whiff");
+                        }
+                        if (t == 1 + MountainCleaveSkill.WINDUP_TICKS) {
+                            // 49 Valor Q: 0 shatter, plain 88 absorbed -> 112 shield left, 0 HP loss.
+                            near(h, ModShieldSystem.value(a13Q49Target), 112.0, "A13: Q@49 absorbs 88 without shatter");
+                            BehaviorAssertions.assertHealthLoss(h, a13Q49Target, HP, 0.0, 0.05, "A13: Q@49 zero HP bleed");
+                            // 50 Valor Q: 50% shatter (100), +20% bonus damage (105.6) -> 0 shield left, 5.6 HP loss.
+                            near(h, ModShieldSystem.value(a13Q50Target), 0.0, "A13: Q@50 shatters 50% and breaks remaining shield");
+                            BehaviorAssertions.assertHealthLoss(h, a13Q50Target, HP, 5.6, 0.15, "A13: Q@50 bleeds 5.6 HP");
+                            BehaviorAssertions.assertThresholdCross(h,
+                                    hasOwnerVfxAngle(a13Observer, a13Q49.getId(), MountainCleaveSkill.SHATTER_CRACK_ANGLE)
+                                            || hasSound(a13Q49, SoundEvents.GRINDSTONE_USE),
+                                    hasOwnerVfxAngle(a13Observer, a13Q50.getId(), MountainCleaveSkill.SHATTER_CRACK_ANGLE)
+                                            && hasSound(a13Q50, SoundEvents.GRINDSTONE_USE),
+                                    "Q@49 must not shatter or play grindstone",
+                                    "Q@50 must shatter with crack VFX and grindstone audio",
+                                    "A13 Q 49/50 threshold");
+
+                            // Real Q whiff: swung & emitted ARC, yet target took zero HP/shield damage and caster gained 0 Valor.
+                            h.assertTrue(hasOwnerVfxKind(a13Observer, a13QMiss.getId(), 2, AbilityVfxGeometry.ARC, 100),
+                                    "A13: Real Q whiff must actually swing and emit public 100-deg ARC");
+                            BehaviorAssertions.assertNoDamage(h, a13QMissTarget, HP, 200f, "A13: Real Q whiff deals zero HP/shield damage");
+                            h.assertTrue(ChixiaoValor.valor(a13QMiss) == 50,
+                                    "A13: Real Q whiff grants 0 Valor: actual=" + ChixiaoValor.valor(a13QMiss));
+                        }
+                        if (t == 18) {
+                            // E-B @49: 85 * (1 + 0.008 * 49) = 118.32 absorbed -> 81.68 shield left, NO sunder, WAVE_LOW_ANGLE.
+                            near(h, ModShieldSystem.value(a13Eb49Target), 200.0 - 85.0 * (1.0 + 0.008 * 49),
+                                    "A13: EB@49 plain absorb without 35% shatter");
+                            // E-B @50: 35% shatter (70 -> 130), 85 * 1.40 = 119 absorbed -> 11.0 shield left, Sunder ON.
+                            near(h, ModShieldSystem.value(a13Eb50Target), 11.0, "A13: EB@50 shatters 35% + absorbs 119 -> 11 left");
+                            BehaviorAssertions.assertThresholdCross(h,
+                                    ChixiaoValor.isSunderedBy(a13Eb49, a13Eb49Target)
+                                            || hasOwnerVfxKind(a14EbObserver, a13Eb49.getId(), 5, AbilityVfxGeometry.SEAL, RendingWaveSkill.SUNDER_MARK_ANGLE),
+                                    ChixiaoValor.isSunderedBy(a13Eb50, a13Eb50Target)
+                                            && hasOwnerVfxKind(a14EbObserver, a13Eb50.getId(), 5, AbilityVfxGeometry.SEAL, RendingWaveSkill.SUNDER_MARK_ANGLE),
+                                    "EB@49 must not apply sunder or shatter",
+                                    "EB@50 must apply sunder and sunder mark",
+                                    "A14 EB 49/50 threshold");
+                        }
+
+                        // --- Arena 14: Same-coordinate (+7.5z) E-B direct hit vs Wind Wall interception ---
+                        if (t == 1) {
+                            SENT_PACKETS.computeIfAbsent(a14Observer.getUUID(), id -> new ArrayList<>()).clear();
+                            WindWallSystem.createWall(a14WallOwner, PlayerDataProvider.get(a14WallOwner), 40, false);
+                            ChixiaoValor.setValor(a14Direct, 100);
+                            ChixiaoValor.setValor(a14Blocked, 100);
+                            BehaviorAssertions.castAndConfirm(h, a14Direct, CharacterType.SLOT_E, "chixiao", false, "A14 EB direct");
+                            BehaviorAssertions.castAndConfirm(h, a14Blocked, CharacterType.SLOT_E, "chixiao", false, "A14 EB blocked");
+                        }
+                        if (t == 18) {
+                            boolean wallBetween = WindWallSystem.firstEnemyHit(a14Blocked, a14Blocked.position(), a14BlockedTarget.position()) != null;
+                            BehaviorAssertions.assertDirectVsIntercepted(h,
+                                    a14DirectTarget, HP, 220.0,
+                                    a14BlockedTarget, HP, 0f,
+                                    wallBetween, "A14 E-B same-coordinate (+7.5z) direct vs wind wall");
+                            BehaviorAssertions.assertHealthLoss(h, a14DirectTarget, HP, 153.0 + 70.38, 0.2,
+                                    "A14: Direct E-B deals full wave + sundered fissure at +7.5z");
+                            h.assertTrue(ChixiaoValor.isSunderedBy(a14Direct, a14DirectTarget)
+                                            && PlayerDataProvider.get(a14DirectTarget).getBuff("g1_root") > 0,
+                                    "A14: Direct E-B applies sunder and fissure root");
+                            h.assertTrue(!ChixiaoValor.isSunderedBy(a14Blocked, a14BlockedTarget)
+                                            && PlayerDataProvider.get(a14BlockedTarget).getBuff("g1_root") == 0
+                                            && !hasOwnerVfxBurstRadius(a14Observer, a14Blocked.getId(), 5, RendingWaveSkill.FISSURE_RADIUS),
+                                    "A14: Intercepted E-B leaves zero sunder, root, or fissure at identical coordinate");
+                            WindWallSystem.clearFor(a14WallOwner.getUUID());
                         }
 
                         if (t == FINISH_TICK) {

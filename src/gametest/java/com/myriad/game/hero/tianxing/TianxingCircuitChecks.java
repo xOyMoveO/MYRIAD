@@ -10,6 +10,7 @@ import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.game.GameTestSounds;
 import java.util.function.Consumer;
 import com.myriad.game.ModState;
+import com.myriad.game.combat.BehaviorAssertions;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
@@ -889,17 +890,43 @@ public final class TianxingCircuitChecks {
                             ThunderCircuit.addCharged(AbilityRuntime.context(a7, FirstGroupSkills.node("tianxing", 3)), a7Prime, 3);
                             near(h, a7.entityInteractionRange(), 5.5, "A7: can prime again on expiry");
                             AbilityRuntime.clear(a7);
-                            near(h, a7.entityInteractionRange(), 3, "A7: resetting the hero removes resonance reach");
+                            a7TargetA.setPos(a7.position().add(0, 0, 5));
+                            BehaviorAssertions.assertInteractionRange(h, a7, a7TargetA, 3.0, false,
+                                    "A7: baseline 5-block target is out of native melee reach before priming");
                         }
                         if (t == 166) {
+                            var d7 = PlayerDataProvider.get(a7);
+                            d7.setMana(500);
+                            d7.setCooldown("g1_tianxing_n2", 90);
                             ThunderCircuit.addCharged(AbilityRuntime.context(a7, FirstGroupSkills.node("tianxing", 3)), a7Prime, 3);
+                            h.assertTrue(d7.getBuff("g1_tianxing_pb") == 80, "A7: P-B primed before 5-block basic");
                             a7TargetA.setPos(a7.position().add(0, 0, 5));
+                            a7TargetA.damageCooldownTime = 0;
+                            BehaviorAssertions.assertInteractionRange(h, a7, a7TargetA, 5.5, true,
+                                    "A7: primed resonance makes 5-block target natively reachable");
                             float before = a7TargetA.getHealth();
                             com.myriad.game.balance.DamageGrowthChecks.swing(a7, a7TargetA);
-                            h.assertTrue(a7TargetA.getHealth() < before && PlayerDataProvider.get(a7).getBuff("g1_tianxing_pb") == 0,
-                                    "A7: native basic at five blocks hits and consumes resonance");
-                            h.assertTrue(!a7.isWithinEntityInteractionRange(a7TargetA, 0),
-                                    "A7: consuming resonance immediately restores melee reach");
+                            BehaviorAssertions.assertDamaged(h, a7TargetA, before, 44.0,
+                                    "A7: native 5-block basic hits with empowered P-B magic bonus");
+                            h.assertTrue(d7.getBuff("g1_tianxing_pb") == 0,
+                                    "A7: 5-block empowered basic consumes g1_tianxing_pb");
+                            near(h, d7.getMana(), 535.0, "A7: 5-block empowered basic restores 35 mana");
+                            h.assertTrue(d7.getCooldown("g1_tianxing_n2") == 60,
+                                    "A7: 5-block empowered basic refunds W CD by 30t");
+                            BehaviorAssertions.assertInteractionRange(h, a7, a7TargetA, 3.0, false,
+                                    "A7: consuming resonance immediately restores 3.0 reach and drops 5-block reachability");
+                        }
+                        if (t == 167) {
+                            a7TargetA.damageCooldownTime = 0;
+                            float beforeSecond = a7TargetA.getHealth();
+                            BehaviorAssertions.assertInteractionRange(h, a7, a7TargetA, 3.0, false,
+                                    "A7: next tick retains restored 3.0 reach with 5-block target unreachable");
+                            // Verify vanilla reach gate prevents another 5-block basic without re-priming.
+                            if (a7.isWithinEntityInteractionRange(a7TargetA, 0)) {
+                                com.myriad.game.balance.DamageGrowthChecks.swing(a7, a7TargetA);
+                            }
+                            BehaviorAssertions.assertNoDamage(h, a7TargetA, beforeSecond, 0f,
+                                    "A7: follow-up at 5 blocks after reach restoration deals zero damage");
                         }
 
                         // --- Arena 8: U-A Center Wedge + Strikes 1/3/6 20b Global Resonance Bolts ---

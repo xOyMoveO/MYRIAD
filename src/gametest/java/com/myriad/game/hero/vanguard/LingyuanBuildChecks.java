@@ -11,6 +11,7 @@ import com.myriad.character.skills.lingyuan.SwordResonanceSkill;
 import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
+import com.myriad.game.combat.BehaviorAssertions;
 import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.network.payload.AbilityVfxPayload;
@@ -51,7 +52,7 @@ public final class LingyuanBuildChecks {
     private static final int COMBO_END = 128, FINISH_TICK = 175;
 
     private record Build(String label, int passive, int major, int ultimate,
-                         ServerPlayer caster, ServerPlayer enemy, Vec3 origin,
+                         ServerPlayer caster, ServerPlayer enemy, ServerPlayer flank, Vec3 origin,
                          List<AbilityVfxPayload> vfx) {
         String key() {
             return label;
@@ -92,8 +93,11 @@ public final class LingyuanBuildChecks {
                         List<AbilityVfxPayload> vfx = new ArrayList<>();
                         ServerPlayer caster = hero(origin, "lingyuan", Faction.GUARDIAN, vfx);
                         ServerPlayer enemy = hero(origin.add(0, 0, 4.0), "shuo", Faction.DESTRUCTION, null);
+                        // Lateral target at x=+1.85, z=+10: outside 0-sword 3.0b strip (half=1.5+0.3=1.80),
+                        // inside 3-sword enhanced 4.5b strip (half=2.25+0.3=2.55), and clear of Q/E/W/R-A.
+                        ServerPlayer flank = hero(origin.add(1.85, 0, 10.0), "shuo", Faction.DESTRUCTION, null);
                         learn(caster, p, 2, 3, e, r);
-                        builds.add(new Build(label, p, e, r, caster, enemy, origin, vfx));
+                        builds.add(new Build(label, p, e, r, caster, enemy, flank, origin, vfx));
                     }
                 }
             }
@@ -103,6 +107,7 @@ public final class LingyuanBuildChecks {
             float[] hpBeforeW = new float[8];
             float[] hpAfterBasic = new float[8];
             float[] hpFinal = new float[8];
+            double[] zeroSwordRDmg = new double[8];
             float[] wShield = new float[8];
             float[] pbShield = new float[8];
             int[] recalled = new int[8];
@@ -138,7 +143,7 @@ public final class LingyuanBuildChecks {
 
                             if (age == 1) {
                                 // Step 1: Q dash through enemy at z+4
-                                SkillSystem.cast(b.caster, CharacterType.SLOT_Q);
+                                BehaviorAssertions.castAndConfirm(h, b.caster, CharacterType.SLOT_Q, "lingyuan", false, b.key() + " Q");
                             }
                             if (age == 8) {
                                 hpAfterQ[i] = b.enemy.getHealth();
@@ -147,16 +152,16 @@ public final class LingyuanBuildChecks {
                                 b.caster.setYRot(0);
                                 if (b.major == 5) aimGround(b.caster, 4.0);
                                 else b.caster.setXRot(0);
-                                SkillSystem.cast(b.caster, CharacterType.SLOT_E);
-                                if (b.major == 5) AbilityRuntime.confirm(b.caster);
+                                BehaviorAssertions.castAndConfirm(h, b.caster, CharacterType.SLOT_E, "lingyuan", b.major == 5, b.key() + " E");
                                 b.caster.setXRot(0);
                             }
                             if (age == 30) {
                                 // Capture state right before W recall (after E-A 3 shots or E-B pulse 1)
                                 hpBeforeW[i] = b.enemy.getHealth();
                                 recalled[i] = EmbeddedSwords.withinRange(b.caster, b.caster.position(), EmbeddedSwords.RECALL_RANGE).size();
+                                h.assertTrue(recalled[i] > 0, b.key() + " [precondition] expected embedded swords before W recall");
                                 qCdBeforeW[i] = PlayerDataProvider.get(b.caster).getCooldown("g2_lingyuan_n1");
-                                SkillSystem.cast(b.caster, CharacterType.SLOT_W);
+                                BehaviorAssertions.castAndConfirm(h, b.caster, CharacterType.SLOT_W, "lingyuan", false, b.key() + " W");
                                 wShield[i] = ModShieldSystem.sourceValue(b.caster, "g2_lingyuan_n2/" + b.caster.getUUID());
                                 pbPrimed[i] = PlayerDataProvider.get(b.caster).getBuff(SwordResonanceSkill.READY_BUFF) > 0;
                             }
@@ -180,8 +185,7 @@ public final class LingyuanBuildChecks {
                                 b.caster.setYRot(0);
                                 if (b.ultimate == 6) aimGround(b.caster, 4.0);
                                 else b.caster.setXRot(0);
-                                SkillSystem.cast(b.caster, CharacterType.SLOT_R);
-                                if (b.ultimate == 6) AbilityRuntime.confirm(b.caster);
+                                BehaviorAssertions.castAndConfirm(h, b.caster, CharacterType.SLOT_R, "lingyuan", b.ultimate == 6, b.key() + " R");
                                 b.caster.setXRot(0);
                             }
                         }
@@ -232,9 +236,13 @@ public final class LingyuanBuildChecks {
                                     h.assertTrue(EmbeddedSwords.cap(b.caster) == 6,
                                             b.key() + " R-A auto-converges and restores cap 6 by tick 128");
                                 } else {
-                                    h.assertTrue(heavenStunCount == 0,
-                                            b.key() + " R-B with 0 swords post-W emits no enhanced stun cue");
-                                    h.assertTrue(rDmg > 300.0, b.key() + " R-B 0-sword chop hits baseline 336: " + rDmg);
+                                    h.assertTrue(heavenStunCount == 0 && stunMax[i] == 0,
+                                            b.key() + " R-B with 0 swords post-W emits no enhanced stun cue or stun");
+                                    h.assertTrue(Math.abs(rDmg - 336.0) < 0.2,
+                                            b.key() + " R-B 0-sword chop hits baseline 336: " + rDmg);
+                                    BehaviorAssertions.assertNoDamage(h, b.flank, BASE_HP, 0f,
+                                            b.key() + " R-B 0-sword 3.0b strip must not reach x=1.85 flank target");
+                                    zeroSwordRDmg[i] = rDmg;
                                 }
                                 h.assertTrue(EmbeddedSwords.count(b.caster) <= 6, b.key() + " no stale overflow swords");
 
@@ -254,7 +262,7 @@ public final class LingyuanBuildChecks {
                         }
                         if (age>COMBO_END) {
                             for (int i=0;i<builds.size();i++) {
-                                checkCounters(builds.get(i),walls.get(i),age,hpFinal[i]);
+                                checkCounters(builds.get(i),walls.get(i),age,hpFinal[i],zeroSwordRDmg[i]);
                             }
                         }
                         if (age==FINISH_TICK) {
@@ -275,7 +283,7 @@ public final class LingyuanBuildChecks {
     }
 
     // Use the same eight learned builds after the clean combo. Reset only resources between probes.
-    private void checkCounters(Build b,ServerPlayer sulan,int age,float hp) {
+    private void checkCounters(Build b,ServerPlayer sulan,int age,float hp,double zeroSwordDmg) {
         var caster=b.caster;
         var data=PlayerDataProvider.get(caster);
         var block=BlockPos.containing(b.origin.add(0,0,6));
@@ -287,14 +295,15 @@ public final class LingyuanBuildChecks {
             if (age==145) {
                 if (b.ultimate==7) {
                     for (int x=-1;x<=1;x++) EmbeddedSwords.embedAt(caster,b.origin.add(x,0,8));
-                    SkillSystem.cast(caster,CharacterType.SLOT_R);
+                    h.assertTrue(EmbeddedSwords.count(caster)==3,b.key()+" [precondition] 3 embedded swords for enhanced R-B");
+                    BehaviorAssertions.castAndConfirm(h,caster,CharacterType.SLOT_R,"lingyuan",false,b.key()+" enhanced R-B");
                 }
                 return;
             }
             if (age==129) h.getLevel().setBlockAndUpdate(block,Blocks.STONE.defaultBlockState());
             else WindWallSystem.createWall(sulan,PlayerDataProvider.get(sulan),8,false);
             EmbeddedSwords.embedAt(caster,b.origin.add(0,0,9));
-            SkillSystem.cast(caster,CharacterType.SLOT_W);
+            BehaviorAssertions.castAndConfirm(h,caster,CharacterType.SLOT_W,"lingyuan",false,b.key()+" counter W");
         }
         if (age>=137 && age<=143) WindWallSystem.tick(sulan,PlayerDataProvider.get(sulan));
         if (age==135 || age==143) {
@@ -315,11 +324,17 @@ public final class LingyuanBuildChecks {
             long stun=b.vfx.stream().filter(v->v.variant()==7 && v.kind()==AbilityVfxGeometry.BURST
                     && v.anchor()==b.enemy.getId() && v.angle()==HeavenSwordSkill.STUN_TICKS).count();
             float damage=hp-b.enemy.getHealth();
-            h.assertTrue(flights==3 && EmbeddedSwords.count(caster)==0 && Math.abs(damage-436.8)<.2
+            float flankDamage=BASE_HP-b.flank.getHealth();
+            BehaviorAssertions.assertHealthLoss(h, b.enemy, hp, 436.8, 0.2, b.key() + " enhanced R-B main");
+            BehaviorAssertions.assertHealthLoss(h, b.flank, BASE_HP, 436.8, 0.2, b.key() + " enhanced R-B widened 4.5b flank");
+            h.assertTrue(damage > zeroSwordDmg + 90.0 && Math.abs(damage / zeroSwordDmg - 1.3) < 0.01,
+                    b.key() + " enhanced 3-sword R-B must exceed 0-sword baseline by +30%: zero=" + zeroSwordDmg + " enhanced=" + damage);
+            h.assertTrue(flights==3 && EmbeddedSwords.count(caster)==0
                     && stun==1 && PlayerDataProvider.get(b.enemy).getBuff("g1_stun")==16
+                    && PlayerDataProvider.get(b.flank).getBuff("g1_stun")==16
                     && (data.getBuff(SwordResonanceSkill.READY_BUFF)>0)==(b.passive==1),
-                    b.key()+" enhanced R-B flights="+flights+" stun="+stun+" damage="+damage);
-            System.out.printf(Locale.ROOT,"[LY-ENHANCED] %s absorbed=%d damage=%.1f stun=16%n",b.key(),flights,damage);
+                    b.key()+" enhanced R-B flights="+flights+" stun="+stun+" damage="+damage+" flankDamage="+flankDamage);
+            System.out.printf(Locale.ROOT,"[LY-ENHANCED] %s absorbed=%d damage=%.1f flank=%.1f stun=16%n",b.key(),flights,damage,flankDamage);
         }
     }
 
