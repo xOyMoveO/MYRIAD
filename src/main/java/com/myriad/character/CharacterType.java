@@ -925,10 +925,19 @@ public enum CharacterType {
             com.myriad.character.CharacterType type) {
         var reach = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
         if (reach != null) {
-            var id = net.minecraft.resources.Identifier.parse("myriad:cendu_spear_reach");
-            reach.removeModifier(id);
-            if (type == CENDU) reach.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
-                    id, com.myriad.character.skills.cendu.TideRange.REACH - 3, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+            var spearId = net.minecraft.resources.Identifier.parse("myriad:cendu_spear_reach");
+            var meleeId = net.minecraft.resources.Identifier.parse("myriad:melee_basic_reach");
+            reach.removeModifier(spearId);
+            reach.removeModifier(meleeId);
+            if (type == CENDU) {
+                reach.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                        spearId, com.myriad.character.skills.cendu.TideRange.REACH - 3.0,
+                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+            } else if (com.myriad.combat.VanillaMeleeAttack.usesVanilla(type)) {
+                reach.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                        meleeId, com.myriad.combat.BasicAttackSystem.MELEE_REACH - 3.0,
+                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+            }
         }
         // 只重置模组相关属性（原版交互/生存属性如触及距离、挖掘速度等保持注册默认）
         java.util.List<net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute>> resetList =

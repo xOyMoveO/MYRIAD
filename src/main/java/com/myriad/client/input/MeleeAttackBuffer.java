@@ -18,11 +18,13 @@ import net.minecraft.world.phys.HitResult;
 
 /** Only a physical press may reserve an attack. The reservation never contains a target. */
 public final class MeleeAttackBuffer {
-    private static final int CONFIGURED_TICKS = Integer.getInteger("myriad.meleeBufferTicks", 3);
+    public static final int DEFAULT_WINDOW_TICKS = 4;
+    private static final int CONFIGURED_TICKS = Integer.getInteger("myriad.meleeBufferTicks", DEFAULT_WINDOW_TICKS);
 
     private static int windowTicks() {
         int limit = "shuo".equals(ClientDataHolder.characterId())
-                ? com.myriad.character.skills.shuo.ShuoCombat.INPUT_TICKS : 2;
+                ? Math.max(DEFAULT_WINDOW_TICKS, com.myriad.character.skills.shuo.ShuoCombat.INPUT_TICKS)
+                : DEFAULT_WINDOW_TICKS;
         return Math.clamp(CONFIGURED_TICKS, 0, limit);
     }
     private static final MeleeInputWindow window = new MeleeInputWindow();
@@ -91,10 +93,11 @@ public final class MeleeAttackBuffer {
             return false;
         }
         boolean inCombat = ClientDataHolder.canFight();
-        boolean target = inCombat && nativeReady && eligible(mc) && MeleeAssistInput.hasAttackTarget(mc);
+        boolean canQueue = inCombat && nativeReady && eligible(mc);
+        boolean target = canQueue && MeleeAssistInput.hasAttackTarget(mc);
         if (inCombat && !target && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK)
             return false;
-        if (target && physicalPress) {
+        if (canQueue && physicalPress) {
             int ticks = windowTicks();
             for (int remaining = 1; remaining <= ticks; remaining++) {
                 if (mc.player.getAttackStrengthScale(.5f + remaining) < 1) continue;
@@ -130,6 +133,11 @@ public final class MeleeAttackBuffer {
     }
 
     public static boolean suppressMining() { return suppressMining; }
+
+    public static boolean canHoldAutoAttack(Minecraft mc) {
+        return !window.pending() && mc.options.keyAttack.isDown() && eligible(mc) && blocked() == null
+                && mc.player != null && mc.player.getAttackStrengthScale(.5f) >= 1;
+    }
 
     public static boolean ready(Minecraft mc) {
         freshPress = false;

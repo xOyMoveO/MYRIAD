@@ -108,11 +108,12 @@ public final class MagicBullet {
         }
         FIRE_CD.put(player.getUUID(), new FireCooldown(now,cd));
 
-        Vec3 dir = player.getLookAngle().normalize();
-        if (dir.lengthSqr() < 1.0E-4) {
+        Vec3 rawLook = player.getLookAngle();
+        if (rawLook.lengthSqr() < 1.0E-4) {
             return;
         }
         Vec3 eye = player.getEyePosition();
+        Vec3 dir = BasicAttackAssist.magnetizedAim(player, eye, rawLook, MAX_RANGE, 4.5, 0.35);
         Vec3 pos = eye.add(dir.scale(0.5));
         String characterId = PlayerDataProvider.get(player).getCharacterId();
         CharacterType role = CharacterType.byId(characterId);

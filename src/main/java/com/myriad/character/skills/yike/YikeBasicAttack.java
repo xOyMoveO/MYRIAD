@@ -38,8 +38,9 @@ public final class YikeBasicAttack {
         if(YikeStance.active(p)){InputFailure.LINK.send(p);return;}
         if(remaining(p)>0){InputFailure.RECOVERING.send(p);return;}
         var s=new Recovery();s.total=total(p);s.progress=new ActionTime.Progress(p.level().getGameTime());RECOVERY.put(p.getUUID(),s);
-        var c=AbilityRuntime.context(p,YikeRework.q(p));Vec3 direction=p.getLookAngle().normalize();
+        var c=AbilityRuntime.context(p,YikeRework.q(p));
         Vec3 origin=p.getEyePosition();
+        Vec3 direction=BasicAttackAssist.magnetizedAim(p, origin, p.getLookAngle(), RANGE, 4.5, HIT_RADIUS);
         Vec3[] pos={origin.add(direction.scale(MUZZLE_OFFSET))};double[] distance={0};long[] last={c.now()};UUID flight=UUID.randomUUID();int visual=c.newVisualInstance();
         float damage=(float)p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
         WeaponPosePayload.play(p, Move.CANNON_BASIC, 5);
@@ -65,7 +66,7 @@ public final class YikeBasicAttack {
                     .min(Comparator.comparingDouble(hit -> hit.point().distanceToSqr(from))).orElse(null);
             var target = contact == null ? null : contact.target();
             if (target == null) {
-                var assisted = ProjectileBasicAttack.firstAssistedHit(segment, candidates, HIT_RADIUS, remaining);
+                var assisted = ProjectileBasicAttack.firstAssistedHit(segment, candidates, HIT_RADIUS, remaining, distance[0]);
                 if (assisted != null) target = assisted.target();
             }
             if(target!=null){DamageCalc.dealBasicDamage(p,target,damage,DamageCalc.Kind.PHYSICAL);YikeVfx.event(c,"basic_hit",target.getBoundingBox().getCenter(),target.getBoundingBox().getCenter(),.25f,4);ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}
