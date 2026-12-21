@@ -26,6 +26,7 @@ abstract class ThunderSkill extends AbilitySkill {
         // A facing vector or vertical extent is local geometry, not another world target.
         return switch (effect.kind()) {
             case BEAM, TRAIL, FLIGHT -> visiblePoint(viewer, effect.to());
+            case ARC -> effect.variant() != ThunderVfxGeometry.RESONANCE || visiblePoint(viewer, effect.to());
             case CHARGE -> ThunderVfxGeometry.judgmentAim(effect) || visiblePoint(viewer, effect.to());
             case BURST -> !ThunderVfxGeometry.overload(effect) || visiblePoint(viewer, effect.to());
             default -> true;

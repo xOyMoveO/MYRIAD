@@ -8,9 +8,9 @@ import java.util.List;
 import org.joml.Vector3f;
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
-/** White/cyan electric edge and blue painted wake, not an independent sword projectile. */
+/** Staggered electric filaments along the actual sword sweep. */
 public final class ThunderBasicTrail {
-    private static final AttackTrailMesh.Style STYLE=new AttackTrailMesh.Style(THUNDER_PIXEL_SLASH,THUNDER_PIXEL_BOLT,0xFFFFFF,0xB5F5FF,.82f,.018);
+    private static final AttackTrailMesh.Style STYLE=new AttackTrailMesh.Style(THUNDER_PIXEL_SEAL,THUNDER_PIXEL_BOLT,0x68CFFF,0xB5F5FF,.82f,.018);
     private ThunderBasicTrail(){}
     static List<Quad> prototype(TianxingSwordPrototype motion, double now, boolean left) {
         double length = motion.sweepEnd() - motion.sweepStart();
@@ -38,7 +38,14 @@ public final class ThunderBasicTrail {
 
     private static List<Quad> paint(List<AttackTrailMesh.Slice> samples, double now) {
         if (samples.isEmpty()) return List.of();
-        var a=ThunderFlipbook.loop(0,now,0,false);var b=ThunderFlipbook.loop(0,now,3,false);
-        return AttackTrailMesh.build(samples,now,STYLE,new AttackTrailMesh.Cell(a.u0(),a.u1(),a.v0(),a.v1()),new AttackTrailMesh.Cell(b.u0(),b.u1(),b.v0(),b.v1()));
+        var a=ThunderFlipbook.loop(0,now,0,true);var b=ThunderFlipbook.loop(0,now,3,false);
+        var arcs = new java.util.ArrayList<AttackTrailMesh.Slice>();
+        for (int i = 0; i < samples.size(); i++) {
+            var sample = samples.get(i);
+            // Shift only the inner edge. The bright leading edge stays locked to the sword tip.
+            double inset = i % 3 == 0 ? .44 : i % 3 == 1 ? .78 : .63;
+            arcs.add(new AttackTrailMesh.Slice(sample.inner().lerp(sample.outer(), inset), sample.outer(), sample.tick()));
+        }
+        return AttackTrailMesh.build(arcs,now,STYLE,new AttackTrailMesh.Cell(a.u0(),a.u1(),a.v0(),a.v1()),new AttackTrailMesh.Cell(b.u0(),b.u1(),b.v0(),b.v1()));
     }
 }
