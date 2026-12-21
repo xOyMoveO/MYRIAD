@@ -203,8 +203,8 @@ public final class TrainingUiChecks {
         var combat = HudLayoutConfig.stateFrom(legacy, HudLayoutConfig.Element.COMBAT);
         var minimap = HudLayoutConfig.stateFrom(legacy, HudLayoutConfig.Element.MINIMAP);
         var target = HudLayoutConfig.stateFrom(legacy, HudLayoutConfig.Element.TARGET);
-        h.assertTrue(combat.equals(new HudLayoutConfig.State(0, 1, 1, true)),
-                "Three legacy anchors migrate to one default-visible left-bottom combat panel");
+        h.assertTrue(combat.equals(HudLayoutConfig.defaults(HudLayoutConfig.Element.COMBAT)),
+                "Three legacy anchors migrate to one default-visible bottom-center combat panel");
         h.assertTrue(minimap.equals(new HudLayoutConfig.State(.68F, .31F, .8F, false))
                         && target.equals(new HudLayoutConfig.State(.59F, .11F, 1.1F, true)),
                 "Migration preserves the independent minimap and target preferences");

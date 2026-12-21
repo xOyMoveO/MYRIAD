@@ -15,6 +15,21 @@ public abstract class MyriadMinecraftClientMixin {
     @Shadow private int missTime;
     @Shadow private void pick(float partialTick) { throw new AssertionError(); }
 
+    @Inject(method="handleKeybinds", at=@At("HEAD"))
+    private void myriad$interceptHotbarAndInventory(CallbackInfo ci) {
+        var mc = (Minecraft)(Object)this;
+        if (com.myriad.client.state.TacticalBeltClient.locksHotbar()) {
+            for (var key : mc.options.keyHotbarSlots) {
+                while (key.consumeClick()) {}
+            }
+        }
+        if (com.myriad.client.state.TacticalBeltClient.interceptsInventoryKey(mc)
+                && mc.options.keyInventory.consumeClick()) {
+            while (mc.options.keyInventory.consumeClick()) {}
+            com.myriad.client.state.TacticalBeltClient.openSmartHub(mc);
+        }
+    }
+
     @Inject(method="handleKeybinds", at=@At("TAIL"))
     private void myriad$consumeMeleePress(CallbackInfo ci) {
         com.myriad.client.input.LuoxiaInput.afterKeybinds();

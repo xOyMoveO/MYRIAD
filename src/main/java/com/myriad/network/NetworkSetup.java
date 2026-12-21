@@ -31,6 +31,7 @@ import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.network.payload.TowerAlertPayload;
 import com.myriad.network.payload.TowerLockPayload;
 import com.myriad.network.payload.SupplyUsePayload;
+import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.YikeStatePayload;
@@ -1374,6 +1375,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(MinimapSnapshotPayload.TYPE, MinimapSnapshotPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapBackdropPayload.TYPE, MinimapBackdropPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShopBuyPayload.TYPE, ShopBuyPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(UseSupplyPayload.TYPE, UseSupplyPayload.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(RecallPayload.TYPE,
                 (payload, context) -> {
@@ -1506,6 +1508,11 @@ public final class NetworkSetup {
             if (com.myriad.game.arena.TacticalSupplySystem.isSupply(payload.supplyId())) {
                 PlayerDataProvider.buySupply(player, payload.supplyId());
             }
+        });
+        ServerPlayNetworking.registerGlobalReceiver(UseSupplyPayload.TYPE,
+                (payload, context) -> {
+            ServerPlayer player = context.player();
+            com.myriad.game.arena.TacticalSupplySystem.tryUseBeltSlot(player, payload.slot());
         });
     }
 

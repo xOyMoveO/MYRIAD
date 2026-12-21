@@ -148,6 +148,7 @@ public class HudOverlay implements HudElement {
         Font font = Minecraft.getInstance().font;
         TeamSignalClient.render(gui,font);
         var combatLayout = CombatHudOverlay.draw(gui, font);
+        HudLayoutConfig.render(gui, HudLayoutConfig.Element.BELT, () -> TacticalBeltOverlay.render(gui, font));
         ControlStatusOverlay.render(gui, font, combatLayout != null);
         YikeHud.drawMuzzle(gui, font);
         var preparation=ClientDataHolder.pickState();

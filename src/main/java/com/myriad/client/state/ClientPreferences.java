@@ -33,6 +33,7 @@ public final class ClientPreferences {
         public void toggle() { set(on()?0:1); }
     }
 
+    private static final int HUD_VERSION = 2;
     private static ClientPreferences instance;
     private final Path file;
     private final EnumMap<Option,Integer> values = new EnumMap<>(Option.class);
@@ -58,9 +59,14 @@ public final class ClientPreferences {
                 for (var key : Option.values()) if (options.has(key.name()))
                     values.put(key,Math.clamp(options.get(key.name()).getAsInt(),key.min,key.max));
                 var hud = root.getAsJsonObject("hud");
+                int hudVersion = root.has("hudVersion") ? root.get("hudVersion").getAsInt() : 1;
                 for (var e : Element.values()) {
                     var saved = HudLayoutConfig.stateFrom(hud,e);
                     layout.put(e,e==Element.WORLD_BARS ? new State(.5f,.5f,1,saved.visible()) : saved);
+                }
+                if (hudVersion < HUD_VERSION) {
+                    migrateSwapCombatAndBelt();
+                    save();
                 }
             } catch (IOException | RuntimeException error) {
                 defaults();
@@ -119,6 +125,18 @@ public final class ClientPreferences {
         layout.put(Element.WORLD_BARS,new State(.5f,.5f,1,bars.visible()));
         save();
     }
+    private void migrateSwapCombatAndBelt() {
+        var combat = layout.get(Element.COMBAT);
+        if (combat != null && combat.x() == 0f && combat.y() == 1f) {
+            var def = HudLayoutConfig.defaults(Element.COMBAT);
+            layout.put(Element.COMBAT, new State(def.x(), def.y(), combat.scale(), combat.visible()));
+        }
+        var belt = layout.get(Element.BELT);
+        if (belt != null && belt.x() == .5f && belt.y() == 1f) {
+            var def = HudLayoutConfig.defaults(Element.BELT);
+            layout.put(Element.BELT, new State(def.x(), def.y(), belt.scale(), belt.visible()));
+        }
+    }
     private static float migrateAxis(int size,float relative,float anchor,float base,float scale) {
         float old = 6 + Math.round(Math.max(0,size-MinimapOverlay.SIZE-12)*Math.clamp(relative,0,1));
         float pixel = anchor*size + (old-base*size)*scale;
@@ -156,6 +174,7 @@ public final class ClientPreferences {
     public void save() {
         if (preserveOriginal) return;
         var root = new JsonObject();
+        root.addProperty("hudVersion", HUD_VERSION);
         var gson = new GsonBuilder().setPrettyPrinting().create();
         var hud = new JsonObject();
         layout.forEach((key,state) -> hud.add(key.id(),gson.toJsonTree(state)));
