@@ -28,6 +28,7 @@ public final class LobbyVisualsClientChecks {
     public static void verify(ClientAssertions h) {
         verifyAstrolabeAndSkyResources(h);
         verifyNonCharacterVisualAssets(h);
+        verifyLobbyBgmAssetsAndRotation(h);
         verifyLobbyHudPolicy(h);
         verifyReducedMotionPolicy(h);
     }
@@ -135,6 +136,58 @@ public final class LobbyVisualsClientChecks {
         verifyPng(h, resources, "textures/gui/sprites/xianxia/pick_background.png", 960, 540);
         verifyPng(h, resources, "textures/gui/sprites/xianxia/tab_panel.png", 512, 256);
         verifyPng(h, resources, "textures/gui/combat_chat.png", 192, 72);
+    }
+
+    private static void verifyLobbyBgmAssetsAndRotation(ClientAssertions h) {
+        ResourceManager resources = Minecraft.getInstance().getResourceManager();
+        var tracks = MatchBgm.lobbyTracks();
+        h.assertTrue(tracks.size() == 3, "Lobby BGM playlist contains exactly 3 tracks");
+
+        Identifier soundsJsonId = Identifier.fromNamespaceAndPath(Myriad.MODID, "sounds.json");
+        var soundsJsonRes = resources.getResource(soundsJsonId);
+        h.assertTrue(soundsJsonRes.isPresent(), "assets/myriad/sounds.json exists");
+        JsonObject soundsJson = readJson(soundsJsonRes.orElseThrow());
+
+        for (MatchBgm.Track track : tracks) {
+            h.assertTrue(track.isLobby() && track.titleKey() != null && !track.titleKey().isBlank(),
+                    "Lobby BGM track defines lobby flag and title translation key: " + track);
+            Identifier eventId = track.soundEvent().location();
+            h.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(eventId),
+                    "Lobby BGM SoundEvent is registered: " + eventId);
+            String eventPath = eventId.getPath();
+            h.assertTrue(soundsJson.has(eventPath), "sounds.json defines event: " + eventPath);
+            var soundEntries = soundsJson.getAsJsonObject(eventPath).getAsJsonArray("sounds");
+            h.assertTrue(soundEntries != null && soundEntries.size() == 1,
+                    "sounds.json lobby BGM event has 1 sound entry: " + eventPath);
+            JsonObject entry = soundEntries.get(0).getAsJsonObject();
+            h.assertTrue(entry.has("stream") && entry.get("stream").getAsBoolean(),
+                    "Lobby BGM sound entry is streamed: " + eventPath);
+            String soundRef = entry.get("name").getAsString();
+            Identifier oggId = Identifier.fromNamespaceAndPath(Myriad.MODID,
+                    "sounds/" + soundRef.substring((Myriad.MODID + ":").length()) + ".ogg");
+            h.assertTrue(resources.getResource(oggId).isPresent(),
+                    "Lobby BGM audio resource exists: " + oggId);
+
+            Component banner = LobbyHudPolicy.resolveLobbyBgmBanner(track);
+            h.assertTrue(matchesTranslatable(banner, "hud.myriad.lobby_bgm.now_playing"),
+                    "Lobby BGM HUD banner resolves translatable now-playing label for " + track);
+        }
+        h.assertTrue(LobbyHudPolicy.resolveLobbyBgmBanner(null) == null
+                        && LobbyHudPolicy.resolveLobbyBgmBanner(MatchBgm.Track.HERO_SELECT) == null,
+                "Non-lobby tracks do not produce a lobby BGM HUD banner");
+
+        var queue = new java.util.ArrayList<MatchBgm.Track>();
+        var random = net.minecraft.util.RandomSource.create(20261221L);
+        MatchBgm.Track prev = null;
+        for (int cycle = 0; cycle < 4; cycle++) {
+            var seen = new java.util.HashSet<MatchBgm.Track>();
+            for (int i = 0; i < tracks.size(); i++) {
+                MatchBgm.Track next = MatchBgm.nextLobbyTrack(queue, prev, random);
+                h.assertTrue(next != prev, "Lobby BGM rotation never plays the same track twice in a row");
+                h.assertTrue(seen.add(next), "Lobby BGM rotation covers each track once per cycle");
+                prev = next;
+            }
+        }
     }
 
     private static void verifyPng(ClientAssertions h, ResourceManager resources, String path, int w, int hgt) {

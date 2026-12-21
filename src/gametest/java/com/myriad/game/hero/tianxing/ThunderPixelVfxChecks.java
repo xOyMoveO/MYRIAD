@@ -39,6 +39,7 @@ public final class ThunderPixelVfxChecks {
                 }
             }
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
+        verifyLayers(h);
         int recipes=0;
         for(int variant=0;variant<8;variant++)for(int kind:new int[]{SEAL,BURST,ARC,BEAM,PILLAR,SHIELD,TRAIL,FLIGHT,CHARGE,WALL})
             for(Vec3 direction:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(.6,-.4,.8)))
@@ -47,8 +48,8 @@ public final class ThunderPixelVfxChecks {
                     var high=AbilityVfxGeometry.build(p,age,false);var low=AbilityVfxGeometry.build(p,age,true);
                     h.assertTrue(!high.isEmpty()&&high.size()<=ThunderVfxGeometry.budget(p,false)&&low.size()<=ThunderVfxGeometry.budget(p,true)&&low.size()<=high.size(),"Finite layered/model LOD budgets");
                     for(var q:high){
-                        h.assertTrue(q.material()>=THUNDER_PIXEL_SLASH&&q.material()<=THUNDER_PROJECTILE_MODEL
-                                &&(q.material()!=THUNDER_PROJECTILE_MODEL||ThunderVfxGeometry.usesProjectileModel(p)),"Authored HD layers; only two actual projectiles use their approved models");
+                        h.assertTrue((q.material()>=THUNDER_PIXEL_SLASH && q.material()<=THUNDER_PROJECTILE_MODEL)
+                                &&(q.material()!=THUNDER_PROJECTILE_MODEL||ThunderVfxGeometry.usesProjectileModel(p)),"Animated layers and the two approved projectile cores only");
                         h.assertTrue(q.alpha()>0&&q.alpha()<=1&&q.startU()>=0&&q.endU()<=1&&q.startV()>=0&&q.endV()<=1
                                 &&q.startU()<q.endU()&&q.startV()<q.endV(),"Safe opacity and frame UV range");
                         for(var point:List.of(q.a(),q.b(),q.c(),q.d()))h.assertTrue(Double.isFinite(point.x)&&Double.isFinite(point.y)&&Double.isFinite(point.z)
@@ -82,5 +83,65 @@ public final class ThunderPixelVfxChecks {
         h.assertTrue(ThunderVfxGeometry.ownerOpacity(SHIELD)<.3&&ThunderVfxGeometry.ownerOpacity(CHARGE)<.4
                 &&ThunderVfxGeometry.ownerOpacity(FLIGHT)==1,"Only own first-person guard/charge are subdued");
         System.out.println("[MYRIAD-THUNDER-PIXEL-VFX] PASS: "+frames+" native 256px frames, HD atlas/half-texel UV, 12MiB budget, palette/core/gutters; "+recipes+" mesh stages, LOD, culling, phase, warning, forward crescent and no stale flight body");
+    }
+
+    private static void verifyLayers(GameTestHelper h) {
+        Vec3 up = new Vec3(0,1,0);
+        var wedge = new AbilityVfxPayload(1,-1,1,3,PILLAR,Vec3.ZERO,up.scale(2.15),.75f,0,9,100,false);
+        var refresh = new AbilityVfxPayload(1,-1,1,3,PILLAR,Vec3.ZERO,up.scale(1.85),.75f,0,9,104,false);
+        h.assertTrue(ThunderVfxGeometry.sameWedge(refresh,wedge) && !ThunderVfxGeometry.sameWedge(wedge,refresh),
+                "Only a newer wedge at the same position may replace an older one");
+        for (boolean low : new boolean[]{false,true}) {
+            var spark = build(wedge,4.5f,low);
+            h.assertTrue(spark.equals(build(refresh,.5f,low)) && !spark.equals(build(wedge,2,low)),
+                    "Wedge renewal preserves the moving spark's phase");
+            h.assertTrue(spark.stream().anyMatch(q -> q.material()==THUNDER_PIXEL_CORONA
+                            && q.a().lerp(q.c(),.5).distanceTo(up.scale(.85))<1e-6)
+                    && spark.stream().anyMatch(q -> q.material()==THUNDER_PIXEL_BOLT && Math.abs(q.a().y)<1e-6),
+                    "Spark center coincides with the circuit and its lightning reaches the ground");
+            for (double distance : new double[]{.42,2,5.5}) {
+                var blade = new AbilityVfxPayload(1,-1,1,1,ARC,Vec3.ZERO,new Vec3(0,0,distance),.36f,0,8,100,false);
+                double front = 0;
+                for (float age : new float[]{0,.5f,1.5f,2.9f}) {
+                    var flight = build(blade,age,low);
+                    var points = flight.stream().flatMap(q -> java.util.stream.Stream.of(q.a(),q.b(),q.c(),q.d())).toList();
+                    double next = points.stream().mapToDouble(p -> p.z).max().orElseThrow();
+                    h.assertTrue(next>front && points.stream().allMatch(p -> Math.abs(p.x)<.3 && p.z>=-1e-6 && p.z<=distance+1e-6)
+                            && flight.stream().anyMatch(q -> q.material()==THUNDER_PIXEL_SLASH && Math.abs(q.c().y-q.a().y)>1.4),
+                            "Vertical crescent advances to the actual hit, with a narrow fixed lateral extent");
+                    front = next;
+                }
+            }
+            var aim = new AbilityVfxPayload(1,-1,1,6,RETICLE,Vec3.ZERO,up,5.5f,360,2,100,true);
+            var ring = build(aim,1,low);
+            h.assertTrue(ring.stream().anyMatch(q -> q.material()==THUNDER_PIXEL_CORONA)
+                    && ring.stream().anyMatch(q -> q.material()==0 && q.a().horizontalDistance()>5.47)
+                    && ring.stream().allMatch(q -> Math.abs(q.a().y)<.01)
+                    && ring.size()<=ThunderVfxGeometry.budget(aim,low), "Aiming markers keep a fixed ground boundary");
+            var guard = new AbilityVfxPayload(1,1,1,4,SHIELD,Vec3.ZERO,up,.65f,360,8,100,false);
+            var renewed = new AbilityVfxPayload(1,1,1,4,SHIELD,Vec3.ZERO,up,.65f,360,8,106,false);
+            var before = build(guard,6,low);
+            h.assertTrue(before.equals(build(renewed,0,low)) && !before.equals(build(guard,3,low))
+                    && before.stream().anyMatch(q -> q.a().z < -.6)
+                    && before.stream().anyMatch(q -> q.a().z > .6),
+                    "Guard crosses both depth planes and never restarts on renewal");
+            for (var p : List.of(wedge,guard,
+                    new AbilityVfxPayload(1,-1,1,6,PILLAR,Vec3.ZERO,up.scale(6),5.5f,1,9,100,false),
+                    new AbilityVfxPayload(1,-1,1,7,ARC,Vec3.ZERO,new Vec3(0,0,1),8,120,12,100,false))) {
+                var mesh = build(p,1,low);
+                h.assertTrue(mesh.size()%2==0 && mesh.size()<=ThunderVfxGeometry.budget(p,low)
+                        && mesh.stream().allMatch(q -> q.material()>=THUNDER_PIXEL_SLASH && q.material()<=THUNDER_PIXEL_PILLAR)
+                        && mesh.stream().map(Quad::material).distinct().count()>=3,
+                        "Three or more animated sprite families, without solid lightning faces");
+                for (int i=0; i<mesh.size(); i+=2) {
+                    var a=mesh.get(i);
+                    var b=mesh.get(i+1);
+                    h.assertTrue(a.a().equals(b.d()) && a.b().equals(b.c()) && a.c().equals(b.b())
+                            && a.d().equals(b.a()) && a.reverseV()!=b.reverseV()
+                            && a.startU()==b.startU() && a.startV()==b.startV(),
+                            "Both sides of every layer share identical texture anchors");
+                }
+            }
+        }
     }
 }

@@ -1,6 +1,8 @@
 package com.myriad.client.state;
 
 import com.myriad.client.LobbyClient;
+import com.myriad.client.MatchBgm;
+import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.hud.CombatHudState;
 import com.myriad.MyriadClient;
 import com.myriad.game.lobby.LobbyMap;
@@ -100,5 +102,15 @@ public final class LobbyHudPolicy {
                     MyriadClient.KEY_LOBBY.getTranslatedKeyMessage());
         }
         return null;
+    }
+
+    /** Resolves the lobby now-playing BGM plaque text when a lobby track is actively playing. */
+    public static Component resolveLobbyBgmBanner(MatchBgm.Track track) {
+        if (track == null || !track.isLobby()) {
+            return null;
+        }
+        Component wrappedTitle = Component.translatable("hud.myriad.lobby_bgm.title_wrap", track.displayName())
+                .withStyle(style -> style.withColor(LobbyTheme.GOLD));
+        return Component.translatable("hud.myriad.lobby_bgm.now_playing", wrappedTitle);
     }
 }

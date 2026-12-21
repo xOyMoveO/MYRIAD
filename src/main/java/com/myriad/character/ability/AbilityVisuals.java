@@ -24,7 +24,7 @@ public final class AbilityVisuals {
         var packet=new AbilityVfxPayload(c.player.getId(),-1,theme(c),c.skill.index(),CANCEL,Vec3.ZERO,Vec3.ZERO,0,1,1,c.now(),false);
         for(var viewer:c.player.level().players())Packets.sendToPlayer(viewer,packet);
     }
-    /** End just this projectile body, including already queued visual frames. No hidden coordinates. */
+    /** End just this flight or field instance, including already queued visual frames. No hidden coordinates. */
     public static void finishFlight(Cast c,int instance){
         var packet=new AbilityVfxPayload(c.player.getId(),-1,theme(c),c.skill.index(),CANCEL,Vec3.ZERO,Vec3.ZERO,0,2,1,c.now(),false,instance);
         for(var viewer:c.player.level().players())Packets.sendToPlayer(viewer,packet);
@@ -36,6 +36,7 @@ public final class AbilityVisuals {
         send(c,kind,from,to,radius,angle,life,personal,-1);
     }
     public static void fieldLayer(Cast c, int kind, Vec3 from, Vec3 to, double radius, int signal, int life, int instance) {
+        if (kind == FLIGHT && instance > 0) AbilityRuntime.bindFlightVisual(c, instance);
         send(c, kind, from, to, radius, signal, life, false, -1, instance);
     }
     /** A cancellable ground warning shares the instance lifetime used by flight visuals. */
@@ -123,9 +124,8 @@ public final class AbilityVisuals {
         flight(c,from,to,age,returning,0);
     }
     public static void flight(Cast c,Vec3 from,Vec3 to,int age,boolean returning,int instance){
-        if(instance>0)AbilityRuntime.bindFlightVisual(c,instance);
-        send(c,FLIGHT,from,to,c.skill.role().equals("sulan")?.45:.22,returning?180:0,
-                c.skill.role().equals("yingxiao")?2:3,false,-1,instance);
+        fieldLayer(c,FLIGHT,from,to,c.skill.role().equals("sulan")?.45:.22,returning?180:0,
+                c.skill.role().equals("yingxiao")?2:3,instance);
     }
     public static void warning(Cast c,Vec3 at,double radius,int ticks){
         emit(c,SEAL,at.add(0,.055,0),facing(c,at),radius,359,5,false);

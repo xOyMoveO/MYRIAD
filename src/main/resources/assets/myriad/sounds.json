@@ -1643,6 +1643,30 @@
       }
     ]
   },
+  "bgm_lobby_cloud_flute": {
+    "sounds": [
+      {
+        "name": "myriad:bgm/lobby_cloud_flute",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_lobby_starlight_pulse": {
+    "sounds": [
+      {
+        "name": "myriad:bgm/lobby_starlight_pulse",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_lobby_myriad_horizon": {
+    "sounds": [
+      {
+        "name": "myriad:bgm/lobby_myriad_horizon",
+        "stream": true
+      }
+    ]
+  },
   "cendu_wood": {
     "sounds": [
       "myriad:skill/cendu/wood_1",

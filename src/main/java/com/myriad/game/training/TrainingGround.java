@@ -252,6 +252,9 @@ public final class TrainingGround {
         var pos = fallback.pos();
         var state = previous.orElseGet(CompoundTag::new);
         var destination = state.read("dimension", net.minecraft.world.level.Level.RESOURCE_KEY_CODEC)
+                .map(key -> net.minecraft.resources.ResourceKey.create(
+                        net.minecraft.core.registries.Registries.DIMENSION,
+                        com.myriad.game.arena.MatchArena.canonicalDimensionId(key.identifier())))
                 .map(server::getLevel).filter(level -> !isTraining(level)).orElse(server.overworld());
         player.setCamera(player);
         player.teleportTo(destination, state.getDoubleOr("x", pos.getX() + .5), state.getDoubleOr("y", pos.getY()),

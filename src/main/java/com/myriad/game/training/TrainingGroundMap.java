@@ -13,7 +13,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 
 /** The bundled court is placed once in its own dimension, before the first arrival. */
 public final class TrainingGroundMap {
-    public static final Identifier ID = Identifier.withDefaultNamespace("training_ground");
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "training_ground");
     public static final Identifier STRUCTURE_ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "training_ground");
     public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, ID);
     public static final BlockPos SPAWN = new BlockPos(0, 65, 0);

@@ -205,6 +205,8 @@ public final class BalanceSwordFrostChecks {
     }
 
     private ServerPlayer actor(CharacterType role, Vec3 position, Faction faction) {
+        // Depending on the test origin, the field target can be across a chunk edge from the lane anchor.
+        arena.preparePoint(position, 8);
         var player = ShuoChecks.player(h, position, new ArrayList<>());
         var data = PlayerDataProvider.get(player);
         data.setCharacterId(role.getId());

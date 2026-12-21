@@ -21,6 +21,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
@@ -60,6 +61,8 @@ public final class FrostShatter {
         int stacks;
         long stackExpiresAt;
         long brittleUntil;
+        long rootUntil;
+        String rootKey;
         long rootImmunityUntil;
         Level level;
         LivingEntity entity;
@@ -150,7 +153,9 @@ public final class FrostShatter {
         entry.stackExpiresAt = now + STACK_WINDOW_TICKS;
 
         if (entry.stacks < MAX_STACKS) {
-            AbilityVisuals.following(c, AbilityVfxGeometry.BURST, target, 0.39, 200 + entry.stacks, 9);
+            AbilityVisuals.following(c, AbilityVfxGeometry.BURST, target, 0.39,
+                    IceVfxGeometry.ANGLE_STACK_BASE + entry.stacks, Math.min(3, STACK_WINDOW_TICKS));
+            playFrostStackSound(c.player, target.position(), entry.stacks);
             if (target.level() instanceof ServerLevel sl) {
                 sl.sendParticles(FROST_DEEP, target.getX(), target.getY() + 0.9, target.getZ(),
                         4 + entry.stacks * 2, 0.25, 0.3, 0.25, 0.02);
@@ -165,10 +170,10 @@ public final class FrostShatter {
             c.slow(target, IMMUNITY_SLOW_RATE, IMMUNITY_SLOW_TICKS);
         } else {
             entry.rootImmunityUntil = now + IMMUNITY_TICKS;
-            c.root(target, FREEZE_ROOT_TICKS, false);
+            applyFreezeRoot(c, target, entry);
         }
-        showBrittle(c, target);
-        playProcSound(c.player, target.position());
+        showBrittle(c, target, false, rootRemainingTicks(target, entry, now));
+        playFreezeSound(c.player, target.position(), false);
         onFreezeTriggered(c, target);
         return true;
     }
@@ -185,14 +190,14 @@ public final class FrostShatter {
         entry.stackExpiresAt = 0;
         entry.brittleUntil = now + BRITTLE_TICKS;
         entry.rootImmunityUntil = Math.max(entry.rootImmunityUntil, now + IMMUNITY_TICKS);
-        c.root(target, FREEZE_ROOT_TICKS, false);
-        showBrittle(c, target);
-        playProcSound(c.player, target.position());
+        applyFreezeRoot(c, target, entry);
+        showBrittle(c, target, true, rootRemainingTicks(target, entry, now));
+        playFreezeSound(c.player, target.position(), true);
         onFreezeTriggered(c, target);
     }
 
     public static boolean shatterBrittle(Cast c, LivingEntity target) {
-        return shatterBrittle(c, target, null);
+        return shatterBrittle(c, target, null, true);
     }
 
     /**
@@ -200,6 +205,10 @@ public final class FrostShatter {
      * and splashing 60% damage + 1 Frost stack to enemies within 4.5 blocks.
      */
     public static boolean shatterBrittle(Cast c, LivingEntity target, Map<UUID, Integer> overlapCounts) {
+        return shatterBrittle(c, target, overlapCounts, true);
+    }
+
+    public static boolean shatterBrittle(Cast c, LivingEntity target, Map<UUID, Integer> overlapCounts, boolean playSound) {
         if (c == null || c.player == null || !isHanze(c.player) || target == null || !isBrittle(c.player, target)) {
             return false;
         }
@@ -231,7 +240,7 @@ public final class FrostShatter {
         AbilityVisuals.burst(c, targetPos, SHATTER_SPLASH_RADIUS);
         level.sendParticles(ParticleTypes.SNOWFLAKE, blastOrigin.x, blastOrigin.y, blastOrigin.z,
                 16, 0.45, 0.45, 0.45, 0.08);
-        playProcSound(c.player, targetPos);
+        if (playSound) playShatterSound(c.player, targetPos);
         onShatterTriggered(c);
         return true;
     }
@@ -243,7 +252,7 @@ public final class FrostShatter {
         }
         entry(c.player, target).brittleUntil = 0;
         AbilityVisuals.pillar(c, target.position(), 2.5);
-        playProcSound(c.player, target.position());
+        playShatterSound(c.player, target.position());
         onShatterTriggered(c);
         return true;
     }
@@ -288,18 +297,53 @@ public final class FrostShatter {
         }
     }
 
-    private static void showBrittle(Cast c, LivingEntity target) {
-        AbilityVisuals.pillar(c, target.position(), 2.2);
-        AbilityVisuals.following(c, AbilityVfxGeometry.SHIELD, target, 0.55, 7, 10);
+    private static void applyFreezeRoot(Cast c, LivingEntity target, Entry entry) {
+        entry.rootUntil = c.now() + FREEZE_ROOT_TICKS;
+        entry.rootKey = c.rootFrom(target, FREEZE_ROOT_TICKS, "hanze/" + c.player.getUUID());
+    }
+
+    private static int rootRemainingTicks(LivingEntity target, Entry entry, long now) {
+        if (target instanceof ServerPlayer hero) {
+            return entry.rootKey == null ? 0 : PlayerDataProvider.get(hero).getDirectBuff(entry.rootKey);
+        }
+        return (int) Math.max(0, entry.rootUntil - now);
+    }
+
+    private static void showBrittle(Cast c, LivingEntity target, boolean direct, int rootTicks) {
+        AbilityVisuals.pillar(c, target.position(), direct ? 1.85 : 1.65);
+        AbilityVisuals.following(c, AbilityVfxGeometry.BURST, target, 0.56,
+                direct ? IceVfxGeometry.ANGLE_FREEZE_DIRECT : IceVfxGeometry.ANGLE_FREEZE_SNAP_STACK, 7);
+        AbilityVisuals.following(c, AbilityVfxGeometry.BURST, target, 0.48,
+                IceVfxGeometry.ANGLE_BRITTLE_CRACK, Math.min(3, BRITTLE_TICKS));
+        if (rootTicks > 0) {
+            AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, target, 0.48,
+                    IceVfxGeometry.ANGLE_ROOT_SHACKLE, Math.min(3, rootTicks));
+        }
         if (target.level() instanceof ServerLevel sl) {
             sl.sendParticles(FROST_ICE, target.getX(), target.getY() + 1.0, target.getZ(),
                     14, 0.35, 0.55, 0.35, 0.03);
         }
     }
 
-    private static void playProcSound(ServerPlayer player, Vec3 at) {
+    private static void playFrostStackSound(ServerPlayer player, Vec3 at, int stacks) {
+        player.level().playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.PLAYERS, 0.42f, 1.42f + Math.max(0, stacks - 1) * 0.18f);
+    }
+
+    private static void playFreezeSound(ServerPlayer player, Vec3 at, boolean direct) {
         player.level().playSound(null, at.x, at.y, at.z,
-                ModSounds.HANZE_PASSIVE_PROC.get(), SoundSource.PLAYERS, 0.85f, 1.0f);
+                ModSounds.HANZE_PASSIVE_PROC.get(), SoundSource.PLAYERS, direct ? 0.90f : 0.85f, direct ? 1.02f : 1.22f);
+        if (direct) {
+            player.level().playSound(null, at.x, at.y, at.z,
+                    SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 0.55f, 1.25f);
+        }
+    }
+
+    private static void playShatterSound(ServerPlayer player, Vec3 at) {
+        player.level().playSound(null, at.x, at.y, at.z,
+                SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.90f, 0.76f);
+        player.level().playSound(null, at.x, at.y, at.z,
+                ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get(), SoundSource.PLAYERS, 0.60f, 0.76f);
     }
 
     public static void tick(ServerPlayer owner) {
@@ -313,7 +357,7 @@ public final class FrostShatter {
 
         long now = owner.level().getGameTime();
         Cast visualCast = null;
-        if (now % 6 == 0) {
+        if (now % 2 == 0) {
             var refSkill = FirstGroupSkills.node("hanze", 0);
             if (refSkill != null) visualCast = AbilityRuntime.context(owner, refSkill);
         }
@@ -329,14 +373,24 @@ public final class FrostShatter {
                 e.stacks = 0;
                 e.stackExpiresAt = 0;
             }
-            if (e.stacks <= 0 && now >= e.brittleUntil && now >= e.rootImmunityUntil) {
+            int rootTicks = rootRemainingTicks(e.entity, e, now);
+            if (e.stacks <= 0 && now >= e.brittleUntil && now >= e.rootImmunityUntil && rootTicks <= 0) {
                 it.remove();
                 continue;
             }
-            if (visualCast != null && now < e.brittleUntil) {
-                AbilityVisuals.following(visualCast, AbilityVfxGeometry.SHIELD, e.entity, 0.52, 7, 7);
-            } else if (visualCast != null && e.stacks > 0) {
-                AbilityVisuals.following(visualCast, AbilityVfxGeometry.BURST, e.entity, 0.36, 200 + e.stacks, 7);
+            if (visualCast != null) {
+                if (now < e.brittleUntil) {
+                    AbilityVisuals.following(visualCast, AbilityVfxGeometry.BURST, e.entity, 0.48,
+                            IceVfxGeometry.ANGLE_BRITTLE_CRACK, (int) Math.clamp(e.brittleUntil - now, 1, 3));
+                }
+                if (rootTicks > 0) {
+                    AbilityVisuals.following(visualCast, AbilityVfxGeometry.SEAL, e.entity, 0.48,
+                            IceVfxGeometry.ANGLE_ROOT_SHACKLE, Math.clamp(rootTicks, 1, 3));
+                }
+                if (e.stacks > 0) {
+                    AbilityVisuals.following(visualCast, AbilityVfxGeometry.BURST, e.entity, 0.36,
+                            IceVfxGeometry.ANGLE_STACK_BASE + e.stacks, (int) Math.clamp(e.stackExpiresAt - now, 1, 3));
+                }
             }
         }
         if (map.isEmpty()) {

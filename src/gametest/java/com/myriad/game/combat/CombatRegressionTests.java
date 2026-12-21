@@ -165,6 +165,7 @@ public final class CombatRegressionTests {
         register("fenjue_leap", FenjueLeapChecks::run);
         register("first_group", FirstGroupRegressionChecks::run);
         register("hanze_shatter", HanzeShatterChecks::run);
+        register("hanze_barriers", com.myriad.game.hero.casters.HanzeBarrierZoneChecks::run);
         register("keheng", KehengChecks::run);
         register("keheng_time_theft", KehengTimeTheftChecks::run);
         register("lingyuan_builds", com.myriad.game.hero.vanguard.LingyuanBuildChecks::run);

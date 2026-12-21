@@ -3,7 +3,7 @@ import json
 import time
 from pathlib import Path
 
-GROUND = "minecraft:training_ground"
+GROUND = "myriad:training_ground"
 SKILLS = Path(__file__).resolve().parents[2] / "src/main/resources/data/myriad/role_rework"
 SLOTS = {"n1": "q", "n2": "w", "ma": "e", "mb": "e", "ua": "r", "ub": "r"}
 

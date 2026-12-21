@@ -18,6 +18,7 @@
 - **角色开发与修改触点**：角色精修从 `myriad-character` 按本轮阶段选专项，单独采集直接用 `mcpfabric-client-acceptance`。新增可玩角色或修改/重做现有角色技能、HUD、文案、网络包或平衡导出前，先读 `docs/fabric/character-touchpoints.md`。
 - **后台游戏验收**：统一用 `python tools/mcpfabric/dev-session.py` 的 `up` / `check` / `smoke` / `capture-*`，默认隐藏游戏并释放系统鼠标。长驻隐藏会话只显示一个停止小窗，点击按钮或关窗会结束本轮游戏。`up` 使用后执行 `down`，用 `status` 核对无残留。仅用户需要看窗口或操作时加 `--visible` 或 `--grab-mouse`。详见 `tools/mcpfabric/README.md`。
 - **MC 26.3 平台陷阱与本地快检**：涉及自定义维度、渲染／天空／HUD Mixin、客户端命令拦截、超 48³ 结构或跑本地快速检查前，先读 `docs/fabric/mc26-3-gotchas.md`。
+- **次元之界与维度契约**：涉及维度注册（`myriad:lobby` / `myriad:arena_3v3` / `myriad:training_ground`）、大厅 `SavedData` 键（保持 `minecraft:myriad`）、存档兼容或交付 `6_myriad.jar` 前，先读 `docs/notes/zero-realm-integration.md`。
 - **Java 大文件导航与 MC 源码速查**：优先用 `uv run tools/fabric/code-nav.py`。按角色找技能、包和测试用 `hero <id>`，跨类取方法用 `batch '类名#方法,方法' …`，长文件先 `outline` 再 `symbol`，查定义用 `find`，查原版用 `mc`（用法见 `docs/fabric/mc26-3-gotchas.md`）。
 - **文档治理**：新增、移动、重命名或清理 `docs/` 文档时，使用 `myriad-docs` 技能（总索引见 `docs/README.md`）。
 - **代码审查标准**：代码审查（`/code-review`）时读取根目录 `CODING_STANDARDS.md`。

@@ -2251,6 +2251,11 @@
   "subtitle.myriad.rivet_callout_crush_ready": "Callout: Shield Crush ready",
   "subtitle.myriad.rivet_callout_fortified": "Callout: Fortified",
   "subtitle.myriad.rivet_callout_protocol": "Callout: Hold Protocol active",
-  "myriad.options.match_bgm": "Match BGM  %s%%",
-  "myriad.options.match_bgm.hint": "Volume for hero select, match start, victory, and defeat music. Set to 0% to mute."
+  "myriad.options.match_bgm": "Myriad BGM  %s%%",
+  "myriad.options.match_bgm.hint": "Volume for lobby background music, hero select, match start, victory, and defeat themes. Set to 0% to mute.",
+  "bgm.myriad.lobby_cloud_flute": "Drifting Clouds & Flute",
+  "bgm.myriad.lobby_starlight_pulse": "Starlight Drift",
+  "bgm.myriad.lobby_myriad_horizon": "Dawn of Myriad",
+  "hud.myriad.lobby_bgm.title_wrap": "%s",
+  "hud.myriad.lobby_bgm.now_playing": "Lobby BGM · %s"
 }

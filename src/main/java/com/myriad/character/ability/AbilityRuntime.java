@@ -926,6 +926,15 @@ public final class AbilityRuntime {
             DEBUFFS.removeIf(d->d.target==t&&d.id.equals(id));DEBUFFS.add(new Debuff(t,id,t.level().getGameTime()+duration));
         }
         public void root(LivingEntity t,int ticks,boolean stun){
+            applyControl(t, ticks, stun, stun ? "g1_stun" : "g1_root");
+        }
+        /** Track this source separately while preserving the shared root and cleanse rules. */
+        public String rootFrom(LivingEntity t, int ticks, String source) {
+            String key = "g1_root/" + source;
+            applyControl(t, ticks, false, key);
+            return key;
+        }
+        private void applyControl(LivingEntity t, int ticks, boolean stun, String key) {
             if (!TrainingGround.mayInteract(player, t)) return;
             t.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,ticks,6,false,false));
             if(t instanceof ServerPlayer hero){double ten=Math.clamp(t.getAttributeValue(ModAttributes.TENACITY),0,60)/100;
@@ -933,8 +942,8 @@ public final class AbilityRuntime {
                 String control = stun ? "g1_stun" : "g1_root";
                 PlayerData targetData = PlayerDataProvider.get(hero);
                 int previous = targetData.getBuff(control);
-                int current = targetData.getDirectBuff(control);
-                targetData.setBuff(control, (int) ControlStatusSystem.laterExpiry(current, duration));
+                int current = targetData.getDirectBuff(key);
+                targetData.setBuff(key, (int) ControlStatusSystem.laterExpiry(current, duration));
                 if (duration > previous) com.myriad.game.arena.MatchAssists.controlled(player, hero);
                 com.myriad.combat.effect.DeathRecaps.control(player,hero,skill.getId(),stun?5:4,now(),duration);}
         }

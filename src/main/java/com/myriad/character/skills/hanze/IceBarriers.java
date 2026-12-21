@@ -16,7 +16,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -61,7 +60,6 @@ public final class IceBarriers {
     public static final String BUFF_BASTION = "g2_hanze_bastion";
 
     private static final DustParticleOptions ICE_CRYSTAL = new DustParticleOptions(0x8BE6FF, 1.2f);
-    private static final AtomicInteger NEXT_ID = new AtomicInteger();
     private static final Map<UUID, List<Barrier>> BARRIERS = new HashMap<>();
 
     public record Segment(Vec3 center, Vec3 normal, Vec3 right, double halfWidth, double halfDepth,
@@ -146,6 +144,10 @@ public final class IceBarriers {
         public int remainingTicks(long now) {
             return (int) Math.max(0, expiresAt - now);
         }
+
+        public Vec3 lastSafe(UUID entityId) {
+            return lastSafePos.get(entityId);
+        }
     }
 
     private IceBarriers() {}
@@ -176,19 +178,19 @@ public final class IceBarriers {
         Vec3 flat = horizontal(forward);
         Vec3 right = new Vec3(-flat.z, 0, flat.x);
         double baseY = center.y;
-        Segment seg = new Segment(center, flat, right, WALL_WIDTH * 0.5, WALL_HALF_DEPTH, baseY, WALL_HEIGHT);
         return registerBarrier(c, KindType.WALL, center, flat, right, baseY, WALL_HEIGHT,
-                WALL_LIFETIME_TICKS, List.of(seg));
+                WALL_LIFETIME_TICKS, wallSegments(center, flat, right));
     }
 
-    public static Barrier spawnBastion(Cast c, Vec3 origin, Vec3 forward) {
-        if (c == null || c.player == null || !FrostShatter.isHanze(c.player) || !AbilityRuntime.valid(c.player)) {
-            return null;
-        }
+    static List<Segment> wallSegments(Vec3 center, Vec3 forward, Vec3 right) {
+        return List.of(new Segment(center, forward, right, WALL_WIDTH * 0.5, WALL_HALF_DEPTH, center.y, WALL_HEIGHT));
+    }
+
+    /** Shared 3-panel concave Winter Bastion segment geometry for server collision and client VFX. */
+    public static List<Segment> bastionSegments(Vec3 center, Vec3 forward) {
         Vec3 flat = horizontal(forward);
         Vec3 right = new Vec3(-flat.z, 0, flat.x);
-        Vec3 center = origin.add(flat.scale(BASTION_OFFSET));
-        double baseY = origin.y;
+        double baseY = center.y;
 
         double centerHalf = BASTION_CENTER_WIDTH * 0.5;
         double wingHalf = BASTION_WING_WIDTH * 0.5;
@@ -210,8 +212,18 @@ public final class IceBarriers {
         Segment leftSeg = new Segment(leftWingCenter, leftWingNormal, leftWingDir,
                 wingHalf, WALL_HALF_DEPTH, baseY, WALL_HEIGHT);
 
-        return registerBarrier(c, KindType.BASTION, center, flat, right, baseY, WALL_HEIGHT,
-                BASTION_LIFETIME_TICKS, List.of(leftSeg, mid, rightSeg));
+        return List.of(leftSeg, mid, rightSeg);
+    }
+
+    public static Barrier spawnBastion(Cast c, Vec3 origin, Vec3 forward) {
+        if (c == null || c.player == null || !FrostShatter.isHanze(c.player) || !AbilityRuntime.valid(c.player)) {
+            return null;
+        }
+        Vec3 flat = horizontal(forward);
+        Vec3 right = new Vec3(-flat.z, 0, flat.x);
+        Vec3 center = origin.add(flat.scale(BASTION_OFFSET));
+        return registerBarrier(c, KindType.BASTION, center, flat, right, origin.y, WALL_HEIGHT,
+                BASTION_LIFETIME_TICKS, bastionSegments(center, flat));
     }
 
     private static Barrier registerBarrier(Cast c, KindType kind, Vec3 center, Vec3 flat, Vec3 right,
@@ -227,18 +239,20 @@ public final class IceBarriers {
             Barrier old = it.next();
             if (old.kind == kind) {
                 it.remove();
-                AbilityVisuals.dissipate(c, old.center.add(0, 1.0, 0));
+                Cast oldCast = barrierCast(c.player, old.kind);
+                if (oldCast != null) AbilityVisuals.finishFlight(oldCast, old.id);
+                emitDissipate(c.player, old);
             }
         }
 
-        Barrier barrier = new Barrier(NEXT_ID.incrementAndGet(), c.player.getUUID(), level, kind,
+        Barrier barrier = new Barrier(c.newVisualInstance(), c.player.getUUID(), level, kind,
                 center, flat, right, baseY, height, now, now + lifetimeTicks, segments);
         list.add(barrier);
         syncBarrierBuffs(c.player, list, now, true);
 
         // Smoothly eject any overlapping hostile units out of the spawned barrier.
-        pushEnemiesOut(c.player, barrier, false);
-        showBarrierVfx(c, barrier);
+        pushEnemiesOut(c.player, barrier, list, false);
+        showBarrierVfx(barrierCast(c.player, kind), barrier, now);
         level.playSound(null, center.x, baseY + 1.0, center.z,
                 ModSounds.HANZE_FROST_SHIELD_CAST.get(), SoundSource.PLAYERS, 0.85f, 1.1f);
         return barrier;
@@ -318,11 +332,18 @@ public final class IceBarriers {
 
     /** Returns the first barrier of `owner` intersected by the segment [from, to], or null. */
     public static Barrier firstFriendlyHit(ServerPlayer owner, Vec3 from, Vec3 to, double pad) {
+        BarrierHit contact = firstFriendlyContact(owner, from, to, pad);
+        return contact == null ? null : contact.barrier();
+    }
+
+    record BarrierHit(Barrier barrier, Vec3 point) {}
+
+    static BarrierHit firstFriendlyContact(ServerPlayer owner, Vec3 from, Vec3 to, double pad) {
         if (owner == null) return null;
         List<Barrier> list = BARRIERS.get(owner.getUUID());
         if (list == null || list.isEmpty()) return null;
         long now = owner.level().getGameTime();
-        Barrier best = null;
+        BarrierHit best = null;
         double bestDist = Double.POSITIVE_INFINITY;
         for (Barrier b : list) {
             if (b.level != owner.level() || now >= b.expiresAt) continue;
@@ -332,7 +353,7 @@ public final class IceBarriers {
                     double d = from.distanceToSqr(hit);
                     if (d < bestDist) {
                         bestDist = d;
-                        best = b;
+                        best = new BarrierHit(b, hit);
                     }
                 }
             }
@@ -362,11 +383,21 @@ public final class IceBarriers {
     /** Shatters a friendly barrier into AoE or directional shotgun shrapnel + 2 Frost stacks. */
     public static void shatter(Cast c, Barrier barrier, Vec3 blastDir, boolean lanceSuperShotgun,
             float lanceDamage, Map<UUID, Integer> overlapCounts) {
+        shatter(c, barrier, blastDir, lanceSuperShotgun, lanceDamage, overlapCounts, true);
+    }
+
+    /** Shatters a friendly barrier with optional audio suppression for multi-blast sound merging. */
+    public static void shatter(Cast c, Barrier barrier, Vec3 blastDir, boolean lanceSuperShotgun,
+            float lanceDamage, Map<UUID, Integer> overlapCounts, boolean playSound) {
         if (c == null || c.player == null || barrier == null) return;
         List<Barrier> list = BARRIERS.get(c.player.getUUID());
         if (list == null || !list.remove(barrier)) return;
         long now = c.now();
         syncBarrierBuffs(c.player, list, now, true);
+
+        // Retire the barrier's own WALL mesh immediately so no stale outline outlives the shatter tick.
+        Cast bCast = barrierCast(c.player, barrier.kind);
+        if (bCast != null) AbilityVisuals.finishFlight(bCast, barrier.id);
 
         ServerLevel level = c.player.level();
         Vec3 dir = horizontal(blastDir != null && blastDir.lengthSqr() > 1e-4 ? blastDir : barrier.forward);
@@ -390,16 +421,8 @@ public final class IceBarriers {
                 double sideProj = Math.abs(rel.dot(right));
                 inBlast = forwardProj >= -1.0 && forwardProj <= depth && sideProj <= halfW
                         && Math.abs(t.getY() - barrier.baseY) <= 3.5;
-            } else if (barrier.kind == KindType.BASTION) {
-                // 8-block wide Bastion collapse storm ahead + 5b around panels.
-                Vec3 rel = t.position().subtract(barrier.center);
-                double forwardProj = rel.dot(barrier.forward);
-                double sideProj = Math.abs(rel.dot(barrier.right));
-                inBlast = (forwardProj >= -2.5 && forwardProj <= BASTION_BLAST_DEPTH && sideProj <= BASTION_BLAST_WIDTH * 0.5)
-                        || overlapsAnySegment(barrier, t.position(), SHATTER_RADIUS);
             } else {
-                // W Frost Wall shatter: 5 blocks around barrier panels.
-                inBlast = overlapsAnySegment(barrier, t.position(), SHATTER_RADIUS);
+                inBlast = inCollapse(barrier.kind, barrier.segments, barrier.center, barrier.forward, barrier.right, t.position());
             }
             if (!inBlast) continue;
             if (!FrostShatter.hasBlockLos(level, c.player,
@@ -412,23 +435,62 @@ public final class IceBarriers {
             FrostShatter.addStacks(c, t, 2);
         }
 
-        AbilityVisuals.burst(c, barrier.center.add(0, 0.4, 0),
-                barrier.kind == KindType.BASTION ? BASTION_BLAST_WIDTH * 0.65 : SHATTER_RADIUS);
+        if (lanceSuperShotgun && barrier.kind == KindType.WALL) {
+            AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, barrier.center.add(0, 0.08, 0),
+                    barrier.center.add(dir).add(0, 0.08, 0), LANCE_SHOTGUN_DEPTH,
+                    IceBarrierVfxGeometry.ANGLE_WALL_LANCE_RECT, 12, false);
+        } else if (lanceSuperShotgun) {
+            AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, barrier.center.add(0, 0.08, 0),
+                    barrier.center.add(dir).add(0, 0.08, 0), 7.5,
+                    IceBarrierVfxGeometry.ANGLE_BASTION_LANCE_RECT, 12, false);
+        } else {
+            boolean bastion = barrier.kind == KindType.BASTION;
+            Vec3 base = barrier.center.add(0, 0.08, 0);
+            AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, base, base.add(barrier.forward),
+                    collapseBound(barrier.kind), bastion ? IceBarrierVfxGeometry.ANGLE_BASTION_COLLAPSE
+                            : IceBarrierVfxGeometry.ANGLE_WALL_COLLAPSE, 12, false);
+        }
         for (Segment seg : barrier.segments) {
             AbilityVisuals.pillar(c, seg.center(), 2.6);
             level.sendParticles(ParticleTypes.SNOWFLAKE, seg.center().x, barrier.baseY + 1.1, seg.center().z,
                     20, seg.halfWidth * 0.6, 0.8, seg.halfWidth * 0.6, 0.08);
         }
-        level.playSound(null, barrier.center.x, barrier.baseY + 1.0, barrier.center.z,
-                ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get(), SoundSource.PLAYERS, 0.8f, 1.15f);
+        if (playSound) {
+            level.playSound(null, barrier.center.x, barrier.baseY + 1.0, barrier.center.z,
+                    ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get(), SoundSource.PLAYERS, 0.8f, 1.15f);
+        }
         FrostShatter.onShatterTriggered(c);
     }
 
-    private static boolean overlapsAnySegment(Barrier b, Vec3 pos, double radius) {
-        for (Segment seg : b.segments) {
-            if (seg.overlapsSphere(pos, radius)) return true;
+    static double collapseBound(KindType kind) {
+        double span = kind == KindType.WALL ? WALL_WIDTH / 2 : BASTION_CENTER_WIDTH / 2 + BASTION_WING_WIDTH;
+        return span + WALL_HALF_DEPTH + SHATTER_RADIUS;
+    }
+
+    /** Shared by damage resolution and the ground outline. Block sight is checked separately per victim. */
+    static boolean inCollapse(KindType kind, List<Segment> segments, Vec3 center, Vec3 forward, Vec3 right, Vec3 pos) {
+        if (kind == KindType.BASTION) {
+            Vec3 rel = pos.subtract(center);
+            double depth = rel.dot(forward);
+            if (depth >= -2.5 && depth <= BASTION_BLAST_DEPTH && Math.abs(rel.dot(right)) <= BASTION_BLAST_WIDTH * 0.5)
+                return true;
+        }
+        for (Segment seg : segments) {
+            if (seg.overlapsSphere(pos, SHATTER_RADIUS)) return true;
         }
         return false;
+    }
+
+    public static List<Barrier> activeBarriers(ServerPlayer owner) {
+        if (owner == null) return List.of();
+        List<Barrier> list = BARRIERS.get(owner.getUUID());
+        if (list == null || list.isEmpty()) return List.of();
+        long now = owner.level().getGameTime();
+        List<Barrier> out = new ArrayList<>();
+        for (Barrier b : list) {
+            if (b.level == owner.level() && now < b.expiresAt) out.add(b);
+        }
+        return List.copyOf(out);
     }
 
     public static int activeCount(ServerPlayer owner) {
@@ -487,16 +549,16 @@ public final class IceBarriers {
             return;
         }
 
-        Cast vfxCast = null;
-        if (now % 2 == 0) {
-            var refSkill = FirstGroupSkills.node("hanze", 3);
-            if (refSkill != null) vfxCast = AbilityRuntime.context(owner, refSkill);
-        }
-
+        boolean refreshVfx = now % 2 == 0;
         for (Barrier b : list) {
-            if (vfxCast != null) showBarrierVfx(vfxCast, b);
-            pushEnemiesOut(owner, b, true);
+            if (refreshVfx) showBarrierVfx(barrierCast(owner, b.kind), b, now);
+            pushEnemiesOut(owner, b, list, true);
         }
+    }
+
+    private static Cast barrierCast(ServerPlayer owner, KindType kind) {
+        var refSkill = FirstGroupSkills.node("hanze", kind == KindType.BASTION ? 7 : 3);
+        return refSkill == null ? null : AbilityRuntime.context(owner, refSkill);
     }
 
     private static boolean pruneExpired(ServerPlayer owner, List<Barrier> list, ServerLevel level, long now) {
@@ -507,12 +569,13 @@ public final class IceBarriers {
             if (b.level != level || now >= b.expiresAt) {
                 it.remove();
                 removed = true;
+                if (b.level == level) emitDissipate(owner, b);
             }
         }
         return removed;
     }
 
-    private static void pushEnemiesOut(ServerPlayer owner, Barrier b, boolean trackSafe) {
+    private static void pushEnemiesOut(ServerPlayer owner, Barrier b, List<Barrier> allBarriers, boolean trackSafe) {
         List<LivingEntity> nearby = b.level.getEntitiesOfClass(LivingEntity.class,
                 b.broadBox.inflate(2.5, 0.5, 2.5),
                 e -> SkillTargets.enemy(owner, e));
@@ -553,28 +616,83 @@ public final class IceBarriers {
                 }
             }
 
-            double lateral = Math.clamp(cur.subtract(hitSeg.center).dot(hitSeg.right),
-                    -hitSeg.halfWidth - pad, hitSeg.halfWidth + pad);
-            double exitDepth = sign * (hitSeg.halfDepth + pad + 0.08);
-            Vec3 pushed = new Vec3(
-                    hitSeg.center.x + hitSeg.normal.x * exitDepth + hitSeg.right.x * lateral,
-                    cur.y,
-                    hitSeg.center.z + hitSeg.normal.z * exitDepth + hitSeg.right.z * lateral);
-
-            if (!canOccupy(e, pushed) && prev != null && canOccupy(e, prev) && !overlapsBarrier(b, prev, pad)) {
-                pushed = prev;
-            }
-            e.teleportTo(pushed.x, pushed.y, pushed.z);
-            if (e instanceof ServerPlayer sp && sp.connection != null) {
-                sp.connection.resetPosition();
+            Vec3 pushed = selectSafePushout(e, cur, prev, b, allBarriers, hitSeg, sign, pad);
+            if (pushed.distanceToSqr(cur) > 1e-8) {
+                e.teleportTo(pushed.x, pushed.y, pushed.z);
+                if (e instanceof ServerPlayer sp && sp.connection != null) {
+                    sp.connection.resetPosition();
+                }
             }
             Vec3 vel = e.getDeltaMovement();
             double intoWall = vel.dot(hitSeg.normal) * (-sign);
             if (intoWall > 0) {
                 e.setDeltaMovement(vel.add(hitSeg.normal.scale(intoWall * sign)));
             }
-            b.lastSafePos.put(e.getUUID(), pushed);
+            if (canOccupy(e, pushed) && !overlapsBarrier(b, pushed, pad)) {
+                b.lastSafePos.put(e.getUUID(), pushed);
+            }
         }
+    }
+
+    private static Vec3 selectSafePushout(LivingEntity e, Vec3 cur, Vec3 prev, Barrier b,
+            List<Barrier> allBarriers, Segment primary, double sign, double pad) {
+        List<Vec3> candidates = new ArrayList<>();
+        addSegmentFaceCandidates(candidates, cur, primary, sign, pad);
+        if (prev != null) candidates.add(prev);
+        for (Segment seg : b.segments) {
+            if (seg != primary) addSegmentFaceCandidates(candidates, cur, seg, sign, pad);
+        }
+        // Try endcap slide-outs beyond the panel tips (helps narrow doorways and concave Bastion wing seams).
+        for (Segment seg : b.segments) {
+            double lat = seg.halfWidth + pad + 0.08;
+            candidates.add(new Vec3(seg.center.x + seg.right.x * lat, cur.y, seg.center.z + seg.right.z * lat));
+            candidates.add(new Vec3(seg.center.x - seg.right.x * lat, cur.y, seg.center.z - seg.right.z * lat));
+        }
+        // Allow small step-up onto adjacent slabs/stairs when horizontal eject hits a curb.
+        int baseCount = candidates.size();
+        for (double dy : new double[]{0.5, 1.0}) {
+            if (cur.y + dy >= b.baseY + b.height - 0.05) continue;
+            for (int i = 0; i < Math.min(4, baseCount); i++) {
+                candidates.add(candidates.get(i).add(0, dy, 0));
+            }
+        }
+
+        // Once an entry side is known, never eject through the panel, even via a wing or step.
+        if (prev != null) {
+            candidates.removeIf(p -> p.subtract(primary.center).dot(primary.normal) * sign < 0);
+        }
+
+        // Tier 1: passable block space AND outside all active barriers of this owner.
+        for (Vec3 cand : candidates) {
+            if (canOccupy(e, cand) && !overlapsAnyBarrier(allBarriers, cand, pad)) return cand;
+        }
+        // Tier 2: passable block space AND outside this barrier.
+        for (Vec3 cand : candidates) {
+            if (canOccupy(e, cand) && !overlapsBarrier(b, cand, pad)) return cand;
+        }
+        // Tier 3: never teleport into a solid block wall; stay at last valid spot if any.
+        return prev != null && canOccupy(e, prev) ? prev : cur;
+    }
+
+    private static void addSegmentFaceCandidates(List<Vec3> out, Vec3 cur, Segment seg, double sign, double pad) {
+        double lateral = Math.clamp(cur.subtract(seg.center).dot(seg.right),
+                -seg.halfWidth - pad, seg.halfWidth + pad);
+        double exitDepth = seg.halfDepth + pad + 0.08;
+        out.add(new Vec3(
+                seg.center.x + seg.normal.x * (sign * exitDepth) + seg.right.x * lateral,
+                cur.y,
+                seg.center.z + seg.normal.z * (sign * exitDepth) + seg.right.z * lateral));
+        out.add(new Vec3(
+                seg.center.x + seg.normal.x * (-sign * exitDepth) + seg.right.x * lateral,
+                cur.y,
+                seg.center.z + seg.normal.z * (-sign * exitDepth) + seg.right.z * lateral));
+    }
+
+    private static boolean overlapsAnyBarrier(List<Barrier> barriers, Vec3 pos, double pad) {
+        for (Barrier b : barriers) {
+            if (overlapsBarrier(b, pos, pad)) return true;
+        }
+        return false;
     }
 
     private static boolean overlapsBarrier(Barrier b, Vec3 pos, double pad) {
@@ -589,14 +707,38 @@ public final class IceBarriers {
         return entity.level().noCollision(entity, entity.getBoundingBox().move(pos.subtract(entity.position())));
     }
 
-    private static void showBarrierVfx(Cast c, Barrier b) {
+    private static void showBarrierVfx(Cast c, Barrier b, long now) {
+        if (c == null) return;
+        int life = Math.min(5, Math.max(1, b.remainingTicks(now)));
+        if (b.kind == KindType.BASTION) {
+            AbilityVisuals.fieldLayer(c, AbilityVfxGeometry.WALL, b.center, b.center.add(b.forward),
+                    4.5, IceBarrierVfxGeometry.ANGLE_BASTION, life, b.id);
+        } else {
+            AbilityVisuals.fieldLayer(c, AbilityVfxGeometry.WALL, b.center, b.center.add(b.forward),
+                    WALL_WIDTH * 0.5, IceBarrierVfxGeometry.ANGLE_WALL, life, b.id);
+        }
         for (Segment seg : b.segments) {
-            AbilityVisuals.wall(c, seg.center(), seg.normal(), seg.halfWidth);
             Vec3 a = seg.center().add(seg.right.scale(-seg.halfWidth * 0.85)).add(0, 1.2, 0);
             Vec3 d = seg.center().add(seg.right.scale(seg.halfWidth * 0.85)).add(0, 1.2, 0);
             c.player.level().sendParticles(ICE_CRYSTAL,
                     (a.x + d.x) * 0.5, b.baseY + 1.2, (a.z + d.z) * 0.5,
                     4, seg.halfWidth * 0.4, 0.7, seg.halfWidth * 0.4, 0.01);
+        }
+    }
+
+    /** Ground-hugging snow melt on natural expiry or FIFO replacement: no core burst, pillar, sound or damage. */
+    private static void emitDissipate(ServerPlayer owner, Barrier b) {
+        Cast bCast = barrierCast(owner, b.kind);
+        double halfSpan = b.kind == KindType.BASTION ? BASTION_BLAST_WIDTH * 0.5 : WALL_WIDTH * 0.5;
+        if (bCast != null) {
+            Vec3 base = b.center.add(0, 0.08, 0);
+            AbilityVisuals.emit(bCast, AbilityVfxGeometry.BURST, base, base.add(b.forward),
+                    halfSpan, IceBarrierVfxGeometry.ANGLE_DISSIPATE, 14, false);
+        }
+        for (Segment seg : b.segments) {
+            b.level.sendParticles(ParticleTypes.SNOWFLAKE,
+                    seg.center().x, b.baseY + 0.14, seg.center().z,
+                    12, seg.halfWidth * 0.75, 0.06, seg.halfWidth * 0.35, 0.025);
         }
     }
 

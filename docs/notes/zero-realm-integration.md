@@ -1,43 +1,68 @@
-# 万象接入次元之界部署与迁移指南
+# 万象接入次元之界：维度契约、存档兼容与交付验收
 
-本指南说明 `6_myriad.jar`（Fabric ID: `six_myriad`）在次元之界（Zero Realm）环境下的维度分布、入口契约、3v3 地图导入与旧存档迁移步骤。
+本规范为 `6_myriad.jar`（Fabric ID: `six_myriad`，Minecraft Java 26.3 / Fabric）在次元之界（Zero Realm）环境下与现有正式存档长期兼容的单一事实来源。后续源码构建、维度改动与交付均以本文为准；旧版将地图放进 `minecraft` 命名空间的方案已废止。
 
-## 1. 维度与元数据对照
+## 1. 维度、元数据与注册资源契约
 
-| 项目 | 值 |
-|---|---|
-| Fabric Mod ID / Name | `six_myriad` / `6_myriad` |
-| 交付 JAR | `6_myriad.jar` |
-| 内部资产与注册命名空间 | `myriad`（物品、方块、实体、属性、音效、语言、玩家附件保持不变） |
-| 地图游戏编号 (`you_xi`) | `6`（位于主世界 `(80.5, 68.5, 16.5)` 带 `game_core` 标签实体的 `you_xi` 计分板） |
-| 万象主准备区维度 | `minecraft:myriad`（`dimensions/minecraft/myriad/`，内置 3D 准备区结构自动生成） |
-| 训练场维度 | `minecraft:training_ground`（`dimensions/minecraft/training_ground/`，内置训练场结构自动生成） |
-| 3v3 对战地图维度 | `minecraft:arena_3v3`（`dimensions/minecraft/arena_3v3/`，由外部存档地图导入） |
+| 项目 | 值 | 约束说明 |
+|---|---|---|
+| Fabric Mod ID / Name | `six_myriad` / `6_myriad` | 保持不变，交付包为 `build/libs/6_myriad.jar` |
+| 内部资产与注册命名空间 | `myriad` | 物品、方块、实体、结构模板、网络通道、属性、音效、语言、玩家附件保持不变 |
+| 地图游戏编号 (`you_xi`) | `6` | 主世界 `(80.5, 68.5, 16.5)` 带 `game_core` 标签实体的 `you_xi` 计分板 |
+| 万象主准备区维度 | `myriad:lobby` | 注册资源 `data/myriad/dimension/lobby.json`；`type` 保留 `myriad:lobby`（`data/myriad/dimension_type/lobby.json`）；存档目录 `dimensions/myriad/lobby/` |
+| 3v3 对战地图维度 | `myriad:arena_3v3` | 注册资源 `data/myriad/dimension/arena_3v3.json`；`type` 保留 `minecraft:overworld`；存档目录 `dimensions/myriad/arena_3v3/` |
+| 训练场维度 | `myriad:training_ground` | 注册资源 `data/myriad/dimension/training_ground.json`；`type` 保留 `minecraft:overworld`；存档目录 `dimensions/myriad/training_ground/` |
 
-## 2. 注册入口（`fabric.mod.json`）
+- 维度类型与维度本身分属不同注册表：保留 `src/main/resources/data/myriad/dimension_type/lobby.json`，三张地图均使用 `src/main/resources/data/myriad/dimension/` 下的静态 JSON。
+- 严禁在 `src/main/resources/` 或交付 JAR 中残存 `data/minecraft/dimension/{myriad,arena_3v3,training_ground}.json` 或 `data/six_myriad/dimension/{arena_3v3,training_ground}.json`（由 `tools/fabric/check_namespace.py --jar` 强制校验）。
 
-- `zero_realm:connect/myriad` -> `com.myriad.integration.RealmConnector` (`Consumer<ServerPlayer>`)
-- `zero_realm:server_game_active` -> `com.myriad.integration.RealmParticipation` (`Predicate<ServerPlayer>`)
-- `zero_realm:client_game_active` -> `com.myriad.client.integration.RealmClientParticipation` (`BooleanSupplier`，仅客户端)
-- `zero_realm:server_game_reconnect` -> `com.myriad.integration.RealmReconnect` (`Predicate<ServerPlayer>`)
+## 2. Java 源码不变量与旧配置兼容
 
-## 3. 3v3 地图与旧训练场存档导入步骤
+- **维度常量**（分别位于 `com.myriad.game.lobby.LobbyMap`、`com.myriad.game.arena.MatchArena`、`com.myriad.game.training.TrainingGroundMap`）：
+  - `LobbyMap.ID = Identifier.fromNamespaceAndPath("myriad", "lobby")`
+  - `MatchArena.ARENA_3V3_ID = Identifier.fromNamespaceAndPath("myriad", "arena_3v3")`
+  - `TrainingGroundMap.ID = Identifier.fromNamespaceAndPath("myriad", "training_ground")`
+- **大厅 `SavedData` 键必须独立保留为 `minecraft:myriad`**：
+  - `LobbyMap.DATA_ID = Identifier.withDefaultNamespace("myriad")`，并传入 `LobbyMap.DATA_TYPE`。
+  - 这样在 `dimensions/myriad/lobby/` 中仍通过 `data/minecraft/myriad.dat` 读写大厅结构版本，而不会触碰同目录下可能共存的 `data/myriad/lobby.dat`。**两份文件必须各自保留，禁止合并或互相覆盖。**
+  - 禁止全局替换 `minecraft:myriad`，禁止改动 `STRUCTURE_ID`、结构模板、网络通道或物品注册名。
+- **旧维度配置与玩家快照兼容**：
+  - `MatchArena.canonicalDimensionId(...)` 精确映射以下历史维度 ID，其他维度原样透传：
+    - `minecraft:myriad` → `myriad:lobby`
+    - `six_myriad:arena_3v3` / `minecraft:arena_3v3` → `myriad:arena_3v3`
+    - `six_myriad:training_ground` / `minecraft:training_ground` → `myriad:training_ground`
+  - `MatchArena.initialize` 读取 `myriad_arena_selection.json` 的 `dimension` 字段时按上表转换并写回新值；`VanillaSession.isSpecialDimension` 与 `TrainingGround.restore` 同步兼容历史维度 ID。
+  - 修改维度、地图选择、进出场、重连、复活、队伍、区块加载、客户端维度判断或大厅联动时，需核对全部旧 ID、拆分命名空间/路径写法及 `withDefaultNamespace("myriad")` 仅用于大厅 `SavedData` 键。
 
-停服并在源码侧备份旧存档后，对目标次元之界存档执行以下迁移（以本机源存档 `樱隙前线-三成平地版-3v3适配` 为例）：
+## 3. 注册入口（`fabric.mod.json`）
 
-1. **导入 3v3 战区区块与实体**：
-   - 将源存档 `dimensions/minecraft/overworld/` 下的 `region/`、`entities/`、`poi/`、`data/`（或 `樱隙前线-三成平地版-3v3适配` 主世界区块）复制到目标存档 `dimensions/minecraft/arena_3v3/`。
-   - **不要**覆盖目标存档的 `dimensions/minecraft/overworld/`（保留次元主大厅与 `game_core`）。
-2. **导入 3v3 战区配置文件**：
-   - 将源存档 `myriad_arenas/3v3/` 完整复制到目标存档根目录 `myriad_arenas/3v3/`（含 `myriad_lane_layout.json`、`myriad_brush_zones.json`、`myriad_monster_spawns.json`、`myriad_vein_spawns.json`、`myriad_minimap.json`、`myriad_match_tempo.json`）。
-   - 将 `myriad_arena_selection.json`（`{"mode":"3v3"}`）放到目标存档根目录。
-3. **旧训练场 / 旧战区 / 旧准备区目录与玩家数据迁移（如目标存档存在旧版本目录）**：
-   - 若旧存档存在 `dimensions/six_myriad/arena_3v3/`，将其完整的 `region/`、`entities/`、`poi/`、`data/` 迁移至 `dimensions/minecraft/arena_3v3/`。
-   - 若旧存档存在 `dimensions/six_myriad/training_ground/` 或 `dimensions/myriad/training_ground/`，迁移至 `dimensions/minecraft/training_ground/`。
-   - 若旧存档存在 `dimensions/myriad/lobby/`，迁移至 `dimensions/minecraft/myriad/`。
-   - 检查 `players/data/*.dat` 中的 `Dimension`、`respawn` 与插件快照中的 `dimension` 字段，若仍记录 `six_myriad:training_ground` / `six_myriad:arena_3v3` / `myriad:training_ground` / `myriad:lobby`，同步更新为 `minecraft:*` 后再清理旧维度目录。
-4. **退出万象的三路入口**：
-   - 命令：`/myriad exit`（对局 `PICKING` / `PLAYING` 期间禁止退出，等待结算或重开）。
-   - 2D 大厅面板：`返回次元大厅` 按钮（仅次元之界会话显示）。
-   - 3D 准备区：`minecraft:myriad` 出生点后方 `(0.5, 65.0, 16.5)` 的全息交互锚点（仅次元之界会话显示）。
-   - 所有退出路径均先恢复进入前背包与状态，再将玩家传回 `minecraft:overworld (80.5, 65.0, 31.5)`（朝向 `180°`）并重设个人重生点。
+- `zero_realm:connect/myriad` → `com.myriad.integration.RealmConnector` (`Consumer<ServerPlayer>`)
+- `zero_realm:server_game_active` → `com.myriad.integration.RealmParticipation` (`Predicate<ServerPlayer>`)
+- `zero_realm:client_game_active` → `com.myriad.client.integration.RealmClientParticipation` (`BooleanSupplier`，仅客户端)
+- `zero_realm:server_game_reconnect` → `com.myriad.integration.RealmReconnect` (`Predicate<ServerPlayer>`)
+
+## 4. 两类存档兼容与迁移规范
+
+- **已迁移的次元之界正式存档**：直接对接 `dimensions/myriad/lobby/`、`dimensions/myriad/arena_3v3/`、`dimensions/myriad/training_ground/`。不要重新搬迁，也不要用空白地图或 `world_overlay` 覆盖已有地图；如提供安装脚本，默认保留用户存档。
+- **仍持有旧目录结构的历史存档**：先关闭游戏和服务端，在存档外完整备份，先在副本上操作：
+  1. 将 `dimensions/minecraft/myriad/`、`dimensions/six_myriad/arena_3v3/`（或 `dimensions/minecraft/arena_3v3/`）、`dimensions/six_myriad/training_ground/`（或 `dimensions/minecraft/training_ground/`）分别完整复制到 `dimensions/myriad/lobby/`、`dimensions/myriad/arena_3v3/`、`dimensions/myriad/training_ground/`，保留 `region/`、`entities/`、`poi/`、`data/` 及其他文件；目标已有数据时先比较并报告冲突，禁止直接覆盖。
+  2. 大厅目录 `dimensions/myriad/lobby/` 中若同时存在 `data/minecraft/myriad.dat` 与 `data/myriad/lobby.dat`，两份均原样保留。
+  3. 导入 3v3 战区配置时，将 `myriad_arenas/3v3/`（含 `myriad_lane_layout.json`、`myriad_brush_zones.json`、`myriad_monster_spawns.json`、`myriad_vein_spawns.json`、`myriad_minimap.json`、`myriad_match_tempo.json`）及 `myriad_arena_selection.json`（`{"mode":"3v3"}`）放入目标存档根目录，**不要**覆盖 `dimensions/minecraft/overworld/`（保留次元主大厅与 `game_core`）。
+  4. 使用适配 MC 26.3 的 NBT 与区域文件工具检查玩家位置（`Dimension`）、重生点（`respawn`）、地图、实体、方块实体、命令及持久化配置，仅精确转换维度引用，禁止对压缩文件做文本替换。若交付包含地图模板、安装脚本或 `world_overlay`，同步更新目录映射。
+- **退出万象的三路入口**：
+  - 命令：`/myriad exit`（对局 `PICKING` / `PLAYING` 期间禁止退出，等待结算或重开）。
+  - 2D 大厅面板：`返回次元大厅` 按钮（仅次元之界会话显示）。
+  - 3D 准备区：`myriad:lobby` 出生点后方 `(0.5, 65.0, 16.5)` 的全息交互锚点（仅次元之界会话显示）。
+  - 所有退出路径均先恢复进入前背包与状态，再将玩家传回 `minecraft:overworld (80.5, 65.0, 31.5)`（朝向 `180°`）并重设个人重生点。
+
+## 5. 验收与交付清单
+
+1. **干净构建与 JAR 校验**：执行干净构建（`./gradlew clean build`），运行 `python tools/fabric/check_namespace.py --jar build/libs/6_myriad.jar`，确认 3 个新维度 JSON 均存在、旧维度 JSON 均不存在且 Fabric ID 保持 `six_myriad`。同一实例不要同时加载两个万象 JAR。
+2. **维度注册指令核验**：在存档副本或集成测试中执行以下指令确认三个新维度均已注册（注：MC 26.3 中 `/time query` 使用 `gametime` 或时间线 ID，不再支持旧版 `daytime` 子命令）：
+   ```mcfunction
+   execute in myriad:lobby run time query gametime
+   execute in myriad:arena_3v3 run time query gametime
+   execute in myriad:training_ground run time query gametime
+   ```
+3. **端到端流程核验**：从主大厅进入万象准备区，再进入训练场与 3v3，检查建筑、实体、出生点、返回、重连与重启后数据；确认大厅不重复初始化，`data/minecraft/myriad.dat` 与 `data/myriad/lobby.dat` 各自可读且未重新生成任何旧维度目录。
+4. **交付物**：提交 `build/libs/6_myriad.jar`、变更文件清单、SHA-256、测试结果并注明未验证项；验收通过后直接替换本地临时版，不再运行旧版补丁工具。
