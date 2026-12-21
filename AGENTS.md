@@ -15,8 +15,8 @@
 - **数值平衡与快照**：涉及角色数值、购点与专精、经济或战场节奏变更时，使用 `myriad-balance` 技能，入口见 `docs/balance/snapshot.md` 与 `docs/balance/roster-modes.md`。
 - **代码目录索引与落位规范**：定位功能对应的源码、GameTest 或工具目录，或新增文件、拆分子包前，先读 `docs/fabric/codebase-map.md`。
 - **3D 模型与第一人称动作**：新增或重制任何 3D 手持/道具/建筑/实体模型前，先读 `minecraft-ai-generate-bbmodel` 技能（落盘 `art_source/` `.spec.json` + `.bbmodel` 并用 `tools/assets/models/render_bbmodel.py` 或 Blockbench MCP 验收）；新增或调整第一人称武器/补给姿态与使用动作前，先读 `myriad-firstperson-animation` 技能。
-- **角色开发与修改触点**：新增可玩角色或修改/重做现有角色技能、HUD、文案、网络包或平衡导出前，先读 `docs/fabric/character-touchpoints.md`。
-- **后台游戏验收**：统一用 `python tools/mcpfabric/dev-session.py` 的 `up` / `check` / `smoke` / `capture-*`，默认隐藏窗口并释放系统鼠标。`up` 使用后执行 `down`，用 `status` 核对无残留。仅用户需要看窗口或操作时加 `--visible` 或 `--grab-mouse`。详见 `tools/mcpfabric/README.md`。
+- **角色开发与修改触点**：角色精修从 `myriad-character` 按本轮阶段选专项，单独采集直接用 `mcpfabric-client-acceptance`。新增可玩角色或修改/重做现有角色技能、HUD、文案、网络包或平衡导出前，先读 `docs/fabric/character-touchpoints.md`。
+- **后台游戏验收**：统一用 `python tools/mcpfabric/dev-session.py` 的 `up` / `check` / `smoke` / `capture-*`，默认隐藏游戏并释放系统鼠标。长驻隐藏会话只显示一个停止小窗，点击按钮或关窗会结束本轮游戏。`up` 使用后执行 `down`，用 `status` 核对无残留。仅用户需要看窗口或操作时加 `--visible` 或 `--grab-mouse`。详见 `tools/mcpfabric/README.md`。
 - **MC 26.3 平台陷阱与本地快检**：涉及自定义维度、渲染／天空／HUD Mixin、客户端命令拦截、超 48³ 结构或跑本地快速检查前，先读 `docs/fabric/mc26-3-gotchas.md`。
 - **Java 大文件导航与 MC 源码速查**：优先用 `uv run tools/fabric/code-nav.py`。按角色找技能、包和测试用 `hero <id>`，跨类取方法用 `batch '类名#方法,方法' …`，长文件先 `outline` 再 `symbol`，查定义用 `find`，查原版用 `mc`（用法见 `docs/fabric/mc26-3-gotchas.md`）。
 - **文档治理**：新增、移动、重命名或清理 `docs/` 文档时，使用 `myriad-docs` 技能（总索引见 `docs/README.md`）。

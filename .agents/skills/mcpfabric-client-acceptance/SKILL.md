@@ -9,7 +9,7 @@ description: 在万象 Fabric 项目中启动隔离测试游戏（单人模型/�
 
 ## 准备与连接
 
-后台启动统一使用 `tools/mcpfabric/dev-session.py`（参数见 `--help`），默认隐藏窗口。标题页断言用 `check`，渲染烟测用 `smoke`，批量采集用 `capture-firstperson` 或 `capture-lobby`。持续会话用以下两种模式，结束时用 `down`，再核对 `status` 中 `ownedPids` 为空。
+后台启动统一使用 `tools/mcpfabric/dev-session.py`（参数见 `--help`），默认隐藏窗口。标题页断言用 `check`，渲染烟测用 `smoke`，双端场景用 `capture-scene chixiao-q` 或 `capture-scene --file case.json`，结果在 `outputs/scenes/`，失败时加 `--case <名称>` 单独重跑。静态持握和大厅分别用 `capture-firstperson`、`capture-lobby`。隐藏长驻会话的独立小窗可一键停止，关闭小窗也会停止游戏。观察空闲倒计时用 `status --passive`。持续会话用以下两种模式，结束时用 `down`，再核对 `status` 中 `ownedPids` 为空。
 
 1. **单人展示 / 模型・特效・兵线・补给预览（1 个 JVM，最快）**：
    ```sh

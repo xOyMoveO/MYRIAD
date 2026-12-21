@@ -85,7 +85,7 @@
 | `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具 |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
-| `mcpfabric/` | 后台游戏统一入口 `dev-session.py`、进程归属校验 `session_control.py`、MCPFabric 实机验收适配器、RPC 与采集脚本 |
+| `mcpfabric/` | 后台游戏统一入口 `dev-session.py`、进程归属校验 `session_control.py`、停止小窗 `session_panel.py` 与 `StopGame.java`、双端场景 `capture_scene.py`、训练场操作 `scene_setup.py`、视频合成 `scene_media.py`、MCPFabric 验收适配器与 RPC |
 
 ---
 

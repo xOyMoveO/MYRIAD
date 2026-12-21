@@ -44,7 +44,9 @@
 
 先用 `uv run tools/fabric/code-nav.py hero <id>` 查看角色枚举、技能 JSON、八个绑定、直接引用或同名前缀的网络包与测试注册。共享快照、间接引用和跨角色回归还需结合实际调用链核对。
 
-只查直接命中目标角色 ID 或旧技能 ID 的测试，不要全量通读全部汇总测试：
+导航与 `run-ci-gametests.py --list --hero` 共用 `tools/fabric/hero_index.py`。例如凌渊的一剑开天还挂在 `first_group`，凌渊和寒泽共用 `balance_roster_sword_frost`。新增间接依赖时维护 `RELATED`，历史命名放在 `ALIASES`。再用角色 ID 或旧技能 ID 补查未登记的测试。
+
+[场景采集](../../tools/mcpfabric/README.md) 支持赤霄 Q 命中与挥空、E-B 风墙对照、一级 R 拒绝和凌渊四剑融剑。双方的事件和视频供人工验收。
 
 ```sh
 rg -n "<hero_id>|<old_skill_id>" src/gametest/java/com/myriad/game/

@@ -56,7 +56,7 @@ bash ./gradlew runServer
 PR 和推送到 `main` 时，`.github/workflows/build.yml` 并行运行两个任务。同一 PR 有新运行时自动取消旧运行，`main` 上的运行互不取消。
 
 - `build` 使用 JDK 25 执行 `bash ./gradlew build`，保留 Gradle 默认检查和 GameTest 编译，不启动测试服。
-- `Quick Checks` 运行 `python3 tools/fabric/audit-resources.py --quick`，检查模型、物品、粒子和音效引用，以及相关 JSON、翻译键和占位符。跳过音频解码和历史音频比对。资源错误会导致任务失败。`python3 .agents/skills/myriad-docs/scripts/validate_docs.py` 的失败只产生警告，详情见 Check documentation 步骤。
+- `Quick Checks` 运行 `python3 tools/fabric/audit-resources.py --quick`，检查模型、物品、粒子和音效引用，以及相关 JSON、翻译键和占位符。跳过音频解码和历史音频比对。另用 `python3 tools/fabric/test_workflow.py DiscoveryTests` 离线核对角色绑定、关联过滤器与 XML 用例，计时输出在对应步骤。资源与离线测试错误会导致任务失败。`python3 .agents/skills/myriad-docs/scripts/validate_docs.py` 的失败只产生警告，详情见 Check documentation 步骤。
 
 本地提交前可通过仓库自带的 `.githooks/pre-commit` 自动执行约 3–4 秒的 `python3 tools/fabric/verify-fast.py`：
 
@@ -68,7 +68,7 @@ git config core.hooksPath .githooks
 
 `dev-session.py check` 调用 Gradle 的 `runGameTestClient -PmyriadGameTests -PmyriadClientChecksOnly` 执行标题页断言。重建本轮 JSON 后正常退出，Gradle 核验各组结果与断言总数，超时上限为三分钟。手动留在标题页可省略该参数。进入世界的客户端专项和 `runClientRenderSmoke` 使用各自的入口，自动运行时不抓取桌面鼠标。
 
-[实机验收工具](../../tools/mcpfabric/README.md) 提供合成世界单人预览、双端联机和验收窗口的鼠标控制。
+[实机验收工具](../../tools/mcpfabric/README.md) 提供合成世界单人预览、双端联机和场景采集。隐藏的长驻会话只显示一个停止按钮，关窗也会结束游戏。查询剩余空闲时间用 `status --passive`。
 
 ## 本地整合验证与交付
 
@@ -86,7 +86,7 @@ python tools/fabric/run-ci-gametests.py --group arena --timeout 300
 
 `prepare-ci-release.py` 审计单一 Fabric 主 JAR 的版本、加载器身份、ZIP 和发行排除项，将 JAR、同名 `.sha256` 与 `release.json`（源码 SHA、版本、大小和摘要）写入 `build/ci-release/`。
 
-`run-ci-gametests.py` 默认运行核心集合。`--list` 从 `src/gametest/resources/data/myriad/test_instance/` 动态列出可用实例。可合并精确 ID、`--hero` 和按名称前缀分组的 `--group`，同一轮去重。角色集合包括同名专项、名称含角色 ID 的共享测试、历史别名和已有的技能定义组测试。用 `--list` 预览实际范围。
+`run-ci-gametests.py` 默认运行核心集合。`--list` 从 `src/gametest/resources/data/myriad/test_instance/` 动态列出可用实例。可合并精确 ID、`--hero` 和按名称前缀分组的 `--group`，同一轮去重。角色集合包括同名专项、名称含角色 ID 的共享测试、历史别名、技能定义组与 `hero_index.py` 中列出的跨角色回归。用 `--list` 预览实际范围。
 
 每项独立 JVM 串行运行，终端输出摘要。日志与 XML 在 `build/reports/fabric-ci/<filter>/`，多轮执行各自放在 `run-<轮次>/`。总表为 `build/reports/fabric-ci/results.json`。成功要求本次 Gradle 正常退出、实际匹配并完成一个指定测试，且 XML 仅含该用例并通过。普通失败保留证据后继续，超时终止本批，任一失败均返回非零状态。默认每项 300 秒。
 
