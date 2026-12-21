@@ -20,6 +20,7 @@ final class HudSamples {
     static void draw(GuiGraphicsExtractor g,Font f,Element e,Box b) {
         switch(e) {
             case COMBAT -> CombatHudOverlay.drawEditor(g,f);
+            case BELT -> HudLayoutConfig.transform(g,e,()->com.myriad.client.hud.TacticalBeltOverlay.drawEditor(g,f));
             case TEAM -> HudLayoutConfig.transform(g,e,()->TeamHudOverlay.preview(g,f));
             case MINIMAP -> HudLayoutConfig.transform(g,e,()->MinimapOverlay.renderPreview(g,f,0,0));
             case TAB -> HudLayoutConfig.transform(g,e,()->MatchTabOverlay.preview(g,f));

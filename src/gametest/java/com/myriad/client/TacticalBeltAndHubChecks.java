@@ -1,0 +1,235 @@
+package com.myriad.client;
+
+import com.myriad.character.CharacterType;
+import com.myriad.client.hud.CombatHudLayout;
+import com.myriad.client.hud.CombatHudLayout.Bounds;
+import com.myriad.client.hud.HudGeometry;
+import com.myriad.client.hud.HudLayoutConfig;
+import com.myriad.client.hud.HudLayoutConfig.Element;
+import com.myriad.client.state.ClientPreferences;
+import com.myriad.client.state.TacticalBeltPolicy;
+import com.myriad.game.ModState;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.network.payload.UseSupplyPayload;
+import com.myriad.player.PlayerData;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
+import com.myriad.registry.ModItems;
+import java.nio.file.Files;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+
+/** Verifies tactical belt policy, smart E-key hub routing, HUD geometry, and server-side belt supply use. */
+public final class TacticalBeltAndHubChecks {
+    private TacticalBeltAndHubChecks() {}
+
+    public static void run(GameTestHelper h) {
+        verifyPolicyMatrix(h);
+        verifyHudBeltGeometryAndPrefs(h);
+        verifyServerBeltTrigger(h);
+        h.succeed();
+    }
+
+    private static void verifyPolicyMatrix(GameTestHelper h) {
+        // 1. Hotbar replacement & lock: active in MYRIAD survival/adventure, off in creative/spectator/vanilla
+        h.assertTrue(TacticalBeltPolicy.replacesVanillaHotbar(true, false, true, false),
+                "MYRIAD combat/training replaces vanilla 9-slot hotbar");
+        h.assertTrue(TacticalBeltPolicy.replacesVanillaHotbar(false, true, false, false),
+                "MYRIAD lobby hides vanilla hotbar");
+        h.assertTrue(!TacticalBeltPolicy.replacesVanillaHotbar(true, false, true, true),
+                "Creative/spectator retains vanilla hotbar");
+        h.assertTrue(!TacticalBeltPolicy.replacesVanillaHotbar(false, false, false, false),
+                "Vanilla mode outside lobby keeps vanilla hotbar");
+
+        h.assertTrue(TacticalBeltPolicy.locksHotbar(true, true, true, false),
+                "Combat/training with selected hero locks slot 0 weapon");
+        h.assertTrue(!TacticalBeltPolicy.locksHotbar(true, true, true, true),
+                "Creative/spectator never locks hotbar switching");
+        h.assertTrue(!TacticalBeltPolicy.locksHotbar(true, true, false, false),
+                "No hero selected does not lock hotbar");
+
+        h.assertTrue(TacticalBeltPolicy.showsBelt(true, false, true, false),
+                "Combat/training displays the 3-slot tactical belt");
+        h.assertTrue(!TacticalBeltPolicy.showsBelt(true, true, true, false),
+                "Lobby hides combat tactical belt");
+        h.assertTrue(!TacticalBeltPolicy.showsBelt(true, false, true, true),
+                "Creative/spectator hides tactical belt");
+
+        // 2. E-key interception matrix
+        h.assertTrue(TacticalBeltPolicy.interceptsInventoryKey(true, false, false, false),
+                "E opens Smart Hub during MYRIAD play");
+        h.assertTrue(TacticalBeltPolicy.interceptsInventoryKey(false, true, false, false),
+                "E opens Lobby menu inside myriad:lobby");
+        h.assertTrue(!TacticalBeltPolicy.interceptsInventoryKey(true, false, true, false),
+                "Creative/spectator keeps vanilla E inventory");
+        h.assertTrue(!TacticalBeltPolicy.interceptsInventoryKey(true, false, false, true),
+                "Already-open screen does not re-trigger E interception");
+        h.assertTrue(!TacticalBeltPolicy.interceptsInventoryKey(false, false, false, false),
+                "Mod disabled outside lobby keeps vanilla E inventory");
+
+        // 3. Smart Hub tab routing priority
+        h.assertTrue(TacticalBeltPolicy.smartHubTab(1, true, true, true, 500, false, false, false)
+                        == TacticalBeltPolicy.TAB_SKILLS,
+                "Unspent skill point with learnable skill focuses Skills tab");
+        h.assertTrue(TacticalBeltPolicy.smartHubTab(1, false, true, true, 500, false, true, true)
+                        == TacticalBeltPolicy.TAB_ATTRIBUTES,
+                "Unspendable skill point (level-gated) falls through to Attributes");
+        h.assertTrue(TacticalBeltPolicy.smartHubTab(0, false, true, true, 120, false, false, true)
+                        == TacticalBeltPolicy.TAB_SUPPLIES,
+                "In fountain with supply gold (<360G) and missing potion focuses Supplies tab");
+        h.assertTrue(TacticalBeltPolicy.smartHubTab(0, false, true, true, 400, false, false, false)
+                        == TacticalBeltPolicy.TAB_ATTRIBUTES,
+                "In fountain with >=360G for attributes focuses Attributes tab");
+        h.assertTrue(TacticalBeltPolicy.smartHubTab(0, false, true, true, 0, true, false, true)
+                        == TacticalBeltPolicy.TAB_SUPPLIES,
+                "Free training with missing supplies focuses Supplies tab");
+        h.assertTrue(TacticalBeltPolicy.smartHubTab(0, false, false, true, 120, false, false, false)
+                        == TacticalBeltPolicy.TAB_ATTRIBUTES,
+                "Outside fountain (cannot buy supplies) focuses Attributes tab");
+    }
+
+    private static void verifyHudBeltGeometryAndPrefs(GameTestHelper h) {
+        var beltDefaults = HudLayoutConfig.defaults(Element.BELT);
+        var combatDefaults = HudLayoutConfig.defaults(Element.COMBAT);
+        h.assertTrue(beltDefaults.x() == 0F && beltDefaults.y() == 1F,
+                "Tactical belt defaults to lower-left corner");
+        h.assertTrue(combatDefaults.x() == .50F && combatDefaults.y() == 1F,
+                "Combat skill panel defaults to bottom-center");
+        for (var size : new int[][]{{320, 180}, {427, 240}, {640, 360}, {960, 540}}) {
+            var box = HudGeometry.at(Element.BELT, beltDefaults, size[0], size[1]);
+            h.assertTrue(box.x() == CombatHudLayout.GAP
+                            && box.y() + box.h() == size[1] - CombatHudLayout.GAP
+                            && box.x() + box.w() <= size[0] && box.y() >= 0,
+                    "Tactical belt stays anchored at lower-left inside viewport at " + size[0] + "x" + size[1]);
+            h.assertTrue(box.w() <= TacticalBeltPolicy.BELT_WIDTH && box.h() <= TacticalBeltPolicy.BELT_HEIGHT,
+                    "Tactical belt preserves compact dimensions");
+
+            Bounds beltBounds = new Bounds(box.x(), box.y(), box.w(), box.h());
+            var combat = CombatHudLayout.atCentered(size[0], size[1], combatDefaults.x(), combatDefaults.y(),
+                    combatDefaults.scale(), 0, 0, false, beltBounds);
+            h.assertTrue(combat != null, "Centered combat layout fits at " + size[0] + "x" + size[1]);
+            Bounds cb = combat.bounds();
+            h.assertTrue(cb.x() >= CombatHudLayout.GAP && cb.right() <= size[0] - CombatHudLayout.GAP
+                            && cb.y() >= CombatHudLayout.GAP && cb.bottom() <= size[1] - CombatHudLayout.GAP,
+                    "Combat panel stays inside viewport at " + size[0] + "x" + size[1]);
+            boolean disjoint = cb.x() >= beltBounds.right() + CombatHudLayout.GAP
+                    || cb.right() <= beltBounds.x() - CombatHudLayout.GAP
+                    || cb.bottom() <= beltBounds.y() - CombatHudLayout.GAP
+                    || cb.y() >= beltBounds.bottom() + CombatHudLayout.GAP;
+            h.assertTrue(disjoint, "Combat panel and lower-left tactical belt never overlap at " + size[0] + "x" + size[1]);
+            if (size[0] >= 427) {
+                h.assertTrue(Math.abs((cb.x() + cb.right()) - size[0]) <= 1
+                                && cb.bottom() == size[1] - CombatHudLayout.GAP,
+                        "Combat panel stays centered on bottom edge at " + size[0] + "x" + size[1]);
+                h.assertTrue(!combat.compact(),
+                        "Combat panel keeps circular hero portrait visible at " + size[0] + "x" + size[1]);
+            }
+            if (size[0] >= 640) {
+                h.assertTrue(!combat.attackRow(),
+                        "Combat panel uses wide dual side-slot MOBA layout at " + size[0] + "x" + size[1]);
+            }
+            // Creative/spectator vanilla hotbar clearance
+            Bounds vanilla = CombatHudLayout.hotbar(size[0], size[1], 0, 0);
+            var aboveVanilla = CombatHudLayout.atCentered(size[0], size[1], combatDefaults.x(), combatDefaults.y(),
+                    combatDefaults.scale(), 0, 0, false, vanilla);
+            h.assertTrue(aboveVanilla != null && aboveVanilla.bounds().bottom() <= vanilla.y() - CombatHudLayout.GAP,
+                    "Bottom-center combat panel clears vanilla hotbar at " + size[0] + "x" + size[1]);
+        }
+        try {
+            var dir = Files.createTempDirectory("myriad-belt-prefs");
+            var prefs = new ClientPreferences(dir, 640, 360);
+            h.assertTrue(prefs.state(Element.BELT).equals(beltDefaults),
+                    "ClientPreferences initializes BELT element to default lower-left state");
+            var moved = new HudLayoutConfig.State(0.75f, 0.85f, 1.15f, false);
+            prefs.put(Element.BELT, moved);
+            prefs.save();
+            var reloaded = new ClientPreferences(dir, 640, 360);
+            h.assertTrue(reloaded.state(Element.BELT).equals(moved),
+                    "ClientPreferences persists custom BELT position, scale, and visibility");
+            reloaded.resetHud();
+            h.assertTrue(reloaded.state(Element.BELT).equals(HudLayoutConfig.defaults(Element.BELT)),
+                    "resetHud restores BELT element cleanly");
+
+            // Legacy v1 preferences (pre-swap defaults) migrate automatically to bottom-center COMBAT + lower-left BELT
+            var legacyDir = Files.createTempDirectory("myriad-belt-legacy");
+            Files.writeString(legacyDir.resolve("myriad-client.json"), """
+                    {
+                      "hud": {
+                        "combat": {"x": 0.0, "y": 1.0, "scale": 1.1, "visible": true},
+                        "belt": {"x": 0.5, "y": 1.0, "scale": 0.9, "visible": true}
+                      },
+                      "options": {}
+                    }
+                    """);
+            var migrated = new ClientPreferences(legacyDir, 640, 360);
+            h.assertTrue(migrated.state(Element.COMBAT).equals(new HudLayoutConfig.State(.5f, 1f, 1.1f, true)),
+                    "Legacy v1 default COMBAT migrates to bottom-center while keeping user scale");
+            h.assertTrue(migrated.state(Element.BELT).equals(new HudLayoutConfig.State(0f, 1f, 0.9f, true)),
+                    "Legacy v1 default BELT migrates to lower-left while keeping user scale");
+        } catch (Exception e) {
+            throw new AssertionError("Failed to verify ClientPreferences BELT persistence", e);
+        }
+    }
+
+    private static void verifyServerBeltTrigger(GameTestHelper h) {
+        boolean oldMod = ModState.isEnabled();
+        boolean oldTraining = TrainingMode.isEnabled();
+        try {
+            ModState.setEnabled(true);
+            TrainingMode.setEnabled(true);
+            ServerPlayer player = h.makeMockServerPlayerInLevel();
+            player.setGameMode(GameType.SURVIVAL);
+            PlayerData data = PlayerDataProvider.get(player);
+            data.setCharacterId(CharacterType.HANZE.getId());
+            var maxManaAttr = player.getAttribute(ModAttributes.MAX_MANA);
+            if (maxManaAttr != null) maxManaAttr.setBaseValue(400.0);
+            TacticalSupplySystem.clearPlayer(player);
+
+            // Weapon stays in slot 0; supplies sit in main backpack slots (9+), never held in mainhand!
+            player.getInventory().setItem(0, new ItemStack(ModItems.SHUANGBING.get()));
+            player.getInventory().setSelectedSlot(0);
+            player.getInventory().setItem(9, new ItemStack(ModItems.BLOOD_PILL.get(), 2));
+            player.getInventory().setItem(10, new ItemStack(ModItems.MANA_PILL.get(), 2));
+            player.getInventory().setItem(11, new ItemStack(ModItems.TRUE_SIGHT_CHARM.get(), 1));
+
+            // 1. Injured player triggers SLOT_POTION -> consumes blood_pill while keeping slot 0 weapon selected
+            player.setHealth(Math.max(1f, player.getMaxHealth() * 0.5f));
+            data.setMana(10f);
+            boolean usedBlood = TacticalSupplySystem.tryUseBeltSlot(player, UseSupplyPayload.SLOT_POTION);
+            h.assertTrue(usedBlood, "Belt SLOT_POTION succeeds for injured player");
+            h.assertTrue(player.getInventory().getSelectedSlot() == 0,
+                    "Mainhand weapon slot stays locked at 0 after belt potion use");
+            h.assertTrue(player.getInventory().getItem(9).getCount() == 1,
+                    "Injured player consumed 1 blood_pill from backpack slot 9");
+            h.assertTrue(player.getInventory().getItem(10).getCount() == 2,
+                    "mana_pill untouched when blood_pill was prioritized");
+
+            // 2. Pressing SLOT_POTION again while blood_pill regen is already active smartly consumes mana_pill!
+            boolean usedMana = TacticalSupplySystem.tryUseBeltSlot(player, UseSupplyPayload.SLOT_POTION);
+            h.assertTrue(usedMana, "Second SLOT_POTION press smartly uses mana_pill while blood_pill is active");
+            h.assertTrue(player.getInventory().getItem(10).getCount() == 1,
+                    "Consumed 1 mana_pill from backpack slot 10");
+
+            // 3. SLOT_VISION activates true_sight_charm from backpack slot 11 without swapping slot 0
+            boolean usedVision = TacticalSupplySystem.tryUseBeltSlot(player, UseSupplyPayload.SLOT_VISION);
+            h.assertTrue(usedVision && TacticalSupplySystem.hasActiveTrueSight(player),
+                    "Belt SLOT_VISION activates true_sight_charm from backpack");
+            h.assertTrue(player.getInventory().getItem(11).isEmpty(),
+                    "true_sight_charm consumed from backpack slot 11");
+            h.assertTrue(player.getInventory().getSelectedSlot() == 0,
+                    "Mainhand weapon slot remains 0 after vision trinket activation");
+
+            // 4. Empty SLOT_TRAP returns false cleanly
+            h.assertTrue(!TacticalSupplySystem.tryUseBeltSlot(player, UseSupplyPayload.SLOT_TRAP),
+                    "Empty belt slot returns false without error");
+
+            TacticalSupplySystem.clearPlayer(player);
+        } finally {
+            TrainingMode.setEnabled(oldTraining);
+            ModState.setEnabled(oldMod);
+        }
+    }
+}

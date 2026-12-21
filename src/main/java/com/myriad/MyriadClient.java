@@ -111,6 +111,13 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     /** 装备商店界面 */
     public static final KeyMapping KEY_SHOP =
             new KeyMapping("key.myriad.shop", InputConstants.KEY_P, KEY_CATEGORY);
+    /** 战术腰带三格独立快捷键（丹药 / 视野 / 陷阱） */
+    public static final KeyMapping KEY_SUPPLY_POTION =
+            new KeyMapping("key.myriad.supply_potion", InputConstants.KEY_Z, KEY_CATEGORY);
+    public static final KeyMapping KEY_SUPPLY_VISION =
+            new KeyMapping("key.myriad.supply_vision", InputConstants.KEY_X, KEY_CATEGORY);
+    public static final KeyMapping KEY_SUPPLY_TRAP =
+            new KeyMapping("key.myriad.supply_trap", InputConstants.KEY_G, KEY_CATEGORY);
 
     @Override
     public void onInitializeClient() {
@@ -606,6 +613,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             weapon.set(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
             p.getInventory().setItem(0, weapon);
         }
+        if (com.myriad.client.state.TacticalBeltClient.locksHotbar() && p.getInventory().getSelectedSlot() != 0) {
+            p.getInventory().setSelectedSlot(0);
+        }
     }
 
     /** 客户端专属初始武器判定。 */
@@ -703,6 +713,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.EXPERIENCE_LEVEL);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.INFO_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.INFO_BAR_FOREGROUND);
+        suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HOTBAR,
+                com.myriad.client.state.TacticalBeltClient::replacesVanillaHotbar);
+        suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HELD_ITEM_TOOLTIP,
+                com.myriad.client.state.TacticalBeltClient::replacesVanillaHotbar);
     }
 
     private static void suppressStatusLayer(Identifier id) {
@@ -717,7 +731,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
+                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP,
+                KEY_SUPPLY_POTION, KEY_SUPPLY_VISION, KEY_SUPPLY_TRAP})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }
 
@@ -851,6 +866,24 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         }
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());
+            return;
+        }
+        if (event.matches(KEY_SUPPLY_POTION)) {
+            while (KEY_SUPPLY_POTION.consumeClick()) {}
+            Packets.sendToServer(new com.myriad.network.payload.UseSupplyPayload(
+                    com.myriad.network.payload.UseSupplyPayload.SLOT_POTION));
+            return;
+        }
+        if (event.matches(KEY_SUPPLY_VISION)) {
+            while (KEY_SUPPLY_VISION.consumeClick()) {}
+            Packets.sendToServer(new com.myriad.network.payload.UseSupplyPayload(
+                    com.myriad.network.payload.UseSupplyPayload.SLOT_VISION));
+            return;
+        }
+        if (event.matches(KEY_SUPPLY_TRAP)) {
+            while (KEY_SUPPLY_TRAP.consumeClick()) {}
+            Packets.sendToServer(new com.myriad.network.payload.UseSupplyPayload(
+                    com.myriad.network.payload.UseSupplyPayload.SLOT_TRAP));
             return;
         }
         // This is a PRESS event, not a client tick: consumeClick can consume a stale
