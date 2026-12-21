@@ -9,7 +9,7 @@ Subcommands:
   up          Launch a hidden test session. Use --visible to see it, --grab-mouse to play.
   check       Run title-screen assertions and exit.
   smoke       Render test frames in each dimension and exit.
-  capture-*   Run first-person or lobby captures and exit.
+  capture-*   Run a scene, first-person or lobby capture and exit.
   start-match Drive H-lobby queue -> 1v1 proposal -> PLAYING (and optional --wave N) on a duo session.
   cmd         Run a server command (via loopback RCON in duo mode, or command.run in single mode).
   shot        Capture a raw PNG via myriad.capture and copy it to --out.
@@ -40,6 +40,7 @@ STATE_FILE = STATE_DIR / "state.json"
 
 sys.path.insert(0, str(TOOLS_DIR))
 import importlib.util
+import session_panel
 from session_control import (adapter_command, gradle_command, launch_env, owned_processes,
                              pid_alive, process_options, reserve, stop_owned)
 
@@ -167,11 +168,27 @@ def load_state() -> dict:
 
 def save_state(state: dict) -> None:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with session_panel.lifecycle_lock(STATE_DIR):
+        write_current(state)
+
+
+def write_current(state):
     if load_state().get("sessionId") != state["sessionId"]:
         raise RuntimeError("Session cancelled or replaced")
     tmp = STATE_FILE.with_suffix(f".{os.getpid()}.tmp")
     reserve(tmp, json.dumps(state, ensure_ascii=False, indent=2) + "\n")
-    tmp.replace(STATE_FILE)
+    try:
+        # A concurrent Windows reader can briefly prevent replacing the file.
+        for attempt in range(10):
+            try:
+                tmp.replace(STATE_FILE)
+                break
+            except PermissionError:
+                if os.name != "nt" or attempt == 9:
+                    raise
+                time.sleep(.05)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def wait_for(description: str, predicate, timeout: float = 120.0, interval: float = 0.5, procs: dict[str, tuple[int, Path]] | None = None):
@@ -208,11 +225,29 @@ def find_bridge_jar(explicit: str | None) -> Path:
     )
 
 
-def spawn_gradle_task(task: str, log_path: Path, *flags: str) -> int:
+def require_session(sid):
+    state = load_state()
+    if state.get("sessionId") != sid or state.get("checkout", str(ROOT)) != str(ROOT):
+        raise RuntimeError("Session cancelled or replaced")
+    return state
+
+
+def stage(sid, message):
+    with session_panel.lifecycle_lock(STATE_DIR):
+        write_current(dict(require_session(sid), stage=message))
+
+
+def spawn_gradle_task(sid, task, log_path, *flags):
+    with session_panel.lifecycle_lock(STATE_DIR):
+        state = require_session(sid)
+        state["stage"] = task
+        return launch_task(state, task, log_path, *flags)
+
+
+def launch_task(state, task, log_path, *flags):
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_fh = log_path.open("w", encoding="utf-8")
     cmd = gradle_command("--offline", "-x", "downloadAssets", task)
-    state = load_state()
     cmd.extend([*flags, f"-PmyriadRun={state['sessionId']}"])
     kwargs: dict = {
         "cwd": ROOT,
@@ -227,7 +262,7 @@ def spawn_gradle_task(task: str, log_path: Path, *flags: str) -> int:
     label = {"runClient": "pilot", "runObserver": "observer", "runServer": "server"}[task]
     state["pids"][label] = proc.pid
     try:
-        save_state(state)
+        write_current(state)
     except BaseException:
         proc.terminate()
         raise
@@ -472,13 +507,13 @@ def join_and_wait_world(client: BridgeClient, world_id: str, procs: dict[str, tu
 
 def lobby_button_coords(gui_w: int, gui_h: int, index: int) -> tuple[float, float]:
     """Exact button center coordinates matching com.myriad.client.gui.lobby.LobbyScreen.init()."""
-    panel_w = max(120, min(660, gui_w - 20))
+    wide = gui_w >= 340
+    panel_w = min(436, gui_w - 36) if wide else max(180, min(310, gui_w - 24))
     left = (gui_w - panel_w) // 2
-    panel_h = min(235, gui_h - 12)
+    panel_h = min(244, max(150, gui_h - 24))
     top = (gui_h - panel_h) // 2
-    wide = gui_w >= 310
-    action_w = min(198, panel_w * 36 // 100) if wide else panel_w - 24
-    return (left + 12 + action_w / 2.0, top + 32 + index * 27 + 11.0)
+    action_w = min(156, (panel_w - 36) * 40 // 100) if wide else panel_w - 24
+    return (left + 12 + action_w / 2.0, top + 34 + index * 25 + 10.0)
 
 
 def open_lobby_screen(client: BridgeClient) -> dict:
@@ -505,7 +540,7 @@ def click_lobby_action(client: BridgeClient, button_index: int) -> None:
 # Subcommand implementations
 # ---------------------------------------------------------------------------
 def cmd_up(args: argparse.Namespace) -> int:
-    state = load_state()
+    state = require_session(args.sid)
 
     revision = checkout_id()
     print(f"Acceptance checkout: {revision}", flush=True)
@@ -525,8 +560,11 @@ def cmd_up(args: argparse.Namespace) -> int:
                 raise SystemExit(f"{role}: running bridge belongs to another session. Close it before launch.")
     bridge_jar = find_bridge_jar(args.bridge_jar)
     if not args.skip_prepare:
+        stage(args.sid, "verify assets")
         subprocess.run([sys.executable, str(TOOLS_DIR / "prepare-assets.py")], cwd=ROOT, check=True)
-        subprocess.run(adapter_command(bridge_jar), cwd=ROOT, check=True, **process_options())
+        stage(args.sid, "build adapter")
+        run_bound(args.sid, [*adapter_command(bridge_jar), f"-PmyriadRun={args.sid}"], launch_env(args.sid, args.hidden), check=True)
+    stage(args.sid, "prepare fixture")
 
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     launched_procs: dict[str, tuple[int, Path]] = {}
@@ -539,10 +577,11 @@ def cmd_up(args: argparse.Namespace) -> int:
         pilot_pid = state.get("pids", {}).get("pilot")
         if pilot.try_status() is None:
             log = STATE_DIR / "pilot.log"
-            pilot_pid = spawn_gradle_task("runClient", log, *flags)
+            pilot_pid = spawn_gradle_task(args.sid, "runClient", log, *flags)
             launched_procs["pilot"] = (pilot_pid, log)
             print(f"Started runClient (pid {pilot_pid}), waiting for MCPFabric bridge...", flush=True)
 
+        stage(args.sid, "join single")
         wait_bridge_ready(pilot, launched_procs)
         check_runtime(pilot, args.show_hints, args.grab_mouse)
         join_and_wait_world(pilot, f"sp:{args.world}", launched_procs)
@@ -620,35 +659,27 @@ def cmd_up(args: argparse.Namespace) -> int:
     pilot = BridgeClient("pilot")
     observer = BridgeClient("observer")
 
+    save_state(dict(require_session(args.sid), rconPort=rcon_port, rconPassword=rcon_password))
     pids = dict(state.get("pids", {}))
     if rcon.ping() and not pid_alive(pids.get("server")):
         raise SystemExit("An unmanaged server is already using the configured test port.")
     if not pid_alive(pids.get("server")):
         log = STATE_DIR / "server.log"
-        pids["server"] = spawn_gradle_task("runServer", log)
+        pids["server"] = spawn_gradle_task(args.sid, "runServer", log)
         launched_procs["server"] = (pids["server"], log)
         print(f"Started runServer on 127.0.0.1:{args.port} (pid {pids['server']})", flush=True)
     if pilot.try_status() is None:
         log = STATE_DIR / "pilot.log"
-        pids["pilot"] = spawn_gradle_task("runClient", log, *flags)
+        pids["pilot"] = spawn_gradle_task(args.sid, "runClient", log, *flags)
         launched_procs["pilot"] = (pids["pilot"], log)
         print(f"Started runClient (pid {pids['pilot']})", flush=True)
     if observer.try_status() is None:
         log = STATE_DIR / "observer.log"
-        pids["observer"] = spawn_gradle_task("runObserver", log, *flags)
+        pids["observer"] = spawn_gradle_task(args.sid, "runObserver", log, *flags)
         launched_procs["observer"] = (pids["observer"], log)
         print(f"Started runObserver (pid {pids['observer']})", flush=True)
 
-    # Save state immediately so `down` can clean up even if readiness wait fails.
-    save_state({
-        **load_state(), "mode": "duo", "revision": revision,
-        "arena": args.arena,
-        "port": args.port,
-        "rconPort": rcon_port,
-        "rconPassword": rcon_password,
-        "pids": pids,
-    })
-
+    stage(args.sid, "join duo")
     wait_for("dedicated server RCON", rcon.ping, timeout=150.0, interval=1.0, procs=launched_procs)
     wait_bridge_ready(pilot, launched_procs)
     wait_bridge_ready(observer, launched_procs)
@@ -828,6 +859,9 @@ def cmd_shot(args: argparse.Namespace) -> int:
 
 def cmd_status(_args: argparse.Namespace) -> int:
     state = load_state()
+    if _args.passive:
+        print(json.dumps(session_panel.snapshot(state, STATE_FILE, BridgeClient), ensure_ascii=False, indent=2))
+        return 0
     report = {key: state.get(key) for key in ("hidden", "idleSeconds", "revision")}
     report.update(mode=state.get("mode", "none"), pids=state.get("pids", {}),
                   ownedPids=sorted(owned_processes(state.get("sessionId"))))
@@ -863,8 +897,20 @@ def cmd_status(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_down(_args: argparse.Namespace) -> int:
-    state = load_state()
+def cmd_down(args):
+    return stop_session(args.session or load_state().get("sessionId"))
+
+
+def stop_session(expected):
+    with session_panel.lifecycle_lock(STATE_DIR):
+        state = load_state()
+        if state.get("sessionId") != expected or state.get("checkout", str(ROOT)) != str(ROOT):
+            print("Session changed. No processes stopped.")
+            return 0
+        return shutdown(state)
+
+
+def shutdown(state):
     if not state:
         return 0
     sid = state.get("sessionId")
@@ -875,8 +921,8 @@ def cmd_down(_args: argparse.Namespace) -> int:
         return 0
     owned = owned_processes(sid)
     for role in ("pilot", "observer"):
-        if not owned:
-            break
+        if role not in state["pids"] or not owned:
+            continue
         try:
             client = BridgeClient(role)
             if client.try_status() and client.state().get("sessionId") == sid:
@@ -885,8 +931,12 @@ def cmd_down(_args: argparse.Namespace) -> int:
             pass
     if state.get("pids", {}).get("server") in owned and state.get("rconPort"):
         try:
-            RconClient("127.0.0.1", int(state["rconPort"]), state["rconPassword"], timeout=5).command("stop")
-            time.sleep(2)
+            server = RconClient("127.0.0.1", int(state["rconPort"]), state["rconPassword"], timeout=5)
+            server.command("save-all flush")
+            server.command("stop")
+            deadline = time.monotonic() + 10
+            while pid_alive(state["pids"]["server"]) and time.monotonic() < deadline:
+                time.sleep(.25)
         except (OSError, RuntimeError):
             pass
     stop_owned(sid)
@@ -912,8 +962,30 @@ def active_bridge(state, idle):
 
 def watch_session(sid):
     """Reclaim an abandoned startup, a partially crashed duo or an idle hidden session."""
+    state = load_state()
+    window = session_panel.launch() if state.get("sessionId") == sid and state.get("panel") else None
+    try:
+        return watch_loop(sid, window)
+    finally:
+        if window:
+            window.stdin.close()
+            window.wait(timeout=15)
+
+
+def watch_loop(sid, window):
     while True:
-        time.sleep(2)
+        if window and window.poll() is None:
+            try:
+                window.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                pass
+        elif not window:
+            time.sleep(2)
+        if window and window.poll() is not None:
+            if window.returncode == 42:
+                return stop_session(sid)
+            print("Stop window unavailable. Use dev-session.py down.", flush=True)
+            window = None
         state = load_state()
         if state.get("sessionId") != sid:
             return 0
@@ -930,36 +1002,61 @@ def watch_session(sid):
                 if not idle or time.time() - last < idle or active_bridge(state, idle):
                     continue
         if load_state().get("sessionId") == sid:
-            return cmd_down(None)
+            return stop_session(sid)
         return 0
+
+
+def run_bound(sid, cmd, env, check=False):
+    with session_panel.lifecycle_lock(STATE_DIR):
+        require_session(sid)
+        proc = subprocess.Popen(cmd, cwd=ROOT, env=env, **process_options())
+    code = proc.wait()
+    if code and check:
+        raise subprocess.CalledProcessError(code, cmd)
+    return code
 
 
 def run_managed(args):
     """One owner for interactive sessions and finite, hidden client checks."""
     existing = load_state()
     persistent = args.subcommand == "up"
+    scene = args.subcommand == "capture-scene"
     if existing and getattr(args, "restart", False):
-        cmd_down(args)
+        stop_session(existing.get("sessionId"))
         existing = {}
     if existing:
         if not persistent or existing.get("starting") or not existing.get("sessionId"):
             raise SystemExit("A managed session exists. Inspect status or run down first.")
         if existing.get("hidden") != args.hidden:
             raise SystemExit("Window mode changed. Use up --restart.")
-        os.utime(STATE_FILE)
-        return cmd_up(args)
+        args.sid = existing["sessionId"]
+        result = cmd_up(args)
+        stage(args.sid, "ready")
+        return result
     sid = secrets.token_hex(16)
-    state = {"sessionId": sid, "starting": os.getpid(), "hidden": args.hidden, "pids": {},
-             "mode": args.mode if persistent else args.subcommand, "revision": checkout_id(),
+    args.sid = sid
+    state = {"sessionId": sid, "checkout": str(ROOT), "created": time.time(),
+             "starting": os.getpid(), "hidden": args.hidden, "pids": {},
+             "mode": args.mode if persistent or scene else args.subcommand, "revision": checkout_id(),
              "idleSeconds": args.idle_seconds if persistent and args.hidden else 0}
-    if persistent:
+    state["panel"] = args.panel if args.panel is not None else persistent and args.hidden
+    if persistent or scene:
         state.update(arena=args.arena, world=args.world, port=args.port)
-    reserve(STATE_FILE, json.dumps(state))
+    with session_panel.lifecycle_lock(STATE_DIR):
+        reserve(STATE_FILE, json.dumps(state))
     keep = False
     try:
-        with (STATE_DIR / "watch.log").open("w") as log:
+        with (STATE_DIR / "watch.log").open("w", encoding="utf-8") as log:
             subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "_watch", sid],
                              stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **process_options(detach=True))
+        if scene:
+            import capture_scene
+            cmd_up(args)
+            state = require_session(sid)
+            server = RconClient("127.0.0.1", state["rconPort"], state["rconPassword"])
+            clients = {role: BridgeClient(role) for role in capture_scene.VIEWS}
+            return capture_scene.run(args.config, args.performance, state, clients, server.command,
+                                     click_lobby_action, lambda text: stage(sid, text), ROOT / "outputs/scenes")
         if persistent:
             result = cmd_up(args)
             state = load_state()
@@ -967,6 +1064,7 @@ def run_managed(args):
                 raise RuntimeError("Startup cancelled")
             state.pop("starting", None)
             state["startedAt"] = time.time()
+            state["stage"] = "ready"
             save_state(state)
             keep = True
             return result
@@ -980,10 +1078,11 @@ def run_managed(args):
                 cmd.append("-PmyriadClientChecksOnly")
         else:
             cmd = [sys.executable, str(TOOLS_DIR / f"{args.subcommand}.py"), *args.options]
-        return subprocess.run(cmd, cwd=ROOT, env=env, **process_options()).returncode
+        stage(sid, args.subcommand)
+        return run_bound(sid, cmd, env)
     finally:
         if not keep and load_state().get("sessionId") == sid:
-            cmd_down(args)
+            stop_session(sid)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1020,6 +1119,17 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("options", nargs=argparse.REMAINDER)
         p.set_defaults(func=run_managed)
 
+    p_scene = sub.add_parser("capture-scene", help="Record a two-client scenario in outputs/scenes")
+    selector = p_scene.add_mutually_exclusive_group(required=True)
+    selector.add_argument("preset", nargs="?", help="chixiao-q, chixiao-wave, chixiao-locked or lingyuan-fusion")
+    selector.add_argument("--file", type=Path, help="Short JSON preset configuration")
+    p_scene.add_argument("--case", help="Run one case only, e.g. blocked")
+    p_scene.add_argument("--performance", action="store_true", help="Separate frame time sampling, no PNG/MP4")
+    p_scene.add_argument("--accept-eula", action="store_true")
+    p_scene.set_defaults(func=run_managed, mode="duo", arena="3v3", world=None, port=DEFAULT_SERVER_PORT,
+                         bridge_jar=None, fresh=False, skip_prepare=False, show_hints=False, grab_mouse=False)
+    for entry in (p_up, p_scene, *(sub.choices[name] for name in ("check", "smoke", "capture-firstperson", "capture-lobby"))):
+        entry.add_argument("--panel", action=argparse.BooleanOptionalAction, help="One-click stop window (default: hidden up only)")
     p_match = sub.add_parser("start-match", help="Queue both clients, propose 1v1, and sprint into PLAYING (duo mode)")
     p_match.add_argument("--arena", choices=("3v3", "5v5"), default="3v3")
     p_match.add_argument("--wave", type=int, default=0, help="Optional wave number to sprint to after PLAYING (e.g. 3)")
@@ -1035,9 +1145,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_shot.set_defaults(func=cmd_shot)
 
     p_status = sub.add_parser("status", help="Inspect current session liveness and game state")
+    p_status.add_argument("--passive", action="store_true", help="Read only, without renewing the idle timer")
     p_status.set_defaults(func=cmd_status)
 
     p_down = sub.add_parser("down", help="Release held inputs and stop processes launched by dev-session.py")
+    p_down.add_argument("--session", help="Only stop this session ID")
     p_down.set_defaults(func=cmd_down)
 
     return parser
@@ -1048,10 +1160,22 @@ def main() -> int:
         return watch_session(sys.argv[2])
     parser = build_parser()
     if sys.argv[1:2] in (["capture-firstperson"], ["capture-lobby"]):
-        args = parser.parse_args(sys.argv[1:2])
-        args.options = sys.argv[2:]
+        if any(arg in ("-h", "--help") for arg in sys.argv[2:]):
+            print("Manager flags: --panel / --no-panel", flush=True)
+            return subprocess.call([sys.executable, str(TOOLS_DIR / f"{sys.argv[1]}.py"), "--help"],
+                                   env=dict(os.environ, MYRIAD_SESSION_ID="help"))
+        flags = ("--panel", "--no-panel")
+        args = parser.parse_args([sys.argv[1], *(a for a in sys.argv[2:] if a in flags)])
+        args.options = [a for a in sys.argv[2:] if a not in flags]
     else:
         args = parser.parse_args()
+    if args.subcommand == "capture-scene":
+        import capture_scene
+        try:
+            raw = json.loads(args.file.read_text(encoding="utf-8-sig")) if args.file else {"preset": args.preset}
+            args.config = capture_scene.configuration(raw, args.case)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     if getattr(args, "idle_seconds", 1) < 1:
         parser.error("idle-seconds must be positive")
     args.hidden = not (getattr(args, "visible", False) or getattr(args, "grab_mouse", False))
@@ -1059,7 +1183,7 @@ def main() -> int:
         def interrupted(signum, frame):
             raise SystemExit(128 + signum)
         signal.signal(signal.SIGTERM, interrupted)
-    elif args.subcommand != "down":
+    elif args.subcommand in ("shot", "start-match", "cmd"):
         try:
             os.utime(STATE_FILE)
         except FileNotFoundError:

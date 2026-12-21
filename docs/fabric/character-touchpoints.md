@@ -15,7 +15,7 @@
 | 5 | 视觉与减动效兼容 | `src/main/java/com/myriad/client/particle/AbilityMeshParticle.java`、`AbilityVfxGeometry.java` | 所有角色粒子主题默认响应 `LobbyClient.reducedMotion()`；自定义渲染与几何路径须覆盖 `reduced=true` 简化分支 |
 | 6 | 网络包与协议版本 | `src/main/java/com/myriad/network/payload/*Payload.java`、`NetworkProtocol.java` | 凡新增或修改 `*Payload.java` 字段/`TYPE`/`CODEC`，必须同步递增 `NetworkProtocol.VERSION` 并更新 `README.md` 协议版本号 |
 | 7 | 数值平衡快照导出 | `tools/balance/java/com/myriad/game/SkillEffects.java`、`*SkillEffects.java`、`RosterSnapshot.java` | 角色技能或核心机制变更后同步平衡导出实现，并跑 `bash ./gradlew --offline exportBalanceSnapshot` 核对输出 |
-| 8 | 专项与汇总 GameTest | `src/gametest/java/com/myriad/game/`、`src/gametest/resources/data/myriad/test_instance/*.json` | 补齐角色机制专项（覆盖正反例 + 风墙/刻衡缓时/墙体/死亡换角重开断线清理），再按第 3 节按需同步受影响的汇总回归测试 |
+| 8 | 专项与汇总 GameTest | `src/gametest/java/com/myriad/game/`、`src/gametest/resources/data/myriad/test_instance/*.json` | 补齐角色机制专项（覆盖正反例 + 风墙/刻衡缓时/墙体/死亡换角重开断线清理），行为断言复用 `BehaviorAssertions`，长场景/跨区块多场地复用 `GameTestArena`（自动区块续期与逐跳诊断），再按第 3 节按需同步受影响的汇总回归测试 |
 
 ### 路径 B：新增可玩角色（路径 A 全部 + 以下 4 处）
 
@@ -44,7 +44,9 @@
 
 先用 `uv run tools/fabric/code-nav.py hero <id>` 查看角色枚举、技能 JSON、八个绑定、直接引用或同名前缀的网络包与测试注册。共享快照、间接引用和跨角色回归还需结合实际调用链核对。
 
-只查直接命中目标角色 ID 或旧技能 ID 的测试，不要全量通读全部汇总测试：
+导航与 `run-ci-gametests.py --list --hero` 共用 `tools/fabric/hero_index.py`。例如凌渊的一剑开天还挂在 `first_group`，凌渊和寒泽共用 `balance_roster_sword_frost`。新增间接依赖时维护 `RELATED`，历史命名放在 `ALIASES`。再用角色 ID 或旧技能 ID 补查未登记的测试。
+
+[场景采集](../../tools/mcpfabric/README.md) 支持赤霄 Q 命中与挥空、E-B 风墙对照、一级 R 拒绝和凌渊四剑融剑（最短命令：`python tools/mcpfabric/dev-session.py capture-scene chixiao-q`，产物归档于 `outputs/scenes/<运行目录>/`；后台长驻会话可通过“停止游戏”小窗或 `dev-session.py down` 结束）。双方的事件和视频供人工验收，不替代人工观感/听感/手感确认。
 
 ```sh
 rg -n "<hero_id>|<old_skill_id>" src/gametest/java/com/myriad/game/
@@ -52,7 +54,7 @@ rg -n "<hero_id>|<old_skill_id>" src/gametest/java/com/myriad/game/
 
 常见跨角色汇总专项（在 `CombatRegressionTests.java` 按分组注册）：
 - **角色组回归**：`myriad:first_group`、`myriad:roster_a`、`myriad:roster_b`、`myriad:roster_delivery`
-- **战斗与行动刻基线**：`myriad:combat_regression`、`myriad:hero_action_time`、`myriad:combat_feedback`
+- **战斗、特效与长场地基线**：`myriad:combat_regression`、`myriad:hero_action_time`、`myriad:combat_feedback`、`myriad:vfx_lifecycle_visibility`、`myriad:long_arena_stability`
 - **UI 与成长/伤害公式**：`myriad:training_ui`、`myriad:damage_growth`、`myriad:balance_calibration_damage`、`myriad:cherry_first_ten_damage`
 
 ## 4. 精确验证命令与批量 TDD 节奏
@@ -88,4 +90,8 @@ python3 tools/fabric/verify-fast.py
 
 # 4) 平衡快照导出与完整构建
 bash ./gradlew --offline exportBalanceSnapshot build
+
+# 5) 版本证据比对、局部重跑与 Issue 进度同步预览（默认只读预览，写入需显式 --publish --target）
+python tools/fabric/evidence.py diff --manifest build/reports/fabric-ci/evidence-latest.json
+python tools/fabric/sync_progress.py --issue <编号> --manifest build/reports/fabric-ci/evidence-latest.json
 ```

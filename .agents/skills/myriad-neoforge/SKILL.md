@@ -1,48 +1,8 @@
 ---
 name: myriad-neoforge
-description: "开发、调试和验证《万象》（MYRIAD，原仙凡劫）Fabric 模组的角色技能、玩法、网络同步、界面、多层 2D 像素特效与空间遮挡、资源与平衡调整。适用于本项目及其开发规范维护，不用于其他 Minecraft 项目。"
+description: 仅用于显式调用 myriad-neoforge 或旧工作流兼容。当前万象项目采用 Fabric。
 ---
 
-# 万象（MYRIAD）Fabric 开发规范
+# 旧入口兼容
 
-本技能聚焦玩法、技能、构筑、位移与交付边界；项目身份、源码入口、工具链与平台陷阱保留单一事实来源，按需读取：
-
-- **协作约定、命名与源码入口**：根目录 `AGENTS.md`、`docs/协作开发与内部命名.md`
-- **领域术语与架构决策**：`docs/agents/domain.md`、`GLOSSARY.md`、`docs/adr/`
-- **构建、专项测试与本地快检**：`docs/fabric/README.md`、`docs/fabric/mc26-3-gotchas.md`
-- **代码审查判断标准**：`CODING_STANDARDS.md`
-
-> 注：技能目录名 `myriad-neoforge` 为历史调用别名，当前仅维护 Fabric / Minecraft 26.3。
-
-## 先确认当前实现，而非沿用历史记录
-
-- 动工前先追踪实际调用链与最新验证记录；严格区分「目标设计」「已写源码」「已构建」「自动化客观通过」「人工实机验收」，互不替代。
-- 角色池、技能分支与成长以 `CharacterType`、`FirstGroupSkills`、`FirstGroupGrowth`、`LevelSystem` 为准（十六名角色、每人八候选）；符石系统与历史全局动作系统已删除，不恢复旧机制或旧数值。
-- 角色题材不限于修仙，新角色外观、武器、命名与音效按自身主题设计；现有角色名称与主题保持不变，除非用户明确调整。
-
-## 架构与技能边界
-
-- **服务端权威**：选角、资源消耗、冷却、目标、伤害与位移全部在服务端校验；所有客户端请求经 `network/NetworkSetup` 复核。
-- **状态与阶段**：`PlayerData` 存持久状态、`PlayerDataProvider` 管生命周期与同步、`GameManager` 管阶段与队伍；改动持久状态须同步核对 `copyStateFrom`、序列化、重连与跨开关恢复。双方共享角色池，不按历史阵营字段制造选角限制。
-- **按角色、按技能独立实现**：每个角色独立目录、每项被动/主动/分支独立文件；共用层只提供选点、弹体、位移、护盾、控制与绘制原语，不在共享运行时按角色/技能 ID 堆叠大 `switch`。
-- **八候选与加点规则**：每角色 2 被动（上限 5，免费选一支，随 1/4/7/10/13 级自动升至 1–5 阶，旧局退款遵循 `docs/adr/0014-passive-rank-migration.md`）、2 常规（上限 5，均可学）、2 主要（上限 7，二选一）、2 终极（上限 3，二选一，4/8/12 级门槛），四个主动合计 20 点满配。升级不自动回满生命/法力；HUD/CD/浮窗按已选分支解析。
-- **文本本地化**：玩家可见文本写入 `assets/myriad/lang/zh_cn.json` 与 `en_us.json`，术语遵循 `GLOSSARY.md`。
-
-## 构筑、伤害与数值
-
-- 力量加成物理普攻与对应物理技能（如赤霄「断岳斩」按已购额外物攻），智慧加成法术普攻与法强/治疗/护盾技能；五项金币属性报价读 `FirstGroupGrowth`，训练免金购买照常推进报价。
-- 基础生命按角色升级成长，五属性不加生命；暴击固定 1.5 倍；多段技能在各段间合理分配单次施放的属性收益，持续/派生伤害不得循环触发自身或二次暴击。
-- 统一经物理/魔法/真实减伤、模组护盾（按来源隔离，不用原版吸收心冒充）与有效伤害事件结算。
-
-## 选点、位移与特效
-
-- **位移**：非瞬移位移由服务端按逐 tick 速度与身体扫掠碰撞计算并同步客户端（追踪 `AbilityRuntime` 与 `DashController`），不用 `teleportTo` 替代；闪烁、交换、回城与传送门等真瞬移需经落点校验。死亡、换角、退出、关模组或重置必须释放服务端速度与客户端控制。
-- **地面范围与充能/二段**：地面范围技能使用 `requiresStandingPoint` 与 `AbilityTargeting`，预览与确认共用范围/净空规则，取消不扣蓝不进 CD；多充能逐层顺序恢复并同步层数；二段释放分别绑定图标/窗口且不重复扣已缴费用。
-- **分层特效与音效**：制作或修改技能 VFX 先读[多层 2D 特效与模型主体规范](references/layered-vfx.md)。处理贴纸感、让视觉范围匹配判定或选择模型与贴图时可查[天刑分层图例](references/tianxing-vfx.md)。限制粒子数量与视线遮挡，攻击技能排除友军与建筑（拆塔走普攻链路）。新增音频使用 `myriad-audio` 技能，新增技能图标使用 `myriad-skill-icons` 技能。
-
-## 地图、原版恢复与验证交付
-
-- 5v5 与 3v3 共存同一存档，设施经 `MatchArena` 路由；不擅自覆盖或重建地图，不自动迁移旧存档。
-- 关闭模组（含离线跨开关重连）须无损恢复原版界面、属性、队伍与原世界位置，不把模组默认规则泄漏到原版。
-- 修改代码后先跑 `bash ./gradlew build` 与 `python tools/fabric/verify-fast.py`，再按影响面跑对应 GameTest、`runArenaFixtureServer`、`runGameTestClient` 或 `runClientRenderSmoke`（详见 `docs/fabric/README.md`）。
-- 全部视觉、听感、手感、流畅性与实战平衡结论由人工签发，自动化测试与截图只记录客观技术结果。
+沿用 [myriad-dev](../myriad-dev/SKILL.md) 的当前 Fabric 开发规范。角色精修按 [myriad-character](../myriad-character/SKILL.md) 分阶段处理。已读的相同规则无需再次加载。制作或修改技能特效前仍先读[分层特效规范](references/layered-vfx.md)与[天刑分层图例](references/tianxing-vfx.md)。

@@ -1,11 +1,19 @@
 ---
 name: myriad-character
-description: 为《万象 MYRIAD》Fabric 版设计、制作或补完可玩角色。用于角色策划、核心手感原型、八个候选技能接入、角色技能特效重做，以及从角色资源到游戏内验收的交付。
+description: 万象 MYRIAD 角色精修、局部机制修改、角色制作和整合验收入口。按当前工作阶段选择专项。
 ---
 
 # 万象角色制作
 
 以仓库当前分支的配置、角色定义和测试入口为准。在改动前按项目协作约定建立独立分支。按需求从相应阶段开始，完成用户指定的阶段。只给出策划时，交付角色方案即可；制作完整角色时，走到游戏内验收与交付。[协作约定](../../../AGENTS.md) · [内部命名与代码入口](../../../docs/协作开发与内部命名.md) · [角色术语](../../../GLOSSARY.md)
+
+## 先按本次交付选入口
+
+- **局部修改**。改角色机制先读[角色触点](../../../docs/fabric/character-touchpoints.md)，用 `uv run tools/fabric/code-nav.py hero <id>` 核对实际绑定、调用链和关联测试。按需看下方第 2、3、5 节。变更涉及共享存储、网络或跨系统边界时再查[综合开发](../myriad-dev/SKILL.md)对应段落。
+- **整套制作**。从第 1 节起，按阶段进入专项。开始改模型用 `minecraft-ai-generate-bbmodel`，生成图像用 `game-image-generation-rules`，调整第一人称动作先用 [myriad-firstperson-animation](../myriad-firstperson-animation/SKILL.md)，制作或修改技能特效先读[分层特效规范](../myriad-neoforge/references/layered-vfx.md)。按实际变更分别选音效、图标、数值或文档治理。
+- **整合验收**。从第 5 节开始。只做实机采集可直接用 [mcpfabric-client-acceptance](../mcpfabric-client-acceptance/SKILL.md)，复用已有验收和版本信息，注明需复测项。仅观察动作、声音或模型时无需加载对应制作技能。
+
+同一会话切换子票时先核对差异，已读且仍适用的规则直接沿用。用户点名的技能和 `AGENTS.md` 必读条件始终保留。不要把链接列表当作开工阅读清单。
 
 ## 1. 定义角色与首测规则
 
@@ -34,6 +42,6 @@ description: 为《万象 MYRIAD》Fabric 版设计、制作或补完可玩角�
 
 ## 5. 验证与交付
 
-- 构建并按角色专项、共用战斗和玩家入口的受影响范围运行 GameTest。有共享状态的专项用独立进程逐项运行，核对报告中的实际匹配与通过用例。检查发行包内的模型、贴图、声音、语言和技能绑定。[Fabric 构建与测试入口](../../../docs/fabric/README.md)
-- 用独立客户端测试实例复核键鼠输入、视角、可读预警、碰撞与连招。改动网络或跨玩家表现时，验证施放者和观察者两端。用客观测试记录判定与同步，用人工试玩判断手感、视觉、听感及对抗平衡。[客户端验收专项](../mcpfabric-client-acceptance/SKILL.md)
-- 交付时注明源码提交、构建产物、自动验证、安装与实机验收各自的实际状态。按仓库协作约定更新受影响的说明并提交 PR。
+- 构建并按角色专项、共用战斗和玩家入口的受影响范围运行 GameTest（`python tools/fabric/run-ci-gametests.py --offline --hero <id>`）。行为断言复用 `BehaviorAssertions`，长时间/跨区块多场地复用 `GameTestArena`。有共享状态的专项用独立进程逐项运行，核对报告中的实际匹配与通过用例。检查发行包内的模型、贴图、声音、语言和技能绑定。[Fabric 构建与测试入口](../../../docs/fabric/README.md)
+- 用独立客户端测试实例复核键鼠输入、视角、可读预警、碰撞与连招（最短采集示例：`python tools/mcpfabric/dev-session.py capture-scene chixiao-q`，结果在 `outputs/scenes/<运行目录>/`；后台会话由“停止游戏”小窗或 `dev-session.py down` 回收）。改动网络或跨玩家表现时，验证施放者和观察者两端。用客观测试记录判定与同步，用人工试玩判断手感、视觉、听感及对抗平衡。[客户端验收专项](../mcpfabric-client-acceptance/SKILL.md)
+- 交付时用 `tools/fabric/evidence.py diff` 与 `tools/fabric/sync_progress.py`（默认仅预览）核对源码提交、构建产物、自动验证、实机证据、跳过项与待人工项，按仓库协作约定更新受影响的说明并提交 PR。

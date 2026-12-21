@@ -1,6 +1,6 @@
 ---
 name: myriad-dev
-description: 开发、调试、构建或验证《万象 MYRIAD》（Minecraft 26.3 / Fabric / JDK 25）的角色技能、成长经济、对局地图、UI 与纯无手第一人称武器动画时使用。
+description: 万象 MYRIAD 跨系统开发、共享运行时、持久化、网络、对局地图和构建规范。角色精修优先走 myriad-character，单独实机采集走 mcpfabric-client-acceptance。
 ---
 
 # 万象 MYRIAD 开发指南
@@ -33,6 +33,13 @@ description: 开发、调试、构建或验证《万象 MYRIAD》（Minecraft 26
   - 统一以右主手定义真实握点、轨迹、准星留白与当前动作衔接，左主手关于矢状面镜像；单渲染帧按「待机 → 主动动作 → 接触与后坐 → 程序化微动态」只推进一次状态，贴刃光与镜头微联动从同帧只读姿态取样。
   - 精细模型配高清硬边像素特效，动作贴合实际生效、出膛或停点；各角色依靠武器轮廓、动作节奏与主题辨认。
 
+## 按改动范围查阅
+
+- **角色与接入**。题材不限于修仙，未经明确要求保留现有名称和主题。按 `CharacterType`、`FirstGroupSkills`、`FirstGroupGrowth`、`LevelSystem` 追踪绑定，不恢复符石或历史全局动作系统。每个角色独立目录、每个技能独立文件，共享原语不按角色或技能堆叠分支。玩家文本同步中英文语言资源。
+- **加点与伤害**。被动免费选一、上限 5，旧局退款见 [ADR 0014](../../../docs/adr/0014-passive-rank-migration.md)。两项常规上限各 5，主要上限 7，终极上限 3，四主动合计 20 点。升级不自动回满血蓝，HUD、冷却和浮窗解析所选分支。训练免金仍推进报价，金币属性不加生命。物理技能按定义取总物攻或额外物攻，智慧影响对应法术、治疗和护盾。暴击为 1.5 倍，多段分配单次收益，派生伤害不可循环触发自身或再次暴击。统一走伤害减免、按来源隔离的模组护盾和有效伤害事件，不以原版吸收心代替。
+- **动作与目标**。非瞬移位移走 `AbilityRuntime` 与 `DashController` 逐刻扫掠、同步速度，真瞬移校验落点。死亡、换角、退出、关闭模组或重置时释放速度与客户端控制。地面技预览和确认共用 `requiresStandingPoint` 与 `AbilityTargeting` 的范围和净空检查，取消不扣蓝或进入冷却。多充能逐层恢复同步，二段分别绑定图标与窗口，避免重复收费。攻击技能排除友军和建筑，拆塔走普攻。改技能特效前先读下方分层规范，控制粒子量和遮挡。
+- **持久化与地图**。`network/NetworkSetup` 复核选角和客户端请求。`PlayerData` 与 `PlayerDataProvider` 的改动核对 `copyStateFrom`、序列化、同步、重连和跨开关恢复。`GameManager` 管理阶段和队伍。3v3 和 5v5 可共用存档，设施经 `MatchArena` 路由，不擅自重建或覆盖地图。关闭模组时恢复原版界面、属性、队伍与世界位置，覆盖离线重连，隔离原版规则。
+
 ## 首选代码入口与专项路由
 
 - **全仓目录索引与文件落位规范**：按功能查主源码、GameTest、工具目录，或决定新文件/子包落位，统一查阅 [codebase-map.md](../../../docs/fabric/codebase-map.md)。
@@ -41,11 +48,13 @@ description: 开发、调试、构建或验证《万象 MYRIAD》（Minecraft 26
 - 角色 ID 对照表、核心文档索引与常用命令速查见 [架构与索引参考](references/architecture.md)。
 - 按专项领域继续路由：
   - 数值、快照与平衡评审：使用 `myriad-balance` 技能（入口见 [snapshot.md](../../../docs/balance/snapshot.md)、[roster-modes.md](../../../docs/balance/roster-modes.md)）。
-  - 音效与技能图标：使用 `myriad-audio` 与 `myriad-skill-icons`。
+  - 新增音频时用 `myriad-audio`，制作图标时用 `myriad-skill-icons`。
   - 多层高清 2D 与模型主体特效：见 [layered-vfx.md](../myriad-neoforge/references/layered-vfx.md)。
   - GitHub Issue 与分流标签：操作 `xOyMoveO/MYRIAD` 工单前先读 [issue-tracker.md](../../../docs/agents/issue-tracker.md) 与 [triage-labels.md](../../../docs/agents/triage-labels.md)。
 
 ## 构建、验证与交付纪律
+
+修改代码后运行 `bash ./gradlew build` 与 `python tools/fabric/verify-fast.py`，按影响面补专项、合成场地或客户端检查。代码审查时读根目录 `CODING_STANDARDS.md`。
 
 Windows PowerShell 构建与独立服务端专项入口（详见 [docs/fabric/README.md](../../../docs/fabric/README.md)）：
 

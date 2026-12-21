@@ -54,7 +54,7 @@
 
 | 子目录 | 职责 |
 | --- | --- |
-| `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestTicks`、`GameTestSounds`） |
+| `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
 | `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查 |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归 |
@@ -71,7 +71,7 @@
 
 | 子目录 | 职责 |
 | --- | --- |
-| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
+| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、版本与验收证据比对 `evidence.py`、Issue/PR 进度同步 `sync_progress.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
 | `balance/calibration/` | 角色与分路数值校准脚本 |
@@ -85,7 +85,7 @@
 | `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具。天刑的六组八帧贴图由 `tools/vfx/textures/` 中的 `draw_thunder_pixel_frames.py` 和 `prepare_thunder_pixel_flipbooks.py` 依次生成、打包；`PreviewThunderPixelVfx.java` 可离线预览 |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
-| `mcpfabric/` | 后台游戏统一入口 `dev-session.py`、进程归属校验 `session_control.py`、MCPFabric 实机验收适配器、RPC 与采集脚本 |
+| `mcpfabric/` | 后台游戏统一入口 `dev-session.py`、进程归属校验 `session_control.py`、停止小窗 `session_panel.py` 与 `StopGame.java`、双端场景 `capture_scene.py`、训练场操作 `scene_setup.py`、视频合成 `scene_media.py`、MCPFabric 验收适配器与 RPC |
 
 ---
 

@@ -33,14 +33,59 @@ python tools/mcpfabric/dev-session.py down
 - 在 macOS 或 Linux 运行 `MYRIAD_CHIXIAO_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 可额外采集赤霄训练场的 49、50、99、100 势第一及第三人称定帧、断岳斩预警和横刀镇岳期间的消费反馈。截图位于 `run-fabric-client-render-smoke/screenshots/`。该场景由测试服设置技能与势值，仅检查本机渲染和状态同步，双端体验仍需单独验收。
 - 默认在创建 SDL 窗口时即隐藏，禁用置顶和系统鼠标抓取，仍可从游戏帧缓冲截图。`up --visible` 显示窗口并保留自由鼠标，`up --grab-mouse` 显示窗口并恢复手动视角控制。调整现有窗口模式时加 `--restart`。
 - 每个检出同时管理一个会话。验收命令使用 `--no-daemon`，Gradle 可能为每个启动任务创建一个一次性 JVM，任务结束后自行退出。双端运行期间最多可同时看到三组启动器、Gradle 和游戏 Java 进程。启动器为本轮 Gradle 和游戏 JVM 标记随机会话 ID。`status` 的 `ownedPids` 只列本轮进程。启动失败、启动器中断、子进程意外退出时回收本轮实例。退出优先释放输入，联机模式先通知独立服保存关机。无法确认退出时保留状态供再次执行 `down`。
-- `up` 返回后游戏仍在运行，结束工作立即执行 `down`。隐藏会话默认在 30 分钟没有编排命令或适配器 RPC 活动后自动回收，长时间无人操作时用 `--idle-seconds <秒>` 设置时限。显式显示的窗口不做空闲回收。`check`、`smoke` 和两种采集命令执行结束即回收。日志与证据保留，复用的合成存档不会随进程删除。
+- `up` 返回后游戏仍在运行，结束工作立即执行 `down`。隐藏会话默认在 30 分钟没有编排命令或适配器 RPC 活动后自动回收，长时间无人操作时用 `--idle-seconds <秒>` 设置时限。显式显示的窗口不做空闲回收。`check`、`smoke` 和各采集命令执行结束即回收。日志与证据保留，复用的合成存档不会随进程删除。
 - `up` 和 `launch-client.sh` 通过 `-PmyriadAcceptance` 启用验收配置。启动器检查原有模组的 ID 与 Mixin 名称，在 `build/mcpfabric-adapter/mods/` 只加载核验过的桥接与当前适配器，原 `mods/` 文件保留。游戏主模组来自当前检出源码。切换版本、预览选项或世界时用 `--restart`。
 - 验收默认保留系统鼠标位置，游戏内的逻辑点击和界面切换照常工作。手动试玩加 `--grab-mouse`。要检查按键指引与未绑定提示，加 `--show-hints`。两个开关可组合，普通 `runClient` 保留原行为。
 - 单人只对本次指定、已识别的合成存档自动继续实验性世界提示。旧夹具须与仓库战区配置匹配，其他存档请保留并改用新的 `--world` 名称。遇到升级、损坏或其他确认页时检查报错中的界面名称。
 - `status` 显示版本、世界刻、焦点、暂停、教程、提示开关、游戏内鼠标状态与 SDL 相对模式。验收时检查 `freeCursor=true`、`relativeMouse=false`。`windowHidden`、`windowFocused`、`windowOnTop` 反映真实窗口状态。`gameFocused` 是游戏内部的输入状态，隐藏时也可能为真。
-- `prepare-fabric-client.py` 预配 `pilot` / `observer` 时会自动写入非暂停、无新手引导的 `options.txt`（`pauseOnLostFocus:false`、`onboardAccessibility:false`、`tutorialStep:none`），并在 `servers.dat` 中将本轮回环测试服置于可见列表首位（默认 `127.0.0.1:25643`）。
+- `prepare-fabric-client.py` 预配 `pilot` / `observer` 时会自动写入非暂停、无新手引导且缩放一致的 `options.txt`（`pauseOnLostFocus:false`、`onboardAccessibility:false`、`tutorialStep:none`、`guiScale:3`），并在 `servers.dat` 中将本轮回环测试服置于可见列表首位（默认 `127.0.0.1:25643`）；验收适配器同时屏蔽本地离线测试服的「无法验证聊天消息」弹窗。
 - `dev-session.py` 进程状态与回环 RCON 凭据仅保存在被忽略的 `outputs/dev-session/state.json`（`0600`），不会输出到日志或跟踪文件；`down` 先释放持有输入，再仅停止本脚本启动的进程。
 - 独立服首次创建仍要求已明确接受的 `run-fabric-server/eula.txt`（或显式传入 `--accept-eula`），不会静默代签。
+
+## 一键停止与被动查询
+
+隐藏的 `up` 在有桌面的 macOS 和 Windows 上默认只显示一个“停止游戏”小窗。点击按钮或关闭小窗都会结束本轮会话。正常退出、启动失败、会话替换或空闲回收时小窗自动消失。窗口不显示日志或结果。用 `up --no-panel` 关闭此功能。有限任务默认不开窗，可加 `--panel`。小窗随监护程序启动，首次显示需要等待 JDK 初始化。
+
+- 小窗用项目已有的 JDK 25，不需要额外安装 GUI 库。Windows 使用无控制台进程。远程无桌面、窗口启动失败或需要重试时，在同一检出目录执行 `python tools/mcpfabric/dev-session.py down`，再执行 `python tools/mcpfabric/dev-session.py status` 核对 `ownedPids` 为空。启动及停止异常查 `outputs/dev-session/watch.log` 和各端日志。
+- `status --passive` 只读启动阶段、运行时长、桥接与采集进度、剩余空闲秒数，不续期。普通 `status` 会读取完整游戏状态，计入 RPC 活动。小窗绑定本次检出和会话，旧窗口无法结束新会话。
+
+## 双端场景采集
+
+依赖真实测试客户端和独立服。需先接受测试服 EULA，使用 Python 3.11+、Pillow（拼图）与 PATH 上的 FFmpeg（H.264 视频）。从仓库根目录运行，Windows PowerShell 也可将 `python` 换为 `py -3.12`。使用空闲检出，无需事先 `up`。自动进入合成训练场，选角、调级、加点、开启切磋、站位并发送原生输入。训练菜单最小 GUI 为 380×240，界面布局有变动时先检查 `scene_setup.py`。
+
+```sh
+python tools/mcpfabric/dev-session.py capture-scene chixiao-q
+python tools/mcpfabric/dev-session.py capture-scene chixiao-wave --case blocked
+python tools/mcpfabric/dev-session.py capture-scene chixiao-locked
+python tools/mcpfabric/dev-session.py capture-scene lingyuan-fusion
+python tools/mcpfabric/dev-session.py capture-scene --file case.json
+```
+
+| 预设 | 可用场景 | 距离（格） |
+| --- | --- | --- |
+| `chixiao-q` | `hit` 命中、`miss` 朝侧面挥空 | 2–5 |
+| `chixiao-wave` | `hit` 刀罡直击、`blocked` 同坐标素岚风墙拦截 | 6–12 |
+| `chixiao-locked` | `locked` 一级按 R，检查没有施放、扣蓝、冷却或伤害 | 2–5 |
+| `lingyuan-fusion` | `fusion` 定岳剑阵接一剑开天，核对双方四道融剑事件 | 8–12 |
+
+`case.json` 是 UTF-8 文件，仅 `preset` 必填。当前固定双视角，省略 `cases` 会运行预设全部场景。只需图片时设 `"formats":["png"]`。视频始终保留原始帧。
+
+```json
+{"preset":"chixiao-q","views":["pilot","observer"],"distance":3,"cases":["hit","miss"],"formats":["png","mp4"]}
+```
+
+结果在 `outputs/scenes/<运行目录>/<场景>/`。查看 `contact.png`、`duo.mp4`、两端 PNG、`report.json` 与运行目录根下的统一版本证据清单 `evidence.json`。重跑使用 `capture-scene --file "outputs/scenes/<运行目录>/case.json" --case miss`，新目录保留原记录。缺事件、缺帧、同刻取消乱序或编码失败会返回非零。复杂连招可用额外脚本，按动作分段，每段至多 40 帧，定期用 `drain` 核对各端最近 128 条事件的序号连续性。
+
+- 对齐使用双方共同收到的施法者、技能、表现类别、角度与服务端起始刻，再按各自接收时的世界刻计算偏移。客户端刻单独保留，GPU 读回间隙延用上一帧，视频按每秒 20 刻播放。预期拒绝没有施法事件，按输入世界刻对齐。凌渊 `lingyuan-fusion` 会额外校验两端同刻 `cancelSkill` 与后续四道融剑的到达顺序并写入 `report.json` 的 `sameTickCancel`。
+- `audio.track=none` 表示没有音轨。仅记录声音提交时标为 `events_only`，无事件为 `silent`。工具不生成实录或重建音轨。另加 `--performance` 仅按客户端刻采集帧耗时样本，不截图、不编码。自动化状态不代签人工观感、听感和流畅性。
+- 统一版本与证据比对：`run-ci-gametests.py`（归档于 `build/reports/fabric-ci/runs/<run_id>/evidence.json`）与 `capture-scene`（归档于 `outputs/scenes/<run_id>/evidence.json`）使用同一套 `myriad.evidence.v1` 结构。运行 `python tools/fabric/evidence.py diff --manifest <evidence.json>...` 可按自动化、离线材料、实机证据、跳过与人工确认五类比对当前提交与历史证据差异；运行 `python tools/fabric/evidence.py rerun --manifest <evidence.json>...`（或 `run-ci-gametests.py --stale-from <evidence.json>`）仅重跑受影响或缺失项，历史归档原样保留。
+
+### 已知限制
+
+- 后台采集与预览均基于合成测试世界与回环独立服，不替代原图 3v3/5v5 整局体验，也不代签视觉、听感、手感或平衡结论。
+- 场景短片目前仅记录声音提交事件（`audio.track=none`，证据标记为 `events_only` 或 `silent`），不录制系统音频也不合成重建音轨。
+- 一键停止小窗依赖本地桌面图形环境（macOS / Windows）；远程无桌面或小窗启动异常时须通过 `python tools/mcpfabric/dev-session.py down` 回收并用 `status --passive` 核对 `ownedPids=[]`。
+- 训练场菜单自动点击要求最小 GUI 逻辑尺寸 `380×240`（默认 `1708×960` + `guiScale:3` 即 `569×320`），若训练 UI 布局调整需同步核对 `scene_setup.py`。
 
 ## Windows 与 macOS
 

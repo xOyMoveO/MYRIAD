@@ -133,6 +133,7 @@ public final class CombatRegressionTests {
         register("hud_sync", HudSyncChecks::run);
         register("team_hud", TeamHudChecks::run);
         register("lane_preview", LanePreviewChecks::run);
+        register("long_arena_stability", LongArenaStabilityChecks::run);
         register("map_config_commands", MapConfigCommandChecks::run);
         register("match_assists", MatchAssistChecks::run);
         register("match_economy", MatchEconomyChecks::run);
@@ -144,6 +145,7 @@ public final class CombatRegressionTests {
         register("rift_crab_minimap", RiftCrabMinimapChecks::run);
         register("tower_cover", TowerCoverChecks::run);
         register("training_ui", TrainingUiChecks::run);
+        register("vfx_lifecycle_visibility", VfxLifecycleAndVisibilityChecks::run);
         register("world_time", WorldTimeChecks::run);
     }
 

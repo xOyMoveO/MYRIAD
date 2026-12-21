@@ -28,12 +28,34 @@ def instances():
                   for p in INSTANCES.rglob("*.json") if p.is_file())
 
 
-def hero_tests(hero, available):
+# Shared filters whose names and skill definition groups don't identify their actors.
+RELATED = {
+    "first_group": ("lingyuan",),  # FirstGroupRegressionChecks -> HeavenSwordChecks
+    "balance_roster_sword_frost": ("lingyuan", "hanze"),
+    "roster_a": ("keheng", "shuo", "tianxing", "fenjue", "xuanchen", "qingluo", "chixiao"),
+    "roster_b": ("yike", "rivet", "yingxiao", "sulan", "lingyuan", "hanze", "yunsheng"),
+    "vfx_lifecycle_visibility": ("lingyuan", "rivet", "hanze", "chixiao"),
+    "long_arena_stability": ("tianxing", "hanze"),
+}
+
+
+def test_reasons(hero, available):
     group, _ = roster()[hero]
-    matches = [name for name in available if hero in name.split("_") or name in ALIASES.get(hero, ())]
-    if group in available and group not in matches:
-        matches.append(group)
-    return matches
+    reasons = {}
+    for name in available:
+        if hero in name.split("_"):
+            reasons[name] = "同名专项"
+        elif name in ALIASES.get(hero, ()):
+            reasons[name] = "历史别名"
+        elif name == group:
+            reasons[name] = "技能定义组"
+        elif hero in RELATED.get(name, ()):
+            reasons[name] = "跨角色回归"
+    return reasons
+
+
+def hero_tests(hero, available):
+    return list(test_reasons(hero, available))
 
 
 def describe(hero):
@@ -62,13 +84,13 @@ def describe(hero):
     registry = tests / "game/combat/CombatRegressionTests.java"
     registrations = registry.read_text(encoding="utf-8").splitlines()
     files = {p.stem: p.relative_to(tests) for p in tests.rglob("*.java")}
-    for name in hero_tests(hero, instances()):
+    for name, reason in test_reasons(hero, instances()).items():
         for n, entry in enumerate(registrations, 1):
             match = re.search(r'register\("' + re.escape(name) + r'",\s*(?:[\w.]+\.)?(\w+)::', entry)
             if match:
-                print(f"  {name} -> {files.get(match[1], match[1])} (CombatRegressionTests:{n})")
+                print(f"  {name} [{reason}] -> {files.get(match[1], match[1])} (CombatRegressionTests:{n})")
                 break
         else:
-            print(f"  {name} -> {INSTANCES.relative_to(ROOT)}/{name}.json")
+            print(f"  {name} [{reason}] -> {INSTANCES.relative_to(ROOT)}/{name}.json")
     print(f"python tools/fabric/run-ci-gametests.py --hero {hero}")
     return 0
