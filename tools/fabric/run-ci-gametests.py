@@ -9,7 +9,7 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
-from hero_index import ROOT, hero_tests, instances, roster
+from hero_index import ROOT, test_reasons, instances, roster
 
 
 CORE_TESTS = (
@@ -104,11 +104,14 @@ def main():
         parser.error("repeat and timeout must be positive")
     available = instances()
     selected = [f.removeprefix("myriad:") for f in args.filters]
+    reasons = {}
     for hero in args.hero:
-        matches = hero_tests(hero, available)
+        matches = test_reasons(hero, available)
         if not matches:
             parser.error(f"No tests for {hero}")
         selected.extend(matches)
+        for name, reason in matches.items():
+            reasons.setdefault(name, {})[hero] = reason
     for group in args.group:
         matches = [f for f in available if f == group or f.startswith(group + "_")]
         if not matches:
@@ -123,7 +126,9 @@ def main():
     if unknown:
         parser.error("Unknown filters: " + ", ".join(sorted(unknown)) + " (see --list)")
     if args.list:
-        print("\n".join(selected))
+        for name in selected:
+            why = ", ".join(f"{h} {r}" for h, r in reasons.get(name, {}).items())
+            print(name + ("  # " + why if why else ""))
         return 0
     output = ROOT / "build/reports/fabric-ci"
     output.mkdir(parents=True, exist_ok=True)

@@ -37,6 +37,9 @@ jobs:
       - name: Check resource references and translations
         run: python3 tools/fabric/audit-resources.py --quick
 
+      - name: Check hero filters and GameTest XML offline
+        run: time python3 tools/fabric/test_workflow.py DiscoveryTests
+
       - name: Check documentation
         id: docs
         if: ${{ !cancelled() }}

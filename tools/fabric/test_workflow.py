@@ -16,7 +16,7 @@ session = runpy.run_path(str(ROOT / "tools/mcpfabric/dev-session.py"))
 docs = runpy.run_path(str(ROOT / ".agents/skills/myriad-docs/scripts/validate_docs.py"))
 
 
-class WorkflowTests(unittest.TestCase):
+class DiscoveryTests(unittest.TestCase):
     def test_all_roster_bindings(self):
         self.assertTrue(index.roster())
         for hero in index.roster():
@@ -33,6 +33,27 @@ class WorkflowTests(unittest.TestCase):
                 (Path(tmp) / f"{name}.json").write_text("{}")
             self.assertEqual(index.hero_tests("sulan", index.instances()), ["sulan_new", "wind_cast_animation"])
 
+    def test_shared_filters(self):
+        available = index.instances()
+        for hero in ("lingyuan", "hanze"):
+            reasons = index.test_reasons(hero, available * 2)
+            self.assertEqual(reasons["balance_roster_sword_frost"], "跨角色回归")
+            self.assertEqual(reasons["roster_b"], "跨角色回归")
+        self.assertEqual(reasons["staff_first_person"], "历史别名")
+        lingyuan = index.test_reasons("lingyuan", available)
+        self.assertEqual(lingyuan["first_group"], "跨角色回归")
+        self.assertEqual(lingyuan["lingyuan_swords"], "同名专项")
+        with patch.object(sys, "argv", ["runner", "--list", "--hero", "lingyuan", "--hero", "hanze",
+                                       "first_group"]), redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(runner["main"](), 0)
+            ids = [line.split()[0] for line in output.getvalue().splitlines()]
+            self.assertCountEqual(ids, set(reasons) | set(lingyuan))
+        for args in (["--hero", "unknown"], ["unknown"], ["first_group,lingyuan_swords"]):
+            with patch.object(sys, "argv", ["runner", "--list", *args]), patch.object(sys, "stderr", io.StringIO()):
+                with self.assertRaises(SystemExit) as failure:
+                    runner["main"]()
+                self.assertEqual(failure.exception.code, 2)
+
     def test_xml_must_match_one_completed_test(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "result.xml"
@@ -42,10 +63,14 @@ class WorkflowTests(unittest.TestCase):
             for content in ("", case * 2, case.replace("rivet", "other"), case + "<skipped/>",
                             case + "<error/>", case + "<failure/>"):
                 path.write_text(f"<testsuite>{content}</testsuite>")
-                self.assertTrue(check(path, "rivet")[1])
+                count, errors = check(path, "rivet")
+                self.assertEqual(count, content.count("<testcase"))
+                self.assertTrue(errors)
             path.write_text(f"<testsuite>{case}</testsuite>")
             self.assertEqual(check(path, "rivet"), (1, []))
 
+
+class WorkflowTests(unittest.TestCase):
     def test_silent_timeout(self):
         with tempfile.TemporaryDirectory() as tmp:
             code = runner["run"]([sys.executable, "-c", "import time; time.sleep(20)"], Path(tmp) / "log", 1)
