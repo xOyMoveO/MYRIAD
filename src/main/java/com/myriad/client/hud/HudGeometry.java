@@ -74,6 +74,10 @@ public final class HudGeometry {
             case TEAM -> new BaseRect(6 * fit, teamY(width, height),
                     TEAM_WIDTH * fit, teamPanelHeight() * fit);
             case COMBAT, DPS -> throw new IllegalArgumentException(element.id());
+            case BELT -> new BaseRect(CombatHudLayout.GAP,
+                    height - com.myriad.client.state.TacticalBeltPolicy.BELT_HEIGHT - CombatHudLayout.GAP,
+                    com.myriad.client.state.TacticalBeltPolicy.BELT_WIDTH,
+                    com.myriad.client.state.TacticalBeltPolicy.BELT_HEIGHT);
             case MINIMAP -> new BaseRect(
                     0,0,
                     MinimapOverlay.SIZE, MinimapOverlay.SIZE);

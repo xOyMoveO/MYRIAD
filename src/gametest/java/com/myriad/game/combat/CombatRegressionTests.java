@@ -233,6 +233,7 @@ public final class CombatRegressionTests {
         register("melee_assist", MeleeAssistChecks::run);
         register("projectile_basic_assist", ProjectileBasicAssistChecks::run);
         register("staff_first_person", StaffCastChecks::run);
+        register("tactical_belt_and_hub", com.myriad.client.TacticalBeltAndHubChecks::run);
         register("war_spirit_first_person", WarSpiritHandChecks::run);
         register("wind_cast_animation", WindCastAnimationChecks::run);
     }

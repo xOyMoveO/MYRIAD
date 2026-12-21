@@ -264,8 +264,8 @@ public final class CenduChecks {
                         h.assertTrue(ModShieldSystem.value(p) >= 67,
                                 "Full-crest release refreshes Brace Shore shield with +30% bonus, shield=" + ModShieldSystem.value(p));
                         PlayerDataProvider.chooseCharacter(p, CharacterType.CHIXIAO);
-                        h.assertTrue(Math.abs(p.entityInteractionRange() - 3.0) < .001,
-                                "Changing roles clears the spear's extended melee range");
+                        h.assertTrue(Math.abs(p.entityInteractionRange() - com.myriad.combat.BasicAttackSystem.MELEE_REACH) < .001,
+                                "Changing roles clears the spear's extended melee range to standard melee reach");
                     }
                     if (age == 165) {
                         finished[0] = true;

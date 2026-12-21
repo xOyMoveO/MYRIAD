@@ -31,6 +31,7 @@ python tools/mcpfabric/dev-session.py down
 ```
 
 - 设置 `MYRIAD_LINGYUAN_CAPTURE=1` 后运行 `python tools/mcpfabric/dev-session.py smoke`，由 `LingyuanCapture` 在隔离训练场自动施法，`LingyuanCameraMixin` 仅在采集时固定第三人称机位。每刻采集两帧，PNG 和声音事件 `events.csv` 写入 `build/lingyuan-film/final/`。同时设置 `MYRIAD_LINGYUAN_ULTIMATE_ONLY=1` 可单独采集一剑开天，输出到 `build/lingyuan-film/ultimate/`。采集帧率不代表实际游戏性能。
+- 设置 `MYRIAD_HANZE_CAPTURE=1` 后运行 `runClientRenderSmoke -PmyriadGameTests`（或 `dev-session.py smoke`），由 `HanzeCapture` 在隔离训练场自动施放寒泽全套技能并复用 `LingyuanCameraMixin` 固定机位，PNG 与 `events.csv` 写入 `build/hanze-film/final/`。采集帧率不代表实际游戏性能。
 - 在 macOS 或 Linux 运行 `MYRIAD_CHIXIAO_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 可额外采集赤霄训练场的 49、50、99、100 势第一及第三人称定帧、断岳斩预警和横刀镇岳期间的消费反馈。截图位于 `run-fabric-client-render-smoke/screenshots/`。该场景由测试服设置技能与势值，仅检查本机渲染和状态同步，双端体验仍需单独验收。
 - 默认在创建 SDL 窗口时即隐藏，禁用置顶和系统鼠标抓取，仍可从游戏帧缓冲截图。`up --visible` 显示窗口并保留自由鼠标，`up --grab-mouse` 显示窗口并恢复手动视角控制。调整现有窗口模式时加 `--restart`。
 - 赤霄的动态取景用 `MYRIAD_CHIXIAO_VFX=1 python tools/mcpfabric/dev-session.py smoke`。在合成训练场依次采集普攻、半势与满势 Q、W、E-A、E-B、R-A 和 R-B，服务端设置构筑、假人和势值。每刻渲染两个子帧，按 40 fps 播放，输出到 `build/chixiao-film/`。例如 `ffmpeg -framerate 40 -i build/chixiao-film/q-full-%03d.png -pix_fmt yuv420p build/q-full.mp4`。这一组使用测试相机和服务端触发，不含音轨，原生输入和双端同步另用下方场景核对。

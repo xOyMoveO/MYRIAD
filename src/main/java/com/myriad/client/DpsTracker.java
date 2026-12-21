@@ -64,10 +64,32 @@ public final class DpsTracker {
         int drawnHeight = (int)Math.ceil(14 * settings.scale());
         int x = Math.round(settings.x() * width + (4 - element.defaultX() * width) * settings.scale());
         int y = Math.round(settings.y() * height + (height - 21 - element.defaultY() * height) * settings.scale());
-        if (combat != null && settings.x() == element.defaultX() && settings.y() == element.defaultY()) {
-            x = combat.bounds().x();
-            y = combat.bounds().y() - CombatHudLayout.GAP - drawnHeight;
-            if (y < 0) return null;
+        if (settings.x() == element.defaultX() && settings.y() == element.defaultY()) {
+            int anchorX = CombatHudLayout.GAP;
+            int anchorTop = height - CombatHudLayout.GAP;
+            boolean hasAnchor = false;
+            var beltState = HudLayoutConfig.state(HudLayoutConfig.Element.BELT);
+            boolean beltShown = beltState.visible()
+                    && (com.myriad.client.state.TacticalBeltClient.showsBelt()
+                    || Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.HudEditorScreen);
+            if (beltShown) {
+                var belt = com.myriad.client.hud.HudGeometry.at(HudLayoutConfig.Element.BELT, beltState, width, height);
+                if (belt.x() < anchorX + drawnWidth + CombatHudLayout.GAP) {
+                    anchorX = belt.x();
+                    anchorTop = Math.min(anchorTop, belt.y());
+                    hasAnchor = true;
+                }
+            }
+            if (combat != null && combat.bounds().x() < anchorX + drawnWidth + CombatHudLayout.GAP) {
+                anchorX = combat.bounds().x();
+                anchorTop = Math.min(anchorTop, combat.bounds().y());
+                hasAnchor = true;
+            }
+            if (hasAnchor) {
+                x = anchorX;
+                y = anchorTop - CombatHudLayout.GAP - drawnHeight;
+                if (y < 0) return null;
+            }
         }
         return new CombatHudLayout.Bounds(Math.clamp(x,0,Math.max(0,width-drawnWidth)),
                 Math.clamp(y,0,Math.max(0,height-drawnHeight)),drawnWidth,drawnHeight);

@@ -21,9 +21,12 @@ public final class AbilityVfxGeometry {
     public static int maxQuads(AbilityVfxPayload p) {
         return p.theme()==5&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL?4096
                 :com.myriad.character.skills.xuanchen.InkVfxGeometry.bannerField(p)?768
+                :p.theme()==6&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL
+                    &&!com.myriad.character.skills.hanze.IceBarrierVfxGeometry.handles(p)
+                    ?(p.kind()==FLIGHT||com.myriad.character.skills.hanze.IceVfxGeometry.usesSpikeModel(p)
+                        ||p.kind()==SEAL&&p.variant()==6?768:512)
                 :p.kind()==FLIGHT&&FrostHerbLayers.owns(p)?512
                 :WarSpiritModels.flight(p)?320
-                :com.myriad.character.skills.hanze.IceVfxGeometry.usesSpikeModel(p)?512
                 :p.theme()==12&&p.kind()==FLIGHT?512:192;
     }
     private final List<Quad> quads=new ArrayList<>();

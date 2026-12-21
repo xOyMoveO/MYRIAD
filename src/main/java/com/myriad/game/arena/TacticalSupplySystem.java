@@ -35,6 +35,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import com.myriad.network.payload.SupplyUsePayload;
+import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
@@ -175,6 +176,64 @@ public final class TacticalSupplySystem {
 
     public static boolean tryUse(ServerPlayer player, ItemStack stack) {
         return tryUse(player, stack, InteractionHand.MAIN_HAND);
+    }
+
+    /** 战术腰带独立快捷键触发：由服务端扫描背包并经副手动画结算，不切换主手武器。 */
+    public static boolean tryUseBeltSlot(ServerPlayer player, int beltSlot) {
+        if (player == null || !ModState.isActiveFor(player)
+                || com.myriad.game.lobby.LobbySafety.isLobby(player)
+                || player.isSpectator()) {
+            return false;
+        }
+        ItemStack stack = findBeltStack(player, beltSlot);
+        if (stack.isEmpty()) {
+            return false;
+        }
+        return tryUse(player, stack, InteractionHand.OFF_HAND);
+    }
+
+    private static ItemStack findBeltStack(ServerPlayer player, int beltSlot) {
+        return switch (beltSlot) {
+            case UseSupplyPayload.SLOT_POTION -> choosePotionStack(player);
+            case UseSupplyPayload.SLOT_VISION -> {
+                ItemStack totem = findInventoryItem(player, ModItems.SCOUT_TOTEM.get());
+                yield !totem.isEmpty() ? totem : findInventoryItem(player, ModItems.TRUE_SIGHT_CHARM.get());
+            }
+            case UseSupplyPayload.SLOT_TRAP -> findInventoryItem(player, ModItems.SPIRIT_SNARE.get());
+            default -> ItemStack.EMPTY;
+        };
+    }
+
+    private static ItemStack choosePotionStack(ServerPlayer player) {
+        ItemStack blood = findInventoryItem(player, ModItems.BLOOD_PILL.get());
+        ItemStack mana = findInventoryItem(player, ModItems.MANA_PILL.get());
+        if (blood.isEmpty()) return mana;
+        if (mana.isEmpty()) return blood;
+        UUID id = player.getUUID();
+        boolean canBlood = player.isAlive() && !BLOOD_REMAINING.containsKey(id)
+                && player.getHealth() < player.getMaxHealth();
+        PlayerData data = PlayerDataProvider.get(player);
+        float maxMana = (float) player.getAttributeValue(ModAttributes.MAX_MANA);
+        boolean canMana = player.isAlive() && data != null && !MANA_REMAINING.containsKey(id)
+                && maxMana > 0f && data.getMana() < maxMana;
+        if (canBlood && !canMana) return blood;
+        if (canMana && !canBlood) return mana;
+        if (canBlood && canMana) {
+            float hpRatio = player.getMaxHealth() > 0f ? player.getHealth() / player.getMaxHealth() : 1f;
+            float mpRatio = data.getMana() / maxMana;
+            return (mpRatio + 0.15f < hpRatio && hpRatio > 0.75f) ? mana : blood;
+        }
+        return blood;
+    }
+
+    private static ItemStack findInventoryItem(ServerPlayer player, Item target) {
+        if (player.getOffhandItem().is(target)) return player.getOffhandItem();
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.is(target)) return stack;
+        }
+        return ItemStack.EMPTY;
     }
 
     public static boolean tryUse(ServerPlayer player, ItemStack stack, InteractionHand hand) {

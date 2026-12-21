@@ -170,7 +170,7 @@ public final class HudEditorScreen extends Screen {
         y=Math.clamp(y,0,Math.max(0,height-b.h()));
         float ax,ay;
         if (selected==Element.COMBAT) {
-            ax=x/(float)width; ay=(y+b.h())/(float)height;
+            ax=(x+b.w()*.5f)/(float)width; ay=(y+b.h())/(float)height;
         } else if (selected==Element.MINIMAP) {
             ax=(x-6f)/Math.max(1,width-b.w()-12); ay=(y-6f)/Math.max(1,height-b.h()-12);
         } else {

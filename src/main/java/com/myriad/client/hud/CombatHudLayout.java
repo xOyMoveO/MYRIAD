@@ -6,7 +6,12 @@ public final class CombatHudLayout {
     public static final int SLOT = 26;
     public static final int SLOT_STEP = 30;
     public static final int COMPACT_WIDTH = 162;
+    public static final int PORTRAIT_WIDTH = 202;
     public static final int FULL_WIDTH = 252;
+    public static final int MOBA_FULL_WIDTH = 264;
+    public static final int MOBA_FULL_BODY_HEIGHT = 62;
+    public static final int MOBA_PORTRAIT_BODY_HEIGHT = 56;
+    private static final int MOBA_FLOAT_ROW = 12;
     private static final int HOTBAR_HALF = 91;
     private static final int HOTBAR_HEIGHT = 23;
     private static final int SKILL_Y = 44;
@@ -23,6 +28,8 @@ public final class CombatHudLayout {
                          boolean attackRow, int roleTop, int controlTop, int attackTop, int xpTop) {
         public int contentX() { return compact ? GAP : 46; }
         public int skillY() { return SKILL_Y; }
+        /** Top offset of the main MOBA HUD frame below any floating status/control pills. */
+        public int bodyTop() { return attackTop; }
     }
 
     public static Layout at(int width, int height, float xAnchor, float yAnchor, float scale,
@@ -71,6 +78,68 @@ public final class CombatHudLayout {
         int drawnHeight = ceiling(rawHeight * fittedScale);
         return new Layout(new Bounds(x, bottom - drawnHeight, drawnWidth, drawnHeight),
                 fittedScale, rawWidth, rawHeight, compact, attackRow, roleTop, controlTop, attackTop, xpTop);
+    }
+
+    /**
+     * Bottom-center anchored MOBA combat layout (xAnchor = normalized horizontal center,
+     * yAnchor = normalized bottom edge): circular hero medallion + XP arc on the left,
+     * passive + 4 skills + D/F-style side slots on top, long HP & Mana bars along the bottom,
+     * and floating role/control pills tucked cleanly above the frame.
+     */
+    public static Layout atCentered(int width, int height, float xAnchor, float yAnchor, float scale,
+                                    int roleRows, int controlRows, boolean charges, Bounds hotbar) {
+        int wantedBottom = Math.min(height - GAP, Math.round(height * yAnchor));
+        boolean hasObstacle = hotbar != null && hotbar.width() > 0 && hotbar.height() > 0;
+        boolean leftObstacle = hasObstacle && hotbar.x() < width / 2 && hotbar.right() <= width / 2;
+        int sideReserve = leftObstacle ? hotbar.right() + GAP : GAP;
+        int centeredRoom = width - 2 * sideReserve;
+        boolean full = centeredRoom >= MOBA_FULL_WIDTH;
+        boolean compact = !full && centeredRoom < PORTRAIT_WIDTH;
+        int rawWidth = full ? MOBA_FULL_WIDTH : compact ? COMPACT_WIDTH : PORTRAIT_WIDTH;
+        boolean attackRow = !full;
+        int floatingRows = roleRows + controlRows;
+        int roleTop = 0;
+        int controlTop = roleRows * MOBA_FLOAT_ROW;
+        int bodyTop = floatingRows > 0 ? floatingRows * MOBA_FLOAT_ROW + 2 : (!full ? 10 : 0);
+        int bodyHeight = full ? MOBA_FULL_BODY_HEIGHT : MOBA_PORTRAIT_BODY_HEIGHT;
+        int xpTop = bodyTop + bodyHeight - 4;
+        int rawHeight = bodyTop + bodyHeight;
+
+        float fittedScale = fit(scale, width - 2 * GAP, rawWidth);
+        int drawnWidth = ceiling(rawWidth * fittedScale);
+        int x = clampedCenteredX(width, xAnchor, drawnWidth);
+        int maxBottom = height - GAP;
+        boolean pushedAside = false;
+        if (hasObstacle && wantedBottom > hotbar.y() - GAP
+                && x < hotbar.right() + GAP && x + drawnWidth > hotbar.x() - GAP) {
+            int pushedRight = hotbar.right() + GAP;
+            if (leftObstacle && pushedRight + drawnWidth <= width - GAP) {
+                x = pushedRight;
+                pushedAside = true;
+            } else {
+                maxBottom = hotbar.y() - GAP;
+            }
+        }
+
+        fittedScale = fit(fittedScale, maxBottom - GAP, rawHeight);
+        if (fittedScale <= 0) return null;
+        drawnWidth = ceiling(rawWidth * fittedScale);
+        int drawnHeight = ceiling(rawHeight * fittedScale);
+        x = clampedCenteredX(width, xAnchor, drawnWidth);
+        if (pushedAside && hasObstacle && wantedBottom > hotbar.y() - GAP
+                && x < hotbar.right() + GAP && x + drawnWidth > hotbar.x() - GAP) {
+            int pushedRight = hotbar.right() + GAP;
+            if (pushedRight + drawnWidth <= width - GAP) x = pushedRight;
+        }
+        int minBottom = Math.min(maxBottom, drawnHeight + GAP);
+        int bottom = Math.clamp(wantedBottom, minBottom, maxBottom);
+        return new Layout(new Bounds(x, bottom - drawnHeight, drawnWidth, drawnHeight),
+                fittedScale, rawWidth, rawHeight, compact, attackRow, roleTop, controlTop, bodyTop, xpTop);
+    }
+
+    private static int clampedCenteredX(int width, float xAnchor, int drawnWidth) {
+        int wantedX = Math.round(width * xAnchor - drawnWidth * 0.5F);
+        return Math.clamp(wantedX, GAP, Math.max(GAP, width - GAP - drawnWidth));
     }
 
     private static float fit(float scale, int available, int size) {
