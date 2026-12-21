@@ -91,11 +91,14 @@ public final class ThunderResonanceSkill extends ThunderSkill {
         m.until = 0;
         c.buff(getId(), 0);
 
-        AbilityVisuals.arc(c, c.player.position(), ARC_RANGE, 100);
+        // Snapshot the actual hit before damage or knockback. Only the animation travels.
+        Vec3 origin = c.player.getBoundingBox().getCenter();
+        Vec3 from = h.target().getBoundingBox().getCenter();
+        int travel = ThunderVfxGeometry.resonanceTravel(origin, from);
+        AbilityVisuals.emit(c, AbilityVfxGeometry.ARC, origin, from, .36, 0, travel + 5, false);
         c.damage(h.target(), DAMAGE.value(c), DAMAGE.kind(), false);
         ThunderCircuit.addCharged(c, h.target(), 1);
 
-        Vec3 from = h.target().position().add(0, .7, 0);
         int splashed = 0;
         var chargedEnemies = c.enemies(h.target().position(), SPLASH_RADIUS).stream()
                 .filter(t -> t != h.target() && ThunderCircuit.charged(c.player, t) > 0)
@@ -104,14 +107,14 @@ public final class ThunderResonanceSkill extends ThunderSkill {
                 .toList();
         float splashDmg = SPLASH.value(c);
         for (LivingEntity other : chargedEnemies) {
-            AbilityVisuals.beam(c, from, other.position().add(0, .7, 0), .08);
+            splashArc(c, from, other.getBoundingBox().getCenter(), travel);
             c.damage(other, splashDmg, SPLASH.kind(), false);
             splashed++;
         }
         if (splashed < SPLASH_LIMIT) {
             for (var wedge : ThunderCircuit.wedgesInRange(c.player, h.target().position(), SPLASH_RADIUS, true)) {
                 if (splashed >= SPLASH_LIMIT) break;
-                AbilityVisuals.beam(c, from, wedge.pos().add(0, .9, 0), .08);
+                splashArc(c, from, wedge.pos().add(0, .9, 0), travel);
                 splashed++;
             }
         }
@@ -126,6 +129,11 @@ public final class ThunderResonanceSkill extends ThunderSkill {
             c.later(4, false, () -> ThunderAudio.personal(c, ThunderAudio.Cue.CAST, .75f));
         }
         if (c.player.connection != null) PlayerDataProvider.syncToClient(c.player);
+    }
+
+    private static void splashArc(Cast c, Vec3 from, Vec3 to, int delay) {
+        // Use the same start tick as the blade. No delayed combat or second target search.
+        AbilityVisuals.emit(c, AbilityVfxGeometry.BEAM, from, to, .08, delay, delay + 6, false);
     }
 
     @Override public void release(Cast cast) {}

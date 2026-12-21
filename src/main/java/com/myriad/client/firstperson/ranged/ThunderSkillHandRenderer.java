@@ -51,7 +51,7 @@ final class ThunderSkillHandRenderer {
         for(var group:groups.entrySet()){
             int index=group.getKey()-com.myriad.character.ability.AbilityVfxMaterials.THUNDER_PIXEL_SLASH;if(index<0||index>=IDS.length)continue;
             var snapshot=List.copyOf(group.getValue());
-            event.getSubmitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucent(IDS[index]),(pose,buffer)->{
+            event.getSubmitNodeCollector().submitCustomGeometry(stack,RenderTypes.entityTranslucentEmissive(IDS[index]),(pose,buffer)->{
                 for(var q:snapshot){
                     int color=((int)(Math.clamp(q.alpha(),0,1)*255)<<24)|q.color();
                     float v0=q.startV(),v1=q.endV();if(q.reverseV()){float swap=v0;v0=v1;v1=swap;}

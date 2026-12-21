@@ -1,6 +1,6 @@
 ---
 name: myriad-neoforge
-description: "开发、调试和验证《万象》（MYRIAD，原仙凡劫）Fabric 模组的角色技能、玩法、网络同步、界面、分层特效、资源与平衡调整。适用于本项目及其开发规范维护，不用于其他 Minecraft 项目。"
+description: "开发、调试和验证《万象》（MYRIAD，原仙凡劫）Fabric 模组的角色技能、玩法、网络同步、界面、多层 2D 像素特效与空间遮挡、资源与平衡调整。适用于本项目及其开发规范维护，不用于其他 Minecraft 项目。"
 ---
 
 # 万象（MYRIAD）Fabric 开发规范
@@ -38,7 +38,7 @@ description: "开发、调试和验证《万象》（MYRIAD，原仙凡劫）Fab
 
 - **位移**：非瞬移位移由服务端按逐 tick 速度与身体扫掠碰撞计算并同步客户端（追踪 `AbilityRuntime` 与 `DashController`），不用 `teleportTo` 替代；闪烁、交换、回城与传送门等真瞬移需经落点校验。死亡、换角、退出、关模组或重置必须释放服务端速度与客户端控制。
 - **地面范围与充能/二段**：地面范围技能使用 `requiresStandingPoint` 与 `AbilityTargeting`，预览与确认共用范围/净空规则，取消不扣蓝不进 CD；多充能逐层顺序恢复并同步层数；二段释放分别绑定图标/窗口且不重复扣已缴费用。
-- **分层特效与音效**：制作或修改技能 VFX 先读 [多层高清 2D 与模型主体规范](references/layered-vfx.md)；限制粒子数量与视线遮挡，攻击技能排除友军与建筑（拆塔走普攻链路）。新增音频使用 `myriad-audio` 技能，新增技能图标使用 `myriad-skill-icons` 技能。
+- **分层特效与音效**：制作或修改技能 VFX 先读[多层 2D 特效与模型主体规范](references/layered-vfx.md)。处理贴纸感、让视觉范围匹配判定或选择模型与贴图时可查[天刑分层图例](references/tianxing-vfx.md)。限制粒子数量与视线遮挡，攻击技能排除友军与建筑（拆塔走普攻链路）。新增音频使用 `myriad-audio` 技能，新增技能图标使用 `myriad-skill-icons` 技能。
 
 ## 地图、原版恢复与验证交付
 
