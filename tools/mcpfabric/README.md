@@ -74,10 +74,11 @@ python tools/mcpfabric/dev-session.py capture-scene --file case.json
 {"preset":"chixiao-q","views":["pilot","observer"],"distance":3,"cases":["hit","miss"],"formats":["png","mp4"]}
 ```
 
-结果在 `outputs/scenes/<运行目录>/<场景>/`。查看 `contact.png`、`duo.mp4`、两端 PNG 和 `report.json`。重跑使用 `capture-scene --file "outputs/scenes/<运行目录>/case.json" --case miss`，新目录保留原记录。缺事件、缺帧或编码失败会返回非零。复杂连招可用额外脚本，按动作分段，每段至多 40 帧，定期用 `drain` 核对各端最近 128 条事件的序号连续性。
+结果在 `outputs/scenes/<运行目录>/<场景>/`。查看 `contact.png`、`duo.mp4`、两端 PNG、`report.json` 与运行目录根下的统一版本证据清单 `evidence.json`。重跑使用 `capture-scene --file "outputs/scenes/<运行目录>/case.json" --case miss`，新目录保留原记录。缺事件、缺帧、同刻取消乱序或编码失败会返回非零。复杂连招可用额外脚本，按动作分段，每段至多 40 帧，定期用 `drain` 核对各端最近 128 条事件的序号连续性。
 
-- 对齐使用双方共同收到的施法者、技能、表现类别、角度与服务端起始刻，再按各自接收时的世界刻计算偏移。客户端刻单独保留，GPU 读回间隙延用上一帧，视频按每秒 20 刻播放。预期拒绝没有施法事件，按输入世界刻对齐。
+- 对齐使用双方共同收到的施法者、技能、表现类别、角度与服务端起始刻，再按各自接收时的世界刻计算偏移。客户端刻单独保留，GPU 读回间隙延用上一帧，视频按每秒 20 刻播放。预期拒绝没有施法事件，按输入世界刻对齐。凌渊 `lingyuan-fusion` 会额外校验两端同刻 `cancelSkill` 与后续四道融剑的到达顺序并写入 `report.json` 的 `sameTickCancel`。
 - `audio.track=none` 表示没有音轨。仅记录声音提交时标为 `events_only`，无事件为 `silent`。工具不生成实录或重建音轨。另加 `--performance` 仅按客户端刻采集帧耗时样本，不截图、不编码。自动化状态不代签人工观感、听感和流畅性。
+- 统一版本与证据比对：`run-ci-gametests.py`（归档于 `build/reports/fabric-ci/runs/<run_id>/evidence.json`）与 `capture-scene`（归档于 `outputs/scenes/<run_id>/evidence.json`）使用同一套 `myriad.evidence.v1` 结构。运行 `python tools/fabric/evidence.py diff --manifest <evidence.json>...` 可按自动化、离线材料、实机证据、跳过与人工确认五类比对当前提交与历史证据差异；运行 `python tools/fabric/evidence.py rerun --manifest <evidence.json>...`（或 `run-ci-gametests.py --stale-from <evidence.json>`）仅重跑受影响或缺失项，历史归档原样保留。
 
 ## Windows 与 macOS
 

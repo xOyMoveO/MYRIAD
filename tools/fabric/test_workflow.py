@@ -1,6 +1,7 @@
 """Offline regression checks for MYRIAD developer tools. No Minecraft installation required."""
 from contextlib import redirect_stdout
 import io
+import json
 from pathlib import Path
 import runpy
 import sys
@@ -8,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import evidence
 import hero_index as index
 
 ROOT = index.ROOT
@@ -43,6 +45,7 @@ class DiscoveryTests(unittest.TestCase):
         lingyuan = index.test_reasons("lingyuan", available)
         self.assertEqual(lingyuan["first_group"], "跨角色回归")
         self.assertEqual(lingyuan["lingyuan_swords"], "同名专项")
+        self.assertEqual(lingyuan["vfx_lifecycle_visibility"], "跨角色回归")
         with patch.object(sys, "argv", ["runner", "--list", "--hero", "lingyuan", "--hero", "hanze",
                                        "first_group"]), redirect_stdout(io.StringIO()) as output:
             self.assertEqual(runner["main"](), 0)
@@ -181,6 +184,115 @@ class WorkflowTests(unittest.TestCase):
         with patch.object(Path, "read_text", stale):
             docs["check_runtime_identity"](errors)
         self.assertEqual(len(errors), 2, errors)
+
+    def test_evidence_diff_historical_279_and_284(self):
+        # Verify real historical early-sampling vs follow-up-rework commits from #279 (Lingyuan) and #284 (Chixiao).
+        prov_279 = {"commit": "3fca8552", "short_commit": "3fca8552", "dirty": False,
+                    "dirty_files": [], "build_id": "1.0+3fca8552", "recorded_at": "2026-12-19T00:00:00Z"}
+        recs_279 = [
+            evidence.make_record(kind="automated", run_id="r279-1", provenance=prov_279, hero="lingyuan",
+                                 build="8-build-matrix", scene="myriad:lingyuan_builds", views=["server"],
+                                 test_id="myriad:lingyuan_builds", audio_source="n/a", result="passed"),
+            evidence.make_record(kind="automated", run_id="r279-1", provenance=prov_279, hero="keheng",
+                                 build="gametest", scene="myriad:keheng", views=["server"],
+                                 test_id="myriad:keheng", audio_source="n/a", result="passed"),
+            evidence.make_record(kind="offline", run_id="r279-off", provenance=prov_279, hero="lingyuan",
+                                 build="fp-preview", scene="lingyuan-hand-preview", views=["pilot"],
+                                 test_id="offline:lingyuan:hand", audio_source="silent", result="passed"),
+            evidence.make_record(kind="live", run_id="r279-live", provenance=prov_279, hero="lingyuan",
+                                 build="preset:lingyuan-fusion", scene="lingyuan-fusion/fusion",
+                                 views=["pilot", "observer"], test_id="scene:lingyuan-fusion:fusion",
+                                 audio_source="events_only", result="passed"),
+            evidence.make_record(kind="skipped", run_id="r279-skip", provenance=prov_279, hero="lingyuan",
+                                 build="3v3-human", scene="human-3v3", views=["pilot", "observer"],
+                                 test_id="skip:279:3v3", audio_source="n/a", result="skipped",
+                                 reason="按 #279 跳过真人 3v3 对局，不计通过"),
+            evidence.make_record(kind="manual", run_id="r279-man", provenance=prov_279, hero="lingyuan",
+                                 build="8-build-matrix", scene="human-visual-audio", views=["pilot", "observer"],
+                                 test_id="manual:279:signoff", audio_source="events_only", result="pending_manual",
+                                 reason="待人工观感与听感签收"),
+        ]
+        diff_279 = evidence.compare_evidence(recs_279, target_rev="97405680", include_worktree=False)
+        auto_279 = {item["test_id"]: item for item in diff_279["sections"]["automated"]}
+        # 3fca8552..97405680 touched shared AbilityRuntime/AbilityMeshParticle, so both Lingyuan and shared checks go stale.
+        self.assertEqual(auto_279["myriad:lingyuan_builds"]["status"], "stale")
+        self.assertTrue(any("lingyuan" in p.lower() for p in auto_279["myriad:lingyuan_builds"]["affected_files"]))
+        self.assertEqual(auto_279["myriad:keheng"]["status"], "stale")
+        self.assertEqual(diff_279["sections"]["live"][0]["status"], "stale")
+        self.assertEqual(diff_279["sections"]["skipped"][0]["status"], "skipped")
+        self.assertEqual(diff_279["sections"]["manual"][0]["status"], "pending_manual")
+        self.assertIn("lingyuan_builds", diff_279["rerun"]["gametests"])
+        self.assertEqual(diff_279["rerun"]["scenes"], ["scene:lingyuan-fusion:fusion"])
+        md_279 = evidence.render_markdown(diff_279)
+        for heading in ("自动化验证", "离线材料", "实机证据", "已跳过", "人工确认"):
+            self.assertIn(heading, md_279)
+
+        # Role-scoped rework (576528ef..97405680 only changed LingyuanBuildChecks) keeps unrelated Keheng current.
+        prov_279_late = dict(prov_279, commit="576528ef", short_commit="576528ef")
+        recs_279_late = [dict(r, provenance=prov_279_late) for r in recs_279]
+        diff_279_scoped = evidence.compare_evidence(recs_279_late, target_rev="97405680", include_worktree=False)
+        auto_279_scoped = {item["test_id"]: item for item in diff_279_scoped["sections"]["automated"]}
+        self.assertEqual(auto_279_scoped["myriad:lingyuan_builds"]["status"], "stale")
+        self.assertEqual(auto_279_scoped["myriad:keheng"]["status"], "current")
+        self.assertEqual(diff_279_scoped["rerun"]["gametests"], ["lingyuan_builds"])
+
+        prov_284 = {"commit": "be0ddf6b", "short_commit": "be0ddf6b", "dirty": False,
+                    "dirty_files": [], "build_id": "1.0+be0ddf6b", "recorded_at": "2026-12-20T00:00:00Z"}
+        recs_284 = [
+            evidence.make_record(kind="automated", run_id="r284-1", provenance=prov_284, hero="chixiao",
+                                 build="8-build-matrix", scene="myriad:chixiao_valor", views=["server"],
+                                 test_id="myriad:chixiao_valor", audio_source="n/a", result="passed"),
+            evidence.make_record(kind="automated", run_id="r284-1", provenance=prov_284, hero="luoxia",
+                                 build="gametest", scene="myriad:luoxia", views=["server"],
+                                 test_id="myriad:luoxia", audio_source="n/a", result="passed"),
+            evidence.make_record(kind="live", run_id="r284-live", provenance=prov_284, hero="chixiao",
+                                 build="preset:chixiao-wave", scene="chixiao-wave/blocked",
+                                 views=["pilot", "observer"], test_id="scene:chixiao-wave:blocked",
+                                 audio_source="events_only", result="passed"),
+        ]
+        expected_284 = [
+            {"kind": "live", "hero": "chixiao", "build": "preset:chixiao-q",
+             "scene": "chixiao-q/miss", "test_id": "scene:chixiao-q:miss", "views": ["pilot", "observer"]},
+        ]
+        diff_284 = evidence.compare_evidence(recs_284, target_rev="b97829ca",
+                                             expected=expected_284, include_worktree=False)
+        auto_284 = {item["test_id"]: item for item in diff_284["sections"]["automated"]}
+        live_284 = {item["test_id"]: item for item in diff_284["sections"]["live"]}
+        self.assertEqual(auto_284["myriad:chixiao_valor"]["status"], "stale")
+        self.assertTrue(any("chixiao" in p.lower() for p in auto_284["myriad:chixiao_valor"]["affected_files"]))
+        self.assertEqual(live_284["scene:chixiao-wave:blocked"]["status"], "stale")
+        self.assertEqual(live_284["scene:chixiao-q:miss"]["status"], "missing")
+        self.assertIn("chixiao_valor", diff_284["rerun"]["gametests"])
+        self.assertEqual(diff_284["rerun"]["scenes"], ["scene:chixiao-wave:blocked", "scene:chixiao-q:miss"])
+
+        # Role-scoped Chixiao rework (20350992..e909dd85) leaves unrelated Luoxia current.
+        prov_284_scoped = dict(prov_284, commit="20350992", short_commit="20350992")
+        recs_284_scoped = [dict(r, provenance=prov_284_scoped) for r in recs_284]
+        diff_284_scoped = evidence.compare_evidence(recs_284_scoped, target_rev="e909dd85",
+                                                    expected=expected_284, include_worktree=False)
+        auto_284_scoped = {item["test_id"]: item for item in diff_284_scoped["sections"]["automated"]}
+        self.assertEqual(auto_284_scoped["myriad:chixiao_valor"]["status"], "stale")
+        self.assertEqual(auto_284_scoped["myriad:luoxia"]["status"], "current")
+        self.assertEqual(diff_284_scoped["rerun"]["gametests"], ["chixiao_valor"])
+        rc, cmds = evidence.execute_rerun(diff_284_scoped, dry_run=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(cmds), 3)
+
+        # Ensure history manifest file on disk is untouched by diff/rerun inspection.
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest_path = Path(tmp) / "history.json"
+            payload = {"schema": evidence.SCHEMA, "run_id": "r284-1", "provenance": prov_284, "records": recs_284}
+            raw = json.dumps(payload, indent=2)
+            manifest_path.write_text(raw, encoding="utf-8")
+            loaded = evidence.load_records([manifest_path])
+            self.assertEqual(len(loaded), 3)
+            self.assertEqual(manifest_path.read_text(encoding="utf-8"), raw)
+
+        # Porcelain leading space on first modified line must never truncate filename first character.
+        self.assertEqual(
+            evidence._parse_porcelain(" M CODING_STANDARDS.md\n?? tools/fabric/evidence.py\nR  old.md -> new.md"),
+            ["CODING_STANDARDS.md", "tools/fabric/evidence.py", "new.md"],
+        )
 
 
 if __name__ == "__main__":

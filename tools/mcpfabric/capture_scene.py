@@ -2,8 +2,14 @@
 import json
 from pathlib import Path
 import shutil
+import sys
 import time
 from uuid import uuid4
+
+FABRIC_TOOLS = Path(__file__).resolve().parents[1] / "fabric"
+if str(FABRIC_TOOLS) not in sys.path:
+    sys.path.insert(0, str(FABRIC_TOOLS))
+import evidence  # noqa: E402
 
 import scene_setup as setup
 from scene_media import export
@@ -111,10 +117,28 @@ def analyze(report, skill):
         raise RuntimeError("Missing interception on one client")
     if skill == "g2_lingyuan_ub":
         for role, events in evidence.items():
+            cancels = [e for e in events if e["kind"] == 12 and e["angle"] == 1]
             flights = [e for e in events if e["kind"] == 9 and e["angle"] == 180]
             report.setdefault("fusionFlights", {})[role] = len(flights)
             if len(flights) != 4:
                 raise RuntimeError(f"{role}: expected four fusion flights")
+            if not cancels:
+                raise RuntimeError(f"{role}: missing same-tick cancelSkill before fusion flights")
+            chop_cancel = max(cancels, key=lambda e: e.get("sequence", -1))
+            if any(f["started"] < chop_cancel["started"]
+                   or (f.get("sequence") is not None and chop_cancel.get("sequence") is not None
+                       and f["sequence"] <= chop_cancel["sequence"])
+                   for f in flights):
+                raise RuntimeError(f"{role}: fusion flight arrived before same-tick cancelSkill")
+            after_visible = [e for e in events if e["kind"] != 12 and e["started"] >= chop_cancel["started"]
+                             and (e.get("sequence") is None or chop_cancel.get("sequence") is None
+                                  or e["sequence"] > chop_cancel["sequence"])]
+            report.setdefault("sameTickCancel", {})[role] = {
+                "cancelStarted": chop_cancel["started"],
+                "cancelSequence": chop_cancel.get("sequence"),
+                "survivingFlights": len(flights),
+                "postCancelVisibleCount": len(after_visible),
+            }
     hp = report["targetHealth"]
     damage = hp[0] - min(hp)
     if all(blocked) and damage > 0:
@@ -214,17 +238,22 @@ def collect(folder, clients, config, case, report, performance):
 
 
 def run(config, performance, state, clients, command, lobby_action, progress, output):
-    folder = output / (time.strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:8])
+    run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:8]
+    folder = output / run_id
     folder.mkdir(parents=True)
     (folder / "case.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
+    prov = evidence.collect_provenance()
+    records = []
     failed = False
     pilot, observer = clients["pilot"], clients["observer"]
     skill = PRESETS[config["preset"]][0]
+    hero = setup.definition(skill)["role"]
     for case in config["cases"]:
         path = folder / case
         path.mkdir()
         print("Capture:", path, flush=True)
-        report = dict(revision=state["revision"], case=case, preset=config["preset"], events={}, frames={},
+        report = dict(revision=state["revision"], runId=run_id, provenance=prov, case=case,
+                      preset=config["preset"], events={}, frames={},
                       mode="performance" if performance else "media", status="incomplete")
         try:
             for client in clients.values():
@@ -235,7 +264,7 @@ def run(config, performance, state, clients, command, lobby_action, progress, ou
             fusion = case == "fusion"
             skills = ["g2_lingyuan_mb", skill] if fusion else [skill]
             locked = case == "locked"
-            setup.prepare(pilot, setup.definition(skill)["role"], [] if locked else skills,
+            setup.prepare(pilot, hero, [] if locked else skills,
                           command, lobby_action, level=1 if locked else 20)
             setup.prepare(observer, "sulan", ["g1_sulan_ma"] if case == "blocked" else [], command, lobby_action)
             setup.pose(observer, command, -2 + config["distance"], 180, 4)
@@ -255,6 +284,34 @@ def run(config, performance, state, clients, command, lobby_action, progress, ou
             print(f"{case}: {exc}. Retry: {retry}" + (" --performance" if performance else ""), flush=True)
         finally:
             has_audio = any(e["type"] == "sound_submission" for events in report["events"].values() for e in events)
-            report["audio"] = {"track": "none", "source": "events_only" if has_audio else "silent"}
+            audio_source = "events_only" if has_audio else "silent"
+            report["audio"] = {"track": "none", "source": audio_source}
+            artifacts = []
+            for fname in ("report.json", "contact.png", "duo.mp4"):
+                candidate = path / fname
+                if fname == "report.json" or candidate.is_file():
+                    try:
+                        artifacts.append(str(candidate.relative_to(evidence.ROOT)))
+                    except ValueError:
+                        artifacts.append(str(candidate))
+            rec = evidence.make_record(
+                kind="live",
+                run_id=run_id,
+                provenance=prov,
+                hero=hero,
+                build=f"preset:{config['preset']}",
+                scene=f"{config['preset']}/{case}",
+                views=config["views"],
+                test_id=f"scene:{config['preset']}:{case}",
+                audio_source=audio_source,
+                result="passed" if report["status"] == "passed" else "failed",
+                artifacts=artifacts,
+                reason=report.get("error", ""),
+                extra={"outcome": report.get("outcome"), "mode": report["mode"], "distance": config["distance"]},
+            )
+            report["evidence"] = rec
+            records.append(rec)
             (path / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            manifest = {"schema": evidence.SCHEMA, "run_id": run_id, "provenance": prov, "records": records}
+            (folder / "evidence.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     return int(failed)

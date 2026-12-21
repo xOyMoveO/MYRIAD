@@ -71,6 +71,28 @@ class SceneTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "shared cast"):
             scene.analyze(report, "g2_chixiao_mb")
 
+    def test_same_tick_cancel_order_for_fusion(self):
+        pilot_info = dict(observedPlayers=[dict(id=2, name="MyriadPilot"), dict(id=7, name="MyriadObserver")])
+        cancel = dict(type="ability_vfx", owner=2, kind=12, angle=1, variant=7, started=200, sequence=10)
+        flights = [dict(type="ability_vfx", owner=2, kind=9, angle=180, variant=7, started=200, sequence=11 + i)
+                   for i in range(4)]
+        chop = dict(type="ability_vfx", owner=2, kind=4, angle=120, variant=7, started=206, sequence=20)
+        stream = [cancel, *flights, chop]
+        report = dict(case="fusion", before=dict(pilot=pilot_info),
+                      events=dict(pilot=list(stream), observer=list(stream)),
+                      targetHealth=[1000, 560])
+        self.assertEqual(scene.analyze(report, "g2_lingyuan_ub"), "hit")
+        self.assertEqual(report["sameTickCancel"]["pilot"]["survivingFlights"], 4)
+        self.assertEqual(report["sameTickCancel"]["observer"]["cancelStarted"], 200)
+
+        # Reordered cancel arriving after fusion flights must fail validation.
+        bad_cancel = dict(cancel, sequence=19)
+        bad_report = dict(case="fusion", before=dict(pilot=pilot_info),
+                          events=dict(pilot=[*flights, bad_cancel, chop], observer=list(stream)),
+                          targetHealth=[1000, 560])
+        with self.assertRaisesRegex(RuntimeError, "before same-tick cancelSkill"):
+            scene.analyze(bad_report, "g2_lingyuan_ub")
+
 
 if __name__ == "__main__":
     unittest.main()

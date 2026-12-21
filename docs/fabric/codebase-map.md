@@ -71,7 +71,7 @@
 
 | 子目录 | 职责 |
 | --- | --- |
-| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
+| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、版本与验收证据比对 `evidence.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
 | `balance/calibration/` | 角色与分路数值校准脚本 |

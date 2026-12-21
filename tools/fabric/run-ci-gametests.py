@@ -9,6 +9,7 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
+import evidence
 from hero_index import ROOT, test_reasons, instances, roster
 
 
@@ -96,6 +97,8 @@ def main():
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--hero", action="append", choices=sorted(roster()), default=[])
     parser.add_argument("--group", action="append", default=[], help="Exact test name prefix, e.g. balance or arena")
+    parser.add_argument("--stale-from", action="append", default=[], help="Rerun only stale, failed or missing GameTests from evidence JSON(s)")
+    parser.add_argument("--expected", help="Optional expected evidence JSON list used with --stale-from")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--timeout", type=int, default=300, help="Seconds per JVM")
     parser.add_argument("filters", nargs="*", help="Exact IDs, with or without myriad: (default: core)")
@@ -117,6 +120,15 @@ def main():
         if not matches:
             parser.error(f"No matching group: {group}")
         selected.extend(matches)
+    if args.stale_from:
+        recs = evidence.load_records(args.stale_from)
+        expected = json.loads(evidence.Path(args.expected).read_text(encoding="utf-8")) if args.expected else None
+        diff = evidence.compare_evidence(recs, expected=expected)
+        stale_tests = diff["rerun"]["gametests"]
+        if not stale_tests:
+            print("All recorded GameTests are up to date; nothing to rerun.")
+            return 0
+        selected.extend(stale_tests)
     if not selected and args.list:
         print("Core:", ", ".join(CORE_TESTS))
         print(f"Available ({len(available)}):", ", ".join(available))
@@ -132,18 +144,53 @@ def main():
         return 0
     output = ROOT / "build/reports/fabric-ci"
     output.mkdir(parents=True, exist_ok=True)
+    run_id = evidence.new_run_id()
+    run_dir = output / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    prov = evidence.collect_provenance()
     results = []
+    records = []
     summary = output / "results.json"
     summary.write_text("[]\n", encoding="utf-8")
     for i in range(1, args.repeat + 1):
         for name in selected:
             target = output / name
+            archive = run_dir / name
             if args.repeat > 1:
                 target /= f"run-{i}"
+                archive /= f"run-{i}"
             print(f"[{i}/{args.repeat}] myriad:{name}", flush=True)
             result = execute(name, target, args)
-            results.append(dict(result, iteration=i))
+            archive.mkdir(parents=True, exist_ok=True)
+            for fname in ("stdout.txt", "report.xml"):
+                src = target / fname
+                if src.is_file():
+                    shutil.copyfile(src, archive / fname)
+            entry = dict(result, iteration=i, run_id=run_id,
+                         archive_log=str((archive / "stdout.txt").relative_to(ROOT)))
+            results.append(entry)
+            heroes = evidence.infer_heroes_for_test(name)
+            artifacts = [str((archive / f).relative_to(ROOT)) for f in ("stdout.txt", "report.xml")
+                         if (archive / f).is_file()]
+            records.append(evidence.make_record(
+                kind="automated",
+                run_id=run_id,
+                provenance=prov,
+                hero=",".join(heroes) if heroes else "shared",
+                build="gametest",
+                scene=f"myriad:{name}",
+                views=["server"],
+                test_id=f"myriad:{name}",
+                audio_source="n/a",
+                result="passed" if result["passed"] else "failed",
+                artifacts=artifacts,
+                reason="; ".join(result["problems"][:3]) if result["problems"] else "",
+                extra={"seconds": result["seconds"], "xml_testcases": result["xml_testcases"], "iteration": i},
+            ))
             summary.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+            manifest = {"schema": evidence.SCHEMA, "run_id": run_id, "provenance": prov, "records": records}
+            (run_dir / "evidence.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            (output / "evidence-latest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             status = "PASS" if result["passed"] else "FAIL"
             print(f"  {status} {result['seconds']}s  {result['log']}", flush=True)
             for problem in result["problems"]:
@@ -156,7 +203,7 @@ def main():
     passed = sum(r["passed"] for r in results)
     total = len(selected) * args.repeat
     message = f"Fabric isolated GameTests: {passed}/{total} passed"
-    print(f"{message}. Reports: {output}")
+    print(f"{message}. Reports: {output} (run archive: {run_dir.relative_to(ROOT)})")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
             print(message, "\n\n| Filter | Run | Result | XML cases |\n| --- | --- | --- | --- |", file=out)
