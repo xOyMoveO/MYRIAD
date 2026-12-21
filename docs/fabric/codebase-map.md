@@ -11,7 +11,7 @@
 | `.` | 模组入口与配置（`Myriad`、`MyriadClient`、`Config`、`ServerCallbacks`） |
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
 | `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
-| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化 |
+| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化；寒泽 7 套 4×2 高清序列帧采样、三维空间叠层与冰晶嵌边分别见 `hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay` |
 | `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测 |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
@@ -39,7 +39,7 @@
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器 |
 | `client/render/` | [头顶血条](../design/overhead-health-bars.md)与动态预览、大厅星盘/星云、小兵/樱谷野怪渲染器及角色专属客户端视图 |
 | `client/state/` | 本机偏好与迁移（`ClientPreferences`）、客户端状态存储（死亡回放、结算、DPS、充能与角色态） |
-| `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子。凌渊流光和碎光的加色绘制见 `AbilityMeshState`，菱纹与光带见 `character/skills/lingyuan/JadeInlay`，序列帧混合见 `SwordFlipbook`。定岳剑阵的圆形边界与脉冲共用实例，插剑连线独立更新 |
+| `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子。凌渊流光/碎光与寒泽极光/冰晶碎光的加色绘制见 `AbilityMeshState`，凌渊菱纹、光带与序列帧混合见 `character/skills/lingyuan/JadeInlay`、`SwordFlipbook`，寒泽序列帧混合、叠层与冰晶嵌边见 `character/skills/hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay`。定岳剑阵的圆形边界与脉冲共用实例，插剑连线独立更新 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
 | `client/firstperson/` | 纯无手第一人称公共框架（握点、姿态、刀光、轨迹、微动态与镜像） |
 | `client/firstperson/blade/` | 刀剑类第一人称视图与动作，凌渊的并指引剑在 `LingyuanHandMotion`、`LingyuanHandRig`、`LingyuanHandView`，普攻飞剑由 `character/skills/lingyuan/LingyuanHandCues` 同步。破云式、万剑诀与定岳剑阵的布剑分别见 `CloudBreakSkill`、`SwordVolleySkill` 和 `SwordArraySkill`，阵缘与结算脉冲分别管理实例，区域伤害走 `AbilityRuntime.Cast.areaDamage`，绘制见 `SwordFormationLayers`，撤阵通过 `character/ability/AbilityVisualLifetime` 区分阵次。三千归宗的固定域心和撤阵见 `ThousandSwordsSkill`，归心路径见 `EmbeddedSwords.convergeToPoint`。一剑开天的锁定条带宽度、可融合预览（`TRAIL`）、升空融剑（`FLIGHT`）与强化眩晕提示（`BURST`）见 `HeavenSwordSkill`、`SwordVisuals` 和 `HeavenSwordVfx`，`LingyuanSwordChecks` 输出 `[LY-UB-CHOP-INT]` 验证进入下劈抽剑且下劈中断不返还，八构筑矩阵 `lingyuan_builds` 见 `LingyuanBuildChecks`，按剑实例统计抵达与穿身，另测实体墙、风墙和三剑开天。归剑化甲逐段追踪见 `EmbeddedSwords.recallToCaster`，一刻内的剑尖插值见 `SwordFormationLayers` 和 `AbilityMeshParticle`。剑锁按目标和剑实例在 `EmbeddedSwords.sweepSwordSegment` 结算，`LingyuanSwordChecks` 输出 `[LY-SEG]` 逐段记录。插点归属见 `EmbeddedSwords` 和 `SwordVisuals`，`client/particle/AbilityMeshParticle` 调用 `SwordVfxGeometry.mergeMarker` 处理插剑续期、撤除与剑柄错位，剑数刻度见 `client/hud/CombatHudRoleStatus`。朔的第三人称腰挂与拔刀矩阵在 `ShuoHeldView`，身体动作在上级目录 `WeaponBodyPose` |

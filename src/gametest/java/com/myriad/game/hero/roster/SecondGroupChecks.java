@@ -93,6 +93,7 @@ public final class SecondGroupChecks {
    var path=java.nio.file.Path.of(file);java.nio.file.Files.createDirectories(path.getParent());java.nio.file.Files.writeString(path,new com.google.gson.Gson().toJson(shots));
   }catch(java.io.IOException e){throw new IllegalStateException(e);}
   LingyuanModelChecks.verify(h);
+  com.myriad.game.hero.casters.HanzeFlipbookChecks.verify(h);
   System.out.println("[MYRIAD-G2-VFX] PASS: "+cases+" mesh stages, own textures, warning/active separation, reduced detail and vertex bounds");
  }
  private static void frostHerbPreview(){
@@ -141,9 +142,9 @@ public final class SecondGroupChecks {
          .max(Comparator.comparingDouble(v->v.y)).orElseThrow();
     h.assertTrue(tip.y>2.45&&tip.y<3.3&&rise.stream().allMatch(q->q.a().y<.8)
          &&(!expanse||tip.dot(heading)>1.5),"Ice grows from the floor and expanse fins point outwards");
-    h.assertTrue(active.stream().anyMatch(q->q.material()==AbilityVfxMaterials.FROST_HD_MIST)
-         &&active.stream().anyMatch(q->q.material()==AbilityVfxMaterials.FROST_HD_FISSURE),
-         "Ice models retain layered ground fractures and mist");
+    h.assertTrue(active.stream().anyMatch(q->q.material()==AbilityVfxMaterials.HANZE_ANIM_AURORA)
+         &&active.stream().anyMatch(q->q.material()==AbilityVfxMaterials.HANZE_ANIM_FISSURE),
+         "Ice models retain layered ground fractures and glacial aurora");
     h.assertTrue(AbilityVfxGeometry.build(p,p.life()-.5f,false).stream()
          .filter(q->q.material()==model).allMatch(q->q.alpha()<.3)
          &&AbilityVfxGeometry.build(p,p.life(),false).isEmpty(),"Solid ice fades and expires with its cast");
@@ -203,7 +204,8 @@ public final class SecondGroupChecks {
  private static boolean themeMaterial(int material,int theme){
   return switch(theme){
    case 5 -> material==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL;
-   case 6 -> material==AbilityVfxMaterials.FROST_HD_MODEL||material==AbilityVfxMaterials.FROST_PROJECTILE_MODEL;
+   case 6 -> material==AbilityVfxMaterials.FROST_HD_MODEL||material==AbilityVfxMaterials.FROST_PROJECTILE_MODEL
+           ||(material>=AbilityVfxMaterials.HANZE_ANIM_STREAM&&material<=AbilityVfxMaterials.HANZE_ANIM_MOTES);
    case 7 -> material==AbilityVfxMaterials.HERB_HD_SEED_MODEL;
    case 8 -> material>=AbilityVfxMaterials.WAR_HD_EDGE&&material<=AbilityVfxMaterials.WAR_HD_FLAKES;
    case 9 -> material>=AbilityVfxMaterials.SPIRIT_HD_RIBBON&&material<=AbilityVfxMaterials.SPIRIT_HD_CRANE_MODEL;

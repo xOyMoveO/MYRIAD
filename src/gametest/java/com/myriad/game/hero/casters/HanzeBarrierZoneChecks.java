@@ -88,6 +88,7 @@ public final class HanzeBarrierZoneChecks {
         TrainingMode.setNoCooldown(false);
 
         try {
+            HanzeFlipbookChecks.verify(h);
             verifyGeometryRecipes();
 
             // Arena 0 (#287): W Frost Wall 80t shield vs 90t wall, exact expiry ticks 89/90/91, natural melt vs no shatter VFX/sound.

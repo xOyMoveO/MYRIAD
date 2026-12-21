@@ -1,0 +1,786 @@
+{
+  "stream": {
+    "sourceFile": "stream_raw.jpg",
+    "sourceSize": [
+      1344,
+      756
+    ],
+    "grid": [
+      4,
+      2
+    ],
+    "cell": [
+      384,
+      384
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "durationMs": 75,
+    "playback": "loop",
+    "blendLayer": "translucent",
+    "frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          35,
+          141,
+          359,
+          241
+        ],
+        "margin": 25,
+        "sha256": "913329cc9729a1943479239950d4675beab43f1c645a1502ce8c6c74d9b71b52"
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          35,
+          124,
+          358,
+          248
+        ],
+        "margin": 26,
+        "sha256": "205436ea60da2c1db4a9ec14661c46bec9ac4228f5aea0ed272abfb9dc085021"
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          32,
+          124,
+          359,
+          252
+        ],
+        "margin": 25,
+        "sha256": "08dcf9ced51a2f2e806c33be06ab6ffbf084cc823b2dfd70487a94242d388f2f"
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          31,
+          120,
+          358,
+          258
+        ],
+        "margin": 26,
+        "sha256": "ebb8aba15952e1d0bf1a07ad0c52031cdf31cfab88a5ede3fece6ea094d33596"
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          29,
+          119,
+          360,
+          260
+        ],
+        "margin": 24,
+        "sha256": "701bf30ea474c4d9c6a4b6d78b4f1e75cb48eb4f4ed455ee376813ba12f5aced"
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          27,
+          129,
+          359,
+          258
+        ],
+        "margin": 25,
+        "sha256": "b352b798dc15552284068335a4934f2a43483c5a531f2ba2d83aa3cafb25fcac"
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          24,
+          134,
+          359,
+          256
+        ],
+        "margin": 24,
+        "sha256": "4e68fa4824d6d4256ff45c4daecc87e4f70e89c6be1c19ffa634cec6a10934d9"
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          20,
+          134,
+          357,
+          252
+        ],
+        "margin": 20,
+        "sha256": "98a363122b382748d078a8000e2a2a4bff37bb2501962a88feaf27fd65e43287"
+      }
+    ]
+  },
+  "ring": {
+    "sourceFile": "ring_raw.jpg",
+    "sourceSize": [
+      1344,
+      756
+    ],
+    "grid": [
+      4,
+      2
+    ],
+    "cell": [
+      384,
+      384
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "durationMs": 150,
+    "playback": "loop",
+    "blendLayer": "translucent",
+    "frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          39,
+          19,
+          346,
+          366
+        ],
+        "margin": 18,
+        "sha256": "db69a8a6cfbf37f45cf2aff4e738822050b502e597707a28c365ac1c2352b56a"
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          29,
+          34,
+          354,
+          362
+        ],
+        "margin": 22,
+        "sha256": "c2d8b8a5e2433d13f4ceb35faa9eb5f12da9b9cef98f332a2f1118837d8e40a4"
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          27,
+          28,
+          361,
+          354
+        ],
+        "margin": 23,
+        "sha256": "1a1fcb18bcd488730596433d4c661f3bb27c7932a5b7044fb1c4ac67311e40be"
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          29,
+          23,
+          353,
+          351
+        ],
+        "margin": 23,
+        "sha256": "4c1d3583dd96e3c02243582b0fcae5bb69f9c2584ff356bd8e7a9e9784f1043f"
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          39,
+          19,
+          346,
+          366
+        ],
+        "margin": 18,
+        "sha256": "fb8a9bb01d9244f4ec9e1ddc85db930be89175d9ea4681cf1f6c007b80d887ca"
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          33,
+          23,
+          357,
+          350
+        ],
+        "margin": 23,
+        "sha256": "9a9a4cd9762b25f128fe5160dc4b5110677cfa51937afd9aa97fa90f96b8b29e"
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          24,
+          30,
+          357,
+          357
+        ],
+        "margin": 24,
+        "sha256": "bd36c9d3f8667919b5f41cd30da418d4bcf702c0612b5a45c1fd9d736987742d"
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          32,
+          34,
+          355,
+          362
+        ],
+        "margin": 22,
+        "sha256": "543e759acdd46dd85e0925026469f26b7756f41244e28252fb1d4e746fae881b"
+      }
+    ]
+  },
+  "fissure": {
+    "sourceFile": "fissure_v1.jpg",
+    "sourceSize": [
+      1344,
+      756
+    ],
+    "grid": [
+      4,
+      2
+    ],
+    "cell": [
+      384,
+      384
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "durationMs": 125,
+    "playback": "loop",
+    "blendLayer": "translucent",
+    "frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          70,
+          86,
+          313,
+          301
+        ],
+        "margin": 70,
+        "sha256": "b44321b61020b4f9d4764931d59ba7c0959dc73ea6b5af7b2d8b1af6d30c3b63"
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          35,
+          52,
+          348,
+          334
+        ],
+        "margin": 35,
+        "sha256": "cc8b85cfb8079c99ec418533b7e62a450582f873e383933fc10ed6a4523ddd5f"
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          22,
+          40,
+          361,
+          345
+        ],
+        "margin": 22,
+        "sha256": "b842fdb05903635a1055e48839d679e6a15275fede49e89b28bf3fa5d4c35a24"
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          22,
+          39,
+          362,
+          345
+        ],
+        "margin": 22,
+        "sha256": "1925eb3c1841ad274bce6125c9dd82d040d292756d01f44963e781cee1cf2626"
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          22,
+          40,
+          362,
+          345
+        ],
+        "margin": 22,
+        "sha256": "335ef9c24a7b1303ae19008f0fdf1c17fece36060b2ff93b576cf87dc0b0a0e9"
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          22,
+          40,
+          362,
+          344
+        ],
+        "margin": 22,
+        "sha256": "f0cb313b9793d1307b8fcef5eb2a81b88f981be66892eb1a30ec26861a209dc9"
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          25,
+          42,
+          358,
+          340
+        ],
+        "margin": 25,
+        "sha256": "bccecad335ded02129ada52860673f48c7ed09352c41773e37f28801b2a11239"
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          32,
+          50,
+          352,
+          335
+        ],
+        "margin": 32,
+        "sha256": "ac2b5b54276ac8581bc168dfe34387e74120e02b104ab3545a71951993bb7441"
+      }
+    ]
+  },
+  "impact": {
+    "sourceFile": "impact_raw.jpg",
+    "sourceSize": [
+      1344,
+      756
+    ],
+    "grid": [
+      4,
+      2
+    ],
+    "cell": [
+      384,
+      384
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "durationMs": 75,
+    "playback": "one-shot; mapped to effect life",
+    "blendLayer": "translucent",
+    "frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          143,
+          137,
+          243,
+          249
+        ],
+        "margin": 135,
+        "sha256": "0c7f5863337076f6daaf1211fb12088d7f4c5b740a32d60ad37d615bfde1962b"
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          115,
+          105,
+          270,
+          282
+        ],
+        "margin": 102,
+        "sha256": "ef720e087bb24efdb412958a9be16f1711775e5b69f7dba952086e0fb730bde3"
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          78,
+          64,
+          307,
+          321
+        ],
+        "margin": 63,
+        "sha256": "3704968a1f34e1f95042edeb7a56226a70d67ec675638b296be31ea25203793f"
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          59,
+          63,
+          325,
+          322
+        ],
+        "margin": 59,
+        "sha256": "b6780fd2e142dcd94e05bc4f25c891c327f1d15fa02460cfc58281c8b9fd9990"
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          65,
+          20,
+          321,
+          284
+        ],
+        "margin": 20,
+        "sha256": "049a4598404693ce00b415ec2629b6558ec59126d3b5d0b157c834cda1ada4ec"
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          55,
+          26,
+          330,
+          277
+        ],
+        "margin": 26,
+        "sha256": "6da3b5bb95cdacb9a4f40b517edc6e13b979de53c90fe90006ee5f114bcd0a3b"
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          64,
+          32,
+          323,
+          271
+        ],
+        "margin": 32,
+        "sha256": "5c792a8a3e77131e21573859bc236d0834ec3a79aa08f948070b009ce7d15377"
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          73,
+          40,
+          317,
+          263
+        ],
+        "margin": 40,
+        "sha256": "e802a1aa383195eda40325ad90a8b88751b6c83a7afe21c65b26675b4d60a583"
+      }
+    ]
+  },
+  "veil": {
+    "sourceFile": "procedural_faceted_crystal_veil",
+    "sourceSize": [
+      384,
+      384
+    ],
+    "grid": [
+      4,
+      2
+    ],
+    "cell": [
+      384,
+      384
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "durationMs": 125,
+    "playback": "loop",
+    "blendLayer": "translucent",
+    "frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          48,
+          16,
+          337,
+          339
+        ],
+        "margin": 16,
+        "sha256": "c7f634fd3060e920c5dc3211fb24cd6785b6ed76090444cde9d942e10336b2da"
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          48,
+          17,
+          337,
+          336
+        ],
+        "margin": 17,
+        "sha256": "0587cf1b746f7101989cb238f3643d4b4c0a2e0ef7033599d02557e602d2e757"
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          48,
+          20,
+          337,
+          336
+        ],
+        "margin": 20,
+        "sha256": "af1fdb84c8bbe052ac6313b66e0599710c5abc1d538c5dd790669ecb1a7e0342"
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          38,
+          20,
+          337,
+          336
+        ],
+        "margin": 20,
+        "sha256": "1322865442f6a2fb4c4838774ad43ea22b8e84e4590370f36c568020020cbb29"
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          25,
+          20,
+          340,
+          336
+        ],
+        "margin": 20,
+        "sha256": "d9043b8900fc77273f3bbc960660fc79559e9d0803d33574bb000e2781246745"
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          38,
+          20,
+          359,
+          336
+        ],
+        "margin": 20,
+        "sha256": "bfb8f7690a0eaec26c1401a76e0cccf39d15e5eb953eba51aaaf358b244c545e"
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          48,
+          20,
+          354,
+          353
+        ],
+        "margin": 20,
+        "sha256": "c80780d1051c638e292e4107c3755b5b9f25fddab0dbf8a53e003296a29f1cd4"
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          48,
+          17,
+          337,
+          358
+        ],
+        "margin": 17,
+        "sha256": "cb2285c95ebae3450f0141b13940364cdfdadf297b05c145b692e5e81ddf3328"
+      }
+    ]
+  },
+  "aurora": {
+    "sourceFile": "aurora_raw.jpg",
+    "sourceSize": [
+      1344,
+      756
+    ],
+    "grid": [
+      4,
+      2
+    ],
+    "cell": [
+      384,
+      384
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "durationMs": 125,
+    "playback": "loop",
+    "blendLayer": "additive_glow",
+    "frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          32,
+          20,
+          353,
+          354
+        ],
+        "margin": 20,
+        "sha256": "12d098c482e6dd37bceba5befb063821e85dfd9a04b73fbc7d001610ab41f84c"
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          32,
+          35,
+          348,
+          357
+        ],
+        "margin": 27,
+        "sha256": "8bf5f53fd91af532e21276888f8ce54ef5626e74020a21da68a8f3e019b380d2"
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          33,
+          33,
+          364,
+          352
+        ],
+        "margin": 20,
+        "sha256": "b9b985ebeaafd7720f9d95269def663d9b3494ccf55e16dc956a37ac3c3384cd"
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          26,
+          32,
+          348,
+          349
+        ],
+        "margin": 26,
+        "sha256": "ecb17d9ecee82840b731f361e89d5f74ab8cdff21e273e07e78b6e513aff7731"
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          33,
+          31,
+          353,
+          364
+        ],
+        "margin": 20,
+        "sha256": "82e118dfd6fd982205a342ce09a58c3f4ad0759f0999f0959a598596453420d7"
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          36,
+          27,
+          354,
+          349
+        ],
+        "margin": 27,
+        "sha256": "c4fc548dadf19154457ed3046a9a9777d00f34121fe7eb240ffb8c983c24859a"
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          20,
+          31,
+          354,
+          351
+        ],
+        "margin": 20,
+        "sha256": "06c5a36a755972021bb1c7e2e93505682dffcb6a46d77ddf66f0d20af48eb200"
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          37,
+          36,
+          357,
+          354
+        ],
+        "margin": 27,
+        "sha256": "be583680bbdc9d5e019acca7c2bb54a54185ceda737dc33b5550cc50d0e2701a"
+      }
+    ]
+  },
+  "motes": {
+    "sourceFile": "motes_raw.jpg",
+    "sourceSize": [
+      1344,
+      756
+    ],
+    "grid": [
+      4,
+      2
+    ],
+    "cell": [
+      384,
+      384
+    ],
+    "pivot": [
+      0.5,
+      0.5
+    ],
+    "durationMs": 175,
+    "playback": "loop",
+    "blendLayer": "additive_glow",
+    "frames": [
+      {
+        "frame": 0,
+        "bounds": [
+          70,
+          93,
+          316,
+          364
+        ],
+        "margin": 20,
+        "sha256": "48fca93cd5334f9cc201951a3a33f34dd1b391dce65f402873a6c9f11be2f90f"
+      },
+      {
+        "frame": 1,
+        "bounds": [
+          34,
+          88,
+          284,
+          333
+        ],
+        "margin": 34,
+        "sha256": "7289af42c5d6c4178844185468819c073e19b06dec7fbb5d927654d9a65d1c4d"
+      },
+      {
+        "frame": 2,
+        "bounds": [
+          20,
+          70,
+          290,
+          316
+        ],
+        "margin": 20,
+        "sha256": "7a60c221e3999195ad25176fb37af074e97e88d397043568a0c13819764cf295"
+      },
+      {
+        "frame": 3,
+        "bounds": [
+          48,
+          36,
+          293,
+          289
+        ],
+        "margin": 36,
+        "sha256": "b56768ce4dfb622382d1bdc83d4e826a8116450736cb960fd14251dc47ddfa79"
+      },
+      {
+        "frame": 4,
+        "bounds": [
+          64,
+          26,
+          310,
+          297
+        ],
+        "margin": 26,
+        "sha256": "91cd70f05e80201a814edcbd7accddf7aa955058ffbf12e2faee0ebe2d524994"
+      },
+      {
+        "frame": 5,
+        "bounds": [
+          102,
+          52,
+          352,
+          297
+        ],
+        "margin": 32,
+        "sha256": "ed03e8019fe2bc811e3e1764389d940bd34ede79d72b902ab00f1e7611b38dea"
+      },
+      {
+        "frame": 6,
+        "bounds": [
+          94,
+          70,
+          364,
+          315
+        ],
+        "margin": 20,
+        "sha256": "776ce8d349fb6ad8e972d5962ec5933ae628899069ed11905ac24ec410af0508"
+      },
+      {
+        "frame": 7,
+        "bounds": [
+          88,
+          99,
+          334,
+          350
+        ],
+        "margin": 34,
+        "sha256": "2072a937feff6566187f96cf484ba0d5a9eb5d967f39082f2908a44371c7fa9c"
+      }
+    ]
+  }
+}
