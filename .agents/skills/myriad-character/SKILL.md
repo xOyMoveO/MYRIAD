@@ -1,6 +1,6 @@
 ---
 name: myriad-character
-description: 为《万象 MYRIAD》Fabric 版设计、制作或补完可玩角色。用于角色策划、核心手感原型、八个候选技能接入，以及从角色资源到游戏内验收的交付。
+description: 为《万象 MYRIAD》Fabric 版设计、制作或补完可玩角色。用于角色策划、核心手感原型、八个候选技能接入、角色技能特效重做，以及从角色资源到游戏内验收的交付。
 ---
 
 # 万象角色制作
@@ -27,6 +27,7 @@ description: 为《万象 MYRIAD》Fabric 版设计、制作或补完可玩角�
 
 ## 4. 制作并接入角色资源
 
+- **技能特效。** 先核对服务端命中形状、实际端点与时序，再规划像素动画在空间中的朝向、遮挡和消散。遇到贴纸感、特效暗示错误范围或模型违和时，参照[分层特效规范](../myriad-neoforge/references/layered-vfx.md)和[天刑图例](../myriad-neoforge/references/tianxing-vfx.md)。
 - **模型与外观。** 用 `minecraft-ai-generate-bbmodel` 制作适合立方体的 Blockbench 模型，保存可编辑源文件，并验证运行模型的握点、朝向、纹理与所需的视角。用 `game-image-generation-rules` 制作和检查头像、技能说明场景或特效贴图。[建模专项](../minecraft-ai-generate-bbmodel/SKILL.md) · [图像资产专项](../game-image-generation-rules/SKILL.md)
 - **动作与战斗反馈。** 沿用纯无手第一人称管线，以真实握点定义轨迹，检查左右主手、准星留白、接招和取消。预警对齐服务端的锁向和范围，出手、命中与中断反馈跟随各自事件。可对照天刑的挥砍、铆钉的重量反馈和落霞的释放时点。[第一人称运动学](../../../docs/adr/0009-first-person-weapon-kinematics.md) · [落霞美术实例](../../../docs/design/luoxia-art.md)
 - **图标与音效。** 用仓库的 `myriad-skill-icons` 处理八个候选图标，并在实际界面大小检查辨识度。用 `myriad-audio` 接入声音，按实际触发事件试听起手、释放和命中，在连发或多人同时出手时检查叠播。[图标专项](../myriad-skill-icons/SKILL.md) · [音效专项](../myriad-audio/SKILL.md)

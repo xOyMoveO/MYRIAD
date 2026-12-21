@@ -36,6 +36,13 @@ public final class ThunderSkillViewChecks {
         h.assertTrue(!still.isEmpty() && still.equals(ThunderSkillHandVfx.passive(2, true, 9, true))
                         && !two.equals(ThunderSkillHandVfx.passive(2, false, 9)),
                 "Reduced motion freezes the guard pulse without dropping the count or spine");
+        var winding = ThunderSkillHandVfx.winding(12,1.36,.77);
+        h.assertTrue(winding.size()<=48 && winding.stream().map(q -> q.material()).distinct().count()==3
+                && winding.stream().anyMatch(q -> q.a().z < -.05)
+                && winding.stream().anyMatch(q -> q.a().z > .05)
+                && winding.equals(ThunderSkillHandVfx.winding(12,1.36,.77))
+                && !winding.equals(ThunderSkillHandVfx.winding(13,1.36,.77)),
+                "Resonance wraps both sides of the blade, stable within one frame and animated between ticks");
         var spine = ThunderSkillHandVfx.passive(0, true, 12);
         h.assertTrue(spine.stream().anyMatch(q -> q.a().y < .32 && q.b().y > 1.34)
                 && ThunderSkillHandVfx.passive(0, false, 13).isEmpty(),

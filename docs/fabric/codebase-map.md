@@ -11,7 +11,7 @@
 | `.` | 模组入口与配置（`Myriad`、`MyriadClient`、`Config`、`ServerCallbacks`） |
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
 | `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
-| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化 |
+| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化 |
 | `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测 |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
@@ -45,7 +45,7 @@
 | `client/firstperson/blade/` | 刀剑类第一人称视图与动作，凌渊的并指引剑在 `LingyuanHandMotion`、`LingyuanHandRig`、`LingyuanHandView`，普攻飞剑由 `character/skills/lingyuan/LingyuanHandCues` 同步。破云式、万剑诀与定岳剑阵的布剑分别见 `CloudBreakSkill`、`SwordVolleySkill` 和 `SwordArraySkill`，阵缘与结算脉冲分别管理实例，区域伤害走 `AbilityRuntime.Cast.areaDamage`，绘制见 `SwordFormationLayers`，撤阵通过 `character/ability/AbilityVisualLifetime` 区分阵次。三千归宗的固定域心和撤阵见 `ThousandSwordsSkill`，归心路径见 `EmbeddedSwords.convergeToPoint`。一剑开天的锁定条带宽度、可融合预览（`TRAIL`）、升空融剑（`FLIGHT`）与强化眩晕提示（`BURST`）见 `HeavenSwordSkill`、`SwordVisuals` 和 `HeavenSwordVfx`，`LingyuanSwordChecks` 输出 `[LY-UB-CHOP-INT]` 验证进入下劈抽剑且下劈中断不返还，八构筑矩阵 `lingyuan_builds` 见 `LingyuanBuildChecks`，按剑实例统计抵达与穿身，另测实体墙、风墙和三剑开天。归剑化甲逐段追踪见 `EmbeddedSwords.recallToCaster`，一刻内的剑尖插值见 `SwordFormationLayers` 和 `AbilityMeshParticle`。剑锁按目标和剑实例在 `EmbeddedSwords.sweepSwordSegment` 结算，`LingyuanSwordChecks` 输出 `[LY-SEG]` 逐段记录。插点归属见 `EmbeddedSwords` 和 `SwordVisuals`，`client/particle/AbilityMeshParticle` 调用 `SwordVfxGeometry.mergeMarker` 处理插剑续期、撤除与剑柄错位，剑数刻度见 `client/hud/CombatHudRoleStatus`。朔的第三人称腰挂与拔刀矩阵在 `ShuoHeldView`，身体动作在上级目录 `WeaponBodyPose` |
 | `client/firstperson/dagger/` | 匕首/刺客类第一人称视图与动作（夜影等），以及沿用原目录的岑渡量潮矛（`CenduMotion`、`CenduHeldView`、`CenduSpearView`）。分区判定见 `character/skills/cendu/TideRange`，量潮输入与准星见 `client/input/TideInput`。让岸地形预测、避锋轨迹与架渡分别见 `character/skills/cendu/` 下的 `YieldShore`、`TideEvasion` 与 `BridgeGuard`，联测入口为 `myriad:cendu_motion`。终极技的锁向、定距和贯穿结算见 `CrossingUltimate`、`CloseCrossing`、`BreakTide`，专项为 `myriad:cendu_ultimate`。训练假人由 `TideDrill` 管理，`CenduAudio` 调度音效，`tools/audio/prepare_cendu.py` 生成素材。八构筑回归为 `myriad:cendu_builds` |
 | `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉冲击锤分件与第三人称背架、焚诀长刀等）。焚诀的 `FlameDaoHeat` 绘制刃线，`FlameHeldView` 按可见的头顶资源数据绘制第三人称刀光与可隐藏玄铁熔炉服饰（`fenjue_garb_*`），`FlameDaoContact` 依据 `character/skills/fenjue/FurnaceFeedback` 的本人普攻回执调整武器采样时间 |
-| `client/firstperson/ranged/` | 远程类第一人称视图与动作（落霞弓、伊珂、刻衡等）。天刑雷剑的渲染入口为 `ThunderSwordView`，剑尖、剑格与剑脊见 `ThunderSkillHandVfx` 和 `ThunderSkillHandRenderer`，三段斩轨迹见 `blade/TianxingSwordPrototype` |
+| `client/firstperson/ranged/` | 远程类第一人称视图与动作（落霞弓、伊珂、刻衡等）。天刑雷剑的渲染入口为 `ThunderSwordView`，剑尖、剑格与剑脊见 `ThunderSkillHandVfx` 和 `ThunderSkillHandRenderer`，三段斩轨迹见 `blade/TianxingSwordPrototype`，剑尖拖尾见 `ThunderBasicTrail` |
 | `client/firstperson/hand/` | 法器/阵旗/手势类第一人称视图与动作（墨尘、凌渊、素岚、法杖、战魂等）。赤霄战刃的第一、第三人称嵌金共用 `WarBladeValorGeometry`，第三人称由 `WarBladeHeldView` 读取可见角色的装饰段数。素岚青瓷羽刃与可分羽/可隐藏第三人称服饰在 `WindBladeView`、`SulanBladeDetails`、`SulanBladeContact`、`SulanMotion`、`SulanHeldView`，客户端第三人称持握与骨架自穿模验收在 `gametest/.../client/firstperson/hand/SulanGripChecks`（挂载于 `MyriadClientChecks`），本地预览见 `client/render/SulanWorldPreview`，风眼快照与序列围栏见 `network/payload/SulanEyesPayload` 与 `client/state/SulanClientState`。技能与风眼系统在 `character/skills/sulan/`（`WindEyes`、`GaleThrustSkill`、`SpiritWindMarkSkill`、`WindBarrierSkill`、`ReturningWindBladeSkill`、`ThousandWindDashSkill`、`WindDomainSkill`、`SulanAudio`、`SulanDrill`），音频合成脚本为 `tools/audio/prepare_sulan.py`，专项与八构筑回归为 `myriad:sulan_wind_eye`、`myriad:sulan_passives`、`myriad:sulan_builds` 与 `myriad:wind_cast_animation` |
 
 ---
@@ -82,7 +82,7 @@
 | `assets/weapons/` | 角色武器与弹体模型生成脚本 |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |
 | `firstperson/` | 离线第一人称预览公共框架（`heroes/`、`shuo/` 为分角色预览，`shuo/EclipsePreview.java` 使用无手矩阵投影朔月刀鞘，`shuo/assemble_capture.py` 合成训练场演示） |
-| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具 |
+| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具。天刑的六组八帧贴图由 `tools/vfx/textures/` 中的 `draw_thunder_pixel_frames.py` 和 `prepare_thunder_pixel_flipbooks.py` 依次生成、打包；`PreviewThunderPixelVfx.java` 可离线预览 |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
 | `mcpfabric/` | 后台游戏统一入口 `dev-session.py`、进程归属校验 `session_control.py`、MCPFabric 实机验收适配器、RPC 与采集脚本 |

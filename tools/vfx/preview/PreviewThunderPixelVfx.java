@@ -19,7 +19,7 @@ public final class PreviewThunderPixelVfx {
     private static final int W=540,H=420;
     static final Map<Integer,BufferedImage> textures=new HashMap<>();
     private static final Map<String,BufferedImage> tints=new HashMap<>();
-    private static final String[] NAMES={"雷灵三叠 · 雷印落电","雷刃共鸣 · 待发雷符","闪雷 · 起终点电痕","雷电劫 · 电弧连锁",
+    private static final String[] NAMES={"雷灵三叠 · 第三击","雷刃共鸣 · 纵向月牙","闪雷 · 落点雷楔","雷电劫 · 电弧连锁",
             "天雷护体 · 环绕电幕","斩雷 · 飞行剑气","九天神雷 · 六重雷阵","雷霆裁决 · 120°雷霆扇形"};
     private static double scale=79;
     private static double[] screen(Vec3 p) {return new double[]{(.832*p.x-.555*p.z)*scale,(-.308*p.x+.832*p.y-.462*p.z)*-scale};}
@@ -34,6 +34,13 @@ public final class PreviewThunderPixelVfx {
         var child=(Graphics2D)g.create();child.clip(shape);child.drawImage(im,transform,null);child.dispose();
     }
     static BufferedImage tint(int material,int rgb) {
+        if (material == 0) {
+            return tints.computeIfAbsent("solid:"+rgb,key -> {
+                var pixel = new BufferedImage(1,1,BufferedImage.TYPE_INT_RGB);
+                pixel.setRGB(0,0,rgb);
+                return pixel;
+            });
+        }
         return tints.computeIfAbsent(material+":"+rgb,key->{
             var src=textures.get(material);var result=new BufferedImage(src.getWidth(),src.getHeight(),BufferedImage.TYPE_INT_ARGB);
             for(int y=0;y<src.getHeight();y++)for(int x=0;x<src.getWidth();x++) {
@@ -43,35 +50,66 @@ public final class PreviewThunderPixelVfx {
         });
     }
     private static List<Quad> mesh(int index,double time,boolean still) {
-        int[] kinds={PILLAR,SHIELD,TRAIL,FLIGHT,SHIELD,FLIGHT,PILLAR,ARC};
-        var from=index==2?new Vec3(-1.6,.4,0):index==3?new Vec3(-1.25,.65,0):index==5?new Vec3(-2,.65,0):Vec3.ZERO;
-        var to=index==0?new Vec3(0,2.8,0):index==2?new Vec3(1.6,.4,0):index==3?new Vec3(1.25,.65,0)
+        int[] kinds={BURST,ARC,TRAIL,FLIGHT,SHIELD,FLIGHT,PILLAR,ARC};
+        var from=index==2?new Vec3(-2.5,1.1,0):index==3?new Vec3(-2,.65,0):index==5?new Vec3(-2,.65,0):Vec3.ZERO;
+        var to=index==1?new Vec3(4,0,0):index==2?new Vec3(.6,.08,0):index==3?new Vec3(1,.65,0)
                 :index==5?new Vec3(2,.65,0):index==6?new Vec3(0,6,0):new Vec3(1,0,0);
-        int life=index==3||index==5?3:index==6||index==0?9:12;
+        int life = new int[]{9,8,4,3,8,3,9,12}[index];
         float age=still?(index==3||index==5?.65f:2f):(float)(time*life*.95);
-        if((index==3||index==5)&&!still)age=(float)(time*12%1);
-        float[] radii={.75f,.32f,.22f,.22f,.65f,1,5,8};
+        if (!still) {
+            // One local flight interval, then its wake. Do not restart a body every other frame.
+            if (index==3) age=(float)(time*3);
+            if (index==5) age=(float)time;
+            if (index==2) age=(float)(time*9);
+        }
+        float[] radii={.65f,.36f,.22f,.22f,.65f,1,5.5f,8};
         var p=new AbilityVfxPayload(1,-1,1,index,kinds[index],from,to,radii[index],index==7?120:0,life,100,false,7);
         var out=new ArrayList<>(AbilityVfxGeometry.build(p,age,false));
+        if (index==3 || index==5) {
+            var flightEnd=from.lerp(to,Math.min(1,age));
+            var segment=new AbilityVfxPayload(1,-1,1,index,FLIGHT,from,flightEnd,radii[index],0,life,100,false,7);
+            var wake=com.myriad.character.skills.tianxing.ThunderVfxGeometry.wakeForFlight(segment);
+            if (wake!=null) out.addAll(AbilityVfxGeometry.build(wake,age,false));
+        }
+        if (index==1 && !still) {
+            int delay = com.myriad.character.skills.tianxing.ThunderVfxGeometry.RESONANCE_TRAVEL;
+            var splash = new AbilityVfxPayload(1,-1,1,1,BEAM,to,to.add(-1,.1,1.6),.08f,delay,delay+6,100,false);
+            out.addAll(AbilityVfxGeometry.build(splash,age,false));
+        }
+        if(index==2){
+            var base = to.add(0,-.03,0);
+            var shock = new AbilityVfxPayload(1,-1,1,2,BURST,base,base.add(1,0,0),3,360,9,100,false);
+            out.addAll(AbilityVfxGeometry.build(shock,age,false));
+            var wedge = new AbilityVfxPayload(1,-1,1,3,PILLAR,base,base.add(0,2.15,0),.75f,0,9,100+4*((int)age/4),false);
+            var foot = base.add(0,.01,0);
+            var seal = new AbilityVfxPayload(1,-1,1,3,SEAL,foot,foot.add(1,0,0),.65f,360,5,wedge.started(),false);
+            out.addAll(AbilityVfxGeometry.build(wedge,age%4,false));
+            out.addAll(AbilityVfxGeometry.build(seal,age%4,false));
+        }
         if(index==6){
-            var field=new AbilityVfxPayload(1,-1,1,6,SEAL,new Vec3(0,.055,0),new Vec3(1,.055,0),5,360,51,100,false);
+            var field=new AbilityVfxPayload(1,-1,1,6,SEAL,new Vec3(0,.055,0),new Vec3(1,.055,0),5.5f,360,51,100,false);
             out.addAll(AbilityVfxGeometry.build(field,still?2:(float)(time*40),false));
         }
-        if(index==3){
-            for(var end:List.of(new Vec3(1.8,.8,1),new Vec3(1.2,.8,-1))){
-                var chain=new AbilityVfxPayload(1,-1,1,3,BEAM,new Vec3(.8,.65,0),end,.12f,0,6,100,false);
-                out.addAll(AbilityVfxGeometry.build(chain,still?2:(float)(time*6*.95),false));
+        if(index==3 && (still || age>=1)){
+            Vec3 head = from.lerp(to,Math.min(1,age));
+            int hop = 1;
+            for (var end : List.of(new Vec3(1.55,.7,-1.25),new Vec3(2.15,.65,1.05))) {
+                var chain = new AbilityVfxPayload(1,-1,1,3,BEAM,head,end,.12f,hop++,6,100,false);
+                out.addAll(AbilityVfxGeometry.build(chain,still?2.5f:(age-1)*2.8f,false));
+                head = end;
             }
         }
+        Vec3 camera = new Vec3(.462,.555,.693);
+        out.removeIf(q -> q.b().subtract(q.a()).cross(q.c().subtract(q.a())).dot(camera) <= 1e-12);
         out.sort(Comparator.comparingDouble(PreviewThunderPixelVfx::depth));return out;
     }
     private static BufferedImage board(double time,boolean still,boolean dark) {
         var image=new BufferedImage(W*4,H*2+38,BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         g.setColor(new Color(18,24,29));g.fillRect(0,0,image.getWidth(),image.getHeight());
-        g.setFont(new Font("Microsoft YaHei",Font.PLAIN,15));g.setColor(new Color(220,225,225));g.drawString("天刑 · 原生256px高清动态特效 / 实际网格与UV离线投影，非游戏截图",14,25);
+        g.setFont(new Font("Dialog",Font.PLAIN,15));g.setColor(new Color(220,225,225));g.drawString("天刑 · 分层雷光  /  八个技能的离线分阶段预览（非游戏截图，各格独立放慢）",14,25);
         for(int index=0;index<8;index++) {
-            scale=new double[]{65,95,50,75,95,75,22,18}[index]*1.5;
+            scale=new double[]{109,67,48,58,95,64,24,25}[index]*1.5;
             int x=index%4*W,y=index/4*H+38;
             g.setColor(dark?new Color(14,23,40):new Color(130,155,117));g.fillRect(x+1,y+1,W-2,H-2);
             g.setColor(new Color(255,255,255,24));
@@ -82,7 +120,7 @@ public final class PreviewThunderPixelVfx {
             var cell=(Graphics2D)g.create();cell.clipRect(x+1,y+28,W-2,H-30);
             for(var q:mesh(index,time,still)) {
                 var points=new Vec3[]{q.a(),q.b(),q.c(),q.d()};var xy=new double[4][];
-                for(int i=0;i<4;i++){xy[i]=screen(points[i]);xy[i][0]+=x+W*.46;xy[i][1]+=y+H*.72;}
+                for(int i=0;i<4;i++){xy[i]=screen(points[i]);xy[i][0]+=x+W*(index==1||index==7?.22:index==3?.54:.46);xy[i][1]+=y+H*(index==1?.35:index==0||index==2||index==7?.55:index==6?.66:.70);}
                 var texture=tint(q.material(),q.color());
                 double u0=q.startU()*texture.getWidth(),u1=q.endU()*texture.getWidth();
                 double v0=q.startV()*texture.getHeight(),v1=q.endV()*texture.getHeight();
@@ -100,7 +138,7 @@ public final class PreviewThunderPixelVfx {
         try(var stream=ImageIO.createImageOutputStream(path.toFile())) {
             writer.setOutput(stream);writer.prepareWriteSequence(null);
             for(int i=0;i<24;i++) {
-                var frame=board(i/24.0,false,false);
+                var frame=board(i/24.0,false,true);
                 var metadata=writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(frame),null);
                 String format=metadata.getNativeMetadataFormatName();var tree=(IIOMetadataNode)metadata.getAsTree(format);
                 var control=(IIOMetadataNode)tree.getElementsByTagName("GraphicControlExtension").item(0);
