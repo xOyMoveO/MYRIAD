@@ -22,7 +22,8 @@ public final class ProjectileBasicAttack {
     public record Segment(ServerPlayer caster, Vec3 from, Vec3 end, Vec3 blockEnd,
                           boolean blocked, boolean windBlocked) {
         public List<LivingEntity> candidates(double radius, Predicate<LivingEntity> eligible) {
-            double padding = BasicAttackAssist.enabled() ? Math.max(radius, BasicAttackAssist.MAX_PADDING) : radius;
+            double padding = BasicAttackAssist.enabled()
+                    ? radius + BasicAttackAssist.MAX_PROJECTILE_EXTRA_PADDING : radius;
             return caster.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, end).inflate(padding),
                     target -> canHit(caster, target) && eligible.test(target));
         }
@@ -68,15 +69,20 @@ public final class ProjectileBasicAttack {
 
     /** A legal baseline hit takes priority before this search is called. */
     public static Hit firstAssistedHit(Segment segment, List<LivingEntity> candidates, double radius, double remaining) {
+        return firstAssistedHit(segment, candidates, radius, remaining, 0.0);
+    }
+
+    public static Hit firstAssistedHit(Segment segment, List<LivingEntity> candidates, double radius,
+            double remaining, double traveled) {
         if (!BasicAttackAssist.enabled()) return null;
         BasicAttackAssist.Contact best = null;
         LivingEntity target = null;
         for (LivingEntity candidate : candidates) {
             if (!BasicAttackAssist.canAssist(segment.caster(), candidate)) continue;
-            var contact = BasicAttackAssist.contact(segment.from(), segment.end(), segment.blocked(), remaining,
-                    candidate.getBoundingBox(), radius);
+            var contact = BasicAttackAssist.projectileContact(segment.from(), segment.end(), segment.blocked(),
+                    remaining, candidate.getBoundingBox(), radius, traveled);
             if (contact == null || !segment.reaches(contact.point(), contact.originalPoint(), remaining)) continue;
-            if (BasicAttackAssist.precedes(contact, candidate.getId(), best, target == null ? 0 : target.getId())) {
+            if (BasicAttackAssist.precedesMelee(contact, candidate, best, target)) {
                 best = contact;
                 target = candidate;
             }

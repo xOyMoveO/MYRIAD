@@ -29,6 +29,9 @@ import net.minecraft.world.phys.HitResult;
 
 @Environment(EnvType.CLIENT)
 public final class MeleeAssistInput {
+    private static int lastWhiffTick = Integer.MIN_VALUE;
+    private static final int WHIFF_CADENCE_TICKS = 4;
+
     private MeleeAssistInput() {}
 
     public static boolean shouldAssist(Minecraft mc) {
@@ -44,6 +47,27 @@ public final class MeleeAssistInput {
         return PlayerDataProvider.isInitialWeapon(weapon) && weapon.isItemEnabled(mc.level.enabledFeatures())
                 && !weapon.has(DataComponents.PIERCING_WEAPON) && !player.cannotAttackWithItem(weapon, 0)
                 && MeleeAssistTargeting.find(player, target -> visibleOpponent(player, target)) != null;
+    }
+
+    /** Prevent vanilla MISS from imposing a 10-tick lockout and wiping full melee cooldown during combat. */
+    public static boolean consumeCombatAirWhiff(Minecraft mc) {
+        var player = mc.player;
+        if (player == null || mc.level == null || mc.gui.screen() != null
+                || mc.hitResult == null || mc.hitResult.getType() != HitResult.Type.MISS
+                || mc.getCameraEntity() != player || !ClientDataHolder.canFight()
+                || !VanillaMeleeAttack.usesVanilla(CharacterType.byId(ClientDataHolder.characterId()))
+                || !player.isAlive() || player.isSpectator() || player.isHandsBusy() || player.isUsingItem()
+                || ClientDataHolder.buffTicks("g1_shuo_sheathing") > 0) return false;
+        var weapon = player.getMainHandItem();
+        if (!PlayerDataProvider.isInitialWeapon(weapon) || !weapon.isItemEnabled(mc.level.enabledFeatures())
+                || weapon.has(DataComponents.PIERCING_WEAPON) || player.cannotAttackWithItem(weapon, 0)) {
+            return false;
+        }
+        if (player.tickCount - lastWhiffTick >= WHIFF_CADENCE_TICKS) {
+            lastWhiffTick = player.tickCount;
+            player.swing(InteractionHand.MAIN_HAND, weapon.getAttackAnimation(), false);
+        }
+        return true;
     }
 
     /** Exact vanilla selections can include structures; the assist keeps its narrower target list. */
@@ -64,7 +88,7 @@ public final class MeleeAssistInput {
         return visibleOpponent(player, target);
     }
 
-    private static boolean visibleOpponent(LocalPlayer player, LivingEntity target) {
+    public static boolean visibleOpponent(LocalPlayer player, LivingEntity target) {
         if (target.isInvisible() || target.isInvisibleTo(player)) return false;
         boolean practice = player.level().dimension().equals(TrainingGroundMap.KEY);
         if (practice && !TrainingGround.mayPreselectPracticeTarget(player, target)) return false;
@@ -81,10 +105,10 @@ public final class MeleeAssistInput {
     }
 
     public static void send(LocalPlayer player, boolean buffered) {
-        // Keep the normal movement and hotbar state ahead of the fieldless intent.
+        // Keep exact latest position, rotation and hotbar state ahead of the fieldless intent.
         player.connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot()));
-        player.connection.send(new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(),
-                player.onGround(), player.horizontalCollision));
+        player.connection.send(new ServerboundMovePlayerPacket.PosRot(player.getX(), player.getY(), player.getZ(),
+                player.getYRot(), player.getXRot(), player.onGround(), player.horizontalCollision));
         if (buffered) Packets.sendToServer(new com.myriad.network.NetworkSetup.BufferedMeleePayload());
         else Packets.sendToServer(new MeleeAssistPayload());
         player.resetAttackStrengthTicker();
