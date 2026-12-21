@@ -36,7 +36,7 @@ def lifecycle_lock(directory):
 def launch():
     cmd = ["java", "-Xmx48m"]
     if sys.platform == "darwin":
-        cmd.append("-Dapple.awt.UIElement=true")
+        cmd.append("-Xdock:name=万象 · MYRIAD")
     cmd.append(str(Path(__file__).with_name("StopGame.java")))
     try:
         return subprocess.Popen(cmd, stdin=subprocess.PIPE, **process_options())
