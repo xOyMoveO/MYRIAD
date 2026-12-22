@@ -298,7 +298,8 @@ public final class CovenantLink {
                 + RESONANCE_SPELL_SCALE * cast.totalSpellPower;
         cast.damage(enemy, damage, DamageCalc.Kind.MAGIC, false);
 
-        if (now >= rec.silenceImmuneUntil) {
+        boolean silence = now >= rec.silenceImmuneUntil;
+        if (silence) {
             SilenceSystem.apply(enemy, SILENCE_TICKS);
             if (enemy instanceof ServerPlayer silenced) {
                 DeathRecaps.control(cast.player, silenced, cast.skill.getId(), 6, now, SILENCE_TICKS);
@@ -309,9 +310,11 @@ public final class CovenantLink {
             cast.slow(enemy, IMMUNE_SLOW, IMMUNE_SLOW_TICKS);
         }
 
-        AbilityVisuals.burst(cast, enemy.position(), 1.35);
-        cast.player.level().playSound(null, enemy.getX(), enemy.getY(), enemy.getZ(),
-                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.35F);
+        AbilityVisuals.following(cast, AbilityVfxGeometry.BURST, enemy, 1.35,
+                silence ? SpiritCues.SILENCE : SpiritCues.SLOW, 12);
+        SpiritCues.tone(cast, enemy.getBoundingBox().getCenter(), enemy,
+                silence ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.AMETHYST_CLUSTER_HIT,
+                .9f, silence ? 1.35f : .68f);
 
         dispatchPassiveResonance(cast.player, enemy);
     }
@@ -553,7 +556,7 @@ public final class CovenantLink {
         if (now % 10 == 0 && s.tempBellPos != null && now < s.tempBellUntil) {
             Cast c = AbilityRuntime.context(owner, q);
             AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL, s.tempBellPos.add(0, 0.06, 0),
-                    s.tempBellPos.add(c.forward(1)).add(0, 0.06, 0), 1.35, 360, 10, false);
+                    s.tempBellPos.add(c.forward(1)).add(0, 0.06, 0), 1.35, SpiritCues.BELL, (int) Math.min(10, s.tempBellUntil - now), false);
         }
     }
 

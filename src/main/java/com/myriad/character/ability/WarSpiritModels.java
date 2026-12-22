@@ -24,24 +24,26 @@ public final class WarSpiritModels {
     }
 
     public static void wave(AbilityMeshBuilder b,Vec3 at,Vec3 f,Vec3 right) {
-        draw(b,at,f,right,WarSpiritModelParts.WAVE,WAR_HD_WAVE_MODEL,.067,0);
+        draw(b,at,f,right,WarSpiritModelParts.WAVE,WAR_HD_WAVE_MODEL,.067,0,false);
     }
 
-    public static void crane(AbilityMeshBuilder b,Vec3 at,Vec3 f,Vec3 right,double clock) {
-        draw(b,at,f,right,WarSpiritModelParts.CRANE,SPIRIT_HD_CRANE_MODEL,.057,.22*Math.sin(clock*.72));
+    public static void crane(AbilityMeshBuilder b,Vec3 at,Vec3 f,Vec3 right,double clock,boolean hollow) {
+        draw(b,at,f,right,WarSpiritModelParts.CRANE,SPIRIT_HD_CRANE_MODEL,.057,.22*Math.sin(clock*.72),hollow);
     }
 
     public static void beacon(AbilityMeshBuilder b,Vec3 at,Vec3 f,Vec3 right) {
-        draw(b,at,f,right,WarSpiritModelParts.BEACON,SPIRIT_HD_BEACON_MODEL,.155,0);
+        draw(b,at,f,right,WarSpiritModelParts.BEACON,SPIRIT_HD_BEACON_MODEL,.155,0,false);
     }
 
-    private static void draw(AbilityMeshBuilder b,Vec3 at,Vec3 f,Vec3 right,float[][] parts,int material,double scale,double flap) {
+    private static void draw(AbilityMeshBuilder b,Vec3 at,Vec3 f,Vec3 right,float[][] parts,int material,double scale,double flap,boolean hollow) {
         Vec3 x=right.scale(scale),y=f.cross(x),z=f.scale(scale);
         for(float[] part:parts) {
             Vec3[] vertices=new Vec3[8];
             // Folded wing strips articulate together; the beak, chest and tail stay rigid.
             double cx=0;
             for(int v=0;v<8;v++)cx+=part[1+v*3]/8.0;
+            // Leave the gilt ribs and white creases of the original wing, removing only the paper infill.
+            if(hollow && Math.abs(cx)>2 && part[0]==1)continue;
             double theta=Math.abs(cx)>2?Math.copySign(1,cx)*flap:0;
             double root=Math.copySign(1.35,cx),c=Math.cos(theta),s=Math.sin(theta);
             for(int v=0;v<8;v++) {
