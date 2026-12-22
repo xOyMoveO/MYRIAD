@@ -20,6 +20,17 @@ public abstract class AbilityPresentationMixin {
         detail.addProperty("life",payload.life());
         detail.addProperty("angle", payload.angle());
         detail.addProperty("personal", payload.personal());
+        if (payload.theme() == 0) {
+            // Only describe packets already delivered to this client. Never query hidden entities.
+            detail.addProperty("instance", payload.instance());
+            detail.addProperty("anchor", payload.anchor());
+            detail.addProperty("fromX", payload.from().x);
+            detail.addProperty("fromY", payload.from().y);
+            detail.addProperty("fromZ", payload.from().z);
+            detail.addProperty("toX", payload.to().x);
+            detail.addProperty("toY", payload.to().y);
+            detail.addProperty("toZ", payload.to().z);
+        }
         MyriadInputBridge.observePresentation("ability_vfx",detail);
         var client = net.minecraft.client.Minecraft.getInstance();
         if (client.player != null && client.player.getId() == payload.owner() && payload.valid()

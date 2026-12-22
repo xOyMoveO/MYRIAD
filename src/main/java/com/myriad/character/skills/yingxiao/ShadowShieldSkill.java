@@ -6,7 +6,9 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.network.payload.AbilityVfxPayload;
+import net.minecraft.server.level.ServerPlayer;
 import com.myriad.network.payload.NightSkillViewPayload;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -89,10 +91,9 @@ public final class ShadowShieldSkill extends AbilitySkill {
                 () -> triggerTwinSpin(c, c.player.position(), leftClone.pos()), false, false);
     }
 
-    @Override public boolean visibleEffect(net.minecraft.server.level.ServerPlayer viewer,
-                                           com.myriad.network.payload.AbilityVfxPayload effect) {
+    @Override public boolean visibleEffect(ServerPlayer viewer, AbilityVfxPayload effect) {
         // Show the settled circles, never a breadcrumb trail during the concealed recoil.
-        return effect.kind() != com.myriad.character.ability.AbilityVfxGeometry.TRAIL || viewer.getId() == effect.owner();
+        return effect.kind() != AbilityVfxGeometry.TRAIL || viewer.getId() == effect.owner();
     }
 
     private void triggerTwinSpin(Cast c, Vec3 bodyPos, Vec3 clonePos) {

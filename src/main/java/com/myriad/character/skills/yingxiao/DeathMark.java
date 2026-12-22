@@ -6,6 +6,7 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.Packets;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerData;
@@ -156,7 +157,7 @@ public final class DeathMark {
         var packet = new AbilityVfxPayload(c.player.getId(), target.getId(), 0, 6, SEAL,
                 feet, feet.add(0, 0, 1), .78f, signal, life, now, false);
         AbilityVisuals.broadcast(c.player, packet, viewer -> viewer != target
-                && com.myriad.game.lane.VisionSystem.canSee(viewer, target) && viewer.hasLineOfSight(target));
+                && VisionSystem.canSee(viewer, target) && viewer.hasLineOfSight(target));
         if (target instanceof ServerPlayer victim) {
             // Remain readable after a return or concealment without sending the attacker's position or heading.
             Packets.sendToPlayer(victim, new AbilityVfxPayload(victim.getId(), victim.getId(), 0, 6, SEAL,
@@ -166,9 +167,12 @@ public final class DeathMark {
 
     private static void detonate(ServerPlayer owner, LivingEntity target, Mark mark) {
         float damage = mark.pendingDamage();
-        if (damage <= 0.0f) return;
         Cast uaCast = uaCast(owner);
         if (uaCast == null) return;
+        if (damage <= 0.0f) {
+            AbilityVisuals.following(uaCast, BURST, target, .3, 1, 6);
+            return;
+        }
         if (uaCast.damage(target, damage, DamageCalc.Kind.PHYSICAL, false)) {
             NightAudio.impact(uaCast, target, Night.CONTACT);
         }

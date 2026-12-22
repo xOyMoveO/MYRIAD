@@ -4,7 +4,6 @@ import static com.myriad.registry.ModSounds.Night.*;
 
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.network.payload.NightSkillViewPayload;
 import com.myriad.player.PlayerDataProvider;
@@ -77,11 +76,10 @@ public final class ShadowReturnSkill extends AbilitySkill {
         if (clone == null || !c.safe(clone.pos())) return;
         Vec3 dest = clone.pos();
         Vec3 from = c.player.position();
-        AbilityVisuals.beam(c, from.add(0, .45, 0), dest.add(0, .45, 0), .15);
-        AbilityVisuals.burst(c, dest, .6);
         var departing = NightAudio.listeners(c, from);
         c.player.teleportTo(dest.x, dest.y, dest.z);
         if (c.player.position().distanceToSqr(dest) < 1.0e-6) {
+            NightVisuals.returned(c, from, dest, .6);
             NightAudio.send(departing, from, RETURN_VANISH);
             NightAudio.play(c, dest, RETURN_ARRIVE);
             ShadowClones.Clone remnant = ShadowClones.spawnRemnant(c.player, from);

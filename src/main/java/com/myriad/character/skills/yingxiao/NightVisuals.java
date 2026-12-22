@@ -10,7 +10,7 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 public final class NightVisuals {
     private NightVisuals(){}
     static final int REGULAR = 41, ULTIMATE = 42, REMNANT = 43;
-    static final int SPIN = 48;
+    static final int REVEAL = 47, SPIN = 48;
     static final int BACKSTAB = 44, ISOLATED = 45, ISOLATED_CLONE = 46;
 
     static void confirmed(Cast c, LivingEntity target, int signal) {
@@ -34,7 +34,7 @@ public final class NightVisuals {
     }
     static void reveal(Cast c) {
         Vec3 at = c.player.position().add(0, .06, 0);
-        AbilityVisuals.emit(c, SEAL, at, at.add(0, 0, 1), .72, 47, 6, false);
+        AbilityVisuals.emit(c, SEAL, at, at.add(0, 0, 1), .72, REVEAL, 6, false);
     }
     public static void vanish(Cast c){AbilityVisuals.burst(c,c.player.position().add(0,.3,0),.85);}
     public static void assault(Cast c){
@@ -71,14 +71,10 @@ public final class NightVisuals {
         AbilityVisuals.emit(c, SEAL, floor, floor.add(0, 0, 1), radius, SPIN, 8, false);
         AbilityVisuals.emit(c, ARC, center.add(0, .42, 0), center.add(0, .42, 1), radius * .9, 360, 8, false);
     }
-    public static void deathMarkPulse(Cast c, LivingEntity target) {
-        Vec3 at = target.position().add(0, target.getBbHeight() + .35, 0);
-        AbilityVisuals.emit(c, SEAL, at, at.add(c.forward(1)), .45, 0, 7, false);
-    }
-    public static void deathMarkDetonate(Cast c, LivingEntity target, boolean backstabEnhanced) {
-        Vec3 at = target.position().add(0, target.getBbHeight() * .5, 0);
-        AbilityVisuals.emit(c, BURST, at, at.add(c.forward(1)), backstabEnhanced ? 1.05 : .82, 0, 10, false);
-        AbilityVisuals.emit(c, ARC, at, at.add(c.forward(1)), .95, 160, 8, false);
+    public static void returned(Cast c, Vec3 from, Vec3 to, double width) {
+        // A return is a teleport. Do not draw an attack through the terrain in between.
+        fizzle(c, from.add(0, .42, 0));
+        AbilityVisuals.burst(c, to, width);
     }
     public static void shield(Cast c){
         Vec3 at = c.player.position().add(0, .35, 0);

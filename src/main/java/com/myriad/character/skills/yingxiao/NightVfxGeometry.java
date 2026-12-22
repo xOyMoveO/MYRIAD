@@ -219,7 +219,7 @@ public final class NightVfxGeometry {
                     }
                     return;
                 }
-                if(p.variant()==3 && p.angle()==47) {
+                if(p.variant()==3 && p.angle()==NightVisuals.REVEAL) {
                     seal(at,r*(1-progress*.72),.92,true);
                     smoke(at.add(0,.6*progress,0),.3,phase,.55,1);
                     return;

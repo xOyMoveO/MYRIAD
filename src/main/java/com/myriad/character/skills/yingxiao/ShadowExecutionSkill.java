@@ -107,10 +107,9 @@ public final class ShadowExecutionSkill extends AbilitySkill {
         Vec3 from = c.player.position();
         Vec3 dest = clone.pos();
         var departing = NightAudio.listeners(c, from);
-        AbilityVisuals.beam(c, from.add(0, .45, 0), dest.add(0, .45, 0), .18);
-        AbilityVisuals.burst(c, dest, .7);
         c.player.teleportTo(dest.x, dest.y, dest.z);
         if (c.player.position().distanceToSqr(dest) < 1.0e-6) {
+            NightVisuals.returned(c, from, dest, .7);
             c.player.setDeltaMovement(Vec3.ZERO);
             c.player.syncVelocity = true;
             c.player.resetFallDistance();

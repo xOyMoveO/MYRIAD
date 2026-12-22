@@ -9,7 +9,7 @@ public final class NightDaggerMotion {
                     mix(pitch,to.pitch,t), mix(yaw,to.yaw,t), mix(roll,to.roll,t), mix(wrist,to.wrist,t), mix(grip,to.grip,t));
         }
     }
-    public static final Pose IDLE = new Pose(.545,-.345,-.89,-8,-14,19,-6,0);
+    public static final Pose IDLE = new Pose(.585,-.213,-.93,-11,-16,11,-6,0);
     private record Key(double time, Pose pose) { }
     private static Key k(double t, double x,double y,double z,double pitch,double yaw,double roll,double wrist) {
         return k(t,x,y,z,pitch,yaw,roll,wrist,0);
@@ -18,7 +18,7 @@ public final class NightDaggerMotion {
         return new Key(t,new Pose(x,y,z,pitch,yaw,roll,wrist,grip));
     }
     private static final Key[][] ATTACKS = {
-        {new Key(0,IDLE), k(.16,.60,-.42,-.79,-18,-28,56,-9),
+        {new Key(0,IDLE), k(.16,.62,-.32,-.83,-18,-28,42,-9),
             k(.40,.27,-.13,-1.22,62,5,82,0), k(.55,.23,-.12,-1.28,65,6,82,0), k(.78,.48,-.34,-1.02,24,-7,48,0), new Key(1,IDLE)},
         // The reverse grip drops from above the sight line while the tip drives into the target.
         {new Key(0,IDLE), k(.18,.53,.12,-.97,12,-8,64,0),
