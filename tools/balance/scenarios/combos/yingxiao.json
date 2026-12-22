@@ -1,6 +1,6 @@
 {
   "scenarioId": "yingxiao.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
   "baselineCommit": "d94b3534ef6fcff7d7fef1263b33425575a4a479",
   "role": "yingxiao",
@@ -34,19 +34,15 @@
     "g1_yingxiao_n1": {
       "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowDaggerSkill.java",
       "range": 15,
-      "events": [
-        {
-          "effect": "damage",
-          "kind": "damage",
-          "at": 0,
-          "speed": 1.95
-        }
-      ]
+      "events": [],
+      "speed": 1.95,
+      "extraSlow": 10,
+      "movementRate": 0.75
     },
     "g1_yingxiao_n2": {
       "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowVanishSkill.java",
       "events": [],
-      "context": "预置状态按起点约束。隐身及移速期间的净规避单列缺口。"
+      "context": "主动破隐生成常规影，过期不留影。"
     },
     "g1_yingxiao_ma": {
       "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowAssaultSkill.java",
@@ -55,16 +51,19 @@
         {
           "effect": "damage",
           "kind": "damage",
-          "at": 2
+          "at": 2,
+          "clock": "action_tick"
         },
         {
           "kind": "position",
           "at": 5,
-          "distance": 2.3
+          "distance": 2.3,
+          "clock": "action_tick"
         }
       ],
       "motion": 5,
-      "basicDuringMotion": true
+      "basicDuringMotion": true,
+      "movementRate": 0.6
     },
     "g1_yingxiao_mb": {
       "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowReturnSkill.java",
@@ -73,49 +72,37 @@
         {
           "effect": "damage",
           "kind": "damage",
-          "at": 2
+          "at": 2,
+          "clock": "action_tick"
         },
         {
           "kind": "position",
           "at": 4,
-          "distance": 2.3
+          "distance": 2.3,
+          "clock": "action_tick"
         }
       ],
       "point": true,
       "motion": 4,
       "recast": "return",
-      "recastWindow": 60,
+      "recastWindow": 90,
       "basicDuringMotion": true
     },
     "g1_yingxiao_ua": {
       "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowExecutionSkill.java",
       "range": 8,
-      "events": [
-        {
-          "kind": "position",
-          "at": 0,
-          "distance": 1.65,
-          "behind": true
-        },
-        {
-          "effect": "damage",
-          "kind": "damage",
-          "at": 0
-        }
-      ],
-      "paidWindup": 16
+      "events": [],
+      "paidWindup": 16,
+      "recast": "return",
+      "recastWindow": "recast_window",
+      "landingOffset": 1.02,
+      "backstabBonus": 0.15
     },
     "g1_yingxiao_ub": {
       "source": "src/main/java/com/myriad/character/skills/yingxiao/ShadowShieldSkill.java",
-      "events": [
-        {
-          "effect": "shield",
-          "kind": "shield",
-          "at": 0,
-          "duration": 80,
-          "target": "self"
-        }
-      ]
+      "events": [],
+      "recoilTicks": 3,
+      "movementRate": 0.65
     }
   },
   "execution": {
@@ -158,12 +145,33 @@
         "support"
       ],
       "reason": "隐身与移速没有相同敌方决策的证据。"
+    },
+    "g1_yingxiao_n1": {
+      "axes": [
+        "damage",
+        "control"
+      ],
+      "reason": "一维定向回放，未模拟转身、侧移、地形、风墙和侦查；弹体按发射距离估算到达。"
+    },
+    "g1_yingxiao_ua": {
+      "axes": [
+        "damage",
+        "control"
+      ],
+      "reason": "一维定向回放，未模拟转身、侧移、地形、风墙和侦查；弹体按发射距离估算到达。"
+    },
+    "g1_yingxiao_ub": {
+      "axes": [
+        "damage",
+        "control"
+      ],
+      "reason": "一维定向回放，未模拟转身、侧移、地形、风墙和侦查；弹体按发射距离估算到达。"
     }
   },
   "scripted": [
     {
       "scenarioId": "yingxiao.backstab_21a34_finisher_cherry_v2",
-      "scenarioVersion": 1,
+      "scenarioVersion": 2,
       "category": "position_advantage",
       "status": "candidate_l3_partial",
       "applicableBuilds": [
@@ -274,7 +282,7 @@
     },
     {
       "scenarioId": "yingxiao.backstab_21a34_finisher",
-      "scenarioVersion": 1,
+      "scenarioVersion": 2,
       "category": "position_advantage",
       "status": "candidate_l3_partial",
       "applicableBuilds": [
@@ -374,7 +382,7 @@
     },
     {
       "scenarioId": "yingxiao.return_step",
-      "scenarioVersion": 1,
+      "scenarioVersion": 2,
       "category": "position_advantage",
       "status": "candidate_l3_partial",
       "applicableBuilds": [
@@ -409,6 +417,59 @@
           },
           {
             "action": "basic_attack"
+          }
+        ]
+      }
+    },
+    {
+      "scenarioId": "yingxiao.triple_dagger_return",
+      "scenarioVersion": 1,
+      "category": "position_advantage",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "g1_yingxiao_pb",
+        "g1_yingxiao_mb",
+        "g1_yingxiao_ua"
+      ],
+      "startState": {
+        "distance": 6
+      },
+      "opponentCondition": "solo",
+      "opponentOverrides": {
+        "retreatPerActionTick": 0
+      },
+      "windows": {
+        "burst": 30,
+        "sustained": 120
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "e"
+          },
+          {
+            "action": "wait_until",
+            "condition": "motion_finished",
+            "maxTicks": 12
+          },
+          {
+            "action": "cast",
+            "skill": "r"
+          },
+          {
+            "action": "wait_until",
+            "condition": "channel_finished",
+            "maxTicks": 24
+          },
+          {
+            "action": "cast",
+            "skill": "q"
+          },
+          {
+            "action": "recast",
+            "skill": "r"
           }
         ]
       }
