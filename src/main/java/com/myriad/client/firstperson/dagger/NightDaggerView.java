@@ -90,7 +90,7 @@ public final class NightDaggerView {
                 // Only an empty offhand is available for the support gesture.
                 event.setCanceled(true);return true;
             }
-            // Only one idle hand; never conceal a real offhand item such as a map.
+            // The paired blades render together; never conceal a real offhand item such as a map.
             if (event.getItemStack().isEmpty()) { event.setCanceled(true); return true; }
             return false;
         }
@@ -105,6 +105,8 @@ public final class NightDaggerView {
         if (skill.action() >= 0 || MOTION.hasPose(now)) event.holdEquipped();
         var pose=mainPose(skill,now);
         boolean left=mc.player.getMainArm()==HumanoidArm.LEFT;
+        boolean paired = skill.action() < 0 && mc.player.getOffhandItem().isEmpty();
+        if (paired && MOTION.offStrike(now)) left = !left;
         boolean slim=mc.player.getSkin().model()==PlayerModelType.SLIM;
         PoseStack stack=event.getPoseStack();
         stack.pushPose();
@@ -130,7 +132,17 @@ public final class NightDaggerView {
             try{stack.scale(.55f,.55f,.55f);NightSkillHandRenderer.submit(event,stack,NightSkillHandVfx.needle(skill));}
             finally{stack.popPose();}
         } finally { stack.popPose(); }
-        if(skill.showOff() && mc.player.getOffhandItem().isEmpty()){
+        if (paired) {
+            var guard = MOTION.guard(now);
+            stack.pushPose();
+            try {
+                stack.mulPose(NightDaggerRig.wrist(guard,!left));
+                submitArm(event,stack,mc,slim,!left);
+                stack.mulPose(NightDaggerRig.blade(!left,guard.grip()));
+                com.myriad.client.platform.ClientItemRenderer.submit(mc.player,renderDagger,
+                        ItemDisplayContext.NONE,stack,event.getSubmitNodeCollector(),event.getPackedLight());
+            } finally { stack.popPose(); }
+        } else if(skill.showOff() && mc.player.getOffhandItem().isEmpty()){
             stack.pushPose();try{
                 stack.mulPose(NightDaggerRig.wrist(skill.off(),!left));
                 submitArm(event,stack,mc,slim,!left);

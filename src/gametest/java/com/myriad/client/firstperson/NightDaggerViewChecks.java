@@ -18,6 +18,12 @@ public final class NightDaggerViewChecks {
         for (int combo=0;combo<6;combo++) {
             motion.attack(next,20);
             h.assertTrue(motion.index()==combo%3,"Forward stab, overhead hammer, forward-grip slash, repeat");
+            double middle = next + motion.duration() * .5;
+            h.assertTrue(motion.offStrike(middle) == (combo % 3 == 1), "Second cut passes to the opposite dagger");
+            var guard = motion.guard(middle);
+            h.assertTrue(guard.equals(motion.guard(middle)) && guard.x() > NightDaggerMotion.IDLE.x()
+                    && guard.y() < NightDaggerMotion.IDLE.y(), "Guard retracts off the reticle and sampling is idempotent");
+            h.assertTrue(motion.guard(next + motion.duration()).equals(NightDaggerMotion.IDLE), "Guard settles with the strike");
             for (int i=0;i<=200;i++) {
                 var pose=motion.sample(next+motion.duration()*i/200);
                 for (boolean left:new boolean[]{false,true}) for (boolean slim:new boolean[]{false,true}) {

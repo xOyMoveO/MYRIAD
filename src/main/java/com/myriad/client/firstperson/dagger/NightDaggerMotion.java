@@ -18,8 +18,8 @@ public final class NightDaggerMotion {
         return new Key(t,new Pose(x,y,z,pitch,yaw,roll,wrist,grip));
     }
     private static final Key[][] ATTACKS = {
-        {new Key(0,IDLE), k(.16,.56,-.27,-.88,0,-22,72,0),
-            k(.40,.27,-.13,-1.22,62,5,82,0), k(.55,.23,-.12,-1.28,65,6,82,0), k(.78,.39,-.30,-1.09,35,0,62,0), new Key(1,IDLE)},
+        {new Key(0,IDLE), k(.16,.60,-.42,-.79,-18,-28,56,-9),
+            k(.40,.27,-.13,-1.22,62,5,82,0), k(.55,.23,-.12,-1.28,65,6,82,0), k(.78,.48,-.34,-1.02,24,-7,48,0), new Key(1,IDLE)},
         // The reverse grip drops from above the sight line while the tip drives into the target.
         {new Key(0,IDLE), k(.18,.53,.12,-.97,12,-8,64,0),
             k(.30,.46,.43,-1.04,28,-4,58,0), k(.47,.25,.055,-1.48,64,-2,64,0),
@@ -75,6 +75,14 @@ public final class NightDaggerMotion {
         }
         return IDLE;
     }
+    // Mirrored at the wrist just like the striking blade. Never advance the combo when sampling the guard.
+    private static final Pose GUARD = new Pose(.64,-.44,-.84,-18,-24,40,-10,0);
+    public Pose guard(double tick) {
+        double u = progress(tick);
+        return u < 0 ? IDLE : IDLE.blend(GUARD, Math.pow(Math.sin(Math.PI*u), 2));
+    }
+    public boolean offStrike(double tick) { return index == 1 && hasPose(tick); }
+
     private double hitPath() { return index == 0 ? .40 : index == 1 ? .47 : .49; }
     private double endPath() { return index == 0 ? .55 : index == 1 ? .70 : .62; }
     public int index() { return index; }

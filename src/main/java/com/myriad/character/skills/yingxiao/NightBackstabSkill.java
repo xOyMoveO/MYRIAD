@@ -3,7 +3,7 @@ package com.myriad.character.skills.yingxiao;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.registry.ModSounds.Night;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
@@ -46,7 +46,16 @@ public final class NightBackstabSkill extends AbilitySkill {
         Cast c = AbilityRuntime.context(h.player(), this);
         Vec3 origin = ShadowClones.currentAttackOrigin(h.player());
         if (!ShadowClones.isBehind(origin, h.target())) return;
-        AbilityVisuals.arc(c, h.target().position().add(0, h.target().getBbHeight() * .30, 0), .65, 95);
+        NightVisuals.confirmed(c, h.target(), NightVisuals.BACKSTAB);
+        var accents = c.memory("backstab_audio");
+        if (accents.last != c.now()) {
+            accents.last = c.now();
+            accents.targets.clear();
+        }
+        if (accents.targets.getOrDefault(h.target().getUUID(), -1L) != c.now()) {
+            accents.targets.put(h.target().getUUID(), c.now());
+            NightAudio.impact(c, h.target(), Night.STAB);
+        }
         var m = c.memory();
         if (m.targets.getOrDefault(h.target().getUUID(), 0L) <= c.now()) {
             m.targets.put(h.target().getUUID(), c.now() + ICD_TICKS);

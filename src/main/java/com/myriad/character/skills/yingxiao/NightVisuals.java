@@ -9,6 +9,16 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 /** Night-only event composition. Each independent skill decides when these cues occur. */
 public final class NightVisuals {
     private NightVisuals(){}
+    static final int REGULAR = 41, ULTIMATE = 42, REMNANT = 43;
+    static final int BACKSTAB = 44, ISOLATED = 45, ISOLATED_CLONE = 46;
+
+    static void confirmed(Cast c, LivingEntity target, int signal) {
+        Vec3 source = ShadowClones.currentAttackOrigin(c.player);
+        Vec3 toward = source.subtract(target.position()).multiply(1, 0, 1).normalize();
+        if (toward.lengthSqr() < 1e-6) toward = Vec3.directionFromRotation(0, target.getYRot()).scale(-1);
+        AbilityVisuals.following(c, BURST, target, toward, .62, signal, 7);
+    }
+
     public static void daggerRelease(Cast c){
         Vec3 at=c.player.getEyePosition().add(c.player.getLookAngle().scale(.9)).add(0,-.42,0);
         AbilityVisuals.emit(c,ARC,at,at.add(c.forward(1)),.42,70,6,false);
@@ -76,13 +86,13 @@ public final class NightVisuals {
     }
     public static void cloneStanding(Cast c, ShadowClones.Clone clone) {
         Vec3 at = clone.pos();
-        AbilityVisuals.emit(c, SEAL, at.add(0, .055, 0), at.add(clone.facing()).add(0, .055, 0),
-                clone.isUltimate() ? .78 : .65, 0, 8, false);
-        if (clone.pos().distanceToSqr(c.player.position()) > 0.36
-                && clone.pos().distanceToSqr(c.player.position()) <= ShadowClones.LINK_RANGE_SQR) {
-            AbilityVisuals.emit(c, BEAM, at.add(0, .55, 0), c.player.position().add(0, .55, 0),
-                    0.06, 0, 7, false);
-        }
+        int pattern = clone.isUltimate() ? ULTIMATE
+                : clone.expiresAt() - clone.createdAt() == ShadowClones.REMNANT_TICKS ? REMNANT : REGULAR;
+        // Only the owner needs the persistent identity. An echo must never point back to a moving assassin.
+        Vec3 foot = at.add(0, .055, 0);
+        int life = Math.min(6, clone.remainingTicks(c.now()));
+        if (life > 0) AbilityVisuals.emit(c, SEAL, foot, foot.add(clone.facing()),
+                clone.isUltimate() ? .78 : .65, pattern, life, true);
     }
     public static void cloneExpire(Cast c, Vec3 pos) {
         AbilityVisuals.emit(c, BURST, pos.add(0, .35, 0), pos.add(c.forward(1)).add(0, .35, 0),

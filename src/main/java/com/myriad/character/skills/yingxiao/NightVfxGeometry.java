@@ -132,6 +132,22 @@ public final class NightVfxGeometry {
                 if(!low){smoke(centre.subtract(f.scale(r*.2)),r*.35,phase,.48,3);fragments(centre,f,r*.65,3);}
             }
             case BURST -> {
+                if (p.angle()==NightVisuals.BACKSTAB) {
+                    Vec3 point=at.add(0,.92,0).add(f.scale(.36));
+                    slash(point,f.scale(-1),.49,.83,.98);
+                    plane(point,s,UP,.31,.36,NIGHT_GRAY_IMPACT,WHITE,.9,0,true);
+                    return;
+                }
+                if (p.angle()==NightVisuals.ISOLATED || p.angle()==NightVisuals.ISOLATED_CLONE) {
+                    boolean echo=p.angle()==NightVisuals.ISOLATED_CLONE;
+                    Vec3 point=at.add(0,.68,0).add(f.scale(.32));
+                    for(int sign:new int[]{-1,1}) {
+                        Vec3 offset=s.scale(sign*(.36-.23*progress));
+                        blade(point.add(offset),s.scale(-sign),echo?1.2:.4,echo?.35:.49,.94);
+                    }
+                    seal(at.add(0,.05,0),.53,.87,true);
+                    return;
+                }
                 if(p.angle()==1) {smoke(at,.28+progress*.23,phase,.67,3);return;}
                 if(p.variant()==3) {
                     double spread=.24+progress*.58;
@@ -149,6 +165,18 @@ public final class NightVfxGeometry {
                 }
             }
             case SEAL -> {
+                if (p.personal() && p.variant()==5 && p.angle()>=NightVisuals.REGULAR && p.angle()<=NightVisuals.REMNANT) {
+                    int count=p.angle()==NightVisuals.ULTIMATE?3:p.angle()==NightVisuals.REGULAR?2:1;
+                    if(count>1)seal(at,r,.86,true);
+                    for(int i=0;i<count;i++) {
+                        double a=i*Math.PI*2/count;
+                        Vec3 spoke=f.scale(Math.cos(a)).add(s.scale(Math.sin(a)));
+                        blade(at.add(0,.05,0).add(spoke.scale(.10)),spoke.scale(-1),0,.52,.96);
+                    }
+                    if(count==3)seal(at.add(0,.045,0),r*.59,.83,true);
+                    if(!low)smoke(at.add(0,.36,0),.28,phase,.42,1);
+                    return;
+                }
                 boolean warning=p.personal()||p.angle()==359;
                 seal(at,r,warning?.95:.9,warning);
                 if(warning)return;

@@ -152,7 +152,7 @@ public final class DeathMark {
         Cast uaCast = uaCast(owner);
         if (uaCast == null) return;
         if (uaCast.damage(target, damage, DamageCalc.Kind.PHYSICAL, false)) {
-            NightAudio.impact(uaCast, target, Night.STAB);
+            NightAudio.impact(uaCast, target, Night.CONTACT);
         }
         var center = target.getBoundingBox().getCenter();
         AbilityVisuals.emit(uaCast, BURST, center, center.add(0, 1, 0), 0.95, 0, 10, false);
