@@ -361,8 +361,9 @@ public final class CovenantLink {
 
         s.activePull = new PullTask(ally.getUUID(), ally.position(), dest,
                 s.rescueShieldAmount, s.rescueShieldTicks, cast.skill);
-        AbilityVisuals.emit(cast, AbilityVfxGeometry.BEAM, ally.position().add(0, 0.9, 0),
-                cast.player.position().add(0, 0.9, 0), 0.14, 1, PULL_TICKS, false);
+        var pullCue = new AbilityVfxPayload(cast.player.getId(), -1, 9, cast.skill.index(), AbilityVfxGeometry.BEAM,
+                ally.position().add(0, .9, 0), dest.add(0, .9, 0), .14f, 1, PULL_TICKS, cast.now(), false);
+        AbilityVisuals.broadcast(cast.player, pullCue, viewer -> sees(viewer, ally) && SpiritCues.clear(viewer, pullCue.to()));
         cast.player.level().playSound(null, cast.player.getX(), cast.player.getY(), cast.player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.85F, 1.4F);
         syncHud(cast.player, s, cast.now());
@@ -516,7 +517,9 @@ public final class CovenantLink {
             Cast shieldCast = AbilityRuntime.context(owner, pull.skill);
             shieldCast.shield(owner, pull.shieldAmount, pull.shieldTicks);
             shieldCast.shield(ally, pull.shieldAmount, pull.shieldTicks);
-            AbilityVisuals.burst(shieldCast, pull.destination, 2.0);
+            AbilityVisuals.following(shieldCast, AbilityVfxGeometry.SEAL, owner, .74, SpiritCues.CLEANSE, 12);
+            AbilityVisuals.following(shieldCast, AbilityVfxGeometry.SEAL, ally, .74, SpiritCues.CLEANSE, 12);
+            AbilityVisuals.burst(shieldCast, ally.position(), 2.0);
         }
     }
 

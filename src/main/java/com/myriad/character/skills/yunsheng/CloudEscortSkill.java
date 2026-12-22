@@ -84,7 +84,13 @@ public final class CloudEscortSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
-        c.actionDash(c.point.subtract(c.player.position()), DASH_TICKS, 0, (t, first) -> {}, () -> {
+        boolean extended = c.point.distanceToSqr(c.player.position()) > RANGE * RANGE + .01;
+        c.actionDash(c.point.subtract(c.player.position()), DASH_TICKS, 0, (t, first) -> {}, (from, to) -> {
+            if (extended && from.distanceToSqr(to) > .0025) {
+                AbilityVisuals.emit(c, AbilityVfxGeometry.TRAIL, from.add(0, .7, 0), to.add(0, .7, 0),
+                        .22, SpiritCues.EXTENDED, 6, false);
+            }
+        }, () -> {
             Vec3 landing = c.player.position();
             List<ServerPlayer> selfAllies = c.allies(landing, RADIUS);
 
@@ -107,14 +113,20 @@ public final class CloudEscortSkill extends AbilitySkill {
                 if (ringsOverlap && (recipient == c.player || recipient == linked
                         || (selfAllies.contains(recipient) && allyCircle.contains(recipient)))) {
                     CovenantLink.cleanseSlow(recipient);
+                    AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, recipient, .64, SpiritCues.CLEANSE, 10);
                 }
             }
 
-            AbilityVisuals.burst(c, landing, RADIUS);
+            landingRing(c, landing);
             if (linked != null) {
-                AbilityVisuals.burst(c, linked.position(), RADIUS);
+                landingRing(c, linked.position());
             }
         }, false, false);
+    }
+
+    private static void landingRing(Cast c, Vec3 center) {
+        Vec3 foot = center.add(0, .06, 0);
+        AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL, foot, foot.add(c.forward(1)), RADIUS, SpiritCues.LAND, 12, false);
     }
 
     @Override

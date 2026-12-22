@@ -68,6 +68,11 @@ public final class SpiritVfxGeometry {
             }
             case TRAIL -> {
                 if(at.distanceToSqr(end)<1e-8)break;
+                if(p.angle()==EXTENDED) {
+                    ribbon(b,at,end,s,.31,k,.98);
+                    b.frame(at.lerp(end,.5),s,up,.24,.22,SPIRIT_HD_SIGIL,k,GOLD,.86);
+                    break;
+                }
                 for(int sign:new int[]{-1,1}) {
                     Vec3 off=s.scale(sign*.40).add(0,.10*sign,0);
                     ribbon(b,at.add(off),end.add(off),up,.20,k+sign,.94);
@@ -89,7 +94,27 @@ public final class SpiritVfxGeometry {
                 rim(b,at,r+.23,k,.79);
             }
             case SEAL -> {
-                if (p.angle()==BELL) {
+                if (p.angle()==SUBFIELD) {
+                    int count=reduced?8:16;
+                    for(int i=0;i<count;i++) {
+                        double a=(i/(double)count+clock/120)*Math.PI*2;
+                        Vec3 dot=circle(at,r,a,.22+.09*Math.sin(4*a));
+                        Vec3 tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
+                        b.frame(dot,tangent,UP,.22,.26,SPIRIT_HD_SIGIL,k+i,JADE,.96);
+                        b.frame(dot,tangent,new Vec3(Math.cos(a),0,Math.sin(a)),.32,.17,SPIRIT_HD_FLAKES,k,.86);
+                    }
+                } else if (p.angle()==LAND) {
+                    rim(b,at,r,k,.98);
+                    if(!reduced)rim(b,at.add(0,.06,0),r*(.45+.55*t),k+1,.75);
+                } else if (p.angle()==CLEANSE || p.angle()==OVERLAP || p.angle()==REFRESH) {
+                    int color=p.angle()==OVERLAP?GOLD:JADE;
+                    rim(b,at,r,k,.93);
+                    for(int i=0;i<3;i++) {
+                        double a=i*2*Math.PI/3+t*1.3;
+                        Vec3 pos=circle(at,r*.79,a,.18+(p.angle()==REFRESH?.55:1.18*t));
+                        b.frame(pos,new Vec3(-Math.sin(a),0,Math.cos(a)),UP,.19,.3,SPIRIT_HD_SIGIL,k+i,color,.93);
+                    }
+                } else if (p.angle()==BELL) {
                     Vec3 bell=at.add(0,.72+.055*Math.sin(clock*Math.PI/10),0);
                     rim(b,at,.49,k,.93);
                     b.frame(bell,X,UP,.23,.36,SPIRIT_HD_SIGIL,k,.95);
@@ -111,7 +136,7 @@ public final class SpiritVfxGeometry {
                     rim(b,at,expanding,k,.98);
                     rim(b,at.add(0,.065,0),expanding*.69,k+2,.78);
                 } else if(p.variant()==6&&p.angle()==359) {
-                    double settle=1-t*.1;
+                    double settle=1;
                     rim(b,at,r*settle,k,.90);
                     b.frame(at.add(0,.12,0),X,Z,r*.52,r*.52,SPIRIT_HD_FLAKES,k,.83);
                 } else if(p.variant()==6&&p.life()>20) {
