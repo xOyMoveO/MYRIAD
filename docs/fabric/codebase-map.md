@@ -60,7 +60,7 @@
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归 |
 | `game/balance/` | 数值平衡校准、伤害公式、成长与经济检查 |
 | `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
-| `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归。寒泽的状态与弹道见 `casters/HanzeShatterChecks`（`hanze_shatter`），墙体与范围技能见 `casters/HanzeBarrierZoneChecks`（`hanze_barriers`） |
+| `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归。寒泽的状态与弹道见 `casters/HanzeShatterChecks`（`hanze_shatter`），墙体与范围技能见 `casters/HanzeBarrierZoneChecks`（`hanze_barriers`）；青萝的灵苞与 Q/W/E-B 见 `casters/QingluoBudChecks`（`qingluo_buds`），E-A/R-A/R-B 与 8 套构筑烟雾见 `casters/QingluoZoneUltChecks`（`qingluo_zone_ult`） |
 | `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口 |
 | `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查 |
 | `gametest/mixin/` | 测试专用 Mixin（受 Fabric Mixin 隔离规范保留） |

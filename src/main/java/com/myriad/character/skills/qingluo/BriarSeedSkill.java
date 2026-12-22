@@ -2,6 +2,8 @@ package com.myriad.character.skills.qingluo;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
@@ -57,6 +59,9 @@ public final class BriarSeedSkill extends AbilitySkill {
     @Override
     public void projectileBlockedByWind(Cast c, Vec3 at) {
         c.memory("wind_blocked_flag").last = c.now();
+        AbilityVisuals.dissipate(c, at);
+        c.player.level().playSound(null, at.x, at.y, at.z,
+                SoundEvents.AZALEA_LEAVES_BREAK, SoundSource.PLAYERS, 0.6f, 1.3f);
     }
 
     @Override public void present(Cast c) { AbilityVisuals.arc(c, c.player.position(), 1, 65); }

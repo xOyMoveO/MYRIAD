@@ -2,6 +2,7 @@ package com.myriad.client.firstperson;
 
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.skills.hanze.IceVfxGeometry;
+import com.myriad.character.skills.qingluo.HerbVfxGeometry;
 import com.myriad.client.firstperson.hand.StaffHandMotion;
 import com.myriad.client.firstperson.hand.StaffHandRig;
 import com.myriad.network.payload.AbilityVfxPayload;
@@ -56,7 +57,9 @@ public final class StaffHandChecks {
             h.assertTrue(m.pose(148).equals(idle), "Lost refresh cannot hold pose indefinitely");
         }
         verifyFrostSilhouettesAndCastLight(h);
+        verifyHerbSilhouettes(h);
         verifyIceVfxGeometry(h);
+        verifyHerbVfxGeometry(h);
     }
 
     private static void verifyFrostSilhouettesAndCastLight(GameTestHelper h) {
@@ -122,6 +125,86 @@ public final class StaffHandChecks {
         }
         System.out.printf("[MYRIAD-STAFF-HAND] PASS frost silhouettes (v2-v0=%.1fdeg v2-v1=%.1fdeg brace-v2=%.1fdeg brace-hold=%.1fdeg) maxLightY=%.3f maxNdcY=%.3f%n",
                 dV2V0, dV2V1, dBraceV2, dBraceHold, maxLightY, maxNdcY);
+    }
+
+    private static void verifyHerbSilhouettes(GameTestHelper h) {
+        var m = new StaffHandMotion(false);
+        var idle = m.pose(0);
+
+        m.reset(); m.cue(0, BASIC, 0, 9, 0, 12); var basic0 = m.pose(1.4);
+        m.reset(); m.cue(2, CAST, 0, 12, 0, 12); var dew = m.pose(1.4);
+        m.reset(); m.cue(2, SELF, 0, 12, 0, 12); var dewIn = m.pose(1.4);
+        m.reset(); m.cue(3, CAST, 0, 12, 0, 12); var seed = m.pose(1.4);
+        m.reset(); m.cue(5, CAST, 0, 12, 0, 12); var threadCast = m.pose(1.4);
+        m.reset(); m.cue(5, AIM, 0, 10, 0, 12);
+        var threadHold1 = m.pose(4.0);
+        m.cue(5, AIM, 6, 10, 0, 12);
+        var threadHold2 = m.pose(10.0);
+        h.assertTrue(threadHold1.equals(threadHold2), "E-B sustained AIM refresh keeps tether hold steady");
+        m.cue(5, STOP, 10, 7, 0, 12);
+        h.assertTrue(m.pose(10.0).equals(threadHold2) && m.pose(13.5).equals(idle),
+                "E-B tether STOP settles cleanly to idle without jump");
+
+        double dSeedDew = axisAngleDeg(seed.axis(), dew.axis());
+        double dSeedBasic = axisAngleDeg(seed.axis(), basic0.axis());
+        double dDewBasic = axisAngleDeg(dew.axis(), basic0.axis());
+        double dDewSelf = axisAngleDeg(dew.axis(), dewIn.axis());
+        double dThreadDew = axisAngleDeg(threadHold1.axis(), dew.axis());
+        double dThreadSeed = axisAngleDeg(threadHold1.axis(), seed.axis());
+        double dThreadCastDew = axisAngleDeg(threadCast.axis(), dew.axis());
+
+        h.assertTrue(seed.axis().normalize().y < -0.35 && seed.grip().y < idle.grip().y - 0.12
+                        && dSeedDew >= 30.0 && dSeedBasic >= 40.0,
+                "W BriarSeed plants downward with distinct drop/axis vs Q/basic: dSeedDew=" + dSeedDew + " dSeedBasic=" + dSeedBasic);
+        h.assertTrue(dew.axis().normalize().z < -0.90 && dDewBasic >= 20.0 && dDewSelf >= 50.0
+                        && dewIn.grip().z > dew.grip().z + 0.20,
+                "Q VerdantDew points forward vs basic and draws inward on self-heal: dDewBasic=" + dDewBasic + " dDewSelf=" + dDewSelf);
+        h.assertTrue(dThreadDew >= 50.0 && dThreadSeed >= 70.0 && dThreadCastDew >= 35.0
+                        && threadHold1.grip().x > idle.grip().x + 0.10,
+                "E-B LifeThread sustained AIM hold stays distinct from Q and W: dThreadDew=" + dThreadDew + " dThreadSeed=" + dThreadSeed);
+
+        for (StaffHandMotion.Pose pose : new StaffHandMotion.Pose[] {basic0, dew, dewIn, seed, threadCast, threadHold1}) {
+            for (boolean mirror : new boolean[] {false, true}) {
+                for (boolean slim : new boolean[] {false, true}) {
+                    var wrist = StaffHandRig.arm(pose, mirror, false, slim, .21f);
+                    float x = (slim ? .5f : 1f) / 16 * (mirror ? -1 : 1);
+                    var actual = wrist.transformPosition(new Vector3f(-x, .5f, 0));
+                    var itemMat = StaffHandRig.item(pose, false, mirror, .21f);
+                    var item = itemMat.getTranslation(new Vector3f());
+                    h.assertTrue(Float.isFinite(item.x) && Float.isFinite(item.y) && Float.isFinite(item.z)
+                                    && Float.isFinite(actual.x) && Float.isFinite(actual.y) && Float.isFinite(actual.z),
+                            "Herb pose transforms stay finite");
+                    h.assertTrue(actual.distance(item) < 1e-5 && item.z < -.9f && item.y < -.4f,
+                            "Herb pose stays palm-locked and below crosshair: mirror=" + mirror + " slim=" + slim + " item=" + item);
+                }
+            }
+            // ADR 0009 sagittal left/right mirror invariant.
+            var rightItem = StaffHandRig.item(pose, false, false, .21f).getTranslation(new Vector3f());
+            var leftItem = StaffHandRig.item(pose, false, true, .21f).getTranslation(new Vector3f());
+            h.assertTrue(Math.abs(leftItem.x + rightItem.x) < 1e-5
+                            && Math.abs(leftItem.y - rightItem.y) < 1e-5
+                            && Math.abs(leftItem.z - rightItem.z) < 1e-5,
+                    "Herb left/right mirror invariant holds: right=" + rightItem + " left=" + leftItem);
+        }
+        // ADR 0009 60fps continuous transition check: CAST -> AIM (at t=8) -> refresh (t=12) -> STOP (t=16) -> idle -> reset.
+        m.reset();
+        m.cue(5, CAST, 0, 10, 0, 12);
+        var prevGrip = m.pose(0).grip();
+        for (double t = 1.0 / 3.0; t <= 20.0; t += 1.0 / 3.0) {
+            if (Math.abs(t - 8.0) < 0.01) m.cue(5, AIM, t, 7, 0, 12);
+            if (Math.abs(t - 12.0) < 0.01) m.cue(5, AIM, t, 7, 0, 12);
+            if (Math.abs(t - 16.0) < 0.01) m.cue(5, STOP, t, 7, 0, 12);
+            var curGrip = m.pose(t).grip();
+            h.assertTrue(curGrip.distanceTo(prevGrip) < 0.25,
+                    "60fps E-B CAST->AIM->STOP transition stays continuous at t=" + t);
+            prevGrip = curGrip;
+        }
+        h.assertTrue(m.pose(20.0).equals(idle), "E-B returns to idle after STOP");
+        m.cue(5, AIM, 30, 10, 0, 12);
+        m.reset();
+        h.assertTrue(m.pose(31).equals(idle), "reset() immediately returns staff motion to idle");
+        System.out.printf("[MYRIAD-STAFF-HAND] PASS herb silhouettes (seed-dew=%.1fdeg seed-basic=%.1fdeg dew-basic=%.1fdeg dew-self=%.1fdeg thread-dew=%.1fdeg thread-seed=%.1fdeg)%n",
+                dSeedDew, dSeedBasic, dDewBasic, dDewSelf, dThreadDew, dThreadSeed);
     }
 
     private static void verifyIceVfxGeometry(GameTestHelper h) {
@@ -203,6 +286,125 @@ public final class StaffHandChecks {
         System.out.printf("[MYRIAD-ICE-VFX] PASS heavy=%d light=%d rootMaxY=%.2f brittleY=[%.2f,%.2f]%n",
                 heavyFlight.size(), lightFlight.size(), maxRelY(rootCuff, origin.y),
                 minRelY(brittleCrack, origin.y), maxRelY(brittleCrack, origin.y));
+    }
+
+    private static void verifyHerbVfxGeometry(GameTestHelper h) {
+        Vec3 origin = new Vec3(0, 10, 0);
+
+        // 1. Bud SEAL angle encoding stays strictly within AbilityVfxPayload.valid() bounds [0..363].
+        int angUnripe = HerbVfxGeometry.encodeBudAngle(0f, false);
+        int angHalf = HerbVfxGeometry.encodeBudAngle(50f, false);
+        int angRipe = HerbVfxGeometry.encodeBudAngle(100f, false);
+        int angProtected = HerbVfxGeometry.encodeBudAngle(50f, true);
+        var pUnripe = new AbilityVfxPayload(1, -1, 7, 3, AbilityVfxGeometry.SEAL, origin, origin, 0.8f, angUnripe, 8, 1, false);
+        var pHalf = new AbilityVfxPayload(1, -1, 7, 3, AbilityVfxGeometry.SEAL, origin, origin, 0.8f, angHalf, 8, 1, false);
+        var pRipe = new AbilityVfxPayload(1, -1, 7, 3, AbilityVfxGeometry.SEAL, origin, origin, 0.8f, angRipe, 8, 1, false);
+        var pProtected = new AbilityVfxPayload(1, -1, 7, 3, AbilityVfxGeometry.SEAL, origin, origin, 0.8f, angProtected, 8, 1, false);
+        for (int variant : new int[] {2, 3, 5}) {
+            var vp = new AbilityVfxPayload(1, -1, 7, variant, AbilityVfxGeometry.SEAL, origin, origin, 0.8f, angUnripe, 8, 1, false);
+            h.assertTrue(vp.valid() && HerbVfxGeometry.isBudSeal(vp),
+                    "Bud SEAL valid and recognized for variant=" + variant);
+        }
+
+        var unripe = AbilityVfxGeometry.build(pUnripe, 0.5f, false);
+        var half = AbilityVfxGeometry.build(pHalf, 0.5f, false);
+        var ripe = AbilityVfxGeometry.build(pRipe, 0.5f, false);
+        var ripeReduced = AbilityVfxGeometry.build(pRipe, 0.5f, true);
+        var prot = AbilityVfxGeometry.build(pProtected, 0.5f, false);
+        h.assertTrue(!unripe.isEmpty() && !half.equals(unripe) && ripe.size() > unripe.size(),
+                "Unripe vs half-grown vs ripe bud SEAL geometries differ and ripe adds flower crown");
+        h.assertTrue(ripeReduced.size() < ripe.size() && !ripeReduced.isEmpty(),
+                "Reduced motion simplifies ripe bud SEAL while keeping readable silhouette");
+        h.assertTrue(prot.size() > half.size() && maxRadialXZ(prot, origin) > maxRadialXZ(half, origin) + 0.1,
+                "Stomp-protected bud adds protective rim quads outside unprotected bud");
+
+        // 2. Bloom (ANGLE_BUD_BLOOM) vs stomp (ANGLE_BUD_STOMP) vs growth (ANGLE_BUD_GROWTH).
+        var bloom = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, -1, 7, 3, AbilityVfxGeometry.BURST, origin, origin, 4.5f, HerbVfxGeometry.ANGLE_BUD_BLOOM, 16, 1, false), 8f, false);
+        var stomp = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, -1, 7, 3, AbilityVfxGeometry.BURST, origin, origin, 0.9f, HerbVfxGeometry.ANGLE_BUD_STOMP, 10, 1, false), 5f, false);
+        var growth = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, -1, 7, 2, AbilityVfxGeometry.BURST, origin, origin, 0.9f, HerbVfxGeometry.ANGLE_BUD_GROWTH, 10, 1, false), 5f, false);
+        h.assertTrue(bloom.size() > stomp.size() && maxRadialXZ(bloom, origin) > maxRadialXZ(stomp, origin) + 1.0,
+                "Bloom BURST expands wide flower ring distinct from stomp");
+        h.assertTrue(!stomp.equals(growth) && maxRadialXZ(growth, origin) < 1.25,
+                "Growth pulse stays localized and distinct from stomp");
+
+        // 3. BorrowedLife WARD vs OVERDRAFT vs SURVIVE geometry.
+        var ward = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, 2, 7, 7, AbilityVfxGeometry.SHIELD, origin, origin.add(0, 1.7, 0), 0.85f, HerbVfxGeometry.ANGLE_WARD_RING, 8, 1, false), 1f, false);
+        var overdraft = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, 2, 7, 7, AbilityVfxGeometry.SHIELD, origin, origin.add(0, 1.7, 0), 0.90f, HerbVfxGeometry.ANGLE_OVERDRAFT_RING, 6, 1, false), 1f, false);
+        var survive = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, -1, 7, 7, AbilityVfxGeometry.BURST, origin, origin, 2.2f, HerbVfxGeometry.ANGLE_SURVIVE_BURST, 14, 1, false), 4f, false);
+        h.assertTrue(!ward.isEmpty() && !overdraft.isEmpty() && !ward.equals(overdraft),
+                "BorrowedLife WARD and OVERDRAFT rings render distinct silhouettes");
+        h.assertTrue(!survive.isEmpty() && maxRadialXZ(survive, origin) > maxRadialXZ(ward, origin) + 0.3,
+                "BorrowedLife SURVIVE burst expands beyond ward ring");
+
+        // 4. LifeThread tether vs relay vs rescue geometry.
+        Vec3 far = origin.add(0, 0, 8);
+        var tether = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, -1, 7, 5, AbilityVfxGeometry.BEAM, origin, far, 0.12f, HerbVfxGeometry.ANGLE_THREAD_TETHER, 8, 1, false), 2f, false);
+        var relay = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, -1, 7, 5, AbilityVfxGeometry.BEAM, origin, far, 0.12f, HerbVfxGeometry.ANGLE_THREAD_RELAY, 10, 1, false), 2f, false);
+        var rescue = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, -1, 7, 5, AbilityVfxGeometry.BEAM, origin, far, 0.16f, HerbVfxGeometry.ANGLE_THREAD_RESCUE, 12, 1, false), 2f, false);
+        h.assertTrue(!tether.isEmpty() && !relay.isEmpty() && !rescue.isEmpty()
+                        && !tether.equals(relay) && !relay.equals(rescue) && !tether.equals(rescue),
+                "LifeThread tether, relay, and rescue beams have distinct geometries");
+
+        // 5. P-B CHARGE bead count scales 1..3.
+        var dew1 = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, -1, 7, 1, AbilityVfxGeometry.CHARGE, origin, origin, 1f, 0f, 8, 1, false), 1f, false);
+        var dew3 = AbilityVfxGeometry.build(new AbilityVfxPayload(
+                1, -1, 7, 1, AbilityVfxGeometry.CHARGE, origin, origin, 3f, 0f, 8, 1, false), 1f, false);
+        h.assertTrue(dew3.size() == dew1.size() * 3,
+                "P-B CHARGE emits 2 quads per dew stack (1 vs 3): dew1=" + dew1.size() + " dew3=" + dew3.size());
+
+        assertNoBlackTints(h, unripe, "unripe bud");
+        assertNoBlackTints(h, half, "half bud");
+        assertNoBlackTints(h, ripe, "ripe bud");
+        assertNoBlackTints(h, ripeReduced, "ripe reduced bud");
+        assertNoBlackTints(h, prot, "protected bud");
+        assertNoBlackTints(h, bloom, "bloom burst");
+        assertNoBlackTints(h, stomp, "stomp burst");
+        assertNoBlackTints(h, growth, "growth pulse");
+        assertNoBlackTints(h, ward, "ward ring");
+        assertNoBlackTints(h, overdraft, "overdraft ring");
+        assertNoBlackTints(h, survive, "survive burst");
+        assertNoBlackTints(h, tether, "thread tether");
+        assertNoBlackTints(h, relay, "thread relay");
+        assertNoBlackTints(h, rescue, "thread rescue");
+        assertNoBlackTints(h, dew1, "dew1");
+        assertNoBlackTints(h, dew3, "dew3");
+
+        boolean hasWarmOverdraft = false;
+        for (var q : overdraft) {
+            int rgb = q.color() & 0xFFFFFF;
+            int r = (rgb >> 16) & 0xFF;
+            int bl = rgb & 0xFF;
+            if (r > 200 && r > bl + 60) {
+                hasWarmOverdraft = true;
+                break;
+            }
+        }
+        h.assertTrue(hasWarmOverdraft, "OVERDRAFT ring carries unmistakable warm amber/crimson-amber tint");
+
+        System.out.printf("[MYRIAD-HERB-VFX] PASS bud=%d/%d/%d prot=%d bloom=%d stomp=%d growth=%d ward=%d overdraft=%d survive=%d thread=%d/%d/%d%n",
+                unripe.size(), half.size(), ripe.size(), prot.size(),
+                bloom.size(), stomp.size(), growth.size(),
+                ward.size(), overdraft.size(), survive.size(),
+                tether.size(), relay.size(), rescue.size());
+    }
+
+    private static void assertNoBlackTints(GameTestHelper h, List<AbilityVfxGeometry.Quad> quads, String label) {
+        h.assertTrue(!quads.isEmpty(), label + " emits quads");
+        for (var q : quads) {
+            int rgb = q.color() & 0xFFFFFF;
+            h.assertTrue(rgb >= 0x101010, label + " contains dark/black tint (possible frame/tint swap): 0x"
+                    + Integer.toHexString(rgb));
+        }
     }
 
     private static double axisAngleDeg(Vec3 a, Vec3 b) {

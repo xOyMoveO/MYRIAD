@@ -39,6 +39,7 @@ public final class JadeCanopySkill extends AbilitySkill {
         for (var ally : allies) {
             HerbVisuals.heal(c, ally, heal, .85);
             c.shield(ally, shield, SHIELD_TICKS);
+            AbilityVisuals.shield(c, ally);
             c.slow(ally, -HASTE_BONUS, HASTE_TICKS);
         }
         if (wardTarget != null) {

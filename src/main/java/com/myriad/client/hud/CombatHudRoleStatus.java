@@ -279,14 +279,35 @@ final class CombatHudRoleStatus {
     static List<Row> rows(CombatHudState.Snapshot state) {
         String id = state.character().getId();
         var provider = PROVIDERS.get(id);
+        List<Row> base;
         if (provider != null) {
-            return provider.apply(state);
+            base = provider.apply(state);
+        } else {
+            var passive = state.passive();
+            base = passive != null && FirstGroupSkills.SECOND_GROUP.contains(id)
+                    && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
+                    ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
+                              .append(" · ").append(label("ready")), AMBER)) : List.of();
         }
-        var passive = state.passive();
-        return passive != null && FirstGroupSkills.SECOND_GROUP.contains(id)
-                && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
-                ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
-                          .append(" · ").append(label("ready")), AMBER)) : List.of();
+        return appendBorrowedLifeRows(base);
+    }
+
+    private static List<Row> appendBorrowedLifeRows(List<Row> base) {
+        int ubOverdraft = ClientDataHolder.buffTicks("g2_qingluo_ub_overdraft");
+        int ubWard = ClientDataHolder.buffTicks("g2_qingluo_ub_ward");
+        if (ubOverdraft <= 0 && ubWard <= 0) return base;
+        var rows = new ArrayList<Row>(base.size() + 1);
+        rows.addAll(base);
+        if (ubOverdraft > 0) {
+            int pct = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_ub_progress"), 0, 100);
+            int color = ubOverdraft <= 20 ? 0xFFFF6B57 : AMBER;
+            rows.add(new Row(label("qingluo_ub_overdraft_progress", secondsWithUnit(ubOverdraft), pct),
+                    color, pct / 100F));
+        } else {
+            rows.add(new Row(label("qingluo_ub_ward", secondsWithUnit(ubWard)),
+                    0xFF7FE8C1, Math.clamp(ubWard / 80F, 0F, 1F)));
+        }
+        return rows;
     }
 
     private static List<Row> cendu(CombatHudState.Snapshot state) {
@@ -752,7 +773,6 @@ final class CombatHudRoleStatus {
         int buds = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_buds"), 0, cap);
         int ripe = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_buds_ripe"), 0, buds);
         int uaRecast = ClientDataHolder.buffTicks("g2_qingluo_ua_recast");
-        int ubOverdraft = ClientDataHolder.buffTicks("g2_qingluo_ub_overdraft");
 
         var rows = new ArrayList<Row>(2);
         var text = ripe > 0 ? label("qingluo_buds_ripe", buds, cap, ripe) : label("qingluo_buds", buds, cap);
@@ -761,14 +781,10 @@ final class CombatHudRoleStatus {
         }
         rows.add(new Row(text, ripe > 0 || uaRecast > 0 ? AMBER : buds > 0 ? CYAN : 0xFFC0C9CD, buds / (float) cap));
 
-        if (ubOverdraft > 0) {
-            rows.add(new Row(label("qingluo_ub_overdraft", secondsWithUnit(ubOverdraft)), AMBER, Math.clamp(ubOverdraft / 60F, 0F, 1F)));
-        } else {
-            var passive = state.passive();
-            if (passive != null && passive.rank() > 0 && "g2_qingluo_pb".equals(passive.skill().getId())) {
-                int stacks = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_pb_stacks"), 0, 3);
-                rows.add(new Row(label("qingluo_pb_dew", stacks), stacks >= 3 ? AMBER : stacks > 0 ? CYAN : 0xFFC0C9CD, stacks / 3F));
-            }
+        var passive = state.passive();
+        if (passive != null && passive.rank() > 0 && "g2_qingluo_pb".equals(passive.skill().getId())) {
+            int stacks = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_pb_stacks"), 0, 3);
+            rows.add(new Row(label("qingluo_pb_dew", stacks), stacks >= 3 ? AMBER : stacks > 0 ? CYAN : 0xFFC0C9CD, stacks / 3F));
         }
         return rows;
     }

@@ -49,10 +49,12 @@ public final class HeartPillArraySkill extends AbilitySkill {
         boolean shieldedSelf = false;
         for (var ally : c.allies(at, RADIUS)) {
             c.shield(ally, amount, SHIELD_TICKS);
+            AbilityVisuals.shield(c, ally);
             if (ally == c.player) shieldedSelf = true;
         }
         if (!shieldedSelf && c.player.isAlive() && c.player.position().distanceToSqr(at) <= RADIUS * RADIUS) {
             c.shield(c.player, amount, SHIELD_TICKS);
+            AbilityVisuals.shield(c, c.player);
         }
         AbilityVisuals.burst(c, at, 4.2);
     }

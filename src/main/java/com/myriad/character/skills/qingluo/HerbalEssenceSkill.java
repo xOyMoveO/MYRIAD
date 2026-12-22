@@ -49,6 +49,7 @@ public final class HerbalEssenceSkill extends AbilitySkill {
         float maxMana = (float) c.player.getAttributeValue(ModAttributes.MAX_MANA);
         c.data.setMana(Math.min(maxMana, c.data.getMana() + stacks * MANA_PER_STACK));
         AbilityVisuals.cancelSkill(c);
+        HerbVisuals.dewClearSound(c);
         HerbVisuals.restoration(c, t, .8);
     }
 
