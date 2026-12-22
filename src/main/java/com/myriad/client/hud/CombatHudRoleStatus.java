@@ -1056,10 +1056,11 @@ final class CombatHudRoleStatus {
             int e = ClientDataHolder.syncedCounter(ShadowClones.RETURN_E);
             int r = ClientDataHolder.syncedCounter(ShadowClones.RETURN_R);
             var text = Component.empty();
-            if (mbRecast > 0) text.append(returnText("E", e, mbRecast));
+            boolean pair = mbRecast > 0 && uaRecast > 0;
+            if (mbRecast > 0) text.append(returnText("E", e, mbRecast, pair));
             if (uaRecast > 0) {
                 if (mbRecast > 0) text.append("  ");
-                text.append(returnText("R", r, uaRecast));
+                text.append(returnText("R", r, uaRecast, pair));
             }
             rows.add(new Row(text, (e | r) != 0 ? 0xFFFF9286 : AMBER));
         }
@@ -1075,7 +1076,8 @@ final class CombatHudRoleStatus {
         return rows;
     }
 
-    private static Component returnText(String key, int reason, int ticks) {
+    private static Component returnText(String key, int reason, int ticks, boolean pair) {
+        if (pair && reason == 0) return Component.literal(key + " ").append(secondsWithUnit(ticks));
         String state = switch (reason) {
             case ShadowClones.TOO_FAR -> "far";
             case ShadowClones.UNSAFE -> "unsafe";
@@ -1083,7 +1085,7 @@ final class CombatHudRoleStatus {
             case ShadowClones.STUNNED -> "stun";
             default -> "ready";
         };
-        return label("yingxiao_return_" + state, key, secondsWithUnit(ticks));
+        return label("yingxiao_return_" + state, key, pair ? Component.empty() : secondsWithUnit(ticks));
     }
 
     private CombatHudRoleStatus() {}

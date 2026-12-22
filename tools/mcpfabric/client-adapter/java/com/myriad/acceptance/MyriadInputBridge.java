@@ -355,6 +355,8 @@ public final class MyriadInputBridge implements ClientModInitializer {
                 player.addProperty("uuid", other.getUUID().toString());
                 player.addProperty("x", other.getX()); player.addProperty("y", other.getY()); player.addProperty("z", other.getZ());
                 player.addProperty("health", other.getHealth());
+                player.addProperty("invisible", other.isInvisible());
+                player.addProperty("overhead", com.myriad.client.render.EnemyHealthBars.visible(other) != null);
                 observed.add(player);
             }
             o.add("observedPlayers", observed);

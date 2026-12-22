@@ -158,6 +158,8 @@ public final class VisionSystem {
                         || !target.isAlive() || target.isSpectator()
                         || target.isInvisibleTo(viewer) || !viewer.hasLineOfSight(target)) continue;
                 boolean ally = inTraining ? !SkillTargets.hostile(viewer, target) : team == targetData.getFaction();
+                // Sparring opponents can share a vanilla scoreboard team with friendly invisibility enabled.
+                if (inTraining && !ally && target.isInvisible() && !target.isCurrentlyGlowing()) continue;
                 if (!ally && (!canSee(viewer, target) || !maySeeControls(viewer, target, false))) continue;
                 Controls controls = Controls.NONE;
                 if (FirstGroupSkills.active(targetData.getCharacterId())

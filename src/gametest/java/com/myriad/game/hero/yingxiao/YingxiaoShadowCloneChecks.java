@@ -535,7 +535,22 @@ public final class YingxiaoShadowCloneChecks {
 
                 // E-B recast while rooted must fail
                 h.assertTrue(ebActor.position().distanceTo(origin.add(8, 0, 7)) < 0.15, "E-B reaches 7-block endpoint");
+                // Keep the anchor instance fixed and change only the actual return condition.
+                var data = PlayerDataProvider.get(ebActor);
+                var landing = ebActor.position();
+                ebActor.setPos(origin.add(8,0,19));
+                ShadowClones.tick(ebActor);
+                h.assertTrue(data.getDirectBuff(ShadowClones.RETURN_E) == ShadowClones.TOO_FAR, "Distant E anchor");
+                ebActor.setPos(landing);
+                BlockPos blocked = BlockPos.containing(origin.add(8,0,0));
+                var previous = h.getLevel().getBlockState(blocked);
+                h.getLevel().setBlockAndUpdate(blocked, Blocks.STONE.defaultBlockState());
+                ShadowClones.tick(ebActor);
+                h.assertTrue(data.getDirectBuff(ShadowClones.RETURN_E) == ShadowClones.UNSAFE, "Blocked E anchor");
+                h.getLevel().setBlockAndUpdate(blocked, previous);
                 PlayerDataProvider.get(ebActor).setBuff("g1_root", 20);
+                ShadowClones.tick(ebActor);
+                h.assertTrue(data.getDirectBuff(ShadowClones.RETURN_E) == ShadowClones.ROOTED, "Root blocks E return");
                 SkillSystem.cast(ebActor, CharacterType.SLOT_E);
                 h.assertTrue(ebActor.position().distanceTo(origin.add(8, 0, 7)) < 0.15,
                         "Rooted yingxiao cannot recast E-B return");
@@ -692,6 +707,9 @@ public final class YingxiaoShadowCloneChecks {
                 h.assertTrue(!rbSwapActor.hasEffect(MobEffects.INVISIBILITY), "R-B 1s short invisibility expires after 20 ticks");
                 // R-A recast blocked while rooted, succeeds once root cleared
                 PlayerDataProvider.get(raActor).setBuff("g1_root", 10);
+                ShadowClones.tick(raActor);
+                h.assertTrue(PlayerDataProvider.get(raActor).getDirectBuff(ShadowClones.RETURN_R) == ShadowClones.ROOTED,
+                        "Root blocks R return independently of the victim countdown");
                 SkillSystem.cast(raActor, CharacterType.SLOT_R);
                 h.assertTrue(raActor.position().distanceTo(origin) > 3.0, "Rooted actor cannot R-A recast back");
                 PlayerDataProvider.get(raActor).setBuff("g1_root", 0);
