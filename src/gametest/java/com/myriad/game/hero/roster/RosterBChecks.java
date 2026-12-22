@@ -58,7 +58,10 @@ public final class RosterBChecks {
                     var at=floor.offset(x,y,z);s.blocks.put(at,h.getLevel().getBlockState(at));h.getLevel().setBlockAndUpdate(at,(y==0?Blocks.STONE:Blocks.AIR).defaultBlockState());
                 }
                 s.origin=Vec3.atBottomCenterOf(floor.above());
-                s.actor=player(h,s.origin,s.packets,false);s.target=player(h,s.origin.add(0,0,role.equals("sulan")&&index==6?12:3),new ArrayList<>(),true);scenes.add(s);
+                // Guided motion updates chunk tracking. Register the moving player with the level first.
+                boolean guided = role.equals("sulan") && index == 6;
+                s.actor=player(h,s.origin,s.packets,guided);
+                s.target=player(h,s.origin.add(0,0,guided?12:3),new ArrayList<>(),true);scenes.add(s);
                 var d=PlayerDataProvider.get(s.actor);
                 // Establish opening combat stats before staging skill availability for the fixed-damage cases.
                 d.setLevel(1);
