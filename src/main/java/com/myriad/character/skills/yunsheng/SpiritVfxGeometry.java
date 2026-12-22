@@ -136,8 +136,7 @@ public final class SpiritVfxGeometry {
                     rim(b,at,expanding,k,.98);
                     rim(b,at.add(0,.065,0),expanding*.69,k+2,.78);
                 } else if(p.variant()==6&&p.angle()==359) {
-                    double settle=1;
-                    rim(b,at,r*settle,k,.90);
+                    rim(b,at,r,k,.90);
                     b.frame(at.add(0,.12,0),X,Z,r*.52,r*.52,SPIRIT_HD_FLAKES,k,.83);
                 } else if(p.variant()==6&&p.life()>20) {
                     rim(b,at,r,k,.84);

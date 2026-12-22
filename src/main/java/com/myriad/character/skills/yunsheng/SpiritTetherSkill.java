@@ -2,6 +2,8 @@ package com.myriad.character.skills.yunsheng;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
@@ -185,10 +187,10 @@ public final class SpiritTetherSkill extends AbilitySkill {
     }
 
     private static void thread(Cast c, Vec3 from, LivingEntity t, boolean close) {
-        var line = new com.myriad.network.payload.AbilityVfxPayload(c.player.getId(), -1, 9, c.skill.index(),
+        var line = new AbilityVfxPayload(c.player.getId(), -1, 9, c.skill.index(),
                 AbilityVfxGeometry.BEAM, from, t.position().add(0, .8, 0), .09f, close ? 1 : 0,
                 close ? 8 : 5, c.now(), false);
         AbilityVisuals.broadcast(c.player, line, viewer -> SpiritCues.clear(viewer, from)
-                && viewer.hasLineOfSight(t) && com.myriad.game.lane.VisionSystem.canSee(viewer, t));
+                && (viewer == t || viewer.hasLineOfSight(t) && VisionSystem.canSee(viewer, t)));
     }
 }

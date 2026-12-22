@@ -168,7 +168,9 @@ public final class YunshengCovenantChecks {
                 h.assertTrue(CovenantLink.activeAlly(yunsheng) == ally2, "Q targeting ally2 seamlessly switches link");
             }
             if (t == 20) {
-                ally2.setPos(origin.x + 21, origin.y, origin.z);
+                ally2.setPos(yunsheng.position().add(18, 0, 0));
+                h.assertTrue(CovenantLink.activeAlly(yunsheng) == ally2, "Exactly 18 blocks still mirrors");
+                ally2.setPos(yunsheng.position().add(18.01, 0, 0));
                 AbilityRuntime.tick(yunsheng);
                 h.assertTrue(CovenantLink.activeAlly(yunsheng) == null, "Ally beyond 18 blocks becomes dormant");
                 h.assertTrue(CovenantLink.hudState(yunsheng) == CovenantLink.STATE_DORMANT, "HUD state is STATE_DORMANT");
@@ -218,6 +220,17 @@ public final class YunshengCovenantChecks {
             }
             if (t == 96) {
                 h.assertTrue(!SilenceSystem.isSilenced(enemy2), "Wind wall intercepting mirror crane prevents Dual Resonance silence");
+            }
+            if (t == 104 || t == 124 || t == 125 || t == 146) {
+                var cast = AbilityRuntime.context(yunsheng, FirstGroupSkills.node("yunsheng", 2));
+                var source = t == 104 || t == 125 ? CovenantLink.SourceKind.SELF : CovenantLink.SourceKind.MIRROR;
+                h.assertTrue(CovenantLink.recordHit(cast, enemy2, source) == (t == 124),
+                        "20 ticks resonates once, 21 ticks misses at tick " + t);
+            }
+            if (t == 147) {
+                ally2.setHealth(0);
+                h.assertTrue(CovenantLink.secondarySource(yunsheng) == null
+                        && CovenantLink.hudState(yunsheng) == CovenantLink.STATE_NONE, "Dead ally removes mirror and clasp");
             }
         }
     }
@@ -285,6 +298,8 @@ public final class YunshengCovenantChecks {
                 cast(yunsheng, 3, enemy.getBoundingBox().getCenter());
                 h.assertTrue(!SilenceSystem.isSilenced(enemy), "Solo first W without ally/beacon does not self-silence");
                 h.assertTrue(CovenantLink.activeTempBell(yunsheng) != null, "Solo W leaves 6s temporary echo bell");
+                h.assertTrue(PlayerDataProvider.get(yunsheng).getBuff(CovenantLink.BUFF_TEMP) == 120,
+                        "Little bell HUD starts with the full six seconds");
                 h.assertTrue(CovenantLink.hudState(yunsheng) == CovenantLink.STATE_BELL_READY, "HUD shows STATE_BELL_READY");
             }
             if (t == 4) {
@@ -292,6 +307,12 @@ public final class YunshengCovenantChecks {
             }
             if (t == 18) {
                 h.assertTrue(SilenceSystem.isSilenced(enemy), "Solo W temp bell + Q twin cranes trigger Dual Resonance silence");
+            }
+            if (t == 119 || t == 120) {
+                h.assertTrue((CovenantLink.activeTempBell(yunsheng) != null) == (t == 119),
+                        "Mirror source expires at tick 120");
+                h.assertTrue(PlayerDataProvider.get(yunsheng).getBuff(CovenantLink.BUFF_TEMP) == 120 - t,
+                        "Little bell countdown matches the mirror lifetime");
             }
         }
     }
