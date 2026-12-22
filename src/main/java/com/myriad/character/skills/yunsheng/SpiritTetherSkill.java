@@ -74,7 +74,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
         c.damage(primary, DAMAGE.value(c), DAMAGE.kind());
         AbilityVisuals.following(c, AbilityVfxGeometry.BURST, primary, .72, SpiritCues.ROOT, ROOT_TICKS);
         c.root(primary, ROOT_TICKS, false);
-        thread(c, c.player.position().add(0, 0.8, 0), primary, false);
+        thread(c, c.player.position().add(0, 0.8, 0), primary, 0);
         CovenantLink.recordHit(c, primary, CovenantLink.SourceKind.SELF);
 
         LivingEntity mirrorTarget = null;
@@ -90,7 +90,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
             SpiritCues.start(c, secondary.position().add(0, .8, 0), mt.getBoundingBox().getCenter(),
                     SpiritCues.MIRROR, secondary.ally());
             c.damage(mt, DAMAGE.value(c) * MIRROR_DAMAGE_RATIO, DAMAGE.kind(), false);
-            thread(c, secondary.position().add(0, 0.8, 0), mt, false);
+            thread(c, secondary.position().add(0, 0.8, 0), mt, 0);
             CovenantLink.recordHit(c, mt, CovenantLink.SourceKind.MIRROR);
 
             ServerPlayer anchorAlly = secondary.ally();
@@ -104,7 +104,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
                     return false;
                 }
                 if (a < TETHER_TICKS) {
-                    if (a > 0 && a % 5 == 0) thread(c, origin.add(0, 0.8, 0), mt, false);
+                    if (a > 0 && a % 5 == 0) thread(c, origin.add(0, 0.8, 0), mt, a);
                     return true;
                 }
                 c.damage(mt, DAMAGE.value(c) * MIRROR_DAMAGE_RATIO, DAMAGE.kind(), false);
@@ -116,7 +116,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
                 } else {
                     c.slow(mt, SLOW, SLOW_TICKS);
                 }
-                thread(c, origin.add(0, 0.8, 0), mt, true);
+                thread(c, origin.add(0, 0.8, 0), mt, TETHER_TICKS);
                 if (!dualLocked) AbilityVisuals.burst(c, mt.position(), 0.9);
                 return false;
             });
@@ -125,7 +125,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
         if (thirdBeacon != null) {
             SpiritCues.start(c, thirdBeacon.add(0, .8, 0), primary.position(), SpiritCues.ECHO, null);
             c.damage(primary, DAMAGE.value(c) * BEACON_ECHO_RATIO, DAMAGE.kind(), false);
-            thread(c, thirdBeacon.add(0, 0.8, 0), primary, false);
+            thread(c, thirdBeacon.add(0, 0.8, 0), primary, 0);
             CovenantLink.recordHit(c, primary, CovenantLink.SourceKind.MIRROR);
         }
 
@@ -144,7 +144,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
                 return false;
             }
             if (a < TETHER_TICKS) {
-                if (a > 0 && a % 5 == 0) thread(c, c.player.position().add(0, 0.8, 0), primary, false);
+                if (a > 0 && a % 5 == 0) thread(c, c.player.position().add(0, 0.8, 0), primary, a);
                 return true;
             }
             c.damage(primary, DAMAGE.value(c), DAMAGE.kind());
@@ -157,7 +157,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
                 c.slow(primary, SLOW, SLOW_TICKS);
             }
             WarSpiritHandCues.follow(c);
-            thread(c, c.player.position().add(0, 0.8, 0), primary, true);
+            thread(c, c.player.position().add(0, 0.8, 0), primary, TETHER_TICKS);
             if (!dualLocked) AbilityVisuals.burst(c, primary.position(), 1.0);
             return false;
         });
@@ -186,9 +186,10 @@ public final class SpiritTetherSkill extends AbilitySkill {
         AbilityVisuals.following(c, AbilityVfxGeometry.BURST, target, 1, SpiritCues.LOCK, RESONANT_END_ROOT_TICKS);
     }
 
-    private static void thread(Cast c, Vec3 from, LivingEntity t, boolean close) {
+    private static void thread(Cast c, Vec3 from, LivingEntity t, int elapsed) {
+        boolean close = elapsed == TETHER_TICKS;
         var line = new AbilityVfxPayload(c.player.getId(), -1, 9, c.skill.index(),
-                AbilityVfxGeometry.BEAM, from, t.position().add(0, .8, 0), .09f, close ? 1 : 0,
+                AbilityVfxGeometry.BEAM, from, t.position().add(0, .8, 0), .09f, elapsed / (float) TETHER_TICKS,
                 close ? 8 : 5, c.now(), false);
         AbilityVisuals.broadcast(c.player, line, viewer -> SpiritCues.clear(viewer, from)
                 && (viewer == t || viewer.hasLineOfSight(t) && VisionSystem.canSee(viewer, t)));

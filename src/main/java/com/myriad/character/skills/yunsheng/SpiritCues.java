@@ -21,7 +21,7 @@ final class SpiritCues {
     static final int MAIN = 0, MIRROR = 21, RETURN = 22, ECHO = 23;
     static final int SILENCE = 24, SLOW = 25, ROOT = 26, LOCK = 27, BELL = 28;
 
-    static final int SUBFIELD = 31, CLEANSE = 32, OVERLAP = 33, LAND = 34, EXTENDED = 35, REFRESH = 36;
+    static final int SUBFIELD = 31, CLEANSE = 32, OVERLAP = 33, LAND = 34, EXTENDED = 35, REFRESH = 36, ENTRY = 37;
 
     private SpiritCues() {}
 

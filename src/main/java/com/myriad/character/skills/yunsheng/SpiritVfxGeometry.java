@@ -60,7 +60,9 @@ public final class SpiritVfxGeometry {
                 int n=reduced?1:3;
                 for(int i=0;i<n;i++) {
                     double fraction=(i+1.0)/(n+1);
-                    double slide=closing?t*(1-fraction)*.9:.08*Math.sin(clock*.46+i);
+                    double tension=closing?1:Math.min(1,p.angle()+age/SpiritTetherSkill.TETHER_TICKS);
+                    double slide=closing?t*(1-fraction)*.9:
+                            tension*(1-fraction)*.48+.07*(1-tension)*Math.sin(clock*.46+i);
                     Vec3 pos=at.lerp(end,fraction+slide);
                     b.frame(pos,f,up,.26,.18,SPIRIT_HD_SIGIL,k+i,.96);
                     b.frame(pos,s,up,.13,.16,SPIRIT_HD_SIGIL,k+i,GOLD,.94);
@@ -94,7 +96,14 @@ public final class SpiritVfxGeometry {
                 rim(b,at,r+.23,k,.79);
             }
             case SEAL -> {
-                if (p.angle()==SUBFIELD) {
+                if (p.angle()==ENTRY) {
+                    for(int i=0;i<4;i++) {
+                        double a=i*Math.PI/2;
+                        b.frame(circle(at,r,a,.20+.72*t),new Vec3(-Math.sin(a),0,Math.cos(a)),UP,
+                                .15,.33,SPIRIT_HD_FLAKES,k,GOLD,.96);
+                    }
+                    rim(b,at,r*(1-.4*t),k,.95);
+                } else if (p.angle()==SUBFIELD) {
                     int count=reduced?8:16;
                     for(int i=0;i<count;i++) {
                         double a=(i/(double)count+clock/120)*Math.PI*2;

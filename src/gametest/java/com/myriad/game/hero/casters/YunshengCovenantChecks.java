@@ -128,7 +128,7 @@ public final class YunshengCovenantChecks {
         final Vec3 origin;
         final ServerPlayer yunsheng, ally1, ally2, enemy, enemy2, sulan;
         float ally1HpBefore, ally1ManaBefore, casterHpBefore;
-        float enemyHpBeforeImmuneHit;
+        float enemyHpBeforeImmuneHit, beforeWall;
         int qCdBeforeResonance, wCdBeforeResonance;
 
         LinkAndCraneLane(int lane) {
@@ -212,13 +212,17 @@ public final class YunshengCovenantChecks {
             }
             if (t == 80) {
                 // 放置素岚风墙在 ally2 和 enemy2 之间，阻挡镜像鹤，保留主鹤直线畅通
-                sulan.setPos(origin.x + 1, origin.y, origin.z + 5);
-                aim(sulan, enemy2.getBoundingBox().getCenter());
+                // Keep the old partner out of the targeting cone and place the wall on the mirror side.
+                ally1.setPos(origin.add(-7, 0, -2));
+                beforeWall = enemy2.getHealth();
+                sulan.setPos(origin.add(3.4, 0, 3));
+                aim(sulan, sulan.getEyePosition().add(-1, 0, 0));
                 SkillSystem.cast(sulan, 2);
                 resetCd(yunsheng, "g2_yunsheng_n1");
                 cast(yunsheng, 2, enemy2.getBoundingBox().getCenter());
             }
             if (t == 96) {
+                h.assertTrue(enemy2.getHealth() < beforeWall, "Main crane still hits through the open lane");
                 h.assertTrue(!SilenceSystem.isSilenced(enemy2), "Wind wall intercepting mirror crane prevents Dual Resonance silence");
             }
             if (t == 104 || t == 124 || t == 125 || t == 146) {
