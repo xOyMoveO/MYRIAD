@@ -32,32 +32,34 @@ public final class LifeThreadSkill extends AbilitySkill {
         c.shield(ally, SHIELD.value(c), DURATION_TICKS);
         SpiritBuds.registerThread(c.player, ally, DURATION_TICKS);
         double breakSq = BREAK_RANGE * BREAK_RANGE;
-        final boolean[] brokenEarly = {false};
+        int visual = c.newVisualInstance();
+        Runnable stop = () -> {
+            SpiritBuds.clearThread(c.player);
+            StaffHandCues.select(c, false);
+            AbilityVisuals.finishFlight(c, visual);
+        };
         c.whileActive(DURATION_TICKS, a -> {
             if (!ally.isAlive() || ally.level() != c.player.level()
                     || (ally != c.player && (ally.distanceToSqr(c.player) > breakSq || !c.player.hasLineOfSight(ally)))) {
-                brokenEarly[0] = true;
-                SpiritBuds.clearThread(c.player);
-                StaffHandCues.select(c, false);
+                stop.run();
+                c.player.level().playSound(null, c.player.getX(), c.player.getY(), c.player.getZ(),
+                        SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.PLAYERS, 0.45f, 1.35f);
                 return false;
             }
             if (a > 0 && a % 20 == 0) HerbVisuals.heal(c, ally, HEAL.value(c), .64);
+            if (a >= DURATION_TICKS) {
+                stop.run();
+                return false;
+            }
             if (a >= 8 && a % 4 == 0) {
                 StaffHandCues.select(c, true);
             }
             if (a % 4 == 0) {
-                HerbVisuals.beam(c, c.player.position().add(0, .85, 0), ally.position().add(0, .85, 0),
-                        .11, HerbVfxGeometry.ANGLE_THREAD_TETHER, 7);
+                HerbVisuals.targetBeam(c, ally, c.player.position().add(0, .85, 0), ally.position().add(0, .85, 0),
+                        .11, HerbVfxGeometry.ANGLE_THREAD_TETHER, 7, visual);
             }
             return true;
-        }, () -> {
-            SpiritBuds.clearThread(c.player);
-            StaffHandCues.select(c, false);
-            if (brokenEarly[0]) {
-                c.player.level().playSound(null, c.player.getX(), c.player.getY(), c.player.getZ(),
-                        SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.PLAYERS, 0.45f, 1.35f);
-            }
-        });
+        }, stop);
     }
 
     @Override public void present(Cast c) { AbilityVisuals.seal(c, c.player.position(), 1, false); }

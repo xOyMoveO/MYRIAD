@@ -3,6 +3,11 @@ package com.myriad.game.hero.casters;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.StaffHandCues;
+import com.myriad.character.skills.qingluo.HerbVfxGeometry;
+import com.myriad.network.payload.AbilityVfxPayload;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import com.myriad.character.skills.qingluo.BorrowedLife;
 import com.myriad.character.skills.qingluo.HerbalEssenceSkill;
 import com.myriad.character.skills.qingluo.LifeThreadSkill;
@@ -10,6 +15,8 @@ import com.myriad.character.skills.qingluo.SpiritBuds;
 import com.myriad.character.skills.qingluo.VerdantDewSkill;
 import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.game.Faction;
+import com.myriad.game.GameTestSounds;
+import net.minecraft.sounds.SoundEvents;
 import com.myriad.game.ModState;
 import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.training.TrainingMode;
@@ -56,6 +63,17 @@ public final class QingluoBudChecks {
     private final List<ServerPlayer> levelPlayers = new ArrayList<>();
     private final List<Entity> spawnedEntities = new ArrayList<>();
     private final Map<BlockPos, BlockState> savedBlocks = new LinkedHashMap<>();
+    private final List<GameTestSounds.PlayedSound> sounds = new ArrayList<>();
+    private final java.util.function.Consumer<GameTestSounds.PlayedSound> listener = sounds::add;
+    private long soundsAt(ServerPlayer player, net.minecraft.sounds.SoundEvent sound) {
+        return sounds.stream().filter(e -> e.getSound().value() == sound
+                && e.getPosition().distanceToSqr(player.position()) < .1).count();
+    }
+    private final List<AbilityVfxPayload> ownerEffects = new ArrayList<>();
+    private long effects(ServerPlayer owner, int variant, int kind, int angle) {
+        return ownerEffects.stream().filter(e -> e.owner() == owner.getId() && e.variant() == variant
+                && e.kind() == kind && e.angle() == angle).count();
+    }
     private int arenaIndex;
     private boolean done;
 
@@ -69,6 +87,7 @@ public final class QingluoBudChecks {
     }
 
     private void start() {
+        GameTestSounds.addListener(listener);
         ModState.setEnabled(true);
         TrainingMode.setEnabled(true);
         TrainingMode.setNoMana(false);
@@ -197,9 +216,9 @@ public final class QingluoBudChecks {
                     long age = h.getLevel().getGameTime() - startTick;
                     for (ServerPlayer actor : actors) {
                         if (actor.isAlive()) {
-                            AbilityRuntime.tick(actor);
                             PlayerDataProvider.get(actor).tickBuffs();
                             PlayerDataProvider.get(actor).tickCooldowns();
+                            AbilityRuntime.tick(actor);
                         }
                     }
 
@@ -292,6 +311,8 @@ public final class QingluoBudChecks {
                         h.assertTrue(a4Ally.getHealth() >= saved[1] + expectedAuto - 1.0f && SpiritBuds.count(a4) == 0,
                                 "E-B <30% HP auto-detonates nearest bud for 80% bloom heal: got="
                                         + (a4Ally.getHealth() - saved[1]) + " exp=" + expectedAuto);
+                        SpiritBuds.spawn(a4, o4.add(0, 0, 11), 0f);
+                        a4Ally.setHealth(100f);
                         // Place stone wall between a4Wall & a4WallAlly, and move a4RangeAlly > 15b away
                         for (int dx = -1; dx <= 1; dx++) {
                             for (int dy = 0; dy <= 2; dy++) {
@@ -303,6 +324,47 @@ public final class QingluoBudChecks {
                         saved[2] = a4Ally.getHealth();
                     }
 
+                    if (age == 4) {
+                        h.assertTrue(SpiritBuds.count(a4) == 1 && a4Ally.getHealth() == 100f,
+                                "A second low-HP event cannot spend a second bud on the same tether");
+                        h.assertTrue(effects(a4, 5, AbilityVfxGeometry.BEAM, HerbVfxGeometry.ANGLE_THREAD_RESCUE) == 1
+                                && effects(a4, 5, AbilityVfxGeometry.BEAM, HerbVfxGeometry.ANGLE_THREAD_RELAY) == 1,
+                                "Relay and single rescue produce distinct packets");
+                        h.assertTrue(soundsAt(a4Wall, SoundEvents.AMETHYST_BLOCK_BREAK) == 1
+                                        && soundsAt(a4Range, SoundEvents.AMETHYST_BLOCK_BREAK) == 1,
+                                "Wall and range breaks each play one snap");
+                    }
+                    if (age == 26) {
+                        a4RangeAlly.setPos(o4.add(-10, 0, 5));
+                        face(a4Range, a4RangeAlly.position());
+                        PlayerDataProvider.get(a4Range).clearSkillCooldowns();
+                        castSkill(a4Range, 5);
+                        a4RangeAlly.setHealth(0);
+                    }
+                    if (age == 27) {
+                        h.assertTrue(soundsAt(a4Range, SoundEvents.AMETHYST_BLOCK_BREAK) == 2,
+                                "Ally death immediately breaks the new link");
+                    }
+                    if (age == 81) {
+                        saved[10] = a4Ally.getHealth();
+                        h.assertTrue(effects(a4, 5, AbilityVfxGeometry.CHARGE, StaffHandCues.STOP) == 1
+                                && effects(a4, 5, AbilityVfxGeometry.CANCEL, 2) == 1,
+                                "Natural tether completion retires the beam and stops the staff exactly once");
+                        h.assertTrue(soundsAt(a4, SoundEvents.AMETHYST_BLOCK_BREAK) == 0,
+                                "Natural completion has no early break sound");
+                    }
+                    if (age == 100) {
+                        PlayerDataProvider.get(a4).clearSkillCooldowns();
+                        face(a4, a4Ally.position());
+                        castSkill(a4, 5);
+                        a4.setHealth(0);
+                        AbilityRuntime.tick(a4);
+                        h.assertTrue(effects(a4, 5, AbilityVfxGeometry.CHARGE, StaffHandCues.STOP) == 2,
+                                "Caster death cancels the live tether");
+                    }
+                    if (age == 102) {
+                        h.assertTrue(a4Ally.getHealth() == saved[10], "Natural completion stops periodic healing");
+                    }
                     // --- Tick 5: A1 grace checks (age 5 < 10t ally grace, < 20t enemy grace) ---
                     if (age == 5) {
                         h.assertTrue(SpiritBuds.snapshot(a1).contains(a1UnripeAlly),
@@ -333,16 +395,32 @@ public final class QingluoBudChecks {
                         PlayerDataProvider.get(a5Pb).setMana(200f);
                         SpiritBuds.Bud pbBloom = SpiritBuds.spawn(a5Pb, o5.add(11, 0, -3), 100f);
                         SpiritBuds.forceBloom(pbCtx, pbBloom);
+                        h.assertTrue(soundsAt(a5Pb, SoundEvents.AMETHYST_CLUSTER_BREAK) == 1,
+                                "One clear sound for a multi-target bloom");
                         float manaAfter = PlayerDataProvider.get(a5Pb).getMana();
                         h.assertTrue(Math.abs(manaAfter - 236f) < 0.5f
                                 && PlayerDataProvider.get(a5Pb).getBuff("g2_qingluo_pb_stacks") == 0,
                                 "P-B AoE bloom consumes 3 dew ONCE and refunds 36 mana: mana=" + manaAfter);
                     }
 
+                    if (age == 22) {
+                        var data = PlayerDataProvider.get(a5Pb);
+                        AbilityRuntime.hit(a5Pb, a5PbEnemy, 20f, true, "", true, 0);
+                        var ctx = AbilityRuntime.context(a5Pb, FirstGroupSkills.node("qingluo", 2));
+                        float mana = data.getMana();
+                        SpiritBuds.forceBloom(ctx, SpiritBuds.spawn(a5Pb, o5.add(-9, 0, -10), 100f));
+                        h.assertTrue(data.getBuff("g2_qingluo_pb_stacks") == 1 && data.getMana() == mana
+                                && soundsAt(a5Pb, SoundEvents.AMETHYST_CLUSTER_BREAK) == 1,
+                                "Empty bloom preserves dew and mana without another clear sound");
+                        ctx.shield(a5PbAlly1, 50, 30);
+                        h.assertTrue(data.getBuff("g2_qingluo_pb_stacks") == 0 && data.getMana() == mana + 12
+                                && soundsAt(a5Pb, SoundEvents.AMETHYST_CLUSTER_BREAK) == 2,
+                                "Shield consumes one dew, refunds 12 mana and plays one sound");
+                    }
                     // --- Tick 6: A3 Q aim cue == 1 (bud) & bloom + 40t CD refund & ally blocking bud & self-heal cue == 0 ---
                     if (age == 6) {
                         PlayerDataProvider.get(a3).setCooldown("g2_qingluo_n1", 0);
-                        a3Ally.setPos(o3.add(-3, 0, 5)); // move ally off aim line to test bud aim
+                        a3Ally.setPos(o3.add(-2, 0, 5)); // move ally off aim line to test bud aim
                         face(a3, a3Bud.pos.add(0, 0.55, 0));
                         SpiritBuds.tick(a3);
                         h.assertTrue(PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim") == 1,
@@ -350,9 +428,12 @@ public final class QingluoBudChecks {
                         // Put slow/root on ally and verify bloom cleanses + roots enemy + refunds 40t CD
                         var ctx3 = AbilityRuntime.context(a3, FirstGroupSkills.node("qingluo", 2));
                         ctx3.slow(a3Ally, 0.30f, 60);
+                        ctx3.root(a3Ally, 60, false);
                         castSkill(a3, 2);
+                        h.assertTrue(!AbilityRuntime.isSlowed(a3Ally) && PlayerDataProvider.get(a3Ally).getBuff("g1_root") == 0,
+                                "Q bloom cleanses slow and root within 4.5 blocks");
                         int cdAfter = PlayerDataProvider.get(a3).getCooldown("g2_qingluo_n1");
-                        h.assertTrue(SpiritBuds.count(a3) == 0 && cdAfter <= 110 && cdAfter > 0
+                        h.assertTrue(SpiritBuds.count(a3) == 0 && cdAfter == 110
                                 && PlayerDataProvider.get(a3Enemy).getBuff("g1_root") > 0,
                                 "Q aimed at bud blooms (roots enemy) and refunds 40t CD: cd=" + cdAfter);
                         // Aim at empty sky -> cue == 0 (self-heal)
@@ -360,20 +441,28 @@ public final class QingluoBudChecks {
                         SpiritBuds.tick(a3);
                         h.assertTrue(PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim") == 0,
                                 "Q aim cue == 0 when aiming empty space (self-heal)");
-                        // Spawn a bud, put ally directly in front blocking sight -> ally wins (aim == 2) or bud stomped before cast
+                        // An aligned bud retains priority over the ally, including behind terrain.
                         SpiritBuds.Bud blockedBud = SpiritBuds.spawn(a3, o3.add(0, 0, 8), 0f);
                         a3Ally.setPos(o3.add(0, 0, 4));
                         face(a3, blockedBud.pos.add(0, 0.55, 0));
                         SpiritBuds.tick(a3);
                         int blockedCue = PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim");
                         System.out.printf("[MYRIAD-QINGLUO-Q] allyBlockingBud aimCue=%d%n", blockedCue);
-                        h.assertTrue(blockedCue == 1 || blockedCue == 2,
+                        h.assertTrue(blockedCue == 1,
                                 "Q aim cue resolves deterministically with ally & bud aligned: " + blockedCue);
-                        // Stomped-before-cast safety: clear bud then cast Q -> self/ally heal without crash
-                        SpiritBuds.clear(a3);
+                        setBlock(BlockPos.containing(o3.add(0, 1, 2)), Blocks.STONE.defaultBlockState());
+                        h.assertTrue(SpiritBuds.findAimedBud(a3, 14) == blockedBud, "Preserve original bud targeting through terrain");
+                        setBlock(BlockPos.containing(o3.add(0, 1, 2)), Blocks.AIR.defaultBlockState());
+                        a3Enemy.setPos(blockedBud.pos);
+                    }
+                    if (age == 27) {
+                        h.assertTrue(SpiritBuds.count(a3) == 0 && PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim") == 2,
+                                "Enemy stomp removes aimed bud and exposes ally cue");
+                        a3Ally.setHealth(200);
                         PlayerDataProvider.get(a3).setCooldown("g2_qingluo_n1", 0);
-                        SpiritBuds.tick(a3);
                         castSkill(a3, 2);
+                        h.assertTrue(a3Ally.getHealth() > 250 && PlayerDataProvider.get(a3).getCooldown("g2_qingluo_n1") == 150,
+                                "Q resolves to ally without bloom refund after stomp");
                     }
 
                     // --- Tick 13: A1 ally picked up unripe bud at age >= 10t; full HP ally does NOT waste ripe bud ---
@@ -410,6 +499,8 @@ public final class QingluoBudChecks {
                     // --- Tick 20: A2 W miss & wind-wall projectiles finished ---
                     if (age == 20) {
                         h.assertTrue(SpiritBuds.count(a2Miss) == 1, "W miss spawns bud at max range");
+                        h.assertTrue(effects(a2Wind, 3, AbilityVfxGeometry.BURST, 1) == 1,
+                                "Wind intercept emits exactly one dissipate");
                         h.assertTrue(SpiritBuds.count(a2Wind) == 0, "W blocked by wind wall spawns no bud");
                     }
 
@@ -528,7 +619,12 @@ public final class QingluoBudChecks {
         }
         p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), conn, p,
                 CommonListenerCookie.createInitial(p.getGameProfile(), false)) {
-            @Override public void send(Packet<?> packet) {}
+            @Override public void send(Packet<?> packet) {
+                if (packet instanceof ClientboundCustomPayloadPacket custom
+                        && custom.payload() instanceof AbilityVfxPayload vfx && vfx.owner() == p.getId()) {
+                    ownerEffects.add(vfx);
+                }
+            }
         };
         p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
         p.setGameMode(GameType.SURVIVAL);
@@ -578,6 +674,7 @@ public final class QingluoBudChecks {
     }
 
     private void cleanup() {
+        GameTestSounds.removeListener(listener);
         for (ServerPlayer p : actors) {
             AbilityRuntime.clear(p);
             ModShieldSystem.clearFor(p);

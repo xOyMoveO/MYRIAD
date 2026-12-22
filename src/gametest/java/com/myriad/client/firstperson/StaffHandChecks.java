@@ -145,6 +145,22 @@ public final class StaffHandChecks {
         h.assertTrue(m.pose(10.0).equals(threadHold2) && m.pose(13.5).equals(idle),
                 "E-B tether STOP settles cleanly to idle without jump");
 
+        for (int skill : new int[]{0, 2, 3, 6, 7}) {
+            for (int fps : new int[]{30, 60, 120}) {
+                m.reset();
+                m.cue(5, AIM, 8, 7, 0, 12);
+                m.cue(skill, skill == 0 ? BASIC : CAST, 11, 12, 0, 12);
+                m.cue(5, AIM, 12, 7, 0, 12);
+                for (double now = 12; now < 14; now += 20.0 / fps) {
+                    h.assertTrue(Math.abs(m.releaseAge(now) - (now - 11)) < 1e-5
+                                    && m.pose(now).equals(m.pose(now)) && Double.isFinite(m.pose(now).axis().length()),
+                            "Tether cannot steal active release at " + fps + " fps, skill " + skill);
+                }
+                m.cue(5, AIM, 24, 7, 0, 12);
+                h.assertTrue(m.pose(27).equals(threadHold1), "Thread resumes after release");
+            }
+        }
+
         double dSeedDew = axisAngleDeg(seed.axis(), dew.axis());
         double dSeedBasic = axisAngleDeg(seed.axis(), basic0.axis());
         double dDewBasic = axisAngleDeg(dew.axis(), basic0.axis());
@@ -292,6 +308,23 @@ public final class StaffHandChecks {
         Vec3 origin = new Vec3(0, 10, 0);
 
         // 1. Bud SEAL angle encoding stays strictly within AbilityVfxPayload.valid() bounds [0..363].
+        h.assertTrue(HerbVfxGeometry.encodeBudAngle(99.6f, false) < HerbVfxGeometry.encodeBudAngle(100f, false),
+                "Fractional growth cannot display a ripe heart before server maturity");
+        var lifetime = new com.myriad.character.ability.AbilityVisualLifetime();
+        for (int kind : new int[]{AbilityVfxGeometry.SEAL, AbilityVfxGeometry.BEAM, AbilityVfxGeometry.SHIELD}) {
+            int variant = kind == AbilityVfxGeometry.SEAL ? 3 : kind == AbilityVfxGeometry.BEAM ? 5 : 7;
+            var old = new AbilityVfxPayload(1, 2, 7, variant, kind, origin, origin, 1, 220, 9, 4, false, 41);
+            var next = new AbilityVfxPayload(1, 2, 7, variant, kind, origin, origin, 1, 221, 9, 5, false, 41);
+            var other = new AbilityVfxPayload(1, 2, 7, variant, kind, origin, origin, 1, 0, 9, 5, false, 42);
+            var ordinary = new AbilityVfxPayload(1, 2, 7, variant, kind, origin, origin, 1, 0, 9, 5, false);
+            h.assertTrue(HerbVfxGeometry.replaces(next, old) && !HerbVfxGeometry.replaces(next, other)
+                    && !HerbVfxGeometry.replaces(next, ordinary) && !HerbVfxGeometry.replaces(ordinary, next),
+                    "Only the same visual instance is refreshed");
+            lifetime.end(new AbilityVfxPayload(1, -1, 7, variant, AbilityVfxGeometry.CANCEL,
+                    origin, origin, 0, 2, 1, 6, false, 41), 6);
+            h.assertTrue(lifetime.finished(old, 6) && lifetime.finished(next, 6) && !lifetime.finished(other, 6),
+                    "Retired instances reject queued frames without clearing siblings");
+        }
         int angUnripe = HerbVfxGeometry.encodeBudAngle(0f, false);
         int angHalf = HerbVfxGeometry.encodeBudAngle(50f, false);
         int angRipe = HerbVfxGeometry.encodeBudAngle(100f, false);

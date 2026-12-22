@@ -1352,6 +1352,8 @@
   "hud.myriad.combat.qingluo_buds_ripe": "灵苞 %s/%s（盛开 %s）",
   "hud.myriad.combat.qingluo_grove_recast": "万苞连爆就绪",
   "hud.myriad.combat.qingluo_pb_dew": "药露 %s/3",
+  "hud.myriad.combat.qingluo_ub_ward_short": "庇护 %s",
+  "hud.myriad.combat.qingluo_ub_overdraft_short": "透支 %s %s%%",
   "hud.myriad.combat.qingluo_ub_ward": "悬壶庇护 · %s",
   "hud.myriad.combat.qingluo_ub_overdraft": "借命透支 · %s",
   "hud.myriad.combat.qingluo_ub_overdraft_progress": "借命透支 · %s · 脱险 %s%%",

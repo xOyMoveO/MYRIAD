@@ -59,7 +59,8 @@ final class CombatHudRoleStatus {
             Map.entry("rivet", CombatHudRoleStatus::rivetSlot),
             Map.entry("sulan", CombatHudRoleStatus::sulanSlot));
 
-    record Row(Component text, int color, float progress) {
+    record Row(Component text, int color, float progress, Component compactText) {
+        Row(Component text, int color, float progress) { this(text, color, progress, null); }
         Row(Component text, int color) { this(text, color, -1F); }
     }
 
@@ -302,10 +303,10 @@ final class CombatHudRoleStatus {
             int pct = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_ub_progress"), 0, 100);
             int color = ubOverdraft <= 20 ? 0xFFFF6B57 : AMBER;
             rows.add(new Row(label("qingluo_ub_overdraft_progress", secondsWithUnit(ubOverdraft), pct),
-                    color, pct / 100F));
+                    color, pct / 100F, label("qingluo_ub_overdraft_short", secondsWithUnit(ubOverdraft), pct)));
         } else {
             rows.add(new Row(label("qingluo_ub_ward", secondsWithUnit(ubWard)),
-                    0xFF7FE8C1, Math.clamp(ubWard / 80F, 0F, 1F)));
+                    0xFF7FE8C1, Math.clamp(ubWard / 80F, 0F, 1F), label("qingluo_ub_ward_short", secondsWithUnit(ubWard))));
         }
         return rows;
     }

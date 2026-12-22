@@ -43,7 +43,7 @@ public final class VerdantDewSkill extends AbilitySkill {
         c.heal(ally, HEAL.value(c));
         c.slow(ally, -HASTE_BONUS, HASTE_TICKS);
         SpiritBuds.accelerateNear(c.player, ally.position(), NEARBY_BUD_RADIUS, NEARBY_BUD_GROWTH);
-        AbilityVisuals.beam(c, c.player.position().add(0, 1, 0), ally.position().add(0, 1, 0), .12);
+        HerbVisuals.targetBeam(c, ally, c.player.position().add(0, 1, 0), ally.position().add(0, 1, 0), .12, 0, 6, 0);
         HerbVisuals.restoration(c, ally, .9);
     }
 

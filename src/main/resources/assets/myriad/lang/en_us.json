@@ -1387,6 +1387,8 @@
   "hud.myriad.combat.qingluo_buds_ripe": "Buds %s/%s (%s Ripe)",
   "hud.myriad.combat.qingluo_grove_recast": "Grove Detonate",
   "hud.myriad.combat.qingluo_pb_dew": "Dew %s/3",
+  "hud.myriad.combat.qingluo_ub_ward_short": "Ward %s",
+  "hud.myriad.combat.qingluo_ub_overdraft_short": "Debt %s %s%%",
   "hud.myriad.combat.qingluo_ub_ward": "Jade Ward · %s",
   "hud.myriad.combat.qingluo_ub_overdraft": "Overdraft · %s",
   "hud.myriad.combat.qingluo_ub_overdraft_progress": "Borrowed Life · %s · %s%%",

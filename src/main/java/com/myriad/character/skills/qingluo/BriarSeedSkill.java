@@ -59,7 +59,6 @@ public final class BriarSeedSkill extends AbilitySkill {
     @Override
     public void projectileBlockedByWind(Cast c, Vec3 at) {
         c.memory("wind_blocked_flag").last = c.now();
-        AbilityVisuals.dissipate(c, at);
         c.player.level().playSound(null, at.x, at.y, at.z,
                 SoundEvents.AZALEA_LEAVES_BREAK, SoundSource.PLAYERS, 0.6f, 1.3f);
     }

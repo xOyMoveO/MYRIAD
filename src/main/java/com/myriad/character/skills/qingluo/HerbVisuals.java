@@ -2,6 +2,10 @@ package com.myriad.character.skills.qingluo;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.game.lane.VisionSystem;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,12 +33,27 @@ final class HerbVisuals {
         AbilityVisuals.emit(cast, BEAM, from, to, width, angle, life, false);
     }
 
+    static void targetBeam(Cast cast, LivingEntity target, Vec3 from, Vec3 to, double width, int angle, int life, int instance) {
+        var packet = new AbilityVfxPayload(cast.player.getId(), -1, HerbVfxGeometry.THEME, cast.skill.index(),
+                BEAM, from, to, (float) width, angle, life, cast.now(), false, instance);
+        // The owner and recipient already know the link. Third parties must see both endpoints,
+        // including the remote bud for relay/rescue, even when training disables team fog.
+        AbilityVisuals.broadcast(cast.player, packet, viewer -> viewer == cast.player || viewer == target
+                || (VisionSystem.canSee(viewer, target) && viewer.hasLineOfSight(target)
+                && VisionSystem.canSeePosition(viewer, from)
+                && viewer.level().clip(new ClipContext(viewer.getEyePosition(), from, ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE, viewer)).getType() == HitResult.Type.MISS));
+    }
+
     static void burst(Cast cast, Vec3 at, double radius, int angle, int life) {
         AbilityVisuals.emit(cast, BURST, at, at.add(0, 0.25, 0), radius, angle, life, false);
     }
 
-    static void followingRing(Cast cast, LivingEntity target, double radius, int angle, int life) {
-        AbilityVisuals.following(cast, SHIELD, target, radius, angle, life);
+    static void followingRing(Cast cast, LivingEntity target, double radius, int angle, int life, int instance) {
+        var packet = new AbilityVfxPayload(cast.player.getId(), target.getId(), HerbVfxGeometry.THEME, cast.skill.index(),
+                SHIELD, target.position(), target.position().add(0, 1, 0), (float) radius, angle, life, cast.now(), false, instance);
+        AbilityVisuals.broadcast(cast.player, packet, viewer -> viewer == cast.player || viewer == target
+                || (VisionSystem.canSee(viewer, target) && viewer.hasLineOfSight(target)));
     }
 
     static void dewClearSound(Cast cast) {

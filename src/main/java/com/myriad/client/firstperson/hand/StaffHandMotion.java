@@ -161,6 +161,8 @@ public final class StaffHandMotion {
             if (clip != null && clip.ability == ability && held(clip.signal)) abort(now);
             return;
         }
+        // A periodic tether refresh must never preempt an attack, another cast or a point preview.
+        if (!frost && ability == 5 && signal == AIM && active(now) && clip.ability != 5) return;
         if (signal == BASIC) {
             combo = now - fired > Math.max(22, cooldown * 1.6) ? 0 : (combo + 1) % 3;
             fired = now;

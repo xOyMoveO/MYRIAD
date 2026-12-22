@@ -26,10 +26,16 @@ public final class AbilityVisuals {
     }
     /** End just this flight or field instance, including already queued visual frames. No hidden coordinates. */
     public static void finishFlight(Cast c,int instance){
-        var packet=new AbilityVfxPayload(c.player.getId(),-1,theme(c),c.skill.index(),CANCEL,Vec3.ZERO,Vec3.ZERO,0,2,1,c.now(),false,instance);
-        for(var viewer:c.player.level().players())Packets.sendToPlayer(viewer,packet);
+        finishInstance(c.player, c.skill, instance);
     }
-    private static int theme(Cast c){return switch(c.skill.role()){
+    /** Cleanup may run after the owner's runtime has been detached. Do not recreate a Cast. */
+    public static void finishInstance(ServerPlayer player, AbilitySkill skill, int instance) {
+        var packet = new AbilityVfxPayload(player.getId(), -1, theme(skill), skill.index(), CANCEL,
+                Vec3.ZERO, Vec3.ZERO, 0, 2, 1, player.level().getGameTime(), false, instance);
+        for (var viewer : player.level().players()) Packets.sendToPlayer(viewer, packet);
+    }
+    private static int theme(Cast c){return theme(c.skill);}
+    private static int theme(AbilitySkill skill){return switch(skill.role()){
         case "yingxiao"->0;case "tianxing"->1;case "fenjue"->2;case "xuanchen"->3;case "sulan"->4;
         case "lingyuan"->5;case "hanze"->6;case "qingluo"->7;case "chixiao"->8;case "yunsheng"->9;case "shuo"->10;case "keheng"->11;case "yike"->12;case "rivet"->13;case "luoxia"->14;case "cendu"->15;default->0;};}
     public static void emit(Cast c,int kind,Vec3 from,Vec3 to,double radius,double angle,int life,boolean personal) {

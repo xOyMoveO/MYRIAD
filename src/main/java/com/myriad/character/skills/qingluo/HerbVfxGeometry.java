@@ -13,6 +13,23 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 import static com.myriad.character.ability.FrostHerbLayers.*;
 
 public final class HerbVfxGeometry {
+    public static final int THEME = 7;
+
+    public static boolean persistent(AbilityVfxPayload p) {
+        return p.theme() == THEME && p.instance() > 0 && (p.kind() == SEAL || p.kind() == BEAM || p.kind() == SHIELD);
+    }
+
+    public static boolean refreshed(AbilityVfxPayload p) {
+        return persistent(p) || (p.theme() == THEME && p.kind() == CHARGE && p.variant() == 1 && !p.personal());
+    }
+
+    public static boolean replaces(AbilityVfxPayload next, AbilityVfxPayload old) {
+        if (next.theme() != THEME || old.theme() != THEME || next.owner() != old.owner()
+                || next.variant() != old.variant() || next.kind() != old.kind()) return false;
+        if (next.kind() == CHARGE) return !next.personal() && !old.personal() && next.variant() == 1;
+        return persistent(next) && next.instance() == old.instance();
+    }
+
     /**
      * Bud SEAL angle encoding (kept strictly within AbilityVfxPayload.valid()'s [0..363] bound).
      * Unprotected bud (growth 0..100): [2..102]; protected bud (growth 0..100): [103..203].
@@ -49,7 +66,7 @@ public final class HerbVfxGeometry {
     }
 
     public static int encodeBudAngle(float growth, boolean immuneToStomp) {
-        int pct = Math.clamp(Math.round(growth), 0, 100);
+        int pct = SpiritBuds.ripe(growth) ? 100 : Math.clamp((int) growth, 0, 99);
         return BUD_ANGLE_BASE + (immuneToStomp ? BUD_PROTECTED_FLAG : 0) + pct;
     }
 
@@ -61,10 +78,18 @@ public final class HerbVfxGeometry {
                 && code >= BUD_ANGLE_BASE && code <= max;
     }
 
+    /** Two crossed planes keep the moving droplet visible along and across the thread. */
+    private static void drop(AbilityMeshBuilder b, Vec3 at, Vec3 along, Vec3 right, Vec3 up,
+                             double size, int tint, double clock) {
+        b.plane(at, along, up, size * .72, size, 0, tint, .94);
+        b.plane(at, right, up, size * .65, size, 0, tint, .92);
+        b.frame(at, along, up, size * 3.0, size * 3.6, HERB_HD_DEW, (int)clock, tint, .88);
+    }
+
     public static List<Quad> build(AbilityVfxPayload p, float age, boolean reduced) {
         var b = new AbilityMeshBuilder(p,age,reduced,maxQuads(p));
         Vec3 at=p.from(),end=p.to(),forward=direction(at,end),right=side(forward);
-        double r=p.kind()==TRAIL&&p.angle()==270?p.radius():Math.max(.28,p.radius()),clock=p.started()%240+age;
+        double r=p.kind()==TRAIL&&p.angle()==270?p.radius():Math.max(.28,p.radius()),clock=p.started()+(double)age;
         switch(p.kind()){
             case FLIGHT -> {
                 if (at.distanceToSqr(end)<1e-8) break;
@@ -91,12 +116,21 @@ public final class HerbVfxGeometry {
                     if(at.distanceToSqr(end)>1e-6){
                         b.line(at,end,UP,.042,TINT_RIPE_HEART,.98);
                         Vec3 mid=at.lerp(end,.5);
-                        double t=Math.min(1,b.progress*1.35);
+                        double t=reduced ? 1 : Math.min(1,b.progress*1.35);
                         Vec3 fromBead=at.lerp(mid,t);
                         Vec3 toBead=end.lerp(mid,t);
                         b.frame(fromBead,right,up,.26,.30,HERB_HD_DEW,(int)clock,TINT_RIPE_HEART,.96);
                         b.frame(toBead,right,up,.24,.28,HERB_HD_PETAL,(int)clock+1,TINT_WARD_JADE,.94);
-                        // Central blossom flash (kept in reduced-motion as core flash)
+                        // Gold calyx opens across the thread and keeps a visible core from the side.
+                        double open = reduced ? .75 : Math.sin(Math.PI * b.progress);
+                        drop(b, mid, forward, right, up, .11 + .05 * open, TINT_RIPE_HEART, clock);
+                        for (int i = 0; i < 4; i++) {
+                            double angle = i * Math.PI / 2;
+                            Vec3 ray = up.scale(Math.cos(angle)).add(right.scale(Math.sin(angle)));
+                            Vec3 tip = mid.add(ray.scale(.20 + .25 * open));
+                            b.line(mid, tip, forward, .048, TINT_RIPE_HEART, .94);
+                            b.frame(tip, forward, ray, .16, .25, HERB_HD_PETAL, (int)clock + i, TINT_RIPE_HEART, .94);
+                        }
                         double flash=.36+.22*(1-b.progress);
                         b.frame(mid,right,up,flash,flash,HERB_HD_PETAL,(int)(clock*.8),TINT_RIPE_HEART,.94);
                         if(!reduced){
@@ -110,9 +144,12 @@ public final class HerbVfxGeometry {
                         b.line(at,end,UP,.024,TINT_WARD_CORE,.96);
                         int waves=reduced?1:3;
                         for(int i=0;i<waves;i++){
-                            double advance=((clock+i*4)%12)/12.0;
+                            double advance=reduced ? .72 : ((clock+i*4)%12)/12.0;
                             Vec3 bead=at.lerp(end,advance);
-                            b.frame(bead,right,up,.20,.24,HERB_HD_DEW,(int)clock+i,TINT_WARD_CORE,.95);
+                            drop(b, bead, forward, right, up, .064, TINT_WARD_CORE, clock + i);
+                            Vec3 tail = bead.subtract(forward.scale(.24));
+                            b.line(tail.add(up.scale(.115)), bead, right, .043, TINT_WARD_JADE, .96);
+                            b.line(tail.subtract(up.scale(.115)), bead, right, .043, TINT_WARD_JADE, .96);
                         }
                     }
                 } else if (isTether) {
@@ -122,11 +159,12 @@ public final class HerbVfxGeometry {
                     if(at.distanceToSqr(end)>1e-6){
                         b.line(at,end,UP,.020,0xE8F5B8,.96);
                         Vec3 mid=at.lerp(end,.5);
-                        double advance=(clock%14)/14.0;
+                        double advance=reduced ? .52 : (clock%14)/14.0;
                         Vec3 beadA=at.lerp(mid,advance);
                         Vec3 beadB=end.lerp(mid,advance);
-                        b.frame(beadA,right,up,.17,.21,HERB_HD_DEW,(int)clock,TINT_WARD_CORE,.93);
-                        b.frame(beadB,right,up,.17,.21,HERB_HD_DEW,(int)clock+2,TINT_WARD_CORE,.93);
+                        drop(b, beadA, forward, right, up, .065, TINT_WARD_JADE, clock);
+                        drop(b, beadB, forward, right, up, .065, TINT_WARD_JADE, clock+2);
+                        b.line(at, end, right, .022, TINT_WARD_JADE, .81);
                         double knot=.21+.05*Math.sin(clock*.35);
                         b.frame(mid,right,up,knot,knot,HERB_HD_DEW,(int)clock,TINT_WARD_JADE,.92);
                         if(!reduced){
@@ -141,7 +179,7 @@ public final class HerbVfxGeometry {
                     if (p.kind()==BEAM) {
                         if(at.distanceToSqr(end)>1e-6){
                             b.line(at,end,UP,.021,0xE8F5B8,.96);
-                            double advance=(clock%14)/14.0;
+                            double advance=reduced ? .52 : (clock%14)/14.0;
                             Vec3 bead=at.lerp(end,advance);
                             b.frame(bead,right,up,.18,.22,HERB_HD_DEW,(int)clock,.93);
                         }else {
@@ -192,7 +230,7 @@ public final class HerbVfxGeometry {
             return;
         }
         boolean warning=p.angle()==359;
-        double expand=Math.min(1,.77+b.progress*(p.life()>35?2.5:.30));
+        double expand=(p.variant()==4 || p.variant()==6) ? 1 : Math.min(1,.77+b.progress*(p.life()>35?2.5:.30));
         int border=p.variant()==6||p.variant()==4 ? HERB_HD_GROVE_BORDER : HERB_HD_RIM;
         rim(b,at,r*expand,border,clock*.36,warning?.68:.95);
         rim(b,at.add(0,.024,0),r*expand*.89,HERB_HD_RIM,clock*.51+2,warning?.36:p.variant()==4?.58:.67);
@@ -231,7 +269,7 @@ public final class HerbVfxGeometry {
             rim(b,at.add(0,.035,0),baseRadius,HERB_HD_RIM,clock*.28,.66+.16*g);
         }
         if(protectedBud){
-            // Luminous emerald protective border ONLY when immuneToStomp (E-A array or R-A grove protection)
+            // Unripe only: spawn grace, array or grove. Ripe buds always trigger on enemy contact.
             tintedRim(b,at.add(0,.07,0),baseRadius+.24,HERB_HD_GROVE_BORDER,clock*.42,TINT_PROTECT_RIM,.96);
             if(!b.reduced){
                 for(int i=0;i<4;i++){
@@ -307,10 +345,10 @@ public final class HerbVfxGeometry {
         }
         if(code==ANGLE_OVERDRAFT_RING){
             // Urgent pulsing warm amber/gold/crimson countdown ring around the OVERDRAFT target (continuous clock phase, no green rim!)
-            double wave=Math.sin(clock*.68);
+            double wave=b.reduced ? 0 : Math.sin(clock*.53);
             double pulse=0.88+0.16*wave;
             double ringR=(r+.18)*pulse;
-            double lift=0.06+0.10*Math.abs(Math.sin(clock*.52));
+            double lift=b.reduced ? .10 : 0.06+0.10*Math.abs(Math.sin(clock*.52));
             int rimTint=wave>0.25?TINT_OVERDRAFT_CRIMSON:TINT_WARM_OVERDRAFT;
             tintedRim(b,at.add(0,lift,0),ringR,HERB_HD_RIM,clock*.85,rimTint,.96);
             tintedRim(b,at.add(0,1.16+.12*wave,0),ringR*.92,HERB_HD_GROVE_BORDER,clock*.95,TINT_WARM_OVERDRAFT,.88);
@@ -319,28 +357,30 @@ public final class HerbVfxGeometry {
             b.ring(at.add(0,1.18+.12*wave,0),ringR*.82,.075,TINT_OVERDRAFT_CORE,.92);
             int count=b.reduced?3:6;
             for(int i=0;i<count;i++){
-                double angle=i*Math.PI*2/count+clock*.17;
+                double angle=i*Math.PI*2/count+(b.reduced ? 0 : clock*.17);
                 Vec3 tangent=new Vec3(-Math.sin(angle),0,Math.cos(angle));
                 Vec3 inward=new Vec3(-Math.cos(angle),0,-Math.sin(angle));
                 Vec3 lean=UP.add(inward.scale(.45)).normalize();
-                Vec3 point=circle(at,ringR,angle,.82+.18*Math.sin(clock*.52+i));
+                Vec3 point=circle(at,ringR,angle,.82+(b.reduced ? 0 : .18*Math.sin(clock*.52+i)));
                 int petalTint=i%2==0?TINT_WARM_OVERDRAFT:TINT_OVERDRAFT_CRIMSON;
                 b.frame(point,tangent,lean,.34,.58,HERB_HD_PETAL,(int)(clock*.9+i),petalTint,.95);
+                // Separated ember ticks read edge-on even when the two horizontal rings overlap.
+                b.plane(point, tangent, UP, .042, .14, 0, TINT_OVERDRAFT_CORE, .91);
                 if(!b.reduced) b.frame(point.add(0,.22,0),tangent,lean,.22,.32,
                         HERB_HD_DEW,(int)(clock+i),TINT_OVERDRAFT_CORE,.88);
             }
             return;
         }
-        int count=b.reduced?3:variant==7?6:4;
-        double width=variant==7?.41:variant==5?.29:.32;
+        int count=b.reduced?3:4;
+        double width=variant==7?.24:variant==5?.29:.32;
         for(int i=0;i<count;i++){
             double angle=i*Math.PI*2/count+clock*.054;
             Vec3 tangent=new Vec3(-Math.sin(angle),0,Math.cos(angle));
             Vec3 inward=new Vec3(-Math.cos(angle),0,-Math.sin(angle));
             Vec3 lean=UP.add(inward.scale(variant==7?.43:.25)).normalize();
-            Vec3 point=circle(at,r+.13,angle,variant==7?.92+.11*(i%2):.73);
-            b.frame(point,tangent,lean,width,variant==7?.69:.51,HERB_HD_LEAF,(int)(clock*.54+i),.90);
-            b.frame(point.subtract(inward.scale(.027)).add(0,.17,0),tangent,lean,width*.76,.48,
+            Vec3 point=circle(at,r+.13,angle,variant==7?.32+.07*(i%2):.73);
+            b.frame(point,tangent,lean,width,variant==7?.27:.51,HERB_HD_LEAF,(int)(clock*.54+i),.90);
+            b.frame(point.subtract(inward.scale(.027)).add(0,.17,0),tangent,lean,width*.76,variant==7?.21:.48,
                     HERB_HD_DEW,(int)(clock*.85+i),.77);
         }
     }

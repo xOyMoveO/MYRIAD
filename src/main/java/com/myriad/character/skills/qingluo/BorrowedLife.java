@@ -58,6 +58,7 @@ public final class BorrowedLife {
         final ServerPlayer caster;
         Phase phase = Phase.WARDED;
         long expiresAt;
+        int ringInstance;
         UUID originalKillerId;
         ServerPlayer originalKiller;
 
@@ -83,17 +84,18 @@ public final class BorrowedLife {
         if (caster == null || target == null || !target.isAlive()) return;
         ServerLevel level = target.level();
         long now = level.getGameTime();
-        Entry prev = ENTRIES.remove(target.getUUID());
-        if (prev != null) {
-            syncBoth(prev, 0, 0, 0);
-        }
-        removeModifiers(target);
+        LAST_SURVIVE_REASONS.remove(target.getUUID());
+        LAST_OVERDRAFT_DEATHS.remove(target.getUUID());
+        Entry prev = ENTRIES.get(target.getUUID());
+        if (prev != null) cleanupEntry(target, prev);
+        else removeModifiers(target);
         Entry e = new Entry(target, caster, level, now + WARD_TICKS);
         ENTRIES.put(target.getUUID(), e);
         syncBoth(e, WARD_TICKS, 0, 0);
         Cast cast = ubCast(e, caster);
         if (cast != null) {
-            HerbVisuals.followingRing(cast, target, 0.85, HerbVfxGeometry.ANGLE_WARD_RING, 10);
+            e.ringInstance = cast.newVisualInstance();
+            HerbVisuals.followingRing(cast, target, 0.85, HerbVfxGeometry.ANGLE_WARD_RING, 10, e.ringInstance);
         }
         level.playSound(null, target.getX(), target.getY(), target.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7f, 0.95f);
@@ -165,7 +167,7 @@ public final class BorrowedLife {
             syncBoth(e, 0, OVERDRAFT_TICKS, progress);
             Cast cast = ubCast(e, target);
             if (cast != null) {
-                HerbVisuals.followingRing(cast, target, 0.9, HerbVfxGeometry.ANGLE_OVERDRAFT_RING, 8);
+                HerbVisuals.followingRing(cast, target, 0.9, HerbVfxGeometry.ANGLE_OVERDRAFT_RING, 8, e.ringInstance);
             }
             e.level.playSound(null, target.getX(), target.getY(), target.getZ(),
                     SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.9f, 1.15f);
@@ -221,7 +223,7 @@ public final class BorrowedLife {
                 if (now % 6 == 0) {
                     Cast cast = ubCast(e, player);
                     if (cast != null) {
-                        HerbVisuals.followingRing(cast, player, 0.85, HerbVfxGeometry.ANGLE_WARD_RING, 9);
+                        HerbVisuals.followingRing(cast, player, 0.85, HerbVfxGeometry.ANGLE_WARD_RING, 9, e.ringInstance);
                     }
                 }
                 if (now % 8 == 0) {
@@ -245,7 +247,7 @@ public final class BorrowedLife {
         if (now % 4 == 0) {
             Cast cast = ubCast(e, player);
             if (cast != null) {
-                HerbVisuals.followingRing(cast, player, 0.9, HerbVfxGeometry.ANGLE_OVERDRAFT_RING, 7);
+                HerbVisuals.followingRing(cast, player, 0.9, HerbVfxGeometry.ANGLE_OVERDRAFT_RING, 7, e.ringInstance);
             }
             level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 1.0, player.getZ(),
                     4, 0.4, 0.5, 0.4, 0.02);
@@ -297,7 +299,9 @@ public final class BorrowedLife {
     }
 
     private static int computeProgress(ServerPlayer target) {
-        return Math.clamp(Math.round(100f * target.getHealth() / Math.max(1f, target.getMaxHealth() * SURVIVE_HP_RATIO)), 0, 100);
+        float threshold = target.getMaxHealth() * SURVIVE_HP_RATIO;
+        if (target.getHealth() >= threshold) return 100;
+        return Math.clamp((int) (100.0 * target.getHealth() / threshold), 0, 99);
     }
 
     private static Cast ubCast(Entry e, ServerPlayer fallback) {
@@ -310,29 +314,24 @@ public final class BorrowedLife {
 
     private static void syncBoth(Entry e, int wardTicks, int overdraftTicks, int progress) {
         ServerPlayer target = resolvePlayer(e.level, e.targetId, e.target);
-        if (target != null) {
-            PlayerData td = PlayerDataProvider.get(target);
-            td.setBuff("g2_qingluo_ub_ward", wardTicks);
-            td.setBuff("g2_qingluo_ub_overdraft", overdraftTicks);
-            td.setBuff("g2_qingluo_ub_progress", progress);
-        }
         ServerPlayer caster = resolvePlayer(e.level, e.casterId, e.caster);
-        if (caster != null) {
-            PlayerData cd = PlayerDataProvider.get(caster);
-            cd.setBuff("g2_qingluo_ub_ward", wardTicks);
-            cd.setBuff("g2_qingluo_ub_overdraft", overdraftTicks);
-            cd.setBuff("g2_qingluo_ub_progress", progress);
-        }
+        syncHud(target, wardTicks, overdraftTicks, progress);
+        if (caster != target) syncHud(caster, wardTicks, overdraftTicks, progress);
+    }
+
+    private static void syncHud(ServerPlayer player, int wardTicks, int overdraftTicks, int progress) {
+        if (player == null) return;
+        PlayerData data = PlayerDataProvider.get(player);
+        data.setBuff("g2_qingluo_ub_ward", wardTicks);
+        data.setBuff("g2_qingluo_ub_overdraft", overdraftTicks);
+        data.setBuff("g2_qingluo_ub_progress", progress);
     }
 
     private static void cleanupEntry(ServerPlayer target, Entry e) {
         ENTRIES.remove(e.targetId, e);
-        if (target != null) {
-            removeModifiers(target);
-            PlayerData td = PlayerDataProvider.get(target);
-            td.setBuff("g2_qingluo_ub_ward", 0);
-            td.setBuff("g2_qingluo_ub_overdraft", 0);
-            td.setBuff("g2_qingluo_ub_progress", 0);
+        if (target != null) removeModifiers(target);
+        if (e.ringInstance != 0) {
+            AbilityVisuals.finishInstance(e.caster, FirstGroupSkills.byId("g2_qingluo_ub"), e.ringInstance);
         }
         syncBoth(e, 0, 0, 0);
     }
@@ -369,33 +368,17 @@ public final class BorrowedLife {
     public static void clear(ServerPlayer player) {
         if (player == null) return;
         UUID id = player.getUUID();
-        Entry own = ENTRIES.remove(id);
-        if (own != null) {
-            removeModifiers(player);
-            syncBoth(own, 0, 0, 0);
-        }
-        // 同时清除由该青萝施加给其他队友的借命记录
         for (Entry e : new ArrayList<>(ENTRIES.values())) {
-            if (e.casterId.equals(id)) {
-                ENTRIES.remove(e.targetId);
-                ServerPlayer target = resolvePlayer(e.level, e.targetId, e.target);
-                if (target != null) {
-                    removeModifiers(target);
-                }
-                syncBoth(e, 0, 0, 0);
-            }
+            if (e.targetId.equals(id)) cleanupEntry(player, e);
+            else if (e.casterId.equals(id)) cleanupEntry(resolvePlayer(e.level, e.targetId, e.target), e);
         }
-        PlayerData pd = PlayerDataProvider.get(player);
-        pd.setBuff("g2_qingluo_ub_ward", 0);
-        pd.setBuff("g2_qingluo_ub_overdraft", 0);
-        pd.setBuff("g2_qingluo_ub_progress", 0);
+        syncHud(player, 0, 0, 0);
         RECENT_DAMAGERS.remove(id);
     }
 
     public static void clearAll() {
         for (Entry e : new ArrayList<>(ENTRIES.values())) {
-            ServerPlayer target = resolvePlayer(e.level, e.targetId, e.target);
-            if (target != null) removeModifiers(target);
+            cleanupEntry(resolvePlayer(e.level, e.targetId, e.target), e);
         }
         ENTRIES.clear();
         RECENT_DAMAGERS.clear();

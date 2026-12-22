@@ -39,7 +39,9 @@ import net.minecraft.world.phys.Vec3;
 /** Comprehensive server GameTest for Qingluo Issues #292 (E-A/R-A), #293 (R-B BorrowedLife), and #294 (8-build smoke). */
 public final class QingluoZoneUltChecks {
     private static final float BASE_HP = 1000f;
-    private static final int FINISH_TICK = 140;
+    private static final int BUILD_DURATION = 132;
+    private static final int BUILD_START = 145;
+    private static final int FINISH_TICK = BUILD_START + 8 * BUILD_DURATION;
 
     private final GameTestHelper h;
     private final boolean prevMod = ModState.isEnabled();
@@ -83,6 +85,7 @@ public final class QingluoZoneUltChecks {
             // 50% overlap decay, buds near grove center / near Qingluo / outside both, and cap trim 5->3 without bloom.
             Vec3 o1 = arena();
             ServerPlayer z1 = hero(o1, "qingluo", Faction.GUARDIAN, true);
+            ServerPlayer z1Ally = hero(o1.add(0, 0, 6), "shuo", Faction.GUARDIAN, true);
             ServerPlayer z1Enemy = hero(o1.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
             ServerPlayer z1Auto = hero(o1.add(10, 0, 0), "qingluo", Faction.GUARDIAN, true);
             learn(z1, 2, 3, 6);
@@ -123,8 +126,9 @@ public final class QingluoZoneUltChecks {
             ServerPlayer z3 = hero(o3, "qingluo", Faction.GUARDIAN, true);
             ServerPlayer z3Ally = hero(o3.add(0, 0, 3), "shuo", Faction.GUARDIAN, true);
 
+            ServerPlayer z3Enemy = hero(o3.add(8, 0, -2), "shuo", Faction.DESTRUCTION, true);
             final float[] saved = new float[8];
-            final SpiritBuds.Bud[] arrayBud = new SpiritBuds.Bud[1];
+            final SpiritBuds.Bud[] arrayBud = new SpiritBuds.Bud[2];
             long startTick = h.getLevel().getGameTime();
 
             h.onEachTick(() -> {
@@ -133,10 +137,9 @@ public final class QingluoZoneUltChecks {
                     long age = h.getLevel().getGameTime() - startTick;
                     for (ServerPlayer actor : actors) {
                         if (actor.isAlive()) {
-                            AbilityRuntime.tick(actor);
-                            BorrowedLife.tick(actor);
                             PlayerDataProvider.get(actor).tickBuffs();
                             PlayerDataProvider.get(actor).tickCooldowns();
+                            AbilityRuntime.tick(actor);
                         }
                     }
 
@@ -160,6 +163,8 @@ public final class QingluoZoneUltChecks {
                                 && PlayerDataProvider.get(z1).getBuff("g2_qingluo_ua_recast") == 0,
                                 "R-A recast rejected before 1.5s delay and HUD recast flag is 0");
                         // Auto-detonate grove at o1+(10,0,0): spawn 5 far buds (>24b from center & owner) to verify 5->3 trim without bloom
+                        z1Auto.setHealth(100);
+                        saved[1] = z1Auto.getHealth();
                         castPoint(z1Auto, 6, o1.add(10, 0, 0));
                         for (int k = 0; k < 5; k++) {
                             SpiritBuds.spawn(z1Auto, o1.add(10, 0, 30 + k), 0f);
@@ -196,6 +201,8 @@ public final class QingluoZoneUltChecks {
                         // Natural 4s expiry target
                         BorrowedLife.apply(z2, z2WardExpire);
 
+                        double baseSpeed = z2KillAlly.getAttributeValue(Attributes.MOVEMENT_SPEED);
+                        double baseAttack = z2KillAlly.getAttributeValue(ModAttributes.ATTACK_SPEED);
                         // Overdraft matrix targets
                         for (ServerPlayer t : new ServerPlayer[] {
                                 z2KillAlly, z2AssistAlly, z2NonPartAlly, z2DieAlly,
@@ -207,16 +214,23 @@ public final class QingluoZoneUltChecks {
                                     "BorrowedLife intercepts lethal -> 1 HP overdraft");
                         }
                         // Progress synced on overdraft entry
-                        h.assertTrue(PlayerDataProvider.get(z2KillAlly).getBuff("g2_qingluo_ub_progress") >= 0
+                        h.assertTrue(PlayerDataProvider.get(z2KillAlly).getBuff("g2_qingluo_ub_progress") == 0
                                 && PlayerDataProvider.get(z2KillAlly).getBuff("g2_qingluo_ub_overdraft") == BorrowedLife.OVERDRAFT_TICKS,
                                 "Overdraft syncs g2_qingluo_ub_overdraft and g2_qingluo_ub_progress");
 
+                        h.assertTrue(z2KillAlly.getAttributeValue(Attributes.MOVEMENT_SPEED) > baseSpeed * 1.24
+                                && z2KillAlly.getAttributeValue(ModAttributes.ATTACK_SPEED) > baseAttack * 1.19,
+                                "Overdraft grants movement and attack speed");
                         // 1. Kill survival
                         BorrowedLife.onHeroKilled(z2KillAlly, z2KillVictim);
                         h.assertTrue(!BorrowedLife.isOverdraft(z2KillAlly)
                                 && BorrowedLife.lastSurviveReason(z2KillAlly.getUUID()) == BorrowedLife.SurviveReason.KILL,
                                 "Kill during overdraft survives with SurviveReason.KILL");
 
+                        h.assertTrue(Math.abs(z2KillAlly.getHealth() - (1 + .15f * z2KillAlly.getMaxHealth())) < .01f
+                                && Math.abs(z2KillAlly.getAttributeValue(Attributes.MOVEMENT_SPEED) - baseSpeed) < 1e-5
+                                && Math.abs(z2KillAlly.getAttributeValue(ModAttributes.ATTACK_SPEED) - baseAttack) < 1e-5,
+                                "Kill grants 15% bonus and removes both modifiers");
                         // 2. Assist survival
                         BorrowedLife.onHeroDamaged(z2AssistVictim, z2AssistAlly);
                         BorrowedLife.onHeroKilled(z2Killer, z2AssistVictim);
@@ -237,10 +251,17 @@ public final class QingluoZoneUltChecks {
                         BorrowedLife.tick(z2HealBelow);
                         h.assertTrue(BorrowedLife.isOverdraft(z2HealBelow),
                                 belowHp + "/" + belowMax + " HP (<25%) does NOT survive overdraft (hp=" + z2HealBelow.getHealth() + ")");
+                        z2HealBelow.setHealth(belowMax * .25f - .1f);
+                        BorrowedLife.tick(z2HealBelow);
+                        h.assertTrue(BorrowedLife.isOverdraft(z2HealBelow)
+                                && PlayerDataProvider.get(z2HealBelow).getBuff("g2_qingluo_ub_progress") == 99,
+                                "Fractional HP shortfall cannot show 100%");
                         float exactMax = z2HealExact.getMaxHealth();
                         float exactHp = exactMax * 0.25f;
                         z2HealExact.setHealth(exactHp);
                         BorrowedLife.tick(z2HealExact);
+                        h.assertTrue(Math.abs(z2HealExact.getHealth() - .40f * exactMax) < .01f,
+                                "Threshold survival includes the extra 15% heal");
                         float dmgMax = z2HealDmg.getMaxHealth();
                         float step1 = dmgMax * 0.20f;
                         float step2 = dmgMax * 0.10f;
@@ -248,6 +269,14 @@ public final class QingluoZoneUltChecks {
                         z2HealDmg.setHealth(step2);   // damaged back down
                         z2HealDmg.setHealth(step1);   // +10% (cumulative ~29.8% >= 25%, current 20% < 25%)
                         BorrowedLife.tick(z2HealDmg);
+                        h.assertTrue(BorrowedLife.isOverdraft(z2HealDmg) && BorrowedLife.overdraftProgress(z2HealDmg) == 80,
+                                "Cumulative healing cannot replace current health");
+                        var casterData = PlayerDataProvider.get(z2);
+                        casterData.tickBuffs();
+                        h.assertTrue(casterData.getBuff("g2_qingluo_ub_progress") == 80
+                                && PlayerDataProvider.get(z2HealDmg).getBuff("g2_qingluo_ub_progress") == 80
+                                && PlayerDataProvider.get(z2Killer).getBuff("g2_qingluo_ub_progress") == 0,
+                                "Both participants keep the same percentage across buff ticks, enemy gets none");
                         System.out.printf("[MYRIAD-QINGLUO-UB] healCheck below=%.1f/%.1f exact=%.1f/%.1f/%s damagedCum=%.1f/cur=%.1f overdraft=%s%n",
                                 belowHp, belowMax, exactHp, exactMax, BorrowedLife.lastSurviveReason(z2HealExact.getUUID()),
                                 (step1 - 1f) + (step1 - step2), z2HealDmg.getHealth(), BorrowedLife.isOverdraft(z2HealDmg));
@@ -271,6 +300,27 @@ public final class QingluoZoneUltChecks {
                                 "Repeat lethal hit locks 1 HP and does NOT reset overdraft timer: before=" + before + " after=" + after);
                     }
 
+                    if (age >= 20 && age <= 80 && age % 20 == 0) {
+                        ModShieldSystem.consume(z0Ally, saved[0] / 2);
+                        h.assertTrue(ModShieldSystem.value(z0Ally) < saved[0], "Spend shield before each refresh");
+                    }
+                    if (age >= 21 && age <= 101 && age % 20 == 1) {
+                        if (age <= 81) h.assertTrue(Math.abs(ModShieldSystem.value(z0Ally) - saved[0]) < .01,
+                                "E-A refresh at tick " + age);
+                        h.assertTrue(z1Auto.getHealth() > saved[1] + 40, "R-A periodic heal at tick " + age);
+                        saved[1] = z1Auto.getHealth();
+                    }
+                    if (age == 52) arrayBud[1] = SpiritBuds.spawn(z0, o0.add(0, 0, 3), 0);
+                    if (age == 80) {
+                        h.assertTrue(SpiritBuds.isStompProtected(z0, arrayBud[1]), "Array still protects after spawn grace");
+                        saved[2] = arrayBud[1].growth;
+                    }
+                    if (age == 81) {
+                        h.assertTrue(!SpiritBuds.isStompProtected(z0, arrayBud[1]) && arrayBud[1].growth == saved[2] + 1,
+                                "Expiry removes array protection and returns to normal growth on the same tick");
+                    }
+                    if (age == 105) h.assertTrue(ModShieldSystem.value(z0Ally) > 0, "Final shield survives 24 ticks");
+                    if (age == 106) h.assertTrue(ModShieldSystem.value(z0Ally) == 0, "Final shield expires at 25 ticks");
                     // --- Tick 25: Z0 E-A 2x growth inside vs outside & stomp immunity ---
                     if (age == 25) {
                         h.assertTrue(arrayBud[0].growth > z0OutsideBud.growth * 1.8f,
@@ -284,8 +334,11 @@ public final class QingluoZoneUltChecks {
                         h.assertTrue(SpiritBuds.canDetonateGrove(z1)
                                 && PlayerDataProvider.get(z1).getBuff("g2_qingluo_ua_recast") > 0,
                                 "R-A recast available and synced after 1.5s (30t)");
+                        z1Ally.setHealth(100);
                         float enemyHpBefore = z1Enemy.getHealth();
                         castSkill(z1, 6);
+                        h.assertTrue(Math.abs(z1Ally.getHealth() - 100 - SpiritBuds.bloomBaseHeal(z1) * 3) < 1,
+                                "Five overlapping blooms apply 1 + 4 x 50% healing");
                         float dmg = enemyHpBefore - z1Enemy.getHealth();
                         float single = SpiritBuds.bloomBaseDamage(z1);
                         double magicDef = Math.max(0.0, z1Enemy.getAttributeValue(ModAttributes.MAGIC_RESISTANCE));
@@ -318,43 +371,49 @@ public final class QingluoZoneUltChecks {
                                 "4s natural ward expires cleanly without revive or stale HUD buff");
                     }
 
-                    // --- Tick 105: Z1 auto-detonate & cap trim 5->3 without bloom; Z3 8-build smoke matrix ---
+                    // --- Tick 105: Z1 auto-detonate & cap trim 5->3 without bloom ---
                     if (age == 105) {
-                        h.assertTrue(SpiritBuds.count(z1Auto) <= SpiritBuds.BASE_CAP,
+                        h.assertTrue(SpiritBuds.count(z1Auto) == SpiritBuds.BASE_CAP,
                                 "R-A auto-detonate trims surviving buds down to base cap 3: count=" + SpiritBuds.count(z1Auto));
                         // Verify E-A protection disappeared after expiry
                         h.assertTrue(!SpiritBuds.isStompProtected(z0, arrayBud[0]),
                                 "E-A stomp immunity disappears after array expires");
 
-                        // #294: 8-build matrix smoke (P-A/B × E-A/B × R-A/B)
-                        int[][] builds = {
-                            {0, 2, 3, 4, 6}, {0, 2, 3, 4, 7},
-                            {0, 2, 3, 5, 6}, {0, 2, 3, 5, 7},
-                            {1, 2, 3, 4, 6}, {1, 2, 3, 4, 7},
-                            {1, 2, 3, 5, 6}, {1, 2, 3, 5, 7}
-                        };
-                        for (int[] b : builds) {
-                            AbilityRuntime.clear(z3);
-                            var d = PlayerDataProvider.get(z3);
-                            d.refundAllSkillPointsForTraining();
-                            d.setMana(500f);
-                            learn(z3, b);
-                            face(z3, z3Ally.position());
-                            castSkill(z3, 2);
-                            castSkill(z3, 3);
-                            castPoint(z3, b[3], z3Ally.position());
-                            castPoint(z3, b[4], z3Ally.position());
-                            AbilityRuntime.clear(z3);
-                            h.assertTrue(SpiritBuds.count(z3) == 0
-                                    && !BorrowedLife.isWarded(z3Ally)
-                                    && !BorrowedLife.isWarded(z3)
-                                    && d.getBuff("g2_qingluo_q_aim") == 0
-                                    && d.getBuff("g2_qingluo_ua_recast") == 0
-                                    && d.getBuff("g2_qingluo_ub_ward") == 0
-                                    && d.getBuff("g2_qingluo_ub_overdraft") == 0
-                                    && d.getBuff("g2_qingluo_ub_progress") == 0,
-                                    "8-build matrix cleans up cleanly after clear()");
-                        }
+                    }
+                    if (age == 107) {
+                        BorrowedLife.apply(z2, z2AimedFar);
+                        BorrowedLife.interceptLethal(z2AimedFar, z2AimedFar.damageSources().playerAttack(z2Killer), z2Killer);
+                        AbilityRuntime.clear(z2);
+                        h.assertTrue(!BorrowedLife.isOverdraft(z2AimedFar)
+                                && PlayerDataProvider.get(z2AimedFar).getBuff("g2_qingluo_ub_overdraft") == 0,
+                                "Caster role reset removes recipient's active overdraft");
+                        BorrowedLife.apply(z2, z2AimedFar);
+                        BorrowedLife.clearAll();
+                        h.assertTrue(!BorrowedLife.isWarded(z2AimedFar)
+                                && PlayerDataProvider.get(z2).getBuff("g2_qingluo_ub_ward") == 0
+                                && PlayerDataProvider.get(z2AimedFar).getBuff("g2_qingluo_ub_ward") == 0,
+                                "Match reset clears both HUDs");
+                    }
+                    if (age == 108) {
+                        SpiritBuds.clear(z1Auto);
+                        var center = o1.add(10, 0, 0);
+                        var nearCenter = SpiritBuds.spawn(z1Auto, center.add(-22, 0, 0), 0);
+                        var nearCaster = SpiritBuds.spawn(z1Auto, center.add(28, 0, 0), 0);
+                        var beyond = SpiritBuds.spawn(z1Auto, center.add(0, 0, 32), 0);
+                        SpiritBuds.registerGrove(z1Auto, center, 100);
+                        z1Auto.setPos(center.add(8, 0, 0));
+                        h.assertTrue(nearCenter.isRipe() && !nearCaster.isRipe() && !beyond.isRipe(),
+                                "Initial ripening uses grove center only");
+                    }
+                    if (age == 139) {
+                        var ctx = AbilityRuntime.context(z1Auto, FirstGroupSkills.node("qingluo", 6));
+                        h.assertTrue(SpiritBuds.detonateGrove(ctx) == 2 && SpiritBuds.count(z1Auto) == 1
+                                && SpiritBuds.snapshot(z1Auto).getFirst().pos.distanceToSqr(o1.add(10, 0, 32)) < .01,
+                                "Detonation includes either center and leaves only the out-of-range bud");
+                    }
+                    if (age >= BUILD_START && age < FINISH_TICK) {
+                        int elapsed = (int)age - BUILD_START;
+                        checkBuild(z3, z3Ally, z3Enemy, elapsed / BUILD_DURATION, elapsed % BUILD_DURATION);
                     }
 
                     if (age >= FINISH_TICK) {
@@ -371,6 +430,104 @@ public final class QingluoZoneUltChecks {
         } catch (RuntimeException | AssertionError e) {
             cleanup();
             throw e;
+        }
+    }
+
+    private SpiritBuds.Bud growthProbe;
+    private float beforePulse;
+    private void checkBuild(ServerPlayer caster, ServerPlayer ally, ServerPlayer enemy, int index, int tick) {
+        boolean pa = (index & 4) == 0, array = (index & 2) == 0, grove = (index & 1) == 0;
+        var data = PlayerDataProvider.get(caster);
+        var recipient = PlayerDataProvider.get(ally);
+        var origin = caster.position();
+        String label = "B" + (index + 1) + " ";
+        if (tick == 0) {
+            data.refundAllSkillPointsForTraining();
+            data.clearSkillCooldowns();
+            data.setMana(500);
+            learn(caster, pa ? 0 : 1, 2, 3, array ? 4 : 5, grove ? 6 : 7);
+            growthProbe = SpiritBuds.spawn(caster, origin.add(-6, 0, 0), 0);
+            ally.setHealth(200);
+            face(caster, ally.position());
+            castSkill(caster, 2);
+            h.assertTrue(ally.getHealth() > 200 && data.getCooldown("g2_qingluo_n1") > 0, label + "Q direct heal");
+        }
+        if (tick == 10) {
+            face(caster, origin.add(0, 0, -12));
+            castSkill(caster, 3);
+            h.assertTrue(data.getCooldown("g2_qingluo_n2") > 0, label + "W launches");
+        }
+        if (!pa && (tick == 20 || tick == 25 || tick == 30)) {
+            float before = growthProbe.growth;
+            AbilityRuntime.hit(caster, enemy, 20f, true, "", true, 0);
+            h.assertTrue(growthProbe.growth == before + 20, label + "hero hit advances growth");
+        }
+        if (tick == 31) {
+            h.assertTrue(SpiritBuds.count(caster) == 2, label + "W landed");
+            if (!pa) h.assertTrue(data.getBuff("g2_qingluo_pb_stacks") == 3, label + "three dew");
+        }
+        if (tick == 79 && pa) h.assertTrue(!growthProbe.isRipe(), label + "not ripe before 80t");
+        if (tick == 80) {
+            h.assertTrue(growthProbe.isRipe(), label + "ripe");
+            ally.setHealth(180);
+            data.setMana(200);
+            face(caster, ally.position());
+            castPoint(caster, array ? 4 : 5, ally.position());
+            h.assertTrue(ModShieldSystem.value(ally) > 0, label + "E shield");
+            if (pa) h.assertTrue(ally.getHealth() > 180, label + "P-A low HP shield triggers heal");
+            else h.assertTrue(data.getBuff("g2_qingluo_pb_stacks") == 0 && data.getMana() == 236,
+                    label + "P-B consumes three dew once");
+            if (array) {
+                h.assertTrue(SpiritBuds.snapshot(caster).stream().filter(b -> SpiritBuds.isStompProtected(caster, b)).count() == 2,
+                        label + "E-A paired protected buds");
+            } else {
+                float hp = ally.getHealth();
+                SpiritBuds.forceBloom(AbilityRuntime.context(caster, FirstGroupSkills.node("qingluo", 2)), growthProbe);
+                h.assertTrue(ally.getHealth() > hp, label + "E-B relay");
+                ally.setHealth(100);
+            }
+        }
+        if (tick == 81 && !array) {
+            h.assertTrue(ally.getHealth() > 140, label + "E-B rescue");
+            beforePulse = ally.getHealth();
+        }
+        if (tick == 101) {
+            if (!array) h.assertTrue(ally.getHealth() > beforePulse, label + "E-B periodic heal");
+            face(caster, ally.position());
+            castPoint(caster, grove ? 6 : 7, ally.position());
+            if (grove) {
+                h.assertTrue(SpiritBuds.cap(caster) == 5 && SpiritBuds.ripeCount(caster) >= 3, label + "R-A active");
+            } else {
+                h.assertTrue(BorrowedLife.isWarded(ally), label + "R-B ally ward");
+                h.assertTrue(BorrowedLife.interceptLethal(ally, ally.damageSources().playerAttack(enemy), enemy),
+                        label + "R-B lethal interception");
+                ally.setHealth(ally.getMaxHealth() * .125f);
+            }
+        }
+        if (tick == 102 && !grove) {
+            h.assertTrue(data.getBuff("g2_qingluo_ub_progress") == 50 && recipient.getBuff("g2_qingluo_ub_progress") == 50,
+                    label + "both participants see 50 percent");
+            ally.setHealth(ally.getMaxHealth() * .25f);
+        }
+        if (tick == 103 && !grove) {
+            h.assertTrue(BorrowedLife.lastSurviveReason(ally.getUUID()) == BorrowedLife.SurviveReason.HEAL
+                    && !BorrowedLife.isOverdraft(ally) && recipient.getBuff("g2_qingluo_ub_overdraft") == 0,
+                    label + "R-B heal survival");
+        }
+        if (tick == BUILD_DURATION - 1) {
+            if (grove) {
+                h.assertTrue(SpiritBuds.canDetonateGrove(caster), label + "R-A recast window");
+                castSkill(caster, 6);
+                h.assertTrue(SpiritBuds.cap(caster) == 3 && !SpiritBuds.canDetonateGrove(caster), label + "R-A detonation");
+            }
+            AbilityRuntime.clear(caster);
+            ModShieldSystem.clearFor(ally);
+            ModShieldSystem.clearFor(caster);
+            h.assertTrue(SpiritBuds.count(caster) == 0 && !BorrowedLife.isWarded(ally)
+                    && data.getBuff("g2_qingluo_q_aim") == 0 && data.getBuff("g2_qingluo_ua_recast") == 0
+                    && data.getBuff("g2_qingluo_ub_ward") == 0 && data.getBuff("g2_qingluo_ub_overdraft") == 0
+                    && data.getBuff("g2_qingluo_ub_progress") == 0, label + "cleanup");
+            System.out.println("[MYRIAD-QINGLUO-BUILD] " + label + "PASS");
         }
     }
 
