@@ -309,6 +309,8 @@ public final class ShadowClones {
         if (state == null || !state.vanishStealthActive) return;
         state.vanishStealthActive = false;
         PlayerDataProvider.get(player).setBuff("g1_yingxiao_n2", 0);
+        var vanish = FirstGroupSkills.node("yingxiao", 3);
+        if (vanish != null) AbilityRuntime.context(player, vanish).memory("vanish_audio").point = player.position();
         // R-B 自行处理无影分身留影或换影；其余破隐动作在当前破隐点留下 4.5s 常规影分身
         if (!"g1_yingxiao_ub".equals(breakingSkillId)) {
             spawnRegular(player, player.position());

@@ -23,9 +23,17 @@ public final class NightVisuals {
         Vec3 at=c.player.getEyePosition().add(c.player.getLookAngle().scale(.9)).add(0,-.42,0);
         AbilityVisuals.emit(c,ARC,at,at.add(c.forward(1)),.42,70,6,false);
     }
-    public static void daggerReleaseAt(Cast c, Vec3 origin, Vec3 dir) {
+    static int pattern(ShadowClones.Clone clone) {
+        if (clone.isUltimate()) return ULTIMATE;
+        return clone.expiresAt() - clone.createdAt() == ShadowClones.REMNANT_TICKS ? REMNANT : REGULAR;
+    }
+    public static void daggerReleaseAt(Cast c, Vec3 origin, Vec3 dir, int source) {
         Vec3 at = origin.add(dir.scale(.9)).add(0, -.42, 0);
-        AbilityVisuals.emit(c, ARC, at, at.add(dir), .38, 70, 6, false);
+        AbilityVisuals.emit(c, ARC, at, at.add(dir), .38, source, 6, false);
+    }
+    static void reveal(Cast c) {
+        Vec3 at = c.player.position().add(0, .06, 0);
+        AbilityVisuals.emit(c, SEAL, at, at.add(0, 0, 1), .72, 47, 6, false);
     }
     public static void vanish(Cast c){AbilityVisuals.burst(c,c.player.position().add(0,.3,0),.85);}
     public static void assault(Cast c){
@@ -86,8 +94,7 @@ public final class NightVisuals {
     }
     public static void cloneStanding(Cast c, ShadowClones.Clone clone) {
         Vec3 at = clone.pos();
-        int pattern = clone.isUltimate() ? ULTIMATE
-                : clone.expiresAt() - clone.createdAt() == ShadowClones.REMNANT_TICKS ? REMNANT : REGULAR;
+        int pattern = pattern(clone);
         // Only the owner needs the persistent identity. An echo must never point back to a moving assassin.
         Vec3 foot = at.add(0, .055, 0);
         int life = Math.min(6, clone.remainingTicks(c.now()));

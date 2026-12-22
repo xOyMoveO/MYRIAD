@@ -106,7 +106,16 @@ public final class NightVfxGeometry {
             case FLIGHT -> {
                 if(delta.lengthSqr()<1E-8)return;
                 var tip=at.lerp(end,Math.clamp(age,0,1));
-                wake(at.subtract(f.scale(.85)),tip,.50,.96);
+                if (p.angle()==NightVisuals.REGULAR || p.angle()==NightVisuals.ULTIMATE) {
+                    // Separate wisps frame the same needle. The ultimate adds a third centre streak.
+                    for (int sign : new int[]{-1,1}) {
+                        Vec3 tail=at.subtract(f.scale(.69)).add(s.scale(sign*.17));
+                        wake(tail,tip,.15,.90);
+                    }
+                    if(p.angle()==NightVisuals.ULTIMATE)wake(at.subtract(f.scale(.98)),tip,.13,.97);
+                } else if(p.angle()==NightVisuals.REMNANT) {
+                    wake(at.subtract(f.scale(.32)),tip,.26,.76);
+                } else wake(at.subtract(f.scale(.85)),tip,.50,.96);
                 // One packet is one tick of travel. Old frames fade as smoke, never park a knife.
                 if(age<1){
                     if(p.variant()==2)NightNeedleModel.append(out,tip,f,low,fade);
@@ -165,6 +174,11 @@ public final class NightVfxGeometry {
                 }
             }
             case SEAL -> {
+                if(p.variant()==3 && p.angle()==47) {
+                    seal(at,r*(1-progress*.72),.92,true);
+                    smoke(at.add(0,.6*progress,0),.3,phase,.55,1);
+                    return;
+                }
                 if (p.personal() && p.variant()==5 && p.angle()>=NightVisuals.REGULAR && p.angle()<=NightVisuals.REMNANT) {
                     int count=p.angle()==NightVisuals.ULTIMATE?3:p.angle()==NightVisuals.REGULAR?2:1;
                     if(count>1)seal(at,r,.86,true);
