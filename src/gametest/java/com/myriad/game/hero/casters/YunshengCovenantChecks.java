@@ -84,6 +84,7 @@ public final class YunshengCovenantChecks {
             var lane4 = new CloudEscortLane(4);
             var lane5 = new ChorusLane(5);
             var lane6 = new RescueAndCleanupLane(6);
+            var lane7 = new SupportAndSplitLane(7);
 
             for (int delay = 1; delay <= WARMUP + TOTAL_TICKS; delay++) {
                 int tick = delay - WARMUP;
@@ -102,6 +103,7 @@ public final class YunshengCovenantChecks {
                         lane4.step(tick);
                         lane5.step(tick);
                         lane6.step(tick);
+                        lane7.step(tick);
                         if (tick == TOTAL_TICKS) {
                             done = true;
                             cleanup();
@@ -271,6 +273,11 @@ public final class YunshengCovenantChecks {
                 double speedRatio = yunsheng.getAttributeValue(Attributes.MOVEMENT_SPEED)
                         / yunsheng.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
                 h.assertTrue(speedRatio >= 1.09, "P-A grants +10% move speed when moving toward covenant ally");
+                yunsheng.setPos(origin);
+            }
+            if (t == 3) {
+                var speed = yunsheng.getAttribute(Attributes.MOVEMENT_SPEED);
+                h.assertTrue(speed.getValue() / speed.getBaseValue() < 1.05, "Moving away ends chase haste");
             }
             if (t == 5) {
                 cast(yunsheng, 3, enemy.getBoundingBox().getCenter());
@@ -499,6 +506,69 @@ public final class YunshengCovenantChecks {
                 h.assertTrue(!CovenantLink.canRecastRescue(yunsheng), "Lifecycle clear closes rescue recast window");
                 h.assertTrue(PlayerDataProvider.get(yunsheng).getBuff(CovenantLink.BUFF_STATE) == 0, "Lifecycle clear resets HUD state");
             }
+        }
+    }
+
+    /** P-A 只计有效支援，W 两源分锁不能共振，R-B 未消费的窗口应准时关闭。 */
+    private final class SupportAndSplitLane {
+        final ServerPlayer owner, ally, primary, other;
+        final String paired;
+        float primaryHp, otherHp;
+
+        SupportAndSplitLane(int lane) {
+            Vec3 origin = ground(lane);
+            owner = player("yunsheng", Faction.GUARDIAN, origin);
+            ally = player("luoxia", Faction.GUARDIAN, origin.add(15, 0, 0));
+            primary = player("tianxing", Faction.DESTRUCTION, origin.add(0, 0, 6));
+            other = player("tianxing", Faction.DESTRUCTION, origin.add(15, 0, 5));
+            paired = "g2_yunsheng_pa/" + owner.getUUID();
+            learn(owner, 0);
+            learn(owner, 2);
+            learn(owner, 3);
+            learn(owner, 7);
+        }
+
+        void step(int t) {
+            if (t == 0) {
+                CovenantLink.bind(owner, ally);
+                ally.setHealth(ally.getMaxHealth());
+                support().heal(ally, 40);
+            }
+            if (t == 6) {
+                ally.setHealth(ally.getMaxHealth() - 100);
+                support().heal(ally, 30);
+                h.assertTrue(ModShieldSystem.sourceValue(ally, paired) == 0, "Overheal cannot count toward P-A");
+            }
+            if (t == 9) {
+                support().shield(ally, 10, 40);
+                h.assertTrue(ModShieldSystem.sourceValue(ally, paired) == 0, "Three ticks is too soon for P-A");
+            }
+            if (t == 10) {
+                support().shield(ally, 25, 40);
+                h.assertTrue(ModShieldSystem.sourceValue(ally, paired) > 0 && ModShieldSystem.sourceValue(owner, paired) > 0,
+                        "Effective heal then shield four ticks apart shields both partners");
+            }
+            if (t == 15) {
+                primaryHp = primary.getHealth();
+                otherHp = other.getHealth();
+                cast(owner, 3, primary.getBoundingBox().getCenter());
+                h.assertTrue(primary.getHealth() < primaryHp && other.getHealth() < otherHp, "W hits two separate targets");
+                h.assertTrue(!SilenceSystem.isSilenced(primary) && !SilenceSystem.isSilenced(other),
+                        "Split tethers cannot resonate across targets");
+            }
+            if (t == 60) {
+                cast(owner, 7, null);
+                h.assertTrue(CovenantLink.canRecastRescue(owner), "Unused rescue opens");
+            }
+            if (t == 139 || t == 140) {
+                h.assertTrue(CovenantLink.canRecastRescue(owner) == (t == 139), "Unused rescue closes at tick 80");
+                h.assertTrue(PlayerDataProvider.get(owner).getBuff(CovenantLink.BUFF_UB_RECAST) == 140 - t,
+                        "Rescue HUD and recast agree at the window boundary");
+            }
+        }
+
+        private AbilityRuntime.Cast support() {
+            return AbilityRuntime.context(owner, FirstGroupSkills.node("yunsheng", 2));
         }
     }
 
