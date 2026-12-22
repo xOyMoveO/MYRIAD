@@ -59,6 +59,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        CovenantLink.casting(c);
         LivingEntity primary = c.target(RANGE, false);
         if (primary == null) return;
         WarSpiritHandCues.cast(c);

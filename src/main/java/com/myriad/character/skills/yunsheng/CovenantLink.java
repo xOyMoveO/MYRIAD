@@ -20,6 +20,8 @@ import com.myriad.player.PlayerDataProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffects;
@@ -57,6 +59,7 @@ public final class CovenantLink {
     public static final float RESONANCE_SPELL_SCALE = 0.35f;
 
     public static final String BUFF_STATE = "g2_yunsheng_covenant_state";
+    public static final String BUFF_TEMP = "g2_yunsheng_temp_bell";
     public static final String BUFF_BEACON = "g2_yunsheng_beacon";
     public static final String BUFF_UB_RECAST = "g2_yunsheng_ub_recast";
 
@@ -102,6 +105,7 @@ public final class CovenantLink {
         long beaconUntil;
         Vec3 tempBellPos;
         long tempBellUntil;
+        long castingUntil;
         long rescueUntil;
         float rescueShieldAmount;
         int rescueShieldTicks;
@@ -206,6 +210,8 @@ public final class CovenantLink {
         long now = owner.level().getGameTime();
         s.tempBellPos = pos;
         s.tempBellUntil = now + TEMP_BELL_TICKS;
+        PlayerDataProvider.get(owner).setBuff(BUFF_TEMP, TEMP_BELL_TICKS);
+        s.syncedState = -1;
         syncHud(owner, s, now);
         return pos;
     }
@@ -421,9 +427,10 @@ public final class CovenantLink {
         State s = STATES.get(player.getUUID());
         long now = player.level().getGameTime();
         if (s == null) {
-            if (data.getBuff(BUFF_STATE) != 0 || data.getBuff(BUFF_BEACON) != 0 || data.getBuff(BUFF_UB_RECAST) != 0) {
+            if (data.getBuff(BUFF_TEMP) != 0 || data.getBuff(BUFF_STATE) != 0 || data.getBuff(BUFF_BEACON) != 0 || data.getBuff(BUFF_UB_RECAST) != 0) {
                 data.setBuff(BUFF_STATE, 0);
                 data.setBuff(BUFF_BEACON, 0);
+                data.setBuff(BUFF_TEMP, 0);
                 data.setBuff(BUFF_UB_RECAST, 0);
             }
             return;
@@ -510,17 +517,37 @@ public final class CovenantLink {
         }
     }
 
+    static void casting(Cast c) {
+        state(c.player).castingUntil = c.now() + 24;
+    }
+
+    private static boolean sees(ServerPlayer viewer, ServerPlayer end) {
+        return viewer == end || VisionSystem.canSee(viewer, end) && viewer.hasLineOfSight(end);
+    }
+
+    private static void clasp(ServerPlayer owner, ServerPlayer end, int signal, long now) {
+        var packet = new AbilityVfxPayload(owner.getId(), end.getId(), 9, 2, AbilityVfxGeometry.SEAL,
+                end.position(), end.position().add(0, 0, 1), .48f, signal, 4, now, false);
+        AbilityVisuals.broadcast(owner, packet, viewer -> sees(viewer, end));
+    }
+
     private static void tickVisuals(ServerPlayer owner, State s, long now) {
         AbilitySkill q = FirstGroupSkills.node("yunsheng", 2);
         if (q == null) return;
-        if (now % 6 == 0) {
+        if (now % 4 == 0) {
             ServerPlayer ally = linkedAllyAnyRange(owner);
             if (ally != null) {
                 boolean active = ally.distanceToSqr(owner) <= LINK_RANGE * LINK_RANGE;
-                Cast c = AbilityRuntime.context(owner, q);
-                AbilityVisuals.emit(c, AbilityVfxGeometry.BEAM,
-                        owner.position().add(0, 0.9, 0), ally.position().add(0, 0.9, 0),
-                        active ? 0.08 : 0.03, active ? 0 : 2, active ? 6 : 4, false);
+                // Each partner gets only their own clasp through cover. Never send a hidden endpoint.
+                int clasp = active ? SpiritVfxGeometry.LINKED : SpiritVfxGeometry.DORMANT;
+                clasp(owner, owner, clasp, now);
+                clasp(owner, ally, clasp, now);
+                if (active && owner.hasLineOfSight(ally)) {
+                    var line = new AbilityVfxPayload(owner.getId(), -1, 9, q.index(), AbilityVfxGeometry.BEAM,
+                            owner.position().add(0, .85, 0), ally.position().add(0, .85, 0),
+                            .04f, now < s.castingUntil ? 2 : 0, 4, now, false);
+                    AbilityVisuals.broadcast(owner, line, viewer -> sees(viewer, owner) && sees(viewer, ally));
+                }
             }
         }
         if (now % 10 == 0 && s.tempBellPos != null && now < s.tempBellUntil) {
@@ -578,6 +605,7 @@ public final class CovenantLink {
         PlayerData data = PlayerDataProvider.get(player);
         data.setBuff(BUFF_STATE, 0);
         data.setBuff(BUFF_BEACON, 0);
+        data.setBuff(BUFF_TEMP, 0);
         data.setBuff(BUFF_UB_RECAST, 0);
     }
 

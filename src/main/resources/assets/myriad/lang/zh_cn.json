@@ -1299,6 +1299,7 @@
   "hud.myriad.combat.yunsheng_bell_ready": "铃台就绪",
   "hud.myriad.combat.yunsheng_unlinked": "待结灵契",
   "hud.myriad.combat.yunsheng_rescue": "同舟牵引 · %s",
+  "hud.myriad.combat.yunsheng_temp": "回音小铃 · %s",
   "hud.myriad.combat.yunsheng_beacon": "回音界标 · %s",
   "hud.myriad.combat.yingxiao_clones": "影分身 %s/%s",
   "hud.myriad.combat.yingxiao_clones_ttl": "影分身 %s/%s · %s",

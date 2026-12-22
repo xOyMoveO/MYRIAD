@@ -147,7 +147,8 @@ public final class MagicBullet {
             level.sendParticles(ParticleTypes.SCULK_SOUL, pos.x, pos.y, pos.z, 8, 0.1, 0.1, 0.1, 0.02);
         }
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 0.6f, 1.4f);
+                role == CharacterType.YUNSHENG ? SoundEvents.AMETHYST_BLOCK_STEP : SoundEvents.ENDER_PEARL_THROW,
+                SoundSource.PLAYERS, 0.6f, 1.4f);
     }
 
     /** 每 tick 推进魔法弹（PlayerDataProvider 调用） */
@@ -213,7 +214,8 @@ public final class MagicBullet {
                     target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
                     10, 0.25, 0.25, 0.25, 0.04);
             level.playSound(null, target.getX(), target.getY(), target.getZ(),
-                    SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6f, 1.1f);
+                    "yunsheng".equals(b.characterId) ? SoundEvents.AMETHYST_CLUSTER_HIT : SoundEvents.ENDERMAN_TELEPORT,
+                    SoundSource.PLAYERS, 0.6f, 1.1f);
             return true;
         }
         if (hit == null && (com.myriad.character.skills.yike.RefractionPrisms.onBasicSegment(

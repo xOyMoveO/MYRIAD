@@ -13,6 +13,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Folded ivory paper, celadon glaze, and champagne-gold silk with sparse ground coverage. */
 public final class SpiritVfxGeometry {
+    static final int LINKED = 11, DORMANT = 12;
     private static final int IVORY=0xFFF9E0, JADE=0xA6EDD7, GOLD=0xF1C982;
 
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
@@ -34,12 +35,15 @@ public final class SpiritVfxGeometry {
             }
             case BEAM -> {
                 if(at.distanceToSqr(end)<1e-8)break;
-                boolean dormant=p.angle()==2;
-                double rodWidth=p.angle()==1?.034:dormant?.012:.021;
-                double alpha=dormant?.38:.98;
+                if (p.variant()==2) {
+                    ribbon(b,at,end,s,.052,k,p.angle()==2?.14:.36);
+                    break;
+                }
+                double rodWidth=p.angle()==1?.034:.021;
+                double alpha=.98;
                 b.rod(at,end,rodWidth,IVORY,JADE,GOLD,alpha);
-                ribbon(b,at.add(up.scale(.033)),end.add(up.scale(.033)),s,p.angle()==1?.22:dormant?.06:.13,k,dormant?.32:.93);
-                if(!dormant) {
+                ribbon(b,at.add(up.scale(.033)),end.add(up.scale(.033)),s,p.angle()==1?.22:.13,k,.93);
+                {
                     int n=reduced?1:3;
                     for(int i=0;i<n;i++) {
                         double fraction=(i+1.0)/(n+1),slide=p.angle()==1?t*(1-fraction)*.8:.08*Math.sin(clock*.46+i);
@@ -72,7 +76,13 @@ public final class SpiritVfxGeometry {
                 rim(b,at,r+.23,k,.79);
             }
             case SEAL -> {
-                if(WarSpiritModels.owns(p)) {
+                if (p.angle()==LINKED || p.angle()==DORMANT) {
+                    boolean active=p.angle()==LINKED;
+                    double a=clock*Math.PI/60;
+                    Vec3 pos=circle(at,r,a,.76+.045*Math.sin(a*4));
+                    b.frame(pos,X,UP,.15,.21,SPIRIT_HD_SIGIL,k,active?JADE:GOLD,active?.96:.56);
+                    b.frame(pos,Z,UP,.15,.21,SPIRIT_HD_SIGIL,k,active?JADE:GOLD,active?.96:.56);
+                } else if(WarSpiritModels.owns(p)) {
                     WarSpiritModels.beacon(b,at,f,s.scale(-1));
                     rim(b,at,r,k,.89);
                     b.frame(at.add(0,1.47,.014),s,UP,.26,.29,SPIRIT_HD_SIGIL,k,.92);

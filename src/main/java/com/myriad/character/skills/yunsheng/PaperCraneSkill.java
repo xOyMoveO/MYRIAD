@@ -71,6 +71,7 @@ public final class PaperCraneSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        CovenantLink.casting(c);
         LivingEntity enemy = c.target(RANGE, false);
         LivingEntity friend = c.target(RANGE, true);
         boolean chooseEnemy = enemy != null
