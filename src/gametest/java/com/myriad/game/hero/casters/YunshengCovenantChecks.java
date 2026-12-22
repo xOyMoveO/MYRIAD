@@ -228,7 +228,10 @@ public final class YunshengCovenantChecks {
                         "20 ticks resonates once, 21 ticks misses at tick " + t);
             }
             if (t == 147) {
+                h.assertTrue(CovenantLink.activeAlly(yunsheng) == ally2, "Second ally still owns mirror before death");
+                // Match DeathEventSystem: setting mock health alone does not dispatch a death.
                 ally2.setHealth(0);
+                AbilityRuntime.clear(ally2);
                 h.assertTrue(CovenantLink.secondarySource(yunsheng) == null
                         && CovenantLink.hudState(yunsheng) == CovenantLink.STATE_NONE, "Dead ally removes mirror and clasp");
             }
