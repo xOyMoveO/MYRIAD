@@ -138,6 +138,13 @@
     "myriad:vfx/cendu_flakes",
     "myriad:vfx/cendu_glow_line",
     "myriad:vfx/cendu_glow_burst",
-    "myriad:vfx/cendu_glow_rim"
+    "myriad:vfx/cendu_glow_rim",
+    "myriad:vfx/hanze_anim_stream",
+    "myriad:vfx/hanze_anim_ring",
+    "myriad:vfx/hanze_anim_fissure",
+    "myriad:vfx/hanze_anim_impact",
+    "myriad:vfx/hanze_anim_veil",
+    "myriad:vfx/hanze_anim_aurora",
+    "myriad:vfx/hanze_anim_motes"
   ]
 }

@@ -19,6 +19,10 @@ public final class UiFeedback {
             HitFeedback.hit(kind == 6);
             return;
         }
+        if (kind == com.myriad.network.payload.UiFeedbackPayload.MELEE_RECOVERY_RESTORE) {
+            if (mc.player != null) com.myriad.combat.VanillaMeleeAttack.restoreClientRecovery(mc.player);
+            return;
+        }
         var access = ShopAccess.fromKind(kind);
         if (access != null) { shopAccess = access; return; }
         if (kind == 0 || kind == 1) mc.getSoundManager().play(SimpleSoundInstance.forUI(

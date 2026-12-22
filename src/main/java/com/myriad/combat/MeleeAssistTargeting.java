@@ -47,7 +47,7 @@ public final class MeleeAssistTargeting {
         if (distanceSquared == 0) return null;
 
         // Use vanilla picking (including its pick radii), even for entities the player cannot damage.
-        AABB search = new AABB(start, end).inflate(1 + BasicAttackAssist.MAX_PADDING);
+        AABB search = new AABB(start, end).inflate(1.2 + BasicAttackAssist.MELEE_MAX_LATERAL);
         var exact = ProjectileUtil.getEntityHitResult(player, start, end, search,
                 EntitySelector.CAN_BE_PICKED, distanceSquared);
         if (exact != null && start.distanceToSqr(exact.getLocation()) < distanceSquared) {
@@ -60,15 +60,16 @@ public final class MeleeAssistTargeting {
             stopped = true;
             end = collider.getLocation();
         }
+        boolean longReach = reach > 4.5;
         BasicAttackAssist.Contact best = null;
         LivingEntity target = null;
         for (var entity : player.level().getEntities(player, search, EntitySelector.CAN_BE_PICKED)) {
             if (!(entity instanceof LivingEntity living) || !BasicAttackAssist.eligibleTarget(living)
                     || !player.isWithinEntityInteractionRange(living, 0)) continue;
-            var contact = BasicAttackAssist.contact(start, end, stopped, reach, living.getBoundingBox(), 0,
-                    BasicAttackAssist.DEFAULT_FRACTION);
-            if (contact == null || !BasicAttackAssist.precedes(contact, living.getId(), best,
-                    target == null ? 0 : target.getId()) || !allowed.test(living)
+            var contact = BasicAttackAssist.meleeConeContact(start, end, stopped, reach, living.getBoundingBox(),
+                    longReach, BasicAttackAssist.DEFAULT_FRACTION);
+            if (contact == null || !BasicAttackAssist.precedesMelee(contact, living, best, target)
+                    || !allowed.test(living)
                     || !player.level().getWorldBorder().isWithinBounds(living.blockPosition())
                     || !player.hasLineOfSight(living)
                     || obstructed(player, start, contact.originalPoint())) continue;

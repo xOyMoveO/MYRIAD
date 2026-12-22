@@ -6,6 +6,8 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.skills.chixiao.MountainCleaveSkill;
+import net.minecraft.world.level.storage.ServerLevelData;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
@@ -157,6 +159,18 @@ public final class AttributeGrowthChecks {
                 float before = target.getHealth();
                 var cast = AbilityRuntime.request(player, data, cleave, 0);
                 helper.assertTrue(cast != null && cast.committed(), "Mountain Cleave commits at build " + index);
+                // This synchronous fixture must run the same telegraph window as a real Q.
+                var clock = (ServerLevelData) level.getLevelData();
+                long startTick = level.getGameTime();
+                try {
+                    for (int tick = 1; tick <= MountainCleaveSkill.WINDUP_TICKS; tick++) {
+                        helper.assertTrue(target.getHealth() == before, "No damage before the cleave warning ends");
+                        clock.setGameTime(startTick + tick);
+                        AbilityRuntime.tick(player);
+                    }
+                } finally {
+                    clock.setGameTime(startTick);
+                }
                 float actualDamage = before - target.getHealth();
                 helper.assertTrue(Math.abs(actualDamage - damage[index]) < .02,
                         "Mountain Cleave build " + index + " expected " + damage[index] + " damage but got " + actualDamage

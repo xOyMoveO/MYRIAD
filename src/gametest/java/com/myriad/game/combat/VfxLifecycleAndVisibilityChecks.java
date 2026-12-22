@@ -140,7 +140,7 @@ public final class VfxLifecycleAndVisibilityChecks {
                 if (active.stream().anyMatch(old -> WarVfxGeometry.sameIndicator(incoming, old.payload)
                         && old.payload.started() > incoming.started())) return;
                 active.removeIf(old -> WarVfxGeometry.sameIndicator(incoming, old.payload));
-                if (p.angle() == 0) return;
+                if (WarVfxGeometry.clearsIndicator(p)) return;
             }
             if (p.kind() == AbilityVfxGeometry.FLIGHT && p.instance() > 0) {
                 final var incoming = p;

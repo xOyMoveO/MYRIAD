@@ -111,6 +111,13 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     /** 装备商店界面 */
     public static final KeyMapping KEY_SHOP =
             new KeyMapping("key.myriad.shop", InputConstants.KEY_P, KEY_CATEGORY);
+    /** 战术腰带三格独立快捷键（丹药 / 视野 / 陷阱） */
+    public static final KeyMapping KEY_SUPPLY_POTION =
+            new KeyMapping("key.myriad.supply_potion", InputConstants.KEY_Z, KEY_CATEGORY);
+    public static final KeyMapping KEY_SUPPLY_VISION =
+            new KeyMapping("key.myriad.supply_vision", InputConstants.KEY_X, KEY_CATEGORY);
+    public static final KeyMapping KEY_SUPPLY_TRAP =
+            new KeyMapping("key.myriad.supply_trap", InputConstants.KEY_G, KEY_CATEGORY);
 
     @Override
     public void onInitializeClient() {
@@ -160,6 +167,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.ClientDataHolder.resetConnection();});
     }
 
+    private static int lastHoldRangedTick = Integer.MIN_VALUE;
+
     /** Called at Minecraft.startAttack, including keyboard or mouse rebound attacks. */
     public static AttackInput attack(boolean allowMeleeAssist) {
         AttackInput event = new AttackInput();
@@ -168,8 +177,61 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         event.setMeleeAssist(allowMeleeAssist && !event.isCanceled()
                 && com.myriad.client.input.MeleeAssistInput.shouldAssist(mc));
         predictAttack(event);
-        if (event.isMeleeAssist()) com.myriad.client.input.MeleeAssistInput.send(mc.player, false);
+        if (event.isMeleeAssist()) {
+            com.myriad.client.input.MeleeAssistInput.send(mc.player, false);
+        } else if (!event.isCanceled() && com.myriad.client.input.MeleeAssistInput.consumeCombatAirWhiff(mc)) {
+            event.setCanceled(true);
+        }
         return event;
+    }
+
+    /** Allow holding attack/use in combat to seamlessly fire basic attacks on full recovery. */
+    public static void tickHoldRangedAutoAttack(Minecraft mc) {
+        var lp = mc.player;
+        if (lp == null || mc.level == null || mc.gui.screen() != null
+                || !com.myriad.client.ClientDataHolder.canFight()
+                || com.myriad.client.RespawnSpectatorView.isActive()
+                || com.myriad.client.ClientDataHolder.placementType() != 0
+                || com.myriad.client.ClientDataHolder.isChanneling()
+                || com.myriad.client.ClientDataHolder.buffTicks("g1_stun") > 0) return;
+        if (lp.tickCount - lastHoldRangedTick < 2) return;
+        String role = com.myriad.client.ClientDataHolder.characterId();
+        if ("yike".equals(role)) {
+            if (mc.options.keyAttack.isDown() && com.myriad.client.input.BasicAttackReadiness.canAttack(lp)
+                    && lp.getMainHandItem().is(com.myriad.registry.ModItems.HONG_LIE.get())) {
+                lastHoldRangedTick = lp.tickCount;
+                Packets.sendToServer(new NetworkSetup.BasicAttackPayload(-1));
+            }
+            return;
+        }
+        if (mc.options.keyUse.isDown()
+                && ("xuanchen".equalsIgnoreCase(role) || "hanze".equalsIgnoreCase(role)
+                        || "qingluo".equalsIgnoreCase(role) || "yunsheng".equalsIgnoreCase(role))
+                && isInitialWeaponClient(lp.getMainHandItem())
+                && com.myriad.client.ClientDataHolder.magicBulletCooldownNow() <= 0
+                && !isMageRightClickInteractTarget(mc.hitResult)) {
+            lastHoldRangedTick = lp.tickCount;
+            com.myriad.client.firstperson.hand.InkFlagView.prepareBasic();
+            Packets.sendToServer(new NetworkSetup.MagicBulletFirePayload());
+        }
+    }
+
+    private static boolean isMageRightClickInteractTarget(net.minecraft.world.phys.HitResult hit) {
+        if (hit instanceof net.minecraft.world.phys.EntityHitResult entityHit
+                && entityHit.getEntity() instanceof net.minecraft.world.entity.npc.villager.Villager villager
+                && villager.hasCustomName()) {
+            String dummyName = villager.getName().getString();
+            if (dummyName.equals(net.minecraft.network.chat.Component
+                            .translatable("entity.myriad.jiaren").getString())
+                    || dummyName.equals("友方灵偶")) {
+                return true;
+            }
+        }
+        return hit instanceof net.minecraft.world.phys.EntityHitResult entityHit
+                && entityHit.getEntity() instanceof net.minecraft.world.entity.decoration.ArmorStand stand
+                && stand.getTeam() != null
+                && com.myriad.character.skills.xuanchen.ChuanSongZhenSkill.ARRAY_TEAM
+                        .equals(stand.getTeam().getName());
     }
 
     /** The reservation was already validated and consumed after repicking the current crosshair. */
@@ -224,6 +286,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             event.setSwingHand(false);event.setCanceled(true);return;
         }
         if("yike".equals(com.myriad.client.ClientDataHolder.characterId())){
+            lastHoldRangedTick = mc.player.tickCount;
             Packets.sendToServer(new NetworkSetup.BasicAttackPayload(-1));
             event.setSwingHand(false);event.setCanceled(true);return;
         }
@@ -356,28 +419,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                             || "qingluo".equalsIgnoreCase(com.myriad.client.ClientDataHolder.characterId())
                             || "yunsheng".equalsIgnoreCase(com.myriad.client.ClientDataHolder.characterId()))
                     && isInitialWeaponClient(lp.getMainHandItem())) {
-                // 准星指向传送阵盔甲架（专用队伍标记）：不拦截，走原版实体交互（传送）
-                net.minecraft.world.phys.HitResult hit = Minecraft.getInstance().hitResult;
-                // 训练假人的右键设置优先于法术弹，避免法师手持初始武器时无法打开界面。
-                if (hit instanceof net.minecraft.world.phys.EntityHitResult entityHit
-                        && entityHit.getEntity() instanceof net.minecraft.world.entity.npc.villager.Villager villager
-                        && villager.hasCustomName()) {
-                    String dummyName = villager.getName().getString();
-                    if (dummyName.equals(net.minecraft.network.chat.Component
-                                    .translatable("entity.myriad.jiaren").getString())
-                            || dummyName.equals("友方灵偶")) {
-                        return;
-                    }
-                }
-                if (hit != null && hit.getType() == net.minecraft.world.phys.HitResult.Type.ENTITY
-                        && ((net.minecraft.world.phys.EntityHitResult) hit).getEntity()
-                                instanceof net.minecraft.world.entity.decoration.ArmorStand stand
-                        && stand.getTeam() != null
-                        && com.myriad.character.skills.xuanchen.ChuanSongZhenSkill.ARRAY_TEAM
-                                .equals(stand.getTeam().getName())) {
+                if (isMageRightClickInteractTarget(Minecraft.getInstance().hitResult)) {
                     return;
                 }
                 event.setCanceled(true);
+                lastHoldRangedTick = lp.tickCount;
                 com.myriad.client.firstperson.hand.InkFlagView.prepareBasic();
                 Packets.sendToServer(new NetworkSetup.MagicBulletFirePayload());
             }
@@ -567,6 +613,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             weapon.set(net.minecraft.core.component.DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
             p.getInventory().setItem(0, weapon);
         }
+        if (com.myriad.client.state.TacticalBeltClient.locksHotbar() && p.getInventory().getSelectedSlot() != 0) {
+            p.getInventory().setSelectedSlot(0);
+        }
     }
 
     /** 客户端专属初始武器判定。 */
@@ -664,6 +713,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.EXPERIENCE_LEVEL);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.INFO_BAR);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.INFO_BAR_FOREGROUND);
+        suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HOTBAR,
+                com.myriad.client.state.TacticalBeltClient::replacesVanillaHotbar);
+        suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HELD_ITEM_TOOLTIP,
+                com.myriad.client.state.TacticalBeltClient::replacesVanillaHotbar);
     }
 
     private static void suppressStatusLayer(Identifier id) {
@@ -678,7 +731,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP})
+                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP,
+                KEY_SUPPLY_POTION, KEY_SUPPLY_VISION, KEY_SUPPLY_TRAP})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }
 
@@ -812,6 +866,24 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         }
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());
+            return;
+        }
+        if (event.matches(KEY_SUPPLY_POTION)) {
+            while (KEY_SUPPLY_POTION.consumeClick()) {}
+            Packets.sendToServer(new com.myriad.network.payload.UseSupplyPayload(
+                    com.myriad.network.payload.UseSupplyPayload.SLOT_POTION));
+            return;
+        }
+        if (event.matches(KEY_SUPPLY_VISION)) {
+            while (KEY_SUPPLY_VISION.consumeClick()) {}
+            Packets.sendToServer(new com.myriad.network.payload.UseSupplyPayload(
+                    com.myriad.network.payload.UseSupplyPayload.SLOT_VISION));
+            return;
+        }
+        if (event.matches(KEY_SUPPLY_TRAP)) {
+            while (KEY_SUPPLY_TRAP.consumeClick()) {}
+            Packets.sendToServer(new com.myriad.network.payload.UseSupplyPayload(
+                    com.myriad.network.payload.UseSupplyPayload.SLOT_TRAP));
             return;
         }
         // This is a PRESS event, not a client tick: consumeClick can consume a stale

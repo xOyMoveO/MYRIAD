@@ -63,6 +63,7 @@ public final class WarSpiritHandChecks {
         verifyPoses(h);
         verifyChixiaoValorBladeAndAudio(h);
         verifyWarIndicators(h);
+        verifyWarLayers(h);
         boolean enabled=ModState.isEnabled(),training=TrainingMode.isEnabled();
         ModState.setEnabled(true);TrainingMode.setEnabled(true);
         var war=actor(h,"chixiao",24);
@@ -217,6 +218,53 @@ public final class WarSpiritHandChecks {
             if(!war)h.assertTrue(item.transformPosition(new Vector3f(shell)).y<grip.y-.20f,
                     "The shell hangs beneath the top grip throughout every pose");
         }
+    }
+
+    private static void verifyWarLayers(GameTestHelper h) {
+        var forward = new Vec3(0, 0, 1);
+        var cut = new AbilityVfxPayload(1, -1, 8, 2, AbilityVfxGeometry.ARC,
+                Vec3.ZERO, forward, 6, 100, 8, 100, false);
+        for (boolean low : new boolean[]{false, true}) {
+            var mesh = AbilityVfxGeometry.build(cut, 2, low);
+            var edge = mesh.stream().filter(q -> !q.reverseV() && q.material() == AbilityVfxMaterials.WAR_HD_EDGE).toList();
+            h.assertTrue(edge.size() >= 10 && mesh.size() < AbilityVfxGeometry.maxQuads(cut),
+                    "A complete curved edge fits the normal and reduced budgets");
+            for (int i = 1; i < edge.size(); i++) {
+                var before = edge.get(i - 1);
+                var after = edge.get(i);
+                h.assertTrue(before.endU() == after.startU() && before.b().equals(after.a())
+                                && before.c().equals(after.d()), "No UV or geometry gaps between blade segments");
+            }
+            h.assertTrue(mesh.stream().anyMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_RIBBON
+                            && q.a().horizontalDistance() < 2 && q.b().horizontalDistance() < 2),
+                    "The near blade remains visible inside the Q sector");
+            var brace = new AbilityVfxPayload(1, 1, 8, 4, AbilityVfxGeometry.CHARGE,
+                    Vec3.ZERO, forward, 7, 100, 4, 100, false);
+            var refreshed = new AbilityVfxPayload(1, 1, 8, 4, AbilityVfxGeometry.CHARGE,
+                    Vec3.ZERO, forward, 7, 100, 4, 102, false);
+            var warning = AbilityVfxGeometry.build(brace, 2, low);
+            h.assertTrue(WarVfxGeometry.sameIndicator(brace, refreshed)
+                    && warning.equals(AbilityVfxGeometry.build(refreshed, 0, low)), "Guard renewal retains phase");
+            for (int sign : new int[]{-1, 1}) {
+                var tip = new Vec3(sign * 1.1, .055, Math.sqrt(49 - 1.1 * 1.1));
+                h.assertTrue(warning.stream().flatMap(q -> java.util.stream.Stream.of(q.a(), q.b(), q.c(), q.d()))
+                        .anyMatch(vertex -> vertex.distanceTo(tip) < .05), "Guard rails meet the seven-block arc");
+            }
+        }
+        var landing = new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.SEAL, Vec3.ZERO, Vec3.ZERO, 4.5f, 359, 4, 1, false);
+        var fill = new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.SEAL, Vec3.ZERO, Vec3.ZERO, 2, 358, 4, 1, false);
+        var stop = new AbilityVfxPayload(1, -1, 8, 6, AbilityVfxGeometry.SEAL, Vec3.ZERO, Vec3.ZERO, 0, 359, 4, 2, false);
+        h.assertTrue(WarVfxGeometry.sameIndicator(landing, stop) && !WarVfxGeometry.sameIndicator(fill, stop)
+                && WarVfxGeometry.clearsIndicator(stop) && AbilityVfxGeometry.build(stop, 0, false).isEmpty(),
+                "Leap warning and progress retire separately without flashing on cancellation");
+        var flight = new AbilityVfxPayload(1, -1, 8, 5, AbilityVfxGeometry.FLIGHT, Vec3.ZERO, forward, .22f, 0, 3, 1, false, 7);
+        var wake = WarVfxGeometry.wakeForFlight(flight);
+        h.assertTrue(wake != null && wake.instance() == 0 && WarVfxGeometry.wakeForFlight(wake) == null
+                && AbilityVfxGeometry.build(wake, wake.life(), false).isEmpty(), "Short planar wave wake expires independently");
+        var trail = AbilityVfxGeometry.build(wake, 1, false);
+        h.assertTrue(!trail.isEmpty() && trail.stream().noneMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_WAVE_MODEL)
+                && trail.stream().flatMap(q -> java.util.stream.Stream.of(q.a(), q.b(), q.c(), q.d()))
+                        .allMatch(v -> v.z >= 0 && v.z <= 1), "No extrapolation beyond the intercepted flight segment");
     }
 
     private static void verifyWarIndicators(GameTestHelper h) {

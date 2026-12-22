@@ -68,7 +68,15 @@ public final class MeleeAssistChecks {
             TrainingMode.setEnabled(true);
             var data = PlayerDataProvider.get(player);
             data.setCharacterId("lingyuan");
+            CharacterType.applyInitialAttributes(player, CharacterType.CENDU);
+            helper.assertTrue(Math.abs(player.entityInteractionRange() - com.myriad.character.skills.cendu.TideRange.REACH) < 0.001,
+                    "Cendu preserves its 7.0-block special spear reach");
+            CharacterType.applyInitialAttributes(player, CharacterType.XUANCHEN);
+            helper.assertTrue(Math.abs(player.entityInteractionRange() - 3.0) < 0.001,
+                    "Ranged heroes keep vanilla 3.0 interaction range");
             CharacterType.applyInitialAttributes(player, CharacterType.LINGYUAN);
+            helper.assertTrue(Math.abs(player.entityInteractionRange() - BasicAttackSystem.MELEE_REACH) < 0.001,
+                    "Standard melee heroes start with 3.7-block attack reach");
             FirstGroupGrowth.initialize(player, data);
             var weapon = new ItemStack(ModItems.LINGYUAN_SWORD.get());
             weapon.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
@@ -92,6 +100,7 @@ public final class MeleeAssistChecks {
             var strength = LivingEntity.class.getDeclaredField("attackStrengthTicker");
             strength.setAccessible(true);
             float fullHealth = JiarenManager.hp(target.getUUID());
+            float allyFullHealth = JiarenManager.hp(ally.getUUID());
 
             place(ambient, origin, .03, 1.2);
             strength.setInt(player, 200);
@@ -99,13 +108,31 @@ public final class MeleeAssistChecks {
             helper.assertTrue(ambient.getHealth() == ambient.getMaxHealth(), "Ambient villagers receive no assist");
             ambient.discard();
 
-            place(target, origin, .10, 1.2);
+            place(target, origin, .85, 1.2);
             VanillaMeleeAttack.tryAssist(player);
-            helper.assertTrue(JiarenManager.hp(target.getUUID()) == fullHealth, "A .10-wide miss stays empty");
+            helper.assertTrue(JiarenManager.hp(target.getUUID()) == fullHealth, "A .85-wide miss outside cone stays empty");
+
+            place(target, origin, .30, 1.2);
+            VanillaMeleeAttack.tryAssist(player);
+            float coneAfter = JiarenManager.hp(target.getUUID());
+            helper.assertTrue(coneAfter < fullHealth && strength.getInt(player) == 0,
+                    "A .30-wide close-range strafe hits inside the single-target melee cone");
+            strength.setInt(player, 200);
+            target.damageCooldownTime = 0;
+            fullHealth = coneAfter;
+
+            // Direct native attacks get a short latency reach buffer so chasing hits are not dropped.
+            target.setPos(origin.add(0, 0, 2.35 + target.getBbWidth() / 2));
+            helper.assertTrue(VanillaMeleeAttack.prepare(player, target),
+                    "Native melee accepts a small movement-latency reach buffer");
+            target.setPos(origin.add(0, 0, 2.65 + target.getBbWidth() / 2));
+            helper.assertTrue(!VanillaMeleeAttack.prepare(player, target),
+                    "Native melee still rejects targets beyond reach plus latency buffer");
+            strength.setInt(player, 200);
 
             place(ally, origin, .03, .8);
             VanillaMeleeAttack.tryAssist(player);
-            helper.assertTrue(JiarenManager.hp(ally.getUUID()) == fullHealth, "Friendly dummies receive no assist");
+            helper.assertTrue(JiarenManager.hp(ally.getUUID()) == allyFullHealth, "Friendly dummies receive no assist");
             ally.setPos(origin.add(0, 0, .8));
             place(target, origin, .08, 1.2);
             VanillaMeleeAttack.tryAssist(player);
@@ -260,20 +287,21 @@ public final class MeleeAssistChecks {
 
     private static void inputWindows(GameTestHelper helper) {
         var buffer = new MeleeInputWindow();
-        helper.assertTrue(!buffer.offer(10, 1, 0) && !buffer.offer(10, 3, 2), "Disabled or >2t never queues");
-        helper.assertTrue(buffer.offer(10, 2, 2) && !buffer.consume(11, false)
-                && !buffer.offer(11, 2, 2) && buffer.consume(12, true) && !buffer.consume(12, true),
-                "A two-tick press cannot renew or fire twice");
-        helper.assertTrue(buffer.offer(20, 1, 2) && buffer.consume(21, true), "One-tick press fires when ready");
-        helper.assertTrue(buffer.offer(30, 1, 2) && !buffer.consume(31, false) && !buffer.consume(32, true),
+        helper.assertTrue(!buffer.offer(10, 1, 0) && !buffer.offer(10, 5, 4), "Disabled or >4t never queues");
+        helper.assertTrue(buffer.offer(10, 4, 4) && !buffer.consume(13, false)
+                && !buffer.offer(11, 2, 4) && buffer.consume(14, true) && !buffer.consume(14, true),
+                "A four-tick press cannot renew or fire twice");
+        helper.assertTrue(buffer.offer(20, 1, 4) && buffer.consume(21, true), "One-tick press fires when ready");
+        helper.assertTrue(buffer.offer(30, 1, 4) && !buffer.consume(31, false) && !buffer.consume(32, true),
                 "A slowed recovery cannot extend its original deadline");
-        buffer.offer(40, 2, 2);
+        buffer.offer(40, 2, 4);
         buffer.clear();
         helper.assertTrue(!buffer.consume(42, true), "A cancelled press cannot produce damage");
-        int shuoWindow = com.myriad.character.skills.shuo.ShuoCombat.INPUT_TICKS;
-        helper.assertTrue(!buffer.offer(50, 4, shuoWindow) && buffer.offer(50, 3, shuoWindow)
-                && !buffer.consume(52, false) && buffer.consume(53, true) && !buffer.consume(53, true),
-                "Shuo can reserve three ticks, never four, and fires only once");
+        int shuoWindow = Math.max(4, com.myriad.character.skills.shuo.ShuoCombat.INPUT_TICKS);
+        helper.assertTrue(!buffer.offer(50, shuoWindow + 1, shuoWindow) && buffer.offer(50, shuoWindow, shuoWindow)
+                && !buffer.consume(50 + shuoWindow - 1, false) && buffer.consume(50 + shuoWindow, true)
+                && !buffer.consume(50 + shuoWindow, true),
+                "Shuo respects the upper buffer cap and fires only once");
         var hints = new InputFailure.Window();
         helper.assertTrue(hints.allow(InputFailure.RECOVERING, 0) && !hints.allow(InputFailure.RECOVERING, 1)
                 && hints.allow(InputFailure.STUN, 1) && !hints.allow(InputFailure.MANA, 12)

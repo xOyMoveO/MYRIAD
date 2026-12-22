@@ -16,18 +16,24 @@ import com.myriad.client.ClientDataHolder;
 import com.myriad.client.hud.SkillIcon;
 import com.myriad.client.hud.SkillHoverDetails;
 import com.myriad.client.hud.SkillTooltipDescriptions;
+import com.myriad.client.hud.TacticalBeltOverlay;
 import com.myriad.client.UiFeedback;
 import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.gui.lobby.TrainScreen;
 import com.myriad.client.overlay.CharacterPortrait;
+import com.myriad.client.state.TacticalBeltClient;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
+import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -71,15 +77,23 @@ public final class FirstGroupScreen extends Screen {
         if (!minecraft.isWindowActive()) selection.clearPair();
     }
 
-    private enum ActionKind { CLOSE, PAGE, ITEM, CONFIRM, SUPPLY, SPECIALIZATION }
+    private enum ActionKind { CLOSE, TRAIN, PAGE, ITEM, CONFIRM, SUPPLY, SPECIALIZATION }
     private record Action(Box box, String id, ActionKind kind, boolean content) {}
     private record TooltipTarget(String id, Box anchor, List<String> lines) {}
     private record TextLine(FormattedCharSequence text, int color) {}
 
     public FirstGroupScreen(boolean attributes) {
+        this(attributes ? ATTRIBUTES : SKILLS);
+    }
+
+    public FirstGroupScreen(int initialPage) {
         super(Component.translatable("screen.myriad.g1.title"));
-        page = attributes ? ATTRIBUTES : SKILLS;
+        page = Math.clamp(initialPage, SKILLS, SUPPLIES);
         Packets.sendToServer(new NetworkSetup.RequestSyncPayload());
+    }
+
+    public static FirstGroupScreen openSmart() {
+        return new FirstGroupScreen(TacticalBeltClient.resolveSmartHubTab());
     }
 
     @Override public boolean isPauseScreen() { return false; }
@@ -176,6 +190,9 @@ public final class FirstGroupScreen extends Screen {
         lastActionFlashMs = MenuMotion.nowMs();
         switch (action.kind) {
             case CLOSE -> onClose();
+            case TRAIN -> {
+                if (minecraft != null) minecraft.setScreenAndShow(new TrainScreen(this));
+            }
             case PAGE -> {
                 int next = Integer.parseInt(action.id.substring(5));
                 if (next != page) {
@@ -206,7 +223,8 @@ public final class FirstGroupScreen extends Screen {
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
-        if (MyriadClient.KEY_INFO.matchesMouse(event)) return closeFromBinding();
+        if (MyriadClient.KEY_INFO.matchesMouse(event)
+                || (minecraft != null && minecraft.options.keyInventory.matchesMouse(event))) return closeFromBinding();
         if (event.buttonInfo().button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, twice);
         keyboardTooltip = "";
         var layout = layout();
@@ -297,12 +315,16 @@ public final class FirstGroupScreen extends Screen {
 
     private boolean closeFromBinding() {
         MyriadClient.KEY_INFO.consumeClick();
+        if (minecraft != null) {
+            while (minecraft.options.keyInventory.consumeClick()) {}
+        }
         onClose();
         return true;
     }
 
     @Override public boolean keyPressed(KeyEvent event) {
-        if (MyriadClient.KEY_INFO.matches(event)) return closeFromBinding();
+        if (MyriadClient.KEY_INFO.matches(event)
+                || (minecraft != null && minecraft.options.keyInventory.matches(event))) return closeFromBinding();
         if (event.key() == InputConstants.KEY_TAB && !actions.isEmpty()) {
             selection.clearPair();
             var ids = actions.stream().map(Action::id).toList();
@@ -414,6 +436,7 @@ public final class FirstGroupScreen extends Screen {
         drawHeader(g, layout, header, data, mx, my);
         SkillChoiceTheme.divider(g, header.x(), panel.right() - (header.x() - panel.x()), layout.headerDividerY(), 0xFF52837B);
         drawTabs(g, layout, mx, my);
+        drawHeroShowcase(g, layout, data, mx, my, dy);
         g.enableScissor(view.x(), view.y(), view.right(), view.bottom());
         AbilitySkill hoveredSkill = null;
         if (data == null) textIn(g, text("screen.myriad.g1.loading"), view.x() + 6, view.y() + 6, view.w() - 12, JADE);
@@ -427,6 +450,12 @@ public final class FirstGroupScreen extends Screen {
         if (data != null) {
             if (page == SUPPLIES) drawHint(g, layout, "screen.myriad.g1.supply_hint");
             else drawSelected(g, layout, mx, my);
+        }
+        if (data != null && data.training() && header.w() >= 190) {
+            String trainLabel = text("screen.myriad.g1.open_training");
+            int trainW = Math.min(54, Math.max(30, font.width(trainLabel) + 10));
+            Box trainBox = new Box(layout.close().x() - trainW - 4, layout.close().y(), trainW, layout.close().h());
+            button(g, new Action(trainBox, "train", ActionKind.TRAIN, false), trainLabel, true, false, layout, mx, my);
         }
         button(g, new Action(layout.close(), "close", ActionKind.CLOSE, false), "×", true, false, layout, mx, my);
         g.pose().popMatrix();
@@ -443,6 +472,10 @@ public final class FirstGroupScreen extends Screen {
             NetworkSetup.PlayerDataPayload data, int mx, int my) {
         int tx = header.x();
         int tw = header.w();
+        if (data != null && data.training() && tw >= 190) {
+            int trainW = Math.min(54, Math.max(30, font.width(text("screen.myriad.g1.open_training")) + 10));
+            tw = Math.max(40, tw - trainW - 8);
+        }
         boolean showPortrait = data != null && tw >= 160 && header.h() >= 20;
         if (showPortrait) {
             Box frame = new Box(header.x(), layout.titleY(), 20, 20);
@@ -552,6 +585,56 @@ public final class FirstGroupScreen extends Screen {
             int index = i;
             if (font.width(label) > b.w() - 8) offer("nav:" + i, b, () -> List.of(text(TAB_LABELS[index])), mx, my, null);
         }
+    }
+
+    /** Renders a live mouse-following 3D hero showcase and compact stats in the left rail below tabs. */
+    private void drawHeroShowcase(GuiGraphicsExtractor g, SkillChoiceLayout layout,
+            NetworkSetup.PlayerDataPayload data, int mx, int my, float slideOffsetY) {
+        if (layout.topTabs() || data == null || minecraft == null || minecraft.player == null) return;
+        Box lastTab = layout.tab(TABS.length - 1);
+        int x = lastTab.x();
+        int w = lastTab.w();
+        int y = lastTab.bottom() + 6;
+        int bottom = layout.panel().bottom() - 10;
+        int h = bottom - y;
+        if (w < 46 || h < 64) return;
+        Box box = new Box(x, y, w, h);
+        SkillChoiceTheme.plate(g, box, 0xFF5D7670, 0xC807141B);
+        g.fill(x + 2, y + 1, x + w - 2, y + 2, 0x70C6A268);
+        boolean showStats = h >= 98;
+        int statsH = showStats ? 24 : 0;
+        int modelH = h - statsH;
+        // Pedestal highlight under hero feet
+        g.fill(x + 6, y + modelH - 5, x + w - 6, y + modelH - 4, 0x4891D9CA);
+        int scale = Math.clamp(Math.min(w - 8, modelH - 12) * 30 / 62, 14, 30);
+        int slideY = Math.round(slideOffsetY);
+        InventoryScreen.extractEntityInInventoryFollowsMouse(
+                g, x + 2, y + 2 + slideY, x + w - 2, y + modelH - 2 + slideY, scale, 0.0625f, mx, my, minecraft.player);
+
+        double ad = attrOrZero(ModAttributes.PHYSICAL_ATTACK.value().getDescriptionId());
+        double ap = attrOrZero(ModAttributes.SPELL_POWER.value().getDescriptionId());
+        double armor = attrOrZero(ModAttributes.PHYSICAL_DEFENSE.value().getDescriptionId());
+        double mr = attrOrZero(ModAttributes.MAGIC_RESISTANCE.value().getDescriptionId());
+        double as = attrOrZero(ModAttributes.ATTACK_SPEED.value().getDescriptionId());
+        if (showStats) {
+            int sy = y + modelH;
+            g.fill(x + 4, sy, x + w - 4, sy + 1, 0x44C6A268);
+            String line1 = text("screen.myriad.g1.hero_offense_short", Math.round(ad), Math.round(ap));
+            String line2 = text("screen.myriad.g1.hero_defense_short", Math.round(armor), Math.round(mr));
+            textIn(g, line1, x + 3, sy + 3, w - 6, GOLD);
+            textIn(g, line2, x + 3, sy + 13, w - 6, JADE);
+        }
+        offer("hero:showcase", box, () -> List.of(
+                text("character.myriad." + role),
+                text("screen.myriad.g1.hero_stat_ad_ap", Math.round(ad), Math.round(ap)),
+                text("screen.myriad.g1.hero_stat_def_mr", Math.round(armor), Math.round(mr)),
+                text("screen.myriad.g1.hero_stat_as", String.format(java.util.Locale.ROOT, "%.2f", as)),
+                text("screen.myriad.g1.hero_showcase_hint")), mx, my, null);
+    }
+
+    private static double attrOrZero(String key) {
+        double v = ClientDataHolder.attrValue(key);
+        return Double.isNaN(v) ? 0.0 : v;
     }
 
     private AbilitySkill drawSkills(GuiGraphicsExtractor g, SkillChoiceLayout layout, int mx, int my) {
@@ -805,19 +888,53 @@ public final class FirstGroupScreen extends Screen {
             Box iconBox = new Box(row.x() + 5, row.y() + 4, 22, 22);
             SkillChoiceTheme.iconFrame(g, iconBox, affordable, !affordable);
             CultivationIcons.supply(g, id, iconBox.inset(2));
+            int owned = supplyOwnedCount(id);
+            if (owned > 0) {
+                String countText = "×" + owned;
+                int cw = font.width(countText);
+                g.fill(iconBox.right() - cw - 2, iconBox.bottom() - 9, iconBox.right() - 1, iconBox.bottom() - 1, 0xCC071016);
+                g.text(font, countText, iconBox.right() - cw - 1, iconBox.bottom() - 8, GOLD_BRIGHT);
+            }
             int titleX = row.x() + 33;
-            wrapped(g, text("item.myriad." + id), new Box(titleX, row.y(), Math.max(1, buy.x() - titleX - 5), row.h()), 2, affordable ? GOLD_BRIGHT : MUTED);
+            int titleW = Math.max(1, buy.x() - titleX - 5);
+            String keyCap = TacticalBeltOverlay.keyCap(supplyKey(id));
+            String meta = keyCap.isEmpty()
+                    ? (owned > 0 ? text("screen.myriad.g1.supply_owned", owned) : "")
+                    : (owned > 0 ? text("screen.myriad.g1.supply_belt_owned", keyCap, owned)
+                            : text("screen.myriad.g1.supply_belt_key", keyCap));
+            if (!meta.isEmpty() && row.h() >= 24) {
+                textIn(g, text("item.myriad." + id), titleX, row.y() + 4, titleW, affordable ? GOLD_BRIGHT : MUTED);
+                textIn(g, meta, titleX, row.y() + 16, titleW, owned > 0 ? JADE : MUTED);
+            } else {
+                wrapped(g, text("item.myriad." + id), new Box(titleX, row.y(), titleW, row.h()), 2, affordable ? GOLD_BRIGHT : MUTED);
+            }
             button(g, action, text("screen.myriad.g1.buy", supplyCost(id)), affordable, affordable && rowHover, layout, mx, my);
             offer(id + ":supply", row, () -> {
                 var lines = new ArrayList<String>();
                 lines.add(text("item.myriad." + id));
                 lines.add(TacticalSupplySystem.supplyDescription(id).getString());
+                if (!keyCap.isEmpty()) lines.add(text("screen.myriad.g1.supply_belt_tip", keyCap));
                 lines.add(text("screen.myriad.g1.buy", supplyCost(id)));
                 String reason = error(id);
                 if (reason != null) lines.add(text(reason));
                 return lines;
             }, mx, my, view);
         }
+    }
+
+    private int supplyOwnedCount(String id) {
+        if (minecraft == null || minecraft.player == null) return 0;
+        var offer = TacticalSupplySystem.offer(id);
+        return offer == null ? 0 : TacticalBeltClient.countItem(minecraft.player, offer.item().get());
+    }
+
+    private static KeyMapping supplyKey(String id) {
+        return switch (id) {
+            case "blood_pill", "mana_pill" -> MyriadClient.KEY_SUPPLY_POTION;
+            case "scout_totem", "true_sight_charm" -> MyriadClient.KEY_SUPPLY_VISION;
+            case "spirit_snare" -> MyriadClient.KEY_SUPPLY_TRAP;
+            default -> null;
+        };
     }
 
     private void drawHint(GuiGraphicsExtractor g, SkillChoiceLayout layout, String key) {

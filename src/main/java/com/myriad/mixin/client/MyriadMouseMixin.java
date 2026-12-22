@@ -29,7 +29,13 @@ public abstract class MyriadMouseMixin {
         Minecraft mc=Minecraft.getInstance();
         if(handle!=0L&&handle==mc.getWindow().handle()&&mc.gui.overlay()==null&&mc.gui.screen()==null) {
             double delta=yoffset!=0.0?yoffset:-xoffset;
-            if(com.myriad.client.input.RivetInput.onScroll(mc,delta)) ci.cancel();
+            if(com.myriad.client.input.RivetInput.onScroll(mc,delta)) {
+                ci.cancel();
+                return;
+            }
+            if(com.myriad.client.state.TacticalBeltClient.locksHotbar()) {
+                ci.cancel();
+            }
         }
     }
 }
