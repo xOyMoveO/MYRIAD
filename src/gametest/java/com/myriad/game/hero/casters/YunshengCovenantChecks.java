@@ -9,6 +9,17 @@ import com.myriad.game.training.TrainingMode;
 import com.myriad.game.hero.shuo.ShuoChecks;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.network.payload.AbilityVfxPayload;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundEvents;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.yunsheng.CloudEscortSkill;
 import com.myriad.character.skills.yunsheng.CovenantLink;
@@ -85,6 +96,8 @@ public final class YunshengCovenantChecks {
             var lane5 = new ChorusLane(5);
             var lane6 = new RescueAndCleanupLane(6);
             var lane7 = new SupportAndSplitLane(7);
+            var lane8 = new MovingFieldLane(8);
+            var lane9 = new ThreeRecipientLane(9);
 
             for (int delay = 1; delay <= WARMUP + TOTAL_TICKS; delay++) {
                 int tick = delay - WARMUP;
@@ -104,6 +117,8 @@ public final class YunshengCovenantChecks {
                         lane5.step(tick);
                         lane6.step(tick);
                         lane7.step(tick);
+                        lane8.step(tick);
+                        lane9.step(tick);
                         if (tick == TOTAL_TICKS) {
                             done = true;
                             cleanup();
@@ -486,6 +501,31 @@ public final class YunshengCovenantChecks {
                 h.assertTrue(!ally.hasEffect(MobEffects.SLOWNESS), "U-B rescue arrival cleanses slow");
                 h.assertTrue(PlayerDataProvider.get(ally).getBuff("g1_root") == 0, "U-B rescue arrival cleanses root");
             }
+            if (t == 50) {
+                ally.setPos(origin.add(0, 0, 12));
+                CovenantLink.bind(yunsheng, ally);
+                resetCd(yunsheng, "g2_yunsheng_ub");
+                cast(yunsheng, 7, null);
+            }
+            if (t == 54) {
+                SkillSystem.cast(yunsheng, 3);
+                h.assertTrue(!CovenantLink.canRecastRescue(yunsheng), "Rescue consumed before the obstacle appears");
+            }
+            if (t == 55) {
+                for (int y = 0; y < 3; y++) {
+                    var block = BlockPos.containing(origin.add(0, y, 6));
+                    floor.put(block, h.getLevel().getBlockState(block));
+                    h.getLevel().setBlockAndUpdate(block, Blocks.STONE.defaultBlockState());
+                }
+            }
+            if (t >= 55 && t <= 63) {
+                System.out.println("Yunsheng pull tick=" + t + " relative=" + ally.position().subtract(origin)
+                        + " collision=" + !h.getLevel().noCollision(ally));
+            }
+            if (t == 64) {
+                h.assertTrue(h.getLevel().noCollision(ally) && ally.isAlive(), "Rescue ends outside the new obstruction");
+                h.assertTrue(!CovenantLink.canRecastRescue(yunsheng), "No second pull after collision");
+            }
             if (t == 20) {
                 // 单人 6 格滑撤兜底
                 soloYunsheng.setYRot(0);
@@ -569,6 +609,186 @@ public final class YunshengCovenantChecks {
 
         private AbilityRuntime.Cast support() {
             return AbilityRuntime.context(owner, FirstGroupSkills.node("yunsheng", 2));
+        }
+    }
+
+    /** Sample four separate pulses: main only, overlap, dormant, overlap again. */
+    private final class MovingFieldLane {
+        final Vec3 origin;
+        final ServerPlayer owner, partner, center, remote, enemy;
+        float centerBefore, remoteBefore, singleHeal, singleDamage, enemyBefore;
+
+        MovingFieldLane(int lane) {
+            origin = ground(lane);
+            owner = player("yunsheng", Faction.GUARDIAN, origin);
+            partner = player("luoxia", Faction.GUARDIAN, origin.add(12, 0, 0));
+            center = player("luoxia", Faction.GUARDIAN, origin.add(1, 0, 8));
+            remote = player("luoxia", Faction.GUARDIAN, origin.add(13, 0, 0));
+            enemy = player("tianxing", Faction.DESTRUCTION, origin.add(-1, 0, 8));
+            learn(owner, 6);
+        }
+
+        void step(int t) {
+            if (t == 0) {
+                CovenantLink.bind(owner, partner);
+                cast(owner, 6, origin.add(0, 0, 8));
+            }
+            if (t == 40 || t == 80) partner.setPos(origin.add(0, 0, 8));
+            if (t == 60) partner.setPos(origin.add(20, 0, 0));
+            if (t == 46) h.assertTrue(SilenceSystem.isSilenced(enemy), "Entering overlap after release silences");
+            if (t == 80) enemyBefore = enemy.getHealth();
+            if (t == 86) h.assertTrue(!SilenceSystem.isSilenced(enemy) && enemyBefore == enemy.getHealth(),
+                    "Re-entering the same field does not trigger another resonance during silence immunity");
+            if (t == 32 || t == 52 || t == 72 || t == 92 || t == 112) {
+                center.setHealth(100);
+                remote.setHealth(100);
+                centerBefore = center.getHealth();
+                remoteBefore = remote.getHealth();
+                enemyBefore = enemy.getHealth();
+            }
+            if (t == 38 || t == 58 || t == 78 || t == 98 || t == 118) {
+                float heal = center.getHealth() - centerBefore;
+                float distantHeal = remote.getHealth() - remoteBefore;
+                float damage = enemyBefore - enemy.getHealth();
+                System.out.println("Yunsheng chorus tick=" + t + " center=" + heal + " remote=" + distantHeal
+                        + " damage=" + damage + " link=" + CovenantLink.hudState(owner));
+                if (t == 38) {
+                    singleHeal = heal;
+                    singleDamage = damage;
+                    h.assertTrue(heal > 0 && distantHeal > 0 && damage > 0, "Separated fields both settle");
+                } else {
+                    h.assertTrue(distantHeal == 0, "No healing at the abandoned mirror position");
+                    float factor = t == 118 ? 0 : t == 78 ? 1 : 1.5f;
+                    h.assertTrue(Math.abs(heal - singleHeal * factor) < .1f, "Heal follows current overlap at tick " + t);
+                    h.assertTrue(Math.abs(damage - singleDamage * factor) < .1f, "Damage follows current overlap at tick " + t);
+                }
+            }
+            if (t == 120) {
+                resetCd(owner, "g2_yunsheng_ua");
+                cast(owner, 6, origin.add(0, 0, 8));
+                h.assertTrue(AbilityRuntime.channeling(owner), "Second windup started");
+            }
+            if (t == 126) PlayerDataProvider.get(owner).setBuff("g1_stun", 6);
+            if (t == 128) h.assertTrue(!AbilityRuntime.channeling(owner), "Stun cancels chorus before release");
+            if (t == 145) h.assertTrue(enemyBefore == enemy.getHealth(), "Cancelled chorus cannot trigger opening resonance");
+        }
+    }
+
+    /** Observe server sends independently for caster, partner and enemy. No client rendering is assumed. */
+    private final class ThreeRecipientLane {
+        final Vec3 origin;
+        final ServerPlayer owner, partner, enemy;
+        final List<Receipt> receipts;
+
+        ThreeRecipientLane(int lane) {
+            origin = ground(lane);
+            owner = player("yunsheng", Faction.GUARDIAN, origin);
+            partner = player("luoxia", Faction.GUARDIAN, origin.add(6, 0, 0));
+            enemy = player("tianxing", Faction.DESTRUCTION, origin.add(3, 0, 7));
+            learn(owner, 2);
+            receipts = List.of(new Receipt(owner), new Receipt(partner), new Receipt(enemy));
+        }
+
+        void step(int t) {
+            if (t == 0) CovenantLink.bind(owner, partner);
+            if (t == 8) {
+                for (var receipt : receipts) {
+                    h.assertTrue(receipt.hasLine(), "All viewers see the open contract");
+                    receipt.visuals.clear();
+                }
+                for (int y = 0; y < 3; y++) {
+                    var b = BlockPos.containing(origin.add(3, y, 0));
+                    floor.put(b, h.getLevel().getBlockState(b));
+                    h.getLevel().setBlockAndUpdate(b, Blocks.STONE.defaultBlockState());
+                }
+            }
+            if (t == 16) {
+                h.assertTrue(!owner.hasLineOfSight(partner) && CovenantLink.activeAlly(owner) == partner,
+                        "Cover blocks sight without breaking the contract");
+                for (var receipt : receipts) h.assertTrue(!receipt.hasLine(), "No line through cover");
+                for (int i = 0; i < 2; i++) {
+                    var receipt = receipts.get(i);
+                    int self = i == 0 ? owner.getId() : partner.getId();
+                    var clasps = receipt.visuals.stream().filter(v -> v.kind() == AbilityVfxGeometry.SEAL).toList();
+                    h.assertTrue(!clasps.isEmpty() && clasps.stream().allMatch(v -> v.anchor() == self),
+                            "Each partner receives only their own clasp behind the wall");
+                }
+                for (int y = 0; y < 3; y++) {
+                    var b = BlockPos.containing(origin.add(3, y, 0));
+                    h.getLevel().setBlockAndUpdate(b, floor.get(b));
+                }
+            }
+            if (t == 78) {
+                // Reproduce the close lateral case separately: the nearer ally wins the expanded aim cone.
+                partner.setPos(origin.add(1, 0, 0));
+                PlayerDataProvider.get(partner).setMana(100);
+                partner.setHealth(partner.getMaxHealth() - 120);
+                for (var receipt : receipts) receipt.visuals.clear();
+                resetCd(owner, "g2_yunsheng_n1");
+                cast(owner, 2, enemy.getBoundingBox().getCenter());
+            }
+            if (t == 94) {
+                h.assertTrue(PlayerDataProvider.get(partner).getMana() >= 125 && partner.getHealth() > partner.getMaxHealth() - 120,
+                        "Near lateral partner receives outgoing Q resources");
+                for (var receipt : receipts) {
+                    var flights = receipt.visuals.stream().filter(v -> v.kind() == AbilityVfxGeometry.FLIGHT).toList();
+                    h.assertTrue(flights.stream().anyMatch(v -> v.angle() == 22)
+                            && flights.stream().noneMatch(v -> v.angle() == 21),
+                            "Friendly return is distinct from an offensive mirror");
+                }
+            }
+            if (t == 20 || t == 50) {
+                if (t == 50) {
+                    // Behind the caster to avoid redirecting the near-range Q to a friendly target.
+                    partner.setPos(origin.add(0, 0, -1));
+                    resetCd(owner, "g2_yunsheng_n1");
+                }
+                for (var receipt : receipts) {
+                    receipt.visuals.clear();
+                    receipt.sounds.clear();
+                }
+                cast(owner, 2, enemy.getBoundingBox().getCenter());
+                h.assertTrue(CovenantLink.activeAlly(owner) == partner, "Both starts have a valid mirror source");
+            }
+            if (t == 36 || t == 66) {
+                for (var receipt : receipts) {
+                    var launches = receipt.sounds.stream().filter(s -> s.getSound().value() == SoundEvents.AMETHYST_BLOCK_HIT).toList();
+                    int expected = t == 36 ? 2 : 1;
+                    long chimes = receipt.sounds.stream().filter(s -> s.getSound().value() == SoundEvents.AMETHYST_BLOCK_CHIME).count();
+                    h.assertTrue(chimes == (t == 36 ? 1 : 0), "Only the first silence plays the paired chime");
+                    h.assertTrue(launches.size() == expected, "Merge only near starts, received " + launches.size());
+                    if (expected == 2) h.assertTrue(Math.abs(launches.get(0).getX() - launches.get(1).getX()) > 5,
+                            "Separated sounds retain their source positions");
+                    var wings = receipt.visuals.stream().filter(v -> v.kind() == AbilityVfxGeometry.FLIGHT).toList();
+                    h.assertTrue(wings.stream().anyMatch(v -> v.angle() == 0) && wings.stream().anyMatch(v -> v.angle() == 21),
+                            "Each viewer receives both flights even when sounds merge: " + wings.stream().map(AbilityVfxPayload::angle).distinct().toList());
+                    int signal = t == 36 ? 24 : 25;
+                    h.assertTrue(receipt.visuals.stream().filter(v -> v.kind() == AbilityVfxGeometry.BURST
+                            && v.angle() == signal && v.anchor() == enemy.getId()).count() == 1,
+                            "Exactly one anchored silence or immune slow per pair");
+                }
+            }
+        }
+
+        private final class Receipt {
+            final List<AbilityVfxPayload> visuals = new ArrayList<>();
+            final List<ClientboundSoundPacket> sounds = new ArrayList<>();
+
+            Receipt(ServerPlayer player) {
+                player.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(),
+                        new Connection(PacketFlow.SERVERBOUND), player, CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
+                    @Override public void send(Packet<?> packet) {
+                        if (packet instanceof ClientboundCustomPayloadPacket custom
+                                && custom.payload() instanceof AbilityVfxPayload v && v.owner() == owner.getId()) visuals.add(v);
+                        if (packet instanceof ClientboundSoundPacket sound && Math.abs(sound.getY() - origin.y) < 4) sounds.add(sound);
+                    }
+                };
+                player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+            }
+
+            boolean hasLine() {
+                return visuals.stream().anyMatch(v -> v.kind() == AbilityVfxGeometry.BEAM);
+            }
         }
     }
 
