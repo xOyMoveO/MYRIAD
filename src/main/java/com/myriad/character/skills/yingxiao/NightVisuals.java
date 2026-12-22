@@ -10,6 +10,7 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 public final class NightVisuals {
     private NightVisuals(){}
     static final int REGULAR = 41, ULTIMATE = 42, REMNANT = 43;
+    static final int SPIN = 48;
     static final int BACKSTAB = 44, ISOLATED = 45, ISOLATED_CLONE = 46;
 
     static void confirmed(Cast c, LivingEntity target, int signal) {
@@ -49,12 +50,6 @@ public final class NightVisuals {
         AbilityVisuals.emit(c,ARC,at,at.add(c.forward(1)),.8,110,7,false);
         AbilityVisuals.emit(c,BURST,at,at.add(c.forward(1)),.72,0,9,false);
     }
-    public static void returnAnchor(Cast c){
-        var m=c.memory();
-        c.whileActive(ShadowClones.REGULAR_TICKS,age->{if(m.until<=c.now()||m.point==null)return false;
-            if(age%6==0)AbilityVisuals.emit(c,SEAL,m.point.add(0,.055,0),m.point.add(c.forward(1)),.65,0,8,false);
-            return true;});
-    }
     public static void cloneCleave(Cast c, Vec3 clonePos, LivingEntity target) {
         Vec3 at = target.position().add(0, target.getBbHeight() * .48, 0);
         Vec3 dir = at.subtract(clonePos).multiply(1, 0, 1);
@@ -68,10 +63,13 @@ public final class NightVisuals {
         AbilityVisuals.emit(c, BURST, at, at.add(c.forward(1)), .68, 0, 7, false);
     }
     public static void twinSpin(Cast c, Vec3 bodyPos, Vec3 clonePos, double radius) {
-        AbilityVisuals.emit(c, ARC, bodyPos.add(0, .42, 0), bodyPos.add(c.forward(1)).add(0, .42, 0), radius * .9, 360, 8, false);
-        if (clonePos != null) {
-            AbilityVisuals.emit(c, ARC, clonePos.add(0, .42, 0), clonePos.add(c.forward(1)).add(0, .42, 0), radius * .9, 360, 8, false);
-        }
+        spin(c, bodyPos, radius);
+        if (clonePos != null && bodyPos.distanceToSqr(clonePos) > .01) spin(c, clonePos, radius);
+    }
+    private static void spin(Cast c, Vec3 center, double radius) {
+        Vec3 floor = center.add(0, .055, 0);
+        AbilityVisuals.emit(c, SEAL, floor, floor.add(0, 0, 1), radius, SPIN, 8, false);
+        AbilityVisuals.emit(c, ARC, center.add(0, .42, 0), center.add(0, .42, 1), radius * .9, 360, 8, false);
     }
     public static void deathMarkPulse(Cast c, LivingEntity target) {
         Vec3 at = target.position().add(0, target.getBbHeight() + .35, 0);

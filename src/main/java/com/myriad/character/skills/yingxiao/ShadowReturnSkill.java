@@ -40,7 +40,7 @@ public final class ShadowReturnSkill extends AbilitySkill {
     @Override public boolean hasOwnCastSound() { return true; }
 
     public ShadowReturnSkill(Definition definition){super(definition);}
-    @Override public void present(Cast c){NightVisuals.returnAnchor(c);
+    @Override public void present(Cast c){
         NightSkillPresentation.play(c, NightSkillViewPayload.RETURN,9);}
     @Override public boolean requiresStandingPoint(){return true;}
     @Override public boolean needsPoint(){return true;} @Override public double pointRange(Cast c){return DASH_DISTANCE;}

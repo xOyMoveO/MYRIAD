@@ -6,6 +6,8 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModSounds.Night;
@@ -86,7 +88,7 @@ public final class DeathMark {
         MARKS.put(owner.getUUID(), mark);
         syncHud(owner, PlayerDataProvider.get(owner), mark, now);
         Cast uaCast = uaCast(owner);
-        if (uaCast != null) AbilityVisuals.following(uaCast, SEAL, target, .78, 8);
+        if (uaCast != null) pulse(uaCast, target, mark, now);
     }
 
     public static boolean isActive(ServerPlayer owner, LivingEntity target) {
@@ -135,14 +137,30 @@ public final class DeathMark {
         long elapsed = now - mark.startedAt;
         Cast uaCast = uaCast(owner);
         if (uaCast != null) {
-            if (elapsed % 5 == 0) {
-                AbilityVisuals.following(uaCast, SEAL, target, .76, 6);
+            if (elapsed > 0 && elapsed % 5 == 0) {
+                pulse(uaCast, target, mark, now);
             }
             int beep = (int) (elapsed / 20);
             if (beep >= 1 && beep <= 2 && beep != mark.lastCountdownBeep) {
                 mark.lastCountdownBeep = beep;
                 NightAudio.impact(uaCast, target, Night.HIT);
             }
+        }
+    }
+
+    private static void pulse(Cast c, LivingEntity target, Mark mark, long now) {
+        int remaining = (int) (mark.expiresAt - now);
+        float signal = NightVfxGeometry.markSignal(remaining, mark.pendingDamage());
+        var feet = target.position();
+        int life = Math.min(5, remaining);
+        var packet = new AbilityVfxPayload(c.player.getId(), target.getId(), 0, 6, SEAL,
+                feet, feet.add(0, 0, 1), .78f, signal, life, now, false);
+        AbilityVisuals.broadcast(c.player, packet, viewer -> viewer != target
+                && com.myriad.game.lane.VisionSystem.canSee(viewer, target) && viewer.hasLineOfSight(target));
+        if (target instanceof ServerPlayer victim) {
+            // Remain readable after a return or concealment without sending the attacker's position or heading.
+            Packets.sendToPlayer(victim, new AbilityVfxPayload(victim.getId(), victim.getId(), 0, 6, SEAL,
+                    feet, feet.add(0, 0, 1), .78f, signal, life, now, true));
         }
     }
 

@@ -16,6 +16,7 @@ import static com.myriad.client.hud.CombatHudOverlay.label;
 import static com.myriad.client.hud.CombatHudOverlay.secondsWithUnit;
 
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.yingxiao.ShadowClones;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -1051,13 +1052,16 @@ final class CombatHudRoleStatus {
 
         int uaRecast = ClientDataHolder.buffTicks("g1_yingxiao_ua_recast");
         int mbRecast = ClientDataHolder.buffTicks("g1_yingxiao_mb_recast");
-        int recast = uaRecast > 0 ? uaRecast : mbRecast;
-        if (recast > 0) {
-            float maxRecast = uaRecast > 0
-                    ? com.myriad.character.skills.yingxiao.ShadowExecutionSkill.RECAST_TICKS
-                    : com.myriad.character.skills.yingxiao.ShadowClones.REGULAR_TICKS;
-            rows.add(new Row(label("yingxiao_return_recast", secondsWithUnit(recast)), AMBER,
-                    Math.clamp(recast / maxRecast, 0F, 1F)));
+        if (mbRecast > 0 || uaRecast > 0) {
+            int e = ClientDataHolder.syncedCounter(ShadowClones.RETURN_E);
+            int r = ClientDataHolder.syncedCounter(ShadowClones.RETURN_R);
+            var text = Component.empty();
+            if (mbRecast > 0) text.append(returnText("E", e, mbRecast));
+            if (uaRecast > 0) {
+                if (mbRecast > 0) text.append("  ");
+                text.append(returnText("R", r, uaRecast));
+            }
+            rows.add(new Row(text, (e | r) != 0 ? 0xFFFF9286 : AMBER));
         }
 
         int markTtl = ClientDataHolder.buffTicks(com.myriad.character.skills.yingxiao.DeathMark.BUFF_TTL);
@@ -1069,6 +1073,17 @@ final class CombatHudRoleStatus {
                     Math.clamp(markTtl / (float) com.myriad.character.skills.yingxiao.DeathMark.DURATION_TICKS, 0F, 1F)));
         }
         return rows;
+    }
+
+    private static Component returnText(String key, int reason, int ticks) {
+        String state = switch (reason) {
+            case ShadowClones.TOO_FAR -> "far";
+            case ShadowClones.UNSAFE -> "unsafe";
+            case ShadowClones.ROOTED -> "root";
+            case ShadowClones.STUNNED -> "stun";
+            default -> "ready";
+        };
+        return label("yingxiao_return_" + state, key, secondsWithUnit(ticks));
     }
 
     private CombatHudRoleStatus() {}

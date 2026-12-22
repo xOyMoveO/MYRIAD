@@ -91,6 +91,40 @@ public final class NightVfxGeometry {
             plane(point,f,s,.12,.09,NIGHT_GRAY_SLASH,WHITE,.55*(1-progress),i,false);
         }
     }
+    // A SEAL stage carries whole remaining ticks and an exact binary fraction for 0..12 store notches.
+    public static float markSignal(int ticks, float pending) {
+        int notches = Math.clamp((int)Math.ceil(pending / 50), 0, 12);
+        return 100 + ticks + notches / 16f;
+    }
+    public static int markTicks(AbilityVfxPayload p) {
+        return p.theme()==0 && p.variant()==6 && p.kind()==SEAL && p.anchor()>=0
+                && p.angle()>=101 && p.angle()<161 ? (int)p.angle()-100 : 0;
+    }
+    private void deathClock(Vec3 at, double radius, int ticks) {
+        double left=Math.max(0,ticks-age)/DeathMark.DURATION_TICKS;
+        int stored=Math.round((p.angle()-(int)p.angle())*16);
+        int count=low?12:24;
+        for(int i=0;i<count*left;i++) {
+            double a=i*2*Math.PI/count;
+            Vec3 radial=new Vec3(Math.sin(a),0,-Math.cos(a));
+            Vec3 tangent=radial.cross(UP);
+            double part=Math.min(1,count*left-i);
+            plane(at.add(radial.scale(radius)).add(0,.07,0),tangent,radial,
+                    radius*Math.PI/count*part,.105,NIGHT_GRAY_BLADE,left<.34?WHITE:SILVER,.98,0,false);
+        }
+        for(int i=0;i<stored;i++) {
+            double a=i*Math.PI/6;
+            Vec3 radial=new Vec3(Math.sin(a),0,-Math.cos(a));
+            plane(at.add(radial.scale(radius*.64)).add(0,.11,0),radial,radial.cross(UP),
+                    .135,.075,NIGHT_GRAY_BLADE,WHITE,1,0,false);
+        }
+        // Two opposed ticks rise toward the waist on the last beat, below the health bar.
+        for(int sign:new int[]{-1,1}) {
+            Vec3 tip=at.add(sign*radius*.78,.48+.3*(1-left),0);
+            blade(tip,UP.scale(-1),.35,.46,.85);
+        }
+    }
+
     private void draw() {
         var at=p.from();var end=p.to();var delta=end.subtract(at);
         var f=delta.lengthSqr()<1E-8?Z:delta.normalize();var s=side(f);
@@ -174,6 +208,17 @@ public final class NightVfxGeometry {
                 }
             }
             case SEAL -> {
+                int ticks=markTicks(p);
+                if(ticks>0) { deathClock(at,r,ticks); return; }
+                if(p.angle()==NightVisuals.SPIN) {
+                    seal(at,r,.98,true);
+                    for(int i=0;i<6;i++) {
+                        double a=i*Math.PI/3+progress*.85;
+                        Vec3 radial=new Vec3(Math.sin(a),0,Math.cos(a));
+                        blade(at.add(radial.scale(r)).add(0,.14,0),radial.cross(UP),.2,.62,.92);
+                    }
+                    return;
+                }
                 if(p.variant()==3 && p.angle()==47) {
                     seal(at,r*(1-progress*.72),.92,true);
                     smoke(at.add(0,.6*progress,0),.3,phase,.55,1);
