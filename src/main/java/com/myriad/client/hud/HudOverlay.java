@@ -198,6 +198,7 @@ public class HudOverlay implements HudElement {
             renderBasicCrosshairCue(gui);
             renderPlacementHint(gui, font);
             renderSulanCrosshairCue(gui, font);
+            renderQingluoCrosshairCue(gui, font);
             renderHeroRespawn(gui, font);
             renderRecall(gui, font);
             SkillChargeClient.render(gui, font, delta.getGameTimeDeltaPartialTick(false),
@@ -678,6 +679,30 @@ public class HudOverlay implements HudElement {
         gui.text(font, label, x, y, color);
     }
 
+    /** Subtle Qingluo Q crosshair target cue (1 = bloom bud, 2 = direct ally heal, 0 = hidden). */
+    private void renderQingluoCrosshairCue(GuiGraphicsExtractor gui, Font font) {
+        if (!"qingluo".equals(ClientDataHolder.characterId())) return;
+        int aim = ClientDataHolder.syncedCounter("g2_qingluo_q_aim");
+        Component label;
+        int color;
+        if (aim == 1) {
+            label = Component.translatable("hud.myriad.qingluo_q_bud");
+            color = 0xFF9DF2A8;
+        } else if (aim == 2) {
+            label = Component.translatable("hud.myriad.qingluo_q_ally");
+            color = 0xFF7FE8DF;
+        } else {
+            return;
+        }
+        int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int sh = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int width = font.width(label);
+        int x = sw / 2 - width / 2;
+        int y = sh / 2 + 16;
+        gui.fill(x - 4, y - 2, x + width + 4, y + font.lineHeight + 1, 0x88101A1F);
+        gui.text(font, label, x, y, color);
+    }
+
     /** 屏幕右上角：技能附加效果以对应技能图标 + 剩余时间显示；非技能增益保留文字显示。 */
     private void renderBuffs(GuiGraphicsExtractor gui, Font font) {
         java.util.Map<String, Integer> buffs = ClientDataHolder.buffs();
@@ -709,6 +734,7 @@ public class HudOverlay implements HudElement {
                     || "g2_hanze_pb_cd".equals(entry.getKey())
                     || "g2_qingluo_buds".equals(entry.getKey()) || "g2_qingluo_buds_ripe".equals(entry.getKey())
                     || "g2_qingluo_buds_cap".equals(entry.getKey()) || "g2_qingluo_pb_stacks".equals(entry.getKey())
+                    || "g2_qingluo_q_aim".equals(entry.getKey()) || "g2_qingluo_ub_progress".equals(entry.getKey())
                     || "g2_qingluo_ub_ward".equals(entry.getKey()) || "g2_qingluo_ub_overdraft".equals(entry.getKey())
                     || entry.getKey().startsWith("skill_charge_") || entry.getKey().startsWith("g1_attribute_")
                     || entry.getKey().startsWith("g1_keheng_")
