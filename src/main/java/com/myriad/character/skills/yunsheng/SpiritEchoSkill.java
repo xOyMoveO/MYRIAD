@@ -115,12 +115,14 @@ public final class SpiritEchoSkill extends AbilitySkill {
         float amount = SHIELD.value(c);
         c.shield(primary, amount, SHIELD_TICKS);
         c.slow(primary, -HASTE, HASTE_TICKS);
+        AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, primary, .74, 2, 9);
 
         ServerPlayer ally = CovenantLink.activeAlly(c.player);
         LivingEntity partner = (ally != null && ally != primary) ? ally : (primary != c.player ? c.player : null);
         if (partner != null) {
             c.shield(partner, amount, SHIELD_TICKS);
             c.slow(partner, -HASTE, HASTE_TICKS);
+            AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, partner, .74, 2, 9);
         }
     }
 

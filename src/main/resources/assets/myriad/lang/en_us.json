@@ -1344,6 +1344,7 @@
   "hud.myriad.combat.yunsheng_bell_ready": "Echo Bell Ready",
   "hud.myriad.combat.yunsheng_unlinked": "No Covenant",
   "hud.myriad.combat.yunsheng_rescue": "Rescue Pull · %s",
+  "hud.myriad.combat.yunsheng_temp": "Little Bell · %s",
   "hud.myriad.combat.yunsheng_beacon": "Echo Beacon · %s",
   "hud.myriad.combat.yingxiao_clones": "Clones %s/%s",
   "hud.myriad.combat.yingxiao_clones_ttl": "Clones %s/%s · %s",

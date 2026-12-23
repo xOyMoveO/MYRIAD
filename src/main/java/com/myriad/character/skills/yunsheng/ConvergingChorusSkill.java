@@ -80,14 +80,15 @@ public final class ConvergingChorusSkill extends AbilitySkill {
             AbilityVisuals.field(c, mainCenter, RADIUS, FIELD_TICKS);
             Set<UUID> overlapSilenced = new HashSet<>();
             checkOverlapSilence(c, mainCenter, resolveMirrorCenter(c), overlapSilenced);
+            subfield(c, resolveMirrorCenter(c));
 
             c.whileActive(FIELD_TICKS, age -> {
                 Vec3 mirrorCenter = resolveMirrorCenter(c);
                 if (age % OVERLAP_POLL_TICKS == 0) {
                     checkOverlapSilence(c, mainCenter, mirrorCenter, overlapSilenced);
                 }
-                if (age % 10 == 0 && age < FIELD_TICKS) {
-                    AbilityVisuals.seal(c, mirrorCenter, RADIUS, false);
+                if (age > 0 && age % OVERLAP_POLL_TICKS == 0 && age < FIELD_TICKS) {
+                    subfield(c, mirrorCenter);
                 }
                 if (age > 0 && age % PULSE_TICKS == 0) {
                     pulseDualFields(c, mainCenter, mirrorCenter, overlapSilenced);
@@ -95,6 +96,16 @@ public final class ConvergingChorusSkill extends AbilitySkill {
                 return age < FIELD_TICKS;
             });
         });
+    }
+
+    private static void subfield(Cast c, Vec3 center) {
+        ServerPlayer ally = CovenantLink.activeAlly(c.player);
+        if (ally != null) {
+            AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, ally, RADIUS, SpiritCues.SUBFIELD, OVERLAP_POLL_TICKS);
+        } else {
+            AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL, center, center.add(c.forward(1)),
+                    RADIUS, SpiritCues.SUBFIELD, OVERLAP_POLL_TICKS, false);
+        }
     }
 
     private static Vec3 resolveMirrorCenter(Cast c) {
@@ -124,7 +135,11 @@ public final class ConvergingChorusSkill extends AbilitySkill {
         for (ServerPlayer ally : allies) {
             boolean overlap = ally.position().distanceToSqr(mainCenter) <= r2
                     && ally.position().distanceToSqr(mirrorCenter) <= r2;
+            float before = ally.getHealth();
             c.heal(ally, overlap ? baseHeal * (1.0f + OVERLAP_BONUS) : baseHeal);
+            if (overlap && ally.getHealth() > before) {
+                AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, ally, .78, SpiritCues.OVERLAP, 9);
+            }
         }
 
         Set<LivingEntity> enemies = new HashSet<>(c.enemies(mainCenter, RADIUS));
@@ -138,8 +153,8 @@ public final class ConvergingChorusSkill extends AbilitySkill {
             }
         }
 
-        AbilityVisuals.seal(c, mainCenter, RADIUS, false);
-        AbilityVisuals.seal(c, mirrorCenter, RADIUS, false);
+        // Pulse only at settlement. The next subfield tick owns its new center.
+        AbilityVisuals.burst(c, mainCenter, RADIUS);
     }
 
     @Override

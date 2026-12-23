@@ -63,6 +63,7 @@ public final class WarSpiritHandChecks {
         verifyPoses(h);
         verifyChixiaoValorBladeAndAudio(h);
         verifyWarIndicators(h);
+        verifySpiritIndicators(h);
         verifyWarLayers(h);
         boolean enabled=ModState.isEnabled(),training=TrainingMode.isEnabled();
         ModState.setEnabled(true);TrainingMode.setEnabled(true);
@@ -265,6 +266,37 @@ public final class WarSpiritHandChecks {
         h.assertTrue(!trail.isEmpty() && trail.stream().noneMatch(q -> q.material() == AbilityVfxMaterials.WAR_HD_WAVE_MODEL)
                 && trail.stream().flatMap(q -> java.util.stream.Stream.of(q.a(), q.b(), q.c(), q.d()))
                         .allMatch(v -> v.z >= 0 && v.z <= 1), "No extrapolation beyond the intercepted flight segment");
+    }
+
+    /** Check the wire signals at both detail levels, independent of the user's particle setting. */
+    private static void verifySpiritIndicators(GameTestHelper h) {
+        Vec3 forward = new Vec3(0, 0, 1);
+        var main = new AbilityVfxPayload(1, -1, 9, 2, AbilityVfxGeometry.FLIGHT, Vec3.ZERO, forward, .22f, 0, 3, 1, false, 1);
+        var mirror = new AbilityVfxPayload(1, -1, 9, 2, AbilityVfxGeometry.FLIGHT, Vec3.ZERO, forward, .22f, 21, 3, 1, false, 2);
+        var silence = new AbilityVfxPayload(1, 2, 9, 2, AbilityVfxGeometry.BURST, Vec3.ZERO, forward, 1.35f, 24, 12, 1, false);
+        var slow = new AbilityVfxPayload(1, 2, 9, 2, AbilityVfxGeometry.BURST, Vec3.ZERO, forward, 1.35f, 25, 12, 1, false);
+        var field = new AbilityVfxPayload(1, -1, 9, 6, AbilityVfxGeometry.SEAL, Vec3.ZERO, forward, 5.5f, 360, 80, 1, false);
+        var following = new AbilityVfxPayload(1, 2, 9, 6, AbilityVfxGeometry.SEAL, Vec3.ZERO, forward, 5.5f, 31, 4, 1, false);
+        for (boolean low : new boolean[]{false, true}) {
+            for (var cue : List.of(main, mirror, silence, slow, field, following)) {
+                var mesh = AbilityVfxGeometry.build(cue, 1, low);
+                h.assertTrue(!mesh.isEmpty() && mesh.size() <= AbilityVfxGeometry.maxQuads(cue)
+                        && AbilityVfxGeometry.build(cue, cue.life(), low).isEmpty(), "Visible, bounded, expires: " + cue.angle());
+            }
+            long solid = craneFaces(main, low), hollow = craneFaces(mirror, low);
+            h.assertTrue(solid > hollow && hollow > 0, "Mirror keeps a closed crane body with open wing folds");
+            h.assertTrue(AbilityVfxGeometry.build(silence, 6, low).stream().anyMatch(q -> q.a().y > .85)
+                    && AbilityVfxGeometry.build(slow, 6, low).stream().allMatch(q -> q.a().y < .5),
+                    "Silence clasp stays high, substitute slow stays near the ground");
+            h.assertTrue(AbilityVfxGeometry.build(field, 1, low).stream().anyMatch(q -> q.material() == AbilityVfxMaterials.SPIRIT_HD_RIM)
+                    && AbilityVfxGeometry.build(following, 1, low).stream().noneMatch(q -> q.material() == AbilityVfxMaterials.SPIRIT_HD_RIM),
+                    "Only the fixed field has a solid rim");
+        }
+    }
+
+    private static long craneFaces(AbilityVfxPayload cue, boolean low) {
+        return AbilityVfxGeometry.build(cue, 1, low).stream()
+                .filter(q -> q.material() == AbilityVfxMaterials.SPIRIT_HD_CRANE_MODEL).count();
     }
 
     private static void verifyWarIndicators(GameTestHelper h) {

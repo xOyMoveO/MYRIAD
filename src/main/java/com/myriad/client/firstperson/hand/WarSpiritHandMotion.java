@@ -129,6 +129,11 @@ public final class WarSpiritHandMotion {
         }
         double time=Math.max(0,now-at);
         if (clip!=null) {
+            if (!war && phase == BASIC && time < clip.hit) {
+                double lift = clip.hit * .46;
+                if (time < lift) return carry(start.toward(BELL_READY, smooth(time/lift)), time, lift);
+                return BELL_READY.toward(clip.contact, smooth((time-lift)/(clip.hit-lift)));
+            }
             if (phase == BASIC && war) {
                 Pose ready = WAR_READY[combo];
                 if (time < .36) return carry(start.toward(ready,smooth(time/.36)),time,.36);
@@ -278,13 +283,14 @@ public final class WarSpiritHandMotion {
             cut(p(.45,-.48,-1.05,-.37,.53,-.77,-.64),p(-.32,-.77,-1.07,-.87,.01,-.49,-.77)),
             cut(p(.08,-.66,-1.11,-.31,.13,-.94,-.66),p(.68,-.43,-1.06,.50,.73,-.46,-.75)),
             cut(p(.36,-.65,-1.16,-.49,.06,-.87,-.60),p(-.37,-.67,-1.06,-.90,.07,-.43,-.74))};
+    private static final Pose BELL_READY = p(.64,-.43,-1.02,.39,.90,.16,-.46);
     private static final Clip[] SPIRIT_BASIC = {
             beat(p(.54,-.59,-1.19,.07,.81,-.58,.31),p(.59,-.67,-.99,.20,.95,.23,-.30)),
             beat(p(.44,-.62,-1.06,-.31,.93,-.19,-.44),p(.30,-.71,-.93,-.44,.88,-.18,.14)),
             beat(p(.59,-.44,-1.01,.26,.95,-.18,.48),p(.68,-.57,-.92,.32,.91,.24,-.32))};
 
     private static Clip cut(Pose contact,Pose follow) { return new Clip(edge(contact,1),edge(follow,.78),.85,3.4,8); }
-    private static Clip beat(Pose contact,Pose follow) { return new Clip(contact,follow,.82,3.1,7); }
+    private static Clip beat(Pose contact,Pose follow) { return new Clip(contact,follow,1.65,3.5,7); }
     private static Pose edge(Pose p,double e) { return new Pose(p.grip,p.axis,p.roll,p.palm,p.palmRoll,e); }
     private static Pose p(double x,double y,double z,double dx,double dy,double dz,double roll) {
         return new Pose(new Vec3(x,y,z),new Vec3(dx,dy,dz).normalize(),roll,HIDDEN,0,0);

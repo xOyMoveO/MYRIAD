@@ -988,6 +988,11 @@ final class CombatHudRoleStatus {
             rows.add(new Row(label("yunsheng_beacon", secondsWithUnit(beacon)), CYAN,
                     Math.clamp(beacon / (float) com.myriad.character.skills.yunsheng.EchoBeaconSkill.FIELD_TICKS, 0F, 1F)));
         }
+        int temp = ClientDataHolder.buffTicks(com.myriad.character.skills.yunsheng.CovenantLink.BUFF_TEMP);
+        if (temp > 0 && beacon == 0) {
+            rows.add(new Row(label("yunsheng_temp", secondsWithUnit(temp)), CYAN,
+                    Math.clamp(temp / (float) com.myriad.character.skills.yunsheng.CovenantLink.TEMP_BELL_TICKS, 0F, 1F)));
+        }
         return rows;
     }
 
