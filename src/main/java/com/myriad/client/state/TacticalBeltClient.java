@@ -6,7 +6,9 @@ import com.myriad.client.LobbyClient;
 import com.myriad.client.UiFeedback;
 import com.myriad.client.gui.InfoScreen;
 import com.myriad.client.gui.choice.FirstGroupScreen;
+import com.myriad.client.gui.lobby.TrainScreen;
 import com.myriad.client.hud.CombatHudState;
+import com.myriad.game.training.TrainingGroundMap;
 import com.myriad.registry.ModItems;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -47,27 +49,44 @@ public final class TacticalBeltClient {
                 isCreativeOrSpectator(mc));
     }
 
+    public static boolean isInTrainingGround(Minecraft mc) {
+        if (mc == null) return false;
+        if (mc.level != null && mc.level.dimension().equals(TrainingGroundMap.KEY)) return true;
+        var snap = LobbyClient.snapshot();
+        return snap != null && snap.training();
+    }
+
     public static boolean interceptsInventoryKey(Minecraft mc) {
         if (mc == null || mc.player == null) return false;
         return TacticalBeltPolicy.interceptsInventoryKey(
                 ClientDataHolder.modEnabled(),
                 LobbyHudPolicy.isInLobby(),
+                isInTrainingGround(mc),
                 isCreativeOrSpectator(mc),
                 mc.gui.screen() != null);
     }
 
-    /** Opens the context-appropriate Smart Hub screen when E is intercepted. */
+    /** Opens the context-appropriate panel when E is intercepted (Lobby / Training / Smart Hub). */
     public static void openSmartHub(Minecraft mc) {
         if (mc == null || mc.player == null) return;
-        if (LobbyHudPolicy.isInLobby()) {
-            LobbyClient.open();
-            return;
+        TacticalBeltPolicy.EKeyDestination dest = TacticalBeltPolicy.resolveEKeyDestination(
+                ClientDataHolder.modEnabled(),
+                LobbyHudPolicy.isInLobby(),
+                isInTrainingGround(mc),
+                isCreativeOrSpectator(mc),
+                false);
+        switch (dest) {
+            case LOBBY -> LobbyClient.open();
+            case TRAINING -> mc.setScreenAndShow(new TrainScreen());
+            case SMART_HUB -> {
+                if (FirstGroupSkills.active(ClientDataHolder.characterId())) {
+                    mc.setScreenAndShow(FirstGroupScreen.openSmart());
+                } else {
+                    mc.setScreenAndShow(new InfoScreen());
+                }
+            }
+            case NONE -> {}
         }
-        if (FirstGroupSkills.active(ClientDataHolder.characterId())) {
-            mc.setScreenAndShow(FirstGroupScreen.openSmart());
-            return;
-        }
-        mc.setScreenAndShow(new InfoScreen());
     }
 
     /** Resolves the smart initial tab for the local player's current state. */

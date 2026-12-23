@@ -54,11 +54,18 @@ public abstract class MyriadMinecraftClientMixin {
 
     @Inject(method="setScreenAndShow", at=@At("HEAD"))
     private void myriad$cancelBowForScreen(net.minecraft.client.gui.screens.Screen screen, CallbackInfo ci) {
-        if (screen != null) com.myriad.client.input.LuoxiaInput.menuOpened((Minecraft)(Object)this);
+        if (screen != null) {
+            com.myriad.client.input.LuoxiaInput.menuOpened((Minecraft)(Object)this);
+            com.myriad.client.input.TacticalBeltInput.clearPreview();
+        }
     }
 
     @Inject(method="startUseItem", at=@At("HEAD"), cancellable=true)
     private void myriad$bowUse(CallbackInfo ci) {
+        if (com.myriad.client.input.TacticalBeltInput.beginHeldItemPreview((Minecraft)(Object)this)) {
+            ci.cancel();
+            return;
+        }
         if (com.myriad.client.input.LuoxiaInput.consumesUse()) ci.cancel();
     }
 
