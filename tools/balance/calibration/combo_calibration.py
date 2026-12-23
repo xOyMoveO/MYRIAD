@@ -159,6 +159,11 @@ class Replay:
         self.marks = {}
         self.engraving = {}
         self.engraving_seen = set()
+        self.keheng_marks = {}
+        initial_marks = int(self.conditions.get("kehengMarks", 0))
+        if initial_marks > 0:
+            for idx in range(len(self.enemies)):
+                self.keheng_marks[idx] = (min(3, initial_marks), self.tick + 100)
         self.herbal_stacks = 0
         self.herbal_last = -100
         self.herbal_token = None
@@ -453,6 +458,39 @@ class Replay:
                 if stay is not None and row.get("area"):
                     duration = min(duration, stay)
                 self.control(enemy, "slow", duration, skill, self.value(skill, row["rate"]))
+            elif kind == "keheng_penetration":
+                actual = max(0, int(self.conditions.get("corridorProjectiles", 0)))
+                cap = int(self.value(skill, row["shatterCap"]))
+                counted = min(actual, cap)
+                boost = 1.0 + row.get("shatterBoostPerProjectile", 0.15) * counted
+                self.record("shatter", skill=skill, actualShattered=actual, countedForBoost=counted,
+                            boostMultiplier=boost, capped=actual > cap)
+                primary = effect(self.skills[skill], row["effect"])
+                primary_raw = amount(primary, self.ranks[skill], self.stats) * boost
+                hit = self.damage(enemy, primary_raw, primary["kind"], skill, indirect=True, label="primary")
+                if hit:
+                    stacks, expires = self.keheng_marks.get(index, (0, -1))
+                    if self.tick >= expires:
+                        stacks = 0
+                    if stacks == 0 and index in self.engraving:
+                        seen, eng_exp = self.engraving[index]
+                        if self.tick < eng_exp:
+                            stacks = len(seen)
+                    if stacks > 0:
+                        self.keheng_marks.pop(index, None)
+                        self.engraving.pop(index, None)
+                        exe = effect(self.skills[skill], row["executeEffect"])
+                        exe_raw = amount(exe, self.ranks[skill], self.stats) * stacks
+                        self.damage(enemy, exe_raw, exe["kind"], skill, indirect=True,
+                                    label=f"mark_execute_x{stacks}", rapid=True)
+                    else:
+                        self.keheng_marks[index] = (1, self.tick + 100)
+                if counted > 0:
+                    splash = effect(self.skills[skill], row["splashEffect"])
+                    splash_raw = amount(splash, self.ranks[skill], self.stats)
+                    for i_proj in range(counted):
+                        self.damage(enemy, splash_raw, splash["kind"], skill, indirect=True,
+                                    label=f"chrono_splash_{i_proj + 1}", rapid=True)
             else:
                 speed = self.value(skill, row.get("speed"))
                 due = ceil(max(0.01, self.distance(enemy) - self.initial["targetCollisionDistanceAllowance"]) / speed) if speed else 0

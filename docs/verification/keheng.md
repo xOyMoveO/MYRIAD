@@ -28,7 +28,9 @@ python tools/fabric/verify-fast.py
 
 ### R-B 终刻贯穿 0 / 1 / 4 / 5 枚弹与时痕对照（Lv20, S=30, R-B 1 阶）
 
-以下数据来自 `keheng_acceptance`（Lane 7）与 `keheng_time_theft`（Lane 7）服务端实测，用于更新 [#198](https://github.com/xOyMoveO/MYRIAD/issues/198) 回放基线（基础主斩 `370.5`，每枚增伤 `+15%` 上限 4 枚 `+60%`，原位 2.5 格溅射 `46.0`/枚，时痕处决 `51.6`/层）：
+以下数据来自 `keheng_acceptance`（Lane 7）与 `keheng_time_theft`（Lane 7）服务端实测，并已同步更新 [#198](https://github.com/xOyMoveO/MYRIAD/issues/198) 离线回放适配（`tools/balance/scenarios/combos/keheng.json` 与 `tools/balance/calibration/combo_calibration.py`，32 组终局组合与 `penetration_{0,1,4,5}_proj` / `penetration_3_marks` 脚本场景全绿，分别建模主斩增幅上限、实际碎弹事件、逐弹溅射与时痕处决）：
+
+- 服务端实测（基础主斩 `370.5`，每枚增伤 `+15%` 上限 4 枚 `+60%`，原位 2.5 格溅射 `46.0`/枚，时痕处决 `51.6`/层）：
 
 | 场景 | 域内敌弹 | 实际碎弹数 | 计入增幅/溅射数 | 目标预置时痕 | 实测主斩＋处决伤 | 碎弹音效数 | 斩后时痕 |
 |---|---:|---:|---:|---:|---:|---:|---:|

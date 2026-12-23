@@ -146,8 +146,12 @@
       "range": 14,
       "events": [
         {
-          "effect": "damage",
-          "kind": "damage",
+          "kind": "keheng_penetration",
+          "effect": "segment.primary",
+          "splashEffect": "segment.chrono_splash",
+          "executeEffect": "segment.mark_execute",
+          "shatterCap": "shatter_cap",
+          "shatterBoostPerProjectile": 0.15,
           "at": 0
         }
       ],
@@ -195,7 +199,7 @@
         "damage",
         "control"
       ],
-      "reason": "终刻走廊采用已对齐的直线。障碍裁断与独立弹道缓时仍需引擎抽检。"
+      "reason": "已分别建模主斩增幅上限（4 枚）、逐弹溅射、时痕处决与实际碎弹事件；实墙截断几何与通道外溅射另由引擎专项 keheng_acceptance 验证。"
     },
     "keheng_suixing": {
       "axes": [
@@ -250,6 +254,166 @@
           {
             "action": "cast",
             "skill": "q"
+          }
+        ]
+      }
+    },
+    {
+      "scenarioId": "keheng.penetration_0_proj",
+      "scenarioVersion": 1,
+      "category": "penetration_shatter_matrix",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "keheng_kehen",
+        "keheng_chijie",
+        "keheng_zhongke"
+      ],
+      "startState": {
+        "distance": 5.0,
+        "conditions": {
+          "corridorProjectiles": 0,
+          "kehengMarks": 0
+        }
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 60
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "r"
+          }
+        ]
+      }
+    },
+    {
+      "scenarioId": "keheng.penetration_1_proj",
+      "scenarioVersion": 1,
+      "category": "penetration_shatter_matrix",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "keheng_kehen",
+        "keheng_chijie",
+        "keheng_zhongke"
+      ],
+      "startState": {
+        "distance": 5.0,
+        "conditions": {
+          "corridorProjectiles": 1,
+          "kehengMarks": 0
+        }
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 60
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "r"
+          }
+        ]
+      }
+    },
+    {
+      "scenarioId": "keheng.penetration_4_proj",
+      "scenarioVersion": 1,
+      "category": "penetration_shatter_matrix",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "keheng_kehen",
+        "keheng_chijie",
+        "keheng_zhongke"
+      ],
+      "startState": {
+        "distance": 5.0,
+        "conditions": {
+          "corridorProjectiles": 4,
+          "kehengMarks": 0
+        }
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 60
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "r"
+          }
+        ]
+      }
+    },
+    {
+      "scenarioId": "keheng.penetration_5_proj",
+      "scenarioVersion": 1,
+      "category": "penetration_shatter_matrix",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "keheng_kehen",
+        "keheng_chijie",
+        "keheng_zhongke"
+      ],
+      "startState": {
+        "distance": 5.0,
+        "conditions": {
+          "corridorProjectiles": 5,
+          "kehengMarks": 0
+        }
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 60
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "r"
+          }
+        ]
+      }
+    },
+    {
+      "scenarioId": "keheng.penetration_3_marks",
+      "scenarioVersion": 1,
+      "category": "penetration_shatter_matrix",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "keheng_hengbu",
+        "keheng_chijie",
+        "keheng_zhongke"
+      ],
+      "startState": {
+        "distance": 5.0,
+        "conditions": {
+          "corridorProjectiles": 0,
+          "kehengMarks": 3
+        }
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 60
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "r"
           }
         ]
       }
