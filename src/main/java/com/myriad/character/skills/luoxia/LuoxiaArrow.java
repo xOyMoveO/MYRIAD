@@ -122,6 +122,7 @@ final class LuoxiaArrow {
             double traveled = 0;
             long last = c.now();
             boolean piercing = shape == Shape.LANCE;
+            boolean empoweredPierce = false;
             final Set<UUID> struck = new HashSet<>();
 
             void finish() {
@@ -137,7 +138,8 @@ final class LuoxiaArrow {
                             : com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(c, from, to, radius);
                 }
                 if (contact == null || piercing) return false;
-                LuoxiaVfx.wake(c, pos, contact, shape, lane, sweetSpot);
+                if (empoweredPierce) LuoxiaVfx.pierceWake(c, pos, contact, shape);
+                else LuoxiaVfx.wake(c, pos, contact, shape, lane, sweetSpot);
                 finish();
                 return true;
             }
@@ -191,11 +193,19 @@ final class LuoxiaArrow {
                     if (result.feedback != Feedback.NONE) {
                         LuoxiaVfx.impact(c, hit.point, direction, shape.heavy, result.feedback == Feedback.GRAZE);
                     }
-                    if (result.stop) { LuoxiaVfx.wake(c, pos, hit.point, shape, lane, sweetSpot); finish(); return false; }
+                    if (result.stop) {
+                        if (empoweredPierce) LuoxiaVfx.pierceWake(c, pos, hit.point, shape);
+                        else LuoxiaVfx.wake(c, pos, hit.point, shape, lane, sweetSpot);
+                        finish();
+                        return false;
+                    }
                     if (result.continueRange > 0 && pierceOrigin == null) {
                         piercing = true;
+                        empoweredPierce = true;
                         pierceOrigin = hit.point();
                         pierceLimit = result.continueRange;
+                        LuoxiaVfx.wake(c, pos, pierceOrigin, shape, lane, sweetSpot);
+                        LuoxiaVfx.soundAt(c.player, pierceOrigin, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, .42f, 1.24f);
                         remaining = pos.distanceTo(pierceOrigin) + pierceLimit;
                         if (pos.distanceTo(end) > remaining + 1E-6) {
                             end = pierceOrigin.add(direction.scale(pierceLimit));
@@ -203,7 +213,13 @@ final class LuoxiaArrow {
                     }
                 }
                 if (stopsAtPrism(segmentStart, end)) return false;
-                LuoxiaVfx.wake(c, pos, end, shape, lane, sweetSpot);
+                if (pierceOrigin != null) {
+                    LuoxiaVfx.pierceWake(c, pierceOrigin, end, shape);
+                } else if (empoweredPierce) {
+                    LuoxiaVfx.pierceWake(c, pos, end, shape);
+                } else {
+                    LuoxiaVfx.wake(c, pos, end, shape, lane, sweetSpot);
+                }
                 double stepLength = pos.distanceTo(end);
                 remaining -= stepLength;
                 traveled += stepLength;

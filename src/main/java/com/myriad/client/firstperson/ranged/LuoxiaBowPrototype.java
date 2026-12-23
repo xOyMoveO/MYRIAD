@@ -35,6 +35,9 @@ public final class LuoxiaBowPrototype {
     private double changed, lastSeen, fullAt = Double.NaN, sweetAt = Double.NaN;
     private float drawFrom, drawTo, cantFrom = REST_CANT, raiseFrom;
     private double raiseAt, cantAt;
+    private boolean stepActive;
+    private float stepFrom, stepTo;
+    private double stepAt = Double.NEGATIVE_INFINITY;
     /** The basic draw's world flash shares Dusk Mark's presentation slot; release flashes have detail 0. */
     public static boolean replacesWorldCharge(AbilityVfxPayload p, int ownerId, boolean hasOwnFirstPersonBow) {
         return hasOwnFirstPersonBow && p.owner() == ownerId && p.theme() == 14 && p.variant() == 2
@@ -48,11 +51,22 @@ public final class LuoxiaBowPrototype {
     public void reset() {
         cue = null; fullAt = Double.NaN; sweetAt = Double.NaN; drawFrom = drawTo = raiseFrom = 0;
         cantFrom = REST_CANT;
+        stepActive = false; stepFrom = stepTo = 0; stepAt = Double.NEGATIVE_INFINITY;
     }
 
     public void accept(LuoxiaBowPosePayload next, double now) {
         if (next.phase() == Phase.RESET) { reset(); return; }
-        if (next.phase() == Phase.STEP || next.phase() == Phase.CHAIN) return;
+        if (next.phase() == Phase.CHAIN) return;
+        if (next.phase() == Phase.STEP) {
+            boolean entering = next.work() < 1;
+            if (!Double.isFinite(stepAt) || entering != stepActive) {
+                stepFrom = stepWeight(now);
+                stepTo = entering ? 1f : 0f;
+                stepAt = now;
+                stepActive = entering;
+            }
+            return;
+        }
         boolean same = cue != null && cue.token() == next.token() && (cue.skill() <= 1) == (next.skill() <= 1);
         if (next.phase() == Phase.EARLY && (!same || cue.phase() == Phase.CANCEL)) return;
         if (same && next.tick() < cue.tick() && !(cue.skill() == -1 && cue.work() == 0 && cue.phase() == Phase.DRAW)) return;
@@ -87,6 +101,11 @@ public final class LuoxiaBowPrototype {
     private boolean live(double now) { return cue != null && now >= changed && now - lastSeen < 18; }
     private static float ease(double u) { float t = (float)Math.clamp(u,0,1); return t*t*(3-2*t); }
     private static float mix(float a, float b, float t) { return a + (b-a)*t; }
+    private float stepWeight(double now) {
+        if (!Double.isFinite(stepAt) || now < stepAt) return 0;
+        double duration = stepTo > stepFrom ? 2.2 : 4.2;
+        return mix(stepFrom, stepTo, ease((now - stepAt) / duration));
+    }
     private float draw(double now) {
         if (!live(now)) return 0;
         double time = cue.phase() == Phase.RELEASE ? 1.05 : loaded(cue.phase()) ? 1.5 : 2.8;
@@ -179,11 +198,15 @@ public final class LuoxiaBowPrototype {
         float serving = servingX(draw)+offset;
         float quiet = 1-.94f*raise;
         double breath = Math.sin(now*.082);
+        float stepBlend = Double.isFinite(stepAt)
+                ? (stepActive && !stepping ? 0f : stepWeight(now))
+                : (stepping ? 1f : 0f);
         float x = mix(.68f,.365f,raise), y = mix(-.475f,-.225f,raise), z = mix(-1.39f,-1.33f,raise);
         x += (.024*walking*Math.sin(step)+.0014*(left?-yawLag:yawLag))*quiet;
         y += (.008*breath+.018*walking*Math.sin(2*step)-.0008*pitchLag)*quiet;
-        y -= (float)(.032*pulse + (stepping ? .045 : 0));
-        z -= (float)(.115*pulse + .012*latch);
+        y -= (float)(.032*pulse + .048*stepBlend);
+        z -= (float)(.115*pulse + .012*latch - .018*stepBlend);
+        roll += 4.5f * stepBlend;
         var grip = new Vector3f(x,y,z);
         boolean locked = live && (cue.phase()==Phase.LOCK || skill==7 && releaseAge>=0);
         var target = locked ? aimRay(cue.yaw(),cue.pitch(),viewYaw,viewPitch).mul(AIM_DISTANCE)

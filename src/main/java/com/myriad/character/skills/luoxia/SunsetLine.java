@@ -75,7 +75,10 @@ public final class SunsetLine extends LuoxiaSkill {
         if (!winding) { LuoxiaBowPose.windup(c, false, null); aim.point = null; return; }
         if (c.windupProgress() == 0) aim.point = null;
         if (c.windupProgress() * WINDUP + 1E-5 >= LOCK_AT) {
-            if (aim.point == null) aim.point = c.player.getLookAngle().normalize();
+            if (aim.point == null) {
+                aim.point = c.player.getLookAngle().normalize();
+                LuoxiaVfx.sound(c.player, net.minecraft.sounds.SoundEvents.CROSSBOW_LOADING_MIDDLE.value(), .52f, 1.28f);
+            }
             LuoxiaVfx.warning(c, aim.point, RANGE);
         } else LuoxiaVfx.charge(c, true);
         LuoxiaBowPose.windup(c, true, aim.point);
