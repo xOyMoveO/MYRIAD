@@ -299,7 +299,7 @@ public final class WeaponBodyPose {
         var track=tracks.get(actor.getId());
         if (track != null && valid(track) && track.action != null && frame(track.action, level.getGameTime()) != IDLE) {
             var move = track.action.move();
-            if (move == Move.LINE_READY || move == Move.CLEAVE_READY || move == Move.CLEAVE)
+            if (move == Move.LINE_READY || move == Move.LINE || move == Move.CLEAVE_READY || move == Move.CLEAVE)
                 main.yRot += (float)Math.toRadians(Mth.wrapDegrees(track.action.yaw() - state.bodyRot));
         }
         if(actor.getOffhandItem().isEmpty()){

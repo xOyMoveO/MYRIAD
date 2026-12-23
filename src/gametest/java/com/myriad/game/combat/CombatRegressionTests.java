@@ -167,6 +167,7 @@ public final class CombatRegressionTests {
         register("hanze_shatter", HanzeShatterChecks::run);
         register("hanze_barriers", com.myriad.game.hero.casters.HanzeBarrierZoneChecks::run);
         register("keheng", KehengChecks::run);
+        register("keheng_acceptance", com.myriad.game.hero.ranged.KehengAcceptanceChecks::run);
         register("keheng_time_theft", KehengTimeTheftChecks::run);
         register("lingyuan_builds", com.myriad.game.hero.vanguard.LingyuanBuildChecks::run);
         register("lingyuan_swords", LingyuanSwordChecks::run);

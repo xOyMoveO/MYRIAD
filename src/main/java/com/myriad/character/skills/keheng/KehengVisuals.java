@@ -17,12 +17,23 @@ public final class KehengVisuals {
     }
     public static void send(AbilityRuntime.Cast c,AbilityVfxPayload packet){
         if(!packet.valid())return;
+        var anchor=packet.anchor()>=0?c.player.level().getEntity(packet.anchor()):null;
+        double limit=Math.pow(64+packet.radius(),2);
         for(var viewer:c.player.level().players()){
-            if(viewer.position().distanceToSqr(packet.from())>Math.pow(64+packet.radius(),2)&&viewer.position().distanceToSqr(packet.to())>Math.pow(64+packet.radius(),2))continue;
-            var anchor=c.player.level().getEntity(packet.anchor());
-            if(anchor!=null&&!VisionSystem.canSee(viewer,anchor))continue;
-            if(viewer==c.player||VisionSystem.canSee(viewer,c.player))Packets.sendToPlayer(viewer,packet);
+            if(viewer.position().distanceToSqr(packet.from())>limit&&viewer.position().distanceToSqr(packet.to())>limit)continue;
+            if(anchor!=null){
+                if(viewer==c.player||viewer==anchor||VisionSystem.canSee(viewer,anchor))Packets.sendToPlayer(viewer,packet);
+                continue;
+            }
+            if(viewer==c.player||VisionSystem.canSeePosition(viewer,packet.from())||VisionSystem.canSeePosition(viewer,packet.to()))
+                Packets.sendToPlayer(viewer,packet);
         }
+    }
+    public static void needleWindup(AbilityRuntime.Cast c,int instance){
+        Vec3 aim=c.player.getLookAngle();
+        Vec3 dir=aim.lengthSqr()<1E-8?c.forward(1):aim.normalize();
+        Vec3 eye=c.player.getEyePosition();
+        send(c,recipe(c,CHARGE,eye.add(dir.scale(.65)),eye.add(dir.scale(1.35)),.14,NEEDLE_TIP,4,-1,instance));
     }
     public static void warning(AbilityRuntime.Cast c,Vec3 at,double radius,long elapsed,int instance){
         send(c,recipe(c,SEAL,at.add(0,.04,0),at.add(0,1,0),radius,WARNING+elapsed,5,-1,instance));
@@ -41,13 +52,24 @@ public final class KehengVisuals {
     }
     public static void pulse(AbilityRuntime.Cast c,Vec3 at,double radius){AbilityVisuals.emit(c,ARC,at.add(0,.05,0),at.add(0,1,0),radius,0,5,false);}
     public static void hoverRing(AbilityRuntime.Cast c,Vec3 at){
-        send(c,recipe(c,ARC,at,at.add(0,1,0),.42,HOVER_RING,4,-1,0));
+        hoverRing(c,at,Vec3.ZERO);
+    }
+    public static void hoverRing(AbilityRuntime.Cast c,Vec3 at,Vec3 dir){
+        Vec3 heading=dir!=null&&dir.lengthSqr()>1E-8?dir.normalize():new Vec3(0,1,0);
+        send(c,recipe(c,ARC,at,at.add(heading),.42,HOVER_RING,4,-1,0));
     }
     public static void graze(AbilityRuntime.Cast c,Vec3 at){
-        send(c,recipe(c,BURST,at,at.add(c.forward(1)),.75,GRAZE_FLASH,5,-1,0));
+        graze(c,at,c.forward(1));
+    }
+    public static void graze(AbilityRuntime.Cast c,Vec3 at,Vec3 dir){
+        Vec3 heading=dir!=null&&dir.lengthSqr()>1E-8?dir.normalize():c.forward(1);
+        send(c,recipe(c,BURST,at,at.add(heading),.75,GRAZE_FLASH,5,-1,0));
     }
     public static void shatterProjectile(AbilityRuntime.Cast c,Vec3 at){
         send(c,recipe(c,BURST,at,at.add(c.forward(1)),.85,SHATTER_BURST,6,-1,0));
+    }
+    public static void shatterSplash(AbilityRuntime.Cast c,Vec3 at,double radius){
+        send(c,recipe(c,ARC,at.add(0,.06,0),at.add(0,1,0),radius,SHATTER_SPLASH,6,-1,0));
     }
     public static void calibrate(AbilityRuntime.Cast c,Vec3 at,Vec3 dir){
         send(c,recipe(c,ARC,at,at.add(dir),.55,CALIBRATE_BEAM,5,-1,0));
@@ -62,7 +84,10 @@ public final class KehengVisuals {
     }
     /** Refreshes supply the body; a real early break scatters, actual expiry only retires it. */
     public static void watchShield(AbilityRuntime.Cast c,int ticks){
+        var state=c.memory("kehengShieldWatch");
+        int token=++state.count;
         c.whileActive(ticks,age->{
+            if(token!=state.count)return false;
             if(c.ownShield(c.player))return true;
             send(c,recipe(c,BURST,c.player.position(),c.player.position().add(c.forward(1)),.65,age<ticks?SHIELD_BREAK:SHIELD_EXPIRE,5,c.player.getId(),0));
             return false;

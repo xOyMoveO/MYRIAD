@@ -68,7 +68,11 @@ public abstract class ArrowActionTimeMixin extends Projectile {
             myriad$flightAge+=rate;
             if(++myriad$realFlightAge>=VanillaArrowTime.REAL_FLIGHT_TICKS||myriad$flightAge>=VanillaArrowTime.FLIGHT_TICKS){discard();return;}
         }
-        if(rate==1&&myriad$phase==0){original.call();return;}
+        if(rate==1&&myriad$phase==0){
+            original.call();
+            if(modActive&&!isRemoved()&&!isInGround())com.myriad.character.ability.AbilityRuntime.trackArrow((AbstractArrow)(Object)this);
+            return;
+        }
         double remaining=rate;
         myriad$slicing=true;
         try {
@@ -91,7 +95,10 @@ public abstract class ArrowActionTimeMixin extends Projectile {
                 myriad$phase=endsStep||changed?0:myriad$phase+myriad$slice;
                 if(changed)break;
             }
-        } finally {myriad$slicing=false;myriad$slice=1;}
+        } finally {
+            myriad$slicing=false;myriad$slice=1;
+            if(modActive&&!isRemoved()&&!isInGround())com.myriad.character.ability.AbilityRuntime.trackArrow((AbstractArrow)(Object)this);
+        }
         // Projectile ownership, fire/portal/base lifetime bookkeeping advances once in real time.
         super.tick();
         needsSync=true;

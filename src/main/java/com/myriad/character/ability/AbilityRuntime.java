@@ -48,7 +48,8 @@ public final class AbilityRuntime {
     private static final ThreadLocal<Task> CURRENT_TASK=new ThreadLocal<>();
     private static final ThreadLocal<Owner> CURRENT_OWNER=new ThreadLocal<>();
 
-    public record ProjectileSnapshot(UUID flightId, net.minecraft.world.entity.Entity owner, ServerLevel level, Vec3 position) {}
+    public record ProjectileSnapshot(UUID flightId, net.minecraft.world.entity.Entity owner, ServerLevel level,
+                                     Vec3 position, Vec3 prevPosition, Vec3 direction) {}
 
     private static final class ActiveFlight {
         final UUID flightId;
@@ -60,6 +61,9 @@ public final class AbilityRuntime {
         final net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow;
         final Set<UUID> grazedBy = new HashSet<>();
         Vec3 position;
+        Vec3 prevPosition;
+        Vec3 direction = Vec3.ZERO;
+        long lastMoveTick = Long.MIN_VALUE;
         Cast visualCast;
         int visualInstance;
         boolean shattered;
@@ -71,10 +75,29 @@ public final class AbilityRuntime {
             this.entityOwner = entityOwner;
             this.level = level;
             this.position = position;
+            this.prevPosition = position;
+            if (arrow != null && arrow.getDeltaMovement().lengthSqr() > 1E-8) {
+                this.direction = arrow.getDeltaMovement().normalize();
+            }
             this.ownerObj = ownerObj;
             this.task = task;
             this.destroyAction = destroyAction;
             this.arrow = arrow;
+        }
+
+        void moveTo(Vec3 next, Vec3 explicitDir, long now) {
+            if (next == null) return;
+            Vec3 delta = next.subtract(this.position);
+            if (delta.lengthSqr() > 1E-8) {
+                if (this.lastMoveTick != now) {
+                    this.prevPosition = this.position;
+                    this.lastMoveTick = now;
+                }
+                this.direction = delta.normalize();
+            } else if (explicitDir != null && explicitDir.lengthSqr() > 1E-8) {
+                this.direction = explicitDir.normalize();
+            }
+            this.position = next;
         }
     }
     private static final class Source {
@@ -241,7 +264,7 @@ public final class AbilityRuntime {
         if (flight != null && p != null) {
             ActiveFlight existing = ACTIVE_FLIGHTS.get(flight);
             if (existing != null && !existing.shattered) {
-                existing.position = position;
+                existing.moveTo(position, null, now);
             } else if (existing == null) {
                 Task task = CURRENT_TASK.get();
                 Owner activeOwner = CURRENT_OWNER.get();
@@ -263,7 +286,7 @@ public final class AbilityRuntime {
     public static void updateProjectilePosition(UUID flightId, Vec3 position) {
         if (flightId == null || position == null) return;
         ActiveFlight entry = ACTIVE_FLIGHTS.get(flightId);
-        if (entry != null && !entry.shattered) entry.position = position;
+        if (entry != null && !entry.shattered) entry.moveTo(position, null, entry.level.getGameTime());
     }
 
     public static void trackArrow(net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow) {
@@ -271,7 +294,7 @@ public final class AbilityRuntime {
         UUID id = arrow.getUUID();
         ActiveFlight existing = ACTIVE_FLIGHTS.get(id);
         if (existing != null && !existing.shattered) {
-            existing.position = arrow.position();
+            existing.moveTo(arrow.position(), arrow.getDeltaMovement(), serverLevel.getGameTime());
             return;
         }
         ACTIVE_FLIGHTS.put(id, new ActiveFlight(id, arrow.getOwner(), serverLevel, arrow.position(), null, null,
@@ -309,14 +332,15 @@ public final class AbilityRuntime {
                     it.remove();
                     continue;
                 }
-                entry.position = entry.arrow.position();
+                entry.moveTo(entry.arrow.position(), entry.arrow.getDeltaMovement(), level.getGameTime());
             } else if (entry.ownerObj != null && (OWNERS.get(entry.ownerObj.player.getUUID()) != entry.ownerObj
                     || (entry.task != null && !entry.ownerObj.tasks.contains(entry.task)))) {
                 it.remove();
                 continue;
             }
             if (entry.level == level) {
-                snapshots.add(new ProjectileSnapshot(entry.flightId, entry.entityOwner, entry.level, entry.position));
+                snapshots.add(new ProjectileSnapshot(entry.flightId, entry.entityOwner, entry.level,
+                        entry.position, entry.prevPosition, entry.direction));
             }
         }
         return snapshots;

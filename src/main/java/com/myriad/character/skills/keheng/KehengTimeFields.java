@@ -96,26 +96,33 @@ public final class KehengTimeFields {
     public static void remove(Field f){remove(f,false,false);}
     private static void remove(Field f,boolean natural,boolean clear){if(f.removed)return;f.removed=true;FIELDS.remove(f);KehengVisuals.end(f.cast,f.center(),f.radius,natural,f.visual,clear);
         if(f.follows){f.cast.buff("g1_keheng_follow",0);WeaponPosePayload.play(f.cast.player, natural?Move.CLOSE_FIELD:Move.DROP_FIELD, 6);}
-        KehengAudio.play(f.cast.player,"end");refreshPublished();}
+        if(f.follows||f.corridor)KehengAudio.play(f.cast.player,"end");
+        else KehengAudio.playAt(f.cast.player.level(),f.center(),"end",.42f,1f);
+        refreshPublished();}
     public static void penetrate(Field f,float damage){penetrate(f,damage,0,0);}
     public static void penetrate(Field f,float damage,float shatterSplash,float markExecute){if(f.removed)return;
         long now=f.cast.now();
         WeaponPosePayload.aimed(f.cast.player, Move.LINE, 8, f.direction);
         List<Vec3> shatteredPositions=new ArrayList<>();
+        Vec3 shatterCentroid=Vec3.ZERO;
+        int totalShattered=0;
         if(shatterSplash>0||f.flightRate<1.0){
             for(var proj:enemyProjectilesInField(f)){
                 if(AbilityRuntime.shatterProjectile(proj.flightId())){
                     KehengVisuals.shatterProjectile(f.cast,proj.position());
+                    shatterCentroid=shatterCentroid.add(proj.position());
+                    totalShattered++;
                     if(shatteredPositions.size()<CORRIDOR_SHATTER_CAP){
                         shatteredPositions.add(proj.position());
+                        if(shatterSplash>0)KehengVisuals.shatterSplash(f.cast,proj.position(),CORRIDOR_SPLASH_RADIUS);
                     }
                 }
             }
         }
         int counted=shatteredPositions.size();
         float boostedMain=damage*(1.0f+0.15f*counted);
-        if(counted>0){
-            KehengAudio.play(f.cast.player,"echo",0.65f,0.95f);
+        if(totalShattered>0){
+            KehengAudio.playAt(f.cast.player.level(),shatterCentroid.scale(1.0/totalShattered),"echo",0.65f,0.88f);
         }
         var searchBox=new AABB(f.origin,f.origin.add(f.direction.scale(f.length()))).inflate(f.radius+CORRIDOR_SPLASH_RADIUS+.5,3,f.radius+CORRIDOR_SPLASH_RADIUS+.5);
         for(var target:f.cast.player.level().getEntitiesOfClass(LivingEntity.class,searchBox,t->SkillTargets.enemy(f.cast.player,t))){
@@ -200,7 +207,7 @@ public final class KehengTimeFields {
                 KehengVisuals.impact(f.cast,target.position().add(0,.9,0));
             }
         }
-        KehengAudio.play(f.cast.player,"echo",0.65f,0.85f);
+        KehengAudio.playAt(f.cast.player.level(),f.center(),"echo",0.65f,0.85f);
     }
     public static void tick(ServerLevel level){long now=level.getGameTime();
         for(var f:new ArrayList<>(FIELDS)){
@@ -217,6 +224,7 @@ public final class KehengTimeFields {
             if(now<f.begins){if(now==f.created||(now-f.created)%3==0)KehengVisuals.warning(f.cast,f.center(),f.radius,now-f.created,f.visual);continue;}
             if(!f.opened){
                 if(f.opening>0){
+                    KehengVisuals.pulse(f.cast,f.center(),f.radius);
                     for(var target:targets(f)){
                         if(f.cast.damage(target,f.opening,MAGIC)){
                             KehengVisuals.impact(f.cast,target.position().add(0,.9,0));
@@ -225,9 +233,10 @@ public final class KehengTimeFields {
                     }
                 }
                 f.opened=true;
-                KehengAudio.play(f.cast.player,"field");
+                if(f.follows||f.corridor)KehengAudio.play(f.cast.player,"field");
+                else KehengAudio.playAt(level,f.center(),"field",.42f,1f);
             }
-            if(f.pulse>0&&now>f.begins&&(now-f.begins)%FIELD_PULSE_TICKS==0){pulseDamage(f,now);KehengVisuals.pulse(f.cast,f.center(),f.radius);KehengAudio.play(f.cast.player,"pulse");}
+            if(f.pulse>0&&now>f.begins&&(now-f.begins)%FIELD_PULSE_TICKS==0){pulseDamage(f,now);KehengVisuals.pulse(f.cast,f.center(),f.radius);KehengAudio.playAt(level,f.center(),"pulse",.22f,1f);}
             if(now==f.begins||now%3==0){if(f.corridor)KehengVisuals.corridor(f.cast,f.origin,f.origin.add(f.direction.scale(f.length())),f.radius,f.visual);else KehengVisuals.field(f.cast,f.center(),f.radius,f.follows,now-f.begins,f.visual);}
             boolean inside=!f.corridor&&f.contains(f.cast.player.position());if(inside&&!f.inside)ConstantStepSkill.entered(f.cast.player);f.inside=inside;
         }
@@ -368,6 +377,35 @@ public final class KehengTimeFields {
             }
         }
         return null;
+    }
+
+    /** Returns the earliest boundary entry point along [from, to] into any active own field, or null. */
+    public static Vec3 fieldEntryPoint(ServerPlayer keheng, Vec3 from, Vec3 to, long now) {
+        if (keheng == null || from == null || to == null) return null;
+        double bestT = Double.POSITIVE_INFINITY;
+        for (var f : FIELDS) {
+            if (f.cast.player != keheng || f.cast.player.level() != keheng.level() || !f.active(now)) continue;
+            if (f.contains(from)) return from;
+            int samples = 16;
+            double lo = 0.0;
+            double hi = -1.0;
+            for (int i = 1; i <= samples; i++) {
+                double t = i / (double) samples;
+                if (f.contains(from.lerp(to, t))) {
+                    hi = t;
+                    break;
+                }
+                lo = t;
+            }
+            if (hi < 0) continue;
+            for (int iter = 0; iter < 8; iter++) {
+                double mid = (lo + hi) * 0.5;
+                if (f.contains(from.lerp(to, mid))) hi = mid;
+                else lo = mid;
+            }
+            if (hi < bestT) bestT = hi;
+        }
+        return Double.isFinite(bestT) ? from.lerp(to, bestT) : null;
     }
 
     public static boolean isTargetInOwnField(ServerPlayer keheng, LivingEntity target, long now) {

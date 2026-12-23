@@ -45,7 +45,18 @@ public final class DelayedNeedleSkill extends KehengSkill {
     }
 
     @Override public void release(AbilityRuntime.Cast c) {
+        int windupVisual = c.newVisualInstance();
+        KehengVisuals.needleWindup(c, windupVisual);
+        c.whileActive(WINDUP_TICKS + 1, age -> {
+            if (!AbilityRuntime.channeling(c.player)) {
+                KehengVisuals.finish(c, windupVisual);
+                return false;
+            }
+            if (age > 0 && age % 2 == 0) KehengVisuals.needleWindup(c, windupVisual);
+            return true;
+        }, () -> KehengVisuals.finish(c, windupVisual));
         c.windup(WINDUP_TICKS, .5f, () -> {
+            KehengVisuals.finish(c, windupVisual);
             WeaponPosePayload.play(c.player, Move.NEEDLE, 6);
             launchNeedle(c);
         });
@@ -118,35 +129,30 @@ public final class DelayedNeedleSkill extends KehengSkill {
                 }
             }
 
-            if (!calibrated[0] && (KehengTimeFields.activeOwnFieldAt(c.player, launchEye, now) != null
-                    || KehengTimeFields.activeOwnFieldAt(c.player, pos[0], now) != null)) {
-                calibrated[0] = true;
-                maxRange[0] = CALIBRATED_RANGE;
-                speedMultiplier[0] = CALIBRATED_SPEED;
-                WeaponPosePayload.play(c.player, Move.CALIBRATE, 5);
-                KehengVisuals.calibrate(c, pos[0], direction);
-                KehengAudio.play(c.player, "echo", 0.35f, 1.35f);
-            }
-
-            double velocity = speedMultiplier[0] * HeroProjectileTuning.SPEED;
             double remaining = Math.max(0.0, maxRange[0] - traveled[0]);
-            double step = Math.min(velocity * rate, remaining);
-            Vec3 desiredEnd = pos[0].add(direction.scale(step));
-            var segment = ProjectileBasicAttack.clip(c.player, pos[0], desiredEnd);
-            Vec3 end = segment.end();
-
+            double baseStep = Math.min(speedMultiplier[0] * HeroProjectileTuning.SPEED * rate, remaining);
+            double step = baseStep;
             if (!calibrated[0]) {
-                Vec3 mid = pos[0].lerp(end, 0.5);
-                if (KehengTimeFields.activeOwnFieldAt(c.player, mid, now) != null
-                        || KehengTimeFields.activeOwnFieldAt(c.player, end, now) != null) {
+                Vec3 probeStart = stepIndex[0] == 1 ? launchEye : pos[0];
+                Vec3 probeEnd = pos[0].add(direction.scale(baseStep));
+                Vec3 entry = KehengTimeFields.fieldEntryPoint(c.player, probeStart, probeEnd, now);
+                if (entry != null) {
                     calibrated[0] = true;
                     maxRange[0] = CALIBRATED_RANGE;
                     speedMultiplier[0] = CALIBRATED_SPEED;
+                    remaining = Math.max(0.0, maxRange[0] - traveled[0]);
                     WeaponPosePayload.play(c.player, Move.CALIBRATE, 5);
-                    KehengVisuals.calibrate(c, mid, direction);
-                    KehengAudio.play(c.player, "echo", 0.35f, 1.35f);
+                    KehengVisuals.calibrate(c, entry, direction);
+                    KehengAudio.playAt(c.player.level(), entry, "echo", 0.35f, 1.35f);
+                    double preDist = Math.max(0.0, entry.subtract(pos[0]).dot(direction));
+                    double fracUsed = baseStep > 1E-7 ? Math.clamp(preDist / baseStep, 0.0, 1.0) : 0.0;
+                    double postStep = (1.0 - fracUsed) * CALIBRATED_SPEED * HeroProjectileTuning.SPEED * rate;
+                    step = Math.min(preDist + postStep, remaining);
                 }
             }
+            Vec3 desiredEnd = pos[0].add(direction.scale(step));
+            var segment = ProjectileBasicAttack.clip(c.player, pos[0], desiredEnd);
+            Vec3 end = segment.end();
 
             record Contact(LivingEntity target, Vec3 point) {}
             var targets = new ArrayList<Contact>();
@@ -183,7 +189,7 @@ public final class DelayedNeedleSkill extends KehengSkill {
                 if (KehengTimeFields.health(target) < before) {
                     KehengTimeFields.needle(c, target, actionRate(c.rank), inField ? FIELD_EXTEND_TICKS : 0);
                     if (inField) TimeTheft.tryHeroTimeTheft(c.player, target, now);
-                    KehengAudio.play(c.player, "hit");
+                    KehengAudio.playAt(c.player.level(), contact, "hit", 0.42f, 1.0f);
                 }
                 AbilityVisuals.burst(c, target.position().add(0, .5, 0), .55);
                 finish.run();

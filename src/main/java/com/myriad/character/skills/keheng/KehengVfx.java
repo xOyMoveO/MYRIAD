@@ -12,7 +12,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class KehengVfx {
     public static final int THEME=11,TEAL=0x42D9BD,GOLD=0xF1C76B,WHITE=0xF2F6EA,ECHO=0x8C7CA6;
     public static final int WARNING=300,NATURAL_END=200,INTERRUPTED_END=201,SHIELD_BREAK=202,SHIELD_EXPIRE=203,BASIC=210,
-            HOVER_RING=211,GRAZE_FLASH=212,SHATTER_BURST=213,CALIBRATE_BEAM=214;
+            HOVER_RING=211,GRAZE_FLASH=212,SHATTER_BURST=213,CALIBRATE_BEAM=214,NEEDLE_TIP=215,SHATTER_SPLASH=216;
     private static final RosterProjectileModels MODELS=RosterProjectileModels.load("keheng_projectiles_mesh.json");
     private KehengVfx(){}
     public static boolean persistent(AbilityVfxPayload p){return p.theme()==THEME&&p.instance()>0&&(p.kind()==SEAL||p.kind()==CHARGE);}
@@ -27,7 +27,7 @@ public final class KehengVfx {
         return p.theme()==THEME&&p.kind()==FLIGHT&&p.from().distanceToSqr(p.to())>1E-8
                 ?new AbilityVfxPayload(p.owner(),-1,THEME,p.variant(),TRAIL,p.from(),p.to(),.12f,0,4,p.started(),false):null;
     }
-    public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==THEME&&(p.kind()==FLIGHT||p.kind()==BEAM&&p.angle()!=BASIC);}
+    public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==THEME&&(p.kind()==FLIGHT||p.kind()==BEAM&&p.angle()!=BASIC||p.kind()==CHARGE&&p.angle()==NEEDLE_TIP);}
     public static int modelFaces(boolean low){return MODELS.faces(low?"needle_lod":"needle");}
     public static int modelParts(boolean low){return MODELS.parts(low?"needle_lod":"needle");}
     public static AABB bounds(AbilityVfxPayload p){
@@ -55,12 +55,12 @@ public final class KehengVfx {
     }
     /** Four explicit boundary nodes remain readable before any connecting arc appears. */
     private static void boundary(AbilityMeshBuilder g,Vec3 at,double r,double time,boolean warning,double connect){
-        if(connect>0)flat(g,at,r/.984,time*.002,KEHENG_HD_RING,(warning?.88:.83)*connect);
+        if(connect>0)flat(g,at,r/.984,time*.002,KEHENG_HD_RING,(warning?.92:.83)*connect);
         for(int i=0;i<4;i++){
             double angle=i*Math.PI/2;var node=circle(at,r-.065,angle,.035);var tangent=new Vec3(-Math.sin(angle),0,Math.cos(angle));
-            stamp(g,node.add(0,.09,0),tangent,UP,warning?.15:.09,warning?.23:.15,KEHENG_HD_SPARK,warning?.95:.62);
-            if(warning)g.line(node,node.add(0,.20,0),tangent,.04,GOLD,.92);
-            if(!g.reduced)flat(g,node,.105,angle,KEHENG_HD_SPARK,.80);
+            stamp(g,node.add(0,warning?.18:.09,0),tangent,UP,warning?.24:.09,warning?.36:.15,KEHENG_HD_SPARK,warning?.98:.62);
+            if(warning)g.line(node,node.add(0,.38,0),tangent,.055,GOLD,.96);
+            if(!g.reduced)flat(g,node,warning?.18:.105,angle,KEHENG_HD_SPARK,.88);
         }
     }
     private static void slicedArc(AbilityMeshBuilder g,Vec3 at,Vec3 right,Vec3 up,double r,double begin,double span,double width,double alpha){
@@ -104,14 +104,49 @@ public final class KehengVfx {
             }
             case SEAL -> {
                 if(p.variant()==0){
-                    int stacks=Math.min(2,(int)p.angle());
-                    for(int i=0;i<stacks;i++)stamp(g,at.add(.35,.82+i*.14,0),X,UP,.09,.055,KEHENG_HD_SPARK,.84);
-                    if(!reduced)motes(g,at.add(.35,.91,0),X,UP,.17,time,.28);break;
+                    int stacks=Math.clamp((int)p.angle(),1,2);
+                    Vec3 dialCenter=at.add(0,.92,0);
+                    double dialR=.42;
+                    for(int slot=0;slot<stacks;slot++){
+                        double startAngle=slot*(Math.PI*2/3.0)+phase*.25;
+                        double span=Math.toRadians(96);
+                        int segs=reduced?3:5;
+                        for(int i=0;i<segs;i++){
+                            double a=startAngle+span*i/segs,b=startAngle+span*(i+.84)/segs;
+                            var x=dialCenter.add(Math.cos(a)*dialR,0,Math.sin(a)*dialR);
+                            var y=dialCenter.add(Math.cos(b)*dialR,0,Math.sin(b)*dialR);
+                            strip(g,x,y,UP,.055,KEHENG_HD_VEIL,stacks==2?.92:.78);
+                        }
+                        double midAngle=startAngle+span*.5;
+                        var pip=dialCenter.add(Math.cos(midAngle)*dialR,.06,Math.sin(midAngle)*dialR);
+                        var tangent=new Vec3(-Math.sin(midAngle),0,Math.cos(midAngle));
+                        stamp(g,pip,tangent,UP,.085,.13,KEHENG_HD_SPARK,stacks==2?.96:.86);
+                        g.line(pip.subtract(0,.06,0),pip.add(0,.09,0),tangent,.028,stacks==2?GOLD:TEAL,.92);
+                    }
+                    if(stacks==2&&!reduced)motes(g,dialCenter.add(0,.08,0),X,Z,.50,time,.38);
+                    break;
                 }
                 if(p.angle()>=WARNING){
-                    double elapsed=p.angle()-WARNING+age,connect=Math.clamp((elapsed-3)/6,0,1);
+                    double elapsed=p.angle()-WARNING+age,connect=Math.clamp((elapsed-1.5)/4.0,0,1);
                     boundary(g,at,r,0,true,connect);
-                    if(connect>0)flat(g,at.add(0,.018,0),r*.82,-phase*.3,KEHENG_HD_ARC,.40*connect);
+                    if(connect>0)flat(g,at.add(0,.02,0),r*.86,-phase*.3,KEHENG_HD_ARC,.58*connect);
+                    break;
+                }
+                if(p.variant()==3){
+                    flat(g,at,r/.984,0,KEHENG_HD_RING,.62);
+                    double remaining=Math.clamp(1.0-(p.angle()+age)/30.0,0.0,1.0);
+                    int totalTicks=reduced?6:8;
+                    int litTicks=Math.max(1,(int)Math.ceil(totalTicks*remaining));
+                    for(int i=0;i<litTicks;i++){
+                        double a=i*Math.PI*2/totalTicks;
+                        var inner=circle(at,r-.24,a,.04);
+                        var outer=circle(at,r-.05,a,.04);
+                        g.line(inner,outer,UP,.032,GOLD,.86);
+                        var tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
+                        stamp(g,outer.add(0,.05,0),tangent,UP,.07,.11,KEHENG_HD_SPARK,.72);
+                    }
+                    flat(g,at.add(0,.02,0),r*.74,phase*.55,KEHENG_HD_ARC,.32);
+                    if(!reduced)motes(g,at.add(0,.03,0),X,Z,r*.58,time,.32);
                     break;
                 }
                 boundary(g,at,r,0,false,1);double deploy=Math.clamp((p.angle()+age+1)/6,0,1);
@@ -131,9 +166,6 @@ public final class KehengVfx {
                         slicedArc(g,at.add(0,.12,0),X,tilt,r*.84,phase+i*Math.PI,.9,.11,.30);
                     }
                     if(!reduced)motes(g,at.add(0,.25,0),X,Z,r*.52,time,.36);
-                }else if(p.variant()==3){
-                    flat(g,at.add(0,.02,0),r*.82,phase,KEHENG_HD_ARC,.52);
-                    motes(g,at.add(0,.03,0),X,Z,r*.65,time,.40);
                 }else{
                     for(int layer=0;layer<(reduced?2:3);layer++){
                         double turn=phase*(layer%2==0?1:-1)+layer*2.1;
@@ -152,11 +184,26 @@ public final class KehengVfx {
                 }
             }
             case CHARGE -> {
+                if(p.angle()==NEEDLE_TIP){
+                    double focus=Math.clamp(.55+g.progress*.45,0,1);
+                    MODELS.append(models,"needle_lod",end,d,.58*RosterVfxTuning.PROJECTILE_SCALE,KEHENG_PROJECTILE_MODEL,(float)(.85*focus));
+                    strip(g,at,end,up,.07*focus,KEHENG_HD_STREAM,.92);
+                    stamp(g,end,s,up,.22*focus,.22*focus,KEHENG_HD_SPARK,.98);
+                    stamp(g,at.lerp(end,.35),s,up,.28*(1.15-focus*.35),.28*(1.15-focus*.35),KEHENG_HD_ARC,.82);
+                    if(!reduced)motes(g,at.lerp(end,.70),s,up,.24,time,.60);
+                    break;
+                }
                 double length=at.distanceTo(end);
                 for(double sign:new double[]{-1,1}){
-                    var offset=s.scale(r*sign);g.line(at.add(offset),end.add(offset),UP,.025,GOLD,.78);
-                    strip(g,at.add(offset).add(0,.04,0),end.add(offset).add(0,.04,0),UP,.10,KEHENG_HD_STREAM,.54);
+                    var offset=s.scale(r*sign);
+                    g.line(at.add(offset),end.add(offset),UP,.032,GOLD,.84);
+                    strip(g,at.add(offset).add(0,.04,0),end.add(offset).add(0,.04,0),UP,.10,KEHENG_HD_STREAM,.56);
+                    g.line(at.add(offset).add(0,2.82,0),end.add(offset).add(0,2.82,0),UP,.022,TEAL,.48);
+                    g.line(end.add(offset),end.add(offset).add(0,2.82,0),d,.028,GOLD,.72);
+                    if(!reduced)g.line(at.add(offset),at.add(offset).add(0,2.82,0),d,.024,TEAL,.44);
                 }
+                g.line(end.subtract(s.scale(r)),end.add(s.scale(r)),UP,.036,GOLD,.86);
+                g.line(end.subtract(s.scale(r)).add(0,2.82,0),end.add(s.scale(r)).add(0,2.82,0),UP,.026,GOLD,.62);
                 for(int i=0;i<(reduced?4:7);i++){
                     double t=(i+1-(time*.15)%1)/(reduced?5:8);var x=at.add(d.scale(length*t));
                     stamp(g,x,s,UP,.11,.07,KEHENG_HD_SPARK,.85);
@@ -180,12 +227,28 @@ public final class KehengVfx {
             case ARC -> {
                 double t=g.progress;
                 if(p.angle()==HOVER_RING){
-                    flat(g,at,r*.90,phase*1.4,KEHENG_HD_ARC,.85*(1-t*.35));
-                    if(!reduced)flat(g,at.add(0,.04,0),r*.62,-phase*1.8,KEHENG_HD_RING,.65*(1-t*.35));
-                    for(int i=0;i<(reduced?2:4);i++){
-                        double a=phase+i*Math.PI/(reduced?1:2);var x=circle(at,r*.82,a,0);
-                        stamp(g,x,side(x.subtract(at).normalize()),UP,.06,.11,KEHENG_HD_SPARK,.90*(1-t*.35));
-                    }break;
+                    int rings=reduced?2:3;
+                    for(int i=0;i<rings;i++){
+                        double back=i*.24;
+                        double ringSize=r*(.78-i*.16);
+                        var cPos=at.subtract(d.scale(back));
+                        stamp(g,cPos,s,up,ringSize,ringSize,i==0?KEHENG_HD_ARC:KEHENG_HD_RING,(.86-i*.16)*(1-t*.35));
+                    }
+                    strip(g,at.subtract(d.scale(.56)),at.add(d.scale(.10)),up,.06,KEHENG_HD_STREAM,.78*(1-t*.30));
+                    if(!reduced)strip(g,at.subtract(d.scale(.56)),at.add(d.scale(.10)),s,.045,KEHENG_HD_VEIL,.46*(1-t*.30));
+                    stamp(g,at.add(d.scale(.08)),s,up,.12,.12,KEHENG_HD_SPARK,.90*(1-t*.30));
+                    break;
+                }
+                if(p.angle()==SHATTER_SPLASH){
+                    flat(g,at,r*.94*(.45+t*.55),t*Math.PI*.45,KEHENG_HD_ARC,.82*(1-t));
+                    flat(g,at.add(0,.03,0),r*.92,-t*Math.PI*.25,KEHENG_HD_RING,.68*(1-t));
+                    for(int i=0;i<(reduced?4:8);i++){
+                        double a=i*Math.PI*2/(reduced?4:8)+t*.3;
+                        var x=circle(at,r*.88*(.55+t*.45),a,.16*(1-t));
+                        stamp(g,x,side(x.subtract(at).normalize()),UP,.09,.15,KEHENG_HD_SPARK,.88*(1-t));
+                    }
+                    if(!reduced)motes(g,at.add(0,.12,0),X,Z,r*.78,time,.48*(1-t));
+                    break;
                 }
                 if(p.angle()==CALIBRATE_BEAM){
                     stamp(g,at,s,up,r*.95,r*.95,KEHENG_HD_ARC,.88*(1-t));
@@ -210,9 +273,10 @@ public final class KehengVfx {
                     }break;
                 }
                 if(p.angle()==GRAZE_FLASH){
-                    stamp(g,at,s,up,.44*(1+t*.5),.44*(1+t*.5),KEHENG_HD_ARC,.90*(1-t));
-                    stamp(g,at,s,up,.26,.26,KEHENG_HD_SPARK,.95*(1-t));
-                    if(!reduced)motes(g,at,s,up,.58,time,.72*(1-t));break;
+                    strip(g,at.subtract(d.scale(.32)),at.add(d.scale(.32)),up,.08,KEHENG_HD_STREAM,.92*(1-t));
+                    stamp(g,at.add(s.scale(.14*(1+t*.4))),s,up,.24,.24,KEHENG_HD_SPARK,.96*(1-t));
+                    stamp(g,at,s,up,.36*(1+t*.35),.36*(1+t*.35),KEHENG_HD_ARC,.76*(1-t));
+                    if(!reduced)motes(g,at,s,up,.46,time,.58*(1-t));break;
                 }
                 if(p.angle()==SHATTER_BURST){
                     stamp(g,at,s,up,.48*(1+t*.4),.48*(1+t*.4),KEHENG_HD_IMPACT,.95*(1-t*.5));
@@ -235,9 +299,14 @@ public final class KehengVfx {
                     motes(g,at.add(0,.12,0),X,Z,Math.max(.2,size*.8),time,.75*(1-t));break;
                 }
                 if(p.variant()==0&&p.angle()==3){
-                    stamp(g,at,s,up,.30,.30,KEHENG_HD_IMPACT,.92*(1-t));
-                    if(age>=.5)stamp(g,at,s,up,.42,.42,KEHENG_HD_ARC,.55*(1-t));
-                    motes(g,at.add(up.scale(t*.1)),s,up,.45,time,.82*(1-t));break;
+                    stamp(g,at,s,up,.32,.32,KEHENG_HD_IMPACT,.95*(1-t));
+                    if(age>=.5)stamp(g,at,s,up,.44,.44,KEHENG_HD_ARC,.64*(1-t));
+                    for(int i=0;i<3;i++){
+                        double a=i*Math.PI*2/3.0+t*.35;
+                        var x=circle(at,.34*(.6+t*.5),a,0);
+                        stamp(g,x,side(x.subtract(at).normalize()),UP,.09,.14,KEHENG_HD_SPARK,.94*(1-t));
+                    }
+                    motes(g,at.add(up.scale(t*.1)),s,up,.46,time,.82*(1-t));break;
                 }
                 contact(g,p,at,d,s,up);
             }
