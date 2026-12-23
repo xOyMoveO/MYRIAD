@@ -800,7 +800,7 @@ public final class HeroGarbRenderer {
             int covState = ClientDataHolder.syncedCounter(CovenantLink.BUFF_STATE);
             linked = covState == CovenantLink.STATE_LINKED || covState == CovenantLink.STATE_BELL_READY;
             beaconActive = ClientDataHolder.buffTicks(CovenantLink.BUFF_BEACON) > 0;
-            tempBell = ClientDataHolder.buffTicks("g2_yunsheng_temp_bell") > 0;
+            tempBell = ClientDataHolder.buffTicks(CovenantLink.BUFF_TEMP) > 0;
             ultActive = ClientDataHolder.buffTicks(CovenantLink.BUFF_UB_RECAST) > 0 || f.ultWeight() > 0.05f;
             var pd = ClientDataHolder.get();
             shielded = (pd != null && pd.shield() > 0.5f) || f.guardWeight() > 0.15f;

@@ -5,6 +5,8 @@ import com.myriad.game.GameManager;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.arena.MonsterType;
 import com.myriad.game.ModState;
 import com.google.gson.JsonParser;
 import java.nio.file.Files;
@@ -54,6 +56,7 @@ public final class CherryFlatLaneChecks {
             set(before, profile.resolve("myriad_match_tempo.json"), "{\"profile\":\"cherry_v1\"}");
             h.assertTrue(MatchArena.refreshReadiness(server) && MatchArena.selectedTempo() == MatchTempo.CHERRY_V1,
                     "Map opts in through its own optional configuration");
+            checkCherryMonsterTuning(h);
             checkWaves(h);
             var mid=LaneSystem.Lane.MID;
             h.assertTrue(MatchArena.active()==MatchArena.Mode.DUEL,"Valid saved 3v3 activates");
@@ -93,6 +96,32 @@ public final class CherryFlatLaneChecks {
         }
         System.out.println("[MYRIAD-CHERRY-FLAT] PASS: manual/reverse routes, minimap, bounded raised objectives, old layout fallback and save round trip");
         h.succeed();
+    }
+
+    private static void checkCherryMonsterTuning(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        var previous = GameManager.snapshot();
+        try {
+            var match = previous.deepCopy().getAsJsonObject();
+            match.addProperty("phase", "PLAYING");
+            match.addProperty("tempo", "CHERRY_V4");
+            GameManager.restore(match, server);
+            h.assertTrue(MatchTempo.CHERRY_V4.supply().campXpPercent() == 105,
+                    "CHERRY_V4 camp XP is lowered by 25% from 140% to 105%");
+            h.assertTrue(MonsterType.CHERRY_FROST_HARE.moveSpeedFor(MatchTempo.CHERRY_V4) > 2.4,
+                    "3v3 jungle monsters have increased move speed");
+            h.assertTrue(Math.abs(MonsterManager.initialHealth(MonsterType.CHERRY_FROST_HARE, 0) - 400.0) < 0.01
+                            && Math.abs(MonsterManager.initialHealth(MonsterType.CHERRY_FROST_HARE, 2) - 400.0) < 0.01
+                            && Math.abs(MonsterManager.initialHealth(MonsterType.CHERRY_FROST_HARE, 3) - 500.0) < 0.01
+                            && Math.abs(MonsterManager.initialHealth(MonsterType.CHERRY_FROST_HARE, 4) - 600.0) < 0.01,
+                    "Jungle monsters gain +25% of initial health per respawn starting from the 3rd respawn");
+            h.assertTrue(Math.abs(MonsterManager.initialHealth(MonsterType.CHERRY_RIFT_CRAB, 0) - 2500.0) < 0.01
+                            && Math.abs(MonsterManager.initialHealth(MonsterType.CHERRY_RIFT_CRAB, 1) - 3000.0) < 0.01
+                            && Math.abs(MonsterManager.initialHealth(MonsterType.CHERRY_RIFT_CRAB, 2) - 3500.0) < 0.01,
+                    "Rift Crab starts at 2500 HP and gains +500 HP on each respawn");
+        } finally {
+            GameManager.restore(previous, server);
+        }
     }
 
     private static void checkWaves(GameTestHelper h) {
