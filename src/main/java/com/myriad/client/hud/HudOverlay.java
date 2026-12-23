@@ -754,7 +754,10 @@ public class HudOverlay implements HudElement {
                     || entry.getKey().startsWith("g1_yingxiao_clone") || entry.getKey().startsWith("g1_yingxiao_mark")
                     || entry.getKey().startsWith("g2_")&&entry.getKey().endsWith("_ready")) continue;
             String displayId = BUFF_ICON_SKILLS.getOrDefault(entry.getKey(), entry.getKey());
-            String text = Component.translatable("skill.myriad." + displayId).getString()
+            String buffLangKey = "buff.myriad." + entry.getKey();
+            String labelKey = net.minecraft.locale.Language.getInstance().has(buffLangKey)
+                    ? buffLangKey : "skill.myriad." + displayId;
+            String text = Component.translatable(labelKey).getString()
                     + " " + String.format("%.1fs", entry.getValue() / 20.0);
             Skill skill = buffSkill(type, entry.getKey());
             if (SkillIcon.hasMonsterBuffIcon(entry.getKey())) {
@@ -780,12 +783,17 @@ public class HudOverlay implements HudElement {
             "yufengqianli_buff", "yufengqianli",
             "fentianhuohai_ad", "fentianhuohai",
             "g1_rivet_rhythm", "rivet_breach_rhythm",
-            "g1_cendu_shred", "cendu_break_tide");
+            "g1_cendu_shred", "cendu_break_tide",
+            "g1_guard18", "g1_xuanchen_mb",
+            "g1_guard_ink_sub", "g1_xuanchen_mb",
+            "g1_guard25", "g1_xuanchen_ua");
 
     private Skill buffSkill(CharacterType type, String buffId) {
         var ability = com.myriad.character.FirstGroupSkills.byId(buffId);
         if (ability != null) return ability;
         String skillId = BUFF_ICON_SKILLS.getOrDefault(buffId, buffId);
+        var mappedAbility = com.myriad.character.FirstGroupSkills.byId(skillId);
+        if (mappedAbility != null) return mappedAbility;
         if (type != null) {
             for (Skill passive : type.passives()) if (passive != null && passive.getId().equals(skillId)) return passive;
             for (int slot = 0; slot < CharacterType.SKILL_SLOTS; slot++) {

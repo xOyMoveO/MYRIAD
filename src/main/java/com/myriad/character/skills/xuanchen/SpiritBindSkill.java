@@ -5,6 +5,7 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.combat.HeroProjectileTuning;
+import net.minecraft.sounds.SoundEvents;
 
 import java.util.List;
 import java.util.Map;
@@ -54,13 +55,14 @@ public final class SpiritBindSkill extends AbilitySkill {
     @Override
     public void release(Cast c) {
         InkCastCues.release(c);
+        InkVisuals.soundAt(c, c.player.getEyePosition(), SoundEvents.BOOK_PAGE_TURN, 0.58f, 1.08f);
         float baseDamage = DAMAGE.value(c);
         InkPortals.launchRefractable(c, c.player.getLookAngle(), RANGE, SPEED, PADDING, (target, contact, portaled) -> {
             float dmg = portaled ? baseDamage * InkPortals.REFRACT_DAMAGE_MULTIPLIER : baseDamage;
             int root = portaled ? portaledRootTicks() : ROOT_TICKS;
             c.damage(target, dmg, DAMAGE.kind());
             c.root(target, root, false);
-            InkVisuals.binding(c, target, 10);
+            InkVisuals.binding(c, target, root);
             return true;
         }, null);
     }

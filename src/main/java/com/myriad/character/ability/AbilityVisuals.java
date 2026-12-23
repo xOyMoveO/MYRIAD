@@ -45,6 +45,21 @@ public final class AbilityVisuals {
         if (kind == FLIGHT && instance > 0) AbilityRuntime.bindFlightVisual(c, instance);
         send(c, kind, from, to, radius, signal, life, false, -1, instance);
     }
+    /** Position-gated flight segment visible to viewers who can see either endpoint. */
+    public static void flightVisibleAtEndpoints(Cast c, Vec3 from, Vec3 to, double radius, int life, int instance) {
+        if (instance > 0) AbilityRuntime.bindFlightVisual(c, instance);
+        var packet = new AbilityVfxPayload(c.player.getId(), -1, theme(c), c.skill.index(), FLIGHT,
+                from, to, (float) radius, 0, life, c.now(), false, instance);
+        if (!packet.valid()) return;
+        double limit = 64.0 * 64.0;
+        for (var viewer : c.player.level().players()) {
+            if (viewer.distanceToSqr(from) > limit && viewer.distanceToSqr(to) > limit) continue;
+            if (viewer == c.player || VisionSystem.canSeePosition(viewer, from)
+                    || VisionSystem.canSeePosition(viewer, to)) {
+                Packets.sendToPlayer(viewer, packet);
+            }
+        }
+    }
     /** A cancellable ground warning shares the instance lifetime used by flight visuals. */
     public static void groundWarning(Cast c, Vec3 from, Vec3 to, double radius, int signal, int instance) {
         send(c, BURST, from, to, radius, signal, 120, false, -1, instance);
