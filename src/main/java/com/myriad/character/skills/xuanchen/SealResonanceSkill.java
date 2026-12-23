@@ -6,6 +6,7 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.player.PlayerDataProvider;
+import net.minecraft.sounds.SoundEvents;
 
 import java.util.List;
 import java.util.Map;
@@ -54,16 +55,29 @@ public final class SealResonanceSkill extends AbilitySkill {
             if (!canDetonate) {
                 if (portaledHit && m.count == 0) {
                     m.count = 1;
+                    int visual = (int) m.last;
+                    if (visual <= 0) {
+                        visual = c.newVisualInstance();
+                        m.last = visual;
+                    }
+                    InkVisuals.halfSeal(c, h.target(), true, visual);
+                    InkVisuals.soundAt(c, h.target().position().add(0, 0.9, 0),
+                            SoundEvents.AMETHYST_BLOCK_CHIME, 0.45f, 1.25f);
                 }
                 return;
             }
+            int visual = (int) m.last;
             m.until = 0;
             m.tag = "";
             m.count = 0;
+            m.last = 0;
             m.cooldown = c.now() + INTERNAL_COOLDOWN;
             c.data.setBuff(InkPortals.BUFF_PB_CD, INTERNAL_COOLDOWN);
+            if (visual > 0) AbilityVisuals.finishFlight(c, visual);
             float dmg = DAMAGE.value(c) * (portaledHit ? PORTALED_BONUS_DAMAGE : 1.0f);
             AbilityVisuals.burst(c, h.target().position(), portaledHit ? 0.95 : 0.75);
+            InkVisuals.soundAt(c, h.target().position().add(0, 0.9, 0),
+                    SoundEvents.AMETHYST_CLUSTER_BREAK, portaledHit ? 0.78f : 0.62f, portaledHit ? 1.42f : 1.22f);
             c.damage(h.target(), dmg, DAMAGE.kind(), false);
             if (portaledHit) {
                 int currentW = c.data.getCooldown(PORTAL_SKILL_ID);
@@ -77,14 +91,25 @@ public final class SealResonanceSkill extends AbilitySkill {
         }
 
         if (h.basic()) return;
+        int visual = c.newVisualInstance();
         m.until = c.now() + MARK_TICKS;
         m.tag = h.skillId();
         m.count = portaledHit ? 1 : 0;
+        m.last = visual;
         var target = h.target();
+        InkVisuals.soundAt(c, target.position().add(0, 0.9, 0),
+                SoundEvents.BOOK_PAGE_TURN, 0.46f, portaledHit ? 1.12f : 0.88f);
         c.whileActive(MARK_TICKS, age -> {
-            if (m.until <= c.now() || !target.isAlive()) return false;
-            if (age % 5 == 0) InkVisuals.halfSeal(c, target);
+            if (m.until <= c.now() || m.last != visual || !target.isAlive()) {
+                if (m.last == visual) m.last = 0;
+                AbilityVisuals.finishFlight(c, visual);
+                return false;
+            }
+            if (age % 5 == 0) InkVisuals.halfSeal(c, target, m.count > 0, visual);
             return true;
+        }, () -> {
+            if (m.last == visual) m.last = 0;
+            AbilityVisuals.finishFlight(c, visual);
         });
     }
 

@@ -61,7 +61,8 @@ public final class ArrayGuardianSkill extends AbilitySkill {
     private static void triggerShield(Cast c, Vec3 exit) {
         var m = c.memory();
         if (m.cooldown > c.now()) return;
-        Set<ServerPlayer> candidates = new LinkedHashSet<>(c.allies(c.player.position(), ALLY_RANGE));
+        Set<ServerPlayer> nearCaster = new LinkedHashSet<>(c.allies(c.player.position(), ALLY_RANGE));
+        Set<ServerPlayer> candidates = new LinkedHashSet<>(nearCaster);
         if (exit != null) candidates.addAll(InkPortals.alliesVisibleFrom(c, exit, PORTAL_ALLY_RANGE));
         ServerPlayer target = candidates.stream()
                 .filter(p -> p != c.player)
@@ -70,7 +71,9 @@ public final class ArrayGuardianSkill extends AbilitySkill {
         m.cooldown = c.now() + INTERNAL_COOLDOWN;
         c.data.setBuff(InkPortals.BUFF_PA_CD, INTERNAL_COOLDOWN);
         PlayerDataProvider.syncToClient(c.player);
-        c.shield(target, SHIELD.value(c), SHIELD_TICKS, () -> InkVisuals.deliver(c, target, 0.48));
+        Vec3 deliverOrigin = target != c.player && !nearCaster.contains(target) ? exit : null;
+        c.shield(target, SHIELD.value(c), SHIELD_TICKS,
+                () -> InkVisuals.deliverFrom(c, deliverOrigin, target, 0.48));
     }
 
     @Override

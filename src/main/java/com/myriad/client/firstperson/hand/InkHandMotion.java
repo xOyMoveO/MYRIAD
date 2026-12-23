@@ -56,17 +56,17 @@ public final class InkHandMotion {
 
     private static final Action[] BASICS = {
         new Action(
-            p(.56,-.50,-1.06,.26,.81,-.53, -.43,-.54,-1.09, -.32,-.2),
-            p(.49,-.55,-1.34,.17,.56,-.81, -.29,-.42,-1.46, -.28,.36),
-            p(.56,-.51,-1.07,.28,.79,-.55, -.37,-.50,-1.32, -.32,.55), 1.05, 2.45, 6),
+            p(.58,-.46,-1.05,.28,.85,-.45, -.43,-.54,-1.09, -.32,-.2),
+            p(.52,-.55,-1.35,.22,.56,-.80, -.29,-.42,-1.46, -.28,.36),
+            p(.57,-.51,-1.08,.28,.79,-.55, -.37,-.50,-1.32, -.32,.55), 1.25, 2.65, 6.2),
         new Action(
-            p(.59,-.50,-1.06,.29,.80,-.52, -.60,-.46,-1.16, -.52,.32),
-            p(.39,-.63,-1.20,-.37,.53,-.76, -.15,-.44,-1.46, -.74,.54),
-            p(.59,-.50,-1.06,.29,.80,-.52, -.24,-.50,-1.37, -.52,-.15), 1.18, 2.60, 6.6),
+            p(.61,-.46,-1.04,.32,.84,-.44, -.60,-.46,-1.16, -.52,.32),
+            p(.47,-.62,-1.24,.04,.55,-.83, -.18,-.44,-1.46, -.64,.54),
+            p(.59,-.50,-1.07,.29,.80,-.52, -.24,-.50,-1.37, -.52,-.15), 1.35, 2.80, 6.8),
         new Action(
-            p(.56,-.51,-1.06,.27,.79,-.54, -.46,-.67,-1.16, -.36,1.30),
-            p(.61,-.64,-1.23,.45,.51,-.73, -.28,-.40,-1.54, -.62,1.88),
-            p(.59,-.67,-1.16,.36,.64,-.68, -.34,-.45,-1.41, -.44,1.32), 1.25, 2.90, 7.4)
+            p(.58,-.47,-1.04,.30,.83,-.47, -.46,-.67,-1.16, -.36,1.30),
+            p(.62,-.63,-1.26,.45,.51,-.73, -.28,-.40,-1.54, -.62,1.88),
+            p(.59,-.66,-1.16,.36,.64,-.68, -.34,-.45,-1.41, -.44,1.32), 1.40, 3.05, 7.5)
     };
     private static final int PREPARE = -1;
 
@@ -118,7 +118,7 @@ public final class InkHandMotion {
         var action = action(ability, phase);
         if (action == null) return;
         boolean fromCurrent = active(now) && (clip.ability == ability || clip.phase == STOP) || expiredHold(now);
-        if (!fromCurrent) entry = entry.mix(action.ready, .80);
+        if (!fromCurrent && phase != BASIC) entry = entry.mix(action.ready, .80);
         clip = new Clip(ability, phase, now, now + action.duration, entry, now, 0, 0);
     }
 
@@ -173,7 +173,13 @@ public final class InkHandMotion {
             Pose ready = ease(clip.from, action.ready, age / 1.15);
             return ease(ready, IDLE, (age - 2.4) / 2.1);
         }
-        if (age <= action.wind) return ease(clip.from, action.cast, age / action.wind);
+        if (clip.phase == BASIC) {
+            double lift = action.wind * .38;
+            if (age <= lift) return ease(clip.from, action.ready, age / lift);
+            if (age <= action.wind) return ease(action.ready, action.cast, (age - lift) / (action.wind - lift));
+        } else if (age <= action.wind) {
+            return ease(clip.from, action.cast, age / action.wind);
+        }
         if (age <= action.hold) return ease(action.cast, action.end, (age - action.wind) / (action.hold - action.wind));
         return ease(action.end, IDLE, (age - action.hold) / (action.duration - action.hold));
     }

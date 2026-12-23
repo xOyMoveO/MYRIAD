@@ -54,7 +54,10 @@ public final class WeaponBodyPose {
     private static boolean valid(Track t) {
         return visible(t.entity) && t.entity.getMainHandItem().is(t.weapon) && ClientDataHolder.modEnabled();
     }
-    public static void tick(){tracks.values().removeIf(t->!valid(t));}
+    public static void tick(){
+        tracks.values().removeIf(t->!valid(t));
+        com.myriad.client.firstperson.hand.InkHeldView.tick();
+    }
     public static void receive(WeaponPosePayload p) {
         var level=Minecraft.getInstance().level;
         if(level==null || !(level.getEntity(p.owner()) instanceof LivingEntity actor) || !visible(actor)
@@ -266,6 +269,10 @@ public final class WeaponBodyPose {
         }
         if (held.is(ModItems.FENGREN.get())) {
             com.myriad.client.firstperson.hand.SulanHeldView.pose(model,state);
+            return;
+        }
+        if (held.is(ModItems.ZHENQI.get())) {
+            com.myriad.client.firstperson.hand.InkHeldView.pose(model,state);
             return;
         }
         if (held.is(ModItems.RIVET_HAMMER.get()) && ClientDataHolder.modEnabled()) {

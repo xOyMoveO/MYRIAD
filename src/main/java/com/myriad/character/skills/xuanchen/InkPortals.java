@@ -61,9 +61,12 @@ public final class InkPortals {
         final int rank;
         final long startedAt;
         long expiresAt;
+        final int visualEntry;
+        final int visualExit;
         final Map<UUID, Long> reuseUntil = new HashMap<>();
 
-        PortalPair(ServerPlayer owner, ServerLevel level, Vec3 entry, Vec3 exit, int rank, long startedAt, long expiresAt) {
+        PortalPair(ServerPlayer owner, ServerLevel level, Vec3 entry, Vec3 exit, int rank,
+                   long startedAt, long expiresAt, int visualEntry, int visualExit) {
             this.owner = owner;
             this.level = level;
             this.entry = entry;
@@ -71,6 +74,8 @@ public final class InkPortals {
             this.rank = rank;
             this.startedAt = startedAt;
             this.expiresAt = expiresAt;
+            this.visualEntry = visualEntry;
+            this.visualExit = visualExit;
         }
     }
 
@@ -87,7 +92,7 @@ public final class InkPortals {
         void onWallHit(Vec3 impactPos, Vec3 travelDir, boolean portaled);
     }
 
-    private record RefractResult(Vec3 entryPoint, Vec3 entryPortal, Vec3 exitPortal, Vec3 outboundDir) {
+    private record RefractResult(Vec3 entryPoint, Vec3 entryPortal, Vec3 exitPortal, Vec3 incomingDir, Vec3 outboundDir) {
         Vec3 exitCenter() { return exitPortal.add(0, 1, 0); }
     }
 
@@ -108,16 +113,21 @@ public final class InkPortals {
     }
 
     public static void deploy(Cast c, Vec3 entry, Vec3 exit, int durationTicks) {
+        PortalPair old = PORTALS.remove(c.player.getUUID());
+        if (old != null) {
+            AbilityVisuals.finishInstance(c.player, c.skill, old.visualEntry);
+            AbilityVisuals.finishInstance(c.player, c.skill, old.visualExit);
+        }
         long now = c.now();
-        PortalPair pair = new PortalPair(c.player, c.player.level(), entry, exit, c.rank, now, now + durationTicks);
+        int vEntry = c.newVisualInstance();
+        int vExit = c.newVisualInstance();
+        PortalPair pair = new PortalPair(c.player, c.player.level(), entry, exit, c.rank, now, now + durationTicks, vEntry, vExit);
         PORTALS.put(c.player.getUUID(), pair);
-        AbilityVisuals.portalAnchor(c, entry, exit, 6);
-        AbilityVisuals.portalAnchor(c, exit, entry, 6);
+        InkVisuals.portalAnchor(c, entry, exit, 6, vEntry);
+        InkVisuals.portalAnchor(c, exit, entry, 6, vExit);
         InkVisuals.portalTether(c, entry, exit, 6);
-        c.player.level().playSound(null, entry.x, entry.y + 0.5, entry.z,
-                ModSounds.foley("wood"), SoundSource.PLAYERS, 0.55f, 1.25f);
-        c.player.level().playSound(null, exit.x, exit.y + 0.5, exit.z,
-                SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.45f, 1.35f);
+        InkVisuals.soundAt(c, entry.add(0, 0.5, 0), ModSounds.foley("wood"), 0.55f, 1.25f);
+        InkVisuals.soundAt(c, exit.add(0, 0.5, 0), SoundEvents.ENDERMAN_TELEPORT, 0.45f, 1.35f);
         c.data.setBuff(BUFF_PORTAL, durationTicks);
         c.data.setBuff(BUFF_REFRACT_READY, 1);
         PlayerDataProvider.syncToClient(c.player);
@@ -134,6 +144,11 @@ public final class InkPortals {
         long now = owner.level().getGameTime();
         if (pair != null && (pair.owner != owner || pair.level != owner.level() || now >= pair.expiresAt)) {
             PORTALS.remove(owner.getUUID());
+            var wNode = FirstGroupSkills.node("xuanchen", 3);
+            if (wNode != null) {
+                AbilityVisuals.finishInstance(owner, wNode, pair.visualEntry);
+                AbilityVisuals.finishInstance(owner, wNode, pair.visualExit);
+            }
             pair = null;
         }
         if (pair != null) {
@@ -143,8 +158,8 @@ public final class InkPortals {
                 Cast wCast = AbilityRuntime.context(owner, wNode);
                 if (age > 0 && age % 6 == 0 && now < pair.expiresAt) {
                     int life = (int) Math.min(6, pair.expiresAt - now);
-                    AbilityVisuals.portalAnchor(wCast, pair.entry, pair.exit, life);
-                    AbilityVisuals.portalAnchor(wCast, pair.exit, pair.entry, life);
+                    InkVisuals.portalAnchor(wCast, pair.entry, pair.exit, life, pair.visualEntry);
+                    InkVisuals.portalAnchor(wCast, pair.exit, pair.entry, life, pair.visualExit);
                     InkVisuals.portalTether(wCast, pair.entry, pair.exit, life);
                 }
                 tickAllies(pair, wCast, now);
@@ -217,7 +232,13 @@ public final class InkPortals {
         if (alreadyPortaled || !hasActivePortal(c.player)) return null;
         PortalPair pair = PORTALS.get(c.player.getUUID());
         double tEntry = segmentPortalEntryT(from, to, pair.entry);
+        if (tEntry <= 1.0 && !clearSight(c.player.level(), from.lerp(to, tEntry), pair.entry.add(0, 1.0, 0))) {
+            tEntry = Double.POSITIVE_INFINITY;
+        }
         double tExit = segmentPortalEntryT(from, to, pair.exit);
+        if (tExit <= 1.0 && !clearSight(c.player.level(), from.lerp(to, tExit), pair.exit.add(0, 1.0, 0))) {
+            tExit = Double.POSITIVE_INFINITY;
+        }
         Vec3 inPortal;
         Vec3 outPortal;
         double bestT;
@@ -238,17 +259,16 @@ public final class InkPortals {
         Vec3 look = c.player.getLookAngle();
         Vec3 coneAxis = look.lengthSqr() > 1E-8 ? look.normalize() : inDir;
         Vec3 outboundDir = snapOutboundDirection(c, exitCenter, coneAxis, inDir);
-        return new RefractResult(entryPoint, inPortal, outPortal, outboundDir);
+        return new RefractResult(entryPoint, inPortal, outPortal, inDir, outboundDir);
     }
 
     private static void showRefraction(Cast c, RefractResult refract) {
         Vec3 inPortal = refract.entryPortal();
         Vec3 outPortal = refract.exitPortal();
-        InkVisuals.portalRefract(c, inPortal, outPortal, refract.outboundDir());
-        c.player.level().playSound(null, inPortal.x, inPortal.y + 0.8, inPortal.z,
-                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.55f, 1.35f);
-        c.player.level().playSound(null, outPortal.x, outPortal.y + 0.8, outPortal.z,
-                SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 0.65f, 1.45f);
+        InkVisuals.portalRefract(c, inPortal, outPortal, refract.incomingDir(), refract.outboundDir());
+        // Distinct low entry resonance at inPortal, crisp outward whoosh at outPortal.
+        InkVisuals.soundAt(c, inPortal.add(0, 0.8, 0), SoundEvents.AMETHYST_BLOCK_RESONATE, 0.60f, 0.56f);
+        InkVisuals.soundAt(c, outPortal.add(0, 0.8, 0), SoundEvents.TRIDENT_THROW, 0.68f, 1.45f);
     }
 
     private static Vec3 snapOutboundDirection(Cast c, Vec3 exitCenter, Vec3 coneAxis, Vec3 fallbackDir) {
@@ -433,7 +453,7 @@ public final class InkPortals {
                 Vec3 contact = collision.point();
                 Vec3 prismContact = RefractionPrisms.onSkillSegment(c, segmentStart, contact, padding);
                 if (prismContact != null) {
-                    AbilityVisuals.flight(c, pos[0], prismContact, age, false, visual[0]);
+                    InkVisuals.flight(c, pos[0], prismContact, visual[0], portaled[0]);
                     burstAtPrism(onWallHit, prismContact, dir[0], portaled[0]);
                     finish.run();
                     return false;
@@ -441,7 +461,7 @@ public final class InkPortals {
                 Vec3 barricadeContact = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(
                         c, segmentStart, contact, padding);
                 if (barricadeContact != null) {
-                    AbilityVisuals.flight(c, pos[0], barricadeContact, age, false, visual[0]);
+                    InkVisuals.flight(c, pos[0], barricadeContact, visual[0], portaled[0]);
                     burstAtPrism(onWallHit, barricadeContact, dir[0], portaled[0]);
                     finish.run();
                     return false;
@@ -450,7 +470,7 @@ public final class InkPortals {
                 hit.add(target.getUUID());
                 boolean stop = withPortaledHit(portaled[0], () -> onEnemyHit.onEnemyHit(target, contact, portaled[0]));
                 if (stop) {
-                    AbilityVisuals.flight(c, pos[0], contact, age, false, visual[0]);
+                    InkVisuals.flight(c, pos[0], contact, visual[0], portaled[0]);
                     AbilityVisuals.burst(c, target.position().add(0, 0.5, 0), 0.55);
                     finish.run();
                     return false;
@@ -459,7 +479,7 @@ public final class InkPortals {
             Vec3 prismContact = RefractionPrisms.onSkillSegment(c, segmentStart,
                     refract != null ? refract.entryPoint() : end, padding);
             if (prismContact != null) {
-                AbilityVisuals.flight(c, pos[0], prismContact, age, false, visual[0]);
+                InkVisuals.flight(c, pos[0], prismContact, visual[0], portaled[0]);
                 burstAtPrism(onWallHit, prismContact, dir[0], portaled[0]);
                 finish.run();
                 return false;
@@ -467,14 +487,14 @@ public final class InkPortals {
             Vec3 barricadeContact = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(
                     c, segmentStart, refract != null ? refract.entryPoint() : end, padding);
             if (barricadeContact != null) {
-                AbilityVisuals.flight(c, pos[0], barricadeContact, age, false, visual[0]);
+                InkVisuals.flight(c, pos[0], barricadeContact, visual[0], portaled[0]);
                 burstAtPrism(onWallHit, barricadeContact, dir[0], portaled[0]);
                 finish.run();
                 return false;
             }
             if (refract != null) {
                 showRefraction(c, refract);
-                AbilityVisuals.flight(c, pos[0], refract.entryPoint(), age, false, visual[0]);
+                InkVisuals.flight(c, pos[0], refract.entryPoint(), visual[0], portaled[0]);
                 AbilityVisuals.finishFlight(c, visual[0]);
                 visual[0] = c.newVisualInstance();
                 pos[0] = refract.exitCenter();
@@ -484,7 +504,7 @@ public final class InkPortals {
                 hit.clear();
                 return true;
             }
-            AbilityVisuals.flight(c, pos[0], end, age, false, visual[0]);
+            InkVisuals.flight(c, pos[0], end, visual[0], portaled[0]);
             traveled[0] += pos[0].distanceTo(end);
             pos[0] = end;
             if (segment.windBlocked()) {
@@ -563,7 +583,14 @@ public final class InkPortals {
 
     public static void clear(ServerPlayer player) {
         if (player == null) return;
-        PORTALS.remove(player.getUUID());
+        PortalPair old = PORTALS.remove(player.getUUID());
+        if (old != null) {
+            var wNode = FirstGroupSkills.node("xuanchen", 3);
+            if (wNode != null) {
+                AbilityVisuals.finishInstance(player, wNode, old.visualEntry);
+                AbilityVisuals.finishInstance(player, wNode, old.visualExit);
+            }
+        }
         PlayerData data = PlayerDataProvider.get(player);
         data.setBuff(BUFF_PORTAL, 0);
         data.setBuff(BUFF_REFRACT_READY, 0);

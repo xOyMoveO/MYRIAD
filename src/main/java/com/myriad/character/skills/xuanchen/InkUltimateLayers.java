@@ -10,25 +10,33 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 final class InkUltimateLayers {
     private InkUltimateLayers() {}
 
-    static void field(AbilityMeshBuilder g,AbilityVfxPayload p,double radius,boolean warning){
+    static void field(AbilityMeshBuilder g,AbilityVfxPayload p,double radius,boolean warning,boolean mirror){
         Vec3 at=p.from();
         boolean heaven=p.variant()==6;
         int phase=(int)(g.age/3);
+        double brushW=mirror?.14:.28;
+        double weaveW=mirror?.19:.38;
+        if(warning&&!heaven){
+            // Tightening inner warning ring inside fixed outer boundary so opponents see both radius and timing.
+            double tightR=radius*(.96-.36*g.progress);
+            g.ring(at.add(0,.042,0),tightR,mirror?.06:.11,0xFFE5AB,.86);
+        }
         for(int i=0;i<8;i++){
             double a=(i+.5)*Math.PI/4;
             Vec3 normal=new Vec3(Math.cos(a),0,Math.sin(a)),tangent=side(normal);
             Vec3 mark=at.add(normal.scale(radius*.924)).add(0,.015,0);
             double width=radius*.382;
-            double reveal=warning&&!heaven?Math.clamp(g.progress*1.55-i*.065,.16,1):1;
-            double strength=warning?.66:heaven?.88:.72;
-            g.frame(mark,tangent,normal,width*reveal,.28,INK_HD_BRUSH,phase+i,strength);
-            g.frame(mark.add(0,.017,0),tangent,normal,width*reveal,.38,
+            double reveal=warning&&!heaven?Math.clamp(g.progress*1.55-i*.065,.28,1):1;
+            double strength=warning?.68:heaven?.88:mirror?.64:.76;
+            g.frame(mark,tangent,normal,width*reveal,brushW,INK_HD_BRUSH,phase+i,strength);
+            g.frame(mark.add(0,.017,0),tangent,normal,width*reveal,weaveW,
                     heaven?INK_ARRAY_WAVE:INK_BOUNDARY_WEAVE,phase+i,strength*.96);
             if(warning)continue;
             if(!heaven){
+                if(mirror&&(i&1)!=0)continue;
                 Vec3 foot=at.add(normal.scale(radius*.94)).add(0,.043,0);
-                g.frame(foot,tangent,normal,.42,.29,INK_HD_STAMP,3,.63);
-                if(!g.reduced)g.frame(foot.add(0,.043,0),tangent,UP,.41,.05,INK_HD_FIBERS,phase+i,.56);
+                g.frame(foot,tangent,normal,mirror?.28:.42,mirror?.20:.29,INK_HD_STAMP,3,mirror?.55:.63);
+                if(!g.reduced&&!mirror)g.frame(foot.add(0,.043,0),tangent,UP,.41,.05,INK_HD_FIBERS,phase+i,.56);
                 continue;
             }
             if((i&1)!=0||!InkVfxGeometry.bannerField(p))continue;

@@ -6,7 +6,9 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.skills.yike.RefractionPrisms;
 import com.myriad.combat.SkillTargets;
+import com.myriad.registry.ModSounds;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -55,23 +57,33 @@ public final class InkBoltVolleySkill extends AbilitySkill {
 
     @Override public void windupPose(Cast c, boolean winding) { InkCastCues.charge(c, winding); }
 
+    private static final class BurstAudio {
+        Vec3 lastPos;
+        long lastTick = Long.MIN_VALUE;
+        int nearbyCount;
+    }
+
     @Override
     public void release(Cast c) {
         float baseDamage = DAMAGE.value(c);
         c.windup(WINDUP_TICKS, 0, () -> {
             Map<UUID, Integer> hitCounts = new HashMap<>();
             Map<UUID, Integer> portaledCounts = new HashMap<>();
-            fireBolt(c, baseDamage, hitCounts, portaledCounts);
+            BurstAudio burstAudio = new BurstAudio();
+            fireBolt(c, 0, baseDamage, hitCounts, portaledCounts, burstAudio);
             for (int shot = 1; shot < SHOTS; shot++) {
-                c.actionLater(shot * SHOT_GAP_TICKS, () -> fireBolt(c, baseDamage, hitCounts, portaledCounts));
+                int shotIndex = shot;
+                c.actionLater(shot * SHOT_GAP_TICKS, () -> fireBolt(c, shotIndex, baseDamage, hitCounts, portaledCounts, burstAudio));
             }
         });
     }
 
-    private static void fireBolt(Cast c, float baseDamage,
-                                 Map<UUID, Integer> hitCounts, Map<UUID, Integer> portaledCounts) {
+    private static void fireBolt(Cast c, int shotIndex, float baseDamage,
+                                 Map<UUID, Integer> hitCounts, Map<UUID, Integer> portaledCounts,
+                                 BurstAudio burstAudio) {
         if (!c.player.isAlive() || !c.data.getCharacterId().equals("xuanchen")) return;
         InkCastCues.release(c);
+        InkVisuals.soundAt(c, c.player.getEyePosition(), SoundEvents.BOOK_PAGE_TURN, 0.48f, 1.18f + shotIndex * 0.08f);
         Vec3 aim = c.player.getLookAngle();
         InkPortals.launchRefractable(c, aim, RANGE, SPEED, HIT_RADIUS,
                 (target, contact, portaled) -> {
@@ -79,19 +91,20 @@ public final class InkBoltVolleySkill extends AbilitySkill {
                         // 穿透非英雄目标（小兵/野怪），不引发爆裂且不扣减后续法矢
                         return false;
                     }
-                    burst(c, contact, contact, portaled, baseDamage, hitCounts, portaledCounts);
+                    burst(c, contact, contact, portaled, baseDamage, hitCounts, portaledCounts, burstAudio);
                     return true;
                 },
                 (impactPos, travelDir, portaled) -> {
                     Vec3 sightOrigin = travelDir == null
                             ? impactPos.add(0, 0.1, 0)
                             : impactPos.subtract(travelDir.normalize().scale(0.15));
-                    burst(c, impactPos, sightOrigin, portaled, baseDamage, hitCounts, portaledCounts);
+                    burst(c, impactPos, sightOrigin, portaled, baseDamage, hitCounts, portaledCounts, burstAudio);
                 });
     }
 
     private static void burst(Cast c, Vec3 center, Vec3 sightOrigin, boolean portaled,
-                              float baseDamage, Map<UUID, Integer> hitCounts, Map<UUID, Integer> portaledCounts) {
+                              float baseDamage, Map<UUID, Integer> hitCounts, Map<UUID, Integer> portaledCounts,
+                              BurstAudio burstAudio) {
         ServerLevel level = c.player.level();
         double radiusSqr = BLAST_RADIUS * BLAST_RADIUS;
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
@@ -116,6 +129,18 @@ public final class InkBoltVolleySkill extends AbilitySkill {
         }
         RefractionPrisms.onSkillArea(c, center, sightOrigin, BLAST_RADIUS);
         com.myriad.character.skills.rivet.RivetBarricades.onSkillArea(c, center, sightOrigin, BLAST_RADIUS);
+        long now = c.now();
+        boolean nearPrev = burstAudio.lastPos != null
+                && burstAudio.lastPos.distanceToSqr(center) <= 2.5 * 2.5
+                && now - burstAudio.lastTick <= 6;
+        if (!nearPrev || now > burstAudio.lastTick) {
+            int cluster = nearPrev ? ++burstAudio.nearbyCount : (burstAudio.nearbyCount = 0);
+            float volume = cluster == 0 ? 0.58f : cluster == 1 ? 0.34f : 0.22f;
+            float pitch = (portaled ? 1.24f : 1.08f) + cluster * 0.10f;
+            InkVisuals.soundAt(c, center, ModSounds.foley("wood"), volume, pitch);
+            burstAudio.lastPos = center;
+            burstAudio.lastTick = now;
+        }
         AbilityVisuals.burst(c, center, BLAST_RADIUS * 0.55);
         AbilityVisuals.seal(c, center, BLAST_RADIUS * 0.45, false);
     }

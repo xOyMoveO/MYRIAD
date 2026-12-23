@@ -47,10 +47,10 @@ public final class InkProtectionArraySkill extends AbilitySkill {
 
     @Override
     public void present(Cast c) {
-        InkVisuals.warn(c, c.point, RADIUS, WARNING_TICKS);
+        InkVisuals.warn(c, c.point, RADIUS, WARNING_TICKS, false);
         Vec3 mirror = InkPortals.fartherPortal(c.player, c.point);
         if (mirror != null) {
-            InkVisuals.warn(c, mirror, RADIUS * MIRROR_RADIUS_SCALE, WARNING_TICKS);
+            InkVisuals.warn(c, mirror, RADIUS * MIRROR_RADIUS_SCALE, WARNING_TICKS, true);
         }
     }
 
@@ -67,9 +67,9 @@ public final class InkProtectionArraySkill extends AbilitySkill {
         double mirrorRadius = RADIUS * MIRROR_RADIUS_SCALE;
         c.later(WARNING_TICKS, false, () -> {
             InkCastCues.activate(c);
-            AbilityVisuals.field(c, at, RADIUS, FIELD_TICKS);
+            InkVisuals.field(c, at, RADIUS, FIELD_TICKS, false);
             if (mirror != null) {
-                AbilityVisuals.field(c, mirror, mirrorRadius, FIELD_TICKS);
+                InkVisuals.field(c, mirror, mirrorRadius, FIELD_TICKS, true);
             }
             float shield = SHIELD.value(c);
             for (var ally : InkPortals.alliesVisibleFrom(c, at, RADIUS)) {
