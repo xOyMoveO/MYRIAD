@@ -55,6 +55,7 @@ import com.myriad.game.hero.ranged.KehengChecks;
 import com.myriad.game.hero.ranged.KehengTimeTheftChecks;
 import com.myriad.game.hero.ranged.LuoxiaChecks;
 import com.myriad.game.hero.ranged.LuoxiaSweetSpotChecks;
+import com.myriad.game.hero.ranged.YikeAcceptanceChecks;
 import com.myriad.game.hero.ranged.YikeChecks;
 import com.myriad.game.hero.ranged.YikeRefractionPrismChecks;
 import com.myriad.game.hero.roster.FirstGroupRegressionChecks;
@@ -194,6 +195,7 @@ public final class CombatRegressionTests {
         register("xuanchen_acceptance", com.myriad.game.hero.casters.XuanchenAcceptanceChecks::run);
         register("yike", YikeChecks::run);
         register("yike_refraction_prisms", YikeRefractionPrismChecks::run);
+        register("yike_acceptance", YikeAcceptanceChecks::run);
         register("yingxiao_shadow_clones", YingxiaoShadowCloneChecks::run);
         register("yunsheng_covenant", YunshengCovenantChecks::run);
     }

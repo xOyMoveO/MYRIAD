@@ -57,6 +57,8 @@ public final class AbilityVfxGeometry {
             return com.myriad.character.skills.rivet.RivetVfx.build(p,age,reduced);
         if(p.theme()==1 && p.kind()==RETICLE && p.personal())
             return com.myriad.character.skills.tianxing.ThunderVfxGeometry.build(p,age,reduced);
+        if(p.theme()==12 && p.kind()==RETICLE && p.personal() && p.variant()==3)
+            return com.myriad.character.skills.yike.YikeVfxGeometry.build(p,age,reduced);
         if(p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL){
             return switch(p.theme()){
                 case 1->com.myriad.character.skills.tianxing.ThunderVfxGeometry.build(p,age,reduced);
