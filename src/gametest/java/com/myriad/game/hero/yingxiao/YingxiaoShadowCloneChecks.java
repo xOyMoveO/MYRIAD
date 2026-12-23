@@ -282,8 +282,18 @@ public final class YingxiaoShadowCloneChecks {
                 h.assertTrue(!actorNatural.hasEffect(MobEffects.INVISIBILITY) && ShadowClones.count(actorNatural) == 0,
                         "Natural W stealth expiry does not spawn a shadow clone");
             }
+            if (tick == 130) {
+                // Both cooldowns have expired. A second opponent inside the radius suppresses the proc.
+                targetPa.setPos(targetPb.position().add(3.9, 0, 0));
+                var qCast = AbilityRuntime.context(actorPb, FirstGroupSkills.node("yingxiao", 2));
+                float before = targetPb.getHealth();
+                qCast.damageRapid(targetPb, 10, DamageCalc.Kind.PHYSICAL);
+                h.assertTrue(Math.abs(before - targetPb.getHealth() - 10) < .05,
+                        "A second enemy 3.9 blocks away suppresses isolation");
+            }
             if (tick == 132) {
-                // 10 + 120 = 130 -> 6s ICD expired
+                targetPa.setPos(targetPb.position().add(4.1, 0, 0));
+                // The rejected proc did not consume the ready cooldown.
                 var qCast = AbilityRuntime.context(actorPb, FirstGroupSkills.node("yingxiao", 2));
                 float hp3 = targetPb.getHealth();
                 qCast.damageRapid(targetPb, 10, DamageCalc.Kind.PHYSICAL);
@@ -695,7 +705,7 @@ public final class YingxiaoShadowCloneChecks {
                         "R-A rear blink stab deals 219 * 1.10 = 240.9; got " + blinkLoss);
             }
             if (tick == 20) {
-                // Aim at raTarget and fire Q while DeathMark is active (main + regular clone hit, NO ult clone since recast will return)
+                // Aim at raTarget and fire Q while DeathMark is active (include every linked clone before the return)
                 Vec3 to = raTarget.getBoundingBox().getCenter().subtract(raActor.getEyePosition());
                 raActor.setYRot((float) Math.toDegrees(Math.atan2(-to.x, to.z)));
                 raActor.setXRot((float) Math.toDegrees(-Math.atan2(to.y, Math.hypot(to.x, to.z))));
