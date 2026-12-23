@@ -71,25 +71,26 @@ public final class PaperCraneSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        CovenantLink.casting(c);
         LivingEntity enemy = c.target(RANGE, false);
         LivingEntity friend = c.target(RANGE, true);
         boolean chooseEnemy = enemy != null
                 && (friend == null || enemy.distanceToSqr(c.player) <= friend.distanceToSqr(c.player));
         if (chooseEnemy) {
-            launchEnemyCrane(c, c.player.getEyePosition(), enemy, -1.0, 1.0f, true, CovenantLink.SourceKind.SELF);
+            launchEnemyCrane(c, c.player.getEyePosition(), enemy, -1.0, 1.0f, true, SpiritCues.MAIN, c.player);
 
             CovenantLink.SecondarySource secondary = CovenantLink.secondarySource(c.player);
             if (secondary != null) {
                 Vec3 mirrorStart = secondary.ally() != null
                         ? secondary.ally().getEyePosition()
                         : secondary.position().add(0, 1.2, 0);
-                launchEnemyCrane(c, mirrorStart, enemy, 1.0, MIRROR_DAMAGE_RATIO, false, CovenantLink.SourceKind.MIRROR);
+                launchEnemyCrane(c, mirrorStart, enemy, 1.0, MIRROR_DAMAGE_RATIO, false, SpiritCues.MIRROR, secondary.ally());
             }
 
             Vec3 thirdBeacon = CovenantLink.thirdCornerBeacon(c.player, enemy.position());
             if (thirdBeacon != null) {
                 launchEnemyCrane(c, thirdBeacon.add(0, 1.2, 0), enemy, 0.45, BEACON_ECHO_RATIO, false,
-                        CovenantLink.SourceKind.MIRROR);
+                        SpiritCues.ECHO, null);
             }
             return;
         }
@@ -106,16 +107,16 @@ public final class PaperCraneSkill extends AbilitySkill {
     }
 
     private void launchEnemyCrane(Cast c, Vec3 start, LivingEntity target, double bend,
-                                  float damageScale, boolean applySlow, CovenantLink.SourceKind sourceKind) {
-        launchArc(c, start, target, bend, true, (at, f) -> {
+                                  float damageScale, boolean applySlow, int source, LivingEntity anchor) {
+        launchArc(c, start, target, bend, true, source, anchor, (at, f) -> {
             float dmg = DAMAGE.value(c) * damageScale;
-            boolean direct = sourceKind == CovenantLink.SourceKind.SELF;
+            boolean direct = source == SpiritCues.MAIN;
             boolean hit = direct ? c.damage(target, dmg, DAMAGE.kind()) : c.damage(target, dmg, DAMAGE.kind(), false);
             if (applySlow) {
                 c.slow(target, SLOW, SLOW_TICKS);
             }
             if (hit || target.isAlive()) {
-                CovenantLink.recordHit(c, target, sourceKind);
+                if (CovenantLink.recordHit(c, target, direct ? CovenantLink.SourceKind.SELF : CovenantLink.SourceKind.MIRROR)) return;
             }
             AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, at, at.add(f), 0.8, 2, 9, false);
         });
@@ -123,7 +124,8 @@ public final class PaperCraneSkill extends AbilitySkill {
 
     private void launchAllyCrane(Cast c, Vec3 start, LivingEntity target, double bend,
                                  float healScale, boolean restoreMana) {
-        launchArc(c, start, target, bend, false, (at, f) -> {
+        launchArc(c, start, target, bend, false, restoreMana ? SpiritCues.MAIN : SpiritCues.RETURN,
+                restoreMana ? c.player : CovenantLink.activeAlly(c.player), (at, f) -> {
             c.heal(target, HEAL.value(c) * healScale);
             if (restoreMana && target instanceof ServerPlayer ally) {
                 var d = PlayerDataProvider.get(ally);
@@ -139,7 +141,9 @@ public final class PaperCraneSkill extends AbilitySkill {
         void onArrive(Vec3 at, Vec3 forward);
     }
 
-    private void launchArc(Cast c, Vec3 start, LivingEntity target, double bend, boolean checkLineOfSight, Arrival onArrive) {
+    private void launchArc(Cast c, Vec3 start, LivingEntity target, double bend, boolean checkLineOfSight,
+                           int source, LivingEntity anchor, Arrival onArrive) {
+        SpiritCues.start(c, start, target.getBoundingBox().getCenter(), source, anchor);
         final Vec3[] last = {start};
         int visual = c.newVisualInstance();
         UUID flight = UUID.randomUUID();
@@ -173,7 +177,7 @@ public final class PaperCraneSkill extends AbilitySkill {
                 AbilityVisuals.dissipate(c, at);
                 return false;
             }
-            AbilityVisuals.flight(c, last[0], at, age, false, visual);
+            AbilityVisuals.fieldLayer(c, AbilityVfxGeometry.FLIGHT, last[0], at, .22, source, 3, visual);
             last[0] = at;
             if (u < 1) {
                 if (age >= timeout) {
@@ -193,6 +197,11 @@ public final class PaperCraneSkill extends AbilitySkill {
             onArrive.onArrive(at, f);
             return false;
         }, finish);
+    }
+
+    @Override
+    public boolean visibleEffect(ServerPlayer viewer, com.myriad.network.payload.AbilityVfxPayload effect) {
+        return effect.kind() != AbilityVfxGeometry.FLIGHT || SpiritCues.clear(viewer, effect.from());
     }
 
     @Override

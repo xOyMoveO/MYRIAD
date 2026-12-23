@@ -69,6 +69,31 @@ public final class TacticalBeltAndHubChecks {
                 "Already-open screen does not re-trigger E interception");
         h.assertTrue(!TacticalBeltPolicy.interceptsInventoryKey(false, false, false, false),
                 "Mod disabled outside lobby keeps vanilla E inventory");
+        h.assertTrue(TacticalBeltPolicy.resolveEKeyDestination(true, false, true, false, false)
+                        == TacticalBeltPolicy.EKeyDestination.TRAINING,
+                "E opens training panel by default inside the training ground");
+        h.assertTrue(TacticalBeltPolicy.resolveEKeyDestination(true, true, false, false, false)
+                        == TacticalBeltPolicy.EKeyDestination.LOBBY,
+                "E opens lobby screen inside the lobby");
+        h.assertTrue(TacticalBeltPolicy.resolveEKeyDestination(true, false, false, false, false)
+                        == TacticalBeltPolicy.EKeyDestination.SMART_HUB,
+                "E opens Smart Hub during combat outside lobby and training ground");
+
+        // 2b. Consumable radial wheel sector geometry
+        h.assertTrue(TacticalBeltPolicy.wheelSector(0, 0, 28, 5) == -1,
+                "Center deadzone cancels radial consumable wheel");
+        h.assertTrue(TacticalBeltPolicy.wheelSector(0, -60, 28, 5) == 0,
+                "Upward aim selects sector 0 (blood_pill)");
+        h.assertTrue(TacticalBeltPolicy.wheelSector(60, -10, 28, 5) == 1,
+                "Upper-right aim selects sector 1 (mana_pill)");
+        h.assertTrue(TacticalBeltPolicy.wheelSector(-60, -10, 28, 5) == 4,
+                "Upper-left aim selects sector 4 (spirit_snare)");
+
+        // 2d. First-person arm visibility stays visible in lobby
+        h.assertTrue(!TacticalBeltPolicy.shouldHideFirstPersonArms(true, true, true, false, false),
+                "Player hand is NOT hidden in the lobby");
+        h.assertTrue(TacticalBeltPolicy.shouldHideFirstPersonArms(true, false, true, false, false),
+                "Player hand remains hidden in MYRIAD first-person combat");
 
         // 3. Smart Hub tab routing priority
         h.assertTrue(TacticalBeltPolicy.smartHubTab(1, true, true, true, 500, false, false, false)
@@ -225,6 +250,15 @@ public final class TacticalBeltAndHubChecks {
             // 4. Empty SLOT_TRAP returns false cleanly
             h.assertTrue(!TacticalSupplySystem.tryUseBeltSlot(player, UseSupplyPayload.SLOT_TRAP),
                     "Empty belt slot returns false without error");
+
+            // 5. Explicit wheel item trigger uses the exact requested pill
+            TacticalSupplySystem.clearRegeneration(player);
+            player.setHealth(Math.max(1f, player.getMaxHealth() * 0.5f));
+            data.setMana(10f);
+            boolean explicitMana = TacticalSupplySystem.tryUseBeltSlot(player, UseSupplyPayload.ITEM_MANA_PILL);
+            h.assertTrue(explicitMana && player.getInventory().getItem(10).isEmpty()
+                            && player.getInventory().getItem(9).getCount() == 1,
+                    "Wheel ITEM_MANA_PILL consumes mana_pill explicitly even while HP is low");
 
             TacticalSupplySystem.clearPlayer(player);
         } finally {

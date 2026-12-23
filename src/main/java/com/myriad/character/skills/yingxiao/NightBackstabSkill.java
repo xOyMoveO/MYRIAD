@@ -25,6 +25,7 @@ public final class NightBackstabSkill extends AbilitySkill {
     public Map<String, Number> descriptionFields(int rank) {
         return Map.of(
                 "bonusPercent", BASE_BONUS_PERCENT + RANK_BONUS_PERCENT * (Math.max(1, rank) - 1),
+                "rankBonusPercent", RANK_BONUS_PERCENT,
                 "maxBonusPercent", BASE_BONUS_PERCENT + RANK_BONUS_PERCENT * (maxRank() - 1),
                 "rearDegrees", REAR_DEGREES,
                 "hastePercent", Math.round(100 * HASTE_RATE),

@@ -2,6 +2,8 @@ package com.myriad.character.skills.yunsheng;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
@@ -59,6 +61,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        CovenantLink.casting(c);
         LivingEntity primary = c.target(RANGE, false);
         if (primary == null) return;
         WarSpiritHandCues.cast(c);
@@ -67,9 +70,11 @@ public final class SpiritTetherSkill extends AbilitySkill {
         CovenantLink.SecondarySource secondary = CovenantLink.secondarySource(c.player);
         Vec3 thirdBeacon = CovenantLink.thirdCornerBeacon(c.player, primary.position());
 
+        SpiritCues.start(c, c.player.getEyePosition(), primary.getBoundingBox().getCenter(), SpiritCues.MAIN, c.player);
         c.damage(primary, DAMAGE.value(c), DAMAGE.kind());
+        AbilityVisuals.following(c, AbilityVfxGeometry.BURST, primary, .72, SpiritCues.ROOT, ROOT_TICKS);
         c.root(primary, ROOT_TICKS, false);
-        thread(c, c.player.position().add(0, 0.8, 0), primary, false);
+        thread(c, c.player.position().add(0, 0.8, 0), primary, 0);
         CovenantLink.recordHit(c, primary, CovenantLink.SourceKind.SELF);
 
         LivingEntity mirrorTarget = null;
@@ -82,8 +87,10 @@ public final class SpiritTetherSkill extends AbilitySkill {
 
         if (mirrorTarget != null) {
             LivingEntity mt = mirrorTarget;
+            SpiritCues.start(c, secondary.position().add(0, .8, 0), mt.getBoundingBox().getCenter(),
+                    SpiritCues.MIRROR, secondary.ally());
             c.damage(mt, DAMAGE.value(c) * MIRROR_DAMAGE_RATIO, DAMAGE.kind(), false);
-            thread(c, secondary.position().add(0, 0.8, 0), mt, false);
+            thread(c, secondary.position().add(0, 0.8, 0), mt, 0);
             CovenantLink.recordHit(c, mt, CovenantLink.SourceKind.MIRROR);
 
             ServerPlayer anchorAlly = secondary.ally();
@@ -97,27 +104,28 @@ public final class SpiritTetherSkill extends AbilitySkill {
                     return false;
                 }
                 if (a < TETHER_TICKS) {
-                    if (a > 0 && a % 5 == 0) thread(c, origin.add(0, 0.8, 0), mt, false);
+                    if (a > 0 && a % 5 == 0) thread(c, origin.add(0, 0.8, 0), mt, a);
                     return true;
                 }
                 c.damage(mt, DAMAGE.value(c) * MIRROR_DAMAGE_RATIO, DAMAGE.kind(), false);
                 if (dualLocked && mt == primary) {
                     if (!resonantEndApplied[0]) {
                         resonantEndApplied[0] = true;
-                        c.root(mt, RESONANT_END_ROOT_TICKS, false);
+                        finishLock(c, mt);
                     }
                 } else {
                     c.slow(mt, SLOW, SLOW_TICKS);
                 }
-                thread(c, origin.add(0, 0.8, 0), mt, true);
-                AbilityVisuals.burst(c, mt.position(), 0.9);
+                thread(c, origin.add(0, 0.8, 0), mt, TETHER_TICKS);
+                if (!dualLocked) AbilityVisuals.burst(c, mt.position(), 0.9);
                 return false;
             });
         }
 
         if (thirdBeacon != null) {
+            SpiritCues.start(c, thirdBeacon.add(0, .8, 0), primary.position(), SpiritCues.ECHO, null);
             c.damage(primary, DAMAGE.value(c) * BEACON_ECHO_RATIO, DAMAGE.kind(), false);
-            thread(c, thirdBeacon.add(0, 0.8, 0), primary, false);
+            thread(c, thirdBeacon.add(0, 0.8, 0), primary, 0);
             CovenantLink.recordHit(c, primary, CovenantLink.SourceKind.MIRROR);
         }
 
@@ -125,7 +133,8 @@ public final class SpiritTetherSkill extends AbilitySkill {
         if (secondary == null) {
             Vec3 bellPos = CovenantLink.placeTempBellIfNeeded(c.player, primary.position());
             if (bellPos != null) {
-                AbilityVisuals.seal(c, bellPos, 1.35, false);
+                AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL, bellPos, bellPos.add(c.forward(1)),
+                        1.35, SpiritCues.BELL, 10 - (int) (c.now() % 10), false);
             }
         }
 
@@ -135,21 +144,21 @@ public final class SpiritTetherSkill extends AbilitySkill {
                 return false;
             }
             if (a < TETHER_TICKS) {
-                if (a > 0 && a % 5 == 0) thread(c, c.player.position().add(0, 0.8, 0), primary, false);
+                if (a > 0 && a % 5 == 0) thread(c, c.player.position().add(0, 0.8, 0), primary, a);
                 return true;
             }
             c.damage(primary, DAMAGE.value(c), DAMAGE.kind());
             if (dualLocked) {
                 if (!resonantEndApplied[0]) {
                     resonantEndApplied[0] = true;
-                    c.root(primary, RESONANT_END_ROOT_TICKS, false);
+                    finishLock(c, primary);
                 }
             } else {
                 c.slow(primary, SLOW, SLOW_TICKS);
             }
             WarSpiritHandCues.follow(c);
-            thread(c, c.player.position().add(0, 0.8, 0), primary, true);
-            AbilityVisuals.burst(c, primary.position(), 1.0);
+            thread(c, c.player.position().add(0, 0.8, 0), primary, TETHER_TICKS);
+            if (!dualLocked) AbilityVisuals.burst(c, primary.position(), 1.0);
             return false;
         });
     }
@@ -172,8 +181,17 @@ public final class SpiritTetherSkill extends AbilitySkill {
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player)).getType() == HitResult.Type.MISS;
     }
 
-    private static void thread(Cast c, Vec3 from, LivingEntity t, boolean close) {
-        AbilityVisuals.emit(c, AbilityVfxGeometry.BEAM, from, t.position().add(0, 0.8, 0),
-                0.09, close ? 1 : 0, close ? 8 : 5, false);
+    private static void finishLock(Cast c, LivingEntity target) {
+        c.root(target, RESONANT_END_ROOT_TICKS, false);
+        AbilityVisuals.following(c, AbilityVfxGeometry.BURST, target, 1, SpiritCues.LOCK, RESONANT_END_ROOT_TICKS);
+    }
+
+    private static void thread(Cast c, Vec3 from, LivingEntity t, int elapsed) {
+        boolean close = elapsed == TETHER_TICKS;
+        var line = new AbilityVfxPayload(c.player.getId(), -1, 9, c.skill.index(),
+                AbilityVfxGeometry.BEAM, from, t.position().add(0, .8, 0), .09f, elapsed / (float) TETHER_TICKS,
+                close ? 8 : 5, c.now(), false);
+        AbilityVisuals.broadcast(c.player, line, viewer -> SpiritCues.clear(viewer, from)
+                && (viewer == t || viewer.hasLineOfSight(t) && VisionSystem.canSee(viewer, t)));
     }
 }

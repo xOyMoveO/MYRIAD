@@ -200,7 +200,7 @@ public final class SkillTooltipDescriptions {
                     ClientDataHolder.buffTicks(skill.getId() + "_recast") > 0);
             if (!form.isEmpty()) lines.add(0, text("skill.myriad.current_form", form));
         }
-        for (var amount : skill.supportAmounts()) lines.add(supportLine(amount, rank, power, bonusPhysical));
+        for (var amount : skill.supportAmounts()) lines.add(supportLine(amount, rank, skill.maxRank(), power, bonusPhysical));
         double total = 0;
         for (var formula : formulas) {
             boolean current = currentRole && switch (formula.scaling()) {
@@ -210,7 +210,9 @@ public final class SkillTooltipDescriptions {
             };
             double value = current ? formula.value(rank, physical, spell, bonusPhysical, wisdom)
                     : formula.value(rank, innatePhysical, innateSpell, 0, 0);
-            if (Double.isFinite(value)) lines.add(damageLine(formula, rank, value, current));
+            if (Double.isFinite(value)) lines.add(damageLine(formula, rank, skill.maxRank(), value, current,
+                    current ? physical : innatePhysical, current ? spell : innateSpell,
+                    current ? bonusPhysical : 0, current ? wisdom : 0));
             total += value * formula.maxHits();
         }
         if (!skill.singleTargetTotalKey().isEmpty() && Double.isFinite(total))
@@ -227,9 +229,47 @@ public final class SkillTooltipDescriptions {
         return fieldText(stance, "skill.myriad.yike_rainbow_shell.hover.artillery", 1, abilityName(stance));
     }
 
+    static String growthSuffix(double first, double current, double next, double max,
+            int rank, int maxRank, boolean linearPerRank) {
+        if (maxRank <= 1) return "";
+        int effective = Math.clamp(Math.max(1, rank), 1, maxRank);
+        if (effective >= maxRank) {
+            return Math.abs(max - first) < 0.005 ? ""
+                    : text("screen.myriad.hover.growth_maxed", AbilityFormulaText.amount(first));
+        }
+        if (Math.abs(max - current) < 0.005 && Math.abs(next - current) < 0.005) return "";
+        double delta = next - current;
+        if (linearPerRank && delta > 0.005) {
+            if (effective == maxRank - 1) {
+                return text("screen.myriad.hover.growth_linear_next",
+                        AbilityFormulaText.amount(max), AbilityFormulaText.amount(delta));
+            }
+            return text("screen.myriad.hover.growth_linear",
+                    AbilityFormulaText.amount(delta), AbilityFormulaText.amount(max));
+        }
+        if (effective == maxRank - 1 || Math.abs(max - next) < 0.005) {
+            return text("screen.myriad.hover.metric_growth", AbilityFormulaText.amount(next));
+        }
+        return text("screen.myriad.hover.growth_next_max",
+                AbilityFormulaText.amount(next), AbilityFormulaText.amount(max));
+    }
+
     static String supportLine(AbilitySkill.SupportAmount amount, int rank, double spellPower, double bonusPhysicalAttack) {
+        return supportLine(amount, rank, 0, spellPower, bonusPhysicalAttack);
+    }
+
+    static String supportLine(AbilitySkill.SupportAmount amount, int rank, int maxRank,
+            double spellPower, double bonusPhysicalAttack) {
+        int effective = maxRank > 0 ? Math.clamp(Math.max(1, rank), 1, maxRank) : Math.max(1, rank);
+        double current = amount.value(effective, spellPower, bonusPhysicalAttack);
         String line = text("screen.myriad.hover.amount_" + amount.effect().id(),
-                AbilityFormulaText.amount(amount.value(rank, spellPower, bonusPhysicalAttack)));
+                AbilityFormulaText.amount(current));
+        if (maxRank > 1) {
+            double first = amount.value(1, spellPower, bonusPhysicalAttack);
+            double next = amount.value(Math.min(maxRank, effective + 1), spellPower, bonusPhysicalAttack);
+            double max = amount.value(maxRank, spellPower, bonusPhysicalAttack);
+            line += growthSuffix(first, current, next, max, effective, maxRank, true);
+        }
         if (amount.scaling() == AbilitySkill.SupportScaling.BONUS_PHYSICAL) {
             double perPoint = amount.scale() * FirstGroupGrowth.purchasedPhysicalAttack(1);
             line += " · " + text("skill.myriad.bonus_physical_per_point", AbilityFormulaText.amount(perPoint));
@@ -249,20 +289,30 @@ public final class SkillTooltipDescriptions {
                 FirstGroupGrowth.baselineSpellPower());
         double bonusPhysical = FirstGroupGrowth.bonusPhysicalAttack(role, attack);
         int wisdom = data == null ? 0 : data.buffs().getOrDefault("g1_attribute_wisdom", 0);
-        double value = formula.value(rank, attack, spell, bonusPhysical, wisdom);
+        int maxRank = skill.maxRank();
+        int effective = Math.clamp(Math.max(1, rank), 1, maxRank);
+        double value = formula.value(effective, attack, spell, bonusPhysical, wisdom);
         if (!Double.isFinite(value)) return "";
         String kind = text("skill.myriad.damage." + formula.kind().name().toLowerCase(Locale.ROOT));
         String line = text("screen.myriad.hover.damage", AbilityFormulaText.amount(value), kind);
+        if (maxRank > 1) {
+            double first = formula.value(1, attack, spell, bonusPhysical, wisdom);
+            double next = formula.value(Math.min(maxRank, effective + 1), attack, spell, bonusPhysical, wisdom);
+            double max = formula.value(maxRank, attack, spell, bonusPhysical, wisdom);
+            line += growthSuffix(first, value, next, max, effective, maxRank,
+                    Math.abs(formula.scaleGrowth()) < 1e-6f);
+        }
         if (!formula.labelKey().isEmpty()) line = text(formula.labelKey()) + " · " + line;
         if (index == 0 && !skill.singleTargetTotalKey().isEmpty()) {
             double total = formulas.stream().mapToDouble(segment ->
-                    segment.value(rank, attack, spell, bonusPhysical, wisdom) * segment.maxHits()).sum();
+                    segment.value(effective, attack, spell, bonusPhysical, wisdom) * segment.maxHits()).sum();
             if (Double.isFinite(total)) line += " · " + text(skill.singleTargetTotalKey(), AbilityFormulaText.amount(total));
         }
         return line;
     }
 
-    private static String damageLine(AbilityDamageFormula formula, int rank, double value, boolean current) {
+    private static String damageLine(AbilityDamageFormula formula, int rank, int maxRank, double value,
+            boolean current, double totalPhysical, double totalSpell, double bonusPhysical, int wisdom) {
         String kind = text(switch (formula.kind()) {
             case PHYSICAL -> "skill.myriad.damage.physical";
             case MAGIC -> "skill.myriad.damage.magic";
@@ -272,7 +322,17 @@ public final class SkillTooltipDescriptions {
         if (formula.labelKey() != null && !formula.labelKey().isBlank() && Language.getInstance().has(formula.labelKey())) {
             fragments.add(text(formula.labelKey()));
         }
-        fragments.add(text(current ? "skill.myriad.damage.current" : "skill.myriad.damage.reference", AbilityFormulaText.amount(value), kind));
+        String amountText = text(current ? "skill.myriad.damage.current" : "skill.myriad.damage.reference",
+                AbilityFormulaText.amount(value), kind);
+        if (maxRank > 1) {
+            int effective = Math.clamp(Math.max(1, rank), 1, maxRank);
+            double first = formula.value(1, totalPhysical, totalSpell, bonusPhysical, wisdom);
+            double next = formula.value(Math.min(maxRank, effective + 1), totalPhysical, totalSpell, bonusPhysical, wisdom);
+            double max = formula.value(maxRank, totalPhysical, totalSpell, bonusPhysical, wisdom);
+            amountText += growthSuffix(first, value, next, max, effective, maxRank,
+                    Math.abs(formula.scaleGrowth()) < 1e-6f);
+        }
+        fragments.add(amountText);
         var slopeKey = switch (formula.scaling()) {
             case BONUS_PHYSICAL -> "skill.myriad.bonus_physical_per_point";
             case TOTAL_PHYSICAL -> "skill.myriad.damage.strength_per_point";

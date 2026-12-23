@@ -83,7 +83,7 @@ public final class SpiritChimeSkill extends AbilitySkill {
     }
 
     private void pulseAt(Cast c, Vec3 center, Set<UUID> healed) {
-        AbilityVisuals.seal(c, center, 1.4, false);
+        AbilityVisuals.seal(c, center, ALLY_RANGE, false);
         float amount = HEAL.value(c);
         for (ServerPlayer ally : c.allies(center, ALLY_RANGE)) {
             if (healed.add(ally.getUUID())) {

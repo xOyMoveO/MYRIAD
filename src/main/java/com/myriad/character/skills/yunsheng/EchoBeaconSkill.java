@@ -100,7 +100,7 @@ public final class EchoBeaconSkill extends AbilitySkill {
                     if (hit.add(t.getUUID())) {
                         c.damage(t, DAMAGE.value(c), DAMAGE.kind());
                         c.slow(t, SLOW, SLOW_TICKS);
-                        AbilityVisuals.burst(c, t.position(), 0.6);
+                        AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, t, .6, SpiritCues.ENTRY, 9);
                     }
                 }
             }

@@ -29,7 +29,7 @@ public final class VerdantDewSkill extends AbilitySkill {
         SpiritBuds.Bud aimed = SpiritBuds.findAimedBud(c.player, BUD_AIM_RANGE);
         if (aimed != null) {
             StaffHandCues.release(c, false);
-            AbilityVisuals.beam(c, c.player.position().add(0, 1.0, 0), aimed.pos.add(0, 0.55, 0), .14);
+            HerbVisuals.beam(c, c.player.position().add(0, 1.0, 0), aimed.pos.add(0, 0.55, 0), .14, 0, 8);
             SpiritBuds.forceBloom(c, aimed);
             int remaining = c.data.getCooldown(getId());
             if (remaining > 0) {
@@ -43,7 +43,7 @@ public final class VerdantDewSkill extends AbilitySkill {
         c.heal(ally, HEAL.value(c));
         c.slow(ally, -HASTE_BONUS, HASTE_TICKS);
         SpiritBuds.accelerateNear(c.player, ally.position(), NEARBY_BUD_RADIUS, NEARBY_BUD_GROWTH);
-        AbilityVisuals.beam(c, c.player.position().add(0, 1, 0), ally.position().add(0, 1, 0), .12);
+        HerbVisuals.targetBeam(c, ally, c.player.position().add(0, 1, 0), ally.position().add(0, 1, 0), .12, 0, 6, 0);
         HerbVisuals.restoration(c, ally, .9);
     }
 

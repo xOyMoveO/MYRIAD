@@ -173,6 +173,8 @@ public final class CombatRegressionTests {
         register("luoxia", LuoxiaChecks::run);
         register("luoxia_sweet_spot", LuoxiaSweetSpotChecks::run);
         register("qingluo_buds", QingluoBudChecks::run);
+        register("qingluo_zone_ult", com.myriad.game.hero.casters.QingluoZoneUltChecks::run);
+        register("qingluo_acceptance", com.myriad.game.hero.casters.QingluoAcceptanceChecks::run);
         register("rivet", RivetChecks::run);
         register("rivet_barricade_wall", RivetBarricadeWallChecks::run);
         register("rivet_integration", RivetIntegrationChecks::run);

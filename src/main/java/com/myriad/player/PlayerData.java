@@ -411,6 +411,8 @@ public class PlayerData {
      * 客户端看到层数凭空 +1。
      */
     private static final java.util.Set<String> PASSIVE_STACK_COUNTERS = java.util.Set.of(
+            "g2_qingluo_q_aim", "g2_qingluo_ub_progress", "g2_qingluo_pb_stacks",
+            "g2_qingluo_buds", "g2_qingluo_buds_ripe", "g2_qingluo_buds_cap",
             "sulan_passive_ready", "g1_sulan_wind_eyes", "g1_sulan_pa_progress", "g1_sulan_pa_icd", "g1_fenjue_heat", "g1_fenjue_heat_state",
             "g2_lingyuan_ua_cap", "g1_tianxing_wedges", "g1_tianxing_pa_stacks",
             "g2_chixiao_valor", "g2_chixiao_valor_state", "g2_chixiao_ub_cleaves",

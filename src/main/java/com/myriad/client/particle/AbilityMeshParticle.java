@@ -2,6 +2,7 @@ package com.myriad.client.particle;
 
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.FrostHerbLayers;
+import com.myriad.character.skills.qingluo.HerbVfxGeometry;
 import com.myriad.character.ability.StaffHandCues;
 import com.myriad.character.skills.cendu.CenduGeometry;
 import com.myriad.character.skills.chixiao.WarVfxGeometry;
@@ -483,6 +484,16 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             if(com.myriad.player.LevelUpBeamGeometry.owns(incoming.recipe))
                 particles.removeIf(old->{boolean same=com.myriad.player.LevelUpBeamGeometry.owns(old.recipe)&&old.recipe.owner()==incoming.recipe.owner();
                     if(same)old.remove();return same;});
+            if (HerbVfxGeometry.refreshed(incoming.recipe)) {
+                if (FLIGHTS.finished(incoming.recipe, incoming.level.getGameTime())
+                        || particles.stream().anyMatch(old -> HerbVfxGeometry.replaces(incoming.recipe, old.recipe)
+                        && old.recipe.started() > incoming.recipe.started())) return false;
+                particles.removeIf(old -> {
+                    if (!HerbVfxGeometry.replaces(incoming.recipe, old.recipe)) return false;
+                    old.remove();
+                    return true;
+                });
+            }
             if(incoming.recipe.kind()==AbilityVfxGeometry.FLIGHT&&incoming.recipe.instance()>0){
                 if(FLIGHTS.finished(incoming.recipe,incoming.level.getGameTime())||com.myriad.character.ability.AbilityVisualLifetime.expired(incoming.recipe,incoming.level.getGameTime()))return false;
                 particles.removeIf(old->{boolean same=old.recipe.kind()==AbilityVfxGeometry.FLIGHT&&old.recipe.owner()==incoming.recipe.owner()
@@ -528,8 +539,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         &&Math.abs(old.recipe.radius()-incoming.recipe.radius())<.05);
                 if(covered&&incoming.recipe.life()<20)return false;
             }
-            if(!incoming.recipe.personal()&&incoming.recipe.anchor()>=0&&incoming.recipe.kind()==AbilityVfxGeometry.SHIELD)
+            if(!incoming.recipe.personal()&&incoming.recipe.anchor()>=0&&incoming.recipe.kind()==AbilityVfxGeometry.SHIELD
+                    && !HerbVfxGeometry.persistent(incoming.recipe))
                 particles.removeIf(old->{boolean same=old.recipe.owner()==incoming.recipe.owner()&&old.recipe.anchor()==incoming.recipe.anchor()
+                        &&!HerbVfxGeometry.persistent(old.recipe)
                         &&old.recipe.variant()==incoming.recipe.variant()&&old.recipe.kind()==incoming.recipe.kind();
                     if(same)old.remove();return same;});
             if(incoming.recipe.personal()&&incoming.recipe.kind()!=AbilityVfxGeometry.CANCEL)

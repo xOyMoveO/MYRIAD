@@ -27,6 +27,15 @@ public final class WindWalkingBladeSkill extends AbilitySkill {
         return List.of(DAMAGE);
     }
 
+    @Override public java.util.Map<String, Number> descriptionFields(int rank) {
+        return java.util.Map.of(
+                "slowPercent", Math.round(slowRate(rank) * 100),
+                "maxSlowPercent", Math.round(slowRate(maxRank()) * 100),
+                "slowSeconds", SLOW_TICKS / 20.0,
+                "chargeDistance", CHARGE_DISTANCE,
+                "eyeCooldownSeconds", EYE_COOLDOWN_TICKS / 20.0);
+    }
+
     public WindWalkingBladeSkill(Definition definition) {
         super(definition);
     }

@@ -5,9 +5,11 @@ import com.myriad.client.firstperson.FirstPersonArmVisibility;
 import com.myriad.client.firstperson.WeaponMicroMotion;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.LobbyClient;
 import com.myriad.client.RespawnSpectatorView;
 import com.myriad.client.render.HeroGarbMotion;
 import com.myriad.registry.ModItems;
+import com.myriad.registry.ModSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -32,6 +34,7 @@ public final class NightDaggerView {
     private static Object owner, world;
     private static ModelPart normalRoot, slimRoot;
     private static ItemStack renderDagger = ItemStack.EMPTY;
+    private static int inspectStage;
     private NightDaggerView() { }
 
     private static boolean enabled(Minecraft mc) {
@@ -43,7 +46,23 @@ public final class NightDaggerView {
                 && mc.player.getMainHandItem().is(ModItems.YINGCI.get());
     }
     public static void reset() {
-        MOTION.reset(); SKILL.reset();owner=null; world=null; renderDagger=ItemStack.EMPTY;
+        MOTION.reset(); SKILL.reset();owner=null; world=null; renderDagger=ItemStack.EMPTY; inspectStage=0;
+    }
+    /** Trigger "影刺 · 翻刃观锋" first-person weapon inspect (KEY_INSPECT / V key). */
+    public static boolean inspect() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!enabled(mc) || mc.gui.screen() != null || mc.player.isUsingItem() || mc.player.isSprinting()
+                || ClientDataHolder.placementType() != 0 || ClientDataHolder.isChanneling()
+                || ClientDataHolder.buffTicks("g1_stun") > 0) {
+            return false;
+        }
+        checkOwner(mc);
+        double now = mc.player.tickCount;
+        if (SKILL.active(now)) return false;
+        if (!MOTION.inspect(now)) return false;
+        inspectStage = 1;
+        mc.player.playSound(ModSounds.Night.WINDUP.sound, 0.18f, 1.28f);
+        return true;
     }
     /** Only a server-confirmed owner cue can start a skill gesture. Failed targeting does not play it. */
     public static void receive(com.myriad.network.payload.NightSkillViewPayload cue){
@@ -53,13 +72,25 @@ public final class NightDaggerView {
         checkOwner(mc);
         double elapsed=Math.max(0,mc.level.getGameTime()-cue.started());
         double now=mc.player.tickCount;
-        if(SKILL.accept(cue,now,elapsed,mainPose(SKILL.sample(now),now)))MOTION.reset();
+        if(SKILL.accept(cue,now,elapsed,mainPose(SKILL.sample(now),now))){MOTION.reset();inspectStage=0;}
     }
     public static void tick() {
         Minecraft mc=Minecraft.getInstance();
         if (!enabled(mc) || mc.gui.screen()!=null) { reset(); return; }
         checkOwner(mc);
-        if(ClientDataHolder.placementType()!=0||ClientDataHolder.isChanneling()||ClientDataHolder.buffTicks("g1_stun")>0)MOTION.interrupt(mc.player.tickCount);
+        double now = mc.player.tickCount;
+        if(ClientDataHolder.placementType()!=0||ClientDataHolder.isChanneling()||ClientDataHolder.buffTicks("g1_stun")>0)MOTION.interrupt(now);
+        if (mc.player.isSprinting()) MOTION.cancelInspect(now);
+        double prog = MOTION.inspectProgress(now);
+        if (prog < 0) {
+            inspectStage = 0;
+        } else if (prog >= 0.74 && inspectStage < 3) {
+            inspectStage = 3;
+            mc.player.playSound(ModSounds.Night.CONTACT.sound, 0.16f, 1.40f);
+        } else if (prog >= 0.30 && inspectStage < 2) {
+            inspectStage = 2;
+            mc.player.playSound(ModSounds.Night.OUT.sound, 0.20f, 1.32f);
+        }
     }
     private static void checkOwner(Minecraft mc) {
         if (owner!=mc.player || world!=mc.level) {
@@ -126,6 +157,10 @@ public final class NightDaggerView {
                     com.myriad.client.platform.ClientItemRenderer.submit(mc.player,renderDagger,
                             ItemDisplayContext.NONE,stack,event.getSubmitNodeCollector(),event.getPackedLight());
                     NightSkillHandRenderer.submit(event,stack,NightSkillHandVfx.blade(skill,now));
+                    if (skill.action() < 0 && MOTION.inspecting(now)) {
+                        NightSkillHandRenderer.submit(event, stack,
+                                NightSkillHandVfx.inspectBlade(MOTION.inspectProgress(now), now, LobbyClient.reducedMotion()));
+                    }
                 }
             } finally { stack.popPose(); }
             stack.pushPose();
