@@ -227,8 +227,8 @@ DISPLAY = {
     "fixed":transform([0,0,-24],[-.6,0,0],.50),
     "firstperson_righthand":transform([0,-72,8],[.75,1.45,.3],.62),
     "firstperson_lefthand":transform([0,72,-8],[.75,1.45,.3],.62),
-    "thirdperson_righthand":transform([-82,-90,0],[0,1.2,1.7],.80),
-    "thirdperson_lefthand":transform([-82,90,0],[0,1.2,1.7],.80),
+    "thirdperson_righthand":transform([82,-90,0],[0,1.2,1.7],.80),
+    "thirdperson_lefthand":transform([82,90,0],[0,1.2,1.7],.80),
 }
 
 
