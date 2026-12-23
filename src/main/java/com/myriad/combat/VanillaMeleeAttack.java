@@ -81,6 +81,13 @@ public final class VanillaMeleeAttack {
                 && canAct(player, PlayerDataProvider.get(player));
     }
 
+    /** Rotation-only sync ahead of fieldless melee intents; MC 26.3 rejects a second position packet per tick. */
+    public static net.minecraft.network.protocol.game.ServerboundMovePlayerPacket syncLookPacket(
+            float yRot, float xRot, boolean onGround, boolean horizontalCollision) {
+        return new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Rot(
+                yRot, xRot, onGround, horizontalCollision);
+    }
+
     /** Intent only: recompute the selection from authoritative player state. */
     public static void tryAssist(ServerPlayer player) {
         if (!BasicAttackAssist.enabled() || !canSubmitIntent(player) || !fullyRecovered(player)) return;

@@ -52,10 +52,33 @@ public final class LingyuanHandMotion {
         new Move(CUT_RIGHT,sword(.21,-.62,-1.44,-.20,.11,-.97),CUT_OUT,.85,2.35,9)
     };
 
+    public static final double INSPECT_DURATION = 68.0;
+    private static final double INSPECT_CANCEL_SPAN = 4.0;
+    private record InspectKey(double t, Pose pose, double roll) {}
+    // 「脱手 · 御剑环身」: detach forward-right -> hover horizontally inverted -> telekinetic figure-8 orbit & 360° qi spin -> scouting dart -> snap recall catch!
+    private static final InspectKey[] INSPECT_KEYS = {
+            new InspectKey(0.00, IDLE, 0.0),
+            new InspectKey(0.11, sword(.68, -.44, -1.06, .34, .68, -.65), -.25),
+            new InspectKey(0.24, sword(.94, -.20, -1.32, -.10, .20, -.97), 1.10),
+            new InspectKey(0.39, sword(.98, -.02, -1.48, -.42, -.16, -.89), Math.PI),
+            new InspectKey(0.55, sword(.84, -.18, -1.56, -.08, -.10, -.99), 1.62 * Math.PI),
+            new InspectKey(0.68, sword(.98, -.42, -1.42, .42, .12, -.90), 2.0 * Math.PI),
+            new InspectKey(0.79, sword(.74, -.48, -1.78, .06, .16, -.98), 2.0 * Math.PI),
+            new InspectKey(0.90, sword(.55, -.58, -1.01, .10, .82, -.56), 2.0 * Math.PI + .10),
+            new InspectKey(1.00, IDLE, 2.0 * Math.PI)
+    };
+
     private Clip clip;
     private Pose prior = IDLE;
     private int combo = -1;
     private double lastBasic = Double.NEGATIVE_INFINITY;
+    private double inspectStart = Double.NEGATIVE_INFINITY;
+    private double inspectCancelAt = Double.NEGATIVE_INFINITY;
+    private Pose inspectCancelFrom = IDLE;
+    private double inspectCancelRoll = 0.0;
+    private double rollFadeStart = Double.NEGATIVE_INFINITY;
+    private double rollFadeFrom = 0.0;
+    private static final double ROLL_FADE_SPAN = 1.2;
 
     private static Pose p(double x, double y, double z, double ax, double ay, double az,
                           double lx, double ly, double lz, double palmRoll, double point) {
@@ -65,13 +88,75 @@ public final class LingyuanHandMotion {
         return new Pose(new Vec3(x,y,z), new Vec3(ax,ay,az), HIDDEN, 0, 0);
     }
 
-    public void reset() { clip = null; prior = IDLE; combo = -1; lastBasic = Double.NEGATIVE_INFINITY; }
-    public double basicStart(double now) { return active(now) && clip.phase == BASIC ? clip.start : Double.NaN; }
+    public void reset() {
+        clip = null; prior = IDLE; combo = -1; lastBasic = Double.NEGATIVE_INFINITY;
+        inspectStart = Double.NEGATIVE_INFINITY; inspectCancelAt = Double.NEGATIVE_INFINITY;
+        inspectCancelFrom = IDLE; inspectCancelRoll = 0.0;
+        rollFadeStart = Double.NEGATIVE_INFINITY; rollFadeFrom = 0.0;
+    }
+    public boolean inspecting(double now) {
+        if (!Double.isFinite(now) || (clip != null && now < clip.until)) return false;
+        if (Double.isFinite(inspectStart) && now >= inspectStart && now < inspectStart + INSPECT_DURATION) return true;
+        return Double.isFinite(inspectCancelAt) && now >= inspectCancelAt && now < inspectCancelAt + INSPECT_CANCEL_SPAN;
+    }
+    public boolean inspect(double now) {
+        if (!Double.isFinite(now) || active(now)) return false;
+        inspectStart = now;
+        inspectCancelAt = Double.NEGATIVE_INFINITY;
+        inspectCancelFrom = IDLE;
+        inspectCancelRoll = 0.0;
+        rollFadeStart = Double.NEGATIVE_INFINITY;
+        rollFadeFrom = 0.0;
+        return true;
+    }
+    public void cancelInspect(double now) {
+        if (!Double.isFinite(now) || !inspecting(now)) return;
+        if (Double.isFinite(inspectCancelAt) && now >= inspectCancelAt) return;
+        inspectCancelFrom = sampleInspectPose(now);
+        inspectCancelRoll = Math.IEEEremainder(inspectRoll(now), 2.0 * Math.PI);
+        inspectStart = Double.NEGATIVE_INFINITY;
+        inspectCancelAt = now;
+    }
+    public double inspectRoll(double now) {
+        if (!Double.isFinite(now)) return 0.0;
+        if (clip != null && now < clip.until) {
+            if (Double.isFinite(rollFadeStart) && now >= rollFadeStart && now < rollFadeStart + ROLL_FADE_SPAN) {
+                return rollFadeFrom * (1.0 - smooth((now - rollFadeStart) / ROLL_FADE_SPAN));
+            }
+            return 0.0;
+        }
+        if (Double.isFinite(inspectCancelAt) && now >= inspectCancelAt && now < inspectCancelAt + INSPECT_CANCEL_SPAN) {
+            double u = smooth((now - inspectCancelAt) / INSPECT_CANCEL_SPAN);
+            return inspectCancelRoll * (1.0 - u);
+        }
+        if (!Double.isFinite(inspectStart) || now < inspectStart || now >= inspectStart + INSPECT_DURATION) return 0.0;
+        double u = (now - inspectStart) / INSPECT_DURATION;
+        for (int i = 1; i < INSPECT_KEYS.length; i++) {
+            if (u <= INSPECT_KEYS[i].t) {
+                double frac = smooth((u - INSPECT_KEYS[i - 1].t) / (INSPECT_KEYS[i].t - INSPECT_KEYS[i - 1].t));
+                return INSPECT_KEYS[i - 1].roll + (INSPECT_KEYS[i].roll - INSPECT_KEYS[i - 1].roll) * frac;
+            }
+        }
+        return 0.0;
+    }
+    public double basicStart(double now) { return clip != null && now < clip.until && clip.phase == BASIC ? clip.start : Double.NaN; }
+    /** Orbit trail anchor start time strictly during main inspect playback (NaN otherwise). */
+    public double inspectTrailStart(double now) {
+        if (!Double.isFinite(now) || (clip != null && now < clip.until)) return Double.NaN;
+        return Double.isFinite(inspectStart) && now >= inspectStart && now < inspectStart + INSPECT_DURATION
+                ? inspectStart : Double.NaN;
+    }
+    public double inspectProgress(double now) {
+        if (!Double.isFinite(now) || (clip != null && now < clip.until)) return 0.0;
+        if (!Double.isFinite(inspectStart) || now < inspectStart || now >= inspectStart + INSPECT_DURATION) return 0.0;
+        return (now - inspectStart) / INSPECT_DURATION;
+    }
     public int combo() { return combo; }
     private static boolean held(int phase) { return phase == AIM || phase == DASH || phase == GATHER || phase == CHOP; }
 
     public void abort(double now) {
-        if (active(now) && clip.phase != STOP) {
+        if (inspecting(now)) { cancelInspect(now); return; }
+        if (clip != null && now < clip.until && clip.phase != STOP) {
             var from = pose(now);
             prior = pose(now - MeleeStrokeTiming.ENTRY_SAMPLE);
             clip = new Clip(clip.skill, STOP, now, now+3.5, from, now, 0, 0, null);
@@ -80,12 +165,24 @@ public final class LingyuanHandMotion {
 
     public void cue(int skill, int phase, double now, int life, double value) {
         if (phase == STOP) {
-            if (active(now) && clip.skill == skill && held(clip.phase)) abort(now);
+            if (clip != null && now < clip.until && clip.skill == skill && held(clip.phase)) abort(now);
             return;
         }
-        if (phase == FINISH && (!active(now) || clip.phase != DASH)) return;
+        if (phase == FINISH && (clip == null || now >= clip.until || clip.phase != DASH)) return;
         Pose from = pose(now);
         Pose before = pose(now - MeleeStrokeTiming.ENTRY_SAMPLE);
+        double residualRoll = inspecting(now) ? Math.IEEEremainder(inspectRoll(now), 2.0 * Math.PI) : 0.0;
+        inspectStart = Double.NEGATIVE_INFINITY;
+        inspectCancelAt = Double.NEGATIVE_INFINITY;
+        inspectCancelFrom = IDLE;
+        inspectCancelRoll = 0.0;
+        if (Math.abs(residualRoll) > 1e-6) {
+            rollFadeStart = now;
+            rollFadeFrom = residualRoll;
+        } else {
+            rollFadeStart = Double.NEGATIVE_INFINITY;
+            rollFadeFrom = 0.0;
+        }
         if (phase == BASIC) {
             combo = now - lastBasic > Math.max(22, value * 1.6) ? 0 : (combo+1)%3;
             lastBasic = now;
@@ -120,7 +217,22 @@ public final class LingyuanHandMotion {
         return new Move(ready,flick,follow,1,2.45,shot==2?7:5.5);
     }
 
-    public boolean active(double now) { return clip != null && now < clip.until; }
+    public boolean active(double now) { return (clip != null && now < clip.until) || inspecting(now); }
+
+    private Pose sampleInspectPose(double now) {
+        if (Double.isFinite(inspectCancelAt) && now >= inspectCancelAt && now < inspectCancelAt + INSPECT_CANCEL_SPAN) {
+            return ease(inspectCancelFrom, IDLE, (now - inspectCancelAt) / INSPECT_CANCEL_SPAN);
+        }
+        if (!Double.isFinite(inspectStart) || now < inspectStart || now >= inspectStart + INSPECT_DURATION) return IDLE;
+        double u = (now - inspectStart) / INSPECT_DURATION;
+        for (int i = 1; i < INSPECT_KEYS.length; i++) {
+            if (u <= INSPECT_KEYS[i].t) {
+                return ease(INSPECT_KEYS[i - 1].pose, INSPECT_KEYS[i].pose,
+                        (u - INSPECT_KEYS[i - 1].t) / (INSPECT_KEYS[i].t - INSPECT_KEYS[i - 1].t));
+            }
+        }
+        return IDLE;
+    }
 
     private double progress(double now) {
         double span = clip.phase == CHOP ? 1 : 2;
@@ -128,7 +240,7 @@ public final class LingyuanHandMotion {
     }
 
     public Pose pose(double now) {
-        if (!active(now)) return IDLE;
+        if (clip == null || now >= clip.until) return inspecting(now) ? sampleInspectPose(now) : IDLE;
         double age = Math.max(0,now-clip.start);
         if (clip.phase == STOP) return carry(ease(clip.from,IDLE,age/3.5),age,3.5);
         if (held(clip.phase)) {
@@ -162,7 +274,7 @@ public final class LingyuanHandMotion {
     }
 
     public double edgeWeight(double now) {
-        if (!active(now)) return 0;
+        if (clip == null || now >= clip.until) return 0;
         double age = Math.max(0,now-clip.start);
         if (clip.phase == CHOP) return Math.clamp(progress(now)*5,0,1);
         if (clip.phase != BASIC || combo == 0) return 0;
@@ -174,9 +286,13 @@ public final class LingyuanHandMotion {
         return Math.clamp(now,clip.start+.85,clip.start+clip.move.drift-.14);
     }
 
-    private static Pose ease(Pose from,Pose to,double fraction) {
+    private static double smooth(double fraction) {
         double t=Math.clamp(fraction,0,1);
-        return from.mix(to,t*t*(3-2*t));
+        return t*t*(3-2*t);
+    }
+
+    private static Pose ease(Pose from,Pose to,double fraction) {
+        return from.mix(to,smooth(fraction));
     }
 
     private Pose carry(Pose p, double age, double span) {

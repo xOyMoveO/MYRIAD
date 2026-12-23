@@ -95,6 +95,7 @@ public final class CovenantShelterSkill extends AbilitySkill {
         CovenantLink.consumeRescueWindow(c.player);
         float amount = SHIELD.value(c);
         c.shield(c.player, amount, RECAST_SHIELD_TICKS);
+        AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, .75, SpiritCues.REFRESH, 10);
         WarSpiritHandCues.follow(c);
         if (c.data.getBuff("g1_root") == 0 && c.data.getBuff("g1_stun") == 0) {
             c.actionDash(c.forward(SELF_RETREAT_RANGE), SELF_RETREAT_TICKS, 0, (t, first) -> {}, () -> {}, false, false);

@@ -132,7 +132,7 @@ public final class CenduHeldView {
         var mc=Minecraft.getInstance();
         double distance=mc.player==null ? 0 : mc.player.distanceTo(p);
         CenduDetails.submit(p,item,stack,out,light,itemPose,f,false,distance);
-        if (distance>32) return true;
+        if (distance>32 || !com.myriad.client.state.ClientPreferences.Option.CENDU_COSMETICS.on()) return true;
         var kit=new Kit(p,stack,out,light);
         float cape=(float)(.08+.63*f.speed()+.19*f.stop()+.12*f.push()+.045*Math.sin(f.clock()*.19));
         float knot=(float)(.19*Math.sin(f.clock()*.37)+.52*f.turn()+.32*f.lateral());

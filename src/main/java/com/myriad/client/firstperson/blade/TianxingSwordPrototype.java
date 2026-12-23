@@ -76,9 +76,28 @@ public final class TianxingSwordPrototype {
                 .getNormalizedRotation(new Quaternionf());
     }
 
+    public static final double INSPECT_DURATION = 58.0;
+    private static final double INSPECT_CANCEL_SPAN = 4.0;
+    private record InspectKey(double t, Pose pose) {}
+    // 「引律 · 试雷缠锋」: level foreground crossguard presentation -> twin-wing charge & spiral coil -> crisp upward discharge flick -> disciplined judge's stop -> settle.
+    private static final InspectKey[] INSPECT_KEYS = {
+            new InspectKey(0.00, REST),
+            new InspectKey(0.11, guard(v(.68f, -.59f, -.98f), v(.32f, .76f, -.57f), v(-.08f, .18f, -.98f))),
+            new InspectKey(0.24, guard(v(.54f, -.44f, -1.04f), v(.78f, .44f, -.44f), v(.05f, .16f, -.98f))),
+            new InspectKey(0.46, guard(v(.52f, -.43f, -1.06f), v(.76f, .48f, -.43f), v(.08f, .20f, -.97f))),
+            new InspectKey(0.60, guard(v(.56f, -.46f, -1.04f), v(.68f, .56f, -.47f), v(.22f, -.04f, -.97f))),
+            new InspectKey(0.70, guard(v(.66f, -.36f, -1.16f), v(.04f, .96f, -.27f), v(-.86f, .12f, -.50f))),
+            new InspectKey(0.79, guard(v(.64f, -.48f, -1.12f), v(.12f, .88f, -.46f), v(.18f, -.02f, -.98f))),
+            new InspectKey(0.89, guard(v(.67f, -.51f, -1.06f), v(.10f, .88f, -.46f), v(-.04f, .00f, -1.00f))),
+            new InspectKey(1.00, REST)
+    };
+
     private int cut = -1;
     private double equippedAt = Double.NEGATIVE_INFINITY;
     private float initialEquipDrop;
+    private double inspectStart = Double.NEGATIVE_INFINITY;
+    private double inspectCancelAt = Double.NEGATIVE_INFINITY;
+    private Pose inspectCancelFrom = REST;
 
     // On the first visible frame of a real equip, inherit vanilla's height once. Its later
     // samples also include item-swap recovery, which can outlast the entire authored cut.
@@ -96,8 +115,37 @@ public final class TianxingSwordPrototype {
     public double sweepEnd() { return sweepStart() + swing; }
     public double returnStart() { return guardUntil; }
     public double settledAt() { return guardUntil + (cut == 1 ? 11 : 15); }
-    public void reset() { cut = -1; initialEquipDrop = 0; }
+    public void reset() {
+        cut = -1; initialEquipDrop = 0;
+        inspectStart = Double.NEGATIVE_INFINITY; inspectCancelAt = Double.NEGATIVE_INFINITY; inspectCancelFrom = REST;
+    }
     public boolean active(double now) { return cut >= 0 && now >= start && now < settledAt(); }
+    public boolean inspecting(double now) {
+        if (!Double.isFinite(now) || active(now)) return false;
+        if (Double.isFinite(inspectStart) && now >= inspectStart && now < inspectStart + INSPECT_DURATION) return true;
+        return Double.isFinite(inspectCancelAt) && now >= inspectCancelAt && now < inspectCancelAt + INSPECT_CANCEL_SPAN;
+    }
+    /** Normalized [0..1] progress strictly during main inspect playback (0 when cancelled/idle). */
+    public double inspectProgress(double now) {
+        if (!Double.isFinite(now) || active(now) || !Double.isFinite(inspectStart)
+                || now < inspectStart || now >= inspectStart + INSPECT_DURATION) return 0;
+        return (now - inspectStart) / INSPECT_DURATION;
+    }
+    public boolean inspect(double now) {
+        if (!Double.isFinite(now) || active(now) || inspecting(now)) return false;
+        initialEquipDrop = 0;
+        inspectStart = now;
+        inspectCancelAt = Double.NEGATIVE_INFINITY;
+        inspectCancelFrom = REST;
+        return true;
+    }
+    public void cancelInspect(double now) {
+        if (!Double.isFinite(now) || !inspecting(now)) return;
+        if (Double.isFinite(inspectCancelAt) && now >= inspectCancelAt) return;
+        inspectCancelFrom = sampleInspect(now);
+        inspectStart = Double.NEGATIVE_INFINITY;
+        inspectCancelAt = now;
+    }
 
     public void attack(double now, double cooldownTicks) {
         if (!Double.isFinite(now) || cut >= 0 && start == now) return;
@@ -106,6 +154,9 @@ public final class TianxingSwordPrototype {
         double delta = .04;
         var prior = sample(now - delta);
         var current = sample(now);
+        inspectStart = Double.NEGATIVE_INFINITY;
+        inspectCancelAt = Double.NEGATIVE_INFINITY;
+        inspectCancelFrom = REST;
         entryVelocity = new Vector3f(current.grip).sub(prior.grip).div((float) delta);
         var turn = prior.rotation.difference(current.rotation, new Quaternionf()).normalize();
         if (turn.w < 0) turn.set(-turn.x, -turn.y, -turn.z, -turn.w);
@@ -124,8 +175,23 @@ public final class TianxingSwordPrototype {
         chainUntil = now + Math.max(16, cadence + 12);
     }
 
+    private Pose sampleInspect(double now) {
+        if (Double.isFinite(inspectCancelAt) && now >= inspectCancelAt && now < inspectCancelAt + INSPECT_CANCEL_SPAN) {
+            return inspectCancelFrom.toward(REST, ease((now - inspectCancelAt) / INSPECT_CANCEL_SPAN));
+        }
+        if (!Double.isFinite(inspectStart) || now < inspectStart || now >= inspectStart + INSPECT_DURATION) return REST;
+        double u = (now - inspectStart) / INSPECT_DURATION;
+        for (int i = 1; i < INSPECT_KEYS.length; i++) {
+            if (u <= INSPECT_KEYS[i].t) {
+                double frac = (u - INSPECT_KEYS[i - 1].t) / (INSPECT_KEYS[i].t - INSPECT_KEYS[i - 1].t);
+                return INSPECT_KEYS[i - 1].pose.toward(INSPECT_KEYS[i].pose, ease(frac));
+            }
+        }
+        return REST;
+    }
+
     private Pose sample(double now) {
-        if (!active(now)) return REST;
+        if (!active(now)) return inspecting(now) ? sampleInspect(now) : REST;
         double age = now - start;
         var stroke = CUTS[cut];
         if (age < windup) {
@@ -192,9 +258,18 @@ public final class TianxingSwordPrototype {
         return new Matrix4f().translation(p).rotate(q).scale(SCALE);
     }
 
-    /** Walk, breathing and turn lag fade to zero over the authored cut. */
+    /** Walk, breathing and turn lag fade over authored cuts and attenuate cleanly during inspect. */
     public double microWeight(double now) {
-        if (!active(now)) return 1;
+        if (!active(now)) {
+            if (!inspecting(now)) return 1;
+            if (Double.isFinite(inspectCancelAt) && now >= inspectCancelAt) {
+                return .22 + .78 * ease((now - inspectCancelAt) / INSPECT_CANCEL_SPAN);
+            }
+            double age = now - inspectStart;
+            double enter = ease(age / 5.0);
+            double exit = ease((age - (INSPECT_DURATION - 6.0)) / 6.0);
+            return 1.0 - .78 * enter * (1.0 - exit);
+        }
         if (now < sweepStart()) return Math.pow(1 - (now - start) / windup, 2);
         return ease((now - sweepEnd()) / 5.5);
     }

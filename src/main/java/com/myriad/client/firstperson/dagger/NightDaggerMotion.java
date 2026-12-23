@@ -10,6 +10,7 @@ public final class NightDaggerMotion {
         }
     }
     public static final Pose IDLE = new Pose(.585,-.18,-.93,-11,-16,11,-6,0);
+    public static final double INSPECT_DURATION = 60.0;
     private record Key(double time, Pose pose) { }
     private static Key k(double t, double x,double y,double z,double pitch,double yaw,double roll,double wrist) {
         return k(t,x,y,z,pitch,yaw,roll,wrist,0);
@@ -31,11 +32,25 @@ public final class NightDaggerMotion {
             k(.62,-.12,-.22,-1.12,8,-5,92,-20,180),
             k(.69,-.19,-.25,-1.15,8,-4,94,-20,180), k(.83,.15,-.45,-1.05,0,-10,77,-8,139), new Key(1,IDLE)}
     };
+    // "影刺 · 翻刃观锋": reverse-grip lift -> crisp 180° palm flip -> forward-grip edge showcase -> reverse catch.
+    private static final Key[] INSPECT_KEYS = {
+        new Key(0, IDLE),
+        k(.16, .38, -.15, -.96, 14, -32, 34, -10, 0),
+        k(.28, .33, -.11, -.98, 18, -24, 42, 18, 12),
+        k(.42, .28, -.10, -.96, 20, 36, 26, -18, 180),
+        k(.56, .34, -.13, -.94, 24, 64, 14, -8, 180),
+        k(.68, .27, -.15, -.98, 16, 46, 32, 14, 180),
+        k(.82, .42, -.18, -.94, 6, -18, 52, -16, 0),
+        new Key(1, IDLE)
+    };
     private int index = -1;
     private double start = Double.NEGATIVE_INFINITY;
     private double duration;
     private double lastPress=Double.NEGATIVE_INFINITY;
     private Pose entry = IDLE, entryBefore = IDLE;
+    private boolean inspecting;
+    private double inspectStart = Double.NEGATIVE_INFINITY;
+    private Pose inspectEntry = IDLE;
 
     /** Call only for an unconsumed, fully recovered vanilla left-click. */
     public void attack(double tick, double recoveryTicks) {
@@ -44,6 +59,8 @@ public final class NightDaggerMotion {
     void attack(double tick,double firstRenderTick,double recoveryTicks,Pose previous) {
         if(!Double.isFinite(tick)||tick==lastPress)return;
         entryBefore = previous.equals(sample(tick)) ? sample(tick - MeleeStrokeTiming.ENTRY_SAMPLE) : previous;
+        inspecting = false;
+        inspectStart = Double.NEGATIVE_INFINITY;
         lastPress=tick;
         boolean restart = index < 0 || tick < start || tick - start > duration + 28;
         index = restart ? 0 : (index + 1) % 3;
@@ -54,8 +71,50 @@ public final class NightDaggerMotion {
     public static double durationFor(double recoveryTicks) {
         return MeleeStrokeTiming.recovery(recoveryTicks);
     }
+    public boolean inspect(double tick) {
+        if (!Double.isFinite(tick) || inspecting(tick)) return false;
+        if (index >= 0 && hasAttackPose(tick)) return false;
+        inspectEntry = sample(tick);
+        inspecting = true;
+        inspectStart = tick;
+        index = -1;
+        start = Double.NEGATIVE_INFINITY;
+        duration = 0;
+        return true;
+    }
+    public boolean inspecting(double tick) {
+        return Double.isFinite(tick) && inspecting && tick >= inspectStart && tick < inspectStart + INSPECT_DURATION;
+    }
+    public double inspectProgress(double tick) {
+        return inspecting(tick) ? (tick - inspectStart) / INSPECT_DURATION : -1;
+    }
+    public void cancelInspect(double tick) {
+        if (!inspecting(tick)) { inspecting = false; return; }
+        entryBefore = sample(tick - MeleeStrokeTiming.ENTRY_SAMPLE);
+        entry = sample(tick);
+        inspecting = false;
+        inspectStart = Double.NEGATIVE_INFINITY;
+        index = -1;
+        start = tick;
+        duration = 4;
+    }
+    private boolean hasAttackPose(double tick) {
+        return (tick >= start || index == 1 && tick >= lastPress) && tick < start + duration;
+    }
     public Pose sample(double tick) {
-        if (!hasPose(tick)) return IDLE;
+        if (inspecting(tick)) {
+            double progress = (tick - inspectStart) / INSPECT_DURATION;
+            for (int i = 1; i < INSPECT_KEYS.length; i++) {
+                if (progress <= INSPECT_KEYS[i].time) {
+                    Key a = INSPECT_KEYS[i - 1], b = INSPECT_KEYS[i];
+                    double u = (progress - a.time) / (b.time - a.time);
+                    u = u * u * (3 - 2 * u);
+                    return (i == 1 ? inspectEntry : a.pose).blend(b.pose, u);
+                }
+            }
+            return IDLE;
+        }
+        if (!hasAttackPose(tick)) return IDLE;
         if (tick < start) return entry;
         double progress = (tick-start)/duration;
         if(index<0) {
@@ -81,17 +140,18 @@ public final class NightDaggerMotion {
         double u = progress(tick);
         return u < 0 ? IDLE : IDLE.blend(GUARD, Math.pow(Math.sin(Math.PI*u), 2));
     }
-    public boolean offStrike(double tick) { return index == 1 && hasPose(tick); }
+    public boolean offStrike(double tick) { return index == 1 && hasAttackPose(tick); }
 
     private double hitPath() { return index == 0 ? .40 : index == 1 ? .47 : .49; }
     private double endPath() { return index == 0 ? .55 : index == 1 ? .70 : .62; }
     public int index() { return index; }
     boolean hasPose(double tick) {
-        return (tick >= start || index == 1 && tick >= lastPress) && tick < start + duration;
+        return inspecting(tick) || hasAttackPose(tick);
     }
     public void interrupt(double tick) {
+        if (inspecting(tick)) { cancelInspect(tick); return; }
         if(index<0)return;
-        if(!hasPose(tick)){reset();return;}
+        if(!hasAttackPose(tick)){reset();return;}
         entryBefore=sample(tick - MeleeStrokeTiming.ENTRY_SAMPLE);
         entry=sample(tick);index=-1;start=tick;duration=3;
     }
@@ -100,7 +160,10 @@ public final class NightDaggerMotion {
     public double duration() { return duration; }
     public double started() { return start; }
     public double progress(double tick) { return Double.isFinite(tick)&&index>=0&&tick>=start&&tick<start+duration?(tick-start)/duration:-1; }
-    public void reset() { lastPress=Double.NEGATIVE_INFINITY; index=-1; start=Double.NEGATIVE_INFINITY; duration=0; entry=entryBefore=IDLE; }
+    public void reset() {
+        lastPress=Double.NEGATIVE_INFINITY; index=-1; start=Double.NEGATIVE_INFINITY; duration=0;
+        entry=entryBefore=IDLE; inspecting=false; inspectStart=Double.NEGATIVE_INFINITY; inspectEntry=IDLE;
+    }
     private Pose carry(Pose pose, double elapsed, double span) {
         double f = MeleeStrokeTiming.carry(elapsed,span);
         return new Pose(pose.x + (entry.x-entryBefore.x)*f, pose.y + (entry.y-entryBefore.y)*f,

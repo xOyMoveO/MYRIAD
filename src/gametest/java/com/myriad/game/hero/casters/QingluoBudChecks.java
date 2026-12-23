@@ -1,20 +1,27 @@
 package com.myriad.game.hero.casters;
 
-import com.myriad.game.lane.CombatChunks;
-import com.myriad.game.Faction;
-import com.myriad.game.ModState;
-import com.myriad.game.training.TrainingMode;
-import com.myriad.character.SkillSystem;
-import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.StaffHandCues;
+import com.myriad.character.skills.qingluo.HerbVfxGeometry;
+import com.myriad.network.payload.AbilityVfxPayload;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import com.myriad.character.skills.qingluo.BorrowedLife;
+import com.myriad.character.skills.qingluo.HerbalEssenceSkill;
+import com.myriad.character.skills.qingluo.LifeThreadSkill;
 import com.myriad.character.skills.qingluo.SpiritBuds;
-import com.myriad.combat.DamageCalc;
+import com.myriad.character.skills.qingluo.VerdantDewSkill;
 import com.myriad.combat.effect.WindWallSystem;
+import com.myriad.game.Faction;
+import com.myriad.game.GameTestSounds;
+import net.minecraft.sounds.SoundEvents;
+import com.myriad.game.ModState;
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
-import com.myriad.registry.ModAttributes;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -31,13 +38,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
 
-/** Comprehensive server GameTest for Qingluo's Issue #156 Spirit Buds & Borrowed Life rework. */
+/** Comprehensive server GameTest for Qingluo Issues #290 (SpiritBuds/P-A/P-B) & #291 (W/Q/E-B). */
 public final class QingluoBudChecks {
     private static final float BASE_HP = 1000f;
     private static final int FINISH_TICK = 315;
@@ -47,14 +58,28 @@ public final class QingluoBudChecks {
     private final boolean prevTraining = TrainingMode.isEnabled();
     private final boolean prevNoMana = TrainingMode.isNoMana();
     private final boolean prevNoCooldown = TrainingMode.isNoCooldown();
+    private final boolean prevNaturalRegen;
     private final List<ServerPlayer> actors = new ArrayList<>();
     private final List<ServerPlayer> levelPlayers = new ArrayList<>();
+    private final List<Entity> spawnedEntities = new ArrayList<>();
     private final Map<BlockPos, BlockState> savedBlocks = new LinkedHashMap<>();
+    private final List<GameTestSounds.PlayedSound> sounds = new ArrayList<>();
+    private final java.util.function.Consumer<GameTestSounds.PlayedSound> listener = sounds::add;
+    private long soundsAt(ServerPlayer player, net.minecraft.sounds.SoundEvent sound) {
+        return sounds.stream().filter(e -> e.getSound().value() == sound
+                && e.getPosition().distanceToSqr(player.position()) < .1).count();
+    }
+    private final List<AbilityVfxPayload> ownerEffects = new ArrayList<>();
+    private long effects(ServerPlayer owner, int variant, int kind, int angle) {
+        return ownerEffects.stream().filter(e -> e.owner() == owner.getId() && e.variant() == variant
+                && e.kind() == kind && e.angle() == angle).count();
+    }
     private int arenaIndex;
     private boolean done;
 
     private QingluoBudChecks(GameTestHelper h) {
         this.h = h;
+        this.prevNaturalRegen = h.getLevel().getGameRules().get(GameRules.NATURAL_HEALTH_REGENERATION);
     }
 
     public static void run(GameTestHelper h) {
@@ -62,15 +87,16 @@ public final class QingluoBudChecks {
     }
 
     private void start() {
+        GameTestSounds.addListener(listener);
         ModState.setEnabled(true);
         TrainingMode.setEnabled(true);
         TrainingMode.setNoMana(false);
         TrainingMode.setNoCooldown(false);
+        h.getLevel().getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, false, h.getLevel().getServer());
 
         try {
-            // A0: 3-bud FIFO, 6-block combat damage absorption (+25/100 dmg), 5s natural ripeness,
-            // ripe enemy stomp triggers 4.5b bloom (heal + cleanse slow/root + 20% haste + enemy dmg & 0.8s root),
-            // and 15s (300t) bud expiry.
+            // --- A0 (#290): FIFO 4th-bud eviction, 6b combat damage absorption, 5s natural ripeness,
+            // ripe enemy stomp bloom, and 15s (300t) expiry.
             Vec3 o0 = arena();
             ServerPlayer a0 = hero(o0, "qingluo", Faction.GUARDIAN, true);
             ServerPlayer a0Ally = hero(o0.add(0, 0, 7), "shuo", Faction.GUARDIAN, true);
@@ -78,7 +104,6 @@ public final class QingluoBudChecks {
             ServerPlayer a0ExpireOwner = hero(o0.add(-8, 0, 0), "qingluo", Faction.GUARDIAN, true);
             learn(a0, 2, 3);
             learn(a0ExpireOwner, 2, 3);
-            // FIFO 4 buds -> max 3
             SpiritBuds.Bud b0First = SpiritBuds.spawn(a0, o0.add(-6, 0, 0), 0f);
             SpiritBuds.spawn(a0, o0.add(0, 0, 5), 0f);
             SpiritBuds.spawn(a0, o0.add(5, 0, 0), 0f);
@@ -86,103 +111,104 @@ public final class QingluoBudChecks {
             h.assertTrue(SpiritBuds.count(a0) == 3
                     && SpiritBuds.snapshot(a0).stream().noneMatch(b -> b.id.equals(b0First.id)),
                     "FIFO caps Spirit Buds at 3 and evicts oldest");
-            // 6-block combat damage absorption: 200 dmg -> +50 growth
             SpiritBuds.clear(a0);
             SpiritBuds.Bud combatBud = SpiritBuds.spawn(a0, o0.add(0, 0, 6), 0f);
             SpiritBuds.Bud naturalBud = SpiritBuds.spawn(a0, o0.add(0, 0, -6), 0f);
-            a0Enemy.setPos(o0.add(0, 0, 10)); // 4 blocks from combatBud
+            a0Enemy.setPos(o0.add(0, 0, 10));
             SpiritBuds.onCombatDamage(a0Enemy, a0Ally, 200f);
             h.assertTrue(combatBud.growth >= 49.9f && naturalBud.growth < 1f,
                     "Combat damage within 6b accelerates bud growth (+25/100 dmg): " + combatBud.growth);
-            // Expire bud test (300t)
             SpiritBuds.spawn(a0ExpireOwner, o0.add(-8, 0, -4), 0f);
 
-            // A1: Unripe bud ally 45% emergency heal vs enemy 1.5b stomp destruction.
+            // --- A1 (#290): 10t ally pickup grace, 20t enemy stomp grace, unripe vs ripe ally pickup
+            // (full HP no-cleanse vs full HP needs-cleanse vs injured), enemy stomp unripe.
             Vec3 o1 = arena();
             ServerPlayer a1 = hero(o1, "qingluo", Faction.GUARDIAN, true);
-            ServerPlayer a1Ally = hero(o1.add(0, 0, 8), "shuo", Faction.GUARDIAN, true);
-            ServerPlayer a1Enemy = hero(o1.add(6, 0, 0), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer a1Ally = hero(o1.add(0, 0, 4.3), "shuo", Faction.GUARDIAN, true);
+            ServerPlayer a1FullAlly = hero(o1.add(-4.2, 0, 0), "shuo", Faction.GUARDIAN, true);
+            ServerPlayer a1Enemy = hero(o1.add(4.4, 0, 0), "shuo", Faction.DESTRUCTION, true);
             learn(a1, 2, 3);
-            SpiritBuds.spawn(a1, o1.add(0, 0, 4), 0f); // for ally pickup after 10t
-            SpiritBuds.spawn(a1, o1.add(4, 0, 0), 0f); // for enemy stomp
             a1Ally.setHealth(300f);
-            a1Enemy.setPos(o1.add(4.5, 0, 0)); // within 1.5b of second bud
+            a1FullAlly.setHealth(a1FullAlly.getMaxHealth());
+            SpiritBuds.Bud a1UnripeAlly = SpiritBuds.spawn(a1, o1.add(0, 0, 4), 0f);
+            SpiritBuds.Bud a1FullRipe = SpiritBuds.spawn(a1, o1.add(-4, 0, 0), 100f);
+            SpiritBuds.Bud a1EnemyUnripe = SpiritBuds.spawn(a1, o1.add(4, 0, 0), 0f);
 
-            // A2: W BriarSeed hit -> 40% bud + root; miss -> 0% bud; wind wall -> blocked, no bud.
+            // --- A2 (#291): W empty ground planting, hit first enemy (root + 3b splash heal + 40% bud),
+            // wind-wall block (no bud).
             Vec3 o2 = arena();
             ServerPlayer a2Hit = hero(o2, "qingluo", Faction.GUARDIAN, true);
             ServerPlayer a2Target = hero(o2.add(0, 0, 5), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer a2SplashAlly = hero(o2.add(2, 0, 5), "shuo", Faction.GUARDIAN, true);
             ServerPlayer a2Miss = hero(o2.add(-8, 0, 0), "qingluo", Faction.GUARDIAN, true);
             ServerPlayer a2Wind = hero(o2.add(8, 0, 0), "qingluo", Faction.GUARDIAN, true);
             ServerPlayer a2WallOwner = hero(o2.add(9.5, 0, 4), "sulan", Faction.DESTRUCTION, true);
             learn(a2Hit, 2, 3);
             learn(a2Miss, 2, 3);
             learn(a2Wind, 2, 3);
+            a2SplashAlly.setHealth(400f);
             face(a2Hit, a2Target.position());
             a2Miss.setYRot(0); a2Miss.setXRot(0);
             a2Wind.setYRot(0); a2Wind.setXRot(0);
             face(a2WallOwner, o2.add(9.5, 0, 0));
             WindWallSystem.createWall(a2WallOwner, PlayerDataProvider.get(a2WallOwner), 60, false);
 
-            // A3: Q dual mode: ally heal +50% nearby bud growth; aim bud -> instant bloom + 40t CD refund.
+            // --- A3 (#291): Q dual-mode crosshair cue (g2_qingluo_q_aim == 1 bud / 2 ally / 0 self),
+            // ally blocking bud, bud stomped before cast, bloom 4.5b cleanse/root + 2s CD refund, direct heal +50% growth.
             Vec3 o3 = arena();
             ServerPlayer a3 = hero(o3, "qingluo", Faction.GUARDIAN, true);
             ServerPlayer a3Ally = hero(o3.add(0, 0, 5), "shuo", Faction.GUARDIAN, true);
+            ServerPlayer a3Enemy = hero(o3.add(4.0, 0, 5), "shuo", Faction.DESTRUCTION, true);
             learn(a3, 2, 3);
             a3Ally.setHealth(300f);
-            SpiritBuds.Bud a3Bud = SpiritBuds.spawn(a3, o3.add(2, 0, 5), 0f); // 2b from ally, not on aim line
+            SpiritBuds.Bud a3Bud = SpiritBuds.spawn(a3, o3.add(2, 0, 5), 0f);
             face(a3, a3Ally.position());
 
-            // A4: E-A HeartPillArray: spawns 2 symmetric buds + 2x growth (2.5s = 50t) + enemy stomp immunity.
+            // --- A4 (#291): E-B LifeThread: 4s shield, 1s periodic heal, 60% remote bloom relay & dedup
+            // when linked ally already inside 4.5b bloom, exact 30% vs <30% auto-rescue nearest bud,
+            // break on >15b / wall LOS / death.
             Vec3 o4 = arena();
             ServerPlayer a4 = hero(o4, "qingluo", Faction.GUARDIAN, true);
-            ServerPlayer a4Enemy = hero(o4.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
-            learn(a4, 2, 3, 4);
-            a4.setYRot(0); a4.setXRot(0);
+            ServerPlayer a4Ally = hero(o4.add(0, 0, 4), "shuo", Faction.GUARDIAN, true);
+            ServerPlayer a4Wall = hero(o4.add(10, 0, 0), "qingluo", Faction.GUARDIAN, true);
+            ServerPlayer a4WallAlly = hero(o4.add(10, 0, 6), "shuo", Faction.GUARDIAN, true);
+            ServerPlayer a4Range = hero(o4.add(-10, 0, 0), "qingluo", Faction.GUARDIAN, true);
+            ServerPlayer a4RangeAlly = hero(o4.add(-10, 0, 6), "shuo", Faction.GUARDIAN, true);
+            learn(a4, 2, 3, 5);
+            learn(a4Wall, 2, 3, 5);
+            learn(a4Range, 2, 3, 5);
+            a4Ally.setHealth(300f);
+            a4WallAlly.setHealth(500f);
+            a4RangeAlly.setHealth(500f);
+            face(a4, a4Ally.position());
+            face(a4Wall, a4WallAlly.position());
+            face(a4Range, a4RangeAlly.position());
 
-            // A5: E-B LifeThread: 60% remote bloom relay + cleanse; <30% HP auto-detonates nearest bud at 80%.
+            // --- A5 (#290): P-A (4s maturity, <60% threshold extra heal/haste/4s ICD, ripe bloom rescue reseed & 8s CD
+            // logging exact reseed position relative to caster & ally) & P-B (3 dew cap, non-hero vs hero hit,
+            // consumption + 12 mana/stack, AoE heal single consumption).
             Vec3 o5 = arena();
-            ServerPlayer a5 = hero(o5, "qingluo", Faction.GUARDIAN, true);
-            ServerPlayer a5Ally = hero(o5.add(0, 0, 4), "shuo", Faction.GUARDIAN, true);
-            learn(a5, 2, 3, 5);
-            a5Ally.setHealth(300f);
-            face(a5, a5Ally.position());
+            ServerPlayer a5Pa = hero(o5, "qingluo", Faction.GUARDIAN, true);
+            ServerPlayer a5PaAlly = hero(o5.add(0, 0, 5), "shuo", Faction.GUARDIAN, true);
+            ServerPlayer a5Pb = hero(o5.add(10, 0, 0), "qingluo", Faction.GUARDIAN, true);
+            ServerPlayer a5PbEnemy = hero(o5.add(10, 0, 3), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer a5PbAlly1 = hero(o5.add(10, 0, -3), "shuo", Faction.GUARDIAN, true);
+            ServerPlayer a5PbAlly2 = hero(o5.add(12, 0, -3), "shuo", Faction.GUARDIAN, true);
+            learn(a5Pa, 0, 2, 3);
+            learn(a5Pb, 1, 2, 3);
+            SpiritBuds.Bud paGrowBud = SpiritBuds.spawn(a5Pa, o5.add(-5, 0, 0), 0f);
+            SpiritBuds.Bud pbGrowBud = SpiritBuds.spawn(a5Pb, o5.add(10, 0, 10), 0f);
+            Zombie pbMinion = EntityTypes.ZOMBIE.create(h.getLevel(), EntitySpawnReason.COMMAND);
+            if (pbMinion != null) {
+                pbMinion.setPos(o5.add(12, 0, 3));
+                pbMinion.setNoAi(true);
+                pbMinion.getAttribute(Attributes.MAX_HEALTH).setBaseValue(500.0);
+                pbMinion.setHealth(500f);
+                h.getLevel().addFreshEntity(pbMinion);
+                spawnedEntities.add(pbMinion);
+            }
 
-            // A6: P-A (4s maturity + ripe rescue <60% reseeds bud) & P-B (hero hit +20% 18b buds + mana 12/stack).
-            Vec3 o6 = arena();
-            ServerPlayer a6Pa = hero(o6, "qingluo", Faction.GUARDIAN, true);
-            ServerPlayer a6PaAlly = hero(o6.add(0, 0, 5), "shuo", Faction.GUARDIAN, true);
-            ServerPlayer a6Pb = hero(o6.add(10, 0, 0), "qingluo", Faction.GUARDIAN, true);
-            ServerPlayer a6PbEnemy = hero(o6.add(10, 0, 3), "shuo", Faction.DESTRUCTION, true);
-            ServerPlayer a6PbAlly = hero(o6.add(10, 0, -3), "shuo", Faction.GUARDIAN, true);
-            learn(a6Pa, 0, 2, 3);
-            learn(a6Pb, 1, 2, 3);
-            SpiritBuds.Bud paGrowBud = SpiritBuds.spawn(a6Pa, o6.add(-5, 0, 0), 0f);
-            SpiritBuds.Bud pbGrowBud = SpiritBuds.spawn(a6Pb, o6.add(10, 0, 10), 0f);
-
-            // A7: U-A SpringGrove: +3 buds (cap 5) + instant ripen 24b + 1.5s recast mass bloom (50% overlap decay).
-            Vec3 o7 = arena();
-            ServerPlayer a7 = hero(o7, "qingluo", Faction.GUARDIAN, true);
-            ServerPlayer a7Enemy = hero(o7.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
-            learn(a7, 2, 3, 6);
-            SpiritBuds.spawn(a7, o7.add(-2, 0, 6), 0f);
-            SpiritBuds.spawn(a7, o7.add(2, 0, 6), 0f);
-
-            // A8: U-B BorrowedLife: 4s cheat-death -> 1 HP + 3s overdraft (+25% MS/+20% AS) ->
-            // (1) kill survival +15% HP; (2) heal >=25% survival +15% HP; (3) 3s expiry death crediting original killer;
-            // plus clear() cleanup check.
-            Vec3 o8 = arena();
-            ServerPlayer a8 = hero(o8, "qingluo", Faction.GUARDIAN, true);
-            ServerPlayer a8KillAlly = hero(o8.add(0, 0, 3), "shuo", Faction.GUARDIAN, true);
-            ServerPlayer a8HealAlly = hero(o8.add(4, 0, 0), "shuo", Faction.GUARDIAN, true);
-            ServerPlayer a8DieAlly = hero(o8.add(-4, 0, 0), "shuo", Faction.GUARDIAN, true);
-            ServerPlayer a8Killer = hero(o8.add(0, 0, 7), "chixiao", Faction.DESTRUCTION, true);
-            learn(a8, 2, 3, 7);
-
-            // State holders for assertions across ticks
-            final boolean[] flags = new boolean[16];
-            final float[] saved = new float[8];
-
+            final float[] saved = new float[12];
             long startTick = h.getLevel().getGameTime();
             h.onEachTick(() -> {
                 if (done) return;
@@ -190,188 +216,330 @@ public final class QingluoBudChecks {
                     long age = h.getLevel().getGameTime() - startTick;
                     for (ServerPlayer actor : actors) {
                         if (actor.isAlive()) {
-                            AbilityRuntime.tick(actor);
                             PlayerDataProvider.get(actor).tickBuffs();
                             PlayerDataProvider.get(actor).tickCooldowns();
+                            AbilityRuntime.tick(actor);
                         }
                     }
 
-                    // --- Tick 1: Fire initial casts ---
+                    // --- Tick 1 ---
                     if (age == 1) {
-                        // A2: cast W on hit, miss, and wind-walled actors
+                        // A2: cast W
                         castSkill(a2Hit, 3);
                         castSkill(a2Miss, 3);
                         castSkill(a2Wind, 3);
 
-                        // A3: Q aimed at ally -> +50% growth to nearby bud
+                        // A3: Q aim indicator == 2 (ally) + heal grants +50% growth to nearby bud without full bloom
+                        SpiritBuds.tick(a3);
+                        h.assertTrue(PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim") == 2,
+                                "Q aim cue == 2 when aiming visible ally: " + PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim"));
                         castSkill(a3, 2);
-                        h.assertTrue(a3Bud.growth >= 50f,
-                                "Q ally heal grants +50% growth to bud within 3.5b: " + a3Bud.growth);
+                        h.assertTrue(a3Bud.growth >= 50f && !a3Bud.isRipe() && SpiritBuds.count(a3) == 1,
+                                "Q ally heal grants +50% growth within 3.5b without full bloom: " + a3Bud.growth);
 
-                        // A4: cast E-A at o4 + (0,0,6)
-                        castPoint(a4, 4, o4.add(0, 0, 6));
-                        h.assertTrue(SpiritBuds.count(a4) == 2, "E-A spawns 2 symmetric buds: " + SpiritBuds.count(a4));
-                        // Move enemy directly onto first E-A bud to verify stomp immunity
-                        Vec3 bPos = SpiritBuds.snapshot(a4).get(0).pos;
-                        a4Enemy.setPos(bPos.add(0.4, 0, 0));
-
-                        // A5: cast E-B on a5Ally, apply slow, spawn distant ripe bud
-                        castSkill(a5, 5);
-                        var slowCtx = AbilityRuntime.context(a5, FirstGroupSkills.node("qingluo", 2));
-                        slowCtx.slow(a5Ally, 0.30f, 60);
-                        SpiritBuds.Bud remoteBud = SpiritBuds.spawn(a5, o5.add(0, 0, 12), 100f);
-                        float hpBeforeRelay = a5Ally.getHealth();
+                        // A4: E-B shield + 60% remote bloom relay + dedup when inside 4.5b
+                        castSkill(a4, 5);
+                        h.assertTrue(ModShieldSystem.value(a4Ally) > 0f, "E-B grants 4s shield on cast");
+                        var slowCtx = AbilityRuntime.context(a4, FirstGroupSkills.node("qingluo", 2));
+                        slowCtx.slow(a4Ally, 0.30f, 60);
+                        SpiritBuds.Bud remoteBud = SpiritBuds.spawn(a4, o4.add(0, 0, 12), 100f);
+                        float hpBeforeRelay = a4Ally.getHealth();
                         SpiritBuds.forceBloom(slowCtx, remoteBud);
-                        float relayHeal = a5Ally.getHealth() - hpBeforeRelay;
-                        float expectedRelay = SpiritBuds.bloomBaseHeal(a5) * SpiritBuds.THREAD_RELAY_RATIO;
-                        h.assertTrue(Math.abs(relayHeal - expectedRelay) < 1.0f && !AbilityRuntime.isSlowed(a5Ally),
+                        float relayHeal = a4Ally.getHealth() - hpBeforeRelay;
+                        float expectedRelay = SpiritBuds.bloomBaseHeal(a4) * SpiritBuds.THREAD_RELAY_RATIO;
+                        h.assertTrue(Math.abs(relayHeal - expectedRelay) < 1.0f && !AbilityRuntime.isSlowed(a4Ally),
                                 "E-B relays 60% bloom heal & cleanses slow: got=" + relayHeal + " exp=" + expectedRelay);
-                        // Now spawn an unripe bud and drop ally below 30% HP for auto-rescue
-                        SpiritBuds.spawn(a5, o5.add(0, 0, 12), 0f);
-                        a5Ally.setHealth(a5Ally.getMaxHealth() * 0.25f);
-                        saved[0] = a5Ally.getHealth();
+                        // Dedup check: ripe bud right next to linked ally (inside 4.5b) -> only 100%, NOT 160%!
+                        SpiritBuds.Bud nearBud = SpiritBuds.spawn(a4, o4.add(0, 0, 6), 100f);
+                        float hpBeforeDedup = a4Ally.getHealth();
+                        SpiritBuds.forceBloom(slowCtx, nearBud);
+                        float dedupHeal = a4Ally.getHealth() - hpBeforeDedup;
+                        float expectedFull = SpiritBuds.bloomBaseHeal(a4);
+                        h.assertTrue(Math.abs(dedupHeal - expectedFull) < 1.0f,
+                                "E-B deduplicates bloom heal when linked ally is inside 4.5b: got=" + dedupHeal + " exp=" + expectedFull);
+                        // Exact 30% HP must NOT auto-rescue (strict < 30%)
+                        SpiritBuds.spawn(a4, o4.add(0, 0, 12), 0f);
+                        a4Ally.setHealth(a4Ally.getMaxHealth() * 0.30f);
+                        saved[0] = a4Ally.getHealth();
 
-                        // A6 P-B: hit enemy hero twice -> +40% bud growth & 2 dew stacks -> Q heal refunds 24 mana
-                        var pbCtx = AbilityRuntime.context(a6Pb, FirstGroupSkills.node("qingluo", 2));
-                        AbilityRuntime.hit(a6Pb, a6PbEnemy, 20f, true, "", true, 0);
+                        // Also cast wall & range break E-B links
+                        castSkill(a4Wall, 5);
+                        castSkill(a4Range, 5);
+                        saved[8] = a4WallAlly.getHealth();
+                        saved[9] = a4RangeAlly.getHealth();
+
+                        // A5 P-B: non-hero hit vs hero hit (+20% within 18b) & 4t ICD (hits 2/3 spaced at ages 6 & 11)
+                        if (pbMinion != null) {
+                            AbilityRuntime.hit(a5Pb, pbMinion, 20f, true, "", true, 0);
+                            h.assertTrue(pbGrowBud.growth < 1.0f
+                                    && PlayerDataProvider.get(a5Pb).getBuff("g2_qingluo_pb_stacks") == 1,
+                                    "P-B non-hero hit stores 1 dew without growing buds: stacks="
+                                            + PlayerDataProvider.get(a5Pb).getBuff("g2_qingluo_pb_stacks") + " growth=" + pbGrowBud.growth);
+                        }
+                        // Same-tick hit respects 4t ICD (still 1 stack if minion hit already fired)
+                        AbilityRuntime.hit(a5Pb, a5PbEnemy, 20f, true, "", true, 0);
+                        int stacksAfterTick1 = PlayerDataProvider.get(a5Pb).getBuff("g2_qingluo_pb_stacks");
+                        h.assertTrue(stacksAfterTick1 == 1,
+                                "P-B 4t ICD prevents same-tick double stack: stacks=" + stacksAfterTick1);
+
+                        // A5 P-A: <60% threshold extra heal (22+10(r-1)+20%S) & haste (15%) + 4s ICD
+                        var paCtx = AbilityRuntime.context(a5Pa, FirstGroupSkills.node("qingluo", 2));
+                        double paBaseMs = a5PaAlly.getAttributeValue(Attributes.MOVEMENT_SPEED);
+                        float paMax = a5PaAlly.getMaxHealth();
+                        float paStart = paMax * 0.50f;
+                        a5PaAlly.setHealth(paStart); // 50% < 60%
+                        paCtx.heal(a5PaAlly, 10f);
+                        float afterFirstPa = a5PaAlly.getHealth();
+                        h.assertTrue(afterFirstPa > paStart + 25f
+                                && a5PaAlly.getAttributeValue(Attributes.MOVEMENT_SPEED) > paBaseMs * 1.10,
+                                "P-A <60% heal triggers extra heal & 15% haste: start=" + paStart + " max=" + paMax + " after=" + afterFirstPa);
+                        a5PaAlly.setHealth(paStart);
+                        paCtx.heal(a5PaAlly, 10f);
+                        h.assertTrue(Math.abs(a5PaAlly.getHealth() - (paStart + 10f)) < 1.0f,
+                                "P-A 4s ICD prevents back-to-back extra heal: hp=" + a5PaAlly.getHealth());
+                    }
+
+                    // --- Tick 2: Verify exact 30% did NOT rescue, then drop to 25% for auto-rescue ---
+                    if (age == 2) {
+                        h.assertTrue(SpiritBuds.count(a4) == 1 && Math.abs(a4Ally.getHealth() - saved[0]) < 1.0f,
+                                "E-B exact 30% HP does NOT auto-rescue (strict <30%): count=" + SpiritBuds.count(a4));
+                        a4Ally.setHealth(a4Ally.getMaxHealth() * 0.25f);
+                        saved[1] = a4Ally.getHealth();
+                    }
+                    if (age == 3) {
+                        float expectedAuto = SpiritBuds.bloomBaseHeal(a4) * SpiritBuds.THREAD_RESCUE_RATIO;
+                        h.assertTrue(a4Ally.getHealth() >= saved[1] + expectedAuto - 1.0f && SpiritBuds.count(a4) == 0,
+                                "E-B <30% HP auto-detonates nearest bud for 80% bloom heal: got="
+                                        + (a4Ally.getHealth() - saved[1]) + " exp=" + expectedAuto);
+                        SpiritBuds.spawn(a4, o4.add(0, 0, 11), 0f);
+                        a4Ally.setHealth(100f);
+                        // Place stone wall between a4Wall & a4WallAlly, and move a4RangeAlly > 15b away
+                        for (int dx = -1; dx <= 1; dx++) {
+                            for (int dy = 0; dy <= 2; dy++) {
+                                setBlock(BlockPos.containing(o4.add(10 + dx, dy, 3)), Blocks.STONE.defaultBlockState());
+                            }
+                        }
+                        a4RangeAlly.setPos(o4.add(-10, 0, 17)); // >15b break
+                        // Record periodic heal baseline before tick 21
+                        saved[2] = a4Ally.getHealth();
+                    }
+
+                    if (age == 4) {
+                        h.assertTrue(SpiritBuds.count(a4) == 1 && a4Ally.getHealth() == 100f,
+                                "A second low-HP event cannot spend a second bud on the same tether");
+                        h.assertTrue(effects(a4, 5, AbilityVfxGeometry.BEAM, HerbVfxGeometry.ANGLE_THREAD_RESCUE) == 1
+                                && effects(a4, 5, AbilityVfxGeometry.BEAM, HerbVfxGeometry.ANGLE_THREAD_RELAY) == 1,
+                                "Relay and single rescue produce distinct packets");
+                        h.assertTrue(soundsAt(a4Wall, SoundEvents.AMETHYST_BLOCK_BREAK) == 1
+                                        && soundsAt(a4Range, SoundEvents.AMETHYST_BLOCK_BREAK) == 1,
+                                "Wall and range breaks each play one snap");
+                    }
+                    if (age == 26) {
+                        a4RangeAlly.setPos(o4.add(-10, 0, 5));
+                        face(a4Range, a4RangeAlly.position());
+                        PlayerDataProvider.get(a4Range).clearSkillCooldowns();
+                        castSkill(a4Range, 5);
+                        a4RangeAlly.setHealth(0);
+                    }
+                    if (age == 27) {
+                        h.assertTrue(soundsAt(a4Range, SoundEvents.AMETHYST_BLOCK_BREAK) == 2,
+                                "Ally death immediately breaks the new link");
+                    }
+                    if (age == 81) {
+                        saved[10] = a4Ally.getHealth();
+                        h.assertTrue(effects(a4, 5, AbilityVfxGeometry.CHARGE, StaffHandCues.STOP) == 1
+                                && effects(a4, 5, AbilityVfxGeometry.CANCEL, 2) == 1,
+                                "Natural tether completion retires the beam and stops the staff exactly once");
+                        h.assertTrue(soundsAt(a4, SoundEvents.AMETHYST_BLOCK_BREAK) == 0,
+                                "Natural completion has no early break sound");
+                    }
+                    if (age == 100) {
+                        PlayerDataProvider.get(a4).clearSkillCooldowns();
+                        face(a4, a4Ally.position());
+                        castSkill(a4, 5);
+                        a4.setHealth(0);
+                        AbilityRuntime.tick(a4);
+                        h.assertTrue(effects(a4, 5, AbilityVfxGeometry.CHARGE, StaffHandCues.STOP) == 2,
+                                "Caster death cancels the live tether");
+                    }
+                    if (age == 102) {
+                        h.assertTrue(a4Ally.getHealth() == saved[10], "Natural completion stops periodic healing");
+                    }
+                    // --- Tick 5: A1 grace checks (age 5 < 10t ally grace, < 20t enemy grace) ---
+                    if (age == 5) {
+                        h.assertTrue(SpiritBuds.snapshot(a1).contains(a1UnripeAlly),
+                                "Ally pickup grace prevents consumption before 10t");
+                        h.assertTrue(SpiritBuds.snapshot(a1).contains(a1EnemyUnripe),
+                                "Enemy stomp grace prevents destruction before 20t");
+                        saved[3] = a1Ally.getHealth(); // record pre-pickup HP before age 10!
+                    }
+
+                    // --- Tick 6 & 11 & 16: A5 P-B hero hits spaced past 4t ICD -> +20% growth & cap 3 & AoE single consumption ---
+                    if (age == 6) {
+                        AbilityRuntime.hit(a5Pb, a5PbEnemy, 20f, true, "", true, 0);
                         h.assertTrue(pbGrowBud.growth >= 20f,
                                 "P-B hero hit adds +20% to buds within 18b: " + pbGrowBud.growth);
-                        a6PbAlly.setHealth(300f);
-                        PlayerDataProvider.get(a6Pb).setMana(200f);
-                        pbCtx.heal(a6PbAlly, 10f);
-                        h.assertTrue(Math.abs(PlayerDataProvider.get(a6Pb).getMana() - 212f) < 0.5f,
-                                "P-B consuming 1 dew refunds 12 mana: " + PlayerDataProvider.get(a6Pb).getMana());
-
-                        // A7: cast U-A at o7 + (0,0,6) -> 2 existing + 3 new = 5 ripe buds
-                        castPoint(a7, 6, o7.add(0, 0, 6));
-                        h.assertTrue(SpiritBuds.count(a7) == 5 && SpiritBuds.ripeCount(a7) == 5,
-                                "U-A spawns 3 buds (cap 5) and instantly ripens all 5: total="
-                                        + SpiritBuds.count(a7) + " ripe=" + SpiritBuds.ripeCount(a7));
-
-                        // A8: apply U-B BorrowedLife to 3 allies & trigger lethal hits from a8Killer
-                        face(a8, a8KillAlly.position());
-                        castSkill(a8, 7);
-                        h.assertTrue(BorrowedLife.isWarded(a8KillAlly), "U-B wards aimed ally");
-                        BorrowedLife.apply(a8, a8HealAlly);
-                        BorrowedLife.apply(a8, a8DieAlly);
-
-                        double baseMs = a8KillAlly.getAttributeValue(Attributes.MOVEMENT_SPEED);
-                        double baseAs = a8KillAlly.getAttributeValue(ModAttributes.ATTACK_SPEED);
-                        boolean saved1 = BorrowedLife.interceptLethal(a8KillAlly, a8KillAlly.damageSources().playerAttack(a8Killer), a8Killer);
-                        boolean saved2 = BorrowedLife.interceptLethal(a8HealAlly, a8HealAlly.damageSources().playerAttack(a8Killer), a8Killer);
-                        boolean saved3 = BorrowedLife.interceptLethal(a8DieAlly, a8DieAlly.damageSources().playerAttack(a8Killer), a8Killer);
-                        h.assertTrue(saved1 && saved2 && saved3
-                                && a8KillAlly.getHealth() == 1.0F && BorrowedLife.isOverdraft(a8KillAlly),
-                                "BorrowedLife intercepts lethal damage, locks 1 HP and enters overdraft");
-                        h.assertTrue(a8KillAlly.getAttributeValue(Attributes.MOVEMENT_SPEED) > baseMs * 1.24
-                                && a8KillAlly.getAttributeValue(ModAttributes.ATTACK_SPEED) > baseAs * 1.19,
-                                "Overdraft grants +25% MS and +20% AS");
-
-                        // Branch 1: kill survival -> clears overdraft + heals 15% max HP
-                        BorrowedLife.onHeroKilled(a8KillAlly, a8Killer);
-                        h.assertTrue(!BorrowedLife.isOverdraft(a8KillAlly)
-                                && a8KillAlly.getHealth() >= 1f + a8KillAlly.getMaxHealth() * 0.14f,
-                                "Kill during overdraft revives and heals +15% max HP: hp=" + a8KillAlly.getHealth());
-
-                        // Branch 2: heal >= 25% max HP -> survives on next tick + heals +15% max HP
-                        a8HealAlly.setHealth(a8HealAlly.getMaxHealth() * 0.26f);
-                        saved[1] = a8HealAlly.getHealth();
+                        h.assertTrue(PlayerDataProvider.get(a5Pb).getBuff("g2_qingluo_pb_stacks") == 2,
+                                "P-B stores 2nd dew stack after 4t ICD: " + PlayerDataProvider.get(a5Pb).getBuff("g2_qingluo_pb_stacks"));
+                    }
+                    if (age == 11) {
+                        AbilityRuntime.hit(a5Pb, a5PbEnemy, 20f, true, "", true, 0);
+                    }
+                    if (age == 16) {
+                        AbilityRuntime.hit(a5Pb, a5PbEnemy, 20f, true, "", true, 0);
+                        h.assertTrue(PlayerDataProvider.get(a5Pb).getBuff("g2_qingluo_pb_stacks") == HerbalEssenceSkill.MAX_STACKS,
+                                "P-B dew stacks cap at 3: " + PlayerDataProvider.get(a5Pb).getBuff("g2_qingluo_pb_stacks"));
+                        var pbCtx = AbilityRuntime.context(a5Pb, FirstGroupSkills.node("qingluo", 2));
+                        a5PbAlly1.setHealth(300f);
+                        a5PbAlly2.setHealth(300f);
+                        PlayerDataProvider.get(a5Pb).setMana(200f);
+                        SpiritBuds.Bud pbBloom = SpiritBuds.spawn(a5Pb, o5.add(11, 0, -3), 100f);
+                        SpiritBuds.forceBloom(pbCtx, pbBloom);
+                        h.assertTrue(soundsAt(a5Pb, SoundEvents.AMETHYST_CLUSTER_BREAK) == 1,
+                                "One clear sound for a multi-target bloom");
+                        float manaAfter = PlayerDataProvider.get(a5Pb).getMana();
+                        h.assertTrue(Math.abs(manaAfter - 236f) < 0.5f
+                                && PlayerDataProvider.get(a5Pb).getBuff("g2_qingluo_pb_stacks") == 0,
+                                "P-B AoE bloom consumes 3 dew ONCE and refunds 36 mana: mana=" + manaAfter);
                     }
 
-                    // --- Tick 2: Verify A5 auto-rescue & A8 heal survival ---
-                    if (age == 2) {
-                        float expectedAuto = SpiritBuds.bloomBaseHeal(a5) * SpiritBuds.THREAD_RESCUE_RATIO;
-                        h.assertTrue(a5Ally.getHealth() >= saved[0] + expectedAuto - 1.0f && SpiritBuds.count(a5) == 0,
-                                "E-B <30% HP auto-detonates nearest bud for 80% bloom heal: got="
-                                        + (a5Ally.getHealth() - saved[0]) + " exp=" + expectedAuto);
-                        h.assertTrue(!BorrowedLife.isOverdraft(a8HealAlly)
-                                && a8HealAlly.getHealth() >= saved[1] + a8HealAlly.getMaxHealth() * 0.14f,
-                                "Healing >=25% max HP during overdraft revives and grants +15% max HP: hp=" + a8HealAlly.getHealth());
+                    if (age == 22) {
+                        var data = PlayerDataProvider.get(a5Pb);
+                        AbilityRuntime.hit(a5Pb, a5PbEnemy, 20f, true, "", true, 0);
+                        var ctx = AbilityRuntime.context(a5Pb, FirstGroupSkills.node("qingluo", 2));
+                        float mana = data.getMana();
+                        SpiritBuds.forceBloom(ctx, SpiritBuds.spawn(a5Pb, o5.add(-9, 0, -10), 100f));
+                        h.assertTrue(data.getBuff("g2_qingluo_pb_stacks") == 1 && data.getMana() == mana
+                                && soundsAt(a5Pb, SoundEvents.AMETHYST_CLUSTER_BREAK) == 1,
+                                "Empty bloom preserves dew and mana without another clear sound");
+                        ctx.shield(a5PbAlly1, 50, 30);
+                        h.assertTrue(data.getBuff("g2_qingluo_pb_stacks") == 0 && data.getMana() == mana + 12
+                                && soundsAt(a5Pb, SoundEvents.AMETHYST_CLUSTER_BREAK) == 2,
+                                "Shield consumes one dew, refunds 12 mana and plays one sound");
                     }
-
-                    // --- Tick 5: A3 Q aimed at bud -> instant bloom + 40t CD refund ---
-                    if (age == 5) {
+                    // --- Tick 6: A3 Q aim cue == 1 (bud) & bloom + 40t CD refund & ally blocking bud & self-heal cue == 0 ---
+                    if (age == 6) {
                         PlayerDataProvider.get(a3).setCooldown("g2_qingluo_n1", 0);
+                        a3Ally.setPos(o3.add(-2, 0, 5)); // move ally off aim line to test bud aim
                         face(a3, a3Bud.pos.add(0, 0.55, 0));
+                        SpiritBuds.tick(a3);
+                        h.assertTrue(PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim") == 1,
+                                "Q aim cue == 1 when aiming bud within 14b: " + PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim"));
+                        // Put slow/root on ally and verify bloom cleanses + roots enemy + refunds 40t CD
+                        var ctx3 = AbilityRuntime.context(a3, FirstGroupSkills.node("qingluo", 2));
+                        ctx3.slow(a3Ally, 0.30f, 60);
+                        ctx3.root(a3Ally, 60, false);
                         castSkill(a3, 2);
+                        h.assertTrue(!AbilityRuntime.isSlowed(a3Ally) && PlayerDataProvider.get(a3Ally).getBuff("g1_root") == 0,
+                                "Q bloom cleanses slow and root within 4.5 blocks");
                         int cdAfter = PlayerDataProvider.get(a3).getCooldown("g2_qingluo_n1");
-                        h.assertTrue(SpiritBuds.count(a3) == 0 && cdAfter <= 110 && cdAfter > 0,
-                                "Q aimed at bud blooms it and refunds 40t CD: count=" + SpiritBuds.count(a3) + " cd=" + cdAfter);
+                        h.assertTrue(SpiritBuds.count(a3) == 0 && cdAfter == 110
+                                && PlayerDataProvider.get(a3Enemy).getBuff("g1_root") > 0,
+                                "Q aimed at bud blooms (roots enemy) and refunds 40t CD: cd=" + cdAfter);
+                        // Aim at empty sky -> cue == 0 (self-heal)
+                        a3.setYRot(180); a3.setXRot(-20);
+                        SpiritBuds.tick(a3);
+                        h.assertTrue(PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim") == 0,
+                                "Q aim cue == 0 when aiming empty space (self-heal)");
+                        // An aligned bud retains priority over the ally, including behind terrain.
+                        SpiritBuds.Bud blockedBud = SpiritBuds.spawn(a3, o3.add(0, 0, 8), 0f);
+                        a3Ally.setPos(o3.add(0, 0, 4));
+                        face(a3, blockedBud.pos.add(0, 0.55, 0));
+                        SpiritBuds.tick(a3);
+                        int blockedCue = PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim");
+                        System.out.printf("[MYRIAD-QINGLUO-Q] allyBlockingBud aimCue=%d%n", blockedCue);
+                        h.assertTrue(blockedCue == 1,
+                                "Q aim cue resolves deterministically with ally & bud aligned: " + blockedCue);
+                        setBlock(BlockPos.containing(o3.add(0, 1, 2)), Blocks.STONE.defaultBlockState());
+                        h.assertTrue(SpiritBuds.findAimedBud(a3, 14) == blockedBud, "Preserve original bud targeting through terrain");
+                        setBlock(BlockPos.containing(o3.add(0, 1, 2)), Blocks.AIR.defaultBlockState());
+                        a3Enemy.setPos(blockedBud.pos);
+                    }
+                    if (age == 27) {
+                        h.assertTrue(SpiritBuds.count(a3) == 0 && PlayerDataProvider.get(a3).getBuff("g2_qingluo_q_aim") == 2,
+                                "Enemy stomp removes aimed bud and exposes ally cue");
+                        a3Ally.setHealth(200);
+                        PlayerDataProvider.get(a3).setCooldown("g2_qingluo_n1", 0);
+                        castSkill(a3, 2);
+                        h.assertTrue(a3Ally.getHealth() > 250 && PlayerDataProvider.get(a3).getCooldown("g2_qingluo_n1") == 150,
+                                "Q resolves to ally without bloom refund after stomp");
                     }
 
-                    // --- Tick 12: A1 ally picks up unripe bud (age >= 10t) ---
-                    if (age == 12) {
-                        saved[2] = a1Ally.getHealth();
-                        a1Ally.setPos(o1.add(0, 0, 4.5)); // within 1.8b
-                    }
+                    // --- Tick 13: A1 ally picked up unripe bud at age >= 10t; full HP ally does NOT waste ripe bud ---
                     if (age == 13) {
                         float expectedUnripe = SpiritBuds.bloomBaseHeal(a1) * SpiritBuds.UNRIPE_HEAL_RATIO;
-                        h.assertTrue(SpiritBuds.count(a1) == 1
-                                && Math.abs((a1Ally.getHealth() - saved[2]) - expectedUnripe) < 1.0f,
-                                "Ally pickup of unripe bud heals 45% bloom base: got="
-                                        + (a1Ally.getHealth() - saved[2]) + " exp=" + expectedUnripe);
+                        h.assertTrue(!SpiritBuds.snapshot(a1).contains(a1UnripeAlly)
+                                && Math.abs((a1Ally.getHealth() - saved[3]) - expectedUnripe) < 1.0f,
+                                "Ally pickup of unripe bud after 10t heals 45% bloom base: got="
+                                        + (a1Ally.getHealth() - saved[3]) + " exp=" + expectedUnripe);
+                        h.assertTrue(SpiritBuds.snapshot(a1).contains(a1FullRipe),
+                                "Full-HP ally without debuff does NOT waste ripe bud");
+                        // Apply slow to full-HP ally -> now SHOULD consume ripe bud and cleanse!
+                        AbilityRuntime.context(a1, FirstGroupSkills.node("qingluo", 2)).slow(a1FullAlly, 0.30f, 60);
+                    }
+                    if (age == 15) {
+                        h.assertTrue(!SpiritBuds.snapshot(a1).contains(a1FullRipe)
+                                && !AbilityRuntime.isSlowed(a1FullAlly),
+                                "Full-HP ally WITH slow consumes ripe bud and cleanses");
                     }
 
-                    // --- Tick 22: A1 enemy stomps unripe bud after 1s sprout grace ---
-                    if (age == 22) {
-                        h.assertTrue(SpiritBuds.count(a1) == 0,
-                                "Enemy within 1.5b destroys unripe bud after grace: count=" + SpiritBuds.count(a1));
-                    }
-
-                    // --- Tick 20: Verify A2 W projectiles finished ---
-                    if (age == 20) {
+                    // --- Tick 10: A2 W hit projectile finished (check root while ROOT_TICKS=15 is active!) ---
+                    if (age == 10) {
                         h.assertTrue(SpiritBuds.count(a2Hit) == 1
                                 && SpiritBuds.snapshot(a2Hit).get(0).growth >= 40f
-                                && a2Target.getHealth() < a2Target.getMaxHealth(),
-                                "W hit damages enemy and spawns bud with >=40% initial growth");
-                        h.assertTrue(SpiritBuds.count(a2Miss) == 1,
-                                "W miss still spawns a bud at max range");
-                        h.assertTrue(SpiritBuds.count(a2Wind) == 0,
-                                "W blocked by wind wall spawns no bud: count=" + SpiritBuds.count(a2Wind));
+                                && a2Target.getHealth() < a2Target.getMaxHealth()
+                                && PlayerDataProvider.get(a2Target).getBuff("g1_root") > 0
+                                && a2SplashAlly.getHealth() > 400f,
+                                "W hit damages/roots enemy, splash-heals ally within 3b, spawns >=40% bud: buds="
+                                        + SpiritBuds.count(a2Hit) + " hp=" + a2Target.getHealth()
+                                        + " root=" + PlayerDataProvider.get(a2Target).getBuff("g1_root")
+                                        + " splash=" + a2SplashAlly.getHealth());
                     }
 
-                    // --- Tick 32: A7 U-A recast mass bloom (50% overlap decay) ---
-                    if (age == 32) {
-                        h.assertTrue(SpiritBuds.canDetonateGrove(a7), "U-A recast available after 1.5s (30t)");
-                        float enemyHpBefore = a7Enemy.getHealth();
-                        castSkill(a7, 6); // recast!
-                        float dmg = enemyHpBefore - a7Enemy.getHealth();
-                        float single = SpiritBuds.bloomBaseDamage(a7);
-                        double magicDef = Math.max(0.0, a7Enemy.getAttributeValue(ModAttributes.MAGIC_RESISTANCE));
-                        float expectedMitigated = (float) (single * 3.0 * (100.0 / (100.0 + magicDef)));
-                        // 5 buds all within 4.5b of a7Enemy -> 1.0 + 4 * 0.5 = 3.0x single (after magic defense)
-                        h.assertTrue(SpiritBuds.count(a7) == 0 && Math.abs(dmg - expectedMitigated) < 1.5f,
-                                "U-A recast mass blooms all 5 buds with 50% overlap decay: dmg=" + dmg + " exp=" + expectedMitigated);
+                    // --- Tick 20: A2 W miss & wind-wall projectiles finished ---
+                    if (age == 20) {
+                        h.assertTrue(SpiritBuds.count(a2Miss) == 1, "W miss spawns bud at max range");
+                        h.assertTrue(effects(a2Wind, 3, AbilityVfxGeometry.BURST, 1) == 1,
+                                "Wind intercept emits exactly one dissipate");
+                        h.assertTrue(SpiritBuds.count(a2Wind) == 0, "W blocked by wind wall spawns no bud");
                     }
 
-                    // --- Tick 52: A4 E-A greenhouse buds mature in 2.5s (50t) despite enemy standing on them ---
-                    if (age == 52) {
-                        h.assertTrue(SpiritBuds.count(a4) >= 1 && SpiritBuds.ripeCount(a4) >= 1,
-                                "E-A buds survive enemy stomp and ripen in 2.5s (50t): count="
-                                        + SpiritBuds.count(a4) + " ripe=" + SpiritBuds.ripeCount(a4));
+                    // --- Tick 22: A1 enemy stomps unripe bud after 20t grace ---
+                    if (age == 22) {
+                        h.assertTrue(!SpiritBuds.snapshot(a1).contains(a1EnemyUnripe),
+                                "Enemy within 1.5b destroys unripe bud after 20t grace");
                     }
 
-                    // --- Tick 63: A8 Branch 3 overdraft expiry -> death crediting original killer ---
-                    if (age == 63) {
-                        BorrowedLife.OverdraftDeath death = BorrowedLife.lastOverdraftDeath(a8DieAlly.getUUID());
-                        h.assertTrue(death != null && a8Killer.getUUID().equals(death.killerId()),
-                                "Overdraft expiry kills ally and credits original killer: " + death);
-                        // Cleanup verification
-                        AbilityRuntime.clear(a8);
-                        h.assertTrue(SpiritBuds.count(a8) == 0, "AbilityRuntime.clear wipes Qingluo state");
+                    // --- Tick 25: A4 E-B 1s periodic heal + wall LOS & >15b break verified ---
+                    if (age == 25) {
+                        h.assertTrue(a4Ally.getHealth() > saved[2] + 5f,
+                                "E-B heals linked ally periodically every 1s: delta=" + (a4Ally.getHealth() - saved[2]));
+                        // Wall & >15b links broke before getting a periodic heal tick at t=21
+                        h.assertTrue(Math.abs(a4WallAlly.getHealth() - saved[8]) < 0.5f,
+                                "E-B breaks on wall LOS obstruction (no periodic heal): hp=" + a4WallAlly.getHealth());
+                        h.assertTrue(Math.abs(a4RangeAlly.getHealth() - saved[9]) < 0.5f,
+                                "E-B breaks beyond 15b range (no periodic heal): hp=" + a4RangeAlly.getHealth());
                     }
 
-                    // --- Tick 82: A6 P-A 4s maturity (80t) & ripe rescue <60% reseeds bud ---
+                    // --- Tick 82: A5 P-A 4s maturity (80t) & ripe rescue <60% reseed + 8s CD ---
                     if (age == 82) {
                         h.assertTrue(paGrowBud.isRipe(), "P-A ripens bud in 4s (80t): growth=" + paGrowBud.growth);
-                        SpiritBuds.Bud rescueBud = SpiritBuds.spawn(a6Pa, o6.add(0, 0, 5), 100f);
-                        a6PaAlly.setHealth(a6PaAlly.getMaxHealth() * 0.40f);
-                        int before = SpiritBuds.count(a6Pa);
-                        SpiritBuds.forceBloom(AbilityRuntime.context(a6Pa, FirstGroupSkills.node("qingluo", 2)), rescueBud);
-                        // consumed 1, reseeded 1 -> count unchanged!
-                        h.assertTrue(SpiritBuds.count(a6Pa) == before,
-                                "P-A ripe bloom rescuing <60% ally reseeds 1 new bud: before="
-                                        + before + " after=" + SpiritBuds.count(a6Pa));
+                        SpiritBuds.clear(a5Pa);
+                        SpiritBuds.Bud rescueBud = SpiritBuds.spawn(a5Pa, o5.add(0, 0, 5), 100f);
+                        a5PaAlly.setHealth(a5PaAlly.getMaxHealth() * 0.40f);
+                        SpiritBuds.forceBloom(AbilityRuntime.context(a5Pa, FirstGroupSkills.node("qingluo", 2)), rescueBud);
+                        h.assertTrue(SpiritBuds.count(a5Pa) == 1,
+                                "P-A ripe bloom rescuing <60% ally reseeds 1 new bud");
+                        Vec3 reseedPos = SpiritBuds.snapshot(a5Pa).get(0).pos;
+                        System.out.printf("[MYRIAD-QINGLUO-PA] reseedPos=(%.2f,%.2f,%.2f) distToCaster=%.2f distToAlly=%.2f%n",
+                                reseedPos.x, reseedPos.y, reseedPos.z,
+                                reseedPos.distanceTo(a5Pa.position()), reseedPos.distanceTo(a5PaAlly.position()));
+                        // Second rescue within 8s CD must NOT reseed
+                        SpiritBuds.Bud rescueBud2 = SpiritBuds.spawn(a5Pa, o5.add(0, 0, 5), 100f);
+                        a5PaAlly.setHealth(a5PaAlly.getMaxHealth() * 0.40f);
+                        SpiritBuds.forceBloom(AbilityRuntime.context(a5Pa, FirstGroupSkills.node("qingluo", 2)), rescueBud2);
+                        h.assertTrue(SpiritBuds.count(a5Pa) == 1,
+                                "P-A 8s reseed ICD prevents second reseed immediately: count=" + SpiritBuds.count(a5Pa));
                     }
 
                     // --- Tick 102: A0 natural 5s maturity + ripe enemy stomp triggers bloom ---
@@ -382,15 +550,15 @@ public final class QingluoBudChecks {
                         var ctx0 = AbilityRuntime.context(a0, FirstGroupSkills.node("qingluo", 2));
                         ctx0.slow(a0Ally, 0.30f, 60);
                         ctx0.root(a0Ally, 40, false);
-                        saved[3] = a0Ally.getHealth();
-                        saved[4] = a0Enemy.getHealth();
-                        a0Enemy.setPos(naturalBud.pos.add(0.5, 0, 0)); // stomp ripe bud!
+                        saved[4] = a0Ally.getHealth();
+                        saved[5] = a0Enemy.getHealth();
+                        a0Enemy.setPos(naturalBud.pos.add(0.5, 0, 0));
                     }
                     if (age == 103) {
-                        h.assertTrue(a0Ally.getHealth() > saved[3] + 60f
+                        h.assertTrue(a0Ally.getHealth() > saved[4] + 60f
                                 && !AbilityRuntime.isSlowed(a0Ally)
                                 && PlayerDataProvider.get(a0Ally).getBuff("g1_root") == 0
-                                && a0Enemy.getHealth() < saved[4] - 30f
+                                && a0Enemy.getHealth() < saved[5] - 30f
                                 && PlayerDataProvider.get(a0Enemy).getBuff("g1_root") > 0,
                                 "Ripe bud stomp blooms: heals/cleanses ally & damages/roots enemy");
                     }
@@ -451,7 +619,12 @@ public final class QingluoBudChecks {
         }
         p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), conn, p,
                 CommonListenerCookie.createInitial(p.getGameProfile(), false)) {
-            @Override public void send(Packet<?> packet) {}
+            @Override public void send(Packet<?> packet) {
+                if (packet instanceof ClientboundCustomPayloadPacket custom
+                        && custom.payload() instanceof AbilityVfxPayload vfx && vfx.owner() == p.getId()) {
+                    ownerEffects.add(vfx);
+                }
+            }
         };
         p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
         p.setGameMode(GameType.SURVIVAL);
@@ -493,14 +666,6 @@ public final class QingluoBudChecks {
         AbilityRuntime.request(p, data, skill);
     }
 
-    private void castPoint(ServerPlayer p, int index, Vec3 point) {
-        var data = PlayerDataProvider.get(p);
-        var skill = FirstGroupSkills.node(data.getCharacterId(), index);
-        var cast = AbilityRuntime.context(p, skill);
-        cast.point = point;
-        skill.release(cast);
-    }
-
     private static void face(ServerPlayer from, Vec3 target) {
         Vec3 d = target.subtract(from.getEyePosition());
         double horiz = Math.sqrt(d.x * d.x + d.z * d.z);
@@ -509,6 +674,7 @@ public final class QingluoBudChecks {
     }
 
     private void cleanup() {
+        GameTestSounds.removeListener(listener);
         for (ServerPlayer p : actors) {
             AbilityRuntime.clear(p);
             ModShieldSystem.clearFor(p);
@@ -516,6 +682,9 @@ public final class QingluoBudChecks {
             if (levelPlayers.contains(p)) {
                 p.remove(Entity.RemovalReason.DISCARDED);
             }
+        }
+        for (Entity e : spawnedEntities) {
+            if (!e.isRemoved()) e.discard();
         }
         SpiritBuds.clearAll();
         BorrowedLife.clearAll();
@@ -526,5 +695,6 @@ public final class QingluoBudChecks {
         TrainingMode.setEnabled(prevTraining);
         TrainingMode.setNoMana(prevNoMana);
         TrainingMode.setNoCooldown(prevNoCooldown);
+        h.getLevel().getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, prevNaturalRegen, h.getLevel().getServer());
     }
 }

@@ -13,7 +13,9 @@ import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.combat.effect.SilenceSystem;
 import com.myriad.combat.SkillTargets;
 import com.myriad.game.arena.MatchAssists;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.NetworkSetup;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.network.Packets;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -57,6 +59,7 @@ public final class CovenantLink {
     public static final float RESONANCE_SPELL_SCALE = 0.35f;
 
     public static final String BUFF_STATE = "g2_yunsheng_covenant_state";
+    public static final String BUFF_TEMP = "g2_yunsheng_temp_bell";
     public static final String BUFF_BEACON = "g2_yunsheng_beacon";
     public static final String BUFF_UB_RECAST = "g2_yunsheng_ub_recast";
 
@@ -102,6 +105,7 @@ public final class CovenantLink {
         long beaconUntil;
         Vec3 tempBellPos;
         long tempBellUntil;
+        long castingUntil;
         long rescueUntil;
         float rescueShieldAmount;
         int rescueShieldTicks;
@@ -206,6 +210,8 @@ public final class CovenantLink {
         long now = owner.level().getGameTime();
         s.tempBellPos = pos;
         s.tempBellUntil = now + TEMP_BELL_TICKS;
+        PlayerDataProvider.get(owner).setBuff(BUFF_TEMP, TEMP_BELL_TICKS);
+        s.syncedState = -1;
         syncHud(owner, s, now);
         return pos;
     }
@@ -292,7 +298,8 @@ public final class CovenantLink {
                 + RESONANCE_SPELL_SCALE * cast.totalSpellPower;
         cast.damage(enemy, damage, DamageCalc.Kind.MAGIC, false);
 
-        if (now >= rec.silenceImmuneUntil) {
+        boolean silence = now >= rec.silenceImmuneUntil;
+        if (silence) {
             SilenceSystem.apply(enemy, SILENCE_TICKS);
             if (enemy instanceof ServerPlayer silenced) {
                 DeathRecaps.control(cast.player, silenced, cast.skill.getId(), 6, now, SILENCE_TICKS);
@@ -303,9 +310,11 @@ public final class CovenantLink {
             cast.slow(enemy, IMMUNE_SLOW, IMMUNE_SLOW_TICKS);
         }
 
-        AbilityVisuals.burst(cast, enemy.position(), 1.35);
-        cast.player.level().playSound(null, enemy.getX(), enemy.getY(), enemy.getZ(),
-                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.35F);
+        AbilityVisuals.following(cast, AbilityVfxGeometry.BURST, enemy, 1.35,
+                silence ? SpiritCues.SILENCE : SpiritCues.SLOW, 12);
+        SpiritCues.tone(cast, enemy.getBoundingBox().getCenter(), enemy,
+                silence ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.AMETHYST_CLUSTER_HIT,
+                .9f, silence ? 1.35f : .68f);
 
         dispatchPassiveResonance(cast.player, enemy);
     }
@@ -352,8 +361,9 @@ public final class CovenantLink {
 
         s.activePull = new PullTask(ally.getUUID(), ally.position(), dest,
                 s.rescueShieldAmount, s.rescueShieldTicks, cast.skill);
-        AbilityVisuals.emit(cast, AbilityVfxGeometry.BEAM, ally.position().add(0, 0.9, 0),
-                cast.player.position().add(0, 0.9, 0), 0.14, 1, PULL_TICKS, false);
+        var pullCue = new AbilityVfxPayload(cast.player.getId(), -1, 9, cast.skill.index(), AbilityVfxGeometry.BEAM,
+                ally.position().add(0, .9, 0), dest.add(0, .9, 0), .14f, 1, PULL_TICKS, cast.now(), false);
+        AbilityVisuals.broadcast(cast.player, pullCue, viewer -> sees(viewer, ally) && SpiritCues.clear(viewer, pullCue.to()));
         cast.player.level().playSound(null, cast.player.getX(), cast.player.getY(), cast.player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.85F, 1.4F);
         syncHud(cast.player, s, cast.now());
@@ -421,9 +431,10 @@ public final class CovenantLink {
         State s = STATES.get(player.getUUID());
         long now = player.level().getGameTime();
         if (s == null) {
-            if (data.getBuff(BUFF_STATE) != 0 || data.getBuff(BUFF_BEACON) != 0 || data.getBuff(BUFF_UB_RECAST) != 0) {
+            if (data.getBuff(BUFF_TEMP) != 0 || data.getBuff(BUFF_STATE) != 0 || data.getBuff(BUFF_BEACON) != 0 || data.getBuff(BUFF_UB_RECAST) != 0) {
                 data.setBuff(BUFF_STATE, 0);
                 data.setBuff(BUFF_BEACON, 0);
+                data.setBuff(BUFF_TEMP, 0);
                 data.setBuff(BUFF_UB_RECAST, 0);
             }
             return;
@@ -506,27 +517,49 @@ public final class CovenantLink {
             Cast shieldCast = AbilityRuntime.context(owner, pull.skill);
             shieldCast.shield(owner, pull.shieldAmount, pull.shieldTicks);
             shieldCast.shield(ally, pull.shieldAmount, pull.shieldTicks);
-            AbilityVisuals.burst(shieldCast, pull.destination, 2.0);
+            AbilityVisuals.following(shieldCast, AbilityVfxGeometry.SEAL, owner, .74, SpiritCues.CLEANSE, 12);
+            AbilityVisuals.following(shieldCast, AbilityVfxGeometry.SEAL, ally, .74, SpiritCues.CLEANSE, 12);
+            AbilityVisuals.burst(shieldCast, ally.position(), 2.0);
         }
+    }
+
+    static void casting(Cast c) {
+        state(c.player).castingUntil = c.now() + 24;
+    }
+
+    private static boolean sees(ServerPlayer viewer, ServerPlayer end) {
+        return viewer == end || VisionSystem.canSee(viewer, end) && viewer.hasLineOfSight(end);
+    }
+
+    private static void clasp(ServerPlayer owner, ServerPlayer end, int signal, long now) {
+        var packet = new AbilityVfxPayload(owner.getId(), end.getId(), 9, 2, AbilityVfxGeometry.SEAL,
+                end.position(), end.position().add(0, 0, 1), .48f, signal, 4, now, false);
+        AbilityVisuals.broadcast(owner, packet, viewer -> sees(viewer, end));
     }
 
     private static void tickVisuals(ServerPlayer owner, State s, long now) {
         AbilitySkill q = FirstGroupSkills.node("yunsheng", 2);
         if (q == null) return;
-        if (now % 6 == 0) {
+        if (now % 4 == 0) {
             ServerPlayer ally = linkedAllyAnyRange(owner);
             if (ally != null) {
                 boolean active = ally.distanceToSqr(owner) <= LINK_RANGE * LINK_RANGE;
-                Cast c = AbilityRuntime.context(owner, q);
-                AbilityVisuals.emit(c, AbilityVfxGeometry.BEAM,
-                        owner.position().add(0, 0.9, 0), ally.position().add(0, 0.9, 0),
-                        active ? 0.08 : 0.03, active ? 0 : 2, active ? 6 : 4, false);
+                // Each partner gets only their own clasp through cover. Never send a hidden endpoint.
+                int clasp = active ? SpiritVfxGeometry.LINKED : SpiritVfxGeometry.DORMANT;
+                clasp(owner, owner, clasp, now);
+                clasp(owner, ally, clasp, now);
+                if (active && owner.hasLineOfSight(ally)) {
+                    var line = new AbilityVfxPayload(owner.getId(), -1, 9, q.index(), AbilityVfxGeometry.BEAM,
+                            owner.position().add(0, .85, 0), ally.position().add(0, .85, 0),
+                            .04f, now < s.castingUntil ? 2 : 0, 4, now, false);
+                    AbilityVisuals.broadcast(owner, line, viewer -> sees(viewer, owner) && sees(viewer, ally));
+                }
             }
         }
         if (now % 10 == 0 && s.tempBellPos != null && now < s.tempBellUntil) {
             Cast c = AbilityRuntime.context(owner, q);
             AbilityVisuals.emit(c, AbilityVfxGeometry.SEAL, s.tempBellPos.add(0, 0.06, 0),
-                    s.tempBellPos.add(c.forward(1)).add(0, 0.06, 0), 1.35, 360, 10, false);
+                    s.tempBellPos.add(c.forward(1)).add(0, 0.06, 0), 1.35, SpiritCues.BELL, (int) Math.min(10, s.tempBellUntil - now), false);
         }
     }
 
@@ -578,6 +611,7 @@ public final class CovenantLink {
         PlayerData data = PlayerDataProvider.get(player);
         data.setBuff(BUFF_STATE, 0);
         data.setBuff(BUFF_BEACON, 0);
+        data.setBuff(BUFF_TEMP, 0);
         data.setBuff(BUFF_UB_RECAST, 0);
     }
 

@@ -1,0 +1,6017 @@
+{
+  "meta": {
+    "name": "yingxiao_garb",
+    "description": "Yingxiao third-person cosmetics (charcoal hood & lower cloth face mask, layered cowl collar with bronze buckle, overlapping leather pauldrons, split swallowtail shadow cloak, floating phantom shadow-dagger crest)",
+    "schema_version": 1
+  },
+  "target": "item",
+  "atlas": {
+    "width": 64,
+    "height": 16,
+    "regions": [
+      {
+        "id": "charcoal_dark",
+        "rect": [
+          0,
+          0,
+          4,
+          4
+        ],
+        "fill": "#17151C"
+      },
+      {
+        "id": "charcoal_mid",
+        "rect": [
+          4,
+          0,
+          4,
+          4
+        ],
+        "fill": "#282530"
+      },
+      {
+        "id": "charcoal_hi",
+        "rect": [
+          8,
+          0,
+          4,
+          4
+        ],
+        "fill": "#3D3948"
+      },
+      {
+        "id": "cloth_dark",
+        "rect": [
+          12,
+          0,
+          4,
+          4
+        ],
+        "fill": "#1D1A26"
+      },
+      {
+        "id": "cloth_mid",
+        "rect": [
+          16,
+          0,
+          4,
+          4
+        ],
+        "fill": "#322B42"
+      },
+      {
+        "id": "violet_dark",
+        "rect": [
+          20,
+          0,
+          4,
+          4
+        ],
+        "fill": "#4A2C6B"
+      },
+      {
+        "id": "violet_mid",
+        "rect": [
+          24,
+          0,
+          4,
+          4
+        ],
+        "fill": "#7A46B8"
+      },
+      {
+        "id": "violet_hi",
+        "rect": [
+          28,
+          0,
+          4,
+          4
+        ],
+        "fill": "#B582F2"
+      },
+      {
+        "id": "bronze_dark",
+        "rect": [
+          32,
+          0,
+          4,
+          4
+        ],
+        "fill": "#5E4530"
+      },
+      {
+        "id": "bronze_mid",
+        "rect": [
+          36,
+          0,
+          4,
+          4
+        ],
+        "fill": "#96714B"
+      },
+      {
+        "id": "silver_mid",
+        "rect": [
+          40,
+          0,
+          4,
+          4
+        ],
+        "fill": "#A8B0C2"
+      },
+      {
+        "id": "silver_hi",
+        "rect": [
+          44,
+          0,
+          4,
+          4
+        ],
+        "fill": "#E3E9F7"
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "hood_charcoal_dark_0",
+      "pos": [
+        3.375,
+        15.75,
+        2.875
+      ],
+      "size": [
+        9.25,
+        1.25,
+        9.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_mid_1",
+      "pos": [
+        4.25,
+        17.0,
+        2.875
+      ],
+      "size": [
+        7.5,
+        0.625,
+        8.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_hi_2",
+      "pos": [
+        5.75,
+        17.625,
+        2.875
+      ],
+      "size": [
+        4.5,
+        0.5,
+        5.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_dark_3",
+      "pos": [
+        3.625,
+        10.25,
+        2.875
+      ],
+      "size": [
+        8.75,
+        5.5,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_mid_4",
+      "pos": [
+        5.0,
+        12.75,
+        2.375
+      ],
+      "size": [
+        6.0,
+        3.75,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_violet_dark_5",
+      "pos": [
+        6.875,
+        13.5,
+        2.125
+      ],
+      "size": [
+        2.25,
+        2.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_mid_6",
+      "pos": [
+        3.625,
+        15.375,
+        12.125
+      ],
+      "size": [
+        8.75,
+        1.0,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_violet_dark_7",
+      "pos": [
+        4.375,
+        15.25,
+        12.875
+      ],
+      "size": [
+        7.25,
+        0.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_dark_8",
+      "pos": [
+        4.75,
+        14.375,
+        12.25
+      ],
+      "size": [
+        1.5,
+        1.0,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_dark_9",
+      "pos": [
+        9.75,
+        14.375,
+        12.25
+      ],
+      "size": [
+        1.5,
+        1.0,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_dark_10",
+      "pos": [
+        7.625,
+        14.625,
+        12.5
+      ],
+      "size": [
+        1.25,
+        0.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_dark_11",
+      "pos": [
+        3.125,
+        8.25,
+        3.875
+      ],
+      "size": [
+        0.75,
+        7.25,
+        7.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_mid_12",
+      "pos": [
+        3.0,
+        9.5,
+        4.0
+      ],
+      "size": [
+        0.25,
+        5.5,
+        6.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_violet_dark_13",
+      "pos": [
+        3.25,
+        10.25,
+        11.5
+      ],
+      "size": [
+        0.5,
+        4.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_dark_14",
+      "pos": [
+        12.125,
+        8.25,
+        3.875
+      ],
+      "size": [
+        0.75,
+        7.25,
+        7.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_mid_15",
+      "pos": [
+        12.75,
+        9.5,
+        4.0
+      ],
+      "size": [
+        0.25,
+        5.5,
+        6.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_violet_dark_16",
+      "pos": [
+        12.25,
+        10.25,
+        11.5
+      ],
+      "size": [
+        0.5,
+        4.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_cloth_dark_17",
+      "pos": [
+        3.75,
+        8.25,
+        12.125
+      ],
+      "size": [
+        8.5,
+        2.25,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_cloth_mid_18",
+      "pos": [
+        4.875,
+        8.625,
+        12.8125
+      ],
+      "size": [
+        6.25,
+        1.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_violet_dark_19",
+      "pos": [
+        6.5,
+        9.375,
+        13.0
+      ],
+      "size": [
+        3.0,
+        0.375,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hood_charcoal_dark_20",
+      "pos": [
+        4.125,
+        7.875,
+        10.25
+      ],
+      "size": [
+        7.75,
+        0.5,
+        2.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_charcoal_dark_21",
+      "pos": [
+        3.625,
+        6.25,
+        5.125
+      ],
+      "size": [
+        8.75,
+        2.0,
+        1.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_charcoal_mid_22",
+      "pos": [
+        4.375,
+        6.5,
+        4.75
+      ],
+      "size": [
+        7.25,
+        1.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_cloth_dark_23",
+      "pos": [
+        3.75,
+        5.5,
+        10.0
+      ],
+      "size": [
+        8.5,
+        2.25,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "cloth_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_cloth_mid_24",
+      "pos": [
+        4.75,
+        6.0,
+        10.625
+      ],
+      "size": [
+        6.5,
+        1.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_violet_mid_25",
+      "pos": [
+        6.125,
+        6.625,
+        11.0
+      ],
+      "size": [
+        3.75,
+        0.375,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_charcoal_mid_26",
+      "pos": [
+        3.5,
+        6.125,
+        5.875
+      ],
+      "size": [
+        0.75,
+        2.0,
+        4.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_charcoal_mid_27",
+      "pos": [
+        11.75,
+        6.125,
+        5.875
+      ],
+      "size": [
+        0.75,
+        2.0,
+        4.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_charcoal_dark_28",
+      "pos": [
+        5.375,
+        3.75,
+        10.25
+      ],
+      "size": [
+        2.25,
+        1.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_charcoal_dark_29",
+      "pos": [
+        6.875,
+        2.25,
+        10.25
+      ],
+      "size": [
+        2.25,
+        1.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_charcoal_dark_30",
+      "pos": [
+        8.375,
+        0.75,
+        10.25
+      ],
+      "size": [
+        2.25,
+        1.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_bronze_dark_31",
+      "pos": [
+        5.625,
+        3.875,
+        10.625
+      ],
+      "size": [
+        1.5,
+        1.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_bronze_mid_32",
+      "pos": [
+        5.875,
+        4.125,
+        11.0
+      ],
+      "size": [
+        1.0,
+        0.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_charcoal_dark_33",
+      "pos": [
+        3.625,
+        -3.25,
+        5.625
+      ],
+      "size": [
+        8.75,
+        1.5,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_violet_dark_34",
+      "pos": [
+        5.125,
+        -2.875,
+        10.25
+      ],
+      "size": [
+        5.75,
+        0.75,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_bronze_mid_35",
+      "pos": [
+        7.25,
+        -3.0,
+        10.75
+      ],
+      "size": [
+        1.5,
+        1.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_charcoal_mid_36",
+      "pos": [
+        9.375,
+        -3.375,
+        5.125
+      ],
+      "size": [
+        2.25,
+        1.75,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_silver_mid_37",
+      "pos": [
+        10.25,
+        -3.0,
+        4.875
+      ],
+      "size": [
+        0.5,
+        1.125,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_charcoal_dark_38",
+      "pos": [
+        7.625,
+        7.0,
+        3.0
+      ],
+      "size": [
+        0.75,
+        2.0,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_bronze_mid_39",
+      "pos": [
+        7.0,
+        6.5,
+        2.875
+      ],
+      "size": [
+        2.0,
+        0.5,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_violet_mid_40",
+      "pos": [
+        7.5,
+        3.25,
+        3.0
+      ],
+      "size": [
+        1.0,
+        3.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_silver_hi_41",
+      "pos": [
+        7.625,
+        0.75,
+        3.0
+      ],
+      "size": [
+        0.75,
+        2.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_silver_mid_42",
+      "pos": [
+        7.75,
+        -0.5,
+        3.125
+      ],
+      "size": [
+        0.5,
+        1.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_violet_dark_43",
+      "pos": [
+        5.0,
+        6.375,
+        2.625
+      ],
+      "size": [
+        1.5,
+        0.625,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_violet_mid_44",
+      "pos": [
+        4.375,
+        4.125,
+        2.375
+      ],
+      "size": [
+        1.0,
+        2.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_violet_hi_45",
+      "pos": [
+        5.0,
+        2.375,
+        2.375
+      ],
+      "size": [
+        0.75,
+        1.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_silver_hi_46",
+      "pos": [
+        5.875,
+        1.5,
+        2.25
+      ],
+      "size": [
+        0.75,
+        1.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_violet_dark_47",
+      "pos": [
+        9.5,
+        6.375,
+        2.625
+      ],
+      "size": [
+        1.5,
+        0.625,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_violet_mid_48",
+      "pos": [
+        10.625,
+        4.125,
+        2.375
+      ],
+      "size": [
+        1.0,
+        2.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_violet_hi_49",
+      "pos": [
+        10.25,
+        2.375,
+        2.375
+      ],
+      "size": [
+        0.75,
+        1.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crest_silver_hi_50",
+      "pos": [
+        9.375,
+        1.5,
+        2.25
+      ],
+      "size": [
+        0.75,
+        1.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_charcoal_dark_51",
+      "pos": [
+        11.75,
+        7.375,
+        5.5625
+      ],
+      "size": [
+        5.25,
+        1.5,
+        4.875
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_charcoal_mid_52",
+      "pos": [
+        12.375,
+        8.875,
+        5.8125
+      ],
+      "size": [
+        4.75,
+        1.125,
+        4.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_charcoal_hi_53",
+      "pos": [
+        13.25,
+        10.0,
+        6.1875
+      ],
+      "size": [
+        3.75,
+        0.75,
+        3.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_violet_dark_54",
+      "pos": [
+        12.125,
+        6.75,
+        5.6875
+      ],
+      "size": [
+        5.0,
+        0.625,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_bronze_dark_55",
+      "pos": [
+        16.875,
+        7.25,
+        7.875
+      ],
+      "size": [
+        0.5,
+        1.25,
+        1.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "bronze_dark",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_bronze_mid_56",
+      "pos": [
+        17.375,
+        7.5,
+        8.25
+      ],
+      "size": [
+        0.25,
+        0.75,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_charcoal_dark_57",
+      "pos": [
+        11.6875,
+        -0.75,
+        5.6875
+      ],
+      "size": [
+        4.625,
+        2.5,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_violet_mid_58",
+      "pos": [
+        11.5625,
+        1.75,
+        5.5625
+      ],
+      "size": [
+        4.875,
+        0.5,
+        4.875
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_silver_hi_59",
+      "pos": [
+        16.3125,
+        -0.125,
+        8.5625
+      ],
+      "size": [
+        0.25,
+        1.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_silver_mid_60",
+      "pos": [
+        16.3125,
+        -0.125,
+        7.3125
+      ],
+      "size": [
+        0.25,
+        1.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_charcoal_dark_61",
+      "pos": [
+        -0.75,
+        7.375,
+        5.625
+      ],
+      "size": [
+        5.0,
+        1.375,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_charcoal_mid_62",
+      "pos": [
+        -0.75,
+        8.75,
+        5.9375
+      ],
+      "size": [
+        4.25,
+        1.0,
+        4.125
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_violet_dark_63",
+      "pos": [
+        -0.8125,
+        6.875,
+        5.75
+      ],
+      "size": [
+        4.875,
+        0.5,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_bronze_mid_64",
+      "pos": [
+        -1.0625,
+        7.625,
+        7.375
+      ],
+      "size": [
+        0.375,
+        0.875,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "bronze_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_charcoal_dark_65",
+      "pos": [
+        -0.3125,
+        -0.75,
+        5.6875
+      ],
+      "size": [
+        4.625,
+        2.5,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_cloth_mid_66",
+      "pos": [
+        -0.4375,
+        1.75,
+        5.5625
+      ],
+      "size": [
+        4.875,
+        0.5,
+        4.875
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_silver_hi_67",
+      "pos": [
+        -0.5625,
+        -0.25,
+        7.6875
+      ],
+      "size": [
+        0.25,
+        1.75,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_charcoal_dark_68",
+      "pos": [
+        4.125,
+        3.5,
+        5.25
+      ],
+      "size": [
+        7.75,
+        3.0,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_cloth_mid_69",
+      "pos": [
+        4.875,
+        3.5,
+        4.8125
+      ],
+      "size": [
+        6.25,
+        2.25,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_violet_dark_70",
+      "pos": [
+        6.25,
+        3.75,
+        4.5625
+      ],
+      "size": [
+        3.5,
+        1.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_charcoal_dark_71",
+      "pos": [
+        4.0,
+        -0.75,
+        5.125
+      ],
+      "size": [
+        3.0,
+        4.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_cloth_mid_72",
+      "pos": [
+        3.875,
+        -4.5,
+        4.875
+      ],
+      "size": [
+        2.5,
+        3.75,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_violet_dark_73",
+      "pos": [
+        4.0,
+        -7.0,
+        4.6875
+      ],
+      "size": [
+        1.75,
+        2.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_violet_hi_74",
+      "pos": [
+        4.25,
+        -8.25,
+        4.625
+      ],
+      "size": [
+        1.0,
+        1.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_silver_mid_75",
+      "pos": [
+        4.5,
+        -9.0,
+        4.5
+      ],
+      "size": [
+        0.5,
+        0.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_charcoal_dark_76",
+      "pos": [
+        9.0,
+        -0.75,
+        5.125
+      ],
+      "size": [
+        3.0,
+        4.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_cloth_mid_77",
+      "pos": [
+        9.625,
+        -4.5,
+        4.875
+      ],
+      "size": [
+        2.5,
+        3.75,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cloth_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_violet_dark_78",
+      "pos": [
+        10.25,
+        -7.0,
+        4.6875
+      ],
+      "size": [
+        1.75,
+        2.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_dark",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_violet_hi_79",
+      "pos": [
+        10.75,
+        -8.25,
+        4.625
+      ],
+      "size": [
+        1.0,
+        1.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_hi",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_silver_mid_80",
+      "pos": [
+        11.0,
+        -9.0,
+        4.5
+      ],
+      "size": [
+        0.5,
+        0.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_mid",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_charcoal_mid_81",
+      "pos": [
+        7.125,
+        0.0,
+        5.0625
+      ],
+      "size": [
+        1.75,
+        3.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "charcoal_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_violet_mid_82",
+      "pos": [
+        7.375,
+        -2.25,
+        4.875
+      ],
+      "size": [
+        1.25,
+        2.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "violet_mid",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_silver_hi_83",
+      "pos": [
+        7.6875,
+        -3.25,
+        4.75
+      ],
+      "size": [
+        0.625,
+        1.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_hi",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "face_details": []
+}

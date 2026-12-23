@@ -134,7 +134,8 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
                         continue; // All support amounts are rendered from the combat definition below.
                     } else {
                         var args = metric.values.stream().map(values -> values.get(Math.clamp(rank - 1, 0, values.size() - 1))).toArray();
-                        value = text("skill.myriad." + metricId + ".hover.stat" + index, args);
+                        value = text("skill.myriad." + metricId + ".hover.stat" + index, args)
+                                + metricGrowthSuffix(metric.values, rank, skill.maxRank());
                     }
                     if (!value.isEmpty()) rows.add(value);
                 }
@@ -147,7 +148,7 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
                 double bonusPhysical = FirstGroupGrowth.bonusPhysicalAttack(role, attack);
                 for (var amount : skill.supportAmounts()) {
                     if (skill.getId().equals("shuo_qiaofan") && variant.equals("drawn")) continue;
-                    rows.add(SkillTooltipDescriptions.supportLine(amount, rank, power, bonusPhysical));
+                    rows.add(SkillTooltipDescriptions.supportLine(amount, rank, skill.maxRank(), power, bonusPhysical));
                 }
                 for (int i = 0; i < skill.damageFormulas().size(); i++) {
                     final int index = i;
@@ -181,8 +182,27 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         return cost;
     }
 
-    private static String cooldown(AbilitySkill skill, PlayerDataPayload data, int rank, boolean preview, boolean assigned) {
-        if (data.training() && data.noCooldown()) return label("train_cd");
+    private static String metricGrowthSuffix(List<List<String>> values, int rank, int maxRank) {
+        if (maxRank <= 1) return "";
+        var varying = values.stream()
+                .filter(list -> list.size() > 1 && list.stream().distinct().count() > 1)
+                .toList();
+        if (varying.isEmpty()) return "";
+        int effective = Math.clamp(Math.max(1, rank), 1, maxRank);
+        if (effective >= maxRank) {
+            String first = String.join("/", varying.stream().map(List::getFirst).toList());
+            return text("screen.myriad.hover.growth_maxed", first);
+        }
+        String next = String.join("/", varying.stream()
+                .map(list -> list.get(Math.clamp(effective, 0, list.size() - 1))).toList());
+        String max = String.join("/", varying.stream().map(List::getLast).toList());
+        if (effective == maxRank - 1 || next.equals(max)) {
+            return text("screen.myriad.hover.metric_growth", next);
+        }
+        return text("screen.myriad.hover.metric_growth_max", next, max);
+    }
+
+    private static int effectiveCooldown(AbilitySkill skill, PlayerDataPayload data, int rank) {
         int ticks = skill instanceof RainbowShell shell ? shell.cooldownTicks(rank, false) : skill.getCooldownTicks(rank);
         if (skill.role().equals(data.characterId())) {
             double haste = AttributeSpecializations.skillHaste(data.buffs().getOrDefault("g1_attribute_cooldown", 0),
@@ -190,7 +210,21 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
             double reduction = ClientDataHolder.attrValue(ModAttributes.COOLDOWN_REDUCTION.value().getDescriptionId());
             ticks = AbilityRuntime.effectiveCooldownTicks(ticks, haste, reduction);
         }
+        return ticks;
+    }
+
+    private static String cooldown(AbilitySkill skill, PlayerDataPayload data, int rank, boolean preview, boolean assigned) {
+        if (data.training() && data.noCooldown()) return label("train_cd");
+        int ticks = effectiveCooldown(skill, data, rank);
         String value = label(preview ? "preview_cd" : "cd", seconds(ticks));
+        if (rank < skill.maxRank()) {
+            int nextTicks = effectiveCooldown(skill, data, rank + 1);
+            int maxTicks = effectiveCooldown(skill, data, skill.maxRank());
+            if (nextTicks != ticks) value += " → " + seconds(nextTicks);
+            if (maxTicks != nextTicks && maxTicks != ticks) {
+                value += label("cd_max", seconds(maxTicks));
+            }
+        }
         int remaining = !preview && assigned ? ClientDataHolder.cooldownTicks(skill.slot()) : 0;
         return remaining > 0 ? value + " · " + label("left", seconds(remaining)) : value;
     }

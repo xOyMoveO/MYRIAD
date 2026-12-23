@@ -63,6 +63,7 @@ public final class WarSpiritHandChecks {
         verifyPoses(h);
         verifyChixiaoValorBladeAndAudio(h);
         verifyWarIndicators(h);
+        verifySpiritIndicators(h);
         verifyWarLayers(h);
         boolean enabled=ModState.isEnabled(),training=TrainingMode.isEnabled();
         ModState.setEnabled(true);TrainingMode.setEnabled(true);
@@ -267,6 +268,37 @@ public final class WarSpiritHandChecks {
                         .allMatch(v -> v.z >= 0 && v.z <= 1), "No extrapolation beyond the intercepted flight segment");
     }
 
+    /** Check the wire signals at both detail levels, independent of the user's particle setting. */
+    private static void verifySpiritIndicators(GameTestHelper h) {
+        Vec3 forward = new Vec3(0, 0, 1);
+        var main = new AbilityVfxPayload(1, -1, 9, 2, AbilityVfxGeometry.FLIGHT, Vec3.ZERO, forward, .22f, 0, 3, 1, false, 1);
+        var mirror = new AbilityVfxPayload(1, -1, 9, 2, AbilityVfxGeometry.FLIGHT, Vec3.ZERO, forward, .22f, 21, 3, 1, false, 2);
+        var silence = new AbilityVfxPayload(1, 2, 9, 2, AbilityVfxGeometry.BURST, Vec3.ZERO, forward, 1.35f, 24, 12, 1, false);
+        var slow = new AbilityVfxPayload(1, 2, 9, 2, AbilityVfxGeometry.BURST, Vec3.ZERO, forward, 1.35f, 25, 12, 1, false);
+        var field = new AbilityVfxPayload(1, -1, 9, 6, AbilityVfxGeometry.SEAL, Vec3.ZERO, forward, 5.5f, 360, 80, 1, false);
+        var following = new AbilityVfxPayload(1, 2, 9, 6, AbilityVfxGeometry.SEAL, Vec3.ZERO, forward, 5.5f, 31, 4, 1, false);
+        for (boolean low : new boolean[]{false, true}) {
+            for (var cue : List.of(main, mirror, silence, slow, field, following)) {
+                var mesh = AbilityVfxGeometry.build(cue, 1, low);
+                h.assertTrue(!mesh.isEmpty() && mesh.size() <= AbilityVfxGeometry.maxQuads(cue)
+                        && AbilityVfxGeometry.build(cue, cue.life(), low).isEmpty(), "Visible, bounded, expires: " + cue.angle());
+            }
+            long solid = craneFaces(main, low), hollow = craneFaces(mirror, low);
+            h.assertTrue(solid > hollow && hollow > 0, "Mirror keeps a closed crane body with open wing folds");
+            h.assertTrue(AbilityVfxGeometry.build(silence, 6, low).stream().anyMatch(q -> q.a().y > .85)
+                    && AbilityVfxGeometry.build(slow, 6, low).stream().allMatch(q -> q.a().y < .5),
+                    "Silence clasp stays high, substitute slow stays near the ground");
+            h.assertTrue(AbilityVfxGeometry.build(field, 1, low).stream().anyMatch(q -> q.material() == AbilityVfxMaterials.SPIRIT_HD_RIM)
+                    && AbilityVfxGeometry.build(following, 1, low).stream().noneMatch(q -> q.material() == AbilityVfxMaterials.SPIRIT_HD_RIM),
+                    "Only the fixed field has a solid rim");
+        }
+    }
+
+    private static long craneFaces(AbilityVfxPayload cue, boolean low) {
+        return AbilityVfxGeometry.build(cue, 1, low).stream()
+                .filter(q -> q.material() == AbilityVfxMaterials.SPIRIT_HD_CRANE_MODEL).count();
+    }
+
     private static void verifyWarIndicators(GameTestHelper h) {
         AbilityVfxPayload previous = null;
         for (int left = 4; left >= 0; left--) {
@@ -306,6 +338,95 @@ public final class WarSpiritHandChecks {
                     .equals(WarBladeValorGeometry.mesh(new org.joml.Matrix4f(), tiers[i], 0, true)),
                     "Public inlays match first person without replacing mana or status bits");
         }
+        verifyWarInspect(h);
+    }
+
+    private static void verifyWarInspect(GameTestHelper h) {
+        var dao = new WarSpiritHandMotion(true);
+        var idle = WarSpiritHandRig.item(dao, 0, true, false, 0);
+        h.assertTrue(dao.inspect(10.0) && dao.inspecting(10.0), "Chixiao inspect starts when idle");
+        h.assertTrue(!dao.inspect(15.0), "Duplicate Chixiao inspect ignored while active");
+        for (int fps : new int[]{30, 60, 120}) {
+            int steps = (int) Math.ceil(WarSpiritHandMotion.WAR_INSPECT_DURATION * fps / 20.0);
+            for (int i = 0; i <= steps; i++) {
+                double t = 10.0 + WarSpiritHandMotion.WAR_INSPECT_DURATION * i / steps;
+                var right = WarSpiritHandRig.item(dao, t, true, false, 0);
+                var left = WarSpiritHandRig.item(dao, t, true, true, 0);
+                h.assertTrue(right.isFinite() && left.isFinite() && right.determinant() > 0 && left.determinant() > 0,
+                        "Chixiao inspect finite and positive-handed at fps=" + fps);
+                var rg = right.getTranslation(new Vector3f());
+                var lg = left.getTranslation(new Vector3f());
+                h.assertTrue(Math.abs(rg.x + lg.x) < 1e-5f && Math.abs(rg.y - lg.y) < 1e-5f && Math.abs(rg.z - lg.z) < 1e-5f,
+                        "Chixiao inspect bilateral grip mirror");
+                var rt = right.transformPosition(new Vector3f(0, 1.474f, 0));
+                var lt = left.transformPosition(new Vector3f(0, 1.474f, 0));
+                h.assertTrue(Math.abs(rt.x + lt.x) < 1e-4f && Math.abs(rt.y - lt.y) < 1e-4f && Math.abs(rt.z - lt.z) < 1e-4f,
+                        "Chixiao inspect bilateral tip mirror");
+                h.assertTrue(rg.z <= -.25f && rt.z < -.10f, "Chixiao inspect clears near plane");
+                h.assertTrue(right.equals(WarSpiritHandRig.item(dao, t, true, false, 0), 1e-6f),
+                        "Chixiao inspect single-frame idempotence");
+            }
+        }
+        h.assertTrue(!dao.inspecting(10.0 + WarSpiritHandMotion.WAR_INSPECT_DURATION)
+                && WarSpiritHandRig.item(dao, 10.0 + WarSpiritHandMotion.WAR_INSPECT_DURATION, true, false, 0).equals(idle, 1e-5f),
+                "Chixiao inspect returns cleanly to idle");
+        dao.inspect(100.0);
+        var before = WarSpiritHandRig.item(dao, 120.0, true, false, 0);
+        dao.cue(0, BASIC, 120.0, 9, 13);
+        h.assertTrue(!dao.inspecting(120.0) && WarSpiritHandRig.item(dao, 120.0, true, false, 0).equals(before, 1e-4f),
+                "Chixiao attack interrupts inspect continuously");
+        dao.reset();
+        dao.inspect(200.0);
+        var cancelStart = dao.pose(218.0);
+        dao.cancelInspect(218.0);
+        h.assertTrue(dao.pose(218.0).equals(cancelStart) && WarSpiritHandRig.item(dao, 224.0, true, false, 0).equals(idle, 1e-5f),
+                "Chixiao inspect cancel blends cleanly to idle");
+
+        // Yunsheng bell uses its own distinct "Listen & Call Crane" inspect trajectory.
+        var bell = new WarSpiritHandMotion(false);
+        var bellIdle = WarSpiritHandRig.item(bell, 0, false, false, 0);
+        h.assertTrue(bell.inspectDuration() != dao.inspectDuration(), "Yunsheng inspect has distinct duration from Chixiao");
+        h.assertTrue(bell.inspect(10.0) && bell.inspecting(10.0), "Yunsheng bell inspect starts when idle");
+        h.assertTrue(!bell.inspect(15.0), "Duplicate Yunsheng inspect ignored while active");
+        for (int fps : new int[]{30, 60, 120}) {
+            int steps = (int) Math.ceil(WarSpiritHandMotion.SPIRIT_INSPECT_DURATION * fps / 20.0);
+            for (int i = 0; i <= steps; i++) {
+                double t = 10.0 + WarSpiritHandMotion.SPIRIT_INSPECT_DURATION * i / steps;
+                var right = WarSpiritHandRig.item(bell, t, false, false, 0);
+                var left = WarSpiritHandRig.item(bell, t, false, true, 0);
+                h.assertTrue(right.isFinite() && left.isFinite() && right.determinant() > 0 && left.determinant() > 0,
+                        "Yunsheng inspect finite and positive-handed at fps=" + fps);
+                var rg = right.transformPosition((7.8025f - 8f) / 16f, (30.12f - 8f) / 16f, 0f, new Vector3f());
+                var lg = left.transformPosition((7.8025f - 8f) / 16f, (30.12f - 8f) / 16f, 0f, new Vector3f());
+                h.assertTrue(Math.abs(rg.x + lg.x) < 1e-4f && Math.abs(rg.y - lg.y) < 1e-4f && Math.abs(rg.z - lg.z) < 1e-4f,
+                        "Yunsheng inspect bilateral grip mirror");
+                var rt = right.transformPosition(new Vector3f(0, 0.45f, 0));
+                h.assertTrue(rg.z <= -.25f && rt.z < -.10f, "Yunsheng inspect clears near plane");
+                h.assertTrue(right.equals(WarSpiritHandRig.item(bell, t, false, false, 0), 1e-6f),
+                        "Yunsheng inspect single-frame idempotence");
+            }
+        }
+        var bloom = WarSpiritHandRig.spiritInspectBloom(
+                WarSpiritHandRig.item(bell, 35.0, false, false, 0), 0.40, 35.0, false);
+        var bloomReduced = WarSpiritHandRig.spiritInspectBloom(
+                WarSpiritHandRig.item(bell, 35.0, false, false, 0), 0.40, 35.0, true);
+        h.assertTrue(!bloom.isEmpty() && bloom.size() > bloomReduced.size() && !bloomReduced.isEmpty(),
+                "Yunsheng inspect bloom produces finite reduced & full geometry");
+        h.assertTrue(!bell.inspecting(10.0 + WarSpiritHandMotion.SPIRIT_INSPECT_DURATION)
+                && WarSpiritHandRig.item(bell, 10.0 + WarSpiritHandMotion.SPIRIT_INSPECT_DURATION, false, false, 0).equals(bellIdle, 1e-5f),
+                "Yunsheng inspect returns cleanly to idle");
+        bell.inspect(100.0);
+        var bellBefore = WarSpiritHandRig.item(bell, 118.0, false, false, 0);
+        bell.cue(0, BASIC, 118.0, 9, 13);
+        h.assertTrue(!bell.inspecting(118.0) && WarSpiritHandRig.item(bell, 118.0, false, false, 0).equals(bellBefore, 1e-4f),
+                "Yunsheng attack interrupts inspect continuously");
+        bell.reset();
+        bell.inspect(200.0);
+        var bellCancelStart = bell.pose(216.0);
+        bell.cancelInspect(216.0);
+        h.assertTrue(bell.pose(216.0).equals(bellCancelStart)
+                && WarSpiritHandRig.item(bell, 222.0, false, false, 0).equals(bellIdle, 1e-5f),
+                "Yunsheng inspect cancel blends cleanly to idle");
     }
 
     private static void verifyChixiaoValorBladeAndAudio(GameTestHelper h) {

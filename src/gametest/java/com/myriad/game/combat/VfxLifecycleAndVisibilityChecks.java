@@ -18,6 +18,9 @@ import com.myriad.character.skills.hanze.IceVfxGeometry;
 import com.myriad.character.skills.lingyuan.EmbeddedSwords;
 import com.myriad.character.skills.lingyuan.HeavenSwordSkill;
 import com.myriad.character.skills.lingyuan.SwordVfxGeometry;
+import com.myriad.character.skills.qingluo.HerbVfxGeometry;
+import com.myriad.character.skills.qingluo.SpiritBuds;
+import com.myriad.character.skills.qingluo.BorrowedLife;
 import com.myriad.character.skills.rivet.RivetVfx;
 import com.myriad.character.skills.rivet.RivetWeaponMotion;
 import com.myriad.character.skills.rivet.TacticalAnchor;
@@ -150,12 +153,17 @@ public final class VfxLifecycleAndVisibilityChecks {
                         && old.payload.variant() == incoming.variant()
                         && old.payload.instance() == incoming.instance());
             }
-            if (!p.personal() && p.anchor() >= 0 && p.kind() == AbilityVfxGeometry.SHIELD) {
+            if (HerbVfxGeometry.refreshed(p)) {
+                final var incoming = p;
+                if (active.stream().anyMatch(old -> HerbVfxGeometry.replaces(incoming, old.payload)
+                        && old.payload.started() > incoming.started())) return;
+                active.removeIf(old -> HerbVfxGeometry.replaces(incoming, old.payload));
+            } else if (!p.personal() && p.anchor() >= 0 && p.kind() == AbilityVfxGeometry.SHIELD) {
                 final var incoming = p;
                 active.removeIf(old -> old.payload.owner() == incoming.owner()
                         && old.payload.anchor() == incoming.anchor()
                         && old.payload.variant() == incoming.variant()
-                        && old.payload.kind() == AbilityVfxGeometry.SHIELD);
+                        && !HerbVfxGeometry.persistent(old.payload) && old.payload.kind() == AbilityVfxGeometry.SHIELD);
             }
             int oe = ownerEpochs.getOrDefault(p.owner(), 0);
             int se = skillEpochs.getOrDefault(skillKey(p), 0);
@@ -604,6 +612,7 @@ public final class VfxLifecycleAndVisibilityChecks {
                                     "A1: Active skill windup (Q) still takes weapon grip");
                         }
 
+                        if (t == 58) checkQingluoViews();
                         // Arena 6: Three-view observer consistency (self, visible enemy, occluded observer behind wall)
                         if (t == 55) {
                             clearPackets();
@@ -676,6 +685,64 @@ public final class VfxLifecycleAndVisibilityChecks {
             cleanup();
             throw failure;
         }
+    }
+
+    private void checkQingluoViews() {
+        Vec3 base = arena();
+        var caster = hero(base, "qingluo", Faction.GUARDIAN, true);
+        var ally = hero(base.add(0, 0, 6), "shuo", Faction.GUARDIAN, true);
+        var visible = hero(base.add(-5, 0, 2), "shuo", Faction.DESTRUCTION, true);
+        var hidden = hero(base.add(5, 0, 2), "shuo", Faction.DESTRUCTION, true);
+        for (int y = 0; y < 4; y++) for (int z = 3; z <= 6; z++) {
+            setBlock(BlockPos.containing(base.add(2, y, z)), Blocks.STONE.defaultBlockState());
+        }
+        h.assertTrue(hidden.hasLineOfSight(caster) && !hidden.hasLineOfSight(ally) && visible.hasLineOfSight(ally),
+                "Viewer sees Qingluo but wall hides the recipient");
+        learn(caster, "qingluo", 2, 3, 5, 7);
+        caster.setXRot(0);
+        caster.setYRot(0);
+        clearPackets();
+        var tether = FirstGroupSkills.node("qingluo", 5);
+        tether.release(AbilityRuntime.context(caster, tether));
+        AbilityRuntime.tick(caster);
+        var q = AbilityRuntime.context(caster, FirstGroupSkills.node("qingluo", 2));
+        SpiritBuds.forceBloom(q, SpiritBuds.spawn(caster, base.add(0, 0, -5), 100));
+        SpiritBuds.spawn(caster, base.add(0, 0, -4), 0);
+        ally.setHealth(10);
+        AbilityRuntime.tick(caster);
+        for (int signal : new int[]{HerbVfxGeometry.ANGLE_THREAD_TETHER, HerbVfxGeometry.ANGLE_THREAD_RELAY,
+                HerbVfxGeometry.ANGLE_THREAD_RESCUE}) {
+            for (var viewer : List.of(caster, ally, visible, hidden)) {
+                boolean received = vfxOf(viewer).stream().anyMatch(v -> v.owner() == caster.getId()
+                        && v.kind() == AbilityVfxGeometry.BEAM && v.angle() == signal);
+                h.assertTrue(received == (viewer != hidden), "Thread endpoints filtered per viewer, signal " + signal);
+            }
+        }
+        clearPackets();
+        var ub = AbilityRuntime.context(caster, FirstGroupSkills.node("qingluo", 7));
+        ub.skill.release(ub);
+        AbilityVisuals.shield(ub, ally);
+        h.assertTrue(BorrowedLife.isWarded(ally), "Single ally ward active");
+        long now = caster.level().getGameTime();
+        var replay = new ClientVfxReplay();
+        for (var packet : vfxOf(visible)) replay.accept(packet, now);
+        h.assertTrue(replay.live(now).stream().filter(v -> v.kind() == AbilityVfxGeometry.SHIELD
+                && v.variant() == 7 && v.anchor() == ally.getId()).count() == 2, "Ordinary shield retains ward ring");
+        h.assertTrue(vfxOf(hidden).stream().noneMatch(v -> v.angle() == HerbVfxGeometry.ANGLE_WARD_RING),
+                "Wall hides the ward recipient");
+        clearPackets();
+        BorrowedLife.interceptLethal(ally, ally.damageSources().playerAttack(visible), visible);
+        for (var packet : vfxOf(visible)) replay.accept(packet, now);
+        h.assertTrue(replay.live(now).stream().anyMatch(v -> v.angle() == HerbVfxGeometry.ANGLE_OVERDRAFT_RING)
+                && replay.live(now).stream().noneMatch(v -> v.angle() == HerbVfxGeometry.ANGLE_WARD_RING)
+                && vfxOf(hidden).stream().noneMatch(v -> v.angle() == HerbVfxGeometry.ANGLE_OVERDRAFT_RING),
+                "Overdraft replaces only ward and respects the wall");
+        clearPackets();
+        BorrowedLife.clear(ally);
+        for (var packet : vfxOf(visible)) replay.accept(packet, now);
+        h.assertTrue(replay.live(now).stream().noneMatch(HerbVfxGeometry::persistent)
+                && replay.live(now).stream().anyMatch(v -> v.kind() == AbilityVfxGeometry.SHIELD
+                && v.anchor() == ally.getId() && v.variant() == 7), "Ward cancellation leaves ordinary shield alive");
     }
 
     private static double maxHorizontalRadius(List<AbilityVfxGeometry.Quad> quads, Vec3 origin) {

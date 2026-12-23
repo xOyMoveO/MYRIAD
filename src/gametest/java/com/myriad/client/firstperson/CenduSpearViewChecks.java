@@ -399,6 +399,34 @@ public final class CenduSpearViewChecks {
         h.assertTrue(proto.move() == null && !proto.active(751.5) && proto.item(751.5, false).equals(rest, 1e-5f),
                 "Reset after interrupt and fast-turn stance leaves zero residue");
 
+        // 7. Weapon inspect (量潮 · 观锋): 30/60/120 fps mirror/near-plane/crosshair gates, attack interrupt & cancel blend.
+        h.assertTrue(proto.inspect(800.0) && proto.inspecting(800.0) && proto.move() == Move.INSPECT,
+                "Cendu spear inspect starts cleanly when idle");
+        h.assertTrue(!proto.inspect(810.0), "Duplicate Cendu inspect ignored while active");
+        for (int fps : new int[]{30, 60, 120}) {
+            int steps = (int) Math.ceil(CenduSpearPrototype.INSPECT_DURATION * fps / 20.0);
+            for (int i = 0; i <= steps; i++) {
+                double t = 800.0 + CenduSpearPrototype.INSPECT_DURATION * i / steps;
+                checkFrame(h, proto, vertices, anchors, t, "INSPECT_FPS_" + fps);
+                totalSamples++;
+            }
+        }
+        h.assertTrue(!proto.inspecting(800.0 + CenduSpearPrototype.INSPECT_DURATION)
+                && proto.item(800.0 + CenduSpearPrototype.INSPECT_DURATION, false).equals(rest, 1e-5f),
+                "Cendu inspect settles cleanly to REST");
+        proto.inspect(900.0);
+        var inspectMid = proto.item(920.0, false);
+        proto.attack(920.0, 14.0, 920.0);
+        h.assertTrue(!proto.inspecting(920.0) && proto.item(920.0, false).equals(inspectMid, 1e-4f),
+                "Cendu basic attack interrupts inspect continuously");
+        proto.reset();
+        proto.inspect(1000.0);
+        var cancelMid = proto.item(1018.0, false);
+        proto.cancelInspect(1018.0);
+        h.assertTrue(!proto.inspecting(1018.0) && proto.item(1018.0, false).equals(cancelMid, 1e-4f)
+                && proto.item(1024.0, false).equals(rest, 1e-5f),
+                "Cendu inspect cancel blends continuously back to REST");
+
         // Ensure CenduVfx.BASIC signal stays distinct and non-colliding.
         var basicSig = new AbilityVfxPayload(1, -1, CenduVfx.THEME, 2, BURST, Vec3.ZERO, Vec3.ZERO,
                 0.28f, CenduVfx.BASIC, 6, 100, false);

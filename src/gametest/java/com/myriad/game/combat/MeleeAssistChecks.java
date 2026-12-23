@@ -45,8 +45,10 @@ public final class MeleeAssistChecks {
         boolean wasTraining = TrainingMode.isEnabled();
         var player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
         var hints = new java.util.ArrayList<InputFailure>();
+        var connection = new Connection(PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
         player.connection = new ServerGamePacketListenerImpl(helper.getLevel().getServer(),
-                new Connection(PacketFlow.SERVERBOUND), player,
+                connection, player,
                 CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
             @Override public void send(Packet<?> packet) {}
             @Override public void send(Packet<?> packet, io.netty.channel.ChannelFutureListener listener) {
@@ -89,6 +91,7 @@ public final class MeleeAssistChecks {
             player.setXRot(0);
             player.setYRot(0);
             player.setNoGravity(true);
+            sameTickLookSync(helper, origin);
 
             JiarenManager.create(player);
             JiarenManager.createFriendly(player);
@@ -324,6 +327,43 @@ public final class MeleeAssistChecks {
         helper.assertTrue(nearer != null && earlier != null && BasicAttackAssist.precedes(nearer, 10, first, 1)
                 && BasicAttackAssist.precedes(earlier, 10, first, 1) && BasicAttackAssist.precedes(first, 1, first, 2),
                 "Assist tie-breaking uses lateral offset, contact distance and stable entity ID in order");
+    }
+
+    private static void sameTickLookSync(GameTestHelper helper, Vec3 origin) {
+        var level = helper.getLevel();
+        var probe = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        var disconnects = new java.util.ArrayList<String>();
+        var connection = new Connection(PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        probe.connection = new ServerGamePacketListenerImpl(level.getServer(), connection, probe,
+                CommonListenerCookie.createInitial(probe.getGameProfile(), false)) {
+            @Override public void send(Packet<?> packet) {}
+            @Override public void disconnect(net.minecraft.network.chat.Component reason) {
+                disconnects.add(reason.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                        ? t.getKey() : reason.getString());
+            }
+        };
+        probe.setPos(origin);
+        probe.setXRot(0);
+        probe.setYRot(0);
+        probe.setNoGravity(true);
+        level.addNewPlayer(probe);
+        try {
+            probe.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+            probe.connection.resetPosition();
+            // Simulate LocalPlayer.sendPosition() followed by MeleeAssistInput.send() in the same client tick.
+            probe.connection.handleMovePlayer(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Pos(
+                    origin.x, origin.y, origin.z, true, false));
+            probe.connection.handleMovePlayer(VanillaMeleeAttack.syncLookPacket(15f, -5f, true, false));
+            probe.connection.handleClientTickEnd(
+                    net.minecraft.network.protocol.game.ServerboundClientTickEndPacket.INSTANCE);
+            helper.assertTrue(disconnects.isEmpty(),
+                    "Same-tick melee sync must not trigger invalid_player_movement disconnect: " + disconnects);
+            helper.assertTrue(Math.abs(probe.getYRot() - 15f) < 1e-4 && Math.abs(probe.getXRot() + 5f) < 1e-4,
+                    "Rotation-only melee sync still updates server aim");
+        } finally {
+            level.removePlayerImmediately(probe, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        }
     }
 
     private static void place(LivingEntity entity, Vec3 origin, double gap, double depth) {

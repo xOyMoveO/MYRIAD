@@ -55,6 +55,10 @@ public final class SpiritBuds {
     public static final int GROVE_RECAST_DELAY_TICKS = 30; // 1.5s
     public static final float GROVE_OVERLAP_DECAY = 0.50f;
 
+    static boolean ripe(float growth) {
+        return growth >= 100f - 1e-4f;
+    }
+
     public static final class Bud {
         public final UUID id = UUID.randomUUID();
         public final UUID ownerId;
@@ -63,6 +67,10 @@ public final class SpiritBuds {
         public final long spawnedAt;
         public final long expiresAt;
         public float growth;
+        boolean wasRipe;
+        private int visual;
+        private long renderedAt = Long.MIN_VALUE;
+        private int renderedAngle;
 
         Bud(UUID ownerId, ServerLevel level, Vec3 pos, long now, float initialGrowth) {
             this.ownerId = ownerId;
@@ -71,10 +79,11 @@ public final class SpiritBuds {
             this.spawnedAt = now;
             this.expiresAt = now + LIFETIME_TICKS;
             this.growth = Math.clamp(initialGrowth, 0f, 100f);
+            this.wasRipe = isRipe();
         }
 
         public boolean isRipe() {
-            return growth >= 100f - 1e-4f;
+            return ripe(growth);
         }
     }
 
@@ -182,6 +191,15 @@ public final class SpiritBuds {
         return st == null ? List.of() : List.copyOf(st.buds);
     }
 
+    public static boolean isStompProtected(ServerPlayer owner, Bud bud) {
+        if (owner == null || bud == null || owner.level() != bud.level) return false;
+        OwnerState st = STATES.get(owner.getUUID());
+        if (st == null) return false;
+        long now = owner.level().getGameTime();
+        return st.buds.contains(bud) && !bud.isRipe() && (now - bud.spawnedAt < ENEMY_STOMP_GRACE_TICKS
+                || inArray(st, bud) || inGroveProtection(st, bud, now));
+    }
+
     public static Bud spawn(ServerPlayer owner, Vec3 pos, float initialGrowth) {
         if (owner == null || !owner.isAlive()) return null;
         ServerLevel level = owner.level();
@@ -189,11 +207,18 @@ public final class SpiritBuds {
         OwnerState st = state(owner);
         int max = cap(owner);
         while (st.buds.size() >= max) {
-            st.buds.remove(0); // FIFO
+            Bud evicted = st.buds.remove(0); // FIFO
+            emitSilentDissipate(owner, evicted);
         }
         Bud bud = new Bud(owner.getUUID(), level, pos, now, initialGrowth);
         st.buds.add(bud);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.x, pos.y + 0.35, pos.z, 6, 0.25, 0.2, 0.25, 0.02);
+        level.playSound(null, pos.x, pos.y, pos.z,
+                SoundEvents.AZALEA_PLACE, SoundSource.PLAYERS, 0.5f, 1.15f);
+        AbilitySkill budSkill = FirstGroupSkills.byId("g2_qingluo_n2");
+        if (budSkill != null) {
+            renderBud(AbilityRuntime.context(owner, budSkill), bud);
+        }
         syncHud(owner, st, now);
         return bud;
     }
@@ -201,6 +226,8 @@ public final class SpiritBuds {
     public static void registerArray(ServerPlayer owner, Vec3 center, double radius, int durationTicks) {
         OwnerState st = state(owner);
         st.arrayZone = new ArrayZone(owner.level(), center, radius, owner.level().getGameTime() + durationTicks);
+        Cast cast = AbilityRuntime.context(owner, FirstGroupSkills.byId("g2_qingluo_n2"));
+        for (Bud bud : st.buds) if (bud.level == owner.level()) renderBud(cast, bud);
     }
 
     public static void registerThread(ServerPlayer owner, LivingEntity ally, int durationTicks) {
@@ -217,11 +244,18 @@ public final class SpiritBuds {
         long now = owner.level().getGameTime();
         OwnerState st = state(owner);
         st.groveZone = new GroveZone(owner.level(), center, now, now + durationTicks);
-        // 开启瞬间将 24 格内所有己方初生灵苞瞬间催熟为盛开灵苞
+        // 开启瞬间将 24 格内所有己方初生灵苞瞬间催熟为盛开灵苞，并立即发出催熟脉动与保护边视觉
+        AbilitySkill budSkill = FirstGroupSkills.byId("g2_qingluo_n2");
+        Cast budCast = budSkill != null ? AbilityRuntime.context(owner, budSkill) : null;
         double rangeSq = GROVE_DETONATE_RANGE * GROVE_DETONATE_RANGE;
         for (Bud bud : st.buds) {
             if (bud.level == owner.level() && bud.pos.distanceToSqr(center) <= rangeSq) {
+                if (bud.isRipe()) continue;
                 bud.growth = 100f;
+                checkRipened(owner, bud);
+                if (budCast != null) {
+                    HerbVisuals.burst(budCast, bud.pos.add(0, 0.14, 0), 1.05, HerbVfxGeometry.ANGLE_BUD_GROWTH, 12);
+                }
             }
         }
         syncHud(owner, st, now);
@@ -250,24 +284,35 @@ public final class SpiritBuds {
                     && (bud.pos.distanceToSqr(center) <= rangeSq || bud.pos.distanceToSqr(owner.position()) <= rangeSq)) {
                 toDetonate.add(bud);
                 st.buds.remove(bud);
+                retireBud(owner, bud);
             }
         }
         Set<UUID> healedBefore = new HashSet<>();
         Set<UUID> damagedBefore = new HashSet<>();
         for (Bud bud : toDetonate) {
             bud.growth = 100f;
+            bud.wasRipe = true;
             triggerBloom(cast, st, bud, healedBefore, damagedBefore, true);
         }
         // U-A 结束后若仍有 24 格外残留超过平时上限 3 株，按 FIFO 裁剪
         st.groveZone = null;
         while (st.buds.size() > BASE_CAP) {
-            st.buds.remove(0);
+            Bud trimmed = st.buds.remove(0);
+            emitSilentDissipate(owner, trimmed);
+        }
+        // 立即刷新残留灵苞的保护边视觉（去掉已失效的 R-A 保护框）
+        AbilitySkill budSkill = FirstGroupSkills.byId("g2_qingluo_n2");
+        if (budSkill != null) {
+            Cast budCast = AbilityRuntime.context(owner, budSkill);
+            for (Bud remaining : st.buds) {
+                renderBud(budCast, remaining);
+            }
         }
         syncHud(owner, st, owner.level().getGameTime());
         return toDetonate.size();
     }
 
-    /** 准星指向 14 格内己方灵苞（用于 Q 青藤玉露点射催熟绽放）。 */
+    /** 准星指向 14 格内己方灵苞（沿用原本的点苞规则，友军与地形不改变灵苞优先级）。 */
     public static Bud findAimedBud(ServerPlayer owner, double range) {
         OwnerState st = STATES.get(owner.getUUID());
         if (st == null || st.buds.isEmpty()) return null;
@@ -298,7 +343,9 @@ public final class SpiritBuds {
     public static boolean forceBloom(Cast cast, Bud bud) {
         OwnerState st = STATES.get(cast.player.getUUID());
         if (st == null || !st.buds.remove(bud)) return false;
+        retireBud(cast.player, bud);
         bud.growth = 100f;
+        bud.wasRipe = true;
         triggerBloom(cast, st, bud, null, null, true);
         syncHud(cast.player, st, cast.now());
         return true;
@@ -310,10 +357,16 @@ public final class SpiritBuds {
         if (st == null || st.buds.isEmpty() || delta <= 0f) return 0;
         double rSq = radius * radius;
         int affected = 0;
+        AbilitySkill budSkill = FirstGroupSkills.byId("g2_qingluo_n2");
+        Cast budCast = budSkill != null ? AbilityRuntime.context(owner, budSkill) : null;
         for (Bud bud : st.buds) {
             if (bud.level == owner.level() && !bud.isRipe() && bud.pos.distanceToSqr(center) <= rSq) {
                 bud.growth = Math.min(100f, bud.growth + delta);
+                checkRipened(owner, bud);
                 affected++;
+                if (budCast != null) {
+                    HerbVisuals.burst(budCast, bud.pos.add(0, 0.12, 0), 0.85, HerbVfxGeometry.ANGLE_BUD_GROWTH, 10);
+                }
                 owner.level().sendParticles(ParticleTypes.HAPPY_VILLAGER,
                         bud.pos.x, bud.pos.y + 0.5, bud.pos.z, 5, 0.25, 0.2, 0.25, 0.03);
             }
@@ -347,6 +400,7 @@ public final class SpiritBuds {
                         || bud.pos.distanceToSqr(heroAttacker.position()) <= rSq;
                 if (near) {
                     bud.growth = Math.min(100f, bud.growth + delta);
+                    checkRipened(owner, bud);
                     changed = true;
                 }
             }
@@ -364,13 +418,21 @@ public final class SpiritBuds {
         long now = owner.level().getGameTime();
         if (st == null) {
             syncEmptyHud(data);
+            data.setBuff("g2_qingluo_q_aim", computeQAim(owner));
             return;
         }
         ServerLevel level = owner.level();
 
-        // 1. 维护 E-A 温室过期
+        // 1. 维护 E-A 温室过期（到期瞬间立即刷新阵内灵苞，移除保护边）
         if (st.arrayZone != null && (st.arrayZone.level != level || now >= st.arrayZone.expiresAt)) {
             st.arrayZone = null;
+            AbilitySkill budSkillOnExpire = FirstGroupSkills.byId("g2_qingluo_n2");
+            if (budSkillOnExpire != null) {
+                Cast budCast = AbilityRuntime.context(owner, budSkillOnExpire);
+                for (Bud b : st.buds) {
+                    if (b.level == level) renderBud(budCast, b);
+                }
+            }
         }
 
         // 2. 维护 U-A 万木春晖到期自动引爆
@@ -398,6 +460,7 @@ public final class SpiritBuds {
                 if (nearest != null) {
                     st.threadLink.autoRescueUsed = true;
                     st.buds.remove(nearest);
+                    retireBud(owner, nearest);
                     triggerThreadAutoRescue(owner, st, nearest, ally);
                 }
             }
@@ -412,6 +475,10 @@ public final class SpiritBuds {
             if (!st.buds.contains(bud)) continue;
             if (bud.level != level || now >= bud.expiresAt) {
                 st.buds.remove(bud);
+                retireBud(owner, bud);
+                if (bud.level == level) {
+                    emitSilentDissipate(owner, bud);
+                }
                 continue;
             }
             if (!bud.isRipe()) {
@@ -420,6 +487,7 @@ public final class SpiritBuds {
                     step *= 2.0f;
                 }
                 bud.growth = Math.min(100f, bud.growth + step);
+                checkRipened(owner, bud);
             }
 
             boolean immuneToStomp = inArray(st, bud) || inGroveProtection(st, bud, now);
@@ -431,6 +499,11 @@ public final class SpiritBuds {
                 if (!bud.isRipe()) {
                     if (!immuneToStomp && age >= ENEMY_STOMP_GRACE_TICKS) {
                         st.buds.remove(bud);
+                        retireBud(owner, bud);
+                        if (budSkill != null) {
+                            HerbVisuals.burst(AbilityRuntime.context(owner, budSkill),
+                                    bud.pos.add(0, 0.25, 0), 0.9, HerbVfxGeometry.ANGLE_BUD_STOMP, 10);
+                        }
                         level.playSound(null, bud.pos.x, bud.pos.y, bud.pos.z,
                                 SoundEvents.AZALEA_LEAVES_BREAK, SoundSource.PLAYERS, 0.9f, 1.15f);
                         level.sendParticles(ParticleTypes.COMPOSTER, bud.pos.x, bud.pos.y + 0.35, bud.pos.z,
@@ -440,6 +513,7 @@ public final class SpiritBuds {
                 } else {
                     // 盛开灵苞：敌方不可再踩毁，直接触发盛放炸开！
                     st.buds.remove(bud);
+                    retireBud(owner, bud);
                     if (budSkill != null) {
                         triggerBloom(AbilityRuntime.context(owner, budSkill), st, bud, null, null, false);
                     }
@@ -452,6 +526,7 @@ public final class SpiritBuds {
                 LivingEntity ally = findPickupAlly(owner, level, bud.pos, ALLY_PICKUP_RADIUS, bud.isRipe());
                 if (ally != null) {
                     st.buds.remove(bud);
+                    retireBud(owner, bud);
                     if (budSkill != null) {
                         Cast cast = AbilityRuntime.context(owner, budSkill);
                         if (!bud.isRipe()) {
@@ -469,7 +544,7 @@ public final class SpiritBuds {
             }
 
             // 周期渲染灵苞形态
-            if (now % 6 == 0 && budSkill != null) {
+            if (budSkill != null && (now % 6 == 0 || age == ENEMY_STOMP_GRACE_TICKS)) {
                 renderBud(AbilityRuntime.context(owner, budSkill), bud);
             }
         }
@@ -485,11 +560,13 @@ public final class SpiritBuds {
         float baseHeal = bloomBaseHeal(owner);
         float baseDmg = bloomBaseDamage(owner);
 
-        // 视觉与音效
+        // 视觉与音效（仅真正绽放时发出 ANGLE_BUD_BLOOM 外扩花环与和弦音效）
         AbilityVisuals.emit(cast, AbilityVfxGeometry.BURST, bud.pos.add(0, 0.15, 0), bud.pos.add(0, 0.15, 0),
-                BLOOM_RADIUS, 0, 14, false);
+                BLOOM_RADIUS, HerbVfxGeometry.ANGLE_BUD_BLOOM, 16, false);
         level.playSound(null, bud.pos.x, bud.pos.y, bud.pos.z,
-                SoundEvents.FLOWERING_AZALEA_BREAK, SoundSource.PLAYERS, 1.0f, 1.05f);
+                SoundEvents.FLOWERING_AZALEA_BREAK, SoundSource.PLAYERS, 0.95f, 1.05f);
+        level.playSound(null, bud.pos.x, bud.pos.y, bud.pos.z,
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.5f, 1.15f);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, bud.pos.x, bud.pos.y + 0.6, bud.pos.z,
                 16, 1.8, 0.4, 1.8, 0.04);
 
@@ -529,7 +606,10 @@ public final class SpiritBuds {
                 AbilityRuntime.cleanseSlows(linked);
                 AbilityRuntime.cleanseRoot(linked);
                 HerbVisuals.heal(cast, linked, baseHeal * THREAD_RELAY_RATIO * scale, 0.85);
-                AbilityVisuals.beam(cast, bud.pos.add(0, 0.6, 0), linked.position().add(0, 0.9, 0), 0.12);
+                AbilitySkill mb = FirstGroupSkills.byId("g2_qingluo_mb");
+                Cast beamCast = mb != null ? AbilityRuntime.context(owner, mb) : cast;
+                HerbVisuals.targetBeam(beamCast, linked, bud.pos.add(0, 0.6, 0), linked.position().add(0, 0.9, 0),
+                        0.12, HerbVfxGeometry.ANGLE_THREAD_RELAY, 10, 0);
                 if (lowBefore) rescuedLowAlly = true;
             }
         }
@@ -556,25 +636,56 @@ public final class SpiritBuds {
         AbilityRuntime.cleanseRoot(ally);
         HerbVisuals.heal(cast, ally, heal, 1.0);
         cast.slow(ally, -BLOOM_HASTE, BLOOM_HASTE_TICKS);
-        AbilityVisuals.emit(cast, AbilityVfxGeometry.BURST, bud.pos.add(0, 0.15, 0), bud.pos.add(0, 0.15, 0),
-                2.2, 0, 12, false);
-        AbilityVisuals.beam(cast, bud.pos.add(0, 0.6, 0), ally.position().add(0, 0.9, 0), 0.14);
+        HerbVisuals.burst(cast, bud.pos.add(0, 0.15, 0), 2.2, HerbVisuals.RESTORATION, 12);
+        HerbVisuals.targetBeam(cast, ally, bud.pos.add(0, 0.6, 0), ally.position().add(0, 0.9, 0),
+                0.15, HerbVfxGeometry.ANGLE_THREAD_RESCUE, 14, 0);
         owner.level().playSound(null, ally.getX(), ally.getY(), ally.getZ(),
-                SoundEvents.FLOWERING_AZALEA_BREAK, SoundSource.PLAYERS, 1.0f, 1.2f);
+                SoundEvents.FLOWERING_AZALEA_BREAK, SoundSource.PLAYERS, 1.0f, 1.25f);
+        owner.level().playSound(null, ally.getX(), ally.getY(), ally.getZ(),
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7f, 1.45f);
         syncHud(owner, st, owner.level().getGameTime());
     }
 
-    private static void renderBud(Cast cast, Bud bud) {
-        if (bud.isRipe()) {
-            AbilityVisuals.emit(cast, AbilityVfxGeometry.SEAL, bud.pos.add(0, 0.05, 0), bud.pos.add(0, 0.05, 0),
-                    1.05, 0, 7, false);
-            bud.level.sendParticles(ParticleTypes.END_ROD, bud.pos.x, bud.pos.y + 0.55, bud.pos.z,
-                    2, 0.25, 0.25, 0.25, 0.01);
+    private static void checkRipened(ServerPlayer owner, Bud bud) {
+        if (!bud.wasRipe && bud.isRipe()) {
+            bud.wasRipe = true;
+            renderBud(AbilityRuntime.context(owner, FirstGroupSkills.byId("g2_qingluo_n2")), bud);
+            bud.level.playSound(null, bud.pos.x, bud.pos.y, bud.pos.z,
+                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.45f, 1.45f);
+            bud.level.sendParticles(ParticleTypes.END_ROD, bud.pos.x, bud.pos.y + 0.58, bud.pos.z,
+                    3, 0.2, 0.2, 0.2, 0.01);
+        }
+    }
+
+    private static void emitSilentDissipate(ServerPlayer owner, Bud bud) {
+        retireBud(owner, bud);
+        AbilitySkill budSkill = FirstGroupSkills.byId("g2_qingluo_n2");
+        if (budSkill != null && owner != null && owner.level() == bud.level) {
+            AbilityVisuals.dissipate(AbilityRuntime.context(owner, budSkill), bud.pos.add(0, 0.25, 0));
         } else {
-            AbilityVisuals.emit(cast, AbilityVfxGeometry.SEAL, bud.pos.add(0, 0.05, 0), bud.pos.add(0, 0.05, 0),
-                    0.55, 0, 7, false);
-            bud.level.sendParticles(ParticleTypes.HAPPY_VILLAGER, bud.pos.x, bud.pos.y + 0.35, bud.pos.z,
-                    1, 0.15, 0.15, 0.15, 0.0);
+            bud.level.sendParticles(ParticleTypes.COMPOSTER, bud.pos.x, bud.pos.y + 0.25, bud.pos.z,
+                    3, 0.18, 0.15, 0.18, 0.01);
+        }
+    }
+
+    private static void retireBud(ServerPlayer owner, Bud bud) {
+        if (bud.visual == 0) return;
+        AbilityVisuals.finishInstance(owner, FirstGroupSkills.byId("g2_qingluo_n2"), bud.visual);
+        bud.visual = 0;
+    }
+
+    private static void renderBud(Cast cast, Bud bud) {
+        if (bud.visual == 0) bud.visual = cast.newVisualInstance();
+        boolean immune = isStompProtected(cast.player, bud);
+        int angle = HerbVfxGeometry.encodeBudAngle(bud.growth, immune);
+        if (bud.renderedAt == cast.now() && bud.renderedAngle == angle) return;
+        bud.renderedAt = cast.now();
+        bud.renderedAngle = angle;
+        double radius = bud.isRipe() ? 1.05 : 0.68;
+        AbilityVisuals.groundSeal(cast, bud.pos, radius, angle, 9, bud.visual);
+        if (bud.isRipe()) {
+            bud.level.sendParticles(ParticleTypes.END_ROD, bud.pos.x, bud.pos.y + 0.58, bud.pos.z,
+                    1, 0.2, 0.2, 0.2, 0.005);
         }
     }
 
@@ -652,6 +763,12 @@ public final class SpiritBuds {
         return best;
     }
 
+    private static int computeQAim(ServerPlayer owner) {
+        if (findAimedBud(owner, VerdantDewSkill.BUD_AIM_RANGE) != null) return 1;
+        AbilitySkill q = FirstGroupSkills.byId("g2_qingluo_n1");
+        return q != null && AbilityRuntime.context(owner, q).target(VerdantDewSkill.ALLY_RANGE, true) != null ? 2 : 0;
+    }
+
     private static void syncHud(ServerPlayer owner, OwnerState st, long now) {
         PlayerData data = PlayerDataProvider.get(owner);
         int total = st.buds.size();
@@ -661,9 +778,9 @@ public final class SpiritBuds {
         data.setBuff("g2_qingluo_buds", total);
         data.setBuff("g2_qingluo_buds_ripe", ripe);
         data.setBuff("g2_qingluo_buds_cap", cap);
-        int uaRecast = (st.groveZone != null && !st.groveZone.detonated && now < st.groveZone.expiresAt)
-                ? (int) Math.max(0, st.groveZone.expiresAt - now) : 0;
+        int uaRecast = canDetonateGrove(owner) ? (int) Math.max(0, st.groveZone.expiresAt - now) : 0;
         data.setBuff("g2_qingluo_ua_recast", uaRecast);
+        data.setBuff("g2_qingluo_q_aim", computeQAim(owner));
     }
 
     private static void syncEmptyHud(PlayerData data) {
@@ -671,11 +788,13 @@ public final class SpiritBuds {
         data.setBuff("g2_qingluo_buds_ripe", 0);
         data.setBuff("g2_qingluo_buds_cap", BASE_CAP);
         data.setBuff("g2_qingluo_ua_recast", 0);
+        data.setBuff("g2_qingluo_q_aim", 0);
     }
 
     public static void clear(ServerPlayer player) {
         if (player == null) return;
-        STATES.remove(player.getUUID());
+        OwnerState old = STATES.remove(player.getUUID());
+        if (old != null) old.buds.forEach(bud -> retireBud(player, bud));
         PlayerData data = PlayerDataProvider.get(player);
         syncEmptyHud(data);
         data.setBuff("g2_qingluo_pb_stacks", 0);

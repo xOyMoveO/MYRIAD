@@ -8,11 +8,13 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 import static com.myriad.character.ability.AbilityMeshBuilder.*;
+import static com.myriad.character.skills.yunsheng.SpiritCues.*;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Folded ivory paper, celadon glaze, and champagne-gold silk with sparse ground coverage. */
 public final class SpiritVfxGeometry {
+    static final int LINKED = 11, DORMANT = 12;
     private static final int IVORY=0xFFF9E0, JADE=0xA6EDD7, GOLD=0xF1C982;
 
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
@@ -21,12 +23,26 @@ public final class SpiritVfxGeometry {
         double r=Math.max(.12,p.radius()),t=b.progress,clock=p.started()%120+age;
         int k=(int)(clock*.75);
         switch(p.kind()) {
+            case ARC -> {
+                // Fold out toward the cast, leaving the first-person sightline clear.
+                Vec3 pos=at.add(f.scale(.28+.68*t)).add(0,-.24,0);
+                for(int sign:new int[]{-1,1}) {
+                    Vec3 wing=pos.add(s.scale(sign*r*(1-t*.6)));
+                    b.frame(wing,s,up,r*.47,r*.64,SPIRIT_HD_SIGIL,k,p.angle()==MAIN?IVORY:JADE,.87);
+                }
+            }
             case FLIGHT -> {
                 if(at.distanceToSqr(end)<1e-8)break;
                 Vec3 head=at.lerp(end,Math.clamp(age,0,1));
-                if(WarSpiritModels.flight(p))WarSpiritModels.crane(b,head,f,s.scale(-1),clock);
+                boolean hollow=p.angle()==MIRROR || p.angle()==ECHO;
+                if(WarSpiritModels.flight(p))WarSpiritModels.crane(b,head,f,s.scale(-1),clock,hollow);
                 Vec3 tail=at.subtract(f.scale(.64)),tip=head.subtract(f.scale(.26));
-                ribbon(b,tail,tip,s,.19,k,.96);
+                if (p.angle()==RETURN || hollow) {
+                    for(int sign:new int[]{-1,1}) {
+                        Vec3 off=s.scale(sign*.11);
+                        ribbon(b,tail.add(off),tip.add(off),up,.075,k+sign,.9);
+                    }
+                } else ribbon(b,tail,tip,s,.19,k,.96);
                 if(!reduced) {
                     ribbon(b,tail.add(up.scale(.075)),tip.add(up.scale(.075)),up,.15,k+2,.79);
                     b.frame(head.subtract(f.scale(.49)),s,up,.72,.29,SPIRIT_HD_FLAKES,k,.84);
@@ -34,23 +50,31 @@ public final class SpiritVfxGeometry {
             }
             case BEAM -> {
                 if(at.distanceToSqr(end)<1e-8)break;
-                boolean dormant=p.angle()==2;
-                double rodWidth=p.angle()==1?.034:dormant?.012:.021;
-                double alpha=dormant?.38:.98;
-                b.rod(at,end,rodWidth,IVORY,JADE,GOLD,alpha);
-                ribbon(b,at.add(up.scale(.033)),end.add(up.scale(.033)),s,p.angle()==1?.22:dormant?.06:.13,k,dormant?.32:.93);
-                if(!dormant) {
-                    int n=reduced?1:3;
-                    for(int i=0;i<n;i++) {
-                        double fraction=(i+1.0)/(n+1),slide=p.angle()==1?t*(1-fraction)*.8:.08*Math.sin(clock*.46+i);
-                        Vec3 pos=at.lerp(end,fraction+slide);
-                        b.frame(pos,f,up,.26,.18,SPIRIT_HD_SIGIL,k+i,.96);
-                    }
-                    if(!reduced)b.frame(end.add(0,.12,0),s,up,.32,.49,SPIRIT_HD_SIGIL,k,.92);
+                if (p.variant()==2) {
+                    ribbon(b,at,end,s,.052,k,p.angle()==2?.14:.36);
+                    break;
+                }
+                boolean closing=p.angle()==1;
+                b.rod(at,end,closing?.034:.021,IVORY,JADE,GOLD,.98);
+                ribbon(b,at.add(up.scale(.033)),end.add(up.scale(.033)),s,closing?.22:.13,k,.93);
+                int n=reduced?1:3;
+                for(int i=0;i<n;i++) {
+                    double fraction=(i+1.0)/(n+1);
+                    double tension=closing?1:Math.min(1,p.angle()+age/SpiritTetherSkill.TETHER_TICKS);
+                    double slide=closing?t*(1-fraction)*.9:
+                            tension*(1-fraction)*.48+.07*(1-tension)*Math.sin(clock*.46+i);
+                    Vec3 pos=at.lerp(end,fraction+slide);
+                    b.frame(pos,f,up,.26,.18,SPIRIT_HD_SIGIL,k+i,.96);
+                    b.frame(pos,s,up,.13,.16,SPIRIT_HD_SIGIL,k+i,GOLD,.94);
                 }
             }
             case TRAIL -> {
                 if(at.distanceToSqr(end)<1e-8)break;
+                if(p.angle()==EXTENDED) {
+                    ribbon(b,at,end,s,.31,k,.98);
+                    b.frame(at.lerp(end,.5),s,up,.24,.22,SPIRIT_HD_SIGIL,k,GOLD,.86);
+                    break;
+                }
                 for(int sign:new int[]{-1,1}) {
                     Vec3 off=s.scale(sign*.40).add(0,.10*sign,0);
                     ribbon(b,at.add(off),end.add(off),up,.20,k+sign,.94);
@@ -72,7 +96,46 @@ public final class SpiritVfxGeometry {
                 rim(b,at,r+.23,k,.79);
             }
             case SEAL -> {
-                if(WarSpiritModels.owns(p)) {
+                if (p.angle()==ENTRY) {
+                    for(int i=0;i<4;i++) {
+                        double a=i*Math.PI/2;
+                        b.frame(circle(at,r,a,.20+.72*t),new Vec3(-Math.sin(a),0,Math.cos(a)),UP,
+                                .15,.33,SPIRIT_HD_FLAKES,k,GOLD,.96);
+                    }
+                    rim(b,at,r*(1-.4*t),k,.95);
+                } else if (p.angle()==SUBFIELD) {
+                    int count=reduced?8:16;
+                    for(int i=0;i<count;i++) {
+                        double a=(i/(double)count+clock/120)*Math.PI*2;
+                        Vec3 dot=circle(at,r,a,.22+.09*Math.sin(4*a));
+                        Vec3 tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
+                        b.frame(dot,tangent,UP,.22,.26,SPIRIT_HD_SIGIL,k+i,JADE,.96);
+                        b.frame(dot,tangent,new Vec3(Math.cos(a),0,Math.sin(a)),.32,.17,SPIRIT_HD_FLAKES,k,.86);
+                    }
+                } else if (p.angle()==LAND) {
+                    rim(b,at,r,k,.98);
+                    if(!reduced)rim(b,at.add(0,.06,0),r*(.45+.55*t),k+1,.75);
+                } else if (p.angle()==CLEANSE || p.angle()==OVERLAP || p.angle()==REFRESH) {
+                    int color=p.angle()==OVERLAP?GOLD:JADE;
+                    rim(b,at,r,k,.93);
+                    for(int i=0;i<3;i++) {
+                        double a=i*2*Math.PI/3+t*1.3;
+                        Vec3 pos=circle(at,r*.79,a,.18+(p.angle()==REFRESH?.55:1.18*t));
+                        b.frame(pos,new Vec3(-Math.sin(a),0,Math.cos(a)),UP,.19,.3,SPIRIT_HD_SIGIL,k+i,color,.93);
+                    }
+                } else if (p.angle()==BELL) {
+                    Vec3 bell=at.add(0,.72+.055*Math.sin(clock*Math.PI/10),0);
+                    rim(b,at,.49,k,.93);
+                    b.frame(bell,X,UP,.23,.36,SPIRIT_HD_SIGIL,k,.95);
+                    b.frame(bell,Z,UP,.23,.36,SPIRIT_HD_SIGIL,k,.95);
+                    b.rod(bell.add(0,-.42,0),bell.add(0,-.31,0),.044,GOLD,IVORY,GOLD,.94);
+                } else if (p.angle()==LINKED || p.angle()==DORMANT) {
+                    boolean active=p.angle()==LINKED;
+                    double a=clock*Math.PI/60;
+                    Vec3 pos=circle(at,r,a,.76+.045*Math.sin(a*4));
+                    b.frame(pos,X,UP,.15,.21,SPIRIT_HD_SIGIL,k,active?JADE:GOLD,active?.96:.56);
+                    b.frame(pos,Z,UP,.15,.21,SPIRIT_HD_SIGIL,k,active?JADE:GOLD,active?.96:.56);
+                } else if(WarSpiritModels.owns(p)) {
                     WarSpiritModels.beacon(b,at,f,s.scale(-1));
                     rim(b,at,r,k,.89);
                     b.frame(at.add(0,1.47,.014),s,UP,.26,.29,SPIRIT_HD_SIGIL,k,.92);
@@ -82,8 +145,7 @@ public final class SpiritVfxGeometry {
                     rim(b,at,expanding,k,.98);
                     rim(b,at.add(0,.065,0),expanding*.69,k+2,.78);
                 } else if(p.variant()==6&&p.angle()==359) {
-                    double settle=1-t*.1;
-                    rim(b,at,r*settle,k,.90);
+                    rim(b,at,r,k,.90);
                     b.frame(at.add(0,.12,0),X,Z,r*.52,r*.52,SPIRIT_HD_FLAKES,k,.83);
                 } else if(p.variant()==6&&p.life()>20) {
                     rim(b,at,r,k,.84);
@@ -111,6 +173,27 @@ public final class SpiritVfxGeometry {
                 }
             }
             case BURST -> {
+                if (p.angle()==SILENCE || p.angle()==SLOW || p.angle()==ROOT || p.angle()==LOCK) {
+                    boolean low=p.angle()==SLOW;
+                    boolean root=p.angle()==ROOT || p.angle()==LOCK;
+                    double squeeze=Math.max(0,1-t*3);
+                    double extent=.44+squeeze*r*.55;
+                    double height=low?.12:root?.48:.99;
+                    int tint=low?JADE:GOLD;
+                    rim(b,at,low?r*(.45+.55*t):extent,k,.95);
+                    if(p.angle()==LOCK || low)rim(b,at.add(0,.15,0),extent*.84,k+1,.87);
+                    for(int i=0;i<4;i++) {
+                        double a=i*Math.PI/2+(low?t:0);
+                        Vec3 pos=circle(at,extent,a,height+(low?squeeze*.38:0));
+                        Vec3 axis=new Vec3(-Math.sin(a),0,Math.cos(a));
+                        b.frame(pos,axis,UP,.24,low?.12:.33,SPIRIT_HD_SIGIL,k,tint,.98);
+                        if(p.angle()==SILENCE) {
+                            Vec3 slash=axis.scale(.24).add(0,.22,0);
+                            b.rod(pos.subtract(slash),pos.add(slash),.026,IVORY,GOLD,GOLD,1);
+                        }
+                    }
+                    break;
+                }
                 double radius=p.variant()==6||p.variant()==4&&r>2.5?r*(.14+t*.86):r*(.53+t*.47);
                 rim(b,at,radius,k,.96);
                 if(p.variant()==6||p.variant()==4&&r>2.5) {

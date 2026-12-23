@@ -83,11 +83,11 @@ public class GameManager {
     @com.google.gson.annotations.SerializedName(value="destructionScore",alternate={"youmingScore"})
     private int destructionScore = 0;
     private long matchStartTime = -1;
-    private MatchTempo tempo = MatchTempo.STANDARD;
+    private MatchTempo tempo = MatchTempo.CHERRY_V4;
 
     public static MatchTempo combatTempo() {
         return instance != null && instance.phase == Phase.PLAYING && instance.tempo != null
-                ? instance.tempo : MatchTempo.STANDARD;
+                ? instance.tempo : MatchTempo.CHERRY_V4;
     }
     public static final int ATTRIBUTE_VEIN_COUNT = 3;
     public static final int LARGE_VEIN_CANDIDATE_COUNT = 2;
@@ -246,9 +246,11 @@ public class GameManager {
     }
     public static void restore(com.google.gson.JsonElement value, MinecraftServer server) {
         var restored = MatchProgress.JSON.fromJson(value, GameManager.class);
-        if (restored.tempo == null) {
-            if (value.getAsJsonObject().has("tempo")) throw new IllegalArgumentException("Unknown checkpoint match tempo");
+        var object = value.getAsJsonObject();
+        if (!object.has("tempo")) {
             restored.tempo = MatchTempo.STANDARD;
+        } else if (restored.tempo == null) {
+            throw new IllegalArgumentException("Unknown checkpoint match tempo");
         }
         // Active objectives and their opening deadline already belong to the saved round.
         // In particular, an edited vein layout must not clear occupied veins on restart.

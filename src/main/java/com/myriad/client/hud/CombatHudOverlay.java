@@ -417,16 +417,22 @@ public final class CombatHudOverlay {
         }
         int rowY = layout.roleTop();
         for (var row : roleRows) {
-            int maxW = Math.max(48, rightLimit - left);
-            String txt = fit(font, row.text().getString(), maxW - 8);
+            String text = row.text().getString();
+            int rowLeft = left;
+            if (row.compactText() != null && font.width(text) + 8 > rightLimit - left) {
+                text = row.compactText().getString();
+                rowLeft = Math.max(panelLeft, Math.min(left, rightLimit - font.width(text) - 8));
+            }
+            int maxW = Math.max(48, rightLimit - rowLeft);
+            String txt = fit(font, text, maxW - 8);
             int pillW = Math.min(maxW, font.width(txt) + 8);
-            gui.fill(left, rowY, left + pillW, rowY + 10, 0xCC0D1B22);
-            gui.fill(left, rowY, left + 2, rowY + 10, row.color());
+            gui.fill(rowLeft, rowY, rowLeft + pillW, rowY + 10, 0xCC0D1B22);
+            gui.fill(rowLeft, rowY, rowLeft + 2, rowY + 10, row.color());
             if (row.progress() >= 0) {
                 int extent = length(pillW - 2, row.progress());
-                gui.fill(left + 2, rowY + 9, left + 2 + extent, rowY + 10, row.color());
+                gui.fill(rowLeft + 2, rowY + 9, rowLeft + 2 + extent, rowY + 10, row.color());
             }
-            gui.text(font, txt, left + 4, rowY + 1, row.color(), false);
+            gui.text(font, txt, rowLeft + 4, rowY + 1, row.color(), false);
             rowY += 12;
         }
         int controlY = layout.controlTop();

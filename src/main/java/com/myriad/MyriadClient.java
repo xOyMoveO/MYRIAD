@@ -143,9 +143,13 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 com.myriad.client.input.MeleeAttackBuffer::validate);
         net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(
                 MyriadClient::allowCommand);
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
+                com.myriad.client.render.TacticalPlacementPreview::collectSubmits);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
             com.myriad.client.render.TowerRangeRings.tick(client);
             com.myriad.client.render.SulanWorldPreview.tick(client);
+            com.myriad.client.render.HeroGarbMotion.tick(client);
+            com.myriad.client.input.TacticalBeltInput.tick(client);
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);
@@ -162,9 +166,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             SCREEN_REQUEST.tick(client.player==null?null:client.getConnection(),client.level,chat,screen!=null&&!chat);
         });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.ClientDataHolder.resetConnection();});
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.ClientDataHolder.resetConnection();});
     }
 
     private static int lastHoldRangedTick = Integer.MIN_VALUE;
@@ -365,6 +369,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (Minecraft.getInstance().gui.screen() != null) {
+            return;
+        }
+        if (com.myriad.client.input.TacticalBeltInput.onMouseButton(event)) {
+            event.setCanceled(true);
             return;
         }
         if (new com.myriad.client.platform.KeyInput(event.getAction(), event.getButton()).matches(KEY_SIGNAL)
@@ -803,6 +811,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.RivetInput.releaseW(Minecraft.getInstance());
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_Q))
             com.myriad.client.input.RivetInput.releaseQ(Minecraft.getInstance());
+        if (com.myriad.client.input.TacticalBeltInput.onKeyInput(Minecraft.getInstance(), event)) {
+            return;
+        }
         if (event.getAction() != InputConstants.PRESS) {
             return;
         }
@@ -858,32 +869,25 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         int slot = -1;
-        if ("rivet".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
-            com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
-        }
-        if ("sulan".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
-            com.myriad.client.firstperson.hand.WindBladeView.inspect();
+        String inspectRole = ClientDataHolder.characterId();
+        if (inspectRole != null && !"shuo".equals(inspectRole) && KEY_INSPECT.consumeClick()) {
+            switch (inspectRole) {
+                case "rivet" -> com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
+                case "sulan" -> com.myriad.client.firstperson.hand.WindBladeView.inspect();
+                case "fenjue" -> com.myriad.client.firstperson.heavy.FlameDaoView.inspect();
+                case "chixiao" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
+                case "tianxing" -> com.myriad.client.firstperson.ranged.ThunderSwordView.inspect();
+                case "lingyuan" -> com.myriad.client.firstperson.blade.LingyuanHandView.inspect();
+                case "hanze" -> com.myriad.client.firstperson.hand.StaffHandView.inspect();
+                case "yunsheng" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
+                case "cendu" -> com.myriad.client.firstperson.dagger.CenduSpearView.inspect();
+                case "yingxiao" -> com.myriad.client.firstperson.dagger.NightDaggerView.inspect();
+                default -> {}
+            }
+            return;
         }
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());
-            return;
-        }
-        if (event.matches(KEY_SUPPLY_POTION)) {
-            while (KEY_SUPPLY_POTION.consumeClick()) {}
-            Packets.sendToServer(new com.myriad.network.payload.UseSupplyPayload(
-                    com.myriad.network.payload.UseSupplyPayload.SLOT_POTION));
-            return;
-        }
-        if (event.matches(KEY_SUPPLY_VISION)) {
-            while (KEY_SUPPLY_VISION.consumeClick()) {}
-            Packets.sendToServer(new com.myriad.network.payload.UseSupplyPayload(
-                    com.myriad.network.payload.UseSupplyPayload.SLOT_VISION));
-            return;
-        }
-        if (event.matches(KEY_SUPPLY_TRAP)) {
-            while (KEY_SUPPLY_TRAP.consumeClick()) {}
-            Packets.sendToServer(new com.myriad.network.payload.UseSupplyPayload(
-                    com.myriad.network.payload.UseSupplyPayload.SLOT_TRAP));
             return;
         }
         // This is a PRESS event, not a client tick: consumeClick can consume a stale

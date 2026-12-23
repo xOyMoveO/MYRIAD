@@ -8,6 +8,13 @@ package com.myriad.client.state;
  * every state transition without triggering client classloading.
  */
 public final class TacticalBeltPolicy {
+    public enum EKeyDestination {
+        NONE,
+        LOBBY,
+        TRAINING,
+        SMART_HUB
+    }
+
     public static final int TAB_SKILLS = 0;
     public static final int TAB_ATTRIBUTES = 1;
     public static final int TAB_SUPPLIES = 2;
@@ -35,10 +42,49 @@ public final class TacticalBeltPolicy {
         return !creativeOrSpectator && !inLobby && modEnabled && combatEligible;
     }
 
-    /** Whether the vanilla inventory key (E) opens the Smart Hub instead of the vanilla 27-slot backpack. */
+    /** Whether the vanilla inventory key (E) opens a MYRIAD panel instead of the vanilla 27-slot backpack. */
     public static boolean interceptsInventoryKey(
             boolean modEnabled, boolean inLobby, boolean creativeOrSpectator, boolean screenOpen) {
-        return !screenOpen && !creativeOrSpectator && (inLobby || modEnabled);
+        return interceptsInventoryKey(modEnabled, inLobby, false, creativeOrSpectator, screenOpen);
+    }
+
+    public static boolean interceptsInventoryKey(
+            boolean modEnabled, boolean inLobby, boolean inTrainingGround, boolean creativeOrSpectator, boolean screenOpen) {
+        return resolveEKeyDestination(modEnabled, inLobby, inTrainingGround, creativeOrSpectator, screenOpen)
+                != EKeyDestination.NONE;
+    }
+
+    /** Resolves which screen E opens: Lobby menu in lobby, Training panel in training ground, Smart Hub in combat. */
+    public static EKeyDestination resolveEKeyDestination(
+            boolean modEnabled, boolean inLobby, boolean inTrainingGround, boolean creativeOrSpectator, boolean screenOpen) {
+        if (screenOpen || creativeOrSpectator) return EKeyDestination.NONE;
+        if (inLobby) return EKeyDestination.LOBBY;
+        if (inTrainingGround) return EKeyDestination.TRAINING;
+        if (modEnabled) return EKeyDestination.SMART_HUB;
+        return EKeyDestination.NONE;
+    }
+
+    /** Computes radial wheel sector index (0 at top, clockwise) or -1 inside the cancel deadzone. */
+    public static int wheelSector(double dx, double dy, double deadzoneRadius, int count) {
+        if (count <= 0) return -1;
+        if (dx * dx + dy * dy < deadzoneRadius * deadzoneRadius) return -1;
+        double angle = Math.atan2(dy, dx) + Math.PI / 2.0 + Math.PI / count;
+        angle = ((angle % (Math.PI * 2.0)) + Math.PI * 2.0) % (Math.PI * 2.0);
+        return Math.min(count - 1, (int) Math.floor(angle / (Math.PI * 2.0 / count)));
+    }
+
+    /** Player first-person arms are hidden during MYRIAD combat/training, but never inside the lobby. */
+    public static boolean shouldHideFirstPersonArms(
+            boolean modEnabled,
+            boolean inLobby,
+            boolean localFirstPersonCamera,
+            boolean spectator,
+            boolean respawnSpectating) {
+        return modEnabled
+                && !inLobby
+                && localFirstPersonCamera
+                && !spectator
+                && !respawnSpectating;
     }
 
     /**
