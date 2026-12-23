@@ -52,6 +52,35 @@ public final class YikeWeaponAnimationChecks {
         }
         var camera=YikeWeaponAnimation.screenRight(0,0,45);
         h.assertTrue(Double.isFinite(camera[0])&&Math.abs(camera[0]*camera[0]+camera[2]*camera[2]-1)<1E-8,"Vertical camera retains a finite yaw-based right vector");
-        System.out.println("[MYRIAD-YIKE-WEAPON] PASS: staged fixed/mobile poses, confirmed progress, pause/slow/cancel, recoil, cleanup and view bases");
+        // Four-stage basic attack sequence: focus -> muzzle discharge -> recoil -> smooth settle across 30/60/120 fps.
+        var sFocus=YikeWeaponAnimation.basicMotion(.25);
+        var sMuzzle=YikeWeaponAnimation.basicMotion(.55);
+        var sRecoil=YikeWeaponAnimation.basicMotion(.95);
+        var sSettle=YikeWeaponAnimation.basicMotion(3.8);
+        h.assertTrue(sFocus.focus()>0&&sFocus.recoil()==0,"Basic attack begins with focus before recoil");
+        h.assertTrue(sMuzzle.muzzleFlash()>0,"Basic attack emits muzzle discharge after focus");
+        h.assertTrue(sRecoil.recoil()>0,"Basic attack kicks back axially after discharge");
+        h.assertTrue(sSettle.settle()>0&&sSettle.recoil()==0&&YikeWeaponAnimation.basicMotion(5.0).equals(YikeWeaponAnimation.BASIC_IDLE),"Basic attack settles smoothly back to idle");
+        for(int fps:new int[]{30,60,120}){
+            double dt=20.0/fps;
+            for(int mode:new int[]{0,1,2,3}){
+                double blend=mode==0?0:1;
+                for(double age=0;age<=5.0;age+=dt){
+                    var right=YikeWeaponAnimation.firstPersonLayout(mode,blend,false,age);
+                    var left=YikeWeaponAnimation.firstPersonLayout(mode,blend,true,age);
+                    h.assertTrue(Math.abs(right.palmX()+left.palmX())<1E-8&&Math.abs(right.palmY()-left.palmY())<1E-8&&Math.abs(right.palmZ()-left.palmZ())<1E-8,
+                            "Left main hand mirrors first-person cannon grip sagittally");
+                    h.assertTrue(Math.abs(right.muzzleX()+left.muzzleX())<1E-8&&Math.abs(right.muzzleY()-left.muzzleY())<1E-8&&Math.abs(right.muzzleZ()-left.muzzleZ())<1E-8,
+                            "Left main hand mirrors first-person cannon muzzle sagittally");
+                    h.assertTrue(right.palmZ()<-.55&&right.muzzleZ()<-1.1,"Cannon grip and muzzle stay safely ahead of near plane at "+fps+"fps");
+                    double sx=right.muzzleX()/(-right.muzzleZ()),sy=right.muzzleY()/(-right.muzzleZ());
+                    h.assertTrue(sx>=.14&&sy<=-.07,"First-person muzzle clears crosshair into lower-side quadrant at mode="+mode+" fps="+fps+" sx="+sx+" sy="+sy);
+                }
+            }
+        }
+        var ea=YikeWeaponAnimation.firstPersonLayout(1,1,false,Double.POSITIVE_INFINITY);
+        var eb=YikeWeaponAnimation.firstPersonLayout(2,1,false,Double.POSITIVE_INFINITY);
+        h.assertTrue(ea.palmY()<eb.palmY(),"Fixed artillery sits lower (grounded brace) than mobile array");
+        System.out.println("[MYRIAD-YIKE-WEAPON] PASS: staged fixed/mobile poses, confirmed progress, pause/slow/cancel, recoil, basic 4-stage & 30/60/120fps lower-side mirror layout, cleanup and view bases");
     }
 }

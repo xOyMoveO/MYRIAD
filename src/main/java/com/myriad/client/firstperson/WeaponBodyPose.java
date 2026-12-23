@@ -165,6 +165,21 @@ public final class WeaponBodyPose {
                 ? actor.level().getGameTime() + partial - track.action.started() : Double.POSITIVE_INFINITY;
     }
 
+    public static double cannonBasicAge(LivingEntity actor, float partial) {
+        var track = tracks.get(actor.getId());
+        if (track == null || !valid(track) || track.action == null || track.action.move() != Move.CANNON_BASIC)
+            return Double.POSITIVE_INFINITY;
+        double age = actor.level().getGameTime() + partial - track.action.started();
+        return age >= 0 && age < com.myriad.character.skills.yike.YikeWeaponAnimation.BASIC_CYCLE_TICKS
+                ? age : Double.POSITIVE_INFINITY;
+    }
+
+    public static float cannonBasicAimBlend(LivingEntity actor, float partial) {
+        double age = cannonBasicAge(actor, partial);
+        if (!Double.isFinite(age)) return 0;
+        return (float)(.95 * smooth(age / .45) * (1 - smooth((age - 2.2) / 2.8)));
+    }
+
     public static double cannonKick(LivingEntity actor, double age) {
         if (!Double.isFinite(age) || age < 0 || age >= 6) return 0;
         var track = tracks.get(actor.getId());

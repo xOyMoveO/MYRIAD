@@ -227,6 +227,8 @@ public final class RefractionPrisms {
         if (list == null) return;
         if (list.removeIf(p -> p.id == target.id)) {
             if (shatterFeedback) {
+                YikeVfx.event(visualCast(owner), "prism_shatter", target.center(),
+                        target.center().add(target.forward()), 0.95f, 8);
                 YikeAudio.play(owner, "impact", target.center(), 0.55f, 1.35f);
             }
             discardPrism(owner, target);

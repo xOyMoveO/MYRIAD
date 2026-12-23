@@ -41,10 +41,26 @@ public final class YikeBasicAttack {
         var c=AbilityRuntime.context(p,YikeRework.q(p));
         Vec3 origin=p.getEyePosition();
         Vec3 direction=BasicAttackAssist.magnetizedAim(p, origin, p.getLookAngle(), RANGE, 4.5, HIT_RADIUS);
-        Vec3[] pos={origin.add(direction.scale(MUZZLE_OFFSET))};double[] distance={0};long[] last={c.now()};UUID flight=UUID.randomUUID();int visual=c.newVisualInstance();
+        Vec3 muzzleTarget=origin.add(direction.scale(MUZZLE_OFFSET));
+        var muzzleClip=ProjectileBasicAttack.clip(p,origin,muzzleTarget);
         float damage=(float)p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
         WeaponPosePayload.play(p, Move.CANNON_BASIC, 5);
-        YikeVfx.event(c,"basic_muzzle",pos[0],pos[0].add(direction),.2f,3);YikeAudio.play(p,"basic",pos[0],.35f,1.2f);PlayerDataProvider.syncToClient(p);
+        PlayerDataProvider.syncToClient(p);
+        if(muzzleClip.blocked()){
+            double clear=origin.distanceTo(muzzleClip.end());
+            Vec3 safeMuzzle=origin.add(direction.scale(Math.max(0,clear-.035)));
+            YikeAudio.play(p,"basic",safeMuzzle,.35f,1.2f);
+            if(muzzleClip.windBlocked()){
+                muzzleClip.showWindIntercept();
+            }else{
+                YikeVfx.event(c,"basic_muzzle",safeMuzzle,muzzleClip.end(),.2f,3);
+            }
+            YikeVfx.event(c,"dissipate",safeMuzzle,safeMuzzle,.16f,3);
+            return;
+        }
+        Vec3[] pos={muzzleTarget};double[] distance={0};long[] last={c.now()};UUID flight=UUID.randomUUID();int visual=c.newVisualInstance();
+        Vec3 muzzleFlashEnd=YikeVfx.clipMuzzleAhead(p,pos[0],direction,.35);
+        YikeVfx.event(c,"basic_muzzle",pos[0],muzzleFlashEnd,.2f,3);YikeAudio.play(p,"basic",pos[0],.35f,1.2f);
         c.whileActive(MAX_FLIGHT_TICKS,age->{
             if(c.now()<=last[0])return true;last[0]=c.now();
             Vec3 from = pos[0];

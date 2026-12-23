@@ -19,16 +19,16 @@ public final class YikeVisualChecks {
     }
     public static void verify(GameTestHelper h){
         int count=0;
-        int[] signals={BASIC,BASIC_HIT,IMPACT,DENIAL_WARNING,DENIAL_BURST,FIXED,MOBILE,MUZZLE,HEAVY_WARNING,HEAVY_IMPACT,YikeVfx.BEAM,BEAM_HIT,BEAM_CHARGE,MARK1,MARK2,MARK_BURST,BARRIER,DEPLOY,DISSIPATE,LAST_MUZZLE,MUZZLE_CHARGE,BEAM_END,PRISM,REFRACT_BURST};
+        int[] signals={BASIC,BASIC_HIT,IMPACT,DENIAL_WARNING,DENIAL_BURST,FIXED,MOBILE,MUZZLE,HEAVY_WARNING,HEAVY_IMPACT,YikeVfx.BEAM,BEAM_HIT,BEAM_CHARGE,MARK1,MARK2,MARK_BURST,BARRIER,DEPLOY,DISSIPATE,LAST_MUZZLE,MUZZLE_CHARGE,BEAM_END,PRISM,REFRACT_BURST,SPLIT_BEAM,MOBILE_HASTE,PRISM_SHATTER};
         for(int signal:signals)for(boolean low:new boolean[]{false,true}){
-            int kind=signal==YikeVfx.BEAM||signal==BEAM_END?AbilityVfxGeometry.BEAM:signal==DENIAL_WARNING||signal==HEAVY_WARNING?AbilityVfxGeometry.SEAL:AbilityVfxGeometry.BURST;
+            int kind=signal==YikeVfx.BEAM||signal==BEAM_END||signal==SPLIT_BEAM?AbilityVfxGeometry.BEAM:signal==DENIAL_WARNING||signal==HEAVY_WARNING?AbilityVfxGeometry.SEAL:AbilityVfxGeometry.BURST;
             var p=packet(kind,signal,signal==HEAVY_IMPACT?14:8,100,new Vec3(8,0,0),signal==HEAVY_IMPACT||signal==HEAVY_WARNING?3.5f:signal==DENIAL_WARNING||signal==DENIAL_BURST?2.5f:signal==PRISM?1f:.625f);
             for(float age:new float[]{0,.5f,2,4,p.life()-.1f}){
                 var mesh=YikeVfxGeometry.build(p,age,low);
-                h.assertTrue(mesh.size()<=(low?96:192),"Each role recipe respects its real full/LOD budget");
+                h.assertTrue(mesh.size()<=(low?96:192),"Each role recipe respects its real full/LOD budget: signal="+signal+" low="+low+" size="+mesh.size());
                 for(var q:mesh){
-                    boolean beamCore=q.material()==0&&(signal==YikeVfx.BEAM||signal==BEAM_END);
-                    h.assertTrue(q.alpha()>0&&q.alpha()<=1&&(beamCore||q.material()>=YIKE_HD_RING&&q.material()<=YIKE_HD_SPARK),"Only the continuous beam core uses a solid texel; other non-flight layers retain HD/pixel PNGs with finite opacity");
+                    boolean beamCore=q.material()==0&&(signal==YikeVfx.BEAM||signal==BEAM_END||signal==SPLIT_BEAM);
+                    h.assertTrue(q.alpha()>0&&q.alpha()<=1&&(beamCore||q.material()>=YIKE_HD_RING&&q.material()<=YIKE_HD_SPARK),"Only continuous beam cores use a solid texel; other non-flight layers retain HD/pixel PNGs with finite opacity: signal="+signal);
                     h.assertTrue(q.startU()>=0&&q.endU()<=1&&q.startV()>=0&&q.endV()<=1&&q.startU()<q.endU()&&q.startV()<q.endV(),"HD layer UVs stay inside the authored transparent sprite");
                     for(var point:List.of(q.a(),q.b(),q.c(),q.d()))h.assertTrue(Double.isFinite(point.x)&&Double.isFinite(point.y)&&Double.isFinite(point.z),"Finite production vertices");
                 }
@@ -36,8 +36,8 @@ public final class YikeVisualChecks {
             }
             h.assertTrue(YikeVfxGeometry.build(p,p.life(),low).isEmpty(),"No mesh survives its absolute effect expiry");
         }
-        for(Vec3 f:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,-1,0),new Vec3(.3,-.8,.4).normalize()))for(int signal:new int[]{BASIC,0,HEAVY}){
-            var p=packet(AbilityVfxGeometry.FLIGHT,signal,3,100,f.scale(1.4),signal==BASIC?.065f:signal==HEAVY?.36f:.14f);
+        for(Vec3 f:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,-1,0),new Vec3(.3,-.8,.4).normalize()))for(int signal:new int[]{BASIC,0,SHELL_REFRACT_1,SHELL_REFRACT_2,SHRAPNEL,HEAVY}){
+            var p=packet(AbilityVfxGeometry.FLIGHT,signal,3,100,f.scale(1.4),signal==BASIC?.065f:signal==HEAVY?.36f:signal==SHRAPNEL?.11f:.14f);
             for(boolean low:new boolean[]{false,true}){
                 var mesh=YikeVfxGeometry.build(p,.7f,low);var body=mesh.stream().filter(q->q.material()==YIKE_PROJECTILE_MODEL).toList();
                 h.assertTrue(body.size()==YikeVfxGeometry.modelFaces(signal,low)&&YikeVfxGeometry.modelParts(signal,low)>4,"Every flight renders its complete real full/LOD Blockbench mesh");
@@ -118,7 +118,46 @@ public final class YikeVisualChecks {
             var early=YikeVfxGeometry.build(prep,.2f,false);var late=YikeVfxGeometry.build(prep,1.2f,false);
             h.assertTrue(early.size()==late.size()&&early.getFirst().a().equals(late.getFirst().a()),"Slow preparation cannot run to completion from local packet age");
         }
-        System.out.println("[MYRIAD-YIKE-VISUAL] PASS: "+count+" HD/pixel staged frames, three actual textured full/LOD models, 3D tip/UV/area/budgets, no parked bodies, exact wakes/bounds, unchanged authoritative prep/flow and finite cancellation");
+        // Prism orientation lock (ignores vertical pitch) + crack seams + W personal placement reticle + mark lane replacement + split beam LOD + near-wall clamp.
+        var prismFlat=new AbilityVfxPayload(1,-1,THEME,3,AbilityVfxGeometry.BURST,Vec3.ZERO,new Vec3(2,0,0),1.15f,PRISM,6,100,false,100001);
+        var prismTilted=new AbilityVfxPayload(1,-1,THEME,3,AbilityVfxGeometry.BURST,Vec3.ZERO,new Vec3(2,1.5,0),1.15f,PRISM,6,100,false,100001);
+        var prismCracked=new AbilityVfxPayload(1,-1,THEME,3,AbilityVfxGeometry.BURST,Vec3.ZERO,new Vec3(2,0,0),.85f,PRISM,6,100,false,100001);
+        var mFlat=YikeVfxGeometry.build(prismFlat,1,false);
+        var mTilted=YikeVfxGeometry.build(prismTilted,1,false);
+        var mCracked=YikeVfxGeometry.build(prismCracked,1,false);
+        h.assertTrue(mFlat.size()==mTilted.size()&&mFlat.getFirst().a().distanceToSqr(mTilted.getFirst().a())<1E-12,"Prism geometry locks strictly to horizontal forward and never tilts with camera pitch");
+        h.assertTrue(mCracked.size()>mFlat.size(),"First-hit cracked prism adds explicit fracture seam geometry");
+        var wReticle=new AbilityVfxPayload(1,-1,THEME,3,AbilityVfxGeometry.RETICLE,Vec3.ZERO,new Vec3(1,0,0),2.2f,360,2,100,true,0);
+        for(boolean low:new boolean[]{false,true}){
+            var rMesh=AbilityVfxGeometry.build(wReticle,1,low);
+            h.assertTrue(!rMesh.isEmpty()&&rMesh.size()<=(low?96:192),"W personal placement reticle builds prism base + direction notch");
+            for(var q:rMesh)for(var pt:List.of(q.a(),q.b(),q.c(),q.d()))
+                h.assertTrue(Math.hypot(pt.x,pt.z)<=2.2+1E-5,"W placement reticle stays inside 2.2b landing blast radius");
+        }
+        var m1=new AbilityVfxPayload(1,2,THEME,0,AbilityVfxGeometry.SHIELD,Vec3.ZERO,new Vec3(0,0,1),.7f,MARK1,8,100,false,0);
+        var m2=new AbilityVfxPayload(1,2,THEME,0,AbilityVfxGeometry.SHIELD,Vec3.ZERO,new Vec3(0,0,1),.7f,MARK2,8,101,false,0);
+        var mb=new AbilityVfxPayload(1,2,THEME,0,AbilityVfxGeometry.SHIELD,Vec3.ZERO,new Vec3(0,0,1),.7f,MARK_BURST,8,102,false,0);
+        h.assertTrue(YikeVfxGeometry.replaces(m2,m1)&&YikeVfxGeometry.replaces(mb,m2)&&YikeVfxGeometry.replaces(mb,m1),
+                "Mark 2 replaces Mark 1 and Mark Burst replaces active mark gauges without lingering");
+        var bBase=new AbilityVfxPayload(1,1,THEME,1,AbilityVfxGeometry.SHIELD,Vec3.ZERO,new Vec3(0,0,1),.70f,BARRIER,60,100,false,0);
+        var bBoost=new AbilityVfxPayload(1,1,THEME,1,AbilityVfxGeometry.SHIELD,Vec3.ZERO,new Vec3(0,0,1),.88f,BARRIER,60,105,false,0);
+        h.assertTrue(YikeVfxGeometry.replaces(bBoost,bBase)&&YikeVfxGeometry.build(bBoost,2,false).size()>YikeVfxGeometry.build(bBase,2,false).size(),
+                "Boosted steady barrier replaces base barrier and adds crown differentiation");
+        var split=new AbilityVfxPayload(1,-1,THEME,7,AbilityVfxGeometry.BEAM,Vec3.ZERO,new Vec3(16,0,0),.625f,SPLIT_BEAM,2,100,false,200001);
+        var splitNext=new AbilityVfxPayload(1,-1,THEME,7,AbilityVfxGeometry.BEAM,Vec3.ZERO,new Vec3(16,0,0),.625f,SPLIT_BEAM,2,101,false,200001);
+        h.assertTrue(YikeVfxGeometry.continuousBeam(split)&&YikeVfxGeometry.replaces(splitNext,split),
+                "Split beam uses continuous beam policy and replaces per-tick without stacking");
+        for(boolean low:new boolean[]{false,true}){
+            long splitCore=YikeVfxGeometry.build(split,0,low).stream().filter(q->q.material()==0).count();
+            h.assertTrue(splitCore==48,"Split beam preserves its full 48-face readable core in full and reduced modes");
+        }
+        for(int sig:new int[]{BASIC,MUZZLE,MUZZLE_CHARGE}){
+            int k=sig==MUZZLE_CHARGE?AbilityVfxGeometry.CHARGE:AbilityVfxGeometry.BURST;
+            var nearWall=new AbilityVfxPayload(1,-1,THEME,2,k,Vec3.ZERO,new Vec3(0,0,.12),.35f,sig==MUZZLE_CHARGE?sig+.3f:sig,3,100,false,9);
+            for(var q:YikeVfxGeometry.build(nearWall,.5f,false))for(var pt:List.of(q.a(),q.b(),q.c(),q.d()))
+                h.assertTrue(pt.z<=.12+1E-5,"Near-wall muzzle/charge geometry stays strictly on the near side of the clipped wall: sig="+sig+" z="+pt.z);
+        }
+        System.out.println("[MYRIAD-YIKE-VISUAL] PASS: "+count+" HD/pixel staged frames, three actual textured full/LOD models, 3D tip/UV/area/budgets, no parked bodies, exact wakes/bounds, prism lock/cracks/reticle, mark/barrier lanes, split-beam LOD, near-wall clamp and finite cancellation");
         System.out.println("[MYRIAD-YIKE-SOLID-BEAM] PASS: 48 continuous white/blue faces in full/LOD, 4 directions, exact 22/near-wall endpoints, safe near plane, bounded radius and existing cancellation");
     }
 }

@@ -216,6 +216,8 @@ public final class YikeStance {
         if (s == null || !s.mobile) return;
         s.refractionHasteUntil = Math.max(s.refractionHasteUntil, p.level().getGameTime() + REFRACTED_HASTE_TICKS);
         refreshMovement(p);
+        YikeVfx.target(s.deployment, "mobile_haste", p, .55f, REFRACTED_HASTE_TICKS);
+        YikeAudio.play(p, "warning", p.position(), .3f, 1.45f);
     }
 
     /** Preserve the strongest self movement limit, rather than multiplying .7 by Q/W's .5. */

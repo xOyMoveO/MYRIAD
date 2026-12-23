@@ -2,8 +2,15 @@ package com.myriad.character.skills.yike;
 
 /** Pure presentation math. Windups interpolate confirmed samples, never extrapolate time. */
 public final class YikeWeaponAnimation {
-    public static final double CLOSE_TICKS=4, RECOIL_TICKS=4, SNAPSHOT_TTL=5;
+    public static final double CLOSE_TICKS=4, RECOIL_TICKS=4, SNAPSHOT_TTL=5, BASIC_CYCLE_TICKS=5, MUZZLE_LOCAL_Y=14.68/16.0;
     public record Snapshot(int mode,int windup,double progress,long tick) {}
+    /** Four-stage basic attack envelope: focus -> muzzle discharge -> axial recoil -> smooth settle. */
+    public record BasicFrame(double focus,double muzzleFlash,double recoil,double settle) {}
+    public static final BasicFrame BASIC_IDLE=new BasicFrame(0,0,0,0);
+    /** Camera-space (+X right, +Y up, -Z forward) grip, normalized barrel axis and muzzle coordinates. */
+    public record FirstPersonLayout(double palmX,double palmY,double palmZ,
+                                    double axisX,double axisY,double axisZ,
+                                    double muzzleX,double muzzleY,double muzzleZ) {}
     /** Angles are degrees; translations use model pixels, preserving the (8,8,8) grip. */
     public record Pose(double petal0,double petal1,double petal2,double ringSlide,
                        double latch,double ringTwist,double coreReady,double aimBlend,
@@ -37,6 +44,40 @@ public final class YikeWeaponAnimation {
         double rx=(side?0:1)-projection*x,ry=(side?1:0)-projection*y,rz=-projection*z;
         double norm=Math.sqrt(rx*rx+ry*ry+rz*rz);
         return new double[]{rx/norm,ry/norm,rz/norm};
+    }
+
+    public static BasicFrame basicMotion(double age){
+        if(!Double.isFinite(age)||age<0||age>=BASIC_CYCLE_TICKS)return BASIC_IDLE;
+        double focus=age<.65?smooth(age/.28)*(1-smooth((age-.32)/.33)):0;
+        double muzzle=age>=.30&&age<1.15?smooth((age-.30)/.22)*(1-smooth((age-.55)/.60)):0;
+        double recoil=age>=.45&&age<3.40?smooth((age-.45)/.38)*(1-smooth((age-.95)/2.45)):0;
+        double settle=age>=1.60?smooth((age-1.60)/(BASIC_CYCLE_TICKS-1.60)):0;
+        return new BasicFrame(focus,muzzle,recoil,settle);
+    }
+
+    /** Pure camera-space placement for idle, E-A lowered brace, E-B stabilized mobile, R-B beam and basic cycle. */
+    public static FirstPersonLayout firstPersonLayout(int mode,double aimBlend,boolean left,double basicAge){
+        double mirror=left?-1:1;
+        double blend=clamp(aimBlend);
+        double targetPalmX=(mode==1?.50:mode==2?.51:.49)*mirror;
+        double targetPalmY=mode==1?-.42:mode==2?-.35:-.36;
+        double targetPalmZ=mode==1?-1.02:mode==2?-1.05:-1.04;
+        double palmX=lerp(.56*mirror,targetPalmX,blend);
+        double palmY=lerp(-.46,targetPalmY,blend);
+        double palmZ=lerp(-1.06,targetPalmZ,blend);
+        double ax=-.16*mirror,ay=.26,az=-.95;
+        double norm=Math.sqrt(ax*ax+ay*ay+az*az);
+        ax/=norm;ay/=norm;az/=norm;
+        // Blend toward forward camera axis (-Z) when aiming in stance/beam/windup.
+        ax=lerp(ax,0,blend);ay=lerp(ay,0,blend);az=lerp(az,-1,blend);
+        var basic=basicMotion(basicAge);
+        double axial=.014*basic.focus()-.052*basic.recoil();
+        ay+=.045*basic.recoil();
+        norm=Math.sqrt(ax*ax+ay*ay+az*az);
+        ax/=norm;ay/=norm;az/=norm;
+        palmX+=ax*axial;palmY+=ay*axial;palmZ+=az*axial;
+        double mx=palmX+ax*MUZZLE_LOCAL_Y,my=palmY+ay*MUZZLE_LOCAL_Y,mz=palmZ+az*MUZZLE_LOCAL_Y;
+        return new FirstPersonLayout(palmX,palmY,palmZ,ax,ay,az,mx,my,mz);
     }
 
     public static Pose target(Snapshot snapshot){
