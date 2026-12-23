@@ -146,6 +146,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
             com.myriad.client.render.TowerRangeRings.tick(client);
             com.myriad.client.render.SulanWorldPreview.tick(client);
+            com.myriad.client.render.HeroGarbMotion.tick(client);
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);

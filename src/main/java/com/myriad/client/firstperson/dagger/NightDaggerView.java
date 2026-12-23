@@ -6,6 +6,7 @@ import com.myriad.client.firstperson.WeaponMicroMotion;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.RespawnSpectatorView;
+import com.myriad.client.render.HeroGarbMotion;
 import com.myriad.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
@@ -46,6 +47,7 @@ public final class NightDaggerView {
     }
     /** Only a server-confirmed owner cue can start a skill gesture. Failed targeting does not play it. */
     public static void receive(com.myriad.network.payload.NightSkillViewPayload cue){
+        HeroGarbMotion.receiveYingxiaoCue(cue);
         var mc=Minecraft.getInstance();
         if(!cue.valid()||!enabled(mc)||mc.gui.screen()!=null)return;
         checkOwner(mc);

@@ -65,7 +65,8 @@ public final class ClientDataHolder {
         if(data!=null&&(data.modEnabled()!=payload.modEnabled()||data.phaseId()!=payload.phaseId()
                 ||!java.util.Objects.equals(data.characterId(),payload.characterId())))
             {com.myriad.client.particle.AbilityMeshParticle.reset();SkillChargeClient.reset();
-                com.myriad.client.state.SulanClientState.reset();}
+                com.myriad.client.state.SulanClientState.reset();
+                com.myriad.client.render.HeroGarbMotion.reset();}
         if (data != null && (data.modEnabled() != payload.modEnabled() || data.training() != payload.training()
                 || data.phaseId() != payload.phaseId() || data.factionId() != payload.factionId()
                 || !java.util.Objects.equals(data.characterId(), payload.characterId()))) {
@@ -134,6 +135,7 @@ public final class ClientDataHolder {
         com.myriad.client.firstperson.blade.ShuoView.reset();
         SkillChargeClient.reset();
         com.myriad.client.state.SulanClientState.reset();
+        com.myriad.client.render.HeroGarbMotion.reset();
         ZhoutianChannelView.start(0);
         HanzeFrostView.start(0);
         com.myriad.client.particle.AbilityMeshParticle.reset();

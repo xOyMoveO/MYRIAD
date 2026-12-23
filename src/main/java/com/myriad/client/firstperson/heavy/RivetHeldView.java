@@ -277,16 +277,7 @@ public final class RivetHeldView {
                 || !(mc.level.getEntity(avatar.id) instanceof LivingEntity actor)) return false;
         if (state.isInvisible || avatar.isSpectator || actor != mc.player && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return true;
         double distance = mc.player.distanceToSqr(actor);
-        if (model instanceof HumanoidModel<?> human) {
-            stack.pushPose();
-            try {
-                human.body.translateAndRotate(stack);
-                stack.translate(0, .08f, .15f);
-                stack.scale(-1, -1, 1);
-                stack.translate(.5f, .5f, .5f);
-                ClientItemRenderer.submit(actor, part(item, "pack"), ItemDisplayContext.NONE, stack, collector, light);
-            } finally { stack.popPose(); }
-        }
+        // Dynamic hydraulic magnetic pack & industrial cosmetics are now rendered by HeroGarbRenderer (toggled by RIVET_COSMETICS).
         if (!actor.getOffhandItem().isEmpty()) return false;
         var track = tracks.get(actor);
         KeyPose raw = track != null ? track.lastEvaluated : RivetThirdPersonPose.REST;
