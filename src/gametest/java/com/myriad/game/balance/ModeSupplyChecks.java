@@ -82,7 +82,7 @@ public final class ModeSupplyChecks {
             var hare = findCamp(suite, campPos, MonsterType.FROST_HARE).getFirst();
             var beforeCamp = Income.read(actor);
             kill(suite, actor, hare);
-            award(suite, events, "small_camp", actor, beforeCamp, rift ? 88 : 98, rift ? 38 : 35);
+            award(suite, events, "small_camp", actor, beforeCamp, rift ? 88 : 98, rift ? 38 : 26);
 
             int firstWave = rift ? 1400 : 500;
             advance(suite, start + firstWave - 1);

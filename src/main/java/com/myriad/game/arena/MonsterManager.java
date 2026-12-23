@@ -90,9 +90,20 @@ public final class MonsterManager {
         }
     }
 
+    public static final double HEALTH_RESPAWN_GROWTH_RATE = 0.25;
+    public static final double RIFT_CRAB_RESPAWN_HEALTH_BONUS = 500.0;
+
     public static double growthMultiplier(int generation) { return 1.0 + Math.max(0,generation-2)*.03; }
+    /** 普通/中型野怪从第 3 次复活（generation >= 3）起，每次增加初始血量的 25%。 */
+    public static double healthGrowthMultiplier(int generation) {
+        return 1.0 + Math.max(0, generation - 2) * HEALTH_RESPAWN_GROWTH_RATE;
+    }
     public static double initialHealth(MonsterType type, int generation) {
-        return type.healthFor(GameManager.combatTempo()) * growthMultiplier(generation);
+        double base = type.healthFor(GameManager.combatTempo());
+        if (type == MonsterType.CHERRY_RIFT_CRAB) {
+            return base + Math.max(0, generation) * RIFT_CRAB_RESPAWN_HEALTH_BONUS;
+        }
+        return base * healthGrowthMultiplier(generation);
     }
     public static final long FIRST_BOSS_SPAWN_TICKS = 8L * 60L * 20L;
     public static final long BOSS_SPAWN_INTERVAL_TICKS = 5L * 60L * 20L;
@@ -500,7 +511,7 @@ public final class MonsterManager {
             endCherryStrike(s);
             mob.setTarget(null);
             s.modHealth=Math.min(s.modMaxHealth,s.modHealth+(float)s.regenPerTick);
-            NpcNavigation.move(level,mob,s.navigation,home,s.type.getMoveSpeed()*growthMultiplier(s.respawnGeneration)/12.0);
+            NpcNavigation.move(level,mob,s.navigation,home,s.type.moveSpeedFor(GameManager.combatTempo())*growthMultiplier(s.respawnGeneration)/12.0);
             if(mob.position().distanceToSqr(home)<2.25){
                 s.returning=false;s.damageTable.clear();s.target=null;s.modHealth=s.modMaxHealth;
             }
@@ -548,7 +559,7 @@ public final class MonsterManager {
                 }
             }
         } else {
-            double step = s.type.getMoveSpeed() * growthMultiplier(s.respawnGeneration) / 12.0;
+            double step = s.type.moveSpeedFor(GameManager.combatTempo()) * growthMultiplier(s.respawnGeneration) / 12.0;
             Vec3 goal = target.position();
             if (crabChasingPlayer && gap.lengthSqr() > .55 * .55) {
                 double travel = gap.length() - .45;
