@@ -65,5 +65,52 @@ public final class LingyuanHandChecks {
         var hand=m.pose(132);
         m.cue(7,STOP,132,7,0);
         h.assertTrue(m.pose(132).equals(hand)&&m.pose(136).equals(LingyuanHandMotion.IDLE),"Interrupt unloads the chop instead of replaying impact");
+        verifyInspect(h);
+    }
+
+    private static void verifyInspect(GameTestHelper h) {
+        var m = new LingyuanHandMotion();
+        var idle = LingyuanHandRig.sword(m, 0, false, 0);
+        h.assertTrue(m.inspect(10.0) && m.inspecting(10.0) && m.active(10.0), "Lingyuan inspect starts when idle");
+        h.assertTrue(!m.inspect(15.0), "Duplicate Lingyuan inspect ignored while active");
+        h.assertTrue(Double.isNaN(m.basicStart(20.0)), "Lingyuan inspect does not emit attack trail");
+        for (int fps : new int[]{30, 60, 120}) {
+            int steps = (int) Math.ceil(LingyuanHandMotion.INSPECT_DURATION * fps / 20.0);
+            for (int i = 0; i <= steps; i++) {
+                double t = 10.0 + LingyuanHandMotion.INSPECT_DURATION * i / steps;
+                var right = LingyuanHandRig.sword(m, t, false, 0);
+                var left = LingyuanHandRig.sword(m, t, true, 0);
+                h.assertTrue(right.isFinite() && left.isFinite() && right.determinant() > 0 && left.determinant() > 0,
+                        "Lingyuan inspect finite and positive-handed at fps=" + fps);
+                var rg = right.getTranslation(new Vector3f());
+                var lg = left.getTranslation(new Vector3f());
+                h.assertTrue(Math.abs(rg.x + lg.x) < 1e-5f && Math.abs(rg.y - lg.y) < 1e-5f && Math.abs(rg.z - lg.z) < 1e-5f,
+                        "Lingyuan inspect bilateral grip mirror");
+                var rt = right.transformPosition(new Vector3f(0, 1.20625f, 0));
+                var lt = left.transformPosition(new Vector3f(0, 1.20625f, 0));
+                h.assertTrue(Math.abs(rt.x + lt.x) < 1e-4f && Math.abs(rt.y - lt.y) < 1e-4f && Math.abs(rt.z - lt.z) < 1e-4f,
+                        "Lingyuan inspect bilateral tip mirror");
+                h.assertTrue(rg.z <= -.25f && rt.z < -.10f, "Lingyuan inspect clears near plane");
+                h.assertTrue(right.equals(LingyuanHandRig.sword(m, t, false, 0), 1e-6f),
+                        "Lingyuan inspect single-frame idempotence");
+            }
+        }
+        h.assertTrue(!m.inspecting(10.0 + LingyuanHandMotion.INSPECT_DURATION)
+                && LingyuanHandRig.sword(m, 10.0 + LingyuanHandMotion.INSPECT_DURATION, false, 0).equals(idle, 1e-5f),
+                "Lingyuan inspect returns cleanly to idle");
+        // Interrupt mid-360 spin with an attack preserves exact sword matrix (no roll pop!).
+        m.inspect(100.0);
+        double midSpin = 128.0;
+        var before = LingyuanHandRig.sword(m, midSpin, false, 0);
+        m.cue(0, BASIC, midSpin, 9, 20);
+        h.assertTrue(!m.inspecting(midSpin) && LingyuanHandRig.sword(m, midSpin, false, 0).equals(before, 1e-4f),
+                "Lingyuan attack mid-spin preserves exact blade orientation without roll pop");
+        m.reset();
+        m.inspect(200.0);
+        var cancelBefore = LingyuanHandRig.sword(m, 224.0, false, 0);
+        m.cancelInspect(224.0);
+        h.assertTrue(LingyuanHandRig.sword(m, 224.0, false, 0).equals(cancelBefore, 1e-4f)
+                && LingyuanHandRig.sword(m, 228.5, false, 0).equals(idle, 1e-5f),
+                "Lingyuan inspect cancel unwinds smoothly to idle");
     }
 }

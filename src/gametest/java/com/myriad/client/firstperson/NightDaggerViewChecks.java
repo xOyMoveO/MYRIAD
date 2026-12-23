@@ -3,6 +3,7 @@ package com.myriad.client.firstperson;
 import com.google.gson.JsonParser;
 import com.myriad.client.firstperson.dagger.NightDaggerMotion;
 import com.myriad.client.firstperson.dagger.NightDaggerRig;
+import com.myriad.client.firstperson.dagger.NightSkillHandVfx;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -82,6 +83,70 @@ public final class NightDaggerViewChecks {
         h.assertTrue(NightDaggerMotion.IDLE.x()>.5 && NightDaggerMotion.IDLE.y()<-.25
                         && NightDaggerRig.VIEW_SCALE<=.75,
                 "Idle moves down/right and the whole view model is smaller");
+        // First-person weapon inspect ("影刺 · 翻刃观锋"): 30/60/120 fps gates, mirror, near-plane, VFX, interrupt & cancel.
+        motion.reset();
+        h.assertTrue(motion.inspect(100), "Yingxiao inspect starts from idle");
+        h.assertTrue(!motion.inspect(105), "Duplicate inspect press is ignored while active");
+        h.assertTrue(motion.progress(110) < 0, "Inspect never activates basic attack swing trail");
+        for (int fps : new int[]{30, 60, 120}) {
+            double step = 20.0 / fps;
+            for (double t = 100.0; t < 100.0 + NightDaggerMotion.INSPECT_DURATION; t += step) {
+                var p1 = motion.sample(t);
+                var p2 = motion.sample(t);
+                h.assertTrue(p1.equals(p2), "Inspect sample is single-frame idempotent at " + fps + "fps");
+                for (boolean left : new boolean[]{false, true}) {
+                    for (boolean slim : new boolean[]{false, true}) {
+                        var wrist = NightDaggerRig.wrist(p1, left);
+                        var arm = new org.joml.Matrix4f(wrist).mul(NightDaggerRig.daggerArm(slim, left));
+                        var blade = new org.joml.Matrix4f(wrist).mul(NightDaggerRig.blade(left, p1.grip()));
+                        var palm = arm.transformPosition(new Vector3f((slim ? .5f : 1f) / 16 * (left ? 1 : -1), .5f, 0));
+                        var grip = blade.transformPosition(new Vector3f());
+                        var tip = blade.transformPosition(new Vector3f(.06375f, .5925f, 0));
+                        h.assertTrue(palm.isFinite() && grip.distance(palm) < 1E-6,
+                                "Inspect preserves palm-to-grip lock across arm widths/hands");
+                        h.assertTrue(wrist.determinant() > 0 && blade.determinant() > 0,
+                                "Inspect never inverts matrix handedness");
+                        h.assertTrue(grip.z < -0.20f && tip.z < -0.20f,
+                                "Inspect stays safely clear of camera near clip plane");
+                    }
+                }
+                var rWrist = NightDaggerRig.wrist(p1, false).transformPosition(new Vector3f());
+                var lWrist = NightDaggerRig.wrist(p1, true).transformPosition(new Vector3f());
+                h.assertTrue(Math.abs(rWrist.x + lWrist.x) < 1E-5 && Math.abs(rWrist.y - lWrist.y) < 1E-5
+                                && Math.abs(rWrist.z - lWrist.z) < 1E-5,
+                        "Inspect wrist path mirrors sagittally for left-handed view");
+                var rAxis = NightDaggerRig.wrist(p1, false).mul(NightDaggerRig.blade(false, p1.grip()))
+                        .transformPosition(new Vector3f(0f, .5925f, 0));
+                var lAxis = NightDaggerRig.wrist(p1, true).mul(NightDaggerRig.blade(true, p1.grip()))
+                        .transformPosition(new Vector3f(0f, .5925f, 0));
+                h.assertTrue(Math.abs(rAxis.x + lAxis.x) < 1E-5 && Math.abs(rAxis.y - lAxis.y) < 1E-5
+                                && Math.abs(rAxis.z - lAxis.z) < 1E-5,
+                        "Inspect blade shaft axis mirrors sagittally for left-handed view");
+            }
+        }
+        var midInspect = motion.sample(100.0 + NightDaggerMotion.INSPECT_DURATION * 0.50);
+        h.assertTrue(Math.abs(midInspect.grip() - 180.0) < 1E-6, "Inspect flips cleanly into forward grip mid-flourish");
+        var vfxNorm = NightSkillHandVfx.inspectBlade(0.36, 121.6, false);
+        var vfxRed = NightSkillHandVfx.inspectBlade(0.36, 121.6, true);
+        h.assertTrue(!vfxNorm.isEmpty() && !vfxRed.isEmpty() && vfxRed.getFirst().alpha() < vfxNorm.getFirst().alpha(),
+                "Inspect blade sheen emits finite quads and attenuates under reduced motion");
+        h.assertTrue(!motion.inspecting(100.0 + NightDaggerMotion.INSPECT_DURATION)
+                        && motion.sample(100.0 + NightDaggerMotion.INSPECT_DURATION).equals(NightDaggerMotion.IDLE),
+                "Inspect settles smoothly back to persistent idle");
+        // Continuous attack interruption from mid-inspect
+        motion.inspect(200);
+        var midPose = motion.sample(220);
+        motion.attack(220, 20);
+        h.assertTrue(!motion.inspecting(220) && motion.index() == 0 && motion.sample(220).equals(midPose),
+                "Attack interrupts inspect seamlessly from current pose");
+        // Cancel blend back to idle (sprint/stun/channel)
+        motion.reset();
+        motion.inspect(300);
+        var cancelPose = motion.sample(328);
+        motion.cancelInspect(328);
+        h.assertTrue(!motion.inspecting(328) && motion.sample(328).equals(cancelPose)
+                        && motion.sample(332).equals(NightDaggerMotion.IDLE),
+                "Cancelled inspect blends smoothly back to idle");
         try {
             var loader=NightDaggerViewChecks.class.getClassLoader();
             try(var in=loader.getResourceAsStream("assets/myriad/items/yingxiao_shadow_dagger.json")) {

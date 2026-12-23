@@ -138,8 +138,50 @@ public final class ThunderSwordViewChecks {
         h.assertTrue(motion.sword(150, false).m31() < idle.m31() - .2f
                 && motion.sword(152, false).equals(idle, 1e-5f), "Next real equip still raises the weapon");
         verifyFollowThrough(h, idle);
+        verifyInspect(h, idle);
         System.out.println("[MYRIAD-TIANXING-PROTOTYPE] PASS: idle depth " + depth
-                + " degrees, three projected sweeps, interrupt continuity, bilateral mirroring and repeat sampling");
+                + " degrees, three projected sweeps, inspect, interrupt continuity, bilateral mirroring and repeat sampling");
+    }
+
+    private static void verifyInspect(GameTestHelper h, Matrix4f idle) {
+        var motion = new TianxingSwordPrototype();
+        h.assertTrue(!motion.inspect(Double.NaN), "Invalid inspect clock rejected");
+        h.assertTrue(motion.inspect(10.0) && motion.inspecting(10.0) && !motion.active(10.0),
+                "Tianxing inspect starts when idle without triggering combat cut state");
+        h.assertTrue(!motion.inspect(16.0), "Duplicate inspect ignored while active");
+        for (int fps : new int[]{30, 60, 120}) {
+            int steps = (int) Math.ceil(TianxingSwordPrototype.INSPECT_DURATION * fps / 20.0);
+            for (int i = 0; i <= steps; i++) {
+                double t = 10.0 + TianxingSwordPrototype.INSPECT_DURATION * i / steps;
+                var right = motion.sword(t, false);
+                var left = motion.sword(t, true);
+                h.assertTrue(right.isFinite() && left.isFinite() && right.determinant() > 0 && left.determinant() > 0,
+                        "Tianxing inspect finite and positive-handed at fps=" + fps);
+                assertMirror(h, right.getTranslation(new Vector3f()), left.getTranslation(new Vector3f()));
+                assertMirror(h, bladeTip(right), bladeTip(left));
+                h.assertTrue(right.getTranslation(new Vector3f()).z <= -.25f && bladeTip(right).z < -.10f,
+                        "Tianxing inspect clears near plane");
+                double mw = motion.microWeight(t);
+                h.assertTrue(Double.isFinite(mw) && mw >= .20 && mw <= 1.0, "Tianxing inspect microWeight bounded");
+                h.assertTrue(right.equals(motion.sword(t, false), 1e-6f), "Tianxing inspect repeat sampling idempotent");
+            }
+        }
+        h.assertTrue(!motion.inspecting(10.0 + TianxingSwordPrototype.INSPECT_DURATION)
+                && motion.sword(10.0 + TianxingSwordPrototype.INSPECT_DURATION, false).equals(idle, 1e-5f),
+                "Tianxing inspect settles to exact REST");
+        h.assertTrue(motion.inspect(100.0), "Tianxing inspect restarts after settle");
+        var before = motion.sword(120.0, false);
+        motion.attack(120.0, 12.0);
+        h.assertTrue(!motion.inspecting(120.0) && motion.active(120.0)
+                && motion.sword(120.0, false).equals(before, 1e-4f),
+                "Tianxing attack interrupts inspect seamlessly");
+        motion.reset();
+        motion.inspect(200.0);
+        var preCancel = motion.sword(218.0, false);
+        motion.cancelInspect(218.0);
+        h.assertTrue(motion.sword(218.0, false).equals(preCancel, 1e-5f)
+                && motion.sword(222.5, false).equals(idle, 1e-5f),
+                "Tianxing inspect cancel eases smoothly to REST");
     }
 
     private static void verifyFollowThrough(GameTestHelper h, Matrix4f idle) {

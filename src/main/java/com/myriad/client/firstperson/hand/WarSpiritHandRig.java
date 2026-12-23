@@ -68,4 +68,45 @@ public final class WarSpiritHandRig {
                 .setColumn(2,column(x.cross(y),0)).setColumn(3,column(at,1));
     }
     private static Vector4f column(Vec3 v,float w) {return new Vector4f((float)v.x,(float)v.y,(float)v.z,w);}
+
+    /** Subtle celadon-gold chime ring & twin orbiting paper-crane glints during Yunsheng's bell inspect (pure math, server-safe). */
+    public static java.util.List<com.myriad.character.ability.AbilityVfxGeometry.Quad> spiritInspectBloom(
+            Matrix4f item, double prog, double now, boolean reduced) {
+        if (prog < 0.14 || prog > 0.84) return java.util.List.of();
+        double env = Math.sin(Math.clamp((prog - 0.14) / 0.70, 0.0, 1.0) * Math.PI);
+        var centerF = item.transformPosition(0f, 0.26f, 0f, new Vector3f());
+        var center = new Vec3(centerF.x, centerF.y, centerF.z);
+        var out = new java.util.ArrayList<com.myriad.character.ability.AbilityVfxGeometry.Quad>(44);
+        int segs = reduced ? 10 : 18;
+        double r = 0.115 + 0.055 * env;
+        for (int i = 0; i < segs; i++) {
+            double a0 = now * 0.14 + i * (Math.PI * 2.0 / segs);
+            double a1 = now * 0.14 + (i + 1) * (Math.PI * 2.0 / segs);
+            var p0 = center.add(Math.cos(a0) * r, Math.sin(a0) * r * 0.62, Math.sin(a0) * r * 0.28);
+            var p1 = center.add(Math.cos(a1) * r, Math.sin(a1) * r * 0.62, Math.sin(a1) * r * 0.28);
+            var hw = new Vec3(0, 0.011 * env, 0);
+            int col = i % 3 == 0 ? 0xFBE1A7 : 0x8CEFD9;
+            float al = (float) Math.clamp(0.86 * env, 0.0, 1.0);
+            out.add(new com.myriad.character.ability.AbilityVfxGeometry.Quad(
+                    p0.subtract(hw), p1.subtract(hw), p1.add(hw), p0.add(hw), col, al, 0, false, 0.46f, 0.54f, 0.46f, 0.54f));
+            out.add(new com.myriad.character.ability.AbilityVfxGeometry.Quad(
+                    p0.add(hw), p1.add(hw), p1.subtract(hw), p0.subtract(hw), col, al, 0, true, 0.46f, 0.54f, 0.46f, 0.54f));
+        }
+        if (!reduced) {
+            for (int c = 0; c < 2; c++) {
+                double a = now * 0.22 + c * Math.PI;
+                var pt = center.add(Math.cos(a) * (r * 1.28), Math.sin(a * 1.5) * 0.045 + 0.025, Math.sin(a) * (r * 0.35));
+                double s = 0.022 * env;
+                var n = pt.add(0, s, 0);
+                var e = pt.add(s, 0, 0);
+                var sPt = pt.add(0, -s, 0);
+                var w = pt.add(-s, 0, 0);
+                float al = (float) Math.clamp(0.88 * env, 0.0, 1.0);
+                int col = c == 0 ? 0xE8F7FF : 0xFBE1A7;
+                out.add(new com.myriad.character.ability.AbilityVfxGeometry.Quad(n, e, sPt, w, col, al, 0, false, 0.46f, 0.54f, 0.46f, 0.54f));
+                out.add(new com.myriad.character.ability.AbilityVfxGeometry.Quad(w, sPt, e, n, col, al, 0, true, 0.46f, 0.54f, 0.46f, 0.54f));
+            }
+        }
+        return out;
+    }
 }
