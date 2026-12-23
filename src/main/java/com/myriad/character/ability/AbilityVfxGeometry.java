@@ -21,6 +21,7 @@ public final class AbilityVfxGeometry {
     public static int maxQuads(AbilityVfxPayload p) {
         return p.theme()==5&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL?4096
                 :com.myriad.character.skills.xuanchen.InkVfxGeometry.bannerField(p)?768
+                :com.myriad.character.skills.xuanchen.InkVfxGeometry.portalFrame(p)?256
                 :p.theme()==6&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL
                     &&!com.myriad.character.skills.hanze.IceBarrierVfxGeometry.handles(p)
                     ?(p.kind()==FLIGHT||com.myriad.character.skills.hanze.IceVfxGeometry.usesSpikeModel(p)

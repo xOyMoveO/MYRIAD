@@ -192,6 +192,7 @@ public final class CombatRegressionTests {
         register("sulan_drill", com.myriad.game.hero.casters.SulanDrillChecks::verify);
         register("tianxing_circuit", TianxingCircuitChecks::run);
         register("xuanchen_ink_portals", XuanchenInkPortalChecks::run);
+        register("xuanchen_acceptance", com.myriad.game.hero.casters.XuanchenAcceptanceChecks::run);
         register("yike", YikeChecks::run);
         register("yike_refraction_prisms", YikeRefractionPrismChecks::run);
         register("yike_acceptance", YikeAcceptanceChecks::run);
