@@ -66,7 +66,7 @@ public final class MatchArena {
     private static final String SELECTION = "myriad_arena_selection.json";
     private static final String[] CONFIGS = {"myriad_lane_layout.json", "myriad_brush_zones.json",
             "myriad_monster_spawns.json", "myriad_vein_spawns.json", "myriad_minimap.json", "myriad_match_tempo.json"};
-    private static MatchTempo selectedTempo = MatchTempo.STANDARD;
+    private static MatchTempo selectedTempo = MatchTempo.CHERRY_V4;
     public static MatchTempo selectedTempo() { return active == Mode.DUEL ? selectedTempo : riftTempo(); }
     public static MatchTempo riftTempo() { return MatchTempo.RIFT_V1; }
     private static Mode active = Mode.RIFT;
@@ -215,7 +215,7 @@ public final class MatchArena {
     public static void initialize(MinecraftServer server) {
         active = Mode.RIFT;
         configuredDimension = null;
-        selectedTempo = MatchTempo.STANDARD;
+        selectedTempo = MatchTempo.CHERRY_V4;
         var path = server.getWorldPath(LevelResource.ROOT).resolve(SELECTION);
         if (!Files.isRegularFile(path)) return;
         try {

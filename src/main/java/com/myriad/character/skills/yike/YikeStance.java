@@ -106,11 +106,17 @@ public final class YikeStance {
         }
 
         Map<String, Number> artilleryDescriptionFields(AbilitySkill stance, int rank) {
-            return Map.of("range_blocks", range, "shell_count", shells, "shot_interval_ticks", nextShotTicks,
-                    "windup_seconds", stance.commitWindupTicks() / 20.0, "stance_seconds", DURATION_TICKS / 20.0,
-                    "damage_percent", multiplier(rank) * 100, "blast_radius_blocks", radius,
-                    "flight_speed_blocks_per_second", speed * HeroProjectileTuning.SPEED,
-                    "movement_percent", this == MOBILE ? MOBILE_MOVEMENT * 100 : 0);
+            return Map.ofEntries(
+                    Map.entry("range_blocks", range),
+                    Map.entry("shell_count", shells),
+                    Map.entry("shot_interval_ticks", nextShotTicks),
+                    Map.entry("windup_seconds", stance.commitWindupTicks() / 20.0),
+                    Map.entry("stance_seconds", DURATION_TICKS / 20.0),
+                    Map.entry("damage_percent", multiplier(rank) * 100),
+                    Map.entry("max_damage_percent", multiplier(stance.maxRank()) * 100),
+                    Map.entry("blast_radius_blocks", radius),
+                    Map.entry("flight_speed_blocks_per_second", speed * HeroProjectileTuning.SPEED),
+                    Map.entry("movement_percent", this == MOBILE ? MOBILE_MOVEMENT * 100 : 0));
         }
     }
 

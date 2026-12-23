@@ -44,6 +44,38 @@ public final class WarBladeValorGeometry {
         return segments(blade, ChixiaoValor.inlaySegments(valor), now, reduced);
     }
 
+    /** Purely cosmetic sequential lock check (0 -> 1 -> 2 -> 3 -> full spine flash) for Chixiao's inspect. */
+    public static List<Quad> inspectMesh(Matrix4f blade, int valor, double progress, double now, boolean reduced) {
+        if (progress < 0.14 || progress > 0.78) return List.of();
+        double u = (progress - 0.14) / 0.50; // 0..1 across lock ignition sequence
+        int active = Math.min(SEGMENTS.length, 1 + (int) Math.floor(Math.max(0.0, u) * SEGMENTS.length));
+        float tailFade = progress > 0.66 ? (float) Math.clamp((0.78 - progress) / 0.12, 0.0, 1.0) : 1.0f;
+        int realSegments = ChixiaoValor.inlaySegments(valor);
+        float pulse = reduced ? 1.0f : (0.90f + 0.10f * (float) Math.sin(now * 0.45));
+        List<Quad> out = new ArrayList<>(12);
+        for (int s = 0; s < active; s++) {
+            double lockStart = s * 0.23;
+            float pop = (float) Math.clamp((u - lockStart) / 0.10, 0.0, 1.0);
+            float hot = (float) Math.exp(-Math.max(0.0, u - lockStart - 0.05) * 6.5);
+            int color = s < realSegments ? COLOR_FULL_GOLD : (hot > 0.45f ? COLOR_SPINE_LINE : COLOR_HALF_GOLD);
+            float alpha = (0.58f + 0.42f * Math.max(hot, s < realSegments ? 0.55f : 0.0f)) * pop * tailFade * pulse;
+            float halfW = (SPINE_X1 - SPINE_X0) * (0.56f + 0.26f * hot);
+            float y0 = SEGMENTS[s][0];
+            float y1 = SEGMENTS[s][1];
+            addStrip(out, blade, SPINE_CX - halfW, SPINE_CX + halfW, y0, y1, FRONT_Z, color, alpha, false);
+            addStrip(out, blade, SPINE_CX - halfW, SPINE_CX + halfW, y0, y1, REAR_Z, color, alpha, true);
+        }
+        if (progress >= 0.54 && progress <= 0.76) {
+            float lineFade = (float) Math.sin(Math.PI * (progress - 0.54) / 0.22);
+            float lineHalfW = 0.0085f;
+            addStrip(out, blade, SPINE_CX - lineHalfW, SPINE_CX + lineHalfW,
+                    FULL_LINE_Y0, FULL_LINE_Y1, FRONT_Z - 0.0025f, COLOR_SPINE_LINE, 0.96f * lineFade * tailFade, false);
+            addStrip(out, blade, SPINE_CX - lineHalfW, SPINE_CX + lineHalfW,
+                    FULL_LINE_Y0, FULL_LINE_Y1, REAR_Z + 0.0025f, COLOR_SPINE_LINE, 0.96f * lineFade * tailFade, true);
+        }
+        return out;
+    }
+
     public static List<Quad> segments(Matrix4f blade, int activeSegments, double now, boolean reduced) {
         if (activeSegments <= 0 || activeSegments > SEGMENTS.length) return List.of();
         boolean fullLine = activeSegments == SEGMENTS.length;

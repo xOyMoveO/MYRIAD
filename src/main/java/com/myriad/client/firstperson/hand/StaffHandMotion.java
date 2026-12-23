@@ -125,11 +125,28 @@ public final class StaffHandMotion {
         return frost(FROST_IDLE, beat, follow, second ? 5.5 : 5.2);
     }
 
+    public static final double FROST_INSPECT_DURATION = 64.0;
+    private record InspectKey(double t, Pose pose) {}
+    // 「凝霜 · 倾杖落雪」: lean staff forward-diagonal bringing crystal crown close in lower-right foreground -> serene spin & frost bloom -> baton roll -> crisp double tap-plant -> settle.
+    private static final InspectKey[] FROST_INSPECT = {
+            new InspectKey(0.00, FROST_IDLE),
+            new InspectKey(0.11, p(.58, -.60, -1.04, .22, .90, -.38, -.32, -1.32, -.91, -.26, 0)),
+            new InspectKey(0.26, p(.62, -.54, -1.02, -.10, .42, -.90, -.67, -1.32, -.91, .72, 0)),
+            new InspectKey(0.50, p(.60, -.52, -1.04, -.12, .38, -.92, -.67, -1.32, -.91, 2.55, 0)),
+            new InspectKey(0.64, p(.58, -.54, -1.06, .08, .72, -.69, -.67, -1.32, -.91, 4.95, 0)),
+            new InspectKey(0.73, p(.53, -.66, -1.08, .10, .97, -.22, -.67, -1.32, -.91, -.22, 0)),
+            new InspectKey(0.79, p(.53, -.56, -1.08, .11, .95, -.28, -.67, -1.32, -.91, -.24, 0)),
+            new InspectKey(0.85, p(.53, -.65, -1.08, .10, .97, -.22, -.67, -1.32, -.91, -.22, 0)),
+            new InspectKey(0.92, p(.54, -.52, -1.09, .12, .94, -.31, -.67, -1.32, -.91, -.24, 0)),
+            new InspectKey(1.00, FROST_IDLE)
+    };
+
     private record Clip(int ability, int signal, double start, double until, Pose from,
                         Move move, double sample, double oldProgress, double progress) {}
     private Clip clip;
     private int combo = -1;
     private double fired = Double.NEGATIVE_INFINITY;
+    private double inspectStart = Double.NEGATIVE_INFINITY;
     private final boolean frost;
     private final Pose idle;
 
@@ -142,14 +159,39 @@ public final class StaffHandMotion {
         clip = null;
         combo = -1;
         fired = Double.NEGATIVE_INFINITY;
+        inspectStart = Double.NEGATIVE_INFINITY;
     }
 
     public int combo() { return combo; }
 
-    public boolean active(double now) { return clip != null && now >= clip.start && now < clip.until; }
+    public boolean inspecting(double now) {
+        return frost && Double.isFinite(now) && Double.isFinite(inspectStart)
+                && now >= inspectStart && now < inspectStart + FROST_INSPECT_DURATION
+                && (clip == null || now >= clip.until);
+    }
+
+    public double inspectProgress(double now) {
+        if (!inspecting(now)) return 0.0;
+        return (now - inspectStart) / FROST_INSPECT_DURATION;
+    }
+
+    public boolean inspect(double now) {
+        if (!frost || !Double.isFinite(now) || active(now)) return false;
+        inspectStart = now;
+        return true;
+    }
+
+    public void cancelInspect(double now) {
+        if (!inspecting(now)) return;
+        Pose from = pose(now);
+        inspectStart = Double.NEGATIVE_INFINITY;
+        clip = new Clip(0, STOP, now, now + 3.5, from, null, now, 0, 0);
+    }
+
+    public boolean active(double now) { return (clip != null && now >= clip.start && now < clip.until) || inspecting(now); }
 
     public double releaseAge(double now) {
-        if (!active(now)) return Double.POSITIVE_INFINITY;
+        if (clip == null || now < clip.start || now >= clip.until) return Double.POSITIVE_INFINITY;
         return switch (clip.signal) {
             case BASIC, CAST, SELF -> now - clip.start;
             default -> Double.POSITIVE_INFINITY;
@@ -170,6 +212,7 @@ public final class StaffHandMotion {
         Move move = getMove(ability, signal, value);
         if (move == null) return;
         Pose from = pose(now);
+        inspectStart = Double.NEGATIVE_INFINITY;
         if (held(signal)) {
             boolean refresh = clip != null && clip.ability == ability && clip.signal == signal && now < clip.until;
             double progress = refresh ? progress(now) : 0;
@@ -181,11 +224,22 @@ public final class StaffHandMotion {
     }
 
     public void abort(double now) {
+        if (inspecting(now)) { cancelInspect(now); return; }
         if (clip == null || clip.signal == STOP || now >= clip.until) return;
         clip = new Clip(clip.ability, STOP, now, now + 3.5, pose(now), null, now, 0, 0);
     }
 
     public Pose pose(double now) {
+        if (inspecting(now)) {
+            double u = (now - inspectStart) / FROST_INSPECT_DURATION;
+            for (int i = 1; i < FROST_INSPECT.length; i++) {
+                if (u <= FROST_INSPECT[i].t) {
+                    return ease(FROST_INSPECT[i - 1].pose, FROST_INSPECT[i].pose,
+                            (u - FROST_INSPECT[i - 1].t) / (FROST_INSPECT[i].t - FROST_INSPECT[i - 1].t));
+                }
+            }
+            return idle;
+        }
         if (clip == null || now >= clip.until) return idle;
         double age = Math.max(0, now - clip.start);
         if (clip.signal == STOP) return ease(clip.from, idle, age / 3.5);

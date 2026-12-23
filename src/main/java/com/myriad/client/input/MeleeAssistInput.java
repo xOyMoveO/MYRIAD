@@ -20,7 +20,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -105,10 +104,11 @@ public final class MeleeAssistInput {
     }
 
     public static void send(LocalPlayer player, boolean buffered) {
-        // Keep exact latest position, rotation and hotbar state ahead of the fieldless intent.
+        // Keep exact latest rotation and hotbar state ahead of the fieldless intent without
+        // sending a second position packet in the same client tick (MC 26.3 disconnects on duplicate Pos/PosRot).
         player.connection.send(new ServerboundSetCarriedItemPacket(player.getInventory().getSelectedSlot()));
-        player.connection.send(new ServerboundMovePlayerPacket.PosRot(player.getX(), player.getY(), player.getZ(),
-                player.getYRot(), player.getXRot(), player.onGround(), player.horizontalCollision));
+        player.connection.send(VanillaMeleeAttack.syncLookPacket(player.getYRot(), player.getXRot(),
+                player.onGround(), player.horizontalCollision));
         if (buffered) Packets.sendToServer(new com.myriad.network.NetworkSetup.BufferedMeleePayload());
         else Packets.sendToServer(new MeleeAssistPayload());
         player.resetAttackStrengthTicker();

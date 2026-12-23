@@ -58,8 +58,56 @@ public final class StaffHandChecks {
         }
         verifyFrostSilhouettesAndCastLight(h);
         verifyHerbSilhouettes(h);
+        verifyFrostInspect(h);
         verifyIceVfxGeometry(h);
         verifyHerbVfxGeometry(h);
+    }
+
+    private static void verifyFrostInspect(GameTestHelper h) {
+        var herb = new StaffHandMotion(false);
+        h.assertTrue(!herb.inspect(10.0), "Qingluo staff does not use Hanze frost inspect");
+        var m = new StaffHandMotion(true);
+        var idle = StaffHandRig.item(m.pose(0), true, false, 0);
+        h.assertTrue(m.inspect(10.0) && m.inspecting(10.0) && m.active(10.0), "Hanze inspect starts when idle");
+        h.assertTrue(!m.inspect(16.0), "Duplicate Hanze inspect ignored while active");
+        h.assertTrue(!Double.isFinite(m.releaseAge(25.0)), "Hanze inspect does not fire cast light");
+        for (int fps : new int[]{30, 60, 120}) {
+            int steps = (int) Math.ceil(StaffHandMotion.FROST_INSPECT_DURATION * fps / 20.0);
+            for (int i = 0; i <= steps; i++) {
+                double t = 10.0 + StaffHandMotion.FROST_INSPECT_DURATION * i / steps;
+                var pose = m.pose(t);
+                var right = StaffHandRig.item(pose, true, false, 0);
+                var left = StaffHandRig.item(pose, true, true, 0);
+                h.assertTrue(right.isFinite() && left.isFinite() && right.determinant() > 0 && left.determinant() > 0,
+                        "Hanze inspect finite and positive-handed at fps=" + fps);
+                var rg = right.getTranslation(new Vector3f());
+                var lg = left.getTranslation(new Vector3f());
+                h.assertTrue(Math.abs(rg.x + lg.x) < 1e-5f && Math.abs(rg.y - lg.y) < 1e-5f && Math.abs(rg.z - lg.z) < 1e-5f,
+                        "Hanze inspect bilateral grip mirror");
+                var rt = right.transformPosition(new Vector3f(0, 1.10f, 0));
+                var lt = left.transformPosition(new Vector3f(0, 1.10f, 0));
+                h.assertTrue(Math.abs(rt.x + lt.x) < 1e-4f && Math.abs(rt.y - lt.y) < 1e-4f && Math.abs(rt.z - lt.z) < 1e-4f,
+                        "Hanze inspect bilateral crown mirror");
+                h.assertTrue(rg.z <= -.25f && rt.z < -.10f && pose.palm().y <= -1.20,
+                        "Hanze inspect clears near plane and keeps offhand hidden");
+                h.assertTrue(right.equals(StaffHandRig.item(m.pose(t), true, false, 0), 1e-6f),
+                        "Hanze inspect single-frame idempotence");
+            }
+        }
+        h.assertTrue(!m.inspecting(10.0 + StaffHandMotion.FROST_INSPECT_DURATION)
+                && StaffHandRig.item(m.pose(10.0 + StaffHandMotion.FROST_INSPECT_DURATION), true, false, 0).equals(idle, 1e-5f),
+                "Hanze inspect returns cleanly to idle");
+        m.inspect(100.0);
+        var before = StaffHandRig.item(m.pose(124.0), true, false, 0);
+        m.cue(0, BASIC, 124.0, 9, 0, 12);
+        h.assertTrue(!m.inspecting(124.0) && StaffHandRig.item(m.pose(124.0), true, false, 0).equals(before, 1e-4f),
+                "Hanze cast/basic interrupts inspect continuously");
+        m.reset();
+        m.inspect(200.0);
+        var preCancel = m.pose(222.0);
+        m.cancelInspect(222.0);
+        h.assertTrue(m.pose(222.0).equals(preCancel) && m.pose(226.0).equals(StaffHandMotion.FROST_IDLE),
+                "Hanze inspect cancel eases smoothly to idle");
     }
 
     private static void verifyFrostSilhouettesAndCastLight(GameTestHelper h) {

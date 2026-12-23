@@ -49,8 +49,8 @@ public final class CherryFlatLaneChecks {
                     """);
             MatchArena.initialize(server);
             LaneSystem.initialize(server);
-            h.assertTrue(MatchArena.refreshReadiness(server) && MatchArena.selectedTempo() == MatchTempo.STANDARD,
-                    "An unmarked single-lane map keeps standard timing");
+            h.assertTrue(MatchArena.refreshReadiness(server) && MatchArena.selectedTempo() == MatchTempo.CHERRY_V4,
+                    "An unmarked single-lane map uses the default CHERRY_V4 timing");
             set(before, profile.resolve("myriad_match_tempo.json"), "{\"profile\":\"cherry_v1\"}");
             h.assertTrue(MatchArena.refreshReadiness(server) && MatchArena.selectedTempo() == MatchTempo.CHERRY_V1,
                     "Map opts in through its own optional configuration");

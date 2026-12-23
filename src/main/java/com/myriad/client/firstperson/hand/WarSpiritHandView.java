@@ -40,6 +40,8 @@ public final class WarSpiritHandView {
     private static ClientLevel world;
     private static int theme;
     private static long newest=Long.MIN_VALUE;
+    private static int inspectLockSound;
+    private static int spiritInspectSound;
     private static ModelPart slimArms,wideArms;
 
     private WarSpiritHandView() {}
@@ -69,7 +71,7 @@ public final class WarSpiritHandView {
     private static WarSpiritHandMotion motion() {return theme==WAR?DAO:BELL;}
 
     public static void reset() {
-        DAO.reset();BELL.reset();owner=null;world=null;theme=0;newest=Long.MIN_VALUE;
+        DAO.reset();BELL.reset();owner=null;world=null;theme=0;newest=Long.MIN_VALUE;inspectLockSound=0;spiritInspectSound=0;
     }
     public static void clearOwner(int id) {if(owner!=null && owner.getId()==id)reset();}
     public static void cancelSkill(AbilityVfxPayload p) {
@@ -80,7 +82,28 @@ public final class WarSpiritHandView {
         var mc=Minecraft.getInstance();int id=available(mc);
         if(id==0){if(owner!=null)reset();return;}
         attach(mc,id);
+        if(mc.player.isSprinting())motion().cancelInspect(owner.tickCount);
         if(ClientDataHolder.buffTicks("g1_stun")>0)motion().abort(owner.tickCount);
+    }
+
+    public static void inspect() {
+        var mc=Minecraft.getInstance();
+        int id=available(mc);
+        if((id!=WAR && id!=SPIRIT) || mc.player.isSprinting() || ClientDataHolder.isChanneling()
+                || ClientDataHolder.placementType()!=0 || ClientDataHolder.buffTicks("g1_stun")>0) return;
+        attach(mc,id);
+        double now=owner.tickCount+mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        if(id==WAR) {
+            if(DAO.inspect(now) && mc.level!=null) {
+                mc.level.playLocalSound(owner.getX(),owner.getEyeY(),owner.getZ(),
+                        ModSounds.foley("blade"),net.minecraft.sounds.SoundSource.PLAYERS,.32f,.82f,false);
+            }
+        } else if(BELL.inspect(now) && mc.level!=null) {
+            spiritInspectSound=0;
+            mc.level.playLocalSound(owner.getX(),owner.getEyeY(),owner.getZ(),
+                    net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                    net.minecraft.sounds.SoundSource.PLAYERS,.30f,1.38f,false);
+        }
     }
 
     public static void attack(Minecraft mc) {
@@ -120,14 +143,45 @@ public final class WarSpiritHandView {
                     event.getSubmitNodeCollector(),event.getPackedLight());
         } finally {stack.popPose();}
         if (id==WAR) {
-            AttackTrailRenderer.submit(event, WarBladeValorGeometry.mesh(item,
-                    ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_VALOR),
-                    now, LobbyClient.reducedMotion()));
+            int valor = ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_VALOR);
+            double inspectProg = DAO.inspectProgress(now);
+            if (inspectProg > 0) {
+                int lockStage = inspectProg >= 0.56 ? 4 : inspectProg >= 0.43 ? 3 : inspectProg >= 0.30 ? 2 : inspectProg >= 0.17 ? 1 : 0;
+                if (lockStage > inspectLockSound && mc.level != null) {
+                    inspectLockSound = lockStage;
+                    mc.level.playLocalSound(owner.getX(), owner.getEyeY(), owner.getZ(),
+                            ModSounds.foley("blade"), net.minecraft.sounds.SoundSource.PLAYERS,
+                            lockStage == 4 ? .24f : .16f, 0.92f + lockStage * 0.14f, false);
+                }
+                AttackTrailRenderer.submit(event, WarBladeValorGeometry.inspectMesh(item,
+                        valor, inspectProg, now, LobbyClient.reducedMotion()));
+            } else {
+                inspectLockSound = 0;
+                AttackTrailRenderer.submit(event, WarBladeValorGeometry.mesh(item,
+                        valor, now, LobbyClient.reducedMotion()));
+            }
             AttackTrailRenderer.submit(event,MeleeBladeLight.swept(now,DAO.basicStart(now),.36,2.8,
                     MeleeBladeLight.COPPER,new org.joml.Vector3f(0,.30f,0),new org.joml.Vector3f(0,1.474f,0),
                     at->WarSpiritHandRig.item(DAO,at,true,left,equip)));
-        } else WeaponCastLight.submit(event,item,new org.joml.Vector3f(0,.47f,0),new org.joml.Vector3f(0,-1,0),
-                motion().releaseAge(now),3.1,.065,.045,0xFBE1A7);
+        } else {
+            double inspectProg = BELL.inspectProgress(now);
+            if (inspectProg > 0) {
+                int stage = inspectProg >= 0.42 ? 2 : inspectProg >= 0.24 ? 1 : 0;
+                if (stage > spiritInspectSound && mc.level != null) {
+                    spiritInspectSound = stage;
+                    mc.level.playLocalSound(owner.getX(), owner.getEyeY(), owner.getZ(),
+                            stage == 2 ? net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE
+                                    : net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                            net.minecraft.sounds.SoundSource.PLAYERS,
+                            stage == 2 ? .28f : .24f, stage == 2 ? 1.48f : 1.62f, false);
+                }
+                AttackTrailRenderer.submit(event, WarSpiritHandRig.spiritInspectBloom(item, inspectProg, now, LobbyClient.reducedMotion()));
+            } else {
+                spiritInspectSound = 0;
+            }
+            WeaponCastLight.submit(event,item,new org.joml.Vector3f(0,.47f,0),new org.joml.Vector3f(0,-1,0),
+                    motion().releaseAge(now),3.1,.065,.045,0xFBE1A7);
+        }
         drawArm(event,pose,item,left,false);
         if(owner.getOffhandItem().isEmpty() && pose.palm().y> -1.10)drawArm(event,pose,item,left,true);
         event.setCanceled(true);

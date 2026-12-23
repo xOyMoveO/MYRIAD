@@ -134,4 +134,53 @@ public final class ThunderSkillHandVfx {
         layers.sheet(tip,Z.scale(.105),UP.scale(.12),THUNDER_PIXEL_CORONA,CYAN,alpha,1);
         return List.copyOf(out);
     }
+
+    /** Purely cosmetic crossguard capacitor test inlays for Tianxing's inspect: left quillon -> right quillon -> fuller surge. */
+    public static List<Quad> inspectInlay(double progress, double tick, boolean reduced) {
+        if (progress < 0.14 || progress > 0.80) return List.of();
+        var out = new ArrayList<Quad>();
+        double fade = progress > 0.68 ? Math.clamp((0.80 - progress) / 0.12, 0.0, 1.0) : 1.0;
+        if (progress >= 0.14) {
+            double size = (reduced ? 0.042 : 0.042 + 0.008 * Math.sin(tick * 0.7)) * Math.clamp((progress - 0.14) / 0.08, 0.0, 1.0);
+            for (double z : new double[]{-.026, .026}) {
+                var at = new Vec3(-.104, .156, z);
+                inlay(out, at.add(-size, 0, 0), at.add(0, size, 0), at.add(size, 0, 0), at.add(0, -size, 0));
+            }
+        }
+        if (progress >= 0.25) {
+            double size = (reduced ? 0.042 : 0.042 + 0.008 * Math.cos(tick * 0.7)) * Math.clamp((progress - 0.25) / 0.08, 0.0, 1.0);
+            for (double z : new double[]{-.026, .026}) {
+                var at = new Vec3(.104, .156, z);
+                inlay(out, at.add(-size, 0, 0), at.add(0, size, 0), at.add(size, 0, 0), at.add(0, -size, 0));
+            }
+        }
+        if (progress >= 0.34 && fade > 0.05) {
+            double top = 0.251 + (1.394 - 0.251) * Math.clamp((progress - 0.34) / 0.22, 0.0, 1.0);
+            for (double z : new double[]{-.013, .013}) {
+                inlay(out, new Vec3(-.016, .251, z), new Vec3(-.008, top, z),
+                        new Vec3(.008, top, z), new Vec3(.016, .251, z));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /** Purely cosmetic twin-spiral lightning climb & tip corona discharge pop during Tianxing's inspect. */
+    public static List<Quad> inspectVfx(double progress, double tick, boolean reduced) {
+        if (reduced || progress < 0.34 || progress > 0.84) return List.of();
+        if (progress <= 0.64) {
+            double climb = Math.clamp((progress - 0.34) / 0.24, 0.0, 1.0);
+            double top = 0.28 + climb * (1.38 - 0.28);
+            double alpha = Math.clamp((progress - 0.34) / 0.08, 0.0, 1.0) * 0.88;
+            return winding(tick * 1.4, top, alpha);
+        }
+        double discharge = (progress - 0.64) / 0.20;
+        double alpha = Math.max(0.0, 1.0 - discharge);
+        double size = 0.11 + 0.09 * discharge;
+        var out = new ArrayList<Quad>();
+        var layers = new ThunderLayers(out, tick * 1.6, 1, 48);
+        Vec3 tip = new Vec3(0, 1.38, 0);
+        layers.sheet(tip, X.scale(size), UP.scale(size * 1.1), THUNDER_PIXEL_CORONA, ICE, alpha, 0);
+        layers.sheet(tip, Z.scale(size), UP.scale(size * 1.1), THUNDER_PIXEL_CORONA, CYAN, alpha * 0.82, 1);
+        return List.copyOf(out);
+    }
 }
