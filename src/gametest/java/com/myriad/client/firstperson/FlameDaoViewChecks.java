@@ -95,10 +95,65 @@ public final class FlameDaoViewChecks {
         }
     }
 
+    private static void verifyInspect(GameTestHelper h) {
+        var motion = new FlameDaoMotion();
+        var idleFrame = motion.frame(0);
+        var idleBlade = FlameDaoRig.wrist(idleFrame.pose(), 0, false).mul(FlameDaoRig.blade(idleFrame, false, 0));
+        h.assertTrue(!motion.inspect(Double.NaN), "Invalid clock rejected");
+        h.assertTrue(motion.inspect(10.0) && motion.inspecting(10.0), "Inspect starts when idle");
+        h.assertTrue(!motion.inspect(15.0), "Duplicate inspect ignored while active");
+        for (int fps : new int[]{30, 60, 120}) {
+            int steps = (int) Math.ceil(FlameDaoMotion.INSPECT_DURATION * fps / 20.0);
+            for (int i = 0; i <= steps; i++) {
+                double t = 10.0 + FlameDaoMotion.INSPECT_DURATION * i / steps;
+                var f = motion.frame(t);
+                double extra = motion.inspectRoll(t);
+                var right = FlameDaoRig.wrist(f.pose(), 0, false).mul(FlameDaoRig.blade(f, false, extra));
+                var left = FlameDaoRig.wrist(f.pose(), 0, true).mul(FlameDaoRig.blade(f, true, extra));
+                h.assertTrue(right.isFinite() && left.isFinite() && right.determinant() > 0 && left.determinant() > 0,
+                        "Fenjue inspect finite and positive-handed at fps=" + fps);
+                var rg = right.getTranslation(new Vector3f());
+                var lg = left.getTranslation(new Vector3f());
+                h.assertTrue(Math.abs(rg.x + lg.x) < 1e-5f && Math.abs(rg.y - lg.y) < 1e-5f && Math.abs(rg.z - lg.z) < 1e-5f,
+                        "Fenjue inspect bilateral grip mirror");
+                var rt = right.transformPosition(new Vector3f(0, 1.390625f, 0));
+                var lt = left.transformPosition(new Vector3f(0, 1.390625f, 0));
+                h.assertTrue(Math.abs(rt.x + lt.x) < 1e-4f && Math.abs(rt.y - lt.y) < 1e-4f && Math.abs(rt.z - lt.z) < 1e-4f,
+                        "Fenjue inspect bilateral tip mirror");
+                h.assertTrue(rg.z <= -.25f && rt.z < -.10f, "Fenjue inspect clears near plane");
+                h.assertTrue(right.equals(FlameDaoRig.wrist(motion.frame(t).pose(), 0, false)
+                        .mul(FlameDaoRig.blade(motion.frame(t), false, motion.inspectRoll(t))), 1e-6f),
+                        "Fenjue inspect single-frame idempotence");
+            }
+        }
+        h.assertTrue(!motion.inspecting(10.0 + FlameDaoMotion.INSPECT_DURATION)
+                && FlameDaoRig.wrist(motion.frame(10.0 + FlameDaoMotion.INSPECT_DURATION).pose(), 0, false)
+                        .mul(FlameDaoRig.blade(motion.frame(10.0 + FlameDaoMotion.INSPECT_DURATION), false, 0))
+                        .equals(idleBlade, 1e-5f), "Fenjue inspect settles back to exact idle");
+        // Interrupt by attack preserves exact blade transform at interruption tick.
+        h.assertTrue(motion.inspect(100.0), "Inspect restarts after settle");
+        double cutAt = 122.0;
+        var preFrame = motion.frame(cutAt);
+        var preBlade = FlameDaoRig.wrist(preFrame.pose(), 0, false)
+                .mul(FlameDaoRig.blade(preFrame, false, motion.inspectRoll(cutAt)));
+        h.assertTrue(motion.attack(cutAt, 14.0) && !motion.inspecting(cutAt), "Attack immediately takes over inspect");
+        var postFrame = motion.frame(cutAt);
+        var postBlade = FlameDaoRig.wrist(postFrame.pose(), 0, false).mul(FlameDaoRig.blade(postFrame, false, 0));
+        h.assertTrue(preBlade.equals(postBlade, 1e-4f), "Attack inherits exact Fenjue inspect pose & roll");
+        // Smooth sprint/stun cancel returns cleanly to idle.
+        motion.reset();
+        motion.inspect(200.0);
+        var cancelBefore = motion.sample(220.0);
+        motion.cancelInspect(220.0);
+        h.assertTrue(motion.sample(220.0).equals(cancelBefore) && motion.sample(224.0).equals(FlameDaoMotion.IDLE),
+                "Fenjue inspect cancel blends smoothly to idle");
+    }
+
     public static void verify(GameTestHelper h){
         verifyContact(h);
         verifyHeat(h);
         verifyGarb(h);
+        verifyInspect(h);
         h.assertTrue(FlameDaoRig.allowed(true,"fenjue",true,true),"Only own living Fenjue dao view enabled");
         h.assertTrue(!FlameDaoRig.allowed(false,"fenjue",true,true)&&!FlameDaoRig.allowed(true,"tianxing",true,true)
                 &&!FlameDaoRig.allowed(true,"fenjue",false,true)&&!FlameDaoRig.allowed(true,"fenjue",true,false),"Role/mod/camera-life/item gates");

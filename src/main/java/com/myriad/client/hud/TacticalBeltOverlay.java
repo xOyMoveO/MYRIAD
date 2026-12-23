@@ -33,7 +33,9 @@ public final class TacticalBeltOverlay {
 
     public static void render(GuiGraphicsExtractor gui, Font font) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gui.hud.isHidden() || !TacticalBeltClient.showsBelt()) return;
+        if (mc.gui.hud.isHidden()) return;
+        com.myriad.client.render.TacticalPlacementPreview.renderHudHint(gui, font);
+        if (!TacticalBeltClient.showsBelt()) return;
         LocalPlayer player = mc.player;
         if (player == null || !player.isAlive() || ClientDataHolder.syncedCounter("hero_respawn") > 0) return;
 

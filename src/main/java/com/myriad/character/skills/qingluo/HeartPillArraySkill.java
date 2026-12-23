@@ -54,6 +54,6 @@ public final class HeartPillArraySkill extends AbilitySkill {
         if (!shieldedSelf && c.player.isAlive() && c.player.position().distanceToSqr(at) <= RADIUS * RADIUS) {
             c.shield(c.player, amount, SHIELD_TICKS);
         }
-        AbilityVisuals.burst(c, at, 4.2);
+        AbilityVisuals.burst(c, at, RADIUS);
     }
 }

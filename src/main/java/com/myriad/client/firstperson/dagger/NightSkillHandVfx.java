@@ -46,6 +46,22 @@ public final class NightSkillHandVfx {
         plane(out,new Vec3(0,.33,.018),Y,Z,.29,.052,NIGHT_GRAY_WAKE,tick,3,alpha*.64);
         return List.copyOf(out);
     }
+    /** Restrained silver-violet shadow sheen along the physical dagger during first-person inspect. */
+    public static List<Quad> inspectBlade(double progress, double tick, boolean reduced) {
+        if (!Double.isFinite(progress) || progress < 0.14 || progress > 0.88) return List.of();
+        var out = new ArrayList<Quad>(6);
+        double env = Math.sin((progress - 0.14) / 0.74 * Math.PI);
+        double flipPeak = progress >= 0.24 && progress <= 0.48
+                ? Math.sin((progress - 0.24) / 0.24 * Math.PI) : 0.0;
+        double catchPeak = progress >= 0.68 && progress <= 0.86
+                ? Math.sin((progress - 0.68) / 0.18 * Math.PI) : 0.0;
+        double alpha = Math.min(0.95, (0.44 * env + 0.48 * Math.max(flipPeak, catchPeak)) * (reduced ? 0.55 : 1.0));
+        double t = reduced ? 0.0 : tick;
+        double sweep = 0.24 + 0.22 * (0.5 + 0.5 * Math.sin((progress - 0.20) * Math.PI * 2.2));
+        plane(out, new Vec3(0.02, 0.34, 0.0), Y, X, 0.28, 0.062, NIGHT_GRAY_WAKE, t, 1, alpha * 0.86);
+        plane(out, new Vec3(0.03, sweep, 0.014), Y, Z, 0.21, 0.048, NIGHT_GRAY_BLADE, t, 2, alpha * 0.94);
+        return List.copyOf(out);
+    }
     /** A small held needle during the windup, then only the real world projectile remains. */
     public static List<Quad> needle(NightSkillMotion.Frame f){
         if(f.action()!=THROW||f.progress()>.34)return List.of();

@@ -10,7 +10,7 @@ public enum MatchTempo {
     CHERRY_V1(35, 20, 40, 240),
     CHERRY_V2(35, 20, 40, 240),
     CHERRY_V3(35, 20, 40, 240, Supply.STANDARD.withExperience(360, 320)),
-    CHERRY_V4(25, 30, 20, 35, 180, Supply.STANDARD.withExperience(260, 140)),
+    CHERRY_V4(25, 30, 20, 35, 180, Supply.STANDARD.withExperience(260, 105)),
     RIFT_V1(70, 30, 60, 360, new Supply(
             65, 200,      // Lane gold and experience percentages.
             90, 150, 1800,// Camp gold, camp experience and Gold Pig team gold cap after global scaling.
@@ -60,7 +60,7 @@ public enum MatchTempo {
     }
 
     public static MatchTempo decode(JsonObject config) {
-        if (!config.has("profile")) return STANDARD;
+        if (!config.has("profile")) return CHERRY_V4;
         return switch (config.get("profile").getAsString()) {
             case "standard" -> STANDARD;
             case "cherry_v1" -> CHERRY_V1;

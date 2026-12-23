@@ -24,6 +24,7 @@ public final class ThunderSwordView {
     private static final ThunderSkillMotion SKILL=new ThunderSkillMotion();
     private static boolean aiming;
     private static double aimStart;
+    private static boolean inspectPulsePlayed, inspectPopPlayed;
     private static Object owner,world;
     private static final float DEG = (float)(Math.PI / 180);
     private static float lastYaw, lastPitch, yawLag, pitchLag, oldYawLag, oldPitchLag;
@@ -58,7 +59,18 @@ public final class ThunderSwordView {
         return mc.gui.screen()!=null||mc.player.isUsingItem()||(mc.gameMode!=null&&mc.gameMode.isDestroying())
                 ||ClientDataHolder.placementType()!=0||ClientDataHolder.isChanneling()||ClientDataHolder.buffTicks("g1_stun")>0;
     }
-    public static void reset(){MOTION.reset();SKILL.reset();aiming=false;owner=null;world=null;skillEntry=null;}
+    public static void reset(){MOTION.reset();SKILL.reset();aiming=false;inspectPulsePlayed=inspectPopPlayed=false;owner=null;world=null;skillEntry=null;}
+    public static void inspect(){
+        var mc=Minecraft.getInstance();
+        if(!enabled(mc)||busy(mc)||aiming||mc.player.isSprinting())return;
+        checkOwner(mc);
+        double now=frameTime(mc);
+        if(SKILL.sample(now).action()>=0)return;
+        if(MOTION.inspect(now)&&mc.level!=null){
+            mc.level.playLocalSound(mc.player.getX(),mc.player.getEyeY(),mc.player.getZ(),
+                    com.myriad.registry.ModSounds.foley("thunder"),net.minecraft.sounds.SoundSource.PLAYERS,.28f,1.12f,false);
+        }
+    }
     public static void receive(com.myriad.network.payload.ThunderSkillViewPayload cue){
         var mc=Minecraft.getInstance();
         if(!cue.valid()||!enabled(mc)||mc.gui.screen()!=null)return;
@@ -90,6 +102,7 @@ public final class ThunderSwordView {
         if(!next&&aiming&&!SKILL.active(mc.player.tickCount)&&SKILL.recovery(mc.player.tickCount)==null)
             SKILL.settle(ThunderSkillMotion.aim(mc.player.tickCount-aimStart),mc.player.tickCount);
         aiming=next;
+        if(mc.player.isSprinting()||aiming)MOTION.cancelInspect(frameTime(mc));
         if(busy(mc))MOTION.reset();
     }
     /** Observe an unconsumed, recovered vanilla attack; never cancel or send an attack request. */
@@ -115,7 +128,7 @@ public final class ThunderSwordView {
         if (!event.getItemStack().is(ModItems.LEITINGJIAN.get())) return false;
         boolean gesture = skill.action() >= 0;
         if (equipPending) {
-            if (!gesture && !MOTION.active(now)) MOTION.equip(now, event.getEquipProgress());
+            if (!gesture && !MOTION.active(now) && !MOTION.inspecting(now)) MOTION.equip(now, event.getEquipProgress());
             equipPending = false;
         }
         boolean left = mc.player.getMainArm() == HumanoidArm.LEFT;
@@ -129,6 +142,21 @@ public final class ThunderSwordView {
             stack.mulPose(new Matrix4f(camera.viewRotationMatrix).invert());
             if (!gesture && !reduced) addMicroMotion(stack, mc, now, event.getPartialTick(), left);
             var sword = displayedSword(mc, now);
+            double inspectProg = !gesture ? MOTION.inspectProgress(now) : 0;
+            if (inspectProg <= 0) {
+                inspectPulsePlayed = inspectPopPlayed = false;
+            } else if (mc.level != null && mc.player != null) {
+                if (inspectProg >= 0.34 && !inspectPulsePlayed) {
+                    inspectPulsePlayed = true;
+                    mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                            com.myriad.registry.ModSounds.TIANXING_CHARGE.get(), net.minecraft.sounds.SoundSource.PLAYERS, .18f, 1.35f, false);
+                }
+                if (inspectProg >= 0.64 && !inspectPopPlayed) {
+                    inspectPopPlayed = true;
+                    mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                            com.myriad.registry.ModSounds.TIANXING_PULSE.get(), net.minecraft.sounds.SoundSource.PLAYERS, .22f, 1.28f, false);
+                }
+            }
             stack.pushPose();
             try {
                 stack.mulPose(sword);
@@ -138,6 +166,10 @@ public final class ThunderSwordView {
                     ThunderSkillHandRenderer.inlay(event, stack, ThunderSkillHandVfx.passive(
                             ClientDataHolder.syncedCounter("g1_tianxing_pa_stacks"),
                             ClientDataHolder.buffTicks("g1_tianxing_pb") > 0, now, reduced));
+                    if (inspectProg > 0) {
+                        ThunderSkillHandRenderer.inlay(event, stack, ThunderSkillHandVfx.inspectInlay(inspectProg, now, reduced));
+                        ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.inspectVfx(inspectProg, effectTime, reduced));
+                    }
                     if (gesture) ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.blade(skill, effectTime));
                     else if (!reduced && ClientDataHolder.buffTicks("g1_tianxing_pb") > 0)
                         ThunderSkillHandRenderer.submit(event, stack, ThunderSkillHandVfx.winding(now, 1.36, .77));

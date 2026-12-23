@@ -34,7 +34,7 @@ RELATED = {
     "balance_roster_sword_frost": ("lingyuan", "hanze"),
     "roster_a": ("keheng", "shuo", "tianxing", "fenjue", "xuanchen", "qingluo", "chixiao"),
     "roster_b": ("yike", "rivet", "yingxiao", "sulan", "lingyuan", "hanze", "yunsheng"),
-    "vfx_lifecycle_visibility": ("lingyuan", "rivet", "hanze", "chixiao"),
+    "vfx_lifecycle_visibility": ("lingyuan", "rivet", "hanze", "chixiao", "qingluo"),
     "long_arena_stability": ("tianxing", "hanze"),
 }
 

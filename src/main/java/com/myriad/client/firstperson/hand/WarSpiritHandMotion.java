@@ -27,12 +27,40 @@ public final class WarSpiritHandMotion {
     private static final Pose SPIRIT_DASH = p(.60,-.72,-.85, .37,.82,.44, .41);
     private static final Pose SPIRIT_GUIDE = two(p(.62,-.70,-.82, .26,.94,-.21,.15), -.45,-.54,-1.14,.30);
 
+    public static final double WAR_INSPECT_DURATION = 64.0;
+    public static final double SPIRIT_INSPECT_DURATION = 62.0;
+    private record InspectKey(double t, Pose pose) {}
+    // 「点兵 · 逐格燃势」: heavy canted spine reveal (copper_lock_0..3 facing camera) -> lock-by-lock hold -> sharp downward heft drop -> heave rebound settle.
+    private static final InspectKey[] WAR_INSPECT = {
+            new InspectKey(0.00, WAR_IDLE),
+            new InspectKey(0.11, p(.54, -.60, -.98, .26, .88, -.39, -.18)),
+            new InspectKey(0.22, p(.62, -.46, -1.06, -.10, .70, -.70, 2.35)),
+            new InspectKey(0.46, p(.60, -.44, -1.09, -.14, .64, -.75, 2.52)),
+            new InspectKey(0.60, p(.62, -.46, -1.07, -.06, .72, -.69, 2.32)),
+            new InspectKey(0.71, p(.58, -.74, -1.10, .14, .34, -.93, -.42)),
+            new InspectKey(0.78, p(.56, -.78, -1.07, .16, .42, -.89, -.36)),
+            new InspectKey(0.88, p(.50, -.44, -1.05, .18, .94, -.29, -.06)),
+            new InspectKey(1.00, WAR_IDLE)
+    };
+    // 「听铃 · 唤鹤」: graceful lift of celadon gold-ribbed bell -> gentle chime sway & rib rotation -> listening pause with soft palm framing -> serene settle.
+    private static final InspectKey[] SPIRIT_INSPECT = {
+            new InspectKey(0.00, SPIRIT_IDLE),
+            new InspectKey(0.14, two(p(.46, -.54, -.74, .22, .94, -.26, .34), -.34, -.72, -1.06, .35)),
+            new InspectKey(0.28, two(p(.35, -.49, -.78, -.12, .95, -.28, 1.28), -.26, -.66, -1.02, .52)),
+            new InspectKey(0.44, two(p(.52, -.46, -.74, .28, .92, -.27, 2.48), -.30, -.64, -1.04, .44)),
+            new InspectKey(0.60, two(p(.42, -.43, -.82, .08, .97, -.22, 1.52), -.28, -.68, -1.05, .48)),
+            new InspectKey(0.76, two(p(.54, -.56, -.84, .18, .96, -.20, .38), -.44, -.82, -1.02, .22)),
+            new InspectKey(0.89, p(.60, -.68, -.88, .14, .97, -.21, .12)),
+            new InspectKey(1.00, SPIRIT_IDLE)
+    };
+
     private final boolean war;
     private final Pose idle;
     private Pose start, startBefore, target;
     private Clip clip;
     private int skill = -1, phase = STOP, combo = -1;
     private double at, expires, lastBasic = Double.NEGATIVE_INFINITY;
+    private double inspectStart = Double.NEGATIVE_INFINITY;
 
     public WarSpiritHandMotion(boolean war) {
         this.war=war;
@@ -42,10 +70,39 @@ public final class WarSpiritHandMotion {
 
     public void reset() {
         start=startBefore=target=idle;clip=null;skill=-1;phase=STOP;combo=-1;at=expires=0;
-        lastBasic=Double.NEGATIVE_INFINITY;
+        lastBasic=Double.NEGATIVE_INFINITY;inspectStart=Double.NEGATIVE_INFINITY;
+    }
+
+    public double inspectDuration() {
+        return war ? WAR_INSPECT_DURATION : SPIRIT_INSPECT_DURATION;
+    }
+
+    public boolean inspect(double now) {
+        if (!Double.isFinite(now) || active(now)) return false;
+        inspectStart = now;
+        return true;
+    }
+
+    public boolean inspecting(double now) {
+        return Double.isFinite(now) && Double.isFinite(inspectStart)
+                && now >= inspectStart && now < inspectStart + inspectDuration();
+    }
+
+    public double inspectProgress(double now) {
+        if (!inspecting(now)) return 0;
+        return (now - inspectStart) / inspectDuration();
+    }
+
+    public void cancelInspect(double now) {
+        if (!inspecting(now)) return;
+        var from = pose(now);
+        startBefore = pose(now - MeleeStrokeTiming.ENTRY_SAMPLE);
+        inspectStart = Double.NEGATIVE_INFINITY;
+        start = from; target = idle; at = now; expires = now + 3; clip = null; skill = -1; phase = STOP;
     }
 
     public void abort(double now) {
+        if (inspecting(now)) { cancelInspect(now); combo=-1; lastBasic=Double.NEGATIVE_INFINITY; return; }
         if (skill!=-1) stop(now);
         combo=-1;lastBasic=Double.NEGATIVE_INFINITY;
     }
@@ -59,6 +116,17 @@ public final class WarSpiritHandMotion {
     }
 
     public Pose pose(double now) {
+        if (inspecting(now)) {
+            InspectKey[] keys = war ? WAR_INSPECT : SPIRIT_INSPECT;
+            double u = (now - inspectStart) / inspectDuration();
+            for (int i = 1; i < keys.length; i++) {
+                if (u <= keys[i].t) {
+                    double frac = (u - keys[i - 1].t) / (keys[i].t - keys[i - 1].t);
+                    return keys[i - 1].pose.toward(keys[i].pose, smooth(frac));
+                }
+            }
+            return idle;
+        }
         double time=Math.max(0,now-at);
         if (clip!=null) {
             if (!war && phase == BASIC && time < clip.hit) {
@@ -94,6 +162,7 @@ public final class WarSpiritHandMotion {
         }
         if (signal==BASIC) {
             Pose from = pose(now), prior = pose(now-MeleeStrokeTiming.ENTRY_SAMPLE);
+            inspectStart = Double.NEGATIVE_INFINITY;
             combo=now-lastBasic>Math.max(13,Math.min(36,value+8))?0:(combo+1)%3;
             lastBasic=now;
             Clip form=(war?WAR_BASIC:SPIRIT_BASIC)[combo];
@@ -109,6 +178,7 @@ public final class WarSpiritHandMotion {
             if(skill!=variant || phase!=signal || !target.equals(next) || now>=expires) {
                 var from = pose(now);
                 startBefore=pose(now-MeleeStrokeTiming.ENTRY_SAMPLE);
+                inspectStart = Double.NEGATIVE_INFINITY;
                 start=from;target=next;at=now;skill=variant;phase=signal;clip=null;
             }
             expires=now+life;
@@ -128,6 +198,7 @@ public final class WarSpiritHandMotion {
     }
 
     private void play(int variant,int signal,double now,Clip next,Pose from,Pose prior) {
+        inspectStart = Double.NEGATIVE_INFINITY;
         start=from;startBefore=prior;at=now;skill=variant;phase=signal;clip=next;
     }
 
@@ -195,6 +266,7 @@ public final class WarSpiritHandMotion {
     }
 
     boolean active(double now) {
+        if (inspecting(now)) return true;
         return clip == null ? now < expires + 3 && (skill >= 0 || !start.equals(idle)) : now < at + clip.duration;
     }
 

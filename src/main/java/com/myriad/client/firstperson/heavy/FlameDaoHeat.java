@@ -16,6 +16,48 @@ import static com.myriad.character.skills.fenjue.FurnaceHeat.*;
 public final class FlameDaoHeat {
     private FlameDaoHeat() {}
 
+    /** Purely cosmetic furnace-tempering heat wave sweeping root->tip along +X cutting edge during inspect. */
+    public static List<Quad> inspectMesh(Matrix4f blade, int state, double progress, double now, boolean reduced) {
+        if (progress <= 0.0 || progress >= 1.0) return List.of();
+        double u = Math.clamp(progress, 0.0, 1.0);
+        var out = new ArrayList<Quad>(16);
+        // Active molten sweep from u=0.14 to u=0.66 traveling guard (0.24) -> tip (1.36).
+        if (u >= 0.14 && u <= 0.72) {
+            float wave = (float) Math.clamp((u - 0.14) / 0.48, 0.0, 1.0);
+            float frontY = 0.24f + wave * 1.12f;
+            float tailY = Math.max(0.22f, frontY - 0.34f);
+            float alpha = (float) (Math.sin(Math.PI * Math.clamp((u - 0.14) / 0.58, 0.0, 1.0))
+                    * (state >= STATE_OVERHEAT ? 1.0 : 0.92));
+            for (int side = -1; side <= 1; side += 2) {
+                float z = side * 0.0125f;
+                float xTail = 0.022f + Math.max(0f, tailY - 0.91f) * 0.05f;
+                float xFront = 0.022f + Math.max(0f, frontY - 0.91f) * 0.05f;
+                strip(out, blade, xTail, tailY, xFront, frontY, z, 0.016f, 0xFF4E12, alpha * 0.92f);
+                strip(out, blade, xTail - 0.008f, Math.min(frontY, tailY + 0.08f),
+                        xFront - 0.006f, frontY, z, 0.009f, 0xFFF2A0, alpha * 0.95f);
+            }
+        }
+        // Ember flecks flicked off the tip during the horizontal whip (u=0.66..0.90).
+        if (!reduced && u >= 0.64 && u <= 0.90) {
+            float sp = (float) ((u - 0.64) / 0.26);
+            float fade = 1.0f - sp;
+            for (int i = 0; i < 6; i++) {
+                float phase = Math.clamp(sp * 1.35f - i * 0.11f, 0f, 1f);
+                if (phase <= 0f || phase >= 1f) continue;
+                float bx = 0.055f + phase * (0.14f + 0.03f * (i % 3));
+                float by = 1.08f + (i - 2.5f) * 0.09f + phase * 0.08f;
+                float bz = ((i % 2 == 0) ? 1f : -1f) * (0.018f + phase * 0.05f);
+                float sz = (0.022f - 0.012f * phase) * (0.8f + 0.2f * (float) Math.sin(now * 0.9 + i));
+                var c = point(blade, bx, by, bz);
+                out.add(new Quad(
+                        c.add(-sz, -sz, 0), c.add(sz, -sz, 0), c.add(sz, sz, 0), c.add(-sz, sz, 0),
+                        i % 2 == 0 ? 0xFFF096 : 0xFF6B1A, fade * (1f - phase) * 0.95f,
+                        FENJUE_PIXEL_STREAM, false, U, U, V, V));
+            }
+        }
+        return out;
+    }
+
     public static List<Quad> mesh(Matrix4f blade, int state, double now) {
         if (state < STATE_RED_BLADE || state > STATE_LOCKED_RED) return List.of();
         boolean locked = state == STATE_LOCKED_RED;

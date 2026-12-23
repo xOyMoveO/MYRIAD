@@ -25,17 +25,17 @@ public enum MonsterType {
     GALE_ROC_MATRIARCH("gale_roc_matriarch", "monster.myriad.gale_roc_matriarch", () -> EntityTypes.PHANTOM, 9450, 72, 380, 200, 300, "gale_haste", false, 170, 1.8, 2.0, 80, 90),
     OBSIDIAN_TORTOISE_WARDEN("obsidian_tortoise_warden", "monster.myriad.obsidian_tortoise_warden", () -> EntityTypes.IRON_GOLEM, 13860, 66, 450, 240, 300, "obsidian_guard", false, 220, 0.9, 2.2, 160, 130),
     CHERRY_FROST_HARE("frost_hare", new CherryModel(1.1034F, .44F, .82F, .88F),
-            950, 36, 85, 32, 90, null, 75, 2.4, 1.55, 24, 24),
+            950, 36, 85, 32, 90, null, 75, 2.88, 1.55, 24, 24),
     CHERRY_DUSK_FOX("dusk_fox", new CherryModel(2.1822F, .425F, 1.75F, .87F),
-            950, 36, 85, 32, 90, null, 75, 2.4, 1.55, 24, 24),
+            950, 36, 85, 32, 90, null, 75, 2.88, 1.55, 24, 24),
     CHERRY_SCOUT_BOT("scout_bot", new CherryModel(1.5467F, .435F, 1.46F, .9F),
-            1000, 38, 90, 34, 90, null, 80, 2.25, 1.55, 28, 28),
+            1000, 38, 90, 34, 90, null, 80, 2.70, 1.55, 28, 28),
     CHERRY_JADE_BEAST("jade_beast", new CherryModel(2.7F, .9853F, 2.45F, 1.95F),
-            2500, 56, 155, 110, 120, null, 130, 1.6, 2.1, 56, 50),
+            2500, 56, 155, 110, 120, null, 130, 1.92, 2.1, 56, 50),
     CHERRY_HEAVY_WALKER("heavy_walker", new CherryModel(2.796F, .965F, 2.45F, 1.95F),
-            2500, 56, 155, 110, 120, null, 130, 1.6, 2.1, 56, 50),
+            2500, 56, 155, 110, 120, null, 130, 1.92, 2.1, 56, 50),
     CHERRY_RIFT_CRAB("rift_crab", new CherryModel(5.87F, 1.11F, 5.45F, 2.1F),
-            7600, 75, 270, 260, 300, "rift_siege", 185, 1.15, 3.45, 88, 75);
+            7600, 75, 270, 260, 300, "rift_siege", 185, 1.40, 3.45, 88, 75);
 
     public record CherryModel(float scale, float lift, float width, float height) {}
 
@@ -107,6 +107,11 @@ public enum MonsterType {
         return moveSpeed;
     }
 
+    public double moveSpeedFor(MatchTempo tempo) {
+        if (cherryModel != null) return moveSpeed;
+        return tempo == MatchTempo.CHERRY_V4 ? moveSpeed * 1.20 : moveSpeed;
+    }
+
     public double getAttackRange() {
         return attackRange;
     }
@@ -140,7 +145,7 @@ public enum MonsterType {
             case CHERRY_FROST_HARE, CHERRY_DUSK_FOX -> 400;
             case CHERRY_SCOUT_BOT -> 395;
             case CHERRY_JADE_BEAST, CHERRY_HEAVY_WALKER -> 550;
-            case CHERRY_RIFT_CRAB -> 1000;
+            case CHERRY_RIFT_CRAB -> 2500;
             default -> health;
         };
     }

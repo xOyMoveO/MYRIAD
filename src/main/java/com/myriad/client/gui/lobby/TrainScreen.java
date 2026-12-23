@@ -149,6 +149,10 @@ public final class TrainScreen extends Screen {
     }
 
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (minecraft != null && minecraft.options.keyInventory.matches(event)) {
+            onClose();
+            return true;
+        }
         int step = Math.max(1, layout().viewport().h() / TrainLayout.STEP) * TrainLayout.STEP;
         if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_PAGEUP) {
             scroll = Math.max(0, scroll - step); refresh(); return true;

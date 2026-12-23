@@ -40,8 +40,11 @@ public final class KeepDistance extends CenduSkill {
     @Override public Map<String, Number> descriptionFields(int rank) {
         return Map.of(
                 "refund", refund(rank) / 20.0,
+                "maxRefund", refund(maxRank()) / 20.0,
                 "tipBonus", Math.round(tipDamageBonus(rank) * 100),
-                "perfectBonus", Math.round(perfectDamageBonus(rank) * 100));
+                "maxTipBonus", Math.round(tipDamageBonus(maxRank()) * 100),
+                "perfectBonus", Math.round(perfectDamageBonus(rank) * 100),
+                "maxPerfectBonus", Math.round(perfectDamageBonus(maxRank()) * 100));
     }
     @Override public void release(Cast c) {
         refund(c,false,false);

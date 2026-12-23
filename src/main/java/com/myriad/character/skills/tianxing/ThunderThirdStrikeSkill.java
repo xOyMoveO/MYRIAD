@@ -35,6 +35,14 @@ public final class ThunderThirdStrikeSkill extends ThunderSkill {
         return List.of(STRIKE, SPLASH);
     }
 
+    @Override public java.util.Map<String, Number> descriptionFields(int rank) {
+        int clamped = Math.clamp(Math.max(1, rank), 1, maxRank());
+        return java.util.Map.of(
+                "strikeScalePercent", 22 + 7 * (clamped - 1),
+                "maxStrikeScalePercent", 22 + 7 * (maxRank() - 1),
+                "strikeScaleStep", 7);
+    }
+
     public ThunderThirdStrikeSkill(Definition definition) {
         super(definition);
     }

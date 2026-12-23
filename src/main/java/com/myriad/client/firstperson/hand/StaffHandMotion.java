@@ -52,23 +52,23 @@ public final class StaffHandMotion {
             p(.71,-.49,-1.26, .27,.83,-.49, -.72,-.45,-1.29, -.28,1.34), 12);
 
     private static final Move DEW = herb(
-            p(.60,-.58,-1.12, .30,.72,-.62, -.50,-.63,-1.22, -.36,1.21),
-            p(.57,-.56,-1.20, .25,.75,-.61, -.29,-.42,-1.56, -.24,1.77),
-            p(.57,-.57,-1.17, .28,.71,-.64, -.39,-.45,-1.48, -.20,1.28), 9);
+            p(.62,-.55,-1.04, .34,.82,-.46, -.46,-.60,-1.18, -.32,1.10),
+            p(.54,-.54,-1.32, .06,.24,-.97, -.30,-.44,-1.56, -.12,1.72),
+            p(.56,-.56,-1.22, .16,.44,-.88, -.38,-.48,-1.44, -.18,1.26), 9);
     private static final Move DEW_IN = herb(DEW.ready,
-            p(.56,-.58,-1.10, .26,.76,-.59, -.14,-.56,-1.04, -.28,1.58),
-            p(.59,-.58,-1.10, .30,.73,-.61, -.36,-.67,-1.02, -.30,1.14), 9);
+            p(.46,-.56,-1.02, -.22,.94,-.26, -.16,-.54,-1.02, -.34,1.52),
+            p(.52,-.57,-1.05, .04,.86,-.51, -.32,-.64,-1.02, -.30,1.10), 9);
     private static final Move SEED = herb(
-            p(.63,-.69,-1.02, .28,.48,-.83, -.61,-.71,-1.08, -.52,-.37),
-            p(.46,-.51,-1.38, .22,.70,-.68, -.42,-.45,-1.42, .02,1.20),
-            p(.57,-.54,-1.25, .36,.76,-.54, -.53,-.51,-1.33, .08,1.50), 9);
+            p(.66,-.50,-1.00, .42,.78,-.46, -.52,-.52,-1.14, -.46,-.30),
+            p(.44,-.74,-1.32, .22,-.46,-.86, -.36,-.76,-1.38, .28,1.35),
+            p(.52,-.68,-1.24, .32,.08,-.94, -.46,-.66,-1.28, .12,1.18), 9);
     private static final Move ARRAY = herb(SEED_AIM,
             p(.69,-.60,-1.20, .42,.72,-.55, -.38,-.66,-1.52, -.34,-1.02),
             p(.67,-.61,-1.17, .38,.71,-.59, -.43,-.67,-1.42, -.32,-.82), 10);
     private static final Move THREAD = herb(
-            p(.61,-.59,-1.18, .34,.69,-.64, -.34,-.53,-1.20, .02,.20),
-            p(.61,-.57,-1.24, .28,.71,-.64, -.27,-.43,-1.59, -.12,.52),
-            p(.60,-.57,-1.12, .32,.72,-.61, -.43,-.55,-1.16, -.34,-.70), 10);
+            p(.72,-.48,-1.14, .58,.80,-.15, -.28,-.52,-1.30, -.18,.62),
+            p(.68,-.48,-1.22, .48,.82,-.31, -.22,-.44,-1.52, -.10,.88),
+            p(.71,-.49,-1.16, .54,.81,-.23, -.32,-.53,-1.28, -.18,.48), 10);
     private static final Move THREAD_IN = herb(THREAD.ready,
             p(.60,-.57,-1.10, .32,.74,-.59, -.22,-.55,-1.14, -.10,.93),
             p(.61,-.60,-1.10, .35,.70,-.62, -.39,-.66,-1.02, -.30,.21), 10);
@@ -125,11 +125,28 @@ public final class StaffHandMotion {
         return frost(FROST_IDLE, beat, follow, second ? 5.5 : 5.2);
     }
 
+    public static final double FROST_INSPECT_DURATION = 64.0;
+    private record InspectKey(double t, Pose pose) {}
+    // 「凝霜 · 倾杖落雪」: lean staff forward-diagonal bringing crystal crown close in lower-right foreground -> serene spin & frost bloom -> baton roll -> crisp double tap-plant -> settle.
+    private static final InspectKey[] FROST_INSPECT = {
+            new InspectKey(0.00, FROST_IDLE),
+            new InspectKey(0.11, p(.58, -.60, -1.04, .22, .90, -.38, -.32, -1.32, -.91, -.26, 0)),
+            new InspectKey(0.26, p(.62, -.54, -1.02, -.10, .42, -.90, -.67, -1.32, -.91, .72, 0)),
+            new InspectKey(0.50, p(.60, -.52, -1.04, -.12, .38, -.92, -.67, -1.32, -.91, 2.55, 0)),
+            new InspectKey(0.64, p(.58, -.54, -1.06, .08, .72, -.69, -.67, -1.32, -.91, 4.95, 0)),
+            new InspectKey(0.73, p(.53, -.66, -1.08, .10, .97, -.22, -.67, -1.32, -.91, -.22, 0)),
+            new InspectKey(0.79, p(.53, -.56, -1.08, .11, .95, -.28, -.67, -1.32, -.91, -.24, 0)),
+            new InspectKey(0.85, p(.53, -.65, -1.08, .10, .97, -.22, -.67, -1.32, -.91, -.22, 0)),
+            new InspectKey(0.92, p(.54, -.52, -1.09, .12, .94, -.31, -.67, -1.32, -.91, -.24, 0)),
+            new InspectKey(1.00, FROST_IDLE)
+    };
+
     private record Clip(int ability, int signal, double start, double until, Pose from,
                         Move move, double sample, double oldProgress, double progress) {}
     private Clip clip;
     private int combo = -1;
     private double fired = Double.NEGATIVE_INFINITY;
+    private double inspectStart = Double.NEGATIVE_INFINITY;
     private final boolean frost;
     private final Pose idle;
 
@@ -142,14 +159,39 @@ public final class StaffHandMotion {
         clip = null;
         combo = -1;
         fired = Double.NEGATIVE_INFINITY;
+        inspectStart = Double.NEGATIVE_INFINITY;
     }
 
     public int combo() { return combo; }
 
-    public boolean active(double now) { return clip != null && now >= clip.start && now < clip.until; }
+    public boolean inspecting(double now) {
+        return frost && Double.isFinite(now) && Double.isFinite(inspectStart)
+                && now >= inspectStart && now < inspectStart + FROST_INSPECT_DURATION
+                && (clip == null || now >= clip.until);
+    }
+
+    public double inspectProgress(double now) {
+        if (!inspecting(now)) return 0.0;
+        return (now - inspectStart) / FROST_INSPECT_DURATION;
+    }
+
+    public boolean inspect(double now) {
+        if (!frost || !Double.isFinite(now) || active(now)) return false;
+        inspectStart = now;
+        return true;
+    }
+
+    public void cancelInspect(double now) {
+        if (!inspecting(now)) return;
+        Pose from = pose(now);
+        inspectStart = Double.NEGATIVE_INFINITY;
+        clip = new Clip(0, STOP, now, now + 3.5, from, null, now, 0, 0);
+    }
+
+    public boolean active(double now) { return (clip != null && now >= clip.start && now < clip.until) || inspecting(now); }
 
     public double releaseAge(double now) {
-        if (!active(now)) return Double.POSITIVE_INFINITY;
+        if (clip == null || now < clip.start || now >= clip.until) return Double.POSITIVE_INFINITY;
         return switch (clip.signal) {
             case BASIC, CAST, SELF -> now - clip.start;
             default -> Double.POSITIVE_INFINITY;
@@ -161,6 +203,8 @@ public final class StaffHandMotion {
             if (clip != null && clip.ability == ability && held(clip.signal)) abort(now);
             return;
         }
+        // A periodic tether refresh must never preempt an attack, another cast or a point preview.
+        if (!frost && ability == 5 && signal == AIM && active(now) && clip.ability != 5) return;
         if (signal == BASIC) {
             combo = now - fired > Math.max(22, cooldown * 1.6) ? 0 : (combo + 1) % 3;
             fired = now;
@@ -168,6 +212,7 @@ public final class StaffHandMotion {
         Move move = getMove(ability, signal, value);
         if (move == null) return;
         Pose from = pose(now);
+        inspectStart = Double.NEGATIVE_INFINITY;
         if (held(signal)) {
             boolean refresh = clip != null && clip.ability == ability && clip.signal == signal && now < clip.until;
             double progress = refresh ? progress(now) : 0;
@@ -179,11 +224,22 @@ public final class StaffHandMotion {
     }
 
     public void abort(double now) {
+        if (inspecting(now)) { cancelInspect(now); return; }
         if (clip == null || clip.signal == STOP || now >= clip.until) return;
         clip = new Clip(clip.ability, STOP, now, now + 3.5, pose(now), null, now, 0, 0);
     }
 
     public Pose pose(double now) {
+        if (inspecting(now)) {
+            double u = (now - inspectStart) / FROST_INSPECT_DURATION;
+            for (int i = 1; i < FROST_INSPECT.length; i++) {
+                if (u <= FROST_INSPECT[i].t) {
+                    return ease(FROST_INSPECT[i - 1].pose, FROST_INSPECT[i].pose,
+                            (u - FROST_INSPECT[i - 1].t) / (FROST_INSPECT[i].t - FROST_INSPECT[i - 1].t));
+                }
+            }
+            return idle;
+        }
         if (clip == null || now >= clip.until) return idle;
         double age = Math.max(0, now - clip.start);
         if (clip.signal == STOP) return ease(clip.from, idle, age / 3.5);

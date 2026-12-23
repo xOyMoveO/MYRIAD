@@ -28,9 +28,11 @@ import net.minecraft.world.entity.Display.BillboardConstraints;
 import net.minecraft.world.entity.Display.ItemDisplay;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -56,6 +58,7 @@ public final class TacticalSupplySystem {
     public static final int TRAP_DURATION = 90 * 20;
     public static final double WARD_RADIUS = 20.0;
     public static final double WARD_CAST_RADIUS = 6.0;
+    public static final double TRAP_CAST_RADIUS = 6.0;
     public static final double TRUE_SIGHT_RADIUS = 12.0;
     public static final double TRAP_RADIUS = 2.5;
 
@@ -200,6 +203,11 @@ public final class TacticalSupplySystem {
                 yield !totem.isEmpty() ? totem : findInventoryItem(player, ModItems.TRUE_SIGHT_CHARM.get());
             }
             case UseSupplyPayload.SLOT_TRAP -> findInventoryItem(player, ModItems.SPIRIT_SNARE.get());
+            case UseSupplyPayload.ITEM_BLOOD_PILL -> findInventoryItem(player, ModItems.BLOOD_PILL.get());
+            case UseSupplyPayload.ITEM_MANA_PILL -> findInventoryItem(player, ModItems.MANA_PILL.get());
+            case UseSupplyPayload.ITEM_SCOUT_TOTEM -> findInventoryItem(player, ModItems.SCOUT_TOTEM.get());
+            case UseSupplyPayload.ITEM_TRUE_SIGHT_CHARM -> findInventoryItem(player, ModItems.TRUE_SIGHT_CHARM.get());
+            case UseSupplyPayload.ITEM_SPIRIT_SNARE -> findInventoryItem(player, ModItems.SPIRIT_SNARE.get());
             default -> ItemStack.EMPTY;
         };
     }
@@ -285,7 +293,8 @@ public final class TacticalSupplySystem {
         Faction faction = factionOf(player);
         if (faction == null && TrainingMode.isEnabled(player)) faction = Faction.GUARDIAN;
         Vec3 pos = stack.is(ModItems.SCOUT_TOTEM.get())
-                ? totemPlacementPoint(player) : placementPoint(player);
+                ? resolveTotemPlacement(player.level(), player)
+                : resolveTrapPlacement(player.level(), player);
         if (faction == null || pos == null) {
             player.sendSystemMessage(Component.translatable("message.myriad.supply_no_ground"));
             return true;
@@ -471,14 +480,22 @@ public final class TacticalSupplySystem {
         return new Deployable(level, owner.getUUID(), faction, pos, level.getGameTime() + duration, kind, display);
     }
 
-    private static Vec3 placementPoint(ServerPlayer player) {
+    /** 客户端与服务端共享的缚灵陷阱选点：优先取 6 格内准星命中的地面方块顶面，未命中时回退至身前 3 格地面。 */
+    public static Vec3 resolveTrapPlacement(Level level, Player player) {
+        if (level == null || player == null) return null;
+        Vec3 aimed = resolveAimedGroundPoint(level, player, TRAP_CAST_RADIUS);
+        if (aimed != null) return aimed;
+        return fallbackTrapPlacement(level, player);
+    }
+
+    private static Vec3 fallbackTrapPlacement(Level level, Player player) {
         Vec3 look = player.getLookAngle();
         int x = (int) Math.floor(player.getX() + look.x * 3.0);
         int z = (int) Math.floor(player.getZ() + look.z * 3.0);
         int startY = player.blockPosition().getY() + 2;
-        ServerLevel level = player.level();
         for (int y = startY; y >= startY - 7; y--) {
             BlockPos feet = new BlockPos(x, y, z);
+            if (!level.isLoaded(feet)) continue;
             if (level.getBlockState(feet).isAir() && !level.getBlockState(feet.below()).isAir()) {
                 return Vec3.atBottomCenterOf(feet);
             }
@@ -486,12 +503,16 @@ public final class TacticalSupplySystem {
         return null;
     }
 
-    /** 准星选点：仅接受玩家视线 6 格内命中的实体方块顶面。 */
-    private static Vec3 totemPlacementPoint(ServerPlayer player) {
-        ServerLevel level = player.level();
+    /** 客户端与服务端共享的侦灵图腾选点：仅接受玩家视线 6 格内命中的实体方块顶面。 */
+    public static Vec3 resolveTotemPlacement(Level level, Player player) {
+        if (level == null || player == null) return null;
+        return resolveAimedGroundPoint(level, player, WARD_CAST_RADIUS);
+    }
+
+    private static Vec3 resolveAimedGroundPoint(Level level, Player player, double maxRadius) {
         Vec3 start = player.getEyePosition();
         Vec3 direction = player.getLookAngle();
-        for (double distance = 0.125; distance <= WARD_CAST_RADIUS; distance += 0.125) {
+        for (double distance = 0.125; distance <= maxRadius; distance += 0.125) {
             BlockPos hit = BlockPos.containing(start.add(direction.scale(distance)));
             if (!level.isLoaded(hit) || !level.getBlockState(hit).isSolid()) continue;
             BlockPos feet = hit.above();
@@ -516,7 +537,7 @@ public final class TacticalSupplySystem {
                         player.getZ() + Math.sin(angle) * WARD_CAST_RADIUS,
                         1, 0, 0, 0, 0);
             }
-            Vec3 target = totemPlacementPoint(player);
+            Vec3 target = resolveTotemPlacement(level, player);
             if (target == null) continue;
             for (int i = 0; i < 12; i++) {
                 double angle = Math.PI * 2.0 * i / 12.0;
