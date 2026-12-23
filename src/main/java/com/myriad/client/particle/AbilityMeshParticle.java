@@ -84,6 +84,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         com.myriad.client.firstperson.heavy.RivetWeaponView.receive(p);
         com.myriad.client.firstperson.dagger.CenduSpearView.receive(p);
+        com.myriad.client.render.HeroGarbMotion.receiveVfx(p);
         if (com.myriad.character.skills.cendu.CenduVfx.crestPose(p)) return;
         if (com.myriad.character.skills.rivet.RivetVfx.basicContact(p)) return;
         if (com.myriad.character.skills.sulan.WindCastAnimation.basicContact(p)) {
@@ -101,6 +102,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 StaffHandView.clearOwner(p.owner());
                 LingyuanHandView.clearOwner(p.owner());
                 WarSpiritHandView.clearOwner(p.owner());
+                com.myriad.client.render.HeroGarbMotion.clearOwner(p.owner());
             } else if (p.theme()==4 && p.angle()==1) {
                 com.myriad.client.firstperson.hand.SulanMotion.receive(p);
             }

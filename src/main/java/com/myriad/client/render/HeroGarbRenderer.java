@@ -1,0 +1,1468 @@
+package com.myriad.client.render;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.myriad.character.ability.AbilityVfxGeometry.Quad;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.character.skills.hanze.IceBarriers;
+import com.myriad.character.skills.lingyuan.EmbeddedSwords;
+import com.myriad.character.skills.rivet.StationArmor;
+import com.myriad.character.skills.shuo.ShuoBladeMarks;
+import com.myriad.character.skills.shuo.ShuoCombat;
+import com.myriad.character.skills.shuo.ShuoWeaponState;
+import com.myriad.character.skills.tianxing.ThunderCircuit;
+import com.myriad.character.skills.yingxiao.DeathMark;
+import com.myriad.character.skills.yingxiao.ShadowClones;
+import com.myriad.character.skills.yunsheng.CovenantLink;
+import com.myriad.client.ClientDataHolder;
+import com.myriad.client.LobbyClient;
+import com.myriad.client.firstperson.AttackTrailRenderer;
+import com.myriad.client.platform.ClientItemRenderer;
+import com.myriad.client.state.ClientPreferences;
+import com.myriad.registry.ModItems;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+
+/**
+ * Dynamic, skill-coupled third-person cosmetics for Chixiao, Tianxing, Lingyuan, and Hanze.
+ * Uses per-bone Blockbench sub-models plus fullbright dynamic ribbon/arc/aura geometry.
+ */
+public final class HeroGarbRenderer {
+    public static final List<String> CHIXIAO_PARTS = List.of(
+            "chixiao_garb_topknot", "chixiao_garb_banner", "chixiao_garb_shoulder_l",
+            "chixiao_garb_shoulder_r", "chixiao_garb_tassets");
+    public static final List<String> TIANXING_PARTS = List.of(
+            "tianxing_garb_ponytail", "tianxing_garb_clasp", "tianxing_garb_ring",
+            "tianxing_garb_shoulder_l", "tianxing_garb_shoulder_r", "tianxing_garb_coat");
+    public static final List<String> LINGYUAN_PARTS = List.of(
+            "lingyuan_garb_hairknot", "lingyuan_garb_halo", "lingyuan_garb_sword_orb",
+            "lingyuan_garb_shoulder_l", "lingyuan_garb_shoulder_r", "lingyuan_garb_robe");
+    public static final List<String> HANZE_PARTS = List.of(
+            "hanze_garb_hair", "hanze_garb_collar", "hanze_garb_crystal",
+            "hanze_garb_shoulder_l", "hanze_garb_shoulder_r", "hanze_garb_cloak");
+    public static final List<String> YUNSHENG_PARTS = List.of(
+            "yunsheng_garb_hair", "yunsheng_garb_collar", "yunsheng_garb_crane",
+            "yunsheng_garb_shoulder_l", "yunsheng_garb_shoulder_r", "yunsheng_garb_sash");
+    public static final List<String> SHUO_PARTS = List.of(
+            "shuo_garb_topknot", "shuo_garb_collar", "shuo_garb_crest",
+            "shuo_garb_shoulder_l", "shuo_garb_shoulder_r", "shuo_garb_haori");
+    public static final List<String> RIVET_PARTS = List.of(
+            "rivet_garb_goggles", "rivet_garb_collar", "rivet_garb_pack",
+            "rivet_garb_coil", "rivet_garb_shoulder_l", "rivet_garb_shoulder_r");
+    public static final List<String> YINGXIAO_PARTS = List.of(
+            "yingxiao_garb_hood", "yingxiao_garb_collar", "yingxiao_garb_crest",
+            "yingxiao_garb_shoulder_l", "yingxiao_garb_shoulder_r", "yingxiao_garb_cloak");
+
+    public static final Map<String, List<String>> ALL_GARB_PARTS = Map.of(
+            "chixiao", CHIXIAO_PARTS,
+            "tianxing", TIANXING_PARTS,
+            "lingyuan", LINGYUAN_PARTS,
+            "hanze", HANZE_PARTS,
+            "yunsheng", YUNSHENG_PARTS,
+            "shuo", SHUO_PARTS,
+            "rivet", RIVET_PARTS,
+            "yingxiao", YINGXIAO_PARTS);
+
+    private HeroGarbRenderer() {}
+
+    /**
+     * Hooked at HEAD of ItemInHandLayer.submitArmWithItem. Never cancels vanilla held-weapon submission.
+     */
+    public static void submit(
+            Object parent, ArmedEntityRenderState state, ItemStack item, HumanoidArm arm,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        if (!(parent instanceof PlayerModel model) || arm != state.mainArm
+                || !(state instanceof AvatarRenderState avatar)
+                || avatar.isInvisible || avatar.isSpectator || !ClientDataHolder.modEnabled()) {
+            return;
+        }
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getEntity(avatar.id) instanceof AbstractClientPlayer actor)
+                || !actor.isAlive()) {
+            return;
+        }
+        if (actor != mc.player && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return;
+        double distance = mc.player == null ? 0.0 : mc.player.distanceTo(actor);
+        if (distance > 32.0) return;
+
+        float partial = state.ageInTicks - (float) Math.floor(state.ageInTicks);
+        boolean local = actor == mc.player;
+        boolean reduced = LobbyClient.reducedMotion();
+
+        if (item.is(ModItems.CHIXIAO_BLADE.get())) {
+            if (ClientPreferences.Option.CHIXIAO_COSMETICS.on()) {
+                renderChixiao(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.LEITINGJIAN.get())) {
+            if (ClientPreferences.Option.TIANXING_COSMETICS.on()) {
+                renderTianxing(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.LINGYUAN_SWORD.get())) {
+            if (ClientPreferences.Option.LINGYUAN_COSMETICS.on()) {
+                renderLingyuan(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.SHUANGBING.get())) {
+            if (ClientPreferences.Option.HANZE_COSMETICS.on()) {
+                renderHanze(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.YUNSHENG_BELL.get())) {
+            if (ClientPreferences.Option.YUNSHENG_COSMETICS.on()) {
+                renderYunsheng(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.SHUO_SWORD.get())) {
+            if (ClientPreferences.Option.SHUO_COSMETICS.on()) {
+                renderShuo(model, actor, item, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.RIVET_HAMMER.get())) {
+            if (ClientPreferences.Option.RIVET_COSMETICS.on()) {
+                renderRivet(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.YINGCI.get())) {
+            if (ClientPreferences.Option.YINGXIAO_COSMETICS.on()) {
+                renderYingxiao(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        }
+    }
+
+    // =========================================================================
+    // 1. CHIXIAO (破军·赤霄) — War Banner, Hematite Lamellar Armor, Valor Locks
+    // =========================================================================
+    private static void renderChixiao(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.CHIXIAO_BLADE.get(), "chixiao_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        int inlays;
+        boolean warGod;
+        int cleaves;
+        boolean shielded;
+        boolean recastReady;
+        if (local) {
+            int valor = ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_VALOR);
+            inlays = ChixiaoValor.inlaySegments(valor);
+            warGod = ClientDataHolder.buffTicks(ChixiaoValor.BUFF_UB_FORM) > 0 || f.ultWeight() > 0.05f;
+            cleaves = ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_UB_CLEAVES);
+            recastReady = ClientDataHolder.buffTicks(ChixiaoValor.BUFF_UA_RECAST) > 0;
+            var pd = ClientDataHolder.get();
+            shielded = (pd != null && pd.shield() > 0.5f)
+                    || ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_MA_SHIELD) > 0
+                    || ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_PB_SHIELD) > 0
+                    || ClientDataHolder.syncedCounter(ChixiaoValor.COUNTER_UB_SHIELD) > 0;
+        } else {
+            var sample = EnemyHealthBars.visible(p);
+            inlays = sample == null ? 0 : sample.inlays();
+            warGod = f.ultWeight() > 0.05f;
+            cleaves = warGod ? 4 : 0;
+            recastReady = false;
+            shielded = sample != null && sample.shield() > 0.5f;
+        }
+
+        if (!hasHelmet) {
+            kit.part(model.head, "topknot", 0f, -7.75f, 0.5f, 0f, 0f, 0f, 1f, 1f);
+        }
+
+        float motion = reduced ? 0f : 1f;
+        float warLift = (warGod ? 0.14f : 0f) + (recastReady ? 0.12f : 0f) + (inlays >= 4 ? 0.06f : 0f);
+        float bannerPitch = 0.05f
+                + motion * (0.28f * f.speed() + 0.16f * f.dashWeight() + 0.12f * f.stop()
+                + 0.10f * f.land() - 0.14f * f.chargeWeight() - warLift - 0.10f * f.burstWeight()
+                + 0.025f * (float) Math.sin(f.clock() * 0.15f));
+        float bannerRoll = motion * (f.capeLag() * 0.24f + f.swingPulse() * 0.10f);
+        kit.part(model.body, "banner", 0f, 2.5f, 2.5f, bannerPitch, 0f, bannerRoll, 1f, 1f);
+
+        float tassetPitch = 0.03f + motion * (0.22f * f.speed() + 0.12f * f.land() + 0.08f * f.stop());
+        float tassetRoll = motion * (f.capeLag() * 0.14f);
+        kit.part(model.body, "tassets", 0f, 9.75f, 0f, tassetPitch, 0f, tassetRoll, 1f, 1f);
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        if (distance <= 26.0) {
+            var quads = chixiaoDynamicQuads(f, inlays, warGod, cleaves, shielded || f.guardWeight() > 0.05f,
+                    recastReady, bannerPitch, bannerRoll, reduced);
+            submitBoneQuads(model.body, quads, stack, out);
+        }
+    }
+
+    /** Pure-math dynamic quads for Chixiao's valor spine locks, banner pennants, and War God aura. */
+    public static List<Quad> chixiaoDynamicQuads(
+            HeroGarbMotion.Frame f, int inlays, boolean warGod, int cleaves,
+            boolean shielded, boolean recastReady, float bannerPitch, float bannerRoll, boolean reduced) {
+        var quads = new ArrayList<Quad>(36);
+        float t = reduced ? 0f : f.clock();
+        float pulse = reduced ? 0.92f : 0.84f + 0.16f * (float) Math.sin(t * 0.28f);
+
+        // Banner local matrix matches banner bone attachment at (0, 2.5/16, 2.5/16).
+        Matrix4f bannerM = new Matrix4f()
+                .translate(0f, 2.5f / 16f, 2.5f / 16f)
+                .rotateZ(bannerRoll)
+                .rotateX(bannerPitch);
+
+        // 1. Four Valor spine lock inlays along back rack (aligning with banner studs).
+        int activeLocks = Math.clamp(inlays, 0, 4);
+        if (warGod && activeLocks < 3) activeLocks = 3;
+        float[] lockYs = {1.75f, 3.125f, 4.5f, 5.875f};
+        for (int i = 0; i < activeLocks; i++) {
+            float y0 = (lockYs[i] - 2.5f - 0.35f) / 16f;
+            float y1 = (lockYs[i] - 2.5f + 0.50f) / 16f;
+            float z = (3.38f - 2.5f) / 16f;
+            int col = activeLocks == 4 || warGod ? 0xFFE38E : (activeLocks >= 2 ? 0xEAB54E : 0xC68646);
+            addTransformedPlane(quads, bannerM, -0.68f / 16f, 0.68f / 16f, y0, y1, z, col, 0.90f * pulse);
+        }
+        if (activeLocks == 4 || warGod || recastReady) {
+            float z = (3.44f - 2.5f) / 16f;
+            addTransformedPlane(quads, bannerM, -0.26f / 16f, 0.26f / 16f,
+                    (1.2f - 2.5f) / 16f, (6.5f - 2.5f) / 16f, z, 0xFFF2B8, 0.96f * pulse);
+        }
+
+        // 2. Twin dynamic war-banner cloth pennants with graceful vertical S-drape at idle and fierce sweep at speed.
+        int segs = reduced ? 3 : 6;
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(), warGod ? 0.65f : 0f)));
+        for (int idx = 0; idx < 2; idx++) {
+            Vec3 anchor = idx == 0
+                    ? new Vec3(6.2 / 16.0, (-13.125 - 2.5) / 16.0, (4.6 - 2.5) / 16.0)
+                    : new Vec3(1.85 / 16.0, (-14.25 - 2.5) / 16.0, (4.65 - 2.5) / 16.0);
+            Vec3 node = transformPoint(bannerM, anchor);
+            double totalLen = idx == 0 ? 0.78 : 0.62;
+            for (int s = 1; s <= segs; s++) {
+                double u = (double) s / segs;
+                double idleS = 0.18 * Math.sin(u * Math.PI * 1.45 + idx * 1.1);
+                double flutter = reduced ? 0.0 : (0.14 + 0.34 * vigor) * Math.sin(t * (0.28 + 0.16 * vigor) - s * 0.65 + idx * 1.9);
+                Vec3 dir = new Vec3(
+                        (idx == 0 ? 0.24 - 0.14 * u : 0.12 - 0.06 * u) + idleS * (1.0 - 0.5 * vigor)
+                                + f.ribbonLag() * 0.55 + flutter * 0.42,
+                        0.78 - 0.48 * vigor - 0.16 * f.land() - (warGod ? 0.14 : 0.0),
+                        0.28 + 0.74 * vigor + 0.24 * f.stop()
+                ).normalize();
+                Vec3 next = node.add(dir.scale(totalLen / segs));
+                Vec3 across = new Vec3(0.052 - 0.020 * u, 0.012, 0.010);
+                int col = (warGod || activeLocks == 4) && u > 0.50 ? 0xF5C96B
+                        : (u < 0.40 ? 0x8C1F24 : (u < 0.80 ? 0xC23332 : 0xE6B15C));
+                addDoubleStrip(quads, node, next, across, col, (float) (0.94 - 0.16 * u));
+                node = next;
+            }
+        }
+
+        // 3. War God form (R-B 横刀镇岳): high-contrast dual-tier crimson-gold martial wings & cleave seals.
+        if (warGod) {
+            float flare = reduced ? 0.85f : 0.78f + 0.22f * (float) Math.sin(t * 0.42f);
+            for (int side : new int[]{-1, 1}) {
+                Vec3 base = new Vec3(side * 0.22, 0.02, 0.28);
+                Vec3 mid = new Vec3(side * (0.64 + 0.06 * flare), -0.22, 0.38);
+                Vec3 tip = new Vec3(side * (0.98 + 0.08 * flare), -0.54, 0.44);
+                addDoubleStrip(quads, base, mid, new Vec3(0, 0.11, 0.024), 0xB82D30, 0.84f * flare);
+                addDoubleStrip(quads, mid, tip, new Vec3(0, 0.072, 0.018), 0xFFD972, 0.94f * flare);
+                // Secondary lower crimson-gold wing tier framing shoulders
+                Vec3 lowBase = new Vec3(side * 0.24, 0.20, 0.30);
+                Vec3 lowTip = new Vec3(side * (0.76 + 0.06 * flare), 0.06, 0.40);
+                addDoubleStrip(quads, lowBase, lowTip, new Vec3(0, 0.065, 0.016), 0xD94B38, 0.80f * flare);
+            }
+            int orbs = Math.clamp(cleaves, 0, 4);
+            for (int i = 0; i < orbs; i++) {
+                double a = (reduced ? 0.0 : t * 0.14) + i * (Math.PI * 2.0 / Math.max(1, orbs));
+                Vec3 c = new Vec3(Math.cos(a) * 0.40, 0.06 + Math.sin(a) * 0.22, 0.38);
+                addDiamond(quads, c, 0.078, 0xFFE699, 0.96f);
+            }
+        }
+
+        // 4. Shield / Brace geometric copper-gold shoulder guard arcs framing pauldrons from both front & back.
+        if (shielded || f.chargeWeight() > 0.05f) {
+            float sw = shielded ? 0.86f : f.chargeWeight();
+            for (int side : new int[]{-1, 1}) {
+                Vec3 a = new Vec3(side * 0.50, -0.04, 0.16);
+                Vec3 b = new Vec3(side * 0.56, 0.26, 0.02);
+                Vec3 c = new Vec3(side * 0.48, 0.56, 0.14);
+                addDoubleStrip(quads, a, b, new Vec3(0.024, 0.0, 0.030), 0xD9A24E, 0.84f * sw);
+                addDoubleStrip(quads, b, c, new Vec3(0.020, 0.0, 0.024), 0xFFE394, 0.78f * sw);
+            }
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 2. TIANXING (雷部·天刑) — Midnight Ponytail, Spinning Thunder Wheel, Live Arcs
+    // =========================================================================
+    private static void renderTianxing(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.LEITINGJIAN.get(), "tianxing_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        int wedges = local ? Math.clamp(ClientDataHolder.syncedCounter(ThunderCircuit.WEDGE_COUNTER_KEY), 0, 2) : 0;
+        int paStacks = local ? Math.clamp(ClientDataHolder.syncedCounter(ThunderCircuit.PA_STACKS_KEY), 0, 2) : 0;
+        boolean pbReady = local && ClientDataHolder.buffTicks("g1_tianxing_pb") > 0;
+
+        float motion = reduced ? 0f : 1f;
+        if (!hasHelmet) {
+            float hairPitch = 0.14f + motion * (0.58f * f.speed() + 0.32f * f.dashWeight()
+                    + 0.22f * f.land() + 0.18f * f.stop() + 0.05f * (float) Math.sin(f.clock() * 0.24f));
+            float hairRoll = motion * (f.ribbonLag() * 0.44f);
+            kit.part(model.head, "clasp", 0f, -6.75f, 4.25f, 0f, 0f, 0f, 1f, 1f);
+            kit.part(model.head, "ponytail", 0f, -6.75f, 4.25f, hairPitch, 0f, hairRoll, 1f, 1f);
+            if (distance <= 24.0) {
+                submitBoneQuads(model.head, tianxingHeadRibbons(f, pbReady, reduced), stack, out);
+            }
+        }
+
+        // Dynamic spinning & floating Thunder Conductor Wheel behind back.
+        float energy = Math.clamp(
+                paStacks * 0.25f + (pbReady ? 0.55f : 0f) + f.guardWeight() * 0.85f
+                        + f.chargeWeight() * 0.90f + f.ultWeight() * 1.0f + f.burstWeight() * 0.70f,
+                0f, 1.4f);
+        float spinRate = 0.045f + 0.095f * energy + 0.04f * f.swingPulse();
+        float wheelSpin = reduced ? (pbReady || f.ultWeight() > 0.05f ? 0.785f : 0f) : f.clock() * spinRate;
+        float bob = reduced ? 0f : 0.45f * (float) Math.sin(f.clock() * 0.16f);
+        float wheelScale = 0.92f + 0.16f * Math.max(f.guardWeight(), f.ultWeight()) + 0.08f * f.burstWeight();
+        float wheelPitch = motion * (0.12f * f.speed() + 0.10f * f.dashWeight());
+        float wheelYaw = motion * (-f.capeLag() * 0.22f);
+        kit.part(model.body, "ring", 0f, 3.0f + bob, 4.5f + 0.6f * f.guardWeight(),
+                wheelPitch, wheelYaw, wheelSpin, wheelScale, wheelScale);
+
+        float coatPitch = 0.08f + motion * (0.50f * f.speed() + 0.35f * f.dashWeight()
+                + 0.22f * f.stop() + 0.15f * f.land() + 0.04f * (float) Math.sin(f.clock() * 0.20f));
+        float coatRoll = motion * (f.capeLag() * 0.30f);
+        kit.part(model.body, "coat", 0f, 5.5f, 2.5f, coatPitch, 0f, coatRoll, 1f, 1f);
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        if (distance <= 26.0) {
+            var quads = tianxingDynamicQuads(f, wedges, paStacks, pbReady, wheelSpin, bob, wheelScale, reduced);
+            submitBoneQuads(model.body, quads, stack, out);
+        }
+    }
+
+    private static List<Quad> tianxingHeadRibbons(HeroGarbMotion.Frame f, boolean pbReady, boolean reduced) {
+        var quads = new ArrayList<Quad>(24);
+        int segs = reduced ? 3 : 6;
+        float t = reduced ? 0f : f.clock();
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), pbReady ? 0.5f : 0f));
+        for (int side : new int[]{-1, 1}) {
+            Vec3 node = new Vec3(side * 0.10, -0.42, 0.29);
+            double len = side < 0 ? 0.84 : 0.70;
+            for (int i = 1; i <= segs; i++) {
+                double u = (double) i / segs;
+                double crackle = reduced ? 0.0 : (0.14 + 0.32 * vigor) * Math.sin(t * 0.32 - i * 0.70 + side * 1.7);
+                Vec3 dir = new Vec3(
+                        side * (0.34 - 0.44 * u) + f.ribbonLag() * 0.58 + crackle * 0.42,
+                        0.72 - 0.38 * vigor - 0.16 * f.land(),
+                        0.26 + 0.72 * vigor + 0.22 * f.stop()
+                ).normalize();
+                Vec3 next = node.add(dir.scale(len / segs));
+                Vec3 across = new Vec3(0.042 - 0.016 * u, 0.009 * side, 0.006);
+                int col = pbReady && u > 0.45 ? 0xE8FBFF : (u < 0.35 ? 0x2A69C4 : (u < 0.75 ? 0x57DCFF : 0xE8FBFF));
+                addDoubleStrip(quads, node, next, across, col, (float) (0.92 - 0.16 * u));
+                node = next;
+            }
+        }
+        return quads;
+    }
+
+    /** Pure-math live crackling arcs, wedge resonance crystals, and Thunder Guard halo for Tianxing. */
+    public static List<Quad> tianxingDynamicQuads(
+            HeroGarbMotion.Frame f, int wedges, int paStacks, boolean pbReady,
+            float wheelSpin, float bob, float wheelScale, boolean reduced) {
+        var quads = new ArrayList<Quad>(48);
+        float t = reduced ? 0f : f.clock();
+        float cx = 0f;
+        float cy = (3.0f + bob) / 16f;
+        float cz = (5.15f + 0.5f * f.guardWeight()) / 16f;
+        float r = (5.4f / 16f) * wheelScale;
+
+        // 1. Live jagged crackling lightning arcs cleanly behind the 4 rotating wheel pylons.
+        float intensity = Math.clamp(0.55f + 0.18f * paStacks + (pbReady ? 0.35f : 0f)
+                + 0.45f * Math.max(f.guardWeight(), Math.max(f.ultWeight(), f.chargeWeight()))
+                + 0.30f * f.burstWeight() + 0.20f * f.swingPulse(), 0.5f, 1.0f);
+        int seed = reduced ? 0 : (int) Math.floor(t * 0.5f);
+        int arcs = reduced ? 2 : 4;
+        for (int i = 0; i < arcs; i++) {
+            double a0 = wheelSpin + i * (Math.PI * 0.5);
+            double a1 = wheelSpin + (i + 1) * (Math.PI * 0.5);
+            Vec3 p0 = new Vec3(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, cz);
+            Vec3 p1 = new Vec3(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, cz);
+            addLightningArc(quads, p0, p1, seed + i * 17, 0.056 * intensity,
+                    pbReady || f.ultWeight() > 0.1f ? 0xE8FBFF : 0x57DCFF, 0.92f * intensity, reduced ? 2 : 4);
+        }
+
+        // 2. Core corona diamond flash when Resonance (P-B), Charge, Burst, or Ult is active.
+        if (pbReady || f.chargeWeight() > 0.05f || f.burstWeight() > 0.05f || f.ultWeight() > 0.05f) {
+            float glow = Math.max(pbReady ? 0.75f : 0f, Math.max(f.chargeWeight(), Math.max(f.burstWeight(), f.ultWeight())));
+            addDiamond(quads, new Vec3(cx, cy, cz + 0.03), 0.12 + 0.07 * glow, 0xE8FBFF, 0.96f * glow);
+            addDiamond(quads, new Vec3(cx, cy, cz + 0.02), 0.20 + 0.09 * glow, 0x42BDFF, 0.70f * glow);
+        }
+
+        // 3. Field Thunder Wedge resonance diamonds (0..2) orbiting outside the wheel.
+        for (int w = 0; w < Math.clamp(wedges, 0, 2); w++) {
+            double ang = (reduced ? 0.4 : -t * 0.11) + w * Math.PI;
+            Vec3 node = new Vec3(cx + Math.cos(ang) * (r + 0.20), cy + Math.sin(ang) * (r + 0.20), cz + 0.03);
+            addDiamond(quads, node, 0.078, 0x7AE9FF, 0.96f);
+            addLightningArc(quads, new Vec3(cx, cy, cz + 0.02), node, seed + 41 + w * 13,
+                    0.034, 0xA8F2FF, 0.80f, 3);
+        }
+
+        // 4. Thunder Guard (E-A 天雷护体) expanding concentric electric ring around torso.
+        if (f.guardWeight() > 0.05f) {
+            float gw = f.guardWeight();
+            double ringR = 0.56 + 0.06 * (reduced ? 0.5 : Math.sin(t * 0.45));
+            int steps = reduced ? 6 : 10;
+            for (int i = 0; i < steps; i++) {
+                double a0 = (reduced ? 0 : t * 0.18) + i * (Math.PI * 2.0 / steps);
+                double a1 = (reduced ? 0 : t * 0.18) + (i + 1) * (Math.PI * 2.0 / steps);
+                Vec3 q0 = new Vec3(Math.cos(a0) * ringR, 0.30 + 0.04 * Math.sin(a0 * 2), Math.sin(a0) * ringR);
+                Vec3 q1 = new Vec3(Math.cos(a1) * ringR, 0.30 + 0.04 * Math.sin(a1 * 2), Math.sin(a1) * ringR);
+                addDoubleStrip(quads, q0, q1, new Vec3(0, 0.026 * gw, 0), i % 2 == 0 ? 0x57DCFF : 0xE8FBFF, 0.85f * gw);
+            }
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 3. LINGYUAN (御剑·凌渊) — Silver Hairknot, Sword-Disc, 4-8 Orbiting Jians
+    // =========================================================================
+    private static void renderLingyuan(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.LINGYUAN_SWORD.get(), "lingyuan_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        int fieldSwords;
+        boolean uaCap;
+        boolean pbReady;
+        boolean shielded;
+        if (local) {
+            var pd = ClientDataHolder.get();
+            fieldSwords = pd == null ? 0 : Math.clamp(pd.flyingSwords(), 0, 8);
+            uaCap = ClientDataHolder.syncedCounter(EmbeddedSwords.UA_CAP_KEY) == 8
+                    || ClientDataHolder.buffTicks("g2_lingyuan_ua_recast") > 0
+                    || f.ultWeight() > 0.05f;
+            pbReady = ClientDataHolder.buffTicks("g2_lingyuan_pb_ready") > 0;
+            shielded = (pd != null && pd.shield() > 0.5f) || f.guardWeight() > 0.05f;
+        } else {
+            var sample = EnemyHealthBars.visible(p);
+            fieldSwords = 0;
+            uaCap = f.ultWeight() > 0.05f;
+            pbReady = false;
+            shielded = (sample != null && sample.shield() > 0.5f) || f.guardWeight() > 0.05f;
+        }
+
+        if (!hasHelmet) {
+            kit.part(model.head, "hairknot", 0f, -7.25f, 0.5f, 0f, 0f, 0f, 1f, 1f);
+        }
+
+        float motion = reduced ? 0f : 1f;
+        float t = reduced ? 0f : f.clock();
+
+        // Slowly spinning antique-gold sword-disc behind back.
+        float haloRate = 0.025f + (uaCap ? 0.075f : 0f) + 0.06f * Math.max(f.guardWeight(), f.chargeWeight());
+        float haloSpin = reduced ? 0f : t * haloRate;
+        float haloBob = reduced ? 0f : 0.35f * (float) Math.sin(t * 0.13f);
+        kit.part(model.body, "halo", 0f, 3.5f + haloBob, 3.5f, 0f, motion * (-f.capeLag() * 0.18f), haloSpin, 1f, 1f);
+
+        // Multi-instance orbiting mini Returning-Jian blades (4 default, up to 6-8 during skills/ult!).
+        int swordCount = uaCap ? 8 : Math.clamp(4 + Math.min(2, fieldSwords / 2), 4, 6);
+        float guardOrbit = Math.max(f.guardWeight(), shielded ? 0.72f : 0f);
+        float chargeUp = f.chargeWeight();
+        float ultWheel = uaCap ? Math.max(0.85f, f.ultWeight()) : f.ultWeight();
+
+        for (int i = 0; i < swordCount; i++) {
+            float frac = swordCount == 1 ? 0f : (i / (float) (swordCount - 1)) * 2f - 1f; // -1..+1
+            float phase = i * 1.15f;
+            float bob = reduced ? 0f : 0.55f * (float) Math.sin(t * 0.16f + phase);
+
+            float px, py, pz, pitch, yaw, roll;
+            if (guardOrbit > 0.35f) {
+                // W 归剑化甲: wide 360° sword-mantle ring orbiting cleanly outside arms & pauldrons!
+                double ang = (reduced ? 0.0 : t * 0.14) + i * (Math.PI * 2.0 / swordCount);
+                float orbitR = 10.8f + 0.8f * f.burstWeight();
+                px = (float) (Math.cos(ang) * orbitR);
+                pz = (float) (Math.sin(ang) * orbitR);
+                py = 3.6f + bob;
+                yaw = (float) (-ang + Math.PI * 0.5);
+                pitch = 0.30f;
+                roll = 0.38f;
+            } else if (ultWheel > 0.25f) {
+                // R-A 三千归宗: majestic wide 8-sword radial wheel clearing head & shoulders!
+                double ang = (reduced ? 0.0 : t * 0.085) + i * (Math.PI * 2.0 / swordCount);
+                float wheelR = 8.4f + 1.0f * f.burstWeight();
+                px = (float) (Math.cos(ang) * wheelR);
+                py = 3.6f + (float) (Math.sin(ang) * wheelR);
+                pz = 4.65f;
+                pitch = 0.12f * motion * f.speed();
+                yaw = motion * (-f.ribbonLag() * 0.25f);
+                roll = (float) (ang + Math.PI * 0.5);
+            } else if (chargeUp > 0.15f) {
+                // R-B 一剑开天: blades rise overhead and angle inward toward the sky-blade apex!
+                px = frac * (5.5f - 2.2f * chargeUp);
+                py = -4.5f - 2.5f * chargeUp + Math.abs(frac) * 2.2f + bob * 0.5f;
+                pz = 3.8f - 1.2f * chargeUp;
+                pitch = -0.35f * chargeUp;
+                yaw = 0f;
+                roll = -frac * 0.32f;
+            } else {
+                // Default wide swordmaster fan cleanly framing outside head & shoulders!
+                float fanSpread = 0.88f + 0.22f * f.burstWeight() + (pbReady ? 0.12f : 0f);
+                float fanAng = frac * fanSpread;
+                float fanR = 8.4f + 1.0f * f.burstWeight();
+                px = (float) Math.sin(fanAng) * fanR + motion * f.ribbonLag() * 1.4f;
+                py = 4.6f - (float) Math.cos(fanAng) * 3.4f + bob;
+                pz = 4.65f + Math.abs(frac) * 0.8f + 1.1f * f.dashWeight();
+                pitch = (pbReady ? -0.32f : 0.08f) + motion * (0.30f * f.speed() + 0.42f * f.dashWeight());
+                yaw = motion * (-f.ribbonLag() * 0.25f);
+                roll = fanAng * 0.88f + motion * f.swingPulse() * 0.16f * Math.signum(frac == 0f ? 1f : frac);
+            }
+            float sc = 0.74f + (uaCap ? 0.06f : 0f) + (pbReady ? 0.06f : 0f);
+            kit.part(model.body, "sword_orb", px, py, pz, pitch, yaw, roll, sc, sc);
+        }
+
+        float robePitch = 0.07f + motion * (0.44f * f.speed() + 0.28f * f.dashWeight()
+                + 0.18f * f.stop() + 0.14f * f.land() + 0.035f * (float) Math.sin(t * 0.16f));
+        float robeRoll = motion * (f.capeLag() * 0.28f);
+        kit.part(model.body, "robe", 0f, 6.0f, 2.5f, robePitch, 0f, robeRoll, 1f, 1f);
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        if (distance <= 26.0) {
+            var quads = lingyuanDynamicQuads(f, fieldSwords, uaCap, pbReady, shielded, haloBob, reduced);
+            submitBoneQuads(model.body, quads, stack, out);
+        }
+    }
+
+    /** Pure-math flowing jade-gold immortal ribbons & sword resonance halo for Lingyuan. */
+    public static List<Quad> lingyuanDynamicQuads(
+            HeroGarbMotion.Frame f, int fieldSwords, boolean uaCap, boolean pbReady,
+            boolean shielded, float haloBob, boolean reduced) {
+        var quads = new ArrayList<Quad>(44);
+        float t = reduced ? 0f : f.clock();
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(), uaCap ? 0.55f : 0f)));
+
+        // 1. Twin graceful jade-and-antique-gold Daoist immortal ribbons (仙绶飘带) in a soft S-loop drape.
+        int segs = reduced ? 3 : 6;
+        for (int side : new int[]{-1, 1}) {
+            Vec3 node = new Vec3(side * 0.28, 0.08, 0.22);
+            double totalLen = 0.82;
+            for (int i = 1; i <= segs; i++) {
+                double u = (double) i / segs;
+                double wave = reduced ? 0.0 : (0.14 + 0.30 * vigor) * Math.sin(t * 0.22 - i * 0.58 + side * 1.4);
+                Vec3 dir = new Vec3(
+                        side * (0.42 - 0.56 * u) + f.ribbonLag() * 0.60 + wave * 0.38,
+                        0.78 - 0.42 * vigor - 0.14 * f.land() - 0.22 * f.chargeWeight(),
+                        0.24 + 0.72 * vigor + 0.24 * f.stop()
+                ).normalize();
+                Vec3 next = node.add(dir.scale(totalLen / segs));
+                Vec3 across = new Vec3(0.046 - 0.016 * u, 0.011 * side, 0.008);
+                int col = pbReady && u > 0.45 ? 0xF2D48A
+                        : (u < 0.32 ? 0x26616E : (u < 0.72 ? 0x67D4E8 : 0xE6F7F7));
+                addDoubleStrip(quads, node, next, across, col, (float) (0.90 - 0.16 * u));
+                node = next;
+            }
+        }
+
+        // 2. Luminous resonance ring cleanly behind the sword-disc cuboids, brightening with field swords / ult / P-B.
+        float cy = (3.5f + haloBob) / 16f;
+        float cz = 4.05f / 16f;
+        float ringAlpha = Math.clamp(0.45f + 0.07f * fieldSwords + (uaCap ? 0.38f : 0f)
+                + (pbReady ? 0.35f : 0f) + 0.32f * Math.max(f.chargeWeight(), f.burstWeight()), 0.42f, 0.96f);
+        double ringR = 0.30 + (uaCap ? 0.16 : 0.0) + 0.08 * f.burstWeight();
+        int ringSteps = reduced ? 6 : 10;
+        int ringCol = pbReady ? 0xF5D587 : (uaCap ? 0xB8FAFC : 0x67D4E8);
+        for (int i = 0; i < ringSteps; i++) {
+            double a0 = (reduced ? 0.0 : -t * 0.09) + i * (Math.PI * 2.0 / ringSteps);
+            double a1 = (reduced ? 0.0 : -t * 0.09) + (i + 1) * (Math.PI * 2.0 / ringSteps);
+            Vec3 q0 = new Vec3(Math.cos(a0) * ringR, cy + Math.sin(a0) * ringR, cz);
+            Vec3 q1 = new Vec3(Math.cos(a1) * ringR, cy + Math.sin(a1) * ringR, cz);
+            addDoubleStrip(quads, q0, q1, new Vec3(0, 0, 0.042), ringCol, ringAlpha);
+        }
+
+        // 3. Protective sword-mantle dual jade rings clearing arms & pauldrons when W 归剑化甲 / shield is active.
+        if (shielded || f.guardWeight() > 0.05f) {
+            float gw = Math.max(f.guardWeight(), shielded ? 0.80f : 0f);
+            double mr = 0.72;
+            int steps = reduced ? 6 : 10;
+            for (int tier = 0; tier < 2; tier++) {
+                double yPos = tier == 0 ? 0.24 : 0.42;
+                double spin = (reduced ? 0 : t * (tier == 0 ? 0.14 : -0.10));
+                int col = tier == 0 ? 0x7CE6F2 : 0xDDFBFF;
+                for (int i = 0; i < steps; i++) {
+                    double a0 = spin + i * (Math.PI * 2.0 / steps);
+                    double a1 = spin + (i + 1) * (Math.PI * 2.0 / steps);
+                    addDoubleStrip(quads,
+                            new Vec3(Math.cos(a0) * mr, yPos, Math.sin(a0) * mr),
+                            new Vec3(Math.cos(a1) * mr, yPos, Math.sin(a1) * mr),
+                            new Vec3(0, (tier == 0 ? 0.048 : 0.028) * gw, 0), col, (tier == 0 ? 0.86f : 0.68f) * gw);
+                }
+            }
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 4. HANZE (霜部·寒泽) — Silver Hair, High Glacial Collar, 4-6 Orbiting Crystals
+    // =========================================================================
+    private static void renderHanze(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.SHUANGBING.get(), "hanze_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        boolean wallActive;
+        boolean bastionActive;
+        boolean uaActive;
+        boolean shielded;
+        if (local) {
+            var pd = ClientDataHolder.get();
+            wallActive = ClientDataHolder.buffTicks(IceBarriers.BUFF_WALL) > 0;
+            bastionActive = ClientDataHolder.buffTicks(IceBarriers.BUFF_BASTION) > 0;
+            uaActive = ClientDataHolder.buffTicks("g2_hanze_ua_recast") > 0 || f.ultWeight() > 0.05f;
+            shielded = (pd != null && pd.shield() > 0.5f) || f.guardWeight() > 0.05f;
+        } else {
+            var sample = EnemyHealthBars.visible(p);
+            wallActive = false;
+            bastionActive = false;
+            uaActive = f.ultWeight() > 0.05f;
+            shielded = (sample != null && sample.shield() > 0.5f) || f.guardWeight() > 0.05f;
+        }
+
+        float motion = reduced ? 0f : 1f;
+        float t = reduced ? 0f : f.clock();
+
+        if (!hasHelmet) {
+            float hairPitch = 0.06f + motion * (0.28f * f.speed() + 0.14f * f.land() + 0.12f * f.stop()
+                    + 0.03f * (float) Math.sin(t * 0.18f));
+            float hairRoll = motion * (f.ribbonLag() * 0.24f);
+            kit.part(model.head, "hair", 0f, -5.5f, 3.5f, hairPitch, 0f, hairRoll, 1f, 1f);
+        }
+
+        // Iconic tall glacial-navy collar & crystalline clasp on torso.
+        kit.part(model.body, "collar", 0f, 0.5f, 0f, 0f, 0f, 0f, 1f, 1f);
+
+        // Multi-instance dynamic floating glacial crystal shards (4 default, 6 on R-A 千里冰封 / R-B 玄冬壁垒).
+        int crystalCount = (uaActive || bastionActive) ? 6 : 4;
+        float guardOrbit = Math.max(f.guardWeight(), shielded ? 0.78f : 0f);
+        float implode = f.chargeWeight();
+        float explode = f.burstWeight();
+
+        for (int i = 0; i < crystalCount; i++) {
+            float phase = i * 1.45f;
+            float bob = reduced ? 0f : 0.65f * (float) Math.sin(t * 0.14f + phase);
+            float selfSpin = reduced ? i * 0.6f : t * (0.06f + 0.16f * implode + 0.08f * (uaActive ? 1f : 0f)) + phase;
+
+            float px, py, pz, pitch, yaw, roll;
+            if (guardOrbit > 0.35f || uaActive) {
+                // Shielded / R-A 千里冰封 / R-B 玄冬壁垒: wide hexagonal orbital frost crystal ring clearing pauldrons & cloak!
+                double ang = (reduced ? 0.0 : t * (uaActive ? 0.11 : 0.085)) + i * (Math.PI * 2.0 / crystalCount);
+                float orbitR = (uaActive ? 11.8f : 10.6f) + 1.4f * explode - 2.6f * implode;
+                px = (float) (Math.cos(ang) * orbitR);
+                pz = (float) (Math.sin(ang) * orbitR);
+                py = 2.8f + bob + (i % 2 == 0 ? -1.1f : 1.1f);
+                pitch = 0.14f * (float) Math.sin(ang) - 0.65f * f.dashWeight();
+                yaw = selfSpin;
+                roll = 0.12f * (float) Math.cos(ang);
+            } else {
+                // Default asymmetric crystalline wing cluster cleanly framing outside pauldrons & cloak!
+                float side = (i % 2 == 0) ? -1f : 1f;
+                int tier = i / 2; // 0 = upper outer, 1 = lower outer
+                float spread = (tier == 0 ? 9.8f : 7.6f) * (1f - 0.55f * implode + 0.32f * explode);
+                px = side * spread + motion * f.ribbonLag() * 1.1f;
+                py = (tier == 0 ? -1.8f : 5.2f) + bob;
+                pz = (tier == 0 ? 5.6f : 5.8f) + 1.0f * explode - 1.2f * implode;
+                // Aim crystal spears forward when casting Q 冰锥术 / E-B 裂冰长棱!
+                pitch = -1.15f * f.dashWeight() + motion * 0.18f * f.speed();
+                yaw = selfSpin;
+                roll = side * ((tier == 0 ? 0.34f : 0.24f) + 0.18f * explode);
+            }
+            float sc = (i % 2 == 0 ? 0.88f : 0.74f) + 0.12f * explode + (uaActive ? 0.08f : 0f);
+            kit.part(model.body, "crystal", px, py, pz, pitch, yaw, roll, sc, sc);
+        }
+
+        float cloakPitch = 0.08f + motion * (0.46f * f.speed() + 0.22f * f.stop()
+                + 0.16f * f.land() - 0.14f * f.vertical() + 0.04f * (float) Math.sin(t * 0.16f));
+        float cloakRoll = motion * (f.capeLag() * 0.26f);
+        kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, cloakPitch, 0f, cloakRoll, 1f, 1f);
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        if (distance <= 26.0) {
+            var quads = hanzeDynamicQuads(f, wallActive, bastionActive, uaActive, shielded, reduced);
+            submitBoneQuads(model.body, quads, stack, out);
+        }
+    }
+
+    /** Pure-math polar aurora frost ribbons & crystalline refraction links for Hanze. */
+    public static List<Quad> hanzeDynamicQuads(
+            HeroGarbMotion.Frame f, boolean wallActive, boolean bastionActive,
+            boolean uaActive, boolean shielded, boolean reduced) {
+        var quads = new ArrayList<Quad>(44);
+        float t = reduced ? 0f : f.clock();
+        float vigor = Math.max(f.speed(), Math.max(f.burstWeight(), uaActive ? 0.65f : 0f));
+
+        // 1. Twin Polar Aurora Frost Ribbons in a graceful S-drape behind the high collar.
+        int segs = reduced ? 3 : 6;
+        for (int side : new int[]{-1, 1}) {
+            Vec3 node = new Vec3(side * 0.26, 0.04, 0.22);
+            double totalLen = 0.80;
+            for (int i = 1; i <= segs; i++) {
+                double u = (double) i / segs;
+                double wave = reduced ? 0.0 : (0.14 + 0.28 * vigor) * Math.sin(t * 0.20 - i * 0.62 + side * 1.5);
+                Vec3 dir = new Vec3(
+                        side * (0.38 - 0.48 * u) + f.ribbonLag() * 0.55 + wave * 0.38,
+                        0.76 - 0.40 * vigor - 0.16 * f.land(),
+                        0.26 + 0.68 * vigor + 0.22 * f.stop()
+                ).normalize();
+                Vec3 next = node.add(dir.scale(totalLen / segs));
+                Vec3 across = new Vec3(0.045 - 0.015 * u, 0.011 * side, 0.008);
+                int col = u < 0.35 ? 0x6CC9F7 : (u < 0.72 ? (uaActive ? 0x9AA8FF : 0xB5EEFF) : 0xEEFBFF);
+                addDoubleStrip(quads, node, next, across, col, (float) (0.88 - 0.16 * u));
+                node = next;
+            }
+        }
+
+        // 2. Wide crystalline frost barrier / aurora refraction hex ring clearing arms & pauldrons.
+        if (shielded || wallActive || bastionActive || uaActive || f.chargeWeight() > 0.05f || f.burstWeight() > 0.05f) {
+            float power = Math.clamp(
+                    (uaActive ? 0.94f : 0f) + (shielded ? 0.80f : 0f)
+                            + (wallActive || bastionActive ? 0.55f : 0f)
+                            + Math.max(f.chargeWeight(), f.burstWeight()),
+                    0.50f, 1.0f);
+            double ringR = (uaActive ? 0.74 : 0.66) * (1.0 - 0.32 * f.chargeWeight() + 0.18 * f.burstWeight());
+            int sides = 6; // Hexagonal snowflake geometry!
+            for (int i = 0; i < sides; i++) {
+                double a0 = (reduced ? 0.0 : t * (uaActive ? 0.10 : 0.07)) + i * (Math.PI * 2.0 / sides);
+                double a1 = (reduced ? 0.0 : t * (uaActive ? 0.10 : 0.07)) + (i + 1) * (Math.PI * 2.0 / sides);
+                Vec3 q0 = new Vec3(Math.cos(a0) * ringR, 0.24, Math.sin(a0) * ringR);
+                Vec3 q1 = new Vec3(Math.cos(a1) * ringR, 0.24, Math.sin(a1) * ringR);
+                int col = i % 2 == 0 ? 0xB5EEFF : (uaActive ? 0x9AA8FF : 0xEEFBFF);
+                addDoubleStrip(quads, q0, q1, new Vec3(0, 0.042 * power, 0), col, 0.86f * power);
+            }
+        }
+
+        // 3. Glacial core diamond glint behind collar on Absolute Zero charge or Shatter burst.
+        if (f.chargeWeight() > 0.05f || f.burstWeight() > 0.05f) {
+            float w = Math.max(f.chargeWeight(), f.burstWeight());
+            addDiamond(quads, new Vec3(0, 0.18, 0.30), 0.09 + 0.09 * w, 0xEEFBFF, 0.94f * w);
+            addDiamond(quads, new Vec3(0, 0.18, 0.29), 0.16 + 0.10 * w, 0x6CC9F7, 0.65f * w);
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 5. YUNSHENG (灵契·云笙) — Indigo Ceramic Bun, Orbiting Origami Cranes, Covenant Ribbons
+    // =========================================================================
+    private static void renderYunsheng(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.YUNSHENG_BELL.get(), "yunsheng_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        boolean linked;
+        boolean beaconActive;
+        boolean tempBell;
+        boolean ultActive;
+        boolean shielded;
+        if (local) {
+            int covState = ClientDataHolder.syncedCounter(CovenantLink.BUFF_STATE);
+            linked = covState == CovenantLink.STATE_LINKED || covState == CovenantLink.STATE_BELL_READY;
+            beaconActive = ClientDataHolder.buffTicks(CovenantLink.BUFF_BEACON) > 0;
+            tempBell = ClientDataHolder.buffTicks("g2_yunsheng_temp_bell") > 0;
+            ultActive = ClientDataHolder.buffTicks(CovenantLink.BUFF_UB_RECAST) > 0 || f.ultWeight() > 0.05f;
+            var pd = ClientDataHolder.get();
+            shielded = (pd != null && pd.shield() > 0.5f) || f.guardWeight() > 0.15f;
+        } else {
+            linked = f.guardWeight() > 0.08f || f.burstWeight() > 0.10f;
+            beaconActive = f.guardWeight() > 0.30f;
+            tempBell = f.chargeWeight() > 0.08f;
+            ultActive = f.ultWeight() > 0.05f;
+            shielded = f.guardWeight() > 0.20f;
+        }
+
+        float t = reduced ? 0f : f.clock();
+        float breath = reduced ? 0f : (float) Math.sin(t * 0.14);
+
+        if (!hasHelmet) {
+            float hairPitch = 0.04f + 0.10f * f.runBlend() - 0.06f * f.land() + 0.02f * breath;
+            float hairRoll = -f.ribbonLag() * 0.14f;
+            kit.part(model.head, "hair", 0f, -7.75f, 0.75f, hairPitch, 0f, hairRoll, 1f, 1f);
+        }
+
+        kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.02f * breath, 0f, 0f, 1f, 1f);
+
+        // Orbiting 3D origami paper cranes (2 idle flanking upper back -> 3 linked -> 4 ultimate fan), always clear of torso.
+        int craneCount = ultActive ? 4 : (linked || beaconActive || tempBell || f.burstWeight() > 0.15f ? 3 : 2);
+        float orbitSpeed = reduced ? 0f : (ultActive ? 0.115f : linked ? 0.085f : 0.060f) + 0.03f * f.speed();
+        float orbitR = (ultActive ? 12.6f : linked ? 11.4f : 10.6f) + 1.0f * f.burstWeight();
+        for (int i = 0; i < craneCount; i++) {
+            // Distribute evenly across a wide rear-flanking arc so every crane remains visible from both rear and front views.
+            float slotU = craneCount == 1 ? 0.5f : (float) i / (craneCount - 1);
+            float baseAng = -0.35f + slotU * ((float) Math.PI + 0.70f);
+            float sway = reduced ? 0f : (float) Math.sin(t * orbitSpeed + i * 1.9f) * 0.24f;
+            float ang = baseAng + sway;
+            float cx = (float) Math.cos(ang) * orbitR;
+            float cz = 4.6f + Math.abs((float) Math.sin(ang)) * 3.8f;
+            float cy = (ultActive ? -0.8f : 0.4f) - (i % 2 == 0 ? 0.8f : -0.6f)
+                    + (float) Math.sin(t * 0.18 + i * 2.05) * (reduced ? 0.25f : 1.15f) - 1.0f * f.ultWeight();
+            // Crane local nose points -Z; orient gently gliding around the player.
+            float yaw = (cx >= 0 ? -0.55f : 0.55f) + sway * 1.4f;
+            float pitch = (float) Math.cos(t * 0.18 + i * 2.05) * (reduced ? 0.05f : 0.22f) - 0.18f * f.dashWeight();
+            float roll = (cx >= 0 ? 0.24f : -0.24f) + 0.12f * (float) Math.sin(t * 0.22 + i * 1.4) + f.turn() * 0.18f;
+            float scale = ultActive ? 0.92f : 0.80f;
+            kit.part(model.body, "crane", cx, cy, cz, pitch, yaw, roll, scale, scale);
+        }
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        float sashPitch = 0.10f + 0.52f * f.runBlend() + 0.24f * f.stop() + 0.20f * f.dashWeight()
+                + 0.04f * (float) Math.sin(t * 0.18);
+        float sashRoll = -f.capeLag() * 0.34f;
+        kit.part(model.body, "sash", 0f, 9.5f, 2.25f, sashPitch, 0f, sashRoll, 1f, 1f);
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body,
+                    yunshengDynamicQuads(f, linked, beaconActive, tempBell, ultActive, shielded, reduced),
+                    stack, out);
+        }
+    }
+
+    public static List<Quad> yunshengDynamicQuads(
+            HeroGarbMotion.Frame f, boolean linked, boolean beaconActive, boolean tempBell,
+            boolean ultActive, boolean shielded, boolean reduced) {
+        var quads = new ArrayList<Quad>(48);
+        float t = reduced ? 0f : f.clock();
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(), ultActive ? 0.65f : 0f)));
+
+        // 1. Twin airy cloud-blue & ivory spirit silk ribbons in soft S-drape behind collar with Z-depth wave.
+        int segs = reduced ? 3 : 6;
+        for (int side : new int[]{-1, 1}) {
+            Vec3 node = new Vec3(side * 0.18, 0.06, 0.26);
+            double totalLen = 0.80;
+            for (int i = 1; i <= segs; i++) {
+                double u = (double) i / segs;
+                double wave = reduced ? 0.0 : (0.14 + 0.30 * vigor) * Math.sin(t * 0.19 - i * 0.58 + side * 1.35);
+                double zWave = 0.12 * Math.sin(u * Math.PI * 1.5);
+                Vec3 dir = new Vec3(
+                        side * (0.34 - 0.46 * u) + f.ribbonLag() * 0.52 + wave * 0.36,
+                        0.76 - 0.36 * vigor - 0.14 * f.land(),
+                        0.32 + zWave + 0.62 * vigor + 0.22 * f.stop()
+                ).normalize();
+                Vec3 next = node.add(dir.scale(totalLen / segs));
+                Vec3 across = new Vec3(0.044 - 0.014 * u, 0.011 * side, 0.008);
+                int col = u < 0.38 ? 0xE7F4FF : (u < 0.74 ? (ultActive ? 0xF5D98E : 0x8ED4F5) : 0x8CEFD9);
+                addDoubleStrip(quads, node, next, across, col, (float) (0.86 - 0.18 * u));
+                node = next;
+            }
+        }
+
+        // 2. Crisp celadon-gold covenant halo behind upper back clearly readable from third-person rear.
+        if (linked || beaconActive || tempBell || ultActive || shielded || f.burstWeight() > 0.08f) {
+            float power = Math.clamp(
+                    (ultActive ? 0.96f : 0f) + (linked ? 0.62f : 0f)
+                            + (beaconActive || tempBell ? 0.45f : 0f) + f.burstWeight() * 0.55f,
+                    0.50f, 1.0f);
+            double r = ultActive ? 0.48 : 0.36;
+            int ringSegs = reduced ? 10 : 18;
+            for (int i = 0; i < ringSegs; i++) {
+                double a0 = (reduced ? 0.0 : t * 0.06) + i * (Math.PI * 2.0 / ringSegs);
+                double a1 = (reduced ? 0.0 : t * 0.06) + (i + 1) * (Math.PI * 2.0 / ringSegs);
+                Vec3 p0 = new Vec3(Math.cos(a0) * r, 0.02 + Math.sin(a0) * r, 0.38);
+                Vec3 p1 = new Vec3(Math.cos(a1) * r, 0.02 + Math.sin(a1) * r, 0.38);
+                int col = (i % 3 == 0 && (ultActive || beaconActive)) ? 0xFBE1A7 : 0x8CEFD9;
+                addDoubleStrip(quads, p0, p1, new Vec3(0, 0.042 * power, 0.008), col, 0.88f * power);
+            }
+        }
+
+        // 3. Covenant domain / shelter starlight diamonds framing the outer covenant halo cleanly.
+        if (ultActive || f.ultWeight() > 0.05f) {
+            float uw = Math.max(f.ultWeight(), ultActive ? 0.88f : 0f);
+            int nodes = reduced ? 4 : 8;
+            double orbitR = 0.62;
+            for (int i = 0; i < nodes; i++) {
+                double a = (reduced ? 0.0 : -t * 0.08) + i * (Math.PI * 2.0 / nodes);
+                Vec3 pt = new Vec3(Math.cos(a) * orbitR, 0.02 + Math.sin(a) * orbitR, 0.42);
+                addDiamond(quads, pt, 0.085, i % 2 == 0 ? 0xFBE1A7 : 0xA8E8FF, 0.94f * uw);
+            }
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 6. SHUO (居合·朔) — Tied Topknot, Inky-Navy Wrap Collar, Floating Crescent Crest, Split Haori
+    // =========================================================================
+    private static void renderShuo(
+            PlayerModel model, AbstractClientPlayer p, ItemStack mainItem, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.SHUO_SWORD.get(), "shuo_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        boolean drawn = ShuoWeaponState.drawn(mainItem);
+        int gauge;
+        boolean counterReady;
+        int marks;
+        if (local) {
+            drawn = drawn || ClientDataHolder.syncedCounter("g1_shuo_drawn") > 0;
+            gauge = Math.clamp(ClientDataHolder.syncedCounter("g1_shuo_gauge"), 0, 100);
+            counterReady = ClientDataHolder.syncedCounter("g1_shuo_ready") > 0
+                    || ClientDataHolder.buffTicks(ShuoCombat.HUD_FOLLOWUP_KEY) > 0;
+            marks = ClientDataHolder.syncedCounter(ShuoBladeMarks.HUD_COUNT_KEY);
+        } else {
+            gauge = f.chargeWeight() > 0.1f ? 85 : (f.burstWeight() > 0.1f ? 100 : (drawn ? 60 : 25));
+            counterReady = f.guardWeight() > 0.10f;
+            marks = f.ultWeight() > 0.1f ? 2 : 0;
+        }
+
+        float t = reduced ? 0f : f.clock();
+        float breath = reduced ? 0f : (float) Math.sin(t * 0.14);
+
+        if (!hasHelmet) {
+            float knotPitch = 0.05f + 0.16f * f.runBlend() + 0.08f * f.dashWeight();
+            float knotRoll = -f.ribbonLag() * 0.16f;
+            kit.part(model.head, "topknot", 0f, -7.25f, 2.75f, knotPitch, 0f, knotRoll, 1f, 1f);
+        }
+
+        kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
+
+        // Floating silver-iron crescent crest behind upper spine — rises & cants sharply on drawn/charge/ult.
+        float crestLift = (drawn ? -1.0f : 0f) - 1.3f * f.chargeWeight() - 1.6f * f.ultWeight()
+                + (reduced ? 0f : (float) Math.sin(t * 0.15) * 0.45f);
+        float crestRoll = -0.24f + (drawn ? 0.34f : 0f) + 0.55f * f.burstWeight()
+                + 0.40f * f.dashWeight() + (reduced ? 0f : (float) Math.sin(t * 0.09) * 0.08f);
+        float crestScale = 1.0f + 0.12f * (gauge / 100f) + 0.16f * f.ultWeight();
+        kit.part(model.body, "crest", 0.5f, 2.5f + crestLift, 4.75f,
+                0.06f * f.runBlend(), 0.08f * f.turn(), crestRoll, crestScale, crestScale);
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        float haoriPitch = 0.08f + 0.56f * f.runBlend() + 0.30f * f.dashWeight() + 0.22f * f.stop()
+                + 0.03f * (float) Math.sin(t * 0.18);
+        float haoriRoll = -f.capeLag() * 0.32f;
+        kit.part(model.body, "haori", 0f, 9.5f, 2.25f, haoriPitch, 0f, haoriRoll, 1f, 1f);
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body,
+                    shuoDynamicQuads(f, drawn, gauge, counterReady, marks, crestLift, crestRoll, reduced),
+                    stack, out);
+        }
+    }
+
+    public static List<Quad> shuoDynamicQuads(
+            HeroGarbMotion.Frame f, boolean drawn, int gauge, boolean counterReady, int marks,
+            float crestLift, float crestRoll, boolean reduced) {
+        var quads = new ArrayList<Quad>(42);
+        float t = reduced ? 0f : f.clock();
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(), f.ultWeight())));
+
+        // 1. Twin restrained slate-blue cloth tie streamers clearing the center crescent crest.
+        int segs = reduced ? 3 : 5;
+        for (int side : new int[]{-1, 1}) {
+            Vec3 node = new Vec3(side * 0.22, -0.06, 0.24);
+            double totalLen = 0.44;
+            for (int i = 1; i <= segs; i++) {
+                double u = (double) i / segs;
+                double wave = reduced ? 0.0 : (0.10 + 0.24 * vigor) * Math.sin(t * 0.22 - i * 0.62 + side * 1.2);
+                Vec3 dir = new Vec3(
+                        side * (0.34 - 0.14 * u) + f.ribbonLag() * 0.44 + wave * 0.28,
+                        0.84 - 0.40 * vigor - 0.12 * f.land(),
+                        0.22 + 0.68 * vigor + 0.20 * f.stop()
+                ).normalize();
+                Vec3 next = node.add(dir.scale(totalLen / segs));
+                Vec3 across = new Vec3(0.026 - 0.008 * u, 0.008 * side, 0.006);
+                int col = (gauge >= 100 || counterReady) ? 0xFFE7AB : (drawn ? 0x86CFFF : 0x6B84A3);
+                addDoubleStrip(quads, node, next, across, col, (float) (0.82 - 0.20 * u));
+                node = next;
+            }
+        }
+
+        // 2. Crisp pale-blue / silver-gold crescent moon rim arc cleanly framing the back crest.
+        float gaugeFrac = Math.clamp(gauge / 100f, 0f, 1f);
+        float rimPower = Math.clamp(0.46f + 0.40f * gaugeFrac + (drawn ? 0.24f : 0f)
+                + (counterReady ? 0.25f : 0f) + Math.max(f.burstWeight(), f.ultWeight()) * 0.45f, 0.42f, 1.0f);
+        double arcSpan = Math.PI * (0.72 + 0.48 * gaugeFrac + (drawn ? 0.16 : 0.0) + 0.20 * f.ultWeight());
+        double arcR = 0.38 + 0.06 * f.ultWeight() + 0.04 * f.burstWeight();
+        double cy = (2.2 + crestLift) / 16.0;
+        double cz = 5.40 / 16.0;
+        int arcSegs = reduced ? 7 : 12;
+        int arcCol = (gauge >= 100 || counterReady || marks > 0 || f.ultWeight() > 0.12f) ? 0xFFE7AB : 0x86CFFF;
+        for (int i = 0; i < arcSegs; i++) {
+            double u0 = (double) i / arcSegs;
+            double u1 = (double) (i + 1) / arcSegs;
+            double a0 = -arcSpan * 0.5 + u0 * arcSpan + crestRoll + Math.PI * 0.85;
+            double a1 = -arcSpan * 0.5 + u1 * arcSpan + crestRoll + Math.PI * 0.85;
+            Vec3 p0 = new Vec3(0.03 + Math.cos(a0) * arcR, cy + Math.sin(a0) * arcR, cz);
+            Vec3 p1 = new Vec3(0.03 + Math.cos(a1) * arcR, cy + Math.sin(a1) * arcR, cz);
+            double taper = Math.sin(((u0 + u1) * 0.5) * Math.PI);
+            Vec3 radial = new Vec3(Math.cos((a0 + a1) * 0.5), Math.sin((a0 + a1) * 0.5), 0).scale(0.046 * taper * rimPower);
+            addDoubleStrip(quads, p0, p1, radial, arcCol, (float) (0.92 * rimPower * (0.45 + 0.55 * taper)));
+        }
+
+        // 3. Sharp iaido slash afterimage crescent on dash / burst / ultimate.
+        if (f.burstWeight() > 0.08f || f.ultWeight() > 0.08f || f.dashWeight() > 0.12f) {
+            float sw = Math.max(f.ultWeight(), Math.max(f.burstWeight(), f.dashWeight()));
+            int slashSegs = reduced ? 6 : 10;
+            double sr = 0.54 + 0.10 * sw;
+            for (int i = 0; i < slashSegs; i++) {
+                double u0 = (double) i / slashSegs;
+                double u1 = (double) (i + 1) / slashSegs;
+                double a0 = -1.15 + u0 * 2.30;
+                double a1 = -1.15 + u1 * 2.30;
+                Vec3 p0 = new Vec3(Math.cos(a0) * sr, 0.16 + Math.sin(a0) * sr * 0.55, 0.36);
+                Vec3 p1 = new Vec3(Math.cos(a1) * sr, 0.16 + Math.sin(a1) * sr * 0.55, 0.36);
+                double taper = Math.sin(((u0 + u1) * 0.5) * Math.PI);
+                addDoubleStrip(quads, p0, p1, new Vec3(0, 0.032 * taper, 0.008),
+                        f.ultWeight() > 0.1f ? 0xFFF2C9 : 0xB8E8FF, (float) (0.85 * sw * taper));
+            }
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 7. RIVET (铆钉·战场筑垒师) — Lifted Amber Goggles, Hydraulic Exo-Pack, Dual Spinning Coils
+    // =========================================================================
+    private static void renderRivet(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.RIVET_HAMMER.get(), "rivet_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        boolean anchorActive;
+        boolean towing;
+        boolean fortified;
+        boolean holdActive;
+        boolean overload;
+        if (local) {
+            anchorActive = ClientDataHolder.syncedCounter("g1_rivet_anchor_active") > 0;
+            towing = ClientDataHolder.syncedCounter("g1_rivet_towing") > 0;
+            var armorDisplay = StationArmor.Display.decode(ClientDataHolder.syncedCounter(StationArmor.Display.KEY));
+            var pd = ClientDataHolder.get();
+            fortified = armorDisplay.fortified() || (pd != null && pd.shield() > 0.5f) || f.guardWeight() > 0.15f;
+            holdActive = ClientDataHolder.buffTicks("g1_rivet_hold_ticks") > 0 || f.ultWeight() > 0.08f;
+            overload = ClientDataHolder.buffTicks("g1_rivet_q_charge") > 0
+                    || ClientDataHolder.buffTicks("g1_rivet_rhythm") > 0
+                    || ClientDataHolder.buffTicks("g1_rivet_inertia") > 0
+                    || f.chargeWeight() > 0.08f || f.burstWeight() > 0.10f;
+        } else {
+            anchorActive = f.burstWeight() > 0.10f || f.dashWeight() > 0.10f;
+            towing = f.dashWeight() > 0.12f;
+            fortified = f.guardWeight() > 0.10f;
+            holdActive = f.ultWeight() > 0.08f;
+            overload = f.chargeWeight() > 0.08f || f.burstWeight() > 0.12f;
+        }
+
+        float t = reduced ? 0f : f.clock();
+
+        if (!hasHelmet) {
+            float goggleBounce = -0.04f * f.land() + 0.02f * f.swingPulse();
+            kit.part(model.head, "goggles", 0f, -6.75f, -4.0f, goggleBounce, 0f, 0f, 1f, 1f);
+        }
+
+        kit.part(model.body, "collar", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
+
+        // Heavy hydraulic magnetic exo-pack with grounded mechanical recoil & landing compression.
+        float packPitch = 0.04f * f.runBlend() - 0.10f * f.land() + 0.08f * f.swingPulse() + 0.10f * f.chargeWeight();
+        float packRoll = -f.capeLag() * 0.08f;
+        kit.part(model.body, "pack", 0f, 2.5f + 0.35f * f.land(), 2.5f, packPitch, 0f, packRoll, 1f, 1f);
+
+        // Twin spinning magnetic induction coils flanking the exo-pack cleanly clear of side exhausts.
+        float flare = (anchorActive ? 0.55f : 0f) + (towing || overload ? 0.75f : 0f)
+                + (holdActive || fortified ? 0.65f : 0f) + 0.5f * f.dashWeight();
+        float spinRate = reduced ? 0f : (0.08f + 0.22f * Math.min(1.6f, flare));
+        float coilX = 5.8f + Math.min(2.0f, flare * 1.05f);
+        float coilZ = 5.4f + Math.min(0.8f, flare * 0.35f);
+        float coilY = 3.7f - Math.min(0.8f, flare * 0.38f);
+        kit.part(model.body, "coil", coilX, coilY, coilZ, 0.12f * flare, 0.18f * flare, t * spinRate, 0.90f, 0.90f);
+        kit.part(model.body, "coil", -coilX, coilY, coilZ, 0.12f * flare, -0.18f * flare, -t * spinRate, 0.90f, 0.90f);
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body,
+                    rivetDynamicQuads(f, anchorActive, towing, fortified, holdActive, overload, coilX, coilY, coilZ, reduced),
+                    stack, out);
+        }
+    }
+
+    public static List<Quad> rivetDynamicQuads(
+            HeroGarbMotion.Frame f, boolean anchorActive, boolean towing, boolean fortified,
+            boolean holdActive, boolean overload, float coilX, float coilY, float coilZ, boolean reduced) {
+        var quads = new ArrayList<Quad>(46);
+        float t = reduced ? 0f : f.clock();
+        float cx = coilX / 16f;
+        float cy = coilY / 16f;
+        float cz = (coilZ + 1.4f) / 16f;
+        Vec3 core = new Vec3(0.0, 4.2 / 16.0, 6.45 / 16.0);
+
+        // 1. Magnetic capacitor core status glow & twin coil energy conduit arcs (cyan idle -> amber overload).
+        int primaryCol = (overload || towing) ? 0xFFC966 : 0x7AF0F8;
+        int secondaryCol = (holdActive || fortified) ? 0x7AF0F8 : 0xEBAF4C;
+        float pulse = reduced ? 0.78f : (0.68f + 0.24f * (float) Math.sin(t * 0.30));
+        addDiamond(quads, core, 0.055 + (overload || holdActive ? 0.025 : 0.0), primaryCol, pulse);
+
+        int seedBase = reduced ? 1 : (int) (t * 0.75);
+        int arcSegs = reduced ? 2 : 4;
+        double jitter = (anchorActive || towing || overload || holdActive) ? 0.042 : 0.018;
+        for (int side : new int[]{-1, 1}) {
+            Vec3 pod = new Vec3(side * cx, cy, cz);
+            addLightningArc(quads, core, pod, seedBase + side * 7, jitter, primaryCol,
+                    (anchorActive || overload || holdActive) ? 0.90f : 0.62f, arcSegs);
+            if ((overload || towing || holdActive) && !reduced) {
+                addLightningArc(quads, pod, pod.add(side * 0.08, -0.10, 0.05), seedBase + side * 19,
+                        0.030, secondaryCol, 0.78f, 3);
+            }
+        }
+
+        // 2. Industrial hydraulic exhaust jets from twin pack vents on sprint / dash / charge / burst / overload.
+        float jetPower = Math.max(f.dashWeight(), Math.max(f.chargeWeight(), Math.max(f.burstWeight(),
+                towing ? 0.92f : (overload || holdActive ? 0.72f : f.runBlend() * 0.45f))));
+        if (jetPower > 0.12f) {
+            int plumeSegs = reduced ? 2 : 3;
+            for (int side : new int[]{-1, 1}) {
+                Vec3 vent = new Vec3(side * 3.7 / 16.0, 0.65 / 16.0, 6.1 / 16.0);
+                double jetLen = 0.34 + 0.36 * jetPower;
+                Vec3 dir = new Vec3(side * 0.48, -0.58 + 0.20 * f.dashWeight(), 0.72).normalize();
+                Vec3 prev = vent;
+                for (int i = 1; i <= plumeSegs; i++) {
+                    double u = (double) i / plumeSegs;
+                    Vec3 next = vent.add(dir.scale(jetLen * u));
+                    Vec3 across = new Vec3(0.052 * (1.15 - 0.50 * u), 0.022, 0.012);
+                    int col = u < 0.45 ? 0xFFF4C4 : (towing ? 0x7AF0F8 : 0xF09B38);
+                    addDoubleStrip(quads, prev, next, across, col, (float) (0.92 * jetPower * (1.05 - 0.48 * u)));
+                    prev = next;
+                }
+            }
+        }
+
+        // 3. Vertical industrial hexagonal force-field shield pylons flanking the body cleanly outside the exo-pack.
+        if (holdActive || fortified) {
+            float power = holdActive ? 0.96f : 0.82f;
+            double ringR = holdActive ? 0.94 : 0.84;
+            int sides = 6;
+            for (int i = 0; i < sides; i++) {
+                double a = (reduced ? 0.0 : t * 0.05) + i * (Math.PI * 2.0 / sides) + Math.PI / 6.0;
+                double px = Math.cos(a) * ringR;
+                double pz = Math.sin(a) * ringR;
+                Vec3 top = new Vec3(px, -0.02, pz);
+                Vec3 bot = new Vec3(px, 0.52, pz);
+                Vec3 tangent = new Vec3(-Math.sin(a), 0, Math.cos(a)).scale(0.042 * power);
+                int col = i % 2 == 0 ? 0x7AF0F8 : 0xF4C54C;
+                addDoubleStrip(quads, top, bot, tangent, col, 0.82f * power);
+            }
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 8. YINGXIAO (夜影) — Charcoal Hood & Mask, Swallowtail Shadow Cloak, Phantom Dagger Crest
+    // =========================================================================
+    private static void renderYingxiao(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.YINGCI.get(), "yingxiao_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        int clones;
+        boolean recastReady;
+        boolean markActive;
+        boolean backstabMark;
+        boolean veilActive;
+        if (local) {
+            clones = Math.clamp(ClientDataHolder.syncedCounter(ShadowClones.BUFF_COUNT), 0, 3);
+            recastReady = ClientDataHolder.buffTicks("g1_yingxiao_ua_recast") > 0
+                    || ClientDataHolder.buffTicks("g1_yingxiao_mb_recast") > 0;
+            markActive = ClientDataHolder.buffTicks(DeathMark.BUFF_TTL) > 0 || f.ultWeight() > 0.08f;
+            backstabMark = ClientDataHolder.syncedCounter(DeathMark.BUFF_BACKSTAB) > 0;
+            veilActive = ClientDataHolder.buffTicks("g1_yingxiao_n2") > 0
+                    || ClientDataHolder.buffTicks("g1_yingxiao_ub") > 0
+                    || f.guardWeight() > 0.10f;
+        } else {
+            clones = f.ultWeight() > 0.10f ? 2 : ((f.dashWeight() > 0.10f || f.burstWeight() > 0.12f) ? 1 : 0);
+            recastReady = f.dashWeight() > 0.15f;
+            markActive = f.ultWeight() > 0.08f || f.chargeWeight() > 0.10f;
+            backstabMark = f.ultWeight() > 0.25f;
+            veilActive = f.guardWeight() > 0.10f;
+        }
+
+        float t = reduced ? 0f : f.clock();
+        float motion = reduced ? 0f : 1f;
+
+        if (!hasHelmet) {
+            kit.part(model.head, "hood", 0f, -7.75f, 0f, 0f, 0f, 0f, 1f, 1f);
+        }
+
+        kit.part(model.body, "collar", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
+
+        // Split swallowtail assassin cloak billows sharply on dash, stealth, burst & sprint.
+        float cloakPitch = 0.08f + motion * (0.34f * f.runBlend() + 0.30f * f.dashWeight()
+                + 0.18f * f.burstWeight() + 0.14f * f.land() + 0.10f * f.swingPulse()
+                + (veilActive ? 0.14f : 0f) + 0.03f * (float) Math.sin(t * 0.18f));
+        float cloakRoll = motion * (f.capeLag() * 0.28f + f.swingPulse() * 0.10f);
+        kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, cloakPitch, 0f, cloakRoll, 1f, 1f);
+
+        // Floating phantom shadow-dagger & crescent crest centered cleanly on upper-mid spine (clear of collar/hood).
+        float activeLift = Math.min(1.15f, (markActive ? 0.55f : 0f) + (recastReady ? 0.30f : 0f)
+                + Math.min(0.45f, clones * 0.22f) + 0.45f * f.ultWeight() + 0.30f * f.dashWeight());
+        float crestLift = -activeLift + motion * 0.32f * (float) Math.sin(t * 0.14f);
+        float crestBack = 0.55f + 0.45f * f.runBlend() + 0.50f * f.dashWeight() + (markActive ? 0.35f : 0f);
+        float crestRoll = motion * (0.07f * (float) Math.sin(t * 0.11f) + f.turn() * 0.12f
+                + (markActive ? 0.10f * (float) Math.sin(t * 0.30f) : 0f));
+        float crestScale = 0.94f + (markActive ? 0.08f : 0f) + 0.05f * f.burstWeight();
+        kit.part(model.body, "crest", 0f, 3.2f + crestLift, 4.75f + crestBack,
+                0.06f * f.runBlend(), motion * 0.12f * (float) Math.sin(t * 0.10f), crestRoll, crestScale, crestScale);
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body,
+                    yingxiaoDynamicQuads(f, clones, recastReady, markActive, backstabMark, veilActive,
+                            crestLift, crestBack, crestRoll, reduced),
+                    stack, out);
+        }
+    }
+
+    public static List<Quad> yingxiaoDynamicQuads(
+            HeroGarbMotion.Frame f, int clones, boolean recastReady, boolean markActive,
+            boolean backstabMark, boolean veilActive, float crestLift, float crestBack,
+            float crestRoll, boolean reduced) {
+        var quads = new ArrayList<Quad>(48);
+        float t = reduced ? 0f : f.clock();
+        float flow = Math.max(f.runBlend(), Math.max(f.dashWeight(), Math.max(f.burstWeight(),
+                (markActive || veilActive) ? 0.65f : 0.20f)));
+
+        // 1. Twin restrained dark-violet & silver-lavender shadow wisps trailing from swallowtail cloak tips.
+        int segs = reduced ? 2 : 4;
+        for (int side : new int[]{-1, 1}) {
+            Vec3 anchor = new Vec3(side * 3.25 / 16.0, 14.5 / 16.0, (3.4 + 1.2 * f.runBlend()) / 16.0);
+            Vec3 prev = anchor;
+            double wispLen = 0.24 + 0.36 * flow + (veilActive ? 0.14 : 0.0);
+            for (int i = 1; i <= segs; i++) {
+                double u = (double) i / segs;
+                double sway = reduced ? 0.0 : Math.sin(t * 0.24 - u * 2.6 + side * 1.1) * (0.045 + 0.04 * flow) * u;
+                double dx = side * (0.05 + 0.08 * u) + f.ribbonLag() * 0.14 * u + sway;
+                double dy = wispLen * 0.58 * u - (0.14 * f.dashWeight() + 0.08 * f.runBlend()) * u;
+                double dz = (0.12 + 0.26 * flow) * u;
+                Vec3 next = anchor.add(dx, dy, dz);
+                Vec3 halfW = new Vec3(0.036 * (1.15 - 0.55 * u), 0.006, 0.012);
+                int col = (markActive && u > 0.5) ? 0xD8B8FF : (u < 0.55 ? 0x6A3A9E : 0xB892F8);
+                addDoubleStrip(quads, prev, next, halfW, col, (float) ((0.76 + 0.20 * flow) * (1.0 - 0.45 * u)));
+                prev = next;
+            }
+        }
+
+        // 2. Smooth upper crescent shadow halo arching ABOVE the crest (model.body +Y is downward).
+        double cx = 0.0;
+        double cy = (3.2 + crestLift) / 16.0;
+        double cz = (5.45 + crestBack) / 16.0;
+        boolean empowered = markActive || backstabMark || recastReady || f.ultWeight() > 0.08f;
+        int rimCol = backstabMark ? 0xD98BFF : (empowered ? 0xB88EF8 : 0x6E42A8);
+        int coreCol = backstabMark ? 0xF4DCFF : 0xDCE6FF;
+        double arcR = empowered ? 0.36 : 0.27;
+        int arcSegs = reduced ? 6 : 10;
+        float rimAlpha = empowered ? 0.84f : 0.44f;
+        double startA = -Math.PI * 0.82 + crestRoll;
+        double endA = -Math.PI * 0.18 + crestRoll;
+        Vec3 prevA = null;
+        for (int i = 0; i <= arcSegs; i++) {
+            double u = (double) i / arcSegs;
+            double a = startA + (endA - startA) * u;
+            Vec3 pt = new Vec3(cx + Math.cos(a) * arcR, cy + Math.sin(a) * arcR * 0.72 + 0.06, cz);
+            if (prevA != null) {
+                double taper = Math.sin(u * Math.PI);
+                Vec3 rad = new Vec3(Math.cos(a), Math.sin(a) * 0.72, 0).scale((empowered ? 0.030 : 0.018) * (0.35 + 0.85 * taper));
+                addDoubleStrip(quads, prevA, pt, rad, rimCol, rimAlpha * (float) (0.40 + 0.60 * taper));
+                if (empowered && taper > 0.55) {
+                    addDoubleStrip(quads, prevA, pt, rad.scale(0.42), coreCol, 0.72f * (float) taper);
+                }
+            }
+            prevA = pt;
+        }
+        // Subtle silver-violet apex star above crest hilt when empowered
+        if (empowered) {
+            addDiamond(quads, new Vec3(cx, cy - arcR * 0.72 + 0.06, cz + 0.02), 0.045, coreCol, 0.88f);
+        }
+
+        // 3. Rear-flanking shadow clone echo daggers well clear of the arms when clones/recast/ult are active.
+        int echoCount = Math.min(3, Math.max(clones, (recastReady || f.ultWeight() > 0.10f) ? 2 : 0));
+        if (echoCount > 0) {
+            for (int i = 0; i < echoCount; i++) {
+                double spread = echoCount == 1 ? 0.0 : ((double) i / (echoCount - 1) * 2.0 - 1.0);
+                double bob = reduced ? 0.0 : Math.sin(t * 0.22 + i * 2.1) * 0.055;
+                double ex = spread * (0.64 + 0.08 * f.dashWeight());
+                double ey = 0.06 + Math.abs(spread) * 0.08 + bob;
+                double ez = (5.8 + 0.8 * (1.0 - Math.abs(spread))) / 16.0;
+                Vec3 tip = new Vec3(ex + spread * 0.05, ey - 0.18, ez);
+                Vec3 mid = new Vec3(ex, ey + 0.02, ez + 0.03);
+                Vec3 tail = new Vec3(ex - spread * 0.04, ey + 0.22, ez + 0.07);
+                addDoubleStrip(quads, tip, mid, new Vec3(0.024, 0.0, 0.010), 0xE6EEFF, 0.88f);
+                addDoubleStrip(quads, mid, tail, new Vec3(0.030, 0.0, 0.012), 0x7A46B8, 0.78f);
+                addDiamond(quads, tip, 0.034, 0xF5F8FF, 0.90f);
+            }
+        }
+
+        // 4. Smooth ascending Shadow Veil ribbons curving softly outside the clone echoes (W Vanish / R-B ShadowShield).
+        if (veilActive || f.guardWeight() > 0.08f) {
+            float power = veilActive ? 0.82f : Math.min(1f, f.guardWeight() * 0.95f);
+            int veilSegs = reduced ? 3 : 5;
+            for (int side : new int[]{-1, 1}) {
+                Vec3 prevV = null;
+                for (int i = 0; i <= veilSegs; i++) {
+                    double u = (double) i / veilSegs;
+                    double wave = reduced ? 0.0 : Math.sin(t * 0.22 + u * 3.0 + side * 1.4) * 0.035;
+                    double vx = side * (0.76 - 0.14 * Math.sin(u * Math.PI * 0.85)) + wave;
+                    double vy = 0.56 - 0.62 * u;
+                    double vz = 0.26 + 0.14 * Math.sin(u * Math.PI);
+                    Vec3 pt = new Vec3(vx, vy, vz);
+                    if (prevV != null) {
+                        double taper = Math.sin(u * Math.PI);
+                        int col = u > 0.55 ? 0xB892F8 : 0x5B328E;
+                        addDoubleStrip(quads, prevV, pt, new Vec3(0.024 * (0.4 + 0.7 * taper), 0.006, 0.012),
+                                col, 0.68f * power * (float) (0.35 + 0.65 * taper));
+                    }
+                    prevV = pt;
+                }
+            }
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // Shared Rendering & Geometry Primitives
+    // =========================================================================
+    private static void submitBoneQuads(ModelPart bone, List<Quad> quads, PoseStack stack, SubmitNodeCollector out) {
+        if (quads.isEmpty()) return;
+        stack.pushPose();
+        try {
+            bone.translateAndRotate(stack);
+            AttackTrailRenderer.submit(stack, out, quads);
+        } finally {
+            stack.popPose();
+        }
+    }
+
+    private static void addDoubleStrip(List<Quad> out, Vec3 a, Vec3 b, Vec3 halfW, int color, float alpha) {
+        float al = Math.clamp(alpha, 0f, 1f);
+        out.add(new Quad(a.subtract(halfW), b.subtract(halfW), b.add(halfW), a.add(halfW),
+                color, al, 0, false, 0.46f, 0.54f, 0.46f, 0.54f));
+        out.add(new Quad(a.add(halfW), b.add(halfW), b.subtract(halfW), a.subtract(halfW),
+                color, al, 0, true, 0.46f, 0.54f, 0.46f, 0.54f));
+    }
+
+    private static void addTransformedPlane(List<Quad> out, Matrix4f m,
+                                            float x0, float x1, float y0, float y1, float z,
+                                            int color, float alpha) {
+        float al = Math.clamp(alpha, 0f, 1f);
+        Vec3 a = transformPoint(m, new Vec3(x0, y0, z));
+        Vec3 b = transformPoint(m, new Vec3(x1, y0, z));
+        Vec3 c = transformPoint(m, new Vec3(x1, y1, z));
+        Vec3 d = transformPoint(m, new Vec3(x0, y1, z));
+        out.add(new Quad(a, b, c, d, color, al, 0, false, 0.46f, 0.54f, 0.46f, 0.54f));
+        out.add(new Quad(d, c, b, a, color, al, 0, true, 0.46f, 0.54f, 0.46f, 0.54f));
+    }
+
+    private static void addDiamond(List<Quad> out, Vec3 c, double r, int color, float alpha) {
+        float al = Math.clamp(alpha, 0f, 1f);
+        Vec3 n = c.add(0, -r, 0);
+        Vec3 e = c.add(r, 0, 0);
+        Vec3 s = c.add(0, r, 0);
+        Vec3 w = c.add(-r, 0, 0);
+        out.add(new Quad(n, e, s, w, color, al, 0, false, 0.46f, 0.54f, 0.46f, 0.54f));
+        out.add(new Quad(w, s, e, n, color, al, 0, true, 0.46f, 0.54f, 0.46f, 0.54f));
+    }
+
+    private static void addLightningArc(List<Quad> out, Vec3 start, Vec3 end, int seed,
+                                        double jitter, int color, float alpha, int segs) {
+        Vec3 delta = end.subtract(start);
+        Vec3 perp = new Vec3(-delta.y, delta.x, 0.0);
+        if (perp.lengthSqr() < 1e-6) perp = new Vec3(1, 0, 0);
+        else perp = perp.normalize();
+        Vec3 prev = start;
+        for (int i = 1; i <= segs; i++) {
+            double u = (double) i / segs;
+            Vec3 pt = start.add(delta.scale(u));
+            if (i < segs) {
+                double h = Math.sin((seed * 31 + i * 17) * 1.61803398875);
+                double hz = Math.cos((seed * 19 + i * 29) * 1.317);
+                pt = pt.add(perp.scale(h * jitter)).add(0, 0, hz * jitter * 0.35);
+            }
+            addDoubleStrip(out, prev, pt, perp.scale(0.028), color, alpha);
+            prev = pt;
+        }
+    }
+
+    private static Vec3 transformPoint(Matrix4f m, Vec3 p) {
+        var v = m.transformPosition((float) p.x, (float) p.y, (float) p.z, new org.joml.Vector3f());
+        return new Vec3(v.x, v.y, v.z);
+    }
+
+    private record GarbKit(AbstractClientPlayer p, Item baseItem, String prefix,
+                           PoseStack stack, SubmitNodeCollector out, int light) {
+        void part(ModelPart bone, String name, float x, float y, float z,
+                  float pitch, float yaw, float roll, float scaleX, float scaleYZ) {
+            var mesh = baseItem.getDefaultInstance();
+            mesh.set(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("myriad", prefix + name));
+            stack.pushPose();
+            try {
+                bone.translateAndRotate(stack);
+                stack.translate(x / 16f, y / 16f, z / 16f);
+                stack.mulPose(new Matrix4f()
+                        .rotateY(yaw)
+                        .rotateZ(roll)
+                        .rotateX(pitch)
+                        .scale(scaleX, -scaleYZ, -scaleYZ));
+                ClientItemRenderer.submit(p, mesh, ItemDisplayContext.NONE, stack, out, light);
+            } finally {
+                stack.popPose();
+            }
+        }
+    }
+}

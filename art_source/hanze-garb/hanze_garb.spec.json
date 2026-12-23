@@ -1,0 +1,4267 @@
+{
+  "meta": {
+    "name": "hanze_garb",
+    "description": "Hanze third-person cosmetics (silver hair, connected high glacial collar, floating frost crystals, ice pauldrons, serrated frost cloak)",
+    "schema_version": 1
+  },
+  "target": "item",
+  "atlas": {
+    "width": 64,
+    "height": 16,
+    "regions": [
+      {
+        "id": "hair_dark",
+        "rect": [
+          0,
+          0,
+          4,
+          4
+        ],
+        "fill": "#9BB0C7"
+      },
+      {
+        "id": "hair_mid",
+        "rect": [
+          4,
+          0,
+          4,
+          4
+        ],
+        "fill": "#D0DFEE"
+      },
+      {
+        "id": "hair_hi",
+        "rect": [
+          8,
+          0,
+          4,
+          4
+        ],
+        "fill": "#EFF6FC"
+      },
+      {
+        "id": "navy_dark",
+        "rect": [
+          12,
+          0,
+          4,
+          4
+        ],
+        "fill": "#111C36"
+      },
+      {
+        "id": "navy_mid",
+        "rect": [
+          16,
+          0,
+          4,
+          4
+        ],
+        "fill": "#1D3059"
+      },
+      {
+        "id": "navy_hi",
+        "rect": [
+          20,
+          0,
+          4,
+          4
+        ],
+        "fill": "#2B467A"
+      },
+      {
+        "id": "ice_deep",
+        "rect": [
+          24,
+          0,
+          4,
+          4
+        ],
+        "fill": "#3E8DD6"
+      },
+      {
+        "id": "ice_mid",
+        "rect": [
+          28,
+          0,
+          4,
+          4
+        ],
+        "fill": "#6CC9F7"
+      },
+      {
+        "id": "ice_light",
+        "rect": [
+          32,
+          0,
+          4,
+          4
+        ],
+        "fill": "#B5EEFF"
+      },
+      {
+        "id": "ice_white",
+        "rect": [
+          36,
+          0,
+          4,
+          4
+        ],
+        "fill": "#EEFBFF"
+      },
+      {
+        "id": "aurora",
+        "rect": [
+          40,
+          0,
+          4,
+          4
+        ],
+        "fill": "#8D9EF7"
+      },
+      {
+        "id": "silver_trim",
+        "rect": [
+          44,
+          0,
+          4,
+          4
+        ],
+        "fill": "#BCCEE0"
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "hair_hair_hi_0",
+      "pos": [
+        4.875,
+        13.0,
+        3.3125
+      ],
+      "size": [
+        6.25,
+        2.25,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_mid_1",
+      "pos": [
+        5.375,
+        11.25,
+        3.1875
+      ],
+      "size": [
+        5.25,
+        1.75,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_dark_2",
+      "pos": [
+        6.125,
+        10.0,
+        3.125
+      ],
+      "size": [
+        3.75,
+        1.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_hi_3",
+      "pos": [
+        3.5,
+        11.25,
+        9.125
+      ],
+      "size": [
+        0.5,
+        2.5,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_mid_4",
+      "pos": [
+        3.625,
+        9.625,
+        9.0625
+      ],
+      "size": [
+        0.375,
+        1.625,
+        0.875
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_hi_5",
+      "pos": [
+        12.0,
+        11.25,
+        9.125
+      ],
+      "size": [
+        0.5,
+        2.5,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_mid_6",
+      "pos": [
+        12.0,
+        9.625,
+        9.0625
+      ],
+      "size": [
+        0.375,
+        1.625,
+        0.875
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_ice_light_7",
+      "pos": [
+        12.4375,
+        13.375,
+        9.75
+      ],
+      "size": [
+        0.25,
+        0.875,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_ice_light_8",
+      "pos": [
+        3.3125,
+        13.375,
+        9.75
+      ],
+      "size": [
+        0.25,
+        0.875,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_navy_dark_9",
+      "pos": [
+        3.625,
+        7.625,
+        5.3125
+      ],
+      "size": [
+        8.75,
+        2.25,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_silver_trim_10",
+      "pos": [
+        3.625,
+        9.875,
+        5.25
+      ],
+      "size": [
+        8.75,
+        0.375,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_navy_mid_11",
+      "pos": [
+        3.625,
+        7.5,
+        5.9375
+      ],
+      "size": [
+        0.5,
+        2.125,
+        4.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_ice_light_12",
+      "pos": [
+        3.625,
+        9.625,
+        5.9375
+      ],
+      "size": [
+        0.5,
+        0.375,
+        4.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_navy_mid_13",
+      "pos": [
+        3.625,
+        6.125,
+        10.0625
+      ],
+      "size": [
+        2.125,
+        1.375,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_navy_mid_14",
+      "pos": [
+        11.875,
+        7.5,
+        5.9375
+      ],
+      "size": [
+        0.5,
+        2.125,
+        4.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_ice_light_15",
+      "pos": [
+        11.875,
+        9.625,
+        5.9375
+      ],
+      "size": [
+        0.5,
+        0.375,
+        4.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_navy_mid_16",
+      "pos": [
+        10.25,
+        6.125,
+        10.0625
+      ],
+      "size": [
+        2.125,
+        1.375,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_navy_dark_17",
+      "pos": [
+        5.75,
+        5.75,
+        10.125
+      ],
+      "size": [
+        4.5,
+        1.75,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_ice_mid_18",
+      "pos": [
+        7.125,
+        5.875,
+        10.5
+      ],
+      "size": [
+        1.75,
+        1.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_ice_white_19",
+      "pos": [
+        7.625,
+        6.25,
+        10.75
+      ],
+      "size": [
+        0.75,
+        0.75,
+        0.125
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crystal_ice_white_20",
+      "pos": [
+        7.6875,
+        6.5,
+        3.1875
+      ],
+      "size": [
+        0.625,
+        1.25,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crystal_ice_light_21",
+      "pos": [
+        7.375,
+        5.0,
+        2.875
+      ],
+      "size": [
+        1.25,
+        1.5,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crystal_ice_mid_22",
+      "pos": [
+        7.125,
+        3.375,
+        2.625
+      ],
+      "size": [
+        1.75,
+        1.625,
+        1.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crystal_aurora_23",
+      "pos": [
+        7.5625,
+        3.75,
+        2.5
+      ],
+      "size": [
+        0.875,
+        0.875,
+        0.125
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crystal_aurora_24",
+      "pos": [
+        7.5625,
+        3.75,
+        4.375
+      ],
+      "size": [
+        0.875,
+        0.875,
+        0.125
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "aurora",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crystal_ice_deep_25",
+      "pos": [
+        7.375,
+        2.0,
+        2.875
+      ],
+      "size": [
+        1.25,
+        1.375,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "crystal_ice_light_26",
+      "pos": [
+        7.6875,
+        0.875,
+        3.1875
+      ],
+      "size": [
+        0.625,
+        1.125,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_navy_dark_27",
+      "pos": [
+        11.625,
+        6.875,
+        5.625
+      ],
+      "size": [
+        5.0,
+        1.625,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_ice_deep_28",
+      "pos": [
+        12.0,
+        8.5,
+        5.75
+      ],
+      "size": [
+        5.0,
+        1.125,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_ice_mid_29",
+      "pos": [
+        13.5,
+        9.625,
+        6.1875
+      ],
+      "size": [
+        3.5,
+        0.875,
+        3.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_ice_light_30",
+      "pos": [
+        15.25,
+        10.5,
+        6.875
+      ],
+      "size": [
+        1.75,
+        1.0,
+        2.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_ice_white_31",
+      "pos": [
+        16.25,
+        11.5,
+        7.4375
+      ],
+      "size": [
+        0.75,
+        0.75,
+        1.125
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_silver_trim_32",
+      "pos": [
+        11.75,
+        6.5,
+        5.625
+      ],
+      "size": [
+        5.0,
+        0.375,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_ice_light_33",
+      "pos": [
+        11.6875,
+        1.375,
+        5.6875
+      ],
+      "size": [
+        4.625,
+        0.375,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_navy_mid_34",
+      "pos": [
+        11.75,
+        -1.0,
+        5.75
+      ],
+      "size": [
+        4.5,
+        2.375,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_ice_white_35",
+      "pos": [
+        16.25,
+        -0.5,
+        7.5
+      ],
+      "size": [
+        0.125,
+        1.375,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_navy_dark_36",
+      "pos": [
+        -0.625,
+        6.875,
+        5.625
+      ],
+      "size": [
+        5.0,
+        1.625,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_ice_deep_37",
+      "pos": [
+        -1.0,
+        8.5,
+        5.75
+      ],
+      "size": [
+        5.0,
+        1.125,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_ice_mid_38",
+      "pos": [
+        -1.0,
+        9.625,
+        6.1875
+      ],
+      "size": [
+        3.5,
+        0.875,
+        3.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_ice_light_39",
+      "pos": [
+        -1.0,
+        10.5,
+        6.875
+      ],
+      "size": [
+        1.75,
+        1.0,
+        2.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_ice_white_40",
+      "pos": [
+        -1.0,
+        11.5,
+        7.4375
+      ],
+      "size": [
+        0.75,
+        0.75,
+        1.125
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_silver_trim_41",
+      "pos": [
+        -0.75,
+        6.5,
+        5.625
+      ],
+      "size": [
+        5.0,
+        0.375,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "silver_trim",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_ice_light_42",
+      "pos": [
+        -0.3125,
+        1.375,
+        5.6875
+      ],
+      "size": [
+        4.625,
+        0.375,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_navy_mid_43",
+      "pos": [
+        -0.25,
+        -1.0,
+        5.75
+      ],
+      "size": [
+        4.5,
+        2.375,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_ice_white_44",
+      "pos": [
+        -0.375,
+        -0.5,
+        7.5
+      ],
+      "size": [
+        0.125,
+        1.375,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_navy_dark_45",
+      "pos": [
+        3.5,
+        3.5,
+        5.0
+      ],
+      "size": [
+        9.0,
+        2.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_dark",
+          "uv": [
+            13,
+            1,
+            15,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_navy_mid_46",
+      "pos": [
+        3.25,
+        -1.0,
+        4.875
+      ],
+      "size": [
+        9.5,
+        4.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_navy_hi_47",
+      "pos": [
+        3.125,
+        -3.0,
+        4.8125
+      ],
+      "size": [
+        9.75,
+        2.0,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "navy_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "navy_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "navy_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "navy_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "navy_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "navy_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_mid_48",
+      "pos": [
+        3.125,
+        -3.625,
+        4.75
+      ],
+      "size": [
+        9.75,
+        0.625,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_deep_49",
+      "pos": [
+        3.625,
+        -5.125,
+        4.6875
+      ],
+      "size": [
+        1.5,
+        1.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_white_50",
+      "pos": [
+        4.0625,
+        -5.75,
+        4.6875
+      ],
+      "size": [
+        0.625,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_mid_51",
+      "pos": [
+        5.4375,
+        -5.875,
+        4.6875
+      ],
+      "size": [
+        1.5,
+        2.25,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_white_52",
+      "pos": [
+        5.875,
+        -6.5,
+        4.6875
+      ],
+      "size": [
+        0.625,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_light_53",
+      "pos": [
+        7.25,
+        -6.5,
+        4.6875
+      ],
+      "size": [
+        1.5,
+        2.875,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_light",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_white_54",
+      "pos": [
+        7.6875,
+        -7.125,
+        4.6875
+      ],
+      "size": [
+        0.625,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_mid_55",
+      "pos": [
+        9.0625,
+        -5.875,
+        4.6875
+      ],
+      "size": [
+        1.5,
+        2.25,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_white_56",
+      "pos": [
+        9.5,
+        -6.5,
+        4.6875
+      ],
+      "size": [
+        0.625,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_deep_57",
+      "pos": [
+        10.875,
+        -5.125,
+        4.6875
+      ],
+      "size": [
+        1.5,
+        1.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_deep",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloak_ice_white_58",
+      "pos": [
+        11.3125,
+        -5.75,
+        4.6875
+      ],
+      "size": [
+        0.625,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "ice_white",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "face_details": []
+}

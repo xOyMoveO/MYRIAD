@@ -15,6 +15,7 @@
       "com.myriad.client.MinimapClientChecks",
       "com.myriad.client.CenduClientChecks",
       "com.myriad.client.FenjueClientChecks",
+      "com.myriad.client.HeroGarbCaptureChecks",
       "com.myriad.client.KeyHintClientChecks",
       "com.myriad.client.MyriadClientRenderSmokeTest"
     ],

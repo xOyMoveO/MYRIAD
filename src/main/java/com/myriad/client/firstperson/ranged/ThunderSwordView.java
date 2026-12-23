@@ -72,6 +72,7 @@ public final class ThunderSwordView {
         }
     }
     public static void receive(com.myriad.network.payload.ThunderSkillViewPayload cue){
+        com.myriad.client.render.HeroGarbMotion.receiveTianxingCue(cue);
         var mc=Minecraft.getInstance();
         if(!cue.valid()||!enabled(mc)||mc.gui.screen()!=null)return;
         checkOwner(mc);double elapsed=Math.max(0,mc.level.getGameTime()-cue.started());
