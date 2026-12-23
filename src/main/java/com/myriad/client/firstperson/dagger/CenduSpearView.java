@@ -30,6 +30,7 @@ public final class CenduSpearView {
     private static int slot = -1;
     private static HumanoidArm arm;
     private static boolean equipPending;
+    private static int inspectSoundStage;
 
     private CenduSpearView() {}
 
@@ -53,11 +54,13 @@ public final class CenduSpearView {
         arm = null;
         slot = -1;
         equipPending = false;
+        inspectSoundStage = 0;
     }
 
     private static void cancelAll() {
         PROTOTYPE.reset();
         CONTACT.cancel();
+        inspectSoundStage = 0;
     }
 
     private static void checkOwner(Minecraft mc) {
@@ -94,9 +97,29 @@ public final class CenduSpearView {
         }
         double time = now(mc);
         double weaponTime = CONTACT.animationTime(time);
+        if (mc.player.isSprinting() && PROTOTYPE.inspecting(weaponTime)) {
+            PROTOTYPE.cancelInspect(weaponTime);
+            inspectSoundStage = 0;
+        }
         if (PROTOTYPE.holdAge(weaponTime) >= 2.0 && !ClientDataHolder.isChanneling()) {
             PROTOTYPE.releaseHold(weaponTime, weaponTime);
             CONTACT.cancel();
+        }
+    }
+
+    public static void inspect() {
+        var mc = Minecraft.getInstance();
+        if (!enabled(mc) || !usable(mc) || mc.player.isSprinting() || ClientDataHolder.isChanneling()
+                || ClientDataHolder.placementType() != 0 || ClientDataHolder.buffTicks("g1_stun") > 0) return;
+        checkOwner(mc);
+        double time = now(mc);
+        double weaponTime = CONTACT.animationTime(time);
+        if (PROTOTYPE.inspect(weaponTime)) {
+            equipPending = false;
+            inspectSoundStage = 0;
+            mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                    com.myriad.registry.ModSounds.cendu("wood"),
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.34f, 1.05f, false);
         }
     }
 
@@ -250,6 +273,20 @@ public final class CenduSpearView {
             CenduDetails.submit(mc.player,event.getItemStack(),stack,event.getSubmitNodeCollector(),
                     event.getPackedLight(),item,frame,true,0);
             double hitAge = CONTACT.impactAge(time);
+            double inspectProg = PROTOTYPE.inspectProgress(weaponTime);
+            if (inspectProg > 0) {
+                int stage = inspectProg >= 0.50 ? 2 : inspectProg >= 0.28 ? 1 : 0;
+                if (stage > inspectSoundStage && mc.level != null) {
+                    inspectSoundStage = stage;
+                    mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                            com.myriad.registry.ModSounds.cendu(stage == 2 ? "ring" : "silk"),
+                            net.minecraft.sounds.SoundSource.PLAYERS, stage == 2 ? 0.30f : 0.28f,
+                            stage == 2 ? 1.12f : 1.04f, false);
+                }
+                submitInspectTideSheen(event, item, inspectProg, time, com.myriad.client.LobbyClient.reducedMotion());
+            } else {
+                inspectSoundStage = 0;
+            }
             if (hitAge >= 0) {
                 submitContactGlint(event, CenduSpearPrototype.spearTip(item), left ? -1 : 1, hitAge);
             } else if (ClientDataHolder.syncedCounter("g1_cendu_crest") >= 3
@@ -287,6 +324,34 @@ public final class CenduSpearView {
             double a = time * 0.14 + i * Math.PI * 0.5;
             var ray = new Vec3(side * Math.cos(a), Math.sin(a), -0.18).scale(0.022);
             glintLine(quads, origin.add(ray.scale(0.35)), origin.add(ray.scale(1.15)), 0.0045, color, pulse);
+        }
+        AttackTrailRenderer.submit(event, quads);
+    }
+
+    /** Sea-glass tide sheen gliding from wave-crown to spear tip during Cendu's weapon inspect. */
+    private static void submitInspectTideSheen(
+            HandRenderContext event, Matrix4f item, double prog, double time, boolean reduced) {
+        if (prog < 0.16 || prog > 0.80) return;
+        double u = Math.clamp((prog - 0.16) / 0.64, 0.0, 1.0);
+        double env = Math.sin(u * Math.PI);
+        var crownF = CenduSpearPrototype.spearCrown(item);
+        var tipF = CenduSpearPrototype.spearTip(item);
+        var crown = new Vec3(crownF.x, crownF.y, crownF.z);
+        var tip = new Vec3(tipF.x, tipF.y, tipF.z);
+        boolean golden = ClientDataHolder.syncedCounter("g1_cendu_crest") >= 3
+                || ClientDataHolder.buffTicks("g1_cendu_tip_window") > 0;
+        var quads = new ArrayList<Quad>(12);
+        double head = Math.clamp(u * 1.25, 0.05, 1.0);
+        double tail = Math.clamp(head - 0.36, 0.0, head - 0.04);
+        Vec3 a = crown.lerp(tip, tail);
+        Vec3 b = crown.lerp(tip, head);
+        glintLine(quads, a, b, 0.0085 * env, golden ? 0xF4D58D : 0x81F0E8, 0.85 * env);
+        if (!reduced) {
+            glintLine(quads, crown.lerp(tip, Math.max(0.0, head - 0.18)), b, 0.0045 * env, 0xE6FFFD, 0.92 * env);
+            double ang = time * 0.22;
+            Vec3 mid = crown.lerp(tip, head);
+            Vec3 spoke = new Vec3(Math.cos(ang) * 0.022, Math.sin(ang) * 0.022, -0.004);
+            glintLine(quads, mid.subtract(spoke), mid.add(spoke), 0.0038 * env, golden ? 0xFFF2C6 : 0x97F3ED, 0.78 * env);
         }
         AttackTrailRenderer.submit(event, quads);
     }

@@ -34,6 +34,7 @@ public final class LingyuanHandView {
     private static LocalPlayer owner;
     private static ClientLevel world;
     private static long newest=Long.MIN_VALUE;
+    private static boolean inspectCatchPlayed;
     private static ModelPart slimArms,wideArms,leftFingers,rightFingers;
 
     private LingyuanHandView(){}
@@ -58,6 +59,7 @@ public final class LingyuanHandView {
     public static void reset() {
         MOTION.reset();
         newest=Long.MIN_VALUE;
+        inspectCatchPlayed=false;
         owner=null;
         world=null;
     }
@@ -70,7 +72,20 @@ public final class LingyuanHandView {
         var mc=Minecraft.getInstance();
         if(!eligible(mc)){if(owner!=null)reset();return;}
         attach(mc);
+        if(mc.player.isSprinting())MOTION.cancelInspect(mc.player.tickCount);
         if(ClientDataHolder.buffTicks("g1_stun")>0)MOTION.abort(mc.player.tickCount);
+    }
+
+    public static void inspect() {
+        var mc=Minecraft.getInstance();
+        if(!eligible(mc) || mc.player.isSprinting() || ClientDataHolder.isChanneling()
+                || ClientDataHolder.placementType()!=0 || ClientDataHolder.buffTicks("g1_stun")>0) return;
+        attach(mc);
+        double now=mc.player.tickCount+mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        if(MOTION.inspect(now) && mc.level!=null) {
+            mc.level.playLocalSound(mc.player.getX(),mc.player.getEyeY(),mc.player.getZ(),
+                    com.myriad.registry.ModSounds.foley("blade"),net.minecraft.sounds.SoundSource.PLAYERS,.28f,1.22f,false);
+        }
     }
 
     public static void attack(Minecraft mc) {
@@ -117,6 +132,23 @@ public final class LingyuanHandView {
         AttackTrailRenderer.submit(event,MeleeBladeLight.swept(now,MOTION.basicStart(now),.32,2.35,
                 MeleeBladeLight.SILVER,new org.joml.Vector3f(0,.26f,0),new org.joml.Vector3f(0,1.20625f,0),
                 at->LingyuanHandRig.sword(MOTION,at,left,event.getEquipProgress())));
+        double inspectStart = MOTION.inspectTrailStart(now);
+        double inspectProg = MOTION.inspectProgress(now);
+        if (inspectProg <= 0) {
+            inspectCatchPlayed = false;
+        } else if (inspectProg >= 0.84 && !inspectCatchPlayed && mc.level != null) {
+            inspectCatchPlayed = true;
+            mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                    com.myriad.registry.ModSounds.foley("blade"), net.minecraft.sounds.SoundSource.PLAYERS, .22f, 1.48f, false);
+        }
+        if (Double.isFinite(inspectStart) && inspectProg >= 0.10 && inspectProg <= 0.94
+                && !com.myriad.client.LobbyClient.reducedMotion()) {
+            double trailAge = Math.max(0.0, now - (inspectStart + 6.0));
+            AttackTrailRenderer.submit(event, MeleeBladeLight.swept(now, inspectStart + 6.0, .28,
+                    Math.max(4.0, Math.min(trailAge + 0.5, LingyuanHandMotion.INSPECT_DURATION - 6.0)),
+                    MeleeBladeLight.SILVER, new org.joml.Vector3f(0, .42f, 0), new org.joml.Vector3f(0, 1.20625f, 0),
+                    at -> LingyuanHandRig.sword(MOTION, at, left, event.getEquipProgress())));
+        }
         if(off)drawArm(event,mc.player,pose,left,true,sword);
         event.setCanceled(true);
         return true;

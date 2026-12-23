@@ -46,7 +46,27 @@ public final class FlameDaoView {
     }
     private static boolean hardBusy(Minecraft mc){return mc.gui.screen()!=null||mc.player.isUsingItem()
             ||mc.gameMode!=null&&mc.gameMode.isDestroying();}
-    public static void reset(){MOTION.reset();CONTACT.reset();SLASH.reset();STEP.reset();SKILL.reset();owner=null;world=null;}
+    private static boolean inspectFlickPlayed;
+    private static void playInspectBeats(Minecraft mc, double progress) {
+        if (progress <= 0) { inspectFlickPlayed = false; return; }
+        if (progress >= 0.64 && !inspectFlickPlayed && mc.level != null && mc.player != null) {
+            inspectFlickPlayed = true;
+            mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                    com.myriad.registry.ModSounds.FENJUE_SLASH_BLADE.get(), net.minecraft.sounds.SoundSource.PLAYERS, .22f, .96f, false);
+        }
+    }
+    public static void reset(){MOTION.reset();CONTACT.reset();SLASH.reset();STEP.reset();SKILL.reset();inspectFlickPlayed=false;owner=null;world=null;}
+    public static void inspect(){
+        var mc=Minecraft.getInstance();
+        if(!enabled(mc)||busy(mc)||mc.player.isSprinting())return;
+        checkOwner(mc);
+        double now=mc.player.tickCount+mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        if(SKILL.presenting(now)||SLASH.active(now)||STEP.active(now))return;
+        if(MOTION.inspect(now)&&mc.level!=null){
+            mc.level.playLocalSound(mc.player.getX(),mc.player.getEyeY(),mc.player.getZ(),
+                    com.myriad.registry.ModSounds.foley("fire"),net.minecraft.sounds.SoundSource.PLAYERS,.30f,.92f,false);
+        }
+    }
     public static void receive(com.myriad.network.payload.FlameSkillViewPayload cue){
         var mc=Minecraft.getInstance();if(!enabled(mc)||hardBusy(mc))return;checkOwner(mc);
         double now=mc.player.tickCount,elapsed=Math.max(0,mc.level.getGameTime()-cue.started());
@@ -82,6 +102,7 @@ public final class FlameDaoView {
         CONTACT.rate(mc.player.tickCount, actionRate());
         updateGesture(mc.player.tickCount);
         SKILL.vertical(mc.player.tickCount,mc.player.getDeltaMovement().y);
+        if(mc.player.isSprinting())MOTION.cancelInspect(mc.player.tickCount);
         if(busy(mc)){MOTION.reset();CONTACT.cancel();SLASH.interrupt();STEP.interrupt();}
     }
     private static void updateGesture(double now){
@@ -143,16 +164,24 @@ public final class FlameDaoView {
         boolean slash=SLASH.active(now),step=STEP.active(now);
         double weaponTime = CONTACT.sample(now);
         var frame=step?STEP.frame(now):slash?SLASH.frame(now):MOTION.frame(weaponTime);
-        boolean active = step || slash || frame.cut() >= 0;
+        boolean inspecting = !step && !slash && MOTION.inspecting(weaponTime);
+        boolean active = step || slash || frame.cut() >= 0 || inspecting;
         WeaponMicroMotion.apply(event, .55, active);
         if (active) event.holdEquipped();
         arm(event,FlameDaoRig.hand(frame.pose(),event.getEquipProgress(),left),slim,left);
-        blade(event, FlameDaoRig.wrist(frame.pose(),event.getEquipProgress(),left).mul(FlameDaoRig.blade(frame,left)), now);
+        double extraRoll = inspecting ? MOTION.inspectRoll(weaponTime) : 0;
+        double inspectProg = inspecting ? MOTION.inspectProgress(weaponTime) : 0;
+        playInspectBeats(mc, inspectProg);
+        var bladeTransform = FlameDaoRig.wrist(frame.pose(),event.getEquipProgress(),left).mul(FlameDaoRig.blade(frame,left,extraRoll));
+        blade(event, bladeTransform, now, inspectProg);
         if(step)AttackTrailRenderer.submit(event,FlameStepTrail.mesh(STEP,now,left,event.getEquipProgress()));
         else if(!slash && ClientPreferences.Option.FENJUE_TRAIL.on())AttackTrailRenderer.submit(event,FlameBasicTrail.mesh(MOTION,weaponTime,left,event.getEquipProgress()));
         event.setCanceled(true);return true;
     }
     private static void blade(HandRenderContext event, org.joml.Matrix4f transform, double now) {
+        blade(event, transform, now, 0);
+    }
+    private static void blade(HandRenderContext event, org.joml.Matrix4f transform, double now, double inspectProgress) {
         var stack = event.getPoseStack();
         stack.pushPose();
         try {
@@ -164,6 +193,10 @@ public final class FlameDaoView {
         }
         int state = ClientDataHolder.syncedCounter(FurnaceHeat.STATE_KEY);
         AttackTrailRenderer.submit(event, FlameDaoHeat.mesh(transform, state, now));
+        if (inspectProgress > 0) {
+            AttackTrailRenderer.submit(event, FlameDaoHeat.inspectMesh(transform, state, inspectProgress, now,
+                    com.myriad.client.LobbyClient.reducedMotion()));
+        }
     }
 
     private static void renderSkill(HandRenderContext event,FlameSkillMotion.Frame f,double now){

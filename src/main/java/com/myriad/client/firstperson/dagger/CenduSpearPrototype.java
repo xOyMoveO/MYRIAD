@@ -31,7 +31,8 @@ public final class CenduSpearPrototype {
         BRACE(true),
         INTERCEPT(false),
         SWEEP(false),
-        RELEASE_HOLD(false);
+        RELEASE_HOLD(false),
+        INSPECT(false);
 
         final boolean hold;
 
@@ -114,6 +115,9 @@ public final class CenduSpearPrototype {
     public static final float POMMEL_Y = (-14.5f - 8f) / 16f;
     public static final float CROWN_Y = (18.2f - 8f) / 16f;
     public static final float TIP_Y = (31.625f - 8f) / 16f;
+    public static final double INSPECT_DURATION = 66.0;
+
+    private record InspectKey(double t, Pose pose) {}
 
     private static final Vector3f SHOULDER = v(0.72f, -0.88f, -0.24f);
     private static final Vector3f FORWARD = v(0f, 0f, -1f);
@@ -125,6 +129,15 @@ public final class CenduSpearPrototype {
     private static final Pose LEFT_GUARD = guard(v(-0.54f, -0.52f, -1.05f), v(-0.78f, 0.18f, -0.60f), v(-0.22f, -0.95f, 0.22f));
     private static final Pose LOW_CENTRE = guard(v(-0.04f, -0.72f, -1.08f), v(0.18f, -0.10f, -0.98f), v(0.08f, -0.96f, 0.26f));
     private static final Pose LOW_RIGHT = guard(v(0.58f, -0.60f, -0.96f), v(0.44f, 0.14f, -0.89f), v(-0.08f, -0.78f, -0.62f));
+
+    // 「量潮 · 观锋」: elevated lower-screen horizontal display clearing hotbar -> shaft-axis rotation reveal -> upright balance check -> low-right return.
+    private static final InspectKey[] INSPECT_KEYS = {
+            new InspectKey(0.16, guard(v(0.36f, -0.26f, -0.94f), v(-0.76f, 0.36f, -0.54f), v(0.36f, 0.90f, 0.24f))),
+            new InspectKey(0.34, guard(v(0.29f, -0.24f, -0.98f), v(-0.82f, 0.28f, -0.50f), v(-0.26f, -0.88f, -0.38f))),
+            new InspectKey(0.52, guard(v(0.33f, -0.23f, -0.96f), v(-0.72f, 0.44f, -0.53f), v(0.50f, 0.84f, 0.20f))),
+            new InspectKey(0.70, guard(v(0.46f, -0.34f, -0.90f), v(-0.32f, 0.72f, -0.61f), v(0.84f, 0.42f, -0.34f))),
+            new InspectKey(0.86, LOW_RIGHT)
+    };
 
     private static final Pose HOLD_Q_POSE = guard(v(0.58f, -0.40f, -0.78f), v(-0.34f, 0.54f, -0.77f), v(0.88f, 0.16f, -0.45f));
     private static final Pose HOLD_SWEEP_POSE = guard(v(0.64f, -0.34f, -0.84f), v(0.42f, 0.34f, -0.84f), v(-0.42f, 0.84f, -0.34f));
@@ -272,6 +285,40 @@ public final class CenduSpearPrototype {
 
     public double holdAge(double now) {
         return active(now) && move.hold ? now - start : -1;
+    }
+
+    public boolean inspect(double now) {
+        if (!Double.isFinite(now) || active(now)) return false;
+        captureEntry(now);
+        move = Move.INSPECT;
+        variant = 0;
+        start = now;
+        windup = INSPECT_DURATION * INSPECT_KEYS[0].t;
+        strike = INSPECT_DURATION * (INSPECT_KEYS[INSPECT_KEYS.length - 1].t - INSPECT_KEYS[0].t);
+        follow = 0;
+        recover = INSPECT_DURATION * (1.0 - INSPECT_KEYS[INSPECT_KEYS.length - 1].t);
+        return true;
+    }
+
+    public boolean inspecting(double now) {
+        return move == Move.INSPECT && active(now);
+    }
+
+    public double inspectProgress(double now) {
+        if (!inspecting(now)) return 0.0;
+        return Math.clamp((now - start) / INSPECT_DURATION, 0.0, 1.0);
+    }
+
+    public void cancelInspect(double now) {
+        if (!inspecting(now)) return;
+        captureEntry(now);
+        move = Move.RELEASE_HOLD;
+        variant = 0;
+        start = now;
+        windup = 0;
+        strike = 0;
+        follow = 0;
+        recover = 4.0;
     }
 
     public void attack(double now, double cadence) {
@@ -488,6 +535,22 @@ public final class CenduSpearPrototype {
         stance = normal.toward(display, watch);
     }
 
+    private Pose sampleInspect(double age) {
+        double u = Math.clamp(age / INSPECT_DURATION, 0.0, 1.0);
+        if (u <= INSPECT_KEYS[0].t) {
+            return hermiteInto(INSPECT_KEYS[0].pose, age, windup);
+        }
+        for (int i = 1; i < INSPECT_KEYS.length; i++) {
+            if (u <= INSPECT_KEYS[i].t) {
+                double frac = (u - INSPECT_KEYS[i - 1].t) / (INSPECT_KEYS[i].t - INSPECT_KEYS[i - 1].t);
+                return INSPECT_KEYS[i - 1].pose.toward(INSPECT_KEYS[i].pose, ease(frac));
+            }
+        }
+        double lastT = INSPECT_KEYS[INSPECT_KEYS.length - 1].t;
+        double back = (u - lastT) / Math.max(1e-6, 1.0 - lastT);
+        return INSPECT_KEYS[INSPECT_KEYS.length - 1].pose.toward(stance, ease(back));
+    }
+
     private Pose pose(double now) {
         if (!active(now)) return stance;
         double age = now - start;
@@ -509,11 +572,18 @@ public final class CenduSpearPrototype {
             case BRACE -> sampleHold(BRACE_POSE, age, false);
             case SWEEP -> sampleSweep(age);
             case RELEASE_HOLD -> hermiteInto(stance, age, recover);
+            case INSPECT -> sampleInspect(age);
         };
     }
 
     double microWeight(double now) {
         if (!active(now)) return 1.0;
+        if (move == Move.INSPECT) {
+            double u = Math.clamp((now - start) / INSPECT_DURATION, 0.0, 1.0);
+            if (u < 0.14) return 1.0 - 0.72 * ease(u / 0.14);
+            if (u > 0.84) return 0.28 + 0.72 * ease((u - 0.84) / 0.16);
+            return 0.28;
+        }
         if (move.hold) {
             double age = now - start;
             return Math.max(0.19, 1.0 - 0.81 * ease(age / Math.max(1e-6, windup)));

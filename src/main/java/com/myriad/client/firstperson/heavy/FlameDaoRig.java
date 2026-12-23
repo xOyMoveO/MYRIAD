@@ -73,8 +73,12 @@ public final class FlameDaoRig {
         return mix(target,idle,smooth((f.progress()-.65)/.35));
     }
     public static Matrix4f blade(FlameDaoMotion.Frame f,boolean left){
+        return blade(f,left,0);
+    }
+    public static Matrix4f blade(FlameDaoMotion.Frame f,boolean left,double extraRoll){
         // Twist about the shaft only: palm stays fixed while the cutting edge follows its actual travel.
-        return new Matrix4f().rotateZ((left?65:-65)*DEG).rotateY((float)turn(f,left)).scale(BLADE_SCALE);
+        double twist = turn(f,left) + (Double.isFinite(extraRoll) ? (left ? -extraRoll : extraRoll) : 0);
+        return new Matrix4f().rotateZ((left?65:-65)*DEG).rotateY((float)twist).scale(BLADE_SCALE);
     }
     private static double smooth(double t){t=Math.clamp(t,0,1);return t*t*(3-2*t);}
     private static double mix(double a,double b,double t){return a+(b-a)*t;}

@@ -868,11 +868,22 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         int slot = -1;
-        if ("rivet".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
-            com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
-        }
-        if ("sulan".equals(ClientDataHolder.characterId()) && KEY_INSPECT.consumeClick()) {
-            com.myriad.client.firstperson.hand.WindBladeView.inspect();
+        String inspectRole = ClientDataHolder.characterId();
+        if (inspectRole != null && !"shuo".equals(inspectRole) && KEY_INSPECT.consumeClick()) {
+            switch (inspectRole) {
+                case "rivet" -> com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
+                case "sulan" -> com.myriad.client.firstperson.hand.WindBladeView.inspect();
+                case "fenjue" -> com.myriad.client.firstperson.heavy.FlameDaoView.inspect();
+                case "chixiao" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
+                case "tianxing" -> com.myriad.client.firstperson.ranged.ThunderSwordView.inspect();
+                case "lingyuan" -> com.myriad.client.firstperson.blade.LingyuanHandView.inspect();
+                case "hanze" -> com.myriad.client.firstperson.hand.StaffHandView.inspect();
+                case "yunsheng" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
+                case "cendu" -> com.myriad.client.firstperson.dagger.CenduSpearView.inspect();
+                case "yingxiao" -> com.myriad.client.firstperson.dagger.NightDaggerView.inspect();
+                default -> {}
+            }
+            return;
         }
         if (KEY_RECALL.consumeClick()) {
             Packets.sendToServer(new NetworkSetup.RecallPayload());
