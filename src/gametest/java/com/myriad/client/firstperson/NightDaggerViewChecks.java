@@ -85,9 +85,21 @@ public final class NightDaggerViewChecks {
         var reverse=NightDaggerRig.blade(false,0).transformDirection(new Vector3f(0,1,0)).normalize();
         var forward=NightDaggerRig.blade(false,180).transformDirection(new Vector3f(0,1,0)).normalize();
         h.assertTrue(reverse.dot(forward)<-.999,"Forward grip reverses the blade axis, not just its wide face");
-        h.assertTrue(NightDaggerMotion.IDLE.x()>.5 && NightDaggerMotion.IDLE.y()<-.25
-                        && NightDaggerRig.VIEW_SCALE<=.75,
-                "Idle moves down/right and the whole view model is smaller");
+        h.assertTrue(NightDaggerMotion.IDLE.x() > .5 && NightDaggerRig.VIEW_SCALE <= .75,
+                "Idle grip stays at the side at reduced scale");
+        // 854 x 480, vertical FOV 70, bottom quarter reserved for the compact combat panel.
+        double focal = 240 / Math.tan(Math.toRadians(35));
+        for (boolean left : new boolean[]{false, true}) {
+            var idle = NightDaggerMotion.IDLE;
+            var blade = NightDaggerRig.wrist(idle, left).mul(NightDaggerRig.blade(left, idle.grip()));
+            for (var local : new Vector3f[]{new Vector3f(), new Vector3f(.06375f, .5925f, 0)}) {
+                var point = blade.transformPosition(local);
+                double x = focal * point.x() / -point.z();
+                double y = 240 - focal * point.y() / -point.z();
+                h.assertTrue(point.z() < -.1 && Math.abs(x) < 427 && (left ? -x : x) > 24 && y > 264 && y < 360,
+                        "Both idle daggers clear the reticle and hotbar, projected offset " + x + ", y=" + y);
+            }
+        }
         try {
             var loader=NightDaggerViewChecks.class.getClassLoader();
             try(var in=loader.getResourceAsStream("assets/myriad/items/yingxiao_shadow_dagger.json")) {
