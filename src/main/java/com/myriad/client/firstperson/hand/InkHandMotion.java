@@ -69,25 +69,66 @@ public final class InkHandMotion {
             p(.59,-.66,-1.16,.36,.64,-.68, -.34,-.45,-1.41, -.44,1.32), 1.40, 3.05, 7.5)
     };
     private static final int PREPARE = -1;
+    public static final double INSPECT_DURATION = 68.0;
+    private record InspectKey(double t, Pose pose) {}
+    // 「玄阵 · 展幡点印」: present talisman face -> twin calligraphy arcs & seal inscription -> scholarly 360 twirl -> crisp stamp settle.
+    private static final InspectKey[] INSPECT_KEYS = {
+            new InspectKey(0.00, IDLE),
+            new InspectKey(0.14, p(.49, -.44, -1.00, .14, .88, -.45, -.67, -1.31, -.89, .14, 0)),
+            new InspectKey(0.28, p(.45, -.42, -.98, .06, .86, -.51, -.67, -1.31, -.89, .38, 0)),
+            new InspectKey(0.42, p(.53, -.42, -1.01, .22, .87, -.44, -.67, -1.31, -.89, -.18, 0)),
+            new InspectKey(0.52, p(.49, -.46, -1.04, .32, .84, -.44, -.67, -1.31, -.89, 2.75, 0)),
+            new InspectKey(0.64, p(.54, -.49, -1.08, .18, .90, -.39, -.67, -1.31, -.89, 5.95, 0)),
+            new InspectKey(0.75, p(.54, -.64, -1.12, .14, .95, -.28, -.67, -1.31, -.89, -.24, 0)),
+            new InspectKey(0.86, p(.55, -.54, -1.11, .24, .84, -.49, -.67, -1.31, -.89, -.30, 0)),
+            new InspectKey(1.00, IDLE)
+    };
 
     private Clip clip;
     private int combo = -1;
     private double fired = Double.NEGATIVE_INFINITY;
     private double notified = Double.NEGATIVE_INFINITY;
+    private double inspectStart = Double.NEGATIVE_INFINITY;
     private int flashAbility = -1;
 
     public void reset() {
         clip = null;
         combo = -1;
-        fired = notified = Double.NEGATIVE_INFINITY;
+        fired = notified = inspectStart = Double.NEGATIVE_INFINITY;
         flashAbility = -1;
     }
 
+    public boolean inspecting(double now) {
+        return Double.isFinite(now) && Double.isFinite(inspectStart)
+                && now >= inspectStart && now < inspectStart + INSPECT_DURATION
+                && (clip == null || now >= clip.expires);
+    }
+
+    public double inspectProgress(double now) {
+        if (!inspecting(now)) return 0.0;
+        return (now - inspectStart) / INSPECT_DURATION;
+    }
+
+    public boolean inspect(double now) {
+        if (!Double.isFinite(now) || active(now) || expiredHold(now)) return false;
+        inspectStart = now;
+        return true;
+    }
+
+    public void cancelInspect(double now) {
+        if (!inspecting(now)) return;
+        Pose from = pose(now);
+        inspectStart = Double.NEGATIVE_INFINITY;
+        clip = new Clip(0, STOP, now, now + SETTLE, from, now, 0, 0);
+    }
+
     public void prepare(int ability, double now, double cadence) {
-        if (active(now) && clip.phase != STOP) return;
+        if (active(now) && !inspecting(now) && clip != null && clip.phase != STOP) return;
         int slot = ability == 0 ? 8 + next(now, cadence) : ability;
         if (slot != 2 && slot != 3 && slot < 8) return;
-        clip = new Clip(slot, PREPARE, now, now + 4.5, pose(now), now, 0, 0);
+        Pose entry = pose(now);
+        inspectStart = Double.NEGATIVE_INFINITY;
+        clip = new Clip(slot, PREPARE, now, now + 4.5, entry, now, 0, 0);
     }
 
     public void cue(int ability, int phase, double now, int life, double progress, double cadence) {
@@ -108,6 +149,7 @@ public final class InkHandMotion {
             ability = 8 + combo;
         }
         Pose entry = pose(now);
+        inspectStart = Double.NEGATIVE_INFINITY;
         if (phase == AIM || phase == WINDUP) {
             boolean refreshing = active(now) && clip.phase == phase && clip.ability == ability;
             double begin = refreshing ? clip.start : now;
@@ -123,7 +165,13 @@ public final class InkHandMotion {
     }
 
     public void abort(double now) {
-        if (active(now) && clip.phase != STOP) settle(now);
+        if (inspecting(now)) {
+            cancelInspect(now);
+            flashAbility = -1;
+            notified = Double.NEGATIVE_INFINITY;
+            return;
+        }
+        if (active(now) && clip != null && clip.phase != STOP) settle(now);
         flashAbility = -1;
         notified = Double.NEGATIVE_INFINITY;
     }
@@ -132,16 +180,16 @@ public final class InkHandMotion {
         clip = new Clip(clip.ability, STOP, now, now + SETTLE, pose(now), now, 0, 0);
     }
 
-    public boolean active(double now) { return clip != null && now >= clip.start && now < clip.expires; }
-    public int phase(double now) { return active(now) ? clip.phase : STOP; }
-    public int ability(double now) { return active(now) ? clip.ability : -1; }
+    public boolean active(double now) { return (clip != null && now >= clip.start && now < clip.expires) || inspecting(now); }
+    public int phase(double now) { return clip != null && now >= clip.start && now < clip.expires ? clip.phase : STOP; }
+    public int ability(double now) { return clip != null && now >= clip.start && now < clip.expires ? clip.ability : -1; }
     public int combo() { return combo; }
     public int flashAbility() { return flashAbility; }
-    public double age(double now) { return active(now) ? now - clip.start : -1; }
+    public double age(double now) { return clip != null && now >= clip.start && now < clip.expires ? now - clip.start : -1; }
     public double flashAge(double now) { return now - notified; }
 
     public double progress(double now) {
-        if (!active(now) || clip.phase != WINDUP) return 0;
+        if (clip == null || now < clip.start || now >= clip.expires || clip.phase != WINDUP) return 0;
         return sampledProgress(now);
     }
 
@@ -163,8 +211,18 @@ public final class InkHandMotion {
     }
 
     public Pose pose(double now) {
+        if (inspecting(now)) {
+            double u = (now - inspectStart) / INSPECT_DURATION;
+            for (int i = 1; i < INSPECT_KEYS.length; i++) {
+                if (u <= INSPECT_KEYS[i].t) {
+                    return ease(INSPECT_KEYS[i - 1].pose, INSPECT_KEYS[i].pose,
+                            (u - INSPECT_KEYS[i - 1].t) / (INSPECT_KEYS[i].t - INSPECT_KEYS[i - 1].t));
+                }
+            }
+            return IDLE;
+        }
         if (expiredHold(now)) return ease(heldPose(clip.expires), IDLE, (now - clip.expires) / SETTLE);
-        if (!active(now)) return IDLE;
+        if (clip == null || now < clip.start || now >= clip.expires) return IDLE;
         double age = now - clip.start;
         if (clip.phase == AIM || clip.phase == WINDUP) return heldPose(now);
         if (clip.phase == STOP) return ease(clip.from, IDLE, age / SETTLE);

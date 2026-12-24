@@ -102,6 +102,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 StaffHandView.clearOwner(p.owner());
                 LingyuanHandView.clearOwner(p.owner());
                 WarSpiritHandView.clearOwner(p.owner());
+                com.myriad.client.firstperson.ranged.YikeWeaponView.clearOwner(p.owner());
+                com.myriad.client.firstperson.ranged.KehengView.clearOwner(p.owner());
                 com.myriad.client.render.HeroGarbMotion.clearOwner(p.owner());
             } else if (p.theme()==4 && p.angle()==1) {
                 com.myriad.client.firstperson.hand.SulanMotion.receive(p);
@@ -238,7 +240,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
-    public static void reset(){com.myriad.client.hud.CombatHudOverlay.clearWounds();epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
+    public static void reset(){com.myriad.client.hud.CombatHudOverlay.clearWounds();epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
     public static void registerGroup(){ParticleGroupRegistry.register(GROUP,Group::new);}
     @Override public ParticleRenderType getGroup(){return GROUP;}
     @Override protected Layer getLayer(){return Layer.TRANSLUCENT;}
