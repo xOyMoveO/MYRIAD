@@ -71,35 +71,30 @@ public final class OffbeatStepSkill extends KehengSkill {
         double bodyHeight = c.player.getBbHeight();
         double halfWidth = c.player.getBbWidth() / 2;
         double limitSqr = GRAZE_RADIUS * GRAZE_RADIUS;
+        var localBody = new AABB(-halfWidth, 0, -halfWidth, halfWidth, bodyHeight, halfWidth);
         for (var proj : slowed) {
-            Vec3 point = proj.position();
-            // Positions of the player's feet for which the projectile lies inside their hitbox.
-            var contactBox = new AABB(point.x - halfWidth, point.y - bodyHeight, point.z - halfWidth,
-                    point.x + halfWidth, point.y, point.z + halfWidth);
-            if (contactBox.contains(from) || contactBox.contains(to) || contactBox.clip(from, to).isPresent()) {
+            Vec3 r0 = proj.prevPosition().subtract(from);
+            Vec3 r1 = proj.position().subtract(to);
+            if (localBody.contains(r0) || localBody.contains(r1) || localBody.clip(r0, r1).isPresent()) {
                 collisions.add(proj.flightId());
             } else if (!collisions.contains(proj.flightId())
-                    && distanceToBodySegmentSqr(point, from, to, bodyHeight) <= limitSqr) {
-                TimeTheft.onProjectileGraze(c.player, proj.flightId(), proj.position(), now);
+                    && distanceToRelativeBodySegmentSqr(r0, r1, bodyHeight) <= limitSqr) {
+                TimeTheft.onProjectileGraze(c.player, proj.flightId(), proj.position(), proj.direction(), now);
             }
         }
     }
 
-    private static double distanceToBodySegmentSqr(Vec3 point, Vec3 from, Vec3 to, double height) {
-        double dx = to.x - from.x;
-        double dz = to.z - from.z;
+    private static double distanceToRelativeBodySegmentSqr(Vec3 r0, Vec3 r1, double height) {
+        double dx = r1.x - r0.x;
+        double dz = r1.z - r0.z;
         double lenSqr = dx * dx + dz * dz;
         if (lenSqr < 1E-8) return Double.POSITIVE_INFINITY;
-        double t = ((point.x - from.x) * dx + (point.z - from.z) * dz) / lenSqr;
+        double t = -(r0.x * dx + r0.z * dz) / lenSqr;
         if (t < 0 || t > 1) return Double.POSITIVE_INFINITY;
-        double cx = from.x + dx * t;
-        double cz = from.z + dz * t;
-        double minY = from.y + (to.y - from.y) * t;
-        double maxY = minY + height;
-        double cy = Math.clamp(point.y, minY, maxY);
-        double px = point.x - cx;
-        double py = point.y - cy;
-        double pz = point.z - cz;
-        return px * px + py * py + pz * pz;
+        double cx = r0.x + dx * t;
+        double cz = r0.z + dz * t;
+        double ry = r0.y + (r1.y - r0.y) * t;
+        double py = ry < 0 ? ry : ry > height ? ry - height : 0;
+        return cx * cx + py * py + cz * cz;
     }
 }

@@ -45,7 +45,9 @@ public final class EngravedEchoSkill extends KehengSkill {
         KehengVisuals.mark(c, target, TRIGGER_STACKS, 5);
         c.damage(target, DAMAGE.value(c), DamageCalc.Kind.MAGIC, false);
         c.haste(TimeTheft.PA_HASTE_PERCENT, TimeTheft.PA_HASTE_TICKS);
-        KehengAudio.play(c.player, "echo");
+        c.buff("g1_keheng_haste", TimeTheft.PA_HASTE_TICKS);
+        com.myriad.player.PlayerDataProvider.syncToClient(keheng);
+        KehengAudio.playAt(keheng.level(), target.getBoundingBox().getCenter(), "echo", 0.48f, 1.0f);
     }
 
     public static void clear(ServerPlayer p) {

@@ -63,6 +63,7 @@ public final class AbilityVfxChecks {
         RivetVfxChecks.verify(h);
         RosterVfxTuningChecks.verify(h);
         YikeWeaponAnimationChecks.run(h);
+        com.myriad.client.firstperson.KehengViewChecks.run(h);
         System.out.println("[MYRIAD-VFX] PASS: "+count+" role/branch/shape recipes, budget, expiry, volume, short-life visibility, vertical/zero vectors, wire");
     }
     private static void nightChecks(GameTestHelper h){

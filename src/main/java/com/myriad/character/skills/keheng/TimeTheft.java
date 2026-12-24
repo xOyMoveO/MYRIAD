@@ -144,6 +144,11 @@ public final class TimeTheft {
 
     /** W「错拍步」冲刺擦过被己方缓时的敌方独立弹体（每弹每刻衡限 1 次）。 */
     public static boolean onProjectileGraze(ServerPlayer keheng, UUID flightId, Vec3 projPos, long now) {
+        return onProjectileGraze(keheng, flightId, projPos, Vec3.ZERO, now);
+    }
+
+    /** W「错拍步」冲刺擦过被己方缓时的敌方独立弹体（带弹体飞行方向，用于贴刃短鸣与擦弹拖光）。 */
+    public static boolean onProjectileGraze(ServerPlayer keheng, UUID flightId, Vec3 projPos, Vec3 projDir, long now) {
         if (keheng == null || flightId == null || !AbilityRuntime.markProjectileGrazed(flightId, keheng.getUUID())) {
             return false;
         }
@@ -157,9 +162,9 @@ public final class TimeTheft {
         onTheftTriggered(keheng, projPos, now);
         var wSkill = FirstGroupSkills.node("keheng", 3);
         if (wSkill != null) {
-            KehengVisuals.graze(AbilityRuntime.context(keheng, wSkill), projPos);
+            KehengVisuals.graze(AbilityRuntime.context(keheng, wSkill), projPos, projDir);
         }
-        KehengAudio.play(keheng, "echo", 0.48f, 1.45f);
+        KehengAudio.playAt(keheng.level(), projPos, "hit", 0.36f, 1.85f);
         return true;
     }
 
@@ -260,7 +265,7 @@ public final class TimeTheft {
             if (q != null) {
                 var c = AbilityRuntime.context(keheng, q);
                 for (var proj : KehengTimeFields.slowedEnemyProjectiles(keheng, now)) {
-                    KehengVisuals.hoverRing(c, proj.position());
+                    KehengVisuals.hoverRing(c, proj.position(), proj.direction());
                 }
             }
         }
@@ -290,6 +295,7 @@ public final class TimeTheft {
             data.setBuff("g1_keheng_mark_window", 0);
             data.setBuff("g1_keheng_captured", 0);
             data.setBuff("g1_keheng_theft_fx", 0);
+            data.setBuff("g1_keheng_haste", 0);
             data.setBuff("g1_keheng_graze_mark", 0);
             data.setBuff("g1_keheng_step_cd", 0);
         }

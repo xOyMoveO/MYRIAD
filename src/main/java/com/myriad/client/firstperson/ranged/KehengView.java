@@ -1,7 +1,6 @@
 package com.myriad.client.firstperson.ranged;
 
 import com.myriad.client.firstperson.MeleeBladeLight;
-import com.myriad.client.firstperson.MeleeStrokeTiming;
 import com.myriad.client.firstperson.WeaponBodyPose;
 import com.myriad.client.firstperson.WeaponHands;
 import com.myriad.client.firstperson.WeaponMicroMotion;
@@ -18,42 +17,29 @@ import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/** Both the sword and the skin hand follow the midpoint of 恒刻's leather grip. */
+/** Weapon-only first-person rapier view for 恒刻 driven by KehengRapierPose. */
 public final class KehengView {
-    private static final float GRIP_Y = (5.7f - 8) / 16;
-    private static final float SWORD_SCALE = 1.18f;
-    private static final float ARM_ROLL = (float) Math.toRadians(22);
-    private static final float BLADE_ROLL = (float) Math.toRadians(142);
-    private static final float TIP_Y = (30f - 8f) / 16f;
     private static final Vector3f ESCAPEMENT_LOCAL = new Vector3f(1.58f / 16f, 1.62f / 16f, -0.42f / 16f);
     public static final double INSPECT_DURATION = 72.0;
 
     private static Object ownerIdentity, world;
-    private static double start = Double.NEGATIVE_INFINITY, duration = 10;
-    private static Stroke entry, entryVelocity;
-    private static double cancelAt = Double.NEGATIVE_INFINITY;
-    private static Stroke cancelPose;
+    private static final KehengRapierPose.Controller CONTROLLER = new KehengRapierPose.Controller();
     private static double inspectStart = Double.NEGATIVE_INFINITY;
     private static int inspectSoundStage;
-    private record Stroke(float x,float y,float z,float aim) {
-        Stroke mix(Stroke b,double v) {
-            float t=(float)Math.clamp(v,0,1);
-            t=t*t*(3-2*t);
-            return new Stroke(x+(b.x-x)*t,y+(b.y-y)*t,z+(b.z-z)*t,aim+(b.aim-aim)*t);
-        }
-    }
-    private static final Stroke REST = new Stroke(0,0,0,0);
-    private static final Stroke READY = new Stroke(.015f,.016f,.06f,.35f);
-    private static final Stroke HIT = new Stroke(-.10f,.035f,-.25f,.94f);
-    private static final Stroke FOLLOW = new Stroke(-.12f,.025f,-.32f,1);
-    private static final Stroke LOW = new Stroke(-.06f,-.09f,-.16f,.72f);
 
     public static void clearStroke() {
-        start = cancelAt = inspectStart = Double.NEGATIVE_INFINITY;
+        CONTROLLER.clear();
+        inspectStart = Double.NEGATIVE_INFINITY;
         inspectSoundStage = 0;
-        entry = entryVelocity = cancelPose = REST;
     }
-    public static void reset() { clearStroke(); ownerIdentity=null; world=null; }
+
+    public static void reset() {
+        CONTROLLER.resetAll();
+        inspectStart = Double.NEGATIVE_INFINITY;
+        inspectSoundStage = 0;
+        ownerIdentity = null;
+        world = null;
+    }
 
     public static void clearOwner(int entityId) {
         var mc = Minecraft.getInstance();
@@ -63,42 +49,23 @@ public final class KehengView {
     public static void interruptStroke(double now) {
         inspectStart = Double.NEGATIVE_INFINITY;
         inspectSoundStage = 0;
-        if (now < start || now >= start + duration) return;
-        cancelPose = stroke(now);
-        cancelAt = now;
-        start = Double.NEGATIVE_INFINITY;
+        CONTROLLER.interrupt(now);
     }
-    private static Stroke stroke(double now) {
-        if (now >= cancelAt && now < cancelAt + 3) return cancelPose.mix(REST, (now - cancelAt) / 3);
-        double age=now-start;
-        if (age<0 || age>=duration) return REST;
-        if (age<.33) {
-            double t = age / .33;
-            double carry = .33 * t * (1 - t) * (1 - t);
-            var base = entry.mix(READY, t);
-            return new Stroke((float)(base.x + entryVelocity.x * carry), (float)(base.y + entryVelocity.y * carry),
-                    (float)(base.z + entryVelocity.z * carry), (float)(base.aim + entryVelocity.aim * carry));
-        }
-        if (age<MeleeStrokeTiming.HIT) return READY.mix(HIT,(age-.33)/(MeleeStrokeTiming.HIT-.33));
-        if (age<2) return HIT.mix(FOLLOW,(age-MeleeStrokeTiming.HIT)/(2-MeleeStrokeTiming.HIT));
-        double t=(age-2)/(duration-2);
-        return t<.42 ? FOLLOW.mix(LOW,t/.42) : LOW.mix(REST,(t-.42)/.58);
+
+    public static void contact(long serverTick) {
+        var mc = Minecraft.getInstance();
+        if (!eligible(mc) || ownerIdentity != mc.player || world != mc.level) return;
+        CONTROLLER.contact(serverTick, mc.player.tickCount);
     }
 
     public static void attack(Minecraft mc) {
         if (!eligible(mc) || ClientDataHolder.buffTicks("g1_stun") > 0) return;
-        if (ownerIdentity!=mc.player || world!=mc.level) clearStroke();
-        ownerIdentity=mc.player; world=mc.level;
-        double now=mc.player.tickCount;
-        entry = stroke(now);
-        var prior = stroke(now - .02);
-        entryVelocity = new Stroke((entry.x - prior.x) * 50, (entry.y - prior.y) * 50,
-                (entry.z - prior.z) * 50, (entry.aim - prior.aim) * 50);
-        start = now;
-        cancelAt = Double.NEGATIVE_INFINITY;
+        if (ownerIdentity != mc.player || world != mc.level) clearStroke();
+        ownerIdentity = mc.player;
+        world = mc.level;
         inspectStart = Double.NEGATIVE_INFINITY;
         inspectSoundStage = 0;
-        duration=MeleeStrokeTiming.recovery(mc.player.getCurrentItemAttackStrengthDelay());
+        CONTROLLER.attack(mc.player.tickCount, mc.player.getCurrentItemAttackStrengthDelay());
     }
 
     public static boolean inspecting(double now) {
@@ -122,7 +89,7 @@ public final class KehengView {
             world = mc.level;
         }
         double now = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        if (now < start + duration || now < cancelAt + 3 || inspecting(now)) return;
+        if (CONTROLLER.isActive(now) || inspecting(now)) return;
         if (WeaponBodyPose.firstPersonRapier(mc.player, 0f) != WeaponBodyPose.IDLE) return;
         inspectStart = now;
         inspectSoundStage = 0;
@@ -206,8 +173,8 @@ public final class KehengView {
         var axis = new Vector3f(-side * ax, ay, az).normalize();
         var blade = ShuoRig.basis(new Vector3f(), axis, new Vector3f(1, 0, 0), false)
                 .rotateY(side * (float) Math.toRadians(rollDeg))
-                .scale(SWORD_SCALE)
-                .translate(0, -GRIP_Y, 0);
+                .scale(KehengRapierPose.SWORD_SCALE)
+                .translate(0, -KehengRapierPose.GRIP_Y, 0);
         return wrist.mul(blade);
     }
 
@@ -234,8 +201,8 @@ public final class KehengView {
         boolean left = owner.getMainArm() == HumanoidArm.LEFT;
         int side = left ? -1 : 1;
         var motion = WeaponBodyPose.firstPersonRapier(owner, e.getPartialTick());
-        double now=owner.tickCount+e.getPartialTick();
-        boolean combatActive = now < start + duration || now < cancelAt + 3 || motion != WeaponBodyPose.IDLE;
+        double now = owner.tickCount + e.getPartialTick();
+        boolean combatActive = CONTROLLER.isActive(now) || motion != WeaponBodyPose.IDLE;
         if (combatActive || owner.isSprinting() || ClientDataHolder.buffTicks("g1_stun") > 0) {
             inspectStart = Double.NEGATIVE_INFINITY;
             inspectSoundStage = 0;
@@ -251,7 +218,7 @@ public final class KehengView {
         float supportWeight;
         if (inspecting) {
             item = inspectItemMatrix(inspectProg, left);
-            palm = item.transformPosition(new Vector3f(0f, GRIP_Y, 0f));
+            palm = item.transformPosition(new Vector3f(0f, KehengRapierPose.GRIP_Y, 0f));
             supportWeight = 0f;
             int tickStage = inspectProg >= 0.68 ? 5
                     : inspectProg >= 0.48 ? 4
@@ -272,20 +239,14 @@ public final class KehengView {
             }
         } else {
             inspectSoundStage = 0;
-            var stab=stroke(now);
+            var stab = CONTROLLER.sample(now);
             float thrust = motion.thrust();
-            var wrist = new Matrix4f().translation(side * (.56f + stab.x - .14f * thrust), -.42f + stab.y + .04f * thrust, -1.22f + stab.z - .15f * thrust)
-                    .mul(motion.wrist(left)).rotateY(-WeaponBodyPose.aimingTurn(owner));
-            palm = wrist.transformPosition(new Vector3f());
-            // Turn the blade at the grip so that extension brings the tip towards the sight line.
-            var axis = new Vector3f(-side * .13f, .25f, -.96f)
-                    .lerp(new Vector3f(-side * .23f, .13f, -.96f), Math.max(thrust,stab.aim));
-            var blade = ShuoRig.basis(new Vector3f(), axis, new Vector3f(1, 0, 0), false)
-                    .rotateY(side * BLADE_ROLL).scale(SWORD_SCALE).translate(0, -GRIP_Y, 0);
-            item = new Matrix4f(wrist).mul(blade);
+            var wrist = KehengRapierPose.wristMatrix(left, stab, motion.wrist(left), thrust, WeaponBodyPose.aimingTurn(owner));
+            palm = KehengRapierPose.gripPosition(wrist);
+            item = KehengRapierPose.itemMatrix(left, stab, wrist, thrust);
             supportWeight = motion.support();
         }
-        WeaponHands.draw(e, left, palm, new Vector3f(side * .90f, -.90f, -.20f), side * ARM_ROLL);
+        WeaponHands.draw(e, left, palm, new Vector3f(side * .90f, -.90f, -.20f), side * KehengRapierPose.ARM_ROLL);
         WeaponHands.support(e, left, new Vector3f(-side * .24f, -.40f, -1.14f), supportWeight);
 
         var pose = e.getPoseStack();
@@ -307,10 +268,10 @@ public final class KehengView {
                     inspectChronoQuads(item, inspectProg, now, marks, follow, graze, theft, captured,
                             com.myriad.client.LobbyClient.reducedMotion()));
         } else {
-            double age=now-start;
-            if (age>.35 && age<2.4) {
-                var tip = item.transformPosition(new Vector3f(0, TIP_Y, 0));
-                MeleeBladeLight.needle(e,tip,side,age);
+            double age = CONTROLLER.effectiveAge(now);
+            if (age > .35 && age < 2.4) {
+                var tip = KehengRapierPose.tipPosition(item);
+                MeleeBladeLight.needle(e, tip, side, age);
             }
         }
         e.setCanceled(true);
@@ -326,7 +287,7 @@ public final class KehengView {
             int marks, boolean follow, boolean graze, boolean theft, int captured, boolean reduced) {
         if (u < 0.12 || u > 0.88) return java.util.List.of();
         var guardF = item.transformPosition(new Vector3f(ESCAPEMENT_LOCAL));
-        var tipF = item.transformPosition(new Vector3f(0f, TIP_Y, 0f));
+        var tipF = KehengRapierPose.tipPosition(item);
         if (!Float.isFinite(guardF.x) || !Float.isFinite(guardF.z) || guardF.z > -0.15f) {
             return java.util.List.of();
         }

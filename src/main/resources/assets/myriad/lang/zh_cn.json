@@ -1321,6 +1321,8 @@
   "hud.myriad.combat.keheng_step": "恒步 %s",
   "hud.myriad.combat.keheng_follow": "随行秒域 · %s",
   "hud.myriad.combat.keheng_theft": "窃时",
+  "hud.myriad.combat.keheng_cd_refund": "窃时回转 %s",
+  "hud.myriad.combat.keheng_haste": "移速+15%% %s",
   "hud.myriad.combat.keheng_graze_ready": "擦弹强化",
   "hud.myriad.combat.keheng_captured": "悬停敌弹 %s",
   "hud.myriad.combat.shuo_sheathing": "回鞘中",

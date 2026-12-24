@@ -204,6 +204,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             com.myriad.client.hud.CombatHudOverlay.wound(p.anchor(),p.variant()+1,p.started()+p.life());
         if(p.theme()==10&&p.owner()==mc.player.getId()&&p.radius()>.3f&&p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CONTACT)
             com.myriad.client.firstperson.blade.ShuoView.contact(p.started());
+        if(p.theme()==11&&p.owner()==mc.player.getId()&&p.kind()==AbilityVfxGeometry.BURST&&p.angle()==com.myriad.character.skills.keheng.KehengVfx.BASIC)
+            com.myriad.client.firstperson.ranged.KehengView.contact(p.started());
         com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
         if(p.theme()==12&&(p.angle()==com.myriad.character.skills.yike.YikeVfx.MUZZLE
                 ||p.angle()==com.myriad.character.skills.yike.YikeVfx.LAST_MUZZLE))

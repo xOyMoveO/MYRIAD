@@ -614,21 +614,27 @@ final class CombatHudRoleStatus {
         int follow = buffs.getOrDefault("g1_keheng_follow", 0);
         int nextStep = buffs.getOrDefault("g1_keheng_step_cd", 0);
         int theftFx = buffs.getOrDefault("g1_keheng_theft_fx", 0);
+        int haste = buffs.getOrDefault("g1_keheng_haste", 0);
         int grazeMark = buffs.getOrDefault("g1_keheng_graze_mark", 0);
         int captured = Math.max(0, ClientDataHolder.syncedCounter("g1_keheng_captured"));
 
-        var rows = new ArrayList<Row>(3);
+        var rows = new ArrayList<Row>(6);
         if (follow > 0) {
             rows.add(new Row(label("keheng_follow", secondsWithUnit(follow)), AMBER));
-        } else {
+        }
+        if (follow == 0 || marks > 0 || grazeMark > 0) {
             var markText = label("keheng_marks", marks, secondsWithUnit(window));
             if (grazeMark > 0) {
                 markText.append(" · ").append(label("keheng_graze_ready"));
-            } else if (theftFx > 0) {
-                markText.append(" · ").append(label("keheng_theft"));
             }
-            int color = grazeMark > 0 || theftFx > 0 || marks >= 2 ? AMBER : marks > 0 ? CYAN : 0xFFC0C9CD;
+            int color = grazeMark > 0 || marks >= 2 ? AMBER : marks > 0 ? CYAN : 0xFFC0C9CD;
             rows.add(new Row(markText, color, marks / 3F));
+        }
+        if (theftFx > 0) {
+            rows.add(new Row(label("keheng_cd_refund", secondsWithUnit(theftFx)), CYAN));
+        }
+        if (haste > 0) {
+            rows.add(new Row(label("keheng_haste", secondsWithUnit(haste)), AMBER));
         }
         if (data.skillLevels().getOrDefault("keheng_hengbu", 0) > 0) {
             rows.add(new Row(label("keheng_step", nextStep > 0 ? secondsWithUnit(nextStep) : label("ready")),

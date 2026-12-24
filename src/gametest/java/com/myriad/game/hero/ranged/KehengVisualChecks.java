@@ -20,8 +20,10 @@ public final class KehengVisualChecks {
     public static List<AbilityVfxPayload> samples(){
         var out=new ArrayList<AbilityVfxPayload>();
         out.add(p(0,SEAL,Vec3.ZERO,new Vec3(0,0,1),.38f,1,5,100,0));
+        out.add(p(0,SEAL,Vec3.ZERO,new Vec3(0,0,1),.38f,2,5,100,0));
         out.add(p(0,BURST,new Vec3(0,.9,0),new Vec3(0,.9,1),.45f,3,5,100,0));
         out.add(p(1,SHIELD,Vec3.ZERO,new Vec3(0,1,0),.65f,360,8,100,0));
+        out.add(p(2,CHARGE,new Vec3(0,1.5,.65),new Vec3(0,1.5,1.35),.14f,KehengVfx.NEEDLE_TIP,4,100,77));
         out.add(p(2,FLIGHT,Vec3.ZERO,new Vec3(1,.4,.6),.22f,0,3,100,71));
         out.add(p(2,BURST,Vec3.ZERO,new Vec3(1,.4,.6),.55f,0,5,100,0));
         out.add(p(3,TRAIL,new Vec3(-1,.4,0),new Vec3(1.3,.4,.7),.18f,0,7,100,0));
@@ -33,13 +35,14 @@ public final class KehengVisualChecks {
         out.add(p(5,BURST,Vec3.ZERO,new Vec3(0,1,0),3,KehengVfx.INTERRUPTED_END,4,150,0));
         out.add(p(6,SEAL,Vec3.ZERO,new Vec3(0,1,0),4,18,5,118,75));
         out.add(p(6,ARC,Vec3.ZERO,new Vec3(0,1,0),4,0,5,130,0));
-        out.add(p(7,CHARGE,Vec3.ZERO,new Vec3(0,0,12),1.5f,0,5,100,76));
-        out.add(p(7,BEAM,new Vec3(0,1.3,0),new Vec3(0,1.3,12),1.5f,0,6,116,0));
+        out.add(p(7,CHARGE,Vec3.ZERO,new Vec3(0,0,12),1.8f,0,5,100,76));
+        out.add(p(7,BEAM,new Vec3(0,1.3,0),new Vec3(0,1.3,12),1.8f,0,6,116,0));
         out.add(p(2,BEAM,Vec3.ZERO,new Vec3(0,0,.8),.03f,KehengVfx.BASIC,3,100,0));
         out.add(p(2,BURST,Vec3.ZERO,new Vec3(0,0,1),.3f,KehengVfx.BASIC,3,100,0));
-        out.add(p(3,ARC,new Vec3(0,1.2,0),new Vec3(0,1.2,0),.35f,KehengVfx.HOVER_RING,4,100,0));
-        out.add(p(3,BURST,new Vec3(0,1.2,0),new Vec3(0,1.2,0),.44f,KehengVfx.GRAZE_FLASH,5,100,0));
-        out.add(p(7,BURST,new Vec3(0,1.2,0),new Vec3(0,1.2,0),.68f,KehengVfx.SHATTER_BURST,6,100,0));
+        out.add(p(3,ARC,new Vec3(0,1.2,0),new Vec3(0,1.2,1),.42f,KehengVfx.HOVER_RING,4,100,0));
+        out.add(p(3,BURST,new Vec3(0,1.2,0),new Vec3(0,1.2,1),.75f,KehengVfx.GRAZE_FLASH,5,100,0));
+        out.add(p(7,BURST,new Vec3(0,1.2,0),new Vec3(0,1.2,1),.85f,KehengVfx.SHATTER_BURST,6,100,0));
+        out.add(p(7,ARC,new Vec3(0,.06,0),new Vec3(0,1,0),2.5f,KehengVfx.SHATTER_SPLASH,6,100,0));
         out.add(p(2,ARC,new Vec3(0,1.5,2),new Vec3(0,1.5,3),.45f,KehengVfx.CALIBRATE_BEAM,5,100,0));
         return out;
     }
@@ -107,6 +110,33 @@ public final class KehengVisualChecks {
         h.assertTrue(lifetime.finished(refresh,116)&&!lifetime.finished(other,116),"Field end suppresses only its queued visual instance");
         var wake=KehengVfx.wakeForFlight(p(2,FLIGHT,Vec3.ZERO,new Vec3(1,.2,0),.2f,0,3,100,8));
         h.assertTrue(wake!=null&&wake.instance()==0&&wake.kind()==TRAIL&&wake.life()<=5&&AbilityVisualLifetime.expired(wake,105),"Needle wake follows real sampled endpoints and retires within 0.25 seconds");
+        // Notched target marks distinguish 1 vs 2 stacks in both normal and reduced detail.
+        var mark1=AbilityVfxGeometry.build(p(0,SEAL,Vec3.ZERO,new Vec3(0,0,1),.38f,1,5,100,0),1,false);
+        var mark2=AbilityVfxGeometry.build(p(0,SEAL,Vec3.ZERO,new Vec3(0,0,1),.38f,2,5,100,0),1,false);
+        var mark1Low=AbilityVfxGeometry.build(p(0,SEAL,Vec3.ZERO,new Vec3(0,0,1),.38f,1,5,100,0),1,true);
+        var mark2Low=AbilityVfxGeometry.build(p(0,SEAL,Vec3.ZERO,new Vec3(0,0,1),.38f,2,5,100,0),1,true);
+        h.assertTrue(mark2.size()>mark1.size()&&mark2Low.size()>mark1Low.size(),"Target notch marks distinguish 1-stack and 2-stack counts in both normal and reduced detail");
+        // W 2-block residual circle ticks count down over its 1.5s (30t) lifetime.
+        var wEarly=AbilityVfxGeometry.build(p(3,SEAL,Vec3.ZERO,new Vec3(0,1,0),2,0,5,100,72),0.5f,false);
+        var wLate=AbilityVfxGeometry.build(p(3,SEAL,Vec3.ZERO,new Vec3(0,1,0),2,27,5,127,72),0.5f,false);
+        h.assertTrue(wEarly.size()>wLate.size(),"W residual circle sparse ticks count down across 1.5s lifetime");
+        // Slowed projectile wake reflects actual travel heading and differs from graze and shatter.
+        var hoverZ=AbilityVfxGeometry.build(p(3,ARC,new Vec3(0,1.2,0),new Vec3(0,1.2,1),.42f,KehengVfx.HOVER_RING,4,100,0),1,false);
+        var hoverX=AbilityVfxGeometry.build(p(3,ARC,new Vec3(0,1.2,0),new Vec3(1,1.2,0),.42f,KehengVfx.HOVER_RING,4,100,0),1,false);
+        h.assertTrue(!hoverZ.equals(hoverX),"Slowed projectile wake conveys actual travel heading");
+        var graze=AbilityVfxGeometry.build(p(3,BURST,new Vec3(0,1.2,0),new Vec3(0,1.2,1),.75f,KehengVfx.GRAZE_FLASH,5,100,0),1,false);
+        var shatter=AbilityVfxGeometry.build(p(7,BURST,new Vec3(0,1.2,0),new Vec3(0,1.2,1),.85f,KehengVfx.SHATTER_BURST,6,100,0),1,false);
+        h.assertTrue(!graze.equals(shatter)&&shatter.size()>graze.size(),"Graze blade-skim flash is distinct from true trajectory-breaking shatter");
+        // R-B corridor charge visibly outlines both ground rails and 3-block ceiling height.
+        var corridor=AbilityVfxGeometry.build(p(7,CHARGE,Vec3.ZERO,new Vec3(0,0,14),1.8f,0,5,100,76),1,false);
+        double minCorrY=corridor.stream().flatMap(q->List.of(q.a(),q.b(),q.c(),q.d()).stream()).mapToDouble(v->v.y).min().orElse(9);
+        double maxCorrY=corridor.stream().flatMap(q->List.of(q.a(),q.b(),q.c(),q.d()).stream()).mapToDouble(v->v.y).max().orElse(-9);
+        h.assertTrue(minCorrY<0.2&&maxCorrY>2.6,"R-B corridor telegraph shows ground and 3-block vertical height");
+        // Q windup needle tip is persistent/cancellable by instance.
+        var needleTip=p(2,CHARGE,new Vec3(0,1.5,.65),new Vec3(0,1.5,1.35),.14f,KehengVfx.NEEDLE_TIP,4,100,77);
+        var needleEnd=p(2,CANCEL,Vec3.ZERO,Vec3.ZERO,0,2,1,102,77);
+        lifetime.end(needleEnd,102);
+        h.assertTrue(KehengVfx.persistent(needleTip)&&lifetime.finished(needleTip,102),"Q windup needle tip cancels cleanly by visual instance");
         textureChecks(h);
         h.assertTrue(KehengVfx.modelParts(false)>KehengVfx.modelParts(true)&&KehengVfx.modelParts(true)>=4&&KehengVfx.modelFaces(false)>=KehengVfx.modelParts(false)*4,"Normal/LOD contain separately authored physical parts and face sets");
         System.out.println("[MYRIAD-KEHENG-VISUAL] PASS: "+count+" real textured stage frames, eight candidates/basic, physical needle faces/UV/LOD, alpha-correct exact boundaries, continuous phase and finite lifecycle");
