@@ -39,6 +39,7 @@ final class SlantStep extends LuoxiaSkill {
                     LuoxiaVfx.step(c, last[0], c.player.position());
                     if (!AbilityRuntime.controlled(c.player)) {
                         c.haste(hasteBonus(c.rank), HASTE_TICKS);
+                        c.data.setBuff("g1_luoxia_step_haste", HASTE_TICKS);
                         LuoxiaBow.grantInstantSweetSpot(c.player, LuoxiaBow.INSTANT_SWEET_TICKS);
                     }
                 }, false, false);

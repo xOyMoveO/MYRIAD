@@ -55,7 +55,7 @@ public final class NightBasicVisuals {
     private static void send(ServerPlayer owner,AbilityVfxPayload packet,LivingEntity target){
         for(var viewer:owner.level().players()){
             if(viewer.position().distanceToSqr(packet.from())>64*64)continue;
-            if(viewer!=owner&&!VisionSystem.canSee(viewer,owner))continue;
+            if(viewer!=owner&&(owner.isInvisible()||!VisionSystem.canSee(viewer,owner)))continue;
             if(target!=null&&!VisionSystem.canSee(viewer,target))continue;
             Packets.sendToPlayer(viewer,packet);
         }

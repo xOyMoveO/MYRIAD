@@ -84,7 +84,8 @@ public final class SteadyBarrier extends AbilitySkill {
             restoreMana(c.player,PRISM_MANA_RESTORE);
         }
         WeaponPosePayload.play(c.player, Move.BARRIER, 6);
-        YikeVfx.target(c,"barrier",c.player,.7f,SHIELD_TICKS);YikeAudio.play(c.player,"barrier",c.player.position(),.4f,1);
+        YikeVfx.target(c,"barrier",c.player,nearPrism?.88f:.7f,SHIELD_TICKS);
+        YikeAudio.play(c.player,"barrier",c.player.position(),.4f,nearPrism?1.15f:1f);
     }
     /** 炮台姿态下折射炮弹命中敌方英雄时触发稳态共鸣（+30% 护盾并回复 10 法力）。 */
     public static void onRefractedStanceHit(AbilityRuntime.Cast shellCast, boolean hitHero){
@@ -105,6 +106,9 @@ public final class SteadyBarrier extends AbilitySkill {
             int remaining=(int)(s.shieldUntil-now);
             c.shield(p,s.baseAmount*PRISM_SHIELD_BONUS,remaining);
             s.boosted=true;
+            WeaponPosePayload.play(p, Move.BARRIER, 6);
+            YikeVfx.target(c,"barrier",p,.88f,Math.max(1,remaining));
+            YikeAudio.play(p,"barrier",p.position(),.4f,1.18f);
         }else if(ready(p)){
             float base=SHIELD.value(c);
             s.ready=now+INTERNAL_COOLDOWN_TICKS;
@@ -114,8 +118,8 @@ public final class SteadyBarrier extends AbilitySkill {
             s.boosted=true;
             c.shield(p,base*PRISM_SHIELD_BONUS,SHIELD_TICKS);
             WeaponPosePayload.play(p, Move.BARRIER, 6);
-            YikeVfx.target(c,"barrier",p,.7f,SHIELD_TICKS);
-            YikeAudio.play(p,"barrier",p.position(),.4f,1);
+            YikeVfx.target(c,"barrier",p,.88f,SHIELD_TICKS);
+            YikeAudio.play(p,"barrier",p.position(),.4f,1.15f);
         }
     }
     public static void clear(ServerPlayer p){STATES.remove(p.getUUID());com.myriad.player.ModShieldSystem.removeSource(p,"yike_steady_barrier/"+p.getUUID());}

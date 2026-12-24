@@ -88,14 +88,112 @@ public final class InkHandEffects {
 
     private static void mark(List<Quad> quads, Vec3 at, double w, double h, double tilt,
                              int texture, double phase, double alpha) {
-        if (alpha < .01) return;
+        mark(quads, at, w, h, tilt, texture, phase, alpha, 0xFFF7E0);
+    }
+
+    private static void mark(List<Quad> quads, Vec3 at, double w, double h, double tilt,
+                             int texture, double phase, double alpha, int tint) {
+        if (alpha < .01 || at.z > -.2) return;
         Vec3 x = U.scale(Math.cos(tilt) * w).add(V.scale(Math.sin(tilt) * w));
         Vec3 y = V.scale(Math.cos(tilt) * h).subtract(U.scale(Math.sin(tilt) * h));
         Vec3 a = at.subtract(x).subtract(y), b = at.add(x).subtract(y);
         Vec3 c = at.add(x).add(y), d = at.subtract(x).add(y);
         float u0 = (Math.floorMod((int)Math.floor(phase * 1.15), 4) * 128 + .5f) / 512;
         float u1 = u0 + 127f / 512, v0 = .5f / 128, v1 = 1 - v0;
-        quads.add(new Quad(a,b,c,d,0xFFF7E0,(float)alpha,texture,false,u0,u1,v0,v1));
-        quads.add(new Quad(d,c,b,a,0xFFF7E0,(float)alpha,texture,true,u0,u1,v0,v1));
+        quads.add(new Quad(a,b,c,d,tint,(float)alpha,texture,false,u0,u1,v0,v1));
+        quads.add(new Quad(d,c,b,a,tint,(float)alpha,texture,true,u0,u1,v0,v1));
+    }
+
+    /**
+     * Pure-math ink calligraphy, vermilion seal inscription, orbiting folded talismans, and live
+     * Ink Portal / Refraction linkage during Xuanchen's 「玄阵 · 展幡点印」 weapon inspect.
+     */
+    public static List<Quad> inspectGeometry(InkHandMotion motion, double now, float equip,
+                                             boolean portalActive, boolean refractReady, boolean reduced) {
+        double prog = motion.inspectProgress(now);
+        if (prog <= 0.14 || prog >= 0.90) return List.of();
+        var pose = motion.pose(now);
+        // Center on the white hanging calligraphy paper face (below the dark wooden top crossbar).
+        var anchor = InkHandRig.flag(pose, equip).transformPosition(new Vector3f(.02f, .68f, -.04f));
+        Vec3 face = new Vec3(anchor.x, anchor.y, anchor.z);
+        if (!Double.isFinite(face.x) || !Double.isFinite(face.y) || !Double.isFinite(face.z) || face.z > -.22) {
+            return List.of();
+        }
+        var quads = new ArrayList<Quad>(36);
+
+        // 1. Calligraphy stroke & bright vermilion/gilt seal inscription cleanly IN FRONT (+Z) of the white paper face (0.16..0.50).
+        if (prog >= 0.16 && prog <= 0.50) {
+            double u = (prog - 0.16) / 0.34;
+            double env = Math.sin(Math.PI * Math.clamp(u, 0.0, 1.0));
+            double sweepX = (u - 0.5) * 0.10;
+            mark(quads, face.add(sweepX, 0.005, 0.072), 0.175, 0.048, 0.24 - 0.45 * u,
+                    INK_HD_BRUSH, now * 0.55, 0.90 * env, 0x262934);
+            if (prog >= 0.22) {
+                double su = Math.clamp((prog - 0.22) / 0.28, 0.0, 1.0);
+                double sEnv = Math.sin(Math.PI * su);
+                mark(quads, face.add(0.006, 0.008, 0.084), 0.118, 0.090, 0.10,
+                        INK_HD_STAMP, now * 0.35, 0.96 * sEnv, 0xFF5842);
+                mark(quads, face.add(0.010, 0.012, 0.092), 0.135, 0.098, 0.16,
+                        INK_HD_GILT, now * 0.45 + 1, (refractReady ? 0.98 : 0.88) * sEnv,
+                        refractReady ? 0xFFE699 : 0xFFF7E0);
+                if (refractReady) {
+                    // Empowered refraction adds a bold counter-rotated gilt double-seal halo in front of the banner.
+                    mark(quads, face.add(0.010, 0.012, 0.100), 0.168, 0.124, -0.34,
+                            INK_HD_GILT, now * 0.55 + 2, 0.95 * sEnv, 0xFFE699);
+                }
+            }
+        }
+
+        // 2. Orbiting detached paper talismans OUTSIDE the wooden banner frame (0.20..0.72).
+        if (prog >= 0.20 && prog <= 0.72) {
+            double u = (prog - 0.20) / 0.52;
+            double env = Math.sin(Math.PI * Math.clamp(u, 0.0, 1.0));
+            int papers = reduced ? 2 : 3;
+            double r = 0.235 + 0.032 * env;
+            double spin = now * 0.18;
+            for (int i = 0; i < papers; i++) {
+                double a = spin + i * (Math.PI * 2.0 / papers);
+                Vec3 pt = face.add(Math.cos(a) * r, Math.sin(a) * r * 0.78 + 0.02, 0.055 + Math.sin(a) * 0.025);
+                double tilt = 0.35 * Math.cos(a);
+                mark(quads, pt, 0.064, 0.048, tilt, INK_HD_PAPER, now * 0.4 + i, 0.92 * env);
+                if (!reduced) {
+                    mark(quads, pt.add(0.008, 0.005, 0.010), 0.068, 0.052, tilt,
+                            INK_HD_GILT, now * 0.4 + i + 1, (refractReady ? 0.92 : 0.70) * env,
+                            refractReady ? 0xFFE699 : 0xFFF7E0);
+                }
+            }
+            // Live Ink Portal linkage: tall vertical ink-and-gold portal gate pillars flanking OUTSIDE the banner.
+            if (portalActive) {
+                for (int side : new int[]{-1, 1}) {
+                    Vec3 stele = face.add(side * 0.245, 0.015, 0.064);
+                    mark(quads, stele, 0.175, 0.036, Math.PI * 0.5, INK_HD_BRUSH, now * 0.4 + side, 0.90 * env, 0x262934);
+                    mark(quads, stele.add(0, 0, 0.012), 0.165, 0.026, Math.PI * 0.5,
+                            INK_HD_GILT, now * 0.5, 0.94 * env, 0xFFE699);
+                }
+            }
+        }
+
+        // 3. Sweeping ink fibers & fluttering paper scraps during the mid-spin axial twirl (0.42..0.72).
+        if (!reduced && prog >= 0.42 && prog <= 0.72) {
+            double u = (prog - 0.42) / 0.30;
+            double env = Math.sin(Math.PI * Math.clamp(u, 0.0, 1.0));
+            mark(quads, face.add(-0.04, 0.04, 0.088), 0.235, 0.074, 0.28 + u * 0.65,
+                    INK_HD_FIBERS, now * 0.7, 0.96 * env, 0x2A2D38);
+            mark(quads, face.add(0.08, 0.03, 0.095), 0.145, 0.105, -0.22,
+                    INK_HD_SCRAPS, now * 0.7 + 1, 0.94 * env, 0xFFF7E0);
+            mark(quads, face.add(-0.08, -0.03, 0.082), 0.168, 0.056, -0.35,
+                    INK_HD_GILT, now * 0.65 + 2, 0.90 * env, 0xFFE699);
+        }
+
+        // 4. Crisp vermilion-gilt confirmation stamp on settle plant (0.72..0.88).
+        if (prog >= 0.72 && prog <= 0.88) {
+            double u = (prog - 0.72) / 0.16;
+            double env = Math.sin(Math.PI * Math.clamp(u, 0.0, 1.0));
+            mark(quads, face.add(0, 0.01, 0.078), 0.128, 0.090, 0.12,
+                    INK_HD_STAMP, now * 0.5, 0.96 * env, 0xFF5842);
+            mark(quads, face.add(0.006, 0.015, 0.086), 0.142, 0.098, 0.15,
+                    INK_HD_GILT, now * 0.5 + 1, 0.95 * env, 0xFFE699);
+        }
+        return quads;
     }
 }

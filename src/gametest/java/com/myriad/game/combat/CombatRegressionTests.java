@@ -53,8 +53,10 @@ import com.myriad.game.hero.fenjue.FenjueLeapChecks;
 import com.myriad.game.hero.ranged.CenduChecks;
 import com.myriad.game.hero.ranged.KehengChecks;
 import com.myriad.game.hero.ranged.KehengTimeTheftChecks;
+import com.myriad.game.hero.ranged.LuoxiaAcceptanceChecks;
 import com.myriad.game.hero.ranged.LuoxiaChecks;
 import com.myriad.game.hero.ranged.LuoxiaSweetSpotChecks;
+import com.myriad.game.hero.ranged.YikeAcceptanceChecks;
 import com.myriad.game.hero.ranged.YikeChecks;
 import com.myriad.game.hero.ranged.YikeRefractionPrismChecks;
 import com.myriad.game.hero.roster.FirstGroupRegressionChecks;
@@ -172,6 +174,7 @@ public final class CombatRegressionTests {
         register("lingyuan_builds", com.myriad.game.hero.vanguard.LingyuanBuildChecks::run);
         register("lingyuan_swords", LingyuanSwordChecks::run);
         register("luoxia", LuoxiaChecks::run);
+        register("luoxia_acceptance", LuoxiaAcceptanceChecks::run);
         register("luoxia_sweet_spot", LuoxiaSweetSpotChecks::run);
         register("qingluo_buds", QingluoBudChecks::run);
         register("qingluo_zone_ult", com.myriad.game.hero.casters.QingluoZoneUltChecks::run);
@@ -192,8 +195,10 @@ public final class CombatRegressionTests {
         register("sulan_drill", com.myriad.game.hero.casters.SulanDrillChecks::verify);
         register("tianxing_circuit", TianxingCircuitChecks::run);
         register("xuanchen_ink_portals", XuanchenInkPortalChecks::run);
+        register("xuanchen_acceptance", com.myriad.game.hero.casters.XuanchenAcceptanceChecks::run);
         register("yike", YikeChecks::run);
         register("yike_refraction_prisms", YikeRefractionPrismChecks::run);
+        register("yike_acceptance", YikeAcceptanceChecks::run);
         register("yingxiao_shadow_clones", YingxiaoShadowCloneChecks::run);
         register("yunsheng_covenant", YunshengCovenantChecks::run);
     }

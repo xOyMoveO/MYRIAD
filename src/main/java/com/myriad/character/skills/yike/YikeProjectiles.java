@@ -66,18 +66,21 @@ public final class YikeProjectiles {
             var prismHit=refractions[0]<MAX_REFRACTIONS
                 ? RefractionPrisms.findFirstFriendlyOnSegment(c.player,from,next,refractedPrisms)
                 : null;
+            int flightSignal=refractions[0]==0?0:refractions[0]==1?YikeVfx.SHELL_REFRACT_1:YikeVfx.SHELL_REFRACT_2;
+            float flightRadius=refractions[0]==0?.14f:refractions[0]==1?.17f:.19f;
             if(prismHit!=null&&(contact.isEmpty()||prismHit.distSqr()<=from.distanceToSqr(contact.get()))){
                 Vec3 hitPoint=prismHit.contact();
-                YikeVfx.flight(c,from,hitPoint,false,visual);
-                YikeVfx.event(c,"refract_burst",hitPoint,hitPoint,.75f,6);
-                YikeAudio.play(c.player,"mark",hitPoint,.5f,1.35f);
+                YikeVfx.flight(c,from,hitPoint,flightSignal,flightRadius,visual);
                 refractedPrisms.add(prismHit.prism().id());
                 refractions[0]++;
                 Vec3 outbound=prismHit.prism().outboundOrigin(hitPoint.y);
+                Vec3 outboundDir=RefractionPrisms.computeRefractedDirection(c,prismHit.prism(),outbound,range);
+                YikeVfx.event(c,"refract_burst",hitPoint,hitPoint.add(outboundDir),refractions[0]==1?.78f:1.02f,6);
+                YikeAudio.play(c.player,"mark",hitPoint,refractions[0]==1?.5f:.58f,refractions[0]==1?1.24f:1.62f);
                 pos[0]=outbound;
                 distance[0]=0;
                 legStartAge[0]=age;
-                dir[0]=RefractionPrisms.computeRefractedDirection(c,prismHit.prism(),outbound,range);
+                dir[0]=outboundDir;
                 curSpeed[0]=baseSpeed*REFRACTED_SPEED_MULTIPLIER;
                 curRadius[0]=radius+REFRACTED_RADIUS_BONUS;
                 curDamage[0]=refractions[0]==1?damage*FIRST_REFRACTION_DAMAGE_MULTIPLIER:damage*SECOND_REFRACTION_DAMAGE_MULTIPLIER;
@@ -87,14 +90,14 @@ public final class YikeProjectiles {
             RefractionPrisms.onSkillSegment(c,from,contact.orElse(next),padding);
             Vec3 barricadeHit = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(c, from, contact.orElse(next), padding);
             if (barricadeHit != null) {
-                YikeVfx.flight(c, from, barricadeHit, false, visual);
+                YikeVfx.flight(c, from, barricadeHit, flightSignal, flightRadius, visual);
                 explodeShell(c, barricadeHit, curRadius[0], curDamage[0], refracted, stanceShot);
                 finish(c, visual, flight);
                 return false;
             }
-            if(contact.isPresent()){next=contact.get();YikeVfx.flight(c,from,next,false,visual);explodeShell(c,next,curRadius[0],curDamage[0],refracted,stanceShot);finish(c,visual,flight);return false;}
+            if(contact.isPresent()){next=contact.get();YikeVfx.flight(c,from,next,flightSignal,flightRadius,visual);explodeShell(c,next,curRadius[0],curDamage[0],refracted,stanceShot);finish(c,visual,flight);return false;}
             if(segment.windBlocked()){segment.showWindIntercept();finish(c,visual,flight);YikeVfx.event(c,"dissipate",next,next,.25f,4);return false;}
-            YikeVfx.flight(c,from,next,false,visual);distance[0]+=from.distanceTo(next);pos[0]=next;
+            YikeVfx.flight(c,from,next,flightSignal,flightRadius,visual);distance[0]+=from.distanceTo(next);pos[0]=next;
             if(segment.blocked()){var wall=c.player.level().clip(new ClipContext(from,desired,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,c.player));
                 Vec3 outside=next.add(Vec3.atLowerCornerOf(wall.getDirection().getUnitVec3i()).scale(.035));explodeShell(c,outside,curRadius[0],curDamage[0],refracted,stanceShot);finish(c,visual,flight);return false;}
             if(distance[0]+1E-7>=range){explodeShell(c,next,curRadius[0],curDamage[0],refracted,stanceShot);finish(c,visual,flight);return false;}return true;
@@ -205,13 +208,13 @@ public final class YikeProjectiles {
             Vec3 barricadeHit = com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(
                     c, from, hitPos != null ? hitPos : next, padding);
             if (barricadeHit != null) {
-                YikeVfx.flight(c, from, barricadeHit, false, visual);
+                YikeVfx.flight(c, from, barricadeHit, YikeVfx.SHRAPNEL, .11f, visual);
                 YikeVfx.event(c, "dissipate", barricadeHit, barricadeHit, 0.25f, 4);
                 finish(c, visual, flight);
                 return false;
             }
             if (hitTarget != null) {
-                YikeVfx.flight(c, from, hitPos, false, visual);
+                YikeVfx.flight(c, from, hitPos, YikeVfx.SHRAPNEL, .11f, visual);
                 damageShrapnelTarget(c, hitTarget, mainDamage, shrapnelHits);
                 YikeVfx.event(c, "impact", hitPos, hitPos, (float) DistantBombardment.SHRAPNEL_END_RADIUS, 6);
                 YikeAudio.play(c.player, "impact", hitPos, 0.45f, 1.25f);
@@ -224,7 +227,7 @@ public final class YikeProjectiles {
                 finish(c, visual, flight);
                 return false;
             }
-            YikeVfx.flight(c, from, next, false, visual);
+            YikeVfx.flight(c, from, next, YikeVfx.SHRAPNEL, .11f, visual);
             distance[0] += from.distanceTo(next);
             pos[0] = next;
             if (segment.blocked()) {

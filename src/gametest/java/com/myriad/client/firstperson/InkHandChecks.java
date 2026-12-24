@@ -1,9 +1,15 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.skills.xuanchen.InkVfxGeometry;
+import com.myriad.client.firstperson.HandedView;
 import com.myriad.client.firstperson.hand.InkHandEffects;
 import com.myriad.client.firstperson.hand.InkHandMotion;
 import com.myriad.client.firstperson.hand.InkHandRig;
+import com.myriad.client.firstperson.hand.InkHeldPose;
+import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import java.util.HashSet;
@@ -94,7 +100,97 @@ public final class InkHandChecks {
         }
         motion.cue(0, BASIC, 160, 10, 0, 20);
         h.assertTrue(motion.combo() == 0 && materials(h, motion, 170).isEmpty(), "Idle resets the next launch and no hand effects linger");
-        System.out.println("[MYRIAD-INK-HAND] PASS: six casts, both shield directions, three right-click launch poses, synced holds and clears");
+
+        // Verify lift -> send -> settle basic cadence, 30/60/120fps crosshair clearance & left-hand mirroring.
+        motion.reset();
+        motion.cue(0, BASIC, 10, 10, 0, 20);
+        var liftPose = motion.pose(10.45);
+        var sendPose = motion.pose(11.30);
+        h.assertTrue(liftPose.grip().y > InkHandMotion.IDLE.grip().y + 0.05,
+                "Basic attack lifts brush/flag during opening phase (提笔)");
+        h.assertTrue(sendPose.grip().z < liftPose.grip().z - 0.15,
+                "Basic attack sends talisman forward along -Z (送符)");
+        for (int fps : new int[]{30, 60, 120}) {
+            double dt = 20.0 / fps;
+            for (int shot = 0; shot < 3; shot++) {
+                motion.reset();
+                motion.cue(0, BASIC, 10, 10, 0, 20);
+                for (int step = 0; step < shot; step++) motion.cue(0, BASIC, 10 + (step + 1) * 8, 10, 0, 20);
+                double t0 = 10 + shot * 8;
+                for (double t = t0; t <= t0 + 8.0; t += dt) {
+                    var pose = motion.pose(t);
+                    var rightMat = InkHandRig.flag(pose, 0);
+                    var leftMat = HandedView.weapon(rightMat, true);
+                    var rGrip = rightMat.transformPosition(new Vector3f(0, 0, 0));
+                    var rTip = rightMat.transformPosition(new Vector3f(0, 0.92f, 0));
+                    var lGrip = leftMat.transformPosition(new Vector3f(0, 0, 0));
+                    h.assertTrue(Float.isFinite(rGrip.x) && Float.isFinite(rTip.z) && rGrip.z < -0.35f && rTip.z < -0.35f,
+                            "Flag grip & tip stay finite and past near-clip at " + fps + "fps");
+                    h.assertTrue(Math.abs(lGrip.x + rGrip.x) < 1e-4f && Math.abs(lGrip.y - rGrip.y) < 1e-4f,
+                            "Left-hand flag mirrors across sagittal plane cleanly");
+                    // Keep the central portal-aiming window clear of the flag tip during basic strikes.
+                    float ndcX = rTip.x / Math.max(0.1f, -rTip.z);
+                    float ndcY = rTip.y / Math.max(0.1f, -rTip.z);
+                    h.assertTrue(Math.abs(ndcX) > 0.11f || Math.abs(ndcY) > 0.08f,
+                            "First-person basic stroke preserves central portal-aiming window (ndcX=" + ndcX + ", ndcY=" + ndcY + ")");
+                }
+            }
+        }
+        verifyInkGeometry(h);
+        System.out.println("[MYRIAD-INK-HAND] PASS: six casts, both shield directions, three right-click launch poses, synced holds, crosshair clearance and VFX geometry");
+    }
+
+    private static void verifyInkGeometry(GameTestHelper h) {
+        Vec3 at = new Vec3(0, 64, 0), fwd = new Vec3(0, 64, 1);
+        // P-B ordinary (1 ring) vs empowered (2 rings) in normal & reduced modes.
+        var ordinarySeal = new AbilityVfxPayload(1, 2, 3, 1, AbilityVfxGeometry.SEAL, at, fwd, .43f, 1, 6, 10, false, 1);
+        var empoweredSeal = new AbilityVfxPayload(1, 2, 3, 1, AbilityVfxGeometry.SEAL, at, fwd, .43f, 2, 6, 10, false, 2);
+        for (boolean reduced : new boolean[]{false, true}) {
+            var qOrd = InkVfxGeometry.build(ordinarySeal, 1.5f, reduced);
+            var qEmp = InkVfxGeometry.build(empoweredSeal, 1.5f, reduced);
+            h.assertTrue(!qOrd.isEmpty() && qEmp.size() > qOrd.size(),
+                    "P-B empowered double-ring seal renders more geometry than ordinary single-ring (reduced=" + reduced + ")");
+        }
+        // W portal frame, travel underfoot buckle, and Q/E-A refraction entry/exit pen-stroke.
+        var gate = new AbilityVfxPayload(1, -1, 3, 3, AbilityVfxGeometry.SEAL, at, fwd, .9f, 0, 6, 10, false, 3);
+        var departBuckle = new AbilityVfxPayload(1, -1, 3, 3, AbilityVfxGeometry.BURST, at, fwd, .95f, 90, 10, 10, false);
+        var arriveBuckle = new AbilityVfxPayload(1, -1, 3, 3, AbilityVfxGeometry.BURST, at, fwd, .95f, 180, 10, 10, false);
+        var refractIn = new AbilityVfxPayload(1, -1, 3, 2, AbilityVfxGeometry.BURST, at, fwd, .82f, 90, 6, 10, false);
+        var refractOut = new AbilityVfxPayload(1, -1, 3, 2, AbilityVfxGeometry.BURST, at, fwd, 1.05f, 180, 7, 10, false);
+        for (boolean reduced : new boolean[]{false, true}) {
+            h.assertTrue(!InkVfxGeometry.build(gate, 1.0f, reduced).isEmpty(), "Portal gate visible (reduced=" + reduced + ")");
+            h.assertTrue(!InkVfxGeometry.build(departBuckle, 2.0f, reduced).isEmpty()
+                    && !InkVfxGeometry.build(arriveBuckle, 2.0f, reduced).isEmpty(), "Portal travel underfoot buckles visible");
+            h.assertTrue(!InkVfxGeometry.build(refractIn, 1.5f, reduced).isEmpty()
+                    && !InkVfxGeometry.build(refractOut, 2.0f, reduced).isEmpty(), "Refraction entry & exit pen-strokes visible");
+        }
+        h.assertTrue(InkVfxGeometry.stationaryWorld(gate) && InkVfxGeometry.stationaryWorld(refractOut)
+                && InkVfxGeometry.persistent(ordinarySeal) && InkVfxGeometry.persistent(gate),
+                "Stationary world visibility & persistent instance retirement markers match");
+        // E-B main wide border vs mirror narrow border, and R-B warning/residual boundaries.
+        var ebMain = new AbilityVfxPayload(1, -1, 3, 5, AbilityVfxGeometry.SEAL, at, fwd, 4f, 360, 80, 10, false);
+        var ebMirror = new AbilityVfxPayload(1, -1, 3, 5, AbilityVfxGeometry.SEAL, at, fwd, 2.8f, 358, 80, 10, false);
+        var rbWarn = new AbilityVfxPayload(1, -1, 3, 7, AbilityVfxGeometry.SEAL, at, fwd, 4.5f, 359, 13, 10, false);
+        var rbMirrorField = new AbilityVfxPayload(1, -1, 3, 7, AbilityVfxGeometry.SEAL, at, fwd, 3.15f, 358, 80, 10, false);
+        for (boolean reduced : new boolean[]{false, true}) {
+            var qMain = InkVfxGeometry.build(ebMain, 10f, reduced);
+            var qMir = InkVfxGeometry.build(ebMirror, 10f, reduced);
+            h.assertTrue(!qMir.isEmpty() && qMain.size() > qMir.size(),
+                    "E-B main wide field + banners has richer geometry than narrow mirror sub-array (reduced=" + reduced + ")");
+            h.assertTrue(!InkVfxGeometry.build(rbWarn, 4f, reduced).isEmpty()
+                    && !InkVfxGeometry.build(rbMirrorField, 10f, reduced).isEmpty(),
+                    "R-B tightening warning and mirror residual field render cleanly (reduced=" + reduced + ")");
+        }
+        h.assertTrue(AbilityVfxGeometry.build(ebMain, 80f, false).isEmpty(), "Expired Ink VFX produces zero quads");
+        var tpBasicLift = InkHeldPose.evaluate(InkHeldPose.Cue.BASIC, 1.5, 8, 0, false);
+        var tpBasicSend = InkHeldPose.evaluate(InkHeldPose.Cue.BASIC, 4.0, 8, 0, false);
+        var tpReducedSend = InkHeldPose.evaluate(InkHeldPose.Cue.BASIC, 4.0, 8, 0, true);
+        var tpBind = InkHeldPose.evaluate(InkHeldPose.Cue.BIND, 4.0, 11, 0, false);
+        h.assertTrue(tpBasicLift.flagPitch() < 0 && tpBasicSend.flagPitch() > 0.4f && tpBind.flagPitch() > tpBasicSend.flagPitch(),
+                "Third-person InkHeldPose distinguishes lift, forward talisman send, and bind cast");
+        h.assertTrue(Math.abs(tpReducedSend.flagPitch() - InkHeldPose.IDLE.flagPitch())
+                        < Math.abs(tpBasicSend.flagPitch() - InkHeldPose.IDLE.flagPitch()),
+                "Third-person InkHeldPose damps amplitude under reducedMotion");
     }
 
     private static void checkGrip(GameTestHelper h, InkHandMotion.Pose pose) {

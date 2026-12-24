@@ -79,7 +79,7 @@ public final class ShadowExecutionSkill extends AbilitySkill {
             AbilityVisuals.burst(c,at.add(0,.35,0),.75);
             NightSkillPresentation.play(c,NightSkillViewPayload.STRIKE,10);
             NightAudio.play(c, at, BLINK);
-            if (c.damage(target,DAMAGE.value(c),DAMAGE.kind())) NightAudio.impact(c, target, STAB);
+            c.damage(target,DAMAGE.value(c),DAMAGE.kind()); // The passive owns the confirmed backstab accent.
             DeathMark.apply(c.player, target, c.rank);
             NightVisuals.executionHit(c,target);
         });
@@ -107,10 +107,9 @@ public final class ShadowExecutionSkill extends AbilitySkill {
         Vec3 from = c.player.position();
         Vec3 dest = clone.pos();
         var departing = NightAudio.listeners(c, from);
-        AbilityVisuals.beam(c, from.add(0, .45, 0), dest.add(0, .45, 0), .18);
-        AbilityVisuals.burst(c, dest, .7);
         c.player.teleportTo(dest.x, dest.y, dest.z);
         if (c.player.position().distanceToSqr(dest) < 1.0e-6) {
+            NightVisuals.returned(c, from, dest, .7);
             c.player.setDeltaMovement(Vec3.ZERO);
             c.player.syncVelocity = true;
             c.player.resetFallDistance();

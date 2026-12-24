@@ -19,7 +19,9 @@ public final class AbilityVisualLifetime {
                 &&!com.myriad.character.skills.hanze.IceBarrierVfxGeometry.persistent(p)
                 &&!com.myriad.character.skills.fenjue.vfx.FlameRouteVfx.persistent(p)
                 &&!com.myriad.character.skills.fenjue.vfx.FlameMajorVfx.persistent(p)
-                &&!com.myriad.character.skills.keheng.KehengVfx.persistent(p)))return false;
+                &&!com.myriad.character.skills.keheng.KehengVfx.persistent(p)
+                &&!com.myriad.character.skills.luoxia.LuoxiaGeometry.persistent(p)
+                &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.persistent(p)))return false;
         Long until=ended.get(key(p));return until!=null&&now<until;
     }
     public static boolean expired(AbilityVfxPayload p,long now){return now-p.started()>=p.life();}

@@ -50,12 +50,18 @@ public final class ShadowVanishSkill extends AbilitySkill {
         NightAudio.personal(c, ENTER);
         var state = c.memory("vanish_audio");
         state.count = c.castId();
+        state.point = null;
         c.whileActive(ticks + 2, age -> {
             if (state.count != c.castId()) return false;
+            // No public renewals on the hidden route.
             if (c.player.hasEffect(MobEffects.INVISIBILITY)) return true;
             ShadowClones.markVanishStealth(c.player, false);
             c.buff(getId(), 0);
-            if (c.player.isAlive() && !c.player.isRemoved()) NightAudio.personal(c, EXIT);
+            if (c.player.isAlive() && !c.player.isRemoved()) {
+                NightAudio.personal(c, EXIT);
+                // Active breaks already left a clone at their real origin; do not trace a subsequent dash.
+                if (state.point == null) NightVisuals.reveal(c);
+            }
             return false;
         });
     }

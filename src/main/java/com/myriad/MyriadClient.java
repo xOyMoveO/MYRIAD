@@ -559,6 +559,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.heavy.FlameDaoView.tick();
             com.myriad.client.firstperson.blade.ShuoView.tick();
             com.myriad.client.firstperson.ranged.KehengView.tick();
+            com.myriad.client.firstperson.ranged.YikeWeaponView.tick();
+            com.myriad.client.firstperson.ranged.LuoxiaBowView.tick();
             com.myriad.client.firstperson.hand.WindBladeView.tick();
             com.myriad.client.firstperson.hand.InkFlagView.tick();
             com.myriad.client.firstperson.hand.StaffHandView.tick();
@@ -879,6 +881,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 case "tianxing" -> com.myriad.client.firstperson.ranged.ThunderSwordView.inspect();
                 case "lingyuan" -> com.myriad.client.firstperson.blade.LingyuanHandView.inspect();
                 case "hanze" -> com.myriad.client.firstperson.hand.StaffHandView.inspect();
+                case "qingluo" -> com.myriad.client.firstperson.hand.StaffHandView.inspect();
+                case "xuanchen" -> com.myriad.client.firstperson.hand.InkFlagView.inspect();
+                case "yike" -> com.myriad.client.firstperson.ranged.YikeWeaponView.inspect();
+                case "luoxia" -> com.myriad.client.firstperson.ranged.LuoxiaBowView.inspect();
+                case "keheng" -> com.myriad.client.firstperson.ranged.KehengView.inspect();
                 case "yunsheng" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
                 case "cendu" -> com.myriad.client.firstperson.dagger.CenduSpearView.inspect();
                 case "yingxiao" -> com.myriad.client.firstperson.dagger.NightDaggerView.inspect();

@@ -25,7 +25,7 @@ public final class NightAudio {
     public static boolean canHear(ServerPlayer actor, ServerPlayer viewer, Vec3 point) {
         if (viewer.level() != actor.level() || viewer.position().distanceToSqr(point) > 16 * 16) return false;
         if (viewer == actor) return true;
-        if (actor.isInvisibleTo(viewer) || !VisionSystem.canSee(viewer, actor)
+        if (actor.isInvisible() || !VisionSystem.canSee(viewer, actor)
                 || !viewer.hasLineOfSight(actor) || !VisionSystem.canSeePosition(viewer, point)) return false;
         return clearLine(viewer, point);
     }

@@ -34,6 +34,7 @@ public final class StaffHandView {
     private static int theme;
     private static long newest = Long.MIN_VALUE;
     private static boolean inspectBloomPlayed;
+    private static int herbInspectStage;
     private static ModelPart slimArms, wideArms;
 
     private StaffHandView() {}
@@ -76,6 +77,7 @@ public final class StaffHandView {
         theme = 0;
         newest = Long.MIN_VALUE;
         inspectBloomPlayed = false;
+        herbInspectStage = 0;
     }
 
     public static void clearOwner(int entity) {
@@ -87,22 +89,29 @@ public final class StaffHandView {
         int value = available(mc);
         if (value == 0) { if (owner != null) reset(); return; }
         attach(mc, value);
-        if (value == FROST && mc.player.isSprinting()) FROST_MOTION.cancelInspect(mc.player.tickCount);
+        if (mc.player.isSprinting()) motion().cancelInspect(mc.player.tickCount);
         if (mc.gameMode != null && mc.gameMode.isDestroying() || ClientDataHolder.buffTicks("g1_stun") > 0)
             motion().abort(mc.player.tickCount);
     }
 
     public static void inspect() {
         var mc = Minecraft.getInstance();
-        if (available(mc) != FROST || mc.player.isSprinting()
+        int value = available(mc);
+        if ((value != FROST && value != HERB) || mc.player.isSprinting()
                 || mc.gameMode != null && mc.gameMode.isDestroying()
                 || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0
                 || ClientDataHolder.buffTicks("g1_stun") > 0) return;
-        attach(mc, FROST);
+        attach(mc, value);
         double now = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        if (FROST_MOTION.inspect(now) && mc.level != null) {
+        if (value == FROST) {
+            if (FROST_MOTION.inspect(now) && mc.level != null) {
+                mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                        com.myriad.registry.ModSounds.foley("ice"), net.minecraft.sounds.SoundSource.PLAYERS, .30f, 1.04f, false);
+            }
+        } else if (HERB_MOTION.inspect(now) && mc.level != null) {
+            herbInspectStage = 0;
             mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
-                    com.myriad.registry.ModSounds.foley("ice"), net.minecraft.sounds.SoundSource.PLAYERS, .30f, 1.04f, false);
+                    com.myriad.registry.ModSounds.foley("wood"), net.minecraft.sounds.SoundSource.PLAYERS, .26f, 1.12f, false);
         }
     }
 
@@ -165,6 +174,33 @@ public final class StaffHandView {
         } else {
             WeaponCastLight.submit(event, item, new Vector3f(0, 1.18f, 0), new Vector3f(.45f, .3f, -.55f),
                     motion().releaseAge(now), 3.5, .09, .031, 0xA5F1AD);
+            double inspectProg = HERB_MOTION.inspectProgress(now);
+            if (inspectProg <= 0) {
+                herbInspectStage = 0;
+            } else {
+                if (inspectProg >= 0.72 && herbInspectStage < 2 && mc.level != null) {
+                    herbInspectStage = 2;
+                    mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                            com.myriad.registry.ModSounds.foley("wood"),
+                            net.minecraft.sounds.SoundSource.PLAYERS, .24f, 0.94f, false);
+                } else if (inspectProg >= 0.24 && herbInspectStage < 1 && mc.level != null) {
+                    herbInspectStage = 1;
+                    mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                            com.myriad.registry.ModSounds.foley("water"),
+                            net.minecraft.sounds.SoundSource.PLAYERS, .22f, 1.28f, false);
+                    mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                            net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                            net.minecraft.sounds.SoundSource.PLAYERS, .15f, 1.46f, false);
+                }
+                int pbStacks = ClientDataHolder.syncedCounter("g2_qingluo_pb_stacks");
+                int ripeBuds = ClientDataHolder.syncedCounter("g2_qingluo_buds_ripe");
+                int totalBuds = ClientDataHolder.syncedCounter("g2_qingluo_buds");
+                boolean ward = ClientDataHolder.buffTicks("g2_qingluo_ub_ward") > 0;
+                boolean overdraft = ClientDataHolder.buffTicks("g2_qingluo_ub_overdraft") > 0;
+                com.myriad.client.firstperson.AttackTrailRenderer.submit(event,
+                        inspectHerbBloom(item, inspectProg, now, pbStacks, ripeBuds, totalBuds,
+                                ward, overdraft, com.myriad.client.LobbyClient.reducedMotion()));
+            }
         }
         if (offHand) drawArm(event, mc.player, pose, mirrored, true, equip);
         event.setCanceled(true);
@@ -207,6 +243,114 @@ public final class StaffHandView {
             }
         }
         return out;
+    }
+
+    /**
+     * Pure-math living dew-cup halo, orbiting spirit buds, and falling canopy leaves for Qingluo's
+     * 「丹心 · 倾叶承露」 weapon inspect, linked to live Dew stacks, Spirit Buds, and Borrowed Life state.
+     */
+    public static java.util.List<com.myriad.character.ability.AbilityVfxGeometry.Quad> inspectHerbBloom(
+            org.joml.Matrix4f item, double progress, double now,
+            int pbStacks, int ripeBuds, int totalBuds, boolean ward, boolean overdraft, boolean reduced) {
+        if (progress < 0.14 || progress > 0.90) return java.util.List.of();
+        var cupF = item.transformPosition(new Vector3f(0f, 0.94f, -0.02f));
+        var cup = new net.minecraft.world.phys.Vec3(cupF.x, cupF.y, cupF.z);
+        if (!Double.isFinite(cup.x) || !Double.isFinite(cup.y) || !Double.isFinite(cup.z) || cup.z > -0.15) {
+            return java.util.List.of();
+        }
+        var out = new java.util.ArrayList<com.myriad.character.ability.AbilityVfxGeometry.Quad>(48);
+        int coreColor = overdraft ? 0xFFB05C : ward ? 0xD8FFF0 : (ripeBuds > 0 ? 0xFFF4B0 : 0xB8F5D4);
+        int accentColor = overdraft ? 0xFF7B42 : ward ? 0xA8F5C8 : 0x8CF2AE;
+        int frame = (int) Math.floor(now * 0.45);
+
+        // 1. Living leaf-cup lotus rim & rising dew pearl (0.16..0.54, clears before twirl leaves).
+        if (progress >= 0.16 && progress <= 0.54) {
+            double u = (progress - 0.16) / 0.38;
+            float env = (float) Math.sin(Math.PI * Math.clamp(u, 0.0, 1.0));
+            double rimSize = 0.135 + 0.050 * env + (ward ? 0.032 : 0.0);
+            addHerbBillboard(out, cup.add(0, 0.025 * env, 0.035), rimSize, rimSize,
+                    com.myriad.character.ability.AbilityVfxMaterials.HERB_HD_RIM, frame, coreColor, 0.88f * env);
+
+            // Central buoyant dewdrop rising from the tilted leaf cup.
+            double dewLift = 0.04 + 0.085 * Math.sin(Math.PI * Math.min(1.0, u * 1.15));
+            double dewSize = (ripeBuds > 0 ? 0.068 : 0.056) + 0.020 * env;
+            addHerbBillboard(out, cup.add(0, dewLift, 0.05), dewSize, dewSize * 1.12,
+                    com.myriad.character.ability.AbilityVfxMaterials.HERB_HD_DEW, frame + 1, coreColor, 0.95f * env);
+
+            // Orbiting spirit buds & dew petals scaled by live pbStacks + ripeBuds/totalBuds.
+            int liveBonus = Math.min(3, Math.max(0, pbStacks) + (ripeBuds > 0 ? 1 : 0) + (totalBuds >= 3 ? 1 : 0));
+            int count = reduced ? Math.min(3, 2 + (liveBonus > 0 ? 1 : 0)) : 3 + liveBonus;
+            double orbitR = 0.155 + 0.045 * env;
+            double spin = now * (overdraft ? 0.24 : 0.17);
+            for (int i = 0; i < count; i++) {
+                double a = spin + i * (Math.PI * 2.0 / count);
+                var pt = cup.add(Math.cos(a) * orbitR,
+                        0.02 + Math.sin(a * 1.5 + u * 3.0) * 0.038 + 0.035 * env,
+                        Math.sin(a) * orbitR * 0.30 + 0.04);
+                if (pt.z > -0.15) continue;
+                boolean ripeSlot = (ripeBuds > 0 && i < ripeBuds) || (pbStacks > 0 && i < pbStacks);
+                int mat = (i % 2 == 0)
+                        ? com.myriad.character.ability.AbilityVfxMaterials.HERB_HD_PETAL
+                        : com.myriad.character.ability.AbilityVfxMaterials.HERB_HD_DEW;
+                int tint = overdraft ? (i % 2 == 0 ? 0xFFB05C : 0xFFE394)
+                        : (ripeSlot ? 0xFFF4B0 : accentColor);
+                double sz = (ripeSlot ? 0.058 : 0.042) * (0.76 + 0.24 * env);
+                addHerbBillboard(out, pt, sz, sz, mat, frame + i, tint, 0.92f * env);
+            }
+            if (ward) {
+                addHerbBillboard(out, cup.add(0, 0.015, 0.02), rimSize * 1.38, rimSize * 1.38,
+                        com.myriad.character.ability.AbilityVfxMaterials.HERB_HD_RIM, frame + 2, 0xD8FFF0, 0.72f * env);
+            }
+        }
+
+        // 2. Fluttering canopy leaves shed cleanly during the botanical baton twirl (0.48..0.80).
+        if (!reduced && progress >= 0.48 && progress <= 0.80) {
+            double u = (progress - 0.48) / 0.32;
+            float fade = (float) Math.sin(Math.PI * Math.clamp(u, 0.0, 1.0));
+            for (int i = 0; i < 4; i++) {
+                double drop = Math.clamp(u * 0.95 + i * 0.14, 0.06, 0.96);
+                double driftX = Math.sin(now * 0.22 + i * 1.9) * 0.095 + (i - 1.5) * 0.095;
+                var pt = cup.add(driftX, 0.10 - drop * 0.28, 0.065 + (i % 2 == 0 ? 0.02 : -0.01));
+                if (pt.z > -0.15) continue;
+                double sz = 0.064 * (1.0 - 0.22 * drop);
+                addHerbBillboard(out, pt, sz * 1.18, sz * 0.86,
+                        com.myriad.character.ability.AbilityVfxMaterials.HERB_HD_LEAF,
+                        frame + i, overdraft ? 0xFFB05C : (ripeBuds > 0 && i == 0 ? 0xFFF4B0 : 0x62F095),
+                        (float) (0.96 * fade * (1.0 - 0.35 * drop)));
+            }
+        }
+
+        // 3. Soft rooted tap sprout-ring rising along the heartwood shaft (0.71..0.89).
+        if (progress >= 0.71 && progress <= 0.89) {
+            double u = (progress - 0.71) / 0.18;
+            float fade = (float) Math.sin(Math.PI * Math.clamp(u, 0.0, 1.0));
+            float shaftY = (float) (0.22 + 0.72 * u);
+            var ringF = item.transformPosition(new Vector3f(0f, shaftY, 0f));
+            if (ringF.z < -0.15f) {
+                double sz = 0.075 + 0.045 * u;
+                addHerbBillboard(out, new net.minecraft.world.phys.Vec3(ringF.x, ringF.y, ringF.z),
+                        sz, sz * 0.58, com.myriad.character.ability.AbilityVfxMaterials.HERB_HD_RIM,
+                        frame, coreColor, 0.78f * fade);
+            }
+        }
+        return out;
+    }
+
+    private static void addHerbBillboard(
+            java.util.List<com.myriad.character.ability.AbilityVfxGeometry.Quad> out,
+            net.minecraft.world.phys.Vec3 at, double hw, double hh,
+            int material, int frame, int tint, float alpha) {
+        if (alpha < 0.01f) return;
+        float u0 = (Math.floorMod(frame, 4) * 128 + 0.5f) / 512f;
+        float u1 = u0 + 127f / 512f;
+        float v0 = 0.5f / 128f;
+        float v1 = 1f - v0;
+        var a = at.add(-hw, -hh, 0);
+        var b = at.add(hw, -hh, 0);
+        var c = at.add(hw, hh, 0);
+        var d = at.add(-hw, hh, 0);
+        out.add(new com.myriad.character.ability.AbilityVfxGeometry.Quad(a, b, c, d, tint, alpha, material, false, u0, u1, v0, v1));
+        out.add(new com.myriad.character.ability.AbilityVfxGeometry.Quad(d, c, b, a, tint, alpha, material, true, u0, u1, v0, v1));
     }
 
     private static void drawArm(HandRenderContext event, LocalPlayer player, StaffHandMotion.Pose pose,

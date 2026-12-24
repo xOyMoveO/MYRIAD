@@ -1068,9 +1068,15 @@ public final class AbilityRuntime {
         }
         public UUID actionProjectileFrom(Vec3 launchOrigin, Vec3 aim, double range, double speed, double radius,
                 BiConsumer<LivingEntity, Vec3> impact) {
+            return actionProjectileFrom(launchOrigin, aim, range, speed, radius, 0, impact);
+        }
+
+        /** Optional visual source tag. Collision, travel time and instance cancellation stay shared. */
+        public UUID actionProjectileFrom(Vec3 launchOrigin, Vec3 aim, double range, double speed, double radius,
+                int visualSource, BiConsumer<LivingEntity, Vec3> impact) {
             UUID id = UUID.randomUUID();
             projectileAlong(launchOrigin, aim, range, speed, radius, false, false,
-                    (target, returning, contact) -> impact.accept(target, contact), pos -> {}, id);
+                    (target, returning, contact) -> impact.accept(target, contact), pos -> {}, id, visualSource);
             return id;
         }
 
@@ -1092,10 +1098,19 @@ public final class AbilityRuntime {
             projectileAlong(player.getEyePosition(),aim,range,speed,radius,pierce,returning,impact,onEnd,actionId);
         }
         private void projectileAlong(Vec3 launchOrigin,Vec3 aim,double range,double speed,double radius,boolean pierce,boolean returning,FlightImpact impact,Consumer<Vec3> onEnd,UUID actionId){
+            projectileAlong(launchOrigin,aim,range,speed,radius,pierce,returning,impact,onEnd,actionId,0);
+        }
+        private void projectileAlong(Vec3 launchOrigin, Vec3 aim, double range, double speed, double radius,
+                                     boolean pierce, boolean returning, FlightImpact impact, Consumer<Vec3> onEnd,
+                                     UUID actionId, int visualSource) {
             Vec3 initial=aim.lengthSqr()<1E-8?forward(1):aim.normalize();
             double velocity=speed*com.myriad.combat.HeroProjectileTuning.SPEED;
             double padding=radius*com.myriad.combat.HeroProjectileTuning.ENTITY_PADDING;
             final class Flight implements Task {
+                void trace(Vec3 from, Vec3 to) {
+                    if (visualSource == 0) AbilityVisuals.flight(Cast.this, from, to, age, back, visual);
+                    else AbilityVisuals.fieldLayer(Cast.this, AbilityVfxGeometry.FLIGHT, from, to, .22, visualSource, 3, visual);
+                }
                 final Vec3 launchEye=launchOrigin;
                 Vec3 pos=launchEye.add(initial.scale(.4)),direction=initial;double traveled;boolean back;
                 final Set<UUID> hit=new HashSet<>();final int visual=newVisualInstance();int age;boolean ended;
@@ -1116,7 +1131,7 @@ public final class AbilityRuntime {
                                 muzzle.showWindIntercept();
                                 skill.projectileBlockedByWind(Cast.this,muzzle.end());
                             }
-                            AbilityVisuals.flight(Cast.this,launchEye,muzzle.end(),age,false,visual);
+                            trace(launchEye,muzzle.end());
                             pos=muzzle.end();
                             return finish(true);
                         }
@@ -1142,21 +1157,21 @@ public final class AbilityRuntime {
                     for(var collision:targets){var target=collision.target();hit.add(target.getUUID());
                         Vec3 contact=collision.point();
                         if(!pierce){
-                            AbilityVisuals.flight(Cast.this,pos,contact,age,back,visual);
+                            trace(pos,contact);
                         }
                         impact.accept(target,back,contact);AbilityVisuals.burst(Cast.this,target.position().add(0,.5,0),.55);if(!pierce)return finish(false);}
                     if(!back&&com.myriad.character.skills.yike.RefractionPrisms.onSkillSegment(Cast.this,pos,end,padding)!=null&&!pierce){
-                        AbilityVisuals.flight(Cast.this,pos,end,age,back,visual);
+                        trace(pos,end);
                         return finish(false);
                     }
                     Vec3 barricadeHit=!back?com.myriad.character.skills.rivet.RivetBarricades.onSkillSegment(Cast.this,pos,end,padding):null;
                     if(barricadeHit!=null&&!pierce){
-                        AbilityVisuals.flight(Cast.this,pos,barricadeHit,age,back,visual);
+                        trace(pos,barricadeHit);
                         return finish(false);
                     }
                     if(!pierce&&!returning&&!segment.blocked()&&actionId!=null)
                         com.myriad.character.skills.shuo.ShuoCombat.missedSegment(player,pos,end,padding);
-                    AbilityVisuals.flight(Cast.this,pos,end,age,back,visual);traveled+=pos.distanceTo(end);pos=end;
+                    trace(pos,end);traveled+=pos.distanceTo(end);pos=end;
                     if(actionId!=null)updateProjectilePosition(actionId,pos);
                     if(segment.windBlocked()){segment.showWindIntercept();skill.projectileBlockedByWind(Cast.this,end);}
                     if(segment.blocked())return finish(true);

@@ -71,7 +71,8 @@ public final class RainbowCalibration extends AbilitySkill {
             YikeAudio.play(c.player,"mark",hit.target().position(),.45f,1.25f);
         }else {
             WeaponPosePayload.play(c.player,Move.MARK_TICK,4);
-            YikeVfx.target(c,"mark_"+Math.min(2,m.count),hit.target(),.7f,12);
+            int visualLife=Math.min(8,Math.max(1,(int)(m.until-c.now())));
+            YikeVfx.target(c,"mark_"+Math.min(2,m.count),hit.target(),.7f,visualLife);
         }
         syncHudCounters(c.player,targets,c.now());
     }
@@ -80,8 +81,10 @@ public final class RainbowCalibration extends AbilitySkill {
         // Keep cast identities until ordinary lifecycle cleanup, so expired/cleared stacks do not re-mark a long cast.
         for(var e:targets.entrySet())if(e.getValue().count>0){
             if(c.now()>=e.getValue().until)e.getValue().count=0;
-            else if(c.now()%6==0&&c.player.level().getEntity(e.getKey()) instanceof net.minecraft.world.entity.LivingEntity target)
-                YikeVfx.target(c,"mark_"+Math.min(2,e.getValue().count),target,.7f,8);
+            else if(c.now()%6==0&&c.player.level().getEntity(e.getKey()) instanceof net.minecraft.world.entity.LivingEntity target){
+                int visualLife=Math.min(8,Math.max(1,(int)(e.getValue().until-c.now())));
+                YikeVfx.target(c,"mark_"+Math.min(2,e.getValue().count),target,.7f,visualLife);
+            }
         }
         syncHudCounters(c.player,targets,c.now());
     }

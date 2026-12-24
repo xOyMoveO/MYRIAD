@@ -99,6 +99,7 @@ public final class LuoxiaPoseClient {
             }
             case STEP -> {
                 if (p.work() < 1) steps.put(p.owner(), new Sample(p, now)); else steps.remove(p.owner());
+                if (owner) FIRST_PERSON.accept(p, now + (double) mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
             }
             case CANCEL -> {
                 Sample old = bows.get(p.owner());

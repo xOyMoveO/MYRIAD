@@ -23,25 +23,29 @@ public final class YikeVfxGeometry {
         limit=p.kind()==AbilityVfxGeometry.FLIGHT?(reduced?192:512):(reduced?96:192);
     }
     public static int signal(AbilityVfxPayload p){return (int)Math.floor(p.angle()+1E-4);}
-    public static boolean continuousBeam(AbilityVfxPayload p){return p.theme()==THEME&&p.kind()==AbilityVfxGeometry.BEAM&&(signal(p)==BEAM||signal(p)==BEAM_END);}
+    public static boolean continuousBeam(AbilityVfxPayload p){return p.theme()==THEME&&p.kind()==AbilityVfxGeometry.BEAM&&(signal(p)==BEAM||signal(p)==BEAM_END||signal(p)==SPLIT_BEAM);}
     /** Preparation packets carry authoritative windup progress in the fractional signal, not receipt age. */
     public static double preparation(AbilityVfxPayload p){return Math.clamp((p.angle()-signal(p))/.4,0,1);}
     public static boolean movingBody(AbilityVfxPayload p){return p.theme()==THEME&&p.kind()==AbilityVfxGeometry.FLIGHT&&p.instance()>0;}
     public static String modelKey(int signal,boolean reduced){return (signal==BASIC?"basic":signal==HEAVY?"heavy":"shell")+(reduced?"_lod":"");}
     public static int modelFaces(int signal,boolean reduced){return MODELS.faces(modelKey(signal,reduced));}
     public static int modelParts(int signal,boolean reduced){return MODELS.parts(modelKey(signal,reduced));}
-    public static double modelLength(int signal){return (signal==BASIC?.22:signal==HEAVY?1.2:.62)*RosterVfxTuning.PROJECTILE_SCALE;}
+    public static double modelLength(int signal){return (signal==BASIC?.22:signal==HEAVY?1.2:signal==SHRAPNEL?.42:.62)*RosterVfxTuning.PROJECTILE_SCALE;}
     public static AbilityVfxPayload wakeForFlight(AbilityVfxPayload p){
         if(!movingBody(p)||p.from().distanceToSqr(p.to())<1E-10)return null;
-        return new AbilityVfxPayload(p.owner(),-1,THEME,p.variant(),AbilityVfxGeometry.TRAIL,p.from(),p.to(),p.radius(),p.angle(),signal(p)==BASIC?4:6,p.started(),false);
+        int s=signal(p);
+        int wakeLife=s==BASIC?4:s==SHRAPNEL?5:s==SHELL_REFRACT_2?7:6;
+        return new AbilityVfxPayload(p.owner(),-1,THEME,p.variant(),AbilityVfxGeometry.TRAIL,p.from(),p.to(),p.radius(),p.angle(),wakeLife,p.started(),false);
     }
+    private static boolean markSignal(int s){return s==MARK1||s==MARK2||s==MARK_BURST;}
     private static boolean sameLane(AbilityVfxPayload a,AbilityVfxPayload b){
         if(a.theme()!=THEME||b.theme()!=THEME||a.owner()!=b.owner()||a.variant()!=b.variant()||a.anchor()!=b.anchor()||a.instance()!=b.instance())return false;
         int s=signal(a),t=signal(b);
         if(s==BEAM&&t==BEAM_CHARGE||s==MUZZLE&&t==MUZZLE_CHARGE||s==LAST_MUZZLE&&t==MUZZLE_CHARGE)return true;
+        if(markSignal(s)&&markSignal(t))return true;
         return a.kind()==b.kind()&&s==t;
     }
-    private static boolean refreshed(AbilityVfxPayload p){int s=signal(p);return s==HEAVY_WARNING||s==BEAM||s==BEAM_CHARGE||s==MUZZLE_CHARGE||s==DEPLOY||s==MARK1||s==MARK2||s==PRISM;}
+    private static boolean refreshed(AbilityVfxPayload p){int s=signal(p);return s==HEAVY_WARNING||s==BEAM||s==SPLIT_BEAM||s==BEAM_CHARGE||s==MUZZLE_CHARGE||s==DEPLOY||s==MARK1||s==MARK2||s==PRISM||s==BARRIER||s==MOBILE_HASTE;}
     public static boolean replaces(AbilityVfxPayload incoming,AbilityVfxPayload old){return sameLane(incoming,old)&&incoming.started()>=old.started()&&(refreshed(incoming)||refreshed(old));}
     public static boolean obsolete(AbilityVfxPayload incoming,AbilityVfxPayload old){return sameLane(incoming,old)&&incoming.started()<old.started()&&(refreshed(incoming)||refreshed(old));}
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced){
@@ -131,10 +135,45 @@ public final class YikeVfxGeometry {
         face(a,b,c,d,color,alpha,color==CORE?YIKE_HD_SHIELD:YIKE_HD_ARC);
         ribbon(a,b,normal,.018,PHOTON,alpha*.85);ribbon(c,d,normal,.018,CORE,alpha*.75);
     }
-    /** Original event envelope: core flash, planar shock sectors, digital fragments, heavy afterglow. */
+    private static Vec3 horizontalForward(Vec3 delta){
+        Vec3 flat=new Vec3(delta.x,0,delta.z);
+        return flat.lengthSqr()<1E-8?Z:flat.normalize();
+    }
+    /** Prism ground base with an explicit open front notch facing +hf. */
+    private void prismBaseNotch(Vec3 at,Vec3 hf,Vec3 hs,double baseRadius,double alpha,boolean cracked){
+        int segments=reduced?5:6;
+        // Leave a 64-degree open aperture centered on +hf so the notch clearly marks the outbound axis.
+        double gap=Math.toRadians(32),start=gap,sweep=Math.PI*2-gap*2;
+        for(int i=0;i<segments;i++){
+            double a0=start+sweep*i/segments,a1=start+sweep*(i+1)/segments;
+            Vec3 p0=at.add(hf.scale(Math.cos(a0)*baseRadius)).add(hs.scale(Math.sin(a0)*baseRadius));
+            Vec3 p1=at.add(hf.scale(Math.cos(a1)*baseRadius)).add(hs.scale(Math.sin(a1)*baseRadius));
+            ribbon(p0,p1,UP,.032,cracked&&i%2==0?PULSE:PHOTON,alpha);
+        }
+        // Bright open-notch forward lip ticks and compact chevron along +hf.
+        Vec3 leftLip=at.add(hf.scale(Math.cos(gap)*baseRadius)).add(hs.scale(Math.sin(gap)*baseRadius));
+        Vec3 rightLip=at.add(hf.scale(Math.cos(gap)*baseRadius)).subtract(hs.scale(Math.sin(gap)*baseRadius));
+        ribbon(leftLip,leftLip.add(hf.scale(.24)),UP,.030,CORE,alpha*.95);
+        ribbon(rightLip,rightLip.add(hf.scale(.24)),UP,.030,CORE,alpha*.95);
+        Vec3 tip=at.add(hf.scale(baseRadius+.58));
+        Vec3 backL=at.add(hf.scale(baseRadius+.22)).add(hs.scale(.26));
+        Vec3 backR=at.add(hf.scale(baseRadius+.22)).subtract(hs.scale(.26));
+        ribbon(backL,tip,UP,.028,CORE,alpha*.92);
+        ribbon(backR,tip,UP,.028,CORE,alpha*.92);
+    }
+    /** Original event envelope: core flash, exact outer blast perimeter, planar shock sectors, fragments. */
     private void impact(Vec3 at,double radius,int signal){
         boolean heavy=signal==HEAVY_IMPACT,denial=signal==DENIAL_BURST;
         double r=radius,panelT=Math.clamp((age-1)/2.6,0,1),energy=1-progress;
+        if(signal==IMPACT||denial||heavy){
+            int rimN=reduced?4:heavy?8:6;
+            double rimAlpha=Math.min(1,energy*1.25)*(heavy?.92:.85);
+            double rimSpan=Math.min(.42,r*.24);
+            for(int i=0;i<rimN;i++){
+                double a=i*Math.PI*2/rimN;
+                bracket(at.add(0,.025,0),UP,r,a,rimSpan,heavy&&i%2==0?CORE:PHOTON,rimAlpha,heavy?.07:.05);
+            }
+        }
         if(age<1.8){double shrink=1-age/2;photonCore(at.add(0,.25*r,0),UP,Math.min(.9,r*.45)*shrink,Math.min(.28,r*.18)*shrink,.98);}
         if(age<3.5)image(at.add(0,.03,0),X,Z,r*.34,r*.34,YIKE_HD_IMPACT,(1-age/3.5)*.95);
         if(age>=1&&age<9){int n=reduced?3:6;double alpha=Math.min(1,(age-1)*1.5)*Math.min(1,(9-age)/4)*.74;
@@ -162,13 +201,34 @@ public final class YikeVfxGeometry {
     }
     private void draw(AbilityVfxPayload p){
         Vec3 at=p.from(),end=p.to(),delta=end.subtract(at),f=delta.lengthSqr()<1E-10?Z:delta.normalize(),s=side(f),v=s.cross(f).normalize();
+        double segLen=delta.length();
         int signal=signal(p);double r=Math.max(.03,p.radius());
+        if(p.kind()==AbilityVfxGeometry.RETICLE){
+            Vec3 hf=horizontalForward(delta),hs=side(hf);
+            int n=reduced?4:6;
+            for(int i=0;i<n;i++)bracket(at,UP,r,i*Math.PI*2/n,.28,PHOTON,.88,.065);
+            prismBaseNotch(at.add(0,.015,0),hf,hs,.56,.92,false);
+            if(!reduced)image(at.add(0,.008,0),X,Z,r*.55,r*.55,YIKE_HD_RING,.34);
+            return;
+        }
         if(p.kind()==AbilityVfxGeometry.TRAIL){
             double alpha=Math.pow(1-progress,1.5);
             if(signal==BASIC){
                 Vec3 start=end.lerp(at,.22);tailLayer(start,end,s.scale(.014),s.scale(.006),PHOTON,.55*alpha);
                 for(int i=0;i<2;i++){Vec3 center=start.lerp(end,.35+i*.32).add(v.scale(i==0?.025:-.025));double length=start.distanceTo(end)*.04;
                     face(center.add(f.scale(length)).add(s.scale(.007)),center.subtract(f.scale(length)).add(s.scale(.007)),center.subtract(f.scale(length)).subtract(s.scale(.007)),center.add(f.scale(length)).subtract(s.scale(.007)),ACCENT,.6*alpha);}
+            }else if(signal==SHRAPNEL){
+                tailLayer(at,end,s.scale(r*.58),s.scale(r*.18),ACCENT,.72*alpha);
+                tailLayer(at,end,v.scale(r*.30),v.scale(r*.10),CORE,.82*alpha);
+            }else if(signal==SHELL_REFRACT_2){
+                // Second refraction: superheated narrow white-violet core rail along the exact trajectory.
+                tails(at,end,r*.92,f,alpha);
+                tailLayer(at,end,s.scale(r*.40),s.scale(r*.30),CORE,.94*alpha);
+                tailLayer(at,end,v.scale(r*.36),v.scale(r*.24),ACCENT,.82*alpha);
+            }else if(signal==SHELL_REFRACT_1){
+                // First refraction: accelerated high-contrast photon slipstream along the exact trajectory.
+                tails(at,end,r*.95,f,alpha);
+                tailLayer(at,end,s.scale(r*.32),s.scale(r*.22),CORE,.84*alpha);
             }else tails(at,end,r,f,alpha);
             if(age>.35)for(int i=0;i<(reduced?1:3);i++){
                 Vec3 point=at.lerp(end,.22+i*.27);image(point,s,v,r*.55,r*.55,YIKE_HD_MOTES,alpha*.68);
@@ -177,41 +237,106 @@ public final class YikeVfxGeometry {
         }
         if(p.kind()==AbilityVfxGeometry.FLIGHT){
             Vec3 head=at.lerp(end,Math.clamp(age,0,1));boolean basic=signal==BASIC,heavy=signal==HEAVY;
+            boolean refr1=signal==SHELL_REFRACT_1,refr2=signal==SHELL_REFRACT_2,shrapnel=signal==SHRAPNEL;
             double length=modelLength(signal);
             MODELS.append(mesh,modelKey(signal,reduced),head,f,length,YIKE_PROJECTILE_MODEL,1);
             Vec3 rear=head.subtract(f.scale(length*.95)),front=head.subtract(f.scale(length*.08));
-            tailLayer(rear,front,s.scale(r*(basic?.75:1.05)),s.scale(r*.24),PHOTON,.50);
-            tailLayer(rear,front,v.scale(r*.55),v.scale(r*.15),CORE,.42);
-            image(head.subtract(f.scale(length*.28)),s,v,r*.75,r*.75,YIKE_HD_ARC,.55);
+            tailLayer(rear,front,s.scale(r*(basic?.75:shrapnel?.85:refr2?1.12:1.05)),s.scale(r*(refr2?.32:.24)),refr2?ACCENT:PHOTON,refr2?.68:.50);
+            tailLayer(rear,front,v.scale(r*(refr2?.66:.55)),v.scale(r*(refr2?.26:.15)),CORE,refr2?.78:.42);
+            if(refr1||refr2){
+                image(head.subtract(f.scale(length*.34)),s,v,r*(refr2?1.08:.95),r*(refr2?1.08:.95),YIKE_HD_RING,refr2?.74:.62);
+            }
+            if(refr2&&!reduced){
+                tailLayer(head.subtract(f.scale(length*.90)),head.subtract(f.scale(length*.12)),s.scale(r*.22),s.scale(r*.14),CORE,.88);
+            }
+            image(head.subtract(f.scale(length*.28)),s,v,r*.75,r*.75,YIKE_HD_ARC,shrapnel?.62:.55);
             if(age>.12)for(int i=0;i<(reduced?1:3);i++)image(head.subtract(f.scale(length*(.35+i*.18))),s,v,r*.9,r*.9,YIKE_HD_MOTES,.7);
             return;
         }
+        double clearLen=segLen>1E-4?segLen:1.0;
         switch(signal){
-            case BASIC -> {photonCore(at.add(f.scale(.12)),f,.18,.045,.8);ribbon(at.subtract(f.scale(.14)),at,f,.025,PHOTON,.55);
-                image(at,s,v,.10,.10,YIKE_HD_ARC,.52);if(age>.6)image(at.subtract(f.scale(.06)),s,v,.12,.12,YIKE_HD_MOTES,.65);}
+            case BASIC -> {
+                double tipFwd=Math.min(.12,clearLen);
+                photonCore(at.add(f.scale(tipFwd)),f,Math.min(.18,Math.max(.04,tipFwd+.06)),.045,.8);
+                ribbon(at.subtract(f.scale(.12)),at.add(f.scale(Math.min(.04,clearLen))),f,.025,PHOTON,.55);
+                image(at,s,v,.10,.10,YIKE_HD_ARC,.52);if(age>.6)image(at.subtract(f.scale(.05)),s,v,.12,.12,YIKE_HD_MOTES,.65);}
             case BASIC_HIT -> {photonCore(at.add(0,.08,0),UP,.16*(1-progress),.075*(1-progress),.9);
                 if(age>.4)image(at,X,UP,.14,.14,YIKE_HD_IMPACT,.6*(1-progress));
                 if(!reduced)for(int i=0;i<2;i++){Vec3 d=new Vec3(i==0?1:-1,.5,0).scale(.11*progress);image(at.add(d),X,UP,.06,.06,YIKE_HD_MOTES,.8*(1-progress));}}
-            case IMPACT,DENIAL_BURST,HEAVY_IMPACT,BEAM_HIT,MARK_BURST,REFRACT_BURST -> impact(at,r,signal);
-            case PRISM -> {
-                double intact=r<1?.55:1.0;
-                int sides=reduced?3:4;
-                double radius=.42;
-                for(int i=0;i<sides;i++){
-                    double a0=i*Math.PI*2/sides+.35,a1=(i+1)*Math.PI*2/sides+.35;
-                    Vec3 b0=at.add(Math.cos(a0)*radius,0,Math.sin(a0)*radius);
-                    Vec3 b1=at.add(Math.cos(a1)*radius,0,Math.sin(a1)*radius);
-                    Vec3 t0=at.add(Math.cos(a0)*radius*.48,1.85,Math.sin(a0)*radius*.48);
-                    Vec3 t1=at.add(Math.cos(a1)*radius*.48,1.85,Math.sin(a1)*radius*.48);
-                    face(b0,b1,t1,t0,PHOTON,.62*intact,YIKE_HD_SHIELD);
-                    ribbon(b0,t0,UP,.022,i==0?ACCENT:CORE,.75*intact);
+            case IMPACT,DENIAL_BURST,HEAVY_IMPACT,BEAM_HIT -> impact(at,r,signal);
+            case MARK_BURST -> {
+                if(age<2.4){
+                    Vec3 anchor=at.add(s.scale(.48));
+                    for(int i=0;i<3;i++){
+                        Vec3 tickCenter=anchor.add(0,(i-1)*.20,0);
+                        ribbon(tickCenter.subtract(s.scale(.14)),tickCenter.add(s.scale(.14)),f,.045,i==2?PULSE:CORE,.95*(1-age/2.4));
+                    }
                 }
-                // Faded rainbow outbound guide band along prism's main forward direction.
-                Vec3 guideFrom=at.add(0,.06,0),guideTo=end.add(0,.06,0);
-                tailLayer(guideFrom,guideTo,s.scale(.32),s.scale(.20),PHOTON,.42*intact);
-                ribbon(guideFrom.add(s.scale(.26)),guideTo.add(s.scale(.16)),UP,.026,CORE,.68*intact);
-                ribbon(guideFrom.subtract(s.scale(.26)),guideTo.subtract(s.scale(.16)),UP,.026,ACCENT,.68*intact);
-                if(!reduced)image(at.add(0,1.0,0),s,UP,.45,.65,YIKE_HD_ARC,.48*intact);
+                impact(at,r,signal);
+            }
+            case REFRACT_BURST -> {
+                impact(at,r,signal);
+                Vec3 hf=horizontalForward(delta),hs=side(hf);
+                double sweepLen=r*(.55+.55*progress),alpha=(1-progress)*.9;
+                ribbon(at.add(hs.scale(.20)),at.add(hf.scale(sweepLen)),UP,.042,CORE,alpha);
+                ribbon(at.subtract(hs.scale(.20)),at.add(hf.scale(sweepLen)),UP,.042,ACCENT,alpha);
+            }
+            case PRISM_SHATTER -> {
+                double energy=1-progress;
+                int shards=reduced?4:8;
+                for(int i=0;i<shards;i++){
+                    double a=i*Math.PI*2/shards+.25;
+                    Vec3 out=new Vec3(Math.cos(a),.22+(i%3)*.18,Math.sin(a)).normalize();
+                    Vec3 p0=at.add(out.scale(.18+.65*progress));
+                    Vec3 p1=p0.add(out.scale(.28*(1-.3*progress)));
+                    ribbon(p0,p1,UP,.040,i%2==0?CORE:PULSE,energy*.92);
+                }
+                if(age<2.5)image(at,X,UP,r*.45,r*.45,YIKE_HD_IMPACT,(1-age/2.5)*.9);
+                if(!reduced)image(at,X,UP,r*.65,r*.55,YIKE_HD_MOTES,energy*.78);
+            }
+            case PRISM -> {
+                boolean cracked=r<1;
+                double intact=cracked?.78:1.0;
+                Vec3 hf=horizontalForward(delta),hs=side(hf);
+                // Ground pedestal with explicit open front notch facing +hf (world-locked, never tracks camera).
+                prismBaseNotch(at.add(0,.02,0),hf,hs,.56,.88*intact,cracked);
+                // Three-walled crystal mirror frame: solid back reflector (-hf) + angled side wings (+-hs), open front aperture (+hf).
+                Vec3 backL=at.subtract(hf.scale(.34)).add(hs.scale(.38));
+                Vec3 backR=at.subtract(hf.scale(.34)).subtract(hs.scale(.38));
+                Vec3 frontL=at.add(hf.scale(.24)).add(hs.scale(.44));
+                Vec3 frontR=at.add(hf.scale(.24)).subtract(hs.scale(.44));
+                double h=1.88;
+                Vec3 backLT=backL.add(0,h,0).add(hf.scale(.08)).subtract(hs.scale(.06));
+                Vec3 backRT=backR.add(0,h,0).add(hf.scale(.08)).add(hs.scale(.06));
+                Vec3 frontLT=frontL.add(0,h*.94,0).subtract(hs.scale(.06));
+                Vec3 frontRT=frontR.add(0,h*.94,0).add(hs.scale(.06));
+                // Back mirror face + left/right side reflector faces.
+                face(backL,backR,backRT,backLT,PHOTON,.64*intact,YIKE_HD_SHIELD);
+                face(backL,frontL,frontLT,backLT,PHOTON,.56*intact,YIKE_HD_SHIELD);
+                face(frontR,backR,backRT,frontRT,PHOTON,.56*intact,YIKE_HD_SHIELD);
+                // Structural frame edges + bright front aperture rails marking the open front notch.
+                ribbon(backL,backLT,hf,.026,COBALT,.82*intact);
+                ribbon(backR,backRT,hf,.026,COBALT,.82*intact);
+                ribbon(frontL,frontLT,hs,.034,cracked?PULSE:CORE,.95*intact);
+                ribbon(frontR,frontRT,hs,.034,cracked?PULSE:CORE,.95*intact);
+                ribbon(backLT,backRT,UP,.026,PHOTON,.84*intact);
+                ribbon(backLT,frontLT,UP,.024,PHOTON,.80*intact);
+                ribbon(backRT,frontRT,UP,.024,PHOTON,.80*intact);
+                // Mid-height directional sight bar pointing strictly out the open front notch (+hf).
+                Vec3 midOrigin=at.add(0,.98,0).add(hf.scale(.24));
+                Vec3 midTip=at.add(0,.98,0).add(hf.scale(1.12));
+                ribbon(midOrigin.add(hs.scale(.24)),midTip,UP,.026,CORE,.76*intact);
+                ribbon(midOrigin.subtract(hs.scale(.24)),midTip,UP,.026,ACCENT,.76*intact);
+                if(cracked){
+                    // Unmistakable diagonal fracture lines across the back and side plates after 1st enemy hit.
+                    double pulse=.75+.25*Math.sin(time*.65);
+                    ribbon(backL.add(0,.25,0),backRT.add(0,-.35,0),hf,.042,PULSE,pulse);
+                    ribbon(backR.add(0,.40,0),backLT.add(0,-.45,0),hf,.036,CORE,pulse*.9);
+                    ribbon(frontL.add(0,.35,0),backLT.add(0,-.50,0),hs,.034,PULSE,pulse*.9);
+                    ribbon(frontR.add(0,.55,0),backRT.add(0,-.35,0),hs,.034,PULSE,pulse*.9);
+                }else if(!reduced){
+                    image(at.add(0,1.0,0).subtract(hf.scale(.10)),hs,UP,.38,.60,YIKE_HD_ARC,.46);
+                }
             }
             case DISSIPATE -> {for(int i=0;i<(reduced?3:5);i++){double a=i*2.4;Vec3 out=new Vec3(Math.cos(a),.25,Math.sin(a));ribbon(at.add(out.scale(r*.2)),at.add(out.scale(r*(.3+.5*progress))),UP,.025,i%4==0?ACCENT:PHOTON,.65*(1-progress));}
                 image(at.add(0,r*.15,0),X,UP,r*.6,r*.4,YIKE_HD_MOTES,.8*(1-progress));}
@@ -226,18 +351,44 @@ public final class YikeVfxGeometry {
                 if(signal==HEAVY_WARNING){ribbon(at.add(-.15,.015,0),at.add(.15,.015,0),UP,.019,CORE,.7);ribbon(at.add(0,.015,-.15),at.add(0,.015,.15),UP,.019,CORE,.7);}
             }
             case MARK1,MARK2 -> {
-                int n=signal==MARK1?1:2;double shimmer=.75+.12*Math.sin(time*.25);
-                for(int i=0;i<n;i++)bracket(at.add(s.scale(.45)),f,r*.48,-.8+i*2.1,.16,PHOTON,shimmer);
-                image(at.add(s.scale(.45)),s,v,r*.28,r*.28,YIKE_HD_ARC,.55);
-                image(at.add(s.scale(.45)),s,v,r*.13,r*.13,YIKE_HD_SPARK,.38+.3*Math.max(0,Math.sin(time*.55)));
+                int lit=signal==MARK1?1:2;double shimmer=.82+.14*Math.sin(time*.28);
+                Vec3 anchor=at.add(s.scale(.48));
+                // Three-segment calibration gauge on the target's side: lit segments glow cyan/white, unfilled slots stay dim.
+                for(int i=0;i<3;i++){
+                    Vec3 slot=anchor.add(0,(i-1)*.20,0);
+                    boolean active=i<lit;
+                    double half=active?.14:.10;
+                    ribbon(slot.subtract(s.scale(half)),slot.add(s.scale(half)),f,active?.042:.020,active?(i==1?ACCENT:CORE):COBALT,active?shimmer:.34);
+                    if(active)ribbon(slot.subtract(s.scale(half*.85)),slot.add(s.scale(half*.85)),f,.022,PHOTON,shimmer*.92);
+                }
+                if(!reduced){
+                    image(anchor,s,v,r*.24,r*.30,YIKE_HD_ARC,.42);
+                    image(anchor.add(0,(lit-2)*.20,0),s,v,r*.11,r*.11,YIKE_HD_SPARK,.42+.3*Math.max(0,Math.sin(time*.55)));
+                }
             }
             case BARRIER -> {
+                boolean boosted=r>.8;
                 for(int i=0;i<3;i++){double a=i*Math.PI*2/3;Vec3 out=new Vec3(Math.cos(a),0,Math.sin(a)),base=at.add(out.scale(.5)),tangent=new Vec3(-Math.sin(a),0,Math.cos(a)).scale(.23);
                     Vec3 a0=base.add(tangent).add(0,-.4,0),b=base.subtract(tangent).add(0,-.4,0),c=base.subtract(tangent.scale(.75)).add(0,.4,0),d=base.add(tangent.scale(.75)).add(0,.4,0);
-                    face(d,c,b,a0,COBALT,.62,YIKE_HD_SHIELD);ribbon(a0,d,out,.024,PHOTON,.82);ribbon(b,c,out,.024,PHOTON,.82);ribbon(c,d,out,.020,CORE,.8);
+                    face(d,c,b,a0,boosted?PHOTON:COBALT,boosted?.72:.62,YIKE_HD_SHIELD);ribbon(a0,d,out,.024,PHOTON,.82);ribbon(b,c,out,.024,PHOTON,.82);ribbon(c,d,out,boosted?.030:.020,boosted?ACCENT:CORE,.88);
                     Vec3 center=base.add(0,.04,0);ribbon(center.subtract(tangent.scale(.2)),center.add(tangent.scale(.2)),out,.022,CORE,.8);
+                    if(boosted){
+                        Vec3 crown=base.add(0,.48,0);
+                        ribbon(crown.subtract(tangent.scale(.65)),crown.add(tangent.scale(.65)),out,.026,CORE,.90);
+                    }
                     if(!reduced&&age>1)image(center,tangent,UP,.20,.32,YIKE_HD_MOTES,.55);
                 }
+            }
+            case MOBILE_HASTE -> {
+                Vec3 hf=horizontalForward(delta),hs=side(hf);
+                double pulse=.75+.2*Math.sin(time*.45);
+                for(int i=0;i<(reduced?2:3);i++){
+                    double offset=-.22-i*.28-((time*.08)%0.25);
+                    Vec3 apex=at.add(0,-.82+.08*i,0).add(hf.scale(offset));
+                    ribbon(apex.subtract(hf.scale(.20)).add(hs.scale(.32)),apex,UP,.030,i==0?CORE:PHOTON,pulse*(1-i*.22));
+                    ribbon(apex.subtract(hf.scale(.20)).subtract(hs.scale(.32)),apex,UP,.030,i==0?CORE:ACCENT,pulse*(1-i*.22));
+                }
+                if(!reduced)image(at.add(0,-.75,0).subtract(hf.scale(.35)),hs,UP,.34,.22,YIKE_HD_MOTES,.55);
             }
             case FIXED,MOBILE -> {
                 boolean mobile=signal==MOBILE;double rr=mobile?.43:.65;int n=mobile?2:3;
@@ -257,20 +408,38 @@ public final class YikeVfxGeometry {
             }
             case MUZZLE_CHARGE,BEAM_CHARGE -> {
                 double t=preparation(p),rr=(signal==BEAM_CHARGE?.34:.2)*(1-t*.65);
+                double f16=Math.min(.16,clearLen),f19=Math.min(.19,clearLen),f20=Math.min(.20,clearLen),f24=Math.min(.24,clearLen);
                 for(int i=0;i<3;i++){double a=i*Math.PI*2/3;Vec3 out=s.scale(Math.cos(a)).add(v.scale(Math.sin(a)));
-                    ribbon(at.add(out.scale(rr)).subtract(f.scale(.08)),at.add(out.scale(rr*.32)).add(f.scale(.2)),v,.018,PHOTON,.62);
-                    bracket(at.add(f.scale(.16)),f,rr+.07,a,.10,PHOTON,.65);}
-                image(at.add(f.scale(.16)),s,v,rr,rr,YIKE_HD_RING,.75);
-                image(at.add(f.scale(.19)),s,v,rr*.85,rr*.85,YIKE_HD_VEIL,.36);
-                if(t>.55)photonCore(at.add(f.scale(.24)),f,.11,.025,.5+t*.35);
+                    ribbon(at.add(out.scale(rr)).subtract(f.scale(.08)),at.add(out.scale(rr*.32)).add(f.scale(f20)),v,.018,PHOTON,.62);
+                    bracket(at.add(f.scale(f16)),f,rr+.07,a,.10,PHOTON,.65);}
+                image(at.add(f.scale(f16)),s,v,rr,rr,YIKE_HD_RING,.75);
+                image(at.add(f.scale(f19)),s,v,rr*.85,rr*.85,YIKE_HD_VEIL,.36);
+                if(t>.55)photonCore(at.add(f.scale(f24)),f,Math.min(.11,f24),.025,.5+t*.35);
             }
             case MUZZLE,LAST_MUZZLE -> {
-                if(age<1.4)photonCore(at.add(f.scale(.35)),f,signal==LAST_MUZZLE?.4:.27,.045,.95);
-                if(age<2)image(at.add(f.scale(.15)),s,v,.21,.21,YIKE_HD_IMPACT,.75*(1-age/2));
+                double f15=Math.min(.15,clearLen),f18=Math.min(.18,clearLen),f35=Math.min(.35,clearLen);
+                if(age<1.4)photonCore(at.add(f.scale(f35)),f,Math.min(signal==LAST_MUZZLE?.4:.27,f35+.05),.045,.95);
+                if(age<2)image(at.add(f.scale(f15)),s,v,.21,.21,YIKE_HD_IMPACT,.75*(1-age/2));
                 double t=Math.clamp(age/5,0,1);
                 for(int i=0;i<3;i++){double a=i*Math.PI*2/3;Vec3 out=s.scale(Math.cos(a)).add(v.scale(Math.sin(a)));
-                    ribbon(at.add(out.scale(.08)).subtract(f.scale(.16+t*.3)),at.add(f.scale(.18)).add(out.scale(.06)),v,.025,signal==LAST_MUZZLE&&i==0?PULSE:PHOTON,(1-t)*.65);}
+                    ribbon(at.add(out.scale(.08)).subtract(f.scale(.16+t*.3)),at.add(f.scale(f18)).add(out.scale(.06)),v,.025,signal==LAST_MUZZLE&&i==0?PULSE:PHOTON,(1-t)*.65);}
                 if(age>.7)image(at.subtract(f.scale(.05+t*.12)),s,v,.23,.23,YIKE_HD_MOTES,.8*(1-t));
+            }
+            case SPLIT_BEAM -> {
+                double length=at.distanceTo(end);
+                Vec3 coreStart=at.add(f.scale(Math.min(.15,length*.20)));
+                // Slim high-contrast prismatic core: readable on bright walls and preserved intact in reduced/low-particle mode.
+                beamTube(coreStart,end,f,.075,CORE,.94,true);
+                beamTube(coreStart,end,f,.135,ACCENT,.52,false);
+                ribbon(at,end,v,.095,CORE,.90);
+                ribbon(at,end,s,.075,ACCENT,.78);
+                for(int sign:new int[]{-1,1})ribbon(at.add(s.scale(sign*.17)),end.add(s.scale(sign*.17)),v,.020,PHOTON,.58);
+                if(!reduced){
+                    for(int i=0;i<4;i++){double t=((time/7.0+i*.25)%1+1)%1,a=time*.36+i*Math.PI*.5;
+                        Vec3 offset=s.scale(Math.cos(a)*.19).add(v.scale(Math.sin(a)*.19));
+                        Vec3 a0=at.add(f.scale(length*t)).add(offset),b0=at.add(f.scale(Math.min(length,length*t+.65))).add(offset);
+                        ribbon(a0,b0,v,.055,i%2==0?ACCENT:PHOTON,.64);}
+                }
             }
             case BEAM,BEAM_END -> {
                 double length=at.distanceTo(end),stop=signal==BEAM_END?Math.pow(1-progress,1.7):1;
@@ -280,13 +449,14 @@ public final class YikeVfxGeometry {
                 beamTube(coreStart,tip,f,.11*power,CORE,.96*power,true);
                 beamTube(coreStart,tip,f,.21*power,PHOTON,.52*power,false);
                 ribbon(at,tip,v,.13*power,CORE,.94*power);ribbon(at,tip,s,.10*power,CORE,.88*power);
-                ribbon(at,tip,v,.45*power,PHOTON,.52*power);
-                // The actual PNG contains substantial negative space. Let its colored
-                // curtain occupy the supported width without painting an opaque slab.
-                Vec3 veil=v.scale(.58*power);
-                face(at.add(veil),at.subtract(veil),tip.subtract(veil),tip.add(veil),PHOTON,.70*power,YIKE_HD_VEIL);
-                Vec3 veilSide=s.scale(.45*power);
-                face(at.add(veilSide),at.subtract(veilSide),tip.subtract(veilSide),tip.add(veilSide),PHOTON,.48*power,YIKE_HD_VEIL);
+                ribbon(at,tip,v,.36*power,PHOTON,.44*power);
+                // Keep silhouettes and overhead health bars legible on bright walls by restraining curtain opacity and dropping it in reduced mode.
+                if(!reduced){
+                    Vec3 veil=v.scale(.46*power);
+                    face(at.add(veil),at.subtract(veil),tip.subtract(veil),tip.add(veil),PHOTON,.42*power,YIKE_HD_VEIL);
+                    Vec3 veilSide=s.scale(.36*power);
+                    face(at.add(veilSide),at.subtract(veilSide),tip.subtract(veilSide),tip.add(veilSide),PHOTON,.30*power,YIKE_HD_VEIL);
+                }
                 for(int sign:new int[]{-1,1})ribbon(at.add(s.scale(sign*.24*power)),tip.add(s.scale(sign*.24*power)),v,.023*power,PHOTON,.62*power);
                 int n=reduced?3:7;
                 for(int i=0;i<n;i++){double t=((time/8.0+i/(double)n)%1+1)%1,a=time*.32+i*Math.PI*.8;

@@ -16,6 +16,11 @@ import com.myriad.combat.DamageCalc;
 import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.skills.yingxiao.NightVfxGeometry;
+import com.myriad.network.payload.AbilityVfxPayload;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -80,6 +85,7 @@ public final class YingxiaoShadowCloneChecks {
             var daggerLane = new DaggerSynchronizationLane(3);
             var dashClonesLane = new DashClonesLane(4);
             var ultClonesLane = new UltimateClonesLane(5);
+            var cues = new CueLane(6);
             for (int tick = 1; tick <= TOTAL_TICKS; tick++) {
                 final int elapsed = tick;
                 h.runAfterDelay(tick, () -> {
@@ -103,6 +109,7 @@ public final class YingxiaoShadowCloneChecks {
                         daggerLane.step(elapsed);
                         dashClonesLane.step(elapsed);
                         ultClonesLane.step(elapsed);
+                        cues.step(elapsed);
                         if (elapsed == TOTAL_TICKS) {
                             done = true;
                             cleanup();
@@ -275,8 +282,18 @@ public final class YingxiaoShadowCloneChecks {
                 h.assertTrue(!actorNatural.hasEffect(MobEffects.INVISIBILITY) && ShadowClones.count(actorNatural) == 0,
                         "Natural W stealth expiry does not spawn a shadow clone");
             }
+            if (tick == 130) {
+                // Both cooldowns have expired. A second opponent inside the radius suppresses the proc.
+                targetPa.setPos(targetPb.position().add(3.9, 0, 0));
+                var qCast = AbilityRuntime.context(actorPb, FirstGroupSkills.node("yingxiao", 2));
+                float before = targetPb.getHealth();
+                qCast.damageRapid(targetPb, 10, DamageCalc.Kind.PHYSICAL);
+                h.assertTrue(Math.abs(before - targetPb.getHealth() - 10) < .05,
+                        "A second enemy 3.9 blocks away suppresses isolation");
+            }
             if (tick == 132) {
-                // 10 + 120 = 130 -> 6s ICD expired
+                targetPa.setPos(targetPb.position().add(4.1, 0, 0));
+                // The rejected proc did not consume the ready cooldown.
                 var qCast = AbilityRuntime.context(actorPb, FirstGroupSkills.node("yingxiao", 2));
                 float hp3 = targetPb.getHealth();
                 qCast.damageRapid(targetPb, 10, DamageCalc.Kind.PHYSICAL);
@@ -528,7 +545,22 @@ public final class YingxiaoShadowCloneChecks {
 
                 // E-B recast while rooted must fail
                 h.assertTrue(ebActor.position().distanceTo(origin.add(8, 0, 7)) < 0.15, "E-B reaches 7-block endpoint");
+                // Keep the anchor instance fixed and change only the actual return condition.
+                var data = PlayerDataProvider.get(ebActor);
+                var landing = ebActor.position();
+                ebActor.setPos(origin.add(8,0,19));
+                ShadowClones.tick(ebActor);
+                h.assertTrue(data.getDirectBuff(ShadowClones.RETURN_E) == ShadowClones.TOO_FAR, "Distant E anchor");
+                ebActor.setPos(landing);
+                BlockPos blocked = BlockPos.containing(origin.add(8,0,0));
+                var previous = h.getLevel().getBlockState(blocked);
+                h.getLevel().setBlockAndUpdate(blocked, Blocks.STONE.defaultBlockState());
+                ShadowClones.tick(ebActor);
+                h.assertTrue(data.getDirectBuff(ShadowClones.RETURN_E) == ShadowClones.UNSAFE, "Blocked E anchor");
+                h.getLevel().setBlockAndUpdate(blocked, previous);
                 PlayerDataProvider.get(ebActor).setBuff("g1_root", 20);
+                ShadowClones.tick(ebActor);
+                h.assertTrue(data.getDirectBuff(ShadowClones.RETURN_E) == ShadowClones.ROOTED, "Root blocks E return");
                 SkillSystem.cast(ebActor, CharacterType.SLOT_E);
                 h.assertTrue(ebActor.position().distanceTo(origin.add(8, 0, 7)) < 0.15,
                         "Rooted yingxiao cannot recast E-B return");
@@ -673,7 +705,7 @@ public final class YingxiaoShadowCloneChecks {
                         "R-A rear blink stab deals 219 * 1.10 = 240.9; got " + blinkLoss);
             }
             if (tick == 20) {
-                // Aim at raTarget and fire Q while DeathMark is active (main + regular clone hit, NO ult clone since recast will return)
+                // Aim at raTarget and fire Q while DeathMark is active (include every linked clone before the return)
                 Vec3 to = raTarget.getBoundingBox().getCenter().subtract(raActor.getEyePosition());
                 raActor.setYRot((float) Math.toDegrees(Math.atan2(-to.x, to.z)));
                 raActor.setXRot((float) Math.toDegrees(-Math.atan2(to.y, Math.hypot(to.x, to.z))));
@@ -685,6 +717,9 @@ public final class YingxiaoShadowCloneChecks {
                 h.assertTrue(!rbSwapActor.hasEffect(MobEffects.INVISIBILITY), "R-B 1s short invisibility expires after 20 ticks");
                 // R-A recast blocked while rooted, succeeds once root cleared
                 PlayerDataProvider.get(raActor).setBuff("g1_root", 10);
+                ShadowClones.tick(raActor);
+                h.assertTrue(PlayerDataProvider.get(raActor).getDirectBuff(ShadowClones.RETURN_R) == ShadowClones.ROOTED,
+                        "Root blocks R return independently of the victim countdown");
                 SkillSystem.cast(raActor, CharacterType.SLOT_R);
                 h.assertTrue(raActor.position().distanceTo(origin) > 3.0, "Rooted actor cannot R-A recast back");
                 PlayerDataProvider.get(raActor).setBuff("g1_root", 0);
@@ -704,6 +739,75 @@ public final class YingxiaoShadowCloneChecks {
         }
     }
 
+    /** Authoritative cues: launch identity, concealment and contact are separate assertions. */
+    private final class CueLane {
+        final Vec3 origin;
+        final ServerPlayer owner, target;
+        int ult;
+
+        CueLane(int lane) {
+            origin = prepareLane(lane);
+            owner = spawnHero("yingxiao", origin, Faction.GUARDIAN, 20);
+            target = spawnHero("tianxing", origin.add(0, 0, 6), Faction.DESTRUCTION, 20);
+            target.setYRot(180);
+            var data = PlayerDataProvider.get(owner);
+            for (String suffix : List.of("pa","n1","n2","ua")) data.setSkillLevel("g1_yingxiao_" + suffix, 1);
+        }
+
+        void step(int tick) {
+            if (tick == 1) {
+                var pos = target.position();
+                for (int degrees : new int[]{59, 61, -59, -61}) {
+                    double a = Math.toRadians(degrees);
+                    h.assertTrue(ShadowClones.isBehind(pos.add(Math.sin(a),0,Math.cos(a)),target) == (Math.abs(degrees)<60),
+                            "120 degree sector edge " + degrees);
+                }
+                ShadowClones.spawnRegular(owner, origin.add(-2,0,2));
+                ult = ShadowClones.spawnUltimate(owner, origin.add(2,0,10), new Vec3(0,0,-1)).id();
+                SkillSystem.cast(owner, CharacterType.SLOT_W);
+            }
+            if (tick == 9) {
+                var self = received(owner, owner);
+                for (int stage : new int[]{41,42})
+                    h.assertTrue(self.stream().anyMatch(v -> v.personal() && v.angle()==stage), "Owner alone sees shadow identity");
+                h.assertTrue(received(target,owner).stream().noneMatch(v -> v.kind()==AbilityVfxGeometry.BEAM || v.personal()),
+                        "No standing shadow points back to the concealed caster");
+                owner.setPos(origin.add(0,0,1));
+                SkillSystem.cast(owner, CharacterType.SLOT_Q);
+                h.assertTrue(ShadowClones.isAlive(owner,ult), "Active break replaces only the regular slot");
+            }
+            if (tick == 21) {
+                var flights = received(target,owner).stream().filter(v -> v.kind()==AbilityVfxGeometry.FLIGHT).toList();
+                for (int tag : new int[]{0,41,42})
+                    h.assertTrue(flights.stream().anyMatch(v -> v.angle()==tag), "W into Q emits from source " + tag);
+                h.assertTrue(flights.stream().map(AbilityVfxPayload::instance).distinct().count()==3, "Three distinct flights");
+                h.assertTrue(received(target,owner).stream().anyMatch(v -> v.angle()==44 && v.anchor()==target.getId()),
+                        "Rear ultimate dagger confirms a target-side accent");
+                var hits = sounds.getOrDefault(target.getId(),List.of()).stream()
+                        .filter(v -> v.getSound().value() == com.myriad.registry.ModSounds.Night.HIT.sound)
+                        .filter(v -> Math.abs(v.getY()-origin.y)<4).count();
+                h.assertTrue(hits > 0 && hits <= 2, "Same-tick main and regular contact share one impact, got " + hits);
+                ShadowClones.spawnRemnant(owner, origin.add(0,0,3));
+                h.assertTrue(received(owner,owner).stream().anyMatch(v -> v.personal() && v.angle()==43), "Departing remnant has its own seal");
+            }
+            if (tick == 30) {
+                DeathMark.apply(owner,target,1);
+                DeathMark.recordDirectPhysicalHit(owner,target,80,true);
+            }
+            if (tick == 36) {
+                var pulses=received(target,target).stream().filter(v -> NightVfxGeometry.markTicks(v)>0).toList();
+                h.assertTrue(pulses.size()==2 && NightVfxGeometry.markTicks(pulses.get(1))==55,
+                        "Victim receives a 60-tick countdown and a five-tick renewal");
+                h.assertTrue(pulses.stream().allMatch(v -> v.personal() && v.anchor()==target.getId()
+                        && v.from().distanceToSqr(target.position()) < .05), "Victim warning reveals no caster position");
+                target.setHealth(0);
+            }
+            if (tick == 38) {
+                h.assertTrue(PlayerDataProvider.get(owner).getBuff(DeathMark.BUFF_TTL)==0, "Early target death clears mark");
+            }
+        }
+    }
+
     private Vec3 prepareLane(int index) {
         BlockPos base = h.absolutePos(new BlockPos(8 + (index % 3) * 40, 12 + (index / 3) * 12, 4));
         CombatChunks.prepare(h.getLevel(), base);
@@ -719,13 +823,28 @@ public final class YingxiaoShadowCloneChecks {
         return Vec3.atBottomCenterOf(base.above());
     }
 
+    private final Map<Integer, List<AbilityVfxPayload>> visuals = new LinkedHashMap<>();
+    private final Map<Integer, List<ClientboundSoundPacket>> sounds = new LinkedHashMap<>();
+
+    private List<AbilityVfxPayload> received(ServerPlayer viewer, ServerPlayer owner) {
+        return visuals.getOrDefault(viewer.getId(), List.of()).stream().filter(p -> p.owner() == owner.getId()).toList();
+    }
+
     private ServerPlayer spawnHero(String role, Vec3 pos, Faction faction, int level) {
         var p = (ServerPlayer) h.makeMockServerPlayer(GameType.SURVIVAL);
         var connection = new Connection(PacketFlow.SERVERBOUND);
         new io.netty.channel.embedded.EmbeddedChannel(connection);
         p.connection = new ServerGamePacketListenerImpl(h.getLevel().getServer(), connection, p,
                 CommonListenerCookie.createInitial(p.getGameProfile(), false)) {
-            @Override public void send(Packet<?> packet) {}
+            @Override public void send(Packet<?> packet) {
+                if (packet instanceof ClientboundCustomPayloadPacket payload
+                        && payload.payload() instanceof AbilityVfxPayload v && v.theme() == 0) {
+                    visuals.computeIfAbsent(p.getId(), key -> new ArrayList<>()).add(v);
+                }
+                if (packet instanceof ClientboundSoundPacket sound) {
+                    sounds.computeIfAbsent(p.getId(), key -> new ArrayList<>()).add(sound);
+                }
+            }
         };
         p.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
         p.setNoGravity(true);

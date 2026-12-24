@@ -46,6 +46,7 @@ public final class LuoxiaBowView {
     private static HumanoidArm equipArm;
     private static double equipAt;
     private static float initialDrop;
+    private static int inspectSoundStage;
     private static final Map<String,List<Quad>> ARROWS = new HashMap<>();
     private static final List<Quad> FEATHER_LIGHT = List.of(
             new Quad(new Vec3(-.024, .22, .09), new Vec3(.048, .31, .09),
@@ -89,6 +90,53 @@ public final class LuoxiaBowView {
     }
 
     private LuoxiaBowView() {}
+
+    public static void reset() {
+        LuoxiaPoseClient.FIRST_PERSON.cancelInspect();
+        inspectSoundStage = 0;
+        equipOwner = null;
+        equipWorld = null;
+    }
+
+    public static void tick() {
+        var mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (p == null || mc.level == null || !ClientDataHolder.modEnabled()
+                || !"luoxia".equals(ClientDataHolder.characterId())
+                || !p.isAlive() || p.isSpectator() || !p.getMainHandItem().is(ModItems.GUIXIA_BOW.get())
+                || mc.gui.screen() != null || !mc.options.getCameraType().isFirstPerson()) {
+            LuoxiaPoseClient.FIRST_PERSON.cancelInspect();
+            inspectSoundStage = 0;
+            return;
+        }
+        if (p.isSprinting() || p.isUsingItem() || LuoxiaPoseClient.stepping(p)
+                || ClientDataHolder.buffTicks("g1_stun") > 0
+                || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0) {
+            LuoxiaPoseClient.FIRST_PERSON.cancelInspect();
+            inspectSoundStage = 0;
+        }
+    }
+
+    public static void inspect() {
+        var mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (p == null || mc.level == null || !ClientDataHolder.modEnabled()
+                || !"luoxia".equals(ClientDataHolder.characterId())
+                || !p.isAlive() || p.isSpectator() || !p.getMainHandItem().is(ModItems.GUIXIA_BOW.get())
+                || mc.getCameraEntity() != p || mc.gui.screen() != null
+                || !mc.options.getCameraType().isFirstPerson()
+                || p.isSprinting() || p.isUsingItem()
+                || LuoxiaPoseClient.stepping(p) || LuoxiaPoseClient.exclusive(p)
+                || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0
+                || ClientDataHolder.buffTicks("g1_stun") > 0) return;
+        double now = mc.level.getGameTime() + (double) mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        if (LuoxiaPoseClient.FIRST_PERSON.inspect(now)) {
+            inspectSoundStage = 0;
+            mc.level.playLocalSound(p.getX(), p.getEyeY(), p.getZ(),
+                    com.myriad.registry.ModSounds.foley("wood"),
+                    net.minecraft.sounds.SoundSource.PLAYERS, .24f, 1.12f, false);
+        }
+    }
 
     private static boolean usesLockedAim(LuoxiaBowPosePayload cue) {
         return cue != null && (cue.phase() == Phase.LOCK || cue.skill() == 7 && cue.phase() == Phase.RELEASE);
@@ -135,7 +183,33 @@ public final class LuoxiaBowView {
         double pitchLag = Math.clamp(pitch-net.minecraft.util.Mth.lerp(partial,p.xBobO,p.xBob),-12,12);
         var frame = LuoxiaPoseClient.FIRST_PERSON.sample(now,hand==HumanoidArm.LEFT,yaw,pitch,
                 LuoxiaPoseClient.stepping(p),step,walk,yawLag,pitchLag);
-        if (frame.loaded() || frame.releaseAge() >= 0) initialDrop = 0;
+        double inspectProg = LuoxiaPoseClient.FIRST_PERSON.inspectProgress(now);
+        if (frame.loaded() || frame.releaseAge() >= 0 || inspectProg > 0) initialDrop = 0;
+        boolean instantSweet = LuoxiaPoseClient.hasInstantSweetSpot(p);
+        boolean chained = LuoxiaPoseClient.chained(p);
+        int chaseStacks = ClientDataHolder.syncedCounter("g1_luoxia_chase_stacks");
+        boolean duskMark = ClientDataHolder.buffTicks("g1_luoxia_dusk_mark") > 0;
+        if (inspectProg > 0) {
+            if (inspectProg >= 0.56 && inspectSoundStage < 2) {
+                inspectSoundStage = 2;
+                mc.level.playLocalSound(p.getX(), p.getEyeY(), p.getZ(),
+                        net.minecraft.sounds.SoundEvents.ARROW_SHOOT,
+                        net.minecraft.sounds.SoundSource.PLAYERS, .14f, 1.78f, false);
+                mc.level.playLocalSound(p.getX(), p.getEyeY(), p.getZ(),
+                        net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                        net.minecraft.sounds.SoundSource.PLAYERS, .20f, 1.48f, false);
+            } else if (inspectProg >= 0.34 && inspectSoundStage < 1) {
+                inspectSoundStage = 1;
+                mc.level.playLocalSound(p.getX(), p.getEyeY(), p.getZ(),
+                        net.minecraft.sounds.SoundEvents.ARROW_SHOOT,
+                        net.minecraft.sounds.SoundSource.PLAYERS, .16f, 1.58f, false);
+                mc.level.playLocalSound(p.getX(), p.getEyeY(), p.getZ(),
+                        net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                        net.minecraft.sounds.SoundSource.PLAYERS, .22f, 1.22f, false);
+            }
+        } else {
+            inspectSoundStage = 0;
+        }
         var stack = event.getPoseStack();
         stack.pushPose();
         try {
@@ -147,7 +221,8 @@ public final class LuoxiaBowView {
                 stack.mulPose(frame.bow());
                 LuoxiaBowDeformation.submit(p,frame.draw(),frame.stringOffset(),stack,event.getSubmitNodeCollector(),event.getPackedLight());
                 var cue = LuoxiaPoseClient.pose(p);
-                if (LuoxiaPoseClient.chained(p) && (cue == null || cue.skill() != 1))
+                if ((chained && (cue == null || cue.skill() != 1))
+                        || (inspectProg >= 0.24 && inspectProg <= 0.78 && (instantSweet || chaseStacks > 0)))
                     submitMesh(FEATHER_LIGHT,stack,event.getSubmitNodeCollector(),0xF000F0);
             } finally { stack.popPose(); }
             for (int i = 0; i < frame.arrows(); i++) {
@@ -158,7 +233,19 @@ public final class LuoxiaBowView {
                             event.getSubmitNodeCollector(),event.getPackedLight());
                 } finally { stack.popPose(); }
             }
-            readyFerrule(frame,stack,event.getSubmitNodeCollector());
+            if (inspectProg > 0 && frame.readyPulse() >= 0 && (instantSweet || chained)) {
+                var boosted = new LuoxiaBowPrototype.Frame(frame.bow(), frame.target(), frame.draw(),
+                        frame.stringOffset(), frame.serving(), 0, frame.mesh(), frame.roll(),
+                        -1, frame.left(), frame.readyPulse(), true, frame.readyPulse());
+                readyFerrule(boosted, stack, event.getSubmitNodeCollector());
+            } else {
+                readyFerrule(frame,stack,event.getSubmitNodeCollector());
+            }
+            if (inspectProg > 0) {
+                com.myriad.client.firstperson.AttackTrailRenderer.submit(stack, event.getSubmitNodeCollector(),
+                        inspectSunsetQuads(frame, inspectProg, now, chaseStacks, instantSweet, duskMark, chained,
+                                LobbyClient.reducedMotion()));
+            }
         } finally { stack.popPose(); }
         event.setCanceled(true);
         return true;
@@ -292,5 +379,122 @@ public final class LuoxiaBowView {
     private static void vertex(VertexConsumer buffer, PoseStack.Pose pose, Vec3 p, float u, float v, int tint, Vec3 normal, int light) {
         buffer.addVertex(pose.pose(), (float)p.x, (float)p.y, (float)p.z).setColor(0xFF000000 | tint).setUv(u, v)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, (float)normal.x, (float)normal.y, (float)normal.z);
+    }
+
+    /**
+     * Pure-math acoustic bowstring shimmer & rising sunset feathers anchored to Guixia Bow's
+     * vibrating serving during 「落霞 · 拨弦听羽」, linked to Instant Sweet-Spot, Chase stacks & Dusk Mark.
+     */
+    public static List<Quad> inspectSunsetQuads(
+            LuoxiaBowPrototype.Frame frame, double prog, double now,
+            int chaseStacks, boolean instantSweet, boolean duskMark, boolean chained, boolean reduced) {
+        if (prog < 0.26 || prog > 0.84) return List.of();
+        var nockF = frame.bow().transformPosition(new Vector3f(frame.serving(), 0f, 0f));
+        var upperF = frame.bow().transformPosition(new Vector3f(6.78f / 16f, 13.66f / 16f, 0f));
+        var lowerF = frame.bow().transformPosition(new Vector3f(6.78f / 16f, -13.66f / 16f, 0f));
+        if (!Float.isFinite(nockF.x) || !Float.isFinite(nockF.z) || nockF.z > -0.15f) return List.of();
+        var nock = new Vec3(nockF.x, nockF.y, nockF.z);
+        var upper = new Vec3(upperF.x, upperF.y, upperF.z);
+        var lower = new Vec3(lowerF.x, lowerF.y, lowerF.z);
+        var out = new java.util.ArrayList<Quad>(40);
+
+        double t1 = (prog - 0.34) * LuoxiaBowPrototype.INSPECT_DURATION;
+        double t2 = (prog - 0.56) * LuoxiaBowPrototype.INSPECT_DURATION;
+        float p1 = (t1 >= 0 && t1 < 11.0) ? (float) Math.sin(Math.PI * t1 / 11.0) : 0f;
+        float p2 = (t2 >= 0 && t2 < 11.0) ? (float) Math.sin(Math.PI * t2 / 11.0) : 0f;
+        float pluckEnv = Math.max(p1, p2);
+        boolean goldenBoost = instantSweet || chained;
+        int coreTint = goldenBoost ? 0xFFF2CB : 0xFFC65D;
+        int coralTint = goldenBoost ? 0xFF8C66 : 0xFF765B;
+        int stripFrame = (int) Math.floor(now * 0.65);
+
+        // 1. Acoustic sunset ripple & razor-sharp glowing harmonic string chords on each pluck.
+        if (pluckEnv > 0.02f) {
+            double ageNorm = p1 >= p2 ? Math.clamp(t1 / 11.0, 0.0, 1.0) : Math.clamp(t2 / 11.0, 0.0, 1.0);
+            double waveR = 0.115 + 0.115 * ageNorm;
+            addStripQuad(out, nock.add(0, 0, 0.03), waveR, waveR,
+                    com.myriad.character.ability.AbilityVfxMaterials.LUOXIA_IMPACT, stripFrame, coreTint, 0.94f * pluckEnv);
+            // Crisp vibrating luminous bowstring harmonic waves along upper -> nock -> lower (no blurry smudges).
+            double bowAmp = (goldenBoost ? 0.028 : 0.020) * Math.sin(now * 2.2) * pluckEnv;
+            Vec3 strDir = upper.subtract(lower);
+            Vec3 perp = new Vec3(-strDir.y, strDir.x, 0);
+            if (perp.lengthSqr() > 1e-6) perp = perp.normalize();
+            Vec3 midUp = nock.lerp(upper, 0.50).add(perp.scale(bowAmp)).add(0, 0, 0.02);
+            Vec3 midLo = nock.lerp(lower, 0.50).add(perp.scale(-bowAmp)).add(0, 0, 0.02);
+            addGlowRibbon(out, upper.add(0, 0, 0.02), midUp, 0.011 * pluckEnv, coralTint, 0.85f * pluckEnv);
+            addGlowRibbon(out, midUp, nock.add(0, 0, 0.025), 0.014 * pluckEnv, coreTint, 0.94f * pluckEnv);
+            addGlowRibbon(out, nock.add(0, 0, 0.025), midLo, 0.014 * pluckEnv, coreTint, 0.94f * pluckEnv);
+            addGlowRibbon(out, midLo, lower.add(0, 0, 0.02), 0.011 * pluckEnv, coralTint, 0.85f * pluckEnv);
+        }
+
+        // 2. Live Instant Sweet-Spot / Chained / Dusk Mark sunset resonance half-arc around serving.
+        double featherEnv = Math.sin(Math.PI * Math.clamp((prog - 0.28) / 0.54, 0.0, 1.0));
+        if (featherEnv > 0.02 && (goldenBoost || duskMark || chaseStacks >= 3)) {
+            int segs = reduced ? 6 : 10;
+            double arcR = 0.145 + 0.032 * featherEnv;
+            for (int i = 0; i < segs; i++) {
+                double a0 = -Math.PI * 0.65 + (Math.PI * 1.30) * i / segs;
+                double a1 = -Math.PI * 0.65 + (Math.PI * 1.30) * (i + 1) / segs;
+                Vec3 pa = nock.add(Math.cos(a0) * arcR, Math.sin(a0) * arcR, 0.025);
+                Vec3 pb = nock.add(Math.cos(a1) * arcR, Math.sin(a1) * arcR, 0.025);
+                int segCol = (duskMark && (i == 0 || i == segs - 1)) ? 0xC792EA : (i % 2 == 0 ? coreTint : coralTint);
+                addGlowRibbon(out, pa, pb, 0.013 * featherEnv, segCol, (float) (0.88 * featherEnv));
+            }
+        }
+
+        // 3. Drifting sunset feather-plumes scaling with Chase stacks & Dusk Mark (0.28..0.82).
+        if (featherEnv > 0.02) {
+            int bonus = Math.min(3, Math.max(0, chaseStacks + 1) / 2);
+            int feathers = reduced ? 2 : 3 + bonus;
+            double spin = now * 0.20;
+            for (int i = 0; i < feathers; i++) {
+                double a = spin + i * (Math.PI * 2.0 / feathers);
+                double r = 0.165 + 0.045 * featherEnv;
+                var pt = nock.add(Math.cos(a) * r * 0.90,
+                        Math.sin(a) * r * 0.95 + 0.03 * featherEnv,
+                        0.03 + Math.sin(a) * 0.02);
+                if (pt.z > -0.15) continue;
+                int tint = (duskMark && i == feathers - 1) ? 0xC792EA : (i % 2 == 0 ? coreTint : coralTint);
+                double sz = (goldenBoost ? 0.056 : 0.044) * (0.78 + 0.22 * featherEnv);
+                addDiamondPlume(out, pt, sz * 1.35, sz * 0.52, a + Math.PI * 0.5, tint, (float) (0.92 * featherEnv));
+            }
+        }
+        return out;
+    }
+
+    private static void addGlowRibbon(List<Quad> out, Vec3 from, Vec3 to, double hw, int tint, float alpha) {
+        if (alpha < 0.01f || from.z > -0.15 || to.z > -0.15) return;
+        Vec3 d = to.subtract(from);
+        if (d.lengthSqr() < 1e-8) return;
+        Vec3 s = new Vec3(-d.y, d.x, 0);
+        if (s.lengthSqr() < 1e-8) s = new Vec3(1, 0, 0);
+        s = s.normalize().scale(hw);
+        out.add(new Quad(from.subtract(s), to.subtract(s), to.add(s), from.add(s), tint, alpha, 0, false, 0.45f, 0.55f, 0.45f, 0.55f));
+        out.add(new Quad(from.add(s), to.add(s), to.subtract(s), from.subtract(s), tint, alpha, 0, true, 0.45f, 0.55f, 0.45f, 0.55f));
+    }
+
+    private static void addDiamondPlume(List<Quad> out, Vec3 at, double len, double wid, double rot, int tint, float alpha) {
+        if (alpha < 0.01f || at.z > -0.15) return;
+        double c = Math.cos(rot), s = Math.sin(rot);
+        Vec3 along = new Vec3(c * len, s * len, 0);
+        Vec3 across = new Vec3(-s * wid, c * wid, 0);
+        Vec3 n = at.add(along), e = at.add(across), so = at.subtract(along), w = at.subtract(across);
+        out.add(new Quad(n, e, so, w, tint, alpha, 0, false, 0.45f, 0.55f, 0.45f, 0.55f));
+        out.add(new Quad(w, so, e, n, tint, alpha, 0, true, 0.45f, 0.55f, 0.45f, 0.55f));
+    }
+
+    private static void addStripQuad(List<Quad> out, Vec3 at, double hw, double hh,
+                                     int material, int frame, int tint, float alpha) {
+        if (alpha < 0.01f || at.z > -0.15) return;
+        float u0 = (Math.floorMod(frame, 4) * 128 + 0.5f) / 512f;
+        float u1 = u0 + 127f / 512f;
+        float v0 = 0.5f / 128f;
+        float v1 = 1f - v0;
+        var a = at.add(-hw, -hh, 0);
+        var b = at.add(hw, -hh, 0);
+        var c = at.add(hw, hh, 0);
+        var d = at.add(-hw, hh, 0);
+        out.add(new Quad(a, b, c, d, tint, alpha, material, false, u0, u1, v0, v1));
+        out.add(new Quad(d, c, b, a, tint, alpha, material, true, u0, u1, v0, v1));
     }
 }

@@ -65,7 +65,9 @@ public final class StaffHandChecks {
 
     private static void verifyFrostInspect(GameTestHelper h) {
         var herb = new StaffHandMotion(false);
-        h.assertTrue(!herb.inspect(10.0), "Qingluo staff does not use Hanze frost inspect");
+        h.assertTrue(herb.inspect(10.0) && herb.inspecting(10.0), "Qingluo staff has its own dedicated herb inspect");
+        h.assertTrue(!herb.pose(26.0).equals(new StaffHandMotion(true).pose(26.0)),
+                "Qingluo herb inspect uses distinct choreography from Hanze frost inspect");
         var m = new StaffHandMotion(true);
         var idle = StaffHandRig.item(m.pose(0), true, false, 0);
         h.assertTrue(m.inspect(10.0) && m.inspecting(10.0) && m.active(10.0), "Hanze inspect starts when idle");

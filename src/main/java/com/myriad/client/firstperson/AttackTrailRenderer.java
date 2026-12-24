@@ -40,7 +40,25 @@ public final class AttackTrailRenderer {
             Map.entry(com.myriad.character.ability.AbilityVfxMaterials.INK_HD_CHAIN,id("ink_hd_chain")),
             Map.entry(com.myriad.character.ability.AbilityVfxMaterials.INK_HD_SCRAPS,id("ink_hd_scraps")),
             Map.entry(com.myriad.character.ability.AbilityVfxMaterials.INK_HD_GILT,id("ink_hd_gilt")),
-            Map.entry(com.myriad.character.ability.AbilityVfxMaterials.INK_HD_FIBERS,id("ink_hd_fibers")));
+            Map.entry(com.myriad.character.ability.AbilityVfxMaterials.INK_HD_FIBERS,id("ink_hd_fibers")),
+            Map.entry(AbilityVfxMaterials.HERB_HD_VINE,id("herb_hd_vine")),
+            Map.entry(AbilityVfxMaterials.HERB_HD_RIM,id("herb_hd_rim")),
+            Map.entry(AbilityVfxMaterials.HERB_HD_THREAD,id("herb_hd_thread")),
+            Map.entry(AbilityVfxMaterials.HERB_HD_DEW,id("herb_hd_dew")),
+            Map.entry(AbilityVfxMaterials.HERB_HD_LEAF,id("herb_hd_leaf")),
+            Map.entry(AbilityVfxMaterials.HERB_HD_PETAL,id("herb_hd_petal")),
+            Map.entry(AbilityVfxMaterials.YIKE_HD_RING,id("yike_hd_ring")),
+            Map.entry(AbilityVfxMaterials.YIKE_HD_ARC,id("yike_hd_arc")),
+            Map.entry(AbilityVfxMaterials.YIKE_HD_STREAM,id("yike_hd_stream")),
+            Map.entry(AbilityVfxMaterials.YIKE_HD_SPARK,id("yike_hd_spark")),
+            Map.entry(AbilityVfxMaterials.YIKE_HD_MOTES,id("yike_hd_motes")),
+            Map.entry(AbilityVfxMaterials.KEHENG_HD_RING,id("keheng_hd_ring")),
+            Map.entry(AbilityVfxMaterials.KEHENG_HD_ARC,id("keheng_hd_arc")),
+            Map.entry(AbilityVfxMaterials.KEHENG_HD_STREAM,id("keheng_hd_stream")),
+            Map.entry(AbilityVfxMaterials.KEHENG_HD_SPARK,id("keheng_hd_spark")),
+            Map.entry(AbilityVfxMaterials.KEHENG_HD_MOTES,id("keheng_hd_motes")),
+            Map.entry(AbilityVfxMaterials.LUOXIA_WAKE,id("luoxia_wake")),
+            Map.entry(AbilityVfxMaterials.LUOXIA_IMPACT,id("luoxia_impact")));
     private AttackTrailRenderer(){}
     private static Identifier id(String name){return Identifier.fromNamespaceAndPath("myriad","textures/particle/vfx/"+name+".png");}
     public static void submit(HandRenderContext event,List<Quad> quads){
