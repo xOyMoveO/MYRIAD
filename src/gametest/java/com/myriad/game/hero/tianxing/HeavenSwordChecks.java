@@ -131,7 +131,13 @@ public final class HeavenSwordChecks {
         double furthest=down.stream().filter(q->q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL)
                 .flatMap(q->java.util.stream.Stream.of(q.a(),q.b(),q.c(),q.d())).mapToDouble(v->v.z).max().orElseThrow();
         h.assertTrue(highest>15&&furthest>14.8&&furthest<15.2,"17m silhouette rises behind caster then physically swings to the 15m impact endpoint");
-        h.assertTrue(AbilityFormulaText.evaluate(FirstGroupSkills.byId("g2_lingyuan_ub").description(),3,100).contains("670魔法伤害"),"Current tooltip calculates the actual 670 damage");
+        // The tooltip renders damage from the skill's segments, separately from the mechanics prose.
+        var segments = FirstGroupSkills.byId("g2_lingyuan_ub").damageFormulas();
+        h.assertTrue(segments.size() == 1
+                        && segments.getFirst().kind() == com.myriad.combat.DamageCalc.Kind.MAGIC
+                        && segments.getFirst().maxHits() == 1
+                        && Math.abs(segments.getFirst().value(3, 0, 100, 0, 0) - 670) < .001,
+                "Rank 3 tooltip segment at 100 spell power shows one 670 magic hit");
         exportPreview();
     }
     private static void edgeOrientation(GameTestHelper h){
