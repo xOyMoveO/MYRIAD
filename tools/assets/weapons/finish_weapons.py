@@ -89,6 +89,7 @@ def main():
                 tex = textures.get(face["texture"].lstrip("#"),"").removeprefix("myriad:item/")
                 if tex in faces:
                     faces[tex].add(tuple(face["uv"]))
+    footprints = {}
     for name, (slot, scale, _) in FINISH.items():
         with Image.open(SRC / f"weapon-finishes/base/{name}.png") as im:
             w, h = im.width*scale, im.height*scale
@@ -99,6 +100,7 @@ def main():
             assert 0 <= box[0] < box[2] <= w and 0 <= box[1] < box[3] <= h, (name,box)
             boxes.add(box)
         assert boxes, name
+        footprints[name] = boxes
         ordered = sorted(boxes,key=lambda b: (-(b[2]-b[0])*(b[3]-b[1]), b))
         jobs.append(f"{name} {slot} {scale} "+";".join(",".join(map(str,b)) for b in ordered))
     with tempfile.TemporaryDirectory() as folder:
@@ -107,6 +109,11 @@ def main():
         subprocess.run(["java",str(Path(__file__).with_name("WeaponFinish.java").resolve()),str(job)],
                        cwd=ROOT,check=True)
     for name, (_, _, pattern) in FINISH.items():
+        with Image.open(ITEM / (name+".png")) as texture:
+            for box in footprints[name]:
+                patch = texture.crop(box)
+                if not patch.getbbox() or (patch.width*patch.height > 1 and patch.getcolors(1)):
+                    raise ValueError(f"{name}: blank or flat UV {box}")
         embed(name,pattern)
     for name in INVENTORY:
         bind_inventory(name)

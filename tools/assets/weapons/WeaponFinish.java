@@ -28,9 +28,12 @@ class WeaponFinish {
     static void material(BufferedImage sheet, String name, int tile, int scale, String[] faces) throws IOException {
         var base = ImageIO.read(SRC.resolve("base/"+name+".png").toFile());
         int w = base.getWidth()*scale, h = base.getHeight()*scale;
+        // The historical spike stores its entire color strip in the top 16 of 64 rows.
+        // Its tip and upper crystal use the full normalized V range.
+        int scaleY = name.equals("hanze_ice_spike") ? scale * 4 : scale;
         var output = new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
         for(int y=0;y<h;y++) for(int x=0;x<w;x++)
-            output.setRGB(x,y,base.getRGB(x/scale,y/scale));
+            output.setRGB(x,y,base.getRGB(x/scale,y/scaleY));
         // Largest first. Small nested inlays take precedence, always sampled from the unlit base.
         for(String rect : faces) {
             String[] values = rect.split(",");
@@ -38,7 +41,7 @@ class WeaponFinish {
             int right=Integer.parseInt(values[2]), bottom=Integer.parseInt(values[3]);
             int width=right-left, height=bottom-top;
             for(int y=top;y<bottom;y++) for(int x=left;x<right;x++) {
-                int raw=base.getRGB(x/scale,y/scale);
+                int raw=base.getRGB(x/scale,y/scaleY);
                 if((raw>>>24)==0) continue;
                 double u=(x-left+.5)/width, v=(y-top+.5)/height;
                 int tx=(int)(tile%4*313.5+6+300*u), ty=(int)(tile/4*313.5+6+300*v);
