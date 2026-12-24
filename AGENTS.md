@@ -15,7 +15,8 @@
 - **数值平衡与快照**：涉及角色数值、购点与专精、经济或战场节奏变更时，使用 `myriad-balance` 技能，入口见 `docs/balance/snapshot.md` 与 `docs/balance/roster-modes.md`。
 - **代码目录索引与落位规范**：定位功能对应的源码、GameTest 或工具目录，或新增文件、拆分子包前，先读 `docs/fabric/codebase-map.md`。
 - **3D 模型与第一人称动作**：新增或重制任何 3D 手持/道具/建筑/实体模型前，先读 `minecraft-ai-generate-bbmodel` 技能（落盘 `art_source/` `.spec.json` + `.bbmodel` 并用 `tools/assets/models/render_bbmodel.py` 或 Blockbench MCP 验收）；新增或调整第一人称武器/补给姿态与使用动作前，先读 `myriad-firstperson-animation` 技能。
-- **战斗特效**：新增或重制角色普攻、技能特效时，按 [角色开发手册](docs/fabric/character-touchpoints.md) 的「战斗特效规范」执行。以高清、华丽的 2D 特效在三维世界空间中分层叠加，保证动画连贯。
+- **角色特色表现**：第一人称武器检视必须联动角色独有的机制或主题。每位新角色必须制作专属第三人称动态装饰，可进一步联动技能。制作与验收见[角色开发手册](docs/fabric/character-touchpoints.md#角色特色表现)。
+- **战斗特效**：新增或重制角色普攻、技能特效时，按 [角色开发手册](docs/fabric/character-touchpoints.md) 的「战斗特效规范」执行。将多个高清、华丽的 2D 特效叠加在三维空间中，让各层随同一动作、轨迹或命中事件联动，形成连贯的动态效果。
 - **角色开发与修改触点**：角色精修从 `myriad-character` 按本轮阶段选专项，单独采集直接用 `mcpfabric-client-acceptance`。新增可玩角色或修改/重做现有角色技能、HUD、文案、网络包或平衡导出前，先读 `docs/fabric/character-touchpoints.md`。
 - **后台游戏验收**：统一用 `python tools/mcpfabric/dev-session.py` 的 `up` / `check` / `smoke` / `capture-*`，默认隐藏游戏并释放系统鼠标。长驻隐藏会话只显示一个停止小窗，点击按钮或关窗会结束本轮游戏。`up` 使用后执行 `down`，用 `status` 核对无残留。仅用户需要看窗口或操作时加 `--visible` 或 `--grab-mouse`。详见 `tools/mcpfabric/README.md`。
 - **MC 26.3 平台陷阱与本地快检**：涉及自定义维度、渲染／天空／HUD Mixin、客户端命令拦截、超 48³ 结构或跑本地快速检查前，先读 `docs/fabric/mc26-3-gotchas.md`。
