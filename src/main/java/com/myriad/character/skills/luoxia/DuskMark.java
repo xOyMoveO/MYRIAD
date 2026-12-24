@@ -4,6 +4,7 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityRuntime.Hit;
+import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.ProjectileBasicAttack;
@@ -14,6 +15,7 @@ import com.myriad.player.PlayerDataProvider;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -24,6 +26,7 @@ final class DuskMark extends LuoxiaSkill {
     static final int SWEET_SPOT_Q_REFUND_TICKS = 30;
     static final double RICOCHET_RADIUS = 5.0;
     static final int RICOCHET_MAX_TARGETS = 2;
+    private static final Map<ServerPlayer, Integer> ACTIVE_VISUALS = new WeakHashMap<>();
 
     private static final AbilityDamageFormula ARROW = AbilityDamageFormula.bonusPhysical(52, 16.75f, .3f)
             .segment("skill.myriad.damage.mark_arrow", 1);
@@ -40,8 +43,17 @@ final class DuskMark extends LuoxiaSkill {
 
     DuskMark(Definition definition) { super(definition); }
 
+    private static void endMarkVisual(ServerPlayer player) {
+        if (player == null) return;
+        Integer visualId = ACTIVE_VISUALS.remove(player);
+        if (visualId != null && visualId > 0) {
+            AbilityVisuals.finishInstance(player, FirstGroupSkills.node(LuoxiaRework.ID, 2), visualId);
+        }
+    }
+
     static void clearFor(ServerPlayer player) {
         if (player == null) return;
+        endMarkVisual(player);
         PlayerDataProvider.get(player).setBuff("g1_luoxia_dusk_mark", 0);
         if (!LuoxiaRework.ID.equals(PlayerDataProvider.get(player).getCharacterId())) return;
         var mark = AbilityRuntime.context(player, FirstGroupSkills.node(LuoxiaRework.ID, 2)).memory("mark");
@@ -94,22 +106,39 @@ final class DuskMark extends LuoxiaSkill {
         LivingEntity target = hit.target();
         if (getId().equals(hit.skillId()) && !hit.basic()) {
             if (!c.hero(target) || !target.isAlive()) return;
+            endMarkVisual(c.player);
             mark.target = target.getUUID();
             mark.until = c.now() + MARK_TICKS;
             int version = ++mark.count;
+            int visualId = c.newVisualInstance();
+            ACTIVE_VISUALS.put(c.player, visualId);
             c.data.setBuff("g1_luoxia_dusk_mark", MARK_TICKS);
+            PlayerDataProvider.syncToClient(c.player);
+            if (c.player.hasLineOfSight(target) && VisionSystem.canSee(c.player, target)) {
+                LuoxiaVfx.mark(c, target, visualId);
+            }
             c.whileActive(MARK_TICKS, age -> {
                 if (version != mark.count || c.now() >= mark.until || !target.isAlive() || target.level() != c.player.level()) {
                     if (version == mark.count) {
                         mark.until = 0;
                         mark.target = null;
                         c.data.setBuff("g1_luoxia_dusk_mark", 0);
+                        PlayerDataProvider.syncToClient(c.player);
+                        endMarkVisual(c.player);
                     }
                     return false;
                 }
-                if (age % 4 == 0 && c.player.hasLineOfSight(target) && VisionSystem.canSee(c.player, target))
-                    LuoxiaVfx.mark(c, target);
+                if (age > 0 && age % 4 == 0 && c.player.hasLineOfSight(target) && VisionSystem.canSee(c.player, target))
+                    LuoxiaVfx.mark(c, target, visualId);
                 return true;
+            }, () -> {
+                if (version == mark.count) {
+                    mark.until = 0;
+                    mark.target = null;
+                    c.data.setBuff("g1_luoxia_dusk_mark", 0);
+                    PlayerDataProvider.syncToClient(c.player);
+                    endMarkVisual(c.player);
+                }
             });
             return;
         }
@@ -119,9 +148,11 @@ final class DuskMark extends LuoxiaSkill {
         mark.target = null;
         mark.count++;
         c.data.setBuff("g1_luoxia_dusk_mark", 0);
+        PlayerDataProvider.syncToClient(c.player);
+        endMarkVisual(c.player);
 
         float markDamage = MARK.value(c);
-        LuoxiaVfx.impact(c, target.getBoundingBox().getCenter(), target.getLookAngle(), true);
+        LuoxiaVfx.markPop(c, target.getBoundingBox().getCenter(), target.getLookAngle());
         c.damage(target, markDamage, DamageCalc.Kind.PHYSICAL, false);
 
         if (hit.basic() && LuoxiaBow.currentShot().sweetSpot()) {

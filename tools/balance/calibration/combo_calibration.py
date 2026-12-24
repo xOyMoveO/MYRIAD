@@ -130,6 +130,7 @@ class Replay:
             if purchase_cost(self.pricing, self.initial[key]) > self.initial["budgetGold"]:
                 raise ValueError(f"Over-budget configuration {config['scenarioId']}/{key}")
         self.stats = attributes(self.own, self.level, self.initial["purchases"], bonuses)
+        self.attack_speed_max = bonuses["attackSpeedMax"]
         reference = roles[self.initial["targetRole"]]
         self.target_stats = attributes(reference, self.level, self.initial["targetPurchases"], bonuses)
         self.haste = rules["skillRules"]["skillHaste"]["value"]
@@ -166,6 +167,16 @@ class Replay:
         self.hit_labels = {}
         self.quick_until = 0
         self.last_action_tick = 0
+        self.instant_sweet_until = 0
+        self.chase_stacks = 0
+        self.chase_target = None
+        self.chase_until = 0
+        self.temp_as_until = 0
+        self.last_basic_release_tick = None
+        self.luoxia_arrows = []
+        self.luoxia_ea_rewarded = set()
+        self.luoxia_ea_hits = Counter()
+        self.luoxia_ra_empowered = {}
 
     def value(self, skill, source):
         if not isinstance(source, str):
@@ -278,12 +289,58 @@ class Replay:
         self.record("incoming", target=label, damageKind=kind, rawHp=raw, absorbedHp=absorbed,
                     healthLossHp=health_loss, hpLeft=target.hp)
 
-    def damage(self, enemy, raw, kind, skill, label=None, rapid=False, indirect=False, token=None):
+    def effective_attack_speed(self):
+        base = self.stats["attackSpeed"]
+        if self.config["role"] != "luoxia":
+            return base
+        passive = self.selected_passive()
+        if passive == "luoxia_chase_dusk" and self.chase_stacks > 0 and self.tick < self.chase_until:
+            per_stack = 0.15 + 0.05 * (self.ranks[passive] - 1)
+            return min(self.attack_speed_max, base * (1.0 + self.chase_stacks * per_stack))
+        if self.tick < self.temp_as_until:
+            return min(self.attack_speed_max, base * 1.15)
+        return base
+
+    def luoxia_action_rate(self):
+        rates = self.initial.get("casterActionRate", 1)
+        return (next((rate for start, end, rate in rates if start <= self.tick < end), 1)
+                if isinstance(rates, list) else rates)
+
+    def luoxia_draw_rate(self):
+        return max(0.25, min(4.0, self.effective_attack_speed() / 0.70)) * self.luoxia_action_rate()
+
+    def reduce_cooldown(self, skill, ticks):
+        if ticks <= 0 or skill not in self.ready:
+            return
+        if self.ready[skill] > self.tick:
+            self.ready[skill] = max(self.tick, self.ready[skill] - ticks)
+
+    def grant_instant_sweet(self, source):
+        was_active = self.instant_sweet_until > self.tick
+        self.instant_sweet_until = max(self.instant_sweet_until, self.tick + 50)
+        if not was_active:
+            self.record("instant_sweet_granted", source=source, untilTick=self.instant_sweet_until)
+
+    def grant_chase_single_stack(self):
+        passive = self.selected_passive()
+        if passive == "luoxia_chase_dusk":
+            cap = 3 + (self.ranks[passive] - 1) // 2
+            self.chase_stacks = min(cap, self.chase_stacks + 1) if self.tick < self.chase_until else 1
+            self.chase_until = self.tick + 80
+        else:
+            self.temp_as_until = max(self.temp_as_until, self.tick + 80)
+
+    def damage(self, enemy, raw, kind, skill, label=None, rapid=False, indirect=False, token=None,
+               sweet_spot=False, arrow_row=None):
         if enemy.hp <= 0:
+            if arrow_row is not None:
+                arrow_row["effectiveHit"] = False
             return False
         dealt = min(enemy.hp, raw * enemy.mitigation(kind))
         if not rapid and kind != "true" and self.tick - enemy.last_hit < 3:
             self.record("hurt_recovery", skill=skill, label=label, target=self.enemies.index(enemy))
+            if arrow_row is not None:
+                arrow_row["effectiveHit"] = False
             return False
         passive = self.selected_passive()
         enemy.hp -= dealt
@@ -293,21 +350,56 @@ class Replay:
         if not rapid and kind != "true":
             enemy.last_hit = self.tick
         self.record("hit", skill=skill, label=label, target=self.enemies.index(enemy), damageKind=kind,
-                    effectiveHp=dealt, hpLeft=enemy.hp)
+                    effectiveHp=dealt, hpLeft=enemy.hp, sweetSpot=sweet_spot)
         if not indirect:
-            self.on_hit(enemy, skill, passive, token)
+            self.on_hit(enemy, skill, passive, token, sweet_spot=sweet_spot)
+        if arrow_row is not None:
+            arrow_row["effectiveHit"] = True
+            arrow_row["hitTick"] = self.tick
+            arrow_row["damageHp"] = round(dealt, 4)
+            arrow_row["chaseStacksAfter"] = self.chase_stacks if self.tick < self.chase_until else 0
+            arrow_row["attackSpeedAfter"] = round(self.effective_attack_speed(), 4)
         return True
 
-    def on_hit(self, enemy, skill, passive, token):
+    def on_hit(self, enemy, skill, passive, token, sweet_spot=False):
         target = self.enemies.index(enemy)
         if skill == "luoxia_dusk_mark":
-            self.marks[target] = self.tick + 60
+            self.marks.clear()
+            self.marks[target] = self.tick + 80
         elif self.marks.get(target, -1) > self.tick and (skill == "basic" or skill.startswith("luoxia_")):
             del self.marks[target]
             mark = "luoxia_dusk_mark"
             self.formula_hit(enemy, mark, "mark_pop", indirect=True)
-        if skill == "basic" and passive == "luoxia_chase_dusk":
-            self.quick_until = self.tick + 24
+            if skill == "basic" and sweet_spot:
+                self.reduce_cooldown("luoxia_dusk_mark", 30)
+            elif skill == "luoxia_feather_burst" and token not in self.luoxia_ea_rewarded:
+                self.luoxia_ea_rewarded.add(token)
+                self.grant_chase_single_stack()
+                self.reduce_cooldown("luoxia_slant_step", 20)
+            elif skill == "luoxia_thousand_feathers" and token is not None:
+                self.luoxia_ra_empowered.setdefault(token, set()).add(target)
+        if skill == "basic" and self.config["role"] == "luoxia":
+            if sweet_spot:
+                self.reduce_cooldown("luoxia_slant_step", 40)
+            if passive == "luoxia_chase_dusk":
+                cap = 3 + (self.ranks[passive] - 1) // 2
+                gain = 2 if sweet_spot else 1
+                if self.tick < self.chase_until and self.chase_target == target:
+                    self.chase_stacks = min(cap, self.chase_stacks + gain)
+                else:
+                    self.chase_target = target
+                    self.chase_stacks = min(cap, gain)
+                self.chase_until = self.tick + 80
+        if skill == "luoxia_feather_burst" and token is not None:
+            self.luoxia_ea_hits[(token, target)] += 1
+            if self.luoxia_ea_hits[(token, target)] == 3 and token not in self.luoxia_ea_rewarded:
+                self.luoxia_ea_rewarded.add(token)
+                self.grant_chase_single_stack()
+                self.reduce_cooldown("luoxia_slant_step", 20)
+        if skill == "luoxia_sunset_line" and enemy.hp <= 0:
+            self.ready["luoxia_sunset_line"] = self.ready.get("luoxia_sunset_line", self.tick)
+            self.ready["luoxia_slant_step"] = self.tick
+            self.grant_instant_sweet("luoxia_sunset_line")
         if passive == "keheng_kehen" and token is not None:
             seen, expires = self.engraving.get(target, (set(), -1))
             if (target, token) not in self.engraving_seen:
@@ -377,6 +469,11 @@ class Replay:
         if data.get("recast"):
             self.recasts[skill] = (self.tick + self.value(skill, data["recastWindow"]), self.position)
             self.field_token[skill] = token
+        if skill == "luoxia_slant_step":
+            slide_ticks = max(4, 8 - self.ranks[skill] // 2)
+            self.after_action(slide_ticks, self.grant_instant_sweet, skill)
+        if skill == "luoxia_thousand_feathers":
+            self.after_action(24, self.grant_instant_sweet, skill)
         for row in data["events"]:
             at = self.value(skill, row.get("at", 0))
             schedule = self.after_action if row.get("clock") == "action_tick" else self.later
@@ -392,7 +489,22 @@ class Replay:
             name = row["perTargetEffect"][index]
         else:
             name = row["effect"]
-        hit = self.formula_hit(enemy, skill, name, token=token, label=label, rapid=row.get("rapid", False))
+        target = self.enemies.index(enemy)
+        marked = self.marks.get(target, -1) > self.tick
+        if skill == "luoxia_last_sun" and marked:
+            formula = effect(self.skills[skill], name)
+            raw = amount(formula, self.ranks[skill], self.stats) + max(0.0, enemy.stats["health"] - enemy.hp) * 0.12
+            hit = self.damage(enemy, raw, formula["kind"], skill, token=token, label=label, rapid=row.get("rapid", False))
+        elif skill == "luoxia_sunset_line" and marked:
+            formula = effect(self.skills[skill], "hero_first")
+            raw = amount(formula, self.ranks[skill], self.stats) * 1.20
+            hit = self.damage(enemy, raw, formula["kind"], skill, token=token, label=label, rapid=row.get("rapid", False))
+        elif skill == "luoxia_thousand_feathers" and target in self.luoxia_ra_empowered.get(token, ()):
+            formula = effect(self.skills[skill], name)
+            raw = amount(formula, self.ranks[skill], self.stats) * 1.15
+            hit = self.damage(enemy, raw, formula["kind"], skill, token=token, label=label, rapid=row.get("rapid", False))
+        else:
+            hit = self.formula_hit(enemy, skill, name, token=token, label=label, rapid=row.get("rapid", False))
         for kind in ("root", "stun", "silence"):
             if hit and kind in row:
                 self.control(enemy, kind, self.value(skill, row[kind]), skill)
@@ -453,6 +565,106 @@ class Replay:
                 due = ceil(max(0.01, self.distance(enemy) - self.initial["targetCollisionDistanceAllowance"]) / speed) if speed else 0
                 self.later(due, self.impact, skill, row, enemy, index, token, label)
 
+    def bow_press(self, label, auto_release=False):
+        if self.channel or self.draw is not None or self.motion:
+            return False
+        passive = self.selected_passive()
+        minimum = 11.0
+        maximum = 20.0 if passive == "luoxia_steady_dusk" else 11.0
+        instant = self.instant_sweet_until > self.tick
+        if instant:
+            self.instant_sweet_until = 0
+            work = maximum
+            sweet_open = self.tick
+            self.record("instant_sweet_consumed", label=label, threshold=maximum)
+            self.record("sweet_spot_open", label=label, openTick=self.tick, threshold=maximum, instant=True)
+        else:
+            work = 0.0
+            sweet_open = None
+        self.draw = {
+            "startTick": self.tick, "work": work, "minimum": minimum, "maximum": maximum,
+            "sweetOpenTick": sweet_open, "sweetActionElapsed": 0.0, "sweetClosed": False,
+            "sweetCloseTick": None, "label": label, "autoRelease": auto_release, "instant": instant,
+        }
+        self.record("bow_press", label=label, actionTicks=maximum, instant=instant,
+                    attackSpeed=round(self.effective_attack_speed(), 4),
+                    chaseStacks=self.chase_stacks if self.tick < self.chase_until else 0)
+        return True
+
+    def bow_cancel(self, label=None):
+        if self.draw is None:
+            return False
+        self.draw = None
+        self.record("bow_cancel", label=label, channel="bow_draw", paid=False)
+        return True
+
+    def bow_release(self, label=None):
+        if self.draw is None:
+            return False
+        d = self.draw
+        self.draw = None
+        row = self.own["basicAttack"]
+        data = self.config["basicAttack"]
+        passive = self.selected_passive()
+        label = label or d["label"]
+        if d["work"] + 1e-9 < d["minimum"]:
+            self.record("bow_early", label=label, work=round(d["work"], 4), minimum=d["minimum"])
+            self.luoxia_arrows.append({
+                "shotIndex": len(self.luoxia_arrows) + 1, "label": label, "pressTick": d["startTick"],
+                "releaseTick": self.tick, "sweetOpenTick": None, "reachableWindowTicks": None,
+                "mode": "early_no_shot", "effectiveHit": False, "hitTick": None, "damageHp": 0.0,
+                "chaseStacksBefore": self.chase_stacks if self.tick < self.chase_until else 0,
+                "chaseStacksAfter": self.chase_stacks if self.tick < self.chase_until else 0,
+                "attackSpeedBefore": round(self.effective_attack_speed(), 4),
+                "attackSpeedAfter": round(self.effective_attack_speed(), 4),
+                "nextReleaseIntervalTicks": None,
+            })
+            return True
+        full = passive == "luoxia_steady_dusk" and d["work"] + 1e-9 >= 20.0
+        sweet = d["sweetOpenTick"] is not None and not d["sweetClosed"]
+        rate = self.luoxia_draw_rate()
+        open_tick = d["sweetOpenTick"]
+        window_len = max(6, ceil(7.0 / max(rate, 1e-9))) if open_tick is not None else 0
+        interval = None if self.last_basic_release_tick is None else self.tick - self.last_basic_release_tick
+        if self.luoxia_arrows:
+            for prev in reversed(self.luoxia_arrows):
+                if prev["mode"] != "early_no_shot":
+                    prev["nextReleaseIntervalTicks"] = interval
+                    break
+        self.last_basic_release_tick = self.tick
+        mult = (1.21 + 0.05 * (self.ranks[passive] - 1)) if full else 1.0
+        if sweet:
+            mult *= 1.18
+        raw = self.stats["total_physical"] * mult
+        reach = data["overdrawRange"] if full else row["drawRange"]["value"]
+        speed = (data["overdrawSpeed"] if full else data["flightSpeed"]) * (1.20 if sweet else 1.0)
+        mode_name = ("sweet_full" if sweet else "normal_full") if full else ("sweet_light" if sweet else "normal_light")
+        stacks_now = self.chase_stacks if self.tick < self.chase_until else 0
+        as_now = round(self.effective_attack_speed(), 4)
+        arrow_row = {
+            "shotIndex": len(self.luoxia_arrows) + 1, "label": label, "pressTick": d["startTick"],
+            "releaseTick": self.tick, "sweetOpenTick": open_tick,
+            "reachableWindowTicks": [open_tick, open_tick + window_len - 1] if open_tick is not None else None,
+            "mode": mode_name, "sweetSpot": sweet, "effectiveHit": False, "hitTick": None, "damageHp": 0.0,
+            "chaseStacksBefore": stacks_now, "chaseStacksAfter": stacks_now,
+            "attackSpeedBefore": as_now, "attackSpeedAfter": as_now,
+            "nextReleaseIntervalTicks": None,
+        }
+        self.luoxia_arrows.append(arrow_row)
+        self.record("basic_release", label=label, mode=mode_name, sweetSpot=sweet, full=full,
+                    reachableWindowTicks=arrow_row["reachableWindowTicks"],
+                    chaseStacks=stacks_now, attackSpeed=as_now, intervalTicks=interval)
+        enemy = self.enemies[0]
+        if self.distance(enemy) <= reach:
+            flight = ceil(max(0.01, self.distance(enemy) - self.initial["targetCollisionDistanceAllowance"]) / speed)
+            def on_arrive(target_enemy=enemy, base_raw=raw, is_full=full, is_sweet=sweet, row_ref=arrow_row, lbl=label):
+                total_raw = base_raw
+                if is_full and is_sweet:
+                    total_raw += max(0.0, target_enemy.stats["health"] - target_enemy.hp) * 0.08
+                self.damage(target_enemy, total_raw, "physical", "basic", lbl, sweet_spot=is_sweet, arrow_row=row_ref)
+            self.later(flight, on_arrive)
+        return True
+
     def basic(self, step):
         row = self.own["basicAttack"]
         data = self.config["basicAttack"]
@@ -464,13 +676,7 @@ class Replay:
             return False
         label = step.get("label")
         if mode == "bow":
-            passive = self.selected_passive()
-            quick = passive == "luoxia_chase_dusk" and self.tick < self.quick_until
-            full = passive == "luoxia_steady_dusk" and not quick
-            work = 20 if full else 11 - 0.4 * self.ranks[passive] if quick else row["drawWork"]["value"]
-            self.draw = self.action_progress + work * self.stats["openingAttackSpeed"] / self.stats["attackSpeed"], label, quick, full
-            self.record("bow_draw", label=label, actionTicks=work)
-            return True
+            return self.bow_press(label, auto_release=True)
         self.basic_release(label, False, False)
         return True
 
@@ -481,13 +687,7 @@ class Replay:
         speed = data.get("flightSpeed")
         enemy = self.enemies[0]
         self.record("basic_release", label=label, mode="full" if full else "quick" if quick else mode)
-        if mode == "bow":
-            passive = self.selected_passive()
-            raw = amount(effect(self.skills[passive], "damage"), self.ranks[passive], self.stats) if quick or full else self.stats["total_physical"]
-            reach = data["overdrawRange"] if full else row["drawRange"]["value"]
-            speed = data["overdrawSpeed"] if full else speed
-            self.quick_until = 0
-        elif mode == "magic_bullet":
+        if mode == "magic_bullet":
             raw = row["rawDamage"]["value"] + row["spellScaling"]["value"] * self.stats["spell_above_level_one"]
             reach = row["range"]["value"]
             speed = row.get("flightSpeed", {}).get("value", speed)
@@ -527,6 +727,20 @@ class Replay:
             return False
         if action == "basic_attack":
             return self.basic(step)
+        if action == "bow_press":
+            return self.bow_press(step.get("label"), auto_release=False)
+        if action == "bow_release":
+            if step.get("waitForSweetSpot") and self.draw is not None and self.draw["sweetOpenTick"] is None:
+                return False
+            if step.get("afterTicks") is not None and self.draw is not None:
+                if self.tick - self.draw["startTick"] < step["afterTicks"]:
+                    return False
+            return self.bow_release(step.get("label"))
+        if action == "bow_cancel":
+            if step.get("afterTicks") is not None and self.draw is not None:
+                if self.tick - self.draw["startTick"] < step["afterTicks"]:
+                    return False
+            return self.bow_cancel(step.get("label"))
         if (skill not in self.selected.values() or skill not in self.config["skills"]
                 or self.omitted_slot is not None and self.selected[self.omitted_slot] == skill):
             return False
@@ -562,10 +776,10 @@ class Replay:
         if reach is not None and self.distance() > reach:
             return False
         if self.draw is not None:
-            if self.config["role"] != "luoxia" or self.skills[skill]["category"] == "w":
+            if self.config["role"] != "luoxia":
                 return False
-            self.draw = None
-            self.record("cancelled", skill="basic", channel="bow_draw", paid=False)
+            if self.skills[skill]["category"] != "w":
+                self.bow_cancel("skill_interrupt")
         if data.get("point"):
             self.record("point_requested", skill=skill)
             if self.delay["point"]:
@@ -594,10 +808,23 @@ class Replay:
             skill, step, _, paid = self.channel
             self.channel = None
             self.release(skill, step) if paid else self.commit(skill, step)
-        if self.draw and self.action_progress >= self.draw[0]:
-            _, label, quick, full = self.draw
-            self.draw = None
-            self.basic_release(label, quick, full)
+        if self.draw is not None:
+            rate = self.luoxia_draw_rate()
+            d = self.draw
+            d["work"] = min(d["maximum"], d["work"] + rate)
+            if d["sweetOpenTick"] is None and d["work"] + 1e-9 >= d["maximum"]:
+                d["sweetOpenTick"] = self.tick
+                d["sweetActionElapsed"] = 0.0
+                self.record("sweet_spot_open", label=d["label"], openTick=self.tick, threshold=d["maximum"], instant=False)
+            elif d["sweetOpenTick"] is not None and not d["sweetClosed"]:
+                d["sweetActionElapsed"] += rate
+                if self.tick - d["sweetOpenTick"] >= 6 and d["sweetActionElapsed"] + 1e-9 >= 7.0:
+                    d["sweetClosed"] = True
+                    d["sweetCloseTick"] = self.tick
+                    self.record("sweet_spot_close", label=d["label"], closeTick=self.tick)
+            if d["autoRelease"] and d["sweetOpenTick"] is not None:
+                if self.tick >= d["sweetOpenTick"] + self.delay["judgment"]:
+                    self.bow_release(d["label"])
 
     def act(self):
         if self.caster.hp <= 0 or self.enemies[0].hp <= 0:
@@ -662,7 +889,7 @@ class Replay:
     def result(self):
         primary = self.enemies[0]
         support = self.allies[0] if self.config["role"] == "qingluo" else self.caster
-        return {
+        result = {
             "burstHp": sum(value for tick, value in primary.damage if tick < self.windows["burst"]),
             "sustainedHpPerSecond": sum(value for _, value in primary.damage) / (self.end / 20),
             "firstLethalTick": primary.damage[-1][0] if primary.hp <= 0 and primary.damage else None,
@@ -673,6 +900,9 @@ class Replay:
             "completedActions": self.cursor if self.execution["type"] == "scripted" else None,
             "actionCount": len(self.actions) if self.execution["type"] == "scripted" else None,
         }
+        if self.config["role"] == "luoxia":
+            result["luoxiaArrows"] = self.luoxia_arrows
+        return result
 
 
 def distributions(conditional):
