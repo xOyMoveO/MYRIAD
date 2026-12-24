@@ -39,6 +39,7 @@ public final class ShadowDaggerSkill extends AbilitySkill {
         final Set<UUID> hitTargets = new HashSet<>();
         final Map<UUID, Long> slowDeadlines = new HashMap<>();
         boolean refunded;
+        final Map<UUID, Long> lastImpact = new HashMap<>();
     }
 
     public ShadowDaggerSkill(Definition definition) {
@@ -91,9 +92,11 @@ public final class ShadowDaggerSkill extends AbilitySkill {
             Vec3 cloneAim = aimPoint.subtract(launchOrigin);
             if (cloneAim.lengthSqr() < 1.0E-6) cloneAim = look;
             Vec3 dir = cloneAim.normalize();
-            NightVisuals.daggerReleaseAt(c, launchOrigin, dir);
+            int source = NightVisuals.pattern(clone);
+            NightVisuals.daggerReleaseAt(c, launchOrigin, dir, source);
+            if (launchOrigin.distanceToSqr(eye) > 4) NightAudio.play(c, launchOrigin, THROW);
             Vec3 cloneGroundPos = clone.pos();
-            c.actionProjectileFrom(launchOrigin, dir, RANGE, SPEED, RADIUS,
+            c.actionProjectileFrom(launchOrigin, dir, RANGE, SPEED, RADIUS, source,
                     (target, contact) -> ShadowClones.withCloneOrigin(cloneGroundPos,
                             () -> applyDaggerHit(c, round, cloneGroundPos, target, contact)));
         }
@@ -116,7 +119,8 @@ public final class ShadowDaggerSkill extends AbilitySkill {
                 ? c.damage(target, DAMAGE.value(c) * ratio, DAMAGE.kind())
                 : c.damageRapid(target, DAMAGE.value(c) * ratio, DAMAGE.kind());
         if (damaged) {
-            NightAudio.impact(c, target, contact, HIT);
+            Long previous = round.lastImpact.put(target.getUUID(), c.now());
+            if (previous == null || previous != c.now()) NightAudio.impact(c, target, contact, HIT);
         }
         applyOrExtendSlow(c, round, target, firstHit);
         if (damaged && !round.refunded && ShadowClones.isBehind(originPos, target)) {

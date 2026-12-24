@@ -41,7 +41,10 @@ public final class RainbowShell extends AbilitySkill {
         return artillery ? 0 : getCooldownTicks(rank);
     }
     @Override public boolean canRelease(AbilityRuntime.Cast c){return c.data.skillLevel(getId())>0&&!PrismaticBeam.active(c.player)&&YikeStance.canFire(c);}
-    @Override public void preparing(AbilityRuntime.Cast c){YikeVfx.event(c,"muzzle_charge",c.player.getEyePosition(),c.player.getEyePosition().add(c.player.getLookAngle()),.35f,commitWindupTicks());}
+    @Override public void preparing(AbilityRuntime.Cast c){
+        var eye=c.player.getEyePosition();var dir=YikeStance.active(c.player)?YikeStance.aim(c.player):c.player.getLookAngle();
+        YikeVfx.event(c,"muzzle_charge",eye,YikeVfx.clipMuzzleAhead(c.player,eye,dir,.45),.35f,commitWindupTicks());
+    }
     @Override public boolean hasOwnCastSound(){return true;}
     @Override public void release(AbilityRuntime.Cast c){
         var p=c.player;var direction=YikeStance.active(p)?YikeStance.aim(p):p.getLookAngle();
@@ -52,7 +55,8 @@ public final class RainbowShell extends AbilitySkill {
         YikeProjectiles.shell(c,direction,range,speed,radius,damage,artillery);
         var recoil = !artillery ? Move.CANNON_SHOT : mobile ? Move.MOBILE_SHOT : Move.FIXED_SHOT;
         WeaponPosePayload.play(p, recoil, mobile ? 4 : 6);
-        YikeVfx.event(c,remaining==1&&artillery?"last_muzzle":"muzzle",p.getEyePosition(),p.getEyePosition().add(direction),.5f,5);
+        var eye=p.getEyePosition();
+        YikeVfx.event(c,remaining==1&&artillery?"last_muzzle":"muzzle",eye,YikeVfx.clipMuzzleAhead(p,eye,direction,.45),.5f,5);
         YikeAudio.play(p,"shot_"+Math.floorMod(c.castId(),3),p.position(),.65f,1);
     }
 }

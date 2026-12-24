@@ -4,7 +4,6 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.ability.AbilityVisuals;
 
 import java.util.List;
 import java.util.Map;
@@ -47,9 +46,10 @@ public final class NightAmbushSkill extends AbilitySkill {
         var m = c.memory(fromClone ? "clone" : "body");
         if (m.targets.getOrDefault(h.target().getUUID(), 0L) > c.now()) return;
         m.targets.put(h.target().getUUID(), c.now() + ICD_TICKS);
-        AbilityVisuals.burst(c, h.target().position().add(0, h.target().getBbHeight() * .45, 0), .65);
         float amount = DAMAGE.value(c) * (fromClone ? CLONE_POWER_RATIO : 1.0f);
-        c.damage(h.target(), amount, DAMAGE.kind(), false);
+        if (c.damage(h.target(), amount, DAMAGE.kind(), false)) {
+            NightVisuals.confirmed(c, h.target(), fromClone ? NightVisuals.ISOLATED_CLONE : NightVisuals.ISOLATED);
+        }
     }
 
     @Override

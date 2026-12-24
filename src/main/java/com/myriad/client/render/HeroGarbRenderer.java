@@ -10,6 +10,9 @@ import com.myriad.character.skills.shuo.ShuoBladeMarks;
 import com.myriad.character.skills.shuo.ShuoCombat;
 import com.myriad.character.skills.shuo.ShuoWeaponState;
 import com.myriad.character.skills.tianxing.ThunderCircuit;
+import com.myriad.character.skills.xuanchen.InkPortals;
+import com.myriad.character.skills.yike.RainbowCalibration;
+import com.myriad.character.skills.yike.RefractionPrisms;
 import com.myriad.character.skills.yingxiao.DeathMark;
 import com.myriad.character.skills.yingxiao.ShadowClones;
 import com.myriad.character.skills.yunsheng.CovenantLink;
@@ -18,6 +21,8 @@ import com.myriad.client.LobbyClient;
 import com.myriad.client.firstperson.AttackTrailRenderer;
 import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.state.ClientPreferences;
+import com.myriad.client.state.LuoxiaPoseClient;
+import com.myriad.client.state.YikeClientState;
 import com.myriad.registry.ModItems;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * Dynamic, skill-coupled third-person cosmetics for Chixiao, Tianxing, Lingyuan, and Hanze.
+ * Dynamic, skill-coupled third-person cosmetics for MYRIAD heroes.
  * Uses per-bone Blockbench sub-models plus fullbright dynamic ribbon/arc/aura geometry.
  */
 public final class HeroGarbRenderer {
@@ -69,16 +74,36 @@ public final class HeroGarbRenderer {
     public static final List<String> YINGXIAO_PARTS = List.of(
             "yingxiao_garb_hood", "yingxiao_garb_collar", "yingxiao_garb_crest",
             "yingxiao_garb_shoulder_l", "yingxiao_garb_shoulder_r", "yingxiao_garb_cloak");
+    public static final List<String> QINGLUO_PARTS = List.of(
+            "qingluo_garb_hair", "qingluo_garb_collar", "qingluo_garb_bud",
+            "qingluo_garb_shoulder_l", "qingluo_garb_shoulder_r", "qingluo_garb_skirt");
+    public static final List<String> XUANCHEN_PARTS = List.of(
+            "xuanchen_garb_crown", "xuanchen_garb_collar", "xuanchen_garb_talisman",
+            "xuanchen_garb_shoulder_l", "xuanchen_garb_shoulder_r", "xuanchen_garb_robe");
+    public static final List<String> YIKE_PARTS = List.of(
+            "yike_garb_optic", "yike_garb_collar", "yike_garb_fin", "yike_garb_prism",
+            "yike_garb_shoulder_l", "yike_garb_shoulder_r", "yike_garb_cape");
+    public static final List<String> LUOXIA_PARTS = List.of(
+            "luoxia_garb_hair", "luoxia_garb_cowl", "luoxia_garb_quiver", "luoxia_garb_feather",
+            "luoxia_garb_shoulder_l", "luoxia_garb_shoulder_r", "luoxia_garb_cloak");
+    public static final List<String> KEHENG_PARTS = List.of(
+            "keheng_garb_hair", "keheng_garb_collar", "keheng_garb_arc", "keheng_garb_hand",
+            "keheng_garb_shoulder_l", "keheng_garb_shoulder_r", "keheng_garb_coat");
 
-    public static final Map<String, List<String>> ALL_GARB_PARTS = Map.of(
-            "chixiao", CHIXIAO_PARTS,
-            "tianxing", TIANXING_PARTS,
-            "lingyuan", LINGYUAN_PARTS,
-            "hanze", HANZE_PARTS,
-            "yunsheng", YUNSHENG_PARTS,
-            "shuo", SHUO_PARTS,
-            "rivet", RIVET_PARTS,
-            "yingxiao", YINGXIAO_PARTS);
+    public static final Map<String, List<String>> ALL_GARB_PARTS = Map.ofEntries(
+            Map.entry("chixiao", CHIXIAO_PARTS),
+            Map.entry("tianxing", TIANXING_PARTS),
+            Map.entry("lingyuan", LINGYUAN_PARTS),
+            Map.entry("hanze", HANZE_PARTS),
+            Map.entry("yunsheng", YUNSHENG_PARTS),
+            Map.entry("shuo", SHUO_PARTS),
+            Map.entry("rivet", RIVET_PARTS),
+            Map.entry("yingxiao", YINGXIAO_PARTS),
+            Map.entry("qingluo", QINGLUO_PARTS),
+            Map.entry("xuanchen", XUANCHEN_PARTS),
+            Map.entry("yike", YIKE_PARTS),
+            Map.entry("luoxia", LUOXIA_PARTS),
+            Map.entry("keheng", KEHENG_PARTS));
 
     private HeroGarbRenderer() {}
 
@@ -137,6 +162,26 @@ public final class HeroGarbRenderer {
         } else if (item.is(ModItems.YINGCI.get())) {
             if (ClientPreferences.Option.YINGXIAO_COSMETICS.on()) {
                 renderYingxiao(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.QINGLUO_STAFF.get())) {
+            if (ClientPreferences.Option.QINGLUO_COSMETICS.on()) {
+                renderQingluo(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.ZHENQI.get())) {
+            if (ClientPreferences.Option.XUANCHEN_COSMETICS.on()) {
+                renderXuanchen(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.HONG_LIE.get())) {
+            if (ClientPreferences.Option.YIKE_COSMETICS.on()) {
+                renderYike(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.GUIXIA_BOW.get())) {
+            if (ClientPreferences.Option.LUOXIA_COSMETICS.on()) {
+                renderLuoxia(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.HENGKE.get())) {
+            if (ClientPreferences.Option.KEHENG_COSMETICS.on()) {
+                renderKeheng(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
             }
         }
     }
@@ -1373,6 +1418,798 @@ public final class HeroGarbRenderer {
             }
         }
         return quads;
+    }
+
+    // =========================================================================
+    // 9. QINGLUO (丹心·青萝) — Twin High Buns, Jade Gourd Collar, Orbiting Spirit Dew-Buds
+    // =========================================================================
+    private static void renderQingluo(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.QINGLUO_STAFF.get(), "qingluo_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        int fieldBuds;
+        int ripeBuds;
+        int pbStacks;
+        boolean uaRecast;
+        boolean warded;
+        boolean overdraft;
+        if (local) {
+            int cap = ClientDataHolder.syncedCounter("g2_qingluo_buds_cap") == 5 ? 5 : 3;
+            fieldBuds = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_buds"), 0, cap);
+            ripeBuds = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_buds_ripe"), 0, fieldBuds);
+            pbStacks = Math.clamp(ClientDataHolder.syncedCounter("g2_qingluo_pb_stacks"), 0, 3);
+            uaRecast = ClientDataHolder.buffTicks("g2_qingluo_ua_recast") > 0 || f.ultWeight() > 0.08f;
+            warded = ClientDataHolder.buffTicks("g2_qingluo_ub_ward") > 0;
+            overdraft = ClientDataHolder.buffTicks("g2_qingluo_ub_overdraft") > 0;
+        } else {
+            fieldBuds = f.ultWeight() > 0.10f ? 4 : (f.guardWeight() > 0.12f || f.burstWeight() > 0.12f ? 2 : 0);
+            ripeBuds = f.ultWeight() > 0.12f || f.burstWeight() > 0.25f ? 2 : 0;
+            pbStacks = f.burstWeight() > 0.15f ? 2 : 0;
+            uaRecast = f.ultWeight() > 0.08f;
+            warded = f.guardWeight() > 0.25f && f.ultWeight() > 0.10f;
+            overdraft = false;
+        }
+
+        float t = reduced ? 0f : f.clock();
+        float motion = reduced ? 0f : 1f;
+        float breath = reduced ? 0f : (float) Math.sin(t * 0.14);
+
+        if (!hasHelmet) {
+            float hairPitch = 0.03f + motion * (0.14f * f.runBlend() - 0.06f * f.land() + 0.02f * breath);
+            float hairRoll = motion * (-f.ribbonLag() * 0.16f);
+            kit.part(model.head, "hair", 0f, -7.75f, 0.5f, hairPitch, 0f, hairRoll, 1f, 1f);
+        }
+
+        kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
+
+        // Orbiting 3D Spirit Dew-Buds (2 idle flanking upper back -> 3-4 active buds -> 5 on Spring Grove / Borrowed Life).
+        boolean canopy = warded || overdraft || f.guardWeight() > 0.25f;
+        int budCount = (uaRecast || warded || overdraft) ? 5 : Math.clamp(2 + fieldBuds, 2, 4);
+        float orbitSpeed = reduced ? 0f : ((uaRecast || overdraft) ? 0.125f : canopy ? 0.095f : 0.062f) + 0.03f * f.speed();
+        float orbitR = (canopy || uaRecast ? 12.2f : 10.6f) + 0.9f * f.burstWeight();
+        for (int i = 0; i < budCount; i++) {
+            float slotU = budCount == 1 ? 0.5f : (float) i / (budCount - 1);
+            float baseAng = -0.32f + slotU * ((float) Math.PI + 0.64f);
+            float sway = reduced ? 0f : (float) Math.sin(t * orbitSpeed + i * 1.75f) * 0.22f;
+            float ang = baseAng + sway;
+            float bx = (float) Math.cos(ang) * orbitR;
+            float bz = 4.6f + Math.abs((float) Math.sin(ang)) * 3.6f;
+            float by = (canopy ? -1.4f : 0.6f) - (i % 2 == 0 ? 1.0f : -0.8f)
+                    + (float) Math.sin(t * 0.16 + i * 2.1) * (reduced ? 0.2f : 1.05f) - 1.1f * f.ultWeight();
+            if (budCount == 5 && i == 2) {
+                by -= 2.2f;
+                bz += 1.0f;
+            }
+            float bloomTilt = (ripeBuds > 0 || uaRecast || overdraft ? 0.34f : 0.16f) + 0.20f * f.burstWeight();
+            float yaw = reduced ? i * 0.7f : t * 0.09f + i * 1.3f;
+            float pitch = -bloomTilt + motion * 0.18f * f.runBlend();
+            float roll = (bx >= 0 ? 0.26f : -0.26f) + motion * f.ribbonLag() * 0.20f;
+            float sc = (ripeBuds > 0 || uaRecast || overdraft) ? 0.94f : 0.80f;
+            kit.part(model.body, "bud", bx, by, bz, pitch, yaw, roll, sc, sc);
+        }
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        float skirtPitch = 0.08f + motion * (0.48f * f.runBlend() + 0.22f * f.stop()
+                + 0.18f * f.dashWeight() + 0.14f * f.land() + 0.04f * (float) Math.sin(t * 0.17));
+        float skirtRoll = motion * (-f.capeLag() * 0.30f);
+        kit.part(model.body, "skirt", 0f, 9.5f, 2.25f, skirtPitch, 0f, skirtRoll, 1f, 1f);
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body,
+                    qingluoDynamicQuads(f, fieldBuds, ripeBuds, pbStacks, uaRecast, warded, overdraft, reduced),
+                    stack, out);
+        }
+    }
+
+    /** Pure-math botanical silk ribbons, nectar dew halo, and Borrowed Life canopy/overdraft aura for Qingluo. */
+    public static List<Quad> qingluoDynamicQuads(
+            HeroGarbMotion.Frame f, int fieldBuds, int ripeBuds, int pbStacks,
+            boolean uaRecast, boolean warded, boolean overdraft, boolean reduced) {
+        var quads = new ArrayList<Quad>(52);
+        float t = reduced ? 0f : f.clock();
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(),
+                (uaRecast || overdraft) ? 0.70f : 0f)));
+
+        // 1. Twin botanical celadon-and-cream silk ribbons draping gracefully behind shawl.
+        int segs = reduced ? 3 : 6;
+        for (int side : new int[]{-1, 1}) {
+            Vec3 node = new Vec3(side * 0.22, 0.04, 0.25);
+            double totalLen = 0.82;
+            for (int i = 1; i <= segs; i++) {
+                double u = (double) i / segs;
+                double wave = reduced ? 0.0 : (0.14 + 0.30 * vigor) * Math.sin(t * 0.20 - i * 0.58 + side * 1.4);
+                Vec3 dir = new Vec3(
+                        side * (0.36 - 0.46 * u) + f.ribbonLag() * 0.54 + wave * 0.36,
+                        0.76 - 0.38 * vigor - 0.14 * f.land(),
+                        0.30 + 0.64 * vigor + 0.22 * f.stop()
+                ).normalize();
+                Vec3 next = node.add(dir.scale(totalLen / segs));
+                Vec3 across = new Vec3(0.044 - 0.015 * u, 0.010 * side, 0.008);
+                int col = overdraft ? (u < 0.5 ? 0xFFB05C : 0xFF7B42)
+                        : ((ripeBuds > 0 || uaRecast || pbStacks >= 3) && u > 0.55 ? 0xFFF4B0
+                        : (u < 0.35 ? 0xE5DEC7 : (u < 0.72 ? 0x86B853 : 0xA8E89E)));
+                addDoubleStrip(quads, node, next, across, col, (float) (0.88 - 0.16 * u));
+                node = next;
+            }
+        }
+
+        // 2. Botanical vine-and-dew halo behind upper back brightening with buds / Heart Pill Array / Spring Grove.
+        if (fieldBuds > 0 || ripeBuds > 0 || pbStacks > 0 || uaRecast || warded || overdraft
+                || f.guardWeight() > 0.08f || f.burstWeight() > 0.08f) {
+            float power = Math.clamp(
+                    (uaRecast || overdraft || warded ? 0.96f : 0f) + 0.16f * fieldBuds
+                            + 0.22f * ripeBuds + 0.14f * pbStacks
+                            + Math.max(f.guardWeight(), f.burstWeight()) * 0.60f,
+                    0.46f, 1.0f);
+            double r = (uaRecast || warded || overdraft) ? 0.45 : 0.36;
+            int ringSegs = reduced ? 8 : 16;
+            for (int i = 0; i < ringSegs; i++) {
+                double a0 = (reduced ? 0.0 : t * (overdraft ? 0.14 : 0.06)) + i * (Math.PI * 2.0 / ringSegs);
+                double a1 = (reduced ? 0.0 : t * (overdraft ? 0.14 : 0.06)) + (i + 1) * (Math.PI * 2.0 / ringSegs);
+                double am = 0.5 * (a0 + a1);
+                Vec3 p0 = new Vec3(Math.cos(a0) * r, 0.12 + Math.sin(a0) * r, 0.37);
+                Vec3 p1 = new Vec3(Math.cos(a1) * r, 0.12 + Math.sin(a1) * r, 0.37);
+                int col = overdraft ? (i % 2 == 0 ? 0xFFB05C : 0xFF7B42)
+                        : (warded ? (i % 2 == 0 ? 0xA8F5C8 : 0xD8FFF0)
+                        : ((ripeBuds > 0 || uaRecast) && i % 3 == 0 ? 0xFFF4B0 : 0x86B853));
+                Vec3 rad = new Vec3(Math.cos(am), Math.sin(am), 0.0).scale(0.030 * power);
+                addDoubleStrip(quads, p0, p1, rad, col, 0.86f * power);
+            }
+        }
+
+        // 3. Ripe nectar & Verdant Dew floating bloom diamonds orbiting outside the halo.
+        int glints = Math.clamp(Math.max(ripeBuds, pbStacks) + (uaRecast ? 3 : 0) + (warded || overdraft ? 2 : 0), 0, 6);
+        for (int i = 0; i < glints; i++) {
+            double a = (reduced ? 0.3 : -t * 0.085) + i * (Math.PI * 2.0 / Math.max(1, glints));
+            Vec3 pt = new Vec3(Math.cos(a) * 0.58, 0.04 + Math.sin(a) * 0.58, 0.41);
+            int col = overdraft ? 0xFFE394 : (warded ? 0xD8FFF0 : 0xFFF4B0);
+            addDiamond(quads, pt, 0.068 + (uaRecast || overdraft ? 0.018 : 0.0), col, 0.92f);
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 10. XUANCHEN (玄阵·墨尘) — Scholar Crown, Jade Clasp, Orbiting Folded Paper Talismans
+    // =========================================================================
+    private static void renderXuanchen(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.ZHENQI.get(), "xuanchen_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        boolean portalActive;
+        boolean refractReady;
+        boolean arrayActive;
+        if (local) {
+            portalActive = ClientDataHolder.buffTicks(InkPortals.BUFF_PORTAL) > 0;
+            refractReady = ClientDataHolder.syncedCounter(InkPortals.BUFF_REFRACT_READY) > 0;
+            arrayActive = f.guardWeight() > 0.08f || f.ultWeight() > 0.08f;
+        } else {
+            portalActive = f.dashWeight() > 0.12f || f.guardWeight() > 0.12f;
+            refractReady = f.burstWeight() > 0.18f;
+            arrayActive = f.guardWeight() > 0.08f || f.ultWeight() > 0.08f;
+        }
+
+        float t = reduced ? 0f : f.clock();
+        float motion = reduced ? 0f : 1f;
+        float breath = reduced ? 0f : (float) Math.sin(t * 0.13);
+
+        if (!hasHelmet) {
+            float crownPitch = 0.02f + motion * (0.08f * f.runBlend() - 0.04f * f.land());
+            kit.part(model.head, "crown", 0f, -7.75f, 0.5f, crownPitch, 0f, motion * (-f.ribbonLag() * 0.08f), 1f, 1f);
+        }
+
+        kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
+
+        // Orbiting 3D Folded Paper Talismans (3 idle semicircle -> 4 paired gate pillars on Ink Portals -> 5 radial wheel on Ult!).
+        boolean ultWheel = f.ultWeight() > 0.15f;
+        int slipCount = ultWheel ? 5 : (portalActive || arrayActive ? 4 : 3);
+        for (int i = 0; i < slipCount; i++) {
+            float phase = i * 1.35f;
+            float bob = reduced ? 0f : 0.65f * (float) Math.sin(t * 0.14f + phase);
+            float px, py, pz, pitch, yaw, roll;
+            if (ultWheel) {
+                // R-A 周天覆阵 / R-B 墨境封界: majestic slow-rotating 5-talisman radial array wheel cleanly inside portal pillars!
+                double ang = (reduced ? 0.0 : t * 0.075) + i * (Math.PI * 2.0 / slipCount);
+                float r = 8.0f + 0.6f * f.burstWeight();
+                px = (float) Math.cos(ang) * r;
+                py = 2.4f + (float) Math.sin(ang) * r;
+                pz = 5.4f;
+                pitch = motion * 0.10f * f.runBlend();
+                yaw = motion * (-f.ribbonLag() * 0.20f);
+                roll = (float) (ang + Math.PI * 0.5);
+            } else if (portalActive && f.burstWeight() < 0.25f) {
+                // W 双向墨门: four talismans pair into twin vertical gate-pillars framing left & right shoulders!
+                float side = (i % 2 == 0) ? -1f : 1f;
+                int tier = i / 2; // 0 = upper gate pair, 1 = lower gate pair
+                px = side * (10.4f + (refractReady ? 0.8f : 0f)) + motion * f.ribbonLag() * 0.8f;
+                py = (tier == 0 ? -1.4f : 5.2f) + bob;
+                pz = 5.2f + (tier == 0 ? 0f : 0.5f);
+                pitch = motion * 0.14f * f.speed();
+                yaw = side * 0.28f + (reduced ? 0f : 0.12f * (float) Math.sin(t * 0.16f + phase));
+                roll = side * (refractReady ? 0.18f : 0.08f);
+            } else {
+                // Default scholarly rear semicircle (center talisman raised cleanly above collar; snaps forward on volley!)
+                float frac = slipCount == 1 ? 0f : (i / (float) (slipCount - 1)) * 2f - 1f;
+                float fanAng = frac * 0.95f;
+                float r = 10.6f + 0.8f * f.burstWeight();
+                px = (float) Math.sin(fanAng) * r + motion * f.ribbonLag() * 1.1f;
+                py = 2.8f - (float) Math.cos(fanAng) * 2.6f + bob;
+                pz = 5.2f + Math.abs(frac) * 0.9f;
+                if (slipCount == 3 && i == 1) {
+                    py -= 2.6f;
+                    pz += 0.9f;
+                }
+                pitch = -1.18f * f.burstWeight() + motion * 0.18f * f.runBlend();
+                yaw = -fanAng * 0.45f + (reduced ? 0f : 0.14f * (float) Math.sin(t * 0.15f + phase));
+                roll = fanAng * 0.32f;
+            }
+            float sc = ultWheel ? 0.92f : (refractReady ? 0.88f : 0.80f);
+            kit.part(model.body, "talisman", px, py, pz, pitch, yaw, roll, sc, sc);
+        }
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        float robePitch = 0.07f + motion * (0.46f * f.runBlend() + 0.24f * f.stop()
+                + 0.22f * f.dashWeight() + 0.14f * f.land() + 0.03f * (float) Math.sin(t * 0.15));
+        float robeRoll = motion * (-f.capeLag() * 0.28f);
+        kit.part(model.body, "robe", 0f, 9.5f, 2.25f, robePitch, 0f, robeRoll, 1f, 1f);
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body,
+                    xuanchenDynamicQuads(f, portalActive, refractReady, arrayActive, reduced),
+                    stack, out);
+        }
+    }
+
+    /** Pure-math parchment crown ribbons, ink-and-brass array circles, and twin portal brackets for Xuanchen. */
+    public static List<Quad> xuanchenDynamicQuads(
+            HeroGarbMotion.Frame f, boolean portalActive, boolean refractReady,
+            boolean arrayActive, boolean reduced) {
+        var quads = new ArrayList<Quad>(52);
+        float t = reduced ? 0f : f.clock();
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(), f.ultWeight())));
+
+        // 1. Twin long ivory-parchment & dry-ink crown ribbons (墨韵冠带) flowing in calligraphic S-curves.
+        int segs = reduced ? 3 : 6;
+        for (int side : new int[]{-1, 1}) {
+            Vec3 node = new Vec3(side * 0.16, -0.02, 0.26);
+            double totalLen = 0.86;
+            for (int i = 1; i <= segs; i++) {
+                double u = (double) i / segs;
+                double wave = reduced ? 0.0 : (0.12 + 0.28 * vigor) * Math.sin(t * 0.18 - i * 0.56 + side * 1.3);
+                Vec3 dir = new Vec3(
+                        side * (0.30 - 0.34 * u) + f.ribbonLag() * 0.50 + wave * 0.34,
+                        0.78 - 0.38 * vigor - 0.12 * f.land(),
+                        0.28 + 0.66 * vigor + 0.20 * f.stop()
+                ).normalize();
+                Vec3 next = node.add(dir.scale(totalLen / segs));
+                Vec3 across = new Vec3(0.040 - 0.012 * u, 0.009 * side, 0.008);
+                int col = (refractReady || f.ultWeight() > 0.15f) && u > 0.55 ? 0xFAE9B8
+                        : (u < 0.45 ? 0xF3ECDA : (u < 0.78 ? 0xC49F64 : 0x3E3B45));
+                addDoubleStrip(quads, node, next, across, col, (float) (0.88 - 0.16 * u));
+                node = next;
+            }
+        }
+
+        // 2. Calligraphic ink-and-brass Bagua array ring cleanly behind upper spine.
+        float arrayPower = Math.clamp(
+                0.42f + (portalActive ? 0.28f : 0f) + (refractReady ? 0.25f : 0f)
+                        + (arrayActive ? 0.35f : 0f) + f.burstWeight() * 0.30f,
+                0.40f, 1.0f);
+        double ringR = (f.ultWeight() > 0.12f || arrayActive) ? 0.46 : 0.33;
+        int ringSegs = reduced ? 8 : 12;
+        for (int i = 0; i < ringSegs; i++) {
+            // Subtle calligraphic break on every 4th segment at idle; seals solid on array/ult!
+            if (!arrayActive && !portalActive && i % 4 == 0) continue;
+            double a0 = (reduced ? 0.0 : t * 0.045) + i * (Math.PI * 2.0 / ringSegs);
+            double a1 = (reduced ? 0.0 : t * 0.045) + (i + 1) * (Math.PI * 2.0 / ringSegs);
+            double am = 0.5 * (a0 + a1);
+            Vec3 p0 = new Vec3(Math.cos(a0) * ringR, 0.14 + Math.sin(a0) * ringR, 0.39);
+            Vec3 p1 = new Vec3(Math.cos(a1) * ringR, 0.14 + Math.sin(a1) * ringR, 0.39);
+            int col = (refractReady || f.ultWeight() > 0.15f) && i % 2 == 0 ? 0xFAE9B8
+                    : (i % 3 == 0 ? 0xC49F64 : 0xDFD5BE);
+            Vec3 rad = new Vec3(Math.cos(am), Math.sin(am), 0.0).scale(0.028 * arrayPower);
+            addDoubleStrip(quads, p0, p1, rad, col, 0.84f * arrayPower);
+        }
+
+        // 3. Twin flanking vertical bronze-parchment Portal Gate Brackets cleanly framing outside the talisman wheel.
+        if (portalActive || refractReady || arrayActive) {
+            float gw = Math.max(refractReady ? 0.94f : 0.72f, Math.max(f.guardWeight(), f.ultWeight()));
+            int gateCol = refractReady ? 0xFAE9B8 : 0xC49F64;
+            for (int side : new int[]{-1, 1}) {
+                Vec3 top = new Vec3(side * 0.72, -0.20, 0.38);
+                Vec3 bot = new Vec3(side * 0.72, 0.52, 0.38);
+                addDoubleStrip(quads, top, bot, new Vec3(0.022 * gw, 0, 0.012), gateCol, 0.84f * gw);
+                addDiamond(quads, top, 0.055, refractReady ? 0xFFF2D6 : 0xCBD9C7, 0.90f * gw);
+                addDiamond(quads, bot, 0.048, 0x9E3E33, 0.86f * gw);
+            }
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 11. YIKE (虹轨·伊珂) — Right-Temple Optic, Articulated Photonic Fin, Orbiting Violet Prisms
+    // =========================================================================
+    private static void renderYike(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.HONG_LIE.get(), "yike_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        var yike = YikeClientState.get(p.getId());
+        int mode = yike == null ? 0 : yike.mode(); // 0=travel, 1=fixed, 2=mobile, 3=beam
+        boolean winding = yike != null && yike.windup() >= 0;
+        boolean steady = yike != null && yike.steady();
+        int fieldPrisms;
+        int marks;
+        if (local) {
+            fieldPrisms = Math.clamp(ClientDataHolder.syncedCounter(RefractionPrisms.COUNTER_KEY), 0, 3);
+            marks = Math.clamp(ClientDataHolder.syncedCounter(RainbowCalibration.MARKS_COUNTER), 0, 3);
+            var pd = ClientDataHolder.get();
+            steady = steady || (pd != null && pd.shield() > 0.5f);
+        } else {
+            fieldPrisms = mode >= 2 ? 2 : (mode == 1 ? 1 : 0);
+            marks = f.burstWeight() > 0.2f ? 2 : 0;
+        }
+
+        float t = reduced ? 0f : f.clock();
+        float motion = reduced ? 0f : 1f;
+
+        if (!hasHelmet) {
+            kit.part(model.head, "optic", 0f, -6.75f, 0f, 0f, 0f, 0f, 1f, 1f);
+        }
+
+        kit.part(model.body, "collar", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
+
+        // Articulated Portrait-Signature Left-Back Photonic Focusing Fin — deploys dynamically per artillery stance!
+        float finPitch = (mode == 2 ? 0.24f : (mode == 1 ? -0.10f : 0.04f))
+                + motion * (0.18f * f.runBlend() + 0.14f * f.dashWeight() - 0.12f * f.burstWeight());
+        float finYaw = (mode == 1 || mode == 3 ? 0.22f : 0.06f) + motion * (-f.capeLag() * 0.16f);
+        float finRoll = (mode == 3 || f.ultWeight() > 0.12f
+                ? 0.40f + (reduced ? 0f : 0.04f * (float) Math.sin(t * 0.75f))
+                : mode == 1 ? 0.30f : mode == 2 ? 0.14f : 0.04f)
+                + motion * (0.04f * (float) Math.sin(t * 0.18f) + 0.12f * f.chargeWeight());
+        float finScale = mode == 3 || f.ultWeight() > 0.12f ? 1.12f : (mode == 1 ? 1.06f : 1.0f);
+        kit.part(model.body, "fin", 3.0f, 1.0f, 3.5f, finPitch, finYaw, finRoll, finScale, finScale);
+
+        // Orbiting/Spinning Faceted Violet Refraction Prisms (1 dorsal idle -> 2-3 optical array with prisms/stances!).
+        boolean beamMode = mode == 3 || f.ultWeight() > 0.15f;
+        int prismCount = beamMode ? 3 : Math.clamp(1 + Math.max(fieldPrisms, mode > 0 ? 1 : 0), 1, 3);
+        float spinSpeed = reduced ? 0f : (beamMode ? 0.24f : (winding || f.chargeWeight() > 0.1f) ? 0.18f : 0.07f);
+        for (int i = 0; i < prismCount; i++) {
+            float bob = reduced ? 0f : 0.45f * (float) Math.sin(t * 0.18f + i * 2.1f);
+            float px, py, pz;
+            if (prismCount == 1) {
+                px = -2.5f;
+                py = 2.4f + bob;
+                pz = 5.6f;
+            } else {
+                // Clean collimated refraction triangle behind back clear of head, arms & focusing fin!
+                double ang = (reduced ? 0.0 : t * (beamMode ? 0.13 : 0.065)) + i * (Math.PI * 2.0 / prismCount) - Math.PI * 0.5;
+                float r = beamMode ? 8.8f : 7.8f;
+                px = (float) Math.cos(ang) * r;
+                py = 2.6f + (float) Math.sin(ang) * (r * 0.72f) + bob;
+                pz = 5.8f + (beamMode ? 0.6f : 0f);
+            }
+            float pScale = beamMode ? 0.90f : 0.78f;
+            kit.part(model.body, "prism", px, py, pz,
+                    0.20f * (float) Math.sin(t * 0.12 + i), t * spinSpeed + i * 1.1f,
+                    (beamMode ? 0.32f : 0.14f) * (i % 2 == 0 ? 1f : -1f), pScale, pScale);
+        }
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        float capePitch = 0.08f + motion * (0.42f * f.runBlend() + (mode == 2 ? 0.24f : 0f)
+                + 0.24f * f.dashWeight() + 0.18f * f.burstWeight() + 0.14f * f.stop()
+                + 0.04f * (float) Math.sin(t * 0.22));
+        float capeRoll = motion * (f.capeLag() * 0.28f);
+        kit.part(model.body, "cape", 0f, 6.5f, 2.75f, capePitch, 0f, capeRoll, 1f, 1f);
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body,
+                    yikeDynamicQuads(f, mode, fieldPrisms, marks, winding, steady, finRoll, reduced),
+                    stack, out);
+        }
+    }
+
+    /** Pure-math live photonic optical conduits, charge collimation rings, and octagonal tech reticle for Yike. */
+    public static List<Quad> yikeDynamicQuads(
+            HeroGarbMotion.Frame f, int mode, int fieldPrisms, int marks,
+            boolean winding, boolean steady, float finRoll, boolean reduced) {
+        var quads = new ArrayList<Quad>(52);
+        float t = reduced ? 0f : f.clock();
+        boolean beamMode = mode == 3 || f.ultWeight() > 0.15f;
+        float energy = Math.clamp(
+                0.50f + (mode > 0 ? 0.25f : 0f) + (beamMode ? 0.35f : 0f)
+                        + 0.10f * fieldPrisms + 0.10f * marks + Math.max(f.chargeWeight(), f.burstWeight()) * 0.40f,
+                0.45f, 1.0f);
+
+        // 1. Live photonic light-path conduit linking dorsal core to articulated left focusing fin!
+        Vec3 core = new Vec3(0.0, 4.0 / 16.0, 4.65 / 16.0);
+        double finAng = finRoll;
+        Vec3 finTip = new Vec3((5.4 + 2.2 * Math.sin(finAng)) / 16.0, (-4.2 + 1.2 * Math.sin(finAng)) / 16.0, 4.85 / 16.0);
+        int conduitCol = beamMode ? 0xF1FCFF : (marks >= 2 ? 0xB394E8 : 0x5DDEFF);
+        addDoubleStrip(quads, core, finTip, new Vec3(0.018 * energy, 0.014 * energy, 0.008), conduitCol, 0.88f * energy);
+        addDiamond(quads, core, 0.056 + 0.024 * energy, 0xF1FCFF, 0.94f * energy);
+        addDiamond(quads, finTip, 0.050 + (beamMode ? 0.032 : 0.0), beamMode ? 0xFF72B6 : 0x5DDEFF, 0.92f * energy);
+
+        // 2. Clean refracted prism-to-prism laser triangle (zero cluttered inner spokes!).
+        if (mode > 0 || fieldPrisms > 0 || beamMode || f.burstWeight() > 0.10f) {
+            int nodes = 3;
+            double r = beamMode ? 0.52 : 0.46;
+            Vec3[] pts = new Vec3[nodes];
+            for (int i = 0; i < nodes; i++) {
+                double a = (reduced ? 0.0 : t * (beamMode ? 0.13 : 0.065)) + i * (Math.PI * 2.0 / nodes) - Math.PI * 0.5;
+                pts[i] = new Vec3(Math.cos(a) * r, 0.18 + Math.sin(a) * r * 0.72, 0.40);
+            }
+            for (int i = 0; i < nodes; i++) {
+                Vec3 p0 = pts[i];
+                Vec3 p1 = pts[(i + 1) % nodes];
+                Vec3 d = p1.subtract(p0);
+                Vec3 perp = new Vec3(-d.y, d.x, 0.0).normalize().scale(0.016 * energy);
+                int col = beamMode ? (i == 0 ? 0x5DDEFF : (i == 1 ? 0xB394E8 : 0xFF72B6))
+                        : (i % 2 == 0 ? 0x5DDEFF : 0xB394E8);
+                addDoubleStrip(quads, p0, p1, perp, col, 0.86f * energy);
+            }
+        }
+
+        // 3. Steady Barrier / Fixed Artillery / Charge octagonal optical reticle with crisp radial normals.
+        if (steady || mode == 1 || winding || f.guardWeight() > 0.08f || f.chargeWeight() > 0.08f) {
+            float power = Math.clamp((steady || mode == 1 ? 0.86f : 0f) + Math.max(f.guardWeight(), f.chargeWeight()), 0.55f, 1.0f);
+            double reticleR = (winding || f.chargeWeight() > 0.08f)
+                    ? 0.44 - 0.12 * Math.max(f.chargeWeight(), 0.40f)
+                    : 0.52;
+            int oct = 8;
+            for (int i = 0; i < oct; i++) {
+                double a0 = (reduced ? 0.0 : -t * 0.07) + i * (Math.PI * 2.0 / oct);
+                double a1 = (reduced ? 0.0 : -t * 0.07) + (i + 0.68) * (Math.PI * 2.0 / oct);
+                double am = 0.5 * (a0 + a1);
+                Vec3 p0 = new Vec3(Math.cos(a0) * reticleR, 0.18 + Math.sin(a0) * reticleR, 0.42);
+                Vec3 p1 = new Vec3(Math.cos(a1) * reticleR, 0.18 + Math.sin(a1) * reticleR, 0.42);
+                int col = i % 2 == 0 ? 0x5DDEFF : 0xF1FCFF;
+                Vec3 rad = new Vec3(Math.cos(am), Math.sin(am), 0.0).scale(0.022 * power);
+                addDoubleStrip(quads, p0, p1, rad, col, 0.84f * power);
+            }
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 12. LUOXIA (落霞) — Side Braid, Setting-Sun Cowl, Diagonal Quiver & Fanning Sunset Plumes
+    // =========================================================================
+    private static void renderLuoxia(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f, float partial,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.GUIXIA_BOW.get(), "luoxia_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        boolean sweetSpot = LuoxiaPoseClient.inSweetSpot(p);
+        boolean stepping = LuoxiaPoseClient.stepping(p);
+        boolean chained = LuoxiaPoseClient.chained(p);
+        float recoil = LuoxiaPoseClient.recoil(p, partial);
+        boolean instantSweet;
+        int chaseStacks;
+        boolean duskMark;
+        if (local) {
+            instantSweet = ClientDataHolder.buffTicks("g1_luoxia_instant_sweet") > 0;
+            chaseStacks = Math.clamp(ClientDataHolder.syncedCounter("g1_luoxia_chase_stacks"), 0, 5);
+            duskMark = ClientDataHolder.buffTicks("g1_luoxia_dusk_mark") > 0;
+        } else {
+            instantSweet = chained;
+            chaseStacks = chained ? 3 : (f.burstWeight() > 0.15f ? 2 : 0);
+            duskMark = f.burstWeight() > 0.25f;
+        }
+
+        float t = reduced ? 0f : f.clock();
+        float motion = reduced ? 0f : 1f;
+
+        if (!hasHelmet) {
+            float hairPitch = 0.04f + motion * (0.20f * f.runBlend() + 0.14f * f.dashWeight() + (stepping ? 0.16f : 0f));
+            float hairRoll = motion * (-f.ribbonLag() * 0.20f);
+            kit.part(model.head, "hair", 0f, -7.25f, 0.5f, hairPitch, 0f, hairRoll, 1f, 1f);
+        }
+
+        kit.part(model.body, "cowl", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
+
+        // Articulated back-mounted Sunset-Feather Quiver — kicks on recoil & pitches cleanly clear of travel cloak!
+        float cloakPitch = 0.06f + motion * (0.28f * f.runBlend() + (stepping ? 0.22f : 0f)
+                + 0.18f * f.dashWeight() + 0.14f * f.stop() + 0.10f * f.land()
+                + 0.03f * (float) Math.sin(t * 0.19));
+        float cloakRoll = motion * (f.capeLag() * 0.24f);
+        float quiverPitch = 0.03f + cloakPitch * 0.55f + motion * (0.12f * f.land() - 0.14f * recoil + (stepping ? 0.14f : 0f));
+        float quiverRoll = motion * (f.capeLag() * 0.18f + (stepping ? 0.14f : 0f));
+        kit.part(model.body, "quiver", 0f, 2.5f + 0.3f * f.land(), 3.0f, quiverPitch, 0f, quiverRoll, 1f, 1f);
+
+        // Orbiting/Fanning 3D Sunset Feather Plumes (2 idle dusk feathers -> 3-4 on sweet-spot/chase -> 5 radial sunrise fan on Ult!).
+        boolean empowered = sweetSpot || instantSweet || chained || duskMark;
+        boolean ultFan = f.ultWeight() > 0.12f;
+        int featherCount = ultFan ? 5 : Math.clamp(2 + (empowered ? 1 : 0) + (chaseStacks >= 3 ? 1 : 0), 2, 4);
+        for (int i = 0; i < featherCount; i++) {
+            float frac = featherCount == 1 ? 0f : (i / (float) (featherCount - 1)) * 2f - 1f;
+            float bob = reduced ? 0f : 0.55f * (float) Math.sin(t * 0.18f + i * 1.45f);
+            float spread = ultFan ? 1.15f : (empowered ? 0.96f : 0.78f);
+            float ang = frac * spread;
+            float r = (ultFan ? 12.2f : empowered ? 10.6f : 9.4f) + 1.0f * f.burstWeight();
+            float fx = (float) Math.sin(ang) * r + motion * f.ribbonLag() * 1.3f;
+            float fy = (ultFan ? 2.6f : 4.2f) - (float) Math.cos(ang) * (ultFan ? 4.8f : 2.8f) + bob;
+            float fz = 5.4f + Math.abs(frac) * 0.9f + (stepping ? 1.2f : 0f);
+            float fPitch = -0.85f * recoil + motion * (0.24f * f.runBlend() + 0.34f * f.dashWeight());
+            float fYaw = motion * (-f.ribbonLag() * 0.24f);
+            float fRoll = ang * 0.92f + (reduced ? 0f : 0.08f * (float) Math.sin(t * 0.24f + i));
+            float sc = ultFan ? 0.96f : (empowered ? 0.88f : 0.76f);
+            kit.part(model.body, "feather", fx, fy, fz, fPitch, fYaw, fRoll, sc, sc);
+        }
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, cloakPitch, 0f, cloakRoll, 1f, 1f);
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body,
+                    luoxiaDynamicQuads(f, sweetSpot, instantSweet, stepping, chained, chaseStacks, duskMark, reduced),
+                    stack, out);
+        }
+    }
+
+    /** Pure-math sunset courier ribbons, sweet-spot half-sun horizon halo, and Chase Dusk feather sparks for Luoxia. */
+    public static List<Quad> luoxiaDynamicQuads(
+            HeroGarbMotion.Frame f, boolean sweetSpot, boolean instantSweet, boolean stepping,
+            boolean chained, int chaseStacks, boolean duskMark, boolean reduced) {
+        var quads = new ArrayList<Quad>(52);
+        float t = reduced ? 0f : f.clock();
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(),
+                (stepping || f.ultWeight() > 0.1f) ? 0.78f : 0f)));
+
+        // 1. Twin dusk-gradient sunset courier ribbons streaming behind shoulders (violet -> coral -> gold -> warm ivory).
+        int segs = reduced ? 3 : 6;
+        for (int side : new int[]{-1, 1}) {
+            Vec3 node = new Vec3(side * 0.24, 0.06, 0.26);
+            double totalLen = stepping || f.ultWeight() > 0.1f ? 0.92 : 0.78;
+            for (int i = 1; i <= segs; i++) {
+                double u = (double) i / segs;
+                double wave = reduced ? 0.0 : (0.14 + 0.32 * vigor) * Math.sin(t * 0.24 - i * 0.60 + side * 1.45);
+                Vec3 dir = new Vec3(
+                        side * (0.36 - 0.44 * u) + f.ribbonLag() * 0.56 + wave * 0.40,
+                        0.74 - 0.42 * vigor - 0.14 * f.land(),
+                        0.30 + 0.68 * vigor + 0.22 * f.stop()
+                ).normalize();
+                Vec3 next = node.add(dir.scale(totalLen / segs));
+                Vec3 across = new Vec3(0.044 - 0.015 * u, 0.010 * side, 0.008);
+                int col = u < 0.28 ? 0x624A83 : (u < 0.58 ? 0xFF765B : (u < 0.84 ? 0xFFC65D : 0xFFF2CB));
+                addDoubleStrip(quads, node, next, across, col, (float) (0.90 - 0.16 * u));
+                node = next;
+            }
+        }
+
+        // 2. Luminous Half-Sun Sunset Horizon Arc behind upper back on Sweet-Spot / Instant-Sweet / Chained / Ult!
+        if (sweetSpot || instantSweet || chained || duskMark || f.chargeWeight() > 0.08f || f.ultWeight() > 0.08f) {
+            float power = Math.clamp(
+                    (sweetSpot || f.ultWeight() > 0.10f ? 0.96f : 0f) + (instantSweet || chained ? 0.78f : 0f)
+                            + (duskMark ? 0.55f : 0f) + f.chargeWeight() * 0.75f,
+                    0.50f, 1.0f);
+            double arcR = f.ultWeight() > 0.10f ? 0.56 : 0.42;
+            int arcSegs = reduced ? 6 : 12;
+            double startA = -Math.PI * 0.92;
+            double endA = -Math.PI * 0.08;
+            Vec3 prev = null;
+            for (int i = 0; i <= arcSegs; i++) {
+                double u = (double) i / arcSegs;
+                double a = startA + (endA - startA) * u;
+                Vec3 pt = new Vec3(Math.cos(a) * arcR, 0.20 + Math.sin(a) * arcR, 0.40);
+                if (prev != null) {
+                    double taper = Math.sin(u * Math.PI);
+                    int col = sweetSpot ? 0xFFF2CB : (u > 0.25 && u < 0.75 ? 0xFFC65D : 0xFF765B);
+                    Vec3 rad = new Vec3(Math.cos(a), Math.sin(a), 0).scale(0.044 * power * (0.4 + 0.7 * taper));
+                    addDoubleStrip(quads, prev, pt, rad, col, 0.92f * power * (float) (0.45 + 0.55 * taper));
+                }
+                prev = pt;
+            }
+            if (sweetSpot || f.ultWeight() > 0.10f) {
+                addDiamond(quads, new Vec3(0, 0.20 - arcR, 0.42), 0.072, 0xFFF2CB, 0.96f);
+            }
+        }
+
+        // 3. Orbiting Sunset-Gold & Coral Chase Dusk feather glints (matching stacks or ultimate fan).
+        int pips = Math.clamp(chaseStacks + (f.ultWeight() > 0.10f ? 3 : 0), 0, 5);
+        for (int i = 0; i < pips; i++) {
+            double frac = pips == 1 ? 0.0 : ((double) i / (pips - 1) * 2.0 - 1.0);
+            double a = -Math.PI * 0.5 + frac * 1.15;
+            double r = 0.62 + 0.05 * (reduced ? 0.0 : Math.sin(t * 0.24 + i));
+            Vec3 pt = new Vec3(Math.cos(a) * r, 0.18 + Math.sin(a) * r, 0.42);
+            addDiamond(quads, pt, 0.058, i % 2 == 0 ? 0xFFC65D : 0xFF765B, 0.90f);
+        }
+        return quads;
+    }
+
+    // =========================================================================
+    // 13. KEHENG (时律·刻衡) — High Brass Collar, Broken Timing Arc, Escapement-Ticking Needle
+    // =========================================================================
+    private static void renderKeheng(
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            boolean local, boolean reduced, double distance,
+            PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.HENGKE.get(), "keheng_garb_", stack, out, light);
+        boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
+        boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+
+        int marks;
+        boolean follow;
+        boolean grazeReady;
+        boolean theftFx;
+        int captured;
+        if (local) {
+            marks = Math.clamp(ClientDataHolder.syncedCounter("g1_keheng_marks"), 0, 3);
+            follow = ClientDataHolder.buffTicks("g1_keheng_follow") > 0;
+            grazeReady = ClientDataHolder.buffTicks("g1_keheng_graze_mark") > 0;
+            theftFx = ClientDataHolder.buffTicks("g1_keheng_theft_fx") > 0;
+            captured = Math.clamp(ClientDataHolder.syncedCounter("g1_keheng_captured"), 0, 4);
+        } else {
+            marks = f.burstWeight() > 0.15f ? 2 : (f.dashWeight() > 0.15f ? 1 : 0);
+            follow = f.dashWeight() > 0.25f;
+            grazeReady = f.guardWeight() > 0.20f;
+            theftFx = f.burstWeight() > 0.22f;
+            captured = f.guardWeight() > 0.12f ? 2 : 0;
+        }
+
+        float t = reduced ? 0f : f.clock();
+        float motion = reduced ? 0f : 1f;
+
+        if (!hasHelmet) {
+            kit.part(model.head, "hair", 0f, -7.25f, 0.5f, 0.02f * motion * f.runBlend(), 0f, 0f, 1f, 1f);
+        }
+
+        kit.part(model.body, "collar", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
+
+        // Dynamic Broken ~240° Precision Brass Timing Arc + Independently Escapement-Ticking Needle Hand!
+        boolean highChrono = follow || grazeReady || theftFx || f.ultWeight() > 0.10f || f.guardWeight() > 0.10f;
+        float bob = reduced ? 0f : 0.32f * (float) Math.sin(t * 0.14f);
+        float arcScale = 0.96f + 0.04f * marks + (highChrono ? 0.10f : 0f) + 0.08f * f.chargeWeight();
+        float arcRoll = reduced
+                ? marks * 0.22f
+                : escapementStep(t * 0.06f) * 0.14f + 0.08f * f.turn();
+        kit.part(model.body, "arc", 0f, 2.5f + bob, 4.75f,
+                motion * 0.08f * f.runBlend(), motion * (-f.capeLag() * 0.16f), arcRoll, arcScale, arcScale);
+
+        // True watchmaker escapement needle: crisp discrete ratchet ticks accelerating with marks/theft/ult,
+        // locking razor-upright when charging Final Penetration (R-B)!
+        float tickFreq = 0.10f + 0.045f * marks + (theftFx || follow ? 0.12f : 0f)
+                + (grazeReady ? 0.08f : 0f) + 0.14f * Math.max(f.ultWeight(), f.guardWeight());
+        float handRoll = f.chargeWeight() > 0.20f
+                ? 0f
+                : reduced ? (marks * 0.52f + (follow ? 1.04f : 0f))
+                : escapementStep(t * tickFreq) * ((float) Math.PI / 6f); // 30° crisp horological notch per beat!
+        kit.part(model.body, "hand", 0f, 2.5f + bob, 5.25f,
+                motion * 0.08f * f.runBlend(), motion * (-f.capeLag() * 0.16f), handRoll, arcScale, arcScale);
+
+        float armOffset = slim ? 0.5f : 1.0f;
+        float armWidth = slim ? 0.80f : 1.0f;
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+
+        float coatPitch = 0.06f + motion * (0.44f * f.runBlend() + 0.30f * f.dashWeight()
+                + 0.20f * f.stop() + 0.14f * f.land() + 0.14f * f.swingPulse()
+                + 0.03f * (float) Math.sin(t * 0.18));
+        float coatRoll = motion * (-f.capeLag() * 0.26f);
+        kit.part(model.body, "coat", 0f, 9.25f, 2.25f, coatPitch, 0f, coatRoll, 1f, 1f);
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body,
+                    kehengDynamicQuads(f, marks, follow, grazeReady, theftFx, captured, arcRoll, handRoll, bob, reduced),
+                    stack, out);
+        }
+    }
+
+    /** Pure-math chronometric vernier light-arcs, 3 Time-Mark ticks, frozen echo shards, and needle streaks for Keheng. */
+    public static List<Quad> kehengDynamicQuads(
+            HeroGarbMotion.Frame f, int marks, boolean follow, boolean grazeReady, boolean theftFx,
+            int captured, float arcRoll, float handRoll, float bob, boolean reduced) {
+        var quads = new ArrayList<Quad>(52);
+        float t = reduced ? 0f : f.clock();
+        boolean highChrono = follow || grazeReady || theftFx || f.ultWeight() > 0.10f || f.chargeWeight() > 0.10f;
+        double cy = (2.5 + bob) / 16.0;
+        double cz = 5.45 / 16.0;
+
+        // 1. Broken luminous chronometric-teal & brass vernier arc locked directly to the enlarged 5.25px 3D brass dial!
+        float arcPower = Math.clamp(0.48f + 0.14f * marks + (highChrono ? 0.34f : 0f) + 0.30f * f.guardWeight(), 0.45f, 1.0f);
+        double r = 0.35 + (highChrono ? 0.03 : 0.0);
+        int segs = reduced ? 6 : 10;
+        double startA = Math.PI * 0.42 + arcRoll;
+        double span = Math.PI * 1.38; // Open broken arc (~248°), NEVER a closed full clock!
+        Vec3 prev = null;
+        for (int i = 0; i <= segs; i++) {
+            double u = (double) i / segs;
+            double a = startA + span * u;
+            Vec3 pt = new Vec3(Math.cos(a) * r, cy + Math.sin(a) * r, cz);
+            if (prev != null) {
+                int col = (highChrono && i % 2 == 0) ? 0xF1C76B : 0x42D9BD;
+                Vec3 rad = new Vec3(Math.cos(a), Math.sin(a), 0).scale(0.022 * arcPower);
+                addDoubleStrip(quads, prev, pt, rad, col, 0.86f * arcPower);
+            }
+            prev = pt;
+        }
+
+        // 2. Three discrete Time-Mark radial vernier diamonds lighting up individually as marks climb 1 -> 3!
+        int litMarks = Math.clamp(marks + (follow ? 3 : 0), 0, 3);
+        for (int i = 0; i < litMarks; i++) {
+            double a = startA + span * (0.18 + i * 0.32);
+            Vec3 pt = new Vec3(Math.cos(a) * (r + 0.09), cy + Math.sin(a) * (r + 0.09), cz + 0.02);
+            addDiamond(quads, pt, 0.052 + (litMarks == 3 ? 0.014 : 0.0),
+                    (litMarks == 3 || follow) ? 0xF1C76B : 0x42D9BD, 0.94f);
+        }
+
+        // 3. Needle-hand chronometric tip glint aligned with the ticking brass pointer.
+        double handA = handRoll - Math.PI * 0.5;
+        Vec3 hub = new Vec3(0.0, cy, cz + 0.02);
+        Vec3 tip = new Vec3(Math.cos(handA) * (r + 0.03), cy + Math.sin(handA) * (r + 0.03), cz + 0.02);
+        addDoubleStrip(quads, hub, tip, new Vec3(-Math.sin(handA) * 0.013, Math.cos(handA) * 0.013, 0.005),
+                highChrono ? 0xF2F6EA : 0x42D9BD, 0.82f * arcPower);
+        addDiamond(quads, tip, 0.042, highChrono ? 0xF1C76B : 0x42D9BD, 0.92f);
+
+        // 4. Frozen-time captured echo shards orbiting silently during Delayed Boundary (E-A) / Beyond One Second (R-A).
+        int shards = Math.clamp(captured + (f.guardWeight() > 0.12f ? 2 : 0), 0, 4);
+        for (int i = 0; i < shards; i++) {
+            double ang = (reduced ? 0.4 : -escapementStep(t * 0.08f) * 0.35) + i * (Math.PI * 2.0 / Math.max(1, shards));
+            Vec3 pt = new Vec3(Math.cos(ang) * 0.62, cy + Math.sin(ang) * 0.46, 0.40);
+            addDiamond(quads, pt, 0.056, i % 2 == 0 ? 0x8C7CA6 : 0x42D9BD, 0.88f);
+        }
+
+        // 5. Sleek concentric outer broken gold-and-ivory vernier arc on Graze / Time Theft / Final Penetration!
+        if (grazeReady || theftFx || follow || f.chargeWeight() > 0.10f || f.ultWeight() > 0.10f) {
+            float fw = Math.clamp((grazeReady || theftFx || follow ? 0.88f : 0f) + Math.max(f.chargeWeight(), f.ultWeight()), 0.60f, 1.0f);
+            double outerR = 0.50;
+            int outerSegs = reduced ? 6 : 10;
+            double outerStart = startA - 0.18;
+            double outerSpan = Math.PI * 1.24;
+            Vec3 prevO = null;
+            for (int i = 0; i <= outerSegs; i++) {
+                double u = (double) i / outerSegs;
+                double a = outerStart + outerSpan * u;
+                Vec3 pt = new Vec3(Math.cos(a) * outerR, cy + Math.sin(a) * outerR, cz + 0.02);
+                if (prevO != null && i % 4 != 0) {
+                    double taper = Math.sin(u * Math.PI);
+                    int col = i % 2 == 0 ? 0xF1C76B : 0xF2F6EA;
+                    Vec3 rad = new Vec3(Math.cos(a), Math.sin(a), 0).scale(0.020 * fw * (0.45 + 0.55 * taper));
+                    addDoubleStrip(quads, prevO, pt, rad, col, 0.86f * fw * (float) (0.50 + 0.50 * taper));
+                }
+                prevO = pt;
+            }
+            addDiamond(quads, new Vec3(Math.cos(outerStart) * outerR, cy + Math.sin(outerStart) * outerR, cz + 0.03),
+                    0.048, 0xF2F6EA, 0.92f * fw);
+            addDiamond(quads, new Vec3(Math.cos(outerStart + outerSpan) * outerR, cy + Math.sin(outerStart + outerSpan) * outerR, cz + 0.03),
+                    0.048, 0xF1C76B, 0.92f * fw);
+        }
+        return quads;
+    }
+
+    private static float escapementStep(float phase) {
+        double whole = Math.floor(phase);
+        double frac = phase - whole;
+        double snap = frac < 0.72 ? 0.0 : HeroGarbMotion.smooth((float) ((frac - 0.72) / 0.28));
+        return (float) (whole + snap);
     }
 
     // =========================================================================

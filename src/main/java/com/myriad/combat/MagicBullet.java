@@ -147,8 +147,10 @@ public final class MagicBullet {
             level.sendParticles(ParticleTypes.SCULK_SOUL, pos.x, pos.y, pos.z, 8, 0.1, 0.1, 0.1, 0.02);
         }
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                role == CharacterType.YUNSHENG ? SoundEvents.AMETHYST_BLOCK_STEP : SoundEvents.ENDER_PEARL_THROW,
-                SoundSource.PLAYERS, 0.6f, 1.4f);
+                role == CharacterType.YUNSHENG ? SoundEvents.AMETHYST_BLOCK_STEP
+                        : role == CharacterType.XUANCHEN ? SoundEvents.BOOK_PAGE_TURN
+                        : SoundEvents.ENDER_PEARL_THROW,
+                SoundSource.PLAYERS, 0.6f, role == CharacterType.XUANCHEN ? 1.28f : 1.4f);
     }
 
     /** 每 tick 推进魔法弹（PlayerDataProvider 调用） */
@@ -196,7 +198,8 @@ public final class MagicBullet {
                 MagicBulletVisuals.sample(caster,b.visualTheme,b.visualId,b.pos,at);
                 MagicBulletVisuals.impact(caster,b.visualTheme,at,b.dir);
                 level.playSound(null,target.getX(),target.getY(),target.getZ(),
-                        SoundEvents.ENDERMAN_TELEPORT,SoundSource.PLAYERS,.6f,1.1f);
+                        "xuanchen".equals(b.characterId) ? SoundEvents.BOOK_PAGE_TURN : SoundEvents.ENDERMAN_TELEPORT,
+                        SoundSource.PLAYERS,.6f,"xuanchen".equals(b.characterId) ? .92f : 1.1f);
                 return true;
             }
             // 命中爆散特效

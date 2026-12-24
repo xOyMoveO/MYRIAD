@@ -62,7 +62,7 @@ public final class HeavenCoverArraySkill extends AbilitySkill {
             Vec3 at = c.player.position();
             // +1 tick so the 5th pulse at exactly c.now() + FIELD_TICKS still reads active portals before expiry.
             InkPortals.extendTo(c.player, c.now() + FIELD_TICKS + 1);
-            AbilityVisuals.field(c, at, RADIUS, FIELD_TICKS);
+            InkVisuals.field(c, at, RADIUS, FIELD_TICKS, false);
             c.tickFor(FIELD_TICKS, age -> {
                 if (age % REFRESH_TICKS == 0) {
                     for (var ally : InkPortals.alliesVisibleFrom(c, at, RADIUS)) {

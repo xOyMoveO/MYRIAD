@@ -79,7 +79,12 @@ public final class CombatHudOverlay {
     private record Wound(int count,long end){}
     private static final java.util.Map<Integer,Wound> WOUNDS=new java.util.HashMap<>();
     private static final java.util.Map<Integer,Wound> CHAINS=new java.util.HashMap<>();
-    public static void clearWounds(){WOUNDS.clear();CHAINS.clear();}
+    private static long nightMarkEnd, nightMarkLease;
+    public static void nightMark(long end, long lease) {
+        nightMarkEnd = end;
+        nightMarkLease = lease;
+    }
+    public static void clearWounds(){WOUNDS.clear();CHAINS.clear();nightMarkEnd=nightMarkLease=0;}
     public static void chain(int target,int count,long end){
         if(count==1) CHAINS.values().removeIf(old->old.end()!=end);
         CHAINS.put(target,new Wound(count,end));
@@ -800,6 +805,12 @@ public final class CombatHudOverlay {
 
     private static List<Component> controlRows(Snapshot state) {
         var rows = new ArrayList<Component>(2);
+        var mc = Minecraft.getInstance();
+        if (mc.level != null && mc.player != null && mc.player.isAlive()) {
+            long now = mc.level.getGameTime();
+            if (nightMarkLease > now && nightMarkEnd > now)
+                rows.add(label("yingxiao_mark_victim", secondsWithUnit((int)(nightMarkEnd - now))));
+        }
         if (state.control().stun() > 0) rows.add(label("stunned", secondsWithUnit(state.control().stun())));
         if (state.control().silence() > 0) rows.add(label("silenced", secondsWithUnit(state.control().silence())));
         return rows;

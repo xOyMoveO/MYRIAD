@@ -6,7 +6,9 @@ import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.network.payload.AbilityVfxPayload;
+import net.minecraft.server.level.ServerPlayer;
 import com.myriad.network.payload.NightSkillViewPayload;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -70,7 +72,6 @@ public final class ShadowShieldSkill extends AbilitySkill {
             Vec3 oldPos = c.player.position();
             Vec3 swapPos = swapTarget.pos();
             var departing = NightAudio.listeners(c, oldPos);
-            AbilityVisuals.beam(c, oldPos.add(0, .45, 0), swapPos.add(0, .45, 0), .18);
             ShadowClones.Clone movedClone = ShadowClones.relocate(c.player, swapTarget, oldPos);
             c.player.teleportTo(swapPos.x, swapPos.y, swapPos.z);
             c.player.setDeltaMovement(Vec3.ZERO);
@@ -88,6 +89,11 @@ public final class ShadowShieldSkill extends AbilitySkill {
         Vec3 dir = input.lengthSqr() > 0.001 ? input.normalize() : c.forward(-1);
         c.actionDash(dir.scale(RECOIL_DISTANCE), RECOIL_TICKS, 0, (t, first) -> {},
                 () -> triggerTwinSpin(c, c.player.position(), leftClone.pos()), false, false);
+    }
+
+    @Override public boolean visibleEffect(ServerPlayer viewer, AbilityVfxPayload effect) {
+        // Show the settled circles, never a breadcrumb trail during the concealed recoil.
+        return effect.kind() != AbilityVfxGeometry.TRAIL || viewer.getId() == effect.owner();
     }
 
     private void triggerTwinSpin(Cast c, Vec3 bodyPos, Vec3 clonePos) {

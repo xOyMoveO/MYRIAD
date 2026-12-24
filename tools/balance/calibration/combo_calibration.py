@@ -343,8 +343,6 @@ class Replay:
                 arrow_row["effectiveHit"] = False
             return False
         passive = self.selected_passive()
-        if passive == "g1_yingxiao_pa" and not indirect and (self.prepositioned_behind or skill == "g1_yingxiao_ua"):
-            dealt = min(enemy.hp, dealt * (1 + (10 + 5 * (self.ranks[passive] - 1)) / 100))
         enemy.hp -= dealt
         enemy.damage.append((self.tick, dealt))
         if label:
@@ -402,9 +400,6 @@ class Replay:
             self.ready["luoxia_sunset_line"] = self.ready.get("luoxia_sunset_line", self.tick)
             self.ready["luoxia_slant_step"] = self.tick
             self.grant_instant_sweet("luoxia_sunset_line")
-        if passive == "g1_yingxiao_pb" and len(self.enemies) == 1 and self.tick >= enemy.passive_ready:
-            enemy.passive_ready = self.tick + 160
-            self.formula_hit(enemy, passive, "damage", indirect=True)
         if passive == "keheng_kehen" and token is not None:
             seen, expires = self.engraving.get(target, (set(), -1))
             if (target, token) not in self.engraving_seen:
@@ -1009,6 +1004,9 @@ def verify_combinations(role):
 
 
 def case_report(rules, defaults, config, combination, mode, delay, script=None, replay_type=Replay):
+    if config["role"] == "yingxiao" and replay_type is Replay:
+        from yingxiao_calibration import YingxiaoReplay
+        replay_type = YingxiaoReplay
     replay = replay_type(rules, defaults, config, combination, mode, delay, script=script).run()
     result = replay.result()
     abilities = set(combination)

@@ -30,6 +30,7 @@ public final class InkFlagView {
     private static Object owner, world;
     private static ModelPart wideArms, slimArms;
     private static long newest = Long.MIN_VALUE;
+    private static int inspectStage;
 
     private InkFlagView() {}
 
@@ -60,6 +61,7 @@ public final class InkFlagView {
     public static void reset() {
         MOTION.reset();
         newest = Long.MIN_VALUE;
+        inspectStage = 0;
         owner = null;
         world = null;
     }
@@ -76,7 +78,21 @@ public final class InkFlagView {
             return;
         }
         checkOwner(mc);
+        if (mc.player.isSprinting()) MOTION.cancelInspect(mc.player.tickCount);
         if (ClientDataHolder.buffTicks("g1_stun") > 0) MOTION.abort(mc.player.tickCount);
+    }
+
+    public static void inspect() {
+        var mc = Minecraft.getInstance();
+        if (!enabled(mc) || busy(mc) || mc.player.isSprinting()) return;
+        checkOwner(mc);
+        double now = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        if (MOTION.inspect(now) && mc.level != null) {
+            inspectStage = 0;
+            mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                    com.myriad.registry.ModSounds.foley("wood"),
+                    net.minecraft.sounds.SoundSource.PLAYERS, .26f, 1.08f, false);
+        }
     }
 
     public static void prepareBasic() {
@@ -135,7 +151,36 @@ public final class InkFlagView {
             stack.popPose();
         }
         if (showSupport) drawArm(event, mc, pose, true, mainLeft, equip);
-        AttackTrailRenderer.submit(event, HandedView.effects(InkHandEffects.geometry(MOTION, now, equip),mainLeft));
+        double inspectProg = MOTION.inspectProgress(now);
+        if (inspectProg > 0) {
+            if (inspectProg >= 0.74 && inspectStage < 3 && mc.level != null) {
+                inspectStage = 3;
+                mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                        com.myriad.registry.ModSounds.foley("wood"),
+                        net.minecraft.sounds.SoundSource.PLAYERS, .24f, 0.88f, false);
+            } else if (inspectProg >= 0.50 && inspectStage < 2 && mc.level != null) {
+                inspectStage = 2;
+                mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                        com.myriad.registry.ModSounds.foley("wind"),
+                        net.minecraft.sounds.SoundSource.PLAYERS, .22f, 1.22f, false);
+            } else if (inspectProg >= 0.25 && inspectStage < 1 && mc.level != null) {
+                inspectStage = 1;
+                mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                        net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN,
+                        net.minecraft.sounds.SoundSource.PLAYERS, .34f, 1.12f, false);
+                mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                        com.myriad.registry.ModSounds.foley("stone"),
+                        net.minecraft.sounds.SoundSource.PLAYERS, .14f, 1.52f, false);
+            }
+            boolean portalActive = ClientDataHolder.buffTicks(com.myriad.character.skills.xuanchen.InkPortals.BUFF_PORTAL) > 0;
+            boolean refractReady = ClientDataHolder.buffTicks(com.myriad.character.skills.xuanchen.InkPortals.BUFF_REFRACT_READY) > 0;
+            AttackTrailRenderer.submit(event, HandedView.effects(
+                    InkHandEffects.inspectGeometry(MOTION, now, equip, portalActive, refractReady,
+                            com.myriad.client.LobbyClient.reducedMotion()), mainLeft));
+        } else {
+            inspectStage = 0;
+            AttackTrailRenderer.submit(event, HandedView.effects(InkHandEffects.geometry(MOTION, now, equip),mainLeft));
+        }
         event.setCanceled(true);
         return true;
     }

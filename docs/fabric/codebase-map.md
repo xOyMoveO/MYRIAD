@@ -11,7 +11,7 @@
 | `.` | 模组入口与配置（`Myriad`、`MyriadClient`、`Config`、`ServerCallbacks`） |
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
 | `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
-| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。云笙的双源起手与合击音效见 `yunsheng/SpiritCues`，纸鹤、索节和领域分层见 `yunsheng/SpiritVfxGeometry`，契约与铃台状态见 `yunsheng/CovenantLink`。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化；寒泽 7 套 4×2 高清序列帧采样、三维空间叠层与冰晶嵌边分别见 `hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay` |
+| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。云笙的双源起手与合击音效见 `yunsheng/SpiritCues`，纸鹤、索节和领域分层见 `yunsheng/SpiritVfxGeometry`，契约与铃台状态见 `yunsheng/CovenantLink`。夜影的影分身、死影倒计时和受击侧表现见 `yingxiao/ShadowClones`、`DeathMark`、`NightVisuals` 和 `NightVfxGeometry`（[验收与回放](../verification/yingxiao.md)）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化；寒泽 7 套 4×2 高清序列帧采样、三维空间叠层与冰晶嵌边分别见 `hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay` |
 | `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测 |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
@@ -46,7 +46,7 @@
 | `client/firstperson/dagger/` | 匕首/刺客类第一人称视图与动作（夜影等），以及沿用原目录的岑渡量潮矛（`CenduMotion`、`CenduHeldView`、`CenduSpearView`）。分区判定见 `character/skills/cendu/TideRange`，量潮输入与准星见 `client/input/TideInput`。让岸地形预测、避锋轨迹与架渡分别见 `character/skills/cendu/` 下的 `YieldShore`、`TideEvasion` 与 `BridgeGuard`，联测入口为 `myriad:cendu_motion`。终极技的锁向、定距和贯穿结算见 `CrossingUltimate`、`CloseCrossing`、`BreakTide`，专项为 `myriad:cendu_ultimate`。训练假人由 `TideDrill` 管理，`CenduAudio` 调度音效，`tools/audio/prepare_cendu.py` 生成素材。八构筑回归为 `myriad:cendu_builds` |
 | `client/firstperson/heavy/` | 重武/长兵类第一人称视图与动作（铆钉冲击锤分件与第三人称背架、焚诀长刀等）。焚诀的 `FlameDaoHeat` 绘制刃线，`FlameHeldView` 按可见的头顶资源数据绘制第三人称刀光与可隐藏玄铁熔炉服饰（`fenjue_garb_*`），`FlameDaoContact` 依据 `character/skills/fenjue/FurnaceFeedback` 的本人普攻回执调整武器采样时间 |
 | `client/firstperson/ranged/` | 远程类第一人称视图与动作（落霞弓、伊珂、刻衡等）。天刑雷剑的渲染入口为 `ThunderSwordView`，剑尖、剑格与剑脊见 `ThunderSkillHandVfx` 和 `ThunderSkillHandRenderer`，三段斩轨迹见 `blade/TianxingSwordPrototype`，剑尖拖尾见 `ThunderBasicTrail` |
-| `client/firstperson/hand/` | 法器/阵旗/手势类第一人称视图与动作（墨尘、凌渊、素岚、法杖、战魂等）。赤霄战刃的第一、第三人称嵌金共用 `WarBladeValorGeometry`，第三人称由 `WarBladeHeldView` 读取可见角色的装饰段数。素岚青瓷羽刃与可分羽/可隐藏第三人称服饰在 `WindBladeView`、`SulanBladeDetails`、`SulanBladeContact`、`SulanMotion`、`SulanHeldView`，客户端第三人称持握与骨架自穿模验收在 `gametest/.../client/firstperson/hand/SulanGripChecks`（挂载于 `MyriadClientChecks`），本地预览见 `client/render/SulanWorldPreview`，风眼快照与序列围栏见 `network/payload/SulanEyesPayload` 与 `client/state/SulanClientState`。技能与风眼系统在 `character/skills/sulan/`（`WindEyes`、`GaleThrustSkill`、`SpiritWindMarkSkill`、`WindBarrierSkill`、`ReturningWindBladeSkill`、`ThousandWindDashSkill`、`WindDomainSkill`、`SulanAudio`、`SulanDrill`），音频合成脚本为 `tools/audio/prepare_sulan.py`，专项与八构筑回归为 `myriad:sulan_wind_eye`、`myriad:sulan_passives`、`myriad:sulan_builds` 与 `myriad:wind_cast_animation` |
+| `client/firstperson/hand/` | 法器/阵旗/手势类第一人称视图与动作（墨尘、凌渊、素岚、法杖、战魂等）。墨尘第一人称阵旗与施符在 `InkHandMotion`、`InkHandRig`、`InkHandEffects`、`InkFlagView`，第三人称手势与符面朝向在 `InkHeldPose`、`InkHeldView`。赤霄战刃的第一、第三人称嵌金共用 `WarBladeValorGeometry`，第三人称由 `WarBladeHeldView` 读取可见角色的装饰段数。素岚青瓷羽刃与可分羽/可隐藏第三人称服饰在 `WindBladeView`、`SulanBladeDetails`、`SulanBladeContact`、`SulanMotion`、`SulanHeldView`，客户端第三人称持握与骨架自穿模验收在 `gametest/.../client/firstperson/hand/SulanGripChecks`（挂载于 `MyriadClientChecks`），本地预览见 `client/render/SulanWorldPreview`，风眼快照与序列围栏见 `network/payload/SulanEyesPayload` 与 `client/state/SulanClientState`。技能与风眼系统在 `character/skills/sulan/`（`WindEyes`、`GaleThrustSkill`、`SpiritWindMarkSkill`、`WindBarrierSkill`、`ReturningWindBladeSkill`、`ThousandWindDashSkill`、`WindDomainSkill`、`SulanAudio`、`SulanDrill`），音频合成脚本为 `tools/audio/prepare_sulan.py`，专项与八构筑回归为 `myriad:sulan_wind_eye`、`myriad:sulan_passives`、`myriad:sulan_builds` 与 `myriad:wind_cast_animation` |
 
 ---
 
@@ -60,8 +60,8 @@
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归 |
 | `game/balance/` | 数值平衡校准、伤害公式、成长与经济检查 |
 | `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
-| `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归。云笙见 `casters/YunshengCovenantChecks`（[双源施法验收](../verification/yunsheng.md)）；寒泽的状态与弹道见 `casters/HanzeShatterChecks`（`hanze_shatter`），墙体与范围技能见 `casters/HanzeBarrierZoneChecks`（`hanze_barriers`）；青萝的灵苞与 Q/W/E-B 见 `casters/QingluoBudChecks`（`qingluo_buds`），E-A/R-A/R-B 与八套构筑逐刻回归见 `casters/QingluoZoneUltChecks`（`qingluo_zone_ult`），事件核验与异常回归见 `casters/QingluoAcceptanceChecks`（`qingluo_acceptance`）；落霞的弓姿原型、甜区机制与三段全项验收见 `ranged/LuoxiaBowPrototypeChecks`、`ranged/LuoxiaChecks`（`luoxia`）、`ranged/LuoxiaSweetSpotChecks`（`luoxia_sweet_spot`）与 `ranged/LuoxiaAcceptanceChecks`（`luoxia_acceptance`，[满弓甜区与撤步瞬弦验收](../verification/luoxia.md)） |
-| `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口。赤霄连续施法见 `ChixiaoVfxCapture`，青萝灵苞、急救和借命采集见 `QingluoVfxCapture`，落霞第一/第三人称拉弓、霞痕、穿透与双终极采帧见 `LuoxiaVfxCapture`，与凌渊共用测试相机 `TrainingCamera` |
+| `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归。墨尘的墨门与联动见 `casters/XuanchenInkPortalChecks`（`xuanchen_ink_portals`），三段音画/边界/八构筑验收见 `casters/XuanchenAcceptanceChecks`（`xuanchen_acceptance`，[双向墨门与镜像阵验收](../verification/xuanchen.md)）；云笙见 `casters/YunshengCovenantChecks`（[双源施法验收](../verification/yunsheng.md)）；寒泽的状态与弹道见 `casters/HanzeShatterChecks`（`hanze_shatter`），墙体与范围技能见 `casters/HanzeBarrierZoneChecks`（`hanze_barriers`）；青萝的灵苞与 Q/W/E-B 见 `casters/QingluoBudChecks`（`qingluo_buds`），E-A/R-A/R-B 与八套构筑逐刻回归见 `casters/QingluoZoneUltChecks`（`qingluo_zone_ult`），事件核验与异常回归见 `casters/QingluoAcceptanceChecks`（`qingluo_acceptance`）；伊珂的棱镜定向、二折炮路、实时分光与八套构筑回归见 `ranged/YikeAcceptanceChecks`（`yike_acceptance`，[验收记录](../verification/yike.md)）；落霞的弓姿原型、甜区机制与三段全项验收见 `ranged/LuoxiaBowPrototypeChecks`、`ranged/LuoxiaChecks`（`luoxia`）、`ranged/LuoxiaSweetSpotChecks`（`luoxia_sweet_spot`）与 `ranged/LuoxiaAcceptanceChecks`（`luoxia_acceptance`，[满弓甜区与撤步瞬弦验收](../verification/luoxia.md)） |
+| `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口。赤霄连续施法见 `ChixiaoVfxCapture`，青萝灵苞、急救和借命采集见 `QingluoVfxCapture`，墨尘阵旗与墨门双阵采集见 `XuanchenVfxCapture`，伊珂炮身姿态、转角双镜与分光采集见 `YikeVfxCapture`，落霞第一/第三人称拉弓、霞痕、穿透与双终极采帧见 `LuoxiaVfxCapture`，与凌渊共用测试相机 `TrainingCamera` |
 | `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查 |
 | `gametest/mixin/` | 测试专用 Mixin（受 Fabric Mixin 隔离规范保留） |
 
@@ -74,8 +74,8 @@
 | `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、版本与验收证据比对 `evidence.py`、Issue/PR 进度同步 `sync_progress.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
-| `balance/calibration/` | 角色与分路数值校准脚本 |
-| `balance/replay/` | 对局回放、基线对比与快照检查脚本 |
+| `balance/calibration/` | 角色与分路数值校准脚本，夜影单目标影分身模型见 `yingxiao_calibration.py` |
+| `balance/replay/` | 对局回放、基线对比与快照检查脚本。夜影配对发行包与三路影匕事件对照见 `replay-yingxiao.py` |
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
 | `arena-check/` | 战区/大厅/训练场结构构建、打包与小地图导出脚本 |
 | `assets/models/` | 角色/小兵/特效资产与模型构建脚本 |

@@ -62,6 +62,10 @@ loom {
             def heroGarbCapture = providers.gradleProperty('myriadHeroGarbCapture').isPresent()
             if (heroGarbCapture) {
                 vmArg '-Dmyriad.heroGarbCapture=true'
+                def heroGarbFilter = providers.gradleProperty('myriadHeroGarbFilter').orNull
+                if (heroGarbFilter) {
+                    vmArg "-Dmyriad.heroGarbFilter=${heroGarbFilter}"
+                }
             }
             if (fenjueTest) {
                 vmArg '-Dmyriad.fenjueClientTest=true'

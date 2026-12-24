@@ -51,10 +51,10 @@ public final class SealedBoundarySkill extends AbilitySkill {
 
     @Override
     public void present(Cast c) {
-        InkVisuals.warn(c, c.point, RADIUS, WARNING_TICKS);
+        InkVisuals.warn(c, c.point, RADIUS, WARNING_TICKS, false);
         Vec3 mirror = InkPortals.fartherPortal(c.player, c.point);
         if (mirror != null) {
-            InkVisuals.warn(c, mirror, RADIUS * MIRROR_RADIUS_SCALE, WARNING_TICKS);
+            InkVisuals.warn(c, mirror, RADIUS * MIRROR_RADIUS_SCALE, WARNING_TICKS, true);
         }
     }
 
@@ -71,7 +71,7 @@ public final class SealedBoundarySkill extends AbilitySkill {
         double mirrorRadius = RADIUS * MIRROR_RADIUS_SCALE;
         c.later(WARNING_TICKS, false, () -> {
             InkCastCues.activate(c);
-            AbilityVisuals.field(c, at, RADIUS, FIELD_TICKS);
+            InkVisuals.field(c, at, RADIUS, FIELD_TICKS, false);
             InkVisuals.closeBoundary(c, at, RADIUS);
             float dmg = DAMAGE.value(c);
             Set<UUID> hitByMain = new HashSet<>();
@@ -79,10 +79,10 @@ public final class SealedBoundarySkill extends AbilitySkill {
                 hitByMain.add(t.getUUID());
                 c.damageRapid(t, dmg, DAMAGE.kind());
                 c.root(t, ROOT_TICKS, false);
-                InkVisuals.binding(c, t, 12);
+                InkVisuals.binding(c, t, ROOT_TICKS);
             }
             if (mirror != null) {
-                AbilityVisuals.field(c, mirror, mirrorRadius, FIELD_TICKS);
+                InkVisuals.field(c, mirror, mirrorRadius, FIELD_TICKS, true);
                 InkVisuals.closeBoundary(c, mirror, mirrorRadius);
                 int mirrorRootTicks = Math.round(ROOT_TICKS * MIRROR_EFFECT_SCALE);
                 for (var t : InkPortals.enemiesVisibleFrom(c, mirror, mirrorRadius)) {
@@ -91,7 +91,7 @@ public final class SealedBoundarySkill extends AbilitySkill {
                     c.damageRapid(t, mirrorDmg, DAMAGE.kind());
                     if (!overlap) {
                         c.root(t, mirrorRootTicks, false);
-                        InkVisuals.binding(c, t, 12);
+                        InkVisuals.binding(c, t, mirrorRootTicks);
                     }
                 }
             }

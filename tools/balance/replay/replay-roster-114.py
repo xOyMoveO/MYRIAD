@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from calibration_evidence import paired_release, reference
+from yingxiao_calibration import YingxiaoReplay
 from combo_calibration import METRICS, SCENARIOS, Replay, case_report, load, named, run_role
 from roster_calibration import UNITS, branch_differences, relevant_gaps, skills_diff
 
@@ -102,7 +103,7 @@ def build(baseline_dir, release_dir):
                 raise ValueError(f"Incomplete baseline attributes or candidate count for {role}")
             path = SCENARIOS / f"{role}.json"
             config = load(path)
-            replay_type = replay_types.get(role, Replay)
+            replay_type = replay_types.get(role, YingxiaoReplay if role == "yingxiao" else Replay)
             replay = run_role(rules, defaults, config, current_role, replay_type)
             mark_model_coverage(replay)
             decision_path, decisions = decisions_for(ticket, role)
