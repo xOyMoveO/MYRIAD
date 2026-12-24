@@ -9,6 +9,7 @@
 
 ## 导航指针
 
+- **Fabric 平台接入**：调整加载器依赖、初始化、注册、网络或 Mixin 时，先读 [myriad-fabric](.agents/skills/myriad-fabric/SKILL.md)。
 - **Issue tracker**：需求、规格和实施任务记录在 `xOyMoveO/MYRIAD` 的 GitHub Issues；读取、发布或更新任务前，先读 `docs/agents/issue-tracker.md`。
 - **Triage labels**：使用五个默认分流标签；应用或变更分流状态前，先读 `docs/agents/triage-labels.md`。
 - **Domain docs**：采用 single-context 布局（根目录 `GLOSSARY.md` 与 `docs/adr/`）；探索代码、讨论领域术语或提出设计决策前，先读 `docs/agents/domain.md`。

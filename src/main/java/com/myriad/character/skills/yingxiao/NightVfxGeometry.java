@@ -11,7 +11,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 /** Authored ash-gray sprite layers with real depth separation, never a generic voxel projectile. */
 public final class NightVfxGeometry {
     public static net.minecraft.world.phys.AABB bounds(AbilityVfxPayload p) {
-        return new net.minecraft.world.phys.AABB(p.from(),p.to()).inflate(Math.max(2,p.radius()*1.7+.4));
+        return new net.minecraft.world.phys.AABB(p.from(),p.to()).inflate(Math.max(2.1,p.radius()*1.85+.4));
     }
     private static final Vec3 UP=new Vec3(0,1,0),X=new Vec3(1,0,0),Z=new Vec3(0,0,1);
     private static final int WHITE=0xFFFFFF,ASH=0xB8B8B8,SILVER=0xD8D8D8;
@@ -22,8 +22,11 @@ public final class NightVfxGeometry {
     private final boolean low;
     private NightVfxGeometry(AbilityVfxPayload p,float age,boolean low) {
         this.p=p;this.age=age;this.low=low;progress=Math.clamp(age/p.life(),0,1);
-        phase=(Math.floorMod(p.started(),120)+age)*.07;
-        fade=(float)Math.min(1,(p.life()-age)/Math.max(1,p.life()*.3));
+        // 10 turns per cycle keep the half- and fifth-speed layers continuous too.
+        phase=(Math.floorMod(p.started(),900)+age)*Math.PI/45;
+        boolean renewed=p.kind()==SEAL && (markTicks(p)>0 || (p.personal() && p.variant()==5
+                && p.angle()>=NightVisuals.REGULAR && p.angle()<=NightVisuals.REMNANT));
+        fade=renewed?1:(float)Math.min(1,(p.life()-age)/Math.max(1,p.life()*.3));
     }
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean low) {
         if(!p.valid()||age<0||age>=p.life())return List.of();
@@ -48,19 +51,31 @@ public final class NightVfxGeometry {
     private void slash(Vec3 at,Vec3 forward,double size,double roll,double alpha) {
         var s=side(forward);var v=s.cross(forward).normalize();
         var across=v.scale(Math.cos(roll)).add(s.scale(Math.sin(roll)));
-        plane(at,forward,across,size,size*.80,NIGHT_GRAY_SLASH,WHITE,alpha,0,true);
+        double sweep=1-Math.pow(1-progress,3);
+        Vec3 edge=at.add(forward.scale(size*(sweep-.5)*.48));
+        plane(edge,forward,across,size,size*.91,NIGHT_GRAY_SLASH,WHITE,alpha,0,true);
         var crossed=v.scale(-Math.sin(roll)).add(s.scale(Math.cos(roll)));
-        plane(at.add(forward.scale(-.025)),forward,crossed,size*.88,size*.70,NIGHT_GRAY_SLASH,SILVER,alpha*.74,0,true);
-        if(!low)plane(at.add(s.scale(.045)),forward,across,size*1.1,size*.84,NIGHT_GRAY_SLASH,ASH,alpha*.47,3,false);
+        plane(edge.subtract(forward.scale(.14*size)),forward,crossed,size*.68,size*.53,
+                NIGHT_GRAY_SLASH,SILVER,alpha*.69,0,true);
+        if(!low) {
+            var heel=edge.subtract(forward.scale(size*.44)).subtract(across.scale(size*.5));
+            wake(heel,edge.add(across.scale(size*.45)),size*.14,alpha*.73*(1-progress));
+        }
     }
     private void wake(Vec3 from,Vec3 to,double width,double alpha) {
         var delta=to.subtract(from);if(delta.lengthSqr()<1E-8)return;
-        var f=delta.normalize();var s=side(f);var u=s.cross(f).normalize();var at=from.lerp(to,.5);
-        double length=delta.length()*.56;
+        var f=delta.normalize();var s=side(f);var u=s.cross(f).normalize();
+        // The leading edge is pinned. Old segments retract from the tail.
+        double decay=p.kind()==FLIGHT?Math.max(0,age-1)/Math.max(1,p.life()-1):progress;
+        double length=delta.length()*.5*(1-.76*decay*decay);
+        var at=to.subtract(f.scale(length));
         plane(at,f,s,length,width,NIGHT_GRAY_WAKE,WHITE,alpha,0,false);
-        plane(at.add(u.scale(.035)),f,u,length,width*.85,NIGHT_GRAY_WAKE,ASH,alpha*.68,3,false);
-        if(!low)plane(at.add(s.scale(width*.22)),f,s.add(u).normalize(),length*.86,width*.52,
-                NIGHT_GRAY_WAKE,SILVER,alpha*.45,5,false);
+        plane(at,f,u,length,width*.94,NIGHT_GRAY_WAKE,SILVER,alpha*.92,2,false);
+        if(!low) {
+            var glint=from.lerp(to,.28+.54*decay);
+            plane(glint,f,s.add(u),length*.24,width*.28,NIGHT_GRAY_WAKE,SILVER,
+                    alpha*.67*(1-decay),0,false);
+        }
     }
     private void blade(Vec3 tip,Vec3 forward,double roll,double size,double alpha) {
         var s=side(forward);var v=s.cross(forward).normalize();
@@ -72,23 +87,60 @@ public final class NightVfxGeometry {
     }
     private void seal(Vec3 at,double size,double alpha,boolean warning) {
         var r=new Vec3(Math.cos(phase*.2),0,Math.sin(phase*.2));var u=r.cross(UP);
-        plane(at,r,u,size,size,NIGHT_GRAY_SEAL,WHITE,alpha,0,false);
-        if(!low&&!warning)plane(at.add(0,.075,0),u,r.scale(-1),size*.83,size*.83,NIGHT_GRAY_SEAL,ASH,alpha*.52,4,false);
+        // Outer ink line sits at 99px from the centre of the 256px cell.
+        double extent=size*128/99;
+        plane(at,r,u,extent,extent,NIGHT_GRAY_SEAL,WHITE,alpha,0,false);
+        if(!low&&!warning)smoke(at.add(0,.12,0),size*.45,phase,alpha*.42,3);
     }
     private void impact(Vec3 at,Vec3 forward,double size,double alpha) {
         var s=side(forward);var v=s.cross(forward).normalize();
+        double flash=1-Math.min(1,progress*2);
         plane(at,s,v,size,size,NIGHT_GRAY_IMPACT,WHITE,alpha,0,true);
-        plane(at.add(0,.02,0),forward,v,size*.8,size*.8,NIGHT_GRAY_IMPACT,SILVER,alpha*.72,0,true);
-        if(!low)plane(at.add(forward.scale(.04)),s.add(v),v.subtract(s),size*.78,size*.78,
-                NIGHT_GRAY_IMPACT,ASH,alpha*.58,0,true);
-        smoke(at.add(0,-.08,0),size*.56,phase,alpha*.48,3);
+        plane(at,forward,v,size*.88,size*.88,NIGHT_GRAY_IMPACT,SILVER,alpha*.76,0,true);
+        if(!low) {
+            plane(at,v.add(s),forward,size*.88,size*.19,NIGHT_GRAY_WAKE,WHITE,alpha*flash,0,true);
+            double ripple=size*(.19+.8*Math.sqrt(progress));
+            plane(at.add(forward.scale(.06)),s,v,ripple,ripple,NIGHT_GRAY_SEAL,SILVER,
+                    alpha*.62*Math.sin(Math.PI*progress),0,false);
+        }
+        smoke(at.add(0,.24*progress,0),size*(.28+.53*progress),phase,alpha*.54*(1-flash),3);
+    }
+    private void spin(Vec3 at,double radius) {
+        double turn=Math.PI*(1-Math.pow(1-progress,2));
+        for(int sign:new int[]{-1,1}) {
+            double a=turn+(sign<0?Math.PI:0);
+            // Unroll one wake across the entire swept arc, sharing the two edge vertices.
+            var cell=NightFlipbook.loop(NIGHT_GRAY_WAKE,p.started(),age,0);
+            Vec3 last=at,edge=UP;
+            int steps=low?6:12;
+            float u0=cell.u0();
+            for(int i=0;i<=steps;i++) {
+                double t=i/(double)steps,angle=a-(1-t)*Math.min(2.4,.35+turn);
+                var radial=new Vec3(Math.cos(angle),0,Math.sin(angle));
+                var point=at.add(radial.scale(radius*(.61+.39*t))).add(0,sign*(.32*t-.16),0);
+                var nextEdge=radial.scale(Math.min(.68,radius*.32)).add(0,.62*sign,0).scale(.75+.25*t);
+                float u1=(float)(cell.u0()+(cell.u1()-cell.u0())*t);
+                if(i>0) {
+                    var v0=last.subtract(edge);var v1=point.subtract(nextEdge);
+                    var v2=point.add(nextEdge);var v3=last.add(edge);
+                    float opacity=(float)((.45+.55*t)*fade);
+                    out.add(new Quad(v0,v1,v2,v3,WHITE,opacity,NIGHT_GRAY_WAKE,false,u0,u1,cell.v0(),cell.v1()));
+                    out.add(new Quad(v3,v2,v1,v0,WHITE,opacity,NIGHT_GRAY_WAKE,true,u0,u1,cell.v0(),cell.v1()));
+                }
+                last=point;edge=nextEdge;u0=u1;
+            }
+            var tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
+            blade(last,tangent,.85,.83,.96);
+            if(!low)plane(last,tangent,UP.add(edge),.55,.49,NIGHT_GRAY_SLASH,WHITE,.94,0,true);
+        }
     }
     private void fragments(Vec3 at,Vec3 f,double size,int count) {
         var s=side(f);var v=s.cross(f).normalize();
         for(int i=0;i<(low?Math.min(count,2):count);i++) {
             double angle=i*2.399963+phase*.2,spread=size*(.25+.75*progress);
             var point=at.add(s.scale(Math.cos(angle)*spread)).add(v.scale(Math.sin(angle)*spread));
-            plane(point,f,s,.12,.09,NIGHT_GRAY_SLASH,WHITE,.55*(1-progress),i,false);
+            var ray=point.subtract(at).normalize();
+            plane(point,ray,f,.16*(1-progress),.07,NIGHT_GRAY_BLADE,SILVER,.8*(1-progress),i,false);
         }
     }
     // A SEAL stage carries whole remaining ticks and an exact binary fraction for 0..12 store notches.
@@ -149,17 +201,21 @@ public final class NightVfxGeometry {
                     if(p.angle()==NightVisuals.ULTIMATE)wake(at.subtract(f.scale(.98)),tip,.13,.97);
                 } else if(p.angle()==NightVisuals.REMNANT) {
                     wake(at.subtract(f.scale(.32)),tip,.26,.76);
-                } else wake(at.subtract(f.scale(.85)),tip,.50,.96);
+                } else wake(at.subtract(f.scale(.85)),tip,.66,.96);
                 // One packet is one tick of travel. Old frames fade as smoke, never park a knife.
                 if(age<1){
                     if(p.variant()==2)NightNeedleModel.append(out,tip,f,low,fade);
-                    else blade(tip,f,.25+phase*.15,1,.98);
+                    else blade(tip,f,.25+phase*.2,1,.98);
                 }
                 if(!low)for(int i=0;i<3;i++)smoke(tip.subtract(f.scale(.65+i*.32)),.23+i*.04,phase+i,.36-i*.06,i*2);
             }
             case TRAIL,BEAM -> {
                 if(delta.lengthSqr()<1E-8)return;
-                wake(at,end,p.variant()==6?.56:.46,.94);
+                wake(at,end,p.kind()==TRAIL?.78:.34,.94);
+                if(p.kind()==TRAIL&&!low) {
+                    var lifted=at.add(0,.58*(1-progress),0);
+                    wake(lifted,end.add(0,.28,0),.33,.86*(1-progress));
+                }
                 smoke(at,.36,phase,.56,0);
                 if(!low)smoke(at.lerp(end,.52),.29,phase+1,.44,3);
                 if(p.kind()==TRAIL) {
@@ -170,6 +226,7 @@ public final class NightVfxGeometry {
                 }
             }
             case ARC -> {
+                if(p.angle()==360){spin(at,r);return;}
                 var centre=at.add(f.scale(r*.28));
                 slash(centre,f,r*.95,(p.variant()%2==0?.6:-.6)-progress*.28,.98);
                 if(!low){smoke(centre.subtract(f.scale(r*.2)),r*.35,phase,.48,3);fragments(centre,f,r*.65,3);}
@@ -193,13 +250,23 @@ public final class NightVfxGeometry {
                 }
                 if(p.angle()==1) {smoke(at,.28+progress*.23,phase,.67,3);return;}
                 if(p.variant()==3) {
-                    double spread=.24+progress*.58;
-                    for(int i=0;i<(low?3:6);i++) {
-                        double a=i*2.399963;
-                        smoke(at.add(Math.cos(a)*spread,.15+(i%3)*.24,Math.sin(a)*spread),
-                                .44*(1-progress*.2),a,.62,i);
+                    // Start at the feet, then draw the veil up into the vanishing silhouette.
+                    double spread=.58-.41*progress;
+                    int count=low?3:5;
+                    for(int i=0;i<count;i++) {
+                        double a=i*Math.TAU/count+progress*1.75;
+                        var radial=new Vec3(Math.cos(a),0,Math.sin(a));
+                        var wisp=at.add(radial.scale(spread)).add(0,.2+progress*.68+.13*(i%3),0);
+                        plane(wisp,radial.cross(UP),UP.subtract(radial.scale(.37)),.72,.94,
+                                NIGHT_GRAY_SMOKE,WHITE,.87,i,false);
+                        if(!low&&i%2==0) {
+                            var foot=at.add(radial.scale(.64)).add(0,-.22,0);
+                            var crest=wisp.add(0,.46,0).subtract(radial.scale(.18));
+                            plane(foot.lerp(crest,.5),crest.subtract(foot),radial.cross(UP),
+                                    crest.distanceTo(foot)*.55,.39,NIGHT_GRAY_WAKE,SILVER,.82*(1-progress),i,false);
+                        }
                     }
-                    seal(at.add(0,-.2,0),.7,.72,false);
+                    seal(at.add(0,-.23,0),.77-.35*progress,.87,true);
                 } else {
                     var centre=at.add(0,.22,0);
                     impact(centre,f,.48+r*.28,.98);
@@ -212,11 +279,7 @@ public final class NightVfxGeometry {
                 if(ticks>0) { deathClock(at,r,ticks); return; }
                 if(p.angle()==NightVisuals.SPIN) {
                     seal(at,r,.98,true);
-                    for(int i=0;i<6;i++) {
-                        double a=i*Math.PI/3+progress*.85;
-                        Vec3 radial=new Vec3(Math.sin(a),0,Math.cos(a));
-                        blade(at.add(radial.scale(r)).add(0,.14,0),radial.cross(UP),.2,.62,.92);
-                    }
+                    if(!low)smoke(at.add(0,.18,0),r*.4,phase,.42,0);
                     return;
                 }
                 if(p.variant()==3 && p.angle()==NightVisuals.REVEAL) {
@@ -228,11 +291,10 @@ public final class NightVfxGeometry {
                     int count=p.angle()==NightVisuals.ULTIMATE?3:p.angle()==NightVisuals.REGULAR?2:1;
                     if(count>1)seal(at,r,.86,true);
                     for(int i=0;i<count;i++) {
-                        double a=i*Math.PI*2/count;
+                        double a=i*Math.PI*2/count+phase*.5;
                         Vec3 spoke=f.scale(Math.cos(a)).add(s.scale(Math.sin(a)));
                         blade(at.add(0,.05,0).add(spoke.scale(.10)),spoke.scale(-1),0,.52,.96);
                     }
-                    if(count==3)seal(at.add(0,.045,0),r*.59,.83,true);
                     if(!low)smoke(at.add(0,.36,0),.28,phase,.42,1);
                     return;
                 }
@@ -284,8 +346,8 @@ public final class NightVfxGeometry {
         }else if(p.angle()==NightBasicVisuals.HAMMER){
             Vec3 head=at.add(f.scale(.15)).add(u.scale(.55-t*.95));
             // Narrow vertical cut: not a large horizontal crescent covering the crosshair.
-            plane(head,u,f,.48,.21,NIGHT_GRAY_SLASH,WHITE,.95,0,true);
-            plane(head.add(s.scale(.02)),u,s,.44,.17,NIGHT_GRAY_SLASH,ASH,.67,2,true);
+            plane(head,u.scale(-1),f,.48,.21,NIGHT_GRAY_SLASH,WHITE,.95,0,true);
+            plane(head.add(s.scale(.02)),u.scale(-1),s,.44,.17,NIGHT_GRAY_SLASH,ASH,.67,2,true);
             wake(head.add(u.scale(.45)),head,.13,.7);
         }else{
             Vec3 head=at.add(s.scale(.4-t*.8)).add(f.scale(.25));

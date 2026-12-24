@@ -56,7 +56,7 @@
 运行 `MYRIAD_LUOXIA_CAPTURE=1 ./gradlew --offline runClientRenderSmoke -PmyriadGameTests`：
 
 - 通过四维度 OpenGL 渲染烟测（`minecraft:overworld`、`myriad:arena_3v3`、`myriad:lobby`、`myriad:training_ground`）。
-- 通过 `LuoxiaVfxCapture` 采集 13 帧训练场实机 PNG（`build/luoxia-frames/luoxia-*.png`），覆盖右/左主手待机、半拉、甜区亮弦、过窗持满退光、松弦回弹、半弓撤步、第三人称侧/正面满弓、Q 霞痕、E-B 穿透段、R-B 锁线预警与 R-A 扇形箭幕。单客户端合成采帧不替代双端实机录像与人工观感/听感/手感验收。
+- 通过 `LuoxiaVfxCapture` 采集 87 帧训练场实机 PNG（`build/luoxia-frames/luoxia-*.png`），覆盖右/左主手待机、半拉、甜区亮弦、过窗持满退光、松弦回弹、半弓撤步、第三人称侧/正面满弓、Q 霞痕、E-B 穿透段、R-B 锁线预警与 R-A 扇形箭幕。其中 E-B、R-B、R-A 分别逐刻记录 21、17、36 帧，第三人称采集期间隐藏 HUD，结束后恢复。贴图重建方式与分层见[落霞美术说明](../design/luoxia-art.md)。单客户端合成采帧不替代双端实机录像与人工观感/听感/手感验收。
 
 ## 待实战核验
 

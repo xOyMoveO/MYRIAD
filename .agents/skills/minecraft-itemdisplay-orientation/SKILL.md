@@ -5,7 +5,7 @@ description: Orient Blockbench item models carried by Minecraft ItemDisplay enti
 
 # Minecraft ItemDisplay model orientation
 
-Use this skill when an `ItemDisplay` model must continuously face a flight direction, a target, or a downward slash. It applies to NeoForge/Fabric implementations using JOML transformations; it does not replace ordinary entity rotation for models already aligned to local Z.
+Use this skill when an `ItemDisplay` model must continuously face a flight direction, a target, or a downward slash. It applies to Fabric implementations using JOML transformations; it does not replace ordinary entity rotation for models already aligned to local Z.
 
 ## Establish the model axis first
 

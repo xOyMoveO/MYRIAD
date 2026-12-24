@@ -24,14 +24,14 @@ public final class NightGrayVfxChecks {
                     "/assets/myriad/textures/particle/vfx/night_gray_"+name+".png")) {
                 h.assertTrue(in!=null,"New shadow sprite must be packaged: "+name);
                 var image=ImageIO.read(in);
-                h.assertTrue(image.getWidth()==512&&image.getHeight()==256&&image.getColorModel().hasAlpha(),"4x2 RGBA atlas");
+                h.assertTrue(image.getWidth()==1024&&image.getHeight()==512&&image.getColorModel().hasAlpha(),"4x2 RGBA atlas");
                 var hashes=new HashSet<Integer>();var colors=new HashSet<Integer>();
                 for(int frame=0;frame<8;frame++) {
                     int count=0,solid=0,hash=1;
-                    for(int y=0;y<128;y++)for(int x=0;x<128;x++) {
-                        int pixel=image.getRGB(frame%4*128+x,frame/4*128+y),a=pixel>>>24;
+                    for(int y=0;y<256;y++)for(int x=0;x<256;x++) {
+                        int pixel=image.getRGB(frame%4*256+x,frame/4*256+y),a=pixel>>>24;
                         hash=hash*31+pixel;if(a==0)continue;count++;
-                        h.assertTrue(x>=12&&x<116&&y>=12&&y<116,"Safe transparent cell gutters");
+                        h.assertTrue(x>=24&&x<232&&y>=24&&y<232,"Safe transparent cell gutters");
                         int r=(pixel>>16)&255,g=(pixel>>8)&255,b=pixel&255;
                         h.assertTrue(r==g&&g==b,"Every visible pixel is neutral gray, not purple/blue");
                         colors.add(pixel&0xFFFFFF);if(a>=224)solid++;
@@ -87,10 +87,24 @@ public final class NightGrayVfxChecks {
             var fresh=AbilityVfxGeometry.build(p,.6f,false);
             var model=fresh.stream().filter(q->q.material()==NIGHT_NEEDLE_MODEL).toList();
             h.assertTrue(model.size()==NightNeedleModel.faces(false),"Full flying needle replaces the flat blade");
+            h.assertTrue(AbilityVfxGeometry.build(p,.6f,false).stream()
+                    .filter(q->q.material()==NIGHT_GRAY_WAKE)
+                    .flatMap(q->java.util.stream.Stream.of(q.a(),q.b(),q.c(),q.d()))
+                    .allMatch(v->v.dot(f)<=.90001),"Wake never leads the needle");
             double front=model.stream().flatMap(q->java.util.stream.Stream.of(q.a(),q.b(),q.c(),q.d()))
                     .mapToDouble(v->v.subtract(f.scale(.9)).dot(f)).max().orElseThrow();
             h.assertTrue(Math.abs(front)<1E-5,"Model's narrow +Y tip leads the real 3D travel");
             h.assertTrue(AbilityVfxGeometry.build(p,1.2f,false).stream().noneMatch(q->q.material()==NIGHT_GRAY_BLADE||q.material()==NIGHT_NEEDLE_MODEL),"Old flight frame cannot leave a stationary knife/needle");
+        }
+        var before=new AbilityVfxPayload(1,-1,0,5,SEAL,Vec3.ZERO,new Vec3(0,0,1),.65f,41,6,895,true);
+        var after=new AbilityVfxPayload(1,-1,0,5,SEAL,Vec3.ZERO,new Vec3(0,0,1),.65f,41,6,900,true);
+        var oldSeal=AbilityVfxGeometry.build(before,5,false);
+        var newSeal=AbilityVfxGeometry.build(after,0,false);
+        h.assertTrue(!oldSeal.isEmpty() && oldSeal.size()==newSeal.size(),"Renewed clone keeps its layers");
+        for(int i=0;i<oldSeal.size();i++){
+            var a=oldSeal.get(i);var b=newSeal.get(i);
+            h.assertTrue(a.a().distanceTo(b.a())<1E-5 && a.alpha()==b.alpha() && a.startU()==b.startU()
+                    && a.startV()==b.startV(),"Renewal keeps orientation, alpha and cell");
         }
         var warning=new AbilityVfxPayload(1,-1,0,6,SEAL,Vec3.ZERO,new Vec3(1,0,0),2,359,8,100,false);
         h.assertTrue(AbilityVfxGeometry.build(warning,2,false).stream().flatMap(q->java.util.stream.Stream.of(q.a(),q.b(),q.c(),q.d()))

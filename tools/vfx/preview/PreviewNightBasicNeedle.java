@@ -76,7 +76,12 @@ public final class PreviewNightBasicNeedle {
             var cell=(Graphics2D)g.create();cell.clipRect(x+1,y+28,W-2,H-30);
             for(var q:mesh(index,time,still)) {
                 var points=new Vec3[]{q.a(),q.b(),q.c(),q.d()};var xy=new double[4][];
-                for(int i=0;i<4;i++){xy[i]=screen(points[i]);xy[i][0]+=x+W*.46;xy[i][1]+=y+H*.72;}
+                double zoom=index<4?2.25:index==7?.9:1;
+                for(int i=0;i<4;i++){
+                    xy[i]=screen(points[i]);
+                    xy[i][0]=x+W*(index==0?.38:index==7?.77:index>=4?.62:.46)+xy[i][0]*zoom;
+                    xy[i][1]=y+H*(index==5?.39:index==6?.45:index==7?.64:.56)+xy[i][1]*zoom;
+                }
                 var texture=tint(q.material(),q.color());
                 double u0=q.startU()*texture.getWidth(),u1=q.endU()*texture.getWidth();
                 double v0=q.startV()*texture.getHeight(),v1=q.endV()*texture.getHeight();

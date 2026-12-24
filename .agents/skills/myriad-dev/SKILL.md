@@ -15,7 +15,7 @@ description: 万象 MYRIAD 跨系统开发、共享运行时、持久化、网�
 
 - **平台配置**（以 [gradle.properties](../../../gradle.properties) 为准）：Minecraft `26.3` / Fabric Loader `0.20.1` / Fabric API `0.166.2+26.3` / Loom `1.18.4` / Gradle Wrapper `9.7.0` / JDK `25`。
 - **内部标识**：Fabric ID 为 `six_myriad`，资源命名空间为 `myriad`，Java 包为 `com.myriad`，入口为 `Myriad` / `MyriadClient`，游戏命令为 `/myriad`，网络协议版本号以源码为准（联机双端必须保持版本匹配），无手臂发行包位于 `build/libs/`（文件名以 `gradle.properties` 的 `mod_name` 为准）。
-- **兼容与测试隔离**：不自动迁移旧版《仙凡劫》/ NeoForge 存档、玩家进度、地图设施或个人 HUD，也不可让新旧模组共存于同一实例；开发验证一律使用隔离的新测试世界。
+- **兼容与测试隔离**：不自动迁移旧版《仙凡劫》的存档、玩家进度、地图设施或个人 HUD，也不可让新旧模组共存于同一实例；开发验证一律使用隔离的新测试世界。
 
 ## 核心玩法与架构规则
 
@@ -49,7 +49,7 @@ description: 万象 MYRIAD 跨系统开发、共享运行时、持久化、网�
 - 按专项领域继续路由：
   - 数值、快照与平衡评审：使用 `myriad-balance` 技能（入口见 [snapshot.md](../../../docs/balance/snapshot.md)、[roster-modes.md](../../../docs/balance/roster-modes.md)）。
   - 新增音频时用 `myriad-audio`，制作图标时用 `myriad-skill-icons`。
-  - 多层高清 2D 与模型主体特效：见 [layered-vfx.md](../myriad-neoforge/references/layered-vfx.md)。
+  - 多层高清 2D 与模型主体特效：见 [layered-vfx.md](../myriad-fabric/references/layered-vfx.md)。
   - GitHub Issue 与分流标签：操作 `xOyMoveO/MYRIAD` 工单前先读 [issue-tracker.md](../../../docs/agents/issue-tracker.md) 与 [triage-labels.md](../../../docs/agents/triage-labels.md)。
 
 ## 构建、验证与交付纪律

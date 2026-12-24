@@ -47,7 +47,7 @@ bottom section); it never feeds geometry.
 
 ## Workflow
 
-For a MYRIAD skill projectile or other VFX model, first read the project [layered VFX contract](../myriad-neoforge/references/layered-vfx.md). Build the required model body through this spec-and-generator pipeline, and hand off its orientation and layered effect integration as described there.
+For a MYRIAD skill projectile or other VFX model, first read the project [layered VFX contract](../myriad-fabric/references/layered-vfx.md). Build the required model body through this spec-and-generator pipeline, and hand off its orientation and layered effect integration as described there.
 
 1. Normalize the input into an asset spec (do NOT model yet).
    - From text: extract object type, target (block/entity/item), main volumes, part

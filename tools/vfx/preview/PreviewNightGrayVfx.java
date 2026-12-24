@@ -19,8 +19,8 @@ public final class PreviewNightGrayVfx {
     private static final int W=360,H=280;
     private static final Map<Integer,BufferedImage> textures=new HashMap<>();
     private static final Map<String,BufferedImage> tints=new HashMap<>();
-    private static final String[] NAMES={"背刺 · 双层刃弧","伏杀 · 命中裂光","影杀 · 影刃烟带","化影 · 灰烬消散",
-            "影袭 · 分段残影","回影 · 锚印浮影","影绝 · 聚影与终结","灵遁 · 开放影刃盾"};
+    private static final String[] NAMES={"背刺 · 双层刃弧","伏杀 · 命中裂光","影杀 · 影匕墨尾","化影 · 灰烬消散",
+            "影袭 · 分段残影","回影 · 大招影锚点","影绝 · 聚影与终结","灵遁 · 双刃旋斩"};
     private static double[] screen(Vec3 p) {return new double[]{(.832*p.x-.555*p.z)*79,(-.308*p.x+.832*p.y-.462*p.z)*-79};}
     private static double depth(Quad q) {var p=q.a().add(q.b()).add(q.c()).add(q.d()).scale(.25);return .462*p.x+.555*p.y+.693*p.z;}
     private static void triangle(Graphics2D g,BufferedImage im,double[][] xy,double[][] uv) {
@@ -50,6 +50,20 @@ public final class PreviewNightGrayVfx {
         if(index==2&&!still)age=(float)(time*8%2);
         var p=new AbilityVfxPayload(1,-1,0,index,kinds[index],from,to,index==4?.18f:.7f,0,life,100,false,7);
         var out=new ArrayList<>(AbilityVfxGeometry.build(p,age,false));
+        if(index==5) {
+            out.clear();
+            var clone=new AbilityVfxPayload(1,-1,0,5,SEAL,Vec3.ZERO,new Vec3(1,0,0),.78f,42,6,
+                    100+5*(int)(age/5),true);
+            out.addAll(AbilityVfxGeometry.build(clone,age%5,false));
+        }
+        if(index==7) {
+            out.clear();
+            var floor=new AbilityVfxPayload(1,-1,0,7,SEAL,Vec3.ZERO,new Vec3(0,0,1),3.5f,48,8,100,false);
+            var arc=new AbilityVfxPayload(1,-1,0,7,ARC,new Vec3(0,.42,0),new Vec3(0,.42,1),3.15f,360,8,100,false);
+            float tick=still?3:(float)time*8;
+            out.addAll(AbilityVfxGeometry.build(floor,tick,false));
+            out.addAll(AbilityVfxGeometry.build(arc,tick,false));
+        }
         if(index==6&&(still||time>.5)) {
             var hit=new AbilityVfxPayload(1,-1,0,6,BURST,new Vec3(1,.6,0),new Vec3(2,.6,0),.7f,0,9,100,false);
             out.addAll(AbilityVfxGeometry.build(hit,still?2:(float)((time-.5)*16),false));
@@ -72,7 +86,9 @@ public final class PreviewNightGrayVfx {
             var cell=(Graphics2D)g.create();cell.clipRect(x+1,y+28,W-2,H-30);
             for(var q:mesh(index,time,still)) {
                 var points=new Vec3[]{q.a(),q.b(),q.c(),q.d()};var xy=new double[4][];
-                for(int i=0;i<4;i++){xy[i]=screen(points[i]);xy[i][0]+=x+W*.46;xy[i][1]+=y+H*.72;}
+                for(int i=0;i<4;i++){xy[i]=screen(points[i]);double scale=switch(index){case 7->.54;case 2,4,6->1.24;default->1.78;};
+                    xy[i][0]=x+W*.5+xy[i][0]*scale;
+                    xy[i][1]=y+H*(index==7?.56:index==2||index==3?.69:.61)+xy[i][1]*scale;}
                 var texture=tint(q.material(),q.color());
                 double u0=q.startU()*texture.getWidth(),u1=q.endU()*texture.getWidth();
                 double v0=q.startV()*texture.getHeight(),v1=q.endV()*texture.getHeight();
@@ -105,6 +121,8 @@ public final class PreviewNightGrayVfx {
         Path assets=Path.of(args[0]),out=Path.of(args[1]);Files.createDirectories(out);
         String[] names={"blade","slash","wake","smoke","seal","impact"};
         for(int i=0;i<6;i++)textures.put(com.myriad.character.ability.AbilityVfxMaterials.NIGHT_GRAY_BLADE+i,ImageIO.read(assets.resolve("night_gray_"+names[i]+".png").toFile()));
+        textures.put(com.myriad.character.ability.AbilityVfxMaterials.NIGHT_NEEDLE_MODEL,
+                ImageIO.read(assets.resolve("night_shadow_needle.png").toFile()));
         ImageIO.write(board(0,true,false),"png",out.resolve("night_gray_meshes_grass.png").toFile());
         ImageIO.write(board(0,true,true),"png",out.resolve("night_gray_meshes_dark.png").toFile());
         gif(out.resolve("night_gray_skills_preview.gif"));

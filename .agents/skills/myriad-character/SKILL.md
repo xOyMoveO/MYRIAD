@@ -10,7 +10,7 @@ description: 万象 MYRIAD 角色精修、局部机制修改、角色制作和�
 ## 先按本次交付选入口
 
 - **局部修改**。改角色机制先读[角色触点](../../../docs/fabric/character-touchpoints.md)，用 `uv run tools/fabric/code-nav.py hero <id>` 核对实际绑定、调用链和关联测试。按需看下方第 2、3、5 节。变更涉及共享存储、网络或跨系统边界时再查[综合开发](../myriad-dev/SKILL.md)对应段落。
-- **整套制作**。从第 1 节起，按阶段进入专项。开始改模型用 `minecraft-ai-generate-bbmodel`，生成图像用 `game-image-generation-rules`，调整第一人称动作先用 [myriad-firstperson-animation](../myriad-firstperson-animation/SKILL.md)，制作或修改技能特效先读[分层特效规范](../myriad-neoforge/references/layered-vfx.md)。按实际变更分别选音效、图标、数值或文档治理。
+- **整套制作**。从第 1 节起，按阶段进入专项。开始改模型用 `minecraft-ai-generate-bbmodel`，生成图像用 `game-image-generation-rules`，调整第一人称动作先用 [myriad-firstperson-animation](../myriad-firstperson-animation/SKILL.md)，制作或修改技能特效先读[分层特效规范](../myriad-fabric/references/layered-vfx.md)。按实际变更分别选音效、图标、数值或文档治理。
 - **整合验收**。从第 5 节开始。只做实机采集可直接用 [mcpfabric-client-acceptance](../mcpfabric-client-acceptance/SKILL.md)，复用已有验收和版本信息，注明需复测项。仅观察动作、声音或模型时无需加载对应制作技能。
 
 同一会话切换子票时先核对差异，已读且仍适用的规则直接沿用。用户点名的技能和 `AGENTS.md` 必读条件始终保留。不要把链接列表当作开工阅读清单。
@@ -36,7 +36,7 @@ description: 万象 MYRIAD 角色精修、局部机制修改、角色制作和�
 ## 4. 制作并接入角色资源
 
 - **第一人称武器检视与第三人称装饰。** 检视时让武器动作与角色独有的机制或主题联动。每位新角色必须制作专属第三人称动态装饰，参考素岚的分羽，常态有动态，可额外联动技能。按[角色特色表现](../../../docs/fabric/character-touchpoints.md#角色特色表现)检查完整检视、打断接招、装饰运动和复位。
-- **技能特效。** 普攻与技能都要将多个高清、华丽的 2D 特效叠加在三维空间中，让各层随同一动作、轨迹或命中事件联动，形成连贯的动态效果。先核对服务端命中形状、实际端点与时序，再规划像素动画在空间中的朝向、遮挡和消散。遇到贴纸感、特效暗示错误范围或模型违和时，参照[分层特效规范](../myriad-neoforge/references/layered-vfx.md)和[天刑图例](../myriad-neoforge/references/tianxing-vfx.md)。
+- **技能特效。** 普攻与技能都要将多个高清、华丽的 2D 特效叠加在三维空间中，让各层随同一动作、轨迹或命中事件联动，形成连贯的动态效果。先核对服务端命中形状、实际端点与时序，再规划像素动画在空间中的朝向、遮挡和消散。遇到贴纸感、特效暗示错误范围或模型违和时，参照[分层特效规范](../myriad-fabric/references/layered-vfx.md)和[天刑图例](../myriad-fabric/references/tianxing-vfx.md)。
 - **模型与外观。** 用 `minecraft-ai-generate-bbmodel` 制作适合立方体的 Blockbench 模型，保存可编辑源文件，并验证运行模型的握点、朝向、纹理与所需的视角。用 `game-image-generation-rules` 制作和检查头像、技能说明场景或特效贴图。[建模专项](../minecraft-ai-generate-bbmodel/SKILL.md) · [图像资产专项](../game-image-generation-rules/SKILL.md)
 - **动作与战斗反馈。** 沿用纯无手第一人称管线，以真实握点定义轨迹，检查左右主手、准星留白、接招和取消。预警对齐服务端的锁向和范围，出手、命中与中断反馈跟随各自事件。可对照天刑的挥砍、铆钉的重量反馈和落霞的释放时点。[第一人称运动学](../../../docs/adr/0009-first-person-weapon-kinematics.md) · [落霞美术实例](../../../docs/design/luoxia-art.md)
 - **图标与音效。** 用仓库的 `myriad-skill-icons` 处理八个候选图标，并在实际界面大小检查辨识度。用 `myriad-audio` 接入声音，按实际触发事件试听起手、释放和命中，在连发或多人同时出手时检查叠播。[图标专项](../myriad-skill-icons/SKILL.md) · [音效专项](../myriad-audio/SKILL.md)

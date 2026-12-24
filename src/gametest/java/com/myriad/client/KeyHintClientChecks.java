@@ -38,9 +38,21 @@ public final class KeyHintClientChecks implements FabricClientGameTest {
         try (var world = client.worldBuilder().setUseConsistentSettings(true).create()) {
             var server = world.getServer();
             server.runOnServer(mc -> QueueLobby.sync(mc.getPlayerList().getPlayers().getFirst()));
+            client.waitFor(mc -> LobbyClient.snapshot() != null && mc.gui.screen() == null && mc.gui.overlay() == null, 200);
+            client.runOnClient(mc -> {
+                check(!ClientDataHolder.modEnabled(), "Mod starts disabled");
+                check(KeyHintOverlay.current(mc) == null, "Disabled mod hides the menu hint even with lobby data");
+            });
+            server.runOnServer(mc -> {
+                ModState.setEnabled(true);
+                if (GameManager.get() == null) {
+                    GameManager.create();
+                    GameManager.get().setServer(mc);
+                }
+                PlayerDataProvider.syncToClient(mc.getPlayerList().getPlayers().getFirst());
+            });
             client.waitFor(mc -> KeyHintOverlay.current(mc) == KeyHintOverlay.Hint.LOBBY, 200);
             client.runOnClient(mc -> {
-                check(!ClientDataHolder.modEnabled(), "Lobby indicator does not depend on the combat switch");
                 check(KeyHintOverlay.keyName(MyriadClient.KEY_LOBBY).getString().equals("H"), "Default lobby key");
                 clientGeometry();
             });
@@ -55,14 +67,7 @@ public final class KeyHintClientChecks implements FabricClientGameTest {
             });
             client.takeScreenshot("key-hint-lobby-unbound");
             client.runOnClient(mc -> bind(MyriadClient.KEY_LOBBY, MyriadClient.KEY_LOBBY.getDefaultKey()));
-            server.runOnServer(mc -> {
-                ModState.setEnabled(true);
-                if (GameManager.get() == null) {
-                    GameManager.create();
-                    GameManager.get().setServer(mc);
-                }
-                queue(mc, "join");
-            });
+            server.runOnServer(mc -> queue(mc, "join"));
             client.waitFor(mc -> LobbyClient.snapshot() != null && LobbyClient.snapshot().position() > 0, 200);
             client.runOnClient(mc -> {
                 check(KeyHintOverlay.current(mc) == KeyHintOverlay.Hint.LOBBY, "Queued player keeps the menu hint");

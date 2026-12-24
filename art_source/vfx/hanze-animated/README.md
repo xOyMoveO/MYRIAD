@@ -1,6 +1,6 @@
 # 寒泽 · 高清三维叠层 2D 技能特效（7 套 4×2 序列帧）
 
-遵循《战斗特效规范》（`docs/fabric/character-touchpoints.md`）与《分层特效规范》（`.agents/skills/myriad-neoforge/references/layered-vfx.md`），统一寒泽的玄霜冰晶视觉语言（雪白亮芯 `#F2FDFF`、冰青主光 `#5CE4FF`、深穹蓝结晶边 `#247CE0`、冰蓝紫棱光 `#B8D8FF`）。
+遵循《战斗特效规范》（`docs/fabric/character-touchpoints.md`）与《分层特效规范》（`.agents/skills/myriad-fabric/references/layered-vfx.md`），统一寒泽的玄霜冰晶视觉语言（雪白亮芯 `#F2FDFF`、冰青主光 `#5CE4FF`、深穹蓝结晶边 `#247CE0`、冰蓝紫棱光 `#B8D8FF`）。
 
 ## 游戏素材与播放架构
 
