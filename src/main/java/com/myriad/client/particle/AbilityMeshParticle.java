@@ -102,6 +102,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 StaffHandView.clearOwner(p.owner());
                 LingyuanHandView.clearOwner(p.owner());
                 WarSpiritHandView.clearOwner(p.owner());
+                com.myriad.client.firstperson.ranged.YikeWeaponView.clearOwner(p.owner());
+                com.myriad.client.firstperson.ranged.KehengView.clearOwner(p.owner());
                 com.myriad.client.render.HeroGarbMotion.clearOwner(p.owner());
             } else if (p.theme()==4 && p.angle()==1) {
                 com.myriad.client.firstperson.hand.SulanMotion.receive(p);
@@ -155,9 +157,14 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         if(com.myriad.character.skills.xuanchen.InkCastAnimation.cue(p)
                 ||com.myriad.character.skills.xuanchen.InkCastAnimation.firstPersonCue(p)){
-            if(p.owner()==mc.player.getId()&&!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
+            if(p.owner()==mc.player.getId()&&!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())) {
                 com.myriad.client.firstperson.hand.InkFlagView.receive(p);
+                com.myriad.client.firstperson.hand.InkHeldView.receive(p);
+            }
             return;
+        }
+        if (p.theme() == 3 && !com.myriad.character.ability.AbilityVisualLifetime.expired(p, mc.level.getGameTime())) {
+            com.myriad.client.firstperson.hand.InkHeldView.receive(p);
         }
         if(com.myriad.character.skills.sulan.WindCastAnimation.cue(p)){
             if(!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())) {
@@ -182,7 +189,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         if(!p.personal()&&!FogOfWarClient.shouldRenderPlayer(p.owner())
                 &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(p)&&p.owner()==mc.player.getId())
-                &&!(p.theme()==12&&p.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(p))return;
+                &&!(p.theme()==12&&p.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(p)
+                &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(p))return;
         if(p.anchor()!=mc.player.getId()&&mc.level.getEntity(p.anchor()) instanceof net.minecraft.world.entity.player.Player
                 &&!FogOfWarClient.shouldRenderPlayer(p.anchor()))return;
         if(mc.player.position().distanceToSqr(p.from())>Math.pow(80+p.radius(),2))return;
@@ -236,7 +244,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
-    public static void reset(){com.myriad.client.hud.CombatHudOverlay.clearWounds();epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
+    public static void reset(){com.myriad.client.hud.CombatHudOverlay.clearWounds();epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
     public static void registerGroup(){ParticleGroupRegistry.register(GROUP,Group::new);}
     @Override public ParticleRenderType getGroup(){return GROUP;}
     @Override protected Layer getLayer(){return Layer.TRANSLUCENT;}
@@ -258,7 +266,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         var mc=Minecraft.getInstance();if(mc.player==null)return;
         if(!recipe.personal()&&!FogOfWarClient.shouldRenderPlayer(recipe.owner())
                 &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe)&&recipe.owner()==mc.player.getId())
-                &&!(recipe.theme()==12&&recipe.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(recipe))return;
+                &&!(recipe.theme()==12&&recipe.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(recipe)
+                &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(recipe))return;
         if(recipe.anchor()!=mc.player.getId()&&level.getEntity(recipe.anchor()) instanceof net.minecraft.world.entity.player.Player
                 &&!FogOfWarClient.shouldRenderPlayer(recipe.anchor()))return;
         // The local bow's serving already signals a full draw. Keep the remote/world flash for other cameras.

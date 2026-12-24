@@ -106,12 +106,17 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                         HanzeCapture.record(context, singleplayer);
                     if ("1".equals(System.getenv("MYRIAD_QINGLUO_CAPTURE")))
                         QingluoVfxCapture.record(context, singleplayer);
+                    if ("1".equals(System.getenv("MYRIAD_XUANCHEN_CAPTURE")))
+                        XuanchenVfxCapture.record(context, singleplayer);
                     captureShuo(context,singleplayer);
                     if ("1".equals(System.getenv("MYRIAD_CHIXIAO_CAPTURE"))) {
                         ChixiaoCaptureChecks.record(context, singleplayer);
                     }
                     if ("1".equals(System.getenv("MYRIAD_CHIXIAO_VFX"))) {
                         ChixiaoVfxCapture.record(context, singleplayer);
+                    }
+                    if ("1".equals(System.getenv("MYRIAD_YIKE_CAPTURE"))) {
+                        YikeVfxCapture.record(context, singleplayer);
                     }
                 }
             }

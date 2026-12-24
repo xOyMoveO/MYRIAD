@@ -7,13 +7,13 @@ import com.myriad.client.state.ClientPreferences.Option;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
 
-/** Objective asset, option, and skill-coupled dynamic geometry checks for Chixiao/Tianxing/Lingyuan/Hanze garbs. */
+/** Objective asset, option, and skill-coupled dynamic geometry checks for all HeroGarbRenderer cosmetics. */
 public final class HeroGarbChecks {
     private HeroGarbChecks() {}
 
     public static void verify(ClientAssertions h) {
         // 1. All packaged 3D bone models, item definitions, and textures exist on classpath.
-        h.assertTrue(HeroGarbRenderer.ALL_GARB_PARTS.size() == 8, "Eight hero garb sets registered");
+        h.assertTrue(HeroGarbRenderer.ALL_GARB_PARTS.size() == 13, "Thirteen hero garb sets registered");
         for (var entry : HeroGarbRenderer.ALL_GARB_PARTS.entrySet()) {
             String hero = entry.getKey();
             h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/textures/item/" + hero + "_garb.png") != null,
@@ -31,7 +31,9 @@ public final class HeroGarbChecks {
                 Option.LINGYUAN_COSMETICS, Option.HANZE_COSMETICS,
                 Option.YUNSHENG_COSMETICS, Option.SHUO_COSMETICS,
                 Option.RIVET_COSMETICS, Option.CENDU_COSMETICS,
-                Option.YINGXIAO_COSMETICS)) {
+                Option.YINGXIAO_COSMETICS, Option.QINGLUO_COSMETICS,
+                Option.XUANCHEN_COSMETICS, Option.YIKE_COSMETICS,
+                Option.LUOXIA_COSMETICS, Option.KEHENG_COSMETICS)) {
             h.assertTrue(opt.page == 2 && opt.initial == 1 && opt.min == 0 && opt.max == 1,
                     "Cosmetic toggle defaults ON on page 2: " + opt);
         }
@@ -103,6 +105,46 @@ public final class HeroGarbChecks {
         assertFinite(h, "yingxiao", yxIdle);
         assertFinite(h, "yingxiao_ult", yxUlt);
         assertFinite(h, "yingxiao_reduced", yxReduced);
+
+        var qlIdle = HeroGarbRenderer.qingluoDynamicQuads(idle, 0, 0, 0, false, false, false, false);
+        var qlUlt = HeroGarbRenderer.qingluoDynamicQuads(active, 4, 2, 3, true, true, false, false);
+        var qlOverdraft = HeroGarbRenderer.qingluoDynamicQuads(active, 3, 1, 2, false, false, true, true);
+        h.assertTrue(!qlIdle.isEmpty() && qlUlt.size() > qlIdle.size(), "Qingluo buds/canopy expands botanical halo & dew glints");
+        assertFinite(h, "qingluo", qlIdle);
+        assertFinite(h, "qingluo_ult", qlUlt);
+        assertFinite(h, "qingluo_reduced", qlOverdraft);
+
+        var xcIdle = HeroGarbRenderer.xuanchenDynamicQuads(idle, false, false, false, false);
+        var xcUlt = HeroGarbRenderer.xuanchenDynamicQuads(active, true, true, true, false);
+        var xcReduced = HeroGarbRenderer.xuanchenDynamicQuads(active, true, true, true, true);
+        h.assertTrue(!xcIdle.isEmpty() && xcUlt.size() > xcIdle.size(), "Xuanchen portals/array expands calligraphic ring & gate brackets");
+        assertFinite(h, "xuanchen", xcIdle);
+        assertFinite(h, "xuanchen_ult", xcUlt);
+        assertFinite(h, "xuanchen_reduced", xcReduced);
+
+        var ykIdle = HeroGarbRenderer.yikeDynamicQuads(idle, 0, 0, 0, false, false, 0.04f, false);
+        var ykUlt = HeroGarbRenderer.yikeDynamicQuads(active, 3, 3, 3, true, true, 0.40f, false);
+        var ykReduced = HeroGarbRenderer.yikeDynamicQuads(active, 3, 3, 3, true, true, 0.40f, true);
+        h.assertTrue(!ykIdle.isEmpty() && ykUlt.size() > ykIdle.size(), "Yike prisms/beam/steady expands photonic conduits & octagonal reticle");
+        assertFinite(h, "yike", ykIdle);
+        assertFinite(h, "yike_ult", ykUlt);
+        assertFinite(h, "yike_reduced", ykReduced);
+
+        var lxIdle = HeroGarbRenderer.luoxiaDynamicQuads(idle, false, false, false, false, 0, false, false);
+        var lxUlt = HeroGarbRenderer.luoxiaDynamicQuads(active, true, true, true, true, 4, true, false);
+        var lxReduced = HeroGarbRenderer.luoxiaDynamicQuads(active, true, true, true, true, 4, true, true);
+        h.assertTrue(!lxIdle.isEmpty() && lxUlt.size() > lxIdle.size(), "Luoxia sweet-spot/chase expands sunset horizon arc & feather pips");
+        assertFinite(h, "luoxia", lxIdle);
+        assertFinite(h, "luoxia_ult", lxUlt);
+        assertFinite(h, "luoxia_reduced", lxReduced);
+
+        var khIdle = HeroGarbRenderer.kehengDynamicQuads(idle, 0, false, false, false, 0, 0f, 0f, 0f, false);
+        var khUlt = HeroGarbRenderer.kehengDynamicQuads(active, 3, true, true, true, 3, 0.2f, 1.04f, 0.2f, false);
+        var khReduced = HeroGarbRenderer.kehengDynamicQuads(active, 3, true, true, true, 3, 0.2f, 1.04f, 0f, true);
+        h.assertTrue(!khIdle.isEmpty() && khUlt.size() > khIdle.size(), "Keheng marks/theft/captured expands vernier ticks, echo shards & streaks");
+        assertFinite(h, "keheng", khIdle);
+        assertFinite(h, "keheng_ult", khUlt);
+        assertFinite(h, "keheng_reduced", khReduced);
     }
 
     private static void assertFinite(ClientAssertions h, String label, List<Quad> quads) {

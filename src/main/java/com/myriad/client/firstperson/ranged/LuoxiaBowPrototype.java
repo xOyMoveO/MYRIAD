@@ -31,10 +31,12 @@ public final class LuoxiaBowPrototype {
     private static final float SHELF = .058f;
     private static final float REST_CANT = 56;
     private static final float AIM_DISTANCE = 20;
+    public static final double INSPECT_DURATION = 66.0;
     private LuoxiaBowPosePayload cue;
     private double changed, lastSeen, fullAt = Double.NaN, sweetAt = Double.NaN;
     private float drawFrom, drawTo, cantFrom = REST_CANT, raiseFrom;
     private double raiseAt, cantAt;
+    private double inspectStart = Double.NEGATIVE_INFINITY;
     /** The basic draw's world flash shares Dusk Mark's presentation slot; release flashes have detail 0. */
     public static boolean replacesWorldCharge(AbilityVfxPayload p, int ownerId, boolean hasOwnFirstPersonBow) {
         return hasOwnFirstPersonBow && p.owner() == ownerId && p.theme() == 14 && p.variant() == 2
@@ -47,12 +49,34 @@ public final class LuoxiaBowPrototype {
     }
     public void reset() {
         cue = null; fullAt = Double.NaN; sweetAt = Double.NaN; drawFrom = drawTo = raiseFrom = 0;
-        cantFrom = REST_CANT;
+        cantFrom = REST_CANT; inspectStart = Double.NEGATIVE_INFINITY;
+    }
+
+    public boolean inspecting(double now) {
+        return Double.isFinite(now) && Double.isFinite(inspectStart)
+                && now >= inspectStart && now < inspectStart + INSPECT_DURATION
+                && !live(now);
+    }
+
+    public double inspectProgress(double now) {
+        if (!inspecting(now)) return 0.0;
+        return (now - inspectStart) / INSPECT_DURATION;
+    }
+
+    public boolean inspect(double now) {
+        if (!Double.isFinite(now) || live(now) || inspecting(now)) return false;
+        inspectStart = now;
+        return true;
+    }
+
+    public void cancelInspect() {
+        inspectStart = Double.NEGATIVE_INFINITY;
     }
 
     public void accept(LuoxiaBowPosePayload next, double now) {
         if (next.phase() == Phase.RESET) { reset(); return; }
         if (next.phase() == Phase.STEP || next.phase() == Phase.CHAIN) return;
+        inspectStart = Double.NEGATIVE_INFINITY;
         boolean same = cue != null && cue.token() == next.token() && (cue.skill() <= 1) == (next.skill() <= 1);
         if (next.phase() == Phase.EARLY && (!same || cue.phase() == Phase.CANCEL)) return;
         if (same && next.tick() < cue.tick() && !(cue.skill() == -1 && cue.work() == 0 && cue.phase() == Phase.DRAW)) return;
@@ -164,6 +188,10 @@ public final class LuoxiaBowPrototype {
     Frame sample(double now, boolean left, float viewYaw, float viewPitch, boolean stepping,
                  double step, double walking, double yawLag, double pitchLag) {
         boolean live = live(now), drawing = live && loaded(cue.phase());
+        boolean inspecting = !live && !stepping && inspecting(now);
+        if (inspecting) {
+            return sampleInspect(now, left, step, walking, yawLag, pitchLag);
+        }
         int skill = live ? cue.skill() : -1;
         float draw = draw(now), raise = raise(now), roll = cant(now);
         double releaseAge = live && cue.phase()==Phase.RELEASE && now-changed < 6.4 ? now-changed : -1;
@@ -219,5 +247,65 @@ public final class LuoxiaBowPrototype {
         }
         return new Frame(bow,target,draw,offset,serving,drawing ? skill==6 ? 3 : 1 : 0,
                 mesh(skill,full),roll,releaseAge,left,readyPulse,sweetSpot,sweetPulse);
+    }
+
+    /** 「落霞 · 拨弦听羽」: showcase sunset limb inlays, gently flex & double-pluck the real 3D bowstring. */
+    private Frame sampleInspect(double now, boolean left, double step, double walking, double yawLag, double pitchLag) {
+        double u = Math.clamp((now - inspectStart) / INSPECT_DURATION, 0.0, 1.0);
+        float env = ease(u / 0.16) * (1f - ease((u - 0.80) / 0.20));
+
+        // Expressive real 3D limb flex before each harmonic string pluck (no fake arrows).
+        float draw1 = 0.22f * ease((u - 0.18) / 0.14) * (1f - ease((u - 0.335) / 0.015));
+        float draw2 = 0.14f * ease((u - 0.48) / 0.07) * (1f - ease((u - 0.555) / 0.015));
+        float draw = Math.clamp(draw1 + draw2, 0f, 0.24f);
+
+        float pull1 = 0.085f * ease((u - 0.18) / 0.14) * (1f - ease((u - 0.335) / 0.015));
+        float pull2 = 0.060f * ease((u - 0.48) / 0.07) * (1f - ease((u - 0.555) / 0.015));
+        double t1 = (u - 0.34) * INSPECT_DURATION;
+        float vib1 = (t1 >= 0 && t1 < 12.0)
+                ? (float) (-0.125 * Math.sin(4.4 * t1) * Math.exp(-0.38 * t1)) : 0f;
+        double t2 = (u - 0.56) * INSPECT_DURATION;
+        float vib2 = (t2 >= 0 && t2 < 12.0)
+                ? (float) (-0.098 * Math.sin(5.0 * t2) * Math.exp(-0.42 * t2)) : 0f;
+        float offset = pull1 + pull2 + vib1 + vib2;
+        float serving = servingX(draw) + offset;
+
+        // Distinct cant contrast between Pluck 1 (+24 deg) and Pluck 2 (-26 deg) above the bottom HUD.
+        float roll = REST_CANT;
+        roll = mix(roll, 24f, ease(u / 0.18));
+        roll = mix(roll, 16f, ease((u - 0.18) / 0.20));
+        roll = mix(roll, -26f, ease((u - 0.38) / 0.16));
+        roll = mix(roll, -18f, ease((u - 0.54) / 0.18));
+        roll = mix(roll, REST_CANT, ease((u - 0.72) / 0.28));
+
+        double breath = Math.sin(now * .082);
+        float quiet = 1f - 0.65f * env;
+        float x = mix(.68f, .44f, env);
+        float y = mix(-.475f, -.18f, env);
+        float z = mix(-1.39f, -1.32f, env);
+        x += (.024 * walking * Math.sin(step) + .0014 * (left ? -yawLag : yawLag)) * quiet;
+        y += (.008 * breath + .018 * walking * Math.sin(2 * step) - .0008 * pitchLag) * quiet;
+        // Subtle recoil nod on each string snap.
+        float snapKick = (t1 >= 0 && t1 < 4.0 ? (float) (Math.sin(Math.PI * t1 / 4.0) * 0.016) : 0f)
+                + (t2 >= 0 && t2 < 3.5 ? (float) (Math.sin(Math.PI * t2 / 3.5) * 0.012) : 0f);
+        z += snapKick;
+        var grip = new Vector3f(x, y, z);
+
+        var restDir = new Vector3f(-.58f, -.03f, -.815f).normalize();
+        var showcaseDir = new Vector3f(-.74f, .06f, -.67f).normalize();
+        var backward = restDir.lerp(showcaseDir, env).negate().normalize();
+        var up = new Vector3f(-(float) Math.sin(roll * DEG), (float) Math.cos(roll * DEG), 0);
+        var turn = basis(backward, up);
+        if (left) {
+            grip.x *= -1;
+            turn.set(turn.x, -turn.y, -turn.z, turn.w).rotateY((float) Math.PI);
+        }
+        var bow = new Matrix4f().translation(grip).rotate(turn).scale(BOW_SCALE);
+        float ring1 = (t1 >= 0 && t1 < 9.0) ? (float) Math.exp(-0.28 * t1) : 0f;
+        float ring2 = (t2 >= 0 && t2 < 9.0) ? (float) Math.exp(-0.30 * t2) : 0f;
+        float pluckGlow = Math.max(ring1, ring2);
+        float readyPulse = pluckGlow > 0.02f ? pluckGlow : -1f;
+        return new Frame(bow, new Vector3f(0, 0, -AIM_DISTANCE), draw, offset, serving, 0,
+                "basic", roll, -1, left, readyPulse, false, 0f);
     }
 }

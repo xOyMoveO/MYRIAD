@@ -31,7 +31,13 @@ public final class PrismaticBeam extends AbilitySkill {
         return List.of(DAMAGE);
     }
 
-    private static final class Beam {AbilityRuntime.Cast cast;Vec3 direction,origin,visualFrom,visualTo;long start,last,impulse;int jumps;}
+    private static final class Beam {
+        AbilityRuntime.Cast cast;
+        Vec3 direction,origin,visualFrom,visualTo;
+        long start,last,impulse;
+        int jumps;
+        final Set<Integer> activeSplits=new HashSet<>();
+    }
     private static final Map<UUID,Beam> BEAMS=new HashMap<>();
     public PrismaticBeam(Definition d){super(d);}
     @Override public Map<String, Number> descriptionFields(int rank) {
@@ -70,6 +76,7 @@ public final class PrismaticBeam extends AbilitySkill {
         b.visualFrom=from;b.visualTo=to;
         if(age>DURATION_TICKS){clear(p);return;}
         List<Vec3[]> splitSegments = new ArrayList<>();
+        Set<Integer> currentSplits = new HashSet<>();
         for (var prism : RefractionPrisms.active(p)) {
             if (AbilityTargeting.unobstructedHit(p, prism.bodyBox(0.35), from, to, HALF_WIDTH).isPresent()
                     && WindWallSystem.firstEnemyHit(p, from, prism.center()) == null) {
@@ -77,11 +84,20 @@ public final class PrismaticBeam extends AbilitySkill {
                 for (int sign : new int[]{-1, 1}) {
                     Vec3 splitDir = YikeGeometry.rotateHorizontal(prism.forward(), Math.toRadians(sign * SPLIT_ANGLE_DEGREES));
                     Vec3 splitTo = YikeGeometry.end(c, splitOrigin, splitDir, SPLIT_RANGE);
+                    int splitId = 200000 + prism.id() * 2 + (sign > 0 ? 1 : 0);
+                    currentSplits.add(splitId);
                     splitSegments.add(new Vec3[]{splitOrigin, splitTo});
-                    YikeVfx.splitBeam(c, 200000 + prism.id() * 2 + (sign > 0 ? 1 : 0), splitOrigin, splitTo);
+                    YikeVfx.splitBeam(c, splitId, splitOrigin, splitTo);
                 }
             }
         }
+        for (int oldSplit : b.activeSplits) {
+            if (!currentSplits.contains(oldSplit)) {
+                YikeVfx.finish(c, oldSplit);
+            }
+        }
+        b.activeSplits.clear();
+        b.activeSplits.addAll(currentSplits);
         if(age>0&&age%PULSE_INTERVAL_TICKS==0&&b.jumps<PULSE_COUNT){
             b.jumps++;
             Set<LivingEntity> mainTargets = collectSegmentTargets(p, from, to);
@@ -123,7 +139,12 @@ public final class PrismaticBeam extends AbilitySkill {
     public static void clear(ServerPlayer p){clear(p,true);}
     public static void clear(ServerPlayer p,boolean visualTail){
         var old=BEAMS.remove(p.getUUID());boolean charge=YikeState.beamCharging(p);YikeState.chargingBeam(p,false);
-        if(old!=null||charge){SkillChargeSystem.clear(p);YikeVfx.cancel(p,7);
+        if(old!=null||charge){
+            if(old!=null){
+                for(int splitId:old.activeSplits)YikeVfx.finish(old.cast,splitId);
+                old.activeSplits.clear();
+            }
+            SkillChargeSystem.clear(p);YikeVfx.cancel(p,7);
             if(visualTail&&old!=null&&old.visualFrom!=null&&old.visualTo!=null)YikeVfx.beamEnd(old.cast,old.visualFrom,old.visualTo);
             YikeAudio.loop(p,false);if(old!=null)YikeAudio.play(p,"beam_end",p.position(),.25f,1);}
     }

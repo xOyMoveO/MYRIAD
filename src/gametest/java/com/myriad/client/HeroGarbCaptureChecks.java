@@ -9,6 +9,9 @@ import com.myriad.character.skills.lingyuan.EmbeddedSwords;
 import com.myriad.character.skills.rivet.StationArmor;
 import com.myriad.character.skills.shuo.ShuoWeaponState;
 import com.myriad.character.skills.tianxing.ThunderCircuit;
+import com.myriad.character.skills.xuanchen.InkPortals;
+import com.myriad.character.skills.yike.RainbowCalibration;
+import com.myriad.character.skills.yike.RefractionPrisms;
 import com.myriad.character.skills.yingxiao.DeathMark;
 import com.myriad.character.skills.yingxiao.ShadowClones;
 import com.myriad.character.skills.yunsheng.CovenantLink;
@@ -55,6 +58,10 @@ public final class HeroGarbCaptureChecks implements FabricClientGameTest {
             });
 
             // 1. CHIXIAO (破军·赤霄)
+            String filter = System.getProperty("myriad.heroGarbFilter", "");
+            boolean onlyInspect5 = "inspect5".equalsIgnoreCase(filter);
+            boolean onlyNew5 = "new5".equalsIgnoreCase(filter);
+            if (!onlyNew5 && !onlyInspect5) {
             equipHero(client, server, origin, CharacterType.CHIXIAO, "chixiao", ModItems.CHIXIAO_BLADE.get(),
                     new int[]{0, 2, 3, 4, 7});
             server.runOnServer(mc -> {
@@ -225,9 +232,296 @@ public final class HeroGarbCaptureChecks implements FabricClientGameTest {
             });
             client.waitTicks(8);
             shot(client, CameraType.THIRD_PERSON_BACK, 18f, 12f, "garb-yingxiao-skill");
+            }
+
+            // 9. QINGLUO (丹心·青萝) — twin blossom buns, jade gourd, orbiting spirit dew-buds + Spring Grove / Borrowed Life
+            if (!onlyInspect5) {
+            equipHero(client, server, origin, CharacterType.QINGLUO, "qingluo", ModItems.QINGLUO_STAFF.get(),
+                    new int[]{1, 2, 3, 4, 6});
+            client.waitTicks(8);
+            shot(client, CameraType.THIRD_PERSON_BACK, 0f, 10f, "garb-qingluo-back");
+            shot(client, CameraType.THIRD_PERSON_FRONT, 0f, 8f, "garb-qingluo-front");
+            server.runOnServer(mc -> {
+                ServerPlayer p = mc.getPlayerList().getPlayers().getFirst();
+                var data = PlayerDataProvider.get(p);
+                data.setBuff("g2_qingluo_buds_cap", 5);
+                data.setBuff("g2_qingluo_buds", 4);
+                data.setBuff("g2_qingluo_buds_ripe", 3);
+                data.setBuff("g2_qingluo_pb_stacks", 3);
+                data.setBuff("g2_qingluo_ua_recast", 100);
+                data.setBuff("g2_qingluo_ub_ward", 100);
+                PlayerDataProvider.syncToClient(p);
+            });
+            client.waitTicks(10);
+            shot(client, CameraType.THIRD_PERSON_BACK, 18f, 12f, "garb-qingluo-skill");
+
+            // 10. XUANCHEN (玄阵·墨尘) — scholar crown, jade clasp, orbiting paper talismans + Ink Portals / Heaven Cover
+            equipHero(client, server, origin, CharacterType.XUANCHEN, "xuanchen", ModItems.ZHENQI.get(),
+                    new int[]{0, 2, 3, 4, 6});
+            client.waitTicks(8);
+            shot(client, CameraType.THIRD_PERSON_BACK, 0f, 10f, "garb-xuanchen-back");
+            shot(client, CameraType.THIRD_PERSON_FRONT, 0f, 8f, "garb-xuanchen-front");
+            server.runOnServer(mc -> {
+                ServerPlayer p = mc.getPlayerList().getPlayers().getFirst();
+                var data = PlayerDataProvider.get(p);
+                data.setBuff(InkPortals.BUFF_PORTAL, 120);
+                data.setBuff(InkPortals.BUFF_REFRACT_READY, 1);
+                PlayerDataProvider.syncToClient(p);
+            });
+            client.runOnClient(mc -> {
+                if (mc.player != null && mc.level != null) {
+                    com.myriad.client.render.HeroGarbMotion.receiveVfx(
+                            new com.myriad.network.payload.AbilityVfxPayload(
+                                    mc.player.getId(), -1, com.myriad.client.render.HeroGarbMotion.THEME_XUANCHEN, 6,
+                                    com.myriad.character.ability.AbilityVfxGeometry.SEAL,
+                                    mc.player.position(), mc.player.position(), 2.0f, 360f, 80,
+                                    mc.level.getGameTime(), false));
+                }
+            });
+            client.waitTicks(10);
+            shot(client, CameraType.THIRD_PERSON_BACK, 18f, 12f, "garb-xuanchen-skill");
+
+            // 11. YIKE (虹轨·伊珂) — violet bob & optic, articulated photonic fin, violet prisms + Prismatic Beam array
+            equipHero(client, server, origin, CharacterType.YIKE, "yike", ModItems.HONG_LIE.get(),
+                    new int[]{0, 2, 3, 4, 7});
+            client.waitTicks(8);
+            shot(client, CameraType.THIRD_PERSON_BACK, 0f, 10f, "garb-yike-back");
+            shot(client, CameraType.THIRD_PERSON_FRONT, 0f, 8f, "garb-yike-front");
+            server.runOnServer(mc -> {
+                ServerPlayer p = mc.getPlayerList().getPlayers().getFirst();
+                var data = PlayerDataProvider.get(p);
+                data.setBuff(RefractionPrisms.COUNTER_KEY, 3);
+                data.setBuff(RainbowCalibration.MARKS_COUNTER, 3);
+                ModShieldSystem.grant(p, "garb_preview_yk", 180f, 100);
+                PlayerDataProvider.syncToClient(p);
+            });
+            client.runOnClient(mc -> {
+                if (mc.player != null && mc.level != null) {
+                    com.myriad.client.render.HeroGarbMotion.receiveVfx(
+                            new com.myriad.network.payload.AbilityVfxPayload(
+                                    mc.player.getId(), -1, com.myriad.client.render.HeroGarbMotion.THEME_YIKE, 7,
+                                    com.myriad.character.ability.AbilityVfxGeometry.BEAM,
+                                    mc.player.position(), mc.player.position().add(0, 0, 2), 1.0f, 11f, 80,
+                                    mc.level.getGameTime(), false));
+                }
+            });
+            client.waitTicks(10);
+            shot(client, CameraType.THIRD_PERSON_BACK, 18f, 12f, "garb-yike-skill");
+
+            // 12. LUOXIA (落霞) — side braid, sunset-copper cowl, diagonal quiver, fanning plumes + sweet-spot/ult sunrise
+            equipHero(client, server, origin, CharacterType.LUOXIA, "luoxia", ModItems.GUIXIA_BOW.get(),
+                    new int[]{0, 2, 3, 4, 6});
+            client.waitTicks(8);
+            shot(client, CameraType.THIRD_PERSON_BACK, 0f, 10f, "garb-luoxia-back");
+            shot(client, CameraType.THIRD_PERSON_FRONT, 0f, 8f, "garb-luoxia-front");
+            server.runOnServer(mc -> {
+                ServerPlayer p = mc.getPlayerList().getPlayers().getFirst();
+                var data = PlayerDataProvider.get(p);
+                data.setBuff("g1_luoxia_instant_sweet", 100);
+                data.setBuff("g1_luoxia_chase_stacks", 5);
+                data.setBuff("g1_luoxia_dusk_mark", 100);
+                PlayerDataProvider.syncToClient(p);
+            });
+            client.runOnClient(mc -> {
+                if (mc.player != null && mc.level != null) {
+                    com.myriad.client.render.HeroGarbMotion.receiveVfx(
+                            new com.myriad.network.payload.AbilityVfxPayload(
+                                    mc.player.getId(), -1, com.myriad.client.render.HeroGarbMotion.THEME_LUOXIA, 6,
+                                    com.myriad.character.ability.AbilityVfxGeometry.BURST,
+                                    mc.player.position(), mc.player.position(), 2.0f, 0f, 80,
+                                    mc.level.getGameTime(), false));
+                }
+            });
+            client.waitTicks(10);
+            shot(client, CameraType.THIRD_PERSON_BACK, 18f, 12f, "garb-luoxia-skill");
+
+            // 13. KEHENG (时律·刻衡) — high brass collar, broken brass timing arc, ticking needle + 3 marks / theft / ult
+            equipHero(client, server, origin, CharacterType.KEHENG, "keheng", ModItems.HENGKE.get(),
+                    new int[]{0, 2, 3, 4, 6});
+            client.waitTicks(8);
+            shot(client, CameraType.THIRD_PERSON_BACK, 0f, 10f, "garb-keheng-back");
+            shot(client, CameraType.THIRD_PERSON_FRONT, 0f, 8f, "garb-keheng-front");
+            server.runOnServer(mc -> {
+                ServerPlayer p = mc.getPlayerList().getPlayers().getFirst();
+                var data = PlayerDataProvider.get(p);
+                data.setBuff("g1_keheng_marks", 3);
+                data.setBuff("g1_keheng_follow", 100);
+                data.setBuff("g1_keheng_graze_mark", 100);
+                data.setBuff("g1_keheng_theft_fx", 100);
+                data.setBuff("g1_keheng_captured", 4);
+                PlayerDataProvider.syncToClient(p);
+            });
+            client.runOnClient(mc -> {
+                if (mc.player != null && mc.level != null) {
+                    com.myriad.client.render.HeroGarbMotion.receiveVfx(
+                            new com.myriad.network.payload.AbilityVfxPayload(
+                                    mc.player.getId(), -1, com.myriad.client.render.HeroGarbMotion.THEME_KEHENG, 6,
+                                    com.myriad.character.ability.AbilityVfxGeometry.SEAL,
+                                    mc.player.position(), mc.player.position(), 2.5f, 0f, 80,
+                                    mc.level.getGameTime(), false));
+                }
+            });
+            client.waitTicks(10);
+            shot(client, CameraType.THIRD_PERSON_BACK, 18f, 12f, "garb-keheng-skill");
+            }
+
+            if (onlyInspect5) {
+                captureNewFiveInspects(client, server, origin);
+            }
 
             System.out.println("[MYRIAD-HERO-GARB-CAPTURE] Captured all hero garb showcase screenshots");
         }
+    }
+
+    /** Captures 15 real Minecraft 26.3 first-person weapon inspect screenshots for the 5 newly added inspects. */
+    private static void captureNewFiveInspects(
+            ClientGameTestContext client,
+            net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server,
+            Vec3 origin) {
+        // 1. QINGLUO (丹心·青萝 · 倾叶承露)
+        equipHero(client, server, origin, CharacterType.QINGLUO, "qingluo", ModItems.QINGLUO_STAFF.get(),
+                new int[]{1, 2, 3, 4, 6});
+        prepFirstPerson(client);
+        client.runOnClient(mc -> com.myriad.client.firstperson.hand.StaffHandView.inspect());
+        client.waitTicks(22);
+        client.takeScreenshot("inspect-qingluo-base");
+        client.waitTicks(48);
+        client.runOnClient(mc -> com.myriad.client.firstperson.hand.StaffHandView.inspect());
+        client.waitTicks(22);
+        injectClientPreviewBuffs(client, java.util.Map.of(
+                "g2_qingluo_pb_stacks", 3,
+                "g2_qingluo_buds", 4,
+                "g2_qingluo_buds_ripe", 3,
+                "g2_qingluo_ub_ward", 140), 0f);
+        client.takeScreenshot("inspect-qingluo-linked");
+        client.waitTicks(17);
+        injectClientPreviewBuffs(client, java.util.Map.of(
+                "g2_qingluo_pb_stacks", 3,
+                "g2_qingluo_buds", 4,
+                "g2_qingluo_buds_ripe", 3,
+                "g2_qingluo_ub_ward", 140), 0f);
+        client.takeScreenshot("inspect-qingluo-twirl");
+
+        // 2. XUANCHEN (玄阵·墨尘 · 展幡点印)
+        equipHero(client, server, origin, CharacterType.XUANCHEN, "xuanchen", ModItems.ZHENQI.get(),
+                new int[]{0, 2, 3, 4, 6});
+        prepFirstPerson(client);
+        client.runOnClient(mc -> com.myriad.client.firstperson.hand.InkFlagView.inspect());
+        client.waitTicks(23);
+        client.takeScreenshot("inspect-xuanchen-base");
+        client.waitTicks(48);
+        client.runOnClient(mc -> com.myriad.client.firstperson.hand.InkFlagView.inspect());
+        client.waitTicks(23);
+        injectClientPreviewBuffs(client, java.util.Map.of(
+                InkPortals.BUFF_PORTAL, 160,
+                InkPortals.BUFF_REFRACT_READY, 1), 0f);
+        client.takeScreenshot("inspect-xuanchen-linked");
+        client.waitTicks(12);
+        injectClientPreviewBuffs(client, java.util.Map.of(
+                InkPortals.BUFF_PORTAL, 160,
+                InkPortals.BUFF_REFRACT_READY, 1), 0f);
+        client.takeScreenshot("inspect-xuanchen-twirl");
+
+        // 3. YIKE (虹轨·伊珂 · 三瓣校谱)
+        equipHero(client, server, origin, CharacterType.YIKE, "yike", ModItems.HONG_LIE.get(),
+                new int[]{0, 2, 3, 4, 7});
+        prepFirstPerson(client);
+        client.runOnClient(mc -> com.myriad.client.firstperson.ranged.YikeWeaponView.inspect());
+        client.waitTicks(21);
+        client.takeScreenshot("inspect-yike-base");
+        client.waitTicks(52);
+        client.runOnClient(mc -> com.myriad.client.firstperson.ranged.YikeWeaponView.inspect());
+        client.waitTicks(36);
+        injectClientPreviewBuffs(client, java.util.Map.of(
+                RefractionPrisms.COUNTER_KEY, 3,
+                RainbowCalibration.MARKS_COUNTER, 3), 180f);
+        client.takeScreenshot("inspect-yike-linked");
+        client.waitTicks(18);
+        client.takeScreenshot("inspect-yike-lock");
+
+        // 4. LUOXIA (落霞 · 拨弦听羽)
+        equipHero(client, server, origin, CharacterType.LUOXIA, "luoxia", ModItems.GUIXIA_BOW.get(),
+                new int[]{0, 2, 3, 4, 6});
+        prepFirstPerson(client);
+        client.runOnClient(mc -> com.myriad.client.firstperson.ranged.LuoxiaBowView.inspect());
+        client.waitTicks(24);
+        client.takeScreenshot("inspect-luoxia-base");
+        client.waitTicks(45);
+        client.runOnClient(mc -> com.myriad.client.firstperson.ranged.LuoxiaBowView.inspect());
+        client.waitTicks(24);
+        injectClientPreviewBuffs(client, java.util.Map.of(
+                "g1_luoxia_instant_sweet", 160,
+                "g1_luoxia_chase_stacks", 5,
+                "g1_luoxia_dusk_mark", 160), 0f);
+        client.takeScreenshot("inspect-luoxia-linked");
+        client.waitTicks(16);
+        injectClientPreviewBuffs(client, java.util.Map.of(
+                "g1_luoxia_instant_sweet", 160,
+                "g1_luoxia_chase_stacks", 5,
+                "g1_luoxia_dusk_mark", 160), 0f);
+        client.takeScreenshot("inspect-luoxia-pluck2");
+
+        // 5. KEHENG (时律·刻衡 · 擒纵校针)
+        equipHero(client, server, origin, CharacterType.KEHENG, "keheng", ModItems.HENGKE.get(),
+                new int[]{0, 2, 3, 4, 6});
+        prepFirstPerson(client);
+        client.runOnClient(mc -> com.myriad.client.firstperson.ranged.KehengView.inspect());
+        client.waitTicks(25);
+        client.takeScreenshot("inspect-keheng-base");
+        client.waitTicks(50);
+        client.runOnClient(mc -> com.myriad.client.firstperson.ranged.KehengView.inspect());
+        client.waitTicks(26);
+        injectClientPreviewBuffs(client, java.util.Map.of(
+                "g1_keheng_marks", 3,
+                "g1_keheng_follow", 160,
+                "g1_keheng_graze_mark", 160,
+                "g1_keheng_theft_fx", 160,
+                "g1_keheng_captured", 4), 0f);
+        client.takeScreenshot("inspect-keheng-linked");
+        client.waitTicks(25);
+        injectClientPreviewBuffs(client, java.util.Map.of(
+                "g1_keheng_marks", 3,
+                "g1_keheng_follow", 160,
+                "g1_keheng_graze_mark", 160,
+                "g1_keheng_theft_fx", 160,
+                "g1_keheng_captured", 4), 0f);
+        client.takeScreenshot("inspect-keheng-salute");
+    }
+
+    /** Client-only screenshot harness helper preserving live hero buff counters without server tick decay. */
+    private static void injectClientPreviewBuffs(
+            ClientGameTestContext client, java.util.Map<String, Integer> extraBuffs, float shield) {
+        client.runOnClient(mc -> {
+            var d = ClientDataHolder.get();
+            if (d == null) return;
+            var merged = new java.util.HashMap<>(d.buffs());
+            merged.putAll(extraBuffs);
+            ClientDataHolder.update(new com.myriad.network.NetworkSetup.PlayerDataPayload(
+                    d.level(), d.xp(), d.xpToNext(), d.gold(), d.mana(), d.carrying(),
+                    d.factionId(), d.guardianScore(), d.destructionScore(), d.phaseId(),
+                    d.characterId(), d.cdQ(), d.cdW(), d.cdE(), d.cdR(), d.cdF(),
+                    d.training(), d.noCooldown(), d.noGoldCost(), d.noMana(),
+                    merged, d.taken(), d.skillPoints(), d.placementType(), d.skillLevels(),
+                    d.channeling(), d.channelTicks(), d.modEnabled(), d.remainTicks(),
+                    d.attrs(), d.swordQi(), d.flyingSwords(),
+                    d.basicAttackCooldown(), d.basicAttackCooldownMax(),
+                    d.health(), d.maxHealth(), Math.max(d.shield(), shield),
+                    d.levelCap(), d.ownerEntityId(), d.dimension(),
+                    d.combatActive(), d.combatPreparing()));
+        });
+    }
+
+    private static void prepFirstPerson(ClientGameTestContext client) {
+        client.runOnClient(mc -> {
+            if (mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+            mc.gui.hud.getChat().clearMessages(true);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.player.setYRot(0f);
+            mc.player.setYHeadRot(0f);
+            mc.player.yBodyRot = 0f;
+            mc.player.setXRot(8f);
+        });
+        client.waitTicks(8);
     }
 
     private static void equipHero(

@@ -18,6 +18,17 @@ public final class InkVfxGeometry {
     public static boolean bannerField(AbilityVfxPayload p){
         return p.theme()==3&&p.kind()==SEAL&&!p.personal()&&p.angle()==360&&(p.variant()==5||p.variant()==6);
     }
+    public static boolean stationaryWorld(AbilityVfxPayload p){
+        if(p.theme()!=3||p.personal()||p.anchor()>=0)return false;
+        return portalFrame(p)
+                ||p.kind()==FLIGHT
+                ||p.kind()==SEAL&&(p.variant()==5||p.variant()==6||p.variant()==7)
+                ||p.kind()==BURST&&(p.variant()==2||p.variant()==3||p.variant()==4||p.variant()==6||p.variant()==7);
+    }
+    public static boolean persistent(AbilityVfxPayload p){
+        return p.theme()==3&&p.instance()>0
+                &&(p.kind()==SEAL&&p.variant()==1||p.kind()==PILLAR&&p.anchor()>=0||portalFrame(p));
+    }
     public static boolean usesModel(AbilityVfxPayload p){
         return p.theme()==3&&(p.kind()==FLIGHT||portalFrame(p)||bannerField(p)
                 ||p.kind()==BEAM&&(p.variant()==0||p.variant()==3));
@@ -92,11 +103,19 @@ public final class InkVfxGeometry {
         double r=Math.max(.08,p.radius());
         switch(p.kind()){
             case SEAL -> {
-                boolean warning=p.angle()==359;
+                boolean warning=p.angle()==InkVisuals.MAIN_WARN||p.angle()==InkVisuals.MIRROR_WARN;
+                boolean mirror=p.angle()==InkVisuals.MIRROR_FIELD||p.angle()==InkVisuals.MIRROR_WARN;
                 if(p.variant()==1&&p.anchor()>=0){
-                    stamp(g,at.add(0,.066,0),s,d,r*1.65,0,.98);
-                    if(!reduced)g.frame(at.subtract(s.scale(r*.45)).add(0,.083,0),s,d,r*.78,r*.58,
-                            INK_HD_GRAIN,(int)(g.age+p.started())/2,.66);
+                    boolean empowered=p.angle()>=InkVisuals.SEAL_EMPOWERED;
+                    g.ring(at.add(0,.058,0),r*1.45,.085,INK,.92);
+                    stamp(g,at.add(0,.066,0),s,d,r*1.55,empowered?1:0,.96);
+                    if(empowered){
+                        g.ring(at.add(0,.076,0),r*1.98,.095,PAPER,.96);
+                        g.frame(at.add(0,.084,0),s,d,r*2.02,r*2.02,INK_HD_GILT,(int)((g.age+p.started())*.5),.88);
+                    }else if(!reduced){
+                        g.frame(at.subtract(s.scale(r*.45)).add(0,.083,0),s,d,r*.78,r*.58,
+                                INK_HD_GRAIN,(int)(g.age+p.started())/2,.66);
+                    }
                     break;
                 }
                 if(p.variant()==3&&!warning&&p.angle()==0){
@@ -104,16 +123,20 @@ public final class InkVfxGeometry {
                     InkModels.gate(g,at,normal);
                     int phase=(int)((p.started()+g.age)/4)%4;
                     g.frame(at.add(0,1.06,0),s,UP,.77,1.03,INK_GATE_VEIL,phase,.88);
+                    // Paired crown emblem seated proud above the arch top (2.50) and shared by both gates.
+                    g.frame(at.add(0,2.70,0),s,UP,.44,.44,INK_HD_STAMP,phase,.96);
+                    g.frame(at.add(0,2.70,0).add(normal.scale(.03)),s,UP,.54,.54,INK_HD_GILT,phase,.82);
                     g.frame(at.add(0,.055,0),s,normal,1.04,.64,INK_HD_GILT,phase,.85);
+                    g.ring(at.add(0,.042,0),.88,.075,BRASS,.82);
                     break;
                 }
                 if(!p.personal()&&(p.variant()==6||p.variant()==7)){
-                    InkUltimateLayers.field(g,p,r,warning);
+                    InkUltimateLayers.field(g,p,r,warning,mirror);
                     break;
                 }
                 if(p.variant()>=5){
                     double opening=warning?.28+.65*g.progress:p.variant()==7?.60+.4*(1-g.progress):1;
-                    border(g,at,r,opening,warning?.9:.96);
+                    border(g,at,r,opening,warning?.9:.96,mirror);
                     if(warning||p.personal())break;
                 }else{
                     stamp(g,at.add(0,.015,0),s,d,r,warning?0:1,.8);
@@ -213,8 +236,44 @@ public final class InkVfxGeometry {
             }
             case BURST -> {
                 if(p.variant()==3&&(p.angle()==90||p.angle()==180)){
-                    double open=p.angle()==90?(1-g.progress)*-1.2:g.progress*1.2;
-                    gatePapers(g,at,s,r,open);
+                    // Underfoot seal buckle: closes inward at departure end (90), opens outward at arrival end (180).
+                    boolean depart=p.angle()==90;
+                    double ringR=r*(depart?1.08-.56*g.progress:.42+.72*g.progress);
+                    int phase=(int)(g.progress*4);
+                    g.ring(at.add(0,.035,0),ringR,.11,depart?INK:PAPER,.95);
+                    stamp(g,at.add(0,.05,0),s,d,ringR*.92,depart?1:2,.96);
+                    g.frame(at.add(0,.068,0),s,d,ringR,ringR,depart?INK_BOUNDARY_WEAVE:INK_HD_GILT,phase,.90);
+                    if(!reduced){
+                        double open=depart?(1-g.progress)*-.85:g.progress*.85;
+                        gatePapers(g,at,s,r*.7,open);
+                    }
+                    break;
+                }
+                if((p.variant()==2||p.variant()==4)&&(p.angle()==90||p.angle()==180)){
+                    int phase=(int)(g.progress*4);
+                    if(p.angle()==90){
+                        // Entry portal convergence into gate center.
+                        double shrink=Math.max(.18,1-.74*g.progress);
+                        g.ring(at,r*shrink,.10,INK,.96);
+                        g.frame(at,s,v,r*shrink*1.15,r*shrink*1.15,INK_HD_STAMP,phase,.94);
+                        if(!reduced)g.frame(at.subtract(d.scale(.24*shrink)),s,v,r*shrink*.9,r*shrink*.9,
+                                INK_BOUNDARY_WEAVE,phase+1,.84);
+                    }else{
+                        // Exit portal outward-fanning calligraphic pen-stroke along outbound direction.
+                        double reach=.24+1.18*g.progress;
+                        Vec3 tip=at.add(d.scale(reach));
+                        Vec3 mid=at.lerp(tip,.54);
+                        g.frame(mid,d,s,reach*.62,.34+.26*g.progress,INK_HD_BRUSH,phase,.98);
+                        g.frame(mid.add(v.scale(.016)),d,v,reach*.58,.28+.22*g.progress,INK_HD_GILT,phase,.92);
+                        g.line(at,tip,s,.055,PAPER,.92);
+                        if(!reduced){
+                            for(int wing:new int[]{-1,1}){
+                                Vec3 wDir=d.add(s.scale(wing*.34)).normalize();
+                                Vec3 wMid=at.add(wDir.scale(reach*.52));
+                                g.frame(wMid,wDir,s,reach*.44,.18,INK_HD_FIBERS,phase+1,.82);
+                            }
+                        }
+                    }
                     break;
                 }
                 if(p.angle()==270&&p.anchor()>=0){
@@ -293,14 +352,27 @@ public final class InkVfxGeometry {
         return g.result();
     }
 
-    private static void border(AbilityMeshBuilder g,Vec3 at,double radius,double reveal,double alpha){
+    private static void border(AbilityMeshBuilder g,Vec3 at,double radius,double reveal,double alpha,boolean mirror){
+        double spread=mirror?.13:.30;
+        double cornerWidth=mirror?.020:.042;
         for(int i=0;i<4;i++){
             Vec3 corner=circle(at,radius,Math.PI*.25+i*Math.PI*.5,.02);
             Vec3 next=circle(at,radius,Math.PI*.25+(i+1)*Math.PI*.5,.02);
             double painted=Math.clamp(reveal+i*.075,.2,1);
             Vec3 start=corner.lerp(next,.035),end=corner.lerp(next,.04+.91*painted);
-            brush(g,start,end,.26,alpha);
-            g.line(corner,corner.lerp(next,.077),UP,.038,PAPER,.82);
+            if(mirror){
+                Vec3 axis=direction(start,end);
+                g.frame(start.lerp(end,.5),axis,side(axis),start.distanceTo(end)*.54,spread,
+                        INK_HD_BRUSH,(int)g.age/3,alpha*.90);
+                g.frame(start.lerp(end,.5).add(0,.014,0),axis,side(axis),start.distanceTo(end)*.52,spread*1.25,
+                        INK_BOUNDARY_WEAVE,(int)g.age/3,alpha*.78);
+            }else{
+                brush(g,start,end,spread,alpha);
+                Vec3 axis=direction(start,end);
+                g.frame(start.lerp(end,.5).add(0,.016,0),axis,side(axis),start.distanceTo(end)*.52,spread*1.12,
+                        INK_BOUNDARY_WEAVE,(int)g.age/3,alpha*.86);
+            }
+            g.line(corner,corner.lerp(next,.077),UP,cornerWidth,PAPER,.82);
         }
     }
 }
