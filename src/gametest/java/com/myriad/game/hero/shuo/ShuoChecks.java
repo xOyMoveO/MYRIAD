@@ -190,7 +190,7 @@ public final class ShuoChecks {
             }
             for(String name:List.of("passive","shuo_jianqie","shuo_nadao","shuo_qiaofan","shuo_qiaofan_2","shuo_yishan","shuo_duanliu","shuo_wusheng","shuo_canyue","shuo_canyue_2")){
                 try(var in=ShuoChecks.class.getResourceAsStream("/assets/myriad/textures/gui/sprites/skill_icons/generated/shuo/"+name+".png")){
-                    h.assertTrue(in!=null,"Packaged icon "+name);var im=ImageIO.read(in);h.assertTrue(im.getWidth()==64&&im.getHeight()==64&&!im.getColorModel().hasAlpha(),"Opaque 64px complete icon");
+                    h.assertTrue(in!=null,"Packaged icon "+name);var im=ImageIO.read(in);h.assertTrue(im.getWidth()==256&&im.getHeight()==256&&!im.getColorModel().hasAlpha(),"Opaque 256px complete icon");
                 }
             }
             try(var in=ShuoChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/shuo_basic_hd.png")){
