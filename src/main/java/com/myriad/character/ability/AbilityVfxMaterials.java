@@ -1,9 +1,9 @@
 package com.myriad.character.ability;
 
-/** Stable sprite indices matching particles/ability_mesh.json (0 is vanilla glow). */
+/** Stable sprite indices matching particles/ability_mesh.json (0 samples the center of mesh_glint). */
 public final class AbilityVfxMaterials {
     private AbilityVfxMaterials(){}
-    public static final int WIND_SIGIL=1,SWORD_SIGIL=2;
+    public static final int WIND_COMPASS=1,SWORD_COMPASS=2;
     public static final int LINGYUAN_PIXEL_MODEL=3;
     public static final int LINGYUAN_PIXEL_SLASH=4,LINGYUAN_PIXEL_STREAM=5,LINGYUAN_PIXEL_SEAL=6,LINGYUAN_PIXEL_IMPACT=7;
     public static final int LINGYUAN_PIXEL_FILAMENT=8,LINGYUAN_PIXEL_MOTES=9;
@@ -56,7 +56,8 @@ public final class AbilityVfxMaterials {
     public static final int CENDU_GLOW_LINE=136, CENDU_GLOW_BURST=137, CENDU_GLOW_RIM=138;
     public static final int HANZE_ANIM_STREAM=139, HANZE_ANIM_RING=140, HANZE_ANIM_FISSURE=141,
             HANZE_ANIM_IMPACT=142, HANZE_ANIM_VEIL=143, HANZE_ANIM_AURORA=144, HANZE_ANIM_MOTES=145;
-    public static final int MAX=HANZE_ANIM_MOTES;
+    public static final int RIVET_STEEL=146, RIVET_FLUX=147, RIVET_COIL=148, RIVET_GUARD=149, RIVET_ARC=150;
+    public static final int MAX=RIVET_ARC;
     public static boolean cenduGlow(int material){return material>=CENDU_GLOW_LINE&&material<=CENDU_GLOW_RIM;}
     public static boolean hanzeGlow(int material){return material==HANZE_ANIM_AURORA||material==HANZE_ANIM_MOTES;}
     public static boolean flameGround(int material){return material==FENJUE_GROUND||material==FENJUE_FLOW_RING||material==FENJUE_FLOW_FIELD;}

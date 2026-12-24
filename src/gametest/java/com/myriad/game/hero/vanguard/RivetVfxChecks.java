@@ -34,7 +34,8 @@ public final class RivetVfxChecks {
             for(float age:new float[]{.25f,2,6,9.75f})for(boolean reduced:new boolean[]{false,true}){
                 var mesh=AbilityVfxGeometry.build(payload,age,reduced);
                 h.assertTrue(!mesh.isEmpty()&&mesh.size()<=192,"Industrial stage stays within its real mesh budget");
-                for(var quad:mesh){h.assertTrue(quad.alpha()>0&&quad.alpha()<=1&&quad.material()>=0&&quad.material()<=AbilityVfxMaterials.MAX,"Industrial stage has finite alpha and registered material");
+                for(var quad:mesh){h.assertTrue(quad.alpha()>0&&quad.alpha()<=1&&((quad.material()>=AbilityVfxMaterials.RIVET_MODEL&&quad.material()<=AbilityVfxMaterials.RIVET_HD_FRICTION)
+                        || (quad.material()>=AbilityVfxMaterials.RIVET_STEEL&&quad.material()<=AbilityVfxMaterials.RIVET_ARC)),"Industrial stage has finite alpha and registered material");
                     for(var point:List.of(quad.a(),quad.b(),quad.c(),quad.d()))h.assertTrue(Double.isFinite(point.x)&&Double.isFinite(point.y)&&Double.isFinite(point.z)&&point.distanceToSqr(payload.from())<400,"Industrial stage contains only finite bounded vertices");}
                 if(kind==AbilityVfxGeometry.WALL&&payload.radius()<1f||kind==AbilityVfxGeometry.ARC||kind==AbilityVfxGeometry.CHARGE&&branch==2)
                     h.assertTrue(mesh.stream().anyMatch(q->q.material()==AbilityVfxMaterials.RIVET_MODEL),"Actual industrial 3D body emits model faces");

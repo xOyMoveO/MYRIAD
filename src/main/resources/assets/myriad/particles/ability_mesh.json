@@ -1,8 +1,8 @@
 {
   "textures": [
-    "minecraft:glow",
-    "myriad:vfx/wind_sigil",
-    "myriad:vfx/sword_sigil",
+    "myriad:vfx/mesh_glint",
+    "myriad:vfx/wind_compass",
+    "myriad:vfx/sword_compass",
     "myriad:vfx/lingyuan_pixel_atlas",
     "myriad:vfx/lingyuan_anim_slash",
     "myriad:vfx/lingyuan_anim_stream",
@@ -145,6 +145,11 @@
     "myriad:vfx/hanze_anim_impact",
     "myriad:vfx/hanze_anim_veil",
     "myriad:vfx/hanze_anim_aurora",
-    "myriad:vfx/hanze_anim_motes"
+    "myriad:vfx/hanze_anim_motes",
+    "myriad:vfx/rivet_steel",
+    "myriad:vfx/rivet_flux",
+    "myriad:vfx/rivet_coil",
+    "myriad:vfx/rivet_guard",
+    "myriad:vfx/rivet_arc"
   ]
 }
