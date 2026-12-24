@@ -361,7 +361,7 @@
         200
       ],
       "description": "施放主动技能（检测自身周围 {allyRange} 格与远端墨门出口 {portalAllyRange} 格），或有友方英雄穿过「墨门」（检测实际穿出端 {portalAllyRange} 格）时，为范围内可见且生命比例最低的友方英雄提供 {support0} 护盾，持续 {shieldSeconds} 秒（无其他友军则保护自己），内置冷却 {procSeconds} 秒。穿门技能命中敌方英雄时，缩短剩余内置冷却 {portalHitReduceSeconds} 秒（每次施法至多触发一次）。",
-      "iconAlias": "xuanchen_passive"
+      "iconAlias": "g1_xuanchen_pa"
     },
     {
       "id": "g1_xuanchen_pb",
@@ -375,7 +375,7 @@
         0
       ],
       "description": "直接主动技能命中未标记的敌方英雄（或假人）时，施加持续 {markSeconds} 秒的墨印；再由另一直接主动技能命中时引爆，造成额外魔法伤害（每目标内置冷却 {procSeconds} 秒）。经墨门穿出的技能会挂上「强效墨印」，下一次普攻也可引爆；用同一技能穿门命中既有普通墨印时，不会引爆但会将其升级为强效墨印。由穿门技能引爆既有墨印时，伤害提高 {portaledBonusPercent}% 并返还「墨门」{wRefundSeconds} 秒当前冷却（普攻引爆强效墨印不享此加成）。",
-      "iconAlias": "xuanchen_passive"
+      "iconAlias": "g1_xuanchen_pb"
     },
     {
       "id": "g1_xuanchen_n1",
@@ -389,7 +389,7 @@
         220
       ],
       "description": "射出灵力锁链（射程 {projectileRange} 格，速度 {projectileSpeed} 格/秒，判定半径 {projectilePadding} 格），命中首个敌人造成魔法伤害并禁锢 {rootSeconds} 秒（地形与风墙可拦）。射入己方「墨门」后从另一端门中心穿出：刷新 {projectileRange} 格射程，弹速与伤害提高 25%，禁锢延长至 {portaledRootSeconds} 秒（每发至多穿门一次）。【穿门吸附】穿门出射时会锁定出口 12 格、准星 ±30° 内最近且可见非隐身的敌方英雄并修正弹道。",
-      "iconAlias": "lingfu"
+      "iconAlias": "g1_xuanchen_n1"
     },
     {
       "id": "g1_xuanchen_n2",
@@ -407,7 +407,7 @@
         200
       ],
       "description": "在脚下与最远 {pointRange} 格的可站立位置布设一对互通「墨门」（需双方可站立），持续 {durationSeconds} 秒，场上仅存 1 组（重放新门会清空复用间隔）。未隐身的友军靠近任一墨门下蹲（未受眩晕或禁锢，沉默可穿）即可瞬传至另一端（单人复用间隔 {reuseSeconds} 秒），获 {support0} 护盾（{shieldSeconds} 秒）与 {hastePercent}% 移速（{hasteSeconds} 秒）。墨门还会折射强化灵缚与墨矢连阵，并在出口 12 格、准星 ±30° 内自动吸附最近可见敌方英雄；同时与墨灵护阵、周天覆阵、封界符牢形成双阵联动。",
-      "iconAlias": "chuansongzhen"
+      "iconAlias": "g1_xuanchen_n2"
     },
     {
       "id": "g1_xuanchen_ma",
@@ -421,7 +421,7 @@
         220
       ],
       "description": "原地蓄势 {windupSeconds} 秒（受眩晕、沉默或强制位移打断）后连射 {shots} 枚玄墨法矢（射程 {range} 格，穿透小兵且无穿透直伤）。命中首个敌方英雄或撞墙/路障时在半径 {blastRadius} 格内爆裂造成魔法伤害（撞敌方风墙则消散不爆裂）；后续法矢命中同一目标时伤害固定按 {repeatPercent}% 结算。射入己方「墨门」后会依次从另一端折出（出口 12 格、准星 ±30° 自动吸附敌方英雄），刷新 {range} 格射程且弹速与伤害提高 25%；3 枚穿门法矢全部命中（含爆裂溅射）同一目标时，额外减速 {slowPercent}% 持续 {slowSeconds} 秒。",
-      "iconAlias": "molinghufu"
+      "iconAlias": "g1_xuanchen_ma"
     },
     {
       "id": "g1_xuanchen_mb",
@@ -435,7 +435,7 @@
         440
       ],
       "description": "选定 {pointRange} 格内半径 {radius} 格区域，经 {warningSeconds} 秒预警后成阵，持续 {fieldSeconds} 秒：阵内可见友军在成阵瞬间获得持续 {shieldSeconds} 秒的 {support0} 护盾（后来入阵不再补盾），并持续享有 {guardPercent}% 非真实伤害减免；敌军减速 {slowPercent}%。若施放瞬间场上存在「墨门」，会在最远端墨门同步展开镜像子阵：半径 {mirrorRadiusPercent}%，护盾与减伤 {mirrorScalePercent}%（敌军减速仍为满额 {slowPercent}%）。重叠区域护盾与减伤取高值，不叠加。",
-      "iconAlias": "moyanghuzhen"
+      "iconAlias": "g1_xuanchen_mb"
     },
     {
       "id": "g1_xuanchen_ua",
@@ -451,7 +451,7 @@
         1600
       ],
       "description": "原地引导 {windupSeconds} 秒（眩晕、沉默或强制位移打断）后在自身位置固定展开半径 {radius} 格大阵，持续 {fieldSeconds} 秒：可见友军获 {guardPercent}% 非真实伤害减免，敌军减速 {slowPercent}% 并承受 {pulseCount} 轮魔法伤害（不触发符印共鸣与灵枢缩冷却）。成阵时将当前己方「墨门」延寿至大阵结束；每轮脉冲同时以两端当前墨门为圆心释放半径 {portalPulseRadius} 格、{portalPulsePercent}% 威力的共振脉冲。同轮主阵加单门合计 130%，双门重叠 90%，主阵加双门三叠 160%。",
-      "iconAlias": "zhoutianfuzhen"
+      "iconAlias": "g1_xuanchen_ua"
     },
     {
       "id": "g1_xuanchen_ub",
@@ -467,7 +467,7 @@
         1500
       ],
       "description": "选定 {pointRange} 格内半径 {radius} 格区域，经 {warningSeconds} 秒预警后爆发魔法伤害（可触发符印共鸣）并禁锢 {rootSeconds} 秒，随后留下持续 {fieldSeconds} 秒、减速 {slowPercent}% 的符纹阵。若施放瞬间场上存在「墨门」，会在最远端墨门同步展开镜像牢狱：半径 {mirrorRadiusPercent}%，伤害与禁锢时长 {mirrorScalePercent}%（敌军减速仍为满额 {slowPercent}%）。重叠区域保留较长禁锢，叠伤减半。",
-      "iconAlias": "zhoutianfuzhen"
+      "iconAlias": "g1_xuanchen_ub"
     },
     {
       "id": "g1_sulan_pa",
@@ -481,7 +481,7 @@
         0
       ],
       "description": "在地面自主水平移动累计 24 格后蓄满风刃（突进、折返、传送、击退与引导不计入；单刻位移超过 2 格不计；挥空保留），下次有效普攻命中（含小兵野怪）追加物理伤害。命中敌方英雄或假人时使其减速 20＋2(r－1)%（1–5 阶 20%–28%），持续 2 秒；生眼冷却（8 秒）就绪时在目标远侧约 1 格凝结 1 个风眼。【风眼】场上最多同时存在 3 个（新眼顶替最旧，顶替不触发掠风连刃），持续 8 真实秒，敌方不可摧毁。打塔不消耗也不触发。",
-      "iconAlias": "sulan_passive"
+      "iconAlias": "g1_sulan_pa"
     },
     {
       "id": "g1_sulan_pb",
@@ -509,7 +509,7 @@
         180
       ],
       "description": "沿视线突进 9 格（实际路径半宽约 1.75 格，遇墙/冰墙/路障停步，禁锢时禁用），对沿途敌人造成物理伤害。每段只引爆实际经过的首个己方风眼（触发半径 2.2 格），在眼位触发半径 3.2 格旋风环斩并减速 20%（1 秒）；仅首段真实引爆时返还当前剩余冷却的 80%（保底保留 0.5 秒）。首段或第 2 段消眼停步后开启 0.6 秒续突窗口（第 0–11 刻有效，最多续突 2 次；放其他技能、取消、击退或受控会关闭窗口）。续突锁定方向与另一枚风眼（只引爆该眼），经 2 行动刻起势后固定消耗 20 法力（不随阶数递减），剩余冷却至少保留 1.5 秒。同目标各段伤害按 100% / 65% / 50% 衰减，同段路径与环斩各结算一次。",
-      "iconAlias": "jifengtuci"
+      "iconAlias": "g1_sulan_n1"
     },
     {
       "id": "g1_sulan_n2",
@@ -523,7 +523,7 @@
         160
       ],
       "description": "朝准星掷出 14 格穿透风刃（速度 34 格/秒，实际碰撞半径约 1.14 格），造成物理伤害并减速 20%（1.5 秒）。命中首个敌方英雄或假人时在其身后约 2 格落 1 个风眼（穿小兵不落眼）；未命中英雄则在射程末端或墙前落眼；未落眼前被敌方风墙拦下则消散且不落眼。风眼上限 3 个，持续 8 真实秒。",
-      "iconAlias": "lingfengbiaoji"
+      "iconAlias": "g1_sulan_n2"
     },
     {
       "id": "g1_sulan_ma",
@@ -543,7 +543,7 @@
         360
       ],
       "description": "在身前立起长 6 格、高 4 格的风墙（用 0.5 秒向前滑至身前 2 格），持续 2.5＋0.2(r－1) 秒，拦截敌方投射物与拉回飞剑（不挡走位与突进，不减速敌人；每人限 1 面）。每面风墙首次成功拦截敌方英雄或假人的投射物时，在拦截点附近凝结 1 个风眼（挡小兵或无主投射物不凝眼）。",
-      "iconAlias": "fengqiang"
+      "iconAlias": "g1_sulan_ma"
     },
     {
       "id": "g1_sulan_mb",
@@ -573,7 +573,7 @@
         1400
       ],
       "description": "需未受禁锢且以施法起点为圆心、18 格内直线通行处至少有 1 个己方风眼（否则拒放且不耗蓝不起冷却）。按 R 时优先选准星 12° 内夹角最小的合法眼（否则最近眼），再按上一眼依次串联起点 18 格池内最近且通行的剩余眼（最多 3 眼，途中不加新眼）。提交后经 0.4 秒蓄势（硬控、沉默、禁锢或击退打断，耗蓝起冷却），每段沿途切伤并施加 30% 减速（1.5 秒），在眼位引爆半径 3.5 格风暴同样减速；同段路径与眼爆合计只算一次，同目标后续段按 65%、50% 衰减。起飞后沉默不再打断；仅实际引爆计划末眼才触发终结双翼。",
-      "iconAlias": "yufengqianli"
+      "iconAlias": "g1_sulan_ua"
     },
     {
       "id": "g1_sulan_ub",

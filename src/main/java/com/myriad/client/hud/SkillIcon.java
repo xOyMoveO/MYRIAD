@@ -21,7 +21,31 @@ public class SkillIcon {
     private static final int ACCENT_CD = 0xA0646A76;
     private static final int ACCENT_ULTIMATE = 0xC9E2B94B;
     private static final Map<String, String> GENERATED_ICON_PATHS = Map.ofEntries(
-            // Each current branch owns unique artwork; legacy aliases below remain valid.
+            Map.entry("g1_xuanchen_pa", "xuanchen/passive"),
+            Map.entry("g1_xuanchen_n1", "xuanchen/lingfu"),
+            Map.entry("g1_xuanchen_mb", "xuanchen/moyanghuzhen"),
+            Map.entry("g1_xuanchen_ua", "xuanchen/zhoutianfuzhen"),
+            Map.entry("g1_sulan_pa", "sulan/passive"),
+            Map.entry("g1_sulan_n1", "sulan/jifengtuci"),
+            Map.entry("g1_sulan_n2", "sulan/lingfengbiaoji"),
+            Map.entry("g1_sulan_ma", "sulan/fengqiang"),
+            Map.entry("g1_sulan_ua", "sulan/yufengqianli"),
+            Map.entry("g2_lingyuan_pa", "lingyuan/passive"),
+            Map.entry("g2_lingyuan_n1", "lingyuan/poyunshi"),
+            Map.entry("g2_lingyuan_n2", "lingyuan/huaxingweijian"),
+            Map.entry("g2_lingyuan_ma", "lingyuan/wanjianjue"),
+            Map.entry("g2_lingyuan_ua", "lingyuan/sanqianguizong"),
+            Map.entry("g2_hanze_pa", "hanze/passive"),
+            Map.entry("g2_hanze_n1", "hanze/bingzhuishu"),
+            Map.entry("g2_hanze_n2", "hanze/shuangdun"),
+            Map.entry("g2_hanze_ma", "hanze/jueduilingdu"),
+            Map.entry("g2_hanze_ua", "hanze/qianlibingfeng"),
+            Map.entry("g2_qingluo_pa", "qingluo/passive"),
+            Map.entry("g2_qingluo_n1", "qingluo/qingtengyu"),
+            Map.entry("g2_qingluo_ma", "qingluo/huxindanzhen"),
+            Map.entry("g2_qingluo_mb", "qingluo/qiansiduoe"),
+            Map.entry("g2_qingluo_ua", "qingluo/wanmuchunhui"),
+            // Keep legacy keys for old skill instances. Current candidates use their own IDs.
             Map.entry("g1_yingxiao_pa", "yingxiao/g1_yingxiao_pa"),
             Map.entry("g1_yingxiao_pb", "yingxiao/g1_yingxiao_pb"),
             Map.entry("g1_yingxiao_n1", "yingxiao/g1_yingxiao_n1"),

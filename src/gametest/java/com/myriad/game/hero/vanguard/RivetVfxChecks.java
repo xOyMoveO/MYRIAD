@@ -47,7 +47,7 @@ public final class RivetVfxChecks {
         var loader=RivetVfxChecks.class.getClassLoader();
         for(var id:List.of("rivet_station_armor","rivet_breach_rhythm","rivet_impact_hammer","rivet_tactical_anchor","rivet_emergency_strut","rivet_tow_cable","rivet_hold_protocol","rivet_breach_charge","rivet_tow_cable_2")){
             try(var stream=loader.getResourceAsStream("assets/myriad/textures/gui/sprites/skill_icons/generated/rivet/"+id+".png")){
-                h.assertTrue(stream!=null,"Every selected/recast action has a packaged icon: "+id);var image=javax.imageio.ImageIO.read(stream);h.assertTrue(image!=null&&image.getWidth()==64&&image.getHeight()==64,"Industrial action icon has its actual 64-pixel dimensions");
+                h.assertTrue(stream!=null,"Every selected/recast action has a packaged icon: "+id);var image=javax.imageio.ImageIO.read(stream);h.assertTrue(image!=null&&image.getWidth()==256&&image.getHeight()==256,"Industrial action icon has its actual 256-pixel dimensions");
             }catch(java.io.IOException failure){throw new IllegalStateException(failure);}
         }
         verifyPolish(h);

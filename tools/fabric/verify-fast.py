@@ -262,6 +262,7 @@ def main() -> int:
             "audit_resources",
             [sys.executable, "tools/fabric/audit-resources.py", "--output", str(resource_report)],
         ),
+        run_step("check_skill_icons", [sys.executable, "tools/ui/check_skill_icons.py"]),
         run_step("check_namespace", namespace_cmd),
         run_step(
             "validate_docs",
