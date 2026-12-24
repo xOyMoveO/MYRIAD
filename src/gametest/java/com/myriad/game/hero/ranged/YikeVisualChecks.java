@@ -25,10 +25,11 @@ public final class YikeVisualChecks {
             var p=packet(kind,signal,signal==HEAVY_IMPACT?14:8,100,new Vec3(8,0,0),signal==HEAVY_IMPACT||signal==HEAVY_WARNING?3.5f:signal==DENIAL_WARNING||signal==DENIAL_BURST?2.5f:signal==PRISM?1f:.625f);
             for(float age:new float[]{0,.5f,2,4,p.life()-.1f}){
                 var mesh=YikeVfxGeometry.build(p,age,low);
-                h.assertTrue(mesh.size()<=(low?96:192),"Each role recipe respects its real full/LOD budget: signal="+signal+" low="+low+" size="+mesh.size());
+                h.assertTrue(mesh.size()<=(low?96:signal==PRISM?768:192)&&mesh.size()<=AbilityVfxGeometry.maxQuads(p),"Each role recipe respects its real full/LOD budget: signal="+signal+" low="+low+" size="+mesh.size());
                 for(var q:mesh){
+                    boolean prismBody=signal==PRISM&&q.material()==YIKE_PROJECTILE_MODEL;
                     boolean beamCore=q.material()==0&&(signal==YikeVfx.BEAM||signal==BEAM_END||signal==SPLIT_BEAM);
-                    h.assertTrue(q.alpha()>0&&q.alpha()<=1&&(beamCore||q.material()>=YIKE_HD_RING&&q.material()<=YIKE_HD_SPARK),"Only continuous beam cores use a solid texel; other non-flight layers retain HD/pixel PNGs with finite opacity: signal="+signal);
+                    h.assertTrue(q.alpha()>0&&q.alpha()<=1&&(prismBody||beamCore||q.material()>=YIKE_HD_RING&&q.material()<=YIKE_HD_SPARK),"Only continuous beam cores use a solid texel; other non-flight layers retain HD/pixel PNGs with finite opacity: signal="+signal);
                     h.assertTrue(q.startU()>=0&&q.endU()<=1&&q.startV()>=0&&q.endV()<=1&&q.startU()<q.endU()&&q.startV()<q.endV(),"HD layer UVs stay inside the authored transparent sprite");
                     for(var point:List.of(q.a(),q.b(),q.c(),q.d()))h.assertTrue(Double.isFinite(point.x)&&Double.isFinite(point.y)&&Double.isFinite(point.z),"Finite production vertices");
                 }
@@ -36,11 +37,11 @@ public final class YikeVisualChecks {
             }
             h.assertTrue(YikeVfxGeometry.build(p,p.life(),low).isEmpty(),"No mesh survives its absolute effect expiry");
         }
-        for(Vec3 f:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,-1,0),new Vec3(.3,-.8,.4).normalize()))for(int signal:new int[]{BASIC,0,SHELL_REFRACT_1,SHELL_REFRACT_2,SHRAPNEL,HEAVY}){
+        for(Vec3 f:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,-1,0),new Vec3(.3,-.8,.4).normalize()))for(int signal:new int[]{BASIC,0,FIXED_SHELL,MOBILE_SHELL,SHELL_REFRACT_1,SHELL_REFRACT_2,SHRAPNEL,HEAVY}){
             var p=packet(AbilityVfxGeometry.FLIGHT,signal,3,100,f.scale(1.4),signal==BASIC?.065f:signal==HEAVY?.36f:signal==SHRAPNEL?.11f:.14f);
             for(boolean low:new boolean[]{false,true}){
                 var mesh=YikeVfxGeometry.build(p,.7f,low);var body=mesh.stream().filter(q->q.material()==YIKE_PROJECTILE_MODEL).toList();
-                h.assertTrue(body.size()==YikeVfxGeometry.modelFaces(signal,low)&&YikeVfxGeometry.modelParts(signal,low)>4,"Every flight renders its complete real full/LOD Blockbench mesh");
+                h.assertTrue(body.size()==YikeVfxGeometry.modelFaces(signal,low)&&YikeVfxGeometry.modelParts(signal,low)>=(low?8:50),"Every flight renders its complete real full/LOD Blockbench mesh");
                 h.assertTrue(mesh.size()<=(low?192:512),"Authored projectile and HD decoration fit the scoped body budget");
                 h.assertTrue(mesh.stream().anyMatch(q->q.material()==YIKE_HD_STREAM)&&mesh.stream().anyMatch(q->q.material()==YIKE_HD_MOTES),"Actual solid body, separate textured flow and pixel fragments are independently layered");
                 double front=Double.NEGATIVE_INFINITY,back=Double.POSITIVE_INFINITY,width=0;Vec3 tip=p.from().lerp(p.to(),.7);
@@ -64,13 +65,27 @@ public final class YikeVisualChecks {
         try{
             for(String name:List.of("ring","arc","stream","impact","veil","shield","motes","spark")){
                 try(var in=YikeVisualChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/yike_hd_"+name+".png")){
-                    var image=javax.imageio.ImageIO.read(in);int size=name.equals("motes")||name.equals("spark")?64:256;
+                    var image=javax.imageio.ImageIO.read(in);int size=name.equals("motes")||name.equals("spark")?256:512;
                     h.assertTrue(image.getWidth()==size&&image.getHeight()==size&&image.getColorModel().hasAlpha(),"Actual HD/pixel material has its authored resolution and alpha channel");
                     boolean clear=false,visible=false;for(int y=0;y<size;y++)for(int x=0;x<size;x++){int a=image.getRGB(x,y)>>>24;clear|=a==0;visible|=a>100;}
                     h.assertTrue(clear&&visible,"HD effects contain transparent negative space and visible structural detail");
                 }
             }
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
+        for(boolean low:new boolean[]{false,true}){
+            var keys=new HashSet<String>();
+            for(int signal:new int[]{BASIC,0,FIXED_SHELL,MOBILE_SHELL,SHELL_REFRACT_1,SHELL_REFRACT_2,HEAVY,SHRAPNEL,PRISM})
+                h.assertTrue(keys.add(YikeVfxGeometry.modelKey(signal,low)),"Distinct optical bodies for every launch mode");
+            var p=packet(AbilityVfxGeometry.BURST,PRISM,6,100,new Vec3(1,0,0),1.15f);
+            var frame=YikeVfxGeometry.build(p,.5f,low).stream().filter(q->q.material()==YIKE_PROJECTILE_MODEL).toList();
+            h.assertTrue(frame.size()==YikeVfxGeometry.modelFaces(PRISM,low)&&frame.size()>=(low?48:600),
+                    "Both details render the whole upright prism frame");
+            var points=frame.stream().flatMap(q->java.util.stream.Stream.of(q.a(),q.b(),q.c(),q.d())).toList();
+            h.assertTrue(Math.abs(points.stream().mapToDouble(pt->pt.y).min().orElseThrow())<1E-6
+                    &&Math.abs(points.stream().mapToDouble(pt->pt.y).max().orElseThrow()-1.88)<1E-6,
+                    "Prism is grounded at its authoritative placement");
+        }
+        verifyLayers(h);
         var layered=packet(AbilityVfxGeometry.BURST,HEAVY_IMPACT,14,100,Vec3.ZERO,4);
         var flash=YikeVfxGeometry.build(layered,.3f,false);var sheets=YikeVfxGeometry.build(layered,2.4f,false);var pixels=YikeVfxGeometry.build(layered,5,false);
         h.assertTrue(flash.stream().anyMatch(q->q.material()==YIKE_HD_SPARK)&&flash.stream().noneMatch(q->q.material()==YIKE_HD_MOTES)
@@ -157,7 +172,44 @@ public final class YikeVisualChecks {
             for(var q:YikeVfxGeometry.build(nearWall,.5f,false))for(var pt:List.of(q.a(),q.b(),q.c(),q.d()))
                 h.assertTrue(pt.z<=.12+1E-5,"Near-wall muzzle/charge geometry stays strictly on the near side of the clipped wall: sig="+sig+" z="+pt.z);
         }
-        System.out.println("[MYRIAD-YIKE-VISUAL] PASS: "+count+" HD/pixel staged frames, three actual textured full/LOD models, 3D tip/UV/area/budgets, no parked bodies, exact wakes/bounds, prism lock/cracks/reticle, mark/barrier lanes, split-beam LOD, near-wall clamp and finite cancellation");
+        System.out.println("[MYRIAD-YIKE-VISUAL] PASS: "+count+" HD/pixel staged frames, eight projectile models and an oriented prism, full/LOD, 3D tip/UV/area/budgets, no parked bodies, exact wakes/bounds, prism lock/cracks/reticle, mark/barrier lanes, split-beam LOD, near-wall clamp and finite cancellation");
         System.out.println("[MYRIAD-YIKE-SOLID-BEAM] PASS: 48 continuous white/blue faces in full/LOD, 4 directions, exact 22/near-wall endpoints, safe near plane, bounded radius and existing cancellation");
+    }
+
+    private static void verifyLayers(GameTestHelper h){
+        Vec3 along=new Vec3(0,0,2);
+        var trail=packet(AbilityVfxGeometry.TRAIL,SHELL_REFRACT_2,7,100,along,.14f);
+        var sample=YikeVfxGeometry.build(trail,.5f,false);
+        var strips=sample.stream().filter(q->q.material()==YIKE_HD_STREAM&&!q.reverseV()
+                &&q.endU()-q.startU()<1).toList();
+        h.assertTrue(strips.size()>1&&strips.getFirst().startU()==0&&strips.getLast().endU()==1,
+                "One stream texture spans the entire helical wake");
+        for(int i=1;i<strips.size();i++){
+            var prev=strips.get(i-1);
+            var next=strips.get(i);
+            h.assertTrue(prev.b().equals(next.a())&&prev.c().equals(next.d())&&prev.endU()==next.startU(),
+                    "Neighbouring slices share both edges and UVs");
+        }
+        for(var q:sample)for(var point:List.of(q.a(),q.b(),q.c(),q.d()))
+            h.assertTrue(point.z>=0&&point.z<=1.000001,"Wake cannot lead the interpolated projectile nose");
+        var last=packet(AbilityVfxGeometry.BURST,LAST_MUZZLE,5,100,along,.3f);
+        var ordinary=packet(AbilityVfxGeometry.BURST,MUZZLE,5,100,along,.3f);
+        for(boolean low:new boolean[]{false,true}){
+            var normal=YikeVfxGeometry.build(ordinary,.5f,low);
+            var finalShot=YikeVfxGeometry.build(last,.5f,low);
+            h.assertTrue(finalShot.stream().anyMatch(q->(q.color()>>16)>2*((q.color()>>8)&255)&&(q.color()&255)>((q.color()>>8)&255))
+                    &&normal.stream().noneMatch(q->(q.color()>>16)>2*((q.color()>>8)&255)&&(q.color()&255)>((q.color()>>8)&255)),
+                    "Only the final shot has a magenta rail at either detail level");
+        }
+        for(int signal:new int[]{PRISM,BARRIER,MARK2,MOBILE_HASTE,HEAVY_WARNING,SPLIT_BEAM}){
+            int kind=signal==SPLIT_BEAM?AbilityVfxGeometry.BEAM:AbilityVfxGeometry.BURST;
+            var before=packet(kind,signal,6,24000000L,along,1.15f);
+            var after=packet(kind,signal,6,24000001L,along,1.15f);
+            var frame=YikeVfxGeometry.build(before,1.5f,false);
+            h.assertTrue(frame.equals(YikeVfxGeometry.build(after,.5f,false)),
+                    "World phase survives renewal even in old worlds, signal="+signal);
+            h.assertTrue(!frame.equals(YikeVfxGeometry.build(before,1.75f,false)),
+                    "Sub-tick motion survives long world times, signal="+signal);
+        }
     }
 }

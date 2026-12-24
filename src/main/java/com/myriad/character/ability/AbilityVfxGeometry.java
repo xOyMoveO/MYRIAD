@@ -28,6 +28,7 @@ public final class AbilityVfxGeometry {
                         ||p.kind()==SEAL&&p.variant()==6?768:512)
                 :p.kind()==FLIGHT&&FrostHerbLayers.owns(p)?512
                 :WarSpiritModels.flight(p)?320
+                :com.myriad.character.skills.yike.YikeVfxGeometry.prismModel(p)?768
                 :p.theme()==12&&p.kind()==FLIGHT?512:192;
     }
     private final List<Quad> quads=new ArrayList<>();

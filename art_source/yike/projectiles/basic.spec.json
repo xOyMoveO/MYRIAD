@@ -2,7 +2,7 @@
   "meta": {
     "name": "yike_basic",
     "schema_version": 1,
-    "description": "Original future-tech photon projectile: local +Y tip=64. White ceramic shell, graphite joints, cobalt capacitors and embedded ice-blue bus. Actual textured cuboids, not billboard geometry."
+    "description": "Dichroic optical array, 64 source units, local +Y."
   },
   "target": "entity",
   "atlas": {
@@ -158,6 +158,96 @@
           "#1B3548"
         ],
         "noise": 0
+      },
+      {
+        "id": "champagne",
+        "rect": [
+          128,
+          128,
+          64,
+          64
+        ],
+        "fill": "#E3AB68",
+        "palette": [
+          "#98502F",
+          "#FFECAC"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "sapphire",
+        "rect": [
+          192,
+          128,
+          64,
+          64
+        ],
+        "fill": "#2D59BE",
+        "palette": [
+          "#171C55",
+          "#648BFF"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "titanium",
+        "rect": [
+          0,
+          192,
+          64,
+          64
+        ],
+        "fill": "#486687",
+        "palette": [
+          "#151933",
+          "#AAC7DE"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "radiator",
+        "rect": [
+          64,
+          192,
+          64,
+          64
+        ],
+        "fill": "#152035",
+        "palette": [
+          "#060C21",
+          "#5986AC"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "prism_ice",
+        "rect": [
+          128,
+          192,
+          64,
+          64
+        ],
+        "fill": "#19DEFF",
+        "palette": [
+          "#087ACC",
+          "#E6FFFF"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "enamel",
+        "rect": [
+          192,
+          192,
+          64,
+          64
+        ],
+        "fill": "#D5EBFA",
+        "palette": [
+          "#6887AC",
+          "#FFFFFF"
+        ],
+        "noise": 0
       }
     ]
   },
@@ -166,503 +256,368 @@
       "id": "spine",
       "pos": [
         -1.5,
-        8,
-        -1.5
-      ],
-      "size": [
-        3,
-        44,
-        3
-      ],
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "uv_mode": "per_face",
-      "faces": {
-        "north": {
-          "uv": [
-            222.1591,
-            5.0,
-            225.8409,
-            59.0
-          ],
-          "region": "graphite_frame"
-        },
-        "south": {
-          "uv": [
-            222.1591,
-            5.0,
-            225.8409,
-            59.0
-          ],
-          "region": "graphite_frame"
-        },
-        "east": {
-          "uv": [
-            222.1591,
-            5.0,
-            225.8409,
-            59.0
-          ],
-          "region": "graphite_frame"
-        },
-        "west": {
-          "uv": [
-            222.1591,
-            5.0,
-            225.8409,
-            59.0
-          ],
-          "region": "graphite_frame"
-        },
-        "up": {
-          "uv": [
-            197.0,
-            5.0,
-            251.0,
-            59.0
-          ],
-          "region": "graphite_frame"
-        },
-        "down": {
-          "uv": [
-            197.0,
-            5.0,
-            251.0,
-            59.0
-          ],
-          "region": "graphite_frame"
-        }
-      }
-    },
-    {
-      "id": "rear_shell",
-      "pos": [
-        -3,
-        12,
-        -2.5
-      ],
-      "size": [
-        6,
-        18,
-        5
-      ],
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "uv_mode": "per_face",
-      "faces": {
-        "north": {
-          "uv": [
-            151.0,
-            5.0,
-            169.0,
-            59.0
-          ],
-          "region": "ceramic_armor"
-        },
-        "south": {
-          "uv": [
-            151.0,
-            5.0,
-            169.0,
-            59.0
-          ],
-          "region": "ceramic_armor"
-        },
-        "east": {
-          "uv": [
-            152.5,
-            5.0,
-            167.5,
-            59.0
-          ],
-          "region": "ceramic_armor"
-        },
-        "west": {
-          "uv": [
-            152.5,
-            5.0,
-            167.5,
-            59.0
-          ],
-          "region": "ceramic_armor"
-        },
-        "up": {
-          "uv": [
-            133.0,
-            9.5,
-            187.0,
-            54.5
-          ],
-          "region": "ceramic_armor"
-        },
-        "down": {
-          "uv": [
-            133.0,
-            9.5,
-            187.0,
-            54.5
-          ],
-          "region": "ceramic_armor"
-        }
-      }
-    },
-    {
-      "id": "front_shell",
-      "pos": [
-        -2.5,
-        31,
-        -2
-      ],
-      "size": [
-        5,
-        18,
-        4
-      ],
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "uv_mode": "per_face",
-      "faces": {
-        "north": {
-          "uv": [
-            152.5,
-            5.0,
-            167.5,
-            59.0
-          ],
-          "region": "ceramic_armor"
-        },
-        "south": {
-          "uv": [
-            152.5,
-            5.0,
-            167.5,
-            59.0
-          ],
-          "region": "ceramic_armor"
-        },
-        "east": {
-          "uv": [
-            154.0,
-            5.0,
-            166.0,
-            59.0
-          ],
-          "region": "ceramic_armor"
-        },
-        "west": {
-          "uv": [
-            154.0,
-            5.0,
-            166.0,
-            59.0
-          ],
-          "region": "ceramic_armor"
-        },
-        "up": {
-          "uv": [
-            133.0,
-            10.4,
-            187.0,
-            53.6
-          ],
-          "region": "ceramic_armor"
-        },
-        "down": {
-          "uv": [
-            133.0,
-            10.4,
-            187.0,
-            53.6
-          ],
-          "region": "ceramic_armor"
-        }
-      }
-    },
-    {
-      "id": "photon_slot",
-      "pos": [
-        -0.75,
-        17,
-        -3
-      ],
-      "size": [
-        1.5,
-        28,
-        0.5
-      ],
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "uv_mode": "per_face",
-      "faces": {
-        "north": {
-          "uv": [
-            158.5,
-            69.0,
-            161.5,
-            123.0
-          ],
-          "region": "cyan_circuit"
-        },
-        "south": {
-          "uv": [
-            158.5,
-            69.0,
-            161.5,
-            123.0
-          ],
-          "region": "cyan_circuit"
-        },
-        "east": {
-          "uv": [
-            158.5,
-            69.0,
-            161.5,
-            123.0
-          ],
-          "region": "cyan_circuit"
-        },
-        "west": {
-          "uv": [
-            158.5,
-            69.0,
-            161.5,
-            123.0
-          ],
-          "region": "cyan_circuit"
-        },
-        "up": {
-          "uv": [
-            133.0,
-            87.0,
-            187.0,
-            105.0
-          ],
-          "region": "cyan_circuit"
-        },
-        "down": {
-          "uv": [
-            133.0,
-            87.0,
-            187.0,
-            105.0
-          ],
-          "region": "cyan_circuit"
-        }
-      }
-    },
-    {
-      "id": "coil_joint",
-      "pos": [
-        -3.5,
-        28,
-        -3
-      ],
-      "size": [
         7,
-        3,
-        6
-      ],
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "uv_mode": "per_face",
-      "faces": {
-        "north": {
-          "uv": [
-            5.0,
-            84.4286,
-            59.0,
-            107.5714
-          ],
-          "region": "industrial_joint"
-        },
-        "south": {
-          "uv": [
-            5.0,
-            84.4286,
-            59.0,
-            107.5714
-          ],
-          "region": "industrial_joint"
-        },
-        "east": {
-          "uv": [
-            5.0,
-            82.5,
-            59.0,
-            109.5
-          ],
-          "region": "industrial_joint"
-        },
-        "west": {
-          "uv": [
-            5.0,
-            82.5,
-            59.0,
-            109.5
-          ],
-          "region": "industrial_joint"
-        },
-        "up": {
-          "uv": [
-            5.0,
-            72.8571,
-            59.0,
-            119.1429
-          ],
-          "region": "industrial_joint"
-        },
-        "down": {
-          "uv": [
-            5.0,
-            72.8571,
-            59.0,
-            119.1429
-          ],
-          "region": "industrial_joint"
-        }
-      }
-    },
-    {
-      "id": "front_optic",
-      "pos": [
-        -1.5,
-        49,
         -1.5
       ],
       "size": [
         3,
-        11,
+        43,
         3
       ],
       "pivot": [
         0,
-        0,
+        28.5,
         0
       ],
       "uv_mode": "per_face",
       "faces": {
         "north": {
           "uv": [
-            88.6364,
-            69.0,
-            103.3636,
-            123.0
+            94.1163,
+            5.0,
+            97.8837,
+            59.0
           ],
-          "region": "cool_white_core"
+          "region": "cobalt_panel"
         },
         "south": {
           "uv": [
-            88.6364,
-            69.0,
-            103.3636,
-            123.0
+            94.1163,
+            5.0,
+            97.8837,
+            59.0
           ],
-          "region": "cool_white_core"
-        },
-        "east": {
-          "uv": [
-            88.6364,
-            69.0,
-            103.3636,
-            123.0
-          ],
-          "region": "cool_white_core"
+          "region": "cobalt_panel"
         },
         "west": {
           "uv": [
-            88.6364,
-            69.0,
-            103.3636,
-            123.0
+            94.1163,
+            5.0,
+            97.8837,
+            59.0
           ],
-          "region": "cool_white_core"
+          "region": "cobalt_panel"
+        },
+        "east": {
+          "uv": [
+            94.1163,
+            5.0,
+            97.8837,
+            59.0
+          ],
+          "region": "cobalt_panel"
         },
         "up": {
           "uv": [
             69.0,
-            69.0,
+            5.0,
             123.0,
-            123.0
+            59.0
           ],
-          "region": "cool_white_core"
+          "region": "cobalt_panel"
         },
         "down": {
           "uv": [
             69.0,
-            69.0,
+            5.0,
             123.0,
-            123.0
+            59.0
           ],
-          "region": "cool_white_core"
+          "region": "cobalt_panel"
         }
-      }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
     },
     {
       "id": "nose",
       "pos": [
-        -0.75,
-        60,
-        -0.75
+        -0.4,
+        50,
+        -0.4
       ],
       "size": [
-        1.5,
-        4,
-        1.5
+        0.8,
+        14,
+        0.8
       ],
       "pivot": [
         0,
-        0,
+        57.0,
         0
       ],
       "uv_mode": "per_face",
       "faces": {
         "north": {
           "uv": [
-            85.875,
+            94.4571,
             69.0,
-            106.125,
+            97.5429,
             123.0
           ],
           "region": "cool_white_core"
         },
         "south": {
           "uv": [
-            85.875,
+            94.4571,
             69.0,
-            106.125,
-            123.0
-          ],
-          "region": "cool_white_core"
-        },
-        "east": {
-          "uv": [
-            85.875,
-            69.0,
-            106.125,
+            97.5429,
             123.0
           ],
           "region": "cool_white_core"
         },
         "west": {
           "uv": [
-            85.875,
+            94.4571,
             69.0,
-            106.125,
+            97.5429,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "east": {
+          "uv": [
+            94.4571,
+            69.0,
+            97.5429,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "up": {
+          "uv": [
+            69.0,
+            69.0,
+            123.0,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "down": {
+          "uv": [
+            69.0,
+            69.0,
+            123.0,
+            123.0
+          ],
+          "region": "cool_white_core"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "spire",
+      "pos": [
+        -0.88,
+        50,
+        -0.88
+      ],
+      "size": [
+        1.76,
+        9,
+        1.76
+      ],
+      "pivot": [
+        0,
+        54.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            154.72,
+            69.0,
+            165.28,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            154.72,
+            69.0,
+            165.28,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            154.72,
+            69.0,
+            165.28,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            154.72,
+            69.0,
+            165.28,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "tip_socket",
+      "pos": [
+        -1.14,
+        49,
+        -1.14
+      ],
+      "size": [
+        2.28,
+        4,
+        2.28
+      ],
+      "pivot": [
+        0,
+        51.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            144.61,
+            69.0,
+            175.39,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            144.61,
+            69.0,
+            175.39,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            144.61,
+            69.0,
+            175.39,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            144.61,
+            69.0,
+            175.39,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        }
+      }
+    },
+    {
+      "id": "glint",
+      "pos": [
+        -0.56,
+        59,
+        -0.56
+      ],
+      "size": [
+        1.12,
+        3,
+        1.12
+      ],
+      "pivot": [
+        0,
+        60.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            85.92,
+            69.0,
+            106.08,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "south": {
+          "uv": [
+            85.92,
+            69.0,
+            106.08,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "west": {
+          "uv": [
+            85.92,
+            69.0,
+            106.08,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "east": {
+          "uv": [
+            85.92,
+            69.0,
+            106.08,
             123.0
           ],
           "region": "cool_white_core"
@@ -688,56 +643,366 @@
       }
     },
     {
-      "id": "rear_cap",
+      "id": "power_cell",
       "pos": [
-        -2,
-        8,
-        -2
+        -1.785,
+        31,
+        -1.785
+      ],
+      "size": [
+        3.57,
+        7,
+        3.57
+      ],
+      "pivot": [
+        0,
+        34.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            146.23,
+            69.0,
+            173.77,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            146.23,
+            69.0,
+            173.77,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            146.23,
+            69.0,
+            173.77,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            146.23,
+            69.0,
+            173.77,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        }
+      }
+    },
+    {
+      "id": "igniter",
+      "pos": [
+        -1.92,
+        4,
+        -1.92
+      ],
+      "size": [
+        3.84,
+        2,
+        3.84
+      ],
+      "pivot": [
+        0,
+        5.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            81.9375,
+            187.0,
+            110.0625
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            81.9375,
+            187.0,
+            110.0625
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            81.9375,
+            187.0,
+            110.0625
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            81.9375,
+            187.0,
+            110.0625
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        }
+      }
+    },
+    {
+      "id": "bevel",
+      "pos": [
+        -1.44,
+        40,
+        -1.44
+      ],
+      "size": [
+        2.88,
+        10,
+        2.88
+      ],
+      "pivot": [
+        0,
+        45.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            152.224,
+            69.0,
+            167.776,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            152.224,
+            69.0,
+            167.776,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            152.224,
+            69.0,
+            167.776,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            152.224,
+            69.0,
+            167.776,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "reactor",
+      "pos": [
+        -1.29,
+        1,
+        -1.29
+      ],
+      "size": [
+        2.58,
+        6,
+        2.58
+      ],
+      "pivot": [
+        0,
+        4.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            148.39,
+            69.0,
+            171.61,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            148.39,
+            69.0,
+            171.61,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            148.39,
+            69.0,
+            171.61,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            148.39,
+            69.0,
+            171.61,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "carapace",
+      "pos": [
+        -2.0,
+        7,
+        -2.0
       ],
       "size": [
         4,
-        4,
+        17,
         4
       ],
       "pivot": [
         0,
-        0,
+        15.5,
         0
       ],
       "uv_mode": "per_face",
       "faces": {
         "north": {
           "uv": [
-            69.0,
+            89.6471,
             5.0,
-            123.0,
+            102.3529,
             59.0
           ],
           "region": "cobalt_panel"
         },
         "south": {
           "uv": [
-            69.0,
+            89.6471,
             5.0,
-            123.0,
-            59.0
-          ],
-          "region": "cobalt_panel"
-        },
-        "east": {
-          "uv": [
-            69.0,
-            5.0,
-            123.0,
+            102.3529,
             59.0
           ],
           "region": "cobalt_panel"
         },
         "west": {
           "uv": [
-            69.0,
+            89.6471,
             5.0,
-            123.0,
+            102.3529,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "east": {
+          "uv": [
+            89.6471,
+            5.0,
+            102.3529,
             59.0
           ],
           "region": "cobalt_panel"
@@ -760,165 +1025,4420 @@
           ],
           "region": "cobalt_panel"
         }
-      }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
     },
     {
-      "id": "rear_rail_left",
+      "id": "wing0",
       "pos": [
-        -4,
-        12,
-        -1
+        -0.76,
+        5,
+        3.36
       ],
       "size": [
-        1,
-        13,
-        2
+        1.52,
+        21,
+        1.28
       ],
       "pivot": [
         0,
-        0,
+        15.5,
         0
       ],
       "uv_mode": "per_face",
       "faces": {
         "north": {
           "uv": [
-            221.9231,
+            158.0457,
             5.0,
-            226.0769,
+            161.9543,
             59.0
           ],
-          "region": "graphite_frame"
+          "region": "ceramic_armor"
         },
         "south": {
           "uv": [
-            221.9231,
+            158.0457,
             5.0,
-            226.0769,
+            161.9543,
             59.0
           ],
-          "region": "graphite_frame"
-        },
-        "east": {
-          "uv": [
-            219.8462,
-            5.0,
-            228.1538,
-            59.0
-          ],
-          "region": "graphite_frame"
+          "region": "ceramic_armor"
         },
         "west": {
           "uv": [
-            219.8462,
+            158.3543,
             5.0,
-            228.1538,
+            161.6457,
             59.0
           ],
-          "region": "graphite_frame"
+          "region": "ceramic_armor"
+        },
+        "east": {
+          "uv": [
+            158.3543,
+            5.0,
+            161.6457,
+            59.0
+          ],
+          "region": "ceramic_armor"
         },
         "up": {
           "uv": [
-            210.5,
-            5.0,
-            237.5,
-            59.0
+            133.0,
+            9.263200000000001,
+            187.0,
+            54.7368
           ],
-          "region": "graphite_frame"
+          "region": "ceramic_armor"
         },
         "down": {
           "uv": [
-            210.5,
-            5.0,
-            237.5,
-            59.0
+            133.0,
+            9.263200000000001,
+            187.0,
+            54.7368
           ],
-          "region": "graphite_frame"
+          "region": "ceramic_armor"
         }
-      }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "spine"
     },
     {
-      "id": "rear_rail_right",
+      "id": "wing1",
       "pos": [
+        -0.76,
+        5,
+        3.36
+      ],
+      "size": [
+        1.52,
+        21,
+        1.28
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            158.0457,
+            5.0,
+            161.9543,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "south": {
+          "uv": [
+            158.0457,
+            5.0,
+            161.9543,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "west": {
+          "uv": [
+            158.3543,
+            5.0,
+            161.6457,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "east": {
+          "uv": [
+            158.3543,
+            5.0,
+            161.6457,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            9.263200000000001,
+            187.0,
+            54.7368
+          ],
+          "region": "ceramic_armor"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            9.263200000000001,
+            187.0,
+            54.7368
+          ],
+          "region": "ceramic_armor"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "collar",
+      "pos": [
+        -2.12,
+        37,
+        -2.12
+      ],
+      "size": [
+        4.24,
         3,
-        12,
-        -1
-      ],
-      "size": [
-        1,
-        13,
-        2
+        4.24
       ],
       "pivot": [
         0,
-        0,
+        38.5,
         0
       ],
       "uv_mode": "per_face",
       "faces": {
         "north": {
           "uv": [
-            221.9231,
-            5.0,
-            226.0769,
-            59.0
+            197.0,
+            12.8962,
+            251.0,
+            51.1038
           ],
           "region": "graphite_frame"
         },
         "south": {
           "uv": [
-            221.9231,
-            5.0,
-            226.0769,
-            59.0
-          ],
-          "region": "graphite_frame"
-        },
-        "east": {
-          "uv": [
-            219.8462,
-            5.0,
-            228.1538,
-            59.0
+            197.0,
+            12.8962,
+            251.0,
+            51.1038
           ],
           "region": "graphite_frame"
         },
         "west": {
           "uv": [
-            219.8462,
-            5.0,
-            228.1538,
-            59.0
+            197.0,
+            12.8962,
+            251.0,
+            51.1038
+          ],
+          "region": "graphite_frame"
+        },
+        "east": {
+          "uv": [
+            197.0,
+            12.8962,
+            251.0,
+            51.1038
           ],
           "region": "graphite_frame"
         },
         "up": {
           "uv": [
-            210.5,
+            197.0,
             5.0,
-            237.5,
+            251.0,
             59.0
           ],
           "region": "graphite_frame"
         },
         "down": {
           "uv": [
-            210.5,
+            197.0,
             5.0,
-            237.5,
+            251.0,
             59.0
           ],
           "region": "graphite_frame"
         }
       }
+    },
+    {
+      "id": "iris",
+      "pos": [
+        -1.68,
+        45,
+        -1.68
+      ],
+      "size": [
+        3.36,
+        2,
+        3.36
+      ],
+      "pivot": [
+        0,
+        46.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            79.9286,
+            187.0,
+            112.0714
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            79.9286,
+            187.0,
+            112.0714
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            79.9286,
+            187.0,
+            112.0714
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            79.9286,
+            187.0,
+            112.0714
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "exhaust",
+      "pos": [
+        -1.8,
+        7,
+        -1.8
+      ],
+      "size": [
+        3.6,
+        4,
+        3.6
+      ],
+      "pivot": [
+        0,
+        9.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            71.7,
+            5.0,
+            120.3,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "south": {
+          "uv": [
+            71.7,
+            5.0,
+            120.3,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "west": {
+          "uv": [
+            71.7,
+            5.0,
+            120.3,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "east": {
+          "uv": [
+            71.7,
+            5.0,
+            120.3,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "up": {
+          "uv": [
+            69.0,
+            5.0,
+            123.0,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "down": {
+          "uv": [
+            69.0,
+            5.0,
+            123.0,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "filament0",
+      "pos": [
+        -0.36,
+        7,
+        4.64
+      ],
+      "size": [
+        0.72,
+        17,
+        0.7
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            158.8565,
+            69.0,
+            161.1435,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            158.8565,
+            69.0,
+            161.1435,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            158.8882,
+            69.0,
+            161.1118,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            158.8882,
+            69.0,
+            161.1118,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            69.75,
+            187.0,
+            122.25
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            69.75,
+            187.0,
+            122.25
+          ],
+          "region": "cyan_circuit"
+        }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "filament1",
+      "pos": [
+        -0.36,
+        7,
+        4.64
+      ],
+      "size": [
+        0.72,
+        17,
+        0.7
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            158.8565,
+            69.0,
+            161.1435,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            158.8565,
+            69.0,
+            161.1435,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            158.8882,
+            69.0,
+            161.1118,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            158.8882,
+            69.0,
+            161.1118,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            69.75,
+            187.0,
+            122.25
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            69.75,
+            187.0,
+            122.25
+          ],
+          "region": "cyan_circuit"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "dart0",
+      "pos": [
+        -0.75,
+        31,
+        1.0
+      ],
+      "size": [
+        1.5,
+        16,
+        2
+      ],
+      "pivot": [
+        0,
+        39.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            157.4688,
+            69.0,
+            162.5312,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            157.4688,
+            69.0,
+            162.5312,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            156.625,
+            69.0,
+            163.375,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            156.625,
+            69.0,
+            163.375,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            139.75,
+            69.0,
+            180.25,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            139.75,
+            69.0,
+            180.25,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        }
+      },
+      "rot": [
+        8,
+        0.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "dart1",
+      "pos": [
+        -0.75,
+        31,
+        1.0
+      ],
+      "size": [
+        1.5,
+        16,
+        2
+      ],
+      "pivot": [
+        0,
+        39.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            157.4688,
+            69.0,
+            162.5312,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            157.4688,
+            69.0,
+            162.5312,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            156.625,
+            69.0,
+            163.375,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            156.625,
+            69.0,
+            163.375,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            139.75,
+            69.0,
+            180.25,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            139.75,
+            69.0,
+            180.25,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        }
+      },
+      "rot": [
+        8,
+        180.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "rim_stage",
+      "pos": [
+        -1.6,
+        48,
+        -1.6
+      ],
+      "size": [
+        3.2,
+        1.3,
+        3.2
+      ],
+      "pivot": [
+        0,
+        48.65,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            149.0312,
+            187.0,
+            170.9688
+          ],
+          "region": "champagne"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            149.0312,
+            187.0,
+            170.9688
+          ],
+          "region": "champagne"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            149.0312,
+            187.0,
+            170.9688
+          ],
+          "region": "champagne"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            149.0312,
+            187.0,
+            170.9688
+          ],
+          "region": "champagne"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            133.0,
+            187.0,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            133.0,
+            187.0,
+            187.0
+          ],
+          "region": "champagne"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "stop_stage",
+      "pos": [
+        -1.7,
+        46.5,
+        -1.7
+      ],
+      "size": [
+        3.4,
+        1.5,
+        3.4
+      ],
+      "pivot": [
+        0,
+        47.25,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            212.0882,
+            59.0,
+            235.9118
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            212.0882,
+            59.0,
+            235.9118
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            5.0,
+            212.0882,
+            59.0,
+            235.9118
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            5.0,
+            212.0882,
+            59.0,
+            235.9118
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            197.0,
+            59.0,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            197.0,
+            59.0,
+            251.0
+          ],
+          "region": "titanium"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "flange_stage",
+      "pos": [
+        -1.88,
+        42,
+        -1.88
+      ],
+      "size": [
+        3.76,
+        2,
+        3.76
+      ],
+      "pivot": [
+        0,
+        43.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            197.0,
+            145.6383,
+            251.0,
+            174.3617
+          ],
+          "region": "sapphire"
+        },
+        "south": {
+          "uv": [
+            197.0,
+            145.6383,
+            251.0,
+            174.3617
+          ],
+          "region": "sapphire"
+        },
+        "west": {
+          "uv": [
+            197.0,
+            145.6383,
+            251.0,
+            174.3617
+          ],
+          "region": "sapphire"
+        },
+        "east": {
+          "uv": [
+            197.0,
+            145.6383,
+            251.0,
+            174.3617
+          ],
+          "region": "sapphire"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            133.0,
+            251.0,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            133.0,
+            251.0,
+            187.0
+          ],
+          "region": "sapphire"
+        }
+      }
+    },
+    {
+      "id": "index_stage",
+      "pos": [
+        -1.96,
+        41.4,
+        -1.96
+      ],
+      "size": [
+        3.92,
+        0.6,
+        3.92
+      ],
+      "pivot": [
+        0,
+        41.699999999999996,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            155.8673,
+            187.0,
+            164.1327
+          ],
+          "region": "champagne"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            155.8673,
+            187.0,
+            164.1327
+          ],
+          "region": "champagne"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            155.8673,
+            187.0,
+            164.1327
+          ],
+          "region": "champagne"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            155.8673,
+            187.0,
+            164.1327
+          ],
+          "region": "champagne"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            133.0,
+            187.0,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            133.0,
+            187.0,
+            187.0
+          ],
+          "region": "champagne"
+        }
+      }
+    },
+    {
+      "id": "jacket_stage",
+      "pos": [
+        -1.84,
+        39,
+        -1.84
+      ],
+      "size": [
+        3.68,
+        2,
+        3.68
+      ],
+      "pivot": [
+        0,
+        40.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            69.0,
+            209.3261,
+            123.0,
+            238.6739
+          ],
+          "region": "radiator"
+        },
+        "south": {
+          "uv": [
+            69.0,
+            209.3261,
+            123.0,
+            238.6739
+          ],
+          "region": "radiator"
+        },
+        "west": {
+          "uv": [
+            69.0,
+            209.3261,
+            123.0,
+            238.6739
+          ],
+          "region": "radiator"
+        },
+        "east": {
+          "uv": [
+            69.0,
+            209.3261,
+            123.0,
+            238.6739
+          ],
+          "region": "radiator"
+        },
+        "up": {
+          "uv": [
+            69.0,
+            197.0,
+            123.0,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "down": {
+          "uv": [
+            69.0,
+            197.0,
+            123.0,
+            251.0
+          ],
+          "region": "radiator"
+        }
+      }
+    },
+    {
+      "id": "choke_stage",
+      "pos": [
+        -2.18,
+        36,
+        -2.18
+      ],
+      "size": [
+        4.36,
+        1,
+        4.36
+      ],
+      "pivot": [
+        0,
+        36.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            217.8073,
+            59.0,
+            230.1927
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            217.8073,
+            59.0,
+            230.1927
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            5.0,
+            217.8073,
+            59.0,
+            230.1927
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            5.0,
+            217.8073,
+            59.0,
+            230.1927
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            197.0,
+            59.0,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            197.0,
+            59.0,
+            251.0
+          ],
+          "region": "titanium"
+        }
+      }
+    },
+    {
+      "id": "nozzle_stage",
+      "pos": [
+        -1.46,
+        0,
+        -1.46
+      ],
+      "size": [
+        2.92,
+        1.4,
+        2.92
+      ],
+      "pivot": [
+        0,
+        0.7,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            197.0,
+            19.0548,
+            251.0,
+            44.9452
+          ],
+          "region": "graphite_frame"
+        },
+        "south": {
+          "uv": [
+            197.0,
+            19.0548,
+            251.0,
+            44.9452
+          ],
+          "region": "graphite_frame"
+        },
+        "west": {
+          "uv": [
+            197.0,
+            19.0548,
+            251.0,
+            44.9452
+          ],
+          "region": "graphite_frame"
+        },
+        "east": {
+          "uv": [
+            197.0,
+            19.0548,
+            251.0,
+            44.9452
+          ],
+          "region": "graphite_frame"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            5.0,
+            251.0,
+            59.0
+          ],
+          "region": "graphite_frame"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            5.0,
+            251.0,
+            59.0
+          ],
+          "region": "graphite_frame"
+        }
+      }
+    },
+    {
+      "id": "exhaust_lip_stage",
+      "pos": [
+        -1.72,
+        1.4,
+        -1.72
+      ],
+      "size": [
+        3.44,
+        1.25,
+        3.44
+      ],
+      "pivot": [
+        0,
+        2.025,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            150.189,
+            187.0,
+            169.811
+          ],
+          "region": "champagne"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            150.189,
+            187.0,
+            169.811
+          ],
+          "region": "champagne"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            150.189,
+            187.0,
+            169.811
+          ],
+          "region": "champagne"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            150.189,
+            187.0,
+            169.811
+          ],
+          "region": "champagne"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            133.0,
+            187.0,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            133.0,
+            187.0,
+            187.0
+          ],
+          "region": "champagne"
+        }
+      }
+    },
+    {
+      "id": "insulator_stage",
+      "pos": [
+        -1.58,
+        2.65,
+        -1.58
+      ],
+      "size": [
+        3.16,
+        1,
+        3.16
+      ],
+      "pivot": [
+        0,
+        3.15,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            215.4557,
+            59.0,
+            232.5443
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            215.4557,
+            59.0,
+            232.5443
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            5.0,
+            215.4557,
+            59.0,
+            232.5443
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            5.0,
+            215.4557,
+            59.0,
+            232.5443
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            197.0,
+            59.0,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            197.0,
+            59.0,
+            251.0
+          ],
+          "region": "titanium"
+        }
+      }
+    },
+    {
+      "id": "coupler_stage",
+      "pos": [
+        -1.88,
+        6,
+        -1.88
+      ],
+      "size": [
+        3.76,
+        1.4,
+        3.76
+      ],
+      "pivot": [
+        0,
+        6.7,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            69.0,
+            213.9468,
+            123.0,
+            234.0532
+          ],
+          "region": "radiator"
+        },
+        "south": {
+          "uv": [
+            69.0,
+            213.9468,
+            123.0,
+            234.0532
+          ],
+          "region": "radiator"
+        },
+        "west": {
+          "uv": [
+            69.0,
+            213.9468,
+            123.0,
+            234.0532
+          ],
+          "region": "radiator"
+        },
+        "east": {
+          "uv": [
+            69.0,
+            213.9468,
+            123.0,
+            234.0532
+          ],
+          "region": "radiator"
+        },
+        "up": {
+          "uv": [
+            69.0,
+            197.0,
+            123.0,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "down": {
+          "uv": [
+            69.0,
+            197.0,
+            123.0,
+            251.0
+          ],
+          "region": "radiator"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "boost_stage",
+      "pos": [
+        -2.12,
+        8,
+        -2.12
+      ],
+      "size": [
+        4.24,
+        1.25,
+        4.24
+      ],
+      "pivot": [
+        0,
+        8.625,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            216.0401,
+            187.0,
+            231.9599
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            216.0401,
+            187.0,
+            231.9599
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            216.0401,
+            187.0,
+            231.9599
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            216.0401,
+            187.0,
+            231.9599
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            197.0,
+            187.0,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            197.0,
+            187.0,
+            251.0
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "skirt_stage",
+      "pos": [
+        -1.82,
+        9.25,
+        -1.82
+      ],
+      "size": [
+        3.64,
+        1.7,
+        3.64
+      ],
+      "pivot": [
+        0,
+        10.1,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            197.0,
+            147.3901,
+            251.0,
+            172.6099
+          ],
+          "region": "sapphire"
+        },
+        "south": {
+          "uv": [
+            197.0,
+            147.3901,
+            251.0,
+            172.6099
+          ],
+          "region": "sapphire"
+        },
+        "west": {
+          "uv": [
+            197.0,
+            147.3901,
+            251.0,
+            172.6099
+          ],
+          "region": "sapphire"
+        },
+        "east": {
+          "uv": [
+            197.0,
+            147.3901,
+            251.0,
+            172.6099
+          ],
+          "region": "sapphire"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            133.0,
+            251.0,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            133.0,
+            251.0,
+            187.0
+          ],
+          "region": "sapphire"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "wing0_tail_cap",
+      "pos": [
+        -0.94,
+        4.82,
+        3.14
+      ],
+      "size": [
+        1.88,
+        1.84,
+        1.72
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            197.5745,
+            59.0,
+            250.4255
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            197.5745,
+            59.0,
+            250.4255
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            6.7608999999999995,
+            197.0,
+            57.2391,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            6.7608999999999995,
+            197.0,
+            57.2391,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            199.2979,
+            59.0,
+            248.7021
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            199.2979,
+            59.0,
+            248.7021
+          ],
+          "region": "titanium"
+        }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "wing0"
+    },
+    {
+      "id": "wing0_tail_lip",
+      "pos": [
+        -0.98,
+        6.550000000000001,
+        3.08
+      ],
+      "size": [
+        1.96,
+        0.7,
+        1.84
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            150.3571,
+            187.0,
+            169.6429
+          ],
+          "region": "champagne"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            150.3571,
+            187.0,
+            169.6429
+          ],
+          "region": "champagne"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            149.7283,
+            187.0,
+            170.2717
+          ],
+          "region": "champagne"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            149.7283,
+            187.0,
+            170.2717
+          ],
+          "region": "champagne"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            134.6531,
+            187.0,
+            185.3469
+          ],
+          "region": "champagne"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            134.6531,
+            187.0,
+            185.3469
+          ],
+          "region": "champagne"
+        }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "wing0"
+    },
+    {
+      "id": "wing0_head_cap",
+      "pos": [
+        -0.94,
+        24.339999999999996,
+        3.14
+      ],
+      "size": [
+        1.88,
+        1.84,
+        1.72
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            197.5745,
+            59.0,
+            250.4255
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            197.5745,
+            59.0,
+            250.4255
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            6.7608999999999995,
+            197.0,
+            57.2391,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            6.7608999999999995,
+            197.0,
+            57.2391,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            199.2979,
+            59.0,
+            248.7021
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            199.2979,
+            59.0,
+            248.7021
+          ],
+          "region": "titanium"
+        }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "wing0"
+    },
+    {
+      "id": "wing0_head_lip",
+      "pos": [
+        -0.98,
+        23.75,
+        3.08
+      ],
+      "size": [
+        1.96,
+        0.7,
+        1.84
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            150.3571,
+            187.0,
+            169.6429
+          ],
+          "region": "champagne"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            150.3571,
+            187.0,
+            169.6429
+          ],
+          "region": "champagne"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            149.7283,
+            187.0,
+            170.2717
+          ],
+          "region": "champagne"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            149.7283,
+            187.0,
+            170.2717
+          ],
+          "region": "champagne"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            134.6531,
+            187.0,
+            185.3469
+          ],
+          "region": "champagne"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            134.6531,
+            187.0,
+            185.3469
+          ],
+          "region": "champagne"
+        }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "wing0"
+    },
+    {
+      "id": "wing0_sink",
+      "pos": [
+        -0.62,
+        11.09,
+        5.1
+      ],
+      "size": [
+        1.24,
+        8.82,
+        0.56
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            92.2041,
+            197.0,
+            99.7959,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "south": {
+          "uv": [
+            92.2041,
+            197.0,
+            99.7959,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "west": {
+          "uv": [
+            94.2857,
+            197.0,
+            97.7143,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "east": {
+          "uv": [
+            94.2857,
+            197.0,
+            97.7143,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "up": {
+          "uv": [
+            69.0,
+            211.8065,
+            123.0,
+            236.1935
+          ],
+          "region": "radiator"
+        },
+        "down": {
+          "uv": [
+            69.0,
+            211.8065,
+            123.0,
+            236.1935
+          ],
+          "region": "radiator"
+        }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "wing0"
+    },
+    {
+      "id": "wing0_line",
+      "pos": [
+        -0.24,
+        12.035,
+        5.565
+      ],
+      "size": [
+        0.48,
+        6.930000000000001,
+        0.37
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            158.1299,
+            197.0,
+            161.8701,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            158.1299,
+            197.0,
+            161.8701,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            158.5584,
+            197.0,
+            161.4416,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            158.5584,
+            197.0,
+            161.4416,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            203.1875,
+            187.0,
+            244.8125
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            203.1875,
+            187.0,
+            244.8125
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "wing0"
+    },
+    {
+      "id": "wing0_foot",
+      "pos": [
+        -0.82,
+        8.12,
+        2.5
+      ],
+      "size": [
+        1.64,
+        3,
+        1.88
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            209.24,
+            133.0,
+            238.76,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "south": {
+          "uv": [
+            209.24,
+            133.0,
+            238.76,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "west": {
+          "uv": [
+            207.07999999999998,
+            133.0,
+            240.92000000000002,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "east": {
+          "uv": [
+            207.07999999999998,
+            133.0,
+            240.92000000000002,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "up": {
+          "uv": [
+            200.4468,
+            133.0,
+            247.5532,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "down": {
+          "uv": [
+            200.4468,
+            133.0,
+            247.5532,
+            187.0
+          ],
+          "region": "sapphire"
+        }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "wing0"
+    },
+    {
+      "id": "wing0_badge",
+      "pos": [
+        -0.64,
+        20.959999999999997,
+        5.180000000000001
+      ],
+      "size": [
+        1.28,
+        2.1,
+        0.62
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            143.5429,
+            197.0,
+            176.4571,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            143.5429,
+            197.0,
+            176.4571,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            152.0286,
+            197.0,
+            167.9714,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            152.0286,
+            197.0,
+            167.9714,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            210.9219,
+            187.0,
+            237.0781
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            210.9219,
+            187.0,
+            237.0781
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        -9,
+        90.0,
+        0
+      ],
+      "parent": "wing0"
+    },
+    {
+      "id": "wing1_tail_cap",
+      "pos": [
+        -0.94,
+        4.82,
+        3.14
+      ],
+      "size": [
+        1.88,
+        1.84,
+        1.72
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            197.5745,
+            59.0,
+            250.4255
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            197.5745,
+            59.0,
+            250.4255
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            6.7608999999999995,
+            197.0,
+            57.2391,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            6.7608999999999995,
+            197.0,
+            57.2391,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            199.2979,
+            59.0,
+            248.7021
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            199.2979,
+            59.0,
+            248.7021
+          ],
+          "region": "titanium"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "wing1"
+    },
+    {
+      "id": "wing1_tail_lip",
+      "pos": [
+        -0.98,
+        6.550000000000001,
+        3.08
+      ],
+      "size": [
+        1.96,
+        0.7,
+        1.84
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            150.3571,
+            187.0,
+            169.6429
+          ],
+          "region": "champagne"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            150.3571,
+            187.0,
+            169.6429
+          ],
+          "region": "champagne"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            149.7283,
+            187.0,
+            170.2717
+          ],
+          "region": "champagne"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            149.7283,
+            187.0,
+            170.2717
+          ],
+          "region": "champagne"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            134.6531,
+            187.0,
+            185.3469
+          ],
+          "region": "champagne"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            134.6531,
+            187.0,
+            185.3469
+          ],
+          "region": "champagne"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "wing1"
+    },
+    {
+      "id": "wing1_head_cap",
+      "pos": [
+        -0.94,
+        24.339999999999996,
+        3.14
+      ],
+      "size": [
+        1.88,
+        1.84,
+        1.72
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            197.5745,
+            59.0,
+            250.4255
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            197.5745,
+            59.0,
+            250.4255
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            6.7608999999999995,
+            197.0,
+            57.2391,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            6.7608999999999995,
+            197.0,
+            57.2391,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            199.2979,
+            59.0,
+            248.7021
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            199.2979,
+            59.0,
+            248.7021
+          ],
+          "region": "titanium"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "wing1"
+    },
+    {
+      "id": "wing1_head_lip",
+      "pos": [
+        -0.98,
+        23.75,
+        3.08
+      ],
+      "size": [
+        1.96,
+        0.7,
+        1.84
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            150.3571,
+            187.0,
+            169.6429
+          ],
+          "region": "champagne"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            150.3571,
+            187.0,
+            169.6429
+          ],
+          "region": "champagne"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            149.7283,
+            187.0,
+            170.2717
+          ],
+          "region": "champagne"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            149.7283,
+            187.0,
+            170.2717
+          ],
+          "region": "champagne"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            134.6531,
+            187.0,
+            185.3469
+          ],
+          "region": "champagne"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            134.6531,
+            187.0,
+            185.3469
+          ],
+          "region": "champagne"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "wing1"
+    },
+    {
+      "id": "wing1_sink",
+      "pos": [
+        -0.62,
+        11.09,
+        5.1
+      ],
+      "size": [
+        1.24,
+        8.82,
+        0.56
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            92.2041,
+            197.0,
+            99.7959,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "south": {
+          "uv": [
+            92.2041,
+            197.0,
+            99.7959,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "west": {
+          "uv": [
+            94.2857,
+            197.0,
+            97.7143,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "east": {
+          "uv": [
+            94.2857,
+            197.0,
+            97.7143,
+            251.0
+          ],
+          "region": "radiator"
+        },
+        "up": {
+          "uv": [
+            69.0,
+            211.8065,
+            123.0,
+            236.1935
+          ],
+          "region": "radiator"
+        },
+        "down": {
+          "uv": [
+            69.0,
+            211.8065,
+            123.0,
+            236.1935
+          ],
+          "region": "radiator"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "wing1"
+    },
+    {
+      "id": "wing1_line",
+      "pos": [
+        -0.24,
+        12.035,
+        5.565
+      ],
+      "size": [
+        0.48,
+        6.930000000000001,
+        0.37
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            158.1299,
+            197.0,
+            161.8701,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            158.1299,
+            197.0,
+            161.8701,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            158.5584,
+            197.0,
+            161.4416,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            158.5584,
+            197.0,
+            161.4416,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            203.1875,
+            187.0,
+            244.8125
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            203.1875,
+            187.0,
+            244.8125
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "wing1"
+    },
+    {
+      "id": "wing1_foot",
+      "pos": [
+        -0.82,
+        8.12,
+        2.5
+      ],
+      "size": [
+        1.64,
+        3,
+        1.88
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            209.24,
+            133.0,
+            238.76,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "south": {
+          "uv": [
+            209.24,
+            133.0,
+            238.76,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "west": {
+          "uv": [
+            207.07999999999998,
+            133.0,
+            240.92000000000002,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "east": {
+          "uv": [
+            207.07999999999998,
+            133.0,
+            240.92000000000002,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "up": {
+          "uv": [
+            200.4468,
+            133.0,
+            247.5532,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "down": {
+          "uv": [
+            200.4468,
+            133.0,
+            247.5532,
+            187.0
+          ],
+          "region": "sapphire"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "wing1"
+    },
+    {
+      "id": "wing1_badge",
+      "pos": [
+        -0.64,
+        20.959999999999997,
+        5.180000000000001
+      ],
+      "size": [
+        1.28,
+        2.1,
+        0.62
+      ],
+      "pivot": [
+        0,
+        15.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            143.5429,
+            197.0,
+            176.4571,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            143.5429,
+            197.0,
+            176.4571,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            152.0286,
+            197.0,
+            167.9714,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            152.0286,
+            197.0,
+            167.9714,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            210.9219,
+            187.0,
+            237.0781
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            210.9219,
+            187.0,
+            237.0781
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        -9,
+        270.0,
+        0
+      ],
+      "parent": "wing1"
+    },
+    {
+      "id": "petal0",
+      "pos": [
+        -0.4,
+        49,
+        1.0
+      ],
+      "size": [
+        0.8,
+        9,
+        0.64
+      ],
+      "pivot": [
+        0,
+        53.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            221.6,
+            197.0,
+            226.4,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "south": {
+          "uv": [
+            221.6,
+            197.0,
+            226.4,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "west": {
+          "uv": [
+            222.08,
+            197.0,
+            225.92,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "east": {
+          "uv": [
+            222.08,
+            197.0,
+            225.92,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            202.4,
+            251.0,
+            245.6
+          ],
+          "region": "enamel"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            202.4,
+            251.0,
+            245.6
+          ],
+          "region": "enamel"
+        }
+      },
+      "rot": [
+        -10,
+        180.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "petal1",
+      "pos": [
+        -0.4,
+        49,
+        1.0
+      ],
+      "size": [
+        0.8,
+        9,
+        0.64
+      ],
+      "pivot": [
+        0,
+        53.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            221.6,
+            197.0,
+            226.4,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "south": {
+          "uv": [
+            221.6,
+            197.0,
+            226.4,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "west": {
+          "uv": [
+            222.08,
+            197.0,
+            225.92,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "east": {
+          "uv": [
+            222.08,
+            197.0,
+            225.92,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            202.4,
+            251.0,
+            245.6
+          ],
+          "region": "enamel"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            202.4,
+            251.0,
+            245.6
+          ],
+          "region": "enamel"
+        }
+      },
+      "rot": [
+        -10,
+        360.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "injector0",
+      "pos": [
+        -0.38,
+        2,
+        1.6199999999999999
+      ],
+      "size": [
+        0.76,
+        6,
+        0.68
+      ],
+      "pivot": [
+        0,
+        5.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            156.58,
+            197.0,
+            163.42,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            156.58,
+            197.0,
+            163.42,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            156.94,
+            197.0,
+            163.06,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            156.94,
+            197.0,
+            163.06,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            199.8421,
+            187.0,
+            248.1579
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            199.8421,
+            187.0,
+            248.1579
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        7,
+        180.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "injector1",
+      "pos": [
+        -0.38,
+        2,
+        1.6199999999999999
+      ],
+      "size": [
+        0.76,
+        6,
+        0.68
+      ],
+      "pivot": [
+        0,
+        5.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            156.58,
+            197.0,
+            163.42,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            156.58,
+            197.0,
+            163.42,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            156.94,
+            197.0,
+            163.06,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            156.94,
+            197.0,
+            163.06,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            199.8421,
+            187.0,
+            248.1579
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            199.8421,
+            187.0,
+            248.1579
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        7,
+        360.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "ferrule0",
+      "pos": [
+        -0.6,
+        32,
+        1.6800000000000002
+      ],
+      "size": [
+        1.2,
+        6,
+        0.88
+      ],
+      "pivot": [
+        0,
+        35.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            218.6,
+            133.0,
+            229.4,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "south": {
+          "uv": [
+            218.6,
+            133.0,
+            229.4,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "west": {
+          "uv": [
+            220.04,
+            133.0,
+            227.96,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "east": {
+          "uv": [
+            220.04,
+            133.0,
+            227.96,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            140.2,
+            251.0,
+            179.8
+          ],
+          "region": "sapphire"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            140.2,
+            251.0,
+            179.8
+          ],
+          "region": "sapphire"
+        }
+      },
+      "rot": [
+        0,
+        180.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "ferrule1",
+      "pos": [
+        -0.6,
+        32,
+        1.6800000000000002
+      ],
+      "size": [
+        1.2,
+        6,
+        0.88
+      ],
+      "pivot": [
+        0,
+        35.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            218.6,
+            133.0,
+            229.4,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "south": {
+          "uv": [
+            218.6,
+            133.0,
+            229.4,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "west": {
+          "uv": [
+            220.04,
+            133.0,
+            227.96,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "east": {
+          "uv": [
+            220.04,
+            133.0,
+            227.96,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            140.2,
+            251.0,
+            179.8
+          ],
+          "region": "sapphire"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            140.2,
+            251.0,
+            179.8
+          ],
+          "region": "sapphire"
+        }
+      },
+      "rot": [
+        0,
+        360.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "conductor0",
+      "pos": [
+        -0.28,
+        33,
+        2.1
+      ],
+      "size": [
+        0.56,
+        4,
+        0.6
+      ],
+      "pivot": [
+        0,
+        35.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            156.22,
+            133.0,
+            163.78,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "south": {
+          "uv": [
+            156.22,
+            133.0,
+            163.78,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "west": {
+          "uv": [
+            155.95,
+            133.0,
+            164.05,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "east": {
+          "uv": [
+            155.95,
+            133.0,
+            164.05,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "up": {
+          "uv": [
+            134.8,
+            133.0,
+            185.2,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "down": {
+          "uv": [
+            134.8,
+            133.0,
+            185.2,
+            187.0
+          ],
+          "region": "champagne"
+        }
+      },
+      "rot": [
+        0,
+        180.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "conductor1",
+      "pos": [
+        -0.28,
+        33,
+        2.1
+      ],
+      "size": [
+        0.56,
+        4,
+        0.6
+      ],
+      "pivot": [
+        0,
+        35.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            156.22,
+            133.0,
+            163.78,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "south": {
+          "uv": [
+            156.22,
+            133.0,
+            163.78,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "west": {
+          "uv": [
+            155.95,
+            133.0,
+            164.05,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "east": {
+          "uv": [
+            155.95,
+            133.0,
+            164.05,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "up": {
+          "uv": [
+            134.8,
+            133.0,
+            185.2,
+            187.0
+          ],
+          "region": "champagne"
+        },
+        "down": {
+          "uv": [
+            134.8,
+            133.0,
+            185.2,
+            187.0
+          ],
+          "region": "champagne"
+        }
+      },
+      "rot": [
+        0,
+        360.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "gimbal0",
+      "pos": [
+        -0.78,
+        12,
+        1.78
+      ],
+      "size": [
+        1.56,
+        4,
+        2.52
+      ],
+      "pivot": [
+        0,
+        14.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            21.47,
+            197.0,
+            42.53,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            21.47,
+            197.0,
+            42.53,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            14.989999999999998,
+            197.0,
+            49.010000000000005,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            14.989999999999998,
+            197.0,
+            49.010000000000005,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            15.285699999999999,
+            197.0,
+            48.7143,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            15.285699999999999,
+            197.0,
+            48.7143,
+            251.0
+          ],
+          "region": "titanium"
+        }
+      },
+      "rot": [
+        0,
+        90.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "gimbal1",
+      "pos": [
+        -0.78,
+        12,
+        1.78
+      ],
+      "size": [
+        1.56,
+        4,
+        2.52
+      ],
+      "pivot": [
+        0,
+        14.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            21.47,
+            197.0,
+            42.53,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            21.47,
+            197.0,
+            42.53,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            14.989999999999998,
+            197.0,
+            49.010000000000005,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            14.989999999999998,
+            197.0,
+            49.010000000000005,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            15.285699999999999,
+            197.0,
+            48.7143,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            15.285699999999999,
+            197.0,
+            48.7143,
+            251.0
+          ],
+          "region": "titanium"
+        }
+      },
+      "rot": [
+        0,
+        270.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "jaw0",
+      "pos": [
+        -0.72,
+        43,
+        1.6
+      ],
+      "size": [
+        1.44,
+        10,
+        1.12
+      ],
+      "pivot": [
+        0,
+        48.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            28.112000000000002,
+            197.0,
+            35.888,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            28.112000000000002,
+            197.0,
+            35.888,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            28.976,
+            197.0,
+            35.024,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            28.976,
+            197.0,
+            35.024,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            203.0,
+            59.0,
+            245.0
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            203.0,
+            59.0,
+            245.0
+          ],
+          "region": "titanium"
+        }
+      },
+      "rot": [
+        -12,
+        180.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "jaw1",
+      "pos": [
+        -0.72,
+        43,
+        1.6
+      ],
+      "size": [
+        1.44,
+        10,
+        1.12
+      ],
+      "pivot": [
+        0,
+        48.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            28.112000000000002,
+            197.0,
+            35.888,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "south": {
+          "uv": [
+            28.112000000000002,
+            197.0,
+            35.888,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "west": {
+          "uv": [
+            28.976,
+            197.0,
+            35.024,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "east": {
+          "uv": [
+            28.976,
+            197.0,
+            35.024,
+            251.0
+          ],
+          "region": "titanium"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            203.0,
+            59.0,
+            245.0
+          ],
+          "region": "titanium"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            203.0,
+            59.0,
+            245.0
+          ],
+          "region": "titanium"
+        }
+      },
+      "rot": [
+        -12,
+        360.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "jaw_light0",
+      "pos": [
+        -0.36,
+        45,
+        2.3400000000000003
+      ],
+      "size": [
+        0.72,
+        6,
+        0.6
+      ],
+      "pivot": [
+        0,
+        48.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            156.76,
+            197.0,
+            163.24,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            156.76,
+            197.0,
+            163.24,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            157.3,
+            197.0,
+            162.7,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            157.3,
+            197.0,
+            162.7,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            201.5,
+            187.0,
+            246.5
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            201.5,
+            187.0,
+            246.5
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        -12,
+        180.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "jaw_light1",
+      "pos": [
+        -0.36,
+        45,
+        2.3400000000000003
+      ],
+      "size": [
+        0.72,
+        6,
+        0.6
+      ],
+      "pivot": [
+        0,
+        48.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            156.76,
+            197.0,
+            163.24,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            156.76,
+            197.0,
+            163.24,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            157.3,
+            197.0,
+            162.7,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            157.3,
+            197.0,
+            162.7,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            201.5,
+            187.0,
+            246.5
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            201.5,
+            187.0,
+            246.5
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        -12,
+        360.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "aero0",
+      "pos": [
+        -0.54,
+        14,
+        2.16
+      ],
+      "size": [
+        1.08,
+        13,
+        0.88
+      ],
+      "pivot": [
+        0,
+        20.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            221.7569,
+            197.0,
+            226.2431,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "south": {
+          "uv": [
+            221.7569,
+            197.0,
+            226.2431,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "west": {
+          "uv": [
+            222.1723,
+            197.0,
+            225.8277,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "east": {
+          "uv": [
+            222.1723,
+            197.0,
+            225.8277,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            202.0,
+            251.0,
+            246.0
+          ],
+          "region": "enamel"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            202.0,
+            251.0,
+            246.0
+          ],
+          "region": "enamel"
+        }
+      },
+      "rot": [
+        -16,
+        180.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "aero1",
+      "pos": [
+        -0.54,
+        14,
+        2.16
+      ],
+      "size": [
+        1.08,
+        13,
+        0.88
+      ],
+      "pivot": [
+        0,
+        20.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            221.7569,
+            197.0,
+            226.2431,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "south": {
+          "uv": [
+            221.7569,
+            197.0,
+            226.2431,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "west": {
+          "uv": [
+            222.1723,
+            197.0,
+            225.8277,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "east": {
+          "uv": [
+            222.1723,
+            197.0,
+            225.8277,
+            251.0
+          ],
+          "region": "enamel"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            202.0,
+            251.0,
+            246.0
+          ],
+          "region": "enamel"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            202.0,
+            251.0,
+            246.0
+          ],
+          "region": "enamel"
+        }
+      },
+      "rot": [
+        -16,
+        360.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "tab0",
+      "pos": [
+        -0.68,
+        17,
+        2.32
+      ],
+      "size": [
+        1.36,
+        6,
+        0.96
+      ],
+      "pivot": [
+        0,
+        20.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            217.88,
+            133.0,
+            230.12,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "south": {
+          "uv": [
+            217.88,
+            133.0,
+            230.12,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "west": {
+          "uv": [
+            219.68,
+            133.0,
+            228.32,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "east": {
+          "uv": [
+            219.68,
+            133.0,
+            228.32,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            140.9412,
+            251.0,
+            179.0588
+          ],
+          "region": "sapphire"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            140.9412,
+            251.0,
+            179.0588
+          ],
+          "region": "sapphire"
+        }
+      },
+      "rot": [
+        -16,
+        180.0,
+        0
+      ],
+      "parent": "spine"
+    },
+    {
+      "id": "tab1",
+      "pos": [
+        -0.68,
+        17,
+        2.32
+      ],
+      "size": [
+        1.36,
+        6,
+        0.96
+      ],
+      "pivot": [
+        0,
+        20.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            217.88,
+            133.0,
+            230.12,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "south": {
+          "uv": [
+            217.88,
+            133.0,
+            230.12,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "west": {
+          "uv": [
+            219.68,
+            133.0,
+            228.32,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "east": {
+          "uv": [
+            219.68,
+            133.0,
+            228.32,
+            187.0
+          ],
+          "region": "sapphire"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            140.9412,
+            251.0,
+            179.0588
+          ],
+          "region": "sapphire"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            140.9412,
+            251.0,
+            179.0588
+          ],
+          "region": "sapphire"
+        }
+      },
+      "rot": [
+        -16,
+        360.0,
+        0
+      ],
+      "parent": "spine"
     }
   ],
   "face_details": [
     {
-      "id": "leading_optic",
+      "id": "optic",
       "part": "nose",
       "kind": "geometry",
-      "note": "Visible +Y forward tip; map this end to the real 3D velocity."
+      "note": "Exposed light core"
     }
   ]
 }

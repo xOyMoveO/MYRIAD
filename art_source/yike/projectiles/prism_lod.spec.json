@@ -1,0 +1,974 @@
+{
+  "meta": {
+    "name": "yike_prism_lod",
+    "schema_version": 1,
+    "description": "Dichroic optical array, 64 source units, local +Y."
+  },
+  "target": "entity",
+  "atlas": {
+    "width": 256,
+    "height": 256,
+    "regions": [
+      {
+        "id": "grip_insulator",
+        "rect": [
+          0,
+          0,
+          64,
+          64
+        ],
+        "fill": "#15222E",
+        "palette": [
+          "#0A141E",
+          "#2C4254"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "cobalt_panel",
+        "rect": [
+          64,
+          0,
+          64,
+          64
+        ],
+        "fill": "#18456B",
+        "palette": [
+          "#0D2A43",
+          "#33739F"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "ceramic_armor",
+        "rect": [
+          128,
+          0,
+          64,
+          64
+        ],
+        "fill": "#DCE8F0",
+        "palette": [
+          "#8FA9BA",
+          "#F1FCFF"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "graphite_frame",
+        "rect": [
+          192,
+          0,
+          64,
+          64
+        ],
+        "fill": "#15222E",
+        "palette": [
+          "#0B141E",
+          "#3A5366"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "industrial_joint",
+        "rect": [
+          0,
+          64,
+          64,
+          64
+        ],
+        "fill": "#3B5468",
+        "palette": [
+          "#1C2C3A",
+          "#7A95AA"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "cool_white_core",
+        "rect": [
+          64,
+          64,
+          64,
+          64
+        ],
+        "fill": "#F1FCFF",
+        "palette": [
+          "#8ECADE",
+          "#FFFFFF"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "cyan_circuit",
+        "rect": [
+          128,
+          64,
+          64,
+          64
+        ],
+        "fill": "#5DDEFF",
+        "palette": [
+          "#2386AE",
+          "#ABF3FF"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "violet_signal",
+        "rect": [
+          192,
+          64,
+          64,
+          64
+        ],
+        "fill": "#A88AFF",
+        "palette": [
+          "#504A8F",
+          "#C5B7FF"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "magenta_indicator",
+        "rect": [
+          0,
+          128,
+          64,
+          64
+        ],
+        "fill": "#FF6AAE",
+        "palette": [
+          "#963E6C",
+          "#FFC2DE"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "recess_vent",
+        "rect": [
+          64,
+          128,
+          64,
+          64
+        ],
+        "fill": "#0A121C",
+        "palette": [
+          "#060B11",
+          "#1B3548"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "champagne",
+        "rect": [
+          128,
+          128,
+          64,
+          64
+        ],
+        "fill": "#E3AB68",
+        "palette": [
+          "#98502F",
+          "#FFECAC"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "sapphire",
+        "rect": [
+          192,
+          128,
+          64,
+          64
+        ],
+        "fill": "#2D59BE",
+        "palette": [
+          "#171C55",
+          "#648BFF"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "titanium",
+        "rect": [
+          0,
+          192,
+          64,
+          64
+        ],
+        "fill": "#486687",
+        "palette": [
+          "#151933",
+          "#AAC7DE"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "radiator",
+        "rect": [
+          64,
+          192,
+          64,
+          64
+        ],
+        "fill": "#152035",
+        "palette": [
+          "#060C21",
+          "#5986AC"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "prism_ice",
+        "rect": [
+          128,
+          192,
+          64,
+          64
+        ],
+        "fill": "#19DEFF",
+        "palette": [
+          "#087ACC",
+          "#E6FFFF"
+        ],
+        "noise": 0
+      },
+      {
+        "id": "enamel",
+        "rect": [
+          192,
+          192,
+          64,
+          64
+        ],
+        "fill": "#D5EBFA",
+        "palette": [
+          "#6887AC",
+          "#FFFFFF"
+        ],
+        "noise": 0
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "plinth",
+      "pos": [
+        -10.0,
+        0,
+        -7.0
+      ],
+      "size": [
+        20,
+        3,
+        14
+      ],
+      "pivot": [
+        0,
+        1.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            197.0,
+            27.95,
+            251.0,
+            36.05
+          ],
+          "region": "graphite_frame"
+        },
+        "south": {
+          "uv": [
+            197.0,
+            27.95,
+            251.0,
+            36.05
+          ],
+          "region": "graphite_frame"
+        },
+        "west": {
+          "uv": [
+            197.0,
+            26.2143,
+            251.0,
+            37.7857
+          ],
+          "region": "graphite_frame"
+        },
+        "east": {
+          "uv": [
+            197.0,
+            26.2143,
+            251.0,
+            37.7857
+          ],
+          "region": "graphite_frame"
+        },
+        "up": {
+          "uv": [
+            197.0,
+            13.100000000000001,
+            251.0,
+            50.9
+          ],
+          "region": "graphite_frame"
+        },
+        "down": {
+          "uv": [
+            197.0,
+            13.100000000000001,
+            251.0,
+            50.9
+          ],
+          "region": "graphite_frame"
+        }
+      }
+    },
+    {
+      "id": "socket",
+      "pos": [
+        -6.5,
+        3,
+        -5.0
+      ],
+      "size": [
+        13,
+        4,
+        10
+      ],
+      "pivot": [
+        0,
+        5.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            87.6923,
+            187.0,
+            104.3077
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            87.6923,
+            187.0,
+            104.3077
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            133.0,
+            85.2,
+            187.0,
+            106.8
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            133.0,
+            85.2,
+            187.0,
+            106.8
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            75.2308,
+            187.0,
+            116.7692
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            75.2308,
+            187.0,
+            116.7692
+          ],
+          "region": "cyan_circuit"
+        }
+      }
+    },
+    {
+      "id": "crown",
+      "pos": [
+        -2.5,
+        59,
+        -2.5
+      ],
+      "size": [
+        5,
+        5,
+        5
+      ],
+      "pivot": [
+        0,
+        61.5,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            69.0,
+            69.0,
+            123.0,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "south": {
+          "uv": [
+            69.0,
+            69.0,
+            123.0,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "west": {
+          "uv": [
+            69.0,
+            69.0,
+            123.0,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "east": {
+          "uv": [
+            69.0,
+            69.0,
+            123.0,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "up": {
+          "uv": [
+            69.0,
+            69.0,
+            123.0,
+            123.0
+          ],
+          "region": "cool_white_core"
+        },
+        "down": {
+          "uv": [
+            69.0,
+            69.0,
+            123.0,
+            123.0
+          ],
+          "region": "cool_white_core"
+        }
+      },
+      "rot": [
+        0,
+        45,
+        0
+      ]
+    },
+    {
+      "id": "lens",
+      "pos": [
+        -5.0,
+        28,
+        -3.5
+      ],
+      "size": [
+        10,
+        10,
+        7
+      ],
+      "pivot": [
+        0,
+        33.0,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            69.0,
+            187.0,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "west": {
+          "uv": [
+            141.1,
+            69.0,
+            178.9,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "east": {
+          "uv": [
+            141.1,
+            69.0,
+            178.9,
+            123.0
+          ],
+          "region": "cyan_circuit"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            77.1,
+            187.0,
+            114.9
+          ],
+          "region": "cyan_circuit"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            77.1,
+            187.0,
+            114.9
+          ],
+          "region": "cyan_circuit"
+        }
+      },
+      "rot": [
+        0,
+        0,
+        45
+      ]
+    },
+    {
+      "id": "left_lower",
+      "pos": [
+        -8.75,
+        6,
+        -3.5
+      ],
+      "size": [
+        3.5,
+        29,
+        5
+      ],
+      "pivot": [
+        -7,
+        20.5,
+        -1
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            92.7414,
+            5.0,
+            99.2586,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "south": {
+          "uv": [
+            92.7414,
+            5.0,
+            99.2586,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "west": {
+          "uv": [
+            91.3448,
+            5.0,
+            100.6552,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "east": {
+          "uv": [
+            91.3448,
+            5.0,
+            100.6552,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "up": {
+          "uv": [
+            77.1,
+            5.0,
+            114.9,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "down": {
+          "uv": [
+            77.1,
+            5.0,
+            114.9,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        }
+      },
+      "rot": [
+        0,
+        0,
+        23
+      ]
+    },
+    {
+      "id": "left_upper",
+      "pos": [
+        -8.75,
+        32,
+        -3.5
+      ],
+      "size": [
+        3.5,
+        29,
+        5
+      ],
+      "pivot": [
+        -7,
+        46.5,
+        -1
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            156.7414,
+            5.0,
+            163.2586,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "south": {
+          "uv": [
+            156.7414,
+            5.0,
+            163.2586,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "west": {
+          "uv": [
+            155.3448,
+            5.0,
+            164.6552,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "east": {
+          "uv": [
+            155.3448,
+            5.0,
+            164.6552,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "up": {
+          "uv": [
+            141.1,
+            5.0,
+            178.9,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "down": {
+          "uv": [
+            141.1,
+            5.0,
+            178.9,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        }
+      },
+      "rot": [
+        0,
+        0,
+        -23
+      ]
+    },
+    {
+      "id": "right_lower",
+      "pos": [
+        5.25,
+        6,
+        -3.5
+      ],
+      "size": [
+        3.5,
+        29,
+        5
+      ],
+      "pivot": [
+        7,
+        20.5,
+        -1
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            92.7414,
+            5.0,
+            99.2586,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "south": {
+          "uv": [
+            92.7414,
+            5.0,
+            99.2586,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "west": {
+          "uv": [
+            91.3448,
+            5.0,
+            100.6552,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "east": {
+          "uv": [
+            91.3448,
+            5.0,
+            100.6552,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "up": {
+          "uv": [
+            77.1,
+            5.0,
+            114.9,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        },
+        "down": {
+          "uv": [
+            77.1,
+            5.0,
+            114.9,
+            59.0
+          ],
+          "region": "cobalt_panel"
+        }
+      },
+      "rot": [
+        0,
+        0,
+        -23
+      ]
+    },
+    {
+      "id": "right_upper",
+      "pos": [
+        5.25,
+        32,
+        -3.5
+      ],
+      "size": [
+        3.5,
+        29,
+        5
+      ],
+      "pivot": [
+        7,
+        46.5,
+        -1
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            156.7414,
+            5.0,
+            163.2586,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "south": {
+          "uv": [
+            156.7414,
+            5.0,
+            163.2586,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "west": {
+          "uv": [
+            155.3448,
+            5.0,
+            164.6552,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "east": {
+          "uv": [
+            155.3448,
+            5.0,
+            164.6552,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "up": {
+          "uv": [
+            141.1,
+            5.0,
+            178.9,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        },
+        "down": {
+          "uv": [
+            141.1,
+            5.0,
+            178.9,
+            59.0
+          ],
+          "region": "ceramic_armor"
+        }
+      },
+      "rot": [
+        0,
+        0,
+        23
+      ]
+    },
+    {
+      "id": "front_lens",
+      "pos": [
+        -3.0,
+        30,
+        3.25
+      ],
+      "size": [
+        6,
+        6,
+        1.5
+      ],
+      "pivot": [
+        0,
+        33.0,
+        4
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            133.0,
+            197.0,
+            187.0,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "south": {
+          "uv": [
+            133.0,
+            197.0,
+            187.0,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "west": {
+          "uv": [
+            153.25,
+            197.0,
+            166.75,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "east": {
+          "uv": [
+            153.25,
+            197.0,
+            166.75,
+            251.0
+          ],
+          "region": "prism_ice"
+        },
+        "up": {
+          "uv": [
+            133.0,
+            217.25,
+            187.0,
+            230.75
+          ],
+          "region": "prism_ice"
+        },
+        "down": {
+          "uv": [
+            133.0,
+            217.25,
+            187.0,
+            230.75
+          ],
+          "region": "prism_ice"
+        }
+      },
+      "rot": [
+        0,
+        0,
+        45
+      ]
+    }
+  ],
+  "face_details": [
+    {
+      "id": "optic",
+      "part": "lens",
+      "kind": "geometry",
+      "note": "Exposed light core"
+    }
+  ]
+}

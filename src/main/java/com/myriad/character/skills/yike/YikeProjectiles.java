@@ -28,6 +28,13 @@ public final class YikeProjectiles {
     }
 
     public static void shell(Cast c,Vec3 direction,double range,double blocksPerSecond,double radius,float damage,boolean stanceShot){
+        shell(c,direction,range,blocksPerSecond,radius,damage,stanceShot,YikeStance.mobile(c.player));
+    }
+
+    static void shell(Cast c,Vec3 direction,double range,double blocksPerSecond,double radius,float damage,
+                      boolean stanceShot,boolean mobile){
+        // Lock the firing mode before recoil or the last round can close the stance.
+        final int originalSignal=!stanceShot?0:mobile?YikeVfx.MOBILE_SHELL:YikeVfx.FIXED_SHELL;
         final Vec3[] dir={direction.normalize()};final UUID flight=UUID.randomUUID();final int visual=c.newVisualInstance();
         final Vec3 launchEye=c.player.getEyePosition();
         final Vec3[] pos={launchEye.add(dir[0].scale(SHELL_MUZZLE_OFFSET))};final double[] distance={0};final long[] last={c.now()};
@@ -66,7 +73,7 @@ public final class YikeProjectiles {
             var prismHit=refractions[0]<MAX_REFRACTIONS
                 ? RefractionPrisms.findFirstFriendlyOnSegment(c.player,from,next,refractedPrisms)
                 : null;
-            int flightSignal=refractions[0]==0?0:refractions[0]==1?YikeVfx.SHELL_REFRACT_1:YikeVfx.SHELL_REFRACT_2;
+            int flightSignal=refractions[0]==0?originalSignal:refractions[0]==1?YikeVfx.SHELL_REFRACT_1:YikeVfx.SHELL_REFRACT_2;
             float flightRadius=refractions[0]==0?.14f:refractions[0]==1?.17f:.19f;
             if(prismHit!=null&&(contact.isEmpty()||prismHit.distSqr()<=from.distanceToSqr(contact.get()))){
                 Vec3 hitPoint=prismHit.contact();
