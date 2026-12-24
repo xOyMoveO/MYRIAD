@@ -37,7 +37,7 @@
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、队伍管理与角色图鉴界面 |
 | `client/gui/choice/` | 技能选择、提示卡与首组/分支界面布局与主题 |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器 |
-| `client/render/` | [头顶血条](../design/overhead-health-bars.md)与动态预览、大厅星盘/星云、小兵/樱谷野怪渲染器及角色专属客户端视图 |
+| `client/render/` | [头顶血条](../design/overhead-health-bars.md)与动态预览、大厅星盘/星云、小兵、经典野怪（`ClassicMonsterVisual`，按实体类型和翻译键识别）与樱谷野怪渲染器及角色专属客户端视图 |
 | `client/state/` | 本机偏好与迁移（`ClientPreferences`）、战术腰带与 `E` 键界枢接管策略（`TacticalBeltPolicy`、`TacticalBeltClient`）、客户端状态存储（死亡回放、结算、DPS、充能与角色态） |
 | `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子。赤霄的刃弧、扇区和中轴见 `character/skills/chixiao/WarLayers`，冲撞、盾甲、刀罡和落区见同目录的 `WarVfxGeometry`。凌渊流光/碎光与寒泽极光/冰晶碎光的加色绘制见 `AbilityMeshState`，凌渊菱纹、光带与序列帧混合见 `character/skills/lingyuan/JadeInlay`、`SwordFlipbook`，寒泽序列帧混合、叠层与冰晶嵌边见 `character/skills/hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay`。定岳剑阵的圆形边界与脉冲共用实例，插剑连线独立更新 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |

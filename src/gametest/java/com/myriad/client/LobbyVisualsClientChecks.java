@@ -128,6 +128,16 @@ public final class LobbyVisualsClientChecks {
         verifyPng(h, resources, "textures/item/training_dummy.png", 128, 128);
         verifyPng(h, resources, "textures/item/training_dummy_friendly.png", 128, 128);
 
+        for (var type : com.myriad.game.arena.MonsterType.values()) {
+            if (type.cherryModel() != null) continue;
+            String path = "classic/" + type.getId();
+            for (String prefix : List.of("items/", "models/item/")) {
+                var id = Identifier.fromNamespaceAndPath(Myriad.MODID, prefix + path + ".json");
+                h.assertTrue(resources.getResource(id).isPresent(), "Classic monster resource: " + id);
+            }
+            verifyPng(h, resources, "textures/item/" + path + ".png", 256, 128);
+        }
+
         // 2. Lobby map preview banners used by LobbyScreen.drawMap()
         verifyPng(h, resources, "textures/gui/lobby/map_3v3.png", 480, 160);
         verifyPng(h, resources, "textures/gui/lobby/map_5v5.png", 480, 160);

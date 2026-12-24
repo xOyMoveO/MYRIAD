@@ -114,6 +114,8 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                         LuoxiaVfxCapture.record(context, singleplayer);
                     if ("1".equals(System.getenv("MYRIAD_XUANCHEN_CAPTURE")))
                         XuanchenVfxCapture.record(context, singleplayer);
+                    if ("1".equals(System.getenv("MYRIAD_CLASSIC_CAPTURE")))
+                        captureClassic(context, singleplayer);
                     captureShuo(context,singleplayer);
                     if ("1".equals(System.getenv("MYRIAD_CHIXIAO_CAPTURE"))) {
                         ChixiaoCaptureChecks.record(context, singleplayer);
@@ -211,6 +213,47 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
     }
 
     /** Disposable integrated world, server-authored poses. No simulated input or damage acceptance. */
+    private static void captureClassic(ClientGameTestContext context, TestSingleplayerContext world) {
+        Path folder = Path.of("../build/classic-frames");
+        try {
+            Files.createDirectories(folder);
+        } catch (IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+        var completed = new java.util.concurrent.atomic.AtomicInteger();
+        int count = 0;
+        for (var type : com.myriad.game.arena.MonsterType.values()) {
+            if (type.cherryModel() != null) continue;
+            int id = world.getServer().computeOnServer(server -> {
+                var level = server.getLevel(com.myriad.game.training.TrainingGroundMap.KEY);
+                var entity = type.getEntityType().create(level, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+                if (!(entity instanceof net.minecraft.world.entity.Mob mob)) throw new AssertionError(type);
+                mob.setNoAi(true);
+                mob.setNoGravity(true);
+                mob.setPos(.5, 76, .5);
+                mob.setCustomName(net.minecraft.network.chat.Component.translatable(type.getNameKey()));
+                if (!level.addFreshEntity(mob)) throw new AssertionError(type);
+                return mob.getId();
+            });
+            context.waitFor(mc -> mc.level.getEntity(id) != null);
+            context.waitTicks(3);
+            context.runOnClient(mc -> {
+                var mob = mc.level.getEntity(id);
+                double span = Math.max(mob.getBbHeight(), mob.getBbWidth());
+                TrainingCamera.view = new TrainingCamera.View(new Vec3(.5 + span, 76 + span, .5 + span*1.8), 151, 12);
+                TrainingCamera.capture(mc, .5f, folder.resolve(type.getId()+".png"), completed);
+                TrainingCamera.view = null;
+            });
+            world.getServer().runOnServer(server -> {
+                var mob = server.getLevel(com.myriad.game.training.TrainingGroundMap.KEY).getEntity(id);
+                if (mob != null) mob.discard();
+            });
+            count++;
+        }
+        int expected = count;
+        context.waitFor(mc -> completed.get() == expected);
+    }
+
     private static void captureShuo(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         var server=singleplayer.getServer();
         server.runOnServer(s->{

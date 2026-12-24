@@ -50,6 +50,7 @@
     "client.BuildingAnimRenderStateMixin",
     "client.BuildingAnimRendererMixin",
     "client.BuildingDisplayEventMixin",
+    "client.ClassicMonsterStateMixin",
     "client.TrainingDummyRenderStateMixin",
     "client.TrainingDummyRendererMixin",
     "client.IntegratedServerViewDistanceMixin"
