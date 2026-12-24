@@ -151,7 +151,7 @@ public final class SwordVfxGeometry {
             case SEAL->{
                 boolean warning=p.angle()==359||p.personal();
                 if(warning||p.variant()!=4)b.ring(at,r,.065,warning?CYAN:p.variant()==6?BLUE:GOLD,.95);
-                if(warning)b.decal(at.add(0,.015,0),r,SWORD_SIGIL,WHITE,.8);
+                if(warning)b.decal(at.add(0,.015,0),r,SWORD_COMPASS,WHITE,.8);
                 if(!warning&&p.variant()==4){
                     // Launch gate is light only. The three swords exist exclusively as real FLIGHT
                     // instances; do not leave a second, stationary copy of them at the cast point.
@@ -232,7 +232,7 @@ public final class SwordVfxGeometry {
                 pixels.impact(at.add(0,.2,0),f,p.angle()==1?r*.65:r,b.progress);
                 if(p.variant()==1||p.variant()==3||p.variant()==7)JadeInlay.gate(b,at.add(0,.04,0),UP,r*(.4+b.progress*.6),phase);
             }
-            default->{b.ring(at,r,.07,CYAN,.9);b.decal(at,r,SWORD_SIGIL,WHITE,.9);}
+            default->{b.ring(at,r,.07,CYAN,.9);b.decal(at,r,SWORD_COMPASS,WHITE,.9);}
         }
         out.addAll(b.result());
         if(out.size()>4096)throw new IllegalStateException("Lingyuan VFX composition budget exceeded");

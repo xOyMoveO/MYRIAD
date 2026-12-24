@@ -13,7 +13,7 @@ import com.myriad.client.platform.HandRenderContext;
 /** Bounded local translucent/fullbright geometry using the already packaged authored pixel atlases. */
 public final class AttackTrailRenderer {
     private static final Map<Integer,Identifier> IDS=Map.ofEntries(
-            Map.entry(0,Identifier.fromNamespaceAndPath("minecraft","textures/particle/glow.png")),
+            Map.entry(0,id("mesh_glint")),
             Map.entry(AbilityVfxMaterials.NIGHT_GRAY_BLADE,id("night_gray_blade")),
             Map.entry(AbilityVfxMaterials.NIGHT_GRAY_WAKE,id("night_gray_wake")),
             Map.entry(AbilityVfxMaterials.LINGYUAN_PIXEL_SLASH,id("lingyuan_pixel_slash")),

@@ -236,12 +236,12 @@ public final class RivetVfx {
     }
     private static void box(AbilityMeshBuilder g,Vec3 at,Vec3 a,Vec3 b,Vec3 n,double w,double h,double depth,int rgb,double alpha){
         Vec3 x=a.scale(w),y=b.scale(h),z=n.scale(depth);Vec3 p=at.subtract(z),q=at.add(z);
-        g.quad(p.subtract(x).subtract(y),p.add(x).subtract(y),p.add(x).add(y),p.subtract(x).add(y),rgb,alpha,0);
-        g.quad(q.subtract(x).subtract(y),q.subtract(x).add(y),q.add(x).add(y),q.add(x).subtract(y),rgb,alpha,0);
-        g.quad(p.subtract(x).subtract(y),q.subtract(x).subtract(y),q.add(x).subtract(y),p.add(x).subtract(y),DARK,alpha,0);
-        g.quad(p.subtract(x).add(y),p.add(x).add(y),q.add(x).add(y),q.subtract(x).add(y),STEEL,alpha,0);
-        g.quad(p.subtract(x).subtract(y),p.subtract(x).add(y),q.subtract(x).add(y),q.subtract(x).subtract(y),DARK,alpha,0);
-        g.quad(p.add(x).subtract(y),q.add(x).subtract(y),q.add(x).add(y),p.add(x).add(y),rgb,alpha,0);
+        g.quad(p.subtract(x).subtract(y),p.add(x).subtract(y),p.add(x).add(y),p.subtract(x).add(y),rgb,alpha,RIVET_STEEL);
+        g.quad(q.subtract(x).subtract(y),q.subtract(x).add(y),q.add(x).add(y),q.add(x).subtract(y),rgb,alpha,RIVET_STEEL);
+        g.quad(p.subtract(x).subtract(y),q.subtract(x).subtract(y),q.add(x).subtract(y),p.add(x).subtract(y),DARK,alpha,RIVET_STEEL);
+        g.quad(p.subtract(x).add(y),p.add(x).add(y),q.add(x).add(y),q.subtract(x).add(y),STEEL,alpha,RIVET_STEEL);
+        g.quad(p.subtract(x).subtract(y),p.subtract(x).add(y),q.subtract(x).add(y),q.subtract(x).subtract(y),DARK,alpha,RIVET_STEEL);
+        g.quad(p.add(x).subtract(y),q.add(x).subtract(y),q.add(x).add(y),p.add(x).add(y),rgb,alpha,RIVET_STEEL);
     }
     private static void previewRing(AbilityMeshBuilder g,Vec3 center,double radius,double width,int color,double alpha,int segs){
         for(int i=0;i<segs;i++){
@@ -266,7 +266,7 @@ public final class RivetVfx {
         // Lift the luminous layers, retaining dark steel/dent contrast and the original model texture.
         double gain=q.color()==DARK?1.08:1.25;
         for(int shift:new int[]{0,8,16})color|=(int)Math.min(255,Math.round(((q.color()>>shift)&255)*gain))<<shift;
-        return new Quad(q.a(),q.b(),q.c(),q.d(),color,brightAlpha(q.alpha()),q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV());
+        return new Quad(q.a(),q.b(),q.c(),q.d(),color,brightAlpha(q.alpha()),q.material()==0 ? RIVET_STEEL : q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV());
     }
     /** Suppress duplicate floating hammer solid whenever the wielder's held hammer model is already rendered. */
     public static List<Quad> withoutDuplicateHammer(AbilityVfxPayload p,List<Quad> mesh){
@@ -312,7 +312,7 @@ public final class RivetVfx {
                     for(int i=0;i<remaining;i++){
                         double ox=(i-1)*0.95;
                         Vec3 lp=at.add(rightAxis.scale(ox)).add(0,RivetBarricades.HEIGHT+.09,0);
-                        g.plane(lp,rightAxis,d,.22,.14,KEHENG_HD_SPARK,lampColor,lampAlpha);
+                        g.plane(lp,rightAxis,d,.22,.14,RIVET_ARC,lampColor,lampAlpha);
                     }
                     // Built-in central front anchor socket status indicator (ready / recovery / tow-latched)
                     Vec3 socketCenter=at.add(0,1.15,0).add(d.scale(hd+.08));
@@ -320,15 +320,15 @@ public final class RivetVfx {
                     int aColor=latched?HOT_WHITE:(ready?CYAN:AMBER);
                     brackets(g,socketCenter,rightAxis,UP,d,latched?.20:.30,.09,aColor,.90);
                     if(latched){
-                        g.plane(socketCenter,rightAxis,UP,.19,.19,YIKE_HD_RING,CYAN,.95);
+                        g.plane(socketCenter,rightAxis,UP,.19,.19,RIVET_COIL,CYAN,.95);
                     }else if(!ready){
                         double spin=(p.started()+age)*.09;
                         Vec3 lug=socketCenter.add(rightAxis.scale(Math.cos(spin)*.30)).add(0,Math.sin(spin)*.30,0);
-                        g.plane(lug,rightAxis,UP,.035,.035,KEHENG_HD_SPARK,AMBER,.92);
+                        g.plane(lug,rightAxis,UP,.035,.035,RIVET_ARC,AMBER,.92);
                     }else for(int i=0;i<4;i++){
                         double a=i*Math.PI/2;
                         Vec3 lug=socketCenter.add(rightAxis.scale(Math.cos(a)*.29)).add(0,Math.sin(a)*.29,0);
-                        g.plane(lug,rightAxis,UP,.025,.025,KEHENG_HD_SPARK,CYAN,.88);
+                        g.plane(lug,rightAxis,UP,.025,.025,RIVET_ARC,CYAN,.88);
                     }
                     // Damage visual cue overlay: dent/crack at hits>=1, heavy sparks & red alert brackets at hits>=2
                     if(hits>=1){
@@ -352,16 +352,16 @@ public final class RivetVfx {
                 g.plane(center.add(v.scale(.12)),s,v,.10,.025,RIVET_HD_FRICTION,latched?CYAN:color,.88);
                 if(latched){
                     // Contracted tow-latch ring + central magnetic cyan lock pulse.
-                    g.plane(center,s,v,.20,.20,YIKE_HD_RING,CYAN,.95);
-                    g.plane(center,s,v,.09,.09,KEHENG_HD_SPARK,HOT_WHITE,.95);
+                    g.plane(center,s,v,.20,.20,RIVET_COIL,CYAN,.95);
+                    g.plane(center,s,v,.09,.09,RIVET_ARC,HOT_WHITE,.95);
                 }else if(!ready){
                     // One amber moving lug denotes recovery; ready has four stationary cyan lugs.
                     double spin=(p.started()+age)*.09;
                     Vec3 lug=center.add(s.scale(Math.cos(spin)*.36)).add(v.scale(Math.sin(spin)*.36));
-                    g.plane(lug,s,v,.035,.035,KEHENG_HD_SPARK,AMBER,.9);
+                    g.plane(lug,s,v,.035,.035,RIVET_ARC,AMBER,.9);
                 }else for(int i=0;i<4;i++){
                     double a=i*Math.PI/2;Vec3 lug=center.add(s.scale(Math.cos(a)*.35)).add(v.scale(Math.sin(a)*.35));
-                    g.plane(lug,s,v,.025,.025,KEHENG_HD_SPARK,CYAN,.85);
+                    g.plane(lug,s,v,.025,.025,RIVET_ARC,CYAN,.85);
                 }
             }
             case CHARGE->{
@@ -369,7 +369,7 @@ public final class RivetVfx {
                     double lift=smooth(p.angle());Vec3 head=at.add(d.scale(.55-.22*lift)).add(s.scale(-.64)).add(0,1.75+.30*lift,0);
                     double ready=-Math.toRadians(55);Vec3 hammerX=d.scale(Math.sin(ready)).subtract(s.scale(Math.cos(ready)));
                     MODELS.appendOriented(solids,useLod?"hammer_lod":"hammer",head,UP,hammerX,1.45,RIVET_MODEL,1);
-                    g.plane(head.add(d.scale(.025)),s,UP,.28,.13,YIKE_HD_VEIL,AMBER,.35+.35*lift);
+                    g.plane(head.add(d.scale(.025)),s,UP,.28,.13,RIVET_FLUX,AMBER,.35+.35*lift);
                     // Short piston compression lines hug the head, rather than covering the full melee arc.
                     for(int i=0;i<3;i++){
                         Vec3 c=head.add(s.scale((i-1)*.16)).add(d.scale(.10));
@@ -391,7 +391,7 @@ public final class RivetVfx {
                         g.line(c.add(s.scale(.42)),c.add(d.scale(.22)),UP,.045,AMBER,alpha);
                     }
                     brackets(g,at.add(d.scale(.55)).add(0,.72,0),s,UP,d,.48-.08*progress,.17,AMBER,.45+.4*progress);
-                    g.plane(at.add(d.scale(.58)).add(0,.72,0),s,UP,.38,.25,YIKE_HD_VEIL,STEEL,.24+.2*progress);
+                    g.plane(at.add(d.scale(.58)).add(0,.72,0),s,UP,.38,.25,RIVET_FLUX,STEEL,.24+.2*progress);
                     if(debris)g.sparks(at.add(s.scale(.5)).add(0,.15,0),.28,AMBER);
                 }
             }
@@ -407,7 +407,7 @@ public final class RivetVfx {
                     Vec3 fa=d.scale(Math.cos(a)).add(s.scale(Math.sin(a))),fb=d.scale(Math.cos(b)).add(s.scale(Math.sin(b)));
                     Vec3 ca=at.add(fa.scale(2.35)).add(0,.95,0),cb=at.add(fb.scale(2.35)).add(0,.95,0);
                     double opacity=(.2+.7*(i+1.0)/steps)*(1-.7*t);
-                    g.quad(ca.add(0,-.05,0),cb.add(0,-.05,0),cb.add(0,.14,0),ca.add(0,.14,0),DARK,opacity,0);
+                    g.quad(ca.add(0,-.05,0),cb.add(0,-.05,0),cb.add(0,.14,0),ca.add(0,.14,0),DARK,opacity,RIVET_STEEL);
                     g.quad(ca,cb,cb.add(0,.07,0),ca.add(0,.07,0),p.angle()==111?ORANGE:CYAN,opacity,RIVET_HD_FRICTION);
                     g.line(ca.add(0,.07,0),cb.add(0,.07,0),UP,.025,p.angle()==111?HOT_WHITE:STEEL,opacity);
                 }
@@ -434,7 +434,7 @@ public final class RivetVfx {
                 }
                 if(!released){
                     double phase=((p.started()+age)*.11)%1;Vec3 pulse=start.lerp(stop,1-phase);
-                    g.plane(pulse,s,v,.065,.065,KEHENG_HD_SPARK,CYAN,.8);
+                    g.plane(pulse,s,v,.065,.065,RIVET_ARC,CYAN,.8);
                     brackets(g,stop.subtract(d.scale(.025)),s,v,d,.15,.06,CYAN,.65);
                 }else{
                     g.plane(stop,s,v,.13+.09*t,.13+.09*t,RIVET_HD_COMPRESSION,AMBER,.65*(1-t));
@@ -480,13 +480,13 @@ public final class RivetVfx {
                     Vec3 c=at.add(f.scale(radius*(1.18-.18*deployment)+rebound)).add(0,station?.52:.8,0);
                     if(module){
                         box(g,c,right,UP,f,.12,.09,.05,STEEL,.8*opacity);
-                        g.plane(c.add(f.scale(.06)),right,UP,.06,.04,KEHENG_HD_SPARK,CYAN,opacity);
+                        g.plane(c.add(f.scale(.06)),right,UP,.06,.04,RIVET_ARC,CYAN,opacity);
                         continue;
                     }
                     box(g,c,right,UP,f,station?.18:.26,station?.25:.42,.025,STEEL,.34*opacity);
                     // Mechanical braces stay separate from the translucent shield pane.
                     g.line(c.add(right.scale(-.23)).add(0,-.28,0),c.add(right.scale(.23)).add(0,.28,0),f,.032,AMBER,.8*opacity);
-                    g.plane(c.add(f.scale(.03)),right,UP,.28,station?.29:.46,YIKE_HD_SHIELD,protocol?AMBER:CYAN,.47*opacity);
+                    g.plane(c.add(f.scale(.03)),right,UP,.28,station?.29:.46,RIVET_GUARD,protocol?AMBER:CYAN,.47*opacity);
                 }
                 g.ring(at.add(0,.05,0),radius,.035,protocol?CYAN:AMBER,.55*opacity);
             }
@@ -538,7 +538,7 @@ public final class RivetVfx {
                     if(!far)box(g,node.add(0,.10+.10*deploy*(1-fold),0),right,UP,f,.12,.18*(1-.45*fold),.05,
                             AMBER,(flashing?1:.8)*opacity);
                     Vec3 lamp=node.add(0,.35*(1-.45*fold),0);
-                    g.plane(lamp,right,UP,flashing?.07:.045,flashing?.14:.10,KEHENG_HD_SPARK,flashing?HOT_WHITE:CYAN,
+                    g.plane(lamp,right,UP,flashing?.07:.045,flashing?.14:.10,RIVET_ARC,flashing?HOT_WHITE:CYAN,
                             (flashing?1:warning?.45:.8)*opacity);
                     g.line(node.add(right.scale(-.27)),node.add(right.scale(.27)),UP,.035,flashing?HOT_WHITE:STEEL,
                             (flashing?1:.7)*opacity);
@@ -569,7 +569,7 @@ public final class RivetVfx {
                         double phase=Math.acos(Math.clamp(normal.dot(radial),-1,1))/Math.PI;
                         double pulse=Math.max(0,1-Math.abs(phase-t*1.3)*4);
                         if(pulse>0)g.plane(at.add(radial.scale(3.9)).add(0,.35,0),side(radial),UP,
-                                .14,.24,KEHENG_HD_SPARK,HOT_WHITE,pulse);
+                                .14,.24,RIVET_ARC,HOT_WHITE,pulse);
                     }
                 }else if(stage==WELD || stage==CRUSH){
                     if(debris)g.sparks(at,.7,stage==WELD?ORANGE:CYAN);
@@ -584,8 +584,8 @@ public final class RivetVfx {
                 }else if(stage==PERFECT_ANCHOR_HIT){
                     // White-cyan double ring + radial steel lock spikes + intense central piston flash.
                     double spread=.40+.75*smooth(t);
-                    g.plane(at.subtract(d.scale(.03)),s,v,spread*.95,spread*.95,YIKE_HD_RING,CYAN,.95*fade);
-                    g.plane(at.subtract(d.scale(.06)),s,v,spread*.62,spread*.62,YIKE_HD_RING,HOT_WHITE,.98*fade);
+                    g.plane(at.subtract(d.scale(.03)),s,v,spread*.95,spread*.95,RIVET_COIL,CYAN,.95*fade);
+                    g.plane(at.subtract(d.scale(.06)),s,v,spread*.62,spread*.62,RIVET_COIL,HOT_WHITE,.98*fade);
                     brackets(g,at.subtract(d.scale(.08)),s,v,d,.95-.48*smooth(t),.24,HOT_WHITE,.95*fade);
                     int n=useLod?4:8;
                     for(int i=0;i<n;i++){
@@ -623,11 +623,11 @@ public final class RivetVfx {
                     brackets(g,at.add(0,.85,0),s,UP,d,.54+.025*Math.sin(age*5),.22,AMBER,.95);
                 }else if(stage==VENT){
                     if(!far)for(int sign:new int[]{-1,1})
-                        g.plane(at.add(s.scale(sign*(.3+.4*t))).add(0,t*.45,0),s,UP,.16,.22,YIKE_HD_VEIL,HOT_WHITE,fade*.6);
+                        g.plane(at.add(s.scale(sign*(.3+.4*t))).add(0,t*.45,0),s,UP,.16,.22,RIVET_FLUX,HOT_WHITE,fade*.6);
                 }else if(stage==BARRICADE_SHATTER){
                     // High-pressure explosive burst on R-B carrying enemy through own barricade.
                     double spread=.65+1.45*smooth(t);
-                    g.plane(at,s,UP,spread,spread,YIKE_HD_RING,CYAN,.95*fade);
+                    g.plane(at,s,UP,spread,spread,RIVET_COIL,CYAN,.95*fade);
                     g.plane(at.add(d.scale(.05)),s,UP,spread*.72,spread*.72,RIVET_HD_COMPRESSION,ORANGE,.95*fade);
                     g.ring(at.add(0,-.6,0),spread*1.25,.08,HOT_WHITE,.92*fade);
                     if(!far)for(int sign:new int[]{-1,1}){
@@ -644,11 +644,11 @@ public final class RivetVfx {
                 }else if(stage==ANCHOR_HIT){
                     // Compression first, four jaws close next, then a separate cyan lock flash.
                     double close=smooth((age-1)/4),r=.92-.45*close;
-                    g.plane(at.subtract(d.scale(.025)),s,v,.38+.35*t,.38+.35*t,SHUO_IMPACT,DARK,.8*fade);
+                    g.plane(at.subtract(d.scale(.025)),s,v,.38+.35*t,.38+.35*t,RIVET_HD_COMPRESSION,DARK,.8*fade);
                     if(age<4)g.plane(at.subtract(d.scale(.045)),s,v,.32+.18*t,.32+.18*t,RIVET_HD_COMPRESSION,AMBER,.95*(1-age/4));
                     brackets(g,at.subtract(d.scale(.065)),s,v,d,r,.22,CYAN,.95*fade);
                     if(age>2){
-                        g.plane(at.subtract(d.scale(.085)),s,v,.28,.28,YIKE_HD_RING,CYAN,.85*fade);
+                        g.plane(at.subtract(d.scale(.085)),s,v,.28,.28,RIVET_COIL,CYAN,.85*fade);
                         for(int i=0;i<4;i++){
                             double a=i*Math.PI/2;Vec3 f=s.scale(Math.cos(a)).add(v.scale(Math.sin(a)));
                             g.line(at.add(f.scale(.12)).subtract(d.scale(.10)),at.add(f.scale(.35)).subtract(d.scale(.10)),d,.032,STEEL,.8*fade);
@@ -675,7 +675,7 @@ public final class RivetVfx {
                     };
                     double spread=(charge?.50:.30)+(charge?.75:.50)*smooth(t);
                     // Dark contact dent, sharp HD compression, then hard-edged radial splinters.
-                    g.plane(at.subtract(d.scale(.025)),s,v,spread*.85,spread*.85,SHUO_IMPACT,DARK,.9*fade);
+                    g.plane(at.subtract(d.scale(.025)),s,v,spread*.85,spread*.85,RIVET_HD_COMPRESSION,DARK,.9*fade);
                     if(age<5)g.plane(at.subtract(d.scale(.045)),s,v,spread,spread,RIVET_HD_COMPRESSION,primaryCol,.95*fade);
                     int n=far?4:useLod?5:8;
                     for(int i=0;i<n;i++){

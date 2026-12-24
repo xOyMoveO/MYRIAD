@@ -505,9 +505,9 @@ public final class WindVfxGeometry {
                     }
                     break;
                 }
-                if(warning){g.decal(at.add(0,.015,0),r*.75,WIND_SIGIL,0xFFFFFF,.5);break;}
+                if(warning){g.decal(at.add(0,.015,0),r*.75,WIND_COMPASS,0xFFFFFF,.5);break;}
                 if(p.variant()==3){ // Enemy mark is above the feet, not an implied large damage field.
-                    g.plane(at.add(0,.8,0),s,UP,.3,.4,WIND_SIGIL,0xFFFFFF,.96);
+                    g.plane(at.add(0,.8,0),s,UP,.3,.4,WIND_COMPASS,0xFFFFFF,.96);
                     rotor(g,at.add(0,.12,0),Math.min(r,.6),age*.035);
                 }else if(p.variant()==4&&p.angle()==360){
                     // Battlefield Wind Eye: hollow ring exposing floor; subtle rotating feather shards (reduced keeps clean ring)
@@ -526,7 +526,7 @@ public final class WindVfxGeometry {
                         feather(g,point,new Vec3(-Math.sin(a),0,Math.cos(a)),UP,.60,.20);
                     }
                     for(int i=0;i<2;i++)g.bladeArc(at.add(0,.22,0),r*.83,age*.014+i*Math.PI,Math.PI*.25,Math.min(.18,r*.15),.12,0xD6F3E3,0x3A7C69);
-                    g.decal(at.add(0,.025,0),Math.min(r*.55,.8),WIND_SIGIL,0xFFFFFF,.85);
+                    g.decal(at.add(0,.025,0),Math.min(r*.55,.8),WIND_COMPASS,0xFFFFFF,.85);
                 }
             }
             case SHIELD -> {
@@ -556,7 +556,7 @@ public final class WindVfxGeometry {
                 rotor(g,at.add(0,.12,0),.65,age*.12);
                 for(int i=0;i<4;i++){
                     Vec3 point=at.lerp(end,(i+.4)/4);
-                    g.plane(point.add(0,.035,0),s,d,Math.max(.15,r),.35,WIND_SIGIL,0xFFFFFF,.62);
+                    g.plane(point.add(0,.035,0),s,d,Math.max(.15,r),.35,WIND_COMPASS,0xFFFFFF,.62);
                 }
             }
             case WALL -> {
