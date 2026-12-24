@@ -51,7 +51,7 @@ public final class ThunderThirdStrikeChecks {
                 int splashes=0;float splash=20+9.6f*(rank-1)+.2f*strength;
                 for(int i=1;i<4;i++){float loss=1000-targets.get(i).getHealth();if(loss>0){splashes++;h.assertTrue(Math.abs(loss-splash)<.01,"Lightning splash hits charged targets with fixed rank growth and cannot crit");}}
                 h.assertTrue(splashes==2&&AbilityRuntime.context(p,skill).memory().count==0,"Exactly two splashes, no recursive passive stacks: splashes="+splashes+" count="+AbilityRuntime.context(p,skill).memory().count);
-                h.assertTrue(AbilityFormulaText.evaluate(skill.description(),rank,strength).contains("4秒内每第3次有效普攻"),"Tooltip describes reworked PA");
+                h.assertTrue(AbilityFormulaText.evaluate(skill.description(),rank,strength).contains("相邻命中间隔不超过 4 秒"),"Tooltip describes reworked PA");
             }
             AbilityRuntime.clear(p);hit(p,main);hit(p,main);
             var memory=AbilityRuntime.context(p,skill).memory();memory.last-=81;hit(p,main);

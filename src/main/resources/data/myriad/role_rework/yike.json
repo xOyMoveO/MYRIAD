@@ -24,7 +24,7 @@
         0
       ],
       "name": "稳态屏障",
-      "description": "建档满 {path_window_seconds} 秒后，若最近 {path_window_seconds} 秒水平累计移动 ≤{max_path_blocks} 格，下次施放主动技能获持续 {shield_seconds} 秒的 {support0} 护盾（内置冷却 {internal_cooldown_seconds} 秒，按真实时间计）。在己方折光棱镜 {prism_radius_blocks} 格内触发时，护盾提高 {prism_shield_bonus_percent}% 并回复 {prism_mana_restore} 点法力。炮台姿态下折射炮弹命中敌方英雄或假人时，护盾提高 {prism_shield_bonus_percent}%，且无论是否在冷却或移动中，每次开炮均固定回复 {prism_mana_restore} 点法力。",
+      "description": "建档满 {path_window_seconds} 秒后，若最近 {path_window_seconds} 秒水平累计移动 ≤{max_path_blocks} 格，下次施放主动技能获持续 {shield_seconds} 秒的 {support0} 护盾（内置冷却 {internal_cooldown_seconds} 秒，按真实时间计）。在己方折光棱镜 {prism_radius_blocks} 格内触发时，护盾提高 {prism_shield_bonus_percent}% 并回复 {prism_mana_restore} 点法力。炮台姿态下折射炮弹命中敌方英雄或假人时，无论是否在冷却或移动中，均回复 {prism_mana_restore} 点法力（每次施法至多一次，与棱镜旁触发回蓝共用）。若本次施法已获未过期且未强化的护盾，将其提升 {prism_shield_bonus_percent}%；若被动就绪则获得强化护盾。",
       "iconAlias": "yike_steady_barrier"
     },
     {
