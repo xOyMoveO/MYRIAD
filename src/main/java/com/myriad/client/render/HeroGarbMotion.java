@@ -13,18 +13,23 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Shared client locomotion inertia & skill-event tracker for Chixiao, Tianxing, Lingyuan, and Hanze
- * third-person dynamic cosmetics. Works uniformly for both local and remote players without new packets.
+ * Shared client locomotion inertia & skill-event tracker for MYRIAD third-person dynamic cosmetics.
+ * Works uniformly for both local and remote players without new packets.
  */
 public final class HeroGarbMotion {
     public static final int THEME_YINGXIAO = 0;
     public static final int THEME_TIANXING = 1;
+    public static final int THEME_XUANCHEN = 3;
     public static final int THEME_LINGYUAN = 5;
     public static final int THEME_HANZE = 6;
+    public static final int THEME_QINGLUO = 7;
     public static final int THEME_CHIXIAO = 8;
     public static final int THEME_YUNSHENG = 9;
     public static final int THEME_SHUO = 10;
+    public static final int THEME_KEHENG = 11;
+    public static final int THEME_YIKE = 12;
     public static final int THEME_RIVET = 13;
+    public static final int THEME_LUOXIA = 14;
 
     public record Frame(
             float speed, float runBlend, float lateral, float stop, float land, float vertical,
@@ -145,7 +150,12 @@ public final class HeroGarbMotion {
                 || item.is(ModItems.YUNSHENG_BELL.get())
                 || item.is(ModItems.SHUO_SWORD.get())
                 || item.is(ModItems.RIVET_HAMMER.get())
-                || item.is(ModItems.YINGCI.get());
+                || item.is(ModItems.YINGCI.get())
+                || item.is(ModItems.QINGLUO_STAFF.get())
+                || item.is(ModItems.ZHENQI.get())
+                || item.is(ModItems.HONG_LIE.get())
+                || item.is(ModItems.GUIXIA_BOW.get())
+                || item.is(ModItems.HENGKE.get());
     }
 
     public static void reset() {
@@ -182,7 +192,9 @@ public final class HeroGarbMotion {
         int theme = p.theme();
         if (theme != THEME_YINGXIAO && theme != THEME_CHIXIAO && theme != THEME_TIANXING
                 && theme != THEME_LINGYUAN && theme != THEME_HANZE
-                && theme != THEME_YUNSHENG && theme != THEME_SHUO && theme != THEME_RIVET) {
+                && theme != THEME_YUNSHENG && theme != THEME_SHUO && theme != THEME_RIVET
+                && theme != THEME_QINGLUO && theme != THEME_XUANCHEN && theme != THEME_YIKE
+                && theme != THEME_LUOXIA && theme != THEME_KEHENG) {
             return;
         }
         var mc = Minecraft.getInstance();
@@ -337,6 +349,108 @@ public final class HeroGarbMotion {
                     else t.extendBurst(now, 22);
                 } else if (variant == 3) { // W 战术锚点 / 钢钉路障
                     t.extendBurst(now, 16);
+                }
+            }
+            case THEME_QINGLUO -> {
+                if (variant == 6) { // R-A 万木春晖
+                    t.extendUlt(now, Math.max(70, life));
+                    t.extendBurst(now, 24);
+                } else if (variant == 7) { // R-B 悬壶借命
+                    t.extendUlt(now, Math.max(80, life));
+                    t.extendGuard(now, Math.max(80, life));
+                } else if (variant == 4) { // E-A 护心丹阵
+                    t.extendGuard(now, Math.max(60, life));
+                    t.extendBurst(now, 18);
+                } else if (variant == 5) { // E-B 千丝渡厄
+                    t.extendDash(now, 22);
+                    t.extendGuard(now, 36);
+                } else if (variant == 3) { // W 缚生藤
+                    t.extendCharge(now, 14);
+                    t.extendBurst(now, 18);
+                } else if (variant == 2) { // Q 青藤玉露
+                    t.extendBurst(now, 18);
+                }
+            }
+            case THEME_XUANCHEN -> {
+                if (variant == 6) { // R-A 周天覆阵
+                    if (kind == AbilityVfxGeometry.CHARGE || (kind == AbilityVfxGeometry.SEAL && Math.round(p.angle()) == 359)) {
+                        t.extendCharge(now, Math.max(16, life));
+                    } else {
+                        t.extendUlt(now, Math.max(70, life));
+                        t.extendBurst(now, 24);
+                    }
+                } else if (variant == 7) { // R-B 墨境封界
+                    t.extendUlt(now, Math.max(70, life));
+                    t.extendGuard(now, Math.max(60, life));
+                    t.extendBurst(now, 22);
+                } else if (variant == 5) { // E-B 墨阳护阵
+                    t.extendGuard(now, Math.max(60, life));
+                    t.extendBurst(now, 18);
+                } else if (variant == 3) { // W 双向墨门
+                    t.extendGuard(now, 45);
+                    t.extendDash(now, 20);
+                } else if (variant == 2 || variant == 4) { // Q 灵符 / E-A 墨矢齐发
+                    t.extendBurst(now, 20);
+                }
+            }
+            case THEME_YIKE -> {
+                if (variant == 7) { // R-B 折光终炮
+                    if (kind == AbilityVfxGeometry.CHARGE) t.extendCharge(now, 18);
+                    else { t.extendUlt(now, Math.max(55, life)); t.extendBurst(now, 24); }
+                } else if (variant == 6) { // R-A 远轨重炮
+                    if (kind == AbilityVfxGeometry.CHARGE || kind == AbilityVfxGeometry.SEAL) t.extendCharge(now, Math.max(18, life));
+                    else { t.extendUlt(now, Math.max(55, life)); t.extendBurst(now, 26); }
+                } else if (variant == 4) { // E-A 定轨炮架
+                    t.extendGuard(now, Math.max(70, life));
+                    t.extendCharge(now, 16);
+                } else if (variant == 5) { // E-B 机动炮阵
+                    t.extendDash(now, Math.max(40, life));
+                    t.extendBurst(now, 18);
+                } else if (variant == 3) { // W 折光棱镜
+                    t.extendBurst(now, 20);
+                } else if (variant == 2) { // Q 虹轨光弹
+                    if (kind == AbilityVfxGeometry.CHARGE) t.extendCharge(now, 14);
+                    else t.extendBurst(now, 18);
+                }
+            }
+            case THEME_LUOXIA -> {
+                if (variant == 6) { // R-A 千羽照野
+                    if (kind == AbilityVfxGeometry.CHARGE) t.extendCharge(now, 16);
+                    else { t.extendUlt(now, Math.max(55, life)); t.extendBurst(now, 24); }
+                } else if (variant == 7) { // R-B 霞沉一线
+                    if (kind == AbilityVfxGeometry.CHARGE || kind == AbilityVfxGeometry.BEAM) t.extendCharge(now, 22);
+                    else { t.extendUlt(now, Math.max(55, life)); t.extendBurst(now, 26); }
+                } else if (variant == 3) { // W 斜照撤步
+                    t.extendDash(now, 26);
+                    t.extendBurst(now, 16);
+                } else if (variant == 4) { // E-A 飞羽连弦
+                    t.extendBurst(now, 22);
+                    t.extendDash(now, 14);
+                } else if (variant == 5) { // E-B 一点残阳
+                    if (kind == AbilityVfxGeometry.CHARGE) t.extendCharge(now, 16);
+                    else t.extendBurst(now, 24);
+                } else if (variant == 2) { // Q 雁过霞痕
+                    t.extendBurst(now, 18);
+                }
+            }
+            case THEME_KEHENG -> {
+                if (variant == 6) { // R-A 越界一秒
+                    t.extendUlt(now, Math.max(70, life));
+                    t.extendGuard(now, Math.max(60, life));
+                    t.extendBurst(now, 22);
+                } else if (variant == 7) { // R-B 终刻贯穿
+                    if (kind == AbilityVfxGeometry.CHARGE || kind == AbilityVfxGeometry.SEAL) t.extendCharge(now, Math.max(18, life));
+                    else { t.extendUlt(now, Math.max(55, life)); t.extendDash(now, 24); t.extendBurst(now, 26); }
+                } else if (variant == 4) { // E-A 滞时界
+                    t.extendGuard(now, Math.max(70, life));
+                    t.extendBurst(now, 18);
+                } else if (variant == 5) { // E-B 后刻
+                    t.extendDash(now, 22);
+                    t.extendBurst(now, 20);
+                } else if (variant == 3) { // W 错拍步
+                    t.extendDash(now, 24);
+                } else if (variant == 2) { // Q 延针
+                    t.extendBurst(now, 18);
                 }
             }
             default -> {}

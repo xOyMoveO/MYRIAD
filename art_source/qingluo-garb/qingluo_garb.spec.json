@@ -1,0 +1,6577 @@
+{
+  "meta": {
+    "name": "qingluo_garb",
+    "description": "Qingluo third-person cosmetics (twin high buns with cream herb blossoms, jade brow pendant, jade medicine gourd collar, orbiting Spirit Dew-Buds, botanical shawl sleeves, leaf skirt)",
+    "schema_version": 1
+  },
+  "target": "item",
+  "atlas": {
+    "width": 64,
+    "height": 16,
+    "regions": [
+      {
+        "id": "hair_dark",
+        "rect": [
+          0,
+          0,
+          4,
+          4
+        ],
+        "fill": "#2B1B16"
+      },
+      {
+        "id": "hair_mid",
+        "rect": [
+          4,
+          0,
+          4,
+          4
+        ],
+        "fill": "#482D24"
+      },
+      {
+        "id": "hair_hi",
+        "rect": [
+          8,
+          0,
+          4,
+          4
+        ],
+        "fill": "#724632"
+      },
+      {
+        "id": "cream_dark",
+        "rect": [
+          12,
+          0,
+          4,
+          4
+        ],
+        "fill": "#C8BEA2"
+      },
+      {
+        "id": "cream_mid",
+        "rect": [
+          16,
+          0,
+          4,
+          4
+        ],
+        "fill": "#E5DEC7"
+      },
+      {
+        "id": "cream_hi",
+        "rect": [
+          20,
+          0,
+          4,
+          4
+        ],
+        "fill": "#F7F2E2"
+      },
+      {
+        "id": "sage_dark",
+        "rect": [
+          24,
+          0,
+          4,
+          4
+        ],
+        "fill": "#2F5441"
+      },
+      {
+        "id": "sage_mid",
+        "rect": [
+          28,
+          0,
+          4,
+          4
+        ],
+        "fill": "#4E7E57"
+      },
+      {
+        "id": "sage_hi",
+        "rect": [
+          32,
+          0,
+          4,
+          4
+        ],
+        "fill": "#86B853"
+      },
+      {
+        "id": "jade_mid",
+        "rect": [
+          36,
+          0,
+          4,
+          4
+        ],
+        "fill": "#5CB874"
+      },
+      {
+        "id": "jade_hi",
+        "rect": [
+          40,
+          0,
+          4,
+          4
+        ],
+        "fill": "#A8E89E"
+      },
+      {
+        "id": "gold_mid",
+        "rect": [
+          44,
+          0,
+          4,
+          4
+        ],
+        "fill": "#D6A142"
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "hair_hair_dark_0",
+      "pos": [
+        4.625,
+        16.0,
+        5.75
+      ],
+      "size": [
+        6.75,
+        0.625,
+        3.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_mid_1",
+      "pos": [
+        5.375,
+        16.625,
+        5.875
+      ],
+      "size": [
+        5.25,
+        0.375,
+        2.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_gold_mid_2",
+      "pos": [
+        7.875,
+        15.125,
+        12.0
+      ],
+      "size": [
+        0.25,
+        0.875,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_gold_mid_3",
+      "pos": [
+        7.625,
+        14.625,
+        12.0
+      ],
+      "size": [
+        0.75,
+        0.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_jade_mid_4",
+      "pos": [
+        7.6875,
+        13.875,
+        12.125
+      ],
+      "size": [
+        0.625,
+        0.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_jade_hi_5",
+      "pos": [
+        7.875,
+        14.125,
+        12.25
+      ],
+      "size": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_dark_6",
+      "pos": [
+        2.375,
+        15.75,
+        5.875
+      ],
+      "size": [
+        2.75,
+        2.75,
+        2.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_mid_7",
+      "pos": [
+        2.5,
+        18.5,
+        6.25
+      ],
+      "size": [
+        2.0,
+        0.375,
+        2.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_hi_8",
+      "pos": [
+        2.875,
+        16.625,
+        8.625
+      ],
+      "size": [
+        1.75,
+        1.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_cream_hi_9",
+      "pos": [
+        4.125,
+        16.125,
+        8.875
+      ],
+      "size": [
+        1.5,
+        1.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_gold_mid_10",
+      "pos": [
+        4.5,
+        16.5,
+        9.375
+      ],
+      "size": [
+        0.75,
+        0.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_sage_hi_11",
+      "pos": [
+        3.375,
+        17.5,
+        8.75
+      ],
+      "size": [
+        0.75,
+        0.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_sage_mid_12",
+      "pos": [
+        5.125,
+        17.625,
+        8.625
+      ],
+      "size": [
+        0.75,
+        0.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_gold_mid_13",
+      "pos": [
+        1.875,
+        16.625,
+        6.9375
+      ],
+      "size": [
+        0.5,
+        0.625,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_jade_hi_14",
+      "pos": [
+        1.875,
+        14.375,
+        7.0
+      ],
+      "size": [
+        0.5,
+        2.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_cream_mid_15",
+      "pos": [
+        1.9375,
+        13.25,
+        7.0625
+      ],
+      "size": [
+        0.375,
+        1.125,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_mid_16",
+      "pos": [
+        3.5,
+        11.75,
+        8.25
+      ],
+      "size": [
+        0.5,
+        4.0,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_gold_mid_17",
+      "pos": [
+        3.5,
+        11.25,
+        7.5
+      ],
+      "size": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_jade_hi_18",
+      "pos": [
+        3.4375,
+        10.25,
+        7.4375
+      ],
+      "size": [
+        0.625,
+        1.0,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_dark_19",
+      "pos": [
+        10.875,
+        15.75,
+        5.875
+      ],
+      "size": [
+        2.75,
+        2.75,
+        2.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_mid_20",
+      "pos": [
+        11.5,
+        18.5,
+        6.25
+      ],
+      "size": [
+        2.0,
+        0.375,
+        2.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_hi_21",
+      "pos": [
+        11.375,
+        16.625,
+        8.625
+      ],
+      "size": [
+        1.75,
+        1.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_cream_hi_22",
+      "pos": [
+        10.375,
+        16.125,
+        8.875
+      ],
+      "size": [
+        1.5,
+        1.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_gold_mid_23",
+      "pos": [
+        10.75,
+        16.5,
+        9.375
+      ],
+      "size": [
+        0.75,
+        0.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_sage_hi_24",
+      "pos": [
+        11.875,
+        17.5,
+        8.75
+      ],
+      "size": [
+        0.75,
+        0.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_sage_mid_25",
+      "pos": [
+        10.125,
+        17.625,
+        8.625
+      ],
+      "size": [
+        0.75,
+        0.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_gold_mid_26",
+      "pos": [
+        13.625,
+        16.625,
+        6.9375
+      ],
+      "size": [
+        0.5,
+        0.625,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_jade_hi_27",
+      "pos": [
+        13.625,
+        14.375,
+        7.0
+      ],
+      "size": [
+        0.5,
+        2.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_cream_mid_28",
+      "pos": [
+        13.6875,
+        13.25,
+        7.0625
+      ],
+      "size": [
+        0.375,
+        1.125,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_mid_29",
+      "pos": [
+        12.0,
+        11.75,
+        8.25
+      ],
+      "size": [
+        0.5,
+        4.0,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_gold_mid_30",
+      "pos": [
+        12.0,
+        11.25,
+        7.5
+      ],
+      "size": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_jade_hi_31",
+      "pos": [
+        11.9375,
+        10.25,
+        7.4375
+      ],
+      "size": [
+        0.625,
+        1.0,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_dark_32",
+      "pos": [
+        5.125,
+        12.0,
+        3.375
+      ],
+      "size": [
+        5.75,
+        3.75,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_dark",
+          "uv": [
+            1,
+            1,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_mid_33",
+      "pos": [
+        5.75,
+        9.5,
+        3.25
+      ],
+      "size": [
+        4.5,
+        2.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_mid",
+          "uv": [
+            5,
+            1,
+            7,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "hair_hair_hi_34",
+      "pos": [
+        6.5,
+        12.5,
+        3.125
+      ],
+      "size": [
+        3.0,
+        2.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "south": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "east": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "west": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "up": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        },
+        "down": {
+          "region": "hair_hi",
+          "uv": [
+            9,
+            1,
+            11,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_cream_mid_35",
+      "pos": [
+        4.25,
+        6.0,
+        5.25
+      ],
+      "size": [
+        7.5,
+        2.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_sage_dark_36",
+      "pos": [
+        4.875,
+        8.5,
+        5.0625
+      ],
+      "size": [
+        6.25,
+        0.5,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_cream_hi_37",
+      "pos": [
+        5.125,
+        6.25,
+        5.0
+      ],
+      "size": [
+        5.75,
+        1.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_cream_mid_38",
+      "pos": [
+        4.0,
+        7.5,
+        5.75
+      ],
+      "size": [
+        1.5,
+        1.0,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_sage_mid_39",
+      "pos": [
+        4.59,
+        5.25,
+        10.125
+      ],
+      "size": [
+        1.75,
+        2.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_cream_mid_40",
+      "pos": [
+        10.5,
+        7.5,
+        5.75
+      ],
+      "size": [
+        1.5,
+        1.0,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_sage_mid_41",
+      "pos": [
+        9.66,
+        5.25,
+        10.125
+      ],
+      "size": [
+        1.75,
+        2.25,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_cream_hi_42",
+      "pos": [
+        5.875,
+        5.5,
+        10.5
+      ],
+      "size": [
+        4.25,
+        1.5,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_sage_dark_43",
+      "pos": [
+        6.0,
+        6.0,
+        10.75
+      ],
+      "size": [
+        3.0,
+        0.375,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_gold_mid_44",
+      "pos": [
+        8.75,
+        6.125,
+        10.875
+      ],
+      "size": [
+        0.75,
+        0.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_gold_mid_45",
+      "pos": [
+        6.9375,
+        5.5,
+        10.9375
+      ],
+      "size": [
+        0.625,
+        0.375,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_jade_mid_46",
+      "pos": [
+        6.6875,
+        4.625,
+        10.8125
+      ],
+      "size": [
+        1.125,
+        0.875,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_gold_mid_47",
+      "pos": [
+        6.8125,
+        4.375,
+        10.75
+      ],
+      "size": [
+        0.875,
+        0.25,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_jade_mid_48",
+      "pos": [
+        6.5,
+        3.0,
+        10.75
+      ],
+      "size": [
+        1.5,
+        1.375,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_jade_hi_49",
+      "pos": [
+        6.875,
+        3.375,
+        11.5
+      ],
+      "size": [
+        0.75,
+        0.75,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_cream_hi_50",
+      "pos": [
+        7.0,
+        2.125,
+        11.0
+      ],
+      "size": [
+        0.5,
+        0.875,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_sage_dark_51",
+      "pos": [
+        6.125,
+        2.5,
+        5.25
+      ],
+      "size": [
+        3.75,
+        3.0,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_cream_hi_52",
+      "pos": [
+        6.75,
+        3.0,
+        5.0
+      ],
+      "size": [
+        2.5,
+        2.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "collar_jade_hi_53",
+      "pos": [
+        7.5,
+        3.5,
+        4.75
+      ],
+      "size": [
+        1.0,
+        1.0,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_sage_dark_54",
+      "pos": [
+        7.5,
+        6.0,
+        7.5
+      ],
+      "size": [
+        1.0,
+        1.25,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_sage_mid_55",
+      "pos": [
+        8.625,
+        6.75,
+        7.625
+      ],
+      "size": [
+        1.0,
+        1.0,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_sage_mid_56",
+      "pos": [
+        6.375,
+        6.75,
+        7.625
+      ],
+      "size": [
+        1.0,
+        1.0,
+        0.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_sage_hi_57",
+      "pos": [
+        7.625,
+        6.75,
+        6.375
+      ],
+      "size": [
+        0.75,
+        1.0,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_sage_hi_58",
+      "pos": [
+        7.625,
+        6.75,
+        8.625
+      ],
+      "size": [
+        0.75,
+        1.0,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_cream_hi_59",
+      "pos": [
+        7.125,
+        7.25,
+        7.125
+      ],
+      "size": [
+        1.75,
+        1.75,
+        1.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_hi",
+          "uv": [
+            21,
+            1,
+            23,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_jade_mid_60",
+      "pos": [
+        7.5,
+        7.625,
+        6.875
+      ],
+      "size": [
+        1.0,
+        1.125,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_jade_mid_61",
+      "pos": [
+        7.5,
+        7.625,
+        8.875
+      ],
+      "size": [
+        1.0,
+        1.125,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_mid",
+          "uv": [
+            37,
+            1,
+            39,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_jade_hi_62",
+      "pos": [
+        7.375,
+        9.0,
+        7.375
+      ],
+      "size": [
+        1.25,
+        1.0,
+        1.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "bud_gold_mid_63",
+      "pos": [
+        7.6875,
+        10.0,
+        7.6875
+      ],
+      "size": [
+        0.625,
+        0.75,
+        0.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_cream_mid_64",
+      "pos": [
+        11.875,
+        7.125,
+        5.625
+      ],
+      "size": [
+        4.75,
+        1.375,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_sage_mid_65",
+      "pos": [
+        12.5,
+        8.5,
+        6.0
+      ],
+      "size": [
+        4.0,
+        0.75,
+        4.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_gold_mid_66",
+      "pos": [
+        13.875,
+        9.25,
+        7.125
+      ],
+      "size": [
+        1.75,
+        0.25,
+        1.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_sage_hi_67",
+      "pos": [
+        11.875,
+        6.625,
+        5.75
+      ],
+      "size": [
+        4.75,
+        0.5,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_cream_mid_68",
+      "pos": [
+        11.625,
+        -0.5,
+        5.625
+      ],
+      "size": [
+        4.75,
+        2.25,
+        4.75
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_sage_dark_69",
+      "pos": [
+        11.5625,
+        -0.875,
+        5.5625
+      ],
+      "size": [
+        4.875,
+        0.375,
+        4.875
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_l_jade_hi_70",
+      "pos": [
+        16.375,
+        -0.125,
+        7.5
+      ],
+      "size": [
+        0.25,
+        1.0,
+        1.0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_cream_mid_71",
+      "pos": [
+        -0.4375,
+        7.125,
+        5.6875
+      ],
+      "size": [
+        4.625,
+        1.375,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_sage_mid_72",
+      "pos": [
+        -0.3125,
+        8.5,
+        6.0625
+      ],
+      "size": [
+        3.875,
+        0.75,
+        3.875
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_gold_mid_73",
+      "pos": [
+        0.625,
+        9.25,
+        7.25
+      ],
+      "size": [
+        1.5,
+        0.25,
+        1.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_sage_hi_74",
+      "pos": [
+        -0.4375,
+        6.625,
+        5.8125
+      ],
+      "size": [
+        4.625,
+        0.5,
+        4.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_cream_mid_75",
+      "pos": [
+        -0.25,
+        -0.25,
+        5.75
+      ],
+      "size": [
+        4.5,
+        2.0,
+        4.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "shoulder_r_sage_dark_76",
+      "pos": [
+        -0.3125,
+        -0.625,
+        5.6875
+      ],
+      "size": [
+        4.625,
+        0.375,
+        4.625
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_sage_dark_77",
+      "pos": [
+        3.875,
+        -2.625,
+        10.125
+      ],
+      "size": [
+        8.25,
+        1.375,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_sage_dark_78",
+      "pos": [
+        3.875,
+        -2.625,
+        5.375
+      ],
+      "size": [
+        8.25,
+        1.375,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_cream_mid_79",
+      "pos": [
+        12.0,
+        -2.625,
+        5.875
+      ],
+      "size": [
+        0.5,
+        1.375,
+        4.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_cream_mid_80",
+      "pos": [
+        3.5,
+        -2.625,
+        5.875
+      ],
+      "size": [
+        0.5,
+        1.375,
+        4.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_gold_mid_81",
+      "pos": [
+        7.0,
+        -2.5,
+        10.625
+      ],
+      "size": [
+        2.0,
+        1.125,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_jade_hi_82",
+      "pos": [
+        7.625,
+        -2.25,
+        10.875
+      ],
+      "size": [
+        0.75,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_cream_mid_83",
+      "pos": [
+        4.25,
+        -5.625,
+        5.125
+      ],
+      "size": [
+        7.5,
+        3.0,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "south": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "east": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "west": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "up": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        },
+        "down": {
+          "region": "cream_mid",
+          "uv": [
+            17,
+            1,
+            19,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_sage_mid_84",
+      "pos": [
+        4.75,
+        -8.125,
+        4.875
+      ],
+      "size": [
+        6.5,
+        2.5,
+        0.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_mid",
+          "uv": [
+            29,
+            1,
+            31,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_gold_mid_85",
+      "pos": [
+        7.375,
+        -5.5,
+        4.875
+      ],
+      "size": [
+        1.25,
+        2.25,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "south": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "east": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "west": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "up": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        },
+        "down": {
+          "region": "gold_mid",
+          "uv": [
+            45,
+            1,
+            47,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_sage_dark_86",
+      "pos": [
+        4.75,
+        -9.625,
+        4.8125
+      ],
+      "size": [
+        1.75,
+        1.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_jade_hi_87",
+      "pos": [
+        5.25,
+        -10.25,
+        4.75
+      ],
+      "size": [
+        0.75,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_sage_hi_88",
+      "pos": [
+        7.125,
+        -10.125,
+        4.8125
+      ],
+      "size": [
+        1.75,
+        2.0,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_hi",
+          "uv": [
+            33,
+            1,
+            35,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_jade_hi_89",
+      "pos": [
+        7.625,
+        -10.75,
+        4.75
+      ],
+      "size": [
+        0.75,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_sage_dark_90",
+      "pos": [
+        9.5,
+        -9.625,
+        4.8125
+      ],
+      "size": [
+        1.75,
+        1.5,
+        0.375
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "south": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "east": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "west": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "up": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        },
+        "down": {
+          "region": "sage_dark",
+          "uv": [
+            25,
+            1,
+            27,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt_jade_hi_91",
+      "pos": [
+        10.0,
+        -10.25,
+        4.75
+      ],
+      "size": [
+        0.75,
+        0.625,
+        0.25
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "south": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "east": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "west": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "up": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        },
+        "down": {
+          "region": "jade_hi",
+          "uv": [
+            41,
+            1,
+            43,
+            3
+          ]
+        }
+      }
+    }
+  ],
+  "face_details": []
+}

@@ -126,6 +126,7 @@ public final class StaffHandMotion {
     }
 
     public static final double FROST_INSPECT_DURATION = 64.0;
+    public static final double HERB_INSPECT_DURATION = 66.0;
     private record InspectKey(double t, Pose pose) {}
     // 「凝霜 · 倾杖落雪」: lean staff forward-diagonal bringing crystal crown close in lower-right foreground -> serene spin & frost bloom -> baton roll -> crisp double tap-plant -> settle.
     private static final InspectKey[] FROST_INSPECT = {
@@ -139,6 +140,18 @@ public final class StaffHandMotion {
             new InspectKey(0.85, p(.53, -.65, -1.08, .10, .97, -.22, -.67, -1.32, -.91, -.22, 0)),
             new InspectKey(0.92, p(.54, -.52, -1.09, .12, .94, -.31, -.67, -1.32, -.91, -.24, 0)),
             new InspectKey(1.00, FROST_IDLE)
+    };
+    // 「丹心 · 倾叶承露」: cradle leaf-cup high in mid-right view -> weigh & bloom spirit dew -> graceful botanical twirl -> soft rooted tap-plant -> settle.
+    private static final InspectKey[] HERB_INSPECT = {
+            new InspectKey(0.00, HERB_IDLE),
+            new InspectKey(0.13, p(.47, -.44, -.95, .18, .66, -.73, -.67, -1.32, -.91, -.42, 0)),
+            new InspectKey(0.26, p(.44, -.40, -.92, .08, .50, -.86, -.67, -1.32, -.91, .32, 0)),
+            new InspectKey(0.42, p(.46, -.39, -.93, .16, .56, -.81, -.67, -1.32, -.91, 1.18, 0)),
+            new InspectKey(0.62, p(.52, -.44, -1.00, .26, .80, -.54, -.67, -1.32, -.91, 4.78, 0)),
+            new InspectKey(0.73, p(.53, -.62, -1.06, .24, .93, -.28, -.67, -1.32, -.91, -.18, 0)),
+            new InspectKey(0.81, p(.55, -.52, -1.07, .36, .87, -.34, -.67, -1.32, -.91, -.26, 0)),
+            new InspectKey(0.90, p(.56, -.58, -1.08, .44, .82, -.38, -.67, -1.32, -.91, -.30, 0)),
+            new InspectKey(1.00, HERB_IDLE)
     };
 
     private record Clip(int ability, int signal, double start, double until, Pose from,
@@ -164,19 +177,21 @@ public final class StaffHandMotion {
 
     public int combo() { return combo; }
 
+    public double inspectDuration() { return frost ? FROST_INSPECT_DURATION : HERB_INSPECT_DURATION; }
+
     public boolean inspecting(double now) {
-        return frost && Double.isFinite(now) && Double.isFinite(inspectStart)
-                && now >= inspectStart && now < inspectStart + FROST_INSPECT_DURATION
+        return Double.isFinite(now) && Double.isFinite(inspectStart)
+                && now >= inspectStart && now < inspectStart + inspectDuration()
                 && (clip == null || now >= clip.until);
     }
 
     public double inspectProgress(double now) {
         if (!inspecting(now)) return 0.0;
-        return (now - inspectStart) / FROST_INSPECT_DURATION;
+        return (now - inspectStart) / inspectDuration();
     }
 
     public boolean inspect(double now) {
-        if (!frost || !Double.isFinite(now) || active(now)) return false;
+        if (!Double.isFinite(now) || active(now)) return false;
         inspectStart = now;
         return true;
     }
@@ -231,11 +246,12 @@ public final class StaffHandMotion {
 
     public Pose pose(double now) {
         if (inspecting(now)) {
-            double u = (now - inspectStart) / FROST_INSPECT_DURATION;
-            for (int i = 1; i < FROST_INSPECT.length; i++) {
-                if (u <= FROST_INSPECT[i].t) {
-                    return ease(FROST_INSPECT[i - 1].pose, FROST_INSPECT[i].pose,
-                            (u - FROST_INSPECT[i - 1].t) / (FROST_INSPECT[i].t - FROST_INSPECT[i - 1].t));
+            var keys = frost ? FROST_INSPECT : HERB_INSPECT;
+            double u = (now - inspectStart) / inspectDuration();
+            for (int i = 1; i < keys.length; i++) {
+                if (u <= keys[i].t) {
+                    return ease(keys[i - 1].pose, keys[i].pose,
+                            (u - keys[i - 1].t) / (keys[i].t - keys[i - 1].t));
                 }
             }
             return idle;

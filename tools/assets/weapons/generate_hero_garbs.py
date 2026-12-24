@@ -998,6 +998,673 @@ def spec_yingxiao() -> tuple[dict, dict[str, tuple[float, float, float]]]:
     return spec, pivots
 
 
+# ---------------------------------------------------------------------------
+# 9. QINGLUO (丹心·青萝) — Dark-brown twin high buns with cream herb blossoms
+#    & celadon tassels, emerald forehead teardrop (strictly above brow), crossed
+#    cream-sage collar with carved jade medicine gourd, orbiting 3D Spirit Dew-Buds,
+#    botanical cloud-shawl sleeves, and leaf-trimmed apothecary skirt
+# ---------------------------------------------------------------------------
+def spec_qingluo() -> tuple[dict, dict[str, tuple[float, float, float]]]:
+    palette = {
+        "hair_dark": "#2B1B16",
+        "hair_mid": "#482D24",
+        "hair_hi": "#724632",
+        "cream_dark": "#C8BEA2",
+        "cream_mid": "#E5DEC7",
+        "cream_hi": "#F7F2E2",
+        "sage_dark": "#2F5441",
+        "sage_mid": "#4E7E57",
+        "sage_hi": "#86B853",
+        "jade_mid": "#5CB874",
+        "jade_hi": "#A8E89E",
+        "gold_mid": "#D6A142",
+    }
+    pivots = {
+        "hair": (0.0, -7.75, 0.5),
+        "collar": (0.0, 1.0, 0.0),
+        "bud": (0.0, 0.0, 0.0),
+        "shoulder_l": (6.0, 1.0, 0.0),
+        "shoulder_r": (-6.0, 1.0, 0.0),
+        "skirt": (0.0, 9.5, 2.25),
+    }
+    regions, parts, box = make_builder(palette)
+
+    # 1. Braided dark-brown crown + twin high buns with cream herb blossoms, celadon tassels & jade brow drop
+    #    Strictly keeps frontal eye/face box (y in [-5.5, -1.0], z <= -4.0) 100% clear!
+    box("hair", "hair_dark", 0.0, -8.625, 0.75, 6.75, 0.625, 3.0)
+    box("hair", "hair_mid", 0.0, -9.0, 0.75, 5.25, 0.375, 2.75)
+    # Tiny forehead gold hairline chain, cross-stud & emerald jade teardrop strictly above brow (ends at y = -5.875)
+    box("hair", "gold_mid", 0.0, -8.0, -4.125, 0.25, 0.875, 0.25)
+    box("hair", "gold_mid", 0.0, -7.125, -4.125, 0.75, 0.5, 0.25)
+    box("hair", "jade_mid", 0.0, -6.625, -4.25, 0.625, 0.75, 0.25)
+    box("hair", "jade_hi", 0.0, -6.375, -4.375, 0.25, 0.25, 0.25)
+    # Voluminous twin high buns (left +X, right -X) + cream blossoms + sage leaves + hanging celadon tassels
+    for sx in (-1, 1):
+        bx = sx * 4.25
+        box("hair", "hair_dark", bx, -10.5, 0.75, 2.75, 2.75, 2.75)
+        box("hair", "hair_mid", bx + sx * 0.25, -10.875, 0.75, 2.0, 0.375, 2.0)
+        box("hair", "hair_hi", bx, -10.125, -0.75, 1.75, 1.5, 0.25)
+        # Cream herb blossom & gold center perched on inner-front face of each bun (leaves cleanly above/beside!)
+        fx = sx * 3.125
+        box("hair", "cream_hi", fx, -9.625, -1.125, 1.5, 1.5, 0.5)
+        box("hair", "gold_mid", fx, -9.25, -1.5, 0.75, 0.75, 0.25)
+        box("hair", "sage_hi", fx + sx * 1.125, -10.0, -0.875, 0.75, 0.5, 0.25)
+        box("hair", "sage_mid", fx - sx * 0.625, -10.125, -0.75, 0.75, 0.5, 0.25)
+        # Outer bun gold knot & aligned celadon silk tassel
+        tx = sx * 5.875
+        box("hair", "gold_mid", tx, -9.25, 0.75, 0.5, 0.625, 0.625)
+        box("hair", "jade_hi", tx, -8.625, 0.75, 0.5, 2.25, 0.5)
+        box("hair", "cream_mid", tx, -6.375, 0.75, 0.375, 1.125, 0.375)
+        # Side temple dark-brown wisps & flush pale-jade drop earrings (clear of eyes & shoulders)
+        box("hair", "hair_mid", sx * 4.25, -7.75, -0.75, 0.5, 4.0, 1.0)
+        box("hair", "gold_mid", sx * 4.25, -3.75, 0.25, 0.5, 0.5, 0.5)
+        box("hair", "jade_hi", sx * 4.25, -3.25, 0.25, 0.625, 1.0, 0.625)
+    # Soft dark-brown rear hair locks cleanly above collar (y <= -1.25)
+    box("hair", "hair_dark", 0.0, -7.75, 4.375, 5.75, 3.75, 0.5)
+    box("hair", "hair_mid", 0.0, -4.0, 4.5, 4.5, 2.5, 0.5)
+    box("hair", "hair_hi", 0.0, -6.5, 4.75, 3.0, 2.0, 0.25)
+
+    # 2. Crossed cream linen stand-collar piped in sage + carved green-jade medicine gourd on chest (body)
+    box("collar", "cream_mid", 0.0, -0.5, 2.5, 7.5, 2.5, 0.5)
+    box("collar", "sage_dark", 0.0, -1.0, 2.625, 6.25, 0.5, 0.625)
+    box("collar", "cream_hi", 0.0, 0.25, 2.875, 5.75, 1.5, 0.25)
+    for sx in (-3.25, 3.25):
+        box("collar", "cream_mid", sx, -0.5, 0.0, 1.5, 1.0, 4.5)
+        box("collar", "sage_mid", sx * 0.78, 0.5, -2.375, 1.75, 2.25, 0.5)
+    # Crossed front lapel & gold 4-petal brooch (distinct Y/Z bounds -> zero coplanar!)
+    box("collar", "cream_hi", 0.0, 1.0, -2.625, 4.25, 1.5, 0.25)
+    box("collar", "sage_dark", -0.5, 1.625, -2.875, 3.0, 0.375, 0.25)
+    box("collar", "gold_mid", 1.125, 1.125, -3.0, 0.75, 0.75, 0.25)
+    # Signature carved green-jade medicine gourd (青玉葫芦) hanging cleanly proud on chest
+    gx = -0.75
+    box("collar", "gold_mid", gx, 2.125, -3.125, 0.625, 0.375, 0.375)
+    box("collar", "jade_mid", gx, 2.5, -3.125, 1.125, 0.875, 0.625)
+    box("collar", "gold_mid", gx, 3.375, -3.125, 0.875, 0.25, 0.75)
+    box("collar", "jade_mid", gx, 3.625, -3.125, 1.5, 1.375, 0.75)
+    box("collar", "jade_hi", gx, 3.875, -3.625, 0.75, 0.75, 0.25)
+    box("collar", "cream_hi", gx, 5.0, -3.125, 0.5, 0.875, 0.25)
+    # Rear botanical shawl emblem framing orbiting Spirit Dew-Buds
+    box("collar", "sage_dark", 0.0, 2.5, 2.5, 3.75, 3.0, 0.5)
+    box("collar", "cream_hi", 0.0, 3.0, 2.875, 2.5, 2.0, 0.25)
+    box("collar", "jade_hi", 0.0, 3.5, 3.125, 1.0, 1.0, 0.25)
+
+    # 3. Standalone orbiting 3D Spirit Dew-Bud (青玉灵苞, centered at origin for 2-5x orbiting bloom)
+    box("bud", "sage_dark", 0.0, 0.75, 0.0, 1.0, 1.25, 1.0)
+    # Four stepped sage calyx leaves cradling the glowing bud
+    box("bud", "sage_mid", 1.125, 0.25, 0.0, 1.0, 1.0, 0.75)
+    box("bud", "sage_mid", -1.125, 0.25, 0.0, 1.0, 1.0, 0.75)
+    box("bud", "sage_hi", 0.0, 0.25, 1.125, 0.75, 1.0, 1.0)
+    box("bud", "sage_hi", 0.0, 0.25, -1.125, 0.75, 1.0, 1.0)
+    # Faceted glowing cream-and-jade lotus bud core + golden dew apex
+    box("bud", "cream_hi", 0.0, -1.0, 0.0, 1.75, 1.75, 1.75)
+    box("bud", "jade_mid", 0.0, -0.75, 1.0, 1.0, 1.125, 0.25)
+    box("bud", "jade_mid", 0.0, -0.75, -1.0, 1.0, 1.125, 0.25)
+    box("bud", "jade_hi", 0.0, -2.0, 0.0, 1.25, 1.0, 1.25)
+    box("bud", "gold_mid", 0.0, -2.75, 0.0, 0.625, 0.75, 0.625)
+
+    # 4. Soft botanical cloud-shawl left & right shoulders + draped herbalist cuffs (right compact for staff)
+    lx = 6.0
+    box("shoulder_l", "cream_mid", lx + 0.25, -0.5, 0.0, 4.75, 1.375, 4.75)
+    box("shoulder_l", "sage_mid", lx + 0.5, -1.25, 0.0, 4.0, 0.75, 4.0)
+    box("shoulder_l", "gold_mid", lx + 0.75, -1.5, 0.0, 1.75, 0.25, 1.75)
+    box("shoulder_l", "sage_hi", lx + 0.25, 0.875, 0.0, 4.75, 0.5, 4.5)
+    box("shoulder_l", "cream_mid", lx, 6.25, 0.0, 4.75, 2.25, 4.75)
+    box("shoulder_l", "sage_dark", lx, 8.5, 0.0, 4.875, 0.375, 4.875)
+    box("shoulder_l", "jade_hi", lx + 2.5, 7.125, 0.0, 0.25, 1.0, 1.0)
+
+    rx = -6.0
+    box("shoulder_r", "cream_mid", rx - 0.125, -0.5, 0.0, 4.625, 1.375, 4.625)
+    box("shoulder_r", "sage_mid", rx - 0.375, -1.25, 0.0, 3.875, 0.75, 3.875)
+    box("shoulder_r", "gold_mid", rx - 0.625, -1.5, 0.0, 1.5, 0.25, 1.5)
+    box("shoulder_r", "sage_hi", rx - 0.125, 0.875, 0.0, 4.625, 0.5, 4.375)
+    box("shoulder_r", "cream_mid", rx, 6.25, 0.0, 4.5, 2.0, 4.5)
+    box("shoulder_r", "sage_dark", rx, 8.25, 0.0, 4.625, 0.375, 4.625)
+
+    # 5. Sage-and-cream apothecary waist belt & flowing leaf-trimmed rear skirt (body)
+    box("skirt", "sage_dark", 0.0, 9.25, -2.375, 8.25, 1.375, 0.5)
+    box("skirt", "sage_dark", 0.0, 9.25, 2.375, 8.25, 1.375, 0.5)
+    box("skirt", "cream_mid", 4.25, 9.25, 0.0, 0.5, 1.375, 4.25)
+    box("skirt", "cream_mid", -4.25, 9.25, 0.0, 0.5, 1.375, 4.25)
+    box("skirt", "gold_mid", 0.0, 9.375, -2.75, 2.0, 1.125, 0.25)
+    box("skirt", "jade_hi", 0.0, 9.625, -3.0, 0.75, 0.625, 0.25)
+    # Layered botanical rear skirt panels with scalloped leaf points
+    box("skirt", "cream_mid", 0.0, 10.625, 2.625, 7.5, 3.0, 0.5)
+    box("skirt", "sage_mid", 0.0, 13.625, 2.875, 6.5, 2.5, 0.5)
+    box("skirt", "gold_mid", 0.0, 11.25, 3.0, 1.25, 2.25, 0.25)
+    for idx, dx in enumerate((-2.375, 0.0, 2.375)):
+        drop = 2.0 if idx == 1 else 1.5
+        box("skirt", "sage_hi" if idx == 1 else "sage_dark", dx, 16.125, 3.0, 1.75, drop, 0.375)
+        box("skirt", "jade_hi", dx, 16.125 + drop, 3.125, 0.75, 0.625, 0.25)
+
+    spec = {
+        "meta": {"name": "qingluo_garb", "description": "Qingluo third-person cosmetics (twin high buns with cream herb blossoms, jade brow pendant, jade medicine gourd collar, orbiting Spirit Dew-Buds, botanical shawl sleeves, leaf skirt)", "schema_version": 1},
+        "target": "item",
+        "atlas": {"width": 64, "height": 16, "regions": regions},
+        "parts": parts,
+        "face_details": [],
+    }
+    return spec, pivots
+
+
+# ---------------------------------------------------------------------------
+# 10. XUANCHEN (玄阵·墨尘) — Tall folded black scholar crown with ivory fretwork,
+#     square jade clasp & transverse jade hairpin + pendants, obsidian-ivory
+#     crossed scholar collar, orbiting 3D folded paper talismans, sleek sleeves,
+#     layered ink-and-parchment split scholar robe tails
+# ---------------------------------------------------------------------------
+def spec_xuanchen() -> tuple[dict, dict[str, tuple[float, float, float]]]:
+    palette = {
+        "ink_dark": "#161419",
+        "ink_mid": "#27242C",
+        "ink_hi": "#3E3B45",
+        "ivory_dark": "#BFB59F",
+        "ivory_mid": "#DFD5BE",
+        "ivory_hi": "#F3ECDA",
+        "jade_dark": "#7B8C7E",
+        "jade_mid": "#A4B5A3",
+        "jade_hi": "#CBD9C7",
+        "gold_dark": "#8A6C44",
+        "gold_mid": "#C49F64",
+        "vermilion": "#9E3E33",
+    }
+    pivots = {
+        "crown": (0.0, -7.75, 0.5),
+        "collar": (0.0, 1.0, 0.0),
+        "talisman": (0.0, 0.0, 0.0),
+        "shoulder_l": (6.0, 1.0, 0.0),
+        "shoulder_r": (-6.0, 1.0, 0.0),
+        "robe": (0.0, 9.5, 2.25),
+    }
+    regions, parts, box = make_builder(palette)
+
+    # 1. Tall folded black scholar crown (折巾黑冠) + ivory fretwork + square jade clasp + connected hairpin & pendants
+    box("crown", "ink_dark", 0.0, -9.25, 0.5, 4.25, 1.25, 4.25)
+    box("crown", "ink_mid", 0.0, -11.0, 0.75, 3.5, 1.75, 3.5)
+    box("crown", "ink_hi", 0.0, -12.0, 1.0, 2.5, 1.0, 2.5)
+    # Vertical central ivory meander band & square pale-jade front clasp (strictly inside crown Y -> 0 Z-fight!)
+    box("crown", "ivory_mid", 0.0, -11.5, -1.125, 1.25, 2.25, 0.25)
+    box("crown", "gold_mid", 0.0, -9.125, -1.75, 1.625, 1.0, 0.375)
+    box("crown", "jade_hi", 0.0, -9.0, -2.0, 1.0, 0.75, 0.25)
+    # Transverse antique-gold & jade hairpin seamlessly meeting twin dangling jade pendants (zero air gap!)
+    box("crown", "gold_mid", 0.0, -10.125, 0.75, 8.25, 0.375, 0.25)
+    for sx in (-1, 1):
+        box("crown", "jade_mid", sx * 4.25, -10.375, 0.75, 0.75, 0.875, 0.75)
+        box("crown", "vermilion", sx * 4.25, -9.5, 0.75, 0.375, 0.5, 0.375)
+        box("crown", "jade_hi", sx * 4.25, -9.0, 0.75, 0.625, 1.75, 0.625)
+        box("crown", "gold_dark", sx * 4.25, -7.25, 0.75, 0.375, 0.5, 0.375)
+        # Sleek ink-black temple hair framing outside eyes (|x| >= 4.25)
+        box("crown", "ink_dark", sx * 4.25, -7.75, -1.0, 0.5, 4.75, 1.0)
+        box("crown", "ink_mid", sx * 4.25, -3.0, -0.75, 0.375, 1.5, 0.75)
+    # Flowing ink-black rear hair drape & flush hanging ivory scholar crown ribbon (冠带)
+    box("crown", "ink_dark", 0.0, -7.75, 4.375, 5.75, 4.0, 0.5)
+    box("crown", "ink_mid", 0.0, -3.75, 4.5, 4.5, 2.25, 0.5)
+    box("crown", "ivory_mid", 0.0, -7.75, 4.75, 1.0, 5.25, 0.25)
+
+    # 2. Layered ivory-and-obsidian crossed scholar collar + flat square jade chest clasp (clears offhand sweeps!)
+    box("collar", "ink_dark", 0.0, -1.0, 2.5, 7.75, 2.75, 0.5)
+    box("collar", "ivory_hi", 0.0, -1.25, 2.125, 6.5, 1.75, 0.25)
+    box("collar", "gold_dark", 0.0, 1.75, 2.625, 6.75, 0.375, 0.5)
+    for sx in (-3.375, 3.375):
+        box("collar", "ink_mid", sx, -0.625, -0.125, 1.25, 1.875, 4.0)
+        box("collar", "ivory_hi", sx * 0.76, -0.375, -2.375, 1.625, 2.25, 0.5)
+    # Flat diagonal crossed scholar lapel & square pale-jade front clasp (distinct Z steps -> zero Z-fight!)
+    box("collar", "ivory_mid", -0.375, 1.625, -2.625, 3.5, 1.125, 0.25)
+    box("collar", "ink_hi", 0.625, 2.375, -2.5, 3.25, 1.0, 0.25)
+    box("collar", "gold_mid", 0.0, 1.875, -2.875, 1.625, 1.375, 0.25)
+    box("collar", "jade_hi", 0.0, 2.125, -3.0, 1.0, 0.875, 0.25)
+    box("collar", "vermilion", 0.0, 3.25, -2.75, 0.5, 0.5, 0.25)
+    box("collar", "jade_mid", 0.0, 3.75, -2.75, 0.5, 1.25, 0.25)
+    # Rear bronze-and-ink array plaque behind upper spine
+    box("collar", "ink_dark", 0.0, 2.5, 2.5, 3.75, 3.25, 0.5)
+    box("collar", "gold_dark", 0.0, 2.875, 2.875, 2.75, 2.5, 0.25)
+    box("collar", "ivory_hi", 0.0, 3.375, 3.125, 1.5, 1.5, 0.25)
+
+    # 3. Standalone orbiting 3D Folded Paper Talisman (折纸玄符, centered at origin for 3-5x array orbit)
+    box("talisman", "gold_mid", 0.0, -2.5, 0.0, 1.875, 0.5, 0.5)
+    box("talisman", "vermilion", 0.0, -3.0, 0.0, 0.625, 0.5, 0.375)
+    box("talisman", "ivory_hi", 0.0, -2.0, 0.0, 1.75, 4.0, 0.25)
+    box("talisman", "ivory_mid", 0.0, 2.0, 0.0, 1.25, 0.75, 0.25)
+    # Dry-ink calligraphy bars on BOTH front (-Z) & back (+Z) faces
+    for sz in (-0.25, 0.25):
+        box("talisman", "ink_dark", 0.0, -1.5, sz, 1.0, 0.375, 0.25)
+        box("talisman", "ink_dark", 0.0, -0.625, sz, 0.5, 1.625, 0.25)
+        box("talisman", "vermilion", 0.0, 1.125, sz, 0.75, 0.5, 0.25)
+
+    # 4. Structured obsidian scholar robe shoulders with gold piping & ivory meander + sleek cuffs
+    for grp, ax, sign in (("shoulder_l", 6.0, 1.0), ("shoulder_r", -6.0, -1.0)):
+        box(grp, "ink_dark", ax + sign * 0.25, -0.5, 0.0, 4.75, 1.5, 4.75)
+        box(grp, "ink_mid", ax + sign * 0.5, -1.375, 0.0, 4.25, 0.875, 4.25)
+        box(grp, "gold_mid", ax + sign * 0.75, -1.75, 0.0, 3.0, 0.375, 3.25)
+        box(grp, "ivory_hi", ax + sign * 0.375, 1.0, 0.0, 4.875, 0.5, 4.625)
+        # Sleek compact wrist wrap so InkHeldView offhand/main-hand gestures never clip
+        box(grp, "ink_dark", ax, 6.25, 0.0, 4.5, 2.125, 4.5)
+        box(grp, "gold_dark", ax, 5.875, 0.0, 4.625, 0.375, 4.625)
+        box(grp, "ivory_mid", ax + sign * 2.375, 6.75, 0.0, 0.25, 1.125, 1.0)
+
+    # 5. Obsidian scholar waist belt with jade seal & split ink-and-ivory robe coattails (body)
+    box("robe", "ink_dark", 0.0, 9.25, -2.375, 8.25, 1.5, 0.5)
+    box("robe", "ink_dark", 0.0, 9.25, 2.375, 8.25, 1.5, 0.5)
+    box("robe", "ink_mid", 4.25, 9.25, 0.0, 0.5, 1.5, 4.25)
+    box("robe", "ink_mid", -4.25, 9.25, 0.0, 0.5, 1.5, 4.25)
+    box("robe", "gold_mid", 0.0, 9.375, -2.75, 2.0, 1.25, 0.25)
+    box("robe", "jade_hi", 0.0, 9.625, -3.0, 1.0, 0.75, 0.25)
+    box("robe", "vermilion", 2.25, 10.75, -2.625, 0.5, 1.75, 0.25)
+    # Split layered scholar coat-tails with ivory meander border (gold trim cleanly proud at z = 3.25!)
+    for sx in (-2.25, 2.25):
+        box("robe", "ink_dark", sx, 10.75, 2.625, 3.375, 4.25, 0.5)
+        box("robe", "ink_mid", sx, 15.0, 2.875, 3.0, 2.5, 0.5)
+        box("robe", "ivory_hi", sx, 17.5, 3.0, 2.75, 0.875, 0.375)
+        box("robe", "gold_dark", sx, 12.25, 3.25, 0.625, 3.25, 0.25)
+
+    spec = {
+        "meta": {"name": "xuanchen_garb", "description": "Xuanchen third-person cosmetics (folded black scholar crown & jade hairpin, obsidian-ivory crossed collar, orbiting folded paper talismans, scholar sleeves, split ink-parchment coat-tails)", "schema_version": 1},
+        "target": "item",
+        "atlas": {"width": 64, "height": 16, "regions": regions},
+        "parts": parts,
+        "face_details": [],
+    }
+    return spec, pivots
+
+
+# ---------------------------------------------------------------------------
+# 11. YIKE (虹轨·伊珂) — Asymmetric deep-violet bob with right-temple above-brow
+#     cyan holographic optic, white-ceramic & cobalt technical collar with coral
+#     square buckle, articulated left-back photonic focusing fin, spinning faceted
+#     violet refraction prisms, asymmetric futuristic shoulders, notched violet cape
+# ---------------------------------------------------------------------------
+def spec_yike() -> tuple[dict, dict[str, tuple[float, float, float]]]:
+    palette = {
+        "violet_dark": "#2B0D3E",
+        "violet_mid": "#591C78",
+        "violet_hi": "#8D42B0",
+        "lilac_trim": "#B394E8",
+        "graphite": "#182430",
+        "cobalt": "#23538A",
+        "ceramic_dark": "#B5C4D0",
+        "ceramic_mid": "#DCE8F0",
+        "ceramic_hi": "#F4FBFF",
+        "coral_clasp": "#D94E5A",
+        "cyan_glow": "#5DDEFF",
+        "core_white": "#F1FCFF",
+    }
+    pivots = {
+        "optic": (0.0, -6.75, 0.0),
+        "collar": (0.0, 1.0, 0.0),
+        "fin": (3.0, 1.0, 3.5),
+        "prism": (0.0, 0.0, 0.0),
+        "shoulder_l": (6.0, 1.0, 0.0),
+        "shoulder_r": (-6.0, 1.0, 0.0),
+        "cape": (0.0, 6.5, 2.75),
+    }
+    regions, parts, box = make_builder(palette)
+
+    # 1. Asymmetric deep-violet layered bob + right-temple futuristic ceramic & cyan brow optic
+    #    Strictly keeps BOTH icy-cyan eyes (y in [-5.5, -1.5], z <= -4.0) 100% open!
+    box("optic", "violet_dark", 0.0, -8.5, 0.5, 8.25, 0.75, 8.25)
+    box("optic", "violet_mid", 0.5, -8.875, 0.75, 6.0, 0.375, 6.25)
+    # Longer asymmetric left cheek hair sweep (+X, seamless into crown) & cropped right side (-X) exposing optic bracket
+    box("optic", "violet_mid", 4.25, -8.0, -1.25, 0.625, 5.5, 2.25)
+    box("optic", "violet_hi", 4.375, -2.5, -1.5, 0.5, 1.5, 1.25)
+    box("optic", "violet_dark", -4.25, -8.0, 1.5, 0.5, 2.75, 4.25)
+    # Layered rear bob clearing collar
+    box("optic", "violet_dark", 0.0, -7.75, 4.375, 7.5, 3.75, 0.625)
+    box("optic", "violet_mid", 0.25, -4.0, 4.5, 5.75, 2.0, 0.5)
+    # Flush right-temple ceramic & graphite optic mount + stepped cyan brow visor (y = -7.0..-6.375, zero Z-fight!)
+    box("optic", "graphite", -4.375, -7.25, -2.5, 0.75, 1.5, 3.25)
+    box("optic", "ceramic_hi", -4.75, -7.0, -2.5, 0.25, 1.0, 2.75)
+    box("optic", "coral_clasp", -5.0, -6.75, -1.5, 0.25, 0.5, 0.625)
+    box("optic", "ceramic_mid", -3.875, -7.25, -4.375, 1.5, 1.0, 0.5)
+    box("optic", "cyan_glow", -2.125, -7.0, -4.625, 2.75, 0.625, 0.25)
+    box("optic", "core_white", -2.125, -6.875, -4.875, 2.0, 0.25, 0.25)
+
+    # 2. Segmented white-ceramic technical collar, cobalt chest armor, coral buckle, upper cape yoke & dorsal stabilizer
+    box("collar", "graphite", 0.0, -0.75, 2.375, 7.5, 2.0, 0.625)
+    box("collar", "ceramic_hi", 0.0, -1.125, 2.625, 6.75, 0.75, 0.5)
+    for sx in (-3.25, 3.25):
+        box("collar", "ceramic_mid", sx, -0.625, 0.0, 1.5, 1.375, 4.25)
+        box("collar", "graphite", sx * 0.78, 0.75, -2.375, 1.75, 2.25, 0.5)
+    # Ceramic armored chestplate with cobalt optical stripes & off-center coral square cape clasp
+    box("collar", "ceramic_mid", 0.0, 1.0, -2.625, 5.5, 3.0, 0.25)
+    box("collar", "cobalt", 1.375, 1.375, -2.875, 0.75, 2.25, 0.25)
+    box("collar", "cyan_glow", 1.375, 1.875, -3.125, 0.25, 1.25, 0.25)
+    box("collar", "violet_mid", -1.625, 0.75, -2.875, 2.75, 1.75, 0.25)
+    box("collar", "coral_clasp", -1.5, 1.125, -3.125, 1.375, 1.375, 0.25)
+    box("collar", "ceramic_hi", -1.5, 1.5, -3.375, 0.625, 0.625, 0.25)
+    # Upper violet cape yoke flush against back (below which the dynamic cape swings clear of stabilizer!)
+    box("collar", "violet_dark", 0.0, 1.5, 2.375, 8.25, 5.0, 0.5)
+    # Dorsal photonic stabilizer housing proud behind upper cape yoke
+    box("collar", "graphite", 0.0, 1.75, 3.125, 4.75, 4.75, 1.0)
+    box("collar", "ceramic_mid", 0.0, 2.25, 3.875, 3.5, 3.75, 0.5)
+    box("collar", "cobalt", 0.0, 2.875, 4.25, 1.75, 2.5, 0.25)
+    box("collar", "cyan_glow", 0.0, 3.375, 4.5, 0.75, 1.5, 0.25)
+
+    # 3. Unified Articulated Left-Back Photonic Focusing Fin (肩后光子聚焦翼, rooted cleanly at dorsal stabilizer!)
+    box("fin", "graphite", 2.875, 0.5, 3.625, 1.75, 2.5, 1.0)
+    box("fin", "ceramic_dark", 4.125, -1.5, 3.75, 2.0, 3.25, 1.0)
+    box("fin", "ceramic_hi", 5.125, -3.5, 3.75, 2.0, 3.25, 0.75)
+    box("fin", "ceramic_mid", 6.0, -5.0, 3.75, 1.25, 2.25, 0.5)
+    # Flush rear photonic light channel directly seated on wing spine (zero floating gap!)
+    box("fin", "cobalt", 4.375, -2.75, 4.25, 0.75, 3.75, 0.25)
+    box("fin", "cyan_glow", 5.25, -4.25, 4.25, 0.75, 3.5, 0.25)
+    box("fin", "core_white", 5.5, -4.75, 4.5, 0.375, 1.5, 0.25)
+
+    # 4. Standalone spinning Faceted Violet Refraction Prism (折光棱镜核, centered at origin for 1-3x array)
+    box("prism", "ceramic_hi", 0.0, -2.5, 0.0, 1.25, 0.5, 1.25)
+    box("prism", "graphite", 0.0, 2.0, 0.0, 1.25, 0.5, 1.25)
+    box("prism", "violet_hi", 0.0, -2.0, 0.0, 1.125, 1.0, 1.125)
+    box("prism", "violet_mid", 0.0, -1.0, 0.0, 1.75, 2.0, 1.75)
+    box("prism", "lilac_trim", 0.0, -0.625, 1.0, 0.875, 1.25, 0.25)
+    box("prism", "lilac_trim", 0.0, -0.625, -1.0, 0.875, 1.25, 0.25)
+    box("prism", "cyan_glow", 1.0, -0.5, 0.0, 0.25, 1.0, 0.875)
+    box("prism", "cyan_glow", -1.0, -0.5, 0.0, 0.25, 1.0, 0.875)
+    box("prism", "violet_hi", 0.0, 1.0, 0.0, 1.125, 1.0, 1.125)
+
+    # 5. Asymmetric futuristic shoulders: left ceramic pauldron + cobalt stripe; right sleek violet cape fold (cannon clearance!)
+    lx = 6.0
+    box("shoulder_l", "graphite", lx + 0.25, -0.625, 0.0, 4.875, 1.5, 4.75)
+    box("shoulder_l", "ceramic_hi", lx + 0.625, -1.75, 0.0, 4.625, 1.125, 4.375)
+    box("shoulder_l", "cobalt", lx + 1.0, -2.25, 0.0, 2.75, 0.5, 3.25)
+    box("shoulder_l", "cyan_glow", lx + 3.0, -1.125, 0.0, 0.25, 0.75, 2.0)
+    box("shoulder_l", "graphite", lx, 6.25, 0.0, 4.625, 2.25, 4.625)
+    box("shoulder_l", "ceramic_mid", lx, 5.875, 0.0, 4.75, 0.375, 4.75)
+    box("shoulder_l", "cyan_glow", lx + 2.5, 6.75, 0.0, 0.25, 1.25, 1.0)
+
+    rx = -6.0
+    box("shoulder_r", "violet_dark", rx - 0.125, -0.5, 0.0, 4.625, 1.25, 4.5)
+    box("shoulder_r", "violet_mid", rx - 0.375, -1.25, 0.0, 3.875, 0.75, 4.0)
+    box("shoulder_r", "lilac_trim", rx - 0.125, 0.75, 0.0, 4.625, 0.375, 4.375)
+    box("shoulder_r", "graphite", rx, 6.375, 0.0, 4.5, 2.0, 4.5)
+    box("shoulder_r", "ceramic_mid", rx, 6.0, 0.0, 4.625, 0.375, 4.625)
+
+    # 6. Short hip-length asymmetric notched deep-violet technical cape swinging cleanly BELOW dorsal stabilizer!
+    box("cape", "violet_mid", -0.5, 6.5, 2.75, 7.5, 2.5, 0.5)
+    box("cape", "violet_dark", -1.25, 9.0, 2.875, 5.5, 2.25, 0.5)
+    # Crisp angular lilac zigzag/chevron hem stripe & graphite seam clips
+    box("cape", "lilac_trim", -1.25, 11.25, 3.0, 5.5, 0.5, 0.375)
+    box("cape", "lilac_trim", 2.75, 9.0, 3.0, 2.0, 0.5, 0.375)
+    box("cape", "graphite", -3.25, 7.25, 3.125, 0.75, 2.0, 0.25)
+    box("cape", "cyan_glow", -3.25, 7.75, 3.375, 0.25, 1.0, 0.25)
+
+    spec = {
+        "meta": {"name": "yike_garb", "description": "Yike third-person cosmetics (asymmetric violet bob & right-temple cyan optic, ceramic-cobalt collar with coral buckle, articulated photonic focusing fin, orbiting violet refraction prisms, notched technical cape)", "schema_version": 1},
+        "target": "item",
+        "atlas": {"width": 64, "height": 16, "regions": regions},
+        "parts": parts,
+        "face_details": [],
+    }
+    return spec, pivots
+
+
+# ---------------------------------------------------------------------------
+# 12. LUOXIA (落霞) — Wavy dark indigo-violet hair & practical loose side braid
+#     with honey-amber studs, folded violet travel cowl with copper setting-sun
+#     clasp, diagonal back-mounted sunset-feather quiver, fanning sunset feather
+#     plumes, slim archer bracers, feather-notched violet courier travel cloak
+# ---------------------------------------------------------------------------
+def spec_luoxia() -> tuple[dict, dict[str, tuple[float, float, float]]]:
+    palette = {
+        "hair_dark": "#1F0F26",
+        "hair_mid": "#3A194A",
+        "hair_hi": "#5E2C6E",
+        "cloak_dark": "#33153D",
+        "cloak_mid": "#55245E",
+        "cloak_hi": "#6E448A",
+        "ivory_mid": "#E6D3B3",
+        "ivory_hi": "#FFF2CB",
+        "copper_dark": "#8C4735",
+        "copper_mid": "#CC7448",
+        "sunset_gold": "#FFC65D",
+        "coral_hi": "#FF765B",
+    }
+    pivots = {
+        "hair": (0.0, -7.25, 0.5),
+        "cowl": (0.0, 1.0, 0.0),
+        "quiver": (0.0, 2.5, 3.0),
+        "feather": (0.0, 0.0, 0.0),
+        "shoulder_l": (6.0, 1.0, 0.0),
+        "shoulder_r": (-6.0, 1.0, 0.0),
+        "cloak": (0.0, 2.0, 2.5),
+    }
+    regions, parts, box = make_builder(palette)
+
+    # 1. Lush wavy dark indigo-violet hair crown + seamless side braid + flush honey-amber stud earrings
+    box("hair", "hair_dark", 0.0, -8.625, 0.5, 8.25, 0.75, 8.25)
+    box("hair", "hair_mid", 0.0, -9.0, 1.0, 6.25, 0.375, 6.5)
+    # Soft rear swept hair ending above folded travel cowl
+    box("hair", "hair_dark", 0.0, -7.875, 4.375, 7.25, 3.875, 0.625)
+    box("hair", "hair_mid", 0.0, -4.0, 4.5, 5.5, 2.0, 0.5)
+    # Practical thick loose side braid seamlessly joined to crown (clear of bowstring plane & shoulders!)
+    box("hair", "hair_dark", -4.25, -8.0, 1.625, 1.25, 2.0, 1.5)
+    box("hair", "hair_mid", -4.375, -6.0, 1.625, 1.5, 2.0, 1.5)
+    box("hair", "hair_hi", -4.5, -4.0, 1.375, 1.375, 1.75, 1.375)
+    box("hair", "hair_dark", -4.375, -2.25, 1.125, 1.25, 1.5, 1.25)
+    box("hair", "copper_mid", -4.375, -0.75, 1.125, 1.375, 0.5, 1.375)
+    box("hair", "hair_mid", -4.375, -0.25, 1.125, 1.0, 1.0, 1.0)
+    # Seamless left cheek wisp & flush round honey-amber stud earrings (eyes 100% open)
+    box("hair", "hair_mid", 4.25, -8.0, -0.75, 0.5, 4.5, 1.125)
+    box("hair", "sunset_gold", 4.125, -2.75, -0.25, 0.5, 0.625, 0.625)
+    box("hair", "sunset_gold", -4.125, -2.75, -0.25, 0.5, 0.625, 0.625)
+
+    # 2. Warm ivory V-collar inside folded-down violet travel cowl + copper Setting-Sun Clasp (0 Z-fights!)
+    box("cowl", "cloak_dark", 0.0, -1.0, 2.5, 8.5, 2.5, 0.75)
+    box("cowl", "cloak_mid", 0.0, -0.25, 3.0, 7.25, 2.0, 0.5)
+    box("cowl", "copper_mid", 0.0, 1.75, 3.125, 6.75, 0.375, 0.375)
+    for sx in (-1, 1):
+        box("cowl", "cloak_mid", sx * 3.375, -0.625, 0.125, 1.25, 1.75, 4.25)
+        box("cowl", "cloak_dark", sx * 2.75, 0.625, -2.375, 2.0, 2.0, 0.5)
+    # Cream-ivory inner V-collar & prominent copper semi-circular Setting-Sun Clasp (distinct Z steps!)
+    box("cowl", "ivory_mid", 0.0, 0.875, -2.75, 3.75, 1.5, 0.25)
+    box("cowl", "ivory_hi", 0.0, 1.0, -3.0, 2.25, 1.0, 0.25)
+    box("cowl", "copper_dark", 1.75, 1.625, -3.25, 1.875, 0.5, 0.25)
+    box("cowl", "copper_mid", 1.75, 0.875, -3.25, 1.75, 0.75, 0.25)
+    box("cowl", "sunset_gold", 1.75, 1.125, -3.5, 1.0, 0.5, 0.25)
+    box("cowl", "cloak_hi", 1.375, 2.125, -3.0, 0.5, 1.625, 0.25)
+    box("cowl", "cloak_dark", 2.125, 2.125, -3.0, 0.5, 1.25, 0.25)
+
+    # 3. Diagonal back-mounted Sunset-Feather Archer Quiver (霞羽箭囊, 0 Z-fights, arrows deep inside rim!)
+    quiver_steps = [
+        (2.875, 0.25, 2.25, 2.0, 1.5, "cloak_dark"),
+        (1.625, 2.25, 2.25, 2.0, 1.25, "cloak_mid"),
+        (0.375, 4.25, 2.0, 2.0, 1.5, "cloak_dark"),
+        (-0.875, 6.25, 1.875, 1.75, 1.25, "cloak_mid"),
+        (-1.875, 8.0, 1.5, 1.25, 1.5, "copper_dark"),
+    ]
+    for qx, qy, qw, qh, qd, qm in quiver_steps:
+        box("quiver", qm, qx, qy, 4.25, qw, qh, qd)
+    # Matte copper bands enclosing quiver cleanly (d = 1.75 around 1.5/1.25 -> 0 coplanar!)
+    box("quiver", "copper_mid", 2.875, -0.125, 4.25, 2.5, 0.5, 1.75)
+    box("quiver", "copper_mid", 1.0, 3.625, 4.25, 2.375, 0.5, 1.75)
+    box("quiver", "sunset_gold", 1.0, 3.75, 5.25, 0.75, 0.375, 0.25)
+    # Three protruding sunset-fletched arrows rooted INSIDE quiver mouth (x in [2.25..3.625], y down to +0.5!)
+    arrows = [
+        (2.25, -2.5, 3.875, "coral_hi", "ivory_hi"),
+        (3.0, -3.25, 4.25, "sunset_gold", "coral_hi"),
+        (3.625, -2.125, 4.625, "ivory_hi", "sunset_gold"),
+    ]
+    for ax, ay, az, fletch1, fletch2 in arrows:
+        box("quiver", "copper_dark", ax, ay + 1.25, az, 0.375, 0.5 - (ay + 1.25), 0.25)
+        box("quiver", fletch1, ax, ay, az, 0.75, 1.25, 0.5)
+        box("quiver", fletch2, ax + 0.125, ay - 0.625, az, 0.5, 0.625, 0.375)
+
+    # 4. Standalone orbiting/fanning 3D Sunset Feather Plume (霞羽流翎, proud quill -> 0 Z-fights!)
+    box("feather", "ivory_hi", 0.0, -2.5, 0.0, 0.375, 4.5, 0.5)
+    box("feather", "sunset_gold", 0.0, -2.25, 0.0, 1.125, 1.5, 0.25)
+    box("feather", "coral_hi", 0.0, -0.75, 0.0, 1.5, 1.75, 0.25)
+    box("feather", "cloak_hi", 0.0, 1.0, 0.0, 1.0, 1.25, 0.25)
+
+    # 5. Slim draped cloak shoulder folds + fitted archer leather bracers & shooting glove wraps (bow clearance!)
+    for grp, ax, sign in (("shoulder_l", 6.0, 1.0), ("shoulder_r", -6.0, -1.0)):
+        box(grp, "cloak_dark", ax + sign * 0.125, -0.375, 0.0, 4.625, 1.125, 4.5)
+        box(grp, "cloak_mid", ax + sign * 0.375, -1.0, 0.0, 3.75, 0.625, 4.0)
+        box(grp, "copper_mid", ax + sign * 0.125, 0.75, 0.0, 4.625, 0.375, 4.375)
+        # Fitted archer leather forearm bracer with copper band
+        box(grp, "cloak_dark", ax, 6.25, 0.0, 4.5, 2.25, 4.5)
+        box(grp, "copper_mid", ax, 5.875, 0.0, 4.625, 0.375, 4.625)
+        box(grp, "sunset_gold", ax + sign * 2.375, 6.75, 0.0, 0.25, 1.0, 0.875)
+
+    # 6. Layered asymmetric sunset-violet courier travel cloak with bronze chevron & feather-notched hem (body)
+    box("cloak", "cloak_dark", 0.0, 2.0, 2.625, 8.75, 3.0, 0.5)
+    box("cloak", "cloak_mid", 0.0, 5.0, 2.75, 9.25, 4.25, 0.5)
+    box("cloak", "copper_mid", 0.0, 9.25, 2.875, 9.25, 0.5, 0.375)
+    box("cloak", "sunset_gold", 0.0, 9.75, 2.9375, 8.5, 0.375, 0.25)
+    hem = [(-3.375, 1.75, "cloak_dark", "coral_hi"), (-1.125, 2.5, "cloak_hi", "sunset_gold"),
+           (1.125, 2.25, "cloak_mid", "coral_hi"), (3.375, 1.5, "cloak_dark", "sunset_gold")]
+    for dx, drop, mat, tip in hem:
+        box("cloak", mat, dx, 10.125, 3.0, 1.875, drop, 0.375)
+        box("cloak", tip, dx, 10.125 + drop, 3.125, 0.875, 0.625, 0.25)
+
+    spec = {
+        "meta": {"name": "luoxia_garb", "description": "Luoxia third-person cosmetics (indigo wavy hair & side braid, folded violet cowl with copper setting-sun clasp, diagonal sunset-feather quiver, fanning sunset plumes, archer bracers, feather-notched travel cloak)", "schema_version": 1},
+        "target": "item",
+        "atlas": {"width": 64, "height": 16, "regions": regions},
+        "parts": parts,
+        "face_details": [],
+    }
+    return spec, pivots
+
+
+# ---------------------------------------------------------------------------
+# 13. KEHENG (时律·刻衡) — Wind-layered deep blue-black hair, architectural high
+#     brass-graduated petrol collar & ivory cravat with left-chest escapement
+#     brooch, broken ~240° precision brass timing arc + independently ticking
+#     needle hand, tailored brass epaulets & wrist escapement, split duelist coat
+# ---------------------------------------------------------------------------
+def spec_keheng() -> tuple[dict, dict[str, tuple[float, float, float]]]:
+    palette = {
+        "hair_dark": "#10121B",
+        "hair_navy": "#212940",
+        "petrol_dark": "#10222B",
+        "petrol_mid": "#1D3A47",
+        "petrol_hi": "#2D5666",
+        "ivory_shirt": "#D8DEE3",
+        "silver_hi": "#F2F6EA",
+        "brass_dark": "#8C6330",
+        "brass_mid": "#C99848",
+        "brass_hi": "#F1C76B",
+        "teal_crystal": "#42D9BD",
+        "echo_violet": "#8C5A8E",
+    }
+    pivots = {
+        "hair": (0.0, -7.25, 0.5),
+        "collar": (0.0, 1.0, 0.0),
+        "arc": (0.0, 2.5, 4.75),
+        "hand": (0.0, 2.5, 5.25),
+        "shoulder_l": (6.0, 1.0, 0.0),
+        "shoulder_r": (-6.0, 1.0, 0.0),
+        "coat": (0.0, 9.25, 2.25),
+    }
+    regions, parts, box = make_builder(palette)
+
+    # 1. Neatly brushed-back, wind-layered deep blue-black hair (seamless crown -> bangs/sideburns/nape!)
+    box("hair", "hair_dark", 0.0, -8.75, 0.625, 8.25, 0.875, 8.0)
+    box("hair", "hair_navy", 0.25, -9.25, 1.25, 6.25, 0.5, 6.5)
+    # Sleek high central parted fringe lock (strictly above brow, ends y = -7.0!)
+    box("hair", "hair_navy", -1.25, -8.125, -4.25, 2.25, 1.125, 0.5)
+    box("hair", "hair_dark", 1.5, -8.125, -4.25, 2.0, 1.0, 0.5)
+    # Seamless tapered temple sideburns & nape clearing tall standing collar
+    for sx in (-1, 1):
+        box("hair", "hair_dark", sx * 4.25, -8.0, -0.5, 0.5, 3.5, 2.5)
+    box("hair", "hair_dark", 0.0, -8.0, 4.25, 6.5, 3.5, 0.5)
+    box("hair", "hair_navy", 0.0, -4.5, 4.375, 4.5, 1.75, 0.5)
+
+    # 2. Architectural tall brass-graduated dark-petrol collar + ivory cravat + left-chest escapement brooch (body)
+    box("collar", "petrol_dark", 0.0, -1.75, 2.375, 8.5, 2.5, 0.625)
+    box("collar", "brass_hi", 0.0, -2.125, 2.375, 7.5, 0.375, 0.75)
+    # Precision vertical brass measuring tick marks cleanly proud on rear collar (d = 0.25 -> 0 Z-fight!)
+    for tx in (-2.75, -1.375, 0.0, 1.375, 2.75):
+        box("collar", "brass_mid", tx, -1.375, 2.875, 0.25, 1.25, 0.25)
+    for sx in (-1, 1):
+        box("collar", "petrol_mid", sx * 4.0, -1.5, 0.0, 0.5, 2.125, 4.125)
+        box("collar", "brass_hi", sx * 4.0, -1.875, 0.0, 0.5, 0.375, 4.125)
+        box("collar", "petrol_dark", sx * 3.125, 0.625, -2.25, 2.25, 1.75, 0.375)
+    # Stepped crisp ivory cravat/shirt & full-length vertical instrument straps joining waist belt
+    box("collar", "ivory_shirt", 0.0, 0.625, -2.375, 3.5, 2.25, 0.25)
+    box("collar", "silver_hi", 0.0, 0.875, -2.625, 1.5, 1.75, 0.25)
+    box("collar", "petrol_hi", -2.25, 2.375, -2.375, 1.0, 6.625, 0.25)
+    box("collar", "petrol_hi", 2.25, 2.375, -2.375, 1.0, 6.625, 0.25)
+    box("collar", "brass_mid", -2.25, 4.0, -2.625, 1.125, 0.5, 0.25)
+    box("collar", "brass_mid", 2.25, 5.75, -2.625, 1.125, 0.5, 0.25)
+    # Left-chest miniature precision brass escapement wheel brooch with plum-violet center jewel
+    box("collar", "brass_dark", 2.125, 2.25, -2.625, 1.75, 1.75, 0.25)
+    box("collar", "brass_hi", 2.125, 2.5, -2.875, 1.25, 1.25, 0.25)
+    box("collar", "echo_violet", 2.125, 2.75, -3.125, 0.625, 0.625, 0.25)
+
+    # 3. Continuous Connected Open ~240° Burnished Brass Vernier Timing Arc (r ~ 5.25px, bold at idle, 0 gaps, 0 Z-fights!)
+    #    Primary rim in burnished brass_mid/brass_hi with dark petrol inner trim; adjacent blocks overlap >= 0.5px and alternate d = 0.5 vs 0.75!
+    cy, cz = 2.5, 4.75
+    box("arc", "brass_mid", -0.25, cy - 5.25, cz, 5.5, 1.0, 0.5)
+    box("arc", "brass_hi", 3.0, cy - 4.75, cz, 2.0, 1.5, 0.75)
+    box("arc", "teal_crystal", 4.375, cy - 3.625, cz, 1.125, 1.25, 0.5)
+    box("arc", "brass_hi", -3.5, cy - 4.75, cz, 2.25, 1.625, 0.75)
+    box("arc", "brass_mid", -4.875, cy - 3.25, cz, 1.125, 6.5, 0.5)
+    box("arc", "brass_hi", -3.5, cy + 3.0, cz, 2.25, 1.625, 0.75)
+    box("arc", "brass_mid", -0.875, cy + 4.125, cz, 4.25, 1.0, 0.5)
+    box("arc", "teal_crystal", 1.625, cy + 3.875, cz, 1.125, 1.125, 0.75)
+    # Dark petrol recessed inner rim accent + five protruding radial brass vernier graduation ticks (d = 0.25 -> 0 Z-fight!)
+    box("arc", "petrol_dark", -4.125, cy - 2.625, cz, 0.5, 5.25, 0.25)
+    box("arc", "brass_hi", 0.0, cy - 6.25, cz, 0.5, 1.25, 0.25)
+    box("arc", "brass_hi", -4.375, cy - 5.25, cz, 0.875, 0.875, 0.25)
+    box("arc", "brass_hi", -5.875, cy - 0.25, cz, 1.25, 0.5, 0.25)
+    box("arc", "brass_hi", -4.375, cy + 4.25, cz, 0.875, 0.875, 0.25)
+    box("arc", "brass_hi", -0.875, cy + 4.875, cz, 0.5, 1.25, 0.25)
+    # Inner structural brace & stationary backing hub supporting the independently rotating needle
+    box("arc", "brass_dark", -1.9375, cy - 0.25, cz, 3.875, 0.5, 0.25)
+    box("arc", "petrol_dark", 0.0, cy - 0.75, cz - 0.125, 1.5, 1.5, 0.375)
+
+    # 4. Independently Ticking Chronometric Needle Hand (时律指针, centered at (0, 2.5, 5.25))
+    hy, hz = 2.5, 5.25
+    box("hand", "brass_mid", 0.0, hy - 0.875, hz, 1.75, 1.75, 0.5)
+    box("hand", "teal_crystal", 0.0, hy - 0.5, hz + 0.375, 0.875, 0.875, 0.25)
+    # Slender precision silver-and-brass upper needle pointer
+    box("hand", "brass_hi", 0.0, hy - 3.625, hz, 0.5, 2.75, 0.25)
+    box("hand", "silver_hi", 0.0, hy - 5.25, hz, 0.375, 1.625, 0.25)
+    # Counterbalanced brass tail with plum-violet echo stone
+    box("hand", "brass_dark", 0.0, hy + 0.875, hz, 0.5, 1.25, 0.25)
+    box("hand", "echo_violet", 0.0, hy + 2.125, hz, 0.875, 0.875, 0.375)
+
+    # 5. Tailored petrol officer shoulders with brass epaulets + offhand wrist escapement & sleek rapier cuff
+    lx = 6.0
+    box("shoulder_l", "petrol_dark", lx + 0.125, -0.5, 0.0, 4.75, 1.25, 4.625)
+    box("shoulder_l", "brass_mid", lx + 0.375, -1.0, 0.0, 4.0, 0.5, 2.25)
+    box("shoulder_l", "brass_hi", lx + 2.125, -1.25, 0.0, 0.75, 0.25, 2.25)
+    # Signature wrist escapement mechanism (腕部擒纵机构) on offhand outer cuff
+    box("shoulder_l", "petrol_dark", lx, 6.125, 0.0, 4.625, 2.25, 4.625)
+    box("shoulder_l", "brass_mid", lx, 5.75, 0.0, 4.75, 0.375, 4.75)
+    box("shoulder_l", "brass_hi", lx + 2.5, 6.5, 0.0, 0.375, 1.5, 1.5)
+    box("shoulder_l", "teal_crystal", lx + 2.875, 6.875, 0.0, 0.25, 0.75, 0.75)
+
+    rx = -6.0
+    box("shoulder_r", "petrol_dark", rx - 0.125, -0.5, 0.0, 4.625, 1.25, 4.5)
+    box("shoulder_r", "brass_mid", rx - 0.375, -1.0, 0.0, 3.875, 0.5, 2.25)
+    box("shoulder_r", "brass_hi", rx - 2.0, -1.25, 0.0, 0.75, 0.25, 2.25)
+    # Ultra-compact sword-arm cuff (<= 4.5 wide, ends by y = 8.25) clearing Hengke open half-ring guard!
+    box("shoulder_r", "petrol_dark", rx, 6.25, 0.0, 4.5, 1.875, 4.5)
+    box("shoulder_r", "brass_mid", rx, 5.875, 0.0, 4.625, 0.375, 4.625)
+
+    # 6. Tailored short dark-petrol duelist coat with brass vernier belt & crisp split swallowtail vents (body)
+    box("coat", "petrol_dark", 0.0, 9.0, -2.375, 8.25, 1.5, 0.5)
+    box("coat", "petrol_dark", 0.0, 9.0, 2.375, 8.25, 1.5, 0.5)
+    box("coat", "petrol_mid", 4.25, 9.0, 0.0, 0.5, 1.5, 4.25)
+    box("coat", "petrol_mid", -4.25, 9.0, 0.0, 0.5, 1.5, 4.25)
+    box("coat", "brass_mid", 0.0, 9.125, -2.75, 2.0, 1.125, 0.25)
+    box("coat", "teal_crystal", 0.0, 9.375, -3.0, 0.75, 0.5, 0.25)
+    # Short tailored split duelist coat-tails with brass piping for clean fencing lunges
+    for sx in (-2.25, 2.25):
+        box("coat", "petrol_dark", sx, 10.5, 2.625, 3.25, 3.75, 0.5)
+        box("coat", "petrol_mid", sx, 14.25, 2.875, 2.5, 2.0, 0.5)
+        box("coat", "brass_mid", sx, 16.25, 3.0, 2.25, 0.375, 0.375)
+        box("coat", "brass_hi", sx + (1.25 if sx > 0 else -1.25), 11.25, 3.0, 0.375, 3.0, 0.25)
+
+    spec = {
+        "meta": {"name": "keheng_garb", "description": "Keheng third-person cosmetics (blue-black hair, tall brass-graduated petrol collar & escapement brooch, broken brass timing arc & independently ticking needle hand, epaulets & wrist escapement, split tailored duelist coat)", "schema_version": 1},
+        "target": "item",
+        "atlas": {"width": 64, "height": 16, "regions": regions},
+        "parts": parts,
+        "face_details": [],
+    }
+    return spec, pivots
+
+
 def export_group(model: dict, name: str, source_rel: str, group: str, pivot: tuple[float, float, float]) -> dict:
     w, h = model["resolution"]["width"], model["resolution"]["height"]
     tex = f"myriad:item/{name}"
@@ -1077,6 +1744,11 @@ def main():
         ("shuo", spec_shuo),
         ("rivet", spec_rivet),
         ("yingxiao", spec_yingxiao),
+        ("qingluo", spec_qingluo),
+        ("xuanchen", spec_xuanchen),
+        ("yike", spec_yike),
+        ("luoxia", spec_luoxia),
+        ("keheng", spec_keheng),
     ):
         build_hero(hero, fn)
 
