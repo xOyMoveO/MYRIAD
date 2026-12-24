@@ -35,7 +35,8 @@ description: 万象 MYRIAD 角色精修、局部机制修改、角色制作和�
 
 ## 4. 制作并接入角色资源
 
-- **技能特效。** 先核对服务端命中形状、实际端点与时序，再规划像素动画在空间中的朝向、遮挡和消散。遇到贴纸感、特效暗示错误范围或模型违和时，参照[分层特效规范](../myriad-neoforge/references/layered-vfx.md)和[天刑图例](../myriad-neoforge/references/tianxing-vfx.md)。
+- **第一人称武器检视与第三人称装饰。** 检视时让武器动作与角色独有的机制或主题联动。每位新角色必须制作专属第三人称动态装饰，参考素岚的分羽，常态有动态，可额外联动技能。按[角色特色表现](../../../docs/fabric/character-touchpoints.md#角色特色表现)检查完整检视、打断接招、装饰运动和复位。
+- **技能特效。** 普攻与技能都要将多个高清、华丽的 2D 特效叠加在三维空间中，让各层随同一动作、轨迹或命中事件联动，形成连贯的动态效果。先核对服务端命中形状、实际端点与时序，再规划像素动画在空间中的朝向、遮挡和消散。遇到贴纸感、特效暗示错误范围或模型违和时，参照[分层特效规范](../myriad-neoforge/references/layered-vfx.md)和[天刑图例](../myriad-neoforge/references/tianxing-vfx.md)。
 - **模型与外观。** 用 `minecraft-ai-generate-bbmodel` 制作适合立方体的 Blockbench 模型，保存可编辑源文件，并验证运行模型的握点、朝向、纹理与所需的视角。用 `game-image-generation-rules` 制作和检查头像、技能说明场景或特效贴图。[建模专项](../minecraft-ai-generate-bbmodel/SKILL.md) · [图像资产专项](../game-image-generation-rules/SKILL.md)
 - **动作与战斗反馈。** 沿用纯无手第一人称管线，以真实握点定义轨迹，检查左右主手、准星留白、接招和取消。预警对齐服务端的锁向和范围，出手、命中与中断反馈跟随各自事件。可对照天刑的挥砍、铆钉的重量反馈和落霞的释放时点。[第一人称运动学](../../../docs/adr/0009-first-person-weapon-kinematics.md) · [落霞美术实例](../../../docs/design/luoxia-art.md)
 - **图标与音效。** 用仓库的 `myriad-skill-icons` 处理八个候选图标，并在实际界面大小检查辨识度。用 `myriad-audio` 接入声音，按实际触发事件试听起手、释放和命中，在连发或多人同时出手时检查叠播。[图标专项](../myriad-skill-icons/SKILL.md) · [音效专项](../myriad-audio/SKILL.md)
@@ -43,5 +44,5 @@ description: 万象 MYRIAD 角色精修、局部机制修改、角色制作和�
 ## 5. 验证与交付
 
 - 构建并按角色专项、共用战斗和玩家入口的受影响范围运行 GameTest（`python tools/fabric/run-ci-gametests.py --offline --hero <id>`）。行为断言复用 `BehaviorAssertions`，长时间/跨区块多场地复用 `GameTestArena`。有共享状态的专项用独立进程逐项运行，核对报告中的实际匹配与通过用例。检查发行包内的模型、贴图、声音、语言和技能绑定。[Fabric 构建与测试入口](../../../docs/fabric/README.md)
-- 用独立客户端测试实例复核键鼠输入、视角、可读预警、碰撞与连招（最短采集示例：`python tools/mcpfabric/dev-session.py capture-scene chixiao-q`，结果在 `outputs/scenes/<运行目录>/`；后台会话由“停止游戏”小窗或 `dev-session.py down` 回收）。改动网络或跨玩家表现时，验证施放者和观察者两端。用客观测试记录判定与同步，用人工试玩判断手感、视觉、听感及对抗平衡。[客户端验收专项](../mcpfabric-client-acceptance/SKILL.md)
+- 用独立客户端测试实例复核键鼠输入、视角、可读预警、碰撞与连招（最短采集示例：`python tools/mcpfabric/dev-session.py capture-scene chixiao-q`，结果在 `outputs/scenes/<运行目录>/`；后台会话由“停止游戏”小窗或 `dev-session.py down` 回收）。改动网络或跨玩家表现时，验证施放者和观察者两端。用实机录像核对检视联动、第三人称装饰常态运动及多层特效在命中、挥空和打断时的衔接。用客观测试记录判定与同步，用人工试玩判断手感、视觉、听感及对抗平衡。[客户端验收专项](../mcpfabric-client-acceptance/SKILL.md)
 - 交付时用 `tools/fabric/evidence.py diff` 与 `tools/fabric/sync_progress.py`（默认仅预览）核对源码提交、构建产物、自动验证、实机证据、跳过项与待人工项，按仓库协作约定更新受影响的说明并提交 PR。
