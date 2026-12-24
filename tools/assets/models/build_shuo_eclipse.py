@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 import subprocess
 import sys
+import uuid
 
 from render_bbmodel import render
 
@@ -21,7 +22,9 @@ parts = []
 
 def box(name, x, y, z, width, height, depth, color):
     parts.append(dict(id=name, pos=[round(x-width/2, 6), round(y, 6), round(z-depth/2, 6)],
-                      size=[round(v, 6) for v in (width, height, depth)], uv_origin=[color*16, 0]))
+                      size=[round(v, 6) for v in (width, height, depth)], uv_mode="per_face",
+                      faces={side: dict(uv=[color*16+1, row*40+1, color*16+15, row*40+39])
+                             for row, side in enumerate(("north","south","east","west","up","down"))}))
 
 
 def band(name, y, width, height, depth, color):
@@ -89,13 +92,20 @@ for kind,prefix in (("sword","sword_"),("scabbard","sheath_")):
     name="shuo_"+kind
     spec=ART/(name+".spec.json")
     bb=ART/(name+".bbmodel")
-    atlas=dict(width=256,height=256,regions=[dict(id=f"tone_{i}",rect=[16*i,0,16,32],fill="#"+c)
+    atlas=dict(width=256,height=256,regions=[dict(id=f"tone_{i}",rect=[16*i,0,16,240],fill="#"+c)
                                             for i,c in enumerate(PALETTE)])
     spec.write_text(json.dumps(dict(meta=dict(name=name),target="item",atlas=atlas,
                                     parts=[p for p in parts if p["id"].startswith(prefix)],face_details=[]),indent=2)+"\n")
     subprocess.run([sys.executable,GENERATOR,spec,"--preserve-subgrid","-o",bb,
                     "--png",ASSETS/"textures/item/shuo_crescent.png"],check=True)
     model=json.loads(bb.read_text())
+    # Stable element references for reviewable re-exports.
+    ids = {e["uuid"]: str(uuid.uuid5(uuid.NAMESPACE_URL, name+"/"+e["name"])) for e in model["elements"]}
+    for element in model["elements"]:
+        element["uuid"] = ids[element["uuid"]]
+    model["outliner"] = [ids[key] for key in model["outliner"]]
+    model["textures"][0]["uuid"] = str(uuid.uuid5(uuid.NAMESPACE_URL, name+"/texture"))
+    bb.write_text(json.dumps(model,indent=2)+"\n")
     for view in ("front","isometric","side"):
         render(bb,ART/f"{name}-{view}.png",view=view,size=(400,1100),background="#46516a")
     path=ASSETS/"models/item"/(name+".json")

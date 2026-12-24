@@ -78,11 +78,11 @@
 | `balance/replay/` | 对局回放、基线对比与快照检查脚本。夜影配对发行包与三路影匕事件对照见 `replay-yingxiao.py` |
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
 | `arena-check/` | 战区/大厅/训练场结构构建、打包与小地图导出脚本 |
-| `assets/models/` | 角色/小兵/特效资产与模型构建脚本 |
-| `assets/weapons/` | 角色武器与弹体模型生成脚本 |
+| `assets/models/` | 角色/小兵/特效资产与模型构建脚本。经典野怪由 `build_classic_monsters.py` 输出规格、可编辑模型、纹理和物品定义。 |
+| `assets/weapons/` | 角色武器与弹体模型生成脚本。重建基础模型后运行 `python tools/assets/weapons/finish_weapons.py`，按实际 UV 烘焙材质并恢复 GUI 专用物品定义。更新底色时先同步 `art_source/weapon-finishes/base/`。 |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |
 | `firstperson/` | 离线第一人称预览公共框架（`heroes/`、`shuo/` 为分角色预览，`shuo/EclipsePreview.java` 使用无手矩阵投影朔月刀鞘，`shuo/assemble_capture.py` 合成训练场演示） |
-| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具。赤霄六组四帧图集用 `java tools/vfx/textures/DrawChixiao.java` 生成，分阶段投影见 `PreviewWarSpiritMeshes.java`。天刑的六组八帧贴图由 `tools/vfx/textures/` 中的 `draw_thunder_pixel_frames.py` 和 `prepare_thunder_pixel_flipbooks.py` 依次生成、打包；`PreviewThunderPixelVfx.java` 可离线预览 |
+| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具。基础图集生成后运行 `java tools/vfx/textures/DrawCombatMaterials.java`，生成磁能、辉光、印记和七组四帧纹理。赤霄六组四帧图集用 `java tools/vfx/textures/DrawChixiao.java` 生成，分阶段投影见 `PreviewWarSpiritMeshes.java`。天刑的六组八帧贴图由 `tools/vfx/textures/` 中的 `draw_thunder_pixel_frames.py` 和 `prepare_thunder_pixel_flipbooks.py` 依次生成、打包；`PreviewThunderPixelVfx.java` 可离线预览 |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
 | `mcpfabric/` | 后台游戏统一入口 `dev-session.py`、进程归属校验 `session_control.py`、停止小窗 `session_panel.py` 与 `StopGame.java`、双端场景 `capture_scene.py`、训练场操作 `scene_setup.py`、视频合成 `scene_media.py`、MCPFabric 验收适配器与 RPC |
