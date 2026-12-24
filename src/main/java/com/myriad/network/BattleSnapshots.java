@@ -109,6 +109,9 @@ public final class BattleSnapshots {
 
     /** 构建玩家 HUD 快照并按强制标记与去重策略决定是否下发。 */
     public static void syncPlayerHud(ServerPlayer player, boolean force) {
+        if (player instanceof com.myriad.game.ai.AiHeroPlayer) {
+            return;
+        }
         PlayerData data = PlayerDataProvider.get(player);
         if (data == null) {
             Myriad.LOGGER.info("[sync] skip (no data): {}", player.getName().getString());
@@ -213,9 +216,14 @@ public final class BattleSnapshots {
                 String role = PlayerDataProvider.get(player).getCharacterId();
                 if (role != null) OCCUPIED_ROLES.merge(role, 1, Integer::sum);
             }
+            for (var ai : com.myriad.game.ai.AiMatchRuntime.aiPlayers()) {
+                if (ai.isRemoved() || queued && !match.isParticipant(ai.getUUID())) continue;
+                String role = PlayerDataProvider.get(ai).getCharacterId();
+                if (role != null) OCCUPIED_ROLES.merge(role, 1, Integer::sum);
+            }
         }
         if (OCCUPIED_ROLES.isEmpty()) return Map.of();
-        boolean countedSelf = server.getPlayerList().getPlayer(self.getUUID()) == self
+        boolean countedSelf = com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(server, self)
                 && (!queued || match.isParticipant(self.getUUID()));
         String ownRole = countedSelf ? PlayerDataProvider.get(self).getCharacterId() : null;
         Map<String, Boolean> taken = new HashMap<>();

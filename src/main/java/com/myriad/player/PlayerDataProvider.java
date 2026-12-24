@@ -57,6 +57,16 @@ public final class PlayerDataProvider {
         ((net.fabricmc.fabric.api.attachment.v1.AttachmentTarget) player).setAttached(PLAYER_DATA, state);
     }
 
+    /** Single-application match gold grant honoring per-seat AI income assist; opening 500 gold bypasses this method. */
+    public static int grantMatchGold(ServerPlayer player, PlayerData data, int amount) {
+        if (player == null || data == null || amount <= 0) return 0;
+        int scaled = com.myriad.game.ai.AiMatchRuntime.scaleIncome(player, amount);
+        if (scaled > 0) {
+            data.addGold(scaled);
+        }
+        return scaled;
+    }
+
     /** Explicit refreshes (login, UI request, or an action) always deliver a complete snapshot. */
     public static void syncToClient(ServerPlayer player) {
         com.myriad.network.BattleSnapshots.syncPlayerHud(player, true);

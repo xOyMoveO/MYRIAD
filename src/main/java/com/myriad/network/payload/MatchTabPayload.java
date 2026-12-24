@@ -39,7 +39,7 @@ public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> pl
         List<Entry> entries;
         if (gm != null && gm.isQueuedMatch()) {
             entries = gm.queuePickOrder().stream().map(id -> {
-                var online = server.getPlayerList().getPlayer(id);
+                var online = com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id);
                 if (online != null) return entry(online, gm);
                 return new Entry(id, gm.queueName(id), gm.queuePickedRole(id),
                         NetworkSetup.factionId(gm.queueFaction(id)), 0, gm.killsOf(id), gm.deathsOf(id), gm.assists().total(id), 0, offlineRespawnTick(gm, id, now));

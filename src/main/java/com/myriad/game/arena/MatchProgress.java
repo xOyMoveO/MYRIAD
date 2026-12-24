@@ -114,6 +114,7 @@ public final class MatchProgress {
     }
 
     public static void endHostSession(MinecraftServer server) {
+        com.myriad.game.ai.AiMatchRuntime.cleanup(server);
         GameManager.create();
         GameManager.get().setServer(server);
         HeroRespawnSystem.clear();

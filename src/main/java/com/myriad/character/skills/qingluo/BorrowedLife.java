@@ -362,7 +362,7 @@ public final class BorrowedLife {
         if (cached != null && !cached.isRemoved() && cached.level() == level) return cached;
         if (id == null || level == null) return null;
         if (level.getEntity(id) instanceof ServerPlayer sp) return sp;
-        return level.getServer() != null ? level.getServer().getPlayerList().getPlayer(id) : null;
+        return com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), id);
     }
 
     public static void clear(ServerPlayer player) {

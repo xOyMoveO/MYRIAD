@@ -302,7 +302,7 @@ public final class RivetBarricades {
 
     public static void shatter(Cast c, Barricade b) {
         if (b == null) return;
-        ServerPlayer owner = b.level.getServer() == null ? null : b.level.getServer().getPlayerList().getPlayer(b.ownerId);
+        ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(b.level.getServer(), b.ownerId);
         if (owner != null) {
             remove(owner, RemovalReason.BREACH_SHATTERED);
             TacticalAnchor.onBarricadeLost(owner);
@@ -386,7 +386,7 @@ public final class RivetBarricades {
         double pad = mover.getBbWidth() * 0.5 + 0.05;
         for (Barricade b : BARRICADES.values()) {
             if (b.level != level || now >= b.expiresAt) continue;
-            ServerPlayer owner = level.getServer() == null ? null : level.getServer().getPlayerList().getPlayer(b.ownerId);
+            ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), b.ownerId);
             if (owner != null && !SkillTargets.hostile(owner, mover)) continue;
             if (from.y >= b.baseY + HEIGHT - 0.1) continue;
             if (b.contains(to, pad) || b.segmentHit(from, to, pad) != null) return true;
@@ -405,7 +405,7 @@ public final class RivetBarricades {
         for (Barricade b : BARRICADES.values()) {
             if (b.level != level || now >= b.expiresAt) continue;
             if (from.y >= b.baseY + HEIGHT - 0.1 || from.y + target.getBbHeight() <= b.baseY) continue;
-            ServerPlayer owner = level.getServer() == null ? null : level.getServer().getPlayerList().getPlayer(b.ownerId);
+            ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), b.ownerId);
             if (owner != null && !SkillTargets.enemy(owner, target)) continue;
             if (b.contains(from, pad)) {
                 return new SweepHit(b, Vec3.ZERO);
@@ -478,7 +478,7 @@ public final class RivetBarricades {
     private static boolean isEnemyHero(ServerPlayer attacker, Barricade b) {
         if (attacker == null || b == null || attacker.level() != b.level) return false;
         if (!AbilityRuntime.valid(attacker) || attacker.getUUID().equals(b.ownerId)) return false;
-        ServerPlayer owner = b.level.getServer() == null ? null : b.level.getServer().getPlayerList().getPlayer(b.ownerId);
+        ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(b.level.getServer(), b.ownerId);
         return owner == null || SkillTargets.hostile(attacker, owner);
     }
 
@@ -486,7 +486,7 @@ public final class RivetBarricades {
         if (b == null || attacker == null || !isEnemyHero(attacker, b)) return false;
         if (hitKey != null && !b.hitKeys.add(hitKey)) return false;
         b.hitsTaken++;
-        ServerPlayer owner = b.level.getServer() == null ? null : b.level.getServer().getPlayerList().getPlayer(b.ownerId);
+        ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(b.level.getServer(), b.ownerId);
         if (b.hitsTaken >= MAX_HITS) {
             if (owner != null) {
                 remove(owner, RemovalReason.ENEMY_BROKEN);

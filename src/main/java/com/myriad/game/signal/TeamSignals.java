@@ -95,13 +95,13 @@ public final class TeamSignals {
         if(contextChanged()){
             resetContext(server); bindContext();
         }
-        boolean changed=ACTIVE.removeIf(a->{var p=server.getPlayerList().getPlayer(a.entry.sender());
+        boolean changed=ACTIVE.removeIf(a->{var p=com.myriad.game.ai.AiMatchRuntime.resolveHero(server, a.entry.sender());
             return p==null||!playing(p)||teamOf(p)!=a.team||PlayerDataProvider.get(p).getFaction()!=a.team
                     ||!Objects.equals(PlayerDataProvider.get(p).getCharacterId(),a.role)||!p.level().dimension().identifier().toString().equals(a.dimension)
                     ||p.level().getGameTime()>=a.until;});
-        RATES.keySet().removeIf(id->server.getPlayerList().getPlayer(id)==null);
-        ATTEMPTS.keySet().removeIf(id->server.getPlayerList().getPlayer(id)==null);
-        FEEDBACK.keySet().removeIf(id->server.getPlayerList().getPlayer(id)==null);
+        RATES.keySet().removeIf(id->com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id)==null);
+        ATTEMPTS.keySet().removeIf(id->com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id)==null);
+        FEEDBACK.keySet().removeIf(id->com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id)==null);
         SENT.removeIf(id->server.getPlayerList().getPlayer(id)==null);
         if(changed||server.getTickCount()%5==0)publish(server);
     }

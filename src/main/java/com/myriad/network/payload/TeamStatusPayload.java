@@ -170,7 +170,7 @@ public record TeamStatusPayload(long serverTick, List<Member> members) implement
             for (UUID id : gm.queuePickOrder()) {
                 if (id.equals(viewer.getUUID())) continue;
                 if (gm.queueFaction(id) != myFaction) continue;
-                ServerPlayer online = server.getPlayerList().getPlayer(id);
+                ServerPlayer online = com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id);
                 if (online != null) {
                     members.add(sampleOnline(online, gm, now));
                 } else {

@@ -16,7 +16,8 @@
     "common.PlayerDropMixin",
     "common.PlayerSwapMixin",
     "common.PlayerDamageMixin",
-    "common.ServerConnectionTickMixin"
+    "common.ServerConnectionTickMixin",
+    "common.PlayerListAiIsolationMixin"
   ],
   "client": [
     "client.MyriadOptionsMixin",

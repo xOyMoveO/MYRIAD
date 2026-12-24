@@ -416,7 +416,7 @@ public final class CenduTideCrests {
     public static void physicalImpact(LivingEntity target) {
         var entry = SHREDS.get(target.getUUID());
         if (entry == null || entry.target() != target || target.level().getGameTime() >= entry.until()) return;
-        var owner = entry.level().getServer().getPlayerList().getPlayer(entry.ownerId());
+        var owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(entry.level().getServer(), entry.ownerId());
         if (owner != null && owner.level() == target.level()) CenduVfx.fracture(owner,target,true);
     }
 

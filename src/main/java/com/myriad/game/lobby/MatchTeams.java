@@ -10,7 +10,9 @@ public final class MatchTeams {
     public static void sync(MinecraftServer server) {
         if (!ModState.isEnabled()) return;
         var scoreboard = server.getScoreboard();
-        for (var player : server.getPlayerList().getPlayers()) {
+        var targets = new java.util.ArrayList<ServerPlayer>(server.getPlayerList().getPlayers());
+        targets.addAll(com.myriad.game.ai.AiMatchRuntime.aiPlayers());
+        for (var player : targets) {
             if (!ModState.isActiveFor(player)) continue;
             var faction = GameManager.get() != null ? GameManager.get().factionOf(player) : null;
             var old = scoreboard.getPlayersTeam(player.getScoreboardName());

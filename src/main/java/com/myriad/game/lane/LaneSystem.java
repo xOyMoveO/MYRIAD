@@ -1490,7 +1490,7 @@ public final class LaneSystem {
             if (finisher.level() != level || !level.players().contains(finisher) || factionOf(finisher) == null
                     || factionOf(finisher) == state.faction
                     || queuedBattle && (!match.isParticipant(finisher.getUUID()) || TrainingMode.isEnabled(finisher)
-                        || level.getServer().getPlayerList().getPlayer(finisher.getUUID()) != finisher)) return;
+                        || !com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(level.getServer(), finisher))) return;
             if (queuedBattle && (!finisher.isAlive() || finisher.isSpectator() || HeroRespawnSystem.isWaiting(finisher))) {
                 finisher = null;
             } else {
@@ -1503,7 +1503,7 @@ public final class LaneSystem {
                     || player.distanceToSqr(minion) > 144 || factionOf(player) == null || factionOf(player) == state.faction
                     || queuedBattle && (!match.isParticipant(player.getUUID()) || TrainingMode.isEnabled(player)
                         || HeroRespawnSystem.isWaiting(player)
-                        || level.getServer().getPlayerList().getPlayer(player.getUUID()) != player)) continue;
+                        || !com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(level.getServer(), player))) continue;
             rewardMinion(player, minion, state, finisher == null ? MinionCredit.NON_PLAYER : MinionCredit.TEAMMATE);
         }
     }
@@ -1517,9 +1517,9 @@ public final class LaneSystem {
         int gold = credit == MinionCredit.TEAMMATE && !tempo.sharesNearbyTeammateGold() ? 0
                 : GlobalBalance.goldIncome(MatchBalance.farmReward(player, minionReward(baseGold, lastHit, false), false));
         int xp = MatchBalance.farmReward(player, minionReward(baseXp, lastHit, true), true);
-        data.addGold(gold);
+        int paidGold = PlayerDataProvider.grantMatchGold(player, data, gold);
         LevelSystem.addXp(player, data, xp); // Synchronizes both values after the award.
-        com.myriad.network.payload.RewardFloatPayload.send(player, minion, gold, xp);
+        com.myriad.network.payload.RewardFloatPayload.send(player, minion, paidGold, xp);
     }
 
     public static int minionBaseGold(Kind kind, MatchTempo tempo) {
@@ -1624,8 +1624,8 @@ public final class LaneSystem {
             if (manager == null || !manager.isParticipant(player.getUUID()) || manager.factionOf(player) != faction) continue;
             PlayerData data = PlayerDataProvider.get(player);
             if (data != null) {
-                data.addGold(amount);
-                com.myriad.network.payload.RewardFloatPayload.send(player, victim, amount, 0);
+                int paid = PlayerDataProvider.grantMatchGold(player, data, amount);
+                com.myriad.network.payload.RewardFloatPayload.send(player, victim, paid, 0);
                 PlayerDataProvider.syncToClient(player);
             }
         }

@@ -49,7 +49,7 @@ public final class HeroRespawnSystem {
     }
     public static void reset(net.minecraft.server.MinecraftServer server, java.util.Collection<UUID> participants) {
         for (UUID id : participants) {
-            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            ServerPlayer player = com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id);
             if (player == null) {
                 WAITING.remove(id);
                 continue;
@@ -195,7 +195,7 @@ public final class HeroRespawnSystem {
             player.teleportTo(arena, waiting.point.x, waiting.point.y, waiting.point.z,
                     java.util.Set.of(), player.getYRot(), player.getXRot(), true);
         }
-        ServerPlayer ally = waiting.target == null ? null : player.level().getServer().getPlayerList().getPlayer(waiting.target);
+        ServerPlayer ally = waiting.target == null ? null : com.myriad.game.ai.AiMatchRuntime.resolveHero(player.level().getServer(), waiting.target);
         if (!isEligibleAlly(player, ally)) ally = null;
         if (ally == null) {
             List<ServerPlayer> allies = eligibleAllies(player);

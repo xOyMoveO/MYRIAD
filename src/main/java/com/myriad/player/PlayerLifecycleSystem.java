@@ -142,6 +142,7 @@ public final class PlayerLifecycleSystem {
 
     public static void onServerStopped(MinecraftServer server) {
         BattleSnapshots.clearRosterCache();
+        com.myriad.game.ai.AiMatchRuntime.cleanup(server);
         AbilityRuntime.clearAll();
         BaseRules.clear();
         SESSION_PLAYERS.clear();
@@ -185,6 +186,7 @@ public final class PlayerLifecycleSystem {
             MatchTabPayload.sync(server);
             TeamStatusPayload.sync(server);
             manager.tick(server, server.overworld().getGameTime());
+            com.myriad.game.ai.AiMatchRuntime.tickServer(server, server.overworld().getGameTime());
             manager.checkTimeout(server.overworld().getGameTime());
             MonsterManager.tick(arena);
             LaneSystem.tick(arena);
@@ -267,6 +269,7 @@ public final class PlayerLifecycleSystem {
         if (manager != null) {
             manager.onPlayerJoin(player);
         }
+        com.myriad.game.ai.AiMatchRuntime.syncProfilesToViewer(player);
         if (HeroRespawnSystem.isWaiting(player)) {
             HeroRespawnSystem.onReconnect(player);
         } else if (shouldAutoRouteToLobbyOnLogin(player, manager)) {
@@ -335,6 +338,7 @@ public final class PlayerLifecycleSystem {
                 clearMatchPlayerState(player);
             }
         }
+        com.myriad.game.ai.AiMatchRuntime.cleanup(server);
         ModShieldSystem.clearAll();
         MonsterManager.clearGenerated(server);
         JiarenManager.clearGenerated(server);

@@ -286,7 +286,7 @@ public final class KehengTimeFields {
         if (rate < 1) {
             for (Published source : sources) {
                 if (Double.compare(source.rate(), rate) != 0) continue;
-                ServerPlayer owner = p.level().getServer().getPlayerList().getPlayer(source.owner());
+                ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(p.level().getServer(), source.owner());
                 if (owner != null) MatchAssists.controlled(owner, p);
             }
         }

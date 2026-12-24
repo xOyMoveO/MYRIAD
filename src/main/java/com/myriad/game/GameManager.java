@@ -316,11 +316,41 @@ public class GameManager {
         return phase == Phase.PLAYING && isQueuedMatch() ? earlyRemake.view() : EarlyRemake.View.NONE;
     }
 
+    public boolean hasAiParticipants() {
+        return com.myriad.game.ai.AiMatchRuntime.hasAiSeats();
+    }
+
+    public com.myriad.game.ai.MatchSeat seat(UUID id) {
+        return com.myriad.game.ai.AiMatchRuntime.seat(id);
+    }
+
+    public List<com.myriad.game.ai.MatchSeat> seats() {
+        return com.myriad.game.ai.AiMatchRuntime.seats();
+    }
+
+    public ServerPlayer participantPlayer(UUID id) {
+        return com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id);
+    }
+
+    private Map<UUID, Faction> humanFactionsForRemake() {
+        if (!com.myriad.game.ai.AiMatchRuntime.hasAiSeats()) {
+            return factions;
+        }
+        Map<UUID, Faction> humans = new HashMap<>();
+        for (var entry : factions.entrySet()) {
+            var seat = com.myriad.game.ai.AiMatchRuntime.seat(entry.getKey());
+            if (seat == null || seat.isHuman()) {
+                humans.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return humans;
+    }
+
     /** Rebuild the online snapshot on the server thread, including immediately before accepting a request. */
     private boolean refreshRemake(long now) {
         if (!isQueuedMatch() || phase != Phase.PLAYING) return false;
         var previous = earlyRemake.view();
-        var current = earlyRemake.evaluate(queueRound, now, matchStartTime, factions,
+        var current = earlyRemake.evaluate(queueRound, now, matchStartTime, humanFactionsForRemake(),
                 id -> server.getPlayerList().getPlayer(id) != null,
                 !matchKills.isEmpty() || LaneSystem.hasDestroyedTower(matchStartTime));
         if (current.automatic()) {
@@ -338,6 +368,7 @@ public class GameManager {
 
     public void requestRemake(ServerPlayer player, String offerId, long queueToken) {
         if (phase != Phase.PLAYING || !isQueuedMatch() || !isParticipant(player.getUUID())
+                || player instanceof com.myriad.game.ai.AiHeroPlayer
                 || server.getPlayerList().getPlayer(player.getUUID()) != player) return;
         if (refreshRemake(server.overworld().getGameTime())) return;
         var view = earlyRemake.view();
@@ -347,12 +378,31 @@ public class GameManager {
 
     private void finishRemake() {
         logTempoResult("remake", server.overworld().getGameTime());
-        List<ServerPlayer> players = matchPlayers();
+        List<ServerPlayer> humans = humanMatchPlayers();
         broadcast(Component.translatable("lobby.myriad.remake.passed"));
         resetToLobby(server, true);
-        for (var player : players) {
+        for (var player : humans) {
             QueueLobby.sync(player);
             com.myriad.network.Packets.sendToPlayer(player, new com.myriad.network.payload.RemadePayload());
+        }
+    }
+
+    /** Aborts a match with no win/loss/penalty when an AI seat remains stalled past the recovery window. */
+    public void abortAiMatchDueToFault(MinecraftServer server, com.myriad.game.ai.MatchSeat faultSeat, String reason) {
+        if (server == null || phase == Phase.WAITING) return;
+        this.server = server;
+        logTempoResult("ai_fault_abort:" + reason, server.overworld().getGameTime());
+        List<ServerPlayer> humans = humanMatchPlayers();
+        Component notice = Component.translatable("message.myriad.ai_fault_abort",
+                faultSeat == null ? "AI" : faultSeat.displayName());
+        for (ServerPlayer human : humans) {
+            MatchMessages.send(human, MatchMessages.Tone.WARNING, notice);
+        }
+        pendingResults = null;
+        resetToLobby(server, true);
+        for (ServerPlayer human : humans) {
+            QueueLobby.sync(human);
+            com.myriad.network.Packets.sendToPlayer(human, new com.myriad.network.payload.RemadePayload());
         }
     }
 
@@ -360,10 +410,16 @@ public class GameManager {
         return ModState.isActiveFor(player) && phase == Phase.PLAYING
                 && MatchArena.isArenaLevel(player.level())
                 && isParticipant(player.getUUID()) && !TrainingMode.isEnabled(player)
+                && com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(server, player)
                 && com.myriad.character.FirstGroupSkills.active(PlayerDataProvider.get(player).getCharacterId());
     }
 
     private boolean countsForMatch(ServerPlayer player) {
+        if (player == null) return false;
+        if (player instanceof com.myriad.game.ai.AiHeroPlayer ai) {
+            return com.myriad.game.ai.AiMatchRuntime.isRegisteredAiForCurrentMatch(ai)
+                    && factions.containsKey(ai.getUUID());
+        }
         if (com.myriad.integration.RealmSession.isManaged()
                 && !com.myriad.integration.RealmSession.isMember(player.getUUID())) {
             return false;
@@ -371,8 +427,20 @@ public class GameManager {
         return isQueuedMatch() ? factions.containsKey(player.getUUID()) : !TrainingGround.isTraining(player);
     }
 
-    private List<ServerPlayer> matchPlayers() {
+    private List<ServerPlayer> humanMatchPlayers() {
+        if (server == null) return List.of();
         return server.getPlayerList().getPlayers().stream().filter(this::countsForMatch).toList();
+    }
+
+    private List<ServerPlayer> matchPlayers() {
+        if (server == null) return List.of();
+        List<ServerPlayer> result = new ArrayList<>(humanMatchPlayers());
+        for (var ai : com.myriad.game.ai.AiMatchRuntime.aiPlayers()) {
+            if (!ai.isRemoved() && !ai.hasDisconnected() && countsForMatch(ai)) {
+                result.add(ai);
+            }
+        }
+        return result;
     }
 
     private List<UUID> economyRoster() {
@@ -392,7 +460,7 @@ public class GameManager {
         for (UUID id : roster) {
             Faction team = factions.get(id);
             if (team == null) continue;
-            ServerPlayer online = server.getPlayerList().getPlayer(id);
+            ServerPlayer online = participantPlayer(id);
             PlayerData data = online == null ? null : PlayerDataProvider.get(online);
             OfflineStats saved = offlineStats.get(id);
             int income = data != null && data.getCharacterId() != null ? data.getMatchGoldEarned()
@@ -549,12 +617,155 @@ public class GameManager {
         factions.clear();
         List<ServerPlayer> shuffled = new ArrayList<>(players);
         Collections.shuffle(shuffled);
-        for (int i = 0; i < count; i++) assign(shuffled.get(i), i < count / 2 ? Faction.GUARDIAN : Faction.DESTRUCTION);
+        List<com.myriad.game.ai.MatchSeat> registeredSeats = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            ServerPlayer sp = shuffled.get(i);
+            Faction side = i < count / 2 ? Faction.GUARDIAN : Faction.DESTRUCTION;
+            assign(sp, side);
+            registeredSeats.add(new com.myriad.game.ai.MatchSeat(
+                    queueRound, i, com.myriad.game.ai.ParticipantType.HUMAN,
+                    sp.getUUID(), sp.getGameProfile().name(), sp.getName().getString(),
+                    side, "", null, com.myriad.game.ai.AiStatAssist.NONE));
+        }
+        com.myriad.game.ai.AiMatchRuntime.registerSeats(queueRound, registeredSeats);
         guardianScore = 0;
         destructionScore = 0;
         winner = null;
         resetMatchObjectives();
         beginPicking(server);
+        return true;
+    }
+
+    /**
+     * Authoritative entry point for admitting a 3v3 Cherry Rift match containing clientless AI seats.
+     * Validates arena mode, seat count, faction balance, human online identity, UUID uniqueness,
+     * and server-bounded AI stat assists before mutating any state or leaving training.
+     */
+    public boolean startSeatedMatch(MinecraftServer server, List<ServerPlayer> humans,
+            List<com.myriad.game.ai.MatchSeat.Spec> seatSpecs) {
+        if (server == null || humans == null || seatSpecs == null) return false;
+        MatchArena.Mode mode = MatchArena.active();
+        if (phase != Phase.WAITING || !ModState.isEnabled() || mode != MatchArena.Mode.DUEL) return false;
+        int total = seatSpecs.size();
+        if (total != mode.teamSize * 2) return false;
+
+        Map<UUID, ServerPlayer> onlineHumans = new HashMap<>();
+        for (ServerPlayer human : humans) {
+            if (human == null || human instanceof com.myriad.game.ai.AiHeroPlayer
+                    || server.getPlayerList().getPlayer(human.getUUID()) != human
+                    || onlineHumans.put(human.getUUID(), human) != null) {
+                return false;
+            }
+            if (com.myriad.integration.RealmSession.isManaged()
+                    && !com.myriad.integration.RealmSession.isMember(human.getUUID())) {
+                return false;
+            }
+        }
+
+        int guardianCount = 0;
+        int destructionCount = 0;
+        int humanSeatCount = 0;
+        int aiSeatCount = 0;
+        Set<UUID> reservedIds = new HashSet<>();
+        for (var spec : seatSpecs) {
+            if (spec == null || spec.type() == null || spec.faction() == null) return false;
+            var assistCheck = com.myriad.game.ai.AiStatAssist.validateForSeat(spec.type(), spec.statAssist());
+            if (!assistCheck.valid()) return false;
+            if (spec.faction() == Faction.GUARDIAN) guardianCount++;
+            else destructionCount++;
+            if (spec.type() == com.myriad.game.ai.ParticipantType.HUMAN) {
+                if (spec.playerId() == null || !onlineHumans.containsKey(spec.playerId())
+                        || !reservedIds.add(spec.playerId())) {
+                    return false;
+                }
+                humanSeatCount++;
+            } else {
+                if (spec.playerId() != null
+                        && (com.myriad.game.ai.AiMatchRuntime.isUuidOccupied(server, spec.playerId(), reservedIds)
+                            || !reservedIds.add(spec.playerId()))) {
+                    return false;
+                }
+                aiSeatCount++;
+            }
+        }
+        if (guardianCount != mode.teamSize || destructionCount != mode.teamSize
+                || humanSeatCount != onlineHumans.size() || aiSeatCount < 1) {
+            return false;
+        }
+        if (CharacterType.playableValues().length < total) {
+            for (ServerPlayer human : humans) {
+                human.sendSystemMessage(Component.translatable("message.myriad.queue_role_pool"));
+            }
+            return false;
+        }
+        if (!MatchArena.refreshReadiness(server)) return false;
+
+        UUID roundId = UUID.randomUUID();
+        List<com.myriad.game.ai.MatchSeat> builtSeats = new ArrayList<>(total);
+        int aiOrder = 0;
+        for (int i = 0; i < total; i++) {
+            var spec = seatSpecs.get(i);
+            if (spec.type() == com.myriad.game.ai.ParticipantType.HUMAN) {
+                ServerPlayer human = onlineHumans.get(spec.playerId());
+                builtSeats.add(new com.myriad.game.ai.MatchSeat(
+                        roundId, i, com.myriad.game.ai.ParticipantType.HUMAN,
+                        human.getUUID(), human.getGameProfile().name(), human.getName().getString(),
+                        spec.faction(), "", null, com.myriad.game.ai.AiStatAssist.NONE));
+            } else {
+                aiOrder++;
+                UUID aiId = spec.playerId() != null
+                        ? spec.playerId()
+                        : com.myriad.game.ai.AiMatchRuntime.generateUniqueAiUuid(server, reservedIds);
+                reservedIds.add(aiId);
+                String profileName = com.myriad.game.ai.AiMatchRuntime.uniqueAiProfileName(roundId, i);
+                String displayName = spec.displayName() == null || spec.displayName().isBlank()
+                        ? com.myriad.game.ai.AiMatchRuntime.unlockedAiDisplayName(aiOrder)
+                        : spec.displayName();
+                builtSeats.add(new com.myriad.game.ai.MatchSeat(
+                        roundId, i, com.myriad.game.ai.ParticipantType.AI,
+                        aiId, profileName, displayName, spec.faction(), "",
+                        spec.difficulty() == null ? com.myriad.game.ai.AiDifficulty.DEFAULT : spec.difficulty(),
+                        spec.statAssist() == null ? com.myriad.game.ai.AiStatAssist.NONE : spec.statAssist()));
+            }
+        }
+
+        // All validation passed; commit atomically.
+        this.server = server;
+        queueRound = roundId;
+        MonsterManager.resetArenaRuntime(server);
+        var arena = MatchArena.arenaLevel(server);
+        if (arena != null) JiarenManager.clearGenerated(arena);
+        for (ServerPlayer human : humans) {
+            TrainingGround.leaveForMatch(human);
+        }
+        factions.clear();
+        queueRoster.clear();
+        queueNames.clear();
+        com.myriad.game.ai.AiMatchRuntime.registerSeats(roundId, builtSeats);
+        for (var seat : builtSeats) {
+            queueRoster.add(seat.playerId());
+            queueNames.put(seat.playerId(), seat.displayName());
+            if (seat.isHuman()) {
+                assign(onlineHumans.get(seat.playerId()), seat.faction());
+            } else {
+                factions.put(seat.playerId(), seat.faction());
+            }
+        }
+        guardianScore = 0;
+        destructionScore = 0;
+        winner = null;
+        resetMatchObjectives();
+        beginPicking(server);
+        return true;
+    }
+
+    /** Locks a character for the active AI seat whose turn it currently is during PICKING. */
+    public boolean lockAiPick(UUID seatId, CharacterType type) {
+        if (phase != Phase.PICKING || seatId == null || type == null) return false;
+        var seat = com.myriad.game.ai.AiMatchRuntime.seat(seatId);
+        if (seat == null || !seat.isAi() || !seatId.equals(currentPicker())) return false;
+        if (factions.get(seatId) == null || charPicks.containsKey(type.getId())) return false;
+        completePick(seatId, null, type, false);
         return true;
     }
 
@@ -688,6 +899,11 @@ public class GameManager {
             return true;
         });
         if (player != null) applyPick(player, type);
+        com.myriad.game.ai.AiMatchRuntime.onSeatLocked(id, type);
+        var seat = com.myriad.game.ai.AiMatchRuntime.seat(id);
+        if (seat != null && seat.isAi()) {
+            queueNames.put(id, seat.displayName());
+        }
         broadcast(Component.translatable(automatic ? "message.myriad.pick_auto" : "message.myriad.pick_chosen",
                 player == null ? queueName(id) : player.getName().getString(), Component.translatable(type.nameKey())));
         advancePick(server);
@@ -722,9 +938,11 @@ public class GameManager {
                 && factions.containsKey(player.getUUID());
     }
     private void preparePlayers(MinecraftServer server) {
+        var arena = MatchArena.arenaLevel(server);
+        com.myriad.game.ai.AiMatchRuntime.spawnAiHeroes(server, arena, charPicks);
         List<ServerPlayer> players = matchPlayers();
         pendingPreparationBase.addAll(factions.keySet());
-        LaneSystem.teleportPlayersToBases(MatchArena.arenaLevel(server), players);
+        LaneSystem.teleportPlayersToBases(arena, players);
         for(ServerPlayer player:players){
             pendingPreparationBase.remove(player.getUUID());
             if(player.gameMode.getGameModeForPlayer()!=GameType.ADVENTURE)player.setGameMode(GameType.ADVENTURE);
@@ -763,7 +981,7 @@ public class GameManager {
             finishPicking(server);
             return;
         }
-        ServerPlayer cp = server.getPlayerList().getPlayer(cur);
+        ServerPlayer cp = participantPlayer(cur);
         if (isQueuedMatch()) {
             if (!checkDraftPool && gameTime < pickDeadlineTick) return;
             List<CharacterType> available = availableForFaction(factions.get(cur));
@@ -824,7 +1042,7 @@ public class GameManager {
         }
         for (var award : awards.entrySet()) {
             ServerPlayer player = award.getKey();
-            PlayerDataProvider.get(player).addGold(award.getValue());
+            PlayerDataProvider.grantMatchGold(player, PlayerDataProvider.get(player), award.getValue());
             PlayerDataProvider.syncToClient(player);
         }
         com.myriad.network.payload.MatchTabPayload.sync(server);
@@ -913,7 +1131,7 @@ public class GameManager {
         String curFaction = "";
         long deadline = -1;
         if (cur != null) {
-            ServerPlayer cp = server.getPlayerList().getPlayer(cur);
+            ServerPlayer cp = participantPlayer(cur);
             if (cp != null) {
                 curName = cp.getName().getString();
                 Faction cf = factions.get(cur);
@@ -927,12 +1145,12 @@ public class GameManager {
                 com.myriad.character.CharacterType.playableValues()) {
             UUID uid = charPicks.get(type.getId());
             if (uid != null) {
-                ServerPlayer sp = server.getPlayerList().getPlayer(uid);
-                taken.put(type.getId(), sp == null ? "?" : sp.getName().getString());
+                ServerPlayer sp = participantPlayer(uid);
+                taken.put(type.getId(), sp == null ? queueName(uid) : sp.getName().getString());
                 takenUuids.put(type.getId(), uid.toString());
             }
         }
-        for (ServerPlayer p : matchPlayers()) {
+        for (ServerPlayer p : humanMatchPlayers()) {
             Faction myF = factions.get(p.getUUID());
             com.myriad.network.Packets.sendToPlayer(p,
                     new com.myriad.network.NetworkSetup.PickStatePayload(
@@ -1098,7 +1316,7 @@ public class GameManager {
     public String recordVoidDeath(ServerPlayer victim) {
         if (!isMatchHero(victim)) return "";
         var credit = assists.lastHealthContact(victim.getUUID(), victim.level().getGameTime());
-        ServerPlayer killer = credit == null || server == null ? null : server.getPlayerList().getPlayer(credit.id());
+        ServerPlayer killer = credit == null || server == null ? null : participantPlayer(credit.id());
         settleHeroDeath(victim, credit, killer);
         return credit == null ? "" : credit.name();
     }
@@ -1130,7 +1348,7 @@ public class GameManager {
             int gold = MatchBalance.assistShare(MatchBalance.ASSIST_GOLD_POOL, eligible.size(), i);
             int xp = MatchBalance.assistShare(MatchBalance.ASSIST_XP_POOL, eligible.size(), i);
             if (gold == 0 && xp == 0) continue;
-            ServerPlayer online = server.getPlayerList().getPlayer(id);
+            ServerPlayer online = participantPlayer(id);
             payHeroReward(id, online, gold, xp);
         }
     }
@@ -1154,7 +1372,7 @@ public class GameManager {
     }
 
     private static void giveHeroReward(ServerPlayer player, PlayerData data, int gold, int xp) {
-        if (gold > 0) data.addGold(gold);
+        if (gold > 0) PlayerDataProvider.grantMatchGold(player, data, gold);
         if (xp > 0) LevelSystem.addXp(player, data, xp);
         else if (gold > 0) PlayerDataProvider.syncToClient(player);
     }
@@ -1321,7 +1539,7 @@ public class GameManager {
             if (factionOf(player) == faction) {
                 com.myriad.player.PlayerData data = PlayerDataProvider.get(player);
                 if (data != null) {
-                    data.addGold(gold);
+                    PlayerDataProvider.grantMatchGold(player, data, gold);
                     com.myriad.player.LevelSystem.addXp(player, data, xp);
                     PlayerDataProvider.syncToClient(player);
                 }
@@ -1429,7 +1647,7 @@ public class GameManager {
         List<com.myriad.network.NetworkSetup.MatchResultEntry> resultEntries = new ArrayList<>();
         List<UUID> roster = isQueuedMatch() ? queueRoster : matchPlayers().stream().map(ServerPlayer::getUUID).toList();
         for (UUID id : roster) {
-            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            ServerPlayer player = participantPlayer(id);
             PlayerData data = player == null ? null : PlayerDataProvider.get(player);
             OfflineStats last = offlineStats.getOrDefault(id, new OfflineStats(1, 0, 0));
             Faction faction = player == null ? queueFaction(id) : factionOf(player);
@@ -1495,7 +1713,7 @@ public class GameManager {
 
     public void resetToLobby(MinecraftServer server, boolean teleport) {
         this.server = server;
-        resetToLobby(server, teleport, matchPlayers());
+        resetToLobby(server, teleport, humanMatchPlayers());
     }
 
     /** Administrative reset includes online visitors and waiting players, even during a locked round. */
@@ -1522,11 +1740,23 @@ public class GameManager {
         phase = Phase.WAITING;
         loadSpiritVeinSpawns();
         winner = null;
-        for (ServerPlayer player : participants) {
+        List<ServerPlayer> humanParticipants = participants.stream()
+                .filter(p -> !(p instanceof com.myriad.game.ai.AiHeroPlayer))
+                .toList();
+        for (ServerPlayer player : humanParticipants) {
             com.myriad.player.PlayerLifecycleSystem.clearMatchPlayerState(player);
             BaseRules.logout(player);
         }
         TacticalSupplySystem.clearFor(isQueuedMatch() ? queueRoster : factions.keySet());
+        Set<UUID> humanSeatsToReset = new HashSet<>();
+        for (UUID id : isQueuedMatch() ? queueRoster : factions.keySet()) {
+            var seat = com.myriad.game.ai.AiMatchRuntime.seat(id);
+            if (seat == null || seat.isHuman()) {
+                humanSeatsToReset.add(id);
+            }
+        }
+        // Thoroughly stop AI controllers, clear cast ownership, entities, PlayerInfo, teams, and connection caches.
+        com.myriad.game.ai.AiMatchRuntime.cleanup(server);
         MonsterManager.reloadArena(server);
         var arena = MatchArena.arenaLevel(server);
         if (arena != null) {
@@ -1537,7 +1767,7 @@ public class GameManager {
         pickOrder.clear(); pendingPreparationBase.clear(); charPicks.clear(); heroDamage.clear(); damageTaken.clear(); healingReceived.clear();
         pickIndex = 0; pickDeadlineTick = -1; pickCountdownEndTick = -1;
         matchStartTime = -1; matchEndTime = -1; guardianScore = 0; destructionScore = 0;
-        pendingRoundReset.addAll(isQueuedMatch() ? queueRoster : factions.keySet());
+        pendingRoundReset.addAll(humanSeatsToReset);
         factions.clear();
         queueRoster.clear();
         queueNames.clear();
@@ -1549,7 +1779,7 @@ public class GameManager {
         legacyEconomySeats = null;
         pendingHeroRewards.clear();
         pickToken = 0;
-        for (ServerPlayer player : participants) {
+        for (ServerPlayer player : humanParticipants) {
             pendingRoundReset.remove(player.getUUID());
             player.setCamera(player);
             com.myriad.player.PlayerLifecycleSystem.resetForHostSession(player);

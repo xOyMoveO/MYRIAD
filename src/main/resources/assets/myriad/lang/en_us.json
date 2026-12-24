@@ -1482,6 +1482,7 @@
   "message.myriad.arena_capacity": "%s supports up to %s players. Reduce the player count to start.",
   "message.myriad.arena_team_capacity": "This mode supports up to %s players per team. Reassign teams.",
   "message.myriad.arena_full": "The match is full. Joining as a spectator; returning participants keep their slots.",
+  "message.myriad.ai_fault_abort": "%s became unresponsive and could not recover in time. Match aborted with no penalty; returning to lobby.",
   "hud.myriad.skill_charge": "%s · Charging %ss",
   "character.myriad.keheng": "Keheng · Timekeeper",
   "character.myriad.keheng.desc": "A mid-close range chronometric duelist. Slows unfinished enemy actions while acting normally. Available in development training.",

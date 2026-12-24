@@ -226,7 +226,7 @@ public final class QingLuoSkills extends Skill {
     public static void onQingLuoIncoming(ServerPlayer victim, com.myriad.combat.DamageContext event) {
         LinkState link = LINKS.get(victim.getUUID());
         if (link == null || link.until <= victim.level().getGameTime()) { LINKS.remove(victim.getUUID()); return; }
-        ServerPlayer ally = victim.level().getServer().getPlayerList().getPlayer(link.targetId);
+        ServerPlayer ally = com.myriad.game.ai.AiMatchRuntime.resolveHero(victim.level().getServer(), link.targetId);
         if (ally == null || ally.isDeadOrDying() || !ally(victim, ally)) { LINKS.remove(victim.getUUID()); return; }
         float redirected = event.getAmount() * link.percent / 100F;
         float consumed = ModShieldSystem.consume(ally, redirected);
@@ -245,7 +245,7 @@ public final class QingLuoSkills extends Skill {
     private static void tickLink(ServerPlayer player, PlayerData data, ServerLevel level, long now) {
         LinkState link = LINKS.get(player.getUUID());
         if (link == null) return;
-        ServerPlayer target = level.getServer().getPlayerList().getPlayer(link.targetId);
+        ServerPlayer target = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), link.targetId);
         if (target == null || now >= link.until || !com.myriad.combat.SkillTargets.alive(target) || !ally(player, target)) { LINKS.remove(player.getUUID()); data.setBuff("qiansiduoe", 0); return; }
         Vec3 delta = player.position().subtract(target.position());
         if (target.hasEffect(MobEffects.SLOWNESS) || target.hasEffect(MobEffects.WEAKNESS) || target.hasEffect(MobEffects.BLINDNESS)) {
@@ -260,7 +260,7 @@ public final class QingLuoSkills extends Skill {
 
     private static void tickShield(ServerLevel level, long now) {
         SHIELDS.entrySet().removeIf(e -> {
-            ServerPlayer target = level.getServer().getPlayerList().getPlayer(e.getKey());
+            ServerPlayer target = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), e.getKey());
             ShieldState shield = e.getValue();
             if (target == null || now >= shield.until) return true;
             if (shield.hadShield && ModShieldSystem.value(target) <= .01F) {

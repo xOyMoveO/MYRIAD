@@ -109,6 +109,7 @@ public final class VisionSystem {
         long now = level.getGameTime();
         REVEALED_UNTIL.entrySet().removeIf(entry -> entry.getValue() <= now);
         for (ServerPlayer viewer : level.players()) {
+            if (viewer instanceof com.myriad.game.ai.AiHeroPlayer) continue;
             boolean active = ModState.isActiveFor(viewer);
             boolean participant = active && match && manager.isParticipant(viewer.getUUID()) && !TrainingMode.isEnabled(viewer);
             if (active && (participant || TrainingMode.isEnabled(viewer))) {

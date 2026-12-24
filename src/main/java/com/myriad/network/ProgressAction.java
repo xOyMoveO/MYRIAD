@@ -37,6 +37,10 @@ public record ProgressAction(long sequence, String role, String id, int previous
     private static final Map<ServerGamePacketListenerImpl, Long> LAST = new WeakHashMap<>();
 
     public void handle(ServerPlayer player) {
+        handleAndReport(player);
+    }
+
+    public boolean handleAndReport(ServerPlayer player) {
         boolean fresh = sequence > LAST.getOrDefault(player.connection, 0L);
         boolean applied = false;
         if (fresh) {
@@ -46,6 +50,7 @@ public record ProgressAction(long sequence, String role, String id, int previous
         // Deliver the authority's snapshot before acknowledging even a stale quote or a rejection.
         if (!applied) PlayerDataProvider.syncToClient(player);
         Packets.sendToPlayer(player, new Receipt(sequence, applied));
+        return applied;
     }
 
     private boolean apply(ServerPlayer player) {

@@ -1447,6 +1447,7 @@
   "message.myriad.arena_capacity": "%s 最多允许%s名玩家，请减少人数后开局。",
   "message.myriad.arena_team_capacity": "所选模式每队最多%s人，请重新分配阵营。",
   "message.myriad.arena_full": "当前对局已满员，暂以旁观者身份进入；原参赛者重连不受影响。",
+  "message.myriad.ai_fault_abort": "%s 出现异常停摆且恢复超时，本局已自动无责中止并返回万象大厅。",
   "hud.myriad.skill_charge": "%s · 蓄力 %s秒",
   "character.myriad.keheng": "时律·刻衡",
   "character.myriad.keheng.desc": "中近程时律斗士。以局部缓时拖慢敌方行动与弹道，借窃时回转冷却并引爆时痕掌控节奏。",

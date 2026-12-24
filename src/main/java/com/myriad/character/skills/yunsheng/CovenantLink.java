@@ -156,7 +156,7 @@ public final class CovenantLink {
     public static ServerPlayer linkedAllyAnyRange(ServerPlayer owner) {
         State s = STATES.get(owner.getUUID());
         if (s == null || s.allyId == null) return null;
-        ServerPlayer ally = owner.level().getServer().getPlayerList().getPlayer(s.allyId);
+        ServerPlayer ally = com.myriad.game.ai.AiMatchRuntime.resolveHero(owner.level().getServer(), s.allyId);
         if (ally == null || !ally.isAlive() || ally.isRemoved() || ally.isSpectator()
                 || ally.level() != owner.level() || !SkillTargets.ally(owner, ally)) {
             s.allyId = null;
@@ -473,7 +473,7 @@ public final class CovenantLink {
     private static void tickPull(ServerPlayer owner, State s) {
         PullTask pull = s.activePull;
         if (pull == null) return;
-        ServerPlayer ally = owner.level().getServer().getPlayerList().getPlayer(pull.allyId);
+        ServerPlayer ally = com.myriad.game.ai.AiMatchRuntime.resolveHero(owner.level().getServer(), pull.allyId);
         if (ally == null || !ally.isAlive() || ally.isRemoved() || ally.level() != owner.level()) {
             s.activePull = null;
             return;
@@ -492,7 +492,7 @@ public final class CovenantLink {
             ally.resetFallDistance();
             ally.setDeltaMovement(Vec3.ZERO);
             if (ally.connection != null) ally.connection.resetPosition();
-            if (level.getServer().getPlayerList().getPlayer(ally.getUUID()) == ally
+            if (com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(level.getServer(), ally)
                     && level.players().contains(ally)) {
                 level.getChunkSource().move(ally);
             }
@@ -592,7 +592,7 @@ public final class CovenantLink {
     public static void clear(ServerPlayer player) {
         State removed = STATES.remove(player.getUUID());
         if (removed != null && removed.activePull != null) {
-            ServerPlayer ally = player.level().getServer().getPlayerList().getPlayer(removed.activePull.allyId);
+            ServerPlayer ally = com.myriad.game.ai.AiMatchRuntime.resolveHero(player.level().getServer(), removed.activePull.allyId);
             if (ally != null) {
                 ally.setDeltaMovement(Vec3.ZERO);
                 Packets.sendToPlayer(ally, new NetworkSetup.DashPayload(0, 0, 0, -1));

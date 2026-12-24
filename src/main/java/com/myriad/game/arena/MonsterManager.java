@@ -889,6 +889,7 @@ public final class MonsterManager {
             gold = Math.min(gold, supply.goldPigTeamGoldCap() / MatchArena.Mode.RIFT.teamSize);
         }
         int xp=MatchBalance.farmReward(killer,supply.campXp(type.getXp()),true);
+        int killerPaidGold = gold;
         if (type.isTeamGold()) {
             GameManager manager = GameManager.get();
             Faction killerFaction = manager == null ? null : manager.factionOf(killer);
@@ -899,8 +900,9 @@ public final class MonsterManager {
                 if (killerFaction == null && p != killer) continue;
                 PlayerData pd = PlayerDataProvider.get(p);
                 if (pd != null) {
-                    pd.addGold(gold);
-                    if(p != killer) com.myriad.network.payload.RewardFloatPayload.send(p, victim, gold, 0);
+                    int paid = PlayerDataProvider.grantMatchGold(p, pd, gold);
+                    if (p == killer) killerPaidGold = paid;
+                    if(p != killer) com.myriad.network.payload.RewardFloatPayload.send(p, victim, paid, 0);
                     if (type == MonsterType.GOLD_PIG) {
                         pd.setGoldWindUntil(windUntil);
                     }
@@ -909,19 +911,19 @@ public final class MonsterManager {
             }
             MatchMessages.send(killer, MatchMessages.Tone.OBJECTIVE,
                     Component.translatable("message.myriad.mob_team_gold",
-                            Component.translatable(type.getNameKey()), gold));
+                            Component.translatable(type.getNameKey()), killerPaidGold));
             if (type == MonsterType.GOLD_PIG) {
                 MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
                         Component.translatable("message.myriad.buff_gold_wind"));
             }
         } else {
-            data.addGold(gold);
+            killerPaidGold = PlayerDataProvider.grantMatchGold(killer, data, gold);
             MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
                     Component.translatable("message.myriad.mob_kill",
-                            Component.translatable(type.getNameKey()), xp, gold));
+                            Component.translatable(type.getNameKey()), xp, killerPaidGold));
         }
         com.myriad.player.LevelSystem.addXp(killer, data, xp);
-        com.myriad.network.payload.RewardFloatPayload.send(killer, victim, gold, xp);
+        com.myriad.network.payload.RewardFloatPayload.send(killer, victim, killerPaidGold, xp);
         if (type.getBuff() != null) {
             long now = victim.level().getGameTime();
             if ("spirit".equals(type.getBuff())) {
