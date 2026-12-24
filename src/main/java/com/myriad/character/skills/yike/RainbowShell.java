@@ -52,7 +52,7 @@ public final class RainbowShell extends AbilitySkill {
         float damage=DAMAGE.value(c)*YikeStance.multiplier(p);
         boolean artillery=YikeStance.active(p), mobile=YikeStance.mobile(p);int remaining=YikeStance.shots(p);
         if(artillery)YikeStance.shotCommitted(c);
-        YikeProjectiles.shell(c,direction,range,speed,radius,damage,artillery);
+        YikeProjectiles.shell(c,direction,range,speed,radius,damage,artillery,mobile);
         var recoil = !artillery ? Move.CANNON_SHOT : mobile ? Move.MOBILE_SHOT : Move.FIXED_SHOT;
         WeaponPosePayload.play(p, recoil, mobile ? 4 : 6);
         var eye=p.getEyePosition();

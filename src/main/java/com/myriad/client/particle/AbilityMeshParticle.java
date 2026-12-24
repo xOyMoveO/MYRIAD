@@ -307,6 +307,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             reduced |= mesh.remaining() < 192 || com.myriad.client.state.ClientPreferences.Option.EFFECTS.value() <= 1;
         boolean thunderModel=com.myriad.character.skills.tianxing.ThunderVfxGeometry.usesProjectileModel(recipe);
         boolean rosterModel=com.myriad.character.skills.keheng.KehengVfx.usesProjectileModel(recipe)
+                ||com.myriad.character.skills.yike.YikeVfxGeometry.prismModel(recipe)
                 ||(recipe.theme()==12||recipe.theme()==14)&&recipe.kind()==AbilityVfxGeometry.FLIGHT
                 ||(recipe.theme()==4||FrostHerbLayers.owns(recipe))&&recipe.kind()==AbilityVfxGeometry.FLIGHT
                 ||com.myriad.character.skills.hanze.IceVfxGeometry.usesSpikeModel(recipe)
@@ -315,7 +316,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ||com.myriad.character.ability.WarSpiritModels.owns(recipe);
         boolean rivetPreview=com.myriad.character.skills.rivet.RivetVfx.isPreviewModel(recipe);
         if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
-            int budget=recipe.theme()==5?4096:thunderModel?1200:recipe.theme()==6?768:recipe.theme()==12?512:
+            int budget=recipe.theme()==5?4096:thunderModel?1200:recipe.theme()==6?768:recipe.theme()==12?AbilityVfxGeometry.maxQuads(recipe):
                     com.myriad.character.ability.WarSpiritModels.flight(recipe)?320:192;
             if(mesh.remaining()<(recipe.theme()==5?256:thunderModel?320:64))return;
             reduced|=distance>20||mesh.remaining()<budget;
