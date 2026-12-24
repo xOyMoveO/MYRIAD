@@ -2,6 +2,7 @@ package com.myriad.mixin.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.MyriadClient;
+import com.myriad.client.render.ClassicMonsterVisual;
 import com.myriad.client.render.TrainingDummyRenderState;
 import com.myriad.client.render.TrainingDummyRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -23,10 +24,24 @@ public abstract class MyriadLivingRendererMixin<T extends LivingEntity, S extend
         super(context);
     }
 
+    @Inject(method="extractRenderState(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)V", at=@At("TAIL"))
+    private void myriad$extractClassic(T entity, S state, float tick, CallbackInfo ci) {
+        ClassicMonsterVisual.extract(entity, (ClassicMonsterVisual.Holder) state, net.minecraft.client.Minecraft.getInstance().getItemModelResolver(), tick);
+    }
+
     @Inject(method="submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",at=@At("HEAD"),cancellable=true)
     private void myriad$concealPlayer(LivingEntityRenderState state,PoseStack pose,
             SubmitNodeCollector collector,CameraRenderState camera,CallbackInfo ci) {
         if(MyriadClient.hideLiving(state)) {
+            ci.cancel();
+            return;
+        }
+        var classic = ((ClassicMonsterVisual.Holder) state).myriad$classicVisual(false);
+        if (classic != null && classic.active()) {
+            @SuppressWarnings("unchecked")
+            S typedState = (S) state;
+            super.submit(typedState, pose, collector, camera);
+            classic.submit(state, pose, collector);
             ci.cancel();
             return;
         }
