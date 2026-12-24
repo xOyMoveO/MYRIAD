@@ -841,12 +841,12 @@
       "id": "shaft_collar_10_7",
       "size": [
         1.06,
-        0.28,
+        0.286,
         1.06
       ],
       "pos": [
         7.47,
-        10.7,
+        10.694,
         7.47
       ],
       "pivot": [
@@ -910,7 +910,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "handle_circuit_shaft_collar_10_7",
@@ -3166,12 +3167,12 @@
       "id": "base_ring_1",
       "size": [
         1.054113,
-        0.26,
+        0.272,
         0.26
       ],
       "pos": [
         8.321472,
-        13.07,
+        13.064,
         8.718528
       ],
       "pivot": [
@@ -3240,18 +3241,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_2",
       "size": [
         0.26,
-        0.26,
+        0.272,
         1.054113
       ],
       "pos": [
         9.07,
-        13.07,
+        13.058,
         7.472944
       ],
       "pivot": [
@@ -3315,18 +3317,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_3",
       "size": [
         0.26,
-        0.26,
+        0.284,
         1.054113
       ],
       "pos": [
         8.718528,
-        13.07,
+        13.052,
         6.624416
       ],
       "pivot": [
@@ -3395,18 +3398,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_4",
       "size": [
         1.054113,
-        0.26,
+        0.284,
         0.26
       ],
       "pos": [
         7.472944,
-        13.07,
+        13.046,
         6.67
       ],
       "pivot": [
@@ -3470,18 +3474,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_5",
       "size": [
         1.054113,
-        0.26,
+        0.296,
         0.26
       ],
       "pos": [
         6.624416,
-        13.07,
+        13.04,
         7.021472
       ],
       "pivot": [
@@ -3550,18 +3555,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_6",
       "size": [
         0.26,
-        0.26,
+        0.296,
         1.054113
       ],
       "pos": [
         6.67,
-        13.07,
+        13.034,
         7.472944
       ],
       "pivot": [
@@ -3625,18 +3631,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_7",
       "size": [
         0.26,
-        0.26,
+        0.308,
         1.054113
       ],
       "pos": [
         7.021472,
-        13.07,
+        13.028,
         8.321472
       ],
       "pivot": [
@@ -3705,7 +3712,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_lock_0",
@@ -4160,12 +4168,12 @@
     {
       "id": "base_lock_3",
       "pos": [
-        6.63,
+        6.624,
         13.01,
         7.83
       ],
       "size": [
-        0.34,
+        0.346,
         0.38,
         0.34
       ],
@@ -4230,7 +4238,8 @@
           ],
           "region": "graphite_frame"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_lock_led_3",

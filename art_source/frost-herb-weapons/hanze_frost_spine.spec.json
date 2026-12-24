@@ -138,12 +138,12 @@
       "size": [
         1.0,
         12.0,
-        0.5
+        0.506
       ],
       "pos": [
         7.5,
         -13.0,
-        7.0
+        6.994
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -196,7 +196,13 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.5,
+        -13.0,
+        7.0
+      ]
     },
     {
       "id": "lower_conduit_1",
@@ -266,12 +272,12 @@
     {
       "id": "lower_silver_rib_0",
       "size": [
-        0.5,
+        0.506,
         11.5,
         0.5
       ],
       "pos": [
-        7.0,
+        6.994,
         -12.5,
         8.0
       ],
@@ -326,7 +332,13 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.0,
+        -12.5,
+        8.0
+      ]
     },
     {
       "id": "lower_silver_rib_1",
@@ -398,12 +410,12 @@
       "size": [
         1.0,
         8.5,
-        0.5
+        0.506
       ],
       "pos": [
         7.5,
         8.0,
-        7.0
+        6.994
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -456,7 +468,13 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.5,
+        8.0,
+        7.0
+      ]
     },
     {
       "id": "upper_conduit_1",
@@ -526,12 +544,12 @@
     {
       "id": "upper_silver_rib_0",
       "size": [
-        0.5,
+        0.506,
         8.0,
         0.5
       ],
       "pos": [
-        7.0,
+        6.994,
         8.5,
         8.0
       ],
@@ -586,7 +604,13 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.0,
+        8.5,
+        8.0
+      ]
     },
     {
       "id": "upper_silver_rib_1",
@@ -851,14 +875,14 @@
     {
       "id": "pommel_ferrule",
       "size": [
-        2.5,
+        2.506,
         1.5,
-        2.5
+        2.506
       ],
       "pos": [
-        7.0,
+        6.994,
         -16.5,
-        7.0
+        6.994
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -911,7 +935,13 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.0,
+        -16.5,
+        7.0
+      ]
     },
     {
       "id": "pommel_ice_0",
@@ -1281,14 +1311,14 @@
     {
       "id": "crown_bezel",
       "size": [
-        4.0,
+        4.006,
         1.5,
-        3.5
+        3.512
       ],
       "pos": [
-        6.0,
+        5.994,
         19.0,
-        6.5
+        6.494
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1341,7 +1371,13 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true,
+      "pivot": [
+        6.0,
+        19.0,
+        6.5
+      ]
     },
     {
       "id": "ice_lancet_00",
@@ -2611,7 +2647,7 @@
     {
       "id": "right_socket_bolt",
       "size": [
-        0.5,
+        0.506,
         1.0,
         0.5
       ],
@@ -2671,7 +2707,8 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true
     }
   ],
   "face_details": [

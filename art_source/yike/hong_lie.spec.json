@@ -841,12 +841,12 @@
       "id": "shaft_collar_10_7",
       "size": [
         1.06,
-        0.28,
+        0.286,
         1.06
       ],
       "pos": [
         7.47,
-        10.7,
+        10.694,
         7.47
       ],
       "pivot": [
@@ -910,7 +910,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "handle_circuit_shaft_collar_10_7",
@@ -3166,12 +3167,12 @@
       "id": "base_ring_1",
       "size": [
         1.054113,
-        0.26,
+        0.272,
         0.26
       ],
       "pos": [
         8.321472,
-        13.07,
+        13.064,
         8.718528
       ],
       "pivot": [
@@ -3240,18 +3241,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_2",
       "size": [
         0.26,
-        0.26,
+        0.272,
         1.054113
       ],
       "pos": [
         9.07,
-        13.07,
+        13.058,
         7.472944
       ],
       "pivot": [
@@ -3315,18 +3317,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_3",
       "size": [
         0.26,
-        0.26,
+        0.284,
         1.054113
       ],
       "pos": [
         8.718528,
-        13.07,
+        13.052,
         6.624416
       ],
       "pivot": [
@@ -3395,18 +3398,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_4",
       "size": [
         1.054113,
-        0.26,
+        0.284,
         0.26
       ],
       "pos": [
         7.472944,
-        13.07,
+        13.046,
         6.67
       ],
       "pivot": [
@@ -3470,18 +3474,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_5",
       "size": [
         1.054113,
-        0.26,
+        0.296,
         0.26
       ],
       "pos": [
         6.624416,
-        13.07,
+        13.04,
         7.021472
       ],
       "pivot": [
@@ -3550,18 +3555,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_6",
       "size": [
         0.26,
-        0.26,
+        0.296,
         1.054113
       ],
       "pos": [
         6.67,
-        13.07,
+        13.034,
         7.472944
       ],
       "pivot": [
@@ -3625,18 +3631,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_ring_7",
       "size": [
         0.26,
-        0.26,
+        0.308,
         1.054113
       ],
       "pos": [
         7.021472,
-        13.07,
+        13.028,
         8.321472
       ],
       "pivot": [
@@ -3705,7 +3712,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_lock_0",
@@ -4160,12 +4168,12 @@
     {
       "id": "base_lock_3",
       "pos": [
-        6.63,
+        6.624,
         13.01,
         7.83
       ],
       "size": [
-        0.34,
+        0.346,
         0.38,
         0.34
       ],
@@ -4230,7 +4238,8 @@
           ],
           "region": "graphite_frame"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "base_lock_led_3",
@@ -4461,12 +4470,12 @@
       "id": "muzzle_collimator_armor_1",
       "size": [
         1.219798,
-        0.26,
+        0.272,
         0.26
       ],
       "pos": [
         8.380051,
-        21.07,
+        21.064,
         8.859949
       ],
       "pivot": [
@@ -4535,7 +4544,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "muzzle_collimator_light_1",
@@ -4621,12 +4631,12 @@
       "id": "muzzle_collimator_armor_2",
       "size": [
         0.26,
-        0.26,
+        0.272,
         1.219798
       ],
       "pos": [
         9.27,
-        21.07,
+        21.058,
         7.390101
       ],
       "pivot": [
@@ -4690,7 +4700,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "muzzle_collimator_light_2",
@@ -4771,12 +4782,12 @@
       "id": "muzzle_collimator_armor_3",
       "size": [
         0.26,
-        0.26,
+        0.284,
         1.219798
       ],
       "pos": [
         8.859949,
-        21.07,
+        21.052,
         6.400152
       ],
       "pivot": [
@@ -4845,7 +4856,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "muzzle_collimator_light_3",
@@ -4931,12 +4943,12 @@
       "id": "muzzle_collimator_armor_4",
       "size": [
         1.219798,
-        0.26,
+        0.284,
         0.26
       ],
       "pos": [
         7.390101,
-        21.07,
+        21.046,
         6.47
       ],
       "pivot": [
@@ -5000,7 +5012,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "muzzle_collimator_light_4",
@@ -5081,12 +5094,12 @@
       "id": "muzzle_collimator_armor_5",
       "size": [
         1.219798,
-        0.26,
+        0.296,
         0.26
       ],
       "pos": [
         6.400152,
-        21.07,
+        21.04,
         6.880051
       ],
       "pivot": [
@@ -5155,7 +5168,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "muzzle_collimator_light_5",
@@ -5241,12 +5255,12 @@
       "id": "muzzle_collimator_armor_6",
       "size": [
         0.26,
-        0.26,
+        0.296,
         1.219798
       ],
       "pos": [
         6.47,
-        21.07,
+        21.034,
         7.390101
       ],
       "pivot": [
@@ -5310,7 +5324,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "muzzle_collimator_light_6",
@@ -5391,12 +5406,12 @@
       "id": "muzzle_collimator_armor_7",
       "size": [
         0.26,
-        0.26,
+        0.308,
         1.219798
       ],
       "pos": [
         6.880051,
-        21.07,
+        21.028,
         8.380051
       ],
       "pivot": [
@@ -5465,7 +5480,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "muzzle_collimator_light_7",
@@ -9076,12 +9092,12 @@
       "id": "ceramic_wing_left_1",
       "pos": [
         9.391455,
-        15.6,
+        15.594,
         7.56007
       ],
       "size": [
         0.320525,
-        3.6,
+        3.612,
         0.335167
       ],
       "pivot": [
@@ -9145,18 +9161,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "ceramic_wing_right_1",
       "pos": [
         8.851455,
-        15.6,
+        15.594,
         6.624763
       ],
       "size": [
         0.320525,
-        3.6,
+        3.612,
         0.335167
       ],
       "pivot": [
@@ -9220,18 +9237,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "ceramic_wing_lower_bridge_1",
       "pos": [
         8.981455,
-        15.6,
+        15.588,
         6.84993
       ],
       "size": [
         0.600525,
-        0.45,
+        0.462,
         0.82014
       ],
       "pivot": [
@@ -9295,7 +9313,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "ceramic_wing_upper_bridge_1",
@@ -9306,7 +9325,7 @@
       ],
       "size": [
         0.600525,
-        0.45,
+        0.462,
         0.82014
       ],
       "pivot": [
@@ -9370,7 +9389,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "wing_light_channel_1",
@@ -9601,12 +9621,12 @@
       "id": "ceramic_taper_lower_1",
       "pos": [
         8.946455,
-        19.2,
+        19.194,
         6.789308
       ],
       "size": [
         0.670525,
-        0.75,
+        0.756,
         0.941384
       ],
       "pivot": [
@@ -9670,7 +9690,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "ceramic_taper_upper_1",
@@ -9681,7 +9702,7 @@
       ],
       "size": [
         0.630525,
-        0.95,
+        0.956,
         0.872102
       ],
       "pivot": [
@@ -9745,7 +9766,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "taper_joint_gasket_1",
@@ -9901,12 +9923,12 @@
       "id": "sensor_armor_left_1",
       "pos": [
         9.422339,
-        21.0,
+        20.994,
         7.333564
       ],
       "size": [
         0.131962,
-        0.6,
+        0.612,
         0.168564
       ],
       "pivot": [
@@ -9970,18 +9992,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "sensor_armor_right_1",
       "pos": [
         9.182339,
-        21.0,
+        20.994,
         6.917872
       ],
       "size": [
         0.131962,
-        0.6,
+        0.612,
         0.168564
       ],
       "pivot": [
@@ -10045,7 +10068,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "sensor_optic_1",
@@ -11401,12 +11425,12 @@
       "id": "ceramic_wing_left_2",
       "pos": [
         6.82802,
-        15.6,
+        15.594,
         6.624763
       ],
       "size": [
         0.320525,
-        3.6,
+        3.612,
         0.335167
       ],
       "pivot": [
@@ -11470,18 +11494,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "ceramic_wing_right_2",
       "pos": [
         6.28802,
-        15.6,
+        15.594,
         7.56007
       ],
       "size": [
         0.320525,
-        3.6,
+        3.612,
         0.335167
       ],
       "pivot": [
@@ -11545,18 +11570,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "ceramic_wing_lower_bridge_2",
       "pos": [
         6.41802,
-        15.6,
+        15.588,
         6.84993
       ],
       "size": [
         0.600525,
-        0.45,
+        0.462,
         0.82014
       ],
       "pivot": [
@@ -11620,7 +11646,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "ceramic_wing_upper_bridge_2",
@@ -11631,7 +11658,7 @@
       ],
       "size": [
         0.600525,
-        0.45,
+        0.462,
         0.82014
       ],
       "pivot": [
@@ -11695,7 +11722,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "wing_light_channel_2",
@@ -11926,12 +11954,12 @@
       "id": "ceramic_taper_lower_2",
       "pos": [
         6.38302,
-        19.2,
+        19.194,
         6.789308
       ],
       "size": [
         0.670525,
-        0.75,
+        0.756,
         0.941384
       ],
       "pivot": [
@@ -11995,7 +12023,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "ceramic_taper_upper_2",
@@ -12006,7 +12035,7 @@
       ],
       "size": [
         0.630525,
-        0.95,
+        0.956,
         0.872102
       ],
       "pivot": [
@@ -12070,7 +12099,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "taper_joint_gasket_2",
@@ -12226,12 +12256,12 @@
       "id": "sensor_armor_left_2",
       "pos": [
         6.685699,
-        21.0,
+        20.994,
         6.917872
       ],
       "size": [
         0.131962,
-        0.6,
+        0.612,
         0.168564
       ],
       "pivot": [
@@ -12295,18 +12325,19 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "sensor_armor_right_2",
       "pos": [
         6.445699,
-        21.0,
+        20.994,
         7.333564
       ],
       "size": [
         0.131962,
-        0.6,
+        0.612,
         0.168564
       ],
       "pivot": [
@@ -12370,7 +12401,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "sensor_optic_2",

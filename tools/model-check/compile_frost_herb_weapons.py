@@ -1,5 +1,6 @@
 """Author the two staff specs, validate editable sources, then export native item models."""
 import argparse
+from weapon_relief import separate_faces
 import importlib.util
 from itertools import groupby
 import json
@@ -422,6 +423,7 @@ def main():
             continue
         staff = author()
         source = staff.build()
+        separate_faces(source["parts"])
         (OUT / f"{staff.name}.spec.json").write_text(json.dumps(source, indent=2) + "\n", encoding="utf-8")
         model, _, findings = module.generate(source)
         if findings:
