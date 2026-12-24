@@ -116,6 +116,8 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                         XuanchenVfxCapture.record(context, singleplayer);
                     if ("1".equals(System.getenv("MYRIAD_CLASSIC_CAPTURE")))
                         captureClassic(context, singleplayer);
+                    if ("1".equals(System.getenv("MYRIAD_WEAPON_CAPTURE")))
+                        captureWeapons(context, singleplayer);
                     captureShuo(context,singleplayer);
                     if ("1".equals(System.getenv("MYRIAD_CHIXIAO_CAPTURE"))) {
                         ChixiaoCaptureChecks.record(context, singleplayer);
@@ -252,6 +254,25 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
         }
         int expected = count;
         context.waitFor(mc -> completed.get() == expected);
+    }
+
+    private static void captureWeapons(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runOnServer(server -> {
+            var player = server.getPlayerList().getPlayers().getFirst();
+            com.myriad.game.ModState.setEnabled(true, server);
+            if (!com.myriad.game.training.TrainingGround.enter(player)) throw new AssertionError("Training unavailable");
+        });
+        for (var hero : com.myriad.character.CharacterType.values()) {
+            world.getServer().runOnServer(server -> {
+                var player = server.getPlayerList().getPlayers().getFirst();
+                com.myriad.character.CharacterActions.chooseCharacter(player, hero);
+                player.getInventory().setSelectedSlot(0);
+            });
+            context.waitFor(mc -> hero.getId().equals(ClientDataHolder.characterId()) && !mc.player.getMainHandItem().isEmpty());
+            context.runOnClient(mc -> mc.setScreenAndShow(null));
+            context.waitTicks(12);
+            context.takeScreenshot("weapon-" + hero.getId());
+        }
     }
 
     private static void captureShuo(ClientGameTestContext context, TestSingleplayerContext singleplayer) {

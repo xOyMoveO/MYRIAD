@@ -1,1 +1,19 @@
-{"model": {"type": "minecraft:model", "model": "myriad:item/hong_lie"}}
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "myriad:item/inventory/hong_lie"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "myriad:item/hong_lie"
+    }
+  }
+}

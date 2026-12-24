@@ -174,7 +174,10 @@ def main():
         src=json.loads((OUT/f"{source}.bbmodel").read_bytes())
         atlas=texture_path.read_bytes()
         assert base64.b64decode(src["textures"][0]["source"].split(",",1)[1])==atlas
-        assert json.loads(item_path.read_bytes())["model"]["model"]==f"myriad:item/{item}"
+        selector = json.loads(item_path.read_bytes())["model"]
+        assert selector["property"] == "minecraft:display_context"
+        assert selector["cases"] == [{"when":"gui","model":{"type":"minecraft:model","model":f"myriad:item/inventory/{item}"}}]
+        assert selector["fallback"]["model"] == f"myriad:item/{item}"
         assert game["textures"]["weapon"]==f"myriad:item/{item}" and len(game["display"])==7
         im=Image.open(BytesIO(atlas)).convert("RGBA")
         assert im.size==(512,512)
