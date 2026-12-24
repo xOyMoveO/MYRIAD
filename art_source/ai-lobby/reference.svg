@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" role="img" aria-labelledby="title desc" font-family="Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="22" fill="#eaf4ef">
+  <title id="title">樱隙前线 3v3 · AI 补位对局界面参考</title>
+  <desc id="desc">左侧为单人世界默认开局。右侧为已加入多人邀约后的自由站边示例，三个真人分列甲乙两队，乙队两个 AI 的伤害为 110%。下方说明选角及局内身份与设置的呈现位置。</desc>
+  <defs>
+    <linearGradient id="ground" x2="1" y2="1">
+      <stop stop-color="#112f36"/><stop offset=".55" stop-color="#0a1c24"/><stop offset="1" stop-color="#10242b"/>
+    </linearGradient>
+    <linearGradient id="jade" x2="1" y2=".3">
+      <stop stop-color="#b2f4d8"/><stop offset="1" stop-color="#7bdaca"/>
+    </linearGradient>
+    <g id="crest" stroke="#e3c893" fill="none">
+      <circle r="25"/><circle r="20" stroke="#739590"/>
+      <path d="M0-33 9-8 33 0 9 8 0 33-9 8-33 0-9-8Z" fill="#173b3e" stroke-width="2"/>
+      <path d="M0-14 6 0 0 14-6 0Z" fill="#f1d49b"/>
+    </g>
+    <g id="person" fill="none" stroke="#9cdbc9" stroke-width="2.2">
+      <circle cy="-6" r="5"/><path d="M-10 10Q-9 1 0 1T10 10Z"/>
+    </g>
+    <path id="bot" d="M0-11 11 0 0 11-11 0ZM0-4 4 0 0 4-4 0Z" fill="#8cc3c4" fill-rule="evenodd"/>
+    <g id="three">
+      <rect width="408" height="168" rx="8" fill="#0e232b" stroke="#33545b"/>
+      <path d="M20 56H388M20 112H388" stroke="#29454d"/>
+    </g>
+  </defs>
+  <rect width="1600" height="960" fill="url(#ground)"/>
+  <g id="heading">
+    <use href="#crest" x="92" y="79"/>
+    <text x="148" y="74" fill="#e9ce98" font-size="19" font-weight="bold" letter-spacing="3">万象   /   樱隙前线  3v3</text>
+    <text x="146" y="124" font-size="40" font-weight="bold">AI 补位对局</text>
+    <text x="1540" y="94" text-anchor="end" fill="#a9c6c7" font-size="21">大厅面板  ·  布局参考</text>
+    <path d="M450 113H1540" stroke="#496267"/>
+    <path d="M442 113 449 106 456 113 449 120Z" fill="#d5b577"/>
+  </g>
+  <g id="solo" transform="translate(60 166)">
+    <rect width="526" height="568" rx="14" fill="#122e36" stroke="#42686c"/>
+    <text x="36" y="52" font-weight="bold" font-size="29">单人开局</text>
+    <text x="490" y="50" text-anchor="end" fill="#8de3c9" font-size="19">含 AI</text>
+    <text x="36" y="96" fill="#bad2d1">你与 2 名 AI 队友迎战 3 名 AI</text>
+    <path d="M36 122H490" stroke="#34575e"/>
+    <text x="36" y="171">统一难度</text>
+    <rect x="36" y="193" width="454" height="58" rx="8" fill="#0b2029" stroke="#34575e"/>
+    <rect x="188" y="193" width="150" height="58" rx="8" fill="#225047" stroke="#89e1bc" stroke-width="2"/>
+    <g text-anchor="middle">
+      <text x="112" y="230" fill="#bad2d1">简单</text>
+      <text x="263" y="230" fill="#b1f5d9" font-weight="bold">普通</text>
+      <text x="414" y="230" fill="#bad2d1">困难</text>
+    </g>
+    <text x="36" y="306">数值辅助</text>
+    <text x="490" y="306" fill="#b3e7d7" text-anchor="end">关闭  ·  全部 100%</text>
+    <path d="M36 339H490" stroke="#34575e"/>
+    <text x="36" y="387">自定义</text>
+    <text x="455" y="387" fill="#b6d3d0" text-anchor="end">5 个 AI 席位均为自动</text>
+    <path d="M468 375 478 385 488 375" stroke="#8de3c9" stroke-width="3" fill="none"/>
+    <text x="36" y="433" fill="#a2bfc3" font-size="18">展开后可指定角色，按队或逐席调整难度和辅助。</text>
+    <rect x="36" y="466" width="454" height="66" rx="7" fill="url(#jade)"/>
+    <text x="263" y="508" font-size="25" font-weight="bold" fill="#0c302e" text-anchor="middle">开始选角</text>
+  </g>
+  <g id="invite" transform="translate(610 166)">
+    <rect width="930" height="568" rx="14" fill="#122e36" stroke="#42686c"/>
+    <text x="36" y="52" font-size="29" font-weight="bold">AI 补位邀约</text>
+    <text x="242" y="50" font-size="19" fill="#9ce3d1">已加入  ·  自由站边</text>
+    <text x="894" y="52" text-anchor="end" fill="#f5d79f" font-weight="bold" font-size="27">剩余 12 秒</text>
+    <text x="36" y="96" fill="#bad2d1">樱隙前线  3v3   /   3 名真人 + 3 名 AI   /   名单锁定后随机分配守护、毁灭</text>
+    <path d="M36 122H894" stroke="#34575e"/>
+    <text x="36" y="163" fill="#e9d3a6" font-weight="bold">甲队</text>
+    <text x="444" y="163" fill="#a5c3c4" text-anchor="end" font-size="19">2 真人  ·  1 AI</text>
+    <text x="486" y="163" fill="#e9d3a6" font-weight="bold">乙队</text>
+    <text x="894" y="163" fill="#a5c3c4" text-anchor="end" font-size="19">1 真人  ·  2 AI</text>
+    <g transform="translate(36 181)">
+      <use href="#three"/>
+      <use href="#person" x="31" y="28"/><text x="60" y="36">秋川</text>
+      <text x="384" y="36" text-anchor="end" fill="#a9c8c9" font-size="19">发起人</text>
+      <use href="#person" x="31" y="84"/><text x="60" y="92" fill="#9dedd0">云栖（你）</text>
+      <use href="#bot" x="31" y="140"/><text x="60" y="148">[AI] 1 号</text>
+      <text x="384" y="148" text-anchor="end" fill="#a9c8c9">普通</text>
+    </g>
+    <g transform="translate(486 181)">
+      <use href="#three"/>
+      <use href="#person" x="31" y="28"/><text x="60" y="36">映山</text>
+      <use href="#bot" x="31" y="84"/><text x="60" y="92">[AI] 2 号</text>
+      <text x="384" y="92" text-anchor="end" fill="#f2ce94">困难</text>
+      <use href="#bot" x="31" y="140"/><text x="60" y="148">[AI] 3 号</text>
+      <text x="384" y="148" text-anchor="end" fill="#a9c8c9">普通</text>
+    </g>
+    <rect x="36" y="370" width="858" height="70" rx="7" fill="#382f22" stroke="#977746"/>
+    <text x="56" y="399" fill="#ffdb9e" font-size="21" font-weight="bold">自定义难度  ·  数值辅助已开启</text>
+    <text x="56" y="425" fill="#f8d99f" font-size="18">乙队 AI 伤害 110%，其余均为 100%。加入即同意本轮设置，开局后不可更改。</text>
+    <text x="36" y="490" font-size="19" fill="#bed5d5">锁定后按正式 3v3 规则占用场地。</text>
+    <text x="36" y="521" font-size="19" fill="#bed5d5">任何成员撤回，本次邀约即取消。</text>
+    <rect x="486" y="470" width="178" height="62" rx="7" fill="#16353c" stroke="#68898e"/>
+    <text x="575" y="509" text-anchor="middle">撤回</text>
+    <rect x="680" y="470" width="214" height="62" rx="7" fill="url(#jade)"/>
+    <text x="787" y="509" text-anchor="middle" fill="#0c302e" font-weight="bold">换到乙队</text>
+  </g>
+  <g id="identity" transform="translate(60 774)">
+    <path d="M0 0H1480" stroke="#46656c"/>
+    <path d="M490 31V133M997 31V133" stroke="#39565e"/>
+    <g fill="#e9ce98" font-weight="bold" font-size="20">
+      <text x="0" y="46">选角意向</text>
+      <text x="526" y="46">战斗中</text>
+      <text x="1033" y="46">Tab 与赛后结算</text>
+    </g>
+    <text x="0" y="90" font-size="25">私下预选　→　向队友亮选</text>
+    <text x="526" y="90" font-size="25">[AI] 赤霄</text>
+    <text x="1033" y="90" font-size="25">[AI] 破军·赤霄　Lv.6　困难</text>
+    <g fill="#aec8ca" font-size="19">
+      <text x="0" y="128">默认仅自己可见，亮选后也不占用角色。</text>
+      <text x="526" y="128">头顶、队友栏、击杀播报和信号只标身份。</text>
+      <text x="1033" y="128">顶部标明辅助与难度，混合档位逐席显示。</text>
+    </g>
+  </g>
+</svg>
