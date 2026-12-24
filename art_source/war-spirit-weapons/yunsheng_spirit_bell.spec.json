@@ -786,14 +786,14 @@
     {
       "id": "loop_bail_glint",
       "pos": [
-        7.5,
+        7.494,
         21.5,
-        7.0
+        6.994
       ],
       "size": [
-        1.0,
+        1.006,
         0.5,
-        2.5
+        2.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -846,7 +846,13 @@
           ]
         }
       },
-      "parent": "wrapped_grip"
+      "parent": "wrapped_grip",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.5,
+        21.5,
+        7.0
+      ]
     },
     {
       "id": "glazed_flare_west_0",
@@ -2545,13 +2551,13 @@
     {
       "id": "rim_x_neg_7",
       "pos": [
-        5.5,
-        17.5,
+        5.494,
+        17.494,
         6.5
       ],
       "size": [
-        1.0,
-        0.5,
+        1.006,
+        0.506,
         3.5
       ],
       "uv_mode": "per_face",
@@ -2605,18 +2611,24 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        5.5,
+        17.5,
+        6.5
+      ]
     },
     {
       "id": "rim_inlay_x_neg_0",
       "pos": [
-        0.5,
+        0.494,
         9.5,
         2.0
       ],
       "size": [
-        0.5,
-        0.5,
+        0.506,
+        0.506,
         2.5
       ],
       "uv_mode": "per_face",
@@ -2670,18 +2682,24 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        0.5,
+        9.5,
+        2.0
+      ]
     },
     {
       "id": "rim_inlay_x_neg_1",
       "pos": [
-        0.5,
+        0.494,
         9.5,
         5.0
       ],
       "size": [
-        0.5,
-        0.5,
+        0.506,
+        0.506,
         6.0
       ],
       "uv_mode": "per_face",
@@ -2735,18 +2753,24 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        0.5,
+        9.5,
+        5.0
+      ]
     },
     {
       "id": "rim_inlay_x_neg_2",
       "pos": [
-        0.5,
+        0.494,
         9.5,
         11.5
       ],
       "size": [
-        0.5,
-        0.5,
+        0.506,
+        0.506,
         2.5
       ],
       "uv_mode": "per_face",
@@ -2800,7 +2824,13 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        0.5,
+        9.5,
+        11.5
+      ]
     },
     {
       "id": "glazed_flare_east_0",
@@ -4500,12 +4530,12 @@
       "id": "rim_x_pos_7",
       "pos": [
         10.0,
-        17.5,
+        17.494,
         6.5
       ],
       "size": [
-        1.0,
-        0.5,
+        1.006,
+        0.506,
         3.5
       ],
       "uv_mode": "per_face",
@@ -4559,7 +4589,13 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        10.0,
+        17.5,
+        6.5
+      ]
     },
     {
       "id": "rim_inlay_x_pos_0",
@@ -4569,8 +4605,8 @@
         2.0
       ],
       "size": [
-        0.5,
-        0.5,
+        0.506,
+        0.506,
         2.5
       ],
       "uv_mode": "per_face",
@@ -4624,7 +4660,8 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true
     },
     {
       "id": "rim_inlay_x_pos_1",
@@ -4634,8 +4671,8 @@
         5.0
       ],
       "size": [
-        0.5,
-        0.5,
+        0.506,
+        0.506,
         6.0
       ],
       "uv_mode": "per_face",
@@ -4689,7 +4726,8 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true
     },
     {
       "id": "rim_inlay_x_pos_2",
@@ -4699,8 +4737,8 @@
         11.5
       ],
       "size": [
-        0.5,
-        0.5,
+        0.506,
+        0.506,
         2.5
       ],
       "uv_mode": "per_face",
@@ -4754,7 +4792,8 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true
     },
     {
       "id": "glazed_flare_north_0",
@@ -6453,14 +6492,14 @@
     {
       "id": "rim_z_neg_7",
       "pos": [
-        5.5,
-        17.5,
-        5.5
+        5.494,
+        17.494,
+        5.494
       ],
       "size": [
-        5.5,
-        0.5,
-        1.0
+        5.512,
+        0.506,
+        1.006
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -6513,19 +6552,25 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        5.5,
+        17.5,
+        5.5
+      ]
     },
     {
       "id": "rim_inlay_z_neg_0",
       "pos": [
         2.0,
         9.5,
-        0.5
+        0.494
       ],
       "size": [
         2.5,
-        0.5,
-        0.5
+        0.506,
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -6578,19 +6623,25 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        2.0,
+        9.5,
+        0.5
+      ]
     },
     {
       "id": "rim_inlay_z_neg_1",
       "pos": [
         5.0,
         9.5,
-        0.5
+        0.494
       ],
       "size": [
         6.0,
-        0.5,
-        0.5
+        0.506,
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -6643,19 +6694,25 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        5.0,
+        9.5,
+        0.5
+      ]
     },
     {
       "id": "rim_inlay_z_neg_2",
       "pos": [
         11.5,
         9.5,
-        0.5
+        0.494
       ],
       "size": [
         2.5,
-        0.5,
-        0.5
+        0.506,
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -6708,7 +6765,13 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        11.5,
+        9.5,
+        0.5
+      ]
     },
     {
       "id": "glazed_flare_south_0",
@@ -8407,14 +8470,14 @@
     {
       "id": "rim_z_pos_7",
       "pos": [
-        5.5,
-        17.5,
+        5.494,
+        17.494,
         10.0
       ],
       "size": [
-        5.5,
-        0.5,
-        1.0
+        5.512,
+        0.506,
+        1.006
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -8467,7 +8530,13 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        5.5,
+        17.5,
+        10.0
+      ]
     },
     {
       "id": "rim_inlay_z_pos_0",
@@ -8478,8 +8547,8 @@
       ],
       "size": [
         2.5,
-        0.5,
-        0.5
+        0.506,
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -8532,7 +8601,8 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true
     },
     {
       "id": "rim_inlay_z_pos_1",
@@ -8543,8 +8613,8 @@
       ],
       "size": [
         6.0,
-        0.5,
-        0.5
+        0.506,
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -8597,7 +8667,8 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true
     },
     {
       "id": "rim_inlay_z_pos_2",
@@ -8608,8 +8679,8 @@
       ],
       "size": [
         2.5,
-        0.5,
-        0.5
+        0.506,
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -8662,7 +8733,8 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true
     },
     {
       "id": "brace_0_0_foot",
@@ -8673,7 +8745,7 @@
       ],
       "size": [
         1.0,
-        2.0,
+        2.006,
         1.0
       ],
       "uv_mode": "per_face",
@@ -8727,19 +8799,20 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true
     },
     {
       "id": "brace_0_0_neck",
       "pos": [
-        4.5,
-        16.0,
-        4.5
+        4.494,
+        15.994,
+        4.494
       ],
       "size": [
-        1.0,
-        1.5,
-        1.0
+        1.012,
+        1.512,
+        1.012
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -8792,19 +8865,25 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        4.5,
+        16.0,
+        4.5
+      ]
     },
     {
       "id": "brace_0_0_stud",
       "pos": [
-        0.0,
+        -0.006,
         9.5,
-        0.0
+        -0.006
       ],
       "size": [
-        1.0,
+        1.012,
         0.5,
-        0.5
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -8857,7 +8936,13 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        0.0,
+        9.5,
+        0.0
+      ]
     },
     {
       "id": "brace_0_0_gold_rib",
@@ -9014,12 +9099,12 @@
       "pos": [
         0.0,
         8.5,
-        15.0
+        14.994
       ],
       "size": [
         1.0,
-        2.0,
-        1.0
+        2.006,
+        1.012
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -9072,19 +9157,25 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        0.0,
+        8.5,
+        15.0
+      ]
     },
     {
       "id": "brace_0_2_neck",
       "pos": [
-        4.5,
-        16.0,
-        10.5
+        4.494,
+        15.994,
+        10.494
       ],
       "size": [
-        1.0,
-        1.5,
-        1.0
+        1.012,
+        1.512,
+        1.012
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -9137,17 +9228,23 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        4.5,
+        16.0,
+        10.5
+      ]
     },
     {
       "id": "brace_0_2_stud",
       "pos": [
-        0.0,
+        -0.006,
         9.5,
         16.0
       ],
       "size": [
-        1.0,
+        1.012,
         0.5,
         0.5
       ],
@@ -9202,7 +9299,13 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        0.0,
+        9.5,
+        16.0
+      ]
     },
     {
       "id": "brace_0_2_gold_rib",
@@ -9362,8 +9465,8 @@
         0.0
       ],
       "size": [
-        1.0,
-        2.0,
+        1.006,
+        2.006,
         1.0
       ],
       "uv_mode": "per_face",
@@ -9417,19 +9520,20 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true
     },
     {
       "id": "brace_2_0_neck",
       "pos": [
-        10.5,
-        16.0,
-        4.5
+        10.494,
+        15.994,
+        4.494
       ],
       "size": [
-        1.0,
-        1.5,
-        1.0
+        1.012,
+        1.512,
+        1.012
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -9482,19 +9586,25 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        10.5,
+        16.0,
+        4.5
+      ]
     },
     {
       "id": "brace_2_0_stud",
       "pos": [
-        15.0,
+        14.994,
         9.5,
-        0.0
+        -0.006
       ],
       "size": [
-        1.0,
+        1.006,
         0.5,
-        0.5
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -9547,7 +9657,13 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        15.0,
+        9.5,
+        0.0
+      ]
     },
     {
       "id": "brace_2_0_gold_rib",
@@ -9702,14 +9818,14 @@
     {
       "id": "brace_2_2_foot",
       "pos": [
-        15.0,
-        8.5,
-        15.0
+        14.994,
+        8.494,
+        14.994
       ],
       "size": [
-        1.0,
-        2.0,
-        1.0
+        1.012,
+        2.012,
+        1.012
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -9762,19 +9878,25 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        15.0,
+        8.5,
+        15.0
+      ]
     },
     {
       "id": "brace_2_2_neck",
       "pos": [
-        10.5,
-        16.0,
-        10.5
+        10.494,
+        15.994,
+        10.494
       ],
       "size": [
-        1.0,
-        1.5,
-        1.0
+        1.012,
+        1.512,
+        1.012
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -9827,7 +9949,13 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        10.5,
+        16.0,
+        10.5
+      ]
     },
     {
       "id": "brace_2_2_stud",
@@ -10647,14 +10775,14 @@
     {
       "id": "jade_loop_joint_0",
       "pos": [
-        7.5,
-        20.5,
+        7.494,
+        20.494,
         7.5
       ],
       "size": [
-        1.0,
-        1.0,
-        1.5
+        1.006,
+        1.006,
+        1.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -10707,7 +10835,13 @@
           ]
         }
       },
-      "parent": "ring_socket"
+      "parent": "ring_socket",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.5,
+        20.5,
+        7.5
+      ]
     },
     {
       "id": "jade_loop_joint_1",
@@ -10977,9 +11111,9 @@
         5.0
       ],
       "size": [
-        1.0,
+        1.006,
         0.5,
-        1.0
+        1.006
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -11032,7 +11166,8 @@
           ]
         }
       },
-      "parent": "clapper_link"
+      "parent": "clapper_link",
+      "preserve_subgrid": true
     },
     {
       "id": "crystal_bell_clapper",
@@ -11189,12 +11324,12 @@
       "pos": [
         14.5,
         8.0,
-        1.0
+        0.994
       ],
       "size": [
+        1.512,
         1.5,
-        1.5,
-        1.0
+        1.012
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -11247,19 +11382,25 @@
           ]
         }
       },
-      "parent": "bell_mount"
+      "parent": "bell_mount",
+      "preserve_subgrid": true,
+      "pivot": [
+        14.5,
+        8.0,
+        1.0
+      ]
     },
     {
       "id": "eye_dark_inset",
       "pos": [
-        15.0,
-        8.5,
-        1.0
+        14.994,
+        8.494,
+        0.988
       ],
       "size": [
-        0.5,
-        0.5,
-        0.5
+        0.506,
+        0.512,
+        0.518
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -11312,7 +11453,13 @@
           ]
         }
       },
-      "parent": "tassel_eye"
+      "parent": "tassel_eye",
+      "preserve_subgrid": true,
+      "pivot": [
+        15.0,
+        8.5,
+        1.0
+      ]
     },
     {
       "id": "tassel_cord",
@@ -12263,13 +12410,13 @@
       "id": "tassel_fibre_0_1",
       "pos": [
         14.5,
-        1.0,
-        0.5
+        0.994,
+        0.494
       ],
       "size": [
         0.5,
-        0.5,
-        0.5
+        0.506,
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -12332,7 +12479,8 @@
         14.5,
         3.5,
         1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "tassel_fibre_0_2",
@@ -12983,13 +13131,13 @@
       "id": "tassel_fibre_1_1",
       "pos": [
         16.5,
-        1.0,
-        0.5
+        0.994,
+        0.494
       ],
       "size": [
         0.5,
-        0.5,
-        0.5
+        0.506,
+        0.506
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -13052,7 +13200,8 @@
         16.5,
         3.5,
         1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "tassel_fibre_1_2",

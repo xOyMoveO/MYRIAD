@@ -9,6 +9,9 @@ import sys
 from render_bbmodel import render
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/model-check"))
+from weapon_relief import separate_faces
+
 ART = ROOT / "art_source/shuo-eclipse"
 ASSETS = ROOT / "src/main/resources/assets/myriad"
 GENERATOR = ROOT / ".agents/skills/minecraft-ai-generate-bbmodel/scripts/generate_bbmodel.py"
@@ -81,6 +84,7 @@ for i in range(6):
             width*=.42
         for k,sign in enumerate((-1,1)):
             box(f"sheath_phase_{i}_{j}_{k}",center,y+j*.077,8+sign*(.73 if i==5 else .62),width,.077,.06,9 if i==5 else 6 if j<7 else 5)
+separate_faces([p for p in parts if p["id"].startswith("sheath_")])
 for kind,prefix in (("sword","sword_"),("scabbard","sheath_")):
     name="shuo_"+kind
     spec=ART/(name+".spec.json")

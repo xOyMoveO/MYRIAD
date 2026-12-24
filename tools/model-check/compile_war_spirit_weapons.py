@@ -1,5 +1,6 @@
 """Build the editable war dao and jade bell, and export their Fabric item assets."""
 import argparse
+from weapon_relief import separate_faces
 import importlib.util
 import json
 import math
@@ -523,6 +524,8 @@ def main():
             continue
         art=author()
         source=art.spec()
+        if item == "yunsheng_bell":
+            separate_faces(source["parts"])
         model,_,findings=bb.generate(source,strict=True)
         if findings:
             raise ValueError(findings)

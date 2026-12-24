@@ -316,12 +316,12 @@
       "id": "collimator_armor_1",
       "size": [
         1.219798,
-        0.26,
+        0.272,
         0.26
       ],
       "pos": [
         8.380051,
-        7.87,
+        7.864,
         8.859949
       ],
       "pivot": [
@@ -390,7 +390,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "collimator_light_1",
@@ -476,12 +477,12 @@
       "id": "collimator_armor_2",
       "size": [
         0.26,
-        0.26,
+        0.272,
         1.219798
       ],
       "pos": [
         9.27,
-        7.87,
+        7.858,
         7.390101
       ],
       "pivot": [
@@ -545,7 +546,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "collimator_light_2",
@@ -626,12 +628,12 @@
       "id": "collimator_armor_3",
       "size": [
         0.26,
-        0.26,
+        0.284,
         1.219798
       ],
       "pos": [
         8.859949,
-        7.87,
+        7.852,
         6.400152
       ],
       "pivot": [
@@ -700,7 +702,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "collimator_light_3",
@@ -786,12 +789,12 @@
       "id": "collimator_armor_4",
       "size": [
         1.219798,
-        0.26,
+        0.284,
         0.26
       ],
       "pos": [
         7.390101,
-        7.87,
+        7.846,
         6.47
       ],
       "pivot": [
@@ -855,7 +858,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "collimator_light_4",
@@ -936,12 +940,12 @@
       "id": "collimator_armor_5",
       "size": [
         1.219798,
-        0.26,
+        0.296,
         0.26
       ],
       "pos": [
         6.400152,
-        7.87,
+        7.84,
         6.880051
       ],
       "pivot": [
@@ -1010,7 +1014,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "collimator_light_5",
@@ -1096,12 +1101,12 @@
       "id": "collimator_armor_6",
       "size": [
         0.26,
-        0.26,
+        0.296,
         1.219798
       ],
       "pos": [
         6.47,
-        7.87,
+        7.834,
         7.390101
       ],
       "pivot": [
@@ -1165,7 +1170,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "collimator_light_6",
@@ -1246,12 +1252,12 @@
       "id": "collimator_armor_7",
       "size": [
         0.26,
-        0.26,
+        0.308,
         1.219798
       ],
       "pos": [
         6.880051,
-        7.87,
+        7.828,
         8.380051
       ],
       "pivot": [
@@ -1320,7 +1326,8 @@
           ],
           "region": "ceramic_armor"
         }
-      }
+      },
+      "preserve_subgrid": true
     },
     {
       "id": "collimator_light_7",
