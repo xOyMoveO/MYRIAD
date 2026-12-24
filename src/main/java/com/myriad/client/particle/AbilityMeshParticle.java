@@ -196,6 +196,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(mc.player.position().distanceToSqr(p.from())>Math.pow(80+p.radius(),2))return;
         FLIGHTS.prune(mc.level.getGameTime());
         if(com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())||FLIGHTS.finished(p,mc.level.getGameTime()))return;
+        if(p.personal() && p.anchor()==mc.player.getId()) {
+            int ticks=com.myriad.character.skills.yingxiao.NightVfxGeometry.markTicks(p);
+            if(ticks>0)com.myriad.client.hud.CombatHudOverlay.nightMark(p.started()+ticks,p.started()+p.life());
+        }
         if(p.theme()==10 && p.personal() && p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.MARK)
             com.myriad.client.hud.CombatHudOverlay.wound(p.anchor(),p.variant()+1,p.started()+p.life());
         if(p.theme()==10&&p.owner()==mc.player.getId()&&p.radius()>.3f&&p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CONTACT)

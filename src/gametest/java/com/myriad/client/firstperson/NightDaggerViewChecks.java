@@ -19,6 +19,12 @@ public final class NightDaggerViewChecks {
         for (int combo=0;combo<6;combo++) {
             motion.attack(next,20);
             h.assertTrue(motion.index()==combo%3,"Forward stab, overhead hammer, forward-grip slash, repeat");
+            double middle = next + motion.duration() * .5;
+            h.assertTrue(motion.offStrike(middle) == (combo % 3 == 1), "Second cut passes to the opposite dagger");
+            var guard = motion.guard(middle);
+            h.assertTrue(guard.equals(motion.guard(middle)) && guard.x() > NightDaggerMotion.IDLE.x()
+                    && guard.y() < NightDaggerMotion.IDLE.y(), "Guard retracts off the reticle and sampling is idempotent");
+            h.assertTrue(motion.guard(next + motion.duration()).equals(NightDaggerMotion.IDLE), "Guard settles with the strike");
             for (int i=0;i<=200;i++) {
                 var pose=motion.sample(next+motion.duration()*i/200);
                 for (boolean left:new boolean[]{false,true}) for (boolean slim:new boolean[]{false,true}) {
@@ -80,9 +86,21 @@ public final class NightDaggerViewChecks {
         var reverse=NightDaggerRig.blade(false,0).transformDirection(new Vector3f(0,1,0)).normalize();
         var forward=NightDaggerRig.blade(false,180).transformDirection(new Vector3f(0,1,0)).normalize();
         h.assertTrue(reverse.dot(forward)<-.999,"Forward grip reverses the blade axis, not just its wide face");
-        h.assertTrue(NightDaggerMotion.IDLE.x()>.5 && NightDaggerMotion.IDLE.y()<-.25
-                        && NightDaggerRig.VIEW_SCALE<=.75,
-                "Idle moves down/right and the whole view model is smaller");
+        h.assertTrue(NightDaggerMotion.IDLE.x() > .5 && NightDaggerRig.VIEW_SCALE <= .75,
+                "Idle grip stays at the side at reduced scale");
+        // 854 x 480, vertical FOV 70, bottom quarter reserved for the compact combat panel.
+        double focal = 240 / Math.tan(Math.toRadians(35));
+        for (boolean left : new boolean[]{false, true}) {
+            var idle = NightDaggerMotion.IDLE;
+            var blade = NightDaggerRig.wrist(idle, left).mul(NightDaggerRig.blade(left, idle.grip()));
+            for (var local : new Vector3f[]{new Vector3f(), new Vector3f(.06375f, .5925f, 0)}) {
+                var point = blade.transformPosition(local);
+                double x = focal * point.x() / -point.z();
+                double y = 240 - focal * point.y() / -point.z();
+                h.assertTrue(point.z() < -.1 && Math.abs(x) < 427 && (left ? -x : x) > 24 && y > 264 && y < 360,
+                        "Both idle daggers clear the reticle and hotbar, projected offset " + x + ", y=" + y);
+            }
+        }
         // First-person weapon inspect ("影刺 · 翻刃观锋"): 30/60/120 fps gates, mirror, near-plane, VFX, interrupt & cancel.
         motion.reset();
         h.assertTrue(motion.inspect(100), "Yingxiao inspect starts from idle");

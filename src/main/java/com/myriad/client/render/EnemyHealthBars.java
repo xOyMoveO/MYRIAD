@@ -89,6 +89,8 @@ public final class EnemyHealthBars {
         if (target == viewer) return !mc.options.getCameraType().isFirstPerson()
                 && HealthOptions.enabled(HealthOptions.Toggle.SELF) ? e : null;
         if (target.isInvisibleTo(viewer) || !viewer.hasLineOfSight(target)) return null;
+        // Discard a pre-stealth snapshot immediately, before the server sends its next sample.
+        if (e.kind() == Kind.HERO && !e.ally() && target.isInvisible() && !target.isCurrentlyGlowing()) return null;
         if (e.kind() == Kind.HERO && !FogOfWarClient.shouldRenderPlayer(target.getId())) return null;
         return e;
     }

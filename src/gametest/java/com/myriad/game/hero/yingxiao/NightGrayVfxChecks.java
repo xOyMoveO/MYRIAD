@@ -12,6 +12,10 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Real sprite/geometry contract; intentionally not a claim of client visual/FPS acceptance. */
 public final class NightGrayVfxChecks {
+    private static AbilityVfxPayload mark(int ticks, float stored) {
+        return new AbilityVfxPayload(2,2,0,6,SEAL,Vec3.ZERO,new Vec3(0,0,1),.78f,
+                NightVfxGeometry.markSignal(ticks,stored),5,100,true);
+    }
     public static void verify(GameTestHelper h) {
         String[] names={"blade","slash","wake","smoke","seal","impact"};
         int frames=0;
@@ -47,6 +51,18 @@ public final class NightGrayVfxChecks {
                     "Short packet renewals share a stable animation phase");
         }
         h.assertTrue(NightFlipbook.once(0).frame()==0&&NightFlipbook.once(1).frame()==7,"One-shot impact does not loop after decay");
+        for(boolean low : new boolean[]{false,true}) {
+            var empty = mark(60,0);
+            var loaded = mark(60,250);
+            var ending = mark(5,250);
+            var full = AbilityVfxGeometry.build(loaded,1,low);
+            h.assertTrue(NightVfxGeometry.markTicks(loaded)==60 && NightVfxGeometry.markTicks(ending)==5,
+                    "Stored damage does not alter the mark countdown");
+            h.assertTrue(full.size() > AbilityVfxGeometry.build(empty,1,low).size()
+                    && full.size() > AbilityVfxGeometry.build(ending,1,low).size(),
+                    "Storage fills the centre and elapsed time drains the outer ring");
+            h.assertTrue(AbilityVfxGeometry.build(ending,5,low).isEmpty(), "Expired mark leaves no seal");
+        }
         int count=0;
         for(int variant=0;variant<8;variant++)for(int kind:new int[]{SEAL,BURST,ARC,BEAM,PILLAR,SHIELD,TRAIL,FLIGHT,CHARGE,WALL})
             for(Vec3 direction:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(.6,-.4,.8)))

@@ -48,6 +48,10 @@ public final class ShadowClones {
     public static final String BUFF_CAP = "g1_yingxiao_clone_cap";
     public static final String BUFF_TTL = "g1_yingxiao_clone_ttl";
 
+    public static final String RETURN_E = "g1_yingxiao_clone_return_e";
+    public static final String RETURN_R = "g1_yingxiao_clone_return_r";
+    public static final int TOO_FAR = 1, UNSAFE = 2, ROOTED = 3, STUNNED = 4;
+
     public enum Kind { REGULAR, ULTIMATE }
 
     public record Clone(int id, UUID owner, Kind kind, ServerLevel level, Vec3 pos, Vec3 facing,
@@ -309,6 +313,8 @@ public final class ShadowClones {
         if (state == null || !state.vanishStealthActive) return;
         state.vanishStealthActive = false;
         PlayerDataProvider.get(player).setBuff("g1_yingxiao_n2", 0);
+        var vanish = FirstGroupSkills.node("yingxiao", 3);
+        if (vanish != null) AbilityRuntime.context(player, vanish).memory("vanish_audio").point = player.position();
         // R-B 自行处理无影分身留影或换影；其余破隐动作在当前破隐点留下 4.5s 常规影分身
         if (!"g1_yingxiao_ub".equals(breakingSkillId)) {
             spawnRegular(player, player.position());
@@ -331,8 +337,14 @@ public final class ShadowClones {
         ServerLevel level = player.level();
         long now = level.getGameTime();
         pruneExpired(player, state, level, now, true);
-        syncRecastWindow(player, "g1_yingxiao_mb");
-        syncRecastWindow(player, "g1_yingxiao_ua");
+        int e = syncRecastWindow(player, "g1_yingxiao_mb", true);
+        int r = syncRecastWindow(player, "g1_yingxiao_ua", false);
+        boolean changed = data.getDirectBuff(RETURN_E) != e || data.getDirectBuff(RETURN_R) != r;
+        if (changed) {
+            data.setBuff(RETURN_E, e);
+            data.setBuff(RETURN_R, r);
+        }
+        if (changed) state.syncedTtl = -1;
         syncHud(player, data, state, now);
 
         if (state.regular == null && state.ultimate == null) {
@@ -348,21 +360,25 @@ public final class ShadowClones {
         }
     }
 
-    private static void syncRecastWindow(ServerPlayer player, String skillId) {
+    private static int syncRecastWindow(ServerPlayer player, String skillId, boolean limitedRange) {
         AbilitySkill skill = FirstGroupSkills.byId(skillId);
-        if (skill == null) return;
+        if (skill == null) return 0;
         Cast c = AbilityRuntime.context(player, skill);
         var m = c.memory();
-        if (m.until <= 0 && m.count <= 0) return;
+        if (m.until <= 0 && m.count <= 0) return 0;
         Clone clone = get(player, m.count);
         if (clone == null || m.until <= c.now()) {
             m.until = 0;
             m.point = null;
             m.count = 0;
             c.buff(skillId + "_recast", 0);
-            return;
+            return 0;
         }
         m.point = clone.pos();
+        if (c.data.getBuff("g1_stun") > 0) return STUNNED;
+        if (c.data.getBuff("g1_root") > 0) return ROOTED;
+        if (limitedRange && m.point.distanceToSqr(player.position()) > LINK_RANGE_SQR + 1.0E-4) return TOO_FAR;
+        return c.safe(m.point) ? 0 : UNSAFE;
     }
 
     public static void clear(ServerPlayer player) {
@@ -371,6 +387,8 @@ public final class ShadowClones {
         PlayerData data = PlayerDataProvider.get(player);
         if (data != null) {
             data.setBuff(BUFF_COUNT, 0);
+            data.setBuff(RETURN_E, 0);
+            data.setBuff(RETURN_R, 0);
             data.setBuff(BUFF_CAP, 0);
             data.setBuff(BUFF_TTL, 0);
             data.setBuff("g1_yingxiao_mb_recast", 0);
