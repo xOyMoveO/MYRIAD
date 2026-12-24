@@ -13,7 +13,7 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 /** Calls production meshes for each frame; not a drawing of an intended effect or game capture. */
 public final class PreviewKehengVfx {
     private static final String[] LABELS={"刻痕回响 · 逐层 / 三针交汇","恒步 · 三片盾弧 / 实际破裂阶段","迟针 · 针芯 / 双尾 / 接触针星",
-            "错拍步 · 连续采样路径 / 残时圈","迟界 · 四节点 → 分段边界 → 薄层","随行秒域 · 开口层 / 自然收针",
+            "错拍步 · 连续采样路径 / 残时圈","迟界 · 四节点 → 表盘 → 跳针","随行秒域 · 双轨 / 自然收针",
             "一秒之外 · 透明竖弧 / 六组脉冲","终刻贯穿 · 倒流蓄势 / 16tick出剑","普攻 · 短刃光 / 三针接触"};
     private static void add(List<Quad> out,int variant,int kind,Vec3 from,Vec3 to,float radius,float stage,int life,long started,float age){
         var p=new AbilityVfxPayload(1,-1,11,variant,kind,from,to,radius,stage,life,started,false,kind==FLIGHT?7:0);
@@ -60,7 +60,7 @@ public final class PreviewKehengVfx {
             Vec3 focus=i==7?new Vec3(0,1.2,6):i==0||i==1?new Vec3(0,.8,0):i==6?new Vec3(0,1.3,0):i==8?new Vec3(0,.8,.4):new Vec3(0,.5,0);
             panels.add(new PreviewRoleMeshes.Panel(LABELS[i],mesh(i,time,still),scale,focus));
         }
-        return PreviewRoleMeshes.board("刻衡 · HD纹理切片＋实体迟针 / 独立阶段时间轴，长领域加速展示 / 实际PNG与UV",panels,3,dark);
+        return PreviewRoleMeshes.board("刻衡 · 青金刻盘与实体迟针 / 独立阶段时间轴，长领域加速展示 / 实际PNG与UV",panels,3,dark);
     }
     public static void main(String[] args)throws Exception{
         Path out=Path.of(args[0]);Files.createDirectories(out);

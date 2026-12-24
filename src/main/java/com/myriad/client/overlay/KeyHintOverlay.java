@@ -77,7 +77,7 @@ public final class KeyHintOverlay {
                 || latest.buffs().getOrDefault("hero_respawn", 0) > 0)) return null;
         if (data != null && data.modEnabled() && data.combatActive() && data.health() > 0
                 && FirstGroupSkills.active(data.characterId())) return Hint.INFO;
-        if (lobby != null && !lobby.participant() && !lobby.training()
+        if (ClientDataHolder.modEnabled() && lobby != null && !lobby.participant() && !lobby.training()
                 && phase == GameManager.Phase.WAITING && (latest == null || !latest.combatActive() && !latest.training()))
             return Hint.LOBBY;
         return null;

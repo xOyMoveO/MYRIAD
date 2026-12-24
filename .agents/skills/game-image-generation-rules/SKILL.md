@@ -22,7 +22,7 @@ Do not generate before defining the deliverable contract and evaluation criteria
 
 ## 1. Plan the asset contract
 
-For MYRIAD skill VFX, first read the project [layered VFX contract](../myriad-neoforge/references/layered-vfx.md). Use it to decide layer roles, model-versus-raster responsibilities, and pixel-art accents before generating the assets.
+For MYRIAD skill VFX, first read the project [layered VFX contract](../myriad-fabric/references/layered-vfx.md). Use it to decide layer roles, model-versus-raster responsibilities, and pixel-art accents before generating the assets.
 
 Maintain a concise working plan in the model context. Do not create plan, manifest, or log files unless the user explicitly asks for persistent records.
 

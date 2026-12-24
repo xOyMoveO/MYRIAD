@@ -64,6 +64,7 @@ final class LuoxiaVfxCapture {
         client.waitFor(mc -> mc.player != null && "luoxia".equals(ClientDataHolder.characterId()));
         var originalCam = client.computeOnClient(mc -> mc.options.getCameraType());
         var originalHand = client.computeOnClient(mc -> mc.options.mainHand().get());
+        boolean wasHidden = client.computeOnClient(mc -> mc.gui.hud.isHidden());
         var completed = new AtomicInteger();
         int frames = 0;
         try {
@@ -124,6 +125,7 @@ final class LuoxiaVfxCapture {
                 mc.options.mainHand().set(HumanoidArm.RIGHT);
                 mc.options.broadcastOptions();
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
             });
             server.runOnServer(s -> {
                 var p = s.getPlayerList().getPlayers().getFirst();
@@ -149,7 +151,7 @@ final class LuoxiaVfxCapture {
             client.waitTicks(6);
             frames += captureCam(client, "tp-dusk-mark", HOME.add(3.6, 2.0, 5.5), HOME.add(0, 1.0, 7.0), completed);
             server.runOnServer(s -> SkillSystem.cast(s.getPlayerList().getPlayers().getFirst(), CharacterType.SLOT_E));
-            client.waitTicks(14);
+            frames += sequence(client, "eb", 21, HOME.add(3.7, 1.96, 8.9), HOME.add(0, 1.45, 8.9), completed);
             frames += captureCam(client, "tp-eb-pierce", HOME.add(5.0, 2.6, 8.5), HOME.add(0, 1.0, 9.5), completed);
 
             // R-B locked line warning
@@ -161,8 +163,8 @@ final class LuoxiaVfxCapture {
             client.waitTicks(13);
             frames += captureCam(client, "tp-rb-lock-warning", HOME.add(4.0, 2.4, 5.0), HOME.add(0, 1.0, 8.0), completed);
 
-            // Switch to P-A + R-A narrow fan volley
-            client.waitTicks(10);
+            // Follow the locked shot through both contacts.
+            frames += sequence(client, "rb", 17, HOME.add(4.0, 2.4, 5.0), HOME.add(0, 1.0, 8.0), completed);
             server.runOnServer(s -> {
                 var p = s.getPlayerList().getPlayers().getFirst();
                 var d = PlayerDataProvider.get(p);
@@ -174,6 +176,7 @@ final class LuoxiaVfxCapture {
             client.waitTicks(8);
             frames += captureCam(client, "tp-ra-fan-volley", HOME.add(4.2, 2.6, 4.5), HOME.add(0, 1.0, 6.5), completed);
 
+            frames += sequence(client, "ra", 36, HOME.add(2.5, 4.25, 2.2), HOME.add(0, 1.3, 6.2), completed);
             int expected = frames;
             client.waitFor(mc -> completed.get() == expected);
             System.out.println("[MYRIAD-LUOXIA-FRAMES] " + expected + " frames");
@@ -181,6 +184,7 @@ final class LuoxiaVfxCapture {
             client.runOnClient(mc -> {
                 TrainingCamera.view = null;
                 mc.options.setCameraType(originalCam);
+                if (mc.gui.hud.isHidden() != wasHidden) mc.gui.hud.toggle();
                 mc.options.mainHand().set(originalHand);
             });
             server.runOnServer(s -> {
@@ -190,6 +194,15 @@ final class LuoxiaVfxCapture {
                 JiarenManager.clearOwned(p);
             });
         }
+    }
+
+    private static int sequence(ClientGameTestContext client, String skill, int count,
+                                Vec3 eye, Vec3 focus, AtomicInteger completed) {
+        for (int i = 0; i < count; i++) {
+            client.waitTicks(1);
+            captureCam(client, "tp-" + skill + "-" + String.format("%02d", i), eye, focus, completed);
+        }
+        return count;
     }
 
     private static int capture(ClientGameTestContext client, String name, AtomicInteger completed) {

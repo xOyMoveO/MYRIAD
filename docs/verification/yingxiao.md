@@ -2,6 +2,13 @@
 
 对应 [#261](https://github.com/xOyMoveO/MYRIAD/issues/261)。操作与表现按 [角色触点](../fabric/character-touchpoints.md) 核对。分支 `codex/261-yingxiao`，基线 `ea16c7fb`。保留原有数值、技能消耗、首碰、控制及侦查规则。
 
+## 影匕与旋斩的分层特效
+
+- 在仓库根目录执行 `java tools/vfx/textures/DrawNight.java` 生成六套 4×2 图集，单帧 256×256，输出到 `assets/myriad/textures/particle/vfx/night_gray_*.png`。原始灰阶素材打包脚本仅用于回看旧稿。
+- 普攻保留刺、落、切三条轨迹，确认命中后从接触点扩散裂光与余烟。影杀复用 `NightNeedleModel`，飞行段满一刻撤掉实体刃，墨尾向这段的终点收短。分身与死影续包沿用世界时间。灵遁以地面外圈标明判定半径，两道刀锋在圈内各扫半周，每道墨尾沿整条弧线连续取样。低粒子保留外圈、双刃和倒计时。
+- `myriad:first_group` 中的 `NightGrayVfxChecks` 检查图集留白与灰阶、影匕尖端、续包相位和低粒子预算。离线投影工具为 `tools/vfx/preview/PreviewNightGrayVfx.java`，使用主源码运行时类路径，参数依次为特效贴图目录与输出目录。
+- 设置 `MYRIAD_NIGHT_CAPTURE=1` 后运行 `python tools/mcpfabric/dev-session.py smoke`，从正面、侧面和斜上方各采集 38 帧 W→Q→E，文件在 `build/night-frames/`。这是训练场的单客户端渲染检查，不能据此判断对手视野和多人帧率。
+
 ## 三段复测
 
 | 阶段 | 输入与预期 | 观察与版本 |

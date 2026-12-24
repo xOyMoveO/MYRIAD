@@ -4,12 +4,13 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Per-effect sprite phase; repeated short packets share time without restarting the artwork. */
 public final class NightFlipbook {
-    public static final int FRAMES=8,COLUMNS=4,ROWS=2,CELL=128;
+    public static final int FRAMES=8,COLUMNS=4,ROWS=2,CELL=256;
     public record Cell(int frame,float u0,float u1,float v0,float v1) { }
     private NightFlipbook() { }
     public static Cell cell(int frame) {
         int f=Math.clamp(frame,0,7),x=f%4,y=f/4;
-        return new Cell(f,(x*128+.5f)/512,((x+1)*128-.5f)/512,(y*128+.5f)/256,((y+1)*128-.5f)/256);
+        float inset=.5f/CELL;
+        return new Cell(f,(x+inset)/COLUMNS,(x+1-inset)/COLUMNS,(y+inset)/ROWS,(y+1-inset)/ROWS);
     }
     public static int ticksPerFrame(int material) {
         return material==NIGHT_GRAY_SEAL?3:material==NIGHT_GRAY_SMOKE?2:1;

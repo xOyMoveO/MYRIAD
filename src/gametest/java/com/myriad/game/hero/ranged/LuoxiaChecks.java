@@ -34,6 +34,7 @@ import net.minecraft.world.phys.Vec3;
 public final class LuoxiaChecks {
     public static void run(GameTestHelper h) {
         LuoxiaBowPrototypeChecks.verify(h);
+        checkLayers(h);
         var role = CharacterType.LUOXIA;
         var graph = FirstGroupSkills.candidates(role.getId());
         h.assertTrue(graph.size() == 8 && FirstGroupGrowth.health("luoxia", 20) == 1715, "Complete archer roster and health budget");
@@ -312,5 +313,37 @@ public final class LuoxiaChecks {
         target.discard(); pigA.discard(); pigB.discard();
         h.getLevel().setBlockAndUpdate(wall, previous);
         TrainingMode.setNoMana(mana); TrainingMode.setNoCooldown(cooldown); TrainingMode.setEnabled(training); ModState.setEnabled(enabled);
+    }
+
+    private static void checkLayers(GameTestHelper h) {
+        for (int variant : new int[]{0, 2, 3, 4, 5, 6, 7}) {
+            int detail = switch (variant) {
+                case 0 -> 4;
+                case 3 -> 2;
+                case 5 -> 5;
+                case 6 -> 3;
+                default -> 0;
+            };
+            for (var end : new Vec3[]{new Vec3(0, 3, 0), new Vec3(-1, .2, 2)}) {
+                var packet = new AbilityVfxPayload(1, -1, 14, variant, AbilityVfxGeometry.TRAIL,
+                        Vec3.ZERO, end, .13f, detail, 7, 100, false);
+                for (float age : new float[]{0, 2.5f, 6.5f}) {
+                    var layers = AbilityVfxGeometry.build(packet, age, false);
+                    h.assertTrue(layers.stream().map(AbilityVfxGeometry.Quad::material)
+                            .filter(id -> id > 0).distinct().count() >= 2, "Independent wake and feather layers");
+                    h.assertTrue(layers.stream().flatMap(q -> java.util.stream.Stream.of(q.a(), q.b(), q.c(), q.d()))
+                            .allMatch(v -> v.dot(end) >= -1e-6 && v.dot(end) <= end.lengthSqr()+1e-6),
+                            "Wake stays inside the server-clipped segment");
+                }
+            }
+        }
+        var first = new AbilityVfxPayload(1, -1, 14, 7, AbilityVfxGeometry.BEAM,
+                Vec3.ZERO, new Vec3(0, 0, 20), .05f, 1, 2, 100, false);
+        var next = new AbilityVfxPayload(1, -1, 14, 7, AbilityVfxGeometry.BEAM,
+                Vec3.ZERO, first.to(), .05f, 1, 2, 101, false);
+        h.assertTrue(AbilityVfxGeometry.build(first, 1, false).equals(AbilityVfxGeometry.build(next, 0, false)),
+                "Lock warning keeps phase when refreshed");
+        h.assertTrue(!AbilityVfxGeometry.build(next, 1, true).isEmpty()
+                && AbilityVfxGeometry.build(next, 2, false).isEmpty(), "Reduced warning survives until expiry");
     }
 }

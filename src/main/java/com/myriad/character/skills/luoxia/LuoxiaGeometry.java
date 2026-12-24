@@ -12,64 +12,12 @@ import static com.myriad.character.ability.AbilityMeshBuilder.*;
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 public final class LuoxiaGeometry {
-    private static final int WHITE = 0xFFF2CB, GOLD = 0xFFC65D, CORAL = 0xFF765B, VIOLET = 0x624A83;
+    private static final int WHITE = 0xFFF2CB, GOLD = 0xFFC65D, CORAL = 0xFF765B;
     private static final RosterProjectileModels ARROWS = RosterProjectileModels.load("luoxia_arrows.json");
     private LuoxiaGeometry() {}
 
     public static boolean persistent(AbilityVfxPayload p) {
         return p.theme() == 14 && p.variant() == 2 && p.kind() == SHIELD;
-    }
-
-    private static boolean ultimate(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, Vec3 side, Vec3 up) {
-        boolean fan = p.variant() == 6;
-        Vec3 from = p.from(), to = p.to();
-        double phase = g.progress;
-        int frame = Math.min(3, (int)(phase * 4));
-        switch (p.kind()) {
-            case BEAM -> {
-                // A single locked 3D ray; both narrow planes lie along the same clipped segment.
-                double length = from.distanceTo(to);
-                if (length < .001) break;
-                var mid = from.lerp(to, .5);
-                g.line(from, to, side, .024, CORAL, .70);
-                g.line(from, to, up, .018, GOLD, .64);
-                if (!g.reduced) {
-                    g.frame(mid, f, side, length / 2, .042, LANCE_WARNING, frame, .58);
-                    g.frame(mid, f, up, length / 2, .042, LANCE_WARNING, frame, .58);
-                }
-            }
-            case CHARGE -> {
-                boolean winding = p.angle() == 1;
-                int material = winding ? (fan ? VOLLEY_CHARGE : LANCE_CHARGE) : (fan ? VOLLEY_CROWN : LANCE_RELEASE);
-                double length = winding ? .23 : fan ? .57 : .74;
-                double width = winding ? .13 : fan ? (p.angle() == 5 ? .16 : .22) : .10;
-                if (winding && g.reduced) break;
-                var mid = winding ? from : from.add(f.scale(length));
-                g.frame(mid, f, side, length, width, material, frame, winding ? .52 : .88);
-                g.frame(mid, f, up, length, width * .68, material, frame, winding ? .38 : .67);
-                if (!winding) g.frame(mid, side, up, width * .48, width * .32, material, frame, .46);
-            }
-            case TRAIL -> {
-                if (g.reduced) return false; // use the existing short four-frame arrow wake
-                var tail = from.lerp(to, phase * .63);
-                double length = tail.distanceTo(to);
-                var mid = tail.lerp(to, .5);
-                int material = fan ? VOLLEY_TRAIL : LANCE_TRAIL;
-                double width = fan ? .086 : .125;
-                if (fan && p.angle() == 3) g.line(tail, to, up, .027, WHITE, .88);
-                g.frame(mid, f, up, length / 2, width, material, frame, .85);
-                g.frame(mid, f, side, length / 2, width * .85, material, frame, .66);
-            }
-            case BURST -> {
-                boolean graze = p.angle() == 1;
-                int material = graze ? LANCE_GRAZE : fan ? VOLLEY_HIT : LANCE_HIT;
-                double size = graze ? .15 : fan ? .26 : .33;
-                g.frame(from, side, up, size, size, material, frame, graze ? .54 : .93);
-                if (!g.reduced) g.frame(from, f, up, size * .8, size * .8, material, frame, graze ? .36 : .65);
-            }
-            default -> { return false; }
-        }
-        return true;
     }
 
     /** Bow-local mesh, nock at zero and tip along -X. Uses the same authored mesh as flight. */
@@ -91,74 +39,141 @@ public final class LuoxiaGeometry {
         }
         var g = new AbilityMeshBuilder(p, age, reduced);
         Vec3 right = side(forward), up = right.cross(forward);
-        double r = p.radius(), phase = g.progress;
-        if ((p.variant() == 6 || p.variant() == 7) && ultimate(g, p, forward, right, up)) return g.result();
         switch (p.kind()) {
-            case BEAM -> {
-                g.line(at, to, up, .052, VIOLET, .85);
-                g.line(at, to, right, .030, CORAL, .95);
-                g.line(at, to, up, .014, WHITE, 1);
-                if (!reduced) for (double x = 2; x < at.distanceTo(to); x += 2) {
-                    var point = at.add(forward.scale(x));
-                    g.line(point.subtract(right.scale(.064)), point.add(right.scale(.064)), up, .018, GOLD, .85);
-                }
-            }
-            case TRAIL -> {
-                boolean step = p.angle() == 2;
-                boolean sweet = p.angle() == 4;
-                boolean pierce = p.angle() == 5;
-                var from = at.lerp(to, phase * .55);
-                double length = from.distanceTo(to);
-                if (length > .001) {
-                    int frame = Math.min(3, (int)(phase*4));
-                    g.frame(from.lerp(to,.5), forward, step ? right : up, length*.63, r*(pierce ? 3.1 : sweet ? 2.8 : 2.4),
-                            LUOXIA_WAKE, frame, (pierce || sweet ? .98 : .92)*(1-phase*.55));
-                    if (!step && !reduced) g.frame(from.lerp(to,.5), forward, right, length*.6, r*(pierce ? 2.5 : sweet ? 2.2 : 1.8),
-                            LUOXIA_WAKE, frame, (pierce ? .84 : sweet ? .78 : .55)*(1-phase));
-                }
-                g.line(from, to, step ? UP : right, r * (pierce ? 2.4 : 2), pierce || sweet ? CORAL : VIOLET, (pierce ? .72 : sweet ? .58 : .28) * (1-phase));
-                g.line(from, to, UP, r * (pierce ? 1.25 : 1), step || sweet || pierce ? GOLD : CORAL, (pierce ? .96 : sweet ? .92 : .70) * (1-phase));
-                g.line(from.lerp(to, pierce ? .15 : .45), to, up, r * (pierce ? .62 : sweet ? .48 : .34), WHITE, (pierce || sweet ? 1.0 : .9) * (1-phase));
-                if (!reduced) for (int n = 0; n < (pierce ? 7 : sweet ? 6 : 4); n++) {
-                    int total = pierce ? 7 : sweet ? 6 : 4;
-                    var s = from.lerp(to, (n + .5) / total).add(right.scale((n % 2 == 0 ? 1 : -1)*r*(.5+phase)));
-                    g.line(s, s.add(forward.scale(r*(1.6+phase))), up, r*(pierce ? .44 : sweet ? .40 : .32), n % 2 == 0 ? GOLD : CORAL, .85*(1-phase));
-                }
-            }
-            case BURST -> {
-                int frame = Math.min(3, (int)(phase*4));
-                g.frame(at, right, up, r*(.8+phase*.45), r*(.8+phase*.45), LUOXIA_IMPACT, frame, .98);
-                if (!reduced) g.frame(at, forward, up, r*.72, r*.72, LUOXIA_IMPACT, frame, .63);
-                for (int i = 0; i < (reduced ? 5 : 9); i++) {
-                    double angle = i * Math.PI * 2 / (reduced ? 5 : 9);
-                    Vec3 ray = right.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-                    var start = at.add(ray.scale(r*(.15+phase*.62)));
-                    var end = start.add(ray.scale(r*(.65-.4*phase))).add(forward.scale(.12));
-                    g.line(start, end, forward, .044*(1-phase), i%3==0 ? WHITE : i%3==1 ? GOLD : CORAL, .97*(1-phase));
-                }
-            }
-            case SHIELD -> {
-                for (int sign : new int[]{-1, 1}) {
-                    Vec3 shift = right.scale(sign * r * .65);
-                    Vec3 spine = at.add(shift).add(0,.03,0);
-                    Vec3 tip = spine.add(right.scale(sign*r*.9)).add(0,r*.93,0);
-                    g.triangle(tip, spine.add(0,r*.34,0), spine.subtract(right.scale(sign*r*.27)), GOLD, .92);
-                    g.line(spine, tip, forward, .035, WHITE, 1);
-                    g.line(spine.add(0,-.08,0), tip.add(0,-.09,0), forward, .045, VIOLET, .55);
-                }
-            }
-            case CHARGE -> {
-                int count = reduced ? 4 : 8;
-                for (int n = 0; n < count; n++) {
-                    Vec3 radial = right.scale(Math.cos(n * 2*Math.PI/count)).add(up.scale(Math.sin(n * 2*Math.PI/count)));
-                    double span = (p.angle() == 1 ? 1-phase*.55 : .25+phase*.88) * r;
-                    var start = at.add(radial.scale(span*.40));
-                    g.line(start, at.add(radial.scale(span)).subtract(forward.scale(phase*.1)),
-                            forward, .032, n%2==0 ? WHITE : CORAL, .88);
-                }
-            }
+            case BEAM -> warning(g, p, forward, right, up);
+            case CHARGE -> draw(g, p, forward, right, up);
+            case TRAIL -> wake(g, p, forward, right, up);
+            case BURST -> impact(g, p, forward, right, up);
+            case SHIELD -> mark(g, p);
             default -> {}
         }
         return g.result();
+    }
+
+    // Renewed warning, draw and mark packets share a server clock across their overlap.
+    private static double clock(AbilityMeshBuilder g, AbilityVfxPayload p) {
+        return g.reduced ? 0 : p.started() % 240 + g.age;
+    }
+
+    private static int frame(double t) {
+        return Math.clamp((int)(4*t), 0, 3);
+    }
+
+    private static Vec3 radial(Vec3 a, Vec3 b, double angle) {
+        return a.scale(Math.cos(angle)).add(b.scale(Math.sin(angle)));
+    }
+
+    private static void warning(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, Vec3 side, Vec3 up) {
+        var a = p.from();
+        var b = p.to();
+        double length = a.distanceTo(b);
+        if (length < .001) return;
+        g.line(a, b, side, .026, CORAL, .94);
+        g.line(a, b, up, .016, GOLD, .92);
+        if (g.reduced) return;
+        int cells = Math.clamp((int)Math.ceil(length/4), 1, 16);
+        double time = clock(g, p);
+        for (int i = 0; i < cells; i++) {
+            var mid = a.lerp(b, (i+.5)/cells);
+            g.frame(mid, f, radial(side, up, .65 + .23*i), length/(2*cells), .095,
+                    LANCE_WARNING, (int)time%4, .88);
+        }
+    }
+
+    private static void draw(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, Vec3 side, Vec3 up) {
+        boolean fan = p.variant() == 6, lance = p.variant() == 7;
+        boolean winding = p.angle() == 1;
+        double t = g.progress, time = clock(g, p);
+        double angle = winding ? time*Math.PI/20 : t*.67;
+        double r = p.radius() * (fan ? 2.8 : lance ? 1.95 : 1.52);
+        double size = r * (winding ? 1 + .09*Math.sin(time*Math.PI/6) : .7 + t);
+        var at = p.from().add(f.scale(winding ? 0 : t*.34));
+        int cell = winding ? (int)(time/2)%4 : frame(t);
+        g.frame(at, radial(side, up, angle), radial(up, side, -angle), size, size,
+                fan ? VOLLEY_CHARGE : LANCE_CHARGE, cell, winding ? .68 : .92*(1-t));
+        if (g.reduced) return;
+        if (winding) {
+            for (int i = 0; i < 3; i++) {
+                double u = (time/12 + i/3.)%1;
+                var axis = radial(side, up, angle+i*2*Math.PI/3);
+                var center = at.add(axis.scale(size*(1.4-.85*u))).subtract(f.scale(.12*(1-u)));
+                g.frame(center, axis.reverse(), f, r*.46, r*.38, LUOXIA_WAKE, frame(u), .87*Math.sin(u*Math.PI));
+            }
+        } else {
+            double reach = (lance ? .84 : fan ? .64 : .36)*(.58+.42*t);
+            g.frame(p.from().add(f.scale(reach)), f, fan ? side : up, reach,
+                    r*(p.angle()==5 ? .65 : 1.1), fan ? VOLLEY_CROWN : LANCE_RELEASE, cell, .86*(1-t));
+        }
+    }
+
+    private static void wake(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, Vec3 side, Vec3 up) {
+        boolean step = p.angle()==2, sweet = p.angle()==4, pierce = p.angle()==5;
+        boolean fan = p.variant()==6, lance = p.variant()==7;
+        double t = g.progress, r = p.radius();
+        double length = p.from().distanceTo(p.to());
+        if (length < .001) return;
+        // Keep adjacent segments joined until the light breaks up. Never extend past contact.
+        var tail = p.from().lerp(p.to(), Math.max(0, t-.42)*1.35);
+        var mid = tail.lerp(p.to(), .5);
+        double half = tail.distanceTo(p.to())*.5;
+        int mat = fan ? VOLLEY_TRAIL : lance || pierce ? LANCE_TRAIL : LUOXIA_WAKE;
+        double width = r*(step ? 3.6 : fan ? 4.3 : lance || pierce ? 2.6 : 4.1)*(1-.43*t);
+        g.frame(mid, f, step ? side : up, half, width, mat, frame(t), .98-.62*t);
+        g.line(tail, p.to(), step ? up : side, r*(p.angle()==3 || sweet ? .52 : .32),
+                step ? GOLD : WHITE, .86*(1-t));
+        if (g.reduced) return;
+        double sweep = Math.sin(Math.PI*t);
+        int count = sweet || pierce || lance || fan ? 2 : 1;
+        for (int i=0; i<count; i++) {
+            var axis = radial(side, up, (step ? Math.PI/2 : .32) + i*Math.PI + .72*t);
+            var center = mid.add(axis.scale(r*(.22+sweep*(pierce ? 1.5 : .85))));
+            g.frame(center, f, axis, half*(.94-.25*t), width*.68,
+                    step || sweet || fan ? VOLLEY_CROWN : LANCE_RELEASE, frame(t), .64*(1-t));
+        }
+    }
+
+    private static void impact(AbilityMeshBuilder g, AbilityVfxPayload p, Vec3 f, Vec3 side, Vec3 up) {
+        boolean graze = p.angle()==1, fan = p.variant()==6, lance = p.variant()==7;
+        double t = g.progress, r = graze ? .21 : p.radius()*(fan ? 1.36 : 1.23);
+        var at = p.from();
+        int mat = graze ? LANCE_GRAZE : fan ? VOLLEY_HIT : lance ? LANCE_HIT : LUOXIA_IMPACT;
+        double size = r*(.68+.56*t);
+        g.frame(at, side, up, size, size, mat, frame(t), graze ? .68 : .98);
+        if (graze || g.reduced) return;
+        if (t < .46) {
+            double half = r*(.64-.72*t);
+            g.frame(at.subtract(f.scale(half)), f, up, half, r*.58, LANCE_RELEASE, frame(t/.46), .96*(1-t/.46));
+        }
+        if (t > .09) {
+            double ring = r*(.38+.88*Math.sqrt(t));
+            g.frame(at.subtract(f.scale(r*.18*t)), radial(side, up, t), radial(up, side, -t),
+                    ring, ring, fan ? VOLLEY_CHARGE : LANCE_CHARGE, frame(t), .82*(1-t*t));
+        }
+        for (int i=0; i<5; i++) {
+            double u = Math.clamp((t-.035*i)*1.2,0,1);
+            var axis = radial(side, up, i*2.513+.29);
+            var drift = axis.subtract(f.scale(.26+.16*i)).normalize();
+            var pos = at.add(drift.scale(r*(.26+1.09*u))).add(0,-.21*u*u,0);
+            g.frame(pos, drift, axis.cross(f), r*(.34-.19*u), r*.31,
+                    VOLLEY_TRAIL, frame(u), Math.sin(Math.PI*u));
+        }
+    }
+
+    private static void mark(AbilityMeshBuilder g, AbilityVfxPayload p) {
+        double time = clock(g, p), angle = time*Math.PI/40;
+        double r = p.radius();
+        // Keep the crest below the health bar. The wing tips sit outside the shoulders.
+        var at = p.from().add(0, .18+.035*Math.sin(time*Math.PI/10), 0);
+        for (int i=0; i<4; i++) {
+            var axis = radial(X, Z, angle+i*Math.PI/2);
+            var center = at.add(axis.scale(.43));
+            var along = radial(axis, UP, .61);
+            var across = radial(UP, axis, -.61);
+            g.frame(center, along, across, r*.93, r*.72, VOLLEY_CROWN, (int)(time/2)%4, .98);
+        }
+        if (!g.reduced) {
+            g.frame(p.from(), radial(X, Z, -angle), radial(Z, X, angle),
+                    .61, .61, LANCE_CHARGE, (int)(time/2)%4, .84);
+        }
     }
 }

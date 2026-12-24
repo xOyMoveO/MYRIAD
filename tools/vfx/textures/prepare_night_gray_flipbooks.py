@@ -5,7 +5,8 @@ import json
 from PIL import Image, ImageDraw
 
 ART=Path('E:/mod/role_assets/yingxiao/20261106/gray_vfx')
-OUT=Path(__file__).resolve().parents[3]/'src/main/resources/assets/myriad/textures/particle/vfx'
+# Historical 128px reference only. DrawNight.java owns the current runtime atlases.
+OUT=Path(__file__).resolve().parents[3]/'build/night-legacy'
 NAMES=('blade','slash','wake','smoke','seal','impact')
 PALETTE=(24,32,40,48,60,74,90,110,134,160,194,230)
 

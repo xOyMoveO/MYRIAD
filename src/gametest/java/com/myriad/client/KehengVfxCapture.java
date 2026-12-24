@@ -68,6 +68,7 @@ final class KehengVfxCapture {
             PlayerDataProvider.syncToClient(p);
         });
         client.waitFor(mc -> mc.player != null && "keheng".equals(ClientDataHolder.characterId()));
+        boolean hidden = client.computeOnClient(mc -> mc.gui.hud.isHidden());
         var originalCamera = client.computeOnClient(mc -> mc.options.getCameraType());
         var originalHand = client.computeOnClient(mc -> mc.options.mainHand().get());
         var completed = new AtomicInteger();
@@ -124,6 +125,7 @@ final class KehengVfxCapture {
             client.waitTicks(2);
             captureThirdPerson(client, HOME.add(3.2, 2.2, -1.8), HOME.add(0, 1.2, 3.0), "tp-q-windup-hud", completed, frames);
 
+            client.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
             // E-A warning -> opening shock -> active field + W residual circle.
             server.runOnServer(s -> {
                 ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
@@ -154,6 +156,9 @@ final class KehengVfxCapture {
             });
             client.waitTicks(16);
             captureThirdPerson(client, HOME.add(6.5, 5.2, -3.0), HOME.add(0, 1.0, 5.0), "tp-ra-dome", completed, frames);
+
+            client.waitTicks(10);
+            captureThirdPerson(client, HOME.add(7.5, 6.2, -4.0), HOME.add(0, 1.6, 5.0), "tp-ra-open", completed, frames);
 
             // Switch to P-B + E-B + R-B build and capture E-B follow + R-B 14x3.6x3 corridor.
             server.runOnServer(s -> {
@@ -198,6 +203,7 @@ final class KehengVfxCapture {
         } finally {
             client.runOnClient(mc -> {
                 TrainingCamera.view = null;
+                if (mc.gui.hud.isHidden() != hidden) mc.gui.hud.toggle();
                 mc.options.setCameraType(originalCamera);
                 mc.options.mainHand().set(originalHand);
                 mc.options.broadcastOptions();

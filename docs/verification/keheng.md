@@ -59,7 +59,7 @@ python tools/fabric/verify-fast.py
 设置 `MYRIAD_KEHENG_CAPTURE=1` 运行 `runClientRenderSmoke -PmyriadGameTests`（或 `dev-session.py smoke`）：
 
 - 四维度（`minecraft:overworld`、`myriad:arena_3v3`、`myriad:lobby`、`myriad:training_ground`）真实 OpenGL 渲染帧通过，无 `RenderPass` 或着色器异常。
-- 在隔离训练场采集 12 帧（输出 `build/keheng-frames/`）：右主手待机/点刺/停顿/回腕复位、真左主手镜像点刺、Q 起手实体针尖与 HUD 分列条、E-A 预警/激活、R-A 穹层、E-B 随行域、R-B 14×3.6×3 通道与贯穿光束。
+- 在隔离训练场采集 13 帧（输出 `build/keheng-frames/`）：右主手待机/点刺/停顿/回腕复位、真左主手镜像点刺、Q 起手实体针尖与 HUD 分列条、E-A 预警/激活、R-A 穹层展开与合拢、E-B 随行域、R-B 14×3.6×3 通道与贯穿光束。
 
 ## 待人工与真人实战验收（客观未代签）
 
