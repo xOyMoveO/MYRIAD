@@ -810,7 +810,7 @@
     <div class="topbar-right">
       <span id="blind-status-pill" class="pill pill-blind">盲态已锁定 · 隐藏档位/参数/预测/种子</span>
       <span id="session-count-pill" class="pill">已完成盲测组：0</span>
-      <button type="button" id="btn-keymap" class="btn-sm" title="切换键盘移动方案">键位：方向键移动 + W 追魂踏</button>
+      <button type="button" id="btn-keymap" class="btn-sm" title="切换键盘操作方案">键位：WASD 移动 + 1/2 技能</button>
       <button type="button" id="btn-theme" class="btn-sm" title="切换亮/暗色外观">主题：跟随系统</button>
       <button type="button" id="btn-help" class="btn-sm">规则与基线说明</button>
     </div>
@@ -855,13 +855,13 @@
               <div class="canvas-hud-top">
                 <span class="hud-chip" id="rec-hud-tick">Tick 0 / 200 (0.00s)</span>
                 <span class="hud-chip" id="rec-hud-mode">待命 · 基准输入已加载</span>
-                <span class="hud-chip" id="rec-hud-skills">W 追魂踏: 就绪 | Q 断岳斩: 就绪</span>
+                <span class="hud-chip" id="rec-hud-skills">1 断岳斩: 就绪 | 2 追魂踏: 就绪</span>
               </div>
             </div>
 
             <div class="canvas-controls">
               <div class="kbd-hint" id="rec-kbd-hint">
-                操作：<kbd>↑↓←→</kbd> 移动 · <kbd>鼠标</kbd> 定向 · <kbd>W</kbd> 追魂踏 · <kbd>Q</kbd> 断岳斩 · <kbd>左键</kbd> 普攻 · <kbd>R</kbd> 重来
+                操作：<kbd>WASD</kbd> 移动 · <kbd>鼠标</kbd> 定向 · <kbd>1</kbd> 断岳斩 · <kbd>2</kbd> 追魂踏 · <kbd>左键</kbd> 普攻 · <kbd>R</kbd> 重来
               </div>
               <div class="btn-row">
                 <button type="button" id="btn-preview-input" class="btn-sm">预览当前输入路径</button>
@@ -4560,7 +4560,7 @@
   // ==================== APP STATE (In-Memory Only) ====================
   const state = {
     activeTab: 'record',
-    keymap: 'arrows', // 'arrows' (default per Issue #353) or 'wasd'
+    keymap: 'wasd', // 'wasd' (WASD + 1/2 skills, default) or 'arrows' (Arrows + Q/W skills)
     themeMode: 'auto', // 'auto' | 'dark' | 'light'
 
     // Stage 1: Scenario & Input preparation
@@ -5148,18 +5148,35 @@
   }
 
   // ==================== STAGE 1 LIVE PRACTICE / RECORDING / PREVIEW ====================
+  function keyLabels() {
+    return state.keymap === 'wasd'
+      ? { move: 'WASD', s1: '1', s2: '2' }
+      : { move: '↑↓←→', s1: 'Q', s2: 'W' };
+  }
+
+  function updateKeymapUI() {
+    const kl = keyLabels();
+    $('btn-keymap').textContent = state.keymap === 'wasd'
+      ? '键位：WASD 移动 + 1/2 技能'
+      : '键位：方向键移动 + Q/W 技能';
+    $('rec-kbd-hint').innerHTML = `操作：<kbd>${kl.move}</kbd> 移动 · <kbd>鼠标</kbd> 定向 · <kbd>${kl.s1}</kbd> 断岳斩 · <kbd>${kl.s2}</kbd> 追魂踏 · <kbd>左键</kbd> 普攻 · <kbd>R</kbd> 重来`;
+    const cdQ = state.liveFrame?.chixiaoCdQ || 0;
+    const cdW = state.liveFrame?.chixiaoCdW || 0;
+    $('rec-hud-skills').textContent = `${kl.s1} 断岳斩: ${cdQ > 0 ? (cdQ / 20).toFixed(1) + 's' : '就绪'} | ${kl.s2} 追魂踏: ${cdW > 0 ? (cdW / 20).toFixed(1) + 's' : '就绪'}`;
+  }
+
   function sampleLiveHumanInput() {
     let mx = 0, mz = 0;
-    if (state.keymap === 'arrows') {
+    if (state.keymap === 'wasd') {
+      if (state.keysDown.has('KeyA') || state.keysDown.has('ArrowLeft')) mx -= 1;
+      if (state.keysDown.has('KeyD') || state.keysDown.has('ArrowRight')) mx += 1;
+      if (state.keysDown.has('KeyW') || state.keysDown.has('ArrowUp')) mz -= 1;
+      if (state.keysDown.has('KeyS') || state.keysDown.has('ArrowDown')) mz += 1;
+    } else {
       if (state.keysDown.has('ArrowLeft')) mx -= 1;
       if (state.keysDown.has('ArrowRight')) mx += 1;
       if (state.keysDown.has('ArrowUp')) mz -= 1;
       if (state.keysDown.has('ArrowDown')) mz += 1;
-    } else {
-      if (state.keysDown.has('KeyA')) mx -= 1;
-      if (state.keysDown.has('KeyD')) mx += 1;
-      if (state.keysDown.has('KeyW')) mz -= 1;
-      if (state.keysDown.has('KeyS')) mz += 1;
     }
     const cx = state.liveFrame?.units.find((u) => u.id === 'chixiao');
     const aim = cx ? Math.atan2(state.mouseWorld.z - cx.z, state.mouseWorld.x - cx.x) : Math.PI;
@@ -5183,9 +5200,11 @@
     state.liveFrame = state.liveSession.getInitialFrame();
     state.liveMode = mode;
     state.liveTimerAcc = 0;
+    const kl = keyLabels();
     $('btn-record-stop').disabled = mode !== 'recording';
-    $('rec-hud-mode').textContent = mode === 'recording' ? '● 录制中（方向键移动 + W 追魂踏）' : `练习局（不计分 · 对手:${TIER_NAMES[tier]}）`;
+    $('rec-hud-mode').textContent = mode === 'recording' ? `● 录制中（${kl.move} 移动 + ${kl.s1} 断岳斩 / ${kl.s2} 追魂踏）` : `练习局（不计分 · 对手:${TIER_NAMES[tier]}）`;
     $('rec-hud-mode').className = mode === 'recording' ? 'hud-chip hud-chip-rec' : 'hud-chip hud-chip-warn';
+    updateKeymapUI();
     drawFrame($('rec-canvas'), state.liveFrame, {
       brushes: state.liveSession.snapshot.brushes,
       obstacles: state.liveSession.snapshot.obstacles,
@@ -5402,9 +5421,10 @@
         blind: true,
         slotBadge: SLOT_LABELS[state.blindSlotIdx],
       });
+      const kl = keyLabels();
       $('blind-hud-slot').textContent = `亲自盲打对手：${SLOT_LABELS[state.blindSlotIdx]}`;
       $('blind-hud-tick').textContent = `${(state.liveFrame.tick / SIM.TICK_RATE).toFixed(2)}s`;
-      $('blind-hud-state').textContent = `盲打中 · W:${state.liveFrame.chixiaoCdW > 0 ? (state.liveFrame.chixiaoCdW / 20).toFixed(1) + 's' : '就绪'}`;
+      $('blind-hud-state').textContent = `盲打中 · ${kl.s1}:${state.liveFrame.chixiaoCdQ > 0 ? (state.liveFrame.chixiaoCdQ / 20).toFixed(1) + 's' : '就绪'} | ${kl.s2}:${state.liveFrame.chixiaoCdW > 0 ? (state.liveFrame.chixiaoCdW / 20).toFixed(1) + 's' : '就绪'}`;
       return;
     }
     const run = g.runs[state.blindSlotIdx];
@@ -5432,8 +5452,9 @@
     state.liveFrame = state.liveSession.getInitialFrame();
     state.liveMode = 'blind_duel';
     state.liveTimerAcc = 0;
+    const kl = keyLabels();
     $('btn-blind-duel-stop').hidden = false;
-    $('blind-hint-text').textContent = `盲打中（对手 ${SLOT_LABELS[idx]}）：用方向键移动、鼠标定向、W 追魂踏、Q 断岳斩、R 重开本局，试着骗出对方技能！`;
+    $('blind-hint-text').textContent = `盲打中（对手 ${SLOT_LABELS[idx]}）：用 ${kl.move} 移动、鼠标定向、${kl.s1} 断岳斩、${kl.s2} 追魂踏、R 重开本局，试着骗出对方技能！`;
     updateBlindStatusUI();
     renderBlindCanvas();
   }
@@ -5903,8 +5924,9 @@
             obstacles: state.liveSession.snapshot.obstacles,
             blind: true,
           });
+          const kl = keyLabels();
           $('rec-hud-tick').textContent = `Tick ${state.liveFrame.tick} / ${state.liveSession.snapshot.durationTicks} (${(state.liveFrame.tick / 20).toFixed(2)}s)`;
-          $('rec-hud-skills').textContent = `W 追魂踏: ${state.liveFrame.chixiaoCdW > 0 ? (state.liveFrame.chixiaoCdW / 20).toFixed(1) + 's' : '就绪'} | Q 断岳斩: ${state.liveFrame.chixiaoCdQ > 0 ? (state.liveFrame.chixiaoCdQ / 20).toFixed(1) + 's' : '就绪'}`;
+          $('rec-hud-skills').textContent = `${kl.s1} 断岳斩: ${state.liveFrame.chixiaoCdQ > 0 ? (state.liveFrame.chixiaoCdQ / 20).toFixed(1) + 's' : '就绪'} | ${kl.s2} 追魂踏: ${state.liveFrame.chixiaoCdW > 0 ? (state.liveFrame.chixiaoCdW / 20).toFixed(1) + 's' : '就绪'}`;
         }
       }
     }
@@ -5988,11 +6010,7 @@
     canvas.addEventListener('pointerdown', (e) => {
       if (state.liveMode === 'practice' || state.liveMode === 'recording' || state.liveMode === 'blind_duel') {
         if (e.button === 0) state.pendingBasic = true;
-        if (e.button === 2 && state.keymap === 'wasd') state.pendingCastW = true;
       }
-    });
-    canvas.addEventListener('contextmenu', (e) => {
-      if (state.keymap === 'wasd') e.preventDefault();
     });
   }
 
@@ -6010,11 +6028,8 @@
 
     // Topbar controls
     $('btn-keymap').addEventListener('click', () => {
-      state.keymap = state.keymap === 'arrows' ? 'wasd' : 'arrows';
-      $('btn-keymap').textContent = state.keymap === 'arrows' ? '键位：方向键移动 + W 追魂踏' : '键位：WASD 移动 + E/右键 追魂踏';
-      $('rec-kbd-hint').innerHTML = state.keymap === 'arrows'
-        ? '操作：<kbd>↑↓←→</kbd> 移动 · <kbd>鼠标</kbd> 定向 · <kbd>W</kbd> 追魂踏 · <kbd>Q</kbd> 断岳斩 · <kbd>左键</kbd> 普攻 · <kbd>R</kbd> 重来'
-        : '操作：<kbd>WASD</kbd> 移动 · <kbd>鼠标</kbd> 定向 · <kbd>E/右键</kbd> 追魂踏 · <kbd>Q</kbd> 断岳斩 · <kbd>左键</kbd> 普攻 · <kbd>R</kbd> 重来';
+      state.keymap = state.keymap === 'wasd' ? 'arrows' : 'wasd';
+      updateKeymapUI();
     });
 
     $('btn-theme').addEventListener('click', () => {
@@ -6254,9 +6269,12 @@
           e.preventDefault();
         }
         state.keysDown.add(e.code);
-        if (state.keymap === 'arrows' && e.code === 'KeyW') state.pendingCastW = true;
-        if (state.keymap === 'wasd' && e.code === 'KeyE') state.pendingCastW = true;
-        if (e.code === 'KeyQ') state.pendingCastQ = true;
+        if (e.code === 'Digit1' || e.code === 'Numpad1') state.pendingCastQ = true;
+        if (e.code === 'Digit2' || e.code === 'Numpad2') state.pendingCastW = true;
+        if (state.keymap === 'arrows') {
+          if (e.code === 'KeyQ') state.pendingCastQ = true;
+          if (e.code === 'KeyW') state.pendingCastW = true;
+        }
         if (e.code === 'Space') state.pendingBasic = true;
         if (e.code === 'KeyR') {
           if (state.liveMode === 'blind_duel') startBlindDuel();
