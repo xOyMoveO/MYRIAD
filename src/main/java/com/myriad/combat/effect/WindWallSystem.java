@@ -156,13 +156,13 @@ public final class WindWallSystem {
         }
         // 阻挡本模组魔法弹：仅敌方英雄施法者消耗首次凝眼奖励并触发截弹反馈
         MagicBullet.blockIn(level, id -> {
-            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(id);
+            ServerPlayer caster = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), id);
             return caster != null && isEnemyHeroOwner(player, caster);
         }, p -> inWall(wall, p), p -> onEnemyHeroIntercept(player, wall, p));
         // 其他被挡下的魔法弹保持原有阻挡规则，但不消耗首次奖励、不亮凝眼信号
         MagicBullet.blockIn(level, id -> {
             if (id.equals(player.getUUID())) return false;
-            ServerPlayer caster = level.getServer().getPlayerList().getPlayer(id);
+            ServerPlayer caster = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), id);
             if (caster != null) {
                 if (isEnemyHeroOwner(player, caster)) return false;
                 return SkillTargets.hostile(player, caster);
@@ -222,7 +222,7 @@ public final class WindWallSystem {
             if (!wallUsable(wall)) continue;
             ServerPlayer owner = wall.owner != null && !wall.owner.isRemoved()
                     ? wall.owner
-                    : caster.level().getServer().getPlayerList().getPlayer(entry.getKey());
+                    : com.myriad.game.ai.AiMatchRuntime.resolveHero(caster.level().getServer(), entry.getKey());
             if (owner != null && !SkillTargets.hostile(caster, owner)) continue;
             Vec3 at = segmentHit(wall, from, to);
             if (at != null && (closest == null || from.distanceToSqr(at) < from.distanceToSqr(closest))) {

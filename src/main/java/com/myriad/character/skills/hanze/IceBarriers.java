@@ -294,8 +294,8 @@ public final class IceBarriers {
         Vec3 nearest=null;
         var level=mover.level();
         for (var entry:BARRIERS.entrySet()) {
-            var owner=level.getServer().getPlayerList().getPlayer(entry.getKey());
-            if (entry.getKey().equals(mover.getUUID()) || owner!=null && !SkillTargets.hostile(owner,mover)) continue;
+            var owner=com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), entry.getKey());
+            if (entry.getKey().equals(mover.getUUID()) || isFriendlyBarrier(entry.getKey(), owner, mover)) continue;
             for (var b:entry.getValue()) {
                 if (b.level!=level || level.getGameTime()>=b.expiresAt) continue;
                 for (var segment:b.segments) {
@@ -315,10 +315,10 @@ public final class IceBarriers {
         for (var entry : BARRIERS.entrySet()) {
             List<Barrier> list = entry.getValue();
             if (list.isEmpty()) continue;
-            ServerPlayer owner = level.getServer() == null ? null : level.getServer().getPlayerList().getPlayer(entry.getKey());
+            ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), entry.getKey());
             for (Barrier b : list) {
                 if (b.level != level || now >= b.expiresAt) continue;
-                if (owner != null && !SkillTargets.hostile(owner, mover)) continue;
+                if (entry.getKey().equals(mover.getUUID()) || isFriendlyBarrier(entry.getKey(), owner, mover)) continue;
                 if (from.y >= b.baseY + b.height - 0.1) continue;
                 for (Segment seg : b.segments) {
                     if (seg.contains(to, pad) || seg.segmentHit(from, to, pad) != null) {
@@ -328,6 +328,17 @@ public final class IceBarriers {
             }
         }
         return false;
+    }
+
+    private static boolean isFriendlyBarrier(UUID ownerId, ServerPlayer owner, ServerPlayer mover) {
+        if (owner != null) {
+            return !SkillTargets.hostile(owner, mover);
+        }
+        var manager = com.myriad.game.GameManager.get();
+        if (manager == null) return false;
+        var ownerFaction = manager.queueFaction(ownerId);
+        var moverFaction = manager.factionOf(mover);
+        return ownerFaction != null && ownerFaction == moverFaction;
     }
 
     /** Returns the first barrier of `owner` intersected by the segment [from, to], or null. */

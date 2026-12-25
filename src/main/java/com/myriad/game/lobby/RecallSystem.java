@@ -61,6 +61,10 @@ public final class RecallSystem {
             PlayerDataProvider.syncToClient(p);
         }
     }
+    public static boolean isChanneling(ServerPlayer p) {
+        return p != null && CHANNELS.containsKey(p.getUUID());
+    }
+
     public static void cancel(Entity entity) {
         if(entity instanceof ServerPlayer p && CHANNELS.remove(p.getUUID())!=null){
             PlayerDataProvider.get(p).setBuff("recall",0);PlayerDataProvider.syncToClient(p);

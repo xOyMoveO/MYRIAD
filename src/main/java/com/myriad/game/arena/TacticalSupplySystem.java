@@ -554,7 +554,7 @@ public final class TacticalSupplySystem {
 
     private static boolean enemyOf(Deployable deployable, ServerPlayer player) {
         if (TrainingGround.isTraining(deployable.level)) {
-            ServerPlayer owner = deployable.level.getServer().getPlayerList().getPlayer(deployable.owner);
+            ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(deployable.level.getServer(), deployable.owner);
             return owner != null && owner != player && TrainingGround.mayInteract(owner, player);
         }
         Faction faction = factionOf(player);

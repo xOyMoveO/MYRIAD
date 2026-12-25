@@ -38,6 +38,10 @@ public enum InputFailure {
     }
 
     public void send(ServerPlayer player) {
+        if (player instanceof com.myriad.game.ai.AiHeroPlayer ai) {
+            ai.recordInputFailure(this);
+            return;
+        }
         if (player.connection != null && windows.computeIfAbsent(player, ignored -> new Window())
                 .allow(this, player.tickCount)) player.sendSystemMessage(text(), true);
     }

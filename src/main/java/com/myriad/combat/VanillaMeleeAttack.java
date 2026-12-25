@@ -97,24 +97,46 @@ public final class VanillaMeleeAttack {
 
     /** Only the dedicated buffered intent receives grace. The target is never reserved. */
     public static void tryBuffered(ServerPlayer player) {
-        if (PENDING.containsKey(player) || !canSubmitIntent(player)) return;
+        tryBufferedAndReport(player);
+    }
+
+    public static boolean tryBufferedAndReport(ServerPlayer player) {
+        if (PENDING.containsKey(player) || !canSubmitIntent(player)) return false;
         int neededTicks = 0;
         if (player.getAttackStrengthScale(.5f) < 1) {
             if (player.getAttackStrengthScale(1.5f) >= 1) neededTicks = 1;
             else if (player.getAttackStrengthScale(2.5f) >= 1) neededTicks = 2;
             else {
                 InputFailure.RECOVERING.send(player);
-                return;
+                return false;
             }
         }
         LivingEntity target = MeleeAssistTargeting.buffered(player);
         if (target == null || neededTicks == 0) {
-            strike(player, target);
-            return;
+            return strikeAndReport(player, target);
         }
         var data = PlayerDataProvider.get(player);
         PENDING.put(player, new Pending(player.tickCount + neededTicks, player.level().dimension(),
                 player.getInventory().getSelectedSlot(), player.getMainHandItem(), data, data.getCharacterId()));
+        return true;
+    }
+
+    /**
+     * Authoritative direct melee attack for clientless AI seats: re-picks along current look vector
+     * and enforces the same load, border, weapon, range, line-of-sight, fog, and recovery rules as human clients.
+     */
+    public static boolean tryAuthoritativeMelee(ServerPlayer player) {
+        if (!canSubmitIntent(player) || !fullyRecovered(player)) return false;
+        LivingEntity target = MeleeAssistTargeting.buffered(player);
+        if (target != null) {
+            var weapon = player.getMainHandItem();
+            if (!player.level().getWorldBorder().isWithinBounds(target.blockPosition())
+                    || !player.isWithinAttackRange(weapon, target.getBoundingBox(), 3.0)) {
+                InputFailure.ATTACK_TARGET.send(player);
+                return false;
+            }
+        }
+        return strikeAndReport(player, target);
     }
 
     /** Observe native recovery only after this player's next simulation step and accepted position. */
@@ -131,22 +153,28 @@ public final class VanillaMeleeAttack {
     }
 
     private static void strike(ServerPlayer player, LivingEntity target) {
+        strikeAndReport(player, target);
+    }
+
+    private static boolean strikeAndReport(ServerPlayer player, LivingEntity target) {
         var weapon = player.getMainHandItem();
         // Fabric invokes AttackEntityCallback at Player.attack, including for this entry point.
         if (target == null) {
-            if (com.myriad.character.skills.rivet.RivetBarricades.tryMeleeHit(player)) return;
-            if (com.myriad.character.skills.yike.RefractionPrisms.tryMeleeHit(player)) return;
+            if (com.myriad.character.skills.rivet.RivetBarricades.tryMeleeHit(player)) return true;
+            if (com.myriad.character.skills.yike.RefractionPrisms.tryMeleeHit(player)) return true;
             if (player.getAttackStrengthScale(.5f) >= 1) {
                 com.myriad.network.payload.UiFeedbackPayload.restoreMeleeRecovery(player);
             }
             InputFailure.ATTACK_TARGET.send(player);
-            return;
+            return false;
         }
         player.resetLastActionTime();
         player.attack(target);
         if (player.getAttackStrengthScale(0) == 0) {
             player.swing(InteractionHand.MAIN_HAND, weapon.getAttackAnimation(), false);
+            return true;
         }
+        return false;
     }
 
     static boolean validTarget(ServerPlayer player, LivingEntity target) {

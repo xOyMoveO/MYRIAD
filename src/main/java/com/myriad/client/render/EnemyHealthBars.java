@@ -166,7 +166,7 @@ public final class EnemyHealthBars {
                     focused = target;
                 }
             }
-            String name = target.getName().getString();
+            String name = com.myriad.MyriadClient.entityDisplayName(target);
             plates.add(new Plate(e,name,x,y,eye.distanceTo(target),false,target==observer));
             seen.add(e.playerId());
             motion.computeIfAbsent(e.playerId(), k -> new HealthPlate.Motion()).update(e,now);

@@ -388,7 +388,7 @@ public final class SpiritBuds {
             if (st.buds.isEmpty()) continue;
             ServerPlayer owner = st.owner;
             if (owner == null || owner.level() != level || !owner.isAlive()) {
-                owner = level.getServer() != null ? level.getServer().getPlayerList().getPlayer(entry.getKey()) : null;
+                owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), entry.getKey());
             }
             if (owner == null || owner.level() != level || !owner.isAlive()) continue;
             boolean involvesEnemyHero = SkillTargets.enemy(owner, victim) || SkillTargets.enemy(owner, heroAttacker);

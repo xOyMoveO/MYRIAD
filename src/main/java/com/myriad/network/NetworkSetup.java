@@ -1060,7 +1060,13 @@ public final class NetworkSetup {
 
     /** 单名玩家的整局结算数据。 */
     public record MatchResultEntry(String name, String faction, String character, int level,
-            int kills, int deaths, int assists, int gold, int heroDamage, int damageTaken, int healingReceived) {
+            int kills, int deaths, int assists, int gold, int heroDamage, int damageTaken, int healingReceived,
+            boolean ai, String aiTag) {
+        public MatchResultEntry(String name, String faction, String character, int level,
+                int kills, int deaths, int assists, int gold, int heroDamage, int damageTaken, int healingReceived) {
+            this(name, faction, character, level, kills, deaths, assists, gold, heroDamage, damageTaken, healingReceived, false, "");
+        }
+
         private static void write(FriendlyByteBuf buf, MatchResultEntry entry) {
             buf.writeUtf(entry.name(), 64);
             buf.writeUtf(entry.faction(), 16);
@@ -1073,18 +1079,26 @@ public final class NetworkSetup {
             buf.writeVarInt(entry.heroDamage());
             buf.writeVarInt(entry.damageTaken());
             buf.writeVarInt(entry.healingReceived());
+            buf.writeBoolean(entry.ai());
+            buf.writeUtf(entry.aiTag() == null ? "" : entry.aiTag(), 64);
         }
 
         private static MatchResultEntry read(FriendlyByteBuf buf) {
             return new MatchResultEntry(buf.readUtf(64), buf.readUtf(16), buf.readUtf(32),
                     buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                    buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt());
+                    buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                    buf.readBoolean(), buf.readUtf(64));
         }
     }
 
     /** 整局结算快照；客户端保留到下一局开始或断开连接。 */
-    public record MatchResultsPayload(String winner, int durationSeconds, java.util.List<MatchResultEntry> entries)
+    public record MatchResultsPayload(String winner, int durationSeconds, java.util.List<MatchResultEntry> entries,
+            boolean hasAi, String aiSummary, boolean soloRematchAvailable)
             implements CustomPacketPayload {
+        public MatchResultsPayload(String winner, int durationSeconds, java.util.List<MatchResultEntry> entries) {
+            this(winner, durationSeconds, entries, false, "", false);
+        }
+
         public static final Type<MatchResultsPayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "match_results"));
         public static final StreamCodec<FriendlyByteBuf, MatchResultsPayload> STREAM_CODEC =
@@ -1094,11 +1108,15 @@ public final class NetworkSetup {
             buf.writeUtf(payload.winner(), 16);
             buf.writeVarInt(payload.durationSeconds());
             PayloadBuffers.writeCollection(buf, payload.entries(), MatchResultEntry::write);
+            buf.writeBoolean(payload.hasAi());
+            buf.writeUtf(payload.aiSummary() == null ? "" : payload.aiSummary(), 160);
+            buf.writeBoolean(payload.soloRematchAvailable());
         }
 
         private static MatchResultsPayload decode(FriendlyByteBuf buf) {
             return new MatchResultsPayload(buf.readUtf(16), buf.readVarInt(),
-                    PayloadBuffers.readList(buf, MatchResultEntry::read));
+                    PayloadBuffers.readList(buf, MatchResultEntry::read),
+                    buf.readBoolean(), buf.readUtf(160), buf.readBoolean());
         }
 
         @Override

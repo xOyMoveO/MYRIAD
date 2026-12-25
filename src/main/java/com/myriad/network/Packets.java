@@ -12,6 +12,13 @@ public final class Packets {
 
     public static void sendToPlayer(ServerPlayer player, CustomPacketPayload payload,
             CustomPacketPayload... additionalPayloads) {
+        if (player instanceof com.myriad.game.ai.AiHeroPlayer ai) {
+            ai.aiConnection().consumeCustomPayload(payload);
+            for (CustomPacketPayload additional : additionalPayloads) {
+                ai.aiConnection().consumeCustomPayload(additional);
+            }
+            return;
+        }
         ServerPlayNetworking.send(player, payload);
         for (CustomPacketPayload additional : additionalPayloads) ServerPlayNetworking.send(player, additional);
     }

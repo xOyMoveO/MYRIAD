@@ -1425,7 +1425,7 @@ public final class AbilityRuntime {
             player.resetFallDistance();
             player.setDeltaMovement(Vec3.ZERO);
             if (player.connection != null) player.connection.resetPosition();
-            if (player.level().getServer().getPlayerList().getPlayer(player.getUUID()) == player
+            if (com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(player.level().getServer(), player)
                     && player.level().players().contains(player))
                 player.level().getChunkSource().move(player);
         }

@@ -339,7 +339,7 @@ public final class RefractionPrisms {
         if (attacker == null || prism == null || attacker.level() != prism.level) return false;
         if (!AbilityRuntime.valid(attacker)) return false;
         if (attacker.getUUID().equals(prism.ownerId)) return false;
-        ServerPlayer owner = prism.level.getServer().getPlayerList().getPlayer(prism.ownerId);
+        ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(prism.level.getServer(), prism.ownerId);
         if (owner == null) return false;
         return SkillTargets.hostile(attacker, owner);
     }
@@ -348,7 +348,7 @@ public final class RefractionPrisms {
         if (prism == null || attacker == null || !isEnemyHero(attacker, prism)) return false;
         if (hitKey != null && !prism.hitKeys.add(hitKey)) return false;
         prism.hitsTaken++;
-        ServerPlayer owner = prism.level.getServer().getPlayerList().getPlayer(prism.ownerId);
+        ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(prism.level.getServer(), prism.ownerId);
         if (owner != null) {
             if (prism.hitsTaken >= MAX_HITS) {
                 removePrism(owner, prism, true);

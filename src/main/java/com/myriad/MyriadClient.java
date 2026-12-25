@@ -599,6 +599,34 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         return false;
     }
 
+    /** Resolves an AI player's synced display name (e.g. "[AI] 赤霄") instead of internal profile IDs. */
+    public static net.minecraft.network.chat.Component playerCustomDisplayName(
+            net.minecraft.world.entity.player.Player player) {
+        if (player == null) return null;
+        if (player.hasCustomName() && player.getCustomName() != null) {
+            return player.getCustomName();
+        }
+        String raw = player.getName().getString();
+        if (raw.startsWith("myriad_ai_")) {
+            for (var entry : com.myriad.client.overlay.MatchTabOverlay.players()) {
+                if (player.getUUID().equals(entry.id()) && entry.name() != null && !entry.name().isBlank()) {
+                    return net.minecraft.network.chat.Component.literal(entry.name());
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Display name for HUD/overhead health bars, mapping clientless AI RemotePlayers to "[AI] 角色名". */
+    public static String entityDisplayName(net.minecraft.world.entity.Entity entity) {
+        if (entity == null) return "";
+        if (entity instanceof net.minecraft.world.entity.player.Player player) {
+            var custom = playerCustomDisplayName(player);
+            if (custom != null) return custom.getString();
+        }
+        return entity.getName().getString();
+    }
+
     public static void beforePlayerTick(net.minecraft.client.player.LocalPlayer local) {
             com.myriad.client.firstperson.WeaponMicroMotion.tick(local);
             com.myriad.client.firstperson.dagger.NightDaggerView.tick();

@@ -1,0 +1,995 @@
+package com.myriad.game.match;
+
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.hanze.IceBarriers;
+import com.myriad.combat.DamageCalc;
+import com.myriad.combat.InputFailure;
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.HeroRespawnSystem;
+import com.myriad.game.ModState;
+import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiMotionController;
+import com.myriad.game.ai.AiSeatController;
+import com.myriad.game.ai.AiStatAssist;
+import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.ParticipantType;
+import com.myriad.game.arena.MatchArena;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lobby.QueueLobby;
+import com.myriad.integration.RealmParticipation;
+import com.myriad.integration.RealmSession;
+import com.myriad.network.NetworkSetup;
+import com.myriad.network.payload.MatchTabPayload;
+import com.myriad.network.payload.TeamStatusPayload;
+import com.myriad.network.payload.UseSupplyPayload;
+import com.myriad.player.LevelSystem;
+import com.myriad.player.PlayerData;
+import com.myriad.player.PlayerDataProvider;
+import io.netty.channel.ChannelFutureListener;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Automated verification for Issue #361: clientless AI match foundation, authoritative movement and
+ * action boundary parity, server-bounded AI stat assists, clientless Hanze ice barrier ownership,
+ * stall recovery / no-penalty abort, and idempotent cleanup.
+ */
+public final class AiFoundationChecks {
+    private AiFoundationChecks() {}
+
+    public static void run(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        var suite = new ArenaFixtureChecks.Suite(server);
+        try {
+            AiMatchRuntime.setDefaultControllerFactory(seat -> AiSeatController.IDLE);
+            suite.install();
+            suite.command("myriad mod on");
+            suite.command("myriad arena 3v3");
+
+            testValidationAndBounds(suite, server);
+            testFullLifecycleMovementActionsAndParity(suite, server);
+            testHumanVsAiIdenticalInitialStateParity(suite, server);
+            testStatAssistSingleApplicationAndIsolation(suite, server);
+            testClientlessHanzeIceBarriers(suite, server);
+            testStallRecoveryAbortAndIdempotentCleanup(suite, server);
+
+            helper.succeed();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            AiMatchRuntime.setFaultRecoveryTicks(AiMatchRuntime.DEFAULT_FAULT_RECOVERY_TICKS);
+            AiMatchRuntime.setDefaultControllerFactory(null);
+            AiMatchRuntime.cleanup(server);
+            if (GameManager.get() != null) {
+                GameManager.get().resetToLobby(server, false);
+            }
+            suite.removePlayers();
+        }
+    }
+
+    private static void testValidationAndBounds(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
+        // Legal bounds and 5% step checks.
+        suite.check(AiStatAssist.validate(50, 100, 200).valid(), "50/100/200 stat assist is valid");
+        suite.check(AiStatAssist.validate(55, 195, 105).valid(), "5% step stat assist is valid");
+        suite.check(!AiStatAssist.validate(45, 100, 100).valid(), "below 50% rejected");
+        suite.check(!AiStatAssist.validate(205, 100, 100).valid(), "above 200% rejected");
+        suite.check(!AiStatAssist.validate(100, 51, 100).valid(), "non-5% step 51 rejected");
+        suite.check(!AiStatAssist.validate(100, 100, 103).valid(), "non-5% step 103 rejected");
+        suite.check(!AiStatAssist.validateForSeat(ParticipantType.HUMAN, 120, 100, 100).valid(),
+                "human seat with non-100% assist must be rejected");
+        suite.check(AiStatAssist.validateForSeat(ParticipantType.HUMAN, 100, 100, 100).valid(),
+                "human seat with 100% default assist is allowed");
+
+        boolean invalidWindowRejected = false;
+        try {
+            AiMatchRuntime.setFaultRecoveryTicks(199);
+        } catch (IllegalArgumentException expected) {
+            invalidWindowRejected = true;
+        }
+        suite.check(invalidWindowRejected, "fault recovery below 10s rejected");
+
+        // Reject human seat assist or UUID collision at startSeatedMatch entry.
+        ServerPlayer human = suite.player(1);
+        List<MatchSeat.Spec> badHumanAssist = List.of(
+                new MatchSeat.Spec(ParticipantType.HUMAN, human.getUUID(), human.getName().getString(),
+                        Faction.GUARDIAN, null, AiStatAssist.uniform(150)),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE));
+        suite.check(!GameManager.get().startSeatedMatch(server, List.of(human), badHumanAssist),
+                "startSeatedMatch rejects non-default assist on human seat");
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats(),
+                "rejected start leaves match WAITING and seat table empty");
+
+        List<MatchSeat.Spec> collidingUuid = List.of(
+                MatchSeat.Spec.human(human.getUUID(), human.getName().getString(), Faction.GUARDIAN),
+                MatchSeat.Spec.ai(human.getUUID(), "", Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE));
+        suite.check(!GameManager.get().startSeatedMatch(server, List.of(human), collidingUuid),
+                "startSeatedMatch rejects AI UUID colliding with human");
+
+        // Reject AI match when arena mode is 5v5.
+        suite.command("myriad arena 5v5");
+        List<MatchSeat.Spec> valid3v3 = defaultSpecs(human);
+        suite.check(!GameManager.get().startSeatedMatch(server, List.of(human), valid3v3),
+                "startSeatedMatch rejects 5v5 mode");
+        suite.command("myriad arena 3v3");
+        suite.removePlayers();
+    }
+
+    private static void testFullLifecycleMovementActionsAndParity(ArenaFixtureChecks.Suite suite,
+            MinecraftServer server) throws Exception {
+        List<Packet<?>> observedPackets = new ArrayList<>();
+        ServerPlayer human = createObservingHuman(suite, server, 10, observedPackets);
+        GameManager gm = GameManager.get();
+
+        List<MatchSeat.Spec> specs = defaultSpecs(human);
+        suite.check(gm.startSeatedMatch(server, List.of(human), specs), "startSeatedMatch succeeds for 3v3");
+        suite.check(gm.getPhase() == GameManager.Phase.PICKING, "entered PICKING phase");
+        suite.check(gm.seats().size() == 6 && AiMatchRuntime.aiSeats().size() == 5, "6 seats with 5 AI registered");
+
+        // Complete draft in order: human picks CHIXIAO, AIs pick remaining 5 roles.
+        List<CharacterType> aiPool = List.of(
+                CharacterType.HANZE, CharacterType.QINGLUO, CharacterType.FENJUE,
+                CharacterType.LUOXIA, CharacterType.TIANXING);
+        int aiPickIdx = 0;
+        long tick = server.overworld().getGameTime() + 1;
+        while (gm.queueCurrentPicker() != null) {
+            UUID cur = gm.queueCurrentPicker();
+            if (cur.equals(human.getUUID())) {
+                suite.check(gm.queueLock(human, CharacterType.CHIXIAO.getId()), "human locks Chixiao");
+            } else {
+                suite.check(gm.lockAiPick(cur, aiPool.get(aiPickIdx++)), "AI locks unique role");
+            }
+        }
+        suite.check(gm.queuePreparationDeadline() >= 0, "entered 10s fountain preparation");
+        suite.check(AiMatchRuntime.aiPlayers().size() == 5, "all 5 clientless AI entities spawned on preparation");
+
+        // Verify vanilla PlayerList isolation and unlisted PlayerInfo (listed = false).
+        suite.check(server.getPlayerList().getPlayers().size() == 1
+                && server.getPlayerList().getPlayers().getFirst() == human,
+                "vanilla PlayerList contains strictly human players, zero AI");
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            suite.check(server.getPlayerList().getPlayer(ai.getUUID()) == null,
+                    "PlayerList UUID index does not contain AI");
+            suite.check(ai.level().players().contains(ai), "AI exists in arena ServerLevel.players()");
+            suite.check(ai.connection.hasClientLoaded(), "AI client load immediately acknowledged (no 60t invuln)");
+            suite.check(!ai.isInvulnerableTo(ai.level(), ai.damageSources().generic()),
+                    "AI has no residual load or dimension-change invulnerability");
+            suite.check(!RealmSession.isMember(ai.getUUID()) && !new RealmParticipation().test(ai),
+                    "AI is never forged into Zero Realm human membership");
+        }
+
+        List<ClientboundPlayerInfoUpdatePacket> addPackets = observedPackets.stream()
+                .filter(ClientboundPlayerInfoUpdatePacket.class::isInstance)
+                .map(ClientboundPlayerInfoUpdatePacket.class::cast)
+                .filter(p -> p.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER))
+                .toList();
+        suite.check(!addPackets.isEmpty(), "human observer received PlayerInfo ADD_PLAYER for spawned AIs");
+        for (var pkt : addPackets) {
+            suite.check(!pkt.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED),
+                    "AI PlayerInfo omits UPDATE_LISTED so vanilla online list hides AI");
+        }
+
+        // Late-joiner / reconnect receives unlisted PlayerInfo profiles too.
+        List<Packet<?>> latePackets = new ArrayList<>();
+        ServerPlayer lateViewer = createObservingHuman(suite, server, 11, latePackets);
+        AiMatchRuntime.syncProfilesToViewer(lateViewer);
+        suite.check(latePackets.stream().anyMatch(p -> p instanceof ClientboundPlayerInfoUpdatePacket info
+                && info.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)
+                && !info.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED)
+                && info.entries().size() == 5),
+                "late-joining human receives all 5 unlisted AI profiles");
+
+        // Advance past 10s preparation into PLAYING.
+        tick = gm.queuePreparationDeadline();
+        suite.clock(tick);
+        suite.tick();
+        suite.check(gm.getPhase() == GameManager.Phase.PLAYING, "transitioned to PLAYING");
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            PlayerData d = PlayerDataProvider.get(ai);
+            suite.check(d.getGold() == PlayerData.OPENING_PURSE_GOLD && d.getMatchGoldEarned() == 500,
+                    "AI receives opening 500 gold exactly once");
+            d.grantOpeningPurse();
+            suite.check(d.getGold() == PlayerData.OPENING_PURSE_GOLD, "repeat grantOpeningPurse does not duplicate gold");
+            suite.check(ai.gameMode.getGameModeForPlayer() == GameType.ADVENTURE, "AI is in ADVENTURE mode");
+        }
+
+        // Verify MatchTabPayload and TeamStatusPayload resolve live AI data (not offline 0/0).
+        MatchTabPayload.sync(server);
+        MatchTabPayload tabPayload = observedPackets.stream()
+                .filter(net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket.class::isInstance)
+                .map(p -> ((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket) p).payload())
+                .filter(MatchTabPayload.class::isInstance)
+                .map(MatchTabPayload.class::cast)
+                .reduce((a, b) -> b)
+                .orElse(null);
+        suite.check(tabPayload != null && tabPayload.players().size() == 6
+                && tabPayload.players().stream().allMatch(e -> e.level() >= 1 && e.gold() >= 500),
+                "MatchTabPayload resolves all 6 seats (including 5 clientless AIs) with live level and gold");
+        TeamStatusPayload teamStatus = TeamStatusPayload.snapshotFor(server, gm, human, tick);
+        suite.check(teamStatus.members().size() == 2 && teamStatus.members().stream().allMatch(TeamStatusPayload.Member::online),
+                "TeamStatusPayload shows both AI teammates as online with live state");
+
+        // Server-authoritative movement, gravity, wall collision, bounded turn rate, and single input per tick.
+        AiHeroPlayer enemyAi = AiMatchRuntime.aiPlayers().stream()
+                .filter(p -> gm.factionOf(p) == Faction.DESTRUCTION)
+                .findFirst().orElseThrow();
+        AiHeroPlayer allyAi = AiMatchRuntime.aiPlayers().stream()
+                .filter(p -> gm.factionOf(p) == Faction.GUARDIAN)
+                .findFirst().orElseThrow();
+        ServerLevel arena = MatchArena.arenaLevel(server);
+        enemyAi.setNoGravity(false);
+        enemyAi.teleportTo(40.5, 64.0, 40.5);
+        enemyAi.setYRot(0.0F);
+        enemyAi.setXRot(0.0F);
+        enemyAi.setDeltaMovement(Vec3.ZERO);
+
+        long moveTick = tick + 1;
+        suite.check(enemyAi.motion().submitMove(new AiMotionController.MoveInput(1.0F, 0.0F, false, false, false), moveTick),
+                "first move input in a tick accepted");
+        suite.check(!enemyAi.motion().submitMove(new AiMotionController.MoveInput(-1.0F, 0.0F, false, false, false), moveTick),
+                "second move input in same tick rejected");
+        suite.check(enemyAi.motion().submitAim(90.0F, 15.0F, 15.0F, moveTick), "bounded aim accepted");
+        suite.clock(moveTick);
+        suite.tick();
+        suite.check(Math.abs(enemyAi.getYRot() - 15.0F) < 0.01F,
+                "turn rate strictly clamped to maxDegPerTick (15 deg)");
+        suite.check(enemyAi.getLastClientMoveIntent().lengthSqr() > 0.01,
+                "getLastClientMoveIntent mirrors actual movement input");
+
+        double startZ = enemyAi.getZ();
+        enemyAi.setYRot(0.0F);
+        for (int i = 1; i <= 6; i++) {
+            long t = moveTick + i;
+            enemyAi.motion().submitMove(new AiMotionController.MoveInput(1.0F, 0.0F, false, false, false), t);
+            suite.clock(t);
+            suite.tick();
+        }
+        suite.check(enemyAi.getZ() > startZ + 0.5, "AI advances forward under server-authoritative physics");
+
+        // Wall collision check: build a 3-wide, 3-tall solid stone wall 2 blocks ahead along +Z.
+        int wallBlockX = Mth.floor(enemyAi.getX());
+        int wallBlockZ = Mth.floor(enemyAi.getZ()) + 2;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = 0; dy <= 2; dy++) {
+                arena.setBlockAndUpdate(new BlockPos(wallBlockX + dx, 64 + dy, wallBlockZ), Blocks.STONE.defaultBlockState());
+            }
+        }
+        double wallZ = wallBlockZ;
+        for (int i = 1; i <= 16; i++) {
+            long t = moveTick + 6 + i;
+            enemyAi.motion().submitMove(new AiMotionController.MoveInput(1.0F, 0.0F, false, false, false), t);
+            suite.clock(t);
+            suite.tick();
+        }
+        suite.check(enemyAi.getZ() <= wallZ - 0.25,
+                "AI cannot walk through solid wall (pos=" + enemyAi.position() + ", wallZ=" + wallZ + ")");
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = 0; dy <= 2; dy++) {
+                arena.setBlockAndUpdate(new BlockPos(wallBlockX + dx, 64 + dy, wallBlockZ), Blocks.AIR.defaultBlockState());
+            }
+        }
+
+        // Jump + gravity check.
+        long jumpTick = moveTick + 23;
+        enemyAi.motion().submitMove(new AiMotionController.MoveInput(0.0F, 0.0F, true, false, false), jumpTick);
+        suite.clock(jumpTick);
+        suite.tick();
+        suite.check(enemyAi.getY() > 64.05 || enemyAi.getDeltaMovement().y > 0.1, "AI jump lifts off ground");
+        for (int i = 1; i <= 15; i++) {
+            suite.clock(jumpTick + i);
+            suite.tick();
+        }
+        suite.check(Math.abs(enemyAi.getY() - 64.0) < 0.05 && enemyAi.onGround(), "gravity returns AI to ground");
+
+        // Stun blocks movement and rejects attacks/skills with identical InputFailure.
+        PlayerData enemyData = PlayerDataProvider.get(enemyAi);
+        enemyData.setBuff("g1_stun", 10);
+        double stunX = enemyAi.getX();
+        double stunZ = enemyAi.getZ();
+        long stunTick = jumpTick + 16;
+        enemyAi.motion().submitMove(new AiMotionController.MoveInput(1.0F, 0.0F, true, true, false), stunTick);
+        var stunCast = AiActionGateway.INSTANCE.castSkill(enemyAi, CharacterType.SLOT_Q);
+        suite.check(!stunCast.accepted() && "stun".equals(stunCast.reason()),
+                "stunned AI skill cast rejected with STUN");
+        suite.clock(stunTick);
+        suite.tick();
+        suite.check(Math.hypot(enemyAi.getX() - stunX, enemyAi.getZ() - stunZ) < 0.05,
+                "stunned AI cannot voluntarily walk");
+        enemyData.setBuff("g1_stun", 0);
+
+        // Action boundary parity: unlearned skill rejected, learning & casting succeeds, cooldown blocks recast.
+        AiHeroPlayer aiChixiao = AiMatchRuntime.aiPlayers().stream()
+                .filter(p -> "fenjue".equals(PlayerDataProvider.get(p).getCharacterId()))
+                .findFirst().orElseThrow();
+        var unlearned = AiActionGateway.INSTANCE.castSkill(aiChixiao, CharacterType.SLOT_Q);
+        suite.check(!unlearned.accepted() && "unlearned".equals(unlearned.reason()),
+                "unlearned AI skill cast rejected with UNLEARNED");
+        String qSkillId = FirstGroupSkills.node("fenjue", 2).getId();
+        suite.check(AiActionGateway.INSTANCE.learnOrUpgradeSkill(aiChixiao, qSkillId).accepted(),
+                "AI learns Q skill through ProgressAction");
+        suite.check(AiActionGateway.INSTANCE.castSkill(aiChixiao, CharacterType.SLOT_Q).accepted(),
+                "AI casts learned Q skill through SkillSystem");
+        var onCd = AiActionGateway.INSTANCE.castSkill(aiChixiao, CharacterType.SLOT_Q);
+        suite.check(!onCd.accepted() && ("cooldown".equals(onCd.reason()) || "channel".equals(onCd.reason()) || "link".equals(onCd.reason())),
+                "AI second immediate Q cast rejected by cooldown/channel/link");
+
+        // Progression & shop parity: stale quote rejected, valid quote buys 4 points + specialization, off-fountain supply rejected, in-fountain supply succeeds.
+        PlayerData aiProgData = PlayerDataProvider.get(allyAi);
+        aiProgData.addWalletGold(5000);
+        suite.check(!AiActionGateway.INSTANCE.buyAttributeWithQuote(allyAi, "strength", 0, 1L).accepted(),
+                "stale attribute quote rejected for AI");
+        for (int r = 0; r < 4; r++) {
+            suite.check(AiActionGateway.INSTANCE.buyAttribute(allyAi, "strength").accepted(),
+                    "AI buys strength rank " + (r + 1));
+        }
+        suite.check(aiProgData.firstGroupAttribute("strength") == 4, "AI reached rank 4 strength");
+        suite.check(AiActionGateway.INSTANCE.chooseSpecialization(
+                allyAi, com.myriad.character.AttributeSpecializations.Option.ARMOR_PIERCE.actionId(), 4).accepted(),
+                "AI selects rank-4 specialization via ProgressAction");
+        suite.check(aiProgData.specialization("strength") == 1, "specialization persisted");
+
+        allyAi.teleportTo(70.5, 64.0, 70.5);
+        suite.check(!AiActionGateway.INSTANCE.buySupply(allyAi, "blood_pill").accepted(),
+                "off-fountain supply purchase rejected for AI");
+        BlockPos guardianFountain = LaneSystem.fountainPoint(Faction.GUARDIAN);
+        allyAi.teleportTo(guardianFountain.getX() + 0.5, guardianFountain.getY() + 1.0, guardianFountain.getZ() + 0.5);
+        suite.check(AiActionGateway.INSTANCE.buySupply(allyAi, "blood_pill").accepted(),
+                "in-fountain supply purchase succeeds for AI");
+        allyAi.setHealth(Math.max(1.0F, allyAi.getMaxHealth() * 0.5F));
+        suite.check(AiActionGateway.INSTANCE.useSupplyBelt(allyAi, UseSupplyPayload.ITEM_BLOOD_PILL).accepted(),
+                "AI uses purchased blood pill via belt action");
+
+        // Recall start + movement cancel.
+        allyAi.teleportTo(45.5, 64.0, 45.5);
+        suite.check(AiActionGateway.INSTANCE.requestRecall(allyAi).accepted(), "AI starts recall");
+        allyAi.teleportTo(47.5, 64.0, 45.5);
+        suite.clock(stunTick + 2);
+        suite.tick();
+        suite.check(!com.myriad.game.lobby.RecallSystem.isChanneling(allyAi), "moving cancels AI recall");
+
+        // Minion sharing parity: advance to first wave so an enemy minion is guaranteed, and verify
+        // human and AI teammate within 12 blocks share lane XP/gold identically.
+        long waveTick = Math.max(stunTick + 10, gm.getMatchStartTime() + GameManager.combatTempo().firstWaveTicks());
+        suite.clock(waveTick);
+        suite.tick();
+        human.teleportTo(50.5, 64.0, 50.5);
+        allyAi.teleportTo(54.5, 64.0, 50.5);
+        int humanXpBefore = PlayerDataProvider.get(human).getXp();
+        int humanGoldBefore = PlayerDataProvider.get(human).getGold();
+        int aiXpBefore = PlayerDataProvider.get(allyAi).getXp();
+        int aiGoldBefore = PlayerDataProvider.get(allyAi).getGold();
+        List<net.minecraft.world.entity.Mob> enemyMinions = suite.units("MELEE", Faction.DESTRUCTION);
+        LivingEntity enemyMinion = enemyMinions.isEmpty() ? null : enemyMinions.getFirst();
+        suite.check(enemyMinion != null, "first minion wave spawned an enemy minion for sharing test");
+        enemyMinion.teleportTo(52.5, 64.0, 50.5);
+        DamageCalc.dealBasicDamage(allyAi, enemyMinion, 5000.0F, DamageCalc.Kind.PHYSICAL);
+        suite.check(PlayerDataProvider.get(allyAi).getGold() > aiGoldBefore
+                && PlayerDataProvider.get(allyAi).getXp() > aiXpBefore,
+                "AI last-hitting enemy minion earns gold and XP");
+        suite.check(PlayerDataProvider.get(human).getXp() > humanXpBefore
+                && PlayerDataProvider.get(human).getGold() >= humanGoldBefore,
+                "nearby human teammate shares XP from AI last-hit");
+
+        // Death clears AI pending inputs/targets and triggers formal HeroRespawnSystem countdown -> fountain respawn.
+        AtomicInteger deathCallbacks = new AtomicInteger();
+        AiMatchRuntime.setController(enemyAi.getUUID(), new AiSeatController() {
+            @Override
+            public void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion,
+                    AiActionGateway actions, long gameTime) {}
+
+            @Override
+            public void onDeath(AiHeroPlayer player, MatchSeat seat) {
+                deathCallbacks.incrementAndGet();
+            }
+
+            @Override
+            public boolean isLegitimatelyWaiting(AiHeroPlayer player, long gameTime) {
+                return true;
+            }
+        });
+        long deathTick = waveTick + 10;
+        suite.clock(deathTick);
+        enemyAi.motion().submitMove(new AiMotionController.MoveInput(1.0F, 0.0F, true, true, false), deathTick);
+        enemyAi.teleportTo(52.0, 64.0, 52.0);
+        human.teleportTo(50.0, 64.0, 52.0);
+        DamageCalc.dealDamage(human, enemyAi, 99999.0F, DamageCalc.Kind.TRUE);
+        suite.check(HeroRespawnSystem.isWaiting(enemyAi) && enemyAi.isSpectator(),
+                "killed AI enters formal HeroRespawnSystem waiting state");
+        suite.check(deathCallbacks.get() == 1, "AI controller onDeath fired immediately");
+        suite.check(gm.killsOf(human) == 1 && gm.deathsOf(enemyAi) == 1,
+                "hero kill/death credited across human and AI");
+        long expectedDeadline = HeroRespawnSystem.deadline(enemyAi.getUUID());
+        suite.check(expectedDeadline > server.overworld().getGameTime(), "AI respawn deadline matches formal rule");
+        suite.clock(expectedDeadline);
+        suite.tick();
+        suite.check(!HeroRespawnSystem.isWaiting(enemyAi) && !enemyAi.isSpectator()
+                && enemyAi.getHealth() >= enemyAi.getMaxHealth() - 0.1F,
+                "AI respawns at fountain with full health and ADVENTURE mode");
+
+        // Tower order and crystal destruction by AI wins the match cleanly.
+        List<net.minecraft.world.entity.Mob> towers = suite.units("TOWER", Faction.DESTRUCTION);
+        List<net.minecraft.world.entity.Mob> crystals = suite.units("CRYSTAL", Faction.DESTRUCTION);
+        LivingEntity crystal = crystals.isEmpty() ? null : crystals.getFirst();
+        suite.check(crystal != null && !towers.isEmpty(), "3v3 arena has destruction towers and crystal");
+        float crystalBefore = LaneSystem.health(crystal);
+        DamageCalc.dealBasicDamage(allyAi, crystal, 200.0F, DamageCalc.Kind.PHYSICAL);
+        suite.check(LaneSystem.health(crystal) == crystalBefore,
+                "AI cannot damage enemy crystal before towers fall");
+        // Destroy towers in exact lane tier order (tier 1 -> tier 2) matching ArenaFixtureChecks.winAndRestart().
+        for (int tier : LaneSystem.enabledTowerTiers()) {
+            BlockPos pos = LaneSystem.towerPoint(Faction.DESTRUCTION, LaneSystem.Lane.MID, tier);
+            LivingEntity current = towers.stream().filter(t -> t.blockPosition().equals(pos)).findFirst().orElseThrow();
+            current.damageCooldownTime = 0;
+            allyAi.teleportTo(current.getX() - 2.0, current.getY(), current.getZ());
+            DamageCalc.dealBasicDamage(allyAi, current, 10_000_000.0F, DamageCalc.Kind.TRUE);
+            suite.check(!current.isAlive(), "AI destroys destruction mid tower tier " + tier);
+        }
+        crystal.damageCooldownTime = 0;
+        allyAi.teleportTo(crystal.getX() - 2.0, crystal.getY(), crystal.getZ());
+        DamageCalc.dealBasicDamage(allyAi, crystal, 10_000_000.0F, DamageCalc.Kind.TRUE);
+        suite.check(gm.getPhase() == GameManager.Phase.ENDED && gm.getWinner() == Faction.GUARDIAN,
+                "AI destroying enemy crystal ends match with GUARDIAN victory");
+
+        // Verify zero AI stats or advancement files written to disk.
+        Path statsDir = server.getWorldPath(LevelResource.PLAYER_STATS_DIR);
+        Path advDir = server.getWorldPath(LevelResource.PLAYER_ADVANCEMENTS_DIR);
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            suite.check(!Files.exists(statsDir.resolve(ai.getUUID() + ".json")),
+                    "no vanilla stats file created for AI");
+            suite.check(!Files.exists(advDir.resolve(ai.getUUID() + ".json")),
+                    "no vanilla advancements file created for AI");
+        }
+
+        // Next tick resets to lobby and cleans up all AI entities and sends PlayerInfo remove packets.
+        suite.clock(expectedDeadline + 2);
+        suite.tick();
+        suite.check(gm.getPhase() == GameManager.Phase.WAITING && AiMatchRuntime.aiPlayers().isEmpty(),
+                "post-match reset clears all AI entities and seats");
+        suite.check(observedPackets.stream().anyMatch(ClientboundPlayerInfoRemovePacket.class::isInstance),
+                "human observer received PlayerInfoRemovePacket on cleanup");
+        suite.removePlayers();
+    }
+
+    /**
+     * Strict paired parity check: human and 100%-assist AI under identical initial state verify
+     * matching skill cost/cooldown, melee/mage/bow actions, control duration, respawn duration,
+     * team signal admission, and disconnect non-shrinking roster/remake behavior.
+     */
+    private static void testHumanVsAiIdenticalInitialStateParity(ArenaFixtureChecks.Suite suite,
+            MinecraftServer server) {
+        ServerPlayer human1 = suite.player(50);
+        ServerPlayer human2 = suite.player(51);
+        GameManager gm = GameManager.get();
+
+        // 2 humans (1 Guardian, 1 Destruction) + 4 AIs (2 Guardian, 2 Destruction), all 100% default assist.
+        List<MatchSeat.Spec> specs = List.of(
+                MatchSeat.Spec.human(human1.getUUID(), human1.getName().getString(), Faction.GUARDIAN),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.human(human2.getUUID(), human2.getName().getString(), Faction.DESTRUCTION),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE));
+        suite.check(gm.startSeatedMatch(server, List.of(human1, human2), specs), "start 2-human + 4-AI parity match");
+
+        // Assign roles explicitly by faction so aiFenjue/aiLuoxia are DESTRUCTION (hostile to human1 GUARDIAN).
+        List<CharacterType> guardianAiRoles = new ArrayList<>(List.of(CharacterType.HANZE, CharacterType.QINGLUO));
+        List<CharacterType> destructionAiRoles = new ArrayList<>(List.of(CharacterType.FENJUE, CharacterType.LUOXIA));
+        while (gm.queueCurrentPicker() != null) {
+            UUID cur = gm.queueCurrentPicker();
+            if (cur.equals(human1.getUUID())) {
+                gm.queueLock(human1, CharacterType.CHIXIAO.getId());
+            } else if (cur.equals(human2.getUUID())) {
+                gm.queueLock(human2, CharacterType.TIANXING.getId());
+            } else if (gm.queueFaction(cur) == Faction.GUARDIAN) {
+                gm.lockAiPick(cur, guardianAiRoles.removeFirst());
+            } else {
+                gm.lockAiPick(cur, destructionAiRoles.removeFirst());
+            }
+        }
+        long tick = gm.queuePreparationDeadline();
+        suite.clock(tick);
+        suite.tick();
+
+        AiHeroPlayer aiHanze = findAiByRole("hanze");
+        AiHeroPlayer aiLuoxia = findAiByRole("luoxia");
+        AiHeroPlayer aiFenjue = findAiByRole("fenjue");
+
+        // 1. Melee attack parity: no target rejected with ATTACK_TARGET; valid enemy in sight hits and resets recovery.
+        aiFenjue.teleportTo(55.5, 64.0, 55.5);
+        aiFenjue.setYRot(0.0F);
+        aiFenjue.setXRot(0.0F);
+        // Ensure full attack recovery.
+        for (int i = 1; i <= 35; i++) {
+            suite.clock(tick + i);
+            suite.tick();
+        }
+        long meleeTick = tick + 36;
+        suite.clock(meleeTick);
+        var airWhiff = AiActionGateway.INSTANCE.meleeAttack(aiFenjue);
+        suite.check(!airWhiff.accepted() && "attack_target".equals(airWhiff.reason()),
+                "AI melee with no target rejected with ATTACK_TARGET");
+
+        human1.teleportTo(55.5, 64.0, 57.5);
+        human1.setHealth(human1.getMaxHealth());
+        float hpBeforeMelee = human1.getHealth();
+        var meleeHit = AiActionGateway.INSTANCE.meleeAttack(aiFenjue);
+        suite.check(meleeHit.accepted() && human1.getHealth() < hpBeforeMelee,
+                "AI authoritative melee hits enemy in sight and deals damage (accepted=" + meleeHit.accepted()
+                        + ", reason=" + meleeHit.reason() + ", hp=" + human1.getHealth() + "/" + hpBeforeMelee + ")");
+
+        // 2. Mage MagicBullet parity: clientless AI mage fires valid projectile via MagicBullet.tryFire.
+        aiHanze.teleportTo(60.5, 64.0, 60.5);
+        aiHanze.setYRot(0.0F);
+        aiHanze.setXRot(0.0F);
+        suite.check(AiActionGateway.INSTANCE.basicAttack(aiHanze).accepted(),
+                "AI mage basicAttack fires MagicBullet and starts recovery cooldown");
+        var mageCd = AiActionGateway.INSTANCE.basicAttack(aiHanze);
+        suite.check(!mageCd.accepted() && "recovering".equals(mageCd.reason()),
+                "AI mage immediate second shot rejected with RECOVERING");
+
+        // 3. Luoxia bow gesture parity: PRESS -> draw -> RELEASE via LuoxiaBow.input.
+        aiLuoxia.teleportTo(65.5, 64.0, 65.5);
+        aiLuoxia.setYRot(0.0F);
+        aiLuoxia.setXRot(0.0F);
+        suite.check(AiActionGateway.INSTANCE.luoxiaBowInput(aiLuoxia,
+                com.myriad.character.skills.luoxia.LuoxiaBow.PRESS, 1).accepted(),
+                "AI Luoxia bow PRESS starts drawing");
+        suite.check(com.myriad.character.skills.luoxia.LuoxiaBow.drawing(aiLuoxia),
+                "AI Luoxia bow state is drawing");
+        for (int i = 1; i <= 12; i++) {
+            suite.clock(meleeTick + i);
+            suite.tick();
+        }
+        suite.check(AiActionGateway.INSTANCE.luoxiaBowInput(aiLuoxia,
+                com.myriad.character.skills.luoxia.LuoxiaBow.RELEASE, 1).accepted(),
+                "AI Luoxia bow RELEASE fires arrow and exits draw");
+
+        // 4. Team signal admission parity: legal in-range signal accepted, out-of-range signal rejected.
+        long sigTick = meleeTick + 14;
+        suite.clock(sigTick);
+        Vec3 nearPoint = aiHanze.position().add(0.0, 0.2, 4.0);
+        Vec3 farPoint = aiHanze.position().add(0.0, 0.2, 40.0);
+        suite.check(AiActionGateway.INSTANCE.sendTeamSignal(aiHanze,
+                new com.myriad.network.payload.TeamSignalRequest(
+                        com.myriad.game.signal.TeamSignalKind.ATTACK.ordinal(), nearPoint)).accepted(),
+                "AI legal in-range team signal accepted");
+        suite.check(!AiActionGateway.INSTANCE.sendTeamSignal(aiHanze,
+                new com.myriad.network.payload.TeamSignalRequest(
+                        com.myriad.game.signal.TeamSignalKind.ATTACK.ordinal(), farPoint)).accepted(),
+                "AI out-of-range team signal rejected");
+
+        // 5. Same-level respawn wait parity between human and AI.
+        suite.check(PlayerDataProvider.get(human1).getLevel() == PlayerDataProvider.get(aiFenjue).getLevel(),
+                "same level for respawn parity");
+        long elapsed = gm.getMatchElapsedTicks(sigTick);
+        int expectedWait = HeroRespawnSystem.waitTicks(PlayerDataProvider.get(human1).getLevel(), elapsed, false);
+        HeroRespawnSystem.begin(human1, false);
+        HeroRespawnSystem.begin(aiFenjue, false);
+        suite.check(HeroRespawnSystem.deadline(human1.getUUID()) == sigTick + expectedWait
+                && HeroRespawnSystem.deadline(aiFenjue.getUUID()) == sigTick + expectedWait,
+                "human and AI share identical respawn deadline");
+        HeroRespawnSystem.reset(server, List.of(human1.getUUID(), aiFenjue.getUUID()));
+
+        // 6. EarlyRemake counts only human seats: online humans (1v1) never misclassify AIs as offline.
+        suite.clock(sigTick + 450);
+        suite.tick();
+        suite.check(gm.getPhase() == GameManager.Phase.PLAYING && !gm.remakeView().active(),
+                "clientless AIs are never miscounted as disconnected humans by EarlyRemake");
+
+        // Disconnecting human2 keeps all 6 seats intact (roster does not shrink).
+        server.getPlayerList().getPlayers().remove(human2);
+        server.getPlayerList().getPlayersByUUID().remove(human2.getUUID());
+        gm.onPlayerQuit(human2);
+        suite.check(gm.queuePickOrder().size() == 6 && gm.seats().size() == 6 && gm.isParticipant(human2.getUUID()),
+                "human disconnect does not shrink 6-seat match roster or economy denominator");
+        // Restore human2 to PlayerList before cleanup.
+        server.getPlayerList().getPlayers().add(human2);
+        server.getPlayerList().getPlayersByUUID().put(human2.getUUID(), human2);
+
+        gm.resetToLobby(server, false);
+        suite.removePlayers();
+    }
+
+    private static AiHeroPlayer findAiByRole(String roleId) {
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            if (roleId.equals(PlayerDataProvider.get(ai).getCharacterId())) {
+                return ai;
+            }
+        }
+        throw new AssertionError("Missing AI with role " + roleId);
+    }
+
+    private static void testStatAssistSingleApplicationAndIsolation(ArenaFixtureChecks.Suite suite,
+            MinecraftServer server) {
+        ServerPlayer human = suite.player(20);
+        GameManager gm = GameManager.get();
+
+        List<MatchSeat.Spec> specs = List.of(
+                MatchSeat.Spec.human(human.getUUID(), human.getName().getString(), Faction.GUARDIAN),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, new AiStatAssist(200, 100, 200)),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, new AiStatAssist(50, 100, 50)),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, new AiStatAssist(100, 200, 100)),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, new AiStatAssist(100, 50, 100)));
+        suite.check(gm.startSeatedMatch(server, List.of(human), specs), "start assist test match");
+
+        List<CharacterType> roles = List.of(
+                CharacterType.CHIXIAO, CharacterType.FENJUE, CharacterType.HANZE,
+                CharacterType.QINGLUO, CharacterType.LUOXIA, CharacterType.TIANXING);
+        int roleIdx = 0;
+        while (gm.queueCurrentPicker() != null) {
+            UUID cur = gm.queueCurrentPicker();
+            if (cur.equals(human.getUUID())) {
+                gm.queueLock(human, roles.get(roleIdx++).getId());
+            } else {
+                gm.lockAiPick(cur, roles.get(roleIdx++));
+            }
+        }
+        long startTick = gm.queuePreparationDeadline();
+        suite.clock(startTick);
+        suite.tick();
+
+        AiHeroPlayer aiOut200 = findAiByAssist(200, 100, 200);
+        AiHeroPlayer aiOut50 = findAiByAssist(50, 100, 50);
+        AiHeroPlayer aiBase100 = findAiByAssist(100, 100, 100);
+        AiHeroPlayer aiTank200 = findAiByAssist(100, 200, 100);
+        AiHeroPlayer aiTank50 = findAiByAssist(100, 50, 100);
+
+        // 1. Opening 500 gold is unaffected by income assist (50% / 100% / 200% all start at 500).
+        suite.check(PlayerDataProvider.get(aiOut200).getGold() == 500
+                && PlayerDataProvider.get(aiOut50).getGold() == 500
+                && PlayerDataProvider.get(aiBase100).getGold() == 500
+                && PlayerDataProvider.get(human).getGold() == 500,
+                "opening 500 gold stays fixed regardless of 50%/100%/200% income assist");
+
+        // Place all participants in arena range.
+        human.teleportTo(40.5, 64.0, 40.5);
+        aiOut200.teleportTo(41.5, 64.0, 40.5);
+        aiOut50.teleportTo(42.5, 64.0, 40.5);
+        aiBase100.teleportTo(44.5, 64.0, 40.5);
+        aiTank200.teleportTo(45.5, 64.0, 40.5);
+        aiTank50.teleportTo(46.5, 64.0, 40.5);
+
+        // 2. Outgoing damage scaling (50%, 100%, 200%) applied once without altering human.
+        float humanDmg = dealTrueAndMeasureLoss(human, aiBase100, 100.0F, startTick + 10, suite);
+        float out200Dmg = dealTrueAndMeasureLoss(aiOut200, aiBase100, 100.0F, startTick + 20, suite);
+        float out50Dmg = dealTrueAndMeasureLoss(aiOut50, aiBase100, 100.0F, startTick + 30, suite);
+        suite.check(Math.abs(humanDmg - 100.0F) < 0.05F, "human outgoing damage remains baseline 100");
+        suite.check(Math.abs(out200Dmg - 200.0F) < 0.05F, "200% damage AI deals exactly 2x damage");
+        suite.check(Math.abs(out50Dmg - 50.0F) < 0.05F, "50% damage AI deals exactly 0.5x damage");
+
+        // 3. Tankiness scaling (incoming damage / (tankiness / 100)) applied once.
+        float tank200Taken = dealTrueAndMeasureLoss(human, aiTank200, 100.0F, startTick + 40, suite);
+        float tank50Taken = dealTrueAndMeasureLoss(human, aiTank50, 100.0F, startTick + 50, suite);
+        suite.check(Math.abs(tank200Taken - 50.0F) < 0.05F, "200% tankiness AI takes 0.5x damage");
+        suite.check(Math.abs(tank50Taken - 200.0F) < 0.05F, "50% tankiness AI takes 2.0x damage");
+
+        // 4. Combined attacker(200%) vs victim(200% tankiness) applies each seat once -> 1.0x.
+        float combined = dealTrueAndMeasureLoss(aiOut200, aiTank200, 100.0F, startTick + 60, suite);
+        suite.check(Math.abs(combined - 100.0F) < 0.05F,
+                "200% damage AI vs 200% tankiness AI applies each multiplier once (net 1.0x)");
+
+        // 5. Income scaling (gold + XP): single-application per seat, no cross-seat leak, human unchanged.
+        int hGold0 = PlayerDataProvider.get(human).getGold();
+        int g200Gold0 = PlayerDataProvider.get(aiOut200).getGold();
+        int g50Gold0 = PlayerDataProvider.get(aiOut50).getGold();
+        int b100Gold0 = PlayerDataProvider.get(aiBase100).getGold();
+
+        PlayerDataProvider.grantMatchGold(human, PlayerDataProvider.get(human), 100);
+        PlayerDataProvider.grantMatchGold(aiOut200, PlayerDataProvider.get(aiOut200), 100);
+        PlayerDataProvider.grantMatchGold(aiOut50, PlayerDataProvider.get(aiOut50), 100);
+        PlayerDataProvider.grantMatchGold(aiBase100, PlayerDataProvider.get(aiBase100), 100);
+
+        suite.check(PlayerDataProvider.get(human).getGold() - hGold0 == 100, "human gold income strictly 100%");
+        suite.check(PlayerDataProvider.get(aiOut200).getGold() - g200Gold0 == 200, "200% income AI earns 2x gold");
+        suite.check(PlayerDataProvider.get(aiOut50).getGold() - g50Gold0 == 50, "50% income AI earns 0.5x gold");
+        suite.check(PlayerDataProvider.get(aiBase100).getGold() - b100Gold0 == 100, "100% baseline AI earns 1x gold");
+
+        int hXp0 = PlayerDataProvider.get(human).getXp();
+        int g200Xp0 = PlayerDataProvider.get(aiOut200).getXp();
+        int g50Xp0 = PlayerDataProvider.get(aiOut50).getXp();
+        int b100Xp0 = PlayerDataProvider.get(aiBase100).getXp();
+        LevelSystem.addXp(human, PlayerDataProvider.get(human), 20);
+        LevelSystem.addXp(aiOut200, PlayerDataProvider.get(aiOut200), 20);
+        LevelSystem.addXp(aiOut50, PlayerDataProvider.get(aiOut50), 20);
+        LevelSystem.addXp(aiBase100, PlayerDataProvider.get(aiBase100), 20);
+        suite.check(PlayerDataProvider.get(human).getXp() - hXp0 == 20, "human XP income strictly 100%");
+        suite.check(PlayerDataProvider.get(aiOut200).getXp() - g200Xp0 == 40, "200% income AI earns 2x XP");
+        suite.check(PlayerDataProvider.get(aiOut50).getXp() - g50Xp0 == 10, "50% income AI earns 0.5x XP");
+        suite.check(PlayerDataProvider.get(aiBase100).getXp() - b100Xp0 == 20, "100% baseline AI earns 1x XP");
+
+        gm.resetToLobby(server, false);
+        suite.removePlayers();
+    }
+
+    private static void testClientlessHanzeIceBarriers(ArenaFixtureChecks.Suite suite, MinecraftServer server) {
+        ServerPlayer humanAlly = suite.player(30);
+        GameManager gm = GameManager.get();
+
+        List<MatchSeat.Spec> specs = defaultSpecs(humanAlly);
+        suite.check(gm.startSeatedMatch(server, List.of(humanAlly), specs), "start Hanze ice barrier match");
+
+        UUID hanzeSeatId = AiMatchRuntime.aiSeats().stream()
+                .filter(s -> s.faction() == Faction.GUARDIAN)
+                .findFirst().orElseThrow().playerId();
+        List<CharacterType> others = new ArrayList<>(List.of(
+                CharacterType.CHIXIAO, CharacterType.QINGLUO, CharacterType.FENJUE,
+                CharacterType.LUOXIA, CharacterType.TIANXING));
+        while (gm.queueCurrentPicker() != null) {
+            UUID cur = gm.queueCurrentPicker();
+            if (cur.equals(humanAlly.getUUID())) {
+                gm.queueLock(humanAlly, others.removeFirst().getId());
+            } else if (cur.equals(hanzeSeatId)) {
+                gm.lockAiPick(cur, CharacterType.HANZE);
+            } else {
+                gm.lockAiPick(cur, others.removeFirst());
+            }
+        }
+        long startTick = gm.queuePreparationDeadline();
+        suite.clock(startTick);
+        suite.tick();
+
+        AiHeroPlayer aiHanze = AiMatchRuntime.aiPlayer(hanzeSeatId);
+        AiHeroPlayer aiAlly = AiMatchRuntime.aiPlayers().stream()
+                .filter(p -> gm.factionOf(p) == Faction.GUARDIAN && p != aiHanze)
+                .findFirst().orElseThrow();
+        AiHeroPlayer aiEnemy = AiMatchRuntime.aiPlayers().stream()
+                .filter(p -> gm.factionOf(p) == Faction.DESTRUCTION)
+                .findFirst().orElseThrow();
+
+        suite.check(server.getPlayerList().getPlayer(aiHanze.getUUID()) == null,
+                "Hanze AI is truly clientless (absent from vanilla PlayerList)");
+
+        // Place Hanze on flat floor, learn W (Frost Wall), cast and confirm placement straight ahead.
+        aiHanze.teleportTo(60.5, 64.0, 60.5);
+        aiHanze.setYRot(0.0F);
+        aiHanze.setXRot(20.0F);
+        String wallSkillId = FirstGroupSkills.node("hanze", 3).getId();
+        suite.check(AiActionGateway.INSTANCE.learnOrUpgradeSkill(aiHanze, wallSkillId).accepted(),
+                "clientless Hanze learns Frost Wall W");
+        suite.check(AiActionGateway.INSTANCE.castSkill(aiHanze, CharacterType.SLOT_W).accepted(),
+                "clientless Hanze opens W placement");
+        suite.check(AiActionGateway.INSTANCE.confirmPlacement(aiHanze).accepted(),
+                "clientless Hanze confirms W placement");
+        suite.clock(startTick + 1);
+        suite.tick();
+
+        List<IceBarriers.Barrier> barriers = IceBarriers.activeBarriers(aiHanze);
+        suite.check(!barriers.isEmpty(), "clientless Hanze spawned active IceBarrier");
+        IceBarriers.Barrier wall = barriers.getFirst();
+        Vec3 front = wall.center.add(wall.forward.scale(-1.5)).with(net.minecraft.core.Direction.Axis.Y, wall.baseY);
+        Vec3 back = wall.center.add(wall.forward.scale(1.5)).with(net.minecraft.core.Direction.Axis.Y, wall.baseY);
+
+        humanAlly.teleportTo(front.x, front.y, front.z);
+        aiAlly.teleportTo(front.x, front.y, front.z);
+        aiEnemy.teleportTo(front.x, front.y, front.z);
+
+        suite.check(!IceBarriers.blocksDash(humanAlly, front, back)
+                && IceBarriers.firstEnemyContact(humanAlly, front, back, 0.35) == null,
+                "friendly human ground dash passes smoothly through clientless Hanze ice barrier");
+        suite.check(!IceBarriers.blocksDash(aiAlly, front, back)
+                && IceBarriers.firstEnemyContact(aiAlly, front, back, 0.35) == null,
+                "friendly AI ground dash passes smoothly through clientless Hanze ice barrier");
+        suite.check(IceBarriers.blocksDash(aiEnemy, front, back)
+                && IceBarriers.firstEnemyContact(aiEnemy, front, back, 0.35) != null,
+                "hostile ground dash is intercepted by clientless Hanze ice barrier");
+
+        gm.resetToLobby(server, false);
+        suite.check(IceBarriers.activeBarriers(aiHanze).isEmpty(), "cleanup clears clientless Hanze ice barriers");
+        suite.removePlayers();
+    }
+
+    private static void testStallRecoveryAbortAndIdempotentCleanup(ArenaFixtureChecks.Suite suite,
+            MinecraftServer server) {
+        List<Packet<?>> humanPackets = new ArrayList<>();
+        ServerPlayer human = createObservingHuman(suite, server, 40, humanPackets);
+        ServerPlayer externalQueued = suite.player(41);
+        GameManager gm = GameManager.get();
+
+        // External player waits in pure-human queue; AI abort must preserve their queue position.
+        suite.lobby(externalQueued, "join", "");
+        suite.check(QueueLobby.snapshot(externalQueued).position() == 1, "external player queued at position 1");
+
+        suite.check(gm.startSeatedMatch(server, List.of(human), defaultSpecs(human)), "start fault-recovery match");
+        List<CharacterType> roles = new ArrayList<>(List.of(
+                CharacterType.CHIXIAO, CharacterType.FENJUE, CharacterType.HANZE,
+                CharacterType.QINGLUO, CharacterType.LUOXIA, CharacterType.TIANXING));
+        while (gm.queueCurrentPicker() != null) {
+            UUID cur = gm.queueCurrentPicker();
+            if (cur.equals(human.getUUID())) gm.queueLock(human, roles.removeFirst().getId());
+            else gm.lockAiPick(cur, roles.removeFirst());
+        }
+        long now = gm.queuePreparationDeadline();
+        suite.clock(now);
+        suite.tick();
+
+        AiHeroPlayer watchedAi = AiMatchRuntime.aiPlayers().getFirst();
+        AtomicBoolean faulted = new AtomicBoolean(false);
+        AtomicBoolean autoRecover = new AtomicBoolean(false);
+        AtomicInteger recovers = new AtomicInteger(0);
+        AiMatchRuntime.setController(watchedAi.getUUID(), new AiSeatController() {
+            @Override
+            public void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion,
+                    AiActionGateway actions, long gameTime) {}
+
+            @Override
+            public void onRecover(AiHeroPlayer player, MatchSeat seat) {
+                recovers.incrementAndGet();
+                if (autoRecover.get()) {
+                    faulted.set(false);
+                }
+            }
+
+            @Override
+            public boolean isLegitimatelyWaiting(AiHeroPlayer player, long gameTime) {
+                return !faulted.get();
+            }
+
+            @Override
+            public boolean isFaulted() {
+                return faulted.get();
+            }
+        });
+
+        // 1. Legitimate waiting beyond 15 seconds never triggers fault or abort.
+        suite.clock(now + 320);
+        suite.tick();
+        suite.check(gm.getPhase() == GameManager.Phase.PLAYING && !AiMatchRuntime.isFaulting(watchedAi.getUUID()),
+                "legitimate waiting never misclassified as stall");
+
+        // 2. Hard control (stun) overrides stall detection.
+        faulted.set(true);
+        PlayerDataProvider.get(watchedAi).setBuff("g1_stun", 30);
+        suite.clock(now + 321);
+        suite.tick();
+        suite.check(!AiMatchRuntime.isFaulting(watchedAi.getUUID()),
+                "stunned AI not misclassified as abnormal stall");
+        PlayerDataProvider.get(watchedAi).setBuff("g1_stun", 0);
+
+        // 3. Transient abnormal stall recovers silently within the 10-15s window.
+        autoRecover.set(true);
+        faulted.set(true);
+        suite.clock(now + 322);
+        suite.tick();
+        suite.clock(now + 323);
+        suite.tick();
+        suite.check(gm.getPhase() == GameManager.Phase.PLAYING
+                && !AiMatchRuntime.isFaulting(watchedAi.getUUID())
+                && recovers.get() >= 1,
+                "abnormal stall recovers silently inside recovery window without aborting match");
+
+        // 4. Unrecoverable stall exceeding 12s (240t) triggers automatic no-penalty abort and thorough cleanup.
+        autoRecover.set(false);
+        faulted.set(true);
+        long faultStart = now + 330;
+        suite.clock(faultStart);
+        suite.tick();
+        suite.check(AiMatchRuntime.isFaulting(watchedAi.getUUID()) && gm.getPhase() == GameManager.Phase.PLAYING,
+                "unrecoverable stall enters silent recovery window first");
+
+        suite.clock(faultStart + AiMatchRuntime.faultRecoveryTicks() - 1);
+        suite.tick();
+        suite.check(gm.getPhase() == GameManager.Phase.PLAYING, "match continues until recovery timeout expires");
+
+        suite.clock(faultStart + AiMatchRuntime.faultRecoveryTicks());
+        suite.tick();
+        suite.check(gm.getPhase() == GameManager.Phase.WAITING && gm.getWinner() == null,
+                "unrecoverable AI stall triggers automatic no-penalty abort to WAITING");
+        suite.check(AiMatchRuntime.aiPlayers().isEmpty() && !AiMatchRuntime.hasSeats(),
+                "abort clears all AI entities and seats");
+        suite.check(QueueLobby.snapshot(externalQueued).position() == 1,
+                "external queued player keeps queue position after AI fault abort");
+        suite.check(humanPackets.stream().anyMatch(ClientboundPlayerInfoRemovePacket.class::isInstance),
+                "abort removes AI PlayerInfo from human observer");
+        ServerLevel arena = MatchArena.arenaLevel(server);
+        suite.check(arena.players().stream().noneMatch(AiHeroPlayer.class::isInstance),
+                "arena level contains zero AI player entities after cleanup");
+
+        // 5. Idempotent repeated cleanup + clean next-match rebuild with zero residue.
+        AiMatchRuntime.cleanup(server);
+        gm.resetToLobby(server, false);
+        suite.check(gm.startSeatedMatch(server, List.of(human), defaultSpecs(human)),
+                "next AI match rebuilds cleanly after repeated cleanup");
+        suite.check(gm.getPhase() == GameManager.Phase.PICKING && AiMatchRuntime.aiSeats().size() == 5,
+                "rebuilt match has fresh 5 AI seats with no stale residue");
+
+        gm.resetToLobby(server, false);
+        suite.lobby(externalQueued, "leave", "");
+        suite.removePlayers();
+    }
+
+    private static List<MatchSeat.Spec> defaultSpecs(ServerPlayer human) {
+        return List.of(
+                MatchSeat.Spec.human(human.getUUID(), human.getName().getString(), Faction.GUARDIAN),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE));
+    }
+
+    private static ServerPlayer createObservingHuman(ArenaFixtureChecks.Suite suite, MinecraftServer server,
+            int index, List<Packet<?>> captured) {
+        ServerPlayer player = suite.player(index);
+        Connection conn = new Connection(PacketFlow.SERVERBOUND);
+        player.connection = new ServerGamePacketListenerImpl(server, conn, player,
+                CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
+            @Override
+            public void send(Packet<?> packet) {
+                captured.add(packet);
+            }
+
+            @Override
+            public void send(Packet<?> packet, @Nullable ChannelFutureListener listener) {
+                captured.add(packet);
+            }
+        };
+        player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+        return player;
+    }
+
+    private static AiHeroPlayer findAiByAssist(int dmg, int tank, int income) {
+        AiStatAssist expected = new AiStatAssist(dmg, tank, income);
+        for (MatchSeat seat : AiMatchRuntime.aiSeats()) {
+            if (seat.statAssist().equals(expected)) {
+                AiHeroPlayer ai = AiMatchRuntime.aiPlayer(seat.playerId());
+                if (ai != null) return ai;
+            }
+        }
+        throw new AssertionError("Missing AI with assist " + expected);
+    }
+
+    private static float dealTrueAndMeasureLoss(ServerPlayer attacker, ServerPlayer victim, float raw,
+            long tick, ArenaFixtureChecks.Suite suite) {
+        victim.damageCooldownTime = 0;
+        victim.setHealth(victim.getMaxHealth());
+        com.myriad.player.ModShieldSystem.clearFor(victim.getUUID());
+        float before = victim.getHealth();
+        suite.clock(tick);
+        DamageCalc.dealDamage(attacker, victim, raw, DamageCalc.Kind.TRUE);
+        float loss = before - victim.getHealth();
+        victim.setHealth(victim.getMaxHealth());
+        victim.damageCooldownTime = 0;
+        return loss;
+    }
+}

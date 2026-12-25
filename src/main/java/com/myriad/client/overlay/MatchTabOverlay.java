@@ -72,8 +72,11 @@ public final class MatchTabOverlay {
         for(var e:waiting) { title(gui,font,e.name(),x+240,bottom,0xFFAAB4C2); bottom+=12; }
         String time = data == null || data.elapsedTicks()<0 ? Component.translatable("tab.myriad.waiting").getString()
                 : Component.translatable("tab.myriad.time", formatTime(data.elapsedTicks())).getString();
+        if (data != null && data.aiBanner() != null && !data.aiBanner().isBlank()) {
+            time = time + "  |  " + data.aiBanner();
+        }
         gui.fill(x+28,bottom-3,x+452,bottom-2,0xFF82805E);
-        title(gui,font,time,x+240,bottom+7,0xFFFFD570);
+        title(gui,font,font.plainSubstrByWidth(time, 440),x+240,bottom+7,0xFFFFD570);
         gui.pose().popMatrix();
     }
     public static String formatTime(long ticks) {
@@ -100,10 +103,18 @@ public final class MatchTabOverlay {
             g.text(f, score, scoreX, y, 0xFFE2C587);
             if (!respawn.isEmpty()) g.text(f, respawn, respawnX, y, 0xFFFFA295);
             g.text(f, gold, goldX, y + 11, 0xFFFFD570);
-            String character = role == null ? "—" : Component.translatable("character.myriad." + role.getId()).getString();
+            // Avoid repeating character name for AI rows (whose name is already "[AI] <Hero>").
+            String sub;
+            int subColor = 0xFF9DB1C8;
+            if (entry.ai()) {
+                sub = entry.aiTag() != null && !entry.aiTag().isBlank() ? entry.aiTag() : "AI";
+                if (sub.contains("%")) subColor = 0xFFF2B649;
+            } else {
+                sub = role == null ? "—" : Component.translatable("character.myriad." + role.getId()).getString();
+            }
             String level = " · Lv." + entry.level();
             int roleWidth = Math.max(0, goldX - x - 28 - f.width(level));
-            g.text(f, f.plainSubstrByWidth(character, roleWidth) + level, x + 22, y + 11, 0xFF9DB1C8);
+            g.text(f, f.plainSubstrByWidth(sub, roleWidth) + level, x + 22, y + 11, subColor);
             y += 25;
         }
     }

@@ -95,6 +95,7 @@ public final class DeathEventSystem {
                 AbilityRuntime.onHeroKilled(killerPlayer, player);
             }
             AbilityRuntime.clear(player);
+            com.myriad.game.ai.AiMatchRuntime.onHeroDeath(player);
 
             TacticalSupplySystem.clearRegeneration(player);
             ModShieldSystem.clearFor(player);
@@ -182,7 +183,7 @@ public final class DeathEventSystem {
         long age = victim.level().getGameTime() - tag.getLongOr("myriad_last_hero_at", -1000);
         if (age < 0 || age > 200) return source;
         try {
-            var p = victim.level().getServer().getPlayerList().getPlayer(
+            var p = com.myriad.game.ai.AiMatchRuntime.resolveHero(victim.level().getServer(),
                     UUID.fromString(tag.getStringOr("myriad_last_hero", "")));
             var m = GameManager.get();
             return p != null && p.level() == victim.level() && m != null && m.factionOf(p) != null

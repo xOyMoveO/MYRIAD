@@ -1,8 +1,11 @@
 package com.myriad.network;
 
-import com.myriad.network.payload.RemadePayload;
 import com.myriad.Myriad;
+import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.lobby.QueueLobby;
+import com.myriad.network.payload.AiLobbyActionPayload;
+import com.myriad.network.payload.AiLobbySnapshotPayload;
+import com.myriad.network.payload.RemadePayload;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -30,16 +33,25 @@ public final class LobbyNetworking {
         @Override public Type<Action> type() { return TYPE; }
     }
 
-    public record Seat(UUID id, String name, String faction, String role) {
+    public record Seat(UUID id, String name, String faction, String role,
+                       String shownRole, boolean ai, String aiTag) {
+        public Seat(UUID id, String name, String faction, String role) {
+            this(id, name, faction, role, "", false, "");
+        }
+
         private void write(FriendlyByteBuf buf) {
             buf.writeUUID(id);
             buf.writeUtf(name, 64);
             buf.writeUtf(faction, 16);
             buf.writeUtf(role, 64);
+            buf.writeUtf(shownRole == null ? "" : shownRole, 64);
+            buf.writeBoolean(ai);
+            buf.writeUtf(aiTag == null ? "" : aiTag, 64);
         }
 
         private static Seat read(FriendlyByteBuf buf) {
-            return new Seat(buf.readUUID(), buf.readUtf(64), buf.readUtf(16), buf.readUtf(64));
+            return new Seat(buf.readUUID(), buf.readUtf(64), buf.readUtf(16), buf.readUtf(64),
+                    buf.readUtf(64), buf.readBoolean(), buf.readUtf(64));
         }
     }
 
@@ -118,9 +130,13 @@ public final class LobbyNetworking {
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(Action.TYPE, Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Snapshot.TYPE, Snapshot.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(AiLobbyActionPayload.TYPE, AiLobbyActionPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(AiLobbySnapshotPayload.TYPE, AiLobbySnapshotPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RemadePayload.TYPE, RemadePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenUiPayload.TYPE, OpenUiPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Action.TYPE,
                 (action, context) -> QueueLobby.handle(context.player(), action));
+        ServerPlayNetworking.registerGlobalReceiver(AiLobbyActionPayload.TYPE,
+                (action, context) -> AiLobbyManager.handle(context.player(), action));
     }
 }

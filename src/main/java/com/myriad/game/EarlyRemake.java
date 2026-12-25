@@ -7,7 +7,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
-/** Per-round continuous absences and the exact online roster authorized for one offer. */
+/**
+ * Per-round continuous absences and the exact online roster authorized for one offer.
+ *
+ * <p>Short-handed deficit is computed relative to each team's LOCKED human seat count so that
+ * asymmetric human/AI rosters (e.g. 2 humans + 1 AI vs 3 AI) never falsely trigger remake and
+ * a team that started with zero humans is never treated as disconnected.
+ */
 public final class EarlyRemake {
     static final int OPENING_TICKS = 90 * 20;
     static final int QUALIFY_TICKS = 20 * 20 + 1;
@@ -56,12 +62,19 @@ public final class EarlyRemake {
             return view = View.NONE;
         }
         Set<UUID> online = new HashSet<>();
-        int blue = 0;
+        int lockedBlue = 0;
+        int lockedRed = 0;
+        int onlineBlue = 0;
+        int onlineRed = 0;
         for (var seat : seats.entrySet()) {
             UUID id = seat.getKey();
+            Faction side = seat.getValue();
+            if (side == Faction.GUARDIAN) lockedBlue++;
+            else if (side == Faction.DESTRUCTION) lockedRed++;
             if (connected.test(id)) {
                 online.add(id);
-                if (seat.getValue() == Faction.GUARDIAN) blue++;
+                if (side == Faction.GUARDIAN) onlineBlue++;
+                else if (side == Faction.DESTRUCTION) onlineRed++;
                 since.remove(id);
                 expired.remove(id);
             } else if (now - start < OPENING_TICKS) {
@@ -72,9 +85,27 @@ public final class EarlyRemake {
             lastOnline = online;
             invalidateOffer();
         }
-        int red = online.size() - blue;
-        Faction smaller = blue < red ? Faction.GUARDIAN : red < blue ? Faction.DESTRUCTION : null;
-        boolean allGone = online.isEmpty();
+        int missingBlue = lockedBlue - onlineBlue;
+        int missingRed = lockedRed - onlineRed;
+        boolean blueAllGone = lockedBlue > 0 && onlineBlue == 0;
+        boolean redAllGone = lockedRed > 0 && onlineRed == 0;
+        boolean allGone = online.isEmpty() && (lockedBlue + lockedRed > 0);
+
+        Faction smaller;
+        if (allGone) {
+            smaller = null;
+        } else if (missingBlue > missingRed) {
+            smaller = Faction.GUARDIAN;
+        } else if (missingRed > missingBlue) {
+            smaller = Faction.DESTRUCTION;
+        } else if (missingBlue > 0 && blueAllGone != redAllGone) {
+            // Equal deficit, but one side has zero online humans (only AI left): that side still auto-remakes.
+            smaller = blueAllGone ? Faction.GUARDIAN : Faction.DESTRUCTION;
+        } else {
+            // Equal deficit with both sides having online humans (or zero deficit): no short-handed side.
+            smaller = null;
+        }
+
         long readyAt = Long.MAX_VALUE;
         for (var entry : since.entrySet()) {
             if ((allGone || seats.get(entry.getKey()) == smaller) && !expired.contains(entry.getKey())) {
@@ -89,7 +120,9 @@ public final class EarlyRemake {
             invalidateOffer();
             return view = new View(readyAt, -1, "", smaller, false);
         }
-        if (blue == 0 || red == 0) return view = new View(-1, -1, "", smaller, true);
+        if (allGone || (smaller == Faction.GUARDIAN && blueAllGone) || (smaller == Faction.DESTRUCTION && redAllGone)) {
+            return view = new View(-1, -1, "", smaller, true);
+        }
         if (offerUntil < 0) {
             offerId = round + "/" + ++revision;
             offerUntil = now + OFFER_TICKS;

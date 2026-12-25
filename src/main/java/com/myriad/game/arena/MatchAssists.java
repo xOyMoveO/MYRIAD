@@ -77,7 +77,7 @@ public final class MatchAssists {
                 && !hero.isSpectator() && !HeroRespawnSystem.isWaiting(hero)
                 && manager.factionOf(actor) != manager.factionOf(hero)) {
             manager.assists().rememberHealthContact(hero.getUUID(), new HeroContact(actor.getUUID(),
-                    actor.getGameProfile().name(), com.myriad.player.PlayerDataProvider.get(actor).getLevel(),
+                    actor.getName().getString(), com.myriad.player.PlayerDataProvider.get(actor).getLevel(),
                     hero.level().getGameTime()));
         }
         GameManager assistMatch = opponents(owner, target);
