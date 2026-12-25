@@ -1831,6 +1831,29 @@ public final class LaneSystem {
         return layout.fountains.get(faction);
     }
 
+    public record UnitSnapshot(
+            UUID id,
+            String kind,
+            Faction faction,
+            int tier,
+            Vec3 pos,
+            float health,
+            float maxHealth,
+            UUID towerLockTarget,
+            double towerRange) {}
+
+    public static List<UnitSnapshot> activeUnitSnapshots() {
+        List<UnitSnapshot> out = new ArrayList<>(UNITS.size());
+        for (var entry : UNITS.entrySet()) {
+            UnitState s = entry.getValue();
+            if (s.entity == null || !s.entity.isAlive() || s.health <= 0f) continue;
+            double range = s.kind == Kind.TOWER ? TOWER_ATTACK_RANGE : 0.0;
+            out.add(new UnitSnapshot(entry.getKey(), s.kind.name(), s.faction, s.towerTier,
+                    s.entity.position(), s.health, s.maxHealth, s.towerLockTarget, range));
+        }
+        return List.copyOf(out);
+    }
+
     public static BlockPos crystalPoint(Faction faction) {
         return layout.crystals.get(faction);
     }

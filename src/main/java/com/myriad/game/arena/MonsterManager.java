@@ -205,6 +205,43 @@ public final class MonsterManager {
     private static long activeMatchStart = Long.MIN_VALUE;
     private static long nextBossSpawnAt = Long.MAX_VALUE;
 
+    public record CampSnapshot(
+            UUID entityId,
+            String spawnPointId,
+            String typeId,
+            boolean riftCrab,
+            Vec3 pos,
+            boolean alive,
+            float health,
+            float maxHealth,
+            long respawnAtTick) {}
+
+    /** Seat-safe camp snapshot: live monsters require team vision; respawn timers respect human visibility rules. */
+    public static List<CampSnapshot> campSnapshotsFor(ServerLevel level, Faction team) {
+        if (level == null) return List.of();
+        List<CampSnapshot> out = new ArrayList<>();
+        for (var entry : STATES.entrySet()) {
+            State s = entry.getValue();
+            if (s.entity == null || !s.entity.isAlive() || s.modHealth <= 0f) continue;
+            Vec3 pos = s.entity.position();
+            boolean crab = s.type == MonsterType.CHERRY_RIFT_CRAB;
+            if (team == null || com.myriad.game.lane.VisionSystem.seesObjective(level, team, pos)) {
+                out.add(new CampSnapshot(entry.getKey(), s.spawnPointId, s.type.getId(), crab,
+                        pos, true, s.modHealth, s.modMaxHealth, -1L));
+            }
+        }
+        for (var entry : RESPAWN.entrySet()) {
+            PendingRespawn p = entry.getValue();
+            boolean crab = p.type == MonsterType.CHERRY_RIFT_CRAB;
+            boolean visibleTimer = crab || (team != null && p.seenBy.contains(team));
+            if (visibleTimer) {
+                out.add(new CampSnapshot(null, p.pointId, p.type.getId(), crab,
+                        Vec3.atCenterOf(entry.getKey()), false, 0f, 0f, p.at));
+            }
+        }
+        return List.copyOf(out);
+    }
+
     public static MonsterType typeOf(LivingEntity entity) {
         State s = STATES.get(entity.getUUID());
         return s == null ? null : s.type;

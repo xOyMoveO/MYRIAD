@@ -16,7 +16,8 @@
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
-| `game/ai/` | 无客户端 AI 参赛席位、服务端玩家实体（`AiHeroPlayer`）、内存连接适配、权威运动控制、合法动作网关、数值辅助执行与停摆恢复/清场运行时（`AiMatchRuntime`） |
+| `game/ai/` | 无客户端 AI 参赛席位、首批 6 人池（`AiHeroPool`）、自然选角（`AiDraftSelector`）、服务端玩家实体（`AiHeroPlayer`）、内存连接适配、权威运动控制、合法动作网关、数值辅助执行与停摆恢复/清场运行时（`AiMatchRuntime`） |
+| `game/ai/engine/` | 公平视野观察层（`AiObservation`、`AiPerceptionBuilder`）、三档反应延迟与失联记忆（`AiReactionBuffer`）、实图分层寻路与局部 A*（`AiNavigator`）、通用遭遇战微操（`AiMicroEngine`）、错峰预算调度与降级遥测（`AiSchedulerBudget`、`AiTacticalBrain`） |
 | `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
 | `game/lobby/` | 大厅系统、匹配队列、安全区、大厅实体/星盘、早退重开与全量重置 |

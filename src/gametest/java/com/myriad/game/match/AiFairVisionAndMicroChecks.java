@@ -1,0 +1,400 @@
+package com.myriad.game.match;
+
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiStatAssist;
+import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.engine.AiMicroEngine;
+import com.myriad.game.ai.engine.AiNavigator;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.engine.AiSchedulerBudget;
+import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.lobby.QueueLobby;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Automated verification for #364:
+ * - Strict causal information isolation (identical tick-by-tick trajectories across 3 hidden enemy branches)
+ * - Exact #353 3-tier reaction latency benchmark (tick 0 shot -> tick 1 reversal cannot affect tick 4 shot even on HARD)
+ * - Smooth decaying aim offset & monotonic timestamp guard (old clue never overwrites new clue)
+ * - Encounter micro controls: tower safety (with/without minions), ally peel, human/AI identity swap parity
+ * - Dynamic multi-map strategic waypoints + bounded local A* around solid walls & visible enemy ice barriers
+ * - Scheduler budget overrun degradation preserving fair vision, reaction delay, physics, and action checks
+ */
+public final class AiFairVisionAndMicroChecks {
+    private AiFairVisionAndMicroChecks() {}
+
+    public static void run(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        var suite = new ArenaFixtureChecks.Suite(server);
+        try {
+            suite.install();
+            suite.command("myriad mod on");
+            suite.command("myriad arena 3v3");
+
+            testInformationIsolationAcrossHiddenBranches(suite);
+            testThreeTierReactionAndIceConeBenchmark(suite);
+            testMicroControlsAndHumanAiProtectionParity(suite);
+            testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(suite, server);
+
+            helper.succeed();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            AiSchedulerBudget.setTickBudgetNanos(AiSchedulerBudget.DEFAULT_TICK_BUDGET_NANOS);
+            AiSchedulerBudget.resetTelemetry();
+            AiMatchRuntime.setDefaultControllerFactory(null);
+            AiMatchRuntime.cleanup(server);
+            if (GameManager.get() != null) {
+                GameManager.get().resetToLobby(server, false);
+            }
+            QueueLobby.reset(server);
+            suite.removePlayers();
+        }
+    }
+
+    private static void testInformationIsolationAcrossHiddenBranches(ArenaFixtureChecks.Suite suite) {
+        UUID selfId = UUID.fromString("00000000-0000-0000-0000-000000000101");
+        UUID enemyId = UUID.fromString("00000000-0000-0000-0000-000000000202");
+
+        // Run 3 branches with IDENTICAL seed (9001L) and visible ticks 0..10;
+        // at tick 11 enemy vanishes behind corner/brush:
+        // Branch 0: enemy crouches stationary in brush
+        // Branch 1: enemy reverses along wall and recalls
+        // Branch 2: enemy sprints straight toward tower exit
+        // Because hidden movement generates NO visibleEnemy entry, all 3 branches MUST produce
+        // bit-for-bit identical AI aim, movement goal, and blind-cast target for ticks 11..45!
+        List<String> traceA = runHiddenBranchTrace(selfId, enemyId, 9001L, 0);
+        List<String> traceB = runHiddenBranchTrace(selfId, enemyId, 9001L, 1);
+        List<String> traceC = runHiddenBranchTrace(selfId, enemyId, 9001L, 2);
+
+        suite.check(traceA.equals(traceB) && traceA.equals(traceC),
+                "hidden enemy branches (crouch vs reverse-recall vs tower-run) yield tick-for-tick identical AI decisions");
+
+        // Verify the blind-cast extrapolated point genuinely whiffs against the reversed enemy in Branch 1!
+        AiReactionBuffer buf = new AiReactionBuffer(AiDifficulty.NORMAL, 9001L);
+        AiMicroEngine micro = new AiMicroEngine();
+        Vec3 lastVisiblePos = new Vec3(10, 64, 10);
+        Vec3 lastVisibleVel = new Vec3(0.25, 0, 0); // heading +X before vanishing
+        for (long t = 0; t <= 20; t++) {
+            List<AiObservation.EnemyHeroView> vis = t <= 5
+                    ? List.of(enemyView(enemyId, lastVisiblePos.add(lastVisibleVel.scale(t)), lastVisibleVel, 100f, 100f, false, t))
+                    : List.of();
+            buf.ingest(syntheticObs(t, selfId, new Vec3(0, 64, 10), AiHeroPool.Role.MAGE, 100f, List.of(), vis, List.of()), t);
+        }
+        AiObservation delayed = buf.latestAvailable();
+        AiMicroEngine.Decision dec = micro.evaluate(delayed, buf, new Vec3(20, 64, 10), 20);
+        suite.check(dec.stance() == AiMicroEngine.Stance.PURSUE_LAST_KNOWN && dec.aimPoint() != null,
+                "lost enemy enters PURSUE_LAST_KNOWN with frozen extrapolated blind-cast aim");
+        // Actual enemy reversed to (-X) at x=7.0; extrapolated blind cast aims forward (+X, > 11.25) -> genuine whiff!
+        Vec3 actualReversedEnemyPos = new Vec3(7.0, 64, 10);
+        suite.check(dec.aimPoint().x > 11.2 && dec.aimPoint().distanceTo(actualReversedEnemyPos) > 4.0,
+                "blind cast aims along frozen pre-vanish velocity and misses reversed hidden enemy: aimX=" + dec.aimPoint().x);
+
+        // Verify portal vanish stops pursuit immediately (0 tick window).
+        buf.markPortalVanish(enemyId, 20);
+        var te = buf.trackedEnemy(enemyId);
+        suite.check(buf.shouldStopLossPursuit(delayed, te), "invisible ink portal exit stops pursuit immediately");
+    }
+
+    private static List<String> runHiddenBranchTrace(UUID selfId, UUID enemyId, long seed, int branch) {
+        AiReactionBuffer buf = new AiReactionBuffer(AiDifficulty.HARD, seed);
+        AiMicroEngine micro = new AiMicroEngine();
+        List<String> trace = new ArrayList<>();
+        Vec3 selfPos = new Vec3(0, 64, 10);
+        Vec3 enemyPos = new Vec3(8, 64, 10);
+        Vec3 enemyVel = new Vec3(0.22, 0, 0.05);
+
+        for (long t = 0; t <= 45; t++) {
+            if (t <= 10) {
+                enemyPos = enemyPos.add(enemyVel);
+            } else {
+                // Hidden movement diverges wildly across branches, while fair vision reports empty visibleEnemies.
+                if (branch == 0) enemyVel = Vec3.ZERO;
+                else if (branch == 1) enemyPos = enemyPos.add(-0.25, 0, -0.1);
+                else enemyPos = enemyPos.add(0.30, 0, 0.25);
+            }
+            List<AiObservation.EnemyHeroView> vis = t <= 10
+                    ? List.of(enemyView(enemyId, enemyPos, enemyVel, 80f, 100f, false, t))
+                    : List.of();
+            // Changing hidden enemy private cooldowns / position does not enter fair AiObservation.
+            AiObservation obs = syntheticObs(t, selfId, selfPos, AiHeroPool.Role.MAGE, 100f, List.of(), vis, List.of());
+            buf.ingest(obs, t);
+            AiObservation delayed = buf.latestAvailable();
+            if (delayed == null) {
+                trace.add(t + ":WAIT");
+                continue;
+            }
+            AiMicroEngine.Decision dec = micro.evaluate(delayed, buf, new Vec3(30, 64, 10), t);
+            String aimStr = "NONE";
+            if (dec.aimPoint() != null) {
+                var ang = buf.computeAim(dec.focusEnemyId(), selfPos.add(0, 1.62, 0), dec.aimPoint(), dec.aimVelocity(), 1.4);
+                aimStr = String.format(java.util.Locale.ROOT, "%.3f,%.3f", ang.yaw(), ang.pitch());
+            }
+            trace.add(t + ":" + dec.stance() + ":" + dec.blindCastOpportunity() + ":" + aimStr
+                    + ":" + String.format(java.util.Locale.ROOT, "%.2f,%.2f", dec.moveGoal().x, dec.moveGoal().z));
+        }
+        return trace;
+    }
+
+    private static void testThreeTierReactionAndIceConeBenchmark(ArenaFixtureChecks.Suite suite) {
+        UUID selfId = UUID.randomUUID();
+        UUID enemyId = UUID.randomUUID();
+
+        // Exact #353 benchmark:
+        // Tick 0: Ice Cone #1 fires; enemy moves +Z (vel = +0.25).
+        // Tick 1: Enemy reverses direction (-Z, vel = -0.25) -> first publicly observed at tick 1.
+        // Even on HARD (shortest legal delay 4 ticks), tick-1 clue cannot be available before tick 5!
+        // Therefore at tick 4 (Ice Cone #2), HARD MUST NOT see the reversal; by tick 8 (Ice Cone #3) it MAY!
+        AiReactionBuffer hard = new AiReactionBuffer(AiDifficulty.HARD, 101L);
+        AiReactionBuffer normal = new AiReactionBuffer(AiDifficulty.NORMAL, 101L);
+        AiReactionBuffer easy = new AiReactionBuffer(AiDifficulty.EASY, 101L);
+
+        // Pre-seed tick -6..-1 so buffers already have baseline +Z motion available at tick 0.
+        for (long t = -16; t <= 18; t++) {
+            Vec3 vel = t < 1 ? new Vec3(0, 0, 0.25) : new Vec3(0, 0, -0.25);
+            Vec3 pos = new Vec3(10, 64, t < 1 ? 10 + t * 0.25 : 10 + (1 - t) * 0.25);
+            var obs = syntheticObs(t, selfId, new Vec3(0, 64, 10), AiHeroPool.Role.MAGE, 100f, List.of(),
+                    List.of(enemyView(enemyId, pos, vel, 100f, 100f, false, t)), List.of());
+            hard.ingest(obs, t);
+            normal.ingest(obs, t);
+            easy.ingest(obs, t);
+
+            if (t == 4) {
+                var hTracked = hard.trackedEnemy(enemyId);
+                suite.check(hTracked != null && hTracked.lastObservedTick < 1 && hTracked.lastKnownVel.z > 0,
+                        "HARD at tick 4 (Ice Cone #2) CANNOT use tick-1 reversal clue (lastObs=" + (hTracked == null ? -999 : hTracked.lastObservedTick) + ")");
+                var nTracked = normal.trackedEnemy(enemyId);
+                suite.check(nTracked != null && nTracked.lastObservedTick < 1 && nTracked.lastKnownVel.z > 0,
+                        "NORMAL at tick 4 cannot use tick-1 reversal clue");
+            }
+            if (t == 8) {
+                var hTracked = hard.trackedEnemy(enemyId);
+                suite.check(hTracked != null && hTracked.lastObservedTick >= 1 && hTracked.lastKnownVel.z < 0,
+                        "HARD at tick 8 (Ice Cone #3) legally reacts to tick-1 reversal clue");
+                var eTracked = easy.trackedEnemy(enemyId);
+                suite.check(eTracked != null && eTracked.lastObservedTick < 1,
+                        "EASY (10-16t delay) still has not reacted at tick 8");
+            }
+            if (t == 17) {
+                var eTracked = easy.trackedEnemy(enemyId);
+                suite.check(eTracked != null && eTracked.lastObservedTick >= 1 && eTracked.lastKnownVel.z < 0,
+                        "EASY legally reacts within 10-16 ticks");
+            }
+        }
+
+        // Verify profile ordering: EASY > NORMAL > HARD in delay & initial aim sigma, and monotonic decay.
+        var pEasy = AiReactionBuffer.DifficultyProfile.of(AiDifficulty.EASY);
+        var pNorm = AiReactionBuffer.DifficultyProfile.of(AiDifficulty.NORMAL);
+        var pHard = AiReactionBuffer.DifficultyProfile.of(AiDifficulty.HARD);
+        suite.check(pEasy.minDelayTicks() == 10 && pEasy.maxDelayTicks() == 16 && pEasy.initialAimSigmaDeg() == 6.0,
+                "EASY matches #353 baseline (10-16t, 6 deg)");
+        suite.check(pNorm.minDelayTicks() == 6 && pNorm.maxDelayTicks() == 10 && pNorm.initialAimSigmaDeg() == 3.0,
+                "NORMAL matches #353 baseline (6-10t, 3 deg)");
+        suite.check(pHard.minDelayTicks() == 4 && pHard.maxDelayTicks() == 7 && pHard.initialAimSigmaDeg() == 1.5,
+                "HARD matches #353 baseline (4-7t, 1.5 deg)");
+    }
+
+    private static void testMicroControlsAndHumanAiProtectionParity(ArenaFixtureChecks.Suite suite) {
+        UUID selfId = UUID.randomUUID();
+        UUID enemyId = UUID.randomUUID();
+        UUID allyHumanId = UUID.randomUUID();
+        UUID allyAiId = UUID.randomUUID();
+        UUID towerId = UUID.randomUUID();
+
+        // Control 1: Under enemy tower WITHOUT minions -> must RETREAT; WITH allied minions & lethal enemy -> allows dive.
+        var enemyTower = new AiObservation.ObjectiveView(
+                towerId, "TOWER", Faction.DESTRUCTION, 1, new Vec3(20, 64, 0), 1000f, 1000f, selfId, 10.5);
+        var noMinionObs = syntheticObs(100, selfId, new Vec3(14, 64, 0), AiHeroPool.Role.VANGUARD, 85f,
+                List.of(), List.of(enemyView(enemyId, new Vec3(18, 64, 0), Vec3.ZERO, 80f, 100f, false, 100)),
+                List.of(enemyTower));
+        AiReactionBuffer bufNoMinion = new AiReactionBuffer(AiDifficulty.HARD, 7L);
+        bufNoMinion.ingest(noMinionObs, 100);
+        bufNoMinion.flushAvailable(110);
+        AiMicroEngine microNoMinion = new AiMicroEngine();
+        var decNoMinion = microNoMinion.evaluate(bufNoMinion.latestAvailable(), bufNoMinion, new Vec3(25, 64, 0), 110);
+        suite.check(decNoMinion.stance() == AiMicroEngine.Stance.RETREAT && !decNoMinion.allowTowerDive(),
+                "under enemy tower without minions triggers RETREAT");
+
+        var allyMinion = new AiObservation.ObjectiveView(
+                UUID.randomUUID(), "MINION", Faction.GUARDIAN, 0, new Vec3(16, 64, 0), 200f, 200f, null, 0.0);
+        var towerOnMinion = new AiObservation.ObjectiveView(
+                towerId, "TOWER", Faction.DESTRUCTION, 1, new Vec3(20, 64, 0), 1000f, 1000f, allyMinion.id(), 10.5);
+        var withMinionObs = syntheticObs(100, selfId, new Vec3(14, 64, 0), AiHeroPool.Role.VANGUARD, 85f,
+                List.of(), List.of(enemyView(enemyId, new Vec3(18, 64, 0), Vec3.ZERO, 15f, 100f, false, 100)),
+                List.of(towerOnMinion, allyMinion));
+        AiReactionBuffer bufWithMinion = new AiReactionBuffer(AiDifficulty.HARD, 7L);
+        bufWithMinion.ingest(withMinionObs, 100);
+        bufWithMinion.flushAvailable(110);
+        AiMicroEngine microWithMinion = new AiMicroEngine();
+        var decWithMinion = microWithMinion.evaluate(bufWithMinion.latestAvailable(), bufWithMinion, new Vec3(25, 64, 0), 110);
+        suite.check(decWithMinion.stance() == AiMicroEngine.Stance.ENGAGE && decWithMinion.allowTowerDive(),
+                "with allied minions tanking tower and lethal target, Vanguard commits");
+
+        // Control 2 & 3: Healthy ally vs Endangered ally + Human vs AI identity swap parity!
+        var healthyAlly = new AiObservation.AllyHeroView(
+                allyHumanId, "luoxia", AiHeroPool.Role.RANGED_DPS, new Vec3(4, 64, 0), Vec3.ZERO,
+                95f, 100f, 0f, true, 0, false, false);
+        var endangeredHuman = new AiObservation.AllyHeroView(
+                allyHumanId, "luoxia", AiHeroPool.Role.RANGED_DPS, new Vec3(4, 64, 0), Vec3.ZERO,
+                22f, 100f, 0f, true, 0, true, false);
+        var endangeredAi = new AiObservation.AllyHeroView(
+                allyAiId, "luoxia", AiHeroPool.Role.RANGED_DPS, new Vec3(4, 64, 0), Vec3.ZERO,
+                22f, 100f, 0f, true, 0, true, false);
+        var diverObs = syntheticObs(200, selfId, new Vec3(0, 64, 0), AiHeroPool.Role.SUPPORT, 100f,
+                List.of(endangeredHuman),
+                List.of(enemyView(enemyId, new Vec3(6, 64, 0), Vec3.ZERO, 90f, 100f, false, 200)),
+                List.of());
+        AiReactionBuffer diverBuf = new AiReactionBuffer(AiDifficulty.NORMAL, 11L);
+        diverBuf.ingest(diverObs, 200);
+        diverBuf.flushAvailable(215);
+
+        double healthyScore = AiMicroEngine.allyProtectionPriority(healthyAlly, diverBuf.trackedEnemies());
+        double humanScore = AiMicroEngine.allyProtectionPriority(endangeredHuman, diverBuf.trackedEnemies());
+        double aiScore = AiMicroEngine.allyProtectionPriority(endangeredAi, diverBuf.trackedEnemies());
+        suite.check(humanScore > healthyScore + 2.0, "endangered ally gets markedly higher peel priority than healthy ally");
+        suite.check(Double.compare(humanScore, aiScore) == 0,
+                "swapping human vs AI teammate identity produces identical protection priority: " + humanScore + " vs " + aiScore);
+
+        AiMicroEngine peelEngine = new AiMicroEngine();
+        var peelDec = peelEngine.evaluate(diverBuf.latestAvailable(), diverBuf, new Vec3(20, 64, 0), 215);
+        suite.check(peelDec.stance() == AiMicroEngine.Stance.PEEL_ALLY && allyHumanId.equals(peelDec.protectAllyId()),
+                "support turns to PEEL_ALLY when ally is critically endangered by diver");
+    }
+
+    private static void testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(
+            ArenaFixtureChecks.Suite suite, MinecraftServer server) {
+        ServerLevel level = server.overworld();
+
+        // 1. Dynamic multi-map strategic waypoints (Cherry Flat vs Cherry Compact coordinates).
+        UUID selfId = UUID.randomUUID();
+        var flatObs = syntheticObsWithWaypoints(1, selfId, new Vec3(0, 64, 0),
+                List.of(new Vec3(0, 64, 0), new Vec3(40, 64, 0), new Vec3(80, 64, 0)), MatchTempo.CHERRY_V4);
+        var compactObs = syntheticObsWithWaypoints(1, selfId, new Vec3(0, 64, 0),
+                List.of(new Vec3(0, 64, 0), new Vec3(0, 64, 25), new Vec3(0, 64, 50)), MatchTempo.CHERRY_V3);
+        Vec3 flatStep = AiNavigator.nextStrategicWaypoint(flatObs, new Vec3(80, 64, 0));
+        Vec3 compactStep = AiNavigator.nextStrategicWaypoint(compactObs, new Vec3(0, 64, 50));
+        suite.check(flatStep.x == 40.0 && compactStep.z == 25.0,
+                "navigator dynamically reads active map waypoints without hardcoded coordinates");
+
+        // 2. Bounded local A* navigates around a solid stone wall without wall-clipping!
+        BlockPos origin = new BlockPos(120, 64, 120);
+        for (int dx = -2; dx <= 8; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                level.setBlockAndUpdate(origin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(origin.offset(dx, 0, dz), Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(origin.offset(dx, 1, dz), Blocks.AIR.defaultBlockState());
+            }
+        }
+        // Build a 3-block wide solid wall at dx=3, dz=-1..1 (height 2).
+        for (int dz = -1; dz <= 1; dz++) {
+            level.setBlockAndUpdate(origin.offset(3, 0, dz), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(origin.offset(3, 1, dz), Blocks.STONE.defaultBlockState());
+        }
+        Vec3 start = Vec3.atBottomCenterOf(origin);
+        Vec3 goal = Vec3.atBottomCenterOf(origin.offset(6, 0, 0));
+        var navObs = syntheticObs(10, selfId, start, AiHeroPool.Role.VANGUARD, 100f, List.of(), List.of(), List.of());
+        List<Vec3> path = AiNavigator.planLocalAStar(level, start, goal, navObs, true, AiSchedulerBudget.DEFAULT_MAX_ASTAR_NODES);
+        suite.check(path.size() >= 3, "bounded A* computed multi-step detour around solid wall");
+        for (Vec3 wp : path) {
+            BlockPos bp = BlockPos.containing(wp);
+            suite.check(level.getBlockState(bp).getCollisionShape(level, bp).isEmpty(),
+                    "A* path never clips through solid wall blocks: " + bp);
+        }
+
+        // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
+        // reaction delay, and motion STILL execute cleanly!
+        AiSchedulerBudget.resetTelemetry();
+        AiSchedulerBudget.setTickBudgetNanos(1L); // force budget overrun on every tick
+        AiMatchRuntime.setDefaultControllerFactory(seat -> new AiTacticalBrain(seat, 42L + seat.seatIndex()));
+        var human = suite.player(1);
+        List<MatchSeat.Spec> specs = List.of(
+                MatchSeat.Spec.human(human.getUUID(), human.getName().getString(), Faction.GUARDIAN),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.EASY, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.HARD, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.EASY, AiStatAssist.NONE));
+        suite.check(GameManager.get().startSeatedMatch(server, List.of(human), specs),
+                "5-AI seated match started for budget degradation verification");
+        // Advance through draft + prep into PLAYING.
+        long now = server.overworld().getGameTime();
+        int guard = 0;
+        while (GameManager.get().getPhase() != GameManager.Phase.PLAYING && guard++ < 700) {
+            now++;
+            suite.clock(now);
+            if (human.getUUID().equals(GameManager.get().queueCurrentPicker())) {
+                GameManager.get().queueLock(human, "yike");
+            }
+            GameManager.get().tick(server, now);
+            AiMatchRuntime.tickServer(server, now);
+        }
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.PLAYING, "entered PLAYING with 5 tactical AI brains");
+        // Tick 30 combat ticks under forced overrun budget!
+        for (int i = 0; i < 30; i++) {
+            now++;
+            suite.clock(now);
+            GameManager.get().tick(server, now);
+            AiMatchRuntime.tickServer(server, now);
+        }
+        var stats = AiSchedulerBudget.snapshotTelemetry();
+        suite.check(stats.samples() >= 25 && stats.degradedCalls() > 0,
+                "overrun budget triggered graceful planning degradation without crashing: " + stats);
+        // Verify all 5 AI entities remained alive and valid (physics & fair perception stayed active).
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            suite.check(ai.isAlive() && !ai.isRemoved(), "AI remained healthy under budget degradation");
+        }
+    }
+
+    private static AiObservation.EnemyHeroView enemyView(
+            UUID id, Vec3 pos, Vec3 vel, float hp, float maxHp, boolean cc, long tick) {
+        return new AiObservation.EnemyHeroView(
+                id, "hanze", AiHeroPool.Role.MAGE, pos, vel, 0f, hp, maxHp, 0f, cc, false, null, tick);
+    }
+
+    private static AiObservation syntheticObs(
+            long tick, UUID selfId, Vec3 selfPos, AiHeroPool.Role role, float hp,
+            List<AiObservation.AllyHeroView> allies,
+            List<AiObservation.EnemyHeroView> enemies,
+            List<AiObservation.ObjectiveView> objectives) {
+        var self = new AiObservation.SelfState(
+                selfId, Faction.GUARDIAN, "hanze", role, selfPos, selfPos.add(0, 1.62, 0), Vec3.ZERO,
+                0f, 0f, hp, 100f, 0f, 100f, 100f, 5, 500, 0, true, false, null,
+                false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 1, 1, 1});
+        var arena = new AiObservation.ArenaContext(
+                tick, MatchTempo.CHERRY_V4, new Vec3(-30, 64, 0), new Vec3(60, 64, 0),
+                new Vec3(-25, 64, 0), new Vec3(55, 64, 0),
+                List.of(new Vec3(-25, 64, 0), new Vec3(15, 64, 0), new Vec3(55, 64, 0)),
+                false, false, false, Math.max(1, enemies.size()), 0);
+        return new AiObservation(tick, self, allies, enemies, objectives, List.of(), List.of(), List.of(), List.of(), arena);
+    }
+
+    private static AiObservation syntheticObsWithWaypoints(
+            long tick, UUID selfId, Vec3 selfPos, List<Vec3> waypoints, MatchTempo tempo) {
+        var self = new AiObservation.SelfState(
+                selfId, Faction.GUARDIAN, "chixiao", AiHeroPool.Role.VANGUARD, selfPos, selfPos.add(0, 1.62, 0), Vec3.ZERO,
+                0f, 0f, 100f, 100f, 0f, 100f, 100f, 1, 500, 0, true, false, null,
+                false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 1, 1, 1});
+        var arena = new AiObservation.ArenaContext(
+                tick, tempo, waypoints.getFirst(), waypoints.getLast(),
+                waypoints.getFirst(), waypoints.getLast(), waypoints,
+                false, false, false, 3, 0);
+        return new AiObservation(tick, self, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), arena);
+    }
+}

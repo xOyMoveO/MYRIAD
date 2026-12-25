@@ -1,0 +1,128 @@
+package com.myriad.game.ai.engine;
+
+import java.util.Arrays;
+
+/**
+ * Staggered 5-seat AI scheduler, CPU time budget monitor, and rolling per-tick latency telemetry.
+ *
+ * <p>Overrun degradation defers only far-horizon macro / expensive path replanning; it NEVER skips
+ * physics, fair vision filtering, reaction delay, or authoritative action validation.
+ */
+public final class AiSchedulerBudget {
+    /** Soft per-tick budget across all 5 AI seats (1.5 ms -> leaves headroom under 2ms P95 target). */
+    public static final long DEFAULT_TICK_BUDGET_NANOS = 1_500_000L;
+    public static final int DEFAULT_MAX_ASTAR_NODES = 48;
+    public static final int DEFAULT_MAX_RAYCASTS = 6;
+
+    private static final int SAMPLE_WINDOW = 512;
+
+    private static long tickBudgetNanos = DEFAULT_TICK_BUDGET_NANOS;
+    private static long currentTickId = Long.MIN_VALUE;
+    private static long currentTickSpentNanos = 0L;
+    private static int currentTickDegradations = 0;
+
+    private static final long[] TICK_SAMPLES = new long[SAMPLE_WINDOW];
+    private static int sampleCursor = 0;
+    private static int sampleCount = 0;
+    private static long totalDegradedCalls = 0L;
+
+    private AiSchedulerBudget() {}
+
+    public record Telemetry(int samples, double p50Ms, double p95Ms, double p99Ms, double maxMs, long degradedCalls) {}
+
+    public static void setTickBudgetNanos(long nanos) {
+        tickBudgetNanos = Math.max(0L, nanos);
+    }
+
+    public static long tickBudgetNanos() {
+        return tickBudgetNanos;
+    }
+
+    public static void resetTelemetry() {
+        currentTickId = Long.MIN_VALUE;
+        currentTickSpentNanos = 0L;
+        currentTickDegradations = 0;
+        sampleCursor = 0;
+        sampleCount = 0;
+        totalDegradedCalls = 0L;
+        Arrays.fill(TICK_SAMPLES, 0L);
+    }
+
+    public static void beginTick(long gameTime) {
+        if (currentTickId != gameTime) {
+            if (currentTickId != Long.MIN_VALUE) {
+                recordSample(currentTickSpentNanos);
+            }
+            currentTickId = gameTime;
+            currentTickSpentNanos = 0L;
+            currentTickDegradations = 0;
+        }
+    }
+
+    public static void recordSpend(long gameTime, long elapsedNanos) {
+        beginTick(gameTime);
+        currentTickSpentNanos += Math.max(0L, elapsedNanos);
+    }
+
+    public static boolean isOverBudget(long gameTime) {
+        beginTick(gameTime);
+        return currentTickSpentNanos >= tickBudgetNanos;
+    }
+
+    public static boolean tryConsumePlanningBudget(long gameTime) {
+        if (isOverBudget(gameTime)) {
+            currentTickDegradations++;
+            totalDegradedCalls++;
+            return false;
+        }
+        return true;
+    }
+
+    /** Staggered tactical refresh: every 3 ticks per seat (within spec 2-5 tick band). */
+    public static boolean shouldRunTactical(int seatIndex, long gameTime) {
+        return Math.floorMod(gameTime + seatIndex, 3L) == 0L;
+    }
+
+    /** Staggered macro refresh: every 12 ticks per seat (within spec 10-20 tick band). */
+    public static boolean shouldRunMacro(int seatIndex, long gameTime) {
+        return Math.floorMod(gameTime + seatIndex * 2L, 12L) == 0L;
+    }
+
+    public static int currentTickDegradations() {
+        return currentTickDegradations;
+    }
+
+    public static Telemetry snapshotTelemetry() {
+        if (currentTickId != Long.MIN_VALUE && currentTickSpentNanos > 0L) {
+            // Include current tick in live snapshot without mutating ring buffer.
+            int n = Math.min(SAMPLE_WINDOW, sampleCount + 1);
+            long[] copy = new long[n];
+            if (sampleCount > 0) {
+                System.arraycopy(TICK_SAMPLES, 0, copy, 0, Math.min(sampleCount, SAMPLE_WINDOW - 1));
+            }
+            copy[n - 1] = currentTickSpentNanos;
+            return computeStats(copy);
+        }
+        if (sampleCount == 0) {
+            return new Telemetry(0, 0.0, 0.0, 0.0, 0.0, totalDegradedCalls);
+        }
+        long[] copy = Arrays.copyOf(TICK_SAMPLES, sampleCount);
+        return computeStats(copy);
+    }
+
+    private static void recordSample(long nanos) {
+        TICK_SAMPLES[sampleCursor] = nanos;
+        sampleCursor = (sampleCursor + 1) % SAMPLE_WINDOW;
+        if (sampleCount < SAMPLE_WINDOW) sampleCount++;
+    }
+
+    private static Telemetry computeStats(long[] sortedInput) {
+        Arrays.sort(sortedInput);
+        int n = sortedInput.length;
+        double p50 = sortedInput[(int) ((n - 1) * 0.50)] / 1_000_000.0;
+        double p95 = sortedInput[(int) ((n - 1) * 0.95)] / 1_000_000.0;
+        double p99 = sortedInput[(int) ((n - 1) * 0.99)] / 1_000_000.0;
+        double max = sortedInput[n - 1] / 1_000_000.0;
+        return new Telemetry(n, p50, p95, p99, max, totalDegradedCalls);
+    }
+}

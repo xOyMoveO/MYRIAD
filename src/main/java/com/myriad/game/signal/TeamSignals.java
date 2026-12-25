@@ -105,6 +105,20 @@ public final class TeamSignals {
         SENT.removeIf(id->server.getPlayerList().getPlayer(id)==null);
         if(changed||server.getTickCount()%5==0)publish(server);
     }
+    public static List<TeamSignalsPayload.Entry> activeSignalsFor(Faction team, net.minecraft.server.level.ServerLevel level) {
+        if (team == null || level == null) return List.of();
+        long now = level.getGameTime();
+        String dim = level.dimension().identifier().toString();
+        List<TeamSignalsPayload.Entry> out = new ArrayList<>();
+        for (Active a : ACTIVE) {
+            if (a.team == team && a.dimension.equals(dim) && a.until > now) {
+                var e = a.entry;
+                out.add(new TeamSignalsPayload.Entry(e.serial(), e.sender(), e.name(), e.kind(), e.position(), (int) (a.until - now)));
+            }
+        }
+        return List.copyOf(out);
+    }
+
     private static void publish(MinecraftServer server){for(var p:server.getPlayerList().getPlayers()){
         Faction team=teamOf(p);var list=new ArrayList<TeamSignalsPayload.Entry>();
         if(playing(p)&&team!=null&&team==PlayerDataProvider.get(p).getFaction()&&(p.isAlive()&&!p.isSpectator()||HeroRespawnSystem.isWaiting(p)))
