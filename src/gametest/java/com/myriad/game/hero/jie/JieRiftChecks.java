@@ -8,9 +8,7 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.jie.JieBlade;
 import com.myriad.character.skills.jie.JieState;
 import com.myriad.combat.SkillTargets;
-import com.myriad.game.ModState;
 import com.myriad.game.hero.shuo.ShuoChecks;
-import com.myriad.game.training.TrainingMode;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModItems;
 import java.util.ArrayList;
@@ -22,12 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class JieRiftChecks {
     public static void run(GameTestHelper h) {
-        boolean enabled = ModState.isEnabled(), training = TrainingMode.isEnabled();
-        boolean mana = TrainingMode.isNoMana(), cd = TrainingMode.isNoCooldown();
-        ModState.setEnabled(true);
-        TrainingMode.setEnabled(true);
-        TrainingMode.setNoMana(false);
-        TrainingMode.setNoCooldown(false);
+        var training = new JieTrainingScope();
         var start = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(30, 90, 15)));
         var p = ShuoChecks.player(h, start, new ArrayList<>());
         var target = ShuoChecks.target(h, start.add(0, 0, 10));
@@ -50,10 +43,7 @@ public final class JieRiftChecks {
             AbilityRuntime.clear(p);
             target.discard();
             p.discard();
-            TrainingMode.setNoMana(mana);
-            TrainingMode.setNoCooldown(cd);
-            TrainingMode.setEnabled(training);
-            ModState.setEnabled(enabled);
+            training.close();
         };
         try {
             var d = PlayerDataProvider.get(p);

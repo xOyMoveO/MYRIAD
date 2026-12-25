@@ -30,6 +30,7 @@
 | --- | --- | --- |
 | 确定性快检与发行包校验（9 项） | `python tools/fabric/verify-fast.py --jar build/libs/6_myriad.jar` | 9/9 PASS（资源、技能图标 136/150、命名空间、文档、352 模型 0 共面、术语、脚本路径、平衡覆盖、协议 `52`） |
 | 平衡快照与正式构建 | `gradlew --offline exportBalanceSnapshot build` | PASS（17 角色、136 候选技能，`6_myriad.jar`） |
+| 界专项同服并行回归 | `gradlew.bat runGameTestServer -PmyriadGameTests "-PgameTestFilter=myriad:jie_*" --offline` | 3/3 PASS。最后一个用例结束后才恢复训练模式，避免先结束的用例打断孤天和入隙。 |
 | 界专项 GameTest | `python tools/fabric/run-ci-gametests.py --offline jie_rift jie_arts jie_duel` | 3/3 PASS（入隙时长/穿墙回退/归界预警/钩月；八套构筑 20 点/探月三段伤害/横关镰气与共振/留白真伤/听骨 90% 减 CD 复利、首钩击杀、短闪越线、归界抢招、月楔末刻续按；三阶孤天/竞争拒绝/10 格边界/隙中隙独立不重置原 W） |
 | 阵容、UI 与特效生命周期回归 | `python tools/fabric/run-ci-gametests.py --offline roster_delivery first_group training_ui vfx_lifecycle_visibility` | 4/4 PASS（17 角色正式选角与 BP、自定义普攻路由、136 技能悬停卡与 512×256 底图、特效生命周期） |
 

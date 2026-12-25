@@ -4,9 +4,7 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.jie.JieState;
-import com.myriad.game.ModState;
 import com.myriad.game.hero.shuo.ShuoChecks;
-import com.myriad.game.training.TrainingMode;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;
@@ -20,12 +18,7 @@ public final class JieArtsChecks {
     private record Lane(ServerPlayer p, LivingEntity dummy, Vec3 origin) {}
 
     public static void run(GameTestHelper h) {
-        boolean enabled=ModState.isEnabled(), training=TrainingMode.isEnabled();
-        boolean mana=TrainingMode.isNoMana(), cd=TrainingMode.isNoCooldown();
-        ModState.setEnabled(true);
-        TrainingMode.setEnabled(true);
-        TrainingMode.setNoMana(false);
-        TrainingMode.setNoCooldown(false);
+        var training = new JieTrainingScope();
         var lanes = new ArrayList<Lane>();
         Runnable cleanup=()->{
             for (var lane : lanes) {
@@ -33,10 +26,7 @@ public final class JieArtsChecks {
                 lane.p.discard();
                 lane.dummy.discard();
             }
-            TrainingMode.setNoMana(mana);
-            TrainingMode.setNoCooldown(cd);
-            TrainingMode.setEnabled(training);
-            ModState.setEnabled(enabled);
+            training.close();
         };
         try {
             for(int i=0;i<8;i++) {
