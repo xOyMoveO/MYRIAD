@@ -5,6 +5,7 @@ import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController;
 import com.myriad.game.ai.AiSeatController;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.lobby.RecallSystem;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
@@ -20,6 +21,12 @@ public final class AiTacticalBrain implements AiSeatController {
     @FunctionalInterface
     public interface MacroAdvisor {
         Vec3 planGoal(AiObservation delayedObs, AiReactionBuffer memory, MatchSeat seat, long gameTime);
+
+        default boolean isRecoveringToFountain() {
+            return false;
+        }
+
+        default void reset() {}
     }
 
     public interface HeroCombatPlugin {
@@ -87,19 +94,35 @@ public final class AiTacticalBrain implements AiSeatController {
             legitimatelyWaiting = false;
 
             // 2. Staggered macro planning (10-20 ticks), skipped cleanly if tick budget overrun.
+            // Refresh faster (tactical cadence) while retreating or inside/near fountain recovery so
+            // fountain recovery latches engage and release immediately without a U-turn gap.
             boolean allowExpensivePlan = AiSchedulerBudget.tryConsumePlanningBudget(gameTime);
-            if (cachedMacroGoal == null || (allowExpensivePlan && AiSchedulerBudget.shouldRunMacro(seat.seatIndex(), gameTime))) {
+            boolean recoveringNow = macroAdvisor != null && macroAdvisor.isRecoveringToFountain();
+            boolean needFastMacroRefresh = recoveringNow
+                    || delayed.self().inOwnFountain()
+                    || (cachedMicro != null && cachedMicro.stance() == AiMicroEngine.Stance.RETREAT);
+            if (cachedMacroGoal == null
+                    || (allowExpensivePlan && (AiSchedulerBudget.shouldRunMacro(seat.seatIndex(), gameTime)
+                            || (needFastMacroRefresh && AiSchedulerBudget.shouldRunTactical(seat.seatIndex(), gameTime))))) {
                 cachedMacroGoal = macroAdvisor != null
                         ? macroAdvisor.planGoal(delayed, reactionBuffer, seat, gameTime)
                         : defaultLaneGoal(delayed);
             }
 
             // 3. Staggered encounter micro (2-5 ticks), always reading ONLY delayed clues.
-            if (cachedMicro == null || AiSchedulerBudget.shouldRunTactical(seat.seatIndex(), gameTime)) {
-                cachedMicro = microEngine.evaluate(delayed, reactionBuffer, cachedMacroGoal, gameTime);
+            boolean recovering = macroAdvisor != null && macroAdvisor.isRecoveringToFountain();
+            if (cachedMicro == null || recovering || AiSchedulerBudget.shouldRunTactical(seat.seatIndex(), gameTime)) {
+                cachedMicro = microEngine.evaluate(delayed, reactionBuffer, cachedMacroGoal, recovering, gameTime);
             }
 
             // 4. Every-tick bounded terrain navigation + smooth bounded aim (never bypassed!).
+            boolean channelingRecall = RecallSystem.isChanneling(player);
+            if (channelingRecall && delayed.visibleEnemies().isEmpty()) {
+                // Hold still while safely channeling recall so movement does not cancel recall.
+                motion.submitMove(AiMotionController.MoveInput.NONE, gameTime);
+                legitimatelyWaiting = true;
+                return;
+            }
             boolean avoidTowers = cachedMicro == null || !cachedMicro.allowTowerDive();
             Vec3 moveGoal = cachedMicro != null && cachedMicro.moveGoal() != null
                     ? cachedMicro.moveGoal()
@@ -109,7 +132,11 @@ public final class AiTacticalBrain implements AiSeatController {
             motion.submitMove(nav.move(), gameTime);
 
             float turnCap = reactionBuffer.profile().maxTurnDegPerTick();
-            if (cachedMicro != null && cachedMicro.aimPoint() != null) {
+            boolean retreating = cachedMicro != null && cachedMicro.stance() == AiMicroEngine.Stance.RETREAT;
+            if (retreating) {
+                // Face the escape direction so forward=+1.0 and sprint engages cleanly instead of slow backpedaling!
+                motion.submitAim(nav.desiredYaw(), 0.0f, turnCap, gameTime);
+            } else if (cachedMicro != null && cachedMicro.aimPoint() != null) {
                 var aim = reactionBuffer.computeAim(
                         cachedMicro.focusEnemyId(),
                         player.getEyePosition(),
@@ -141,6 +168,7 @@ public final class AiTacticalBrain implements AiSeatController {
         reactionBuffer.resetForNewLife();
         navigator.reset();
         microEngine.reset();
+        if (macroAdvisor != null) macroAdvisor.reset();
         cachedMicro = null;
         cachedMacroGoal = null;
         legitimatelyWaiting = true;
@@ -151,6 +179,7 @@ public final class AiTacticalBrain implements AiSeatController {
         reactionBuffer.resetForNewLife();
         navigator.reset();
         microEngine.reset();
+        if (macroAdvisor != null) macroAdvisor.reset();
         cachedMicro = null;
         legitimatelyWaiting = false;
     }
@@ -160,6 +189,7 @@ public final class AiTacticalBrain implements AiSeatController {
         reactionBuffer.resetForNewLife();
         navigator.reset();
         microEngine.reset();
+        if (macroAdvisor != null) macroAdvisor.reset();
         cachedMicro = null;
         cachedMacroGoal = null;
     }

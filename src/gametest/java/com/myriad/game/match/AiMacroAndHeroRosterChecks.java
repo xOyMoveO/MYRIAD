@@ -55,6 +55,7 @@ public final class AiMacroAndHeroRosterChecks {
 
             testAllSixHeroDualBuildsAndLegalProgression(suite, server);
             testMacroObjectivesYieldingAndNoAttributeRecall(suite);
+            testNearFountainRecoveryLatchPreventsRespawnUturn(suite);
             testTeamSignalDedupConflictAndSuicidalDiveRefusal(suite);
             testHeroAntiPatternGuardsAndAntiStealthBuy(suite, server);
             testLiveEndToEndFiveAiProgressionAndCrystalFinish(suite, server);
@@ -150,6 +151,68 @@ public final class AiMacroAndHeroRosterChecks {
         // 5. Never recall solely to buy attributes when healthy with 1400 gold!
         suite.check(!AiMacroPlanner.shouldRecallNow(laneObs, new AiMacroPlanner.Plan(AiMacroPlanner.Directive.HOLD_MID_LANE, Vec3.ZERO, "")),
                 "healthy AI with 1400 gold does not needlessly recall to buy attributes");
+    }
+
+    private static void testNearFountainRecoveryLatchPreventsRespawnUturn(ArenaFixtureChecks.Suite suite) {
+        UUID selfId = UUID.randomUUID();
+        MatchSeat seat = new MatchSeat(UUID.randomUUID(), 2, ParticipantType.AI, selfId,
+                "ai_2", "[AI] 寒泽", Faction.GUARDIAN, "hanze", AiDifficulty.NORMAL, AiStatAssist.NONE);
+        AiMacroPlanner macro = new AiMacroPlanner(new AiTeamSignalCoordinator());
+        AiReactionBuffer mem = new AiReactionBuffer(AiDifficulty.NORMAL, 9L);
+        com.myriad.game.ai.engine.AiMicroEngine micro = new com.myriad.game.ai.engine.AiMicroEngine();
+
+        Vec3 ownFountain = new Vec3(-35, 64, 0);
+        // Step 1: Battered AI (52% HP) has retreated near spawn (18 blocks from own fountain, at x=-17),
+        // and a full-HP teammate just respawned and heads back toward mid!
+        var respawnedAlly = new AiObservation.AllyHeroView(UUID.randomUUID(), "chixiao", AiHeroPool.Role.VANGUARD,
+                new Vec3(-12, 64, 0), new Vec3(0.25, 0, 0), 100f, 100f, 0f, true, 0, false, false);
+        var nearSpawnBattered = obsAt(900, selfId, "hanze", AiHeroPool.Role.MAGE,
+                new Vec3(-17, 64, 0), false, 52f, 40f, List.of(respawnedAlly), List.of());
+        mem.ingest(nearSpawnBattered, 900);
+        mem.flushAvailable(915);
+
+        var plan1 = macro.evaluate(nearSpawnBattered, mem, seat, 915);
+        suite.check(macro.isRecoveringToFountain() && plan1.directive() == AiMacroPlanner.Directive.RECALL_SAFETY
+                        && plan1.goal().distanceTo(ownFountain) < 0.1,
+                "battered AI near spawn commits to own fountain instead of U-turning to follow respawned ally");
+        var dec1 = micro.evaluate(nearSpawnBattered, mem, plan1.goal(), macro.isRecoveringToFountain(), 915);
+        suite.check(dec1.stance() == com.myriad.game.ai.engine.AiMicroEngine.Stance.RETREAT
+                        && dec1.moveGoal().distanceTo(ownFountain) < 0.1,
+                "micro engine honors fountain recovery latch and keeps walking into fountain");
+        suite.check(!AiMacroPlanner.shouldRecallNow(nearSpawnBattered, plan1),
+                "within 32 blocks of own fountain, AI walks straight in instead of stopping to channel recall");
+
+        // Step 2: Inside own fountain healing (70% HP, 60% mana) -> MUST stay in fountain until topped up!
+        var healingInFountain = obsAt(930, selfId, "hanze", AiHeroPool.Role.MAGE,
+                ownFountain, true, 70f, 60f, List.of(respawnedAlly), List.of());
+        var plan2 = macro.evaluate(healingInFountain, mem, seat, 930);
+        suite.check(macro.isRecoveringToFountain() && plan2.directive() == AiMacroPlanner.Directive.RECALL_SAFETY,
+                "AI at 70% HP / 60% mana inside own fountain finishes recovering before leaving");
+
+        // Step 3: Recovered to 92% HP & 80% mana inside fountain -> latch releases and AI returns to lane!
+        var recovered = obsAt(960, selfId, "hanze", AiHeroPool.Role.MAGE,
+                ownFountain, true, 92f, 80f, List.of(respawnedAlly), List.of());
+        var plan3 = macro.evaluate(recovered, mem, seat, 960);
+        suite.check(!macro.isRecoveringToFountain() && plan3.directive() != AiMacroPlanner.Directive.RECALL_SAFETY,
+                "recovered AI (>=88% HP & >=72% mana) cleanly releases fountain latch and rejoins lane");
+    }
+
+    private static AiObservation obsAt(
+            long tick, UUID selfId, String charId, AiHeroPool.Role role,
+            Vec3 selfPos, boolean inOwnFountain, float hp, float mana,
+            List<AiObservation.AllyHeroView> allies,
+            List<AiObservation.EnemyHeroView> enemies) {
+        var self = new AiObservation.SelfState(
+                selfId, Faction.GUARDIAN, charId, role, selfPos, selfPos.add(0, 1.62, 0), Vec3.ZERO,
+                0f, 0f, hp, 100f, 0f, mana, 100f, 6, 400, 0, true, inOwnFountain, null,
+                false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 1, 1, 1});
+        var arena = new AiObservation.ArenaContext(
+                tick, MatchTempo.CHERRY_V4, new Vec3(-35, 64, 0), new Vec3(45, 64, 0),
+                new Vec3(-30, 64, 0), new Vec3(40, 64, 0),
+                List.of(new Vec3(-30, 64, 0), new Vec3(5, 64, 0), new Vec3(40, 64, 0)),
+                false, false, false, 3, 0);
+        return new AiObservation(tick, self, allies, enemies, List.of(), List.of(), List.of(), List.of(), List.of(), arena);
     }
 
     private static void testTeamSignalDedupConflictAndSuicidalDiveRefusal(ArenaFixtureChecks.Suite suite) {

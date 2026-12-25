@@ -37,8 +37,15 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     /** Short enemy respawn window (<= 8s) where low-HP team (<35%) must disengage instead of overstaying. */
     public static final int RETREAT_MAX_ENEMY_RESPAWN_TICKS = 8 * 20;
 
+    /** Distance within which a battered AI finishes walking into fountain instead of U-turning out. */
+    public static final double NEAR_FOUNTAIN_COMMIT_RADIUS = 28.0;
+    /** Minimum HP/Mana ratio required before leaving own fountain once base recovery is latched. */
+    public static final float RECOVERY_EXIT_HP = 0.88f;
+    public static final float RECOVERY_EXIT_MANA = 0.72f;
+
     private final AiTeamSignalCoordinator signals;
     private Plan lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
+    private boolean recoveringToFountain;
 
     public AiMacroPlanner(AiTeamSignalCoordinator signals) {
         this.signals = signals;
@@ -46,6 +53,20 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
     public Plan lastPlan() {
         return lastPlan;
+    }
+
+    @Override
+    public boolean isRecoveringToFountain() {
+        return recoveringToFountain;
+    }
+
+    @Override
+    public void reset() {
+        recoveringToFountain = false;
+    }
+
+    public void resetRecovery() {
+        recoveringToFountain = false;
     }
 
     @Override
@@ -58,6 +79,13 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     public Plan evaluate(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime) {
         var self = obs.self();
         Faction myFaction = self.faction();
+        updateRecoveryLatch(obs, myFaction);
+
+        // 0. Latched base-recovery commitment: finish walking into fountain & heal to healthy state
+        // before returning to lane (prevents U-turning near base when a teammate respawns!).
+        if (recoveringToFountain) {
+            return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "fountain_recovery_latch");
+        }
 
         // 1. Highest priority: Own crystal or high-ground tower under emergency attack -> DROP CRAB & DEFEND!
         AiObservation.ObjectiveView threatenedBase = findThreatenedHighPriorityBase(obs, myFaction);
@@ -106,7 +134,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
 
         // 5. Critical HP/mana safety (never recall just to buy attributes!).
-        if (self.hpRatio() < 0.25f && !self.inOwnFountain()) {
+        if (self.hpRatio() < 0.34f && !self.inOwnFountain()) {
+            recoveringToFountain = true;
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "critical_hp_retreat");
         }
 
@@ -149,12 +178,71 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return false;
     }
 
-    /** Never recall solely for attribute shopping (attributes can be bought anywhere). */
+    /**
+     * Updates latched fountain recovery state:
+     * - Latches ON when critically low, or when already near/inside own fountain in poor condition.
+     * - Releases ONLY once topped up (>=88% HP and >=72% mana), or if own crystal is about to fall and HP >= 45%.
+     */
+    private void updateRecoveryLatch(AiObservation obs, Faction myFaction) {
+        var self = obs.self();
+        if (!self.alive()) {
+            recoveringToFountain = false;
+            return;
+        }
+        double distToFountain = self.pos().distanceTo(obs.arena().ownFountain());
+        boolean crystalCriticalEmergency = isOwnCrystalImminentlyFalling(obs, myFaction);
+        if (crystalCriticalEmergency && self.hpRatio() >= 0.45f) {
+            recoveringToFountain = false;
+            return;
+        }
+
+        if (recoveringToFountain) {
+            boolean manaHealthy = self.maxMana() <= 1f || self.manaRatio() >= RECOVERY_EXIT_MANA;
+            if (self.hpRatio() >= RECOVERY_EXIT_HP && manaHealthy) {
+                recoveringToFountain = false;
+            }
+            return;
+        }
+
+        // Latch ON: inside fountain and not yet recovered -> stay in fountain to finish healing!
+        if (self.inOwnFountain() && (self.hpRatio() < RECOVERY_EXIT_HP || (self.maxMana() > 1f && self.manaRatio() < 0.65f))) {
+            recoveringToFountain = true;
+            return;
+        }
+        // Latch ON: already close to own fountain (<= 28 blocks) and in poor condition -> finish walking in!
+        if (distToFountain <= NEAR_FOUNTAIN_COMMIT_RADIUS
+                && (self.hpRatio() < 0.65f || (self.maxMana() > 1f && self.manaRatio() < 0.32f))) {
+            recoveringToFountain = true;
+            return;
+        }
+        // Latch ON: critically low anywhere on map (when not in crystal-falling emergency).
+        float criticalCut = self.role().isFrontline() ? 0.36f : 0.44f;
+        if (self.hpRatio() < criticalCut && !crystalCriticalEmergency) {
+            recoveringToFountain = true;
+        }
+    }
+
+    private static boolean isOwnCrystalImminentlyFalling(AiObservation obs, Faction myFaction) {
+        for (var obj : obs.objectives()) {
+            if (obj.faction() == myFaction && obj.isCrystal() && obj.hpRatio() < 0.45f) {
+                for (var e : obs.visibleEnemies()) {
+                    if (e.pos().distanceToSqr(obj.pos()) <= 256.0) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Never recall solely for attribute shopping; only channel recall when FAR from fountain (>32b) and safe! */
     public static boolean shouldRecallNow(AiObservation obs, Plan plan) {
         if (obs == null || plan == null || obs.self().inOwnFountain()) return false;
         if (plan.directive() == Directive.DEFEND_BASE) return false;
-        if (obs.self().hpRatio() < 0.28f && obs.visibleEnemies().isEmpty()) return true;
-        return obs.self().manaRatio() < 0.10f && obs.self().hpRatio() < 0.50f && obs.visibleEnemies().isEmpty();
+        // If already near own fountain (<= 32 blocks), walking in is faster & safer than channeling recall.
+        if (obs.self().pos().distanceTo(obs.arena().ownFountain()) <= 32.0) return false;
+        if (!obs.visibleEnemies().isEmpty()) return false;
+        float hpCut = obs.self().role().isFrontline() ? 0.36f : 0.44f;
+        if (obs.self().hpRatio() < hpCut) return true;
+        return obs.self().manaRatio() < 0.12f && obs.self().hpRatio() < 0.55f;
     }
 
     private static AiObservation.ObjectiveView findThreatenedHighPriorityBase(AiObservation obs, Faction myFaction) {

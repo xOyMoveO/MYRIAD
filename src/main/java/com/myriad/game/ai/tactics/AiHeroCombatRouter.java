@@ -84,7 +84,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 }
             }
         }
-        if (macro != null && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan())) {
+        if (macro != null && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan())
+                && !com.myriad.game.lobby.RecallSystem.isChanneling(player)) {
             actions.requestRecall(player);
             return;
         }
@@ -100,8 +101,17 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        // Handle PVE objectives (enemy structures / minions / camps) when no enemy hero is in immediate combat range.
+        // During RETREAT: NEVER dive forward or pause to trade basic attacks!
+        // Only use defensive / disengage / peel tools when a pursuer is actually close.
         AiReactionBuffer.TrackedEnemy focus = micro == null ? null : memory.trackedEnemy(micro.focusEnemyId());
+        if (micro != null && micro.stance() == AiMicroEngine.Stance.RETREAT) {
+            if (focus != null && focus.isCurrentlyVisible()) {
+                tickRetreatDefensives(player, obs, focus, player.position().distanceTo(focus.lastKnownPos), motion, actions, now);
+            }
+            return;
+        }
+
+        // Handle PVE objectives (enemy structures / minions / camps) when no enemy hero is in immediate combat range.
         if (focus == null || !focus.isCurrentlyVisible()) {
             if (micro != null && micro.blindCastOpportunity() && focus != null) {
                 // Single legal blind non-targeted cast toward frozen extrapolated point!
@@ -126,6 +136,62 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             default -> {
                 if (dist <= 4.2) actions.basicAttack(player);
             }
+        }
+    }
+
+    /** Retreat-only defensive & disengage tools: never casts forward dive skills while escaping! */
+    private void tickRetreatDefensives(
+            AiHeroPlayer player, AiObservation obs, AiReactionBuffer.TrackedEnemy pursuer,
+            double dist, AiMotionController motion, AiActionGateway actions, long now) {
+        if (dist > 8.5) return; // Safe distance already; keep sprinting toward fountain!
+        switch (hero) {
+            case CHIXIAO -> {
+                // Parry if pursuer right on top, or dash AWAY toward fountain with W!
+                if ("g2_chixiao_ma".equals(progression.build().majorId()) && canCastSlot(obs, 2, now) && dist <= 4.5) {
+                    cast(player, 2, actions, now);
+                } else if (canCastSlot(obs, 1, now) && dist <= 6.0) {
+                    // Aim strictly toward own fountain before casting W dash so Chixiao escapes!
+                    aimAt(player, motion, obs.arena().ownFountain().add(0, 1.0, 0), now);
+                    cast(player, 1, actions, now);
+                }
+            }
+            case FENJUE -> {
+                // Flame Armor shield (R-B) only if pursuer is close and HP critical!
+                if ("g1_fenjue_ub".equals(progression.build().ultimateId()) && canCastSlot(obs, 3, now) && dist <= 5.5) {
+                    cast(player, 3, actions, now);
+                }
+            }
+            case HANZE -> {
+                // Drop wall between self and pursuer (if ally-safe) or slow pursuer with Q.
+                if (canCastSlot(obs, 1, now) && !IceBarriers.hasWall(player) && dist <= 7.0
+                        && isWallPlacementAllySafe(obs, pursuer.lastKnownPos)) {
+                    aimAt(player, motion, pursuer.lastKnownPos.add(0, 1.0, 0), now);
+                    cast(player, 1, actions, now);
+                }
+            }
+            case LUOXIA -> {
+                // Kite-away W (斜照撤步) away from pursuer!
+                if (canCastSlot(obs, 1, now) && dist <= 6.5) {
+                    motion.submitMove(new AiMotionController.MoveInput(1.0f, 0.0f, false, true, false), now);
+                    cast(player, 1, actions, now);
+                }
+            }
+            case QINGLUO -> {
+                // Self-heal Q or root pursuer with W while retreating.
+                if (canCastSlot(obs, 0, now) && obs.self().hpRatio() < 0.55f) {
+                    cast(player, 0, actions, now);
+                } else if (canCastSlot(obs, 1, now) && dist <= 6.5) {
+                    aimAt(player, motion, pursuer.lastKnownPos.add(0, 1.0, 0), now);
+                    cast(player, 1, actions, now);
+                }
+            }
+            case TIANXING -> {
+                // Thunder Ward shield (E-A) if pursuer is close.
+                if ("g1_tianxing_ma".equals(progression.build().majorId()) && canCastSlot(obs, 2, now) && dist <= 5.5) {
+                    cast(player, 2, actions, now);
+                }
+            }
+            default -> { }
         }
     }
 

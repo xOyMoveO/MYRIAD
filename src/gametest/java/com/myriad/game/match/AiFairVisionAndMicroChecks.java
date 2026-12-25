@@ -49,6 +49,7 @@ public final class AiFairVisionAndMicroChecks {
             testInformationIsolationAcrossHiddenBranches(suite);
             testThreeTierReactionAndIceConeBenchmark(suite);
             testMicroControlsAndHumanAiProtectionParity(suite);
+            testTeamfightEarlyRetreatBeforeAllyDies(suite);
             testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(suite, server);
 
             helper.succeed();
@@ -274,6 +275,64 @@ public final class AiFairVisionAndMicroChecks {
         var peelDec = peelEngine.evaluate(diverBuf.latestAvailable(), diverBuf, new Vec3(20, 64, 0), 215);
         suite.check(peelDec.stance() == AiMicroEngine.Stance.PEEL_ALLY && allyHumanId.equals(peelDec.protectAllyId()),
                 "support turns to PEEL_ALLY when ally is critically endangered by diver");
+    }
+
+    private static void testTeamfightEarlyRetreatBeforeAllyDies(ArenaFixtureChecks.Suite suite) {
+        UUID selfId = UUID.randomUUID();
+        UUID ally1 = UUID.randomUUID();
+        UUID ally2 = UUID.randomUUID();
+        UUID enemy1 = UUID.randomUUID();
+        UUID enemy2 = UUID.randomUUID();
+        UUID enemy3 = UUID.randomUUID();
+
+        // Scenario A: 3v3 full-alive clash (ALL 3 allies still alive!) where squishy Mage drops to 42% HP.
+        // Must disengage to RETREAT BEFORE any teammate dies (instead of fighting to 0% HP)!
+        var aliveAllyA = new AiObservation.AllyHeroView(
+                ally1, "chixiao", AiHeroPool.Role.VANGUARD, new Vec3(3, 64, 2), Vec3.ZERO,
+                70f, 100f, 0f, true, 0, false, false);
+        var aliveAllyB = new AiObservation.AllyHeroView(
+                ally2, "qingluo", AiHeroPool.Role.SUPPORT, new Vec3(-2, 64, -2), Vec3.ZERO,
+                75f, 100f, 0f, true, 0, false, false);
+        var threeEnemies = List.of(
+                enemyView(enemy1, new Vec3(8, 64, 0), Vec3.ZERO, 85f, 100f, false, 300),
+                enemyView(enemy2, new Vec3(10, 64, 3), Vec3.ZERO, 90f, 100f, false, 300),
+                enemyView(enemy3, new Vec3(11, 64, -3), Vec3.ZERO, 80f, 100f, false, 300));
+        var mage3v3Obs = syntheticObs(300, selfId, new Vec3(0, 64, 0), AiHeroPool.Role.MAGE, 42f,
+                List.of(aliveAllyA, aliveAllyB), threeEnemies, List.of());
+        AiReactionBuffer buf3v3 = new AiReactionBuffer(AiDifficulty.NORMAL, 17L);
+        buf3v3.ingest(mage3v3Obs, 300);
+        buf3v3.flushAvailable(315);
+        AiMicroEngine micro3v3 = new AiMicroEngine();
+        var dec3v3 = micro3v3.evaluate(buf3v3.latestAvailable(), buf3v3, new Vec3(20, 64, 0), 315);
+        suite.check(dec3v3.stance() == AiMicroEngine.Stance.RETREAT,
+                "3v3 squishy at 42% HP retreats BEFORE any teammate dies (got " + dec3v3.stance() + ")");
+
+        // Retreat exit hysteresis: healing slightly to 52% while enemies are still 8 blocks away must STAY in RETREAT!
+        var mageStillPressured = syntheticObs(345, selfId, new Vec3(-1, 64, 0), AiHeroPool.Role.MAGE, 52f,
+                List.of(aliveAllyA, aliveAllyB), threeEnemies, List.of());
+        buf3v3.ingest(mageStillPressured, 345);
+        buf3v3.flushAvailable(360);
+        var decHysteresis = micro3v3.evaluate(buf3v3.latestAvailable(), buf3v3, new Vec3(20, 64, 0), 360);
+        suite.check(decHysteresis.stance() == AiMicroEngine.Stance.RETREAT,
+                "retreating AI does not flip back to fight at 52% HP while enemies remain within 14b");
+
+        // Scenario B: 3v3 frontline taking rapid focus burst (72% -> 46% HP within 0.5s, all allies still alive)
+        // must disengage early rather than dying during reaction latency!
+        AiReactionBuffer burstBuf = new AiReactionBuffer(AiDifficulty.NORMAL, 23L);
+        AiMicroEngine burstMicro = new AiMicroEngine();
+        var preBurst = syntheticObs(400, selfId, new Vec3(0, 64, 0), AiHeroPool.Role.VANGUARD, 72f,
+                List.of(aliveAllyA, aliveAllyB), threeEnemies, List.of());
+        burstBuf.ingest(preBurst, 400);
+        burstBuf.flushAvailable(410);
+        burstMicro.evaluate(burstBuf.latestAvailable(), burstBuf, new Vec3(20, 64, 0), 410);
+
+        var postBurst = syntheticObs(410, selfId, new Vec3(0, 64, 0), AiHeroPool.Role.VANGUARD, 46f,
+                List.of(aliveAllyA, aliveAllyB), threeEnemies, List.of());
+        burstBuf.ingest(postBurst, 410);
+        burstBuf.flushAvailable(420);
+        var decBurst = burstMicro.evaluate(burstBuf.latestAvailable(), burstBuf, new Vec3(20, 64, 0), 420);
+        suite.check(decBurst.stance() == AiMicroEngine.Stance.RETREAT,
+                "3v3 frontline taking >=20% burst within 1s disengages at 46% HP before dying (got " + decBurst.stance() + ")");
     }
 
     private static void testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(

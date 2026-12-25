@@ -32,13 +32,19 @@ public final class AiMicroEngine {
     public static final int STANCE_HYSTERESIS_TICKS = 24;
 
     private Stance currentStance = Stance.POKE;
-    private long stanceLockedUntilTick = Long.MIN_VALUE;
+    private long stanceLockedUntilTick = -1L;
     private UUID currentTargetId;
+
+    // Rolling 1-second (20 ticks) HP sample for burst-focus detection during multi-enemy fights.
+    private float recentHpBaseline = 1.0f;
+    private long recentHpBaselineTick = -1L;
 
     public void reset() {
         currentStance = Stance.POKE;
-        stanceLockedUntilTick = Long.MIN_VALUE;
+        stanceLockedUntilTick = -1L;
         currentTargetId = null;
+        recentHpBaseline = 1.0f;
+        recentHpBaselineTick = -1L;
     }
 
     /**
@@ -77,11 +83,43 @@ public final class AiMicroEngine {
      * Evaluates encounter micro using ONLY delayed/legally available observation & tracked enemy memory.
      */
     public Decision evaluate(AiObservation obs, AiReactionBuffer memory, Vec3 macroGoal, long now) {
+        return evaluate(obs, memory, macroGoal, false, now);
+    }
+
+    /**
+     * Evaluates encounter micro with optional latched base-recovery commitment ({@code recoveringToFountain}).
+     * When recovering to fountain, the AI will NEVER U-turn to follow respawned allies or re-engage
+     * until healthy again.
+     */
+    public Decision evaluate(
+            AiObservation obs,
+            AiReactionBuffer memory,
+            Vec3 macroGoal,
+            boolean recoveringToFountain,
+            long now) {
         if (obs == null || !obs.self().alive()) {
             return new Decision(Stance.RETREAT, null, null, macroGoal, null, Vec3.ZERO, false, false);
         }
         var self = obs.self();
+        updateRecentBurstWindow(self.hpRatio(), now);
         var enemies = memory.trackedEnemies();
+
+        // Hard recovery latch: if heading back to fountain to recover (or topping up inside fountain),
+        // stay committed to RETREAT instead of U-turning to follow a respawned teammate back into lane!
+        if (recoveringToFountain) {
+            currentStance = Stance.RETREAT;
+            stanceLockedUntilTick = now + STANCE_HYSTERESIS_TICKS;
+            AiReactionBuffer.TrackedEnemy nearestPursuer = findNearestVisibleEnemy(self.pos(), enemies, 16.0);
+            Vec3 goal = obs.arena().ownFountain();
+            if (self.inOwnFountain()) {
+                goal = self.pos(); // Stay inside fountain until topped up!
+            }
+            return new Decision(Stance.RETREAT, nearestPursuer == null ? null : nearestPursuer.id,
+                    null, goal,
+                    nearestPursuer == null ? null : nearestPursuer.lastKnownPos.add(0, 1.0, 0),
+                    nearestPursuer == null ? Vec3.ZERO : nearestPursuer.lastKnownVel,
+                    false, false);
+        }
 
         // 1. Check critical ally needing peel (equal human/AI priority).
         AiObservation.AllyHeroView urgentAlly = null;
@@ -100,11 +138,17 @@ public final class AiMicroEngine {
         double bestTargetScore = Double.NEGATIVE_INFINITY;
         AiReactionBuffer.TrackedEnemy bestLost = null;
         int nearbyVisibleEnemies = 0;
+        double enemyHpSum = 0.0;
+        double nearestEnemyDist = Double.POSITIVE_INFINITY;
 
         for (var e : enemies) {
             if (e.isCurrentlyVisible()) {
                 double dist = e.lastKnownPos.distanceTo(self.pos());
-                if (dist <= 22.0) nearbyVisibleEnemies++;
+                if (dist < nearestEnemyDist) nearestEnemyDist = dist;
+                if (dist <= 20.0) {
+                    nearbyVisibleEnemies++;
+                    enemyHpSum += e.lastKnownHp / Math.max(1f, e.lastKnownMaxHp);
+                }
                 if (dist > 28.0) continue;
                 double score = scoreEnemyTarget(self, e, urgentAlly, dist);
                 if (score > bestTargetScore) {
@@ -117,14 +161,19 @@ public final class AiMicroEngine {
                 }
             }
         }
+        double enemyNearbyAvgHp = nearbyVisibleEnemies == 0 ? 1.0 : enemyHpSum / nearbyVisibleEnemies;
 
-        // 3. Determine desired stance with 1.0-1.5s hysteresis (interruptible by lethal threat or execute).
+        // 3. Determine desired stance with early teamfight survival & 1.0-1.5s hysteresis.
         boolean underEnemyTowerWithoutMinions = isInEnemyTowerDanger(obs, self.pos());
-        boolean selfCritical = shouldRetreat(obs, nearbyVisibleEnemies, underEnemyTowerWithoutMinions);
+        float recentHpLoss = Math.max(0f, recentHpBaseline - self.hpRatio());
+        boolean selfCritical = shouldRetreat(
+                obs, nearbyVisibleEnemies, enemyNearbyAvgHp, recentHpLoss,
+                underEnemyTowerWithoutMinions, currentStance == Stance.RETREAT, nearestEnemyDist);
         boolean urgentInterrupt = selfCritical
                 || underEnemyTowerWithoutMinions
-                || (urgentAlly != null && urgentAlly.hpRatio() < 0.35f)
-                || (bestVisible != null && bestVisible.lastKnownHp / Math.max(1f, bestVisible.lastKnownMaxHp) < 0.22f);
+                || (currentStance != Stance.RETREAT && urgentAlly != null && urgentAlly.hpRatio() < 0.35f)
+                || (currentStance != Stance.RETREAT && bestVisible != null
+                    && bestVisible.lastKnownHp / Math.max(1f, bestVisible.lastKnownMaxHp) < 0.22f);
 
         Stance desired;
         if (selfCritical) {
@@ -152,11 +201,11 @@ public final class AiMicroEngine {
         // 4. Compute role-specific move goal and aim point.
         if (currentStance == Stance.RETREAT) {
             Vec3 retreatGoal = obs.arena().ownFountain();
-            if (bestVisible != null) {
-                // Retreat away from threat toward own base while optionally aiming back to slow/peel.
+            if (bestVisible != null && self.pos().distanceToSqr(obs.arena().ownFountain()) > 400.0) {
+                // Blend away from pursuer with direct line toward own fountain so escape never stalls.
                 Vec3 away = self.pos().subtract(bestVisible.lastKnownPos).multiply(1, 0, 1);
                 if (away.lengthSqr() > 1.0E-4) {
-                    retreatGoal = self.pos().add(away.normalize().scale(7.0)).lerp(obs.arena().ownFountain(), 0.55);
+                    retreatGoal = self.pos().add(away.normalize().scale(8.0)).lerp(obs.arena().ownFountain(), 0.65);
                 }
             }
             return new Decision(Stance.RETREAT, bestVisible == null ? null : bestVisible.id,
@@ -217,17 +266,78 @@ public final class AiMicroEngine {
         return score;
     }
 
-    private static boolean shouldRetreat(AiObservation obs, int nearbyEnemies, boolean towerDanger) {
+    private void updateRecentBurstWindow(float hpRatio, long now) {
+        if (recentHpBaselineTick < 0L || now - recentHpBaselineTick >= 20L || hpRatio > recentHpBaseline) {
+            recentHpBaseline = hpRatio;
+            recentHpBaselineTick = now;
+        }
+    }
+
+    private static AiReactionBuffer.TrackedEnemy findNearestVisibleEnemy(
+            Vec3 selfPos, Collection<AiReactionBuffer.TrackedEnemy> enemies, double maxRange) {
+        AiReactionBuffer.TrackedEnemy best = null;
+        double bestDist2 = maxRange * maxRange;
+        for (var e : enemies) {
+            if (!e.isCurrentlyVisible()) continue;
+            double d2 = e.lastKnownPos.distanceToSqr(selfPos);
+            if (d2 < bestDist2) {
+                bestDist2 = d2;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    private static boolean shouldRetreat(
+            AiObservation obs,
+            int nearbyEnemies,
+            double enemyNearbyAvgHp,
+            float recentHpLoss,
+            boolean towerDanger,
+            boolean alreadyRetreating,
+            double nearestEnemyDist) {
         var self = obs.self();
         if (towerDanger) return true;
         float hp = self.hpRatio();
-        float cut = self.role().isFrontline() ? 0.27f : 0.33f;
-        if (hp < cut && self.shield() < self.maxHealth() * 0.12f) return true;
-        int nearbyAllies = 0;
+        boolean hasMeaningfulShield = self.shield() >= self.maxHealth() * 0.14f;
+
+        // Count nearby combat-capable allies (within 15 blocks AND >= 30% HP — don't count dying/fountain allies!).
+        int nearbyCombatAllies = 0;
+        double allyHpSum = hp;
         for (var ally : obs.allies()) {
-            if (ally.alive() && ally.pos().distanceToSqr(self.pos()) <= 225.0) nearbyAllies++;
+            if (ally.alive() && ally.pos().distanceToSqr(self.pos()) <= 225.0 && ally.hpRatio() >= 0.30f) {
+                nearbyCombatAllies++;
+                allyHpSum += ally.hpRatio();
+            }
         }
-        if (nearbyEnemies >= nearbyAllies + 2 && hp < 0.55f) return true;
+        double teamNearbyAvgHp = allyHpSum / (nearbyCombatAllies + 1);
+
+        // Multi-enemy teamfight awareness: pull back BEFORE dying instead of fighting to 0% HP while 3v3!
+        boolean multiEnemy = nearbyEnemies >= 2;
+        float baseCut = self.role().isFrontline()
+                ? (multiEnemy ? 0.38f : 0.28f)
+                : (multiEnemy ? 0.46f : 0.34f);
+
+        // Compensate for fair reaction latency when taking heavy focus burst (>=20% HP lost in 1s).
+        if (multiEnemy && recentHpLoss >= 0.20f) {
+            baseCut += 0.10f;
+        }
+        // If already retreating, require higher HP (hysteresis) OR clear distance before re-engaging!
+        if (alreadyRetreating && nearestEnemyDist < 14.0) {
+            baseCut += 0.12f;
+        }
+        if (hp < baseCut && !hasMeaningfulShield) return true;
+
+        // Outnumbered (even 1v2 or 2v3) -> disengage early instead of waiting for a teammate to die!
+        int ourTotal = nearbyCombatAllies + 1;
+        if (nearbyEnemies > ourTotal) {
+            if (hp < 0.62f || teamNearbyAvgHp + 0.12 < enemyNearbyAvgHp) return true;
+        }
+
+        // Equal-numbers multi-enemy clash (2v2 / 3v3) that we are clearly losing on HP -> disengage as a team!
+        if (multiEnemy && teamNearbyAvgHp < 0.42 && enemyNearbyAvgHp > teamNearbyAvgHp + 0.22) {
+            return true;
+        }
         return false;
     }
 
