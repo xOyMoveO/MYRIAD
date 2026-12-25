@@ -55,6 +55,11 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private final AiTeamSignalCoordinator signals;
 
     private long luoxiaDrawStartedTick = -1L;
+    private long luoxiaSweetEnteredTick = -1L;
+    private long luoxiaNextDrawTick = -1L;
+    private int luoxiaShotSeq = 0;
+    private boolean luoxiaShotOverdrawsSweet = false;
+    private int luoxiaSweetHoldTicks = 2;
     private long lastCastTick = -1_000_000L;
     private long lastRecallAttemptTick = -1_000_000L;
 
@@ -700,15 +705,22 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         double alignDeg = alignmentCap(seat.difficulty());
         float targetHpRatio = intel != null ? intel.hpRatio() : focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp);
 
-        // Instant sweet-spot shot right after W (斜照撤步)!
+        // Instant sweet-spot shot right after W (斜照撤步), with human-like snap-aim cadence!
+        AiDifficulty diff = seat == null || seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty();
         if (LuoxiaBow.hasInstantSweetSpot(player) && dist <= 22.0 && isAimAligned(player, targetChest, alignDeg + 6.0)) {
+            int snapDelay = switch (diff) {
+                case HARD -> 3;
+                case NORMAL -> 5;
+                case EASY -> 7;
+            };
             if (!LuoxiaBow.drawing(player)) {
-                if (actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted()) {
+                if (now >= luoxiaNextDrawTick && actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted()) {
                     luoxiaDrawStartedTick = now;
+                    luoxiaSweetEnteredTick = now;
                 }
-            } else {
+            } else if (now - luoxiaDrawStartedTick >= snapDelay) {
                 actions.luoxiaBowInput(player, LuoxiaBow.RELEASE, 0);
-                luoxiaDrawStartedTick = -1L;
+                finishLuoxiaShot(diff, now);
             }
             return;
         }
@@ -717,7 +729,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (!obs.self().rooted() && canCastSlot(obs, seat, 1, now) && dist <= 7.2) {
             if (LuoxiaBow.drawing(player)) {
                 actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
-                luoxiaDrawStartedTick = -1L;
+                resetLuoxiaDraw();
             }
             cast(player, 1, actions, now);
             return;
@@ -748,23 +760,12 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        // Relentless Sweet-Spot Bow Cycling!
+        // Human-paced bow cycling with realistic re-nock cooldown & sweet-spot reaction timing!
         if (dist <= 22.0) {
-            if (!LuoxiaBow.drawing(player)) {
-                if (actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted()) {
-                    luoxiaDrawStartedTick = now;
-                }
-            } else {
-                long drawn = now - luoxiaDrawStartedTick;
-                boolean sweetReady = LuoxiaBow.inSweetSpot(player) && isAimAligned(player, targetChest, alignDeg + 6.0);
-                if (sweetReady || drawn >= 24L) {
-                    actions.luoxiaBowInput(player, LuoxiaBow.RELEASE, 0);
-                    luoxiaDrawStartedTick = -1L;
-                }
-            }
+            stepLuoxiaBowCycle(player, diff, targetChest, alignDeg + 6.0, actions, now);
         } else if (LuoxiaBow.drawing(player)) {
             actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
-            luoxiaDrawStartedTick = -1L;
+            resetLuoxiaDraw();
         }
     }
 
@@ -1049,13 +1050,15 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         double attackRange = ranged ? 14.5 : 2.95;
         boolean spareMana = obs.self().maxMana() <= 1f || obs.self().manaRatio() >= 0.35f;
 
+        AiDifficulty diff = seat == null || seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty();
+
         // 1. Melt attackable enemy crystal / tower relentlessly!
         for (var obj : obs.objectives()) {
             if (obj.faction() == obs.self().faction()) continue;
             if ((obj.isCrystal() || obj.isTower())
                     && obj.pos().distanceTo(player.position()) <= (ranged ? 16.0 : 3.6)
                     && (!ranged || hasClearLos(player, obj.pos()))) {
-                attackBasicOrBow(player, actions, now);
+                attackBasicOrBow(player, diff, obj.pos().add(0, 1.0, 0), actions, now);
                 return;
             }
         }
@@ -1088,7 +1091,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 return;
             }
             if (d <= attackRange && isAimAligned(player, lowestMinion.pos().add(0, 0.8, 0), 36.0)) {
-                attackBasicOrBow(player, actions, now);
+                attackBasicOrBow(player, diff, lowestMinion.pos().add(0, 0.8, 0), actions, now);
             }
             return;
         }
@@ -1130,7 +1133,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             }
             double campMeleeReach = burstCamp ? 3.5 : 3.1;
             if (bestDist <= (ranged ? 14.5 : campMeleeReach) && isAimAligned(player, campAim, 38.0)) {
-                attackBasicOrBow(player, actions, now);
+                attackBasicOrBow(player, diff, campAim, actions, now);
             }
         }
     }
@@ -1159,19 +1162,80 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return false;
     }
 
-    private void attackBasicOrBow(AiHeroPlayer player, AiActionGateway actions, long now) {
+    private void attackBasicOrBow(
+            AiHeroPlayer player, AiDifficulty diff, Vec3 aimTarget, AiActionGateway actions, long now) {
         if (hero == CharacterType.LUOXIA) {
-            if (!LuoxiaBow.drawing(player)) {
-                if (actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted()) luoxiaDrawStartedTick = now;
-            } else if (LuoxiaBow.inSweetSpot(player) || now - luoxiaDrawStartedTick >= 22L) {
-                actions.luoxiaBowInput(player, LuoxiaBow.RELEASE, 0);
-                luoxiaDrawStartedTick = -1L;
-            }
+            stepLuoxiaBowCycle(player, diff, aimTarget, 36.0, actions, now);
         } else if (hero == CharacterType.CHIXIAO || hero == CharacterType.FENJUE || hero == CharacterType.TIANXING) {
             tryMeleeBasic(player, actions);
         } else {
             tryMagicBasic(player, actions);
         }
+    }
+
+    /**
+     * Human-paced Luoxia bow cadence replacing zero-latency robotic 100%-sweet-spot polling:
+     * - Enforces realistic re-nock interval between shots (HARD 4t, NORMAL 6t, EASY 9t).
+     * - Reacts to sweet-spot entry after human visual/audio reaction delay (2-7t) and naturally
+     *   overdraws past the 6-tick sweet-spot window on a difficulty-scaled fraction of shots
+     *   (HARD ~65% sweet-spot rate, NORMAL ~45%, EASY ~22%) so Luoxia AI hits hard like a strong
+     *   human marksman instead of a 5-arrow/sec 100%-sweet-spot machine gun!
+     */
+    private void stepLuoxiaBowCycle(
+            AiHeroPlayer player, AiDifficulty diff, Vec3 aimTarget, double maxAlignDeg,
+            AiActionGateway actions, long now) {
+        AiDifficulty effective = diff == null ? AiDifficulty.NORMAL : diff;
+        if (!LuoxiaBow.drawing(player)) {
+            if (now < luoxiaNextDrawTick) return;
+            if (actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted()) {
+                luoxiaDrawStartedTick = now;
+                luoxiaSweetEnteredTick = -1L;
+                luoxiaShotSeq++;
+                int h = Math.floorMod((player.getUUID().hashCode() * 31) ^ (luoxiaShotSeq * 1103515245), 100);
+                int sweetHitPct = switch (effective) {
+                    case HARD -> 65;
+                    case NORMAL -> 45;
+                    case EASY -> 22;
+                };
+                luoxiaShotOverdrawsSweet = h >= sweetHitPct;
+                luoxiaSweetHoldTicks = switch (effective) {
+                    case HARD -> luoxiaShotOverdrawsSweet ? (7 + (h % 3)) : (2 + (h % 2));
+                    case NORMAL -> luoxiaShotOverdrawsSweet ? (8 + (h % 3)) : (3 + (h % 2));
+                    case EASY -> luoxiaShotOverdrawsSweet ? (9 + (h % 4)) : (4 + (h % 2));
+                };
+            }
+            return;
+        }
+
+        if (luoxiaSweetEnteredTick < 0L && LuoxiaBow.inSweetSpot(player)) {
+            luoxiaSweetEnteredTick = now;
+        }
+        long drawn = now - luoxiaDrawStartedTick;
+        boolean aligned = aimTarget == null || isAimAligned(player, aimTarget, maxAlignDeg);
+        boolean readyBySweetTiming = luoxiaSweetEnteredTick >= 0L
+                && (now - luoxiaSweetEnteredTick) >= luoxiaSweetHoldTicks
+                && aligned;
+        // Safety release cap if sweet spot already passed or held long enough to finish full draw.
+        long hardCap = effective == AiDifficulty.HARD ? 26L : 30L;
+        if (readyBySweetTiming || drawn >= hardCap) {
+            actions.luoxiaBowInput(player, LuoxiaBow.RELEASE, 0);
+            finishLuoxiaShot(effective, now);
+        }
+    }
+
+    private void finishLuoxiaShot(AiDifficulty diff, long now) {
+        resetLuoxiaDraw();
+        long renockTicks = switch (diff == null ? AiDifficulty.NORMAL : diff) {
+            case HARD -> 4L;
+            case NORMAL -> 6L;
+            case EASY -> 9L;
+        };
+        luoxiaNextDrawTick = now + renockTicks;
+    }
+
+    private void resetLuoxiaDraw() {
+        luoxiaDrawStartedTick = -1L;
+        luoxiaSweetEnteredTick = -1L;
     }
 
     private static void tryMeleeBasic(AiHeroPlayer player, AiActionGateway actions) {

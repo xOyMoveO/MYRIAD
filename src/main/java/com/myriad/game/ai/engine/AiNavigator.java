@@ -322,6 +322,10 @@ public final class AiNavigator {
             if (!planned.isEmpty()) {
                 macroPath = planned;
                 macroCursor = 0;
+            } else if (macroGoalMoved) {
+                // CRITICAL: NEVER keep walking along a stale path toward a completely different old goal!
+                macroPath = List.of();
+                macroCursor = 0;
             }
             lastMacroGoal = rawGoal;
             lastMacroPlanTick = now;

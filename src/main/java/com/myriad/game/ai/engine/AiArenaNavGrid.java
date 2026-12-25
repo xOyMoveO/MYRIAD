@@ -30,8 +30,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class AiArenaNavGrid {
     private static final int COARSE_STEP = 4;
-    private static final int MAX_SPAN_X = 340;
-    private static final int MAX_SPAN_Z = 280;
+    private static final int MAX_SPAN_X = 360;
+    private static final int MAX_SPAN_Z = 300;
     private static final short UNWALKABLE = Short.MIN_VALUE;
     /** Vanilla WalkNodeEvaluator.DEFAULT_MOB_JUMP_HEIGHT = 1.125b (18/16 blocks); blocks 1.5b slabs & 1.44b lanterns. */
     static final int MAX_STEP_UP_16 = 18;
@@ -157,18 +157,34 @@ public final class AiArenaNavGrid {
         return active;
     }
 
-    /** Returns the cached navgrid for this level/arena, scanning the loaded terrain once on first demand. */
+    /** Returns the cached navgrid for this level/arena, rebuilding automatically if new camps/bounds lie outside it. */
     public static AiArenaNavGrid ensureReady(ServerLevel level, AiObservation obs, long now) {
         if (level == null || obs == null) return null;
         if (active != null && active.dimension.equals(level.dimension())
                 && now - active.builtAtTick < 24_000L
-                && active.contains(obs.arena().ownFountain())
-                && active.contains(obs.arena().enemyFountain())) {
+                && active.coversObservation(obs)) {
             return active;
         }
         AiArenaNavGrid grid = build(level, obs, now);
         active = grid;
         return grid;
+    }
+
+    private boolean coversObservation(AiObservation obs) {
+        if (!containsWithMargin(obs.arena().ownFountain(), 4)) return false;
+        if (!containsWithMargin(obs.arena().enemyFountain(), 4)) return false;
+        if (!containsWithMargin(obs.self().pos(), 2)) return false;
+        for (var camp : obs.camps()) {
+            if (!containsWithMargin(camp.pos(), 4)) return false;
+        }
+        return true;
+    }
+
+    private boolean containsWithMargin(Vec3 point, int margin) {
+        if (point == null) return true;
+        int fx = Mth.floor(point.x) - minX;
+        int fz = Mth.floor(point.z) - minZ;
+        return fx >= margin && fx < fineW - margin && fz >= margin && fz < fineH - margin;
     }
 
     private static AiArenaNavGrid build(ServerLevel level, AiObservation obs, long now) {
@@ -188,6 +204,21 @@ public final class AiArenaNavGrid {
         }
         for (var camp : obs.camps()) {
             anchors.add(camp.pos());
+        }
+        if (obs.self().pos() != null) anchors.add(obs.self().pos());
+        // Include authoritative MapSystem minimap corners when colocated with this arena so wing camps
+        // and Rift Crab island are ALWAYS covered even before camps spawn!
+        if (com.myriad.game.arena.MapSystem.configured() && obs.arena().ownFountain() != null) {
+            Vec3 refFountain = obs.arena().ownFountain();
+            for (int slot = 1; slot <= com.myriad.game.arena.MapSystem.CORNER_COUNT; slot++) {
+                BlockPos corner = com.myriad.game.arena.MapSystem.corner(slot);
+                if (corner != null) {
+                    Vec3 cv = Vec3.atBottomCenterOf(corner);
+                    if (horizDistSqr(cv, refFountain) <= 320.0 * 320.0) {
+                        anchors.add(cv);
+                    }
+                }
+            }
         }
         if (anchors.isEmpty()) anchors.add(obs.self().pos());
 
@@ -1317,8 +1348,14 @@ public final class AiArenaNavGrid {
 
     private int findNearestWalkableFine(Vec3 pos, int maxRadius, short requiredComp) {
         if (pos == null) return -1;
-        int bx = Mth.floor(pos.x) - minX;
-        int bz = Mth.floor(pos.z) - minZ;
+        int rawBx = Mth.floor(pos.x) - minX;
+        int rawBz = Mth.floor(pos.z) - minZ;
+        // Clamp slightly outside-edge queries onto the grid border instead of returning -1 and stalling!
+        int bx = Math.clamp(rawBx, 0, fineW - 1);
+        int bz = Math.clamp(rawBz, 0, fineH - 1);
+        if (Math.abs(rawBx - bx) > maxRadius + 8 || Math.abs(rawBz - bz) > maxRadius + 8) {
+            return -1;
+        }
         int best = -1;
         double bestDist2 = Double.POSITIVE_INFINITY;
         for (int r = 0; r <= maxRadius; r++) {

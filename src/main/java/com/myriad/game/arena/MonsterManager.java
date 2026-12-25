@@ -242,13 +242,20 @@ public final class MonsterManager {
                         Vec3.atCenterOf(entry.getKey()), false, 0f, 0f, p.at));
             }
         }
-        if (activeMatchStart != Long.MIN_VALUE) {
+        long matchStart = activeMatchStart;
+        if (matchStart == Long.MIN_VALUE) {
+            GameManager gm = GameManager.get();
+            if (gm != null && gm.getMatchStartTime() >= 0) {
+                matchStart = gm.getMatchStartTime();
+            }
+        }
+        if (matchStart != Long.MIN_VALUE) {
             for (SpawnPoint point : SPAWN_POINTS.values()) {
                 if (point.largeRandom() || point.type == null) continue;
                 if (INITIAL_SPAWNED_POINTS.contains(point.id) || reportedPointIds.contains(point.id)) continue;
                 boolean crab = point.type == MonsterType.CHERRY_RIFT_CRAB;
                 if (team != null && !crab) continue;
-                long spawnAt = activeMatchStart + firstSpawnDelay(point.type);
+                long spawnAt = matchStart + firstSpawnDelay(point.type);
                 out.add(new CampSnapshot(null, point.id, point.type.getId(), crab,
                         Vec3.atBottomCenterOf(point.pos), false, 0f, (float) initialHealth(point.type, 0), spawnAt));
             }

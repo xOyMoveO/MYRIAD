@@ -811,6 +811,36 @@ public final class AiFairVisionAndMicroChecks {
                 "after finishing first opening camp, jungler seamlessly chains to paired adjacent camp");
         com.myriad.game.ai.tactics.AiTeamCoordinator.clearGlobal();
 
+        // 2l. NavGrid auto-rebuilds when new far wing camps appear outside initial tick-0 lane bounds!
+        BlockPos expOrigin = new BlockPos(120, 64, 300);
+        for (int dx = 0; dx <= 16; dx++) {
+            for (int dz = 0; dz <= 42; dz++) {
+                level.setBlockAndUpdate(expOrigin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 2; dy++) {
+                    level.setBlockAndUpdate(expOrigin.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        Vec3 expFtnA = Vec3.atBottomCenterOf(expOrigin.offset(2, 0, 2));
+        Vec3 expFtnB = Vec3.atBottomCenterOf(expOrigin.offset(14, 0, 4));
+        Vec3 expFarCamp = Vec3.atBottomCenterOf(expOrigin.offset(8, 0, 40));
+        var expObsNoCamps = syntheticObsWithWaypoints(25, selfId, expFtnA, List.of(expFtnA, expFtnB), MatchTempo.CHERRY_V3);
+        var expGrid1 = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, expObsNoCamps, 25);
+        suite.check(expGrid1 != null && !expGrid1.contains(expFarCamp),
+                "initial navgrid without camps does not yet cover far camp 36b beyond lane");
+        var farCampView = new AiObservation.CampView(null, "far_scout", "cherry_scout_bot",
+                false, expFarCamp, false, 0f, 1000f, 400L);
+        var expObsWithCamp = new AiObservation(26, expObsNoCamps.self(), List.of(), List.of(), List.of(),
+                List.of(farCampView), List.of(), List.of(), List.of(), expObsNoCamps.arena());
+        var expGrid2 = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, expObsWithCamp, 26);
+        List<Vec3> expPath = expGrid2.planMacroPath(expFtnA, expFarCamp, expObsWithCamp, false);
+        List<Vec3> expReturn = expGrid2.planMacroPath(expFarCamp, expFtnB, expObsWithCamp, false);
+        suite.check(expGrid2 != expGrid1 && expGrid2.contains(expFarCamp)
+                        && !expPath.isEmpty() && expPath.getLast().distanceTo(expFarCamp) <= 2.5
+                        && !expReturn.isEmpty() && expReturn.getLast().distanceTo(expFtnB) <= 2.5,
+                "navgrid automatically rebuilds to cover far wing camps & routes cleanly both TO and FROM the camp");
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
         // reaction delay, and motion STILL execute cleanly!
         AiSchedulerBudget.resetTelemetry();
