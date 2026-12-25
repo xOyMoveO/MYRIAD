@@ -37,8 +37,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     /** Short enemy respawn window (<= 8s) where low-HP team (<35%) must disengage instead of overstaying. */
     public static final int RETREAT_MAX_ENEMY_RESPAWN_TICKS = 8 * 20;
 
-    /** Distance within which a battered AI behind own outer tower commits straight into the fountain healing pad. */
-    public static final double NEAR_FOUNTAIN_COMMIT_RADIUS = 42.0;
+    /** Distance strictly inside base/crystal area (<=24b) where a battered AI finishes walking onto the heal pad. */
+    public static final double NEAR_FOUNTAIN_COMMIT_RADIUS = 24.0;
     /** Safe distance inside LaneSystem.FOUNTAIN_RADIUS (6.0b) where rapid 10%/s fountain healing is guaranteed. */
     public static final double FOUNTAIN_HEAL_PAD_RADIUS = 4.5;
     /** Minimum HP/Mana ratio required before leaving own fountain once base recovery is latched. */
@@ -222,15 +222,16 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             recoveringToFountain = true;
             return;
         }
-        // Latch ON: anywhere behind own outer tower (<= 42b from fountain) and not battle-ready (<65% HP or <25% mana)
-        // -> walk straight onto the fountain healing pad instead of loitering between friendly towers!
+        // Latch ON: inside base area (<= 24b from fountain) and not battle-ready (<65% HP or <25% mana)
+        // -> finish walking onto the fountain healing pad instead of U-turning out at low HP!
+        // Kept at <= 24b so AIs defending outer tower at ~60% HP do NOT abandon the lane!
         if (distToFountain <= NEAR_FOUNTAIN_COMMIT_RADIUS
                 && (self.hpRatio() < 0.65f || (self.maxMana() > 1f && self.manaRatio() < 0.25f))) {
             recoveringToFountain = true;
             return;
         }
         // Latch ON: critically low anywhere on map (when not in crystal-falling emergency).
-        float criticalCut = self.role().isFrontline() ? 0.36f : 0.44f;
+        float criticalCut = self.role().isFrontline() ? 0.32f : 0.38f;
         if (self.hpRatio() < criticalCut && !crystalCriticalEmergency) {
             recoveringToFountain = true;
         }
@@ -459,13 +460,24 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     private static Vec3 midLaneAnchor(AiObservation obs, AiObservation.ObjectiveView targetStruct) {
-        List<Vec3> wps = obs.arena().laneWaypoints();
-        if (wps != null && !wps.isEmpty()) {
-            return wps.get(wps.size() / 2);
+        // Compute the TRUE geometric lane contest point: midpoint between our frontmost living tower/crystal
+        // and the enemy's frontmost living tower/crystal! Never blindly pick wps[size/2] (which can be ownTower1!).
+        Faction myFaction = obs.self().faction();
+        AiObservation.ObjectiveView ownFront = obs.objectives().stream()
+                .filter(o -> o.faction() == myFaction && (o.isTower() || o.isCrystal()))
+                .min(Comparator.comparingInt(o -> o.isCrystal() ? 99 : o.tier()))
+                .orElse(null);
+        Vec3 ownAnchor = ownFront != null ? ownFront.pos() : obs.arena().ownCrystal();
+        Vec3 enemyAnchor = targetStruct != null ? targetStruct.pos() : obs.arena().enemyCrystal();
+        Vec3 mid = ownAnchor.lerp(enemyAnchor, 0.50);
+        // If mid happens to fall inside an unescorted enemy tower ring (e.g. very short lane), step safely outside it.
+        if (isInsideUnescortedEnemyTower(obs, mid)) {
+            Vec3 towardHome = obs.arena().ownFountain().subtract(mid).multiply(1, 0, 1);
+            if (towardHome.lengthSqr() > 1.0E-4) {
+                mid = mid.add(towardHome.normalize().scale(6.0));
+            }
         }
-        return targetStruct != null
-                ? targetStruct.pos().lerp(obs.arena().ownFountain(), 0.35)
-                : obs.arena().enemyCrystal().lerp(obs.arena().ownFountain(), 0.5);
+        return mid;
     }
 
     private static boolean isInsideUnescortedEnemyTower(AiObservation obs, Vec3 point) {

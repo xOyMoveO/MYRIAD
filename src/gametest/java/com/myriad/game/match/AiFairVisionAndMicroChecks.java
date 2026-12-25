@@ -359,6 +359,18 @@ public final class AiFairVisionAndMicroChecks {
         var decDodge = assassinMicro.evaluate(hardAssassinBuf.latestAvailable(), hardAssassinBuf, new Vec3(20, 64, 0), 530);
         suite.check(Math.abs(decDodge.moveGoal().z) >= 2.0,
                 "HARD AI sidesteps incoming visible enemy projectile laterally (goalZ=" + decDodge.moveGoal().z + ")");
+
+        // Scenario D: Lone enemy visible at 34 blocks (within 40b sight range) -> AI actively advances/engages instead of ignoring beyond 28b!
+        var farEnemy = List.of(enemyView(enemy1, new Vec3(34, 64, 0), Vec3.ZERO, 100f, 100f, false, 560));
+        var farObs = syntheticObs(560, selfId, new Vec3(0, 64, 0), AiHeroPool.Role.VANGUARD, 100f,
+                List.of(), farEnemy, List.of());
+        AiReactionBuffer farBuf = new AiReactionBuffer(AiDifficulty.HARD, 37L);
+        farBuf.ingest(farObs, 560);
+        farBuf.flushAvailable(570);
+        AiMicroEngine farMicro = new AiMicroEngine();
+        var decFar = farMicro.evaluate(farBuf.latestAvailable(), farBuf, new Vec3(0, 64, 0), 570);
+        suite.check(decFar.stance() == AiMicroEngine.Stance.ENGAGE && decFar.moveGoal().x > 25.0,
+                "AI actively engages lone visible enemy at 34b instead of camping under tower (goalX=" + decFar.moveGoal().x + ")");
     }
 
     private static void testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(
@@ -400,6 +412,22 @@ public final class AiFairVisionAndMicroChecks {
             suite.check(level.getBlockState(bp).getCollisionShape(level, bp).isEmpty(),
                     "A* path never clips through solid wall blocks: " + bp);
         }
+
+        // 2b. Walkable real-map surfaces: bottom slabs & dirt paths MUST be traversable by bounded A*!
+        BlockPos slabOrigin = new BlockPos(120, 64, 134);
+        for (int dx = 0; dx <= 6; dx++) {
+            level.setBlockAndUpdate(slabOrigin.offset(dx, -1, 0), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(slabOrigin.offset(dx, 0, 0),
+                    (dx >= 2 && dx <= 4) ? Blocks.SMOOTH_STONE_SLAB.defaultBlockState() : Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(slabOrigin.offset(dx, 1, 0), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(slabOrigin.offset(dx, 2, 0), Blocks.AIR.defaultBlockState());
+        }
+        Vec3 slabStart = Vec3.atBottomCenterOf(slabOrigin);
+        Vec3 slabGoal = Vec3.atBottomCenterOf(slabOrigin.offset(6, 0, 0));
+        var slabObs = syntheticObs(12, selfId, slabStart, AiHeroPool.Role.VANGUARD, 100f, List.of(), List.of(), List.of());
+        List<Vec3> slabPath = AiNavigator.planLocalAStar(level, slabStart, slabGoal, slabObs, true, 64);
+        suite.check(!slabPath.isEmpty() && slabPath.getLast().distanceTo(slabGoal) <= 2.0,
+                "bounded A* smoothly traverses bottom slabs / stairs on real maps: end=" + slabPath.getLast());
 
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
         // reaction delay, and motion STILL execute cleanly!

@@ -219,6 +219,21 @@ public final class AiMacroAndHeroRosterChecks {
                         && farmPlan.goal().distanceTo(enemyMinionMid.pos()) <= 3.5,
                 "melee AI actively farms mid enemy minion instead of retreating to newly spawned allied wave");
 
+        // Step 3c: Even when no minions are visible and wps[size/2] is own outer tower, midLaneAnchor uses
+        // the true geometric midpoint between own frontmost tower (x=-10) and enemy frontmost tower (x=30) -> x=10!
+        var ownOuterTower = new AiObservation.ObjectiveView(UUID.randomUUID(), "TOWER", Faction.GUARDIAN, 1,
+                new Vec3(-10, 64, 0), 6000f, 6000f, null, 10.5);
+        var enemyOuterTower = new AiObservation.ObjectiveView(UUID.randomUUID(), "TOWER", Faction.DESTRUCTION, 1,
+                new Vec3(30, 64, 0), 6000f, 6000f, null, 10.5);
+        var trueMidObs = new AiObservation(975,
+                obsAt(975, selfId, "chixiao", AiHeroPool.Role.VANGUARD, new Vec3(-10, 64, 0), false, 95f, 100f, List.of(), List.of()).self(),
+                List.of(), List.of(), List.of(ownOuterTower, enemyOuterTower), List.of(),
+                List.of(), List.of(), List.of(), recovered.arena());
+        var trueMidPlan = macro.evaluate(trueMidObs, mem, seat, 975);
+        suite.check(trueMidPlan.directive() == AiMacroPlanner.Directive.HOLD_MID_LANE
+                        && Math.abs(trueMidPlan.goal().x - 10.0) <= 2.0,
+                "true lane contest anchor sits at midpoint between own/enemy front towers (got x=" + trueMidPlan.goal().x + ")");
+
         // Step 4: Lv.2 roamer (Chixiao) does NOT abandon mid lane XP for wing camps!
         var lv2Self = new AiObservation.SelfState(
                 selfId, Faction.GUARDIAN, "chixiao", AiHeroPool.Role.VANGUARD, new Vec3(0, 64, 0), new Vec3(0, 65.62, 0), Vec3.ZERO,

@@ -145,11 +145,13 @@ public final class AiMicroEngine {
             if (e.isCurrentlyVisible()) {
                 double dist = e.lastKnownPos.distanceTo(self.pos());
                 if (dist < nearestEnemyDist) nearestEnemyDist = dist;
-                if (dist <= 20.0) {
+                if (dist <= 22.0) {
                     nearbyVisibleEnemies++;
                     enemyHpSum += e.lastKnownHp / Math.max(1f, e.lastKnownMaxHp);
                 }
-                if (dist > 28.0) continue;
+                // Match VisionSystem.PLAYER_VISION_RADIUS (40b) so AIs under their tower actively contest/collapse
+                // on a lone enemy pushing mid instead of passively ignoring enemies at 29..38 blocks!
+                if (dist > 38.0) continue;
                 double score = scoreEnemyTarget(self, e, urgentAlly, dist);
                 if (score > bestTargetScore) {
                     bestTargetScore = score;
@@ -232,6 +234,13 @@ public final class AiMicroEngine {
             currentTargetId = bestVisible.id;
             boolean allowDive = canSafelyDiveTower(obs, bestVisible);
             Vec3 moveGoal = computeCombatPosition(obs, memory, self, bestVisible, urgentAlly, macroGoal, now);
+            if (!allowDive && isPointInsideEnemyTower(obs, moveGoal)) {
+                // Enemy is hiding under an unescorted enemy tower: farm the wave / hold right outside tower range
+                // instead of repeatedly face-checking the tower ring and bouncing back!
+                moveGoal = (macroGoal != null && !isPointInsideEnemyTower(obs, macroGoal))
+                        ? macroGoal
+                        : keepDistance(self.pos(), bestVisible.lastKnownPos, 13.0);
+            }
             return new Decision(currentStance, bestVisible.id,
                     urgentAlly == null ? null : urgentAlly.id(),
                     moveGoal, bestVisible.lastKnownPos.add(0, 1.0, 0),
@@ -345,10 +354,12 @@ public final class AiMicroEngine {
         double teamNearbyAvgHp = allyHpSum / ourTotal;
 
         // Multi-enemy teamfight awareness: pull back BEFORE dying instead of fighting to 0% HP while 3v3!
+        // Conversely, when we clearly outnumber the enemy (e.g. 3v1 or 2v1), stay aggressive instead of timidly fleeing!
         boolean multiEnemy = nearbyEnemies >= 2;
+        boolean clearNumberAdvantage = nearbyEnemies >= 1 && ourTotal >= nearbyEnemies + 1;
         float baseCut = self.role().isFrontline()
-                ? (multiEnemy ? 0.38f : 0.26f)
-                : (multiEnemy ? 0.46f : 0.32f);
+                ? (multiEnemy ? 0.38f : (clearNumberAdvantage ? 0.22f : 0.26f))
+                : (multiEnemy ? 0.46f : (clearNumberAdvantage ? 0.28f : 0.32f));
 
         // Compensate for fair reaction latency when taking heavy focus burst (>=20% HP lost in 1s).
         if (multiEnemy && recentHpLoss >= 0.20f) {
@@ -427,15 +438,24 @@ public final class AiMicroEngine {
                 yield kite;
             }
             case SUPPORT -> {
-                // Anchor near healthiest nearby carry, keeping safe spacing from threat.
+                // Anchor at a fixed 4.0 blocks behind the nearest combat ally (NEVER lerp 0.22 toward fountain,
+                // which pulled supports 13+ blocks back between friendly towers!).
                 Vec3 anchor = obs.allies().stream()
                         .filter(AiObservation.AllyHeroView::alive)
-                        .filter(a -> a.pos().distanceToSqr(self.pos()) <= 256.0)
-                        .findFirst()
+                        .filter(a -> a.pos().distanceToSqr(self.pos()) <= 400.0)
+                        .min(java.util.Comparator.comparingDouble(a -> a.pos().distanceToSqr(ePos)))
                         .map(AiObservation.AllyHeroView::pos)
-                        .orElse(self.pos());
-                Vec3 pos = anchor.lerp(obs.arena().ownFountain(), 0.22);
-                if (dist < 7.0) {
+                        .orElse(null);
+                Vec3 pos;
+                if (anchor != null) {
+                    Vec3 behindDir = obs.arena().ownFountain().subtract(anchor).multiply(1, 0, 1);
+                    pos = behindDir.lengthSqr() > 1.0E-4
+                            ? anchor.add(behindDir.normalize().scale(4.0))
+                            : anchor;
+                } else {
+                    pos = keepDistance(self.pos(), ePos, 9.5);
+                }
+                if (dist < 6.5) {
                     pos = keepDistance(self.pos(), ePos, 8.5);
                 }
                 yield pos;

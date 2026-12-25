@@ -172,7 +172,7 @@ public final class AiNavigator {
                 lastGoal = goal;
                 lastPlanTick = now;
             } else if (AiSchedulerBudget.tryConsumeAStarSlot(now)) {
-                localPath = planLocalAStar(level, pos, goal, obs, effectiveAvoidTowers, 32);
+                localPath = planLocalAStar(level, pos, goal, obs, effectiveAvoidTowers, 64);
                 pathCursor = 0;
                 lastGoal = goal;
                 lastPlanTick = now;
@@ -183,23 +183,17 @@ public final class AiNavigator {
             }
         } else if (pathExhausted) {
             // Budget overrun degradation: NEVER freeze inside an enemy tower or open lane!
-            if (escapingTower || hasDirectClearWalk(level, self, pos, goal, obs, effectiveAvoidTowers)) {
-                localPath = List.of(goal);
-                pathCursor = 0;
-            } else {
-                // Even if a barrier/wall is ahead, step toward ownFountain when stuck rather than returning NONE!
-                localPath = List.of(goal);
-                pathCursor = 0;
-            }
+            localPath = List.of(goal);
+            pathCursor = 0;
         }
 
         // Advance cursor along local path.
-        while (pathCursor < localPath.size() - 1 && horizDistSqr(pos, localPath.get(pathCursor)) <= 1.0) {
+        while (pathCursor < localPath.size() - 1 && horizDistSqr(pos, localPath.get(pathCursor)) <= 1.44) {
             pathCursor++;
         }
         Vec3 stepTarget = localPath.get(Math.min(pathCursor, localPath.size() - 1));
 
-        // Check ally congestion separation so allies don't clump tightly on bridges/chokes.
+        // Gentle separation from nearby allies AND tower pedestals so AIs flow cleanly around towers instead of headbutting them!
         Vec3 sep = Vec3.ZERO;
         for (var ally : obs.allies()) {
             if (!ally.alive()) continue;
@@ -207,6 +201,16 @@ public final class AiNavigator {
             double d2 = diff.lengthSqr();
             if (d2 > 1.0E-4 && d2 < 2.25) {
                 sep = sep.add(diff.normalize().scale((1.5 - Math.sqrt(d2)) * 0.45));
+            }
+        }
+        for (var obj : obs.objectives()) {
+            if (!obj.isTower() && !obj.isCrystal()) continue;
+            // Don't repel away from an enemy structure we are intentionally walking up to attack.
+            if (obj.faction() != obs.self().faction() && stepTarget.distanceToSqr(obj.pos()) <= 16.0) continue;
+            Vec3 diff = pos.subtract(obj.pos()).multiply(1, 0, 1);
+            double d2 = diff.lengthSqr();
+            if (d2 > 1.0E-4 && d2 < 7.84) { // within 2.8 blocks of tower pedestal center
+                sep = sep.add(diff.normalize().scale((2.8 - Math.sqrt(d2)) * 0.65));
             }
         }
         Vec3 desiredDir = stepTarget.subtract(pos).multiply(1, 0, 1).add(sep);
@@ -244,9 +248,9 @@ public final class AiNavigator {
             if (segmentNearPoint(from, to, b.center(), b.halfWidth() + 0.9)) return false;
         }
         if (avoidTowers && segmentEntersEnemyTower(from, to, obs)) return false;
-        // Single budgeted terrain clip at waist height.
-        Vec3 a = from.add(0, 0.8, 0);
-        Vec3 b = to.add(0, 0.8, 0);
+        // Single budgeted terrain clip at chest height (1.25b) so gentle stairs/slabs/elevation slopes don't false-block direct lane travel.
+        Vec3 a = from.add(0, 1.25, 0);
+        Vec3 b = to.add(0, 1.25, 0);
         if (!level.hasChunkAt(BlockPos.containing(to))) return false;
         var hit = level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
         return hit.getType() == HitResult.Type.MISS;
@@ -342,21 +346,33 @@ public final class AiNavigator {
 
     private static boolean isStandable(ServerLevel level, BlockPos feet) {
         if (!level.hasChunkAt(feet)) return false;
-        var below = level.getBlockState(feet.below());
-        if (below.getCollisionShape(level, feet.below()).isEmpty()) return false;
-        var atFeet = level.getBlockState(feet);
-        var atHead = level.getBlockState(feet.above());
-        return atFeet.getCollisionShape(level, feet).isEmpty()
-                && atHead.getCollisionShape(level, feet.above()).isEmpty();
+        var atFeetShape = level.getBlockState(feet).getCollisionShape(level, feet);
+        var atHeadShape = level.getBlockState(feet.above()).getCollisionShape(level, feet.above());
+        if (!atHeadShape.isEmpty()) return false;
+
+        // Case 1: Empty air at feet with solid support below (standard flat ground / full blocks).
+        if (atFeetShape.isEmpty()) {
+            return !level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty();
+        }
+        // Case 2: Low walkable surface AT feet (bottom slabs, stairs, dirt paths, carpets, snow layers: maxY <= 0.625)
+        // with clear headroom above! Essential for real maps with staircases and decorated roads!
+        double maxY = atFeetShape.max(net.minecraft.core.Direction.Axis.Y);
+        if (maxY <= 0.625) {
+            return level.getBlockState(feet.above(2)).getCollisionShape(level, feet.above(2)).isEmpty();
+        }
+        return false;
     }
 
     private static boolean shouldJumpStepUp(ServerLevel level, Vec3 pos, Vec3 dir) {
-        BlockPos ahead = BlockPos.containing(pos.x + dir.x * 0.85, Math.floor(pos.y), pos.z + dir.z * 0.85);
+        BlockPos ahead = BlockPos.containing(pos.x + dir.x * 0.85, Math.floor(pos.y + 0.1), pos.z + dir.z * 0.85);
         if (!level.hasChunkAt(ahead)) return false;
-        boolean blockedAtFeet = !level.getBlockState(ahead).getCollisionShape(level, ahead).isEmpty();
-        boolean clearAbove = level.getBlockState(ahead.above()).getCollisionShape(level, ahead.above()).isEmpty()
+        var aheadShape = level.getBlockState(ahead).getCollisionShape(level, ahead);
+        if (aheadShape.isEmpty()) return false;
+        // Vanilla auto-steps up <= 0.6 blocks (bottom slabs, stairs, dirt paths); only jump for true taller steps (>0.62)!
+        double stepHeight = (ahead.getY() + aheadShape.max(net.minecraft.core.Direction.Axis.Y)) - pos.y;
+        if (stepHeight <= 0.62 || stepHeight > 1.25) return false;
+        return level.getBlockState(ahead.above()).getCollisionShape(level, ahead.above()).isEmpty()
                 && level.getBlockState(ahead.above(2)).getCollisionShape(level, ahead.above(2)).isEmpty();
-        return blockedAtFeet && clearAbove;
     }
 
     private static boolean isNarrowBridge(ServerLevel level, BlockPos feet) {
