@@ -45,6 +45,12 @@ public final class MatchProgress {
         root.addProperty("noCooldown", TrainingMode.isNoCooldown());
         root.addProperty("noGoldCost", TrainingMode.isNoGoldCost());
         root.addProperty("noMana", TrainingMode.isNoMana());
+        boolean aiMatchActive = GameManager.get() != null
+                && GameManager.get().isAiMatch()
+                && GameManager.get().getPhase() != GameManager.Phase.WAITING;
+        if (aiMatchActive) {
+            root.addProperty("aiMatch", true);
+        }
         root.add("match", GameManager.snapshot());
         root.add("lanes", LaneSystem.snapshot());
         root.add("monsters", MonsterManager.snapshot());
@@ -75,6 +81,26 @@ public final class MatchProgress {
     public static void restoreCheckpoint(MinecraftServer server, JsonObject root) {
         if (root.has("arena") && !root.get("arena").getAsString().equals(MatchArena.active().id))
             throw new IllegalStateException("Checkpoint arena does not match available map configuration");
+        boolean savedAiMatch = root.has("aiMatch") && root.get("aiMatch").getAsBoolean();
+        if (!savedAiMatch && root.has("match") && root.get("match").isJsonObject()) {
+            var mObj = root.getAsJsonObject("match");
+            savedAiMatch = mObj.has("aiMatch") && mObj.get("aiMatch").getAsBoolean();
+        }
+        if (savedAiMatch) {
+            // Unfinished AI matches are never resumed across restarts: mark no-fault abort and return humans to lobby.
+            GameManager.abortRestoredAiMatch(root.get("match"), server);
+            ModState.resume(root.get("enabled").getAsBoolean(), root.has("session") ? root.get("session").getAsString() : "");
+            TrainingMode.setEnabled(false);
+            TrainingMode.setNoCooldown(false);
+            TrainingMode.setNoGoldCost(false);
+            TrainingMode.setNoMana(false);
+            HeroRespawnSystem.clear();
+            net.minecraft.server.level.ServerLevel arena = MatchArena.arenaLevel(server);
+            if (arena != null) {
+                LaneSystem.tick(arena);
+            }
+            return;
+        }
         GameManager.restore(root.get("match"), server);
         ModState.resume(root.get("enabled").getAsBoolean(), root.has("session") ? root.get("session").getAsString() : "");
         TrainingMode.setEnabled(root.has("training") && root.get("training").getAsBoolean());

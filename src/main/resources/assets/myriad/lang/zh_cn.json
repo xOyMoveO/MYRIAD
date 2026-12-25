@@ -2373,5 +2373,15 @@
   "message.myriad.ai_invite.cancelled_disconnect": "有已加入玩家离线，本轮 AI 补位邀约已取消。",
   "message.myriad.ai_invite.cancelled_full_queue": "纯真人 3v3 队列已满 6 人，已取消未锁定的 AI 补位邀约并优先开启满员真人局。",
   "message.myriad.ai_invite.cancelled_arena_invalid": "场地状态变更或路线不可用，本轮 AI 补位邀约已取消。",
-  "message.myriad.ai_invite.cancelled_lock_failed": "锁定参赛名单失败，已回滚本轮邀约并保留原排队顺位与训练状态。"
+  "message.myriad.ai_invite.cancelled_lock_failed": "锁定参赛名单失败，已回滚本轮邀约并保留原排队顺位与训练状态。",
+  "lobby.myriad.draft.show_pick": "向己方亮选",
+  "lobby.myriad.draft.unshow_pick": "撤回亮选",
+  "lobby.myriad.draft.shown_tag": "亮选：%s",
+  "lobby.myriad.results.solo_rematch": "再来一局",
+  "lobby.myriad.ai.match_banner": "含 AI · %s",
+  "lobby.myriad.ai.match_banner_assist": "数值辅助已开启",
+  "message.myriad.ai_draft.pin_substituted": "%s 指定角色「%s」不可用，保留原难度与辅助，替补选择「%s」。",
+  "message.myriad.coop_early_end": "全体在线合作玩家一致同意，本局 AI 对抗已无责提前结束并回厅。",
+  "message.myriad.ai_match.all_offline_abort": "本局所有真人玩家离线超过 60 秒，已自动无责中止并释放场地。",
+  "message.myriad.ai_match.aborted_restart": "上次未完成的含 AI 对局因世界关闭或服务器重启已无责中止，已为你返回万象大厅。"
 }

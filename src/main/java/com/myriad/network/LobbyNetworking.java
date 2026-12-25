@@ -33,16 +33,25 @@ public final class LobbyNetworking {
         @Override public Type<Action> type() { return TYPE; }
     }
 
-    public record Seat(UUID id, String name, String faction, String role) {
+    public record Seat(UUID id, String name, String faction, String role,
+                       String shownRole, boolean ai, String aiTag) {
+        public Seat(UUID id, String name, String faction, String role) {
+            this(id, name, faction, role, "", false, "");
+        }
+
         private void write(FriendlyByteBuf buf) {
             buf.writeUUID(id);
             buf.writeUtf(name, 64);
             buf.writeUtf(faction, 16);
             buf.writeUtf(role, 64);
+            buf.writeUtf(shownRole == null ? "" : shownRole, 64);
+            buf.writeBoolean(ai);
+            buf.writeUtf(aiTag == null ? "" : aiTag, 64);
         }
 
         private static Seat read(FriendlyByteBuf buf) {
-            return new Seat(buf.readUUID(), buf.readUtf(64), buf.readUtf(16), buf.readUtf(64));
+            return new Seat(buf.readUUID(), buf.readUtf(64), buf.readUtf(16), buf.readUtf(64),
+                    buf.readUtf(64), buf.readBoolean(), buf.readUtf(64));
         }
     }
 

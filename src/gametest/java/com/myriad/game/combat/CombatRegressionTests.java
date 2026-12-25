@@ -120,6 +120,7 @@ public final class CombatRegressionTests {
     private static void registerCoreAndBattlefield() {
         register("ai_foundation", com.myriad.game.match.AiFoundationChecks::run);
         register("ai_lobby_arbitration", com.myriad.game.match.AiLobbyArbitrationChecks::run);
+        register("ai_draft_lifecycle", com.myriad.game.match.AiDraftAndLifecycleChecks::run);
         register("arena_switch", ArenaSwitchRegression::run);
         register("battle_tuning", BattleTuningChecks::run);
         register("battlefield_buildings", BattlefieldBuildingChecks::run);

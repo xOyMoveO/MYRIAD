@@ -15,9 +15,18 @@ import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.player.PlayerDataProvider;
 
-public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> players) implements CustomPacketPayload {
+public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> players, String aiBanner) implements CustomPacketPayload {
+    public MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> players) {
+        this(elapsedTicks, serverTick, players, "");
+    }
+
     public record Entry(UUID id, String name, String character, int faction, int level, int kills,
-                        int deaths, int assists, int gold, long respawnTick) {
+                        int deaths, int assists, int gold, long respawnTick, boolean ai, String aiTag) {
+        public Entry(UUID id, String name, String character, int faction, int level, int kills,
+                     int deaths, int assists, int gold, long respawnTick) {
+            this(id, name, character, faction, level, kills, deaths, assists, gold, respawnTick, false, "");
+        }
+
         public long respawnSeconds(long serverTick) {
             return respawnTick < 0 ? 0 : 1 + (Math.max(1, respawnTick - serverTick) - 1) / 20;
         }
@@ -25,12 +34,16 @@ public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> pl
     public static final Type<MatchTabPayload> TYPE = new Type<>(Identifier.parse("myriad:match_tab"));
     public static final StreamCodec<FriendlyByteBuf, MatchTabPayload> CODEC = StreamCodec.ofMember(
             MatchTabPayload::write, b -> new MatchTabPayload(b.readLong(), b.readLong(), PayloadBuffers.readList(b, v -> new Entry(
-                    v.readUUID(), v.readUtf(), v.readUtf(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readLong()))));
+                    v.readUUID(), v.readUtf(), v.readUtf(), v.readVarInt(), v.readVarInt(), v.readVarInt(),
+                    v.readVarInt(), v.readVarInt(), v.readVarInt(), v.readLong(), v.readBoolean(), v.readUtf(64))),
+                    b.readUtf(160)));
     private static void write(MatchTabPayload p, FriendlyByteBuf b) {
         b.writeLong(p.elapsedTicks);
         b.writeLong(p.serverTick);
         PayloadBuffers.writeCollection(b, p.players, (v,e) -> { v.writeUUID(e.id); v.writeUtf(e.name); v.writeUtf(e.character);
-            v.writeVarInt(e.faction); v.writeVarInt(e.level); v.writeVarInt(e.kills); v.writeVarInt(e.deaths); v.writeVarInt(e.assists); v.writeVarInt(e.gold); v.writeLong(e.respawnTick); });
+            v.writeVarInt(e.faction); v.writeVarInt(e.level); v.writeVarInt(e.kills); v.writeVarInt(e.deaths); v.writeVarInt(e.assists);
+            v.writeVarInt(e.gold); v.writeLong(e.respawnTick); v.writeBoolean(e.ai); v.writeUtf(e.aiTag == null ? "" : e.aiTag, 64); });
+        b.writeUtf(p.aiBanner == null ? "" : p.aiBanner, 160);
     }
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     public static void sync(MinecraftServer server) {
@@ -41,15 +54,19 @@ public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> pl
             entries = gm.queuePickOrder().stream().map(id -> {
                 var online = com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id);
                 if (online != null) return entry(online, gm);
+                var seat = com.myriad.game.ai.AiMatchRuntime.seat(id);
+                boolean isAi = seat != null && seat.isAi();
                 return new Entry(id, gm.queueName(id), gm.queuePickedRole(id),
-                        NetworkSetup.factionId(gm.queueFaction(id)), 0, gm.killsOf(id), gm.deathsOf(id), gm.assists().total(id), 0, offlineRespawnTick(gm, id, now));
+                        NetworkSetup.factionId(gm.queueFaction(id)), 0, gm.killsOf(id), gm.deathsOf(id), gm.assists().total(id), 0,
+                        offlineRespawnTick(gm, id, now), isAi, isAi ? GameManager.formatAiSeatTag(seat) : "");
             }).toList();
         } else {
             entries = server.getPlayerList().getPlayers().stream()
                     .filter(com.myriad.game.ModState::isActiveFor)
                     .map(p -> entry(p, gm)).toList();
         }
-        var packet = new MatchTabPayload(gm == null ? -1 : gm.getMatchElapsedTicks(now), now, entries);
+        String banner = com.myriad.game.ai.AiMatchRuntime.hasAiSeats() ? GameManager.formatMatchAiBanner() : "";
+        var packet = new MatchTabPayload(gm == null ? -1 : gm.getMatchElapsedTicks(now), now, entries, banner);
         for (var player : server.getPlayerList().getPlayers()) {
             if (com.myriad.integration.RealmSession.isManaged()
                     && !com.myriad.integration.RealmSession.isMember(player.getUUID())) continue;
@@ -59,10 +76,13 @@ public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> pl
     }
     private static Entry entry(net.minecraft.server.level.ServerPlayer player, GameManager gm) {
         var d = PlayerDataProvider.get(player);
+        var seat = com.myriad.game.ai.AiMatchRuntime.seat(player.getUUID());
+        boolean isAi = seat != null && seat.isAi();
         return new Entry(player.getUUID(), player.getName().getString(), d == null || d.getCharacterId() == null ? "" : d.getCharacterId(),
                 NetworkSetup.factionId(gm == null ? null : gm.factionOf(player)), d == null ? 1 : d.getLevel(),
                 gm == null ? 0 : gm.killsOf(player), gm == null ? 0 : gm.deathsOf(player), gm == null ? 0 : gm.assists().total(player.getUUID()),
-                d == null ? 0 : d.getMatchGoldEarned(), respawnTick(gm, player.getUUID()));
+                d == null ? 0 : d.getMatchGoldEarned(), respawnTick(gm, player.getUUID()),
+                isAi, isAi ? GameManager.formatAiSeatTag(seat) : "");
     }
 
     private static long offlineRespawnTick(GameManager gm, UUID id, long now) {

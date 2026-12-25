@@ -51,6 +51,9 @@ public final class MatchResultsScreen extends Screen {
         var winner = Faction.byId(results.winner());
         Component summaryText = winner == null ? Component.translatable("screen.myriad.match_results.draw", minutes, seconds)
                 : Component.translatable("screen.myriad.match_results.summary", winner.displayName(), minutes, seconds);
+        if (results.hasAi() && results.aiSummary() != null && !results.aiSummary().isBlank()) {
+            summaryText = summaryText.copy().append(" · ").append(results.aiSummary());
+        }
         summary = font.split(summaryText, panelWidth - 4);
         top = panelY + 30 + summary.size() * lineStep + 4;
         bottom = Math.max(top + 16, panelY + panelH - 35);
@@ -65,9 +68,17 @@ public final class MatchResultsScreen extends Screen {
         addRenderableWidget(LobbyTheme.button(width / 2 - w - 3, btnY, w, 19,
                 Component.translatable("lobby.myriad.results.lobby"), b -> LobbyClient.openLobby()));
         addRenderableWidget(LobbyTheme.primaryButton(width / 2 + 3, btnY, w, 19,
-                Component.translatable("lobby.myriad.results.requeue"), b -> {
-                    LobbyClient.send("requeue", "");
-                    LobbyClient.openLobby();
+                Component.translatable(results.soloRematchAvailable() ? "lobby.myriad.results.solo_rematch" : "lobby.myriad.results.requeue"),
+                b -> {
+                    if (results.soloRematchAvailable()) {
+                        LobbyClient.sendAiAction("solo_rematch", 0L, "", "");
+                        LobbyClient.openLobby();
+                    } else if (results.hasAi()) {
+                        Minecraft.getInstance().setScreenAndShow(new com.myriad.client.gui.lobby.AiLobbyScreen(null));
+                    } else {
+                        LobbyClient.send("requeue", "");
+                        LobbyClient.openLobby();
+                    }
                 }));
     }
 
@@ -83,11 +94,20 @@ public final class MatchResultsScreen extends Screen {
                 rows.add(new Row(font.split(teamName, wrap), List.of(),
                         team == null ? 0xFFAAAAAA : team.argb(), 0xCC152536));
             }
-            Component role = entry.character().isBlank() ? Component.literal("-")
-                    : Component.translatable("character.myriad." + entry.character());
-            Component identity = Component.literal(entry.name()).append(" · ").append(role)
-                    .append(Component.translatable("screen.myriad.match_results.identity",
-                            entry.level(), entry.kills(), entry.deaths(), entry.assists(), entry.gold()));
+            Component identity;
+            if (entry.ai()) {
+                // Avoid duplicating hero name since AI display name is already "[AI] <Hero>".
+                String tag = entry.aiTag() == null || entry.aiTag().isBlank() ? "" : " · " + entry.aiTag();
+                identity = Component.literal(entry.name() + tag)
+                        .append(Component.translatable("screen.myriad.match_results.identity",
+                                entry.level(), entry.kills(), entry.deaths(), entry.assists(), entry.gold()));
+            } else {
+                Component role = entry.character().isBlank() ? Component.literal("-")
+                        : Component.translatable("character.myriad." + entry.character());
+                identity = Component.literal(entry.name()).append(" · ").append(role)
+                        .append(Component.translatable("screen.myriad.match_results.identity",
+                                entry.level(), entry.kills(), entry.deaths(), entry.assists(), entry.gold()));
+            }
             Component combat = Component.translatable("screen.myriad.match_results.combat",
                     entry.heroDamage(), entry.damageTaken(), entry.healingReceived());
             rows.add(new Row(font.split(identity, wrap), font.split(combat, wrap), 0xFFF2F4F7, 0xA8121B27));

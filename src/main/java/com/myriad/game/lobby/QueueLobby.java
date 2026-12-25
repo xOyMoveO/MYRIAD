@@ -403,11 +403,17 @@ public final class QueueLobby {
                     return;
                 }
             }
-            case "preselect", "lock" -> {
+            case "preselect", "lock", "show_pick" -> {
                 if (before.queuedMatch() && before.participant() && request.token() == before.pickToken()
                         && manager.getPhase() == GameManager.Phase.PICKING) {
                     if ("preselect".equals(request.action())) manager.queuePreselect(player, request.value());
+                    else if ("show_pick".equals(request.action())) manager.queueShowPick(player, request.value());
                     else manager.queueLock(player, request.value());
+                }
+            }
+            case "coop_end" -> {
+                if (before.participant() && request.token() == before.queueToken()) {
+                    manager.requestCoopEnd(player);
                 }
             }
             case "remake" -> manager.requestRemake(player, request.value(), request.token());
@@ -487,7 +493,7 @@ public final class QueueLobby {
         boolean queuedMatch = participant && manager.isQueuedMatch();
         String preselected = queuedMatch ? manager.queuePreselected(id) : "";
         boolean draft = queuedMatch && manager.getPhase() == GameManager.Phase.PICKING;
-        List<LobbyNetworking.Seat> seats = draft ? draftSeats(manager) : List.of();
+        List<LobbyNetworking.Seat> seats = draft ? draftSeatsForViewer(manager, id) : List.of();
         UUID picker = draft ? manager.queueCurrentPicker() : null;
         var remake = queuedMatch ? manager.remakeView() : EarlyRemake.View.NONE;
         boolean canRemake = remake.side() != null && remake.side() == manager.queueFaction(id);
@@ -503,6 +509,19 @@ public final class QueueLobby {
                 draft ? secondsRemaining(manager.queuePreparationDeadline(), now) : -1,
                 Math.min(20, secondsRemaining(remake.readyAt(), now)), secondsRemaining(remake.offerUntil(), now),
                 canRemake ? remake.offerId() : "", RealmSession.isManaged() && RealmSession.isMember(id));
+    }
+
+    private static List<LobbyNetworking.Seat> draftSeatsForViewer(GameManager manager, UUID viewerId) {
+        return manager.queuePickOrder().stream().map(seatId -> {
+            Faction faction = manager.queueFaction(seatId);
+            var seatInfo = com.myriad.game.ai.AiMatchRuntime.seat(seatId);
+            boolean isAi = seatInfo != null && seatInfo.isAi();
+            String aiTag = isAi ? GameManager.formatAiSeatTag(seatInfo) : "";
+            String shown = manager.queueShownPickForViewer(seatId, viewerId);
+            return new LobbyNetworking.Seat(seatId, manager.queueName(seatId),
+                    faction == null ? "" : faction.getName(), manager.queuePickedRole(seatId),
+                    shown, isAi, aiTag);
+        }).toList();
     }
 
     private static List<LobbyNetworking.Seat> draftSeats(GameManager manager) {

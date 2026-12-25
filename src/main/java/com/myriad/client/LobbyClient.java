@@ -135,7 +135,7 @@ public final class LobbyClient {
         if (current == null && !refresh) return;
         long token = switch (action) {
             case "refresh" -> 0;
-            case "lock", "preselect" -> current.pickToken();
+            case "lock", "preselect", "show_pick" -> current.pickToken();
             case "propose" -> current.proposalToken();
             default -> current.queueToken();
         };

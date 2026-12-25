@@ -2421,5 +2421,15 @@
   "message.myriad.ai_invite.cancelled_disconnect": "A participant disconnected; AI-fill invite cancelled.",
   "message.myriad.ai_invite.cancelled_full_queue": "Pure 3v3 queue reached 6 players; unlocked AI invite cancelled for full human match.",
   "message.myriad.ai_invite.cancelled_arena_invalid": "Arena became unavailable; AI-fill invite cancelled.",
-  "message.myriad.ai_invite.cancelled_lock_failed": "Atomic seat lock failed; invite rolled back with queue & training state preserved."
+  "message.myriad.ai_invite.cancelled_lock_failed": "Atomic seat lock failed; invite rolled back with queue & training state preserved.",
+  "lobby.myriad.draft.show_pick": "Show Team",
+  "lobby.myriad.draft.unshow_pick": "Clear Show",
+  "lobby.myriad.draft.shown_tag": "Shown: %s",
+  "lobby.myriad.results.solo_rematch": "Play Again",
+  "lobby.myriad.ai.match_banner": "AI Match · %s",
+  "lobby.myriad.ai.match_banner_assist": "Stat Assist Active",
+  "message.myriad.ai_draft.pin_substituted": "%s pinned hero %s unavailable; kept difficulty/assist and substituted %s.",
+  "message.myriad.coop_early_end": "All online co-op players agreed to end this AI match early with no penalty.",
+  "message.myriad.ai_match.all_offline_abort": "All human players disconnected for over 60s; AI match aborted cleanly and arena released.",
+  "message.myriad.ai_match.aborted_restart": "The unfinished AI match was aborted without penalty after world/server restart; returned to lobby."
 }
