@@ -124,7 +124,7 @@ public final class AiDraftSelector {
                 .toList();
         List<CharacterType> poolToScore = unreserved.isEmpty() ? candidates : unreserved;
 
-        // 3. Analyze ally composition (locked + ally highlights across all 16 heroes) & enemy public locks.
+        // 3. Analyze ally composition (locked + ally highlights across all 17 heroes) & enemy public locks.
         List<CharacterType> allyComp = new ArrayList<>();
         List<CharacterType> enemyLocked = new ArrayList<>();
         Faction myFaction = seat.faction();

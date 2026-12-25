@@ -10,10 +10,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * First-batch 6-hero AI playable pool and role-archetype knowledge across all 16 active heroes.
+ * First-batch 6-hero AI playable pool and role-archetype knowledge across all 17 active heroes.
  *
- * <p>Humans may choose any of the 16 active characters; AI seats choose strictly from
- * {@link #POOL} while recognizing all 16 heroes' roles for balanced team-filling and highlight
+ * <p>Humans may choose any of the 17 active characters; AI seats choose strictly from
+ * {@link #POOL} while recognizing all 17 heroes' roles for balanced team-filling and highlight
  * avoidance.
  */
 public final class AiHeroPool {
@@ -58,7 +58,7 @@ public final class AiHeroPool {
         ROLE_MAP.put(CharacterType.LUOXIA, Role.RANGED_DPS);
         ROLE_MAP.put(CharacterType.QINGLUO, Role.SUPPORT);
         ROLE_MAP.put(CharacterType.TIANXING, Role.ASSASSIN);
-        // Remaining 10 active heroes recognized for draft composition & team-highlight synergy
+        // Remaining 11 active heroes recognized for draft composition & team-highlight synergy
         ROLE_MAP.put(CharacterType.RIVET, Role.VANGUARD);
         ROLE_MAP.put(CharacterType.CENDU, Role.VANGUARD);
         ROLE_MAP.put(CharacterType.LINGYUAN, Role.BRUISER);
@@ -69,6 +69,7 @@ public final class AiHeroPool {
         ROLE_MAP.put(CharacterType.YUNSHENG, Role.SUPPORT);
         ROLE_MAP.put(CharacterType.YINGXIAO, Role.ASSASSIN);
         ROLE_MAP.put(CharacterType.SHUO, Role.ASSASSIN);
+        ROLE_MAP.put(CharacterType.JIE, Role.ASSASSIN);
     }
 
     private AiHeroPool() {}
