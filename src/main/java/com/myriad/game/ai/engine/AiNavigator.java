@@ -62,17 +62,24 @@ public final class AiNavigator {
 
     /**
      * Resolves the next strategic waypoint along the active map's actual lane path toward {@code target}.
+     * Enforces strict monotonic progress toward {@code target} so off-axis combat/dodging never snaps backward!
      */
     public static Vec3 nextStrategicWaypoint(AiObservation obs, Vec3 target) {
         List<Vec3> lane = obs.arena().laneWaypoints();
         if (lane == null || lane.size() < 2) return target;
         Vec3 pos = obs.self().pos();
-        if (pos.distanceToSqr(target) <= 144.0) return target;
+        double distToTargetSqr = pos.distanceToSqr(target);
+        if (distToTargetSqr <= 144.0) return target;
         int selfIdx = nearestWaypointIndex(lane, pos);
         int goalIdx = nearestWaypointIndex(lane, target);
         if (selfIdx == goalIdx) return target;
-        int stepIdx = selfIdx + Integer.compare(goalIdx, selfIdx);
-        return lane.get(Math.clamp(stepIdx, 0, lane.size() - 1));
+        int stepIdx = Math.clamp(selfIdx + Integer.compare(goalIdx, selfIdx), 0, lane.size() - 1);
+        Vec3 candidate = lane.get(stepIdx);
+        // Never snap backward/sideways to a waypoint that is farther from target than we already are!
+        if (candidate.distanceToSqr(target) >= distToTargetSqr) {
+            return target;
+        }
+        return candidate;
     }
 
     private static int nearestWaypointIndex(List<Vec3> lane, Vec3 point) {
@@ -118,12 +125,17 @@ public final class AiNavigator {
             return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
         }
 
-        // Unstuck progress monitor (15 ticks window).
-        if (progressAnchor == null) {
+        // Unstuck progress monitor (15 ticks window): ONLY run when genuinely trying to travel (>1.5b away),
+        // NEVER penalize standing in attack/kite/fountain position as "stuck"!
+        if (horizDistSqr <= 2.25) {
+            stuckStage = 0;
+            progressAnchor = pos;
+            progressAnchorTick = now;
+        } else if (progressAnchor == null) {
             progressAnchor = pos;
             progressAnchorTick = now;
         } else if (now - progressAnchorTick >= 15L) {
-            if (horizDistSqr(pos, progressAnchor) < 0.09) {
+            if (horizDistSqr(pos, progressAnchor) < 0.16) {
                 stuckStage = Math.min(3, stuckStage + 1);
                 if (stuckStage == 1) {
                     sidestepDir = -sidestepDir;
@@ -131,7 +143,7 @@ public final class AiNavigator {
                 } else if (stuckStage == 2) {
                     localPath = List.of();
                 } else {
-                    // Stage 3: fall back toward nearest safe lane waypoint / own base.
+                    // Stage 3: fall back toward own fountain to break out of dead-ends / chokes.
                     goal = obs.arena().ownFountain();
                     localPath = List.of();
                 }
@@ -142,6 +154,11 @@ public final class AiNavigator {
             progressAnchorTick = now;
         }
 
+        // Escape-first tower handling: if we are ALREADY inside an enemy tower ring (or locked by a tower),
+        // NEVER let avoidEnemyTowers block walking OUT of the tower ring or freeze us in place!
+        boolean escapingTower = avoidEnemyTowers && insideEnemyTowerRing(pos, obs);
+        boolean effectiveAvoidTowers = avoidEnemyTowers && !escapingTower;
+
         // Narrow bridge detection (cached every 10 ticks to avoid 10 block queries per seat per tick).
         boolean narrowBridge = false;
 
@@ -149,28 +166,30 @@ public final class AiNavigator {
         boolean goalMoved = lastGoal == null || horizDistSqr(lastGoal, goal) > (now - lastPlanTick < 12L ? 16.0 : 9.0);
         boolean pathExhausted = localPath.isEmpty() || pathCursor >= localPath.size();
         if (allowReplan && (goalMoved || pathExhausted)) {
-            if (hasDirectClearWalk(level, self, pos, goal, obs, avoidEnemyTowers)) {
+            if (hasDirectClearWalk(level, self, pos, goal, obs, effectiveAvoidTowers)) {
                 localPath = List.of(goal);
                 pathCursor = 0;
                 lastGoal = goal;
                 lastPlanTick = now;
             } else if (AiSchedulerBudget.tryConsumeAStarSlot(now)) {
-                localPath = planLocalAStar(level, pos, goal, obs, avoidEnemyTowers, 32);
+                localPath = planLocalAStar(level, pos, goal, obs, effectiveAvoidTowers, 32);
                 pathCursor = 0;
                 lastGoal = goal;
                 lastPlanTick = now;
             } else if (pathExhausted) {
-                // Another AI seat ran A* on this tick; step smoothly toward goal for 1 tick until next slot!
+                // Another AI seat ran A* on this tick; keep stepping smoothly toward goal instead of freezing!
                 localPath = List.of(goal);
                 pathCursor = 0;
             }
         } else if (pathExhausted) {
-            // Budget overrun degradation: continue safely along direct step only if clear; stop if blocked!
-            if (hasDirectClearWalk(level, self, pos, goal, obs, avoidEnemyTowers)) {
+            // Budget overrun degradation: NEVER freeze inside an enemy tower or open lane!
+            if (escapingTower || hasDirectClearWalk(level, self, pos, goal, obs, effectiveAvoidTowers)) {
                 localPath = List.of(goal);
                 pathCursor = 0;
             } else {
-                return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), narrowBridge);
+                // Even if a barrier/wall is ahead, step toward ownFountain when stuck rather than returning NONE!
+                localPath = List.of(goal);
+                pathCursor = 0;
             }
         }
 

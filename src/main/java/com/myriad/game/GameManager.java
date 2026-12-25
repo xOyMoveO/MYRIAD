@@ -440,8 +440,16 @@ public class GameManager {
             allHumansOfflineSinceTick = -1L;
             return false;
         }
+        var humanSeats = com.myriad.game.ai.AiMatchRuntime.humanSeats();
+        if (humanSeats.isEmpty()) {
+            // 6-AI spectator/exhibition match: keep running while any viewer is online.
+            if (!server.getPlayerList().getPlayers().isEmpty()) {
+                allHumansOfflineSinceTick = -1L;
+                return false;
+            }
+        }
         boolean anyOnline = false;
-        for (var seat : com.myriad.game.ai.AiMatchRuntime.humanSeats()) {
+        for (var seat : humanSeats) {
             if (server.getPlayerList().getPlayer(seat.playerId()) != null) {
                 anyOnline = true;
                 break;
@@ -461,6 +469,14 @@ public class GameManager {
         }
         return false;
     }
+    public int assistsOf(UUID id) { return assists.total(id); }
+    public int heroDamageOf(UUID id) { return (int) Math.round(heroDamage.getOrDefault(id, 0.0)); }
+    public int damageTakenOf(UUID id) { return (int) Math.round(damageTaken.getOrDefault(id, 0.0)); }
+    public int healingReceivedOf(UUID id) { return (int) Math.round(healingReceived.getOrDefault(id, 0.0)); }
+    public long firstTowerTick() { return firstTowerTick; }
+    public long crystalTick() { return crystalTick; }
+    public int crabKillCount() { return crabKillTicks.size(); }
+
     public UUID queueCurrentPicker() { return currentPicker(); }
     public List<UUID> queuePickOrder() { return List.copyOf(pickOrder); }
     public String queuePickedRole(UUID id) {
@@ -1934,6 +1950,10 @@ public class GameManager {
         pendingResults = new com.myriad.network.NetworkSetup.MatchResultsPayload(
                 winner == null ? "" : winner.getName(), (int)seconds, List.copyOf(resultEntries),
                 hasAiMatch, hasAiMatch ? formatMatchAiBanner() : "", soloRematch);
+        if (hasAiMatch) {
+            com.myriad.game.ai.AiMatchTelemetry.finishMatch(
+                    server, this, winner, crystalTick >= 0 ? "crystal" : "other_end", matchEndTime);
+        }
         try {
             java.nio.file.Files.writeString(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
                     .resolve("myriad_last_match.json"), MatchProgress.JSON.toJson(snapshot()));

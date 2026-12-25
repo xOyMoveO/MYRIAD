@@ -70,14 +70,14 @@ public final class AiActionGateway {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         player.pollInputFailure();
         boolean accepted = VanillaMeleeAttack.tryAuthoritativeMelee(player);
-        return resultFrom(player, accepted, "melee_rejected");
+        return record(player, "basic", -1, resultFrom(player, accepted, "melee_rejected"));
     }
 
     public ActionResult meleeAttackBuffered(AiHeroPlayer player) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         player.pollInputFailure();
         boolean accepted = VanillaMeleeAttack.tryBufferedAndReport(player);
-        return resultFrom(player, accepted, "melee_buffer_rejected");
+        return record(player, "basic", -1, resultFrom(player, accepted, "melee_buffer_rejected"));
     }
 
     public ActionResult magicBulletAttack(AiHeroPlayer player) {
@@ -88,10 +88,10 @@ public final class AiActionGateway {
         int afterCd = MagicBullet.remaining(player);
         InputFailure failure = player.pollInputFailure();
         if (failure != null) {
-            return ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
+            return record(player, "basic", -1, ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT)));
         }
         boolean accepted = afterCd > beforeCd;
-        return accepted ? ActionResult.OK : ActionResult.rejected("magic_bullet_rejected");
+        return record(player, "basic", -1, accepted ? ActionResult.OK : ActionResult.rejected("magic_bullet_rejected"));
     }
 
     public ActionResult yikeBasicAttack(AiHeroPlayer player) {
@@ -112,7 +112,12 @@ public final class AiActionGateway {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         player.pollInputFailure();
         boolean wasDrawing = LuoxiaBow.drawing(player);
-        LuoxiaBow.input(player, action, gesture);
+        if (gesture <= 0) {
+            // Use server-owned monotonic gesture token when caller passes 0 (LuoxiaBow.input rejects token <= 0!).
+            LuoxiaBow.input(player, action);
+        } else {
+            LuoxiaBow.input(player, action, gesture);
+        }
         InputFailure failure = player.pollInputFailure();
         if (failure != null) {
             return ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
@@ -123,7 +128,9 @@ public final class AiActionGateway {
             case LuoxiaBow.RELEASE, LuoxiaBow.CANCEL -> wasDrawing && !nowDrawing;
             default -> false;
         };
-        return accepted ? ActionResult.OK : ActionResult.rejected("bow_gesture_rejected");
+        ActionResult res = accepted ? ActionResult.OK : ActionResult.rejected("bow_gesture_rejected");
+        if (action == LuoxiaBow.RELEASE) record(player, "basic", -1, res);
+        return res;
     }
 
     /** Requests a skill cast on slot 0..4 through SkillSystem.cast. */
@@ -143,7 +150,7 @@ public final class AiActionGateway {
 
         InputFailure failure = player.pollInputFailure();
         if (failure != null) {
-            return ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
+            return record(player, "skill", slot, ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT)));
         }
         int afterToken = AbilityRuntime.castToken(player);
         int afterPlacement = data.getPlacementType();
@@ -152,7 +159,7 @@ public final class AiActionGateway {
                 || afterPlacement != beforePlacement
                 || afterCd > beforeCd
                 || data.getMana() < beforeMana - 1.0E-4F;
-        return accepted ? ActionResult.OK : ActionResult.rejected("cast_rejected");
+        return record(player, "skill", slot, accepted ? ActionResult.OK : ActionResult.rejected("cast_rejected"));
     }
 
     /** Confirms a pending ground-placement skill using the AI's current authoritative eye/look ray. */
@@ -166,10 +173,10 @@ public final class AiActionGateway {
         CharacterActions.confirmPlacement(player);
         InputFailure failure = player.pollInputFailure();
         if (failure != null) {
-            return ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
+            return record(player, "placement_confirm", -1, ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT)));
         }
         boolean accepted = AbilityRuntime.castToken(player) != beforeToken || data.getPlacementType() != beforePlacement;
-        return accepted ? ActionResult.OK : ActionResult.rejected("placement_rejected");
+        return record(player, "placement_confirm", -1, accepted ? ActionResult.OK : ActionResult.rejected("placement_rejected"));
     }
 
     public ActionResult cancelPlacement(AiHeroPlayer player) {
@@ -177,7 +184,7 @@ public final class AiActionGateway {
         PlayerData data = PlayerDataProvider.get(player);
         boolean hadPending = data != null && data.getPlacementType() != 0;
         CharacterActions.cancelPlacement(player);
-        return hadPending ? ActionResult.OK : ActionResult.rejected("no_pending_placement");
+        return record(player, "placement_cancel", -1, hadPending ? ActionResult.OK : ActionResult.rejected("no_pending_placement"));
     }
 
     public ActionResult crescentGesture(AiHeroPlayer player, int gesture,
@@ -218,7 +225,8 @@ public final class AiActionGateway {
         if (role == null || role.isBlank()) return ActionResult.rejected("no_character");
         int previousRank = data.skillLevel(skillId);
         ProgressAction action = new ProgressAction(player.nextProgressSequence(), role, skillId, previousRank, 0L);
-        return action.handleAndReport(player) ? ActionResult.OK : ActionResult.rejected("skill_upgrade_rejected");
+        return record(player, "skill_learn", -1,
+                action.handleAndReport(player) ? ActionResult.OK : ActionResult.rejected("skill_upgrade_rejected"));
     }
 
     /** Purchases one attribute point using the authoritative quote and ProgressAction gate. */
@@ -247,7 +255,8 @@ public final class AiActionGateway {
         if (role == null || role.isBlank()) return ActionResult.rejected("no_character");
         ProgressAction action = new ProgressAction(
                 player.nextProgressSequence(), role, ProgressAction.ATTRIBUTE + attributeKey, expectedRank, quote);
-        return action.handleAndReport(player) ? ActionResult.OK : ActionResult.rejected("attribute_buy_rejected");
+        return record(player, "attr_buy", -1,
+                action.handleAndReport(player) ? ActionResult.OK : ActionResult.rejected("attribute_buy_rejected"));
     }
 
     /** Chooses an attribute specialization at rank 4/8 via ProgressAction. */
@@ -270,14 +279,14 @@ public final class AiActionGateway {
             return ActionResult.rejected("invalid_supply");
         }
         boolean bought = TacticalSupplySystem.buy(player, supplyId);
-        return bought ? ActionResult.OK : ActionResult.rejected("supply_buy_rejected");
+        return record(player, "supply_buy", -1, bought ? ActionResult.OK : ActionResult.rejected("supply_buy_rejected"));
     }
 
     /** Uses a tactical belt slot or explicit supply item slot via TacticalSupplySystem. */
     public ActionResult useSupplyBelt(AiHeroPlayer player, int beltSlot) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         boolean used = TacticalSupplySystem.tryUseBeltSlot(player, beltSlot);
-        return used ? ActionResult.OK : ActionResult.rejected("supply_use_rejected");
+        return record(player, "supply_use", beltSlot, used ? ActionResult.OK : ActionResult.rejected("supply_use_rejected"));
     }
 
     public ActionResult requestRecall(AiHeroPlayer player) {
@@ -285,7 +294,7 @@ public final class AiActionGateway {
         boolean wasChanneling = RecallSystem.isChanneling(player);
         RecallSystem.request(player);
         boolean nowChanneling = RecallSystem.isChanneling(player);
-        return (!wasChanneling && nowChanneling) ? ActionResult.OK : ActionResult.rejected("recall_rejected");
+        return record(player, "recall", -1, (!wasChanneling && nowChanneling) ? ActionResult.OK : ActionResult.rejected("recall_rejected"));
     }
 
     public ActionResult cancelRecall(AiHeroPlayer player) {
@@ -316,6 +325,13 @@ public final class AiActionGateway {
                 && !player.isRemoved()
                 && !player.hasDisconnected()
                 && AiMatchRuntime.isRegisteredAiForCurrentMatch(player);
+    }
+
+    private static ActionResult record(AiHeroPlayer player, String kind, int slot, ActionResult res) {
+        if (player != null && res != null) {
+            AiMatchTelemetry.recordAction(player.getUUID(), kind, slot, res.accepted(), res.reason());
+        }
+        return res;
     }
 
     private static ActionResult resultFrom(AiHeroPlayer player, boolean accepted, String fallbackReason) {

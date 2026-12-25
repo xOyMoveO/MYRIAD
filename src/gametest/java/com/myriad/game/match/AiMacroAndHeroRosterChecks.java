@@ -182,7 +182,15 @@ public final class AiMacroAndHeroRosterChecks {
         suite.check(!AiMacroPlanner.shouldRecallNow(nearSpawnBattered, plan1),
                 "within 32 blocks of own fountain, AI walks straight in instead of stopping to channel recall");
 
-        // Step 2: Inside own fountain healing (70% HP, 60% mana) -> MUST stay in fountain until topped up!
+        // Step 2a: At 8.5 blocks from fountain center (inside 10b shop radius, OUTSIDE 6b heal pad!) at 55% HP:
+        // MUST keep walking onto the fountain heal pad instead of freezing outside it!
+        var shopEdgeNotHealPad = obsAt(925, selfId, "hanze", AiHeroPool.Role.MAGE,
+                ownFountain.add(8.5, 0, 0), true, 55f, 50f, List.of(respawnedAlly), List.of());
+        var decEdge = micro.evaluate(shopEdgeNotHealPad, mem, ownFountain, true, 925);
+        suite.check(decEdge.moveGoal().distanceTo(ownFountain) < 0.1,
+                "recovering AI at 8.5b shop edge keeps walking onto 6b fountain heal pad instead of stopping outside");
+
+        // Step 2b: Inside own fountain healing (70% HP, 60% mana) -> MUST stay in fountain until topped up!
         var healingInFountain = obsAt(930, selfId, "hanze", AiHeroPool.Role.MAGE,
                 ownFountain, true, 70f, 60f, List.of(respawnedAlly), List.of());
         var plan2 = macro.evaluate(healingInFountain, mem, seat, 930);
@@ -195,6 +203,21 @@ public final class AiMacroAndHeroRosterChecks {
         var plan3 = macro.evaluate(recovered, mem, seat, 960);
         suite.check(!macro.isRecoveringToFountain() && plan3.directive() != AiMacroPlanner.Directive.RECALL_SAFETY,
                 "recovered AI (>=88% HP & >=72% mana) cleanly releases fountain latch and rejoins lane");
+
+        // Step 3b: Active enemy minion wave at mid (x=10) while new allied wave spawned way back at x=-24 ->
+        // healthy melee AI walks directly to the enemy minion to farm it instead of idling back between friendly towers!
+        var enemyMinionMid = new AiObservation.ObjectiveView(UUID.randomUUID(), "MINION", Faction.DESTRUCTION, 0,
+                new Vec3(10, 64, 0), 250f, 300f, null, 0.0);
+        var freshAllyMinionBase = new AiObservation.ObjectiveView(UUID.randomUUID(), "MINION", Faction.GUARDIAN, 0,
+                new Vec3(-24, 64, 0), 300f, 300f, null, 0.0);
+        var farmWaveObs = new AiObservation(970,
+                obsAt(970, selfId, "chixiao", AiHeroPool.Role.VANGUARD, new Vec3(-5, 64, 0), false, 95f, 100f, List.of(), List.of()).self(),
+                List.of(), List.of(), List.of(enemyMinionMid, freshAllyMinionBase), List.of(),
+                List.of(), List.of(), List.of(), recovered.arena());
+        var farmPlan = macro.evaluate(farmWaveObs, mem, seat, 970);
+        suite.check(farmPlan.directive() == AiMacroPlanner.Directive.HOLD_MID_LANE
+                        && farmPlan.goal().distanceTo(enemyMinionMid.pos()) <= 3.5,
+                "melee AI actively farms mid enemy minion instead of retreating to newly spawned allied wave");
 
         // Step 4: Lv.2 roamer (Chixiao) does NOT abandon mid lane XP for wing camps!
         var lv2Self = new AiObservation.SelfState(

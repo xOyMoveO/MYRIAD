@@ -159,6 +159,10 @@ public final class AiDraftAndLifecycleChecks {
                 ServerPlayer sp = server.getPlayerList().getPlayer(picker);
                 long tok = QueueLobby.snapshot(sp).pickToken();
                 QueueLobby.handle(sp, new LobbyNetworking.Action("lock", humanChoices.get(picker), tok));
+                // If an earlier enemy AI (which cannot see our team-only highlight) already took our choice, lock a fallback!
+                if (picker.equals(gm.queueCurrentPicker())) {
+                    QueueLobby.handle(sp, new LobbyNetworking.Action("lock", "sulan", tok));
+                }
             }
             tick(suite, 1);
         }

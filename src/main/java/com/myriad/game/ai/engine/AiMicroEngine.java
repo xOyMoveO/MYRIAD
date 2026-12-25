@@ -106,16 +106,14 @@ public final class AiMicroEngine {
         updateRecentBurstWindow(self.hpRatio(), now);
         var enemies = memory.trackedEnemies();
 
-        // Hard recovery latch: if heading back to fountain to recover (or topping up inside fountain),
-        // stay committed to RETREAT instead of U-turning to follow a respawned teammate back into lane!
+        // Hard recovery latch: walk ALL THE WAY onto the actual 6-block fountain healing pad (dist <= 3.5b),
+        // NOT stopping at the 10-block shop radius edge where fountain healing doesn't tick!
         if (recoveringToFountain) {
             currentStance = Stance.RETREAT;
             stanceLockedUntilTick = now + STANCE_HYSTERESIS_TICKS;
             AiReactionBuffer.TrackedEnemy nearestPursuer = findNearestVisibleEnemy(self.pos(), enemies, 16.0);
-            Vec3 goal = obs.arena().ownFountain();
-            if (self.inOwnFountain()) {
-                goal = self.pos(); // Stay inside fountain until topped up!
-            }
+            Vec3 fountainCenter = obs.arena().ownFountain();
+            Vec3 goal = self.pos().distanceToSqr(fountainCenter) <= 12.25 ? self.pos() : fountainCenter;
             return new Decision(Stance.RETREAT, nearestPursuer == null ? null : nearestPursuer.id,
                     null, goal,
                     nearestPursuer == null ? null : nearestPursuer.lastKnownPos.add(0, 1.0, 0),
@@ -203,7 +201,22 @@ public final class AiMicroEngine {
         // 4. Compute role-specific move goal and aim point.
         if (currentStance == Stance.RETREAT) {
             Vec3 retreatGoal = obs.arena().ownFountain();
-            if (bestVisible != null && self.pos().distanceToSqr(obs.arena().ownFountain()) > 400.0) {
+            if (underEnemyTowerWithoutMinions) {
+                // Locked by or inside an unescorted enemy tower: sprint radially OUT of the tower toward own fountain!
+                AiObservation.ObjectiveView dangerTower = findDangerEnemyTower(obs, self.pos());
+                if (dangerTower != null) {
+                    Vec3 outFromTower = self.pos().subtract(dangerTower.pos()).multiply(1, 0, 1);
+                    Vec3 towardHome = obs.arena().ownFountain().subtract(self.pos()).multiply(1, 0, 1);
+                    Vec3 escapeDir = outFromTower.lengthSqr() > 1.0E-4 ? outFromTower.normalize() : Vec3.ZERO;
+                    if (towardHome.lengthSqr() > 1.0E-4) {
+                        escapeDir = escapeDir.scale(0.60).add(towardHome.normalize().scale(0.40));
+                    }
+                    if (escapeDir.lengthSqr() > 1.0E-4) {
+                        double r = (dangerTower.towerRange() > 0 ? dangerTower.towerRange() : 10.5) + 4.0;
+                        retreatGoal = dangerTower.pos().add(escapeDir.normalize().scale(r));
+                    }
+                }
+            } else if (bestVisible != null && self.pos().distanceToSqr(obs.arena().ownFountain()) > 400.0) {
                 // Blend away from pursuer with direct line toward own fountain so escape never stalls.
                 Vec3 away = self.pos().subtract(bestVisible.lastKnownPos).multiply(1, 0, 1);
                 if (away.lengthSqr() > 1.0E-4) {
@@ -382,6 +395,7 @@ public final class AiMicroEngine {
 
         // Context-steering hazard sidestep (strictly reads causally delayed visibleHazards; active on NORMAL/HARD).
         Vec3 dodgeOffset = computeProjectileDodgeOffset(obs, self.pos(), diff);
+        boolean activelyDodging = dodgeOffset.lengthSqr() > 1.0E-4;
 
         if (urgentAlly != null && (self.role() == AiHeroPool.Role.SUPPORT || self.role().isFrontline())) {
             // Stand between endangered ally and threat to peel/body-block.
@@ -389,10 +403,10 @@ public final class AiMicroEngine {
         }
 
         double dist = self.pos().distanceTo(ePos);
-        // Periodic lateral strafe sign alternating every ~1.2s (deterministic per hero, breaks straight-line predictability).
+        // Periodic lateral strafe sign alternating every ~1.2s (suppressed while actively dodging a projectile so they never cancel!).
         int strafeSign = (((now / 24L) + Math.abs(self.playerId().hashCode())) & 1L) == 0L ? 1 : -1;
         Vec3 toEnemy = ePos.subtract(self.pos()).multiply(1, 0, 1);
-        Vec3 lateral = toEnemy.lengthSqr() > 1.0E-4
+        Vec3 lateral = (!activelyDodging && toEnemy.lengthSqr() > 1.0E-4)
                 ? new Vec3(-toEnemy.z, 0, toEnemy.x).normalize().scale(strafeSign)
                 : Vec3.ZERO;
 
@@ -480,16 +494,21 @@ public final class AiMicroEngine {
     }
 
     public static boolean isInEnemyTowerDanger(AiObservation obs, Vec3 pos) {
+        return findDangerEnemyTower(obs, pos) != null;
+    }
+
+    private static AiObservation.ObjectiveView findDangerEnemyTower(AiObservation obs, Vec3 pos) {
+        AiObservation.ObjectiveView fallback = null;
         for (var obj : obs.objectives()) {
             if (!obj.isTower() || obj.faction() == obs.self().faction()) continue;
             double r = obj.towerRange() > 0 ? obj.towerRange() : 10.5;
             if (pos.distanceToSqr(obj.pos()) > r * r) continue;
-            // Locked directly onto us -> immediate danger!
-            if (obs.self().playerId().equals(obj.towerLockTarget())) return true;
+            // Locked directly onto us -> highest priority immediate danger!
+            if (obs.self().playerId().equals(obj.towerLockTarget())) return obj;
             // Inside tower range without allied minions tanking -> danger!
-            if (!hasAlliedMinionUnderTower(obs, obj)) return true;
+            if (!hasAlliedMinionUnderTower(obs, obj)) fallback = obj;
         }
-        return false;
+        return fallback;
     }
 
     private static boolean isPointInsideEnemyTower(AiObservation obs, Vec3 point) {

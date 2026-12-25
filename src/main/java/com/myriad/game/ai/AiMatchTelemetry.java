@@ -1,0 +1,502 @@
+package com.myriad.game.ai;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.myriad.Myriad;
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.HeroRespawnSystem;
+import com.myriad.game.ai.engine.AiMicroEngine;
+import com.myriad.game.ai.engine.AiSchedulerBudget;
+import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.player.PlayerData;
+import com.myriad.player.PlayerDataProvider;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Lightweight, zero-interference full-match AI telemetry collector for 3v3 exhibition & playtest analysis.
+ *
+ * <p>Tracks per-seat combat actions, skill accept/reject ratios, stance/directive distribution,
+ * oscillation counts, fountain recovery time, stuck/stall indicators, periodic 10-second timeline
+ * snapshots, and full end-of-match statistics. File export is enabled explicitly (e.g. via
+ * {@code /myriad ai spectate}) so headless tests remain clean.
+ */
+public final class AiMatchTelemetry {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson COMPACT_GSON = new Gson();
+    private static final long TIMELINE_INTERVAL_TICKS = 200L; // 10 seconds
+
+    private static boolean fileExportEnabled = false;
+    private static UUID currentMatchId;
+    private static long matchStartTick = -1L;
+    private static long lastTimelineTick = -1L;
+    private static Path activeSummaryPath;
+    private static Path activeTimelinePath;
+    private static final Map<UUID, SeatTelemetry> SEATS = new LinkedHashMap<>();
+
+    private static final class SeatTelemetry {
+        final int seatIndex;
+        final String displayName;
+        final String faction;
+        final String difficulty;
+        String hero = "";
+        String buildName = "";
+
+        int aliveTicks;
+        int deadTicks;
+        int inFountainTicks;
+        int fountainRecoveryTicks;
+        int fountainLatchEntries;
+        boolean wasRecovering;
+        int stuckStage1Ticks;
+        int stuckStage2Ticks;
+        int stuckStage3Ticks;
+        int lowMotionAliveTicks;
+        double distanceTraveled;
+        Vec3 lastPos;
+        Vec3 motionWindowAnchor;
+        long motionWindowTick = -1L;
+
+        String lastStance = "";
+        int stanceTransitions;
+        final Map<String, Integer> stanceTicks = new LinkedHashMap<>();
+        final Map<String, Integer> directiveTicks = new LinkedHashMap<>();
+
+        int basicAccepted;
+        int basicRejected;
+        final int[] skillAccepted = new int[4];
+        final int[] skillRejected = new int[4];
+        int placementConfirmed;
+        int placementCancelled;
+        int recallStarted;
+        int suppliesBought;
+        int suppliesUsed;
+        int attributesBought;
+        int skillsLearned;
+        final Map<String, Integer> rejectReasons = new LinkedHashMap<>();
+
+        SeatTelemetry(MatchSeat seat) {
+            this.seatIndex = seat.seatIndex();
+            this.displayName = seat.displayName();
+            this.faction = seat.faction().getName();
+            this.difficulty = seat.difficulty() == null ? "" : seat.difficulty().id();
+        }
+    }
+
+    private AiMatchTelemetry() {}
+
+    public static void setFileExportEnabled(boolean enabled) {
+        fileExportEnabled = enabled;
+    }
+
+    public static boolean isFileExportEnabled() {
+        return fileExportEnabled;
+    }
+
+    public static Path activeSummaryPath() {
+        return activeSummaryPath;
+    }
+
+    public static Path activeTimelinePath() {
+        return activeTimelinePath;
+    }
+
+    public static void beginMatch(UUID matchId, List<MatchSeat> seats) {
+        SEATS.clear();
+        currentMatchId = matchId;
+        matchStartTick = -1L;
+        lastTimelineTick = -1L;
+        activeSummaryPath = null;
+        activeTimelinePath = null;
+        if (seats == null) return;
+        for (MatchSeat seat : seats) {
+            if (seat.isAi()) {
+                SEATS.put(seat.playerId(), new SeatTelemetry(seat));
+            }
+        }
+    }
+
+    public static void recordAction(UUID playerId, String kind, int slot, boolean accepted, String reason) {
+        SeatTelemetry st = SEATS.get(playerId);
+        if (st == null) return;
+        switch (kind) {
+            case "basic" -> {
+                if (accepted) st.basicAccepted++;
+                else st.basicRejected++;
+            }
+            case "skill" -> {
+                if (slot >= 0 && slot < 4) {
+                    if (accepted) st.skillAccepted[slot]++;
+                    else st.skillRejected[slot]++;
+                }
+            }
+            case "placement_confirm" -> {
+                if (accepted) st.placementConfirmed++;
+            }
+            case "placement_cancel" -> {
+                if (accepted) st.placementCancelled++;
+            }
+            case "recall" -> {
+                if (accepted) st.recallStarted++;
+            }
+            case "supply_buy" -> {
+                if (accepted) st.suppliesBought++;
+            }
+            case "supply_use" -> {
+                if (accepted) st.suppliesUsed++;
+            }
+            case "attr_buy" -> {
+                if (accepted) st.attributesBought++;
+            }
+            case "skill_learn" -> {
+                if (accepted) st.skillsLearned++;
+            }
+            default -> { }
+        }
+        if (!accepted && reason != null && !reason.isBlank()) {
+            st.rejectReasons.merge(kind + ":" + reason, 1, Integer::sum);
+        }
+    }
+
+    public static void sampleTick(MinecraftServer server, GameManager gm, long now) {
+        if (server == null || gm == null || gm.getPhase() != GameManager.Phase.PLAYING || SEATS.isEmpty()) {
+            return;
+        }
+        if (matchStartTick < 0L) {
+            matchStartTick = now;
+            lastTimelineTick = now - TIMELINE_INTERVAL_TICKS;
+            initExportPaths(server);
+        }
+
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            SeatTelemetry st = SEATS.get(ai.getUUID());
+            if (st == null) continue;
+            PlayerData data = PlayerDataProvider.get(ai);
+            if (data != null && data.getCharacterId() != null && !data.getCharacterId().isBlank()) {
+                st.hero = data.getCharacterId();
+            }
+
+            boolean alive = ai.isAlive() && !ai.isSpectator() && !HeroRespawnSystem.isWaiting(ai);
+            if (!alive) {
+                st.deadTicks++;
+                st.lastPos = null;
+                st.motionWindowAnchor = null;
+                continue;
+            }
+            st.aliveTicks++;
+            if (com.myriad.game.BaseRules.canBuySupplies(ai)) {
+                st.inFountainTicks++;
+            }
+
+            Vec3 pos = ai.position();
+            if (st.lastPos != null) {
+                double step = pos.distanceTo(st.lastPos);
+                if (step < 15.0) st.distanceTraveled += step;
+            }
+            st.lastPos = pos;
+
+            if (st.motionWindowAnchor == null) {
+                st.motionWindowAnchor = pos;
+                st.motionWindowTick = now;
+            } else if (now - st.motionWindowTick >= 20L) {
+                if (pos.distanceToSqr(st.motionWindowAnchor) < 0.04
+                        && !com.myriad.game.BaseRules.canBuySupplies(ai)
+                        && !com.myriad.game.lobby.RecallSystem.isChanneling(ai)) {
+                    st.lowMotionAliveTicks += 20;
+                }
+                st.motionWindowAnchor = pos;
+                st.motionWindowTick = now;
+            }
+
+            AiSeatController ctrl = AiMatchRuntime.controller(ai.getUUID());
+            if (ctrl instanceof AiTacticalBrain brain) {
+                AiMicroEngine.Decision dec = brain.lastMicroDecision();
+                if (dec != null && dec.stance() != null) {
+                    String stanceName = dec.stance().name();
+                    st.stanceTicks.merge(stanceName, 1, Integer::sum);
+                    if (!st.lastStance.isEmpty() && !st.lastStance.equals(stanceName)) {
+                        st.stanceTransitions++;
+                    }
+                    st.lastStance = stanceName;
+                }
+                int stuck = brain.navigator().stuckStage();
+                if (stuck == 1) st.stuckStage1Ticks++;
+                else if (stuck == 2) st.stuckStage2Ticks++;
+                else if (stuck >= 3) st.stuckStage3Ticks++;
+
+                var macro = brain.macroAdvisor();
+                if (macro instanceof AiMacroPlanner planner) {
+                    st.directiveTicks.merge(planner.lastPlan().directive().name(), 1, Integer::sum);
+                    boolean rec = planner.isRecoveringToFountain();
+                    if (rec) st.fountainRecoveryTicks++;
+                    if (rec && !st.wasRecovering) st.fountainLatchEntries++;
+                    st.wasRecovering = rec;
+                }
+                if (brain.heroPlugin() instanceof AiHeroCombatRouter router) {
+                    st.buildName = router.buildName();
+                }
+            }
+        }
+
+        if (fileExportEnabled && now - lastTimelineTick >= TIMELINE_INTERVAL_TICKS) {
+            lastTimelineTick = now;
+            appendTimelineSnapshot(server, gm, now);
+            writeSummaryFile(server, gm, null, "in_progress", now, false);
+        }
+    }
+
+    public static void finishMatch(MinecraftServer server, GameManager gm, Faction winner, String endReason, long now) {
+        if (server == null || gm == null || SEATS.isEmpty()) return;
+        if (fileExportEnabled) {
+            initExportPaths(server);
+            appendTimelineSnapshot(server, gm, now);
+            writeSummaryFile(server, gm, winner, endReason, now, true);
+        }
+    }
+
+    public static Path writeLiveReport(MinecraftServer server, GameManager gm, long now) {
+        if (server == null || gm == null || SEATS.isEmpty()) return null;
+        initExportPaths(server);
+        writeSummaryFile(server, gm, null, "live_snapshot", now, false);
+        return activeSummaryPath;
+    }
+
+    public static List<String> formatChatSummary(MinecraftServer server, GameManager gm, long now) {
+        List<String> lines = new ArrayList<>();
+        long elapsedSec = matchStartTick < 0L ? 0L : Math.max(0L, (now - matchStartTick) / 20L);
+        var perf = AiSchedulerBudget.snapshotTelemetry();
+        lines.add(String.format(java.util.Locale.ROOT,
+                "[AI-Telemetry] %02d:%02d | phase=%s | 5/6-AI P50=%.3fms P95=%.3fms P99=%.3fms",
+                elapsedSec / 60, elapsedSec % 60, gm.getPhase().name(), perf.p50Ms(), perf.p95Ms(), perf.p99Ms()));
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            UUID id = ai.getUUID();
+            SeatTelemetry st = SEATS.get(id);
+            PlayerData d = PlayerDataProvider.get(ai);
+            if (st == null || d == null) continue;
+            int totalSkillCasts = st.skillAccepted[0] + st.skillAccepted[1] + st.skillAccepted[2] + st.skillAccepted[3];
+            lines.add(String.format(java.util.Locale.ROOT,
+                    "  [%s] %s (%s) Lv.%d K/D/A=%d/%d/%d Dmg=%d Taken=%d Heal=%d Gold=%d Casts=%d(%d/%d/%d/%d) Basic=%d/%d Stuck3=%dt",
+                    st.faction, st.displayName, st.hero, d.getLevel(),
+                    gm.killsOf(id), gm.deathsOf(id), gm.assistsOf(id),
+                    gm.heroDamageOf(id), gm.damageTakenOf(id), gm.healingReceivedOf(id),
+                    d.getMatchGoldEarned(), totalSkillCasts,
+                    st.skillAccepted[0], st.skillAccepted[1], st.skillAccepted[2], st.skillAccepted[3],
+                    st.basicAccepted, st.basicRejected, st.stuckStage3Ticks));
+        }
+        return lines;
+    }
+
+    private static void initExportPaths(MinecraftServer server) {
+        if (activeSummaryPath != null && activeTimelinePath != null) return;
+        try {
+            Path dir = resolveTelemetryDir(server);
+            Files.createDirectories(dir);
+            String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+            String shortId = currentMatchId == null ? "none" : currentMatchId.toString().substring(0, 8);
+            activeSummaryPath = dir.resolve("match-" + stamp + "-" + shortId + "-summary.json");
+            activeTimelinePath = dir.resolve("match-" + stamp + "-" + shortId + "-timeline.jsonl");
+        } catch (Exception ex) {
+            Myriad.LOGGER.warn("[ai-telemetry] failed to initialize output directory", ex);
+        }
+    }
+
+    public static Path resolveTelemetryDir(MinecraftServer server) {
+        Path base = server == null ? Path.of(".") : server.getServerDirectory();
+        Path abs = base.toAbsolutePath().normalize();
+        // If running inside repo/run-fabric-client or repo/run-fabric-server, write directly into repo/outputs/ai-telemetry!
+        if (abs.getParent() != null && Files.exists(abs.getParent().resolve("gradle.properties"))) {
+            return abs.getParent().resolve("outputs").resolve("ai-telemetry");
+        }
+        return abs.resolve("outputs").resolve("ai-telemetry");
+    }
+
+    private static void appendTimelineSnapshot(MinecraftServer server, GameManager gm, long now) {
+        if (activeTimelinePath == null) return;
+        try {
+            Map<String, Object> snap = new LinkedHashMap<>();
+            long elapsedTicks = matchStartTick < 0L ? 0L : Math.max(0L, now - matchStartTick);
+            snap.put("tick", now);
+            snap.put("elapsedSec", elapsedTicks / 20.0);
+            snap.put("phase", gm.getPhase().name());
+
+            List<Map<String, Object>> structs = new ArrayList<>();
+            for (var u : LaneSystem.activeUnitSnapshots()) {
+                if ("TOWER".equals(u.kind()) || "CRYSTAL".equals(u.kind())) {
+                    Map<String, Object> s = new LinkedHashMap<>();
+                    s.put("kind", u.kind());
+                    s.put("faction", u.faction().getName());
+                    s.put("tier", u.tier());
+                    s.put("hp", Math.round(u.health()));
+                    s.put("maxHp", Math.round(u.maxHealth()));
+                    structs.add(s);
+                }
+            }
+            snap.put("structures", structs);
+
+            List<Map<String, Object>> heroes = new ArrayList<>();
+            for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+                UUID id = ai.getUUID();
+                SeatTelemetry st = SEATS.get(id);
+                PlayerData d = PlayerDataProvider.get(ai);
+                if (st == null || d == null) continue;
+                Map<String, Object> h = new LinkedHashMap<>();
+                h.put("seat", st.seatIndex);
+                h.put("faction", st.faction);
+                h.put("hero", st.hero);
+                h.put("alive", ai.isAlive() && !HeroRespawnSystem.isWaiting(ai));
+                h.put("lv", d.getLevel());
+                h.put("hpPct", Math.round(ai.getHealth() * 100.0 / Math.max(1.0, ai.getMaxHealth())));
+                h.put("gold", d.getGold());
+                h.put("totalGold", d.getMatchGoldEarned());
+                h.put("k", gm.killsOf(id));
+                h.put("d", gm.deathsOf(id));
+                h.put("a", gm.assistsOf(id));
+                h.put("dmg", gm.heroDamageOf(id));
+                h.put("taken", gm.damageTakenOf(id));
+                h.put("heal", gm.healingReceivedOf(id));
+                h.put("x", Math.round(ai.getX() * 10.0) / 10.0);
+                h.put("z", Math.round(ai.getZ() * 10.0) / 10.0);
+                h.put("stance", st.lastStance);
+                AiSeatController ctrl = AiMatchRuntime.controller(id);
+                if (ctrl instanceof AiTacticalBrain brain && brain.macroAdvisor() instanceof AiMacroPlanner p) {
+                    h.put("directive", p.lastPlan().directive().name());
+                    h.put("recovering", p.isRecoveringToFountain());
+                }
+                heroes.add(h);
+            }
+            snap.put("heroes", heroes);
+            Files.writeString(activeTimelinePath, COMPACT_GSON.toJson(snap) + "\n",
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (Exception ex) {
+            Myriad.LOGGER.warn("[ai-telemetry] failed to append timeline snapshot", ex);
+        }
+    }
+
+    private static void writeSummaryFile(
+            MinecraftServer server, GameManager gm, Faction winner, String endReason, long now, boolean finalDump) {
+        if (activeSummaryPath == null) return;
+        try {
+            Map<String, Object> root = new LinkedHashMap<>();
+            long elapsedTicks = matchStartTick < 0L ? 0L : Math.max(0L, now - matchStartTick);
+            root.put("matchId", currentMatchId == null ? "" : currentMatchId.toString());
+            root.put("final", finalDump);
+            root.put("endReason", endReason);
+            root.put("winner", winner == null ? "" : winner.getName());
+            root.put("tempo", GameManager.combatTempo().name());
+            root.put("elapsedTicks", elapsedTicks);
+            root.put("durationSeconds", elapsedTicks / 20.0);
+            root.put("firstTowerTick", gm.firstTowerTick());
+            root.put("crystalTick", gm.crystalTick());
+            root.put("crabKills", gm.crabKillCount());
+            root.put("timelinePath", activeTimelinePath == null ? "" : activeTimelinePath.toString());
+
+            var perf = AiSchedulerBudget.snapshotTelemetry();
+            Map<String, Object> perfMap = new LinkedHashMap<>();
+            perfMap.put("samples", perf.samples());
+            perfMap.put("p50Ms", perf.p50Ms());
+            perfMap.put("p95Ms", perf.p95Ms());
+            perfMap.put("p99Ms", perf.p99Ms());
+            perfMap.put("maxMs", perf.maxMs());
+            perfMap.put("degradedCalls", perf.degradedCalls());
+            root.put("aiPerf", perfMap);
+
+            List<Map<String, Object>> structs = new ArrayList<>();
+            for (var u : LaneSystem.activeUnitSnapshots()) {
+                if ("TOWER".equals(u.kind()) || "CRYSTAL".equals(u.kind())) {
+                    Map<String, Object> s = new LinkedHashMap<>();
+                    s.put("kind", u.kind());
+                    s.put("faction", u.faction().getName());
+                    s.put("tier", u.tier());
+                    s.put("hp", Math.round(u.health()));
+                    s.put("maxHp", Math.round(u.maxHealth()));
+                    structs.add(s);
+                }
+            }
+            root.put("structures", structs);
+
+            List<Map<String, Object>> seatsList = new ArrayList<>();
+            for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+                UUID id = ai.getUUID();
+                SeatTelemetry st = SEATS.get(id);
+                PlayerData d = PlayerDataProvider.get(ai);
+                if (st == null || d == null) continue;
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("seatIndex", st.seatIndex);
+                m.put("displayName", st.displayName);
+                m.put("faction", st.faction);
+                m.put("difficulty", st.difficulty);
+                m.put("hero", st.hero);
+                m.put("buildName", st.buildName);
+                m.put("level", d.getLevel());
+                m.put("gold", d.getGold());
+                m.put("totalGoldEarned", d.getMatchGoldEarned());
+                m.put("kills", gm.killsOf(id));
+                m.put("deaths", gm.deathsOf(id));
+                m.put("assists", gm.assistsOf(id));
+                m.put("heroDamage", gm.heroDamageOf(id));
+                m.put("damageTaken", gm.damageTakenOf(id));
+                m.put("healingReceived", gm.healingReceivedOf(id));
+                m.put("skillsLearned", new LinkedHashMap<>(d.getSkillLevels()));
+                Map<String, Integer> attrs = new LinkedHashMap<>();
+                for (String key : com.myriad.character.FirstGroupGrowth.ATTRIBUTES) {
+                    int r = d.firstGroupAttribute(key);
+                    if (r > 0) attrs.put(key, r);
+                }
+                m.put("attributes", attrs);
+                m.put("aliveTicks", st.aliveTicks);
+                m.put("deadTicks", st.deadTicks);
+                m.put("inFountainTicks", st.inFountainTicks);
+                m.put("fountainRecoveryTicks", st.fountainRecoveryTicks);
+                m.put("fountainLatchEntries", st.fountainLatchEntries);
+                m.put("distanceTraveled", Math.round(st.distanceTraveled * 10.0) / 10.0);
+                m.put("lowMotionAliveTicks", st.lowMotionAliveTicks);
+                m.put("stuckStage1Ticks", st.stuckStage1Ticks);
+                m.put("stuckStage2Ticks", st.stuckStage2Ticks);
+                m.put("stuckStage3Ticks", st.stuckStage3Ticks);
+                m.put("stanceTransitions", st.stanceTransitions);
+                m.put("stanceTicks", st.stanceTicks);
+                m.put("directiveTicks", st.directiveTicks);
+                m.put("basicAccepted", st.basicAccepted);
+                m.put("basicRejected", st.basicRejected);
+                m.put("skillAccepted", st.skillAccepted);
+                m.put("skillRejected", st.skillRejected);
+                m.put("placementConfirmed", st.placementConfirmed);
+                m.put("placementCancelled", st.placementCancelled);
+                m.put("recallStarted", st.recallStarted);
+                m.put("suppliesBought", st.suppliesBought);
+                m.put("suppliesUsed", st.suppliesUsed);
+                m.put("attributesBought", st.attributesBought);
+                m.put("skillsLearnedCount", st.skillsLearned);
+                // Top 8 rejection reasons for quick diagnosis.
+                Map<String, Integer> topRejects = new LinkedHashMap<>();
+                st.rejectReasons.entrySet().stream()
+                        .sorted(Map.Entry.<String, Integer>comparingByValue(Comparator.reverseOrder()))
+                        .limit(8)
+                        .forEach(e -> topRejects.put(e.getKey(), e.getValue()));
+                m.put("topRejectReasons", topRejects);
+                seatsList.add(m);
+            }
+            root.put("seats", seatsList);
+
+            String json = GSON.toJson(root);
+            Files.writeString(activeSummaryPath, json);
+            Path latest = activeSummaryPath.getParent().resolve("latest-summary.json");
+            Files.writeString(latest, json);
+        } catch (Exception ex) {
+            Myriad.LOGGER.warn("[ai-telemetry] failed to write summary", ex);
+        }
+    }
+}

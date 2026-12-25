@@ -219,6 +219,7 @@ public final class AiMatchRuntime {
                 throw new IllegalArgumentException("Duplicate seat UUID: " + seat.playerId());
             }
         }
+        AiMatchTelemetry.beginMatch(matchId, seats);
     }
 
     public static void onSeatLocked(UUID playerId, CharacterType type) {
@@ -585,6 +586,9 @@ public final class AiMatchRuntime {
                 fault.lastReason = faultReason;
                 attemptSilentRecovery(ai, seat, ctrl, fault, gameTime);
             }
+        }
+        if (phase == GameManager.Phase.PLAYING) {
+            AiMatchTelemetry.sampleTick(server, gm, gameTime);
         }
     }
 

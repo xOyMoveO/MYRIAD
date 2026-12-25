@@ -99,6 +99,8 @@ public final class AiTacticalBrain implements AiSeatController {
     public AiNavigator navigator() { return navigator; }
     public AiMicroEngine microEngine() { return microEngine; }
     public AiMicroEngine.Decision lastMicroDecision() { return cachedMicro; }
+    public MacroAdvisor macroAdvisor() { return macroAdvisor; }
+    public HeroCombatPlugin heroPlugin() { return heroPlugin; }
 
     @Override
     public void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion,
@@ -158,11 +160,20 @@ public final class AiTacticalBrain implements AiSeatController {
 
             // 4. Every-tick bounded terrain navigation + single authoritative move & aim submission.
             boolean channelingRecall = RecallSystem.isChanneling(player);
-            if (channelingRecall && delayed.visibleEnemies().isEmpty()) {
-                // Hold still while safely channeling recall so movement does not cancel recall.
-                motion.submitMove(AiMotionController.MoveInput.NONE, gameTime);
-                legitimatelyWaiting = true;
-                return;
+            if (channelingRecall) {
+                // Hold completely still while channeling recall unless an enemy is dangerously close (<16b)!
+                boolean closeThreat = false;
+                for (var e : delayed.visibleEnemies()) {
+                    if (e.pos().distanceToSqr(player.position()) <= 256.0) {
+                        closeThreat = true;
+                        break;
+                    }
+                }
+                if (!closeThreat) {
+                    motion.submitMove(AiMotionController.MoveInput.NONE, gameTime);
+                    legitimatelyWaiting = true;
+                    return;
+                }
             }
             HeroCombatPlugin.AimAndMoveOverride combatOverride = heroPlugin != null
                     ? heroPlugin.prepareAimAndMove(player, seat, delayed, reactionBuffer, cachedMicro, gameTime)

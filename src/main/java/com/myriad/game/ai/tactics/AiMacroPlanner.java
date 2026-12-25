@@ -37,8 +37,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     /** Short enemy respawn window (<= 8s) where low-HP team (<35%) must disengage instead of overstaying. */
     public static final int RETREAT_MAX_ENEMY_RESPAWN_TICKS = 8 * 20;
 
-    /** Distance within which a battered AI finishes walking into fountain instead of U-turning out. */
-    public static final double NEAR_FOUNTAIN_COMMIT_RADIUS = 28.0;
+    /** Distance within which a battered AI behind own outer tower commits straight into the fountain healing pad. */
+    public static final double NEAR_FOUNTAIN_COMMIT_RADIUS = 42.0;
+    /** Safe distance inside LaneSystem.FOUNTAIN_RADIUS (6.0b) where rapid 10%/s fountain healing is guaranteed. */
+    public static final double FOUNTAIN_HEAL_PAD_RADIUS = 4.5;
     /** Minimum HP/Mana ratio required before leaving own fountain once base recovery is latched. */
     public static final float RECOVERY_EXIT_HP = 0.88f;
     public static final float RECOVERY_EXIT_MANA = 0.72f;
@@ -160,12 +162,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return new Plan(Directive.SCREEN_ALLY, stagingPoint, "goal_staging_regroup");
         }
 
-        // 8. Default: hold mid lane / push with wave toward next structure in tier order (never camp enemy fountain!).
-        if (nextEnemyStruct != null) {
-            Vec3 laneFront = laneFrontPosition(obs, nextEnemyStruct);
-            return new Plan(Directive.HOLD_MID_LANE, laneFront, "lane_pressure");
-        }
-        return new Plan(Directive.HOLD_MID_LANE, obs.arena().enemyCrystal(), "push_crystal");
+        // 8. Default: actively farm active enemy lane wave or push with allied wave toward next structure!
+        Vec3 laneFront = laneFrontPosition(obs, nextEnemyStruct);
+        return new Plan(Directive.HOLD_MID_LANE, laneFront, nextEnemyStruct != null ? "lane_pressure" : "push_crystal");
     }
 
     /**
@@ -216,14 +215,17 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return;
         }
 
-        // Latch ON: inside fountain and not yet recovered -> stay in fountain to finish healing!
-        if (self.inOwnFountain() && (self.hpRatio() < RECOVERY_EXIT_HP || (self.maxMana() > 1f && self.manaRatio() < 0.65f))) {
+        // Latch ON: inside the fountain healing pad and not yet recovered -> stay on the pad to top up fast!
+        boolean onHealPad = distToFountain <= FOUNTAIN_HEAL_PAD_RADIUS;
+        if ((onHealPad || self.inOwnFountain())
+                && (self.hpRatio() < RECOVERY_EXIT_HP || (self.maxMana() > 1f && self.manaRatio() < 0.65f))) {
             recoveringToFountain = true;
             return;
         }
-        // Latch ON: already close to own fountain (<= 28 blocks) and in poor condition -> finish walking in!
+        // Latch ON: anywhere behind own outer tower (<= 42b from fountain) and not battle-ready (<65% HP or <25% mana)
+        // -> walk straight onto the fountain healing pad instead of loitering between friendly towers!
         if (distToFountain <= NEAR_FOUNTAIN_COMMIT_RADIUS
-                && (self.hpRatio() < 0.65f || (self.maxMana() > 1f && self.manaRatio() < 0.32f))) {
+                && (self.hpRatio() < 0.65f || (self.maxMana() > 1f && self.manaRatio() < 0.25f))) {
             recoveringToFountain = true;
             return;
         }
@@ -245,12 +247,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return false;
     }
 
-    /** Never recall solely for attribute shopping; only channel recall when FAR from fountain (>32b) and safe! */
+    /** Never recall solely for attribute shopping; only channel recall when FAR from fountain (>45b) and safe! */
     public static boolean shouldRecallNow(AiObservation obs, Plan plan) {
         if (obs == null || plan == null || obs.self().inOwnFountain()) return false;
         if (plan.directive() == Directive.DEFEND_BASE) return false;
-        // If already near own fountain (<= 32 blocks), walking in is faster & safer than channeling recall.
-        if (obs.self().pos().distanceTo(obs.arena().ownFountain()) <= 32.0) return false;
+        // Within 45 blocks of own fountain, walking straight onto the heal pad is faster and uninterruptible!
+        if (obs.self().pos().distanceTo(obs.arena().ownFountain()) <= 45.0) return false;
         if (!obs.visibleEnemies().isEmpty()) return false;
         float hpCut = obs.self().role().isFrontline() ? 0.36f : 0.44f;
         if (obs.self().hpRatio() < hpCut) return true;
@@ -388,12 +390,52 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     private static Vec3 laneFrontPosition(AiObservation obs, AiObservation.ObjectiveView targetStruct) {
-        // Stand safely behind nearest allied lane minion, or midpoint of lane waypoints.
+        var self = obs.self();
+        Vec3 ownFountain = obs.arena().ownFountain();
+        boolean ranged = self.role().isRanged();
+
+        // 1. Actively farm the frontmost visible ENEMY minion that is NOT inside an unescorted enemy tower!
+        // Prevents AIs from ignoring active enemy waves or retreating between friendly towers with newly spawned minions.
+        AiObservation.ObjectiveView bestEnemyMinion = null;
+        double closestToHome = Double.POSITIVE_INFINITY;
+        for (var obj : obs.objectives()) {
+            if (!obj.isMinion() || obj.faction() == self.faction()) continue;
+            if (isInsideUnescortedEnemyTower(obs, obj.pos())) continue;
+            double dHome = obj.pos().distanceToSqr(ownFountain);
+            if (dHome < closestToHome) {
+                closestToHome = dHome;
+                bestEnemyMinion = obj;
+            }
+        }
+        if (bestEnemyMinion != null) {
+            double standOff = ranged ? 8.0 : 2.0;
+            Vec3 towardHome = ownFountain.subtract(bestEnemyMinion.pos()).multiply(1, 0, 1);
+            if (towardHome.lengthSqr() > 1.0E-4) {
+                return bestEnemyMinion.pos().add(towardHome.normalize().scale(standOff));
+            }
+            return bestEnemyMinion.pos();
+        }
+
+        // 2. If allied minions are tanking the next enemy tower/crystal, move cleanly into attack range to push it!
+        if (targetStruct != null && hasAlliedMinionNear(obs, targetStruct.pos(), 11.5)) {
+            double standOff = ranged ? 9.0 : 2.8;
+            Vec3 towardHome = ownFountain.subtract(targetStruct.pos()).multiply(1, 0, 1);
+            if (towardHome.lengthSqr() > 1.0E-4) {
+                return targetStruct.pos().add(towardHome.normalize().scale(standOff));
+            }
+            return targetStruct.pos();
+        }
+
+        // 3. Otherwise escort the frontmost allied minion (closely: 1.8b melee / 4.5b ranged),
+        // NEVER retreating behind the mid-lane contest point just because a fresh wave spawned at base!
+        Vec3 midAnchor = midLaneAnchor(obs, targetStruct);
         AiObservation.ObjectiveView frontAllyMinion = null;
         double bestDistToTarget = Double.POSITIVE_INFINITY;
         for (var obj : obs.objectives()) {
-            if (obj.isMinion() && obj.faction() == obs.self().faction()) {
-                double d = obj.pos().distanceToSqr(targetStruct.pos());
+            if (obj.isMinion() && obj.faction() == self.faction()) {
+                double d = targetStruct == null
+                        ? obj.pos().distanceToSqr(obs.arena().enemyCrystal())
+                        : obj.pos().distanceToSqr(targetStruct.pos());
                 if (d < bestDistToTarget) {
                     bestDistToTarget = d;
                     frontAllyMinion = obj;
@@ -401,13 +443,40 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             }
         }
         if (frontAllyMinion != null) {
-            return frontAllyMinion.pos().lerp(obs.arena().ownFountain(), 0.08);
+            // Only escort this allied wave if it has at least passed our own outer tower / mid anchor!
+            if (frontAllyMinion.pos().distanceToSqr(ownFountain) >= midAnchor.distanceToSqr(ownFountain) * 0.72) {
+                double behind = ranged ? 4.5 : 1.8;
+                Vec3 towardHome = ownFountain.subtract(frontAllyMinion.pos()).multiply(1, 0, 1);
+                if (towardHome.lengthSqr() > 1.0E-4) {
+                    Vec3 escort = frontAllyMinion.pos().add(towardHome.normalize().scale(behind));
+                    if (!isInsideUnescortedEnemyTower(obs, escort)) {
+                        return escort;
+                    }
+                }
+            }
         }
+        return midAnchor;
+    }
+
+    private static Vec3 midLaneAnchor(AiObservation obs, AiObservation.ObjectiveView targetStruct) {
         List<Vec3> wps = obs.arena().laneWaypoints();
         if (wps != null && !wps.isEmpty()) {
             return wps.get(wps.size() / 2);
         }
-        return targetStruct.pos().lerp(obs.arena().ownFountain(), 0.4);
+        return targetStruct != null
+                ? targetStruct.pos().lerp(obs.arena().ownFountain(), 0.35)
+                : obs.arena().enemyCrystal().lerp(obs.arena().ownFountain(), 0.5);
+    }
+
+    private static boolean isInsideUnescortedEnemyTower(AiObservation obs, Vec3 point) {
+        for (var obj : obs.objectives()) {
+            if (!obj.isTower() || obj.faction() == obs.self().faction()) continue;
+            double r = (obj.towerRange() > 0 ? obj.towerRange() : 10.5) + 0.5;
+            if (point.distanceToSqr(obj.pos()) <= r * r && !hasAlliedMinionNear(obs, obj.pos(), r)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static float averageAliveTeamHp(AiObservation obs) {

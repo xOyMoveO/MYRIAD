@@ -228,8 +228,9 @@ public final class AiFairVisionAndMicroChecks {
         bufNoMinion.flushAvailable(110);
         AiMicroEngine microNoMinion = new AiMicroEngine();
         var decNoMinion = microNoMinion.evaluate(bufNoMinion.latestAvailable(), bufNoMinion, new Vec3(25, 64, 0), 110);
-        suite.check(decNoMinion.stance() == AiMicroEngine.Stance.RETREAT && !decNoMinion.allowTowerDive(),
-                "under enemy tower without minions triggers RETREAT");
+        suite.check(decNoMinion.stance() == AiMicroEngine.Stance.RETREAT && !decNoMinion.allowTowerDive()
+                        && decNoMinion.moveGoal().distanceTo(enemyTower.pos()) > enemyTower.towerRange(),
+                "under enemy tower without minions triggers RETREAT with moveGoal strictly outside enemy tower ring");
 
         var allyMinion = new AiObservation.ObjectiveView(
                 UUID.randomUUID(), "MINION", Faction.GUARDIAN, 0, new Vec3(16, 64, 0), 200f, 200f, null, 0.0);

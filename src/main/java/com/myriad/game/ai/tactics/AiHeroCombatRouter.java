@@ -46,6 +46,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     private long luoxiaDrawStartedTick = -1L;
     private long lastCastTick = -1_000_000L;
+    private long lastRecallAttemptTick = -1_000_000L;
 
     public AiHeroCombatRouter(
             CharacterType hero,
@@ -56,6 +57,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         this.progression = progression;
         this.macro = macro;
         this.signals = signals;
+    }
+
+    public String buildName() {
+        return progression == null ? "" : progression.build().buildName();
     }
 
     @Override
@@ -204,8 +209,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 }
             }
         }
-        if (macro != null && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan())
+        if (macro != null && now - lastRecallAttemptTick >= 100L
+                && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan())
                 && !RecallSystem.isChanneling(player)) {
+            lastRecallAttemptTick = now;
             actions.requestRecall(player);
             return;
         }
