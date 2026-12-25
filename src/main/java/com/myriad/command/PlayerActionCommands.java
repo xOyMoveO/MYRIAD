@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.myriad.character.CharacterType;
 import com.myriad.game.GameManager;
+import com.myriad.game.TutorialHostStore;
 import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.TacticalSupplySystem;
@@ -14,6 +15,7 @@ import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
@@ -91,6 +93,47 @@ public final class PlayerActionCommands {
         return Commands.literal("exit")
                 .executes(ctx -> com.myriad.integration.RealmSession.exitPlayer(
                         ctx.getSource().getPlayerOrException()) ? 1 : 0);
+    }
+
+    public static LiteralArgumentBuilder<CommandSourceStack> buildTutorialCommand() {
+        return Commands.literal("tutorial")
+                .executes(ctx -> {
+                    TutorialHostStore.openFor(ctx.getSource().getPlayerOrException());
+                    return 1;
+                })
+                .then(Commands.literal("prompt")
+                        .executes(ctx -> {
+                            TutorialHostStore.promptFor(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
+                .then(Commands.literal("status")
+                        .executes(ctx -> reportTutorialStatus(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                                .executes(ctx -> reportTutorialStatus(ctx.getSource(),
+                                        EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("reset")
+                        .executes(ctx -> resetTutorialStatus(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                                .executes(ctx -> resetTutorialStatus(ctx.getSource(),
+                                        EntityArgument.getPlayer(ctx, "player")))));
+    }
+
+    private static int reportTutorialStatus(CommandSourceStack source, ServerPlayer target) {
+        boolean isNew = TutorialHostStore.isNewPlayer(target.getUUID());
+        String status = TutorialHostStore.statusOf(target.getUUID());
+        source.sendSuccess(() -> Component.translatable(
+                isNew ? "message.myriad.tutorial_status_new" : "message.myriad.tutorial_status_veteran",
+                target.getName().getString(), status), false);
+        return 1;
+    }
+
+    private static int resetTutorialStatus(CommandSourceStack source, ServerPlayer target) {
+        TutorialHostStore.resetPlayer(target.getUUID());
+        source.sendSuccess(() -> Component.translatable(
+                "message.myriad.tutorial_reset", target.getName().getString()), false);
+        return 1;
     }
 
     public static LiteralArgumentBuilder<CommandSourceStack> buildSupplyCommand() {

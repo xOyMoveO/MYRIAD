@@ -10,6 +10,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LocalPlayer.class)
 public abstract class MyriadLocalPlayerMixin {
+    @Inject(method="moveTowardsClosestSpace",at=@At("HEAD"),cancellable=true)
+    private void myriad$insideRift(double x, double z, CallbackInfo ci) {
+        if (com.myriad.client.state.JieHearing.active()) ci.cancel();
+    }
     @Inject(method="tick",at=@At("HEAD"))
     private void myriad$beforeMovement(CallbackInfo ci) { MyriadClient.beforePlayerTick((LocalPlayer)(Object)this); }
     @Inject(method="tick",at=@At("TAIL"))

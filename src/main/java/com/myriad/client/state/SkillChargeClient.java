@@ -45,6 +45,12 @@ public final class SkillChargeClient {
         return completed(0) < sample.ticks();
     }
     public static void input(ClientInput input){
+        if (ClientDataHolder.buffTicks("jie_fold_lock") > 0) {
+            input.keyPresses = Input.EMPTY;
+            ((ClientInputAccessor) input).myriad$setMoveVector(Vec2.ZERO);
+            if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.setSprinting(false);
+            return;
+        }
         if(!active())return;
         Minecraft.getInstance().player.setSprinting(false);
         // The server movement attribute supplies the slow. Do not suppress a mobile channel's input twice.

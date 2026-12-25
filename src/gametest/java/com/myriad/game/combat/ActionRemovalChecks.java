@@ -50,10 +50,10 @@ public final class ActionRemovalChecks {
                         "Retired player-action mixin must not be registered: " + mixin);
             }
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
-        var ranged = Set.of("xuanchen", "hanze", "qingluo", "yunsheng", "yike", "luoxia");
+        var customBasic = Set.of("xuanchen", "hanze", "qingluo", "yunsheng", "yike", "luoxia", "jie");
         for (var role : CharacterType.values()) {
-            h.assertTrue(VanillaMeleeAttack.usesVanilla(role) == !ranged.contains(role.getId()),
-                    "Removing actions must not reroute specialized ranged attacks: " + role.getId());
+            h.assertTrue(VanillaMeleeAttack.usesVanilla(role) == !customBasic.contains(role.getId()),
+                    "Removing actions must not reroute specialized basic attacks: " + role.getId());
         }
         h.assertTrue(!VanillaMeleeAttack.usesVanilla(null), "Unselected players remain vanilla, without a mod attack route");
         System.out.println("[MYRIAD-ACTION-REMOVAL] PASS: no retired player-action classes/assets/mixins, current roster attack routes preserved; new Night Shadow local first-person view is separate");

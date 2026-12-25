@@ -51,6 +51,11 @@ public final class ServerCallbacks {
         ServerEntityEvents.ENTITY_LOAD.register(com.myriad.player.RetiredRuneCleanup::onJoin);
         // Disallow an unconsented impact before vanilla applies hurt feedback, fire or immunity frames.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((target, source, amount) -> {
+            if (target instanceof net.minecraft.server.level.ServerPlayer sp
+                    && com.myriad.character.skills.jie.JieState.outside(sp)
+                    && source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)) {
+                return false;
+            }
             if (!com.myriad.game.lobby.LobbySafety.allowDamage(target, source)) return false;
             if (!com.myriad.game.ModState.isEnabled()) return true;
             if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker) {
@@ -66,10 +71,11 @@ public final class ServerCallbacks {
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity,source,amount) -> !DeathEventSystem.onLivingDeath(entity,source));
         CommandRegistrationCallback.EVENT.register((dispatcher,context,selection) -> com.myriad.command.MyriadCommands.register(dispatcher));
         AttackEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerInteractions.onPlayerAttack(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
-        UseEntityCallback.EVENT.register((player,level,hand,target,hit) -> PlayerInteractions.onEntityInteract(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
-        UseItemCallback.EVENT.register((player,level,hand) -> { PlayerInteractions.onRightClickItem(player,player.getItemInHand(hand),hand);return InteractionResult.PASS; });
+        UseEntityCallback.EVENT.register((player,level,hand,target,hit) -> !com.myriad.character.skills.jie.JieState.together(player,target) || PlayerInteractions.onEntityInteract(player,target)?InteractionResult.FAIL:InteractionResult.PASS);
+        UseItemCallback.EVENT.register((player,level,hand) -> { if (com.myriad.character.skills.jie.JieState.outside(player)) return InteractionResult.FAIL; PlayerInteractions.onRightClickItem(player,player.getItemInHand(hand),hand);return InteractionResult.PASS; });
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> com.myriad.game.lobby.LobbySafety.allowBlockBreak(level, player));
         UseBlockCallback.EVENT.register((player,level,hand,hit) -> {
+            if (com.myriad.character.skills.jie.JieState.outside(player)) return InteractionResult.FAIL;
             var lobbyResult = com.myriad.game.lobby.LobbySafety.allowBlockUse(player, level, hand);
             return lobbyResult != InteractionResult.PASS ? lobbyResult : (PlayerInteractions.onRightClickBlock(player,player.getItemInHand(hand),hand)?InteractionResult.FAIL:InteractionResult.PASS);
         });

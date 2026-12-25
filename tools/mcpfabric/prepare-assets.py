@@ -6,6 +6,12 @@ import os
 from pathlib import Path
 
 
+def known_index(index, installation):
+    """The same Minecraft release can have multiple published asset index revisions."""
+    digest = hashlib.sha1(index.read_bytes()).hexdigest()
+    return digest == installation["asset_index_sha1"] or digest in installation.get("additional_asset_index_sha1", ())
+
+
 def resource_store(link, installation, windows):
     """Prefer a configured or already populated store. Never replace an unrelated Loom directory."""
     configured = os.environ.get("MYRIAD_ASSETS_DIR")
@@ -20,7 +26,7 @@ def resource_store(link, installation, windows):
     for store in candidates:
         for key in ("asset_index", "loom_asset_index"):
             index = store / "indexes" / (installation[key] + ".json")
-            if index.is_file() and hashlib.sha1(index.read_bytes()).hexdigest() == installation["asset_index_sha1"]:
+            if index.is_file() and known_index(index, installation):
                 return store
     raise RuntimeError("No matching Minecraft asset index. Set MYRIAD_ASSETS_DIR to an existing assets directory.")
 
@@ -53,7 +59,7 @@ def prepare():
         index_file = store / "indexes" / (installation["loom_asset_index"] + ".json")
     if not index_file.is_file():
         raise RuntimeError(f"Shared resources not found: {index_file}. Locate existing resources before downloading.")
-    if hashlib.sha1(index_file.read_bytes()).hexdigest() != installation["asset_index_sha1"]:
+    if not known_index(index_file, installation):
         raise RuntimeError(f"Resource index does not match this client: {index_file}. Download was not started.")
 
     objects = json.loads(index_file.read_text(encoding="utf-8"))["objects"]
@@ -74,7 +80,7 @@ def prepare():
     # Loom uses a version-prefixed ID; both names refer to the same verified index.
     alias = store / "indexes" / f"{installation['loom_asset_index']}.json"
     if alias.exists():
-        if hashlib.sha1(alias.read_bytes()).hexdigest() != installation["asset_index_sha1"]:
+        if alias.read_bytes() != index_file.read_bytes():
             raise RuntimeError(f"Loom resource index alias differs: {alias}")
     else:
         alias.write_bytes(index_file.read_bytes())

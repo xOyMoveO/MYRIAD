@@ -19,6 +19,7 @@ public final class RecallSystem {
     private static final Map<UUID, Channel> CHANNELS = new HashMap<>();
     private RecallSystem() { }
     private static boolean eligible(ServerPlayer p) {
+        if (com.myriad.character.skills.jie.JieState.isolated(p)) return false;
         return p.isAlive() && !p.isSpectator() && !p.isPassenger() && ModState.isActiveFor(p)
                 && com.myriad.game.arena.MatchArena.isArenaLevel(p.level())
                 && TrainingGround.canFight(p)
@@ -48,6 +49,7 @@ public final class RecallSystem {
             if(!p.level().noCollision(p,p.getBoundingBox().move(destination.subtract(p.position())))) {
                 p.sendSystemMessage(Component.translatable("message.myriad.recall_blocked"));return;
             }
+            if ("jie".equals(PlayerDataProvider.get(p).getCharacterId())) com.myriad.character.skills.jie.JieAudio.voice(p,"harvest");
             p.teleportTo(destination.x,destination.y,destination.z);
             p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();
             p.level().playSound(null,p.blockPosition(),com.myriad.registry.ModSounds.foley("wind"),net.minecraft.sounds.SoundSource.PLAYERS,.5F,1F);

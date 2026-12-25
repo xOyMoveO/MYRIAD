@@ -10,5 +10,6 @@
   "mcp_package": "mcpfabric-mcp-server@0.10.0",
   "asset_index": "34",
   "loom_asset_index": "26.3-34",
+  "additional_asset_index_sha1": ["56132402bccfa768f4c4d8f2a9db1f9df3fa8dfe"],
   "asset_index_sha1": "e99f9973047785b5a9d52eaf72020b97545053c9"
 }

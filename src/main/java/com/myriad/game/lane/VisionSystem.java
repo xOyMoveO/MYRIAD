@@ -108,6 +108,7 @@ public final class VisionSystem {
         boolean match = manager != null && manager.getPhase() == GameManager.Phase.PLAYING && ModState.isEnabled();
         long now = level.getGameTime();
         REVEALED_UNTIL.entrySet().removeIf(entry -> entry.getValue() <= now);
+        boolean shifted = level.players().stream().anyMatch(com.myriad.character.skills.jie.JieState::isolated);
         for (ServerPlayer viewer : level.players()) {
             boolean active = ModState.isActiveFor(viewer);
             boolean participant = active && match && manager.isParticipant(viewer.getUUID()) && !TrainingMode.isEnabled(viewer);
@@ -122,7 +123,7 @@ public final class VisionSystem {
             } else if (HEALTH_VIEWERS.remove(viewer.getUUID())) {
                 Packets.sendToPlayer(viewer, healthSample(viewer, List.of()));
             }
-            if (!participant) {
+            if (!participant && !shifted) {
                 if (LAST_VISIBLE.remove(viewer.getUUID()) != null) send(viewer, false, Set.of());
                 continue;
             }
@@ -154,6 +155,7 @@ public final class VisionSystem {
                         bars.add(OverheadSamples.hero(viewer, target, true, ControlStatusSystem.controls(target)));
                     continue;
                 }
+                if (!com.myriad.character.skills.jie.JieState.together(viewer,target)) continue;
                 if (!EnemyHealthPayload.Kind.HERO.visible(viewer.distanceToSqr(target)) || targetData.getFaction() == null || !TrainingGround.canFight(target)
                         || !target.isAlive() || target.isSpectator()
                         || target.isInvisibleTo(viewer) || !viewer.hasLineOfSight(target)) continue;
@@ -170,7 +172,7 @@ public final class VisionSystem {
                 bars.add(OverheadSamples.hero(viewer, target, ally, controls));
             }
         }
-        OverheadSamples.nearby(viewer, bars);
+        if (!com.myriad.character.skills.jie.JieState.isolated(viewer)) OverheadSamples.nearby(viewer, bars);
         return healthSample(viewer, bars);
     }
 
@@ -193,6 +195,7 @@ public final class VisionSystem {
 
     /** 直接目标类攻击的服务端可见性校验。盲放范围技能仍可命中迷雾中的单位。 */
     public static boolean canSee(ServerPlayer viewer, Entity target) {
+        if (!com.myriad.character.skills.jie.JieState.together(viewer, target)) return false;
         if (!(target instanceof ServerPlayer targetPlayer) || viewer == targetPlayer) return true;
         if (viewer.level() != targetPlayer.level()) return false;
         GameManager manager = GameManager.get();
@@ -222,6 +225,7 @@ public final class VisionSystem {
     }
 
     private static boolean personalCanSee(ServerPlayer viewer, ServerPlayer targetPlayer) {
+        if (!com.myriad.character.skills.jie.JieState.together(viewer,targetPlayer)) return false;
         GameManager manager = GameManager.get();
         boolean personalVision = viewer.distanceToSqr(targetPlayer) <= PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS;
         Faction faction = manager.factionOf(viewer);
@@ -248,6 +252,7 @@ public final class VisionSystem {
 
     /** 非实体战场特效的可见性判定；用于节点、边线等，避免全局粒子泄露迷雾外坐标。 */
     public static boolean canSeePosition(ServerPlayer viewer, Vec3 position) {
+        if (com.myriad.character.skills.jie.JieState.isolated(viewer)) return false;
         if (viewer == null || position == null) return false;
         GameManager manager = GameManager.get();
         if (TrainingMode.isEnabled(viewer) || manager == null || manager.getPhase() != GameManager.Phase.PLAYING
@@ -263,6 +268,7 @@ public final class VisionSystem {
     }
 
     private static boolean personalCanSeePosition(ServerPlayer viewer, Vec3 position) {
+        if (com.myriad.character.skills.jie.JieState.isolated(viewer)) return false;
         GameManager manager = GameManager.get();
         boolean personalVision = viewer.position().distanceToSqr(position)
                 <= PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS;
@@ -285,7 +291,7 @@ public final class VisionSystem {
         if (manager == null || manager.getPhase() != GameManager.Phase.PLAYING || team == null) return false;
         String brush = brushAt(position);
         for (ServerPlayer source : level.players()) {
-            if (!source.isAlive() || source.isSpectator() || TrainingMode.isEnabled(source)
+            if (com.myriad.character.skills.jie.JieState.isolated(source) || !source.isAlive() || source.isSpectator() || TrainingMode.isEnabled(source)
                     || !manager.isParticipant(source.getUUID()) || manager.factionOf(source) != team) continue;
             double distance = source.distanceToSqr(position);
             if (distance > PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS) continue;
@@ -317,6 +323,7 @@ public final class VisionSystem {
 
     /** 小兵没有队友共享视野：隐身或进入另一片草丛就会立即失去其仇恨。 */
     public static boolean concealedFromNpc(Entity observer, ServerPlayer target) {
+        if (!com.myriad.character.skills.jie.JieState.together(observer,target)) return true;
         if (target.isCurrentlyGlowing()) return false;
         if (target.isInvisible()) return true;
         String brush = brushAt(target.position());
@@ -324,6 +331,7 @@ public final class VisionSystem {
     }
 
     public static boolean visibleToTower(Entity tower, Faction defenders, ServerPlayer target) {
+        if (!com.myriad.character.skills.jie.JieState.together(tower, target)) return false;
         if (!concealedFromNpc(tower, target)) return true;
         if (target.isInvisible()) return false;
         var manager = GameManager.get();

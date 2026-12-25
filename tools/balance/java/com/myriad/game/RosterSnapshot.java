@@ -117,6 +117,14 @@ final class RosterSnapshot {
                     "原版攻速已同步且无临时增益；原版按已恢复的强度判定能否出手", "完全恢复时", ACTION));
             result.add("range", gap("missing_input", "blocks", source(VanillaMeleeAttack.class, "canSubmitIntent"),
                     "当前原版实体交互距离、攻击物品和合法攻击对象", "普攻判定时", NO_CLOCK, "需要实际交互属性与目标碰撞体"));
+        } else if (role == CharacterType.JIE) {
+            var rule = source(com.myriad.character.skills.jie.JieBlade.class,"multiplier");
+            result.addProperty("id", "scythe");
+            result.add("rawDamage",field(physical, "hp",rule,"普通外刃首击","命中",NO_CLOCK));
+            result.add("range",field(3.5,"blocks",rule,"常态外刃","挥击",NO_CLOCK));
+            result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",rule,"未购买或增益","出手",ACTION));
+            result.add("edge",field(java.util.Map.of("handle",.60,"third",1.15,"rift",1.3,"range",4.5),
+                    "rule_set",rule,"柄击、坠月与破界","命中",NO_CLOCK));
         } else if (role == CharacterType.YIKE) {
             result.addProperty("id", "cannon");
             result.add("rawDamage", field(physical, "hp", source(YikeBasicAttack.class, "tryFire"),

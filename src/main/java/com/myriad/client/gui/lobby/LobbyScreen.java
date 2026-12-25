@@ -69,6 +69,7 @@ public final class LobbyScreen extends Screen {
             else LobbyClient.send("train", "");
         });
         action("guide", false, () -> Minecraft.getInstance().setScreenAndShow(new CharacterSelectScreen(this, true)));
+        action("tutorial", false, () -> Minecraft.getInstance().setScreenAndShow(new TutorialScreen(this, false)));
         exitRealm = realmManaged ? action("exit_realm", false, () -> LobbyClient.send("exit_realm", "")) : null;
 
         addRenderableWidget(LobbyTheme.button(left + 12, footerY, motionW, 18, motionLabel(), b -> {

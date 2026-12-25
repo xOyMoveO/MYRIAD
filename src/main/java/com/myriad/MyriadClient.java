@@ -145,19 +145,27 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 MyriadClient::allowCommand);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.render.TacticalPlacementPreview::collectSubmits);
+        com.myriad.character.skills.jie.JieWallPhase.bindClient(
+                p -> p == Minecraft.getInstance().player && com.myriad.client.state.JieHearing.active(),
+                p -> p == Minecraft.getInstance().player && com.myriad.client.state.JieHearing.active()
+                        && ClientDataHolder.buffTicks("jie_return") <= 0);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
             com.myriad.client.render.TowerRangeRings.tick(client);
             com.myriad.client.render.SulanWorldPreview.tick(client);
             com.myriad.client.render.HeroGarbMotion.tick(client);
             com.myriad.client.input.TacticalBeltInput.tick(client);
+            com.myriad.client.gui.lobby.TacticalSupplyWheel.tick(client);
+            com.myriad.client.gui.lobby.TeamSignalWheel.tick(client);
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);
             com.myriad.client.input.RivetInput.tick(client);
             com.myriad.client.firstperson.heavy.RivetClientAudio.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
+            com.myriad.client.firstperson.JieView.tick();
             com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
+            com.myriad.client.TutorialClient.tick(client);
             com.myriad.client.MatchBgm.tick(client);
             com.myriad.client.LobbyVisuals.tick(client);
             com.myriad.client.render.BuildingAnimations.tick(client);
@@ -166,9 +174,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             SCREEN_REQUEST.tick(client.player==null?null:client.getConnection(),client.level,chat,screen!=null&&!chat);
         });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();});
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();});
     }
 
     private static int lastHoldRangedTick = Integer.MIN_VALUE;
@@ -289,7 +297,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if("luoxia".equals(com.myriad.client.ClientDataHolder.characterId())){
             event.setSwingHand(false);event.setCanceled(true);return;
         }
-        if("yike".equals(com.myriad.client.ClientDataHolder.characterId())){
+        if("yike".equals(com.myriad.client.ClientDataHolder.characterId()) || "jie".equals(com.myriad.client.ClientDataHolder.characterId())){
             lastHoldRangedTick = mc.player.tickCount;
             Packets.sendToServer(new NetworkSetup.BasicAttackPayload(-1));
             event.setSwingHand(false);event.setCanceled(true);return;
@@ -365,17 +373,55 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
      *  布阵阶段：左键 = 确认布阵，右键 = 取消布阵；
      *  法师手持初始武器：右键 = 发射魔法弹（拦截原版点击，不被实体/方块交互吞掉） */
     public static void onMouseButton(com.myriad.client.platform.MouseInput event) {
+        if (Minecraft.getInstance().gui.screen() != null) {
+            return;
+        }
+        var mouseKey = new com.myriad.client.platform.KeyInput(event.getAction(), event.getButton());
+        if (event.getAction() == InputConstants.RELEASE) {
+            if (com.myriad.client.gui.lobby.TeamSignalWheel.isOpen() && mouseKey.matches(KEY_SIGNAL)) {
+                com.myriad.client.gui.lobby.TeamSignalWheel.confirmAndClose();
+                event.setCanceled(true);
+                return;
+            }
+            if (com.myriad.client.gui.lobby.TacticalSupplyWheel.isOpen() && mouseKey.matches(KEY_SUPPLY_POTION)) {
+                com.myriad.client.gui.lobby.TacticalSupplyWheel.confirmAndClose();
+                event.setCanceled(true);
+                return;
+            }
+            return;
+        }
         if (event.getAction() != InputConstants.PRESS) {
             return;
         }
-        if (Minecraft.getInstance().gui.screen() != null) {
-            return;
+        if (com.myriad.client.gui.lobby.TacticalSupplyWheel.isOpen()) {
+            if (event.getButton() == InputConstants.MOUSE_BUTTON_RIGHT) {
+                com.myriad.client.gui.lobby.TacticalSupplyWheel.cancel();
+                event.setCanceled(true);
+                return;
+            }
+            if (event.getButton() == InputConstants.MOUSE_BUTTON_LEFT) {
+                com.myriad.client.gui.lobby.TacticalSupplyWheel.confirmAndClose();
+                event.setCanceled(true);
+                return;
+            }
+        }
+        if (com.myriad.client.gui.lobby.TeamSignalWheel.isOpen()) {
+            if (event.getButton() == InputConstants.MOUSE_BUTTON_RIGHT) {
+                com.myriad.client.gui.lobby.TeamSignalWheel.cancel();
+                event.setCanceled(true);
+                return;
+            }
+            if (event.getButton() == InputConstants.MOUSE_BUTTON_LEFT) {
+                com.myriad.client.gui.lobby.TeamSignalWheel.confirmAndClose();
+                event.setCanceled(true);
+                return;
+            }
         }
         if (com.myriad.client.input.TacticalBeltInput.onMouseButton(event)) {
             event.setCanceled(true);
             return;
         }
-        if (new com.myriad.client.platform.KeyInput(event.getAction(), event.getButton()).matches(KEY_SIGNAL)
+        if (mouseKey.matches(KEY_SIGNAL)
                 && com.myriad.client.TeamSignalClient.available()) {
             event.setCanceled(true);
             com.myriad.client.gui.lobby.TeamSignalWheel.open();
@@ -491,6 +537,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void renderWeaponHand(com.myriad.client.platform.HandRenderContext event) {
+        if (com.myriad.client.firstperson.JieView.render(event)) return;
         if (com.myriad.client.firstperson.hand.SupplyHandView.render(event)) return;
         if (com.myriad.client.firstperson.ranged.LuoxiaBowView.first(event)) return;
         if (com.myriad.client.firstperson.heavy.RivetWeaponView.render(event)) return;
@@ -701,8 +748,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return fov;
         }
         fovFast = com.myriad.client.input.DashController.isDashing();
+        float jieBoost = com.myriad.client.firstperson.JieView.fovBoost();
         // 平滑过渡（每帧逼近 25%）
-        float target = fovFast ? 1.08f : 1.0f;
+        float target = Math.max(fovFast ? 1.08f : 1.0f, 1.0f + jieBoost);
         fovCurrent += (target - fovCurrent) * 0.25f;
         if (Math.abs(fovCurrent - target) < .001f) fovCurrent = target;
         return fov * (1 + (fovCurrent - 1) * com.myriad.client.state.ClientPreferences.Option.FOV.value() / 100f);
@@ -813,6 +861,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.RivetInput.releaseW(Minecraft.getInstance());
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_Q))
             com.myriad.client.input.RivetInput.releaseQ(Minecraft.getInstance());
+        if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SIGNAL)
+                && com.myriad.client.gui.lobby.TeamSignalWheel.isOpen()) {
+            com.myriad.client.gui.lobby.TeamSignalWheel.confirmAndClose();
+            return;
+        }
         if (com.myriad.client.input.TacticalBeltInput.onKeyInput(Minecraft.getInstance(), event)) {
             return;
         }
@@ -887,6 +940,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 case "luoxia" -> com.myriad.client.firstperson.ranged.LuoxiaBowView.inspect();
                 case "keheng" -> com.myriad.client.firstperson.ranged.KehengView.inspect();
                 case "yunsheng" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
+                case "jie" -> com.myriad.client.firstperson.JieView.inspect();
                 case "cendu" -> com.myriad.client.firstperson.dagger.CenduSpearView.inspect();
                 case "yingxiao" -> com.myriad.client.firstperson.dagger.NightDaggerView.inspect();
                 default -> {}

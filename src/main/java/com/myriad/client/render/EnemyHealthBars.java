@@ -202,6 +202,21 @@ public final class EnemyHealthBars {
             gui.pose().translate(slot.x,slot.y);
             gui.pose().scale(slot.scale);
             HealthPlate.draw(gui,font,p.e,slot.name,slot.number,p.self,slot.compact,motion.get(p.e.playerId()),now);
+            if (p.e.kind()==Kind.HERO && !p.e.ally() && p.e.maximum()>0
+                    && "jie".equals(com.myriad.client.ClientDataHolder.characterId())) {
+                var data=com.myriad.client.ClientDataHolder.get();
+                float hp=p.e.health()/p.e.maximum();
+                if (data!=null && hp<.35f && data.skillLevels().getOrDefault("jie_tinggu",0)>0) {
+                    int side = HealthPlate.width(p.e.kind()) / 2;
+                    gui.fill(-side,-2,-side+2,3,0xffd5edff);
+                    gui.fill(side-2,-2,side,3,0xffd5edff);
+                }
+                if (data!=null && com.myriad.client.ClientDataHolder.buffTicks("jie_mark_"+p.e.playerId())>0) {
+                    int rank=Math.max(1,data.skillLevels().getOrDefault("jie_tanyue",0));
+                    boolean execute=hp*200<9+rank;
+                    gui.text(font,execute?"☽":"×",-3,-20,execute?0xffbd7eff:0xffd5edff);
+                }
+            }
             gui.pose().popMatrix();
         }
         controls.draw(gui,width,height,age);

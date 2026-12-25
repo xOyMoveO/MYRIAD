@@ -93,6 +93,7 @@ public final class CharacterActions {
         if (FirstGroupSkills.active(data.getCharacterId()))
             data.setMana((float) player.getAttributeValue(ModAttributes.MAX_MANA));
         InitialLoadout.applyWeaponLock(player, data);
+        if (type == CharacterType.JIE) com.myriad.character.skills.jie.JieAudio.voice(player,"select");
         if (type == CharacterType.SHUO)
             com.myriad.character.skills.shuo.ShuoCombat.introduce(player);
     }

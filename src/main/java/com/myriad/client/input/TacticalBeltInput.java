@@ -93,6 +93,7 @@ public final class TacticalBeltInput {
     }
 
     public static void reset() {
+        TacticalSupplyWheel.cancel();
         potionHeld = false;
         potionPressedNanos = 0L;
         potionWheelOpened = false;
@@ -165,6 +166,10 @@ public final class TacticalBeltInput {
         // Release events always fire even if key was bound to mouse or screen transitioned
         if (event.getAction() == InputConstants.RELEASE) {
             if (event.matches(MyriadClient.KEY_SUPPLY_POTION)) {
+                if (TacticalSupplyWheel.isOpen()) {
+                    TacticalSupplyWheel.confirmAndClose();
+                    return true;
+                }
                 if (potionHeld && !potionWheelOpened) {
                     potionHeld = false;
                     if (mc.gui.screen() == null && canUseBelt(mc)) {
