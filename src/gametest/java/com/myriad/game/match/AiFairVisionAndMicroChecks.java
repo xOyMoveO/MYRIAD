@@ -429,6 +429,34 @@ public final class AiFairVisionAndMicroChecks {
         suite.check(!slabPath.isEmpty() && slabPath.getLast().distanceTo(slabGoal) <= 2.0,
                 "bounded A* smoothly traverses bottom slabs / stairs on real maps: end=" + slabPath.getLast());
 
+        // 2c. 2-block-tall platform ledge with side stairs: A* must detour around the 2-block wall via the stairs!
+        BlockPos ledgeOrigin = new BlockPos(120, 64, 144);
+        for (int dx = 0; dx <= 6; dx++) {
+            for (int dz = -1; dz <= 3; dz++) {
+                level.setBlockAndUpdate(ledgeOrigin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 4; dy++) {
+                    level.setBlockAndUpdate(ledgeOrigin.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        // Build 2-block-high platform at dx=3..6, dz=-1..1 (top standable at y=66).
+        for (int dx = 3; dx <= 6; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                level.setBlockAndUpdate(ledgeOrigin.offset(dx, 0, dz), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(ledgeOrigin.offset(dx, 1, dz), Blocks.STONE.defaultBlockState());
+            }
+        }
+        // Build 2-step side stairs at dz=2: dx=2 (y=64 solid -> stand y=65), dx=3 (y=64..65 solid -> stand y=66).
+        level.setBlockAndUpdate(ledgeOrigin.offset(2, 0, 2), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(ledgeOrigin.offset(3, 0, 2), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(ledgeOrigin.offset(3, 1, 2), Blocks.STONE.defaultBlockState());
+        Vec3 ledgeStart = Vec3.atBottomCenterOf(ledgeOrigin);
+        Vec3 ledgeGoal = Vec3.atBottomCenterOf(ledgeOrigin.offset(5, 2, 0));
+        var ledgeObs = syntheticObs(14, selfId, ledgeStart, AiHeroPool.Role.VANGUARD, 100f, List.of(), List.of(), List.of());
+        List<Vec3> ledgePath = AiNavigator.planLocalAStar(level, ledgeStart, ledgeGoal, ledgeObs, true, 160);
+        suite.check(!ledgePath.isEmpty() && ledgePath.getLast().distanceTo(ledgeGoal) <= 2.2,
+                "bounded A* climbs side stairs onto 2-block-tall platform instead of stalling against ledge: end=" + ledgePath.getLast());
+
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
         // reaction delay, and motion STILL execute cleanly!
         AiSchedulerBudget.resetTelemetry();

@@ -36,12 +36,13 @@ public final class AiNavigator {
     private Vec3 lastGoal;
     private long lastPlanTick = -1_000_000L;
 
-    // Unstuck progress monitor
+    // Unstuck progress monitor & Schmitt-trigger arrival deadband (eliminates micro-twitching!)
     private Vec3 progressAnchor;
     private long progressAnchorTick = -1_000_000L;
     private int stuckStage = 0; // 0=ok, 1=sidestep, 2=replan, 3=fallback
     private int sidestepDir = 1;
     private long sidestepUntilTick = -1L;
+    private boolean settledAtGoal = false;
 
     public record NavCommand(AiMotionController.MoveInput move, float desiredYaw, boolean narrowBridgeChoke) {}
 
@@ -54,6 +55,7 @@ public final class AiNavigator {
         progressAnchorTick = -1_000_000L;
         stuckStage = 0;
         sidestepUntilTick = -1L;
+        settledAtGoal = false;
     }
 
     public int stuckStage() {
@@ -113,10 +115,14 @@ public final class AiNavigator {
         Vec3 pos = self.position();
         Vec3 goal = nextStrategicWaypoint(obs, rawGoal);
         double horizDistSqr = horizDistSqr(pos, goal);
-        if (horizDistSqr <= 0.64) {
+        // Schmitt-trigger arrival deadband: stop cleanly at <= 0.9b and don't twitch back into motion
+        // until the goal shifts >= 1.6b away (eliminates constant 1-tick micro-stepping!).
+        if (horizDistSqr <= 0.81 || (settledAtGoal && horizDistSqr <= 2.56)) {
+            settledAtGoal = true;
             stuckStage = 0;
             return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
         }
+        settledAtGoal = false;
 
         // Distinguish CC/casting/dashing from genuine stuck state.
         if (obs.self().isCrowdControlled() || obs.self().casting() || obs.self().dashing()) {
@@ -125,9 +131,8 @@ public final class AiNavigator {
             return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
         }
 
-        // Unstuck progress monitor (15 ticks window): ONLY run when genuinely trying to travel (>1.5b away),
-        // NEVER penalize standing in attack/kite/fountain position as "stuck"!
-        if (horizDistSqr <= 2.25) {
+        // Unstuck progress monitor (15 ticks window): ONLY run when genuinely trying to travel (>1.6b away).
+        if (horizDistSqr <= 2.56) {
             stuckStage = 0;
             progressAnchor = pos;
             progressAnchorTick = now;
@@ -135,16 +140,21 @@ public final class AiNavigator {
             progressAnchor = pos;
             progressAnchorTick = now;
         } else if (now - progressAnchorTick >= 15L) {
-            if (horizDistSqr(pos, progressAnchor) < 0.16) {
+            if (horizDistSqr(pos, progressAnchor) < 0.25) {
                 stuckStage = Math.min(3, stuckStage + 1);
                 if (stuckStage == 1) {
                     sidestepDir = -sidestepDir;
                     sidestepUntilTick = now + 10L;
+                    localPath = List.of();
                 } else if (stuckStage == 2) {
                     localPath = List.of();
                 } else {
-                    // Stage 3: fall back toward own fountain to break out of dead-ends / chokes.
-                    goal = obs.arena().ownFountain();
+                    // Stage 3: if stuck against a 2-block platform wall near fountain/mid, route toward nearest
+                    // official lane road waypoint first (which uses the real stairs!) instead of ramming the wall!
+                    Vec3 roadEscape = findNearestAlternativeLanePoint(obs, pos, rawGoal);
+                    if (roadEscape != null) {
+                        goal = roadEscape;
+                    }
                     localPath = List.of();
                 }
             } else {
@@ -166,23 +176,23 @@ public final class AiNavigator {
         boolean goalMoved = lastGoal == null || horizDistSqr(lastGoal, goal) > (now - lastPlanTick < 12L ? 16.0 : 9.0);
         boolean pathExhausted = localPath.isEmpty() || pathCursor >= localPath.size();
         if (allowReplan && (goalMoved || pathExhausted)) {
-            if (hasDirectClearWalk(level, self, pos, goal, obs, effectiveAvoidTowers)) {
+            // Never trust direct walk while already stuck (prevents repeatedly ramming 2-block ledges!).
+            if (stuckStage == 0 && hasDirectClearWalk(level, self, pos, goal, obs, effectiveAvoidTowers)) {
                 localPath = List.of(goal);
                 pathCursor = 0;
                 lastGoal = goal;
                 lastPlanTick = now;
             } else if (AiSchedulerBudget.tryConsumeAStarSlot(now)) {
-                localPath = planLocalAStar(level, pos, goal, obs, effectiveAvoidTowers, 64);
+                int nodeBudget = stuckStage >= 1 ? 160 : 64;
+                localPath = planLocalAStar(level, pos, goal, obs, effectiveAvoidTowers, nodeBudget);
                 pathCursor = 0;
                 lastGoal = goal;
                 lastPlanTick = now;
             } else if (pathExhausted) {
-                // Another AI seat ran A* on this tick; keep stepping smoothly toward goal instead of freezing!
                 localPath = List.of(goal);
                 pathCursor = 0;
             }
         } else if (pathExhausted) {
-            // Budget overrun degradation: NEVER freeze inside an enemy tower or open lane!
             localPath = List.of(goal);
             pathCursor = 0;
         }
@@ -193,24 +203,26 @@ public final class AiNavigator {
         }
         Vec3 stepTarget = localPath.get(Math.min(pathCursor, localPath.size() - 1));
 
-        // Gentle separation from nearby allies AND tower pedestals so AIs flow cleanly around towers instead of headbutting them!
+        // Gentle separation only when truly crowding an ally (<0.9b) or actively traveling past a tower pedestal
+        // (avoids constant micro-nudging when standing near teammates!).
         Vec3 sep = Vec3.ZERO;
-        for (var ally : obs.allies()) {
-            if (!ally.alive()) continue;
-            Vec3 diff = pos.subtract(ally.pos()).multiply(1, 0, 1);
-            double d2 = diff.lengthSqr();
-            if (d2 > 1.0E-4 && d2 < 2.25) {
-                sep = sep.add(diff.normalize().scale((1.5 - Math.sqrt(d2)) * 0.45));
+        if (horizDistSqr > 2.56) {
+            for (var ally : obs.allies()) {
+                if (!ally.alive()) continue;
+                Vec3 diff = pos.subtract(ally.pos()).multiply(1, 0, 1);
+                double d2 = diff.lengthSqr();
+                if (d2 > 1.0E-4 && d2 < 0.81) {
+                    sep = sep.add(diff.normalize().scale((0.9 - Math.sqrt(d2)) * 0.40));
+                }
             }
-        }
-        for (var obj : obs.objectives()) {
-            if (!obj.isTower() && !obj.isCrystal()) continue;
-            // Don't repel away from an enemy structure we are intentionally walking up to attack.
-            if (obj.faction() != obs.self().faction() && stepTarget.distanceToSqr(obj.pos()) <= 16.0) continue;
-            Vec3 diff = pos.subtract(obj.pos()).multiply(1, 0, 1);
-            double d2 = diff.lengthSqr();
-            if (d2 > 1.0E-4 && d2 < 7.84) { // within 2.8 blocks of tower pedestal center
-                sep = sep.add(diff.normalize().scale((2.8 - Math.sqrt(d2)) * 0.65));
+            for (var obj : obs.objectives()) {
+                if (!obj.isTower() && !obj.isCrystal()) continue;
+                if (obj.faction() != obs.self().faction() && stepTarget.distanceToSqr(obj.pos()) <= 16.0) continue;
+                Vec3 diff = pos.subtract(obj.pos()).multiply(1, 0, 1);
+                double d2 = diff.lengthSqr();
+                if (d2 > 1.0E-4 && d2 < 6.25) { // within 2.5 blocks of tower pedestal center
+                    sep = sep.add(diff.normalize().scale((2.5 - Math.sqrt(d2)) * 0.55));
+                }
             }
         }
         Vec3 desiredDir = stepTarget.subtract(pos).multiply(1, 0, 1).add(sep);
@@ -234,6 +246,24 @@ public final class AiNavigator {
         return new NavCommand(new AiMotionController.MoveInput(forward, strafe, needJump, sprint, false), moveYaw, narrowBridge);
     }
 
+    /** Picks a nearby lane-road waypoint away from our stuck wall so A* can reach real platform stairs. */
+    private static Vec3 findNearestAlternativeLanePoint(AiObservation obs, Vec3 pos, Vec3 target) {
+        List<Vec3> lane = obs.arena().laneWaypoints();
+        if (lane == null || lane.isEmpty()) return null;
+        Vec3 best = null;
+        double bestDist = Double.POSITIVE_INFINITY;
+        for (Vec3 wp : lane) {
+            double d = pos.distanceToSqr(wp);
+            if (d < 9.0 || d > 900.0) continue; // at least 3b away to actually pull off the stuck ledge
+            if (target != null && wp.distanceToSqr(target) < 4.0) continue;
+            if (d < bestDist) {
+                bestDist = d;
+                best = wp;
+            }
+        }
+        return best;
+    }
+
     private static boolean hasDirectClearWalk(
             ServerLevel level,
             AiHeroPlayer self,
@@ -242,18 +272,23 @@ public final class AiNavigator {
             AiObservation obs,
             boolean avoidTowers) {
         if (horizDistSqr(from, to) > 256.0) return false;
+        // CRITICAL: If goal is > 1.0 block higher (e.g., 2-block-tall fountain/crystal platform!), NEVER claim
+        // direct clear walk — always run bounded A* so the AI walks around to the actual stairs!
+        if (to.y - from.y > 1.05 || from.y - to.y > 2.5) return false;
         // Check visible enemy ice barriers along segment.
         for (var b : obs.visibleBarriers()) {
             if (b.friendly()) continue;
             if (segmentNearPoint(from, to, b.center(), b.halfWidth() + 0.9)) return false;
         }
         if (avoidTowers && segmentEntersEnemyTower(from, to, obs)) return false;
-        // Single budgeted terrain clip at chest height (1.25b) so gentle stairs/slabs/elevation slopes don't false-block direct lane travel.
-        Vec3 a = from.add(0, 1.25, 0);
-        Vec3 b = to.add(0, 1.25, 0);
         if (!level.hasChunkAt(BlockPos.containing(to))) return false;
-        var hit = level.clip(new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
-        return hit.getType() == HitResult.Type.MISS;
+        // Check BOTH knee height (+0.65, catches 1-2 block walls & ledges!) AND chest height (+1.35, catches overhangs/pillars)!
+        var lowHit = level.clip(new ClipContext(from.add(0, 0.65, 0), to.add(0, 0.65, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
+        if (lowHit.getType() != HitResult.Type.MISS) return false;
+        var highHit = level.clip(new ClipContext(from.add(0, 1.35, 0), to.add(0, 1.35, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
+        return highHit.getType() == HitResult.Type.MISS;
     }
 
     /** Bounded local A* on loaded chunks with strict node budget. */

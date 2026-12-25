@@ -180,7 +180,15 @@ public final class AiMacroAndHeroRosterChecks {
                         && dec1.moveGoal().distanceTo(ownFountain) < 0.1,
                 "micro engine honors fountain recovery latch and keeps walking into fountain");
         suite.check(!AiMacroPlanner.shouldRecallNow(nearSpawnBattered, plan1),
-                "within 32 blocks of own fountain, AI walks straight in instead of stopping to channel recall");
+                "within 26 blocks of own fountain, AI walks straight in instead of stopping to channel recall");
+
+        // Mid-lane recall check: at 34 blocks from fountain (>26b) with RECALL_SAFETY and only a distant enemy (30b > 18b) -> RECALLS!
+        var distantEnemy = new AiObservation.EnemyHeroView(UUID.randomUUID(), "luoxia", AiHeroPool.Role.RANGED_DPS,
+                new Vec3(29, 64, 0), Vec3.ZERO, 0f, 100f, 100f, 0f, false, false, null, 916);
+        var midBattered = obsAt(916, selfId, "hanze", AiHeroPool.Role.MAGE,
+                new Vec3(-1, 64, 0), false, 35f, 40f, List.of(), List.of(distantEnemy));
+        suite.check(AiMacroPlanner.shouldRecallNow(midBattered, plan1),
+                "battered AI in mid lane (>26b from fountain, no enemy within 18b) channels recall instead of walking all the way back");
 
         // Step 2a: At 8.5 blocks from fountain center (inside 10b shop radius, OUTSIDE 6b heal pad!) at 55% HP:
         // MUST keep walking onto the fountain heal pad instead of freezing outside it!

@@ -423,19 +423,21 @@ public final class AiMicroEngine {
 
         Vec3 baseGoal = switch (self.role()) {
             case RANGED_DPS -> {
-                Vec3 kite = keepDistance(self.pos(), ePos, 11.5);
-                // Active stutter-step strafing inside sweet spot on NORMAL/HARD instead of standing stationary!
-                if (diff != com.myriad.game.ai.AiDifficulty.EASY && dist >= 7.5 && dist <= 15.5) {
-                    kite = kite.add(lateral.scale(diff == com.myriad.game.ai.AiDifficulty.HARD ? 3.2 : 1.8));
+                // Comfortable range band [9.5..14.0]: hold steady or smooth strafe instead of 0.2b micro-twitching!
+                if (dist >= 9.5 && dist <= 14.0) {
+                    yield (diff == com.myriad.game.ai.AiDifficulty.HARD && !activelyDodging)
+                            ? self.pos().add(lateral.scale(3.0))
+                            : self.pos();
                 }
-                yield kite;
+                yield keepDistance(self.pos(), ePos, 11.5);
             }
             case MAGE -> {
-                Vec3 kite = keepDistance(self.pos(), ePos, 9.5);
-                if (diff != com.myriad.game.ai.AiDifficulty.EASY && dist >= 6.5 && dist <= 13.5) {
-                    kite = kite.add(lateral.scale(diff == com.myriad.game.ai.AiDifficulty.HARD ? 3.0 : 1.6));
+                if (dist >= 7.8 && dist <= 12.2) {
+                    yield (diff == com.myriad.game.ai.AiDifficulty.HARD && !activelyDodging)
+                            ? self.pos().add(lateral.scale(2.8))
+                            : self.pos();
                 }
-                yield kite;
+                yield keepDistance(self.pos(), ePos, 9.5);
             }
             case SUPPORT -> {
                 // Anchor at a fixed 4.0 blocks behind the nearest combat ally (NEVER lerp 0.22 toward fountain,

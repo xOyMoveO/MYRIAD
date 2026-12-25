@@ -240,6 +240,11 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
         // 4. During RETREAT: NEVER dive forward or pause to trade basic attacks!
         if (micro != null && micro.stance() == AiMicroEngine.Stance.RETREAT) {
+            // Cancel Luoxia bow draw immediately when retreating so she doesn't slow-walk with a drawn bow!
+            if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(player)) {
+                actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
+                luoxiaDrawStartedTick = -1L;
+            }
             if (hasVisibleFocus) {
                 tickRetreatDefensives(player, seat, obs, focus, player.position().distanceTo(focus.lastKnownPos), actions, now);
             }
@@ -256,6 +261,11 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 return;
             }
             tickObjectiveOrMinionAttack(player, seat, obs, actions, now);
+            // If Luoxia has no enemy hero and no PVE target in reach, never walk around holding a drawn bow!
+            if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(player) && findBestPveAimPoint(player, obs) == null) {
+                actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
+                luoxiaDrawStartedTick = -1L;
+            }
             return;
         }
 
@@ -375,7 +385,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
 
         if (dist <= 3.25 && isAimAligned(player, targetChest, 35.0)) {
-            actions.meleeAttackBuffered(player);
+            tryMeleeBasic(player, actions);
         }
     }
 
@@ -397,7 +407,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 cast(player, 3, actions, now);
                 return;
             }
-            if (dist <= 3.6 && isAimAligned(player, targetChest, 35.0)) actions.meleeAttackBuffered(player);
+            if (dist <= 3.25 && isAimAligned(player, targetChest, 35.0)) tryMeleeBasic(player, actions);
             return;
         }
 
@@ -442,7 +452,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
 
         if (dist <= 3.25 && isAimAligned(player, targetChest, 35.0)) {
-            actions.meleeAttackBuffered(player);
+            tryMeleeBasic(player, actions);
         }
     }
 
@@ -525,7 +535,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
 
         if (dist <= 14.5 && isAimAligned(player, targetChest, alignDeg + 4.0)) {
-            actions.basicAttack(player);
+            tryMagicBasic(player, actions);
         }
     }
 
@@ -583,7 +593,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        // Bow drawing: hold to sweet spot (LuoxiaBow.inSweetSpot) and release when aligned!
+        // Bow drawing: hold to sweet spot (LuoxiaBow.inSweetSpot) and release when aligned; cancel if target ran out of range!
         if (dist <= 22.0) {
             if (!LuoxiaBow.drawing(player)) {
                 if (actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted()) {
@@ -597,6 +607,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                     luoxiaDrawStartedTick = -1L;
                 }
             }
+        } else if (LuoxiaBow.drawing(player)) {
+            actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
+            luoxiaDrawStartedTick = -1L;
         }
     }
 
@@ -642,7 +655,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
 
         if (dist <= 14.0 && isAimAligned(player, targetChest, alignDeg + 4.0)) {
-            actions.basicAttack(player);
+            tryMagicBasic(player, actions);
         }
     }
 
@@ -704,7 +717,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
 
         if (dist <= 3.25 && isAimAligned(player, targetChest, 35.0)) {
-            actions.meleeAttackBuffered(player);
+            tryMeleeBasic(player, actions);
         }
     }
 
@@ -816,10 +829,20 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 luoxiaDrawStartedTick = -1L;
             }
         } else if (hero == CharacterType.CHIXIAO || hero == CharacterType.FENJUE || hero == CharacterType.TIANXING) {
-            actions.meleeAttackBuffered(player);
+            tryMeleeBasic(player, actions);
         } else {
-            actions.basicAttack(player);
+            tryMagicBasic(player, actions);
         }
+    }
+
+    private static void tryMeleeBasic(AiHeroPlayer player, AiActionGateway actions) {
+        if (player.getAttackStrengthScale(1.5f) < 1.0f) return;
+        actions.meleeAttackBuffered(player);
+    }
+
+    private static void tryMagicBasic(AiHeroPlayer player, AiActionGateway actions) {
+        if (com.myriad.combat.MagicBullet.remaining(player) > 0) return;
+        actions.basicAttack(player);
     }
 
     /** Checks whether the player's current authoritative look vector is aligned within {@code maxAngleDeg}. */
@@ -841,12 +864,27 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     private boolean canCastSlot(AiObservation obs, MatchSeat seat, int slot, long now) {
+        if (obs.self().casting()) return false;
         long minGap = switch (seat == null || seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty()) {
             case HARD -> 3L;
             case NORMAL -> 5L;
             case EASY -> 9L;
         };
-        return now - lastCastTick >= minGap && obs.self().skillReady(slot);
+        if (now - lastCastTick < minGap || !obs.self().skillReady(slot)) return false;
+        // Exact per-skill mana check (safe for manaless heroes whose skills have manaCost == 0!).
+        AiHeroPlayer selfPlayer = AiMatchRuntime.aiPlayer(obs.self().playerId());
+        if (selfPlayer != null) {
+            PlayerData d = PlayerDataProvider.get(selfPlayer);
+            if (d != null) {
+                var resolved = com.myriad.character.FirstGroupSkills.resolve(hero, slot, d.getSkillLevels());
+                if (resolved instanceof com.myriad.character.ability.AbilitySkill ab) {
+                    int rank = Math.max(1, d.skillLevel(ab.getId()));
+                    float cost = ab.manaCost(rank);
+                    if (cost > 0f && obs.self().mana() < cost) return false;
+                }
+            }
+        }
+        return true;
     }
 
     private boolean cast(AiHeroPlayer player, int slot, AiActionGateway actions, long now) {

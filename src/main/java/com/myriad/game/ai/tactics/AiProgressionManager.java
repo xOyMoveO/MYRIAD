@@ -236,7 +236,10 @@ public final class AiProgressionManager {
             if (!obs.self().hasHealingPill() && data.getGold() >= TacticalSupplySystem.supplyPrice("blood_pill")) {
                 actions.buySupply(player, "blood_pill");
             }
-            if (!obs.self().hasManaPill() && obs.self().manaRatio() < 0.7f
+            boolean manaHungry = "hanze".equals(data.getCharacterId())
+                    || "qingluo".equals(data.getCharacterId())
+                    || "tianxing".equals(data.getCharacterId());
+            if (manaHungry && !obs.self().hasManaPill()
                     && data.getGold() >= TacticalSupplySystem.supplyPrice("mana_pill")) {
                 actions.buySupply(player, "mana_pill");
             }

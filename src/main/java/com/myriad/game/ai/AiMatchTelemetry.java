@@ -49,7 +49,7 @@ public final class AiMatchTelemetry {
 
     private static final class SeatTelemetry {
         final int seatIndex;
-        final String displayName;
+        String displayName;
         final String faction;
         final String difficulty;
         String hero = "";
@@ -187,6 +187,10 @@ public final class AiMatchTelemetry {
             PlayerData data = PlayerDataProvider.get(ai);
             if (data != null && data.getCharacterId() != null && !data.getCharacterId().isBlank()) {
                 st.hero = data.getCharacterId();
+            }
+            MatchSeat latestSeat = AiMatchRuntime.seat(ai.getUUID());
+            if (latestSeat != null && latestSeat.displayName() != null && !latestSeat.displayName().isBlank()) {
+                st.displayName = latestSeat.displayName();
             }
 
             boolean alive = ai.isAlive() && !ai.isSpectator() && !HeroRespawnSystem.isWaiting(ai);

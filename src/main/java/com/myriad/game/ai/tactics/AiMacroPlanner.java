@@ -248,16 +248,27 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return false;
     }
 
-    /** Never recall solely for attribute shopping; only channel recall when FAR from fountain (>45b) and safe! */
+    /**
+     * Never recall solely for attribute shopping; channel recall when recovering from mid/far lane
+     * (> 26 blocks from own fountain) and no visible enemy is dangerously close (<= 18 blocks)!
+     */
     public static boolean shouldRecallNow(AiObservation obs, Plan plan) {
         if (obs == null || plan == null || obs.self().inOwnFountain()) return false;
         if (plan.directive() == Directive.DEFEND_BASE) return false;
-        // Within 45 blocks of own fountain, walking straight onto the heal pad is faster and uninterruptible!
-        if (obs.self().pos().distanceTo(obs.arena().ownFountain()) <= 45.0) return false;
-        if (!obs.visibleEnemies().isEmpty()) return false;
+        // Within 26 blocks of own fountain, walking straight onto the heal pad is faster than 6s recall.
+        if (obs.self().pos().distanceTo(obs.arena().ownFountain()) <= 26.0) return false;
+        // Allow safe recall as long as no visible enemy hero is within 18 blocks (don't block recall just because an enemy is 35b away!).
+        for (var e : obs.visibleEnemies()) {
+            if (e.pos().distanceToSqr(obs.self().pos()) <= 324.0) return false;
+        }
+        // If macro already latched RECALL_SAFETY (battered/OOM returning to base), recall immediately!
+        if (plan.directive() == Directive.RECALL_SAFETY) return true;
         float hpCut = obs.self().role().isFrontline() ? 0.36f : 0.44f;
         if (obs.self().hpRatio() < hpCut) return true;
-        return obs.self().manaRatio() < 0.12f && obs.self().hpRatio() < 0.55f;
+        boolean manaHero = "hanze".equals(obs.self().characterId())
+                || "qingluo".equals(obs.self().characterId())
+                || "tianxing".equals(obs.self().characterId());
+        return manaHero && !obs.self().hasManaPill() && obs.self().manaRatio() < 0.14f && obs.self().hpRatio() < 0.80f;
     }
 
     private static AiObservation.ObjectiveView findThreatenedHighPriorityBase(AiObservation obs, Faction myFaction) {
