@@ -95,19 +95,19 @@ public final class AiSchedulerBudget {
         return Math.floorMod(gameTime + seatIndex, 3L) == 0L;
     }
 
-    /** Difficulty-scaled tactical cadence within the 2-5 tick band (HARD=2t, NORMAL=3t, EASY=5t). */
+    /** Difficulty-scaled tactical cadence (HARD=1t razor-sharp, NORMAL=2t, EASY=4t). */
     public static boolean shouldRunTactical(int seatIndex, com.myriad.game.ai.AiDifficulty difficulty, long gameTime) {
         long period = switch (difficulty == null ? com.myriad.game.ai.AiDifficulty.NORMAL : difficulty) {
-            case HARD -> 2L;
-            case NORMAL -> 3L;
-            case EASY -> 5L;
+            case HARD -> 1L;
+            case NORMAL -> 2L;
+            case EASY -> 4L;
         };
-        return Math.floorMod(gameTime + seatIndex, period) == 0L;
+        return period == 1L || Math.floorMod(gameTime + seatIndex, period) == 0L;
     }
 
-    /** Staggered macro refresh: every 12 ticks per seat (within spec 10-20 tick band). */
+    /** Staggered macro refresh (8 ticks per seat so objective collapses & crab steals react fast). */
     public static boolean shouldRunMacro(int seatIndex, long gameTime) {
-        return Math.floorMod(gameTime + seatIndex * 2L, 12L) == 0L;
+        return Math.floorMod(gameTime + seatIndex * 2L, 8L) == 0L;
     }
 
     public static int currentTickDegradations() {

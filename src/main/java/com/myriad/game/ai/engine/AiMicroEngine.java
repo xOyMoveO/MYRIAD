@@ -1,13 +1,23 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import java.util.Collection;
 import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Universal encounter micro engine: role-appropriate spacing, target selection with inertia,
- * equal-weight human/AI ally protection, 1.0-1.5s stance hysteresis, and tower-dive safety gates.
+ * High-IQ encounter micro engine:
+ * <ul>
+ *   <li>Unified team focus-fire integration (CC-chain, kill-confirm, escape-down carry punish)</li>
+ *   <li>Real custom projectile dodging ({@link AiObservation.HazardView}) + privileged bow-draw /
+ *       cast-windup perpendicular juking on HARD</li>
+ *   <li>Tactical kite-back retreat (pulls back behind frontline / own tower instead of vanishing
+ *       120 blocks to fountain at 45% HP), while honoring hard fountain recovery latch when critical</li>
+ *   <li>Intercept pursuit for melees vs ranged kiters & active backline orb-walk spacing</li>
+ *   <li>Equal-weight human/AI ally protection & tower-dive safety gates</li>
+ * </ul>
  */
 public final class AiMicroEngine {
     public enum Stance {
@@ -28,14 +38,14 @@ public final class AiMicroEngine {
             boolean allowTowerDive,
             boolean blindCastOpportunity) {}
 
-    /** Stance hysteresis: hold chosen attack/retreat intent for 20-30 ticks (1.0-1.5s). */
-    public static final int STANCE_HYSTERESIS_TICKS = 24;
+    /** Stance hysteresis: hold chosen attack/retreat intent for ~0.8-1.2s unless interrupted urgently. */
+    public static final int STANCE_HYSTERESIS_TICKS = 18;
 
     private Stance currentStance = Stance.POKE;
     private long stanceLockedUntilTick = -1L;
     private UUID currentTargetId;
 
-    // Rolling 1-second (20 ticks) HP & incoming DPS tracker for TTK vs escape-time survival checks.
+    // Rolling 1-second (20 ticks) HP & incoming DPS tracker for burst survival checks.
     private float recentHpBaseline = 1.0f;
     private long recentHpBaselineTick = -1L;
     private float smoothedDpsRatioPerSec = 0.0f;
@@ -51,10 +61,10 @@ public final class AiMicroEngine {
 
     /**
      * Evaluates teammate protection priority strictly by role value and danger urgency.
-     * Deliberately has ZERO knowledge of whether the ally is human or AI, guaranteeing identical
-     * protection behavior when swapping human/AI identity.
+     * Zero distinction between human and AI identity.
      */
-    public static double allyProtectionPriority(AiObservation.AllyHeroView ally, Collection<AiReactionBuffer.TrackedEnemy> enemies) {
+    public static double allyProtectionPriority(
+            AiObservation.AllyHeroView ally, Collection<AiReactionBuffer.TrackedEnemy> enemies) {
         if (ally == null || !ally.alive()) return 0.0;
         double missingHp = 1.0 - ally.hpRatio();
         double effectiveHp = (ally.health() + ally.shield()) / Math.max(1.0, ally.maxHealth());
@@ -81,37 +91,44 @@ public final class AiMicroEngine {
         return roleValue * urgency;
     }
 
-    /**
-     * Evaluates encounter micro using ONLY delayed/legally available observation & tracked enemy memory.
-     */
     public Decision evaluate(AiObservation obs, AiReactionBuffer memory, Vec3 macroGoal, long now) {
-        return evaluate(obs, memory, macroGoal, false, now);
+        return evaluate(obs, memory, macroGoal, false, AiTeamCoordinator.TeamPlan.EMPTY, now);
     }
 
-    /**
-     * Evaluates encounter micro with optional latched base-recovery commitment ({@code recoveringToFountain}).
-     * When recovering to fountain, the AI will NEVER U-turn to follow respawned allies or re-engage
-     * until healthy again.
-     */
     public Decision evaluate(
             AiObservation obs,
             AiReactionBuffer memory,
             Vec3 macroGoal,
             boolean recoveringToFountain,
             long now) {
+        return evaluate(obs, memory, macroGoal, recoveringToFountain, AiTeamCoordinator.TeamPlan.EMPTY, now);
+    }
+
+    /**
+     * Evaluates encounter micro combining delayed/live perception, team focus-fire directives,
+     * privileged enemy cooldown/windup reads (when available), and real projectile dodging.
+     */
+    public Decision evaluate(
+            AiObservation obs,
+            AiReactionBuffer memory,
+            Vec3 macroGoal,
+            boolean recoveringToFountain,
+            AiTeamCoordinator.TeamPlan teamPlan,
+            long now) {
         if (obs == null || !obs.self().alive()) {
             return new Decision(Stance.RETREAT, null, null, macroGoal, null, Vec3.ZERO, false, false);
         }
         var self = obs.self();
+        AiDifficulty diff = memory == null ? AiDifficulty.NORMAL : memory.difficulty();
         updateRecentBurstWindow(self.hpRatio(), now);
         var enemies = memory.trackedEnemies();
+        AiTeamCoordinator.TeamPlan plan = teamPlan == null ? AiTeamCoordinator.TeamPlan.EMPTY : teamPlan;
 
-        // Hard recovery latch: walk ALL THE WAY onto the actual 6-block fountain healing pad (dist <= 3.5b),
-        // NOT stopping at the 10-block shop radius edge where fountain healing doesn't tick!
+        // Hard recovery latch: walk ALL THE WAY onto the 6-block fountain healing pad (dist <= 3.5b).
         if (recoveringToFountain) {
             currentStance = Stance.RETREAT;
             stanceLockedUntilTick = now + STANCE_HYSTERESIS_TICKS;
-            AiReactionBuffer.TrackedEnemy nearestPursuer = findNearestVisibleEnemy(self.pos(), enemies, 16.0);
+            AiReactionBuffer.TrackedEnemy nearestPursuer = findNearestVisibleEnemy(self.pos(), enemies, 18.0);
             Vec3 fountainCenter = obs.arena().ownFountain();
             Vec3 goal = self.pos().distanceToSqr(fountainCenter) <= 12.25 ? self.pos() : fountainCenter;
             return new Decision(Stance.RETREAT, nearestPursuer == null ? null : nearestPursuer.id,
@@ -123,7 +140,7 @@ public final class AiMicroEngine {
 
         // 1. Check critical ally needing peel (equal human/AI priority).
         AiObservation.AllyHeroView urgentAlly = null;
-        double bestAllyScore = 1.75; // threshold for actively turning to peel
+        double bestAllyScore = 1.75;
         for (var ally : obs.allies()) {
             if (!ally.alive() || ally.pos().distanceToSqr(self.pos()) > 256.0) continue;
             double score = allyProtectionPriority(ally, enemies);
@@ -133,13 +150,14 @@ public final class AiMicroEngine {
             }
         }
 
-        // 2. Select best enemy target with inertia (only switch for execute, peel, exposed carry, or loss).
+        // 2. Select best enemy target with team focus-fire & privileged cooldown/lethal weighting!
         AiReactionBuffer.TrackedEnemy bestVisible = null;
         double bestTargetScore = Double.NEGATIVE_INFINITY;
         AiReactionBuffer.TrackedEnemy bestLost = null;
         int nearbyVisibleEnemies = 0;
         double enemyHpSum = 0.0;
         double nearestEnemyDist = Double.POSITIVE_INFINITY;
+        double engageScanRange = diff == AiDifficulty.HARD ? 44.0 : 38.0;
 
         for (var e : enemies) {
             if (e.isCurrentlyVisible()) {
@@ -149,10 +167,8 @@ public final class AiMicroEngine {
                     nearbyVisibleEnemies++;
                     enemyHpSum += e.lastKnownHp / Math.max(1f, e.lastKnownMaxHp);
                 }
-                // Match VisionSystem.PLAYER_VISION_RADIUS (40b) so AIs under their tower actively contest/collapse
-                // on a lone enemy pushing mid instead of passively ignoring enemies at 29..38 blocks!
-                if (dist > 38.0) continue;
-                double score = scoreEnemyTarget(self, e, urgentAlly, dist);
+                if (dist > engageScanRange) continue;
+                double score = scoreEnemyTarget(obs, self, e, urgentAlly, plan, diff, dist);
                 if (score > bestTargetScore) {
                     bestTargetScore = score;
                     bestVisible = e;
@@ -165,17 +181,25 @@ public final class AiMicroEngine {
         }
         double enemyNearbyAvgHp = nearbyVisibleEnemies == 0 ? 1.0 : enemyHpSum / nearbyVisibleEnemies;
 
-        // 3. Determine desired stance with early teamfight survival (TTK vs escape time) & 1.0-1.5s hysteresis.
+        // 3. Determine desired stance: lethal kill-confirm, team-advantage commit, smart short disengage!
         boolean underEnemyTowerWithoutMinions = isInEnemyTowerDanger(obs, self.pos());
         float recentHpLoss = Math.max(0f, recentHpBaseline - self.hpRatio());
-        boolean selfCritical = shouldRetreat(
+        boolean killConfirmWindow = bestVisible != null
+                && !underEnemyTowerWithoutMinions
+                && bestVisible.lastKnownHp / Math.max(1f, bestVisible.lastKnownMaxHp) <= 0.24f
+                && bestVisible.lastKnownPos.distanceTo(self.pos()) <= (self.role().isRanged() ? 17.0 : 10.0)
+                && self.hpRatio() >= 0.18f;
+        boolean selfCritical = !killConfirmWindow && shouldRetreat(
                 obs, nearbyVisibleEnemies, enemyNearbyAvgHp, recentHpLoss, smoothedDpsRatioPerSec,
-                underEnemyTowerWithoutMinions, currentStance == Stance.RETREAT, nearestEnemyDist);
+                underEnemyTowerWithoutMinions, currentStance == Stance.RETREAT, nearestEnemyDist, plan, diff);
+
         boolean urgentInterrupt = selfCritical
                 || underEnemyTowerWithoutMinions
+                || killConfirmWindow
                 || (currentStance != Stance.RETREAT && urgentAlly != null && urgentAlly.hpRatio() < 0.35f)
                 || (currentStance != Stance.RETREAT && bestVisible != null
-                    && bestVisible.lastKnownHp / Math.max(1f, bestVisible.lastKnownMaxHp) < 0.22f);
+                    && (bestVisible.crowdControlled
+                        || bestVisible.lastKnownHp / Math.max(1f, bestVisible.lastKnownMaxHp) < 0.24f));
 
         Stance desired;
         if (selfCritical) {
@@ -195,36 +219,15 @@ public final class AiMicroEngine {
             desired = Stance.POKE;
         }
 
+        int hystTicks = diff == AiDifficulty.HARD ? 12 : STANCE_HYSTERESIS_TICKS;
         if (desired != currentStance && (now >= stanceLockedUntilTick || urgentInterrupt)) {
             currentStance = desired;
-            stanceLockedUntilTick = now + STANCE_HYSTERESIS_TICKS;
+            stanceLockedUntilTick = now + hystTicks;
         }
 
-        // 4. Compute role-specific move goal and aim point.
+        // 4. Compute role-specific move goal & aim point.
         if (currentStance == Stance.RETREAT) {
-            Vec3 retreatGoal = obs.arena().ownFountain();
-            if (underEnemyTowerWithoutMinions) {
-                // Locked by or inside an unescorted enemy tower: sprint radially OUT of the tower toward own fountain!
-                AiObservation.ObjectiveView dangerTower = findDangerEnemyTower(obs, self.pos());
-                if (dangerTower != null) {
-                    Vec3 outFromTower = self.pos().subtract(dangerTower.pos()).multiply(1, 0, 1);
-                    Vec3 towardHome = obs.arena().ownFountain().subtract(self.pos()).multiply(1, 0, 1);
-                    Vec3 escapeDir = outFromTower.lengthSqr() > 1.0E-4 ? outFromTower.normalize() : Vec3.ZERO;
-                    if (towardHome.lengthSqr() > 1.0E-4) {
-                        escapeDir = escapeDir.scale(0.60).add(towardHome.normalize().scale(0.40));
-                    }
-                    if (escapeDir.lengthSqr() > 1.0E-4) {
-                        double r = (dangerTower.towerRange() > 0 ? dangerTower.towerRange() : 10.5) + 4.0;
-                        retreatGoal = dangerTower.pos().add(escapeDir.normalize().scale(r));
-                    }
-                }
-            } else if (bestVisible != null && self.pos().distanceToSqr(obs.arena().ownFountain()) > 400.0) {
-                // Blend away from pursuer with direct line toward own fountain so escape never stalls.
-                Vec3 away = self.pos().subtract(bestVisible.lastKnownPos).multiply(1, 0, 1);
-                if (away.lengthSqr() > 1.0E-4) {
-                    retreatGoal = self.pos().add(away.normalize().scale(8.0)).lerp(obs.arena().ownFountain(), 0.65);
-                }
-            }
+            Vec3 retreatGoal = computeSmartRetreatGoal(obs, self, bestVisible, underEnemyTowerWithoutMinions, diff);
             return new Decision(Stance.RETREAT, bestVisible == null ? null : bestVisible.id,
                     null, retreatGoal, bestVisible == null ? null : bestVisible.lastKnownPos.add(0, 1.0, 0),
                     bestVisible == null ? Vec3.ZERO : bestVisible.lastKnownVel, false, false);
@@ -233,10 +236,9 @@ public final class AiMicroEngine {
         if (bestVisible != null) {
             currentTargetId = bestVisible.id;
             boolean allowDive = canSafelyDiveTower(obs, bestVisible);
-            Vec3 moveGoal = computeCombatPosition(obs, memory, self, bestVisible, urgentAlly, macroGoal, now);
+            Vec3 moveGoal = computeCombatPosition(obs, memory, self, bestVisible, urgentAlly, macroGoal, plan, now);
             if (!allowDive && isPointInsideEnemyTower(obs, moveGoal)) {
-                // Enemy is hiding under an unescorted enemy tower: farm the wave / hold right outside tower range
-                // instead of repeatedly face-checking the tower ring and bouncing back!
+                // Enemy is under unescorted tower: hold cleanly outside the tower ring / farm wave!
                 moveGoal = (macroGoal != null && !isPointInsideEnemyTower(obs, macroGoal))
                         ? macroGoal
                         : keepDistance(self.pos(), bestVisible.lastKnownPos, 13.0);
@@ -255,7 +257,6 @@ public final class AiMicroEngine {
                     && (bestLost.vanishReason == AiReactionBuffer.VanishReason.BRUSH_OR_CORNER
                         || (bestLost.vanishReason == AiReactionBuffer.VanishReason.STEALTH && lostFor <= 20L));
             Vec3 predicted = bestLost.extrapolatedPos(now, 15);
-            // Ranged heroes avoid face-checking brushes directly; hold safe distance (~6b).
             Vec3 moveGoal = self.role().isRanged()
                     ? keepDistance(self.pos(), bestLost.lastKnownPos, 6.5)
                     : bestLost.lastKnownPos;
@@ -269,28 +270,46 @@ public final class AiMicroEngine {
     }
 
     private double scoreEnemyTarget(
+            AiObservation obs,
             AiObservation.SelfState self,
             AiReactionBuffer.TrackedEnemy e,
             AiObservation.AllyHeroView urgentAlly,
+            AiTeamCoordinator.TeamPlan teamPlan,
+            AiDifficulty diff,
             double dist) {
         double hpRatio = e.lastKnownHp / Math.max(1f, e.lastKnownMaxHp);
-        double score = 10.0 - dist * 0.45;
-        // Inertia bonus for current target (avoids erratic switching).
-        if (e.id.equals(currentTargetId)) score += 2.2;
-        // Execute opportunity bonus.
-        if (hpRatio <= 0.28) score += 5.0 * (1.0 - hpRatio);
-        // Priority bonus against exposed carries (marksman/mage) so AIs pressure high-DPS ranged threats!
-        if ("luoxia".equals(e.characterId) || "hanze".equals(e.characterId) || "yike".equals(e.characterId)) {
-            score += 2.0;
+        double score = 10.0 - dist * 0.36;
+
+        // Shared Team Focus-Fire bonus: makes all 3 AIs melt the SAME target together!
+        if (teamPlan != null && e.id.equals(teamPlan.focusEnemyId())) {
+            score += diff == AiDifficulty.HARD ? 9.0 : 5.5;
         }
-        // Follow up on crowd-controlled enemy!
-        if (e.crowdControlled && dist <= 16.0) score += 3.8;
-        // Peel enemy threatening endangered ally.
+        // Target inertia (lighter on HARD so instant executes / CC chains swap cleanly).
+        if (e.id.equals(currentTargetId)) {
+            score += diff == AiDifficulty.HARD ? 1.5 : 2.2;
+        }
+        // Lethal execute bonus!
+        if (hpRatio <= 0.30) score += 7.5 * (1.0 - hpRatio);
+        // High-DPS ranged carry pressure!
+        if ("luoxia".equals(e.characterId) || "hanze".equals(e.characterId)
+                || "yike".equals(e.characterId) || "keheng".equals(e.characterId)) {
+            score += 3.2;
+        }
+        // CC-chain follow-up!
+        if (e.crowdControlled && dist <= 18.0) score += 5.5;
+        // Privileged cooldown/windup punish (HARD & visible NORMAL)!
+        AiObservation.EnemyIntelView intel = obs.intelFor(e.id);
+        if (intel != null) {
+            if (!intel.escapeSkillReady() && intel.role().isDamageCarry()) score += 5.0;
+            if (intel.recalling()) score += 4.5;
+            if (intel.drawingBow() || intel.casting()) score += 2.5;
+        }
+        // Peel enemy diving an endangered ally.
         if (urgentAlly != null && e.lastKnownPos.distanceToSqr(urgentAlly.pos()) <= 64.0) {
-            score += 5.5;
+            score += 6.0;
         }
-        // Ranged heroes prioritize nearest threat and avoid walking past frontline.
-        if (self.role().isRanged() && dist < 6.0) score += 2.5;
+        // Ranged heroes must still threaten whoever jumped directly onto them.
+        if (self.role().isRanged() && dist < 5.5) score += 3.0;
         return score;
     }
 
@@ -334,18 +353,19 @@ public final class AiMicroEngine {
             float dpsRatioPerSec,
             boolean towerDanger,
             boolean alreadyRetreating,
-            double nearestEnemyDist) {
+            double nearestEnemyDist,
+            AiTeamCoordinator.TeamPlan teamPlan,
+            AiDifficulty diff) {
         var self = obs.self();
         if (towerDanger) return true;
         float hp = self.hpRatio();
         float effectiveHpRatio = (self.health() + self.shield()) / Math.max(1.0f, self.maxHealth());
         boolean hasMeaningfulShield = self.shield() >= self.maxHealth() * 0.14f;
 
-        // Count nearby combat-capable allies (within 15 blocks AND >= 30% HP — don't count dying/fountain allies!).
         int nearbyCombatAllies = 0;
         double allyHpSum = hp;
         for (var ally : obs.allies()) {
-            if (ally.alive() && ally.pos().distanceToSqr(self.pos()) <= 225.0 && ally.hpRatio() >= 0.30f) {
+            if (ally.alive() && ally.pos().distanceToSqr(self.pos()) <= 256.0 && ally.hpRatio() >= 0.28f) {
                 nearbyCombatAllies++;
                 allyHpSum += ally.hpRatio();
             }
@@ -353,44 +373,94 @@ public final class AiMicroEngine {
         int ourTotal = nearbyCombatAllies + 1;
         double teamNearbyAvgHp = allyHpSum / ourTotal;
 
-        // Multi-enemy teamfight awareness: pull back BEFORE dying instead of fighting to 0% HP while 3v3!
-        // Conversely, when we clearly outnumber the enemy (e.g. 3v1 or 2v1), stay aggressive instead of timidly fleeing!
         boolean multiEnemy = nearbyEnemies >= 2;
         boolean clearNumberAdvantage = nearbyEnemies >= 1 && ourTotal >= nearbyEnemies + 1;
-        float baseCut = self.role().isFrontline()
-                ? (multiEnemy ? 0.38f : (clearNumberAdvantage ? 0.22f : 0.26f))
-                : (multiEnemy ? 0.46f : (clearNumberAdvantage ? 0.28f : 0.32f));
+        boolean teamAdvantage = clearNumberAdvantage
+                || (teamPlan != null && (teamPlan.shouldCommitAllIn() || teamPlan.teamPowerAdvantage() >= 1.20f));
 
-        // Compensate for fair reaction latency when taking heavy focus burst (>=20% HP lost in 1s).
-        if (multiEnemy && recentHpLoss >= 0.20f) {
-            baseCut += 0.10f;
+        // Disciplined retreat thresholds:
+        // - Commit decisively when we have numbers/power advantage (don't flee a winning 3v1 vs Luoxia!).
+        // - Still pull back quickly when multi-enemy focus-fired at disadvantage!
+        float baseCut = self.role().isFrontline()
+                ? (multiEnemy ? (teamAdvantage ? 0.25f : 0.36f) : (clearNumberAdvantage ? 0.18f : 0.24f))
+                : (multiEnemy ? (teamAdvantage ? 0.30f : 0.44f) : (clearNumberAdvantage ? 0.22f : 0.28f));
+
+        if (multiEnemy && recentHpLoss >= 0.20f && !clearNumberAdvantage) {
+            baseCut += 0.11f;
         }
-        // If already retreating, require higher HP (hysteresis) OR clear distance before re-engaging!
         if (alreadyRetreating && nearestEnemyDist < 14.0) {
-            baseCut += 0.12f;
+            baseCut += 0.10f;
         }
         if (hp < baseCut && !hasMeaningfulShield) return true;
 
-        // TTK vs Escape Time check: under sustained heavy DPS (>=24% max HP/sec), disengage before TTK drops below escape margin!
-        if (nearbyEnemies >= 1 && dpsRatioPerSec >= 0.24f && hp < 0.62f) {
+        // Sustained lethal focus burst check (ONLY when not clearly outnumbering a dying lone enemy!).
+        if (nearbyEnemies >= 1 && dpsRatioPerSec >= 0.26f && hp < 0.55f && !clearNumberAdvantage) {
             float ttkSec = effectiveHpRatio / Math.max(0.05f, dpsRatioPerSec);
-            double distToFountain = self.pos().distanceTo(obs.arena().ownFountain());
-            float escapeMarginSec = (float) Math.min(2.4, Math.max(1.1, distToFountain / 18.0));
-            if (ttkSec < escapeMarginSec && !(nearbyEnemies == 1 && ourTotal >= 2 && enemyNearbyAvgHp < 0.35)) {
+            float escapeMarginSec = multiEnemy ? 1.6f : 1.15f;
+            if (ttkSec < escapeMarginSec && !(nearbyEnemies == 1 && enemyNearbyAvgHp < 0.40)) {
                 return true;
             }
         }
 
-        // Outnumbered (even 1v2 or 2v3) -> disengage early instead of waiting for a teammate to die!
+        // Outnumbered (1v2 or 1v3 or 2v3) -> disengage to own tower/allies instead of feeding!
         if (nearbyEnemies > ourTotal) {
-            if (hp < 0.62f || teamNearbyAvgHp + 0.12 < enemyNearbyAvgHp) return true;
+            if (hp < 0.56f || teamNearbyAvgHp + 0.12 < enemyNearbyAvgHp) return true;
         }
 
-        // Equal-numbers multi-enemy clash (2v2 / 3v3) that we are clearly losing on HP -> disengage as a team!
-        if (multiEnemy && teamNearbyAvgHp < 0.42 && enemyNearbyAvgHp > teamNearbyAvgHp + 0.22) {
+        // Clearly losing multi-enemy clash (2v2 / 3v3) -> tactical disengage!
+        if (multiEnemy && teamNearbyAvgHp < 0.40 && enemyNearbyAvgHp > teamNearbyAvgHp + 0.24) {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Smart tactical retreat:
+     * - If locked by an unescorted enemy tower, sprint radially OUT of the tower ring first!
+     * - If mid-HP (>=30%) during a clash, peel back ~12-16b toward own front tower / healthy allies
+     *   (and dodge incoming projectiles!) instead of abandoning the lane for 45s to fountain!
+     * - If critically low (<30%), head cleanly toward own fountain!
+     */
+    private static Vec3 computeSmartRetreatGoal(
+            AiObservation obs,
+            AiObservation.SelfState self,
+            AiReactionBuffer.TrackedEnemy pursuer,
+            boolean towerDanger,
+            AiDifficulty diff) {
+        Vec3 dodgeOffset = computeProjectileDodgeOffset(obs, self.pos(), diff);
+        if (towerDanger) {
+            AiObservation.ObjectiveView dangerTower = findDangerEnemyTower(obs, self.pos());
+            if (dangerTower != null) {
+                Vec3 outFromTower = self.pos().subtract(dangerTower.pos()).multiply(1, 0, 1);
+                Vec3 towardHome = obs.arena().ownFountain().subtract(self.pos()).multiply(1, 0, 1);
+                Vec3 escapeDir = outFromTower.lengthSqr() > 1.0E-4 ? outFromTower.normalize() : Vec3.ZERO;
+                if (towardHome.lengthSqr() > 1.0E-4) {
+                    escapeDir = escapeDir.scale(0.60).add(towardHome.normalize().scale(0.40));
+                }
+                if (escapeDir.lengthSqr() > 1.0E-4) {
+                    double r = (dangerTower.towerRange() > 0 ? dangerTower.towerRange() : 10.5) + 4.5;
+                    return dangerTower.pos().add(escapeDir.normalize().scale(r));
+                }
+            }
+        }
+        // Tactical short peel when not critically low: step back toward own frontmost tower (keeps XP & lets us re-engage!).
+        Vec3 safetyAnchor = obs.arena().ownFountain();
+        if (self.hpRatio() >= 0.30f) {
+            AiObservation.ObjectiveView ownTower = obs.objectives().stream()
+                    .filter(o -> o.faction() == self.faction() && o.isTower())
+                    .min(java.util.Comparator.comparingInt(AiObservation.ObjectiveView::tier))
+                    .orElse(null);
+            if (ownTower != null && self.pos().distanceToSqr(ownTower.pos()) > 49.0) {
+                safetyAnchor = ownTower.pos();
+            }
+        }
+        if (pursuer != null && self.pos().distanceToSqr(safetyAnchor) > 100.0) {
+            Vec3 away = self.pos().subtract(pursuer.lastKnownPos).multiply(1, 0, 1);
+            if (away.lengthSqr() > 1.0E-4) {
+                return self.pos().add(away.normalize().scale(9.0)).lerp(safetyAnchor, 0.62).add(dodgeOffset.scale(0.7));
+            }
+        }
+        return safetyAnchor.add(dodgeOffset.scale(0.5));
     }
 
     private static Vec3 computeCombatPosition(
@@ -400,51 +470,75 @@ public final class AiMicroEngine {
             AiReactionBuffer.TrackedEnemy target,
             AiObservation.AllyHeroView urgentAlly,
             Vec3 fallback,
+            AiTeamCoordinator.TeamPlan teamPlan,
             long now) {
         Vec3 ePos = target.lastKnownPos;
-        var diff = memory == null ? com.myriad.game.ai.AiDifficulty.NORMAL : memory.difficulty();
+        Vec3 eVel = target.lastKnownVel == null ? Vec3.ZERO : target.lastKnownVel;
+        AiDifficulty diff = memory == null ? AiDifficulty.NORMAL : memory.difficulty();
 
-        // Context-steering hazard sidestep (strictly reads causally delayed visibleHazards; active on NORMAL/HARD).
+        // 1. Live custom projectile sidestep + privileged enemy bow-draw/cast-windup juke!
         Vec3 dodgeOffset = computeProjectileDodgeOffset(obs, self.pos(), diff);
+        if (dodgeOffset.lengthSqr() < 1.0E-4 && diff == AiDifficulty.HARD) {
+            dodgeOffset = computeWindupJukeOffset(obs, self.pos(), now, self.playerId().hashCode());
+        }
         boolean activelyDodging = dodgeOffset.lengthSqr() > 1.0E-4;
 
         if (urgentAlly != null && (self.role() == AiHeroPool.Role.SUPPORT || self.role().isFrontline())) {
-            // Stand between endangered ally and threat to peel/body-block.
             return urgentAlly.pos().lerp(ePos, self.role().isFrontline() ? 0.55 : 0.25).add(dodgeOffset);
         }
 
         double dist = self.pos().distanceTo(ePos);
-        // Periodic lateral strafe sign alternating every ~1.2s (suppressed while actively dodging a projectile so they never cancel!).
-        int strafeSign = (((now / 24L) + Math.abs(self.playerId().hashCode())) & 1L) == 0L ? 1 : -1;
+        // Unpredictable lateral strafe rhythm (shorter cadence on HARD so human skillshots miss!).
+        long strafePeriod = diff == AiDifficulty.HARD ? 14L : 24L;
+        int strafeSign = (((now / strafePeriod) + Math.abs(self.playerId().hashCode())) & 1L) == 0L ? 1 : -1;
         Vec3 toEnemy = ePos.subtract(self.pos()).multiply(1, 0, 1);
         Vec3 lateral = (!activelyDodging && toEnemy.lengthSqr() > 1.0E-4)
                 ? new Vec3(-toEnemy.z, 0, toEnemy.x).normalize().scale(strafeSign)
                 : Vec3.ZERO;
 
+        // If we are the assigned flanker and still far (>14b) from focus target, route via the side flank waypoint!
+        if (diff == AiDifficulty.HARD && teamPlan != null
+                && self.playerId().equals(teamPlan.flankerId())
+                && teamPlan.flankWaypoint() != null
+                && dist > 15.0
+                && self.pos().distanceToSqr(teamPlan.flankWaypoint()) > 36.0) {
+            return teamPlan.flankWaypoint().add(dodgeOffset);
+        }
+
+        // Intercept lead position for melees chasing a kiting target!
+        Vec3 interceptTarget = (diff != AiDifficulty.EASY && eVel.horizontalDistanceSqr() > 0.002)
+                ? ePos.add(eVel.x * 4.0, 0, eVel.z * 4.0)
+                : ePos;
+
         Vec3 baseGoal = switch (self.role()) {
             case RANGED_DPS -> {
-                // Comfortable range band [9.5..14.0]: hold steady or smooth strafe instead of 0.2b micro-twitching!
-                if (dist >= 9.5 && dist <= 14.0) {
-                    yield (diff == com.myriad.game.ai.AiDifficulty.HARD && !activelyDodging)
-                            ? self.pos().add(lateral.scale(3.0))
+                // Luoxia optimal sweet-spot kiting band [11.5 .. 16.5]: kite away aggressively if melee closes < 10.5b!
+                if (dist < 10.5) {
+                    yield keepDistance(self.pos(), ePos, 13.5);
+                }
+                if (dist <= 16.0) {
+                    yield (diff != AiDifficulty.EASY && !activelyDodging)
+                            ? self.pos().add(lateral.scale(diff == AiDifficulty.HARD ? 3.2 : 2.0))
                             : self.pos();
                 }
-                yield keepDistance(self.pos(), ePos, 11.5);
+                yield keepDistance(self.pos(), ePos, 13.5);
             }
             case MAGE -> {
-                if (dist >= 7.8 && dist <= 12.2) {
-                    yield (diff == com.myriad.game.ai.AiDifficulty.HARD && !activelyDodging)
-                            ? self.pos().add(lateral.scale(2.8))
+                // Hanze optimal frost-poke band [9.0 .. 13.5]: kite back from melee divers, strafe cleanly!
+                if (dist < 8.5) {
+                    yield keepDistance(self.pos(), ePos, 11.5);
+                }
+                if (dist <= 13.5) {
+                    yield (diff != AiDifficulty.EASY && !activelyDodging)
+                            ? self.pos().add(lateral.scale(diff == AiDifficulty.HARD ? 3.0 : 1.8))
                             : self.pos();
                 }
-                yield keepDistance(self.pos(), ePos, 9.5);
+                yield keepDistance(self.pos(), ePos, 10.8);
             }
             case SUPPORT -> {
-                // Anchor at a fixed 4.0 blocks behind the nearest combat ally (NEVER lerp 0.22 toward fountain,
-                // which pulled supports 13+ blocks back between friendly towers!).
                 Vec3 anchor = obs.allies().stream()
                         .filter(AiObservation.AllyHeroView::alive)
-                        .filter(a -> a.pos().distanceToSqr(self.pos()) <= 400.0)
+                        .filter(a -> a.pos().distanceToSqr(self.pos()) <= 484.0)
                         .min(java.util.Comparator.comparingDouble(a -> a.pos().distanceToSqr(ePos)))
                         .map(AiObservation.AllyHeroView::pos)
                         .orElse(null);
@@ -452,30 +546,28 @@ public final class AiMicroEngine {
                 if (anchor != null) {
                     Vec3 behindDir = obs.arena().ownFountain().subtract(anchor).multiply(1, 0, 1);
                     pos = behindDir.lengthSqr() > 1.0E-4
-                            ? anchor.add(behindDir.normalize().scale(4.0))
+                            ? anchor.add(behindDir.normalize().scale(4.5))
                             : anchor;
                 } else {
-                    pos = keepDistance(self.pos(), ePos, 9.5);
+                    pos = keepDistance(self.pos(), ePos, 10.5);
                 }
-                if (dist < 6.5) {
-                    pos = keepDistance(self.pos(), ePos, 8.5);
+                if (dist < 7.0) {
+                    pos = keepDistance(self.pos(), ePos, 9.5);
                 }
                 yield pos;
             }
             case ASSASSIN -> {
-                // Close decisively into melee strike range (1.8b) instead of hovering helplessly at 5.5b!
-                // On HARD/NORMAL, weave slightly laterally while closing 5..14b so ranged arrows whiff!
-                Vec3 chase = keepDistance(self.pos(), ePos, 1.8);
-                if (diff != com.myriad.game.ai.AiDifficulty.EASY && dist >= 5.0 && dist <= 14.0) {
-                    chase = chase.add(lateral.scale(diff == com.myriad.game.ai.AiDifficulty.HARD ? 2.4 : 1.2));
+                // Close decisively onto intercept point with aggressive weave while crossing ranged kill-zone!
+                Vec3 chase = keepDistance(self.pos(), interceptTarget, 1.7);
+                if (diff != AiDifficulty.EASY && dist >= 4.5 && dist <= 17.0) {
+                    chase = chase.add(lateral.scale(diff == AiDifficulty.HARD ? 2.8 : 1.5));
                 }
                 yield chase;
             }
             case VANGUARD, BRUISER -> {
-                // Close cleanly into melee reach (1.9b) with light lateral weave when approaching ranged foes!
-                Vec3 chase = keepDistance(self.pos(), ePos, 1.9);
-                if (diff == com.myriad.game.ai.AiDifficulty.HARD && dist >= 5.5 && dist <= 14.0) {
-                    chase = chase.add(lateral.scale(2.0));
+                Vec3 chase = keepDistance(self.pos(), interceptTarget, 1.8);
+                if (diff != AiDifficulty.EASY && dist >= 5.0 && dist <= 16.0) {
+                    chase = chase.add(lateral.scale(diff == AiDifficulty.HARD ? 2.4 : 1.2));
                 }
                 yield chase;
             }
@@ -483,27 +575,48 @@ public final class AiMicroEngine {
         return baseGoal.add(dodgeOffset);
     }
 
-    /** Computes a fair-vision lateral dodge offset away from incoming visible enemy projectiles. */
+    /** Computes a lateral dodge offset away from the most imminent incoming enemy projectile trajectory. */
     private static Vec3 computeProjectileDodgeOffset(
-            AiObservation obs, Vec3 selfPos, com.myriad.game.ai.AiDifficulty diff) {
-        if (diff == com.myriad.game.ai.AiDifficulty.EASY || obs.visibleHazards().isEmpty()) {
+            AiObservation obs, Vec3 selfPos, AiDifficulty diff) {
+        if (diff == AiDifficulty.EASY || obs.visibleHazards().isEmpty()) {
             return Vec3.ZERO;
         }
-        double scale = diff == com.myriad.game.ai.AiDifficulty.HARD ? 3.2 : 1.8;
+        double scale = diff == AiDifficulty.HARD ? 3.8 : 2.3;
+        Vec3 bestOffset = Vec3.ZERO;
+        double bestUrgency = Double.POSITIVE_INFINITY;
+
         for (var h : obs.visibleHazards()) {
             Vec3 dir = h.approxDirection().multiply(1, 0, 1);
             if (dir.lengthSqr() < 1.0E-4) continue;
             dir = dir.normalize();
             Vec3 toSelf = selfPos.subtract(h.center()).multiply(1, 0, 1);
             double along = toSelf.dot(dir);
-            if (along < 0.5 || along > 14.0) continue; // Moving away or too far
+            if (along < 0.3 || along > 18.0) continue;
             Vec3 closest = dir.scale(along);
             Vec3 perp = toSelf.subtract(closest);
             double missDist = perp.length();
-            if (missDist > h.radius() + 1.1) continue; // Already clear of projectile line
-            // Sidestep perpendicular away from the projectile trajectory.
-            Vec3 side = missDist > 0.15 ? perp.normalize() : new Vec3(-dir.z, 0, dir.x);
-            return side.scale(scale);
+            if (missDist > h.radius() + 1.35) continue;
+            if (along < bestUrgency) {
+                bestUrgency = along;
+                Vec3 side = missDist > 0.12 ? perp.normalize() : new Vec3(-dir.z, 0, dir.x);
+                bestOffset = side.scale(scale);
+            }
+        }
+        return bestOffset;
+    }
+
+    /** Privileged HARD juke: sidesteps perpendicular to an enemy holding bow draw or cast windup aimed at us! */
+    private static Vec3 computeWindupJukeOffset(AiObservation obs, Vec3 selfPos, long now, int salt) {
+        for (var intel : obs.privilegedEnemyIntel()) {
+            if (!intel.alive() || !intel.facingSelf()) continue;
+            if (!intel.drawingBow() && !intel.casting()) continue;
+            double d2 = intel.pos().distanceToSqr(selfPos);
+            if (d2 < 9.0 || d2 > 484.0) continue;
+            Vec3 toSelf = selfPos.subtract(intel.pos()).multiply(1, 0, 1);
+            if (toSelf.lengthSqr() < 1.0E-4) continue;
+            Vec3 fwd = toSelf.normalize();
+            int sign = (((now / 9L) + Math.abs(salt)) & 1L) == 0L ? 1 : -1;
+            return new Vec3(-fwd.z * sign, 0, fwd.x * sign).scale(3.1);
         }
         return Vec3.ZERO;
     }
@@ -525,9 +638,7 @@ public final class AiMicroEngine {
             if (!obj.isTower() || obj.faction() == obs.self().faction()) continue;
             double r = obj.towerRange() > 0 ? obj.towerRange() : 10.5;
             if (pos.distanceToSqr(obj.pos()) > r * r) continue;
-            // Locked directly onto us -> highest priority immediate danger!
             if (obs.self().playerId().equals(obj.towerLockTarget())) return obj;
-            // Inside tower range without allied minions tanking -> danger!
             if (!hasAlliedMinionUnderTower(obs, obj)) fallback = obj;
         }
         return fallback;
@@ -549,8 +660,8 @@ public final class AiMicroEngine {
             double r = obj.towerRange() > 0 ? obj.towerRange() : 10.5;
             if (target.lastKnownPos.distanceToSqr(obj.pos()) > r * r) continue;
             boolean hasMinions = hasAlliedMinionUnderTower(obs, obj);
-            boolean lethal = target.lastKnownHp / Math.max(1f, target.lastKnownMaxHp) < 0.20f;
-            return (hasMinions && obs.self().hpRatio() > 0.55f) || (lethal && obs.self().hpRatio() > 0.65f);
+            boolean lethal = target.lastKnownHp / Math.max(1f, target.lastKnownMaxHp) < 0.22f;
+            return (hasMinions && obs.self().hpRatio() > 0.45f) || (lethal && obs.self().hpRatio() > 0.58f);
         }
         return true;
     }

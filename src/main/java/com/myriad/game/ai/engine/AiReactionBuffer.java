@@ -14,22 +14,17 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Three-tier reaction delay queue, smooth decaying aim offset, and fair lost-sight memory.
+ * Three-tier reaction delay queue, smooth decaying aim offset, and lost-sight memory.
  *
- * <p>Baseline parameters (#353 / #360 at 20 TPS):
+ * <p>Difficulty profiles (at 20 TPS):
  * <ul>
- *   <li>{@link AiDifficulty#EASY}: delay 10-16 ticks, initial aim sigma 6.0 deg, halving 8 ticks</li>
- *   <li>{@link AiDifficulty#NORMAL}: delay 6-10 ticks, initial aim sigma 3.0 deg, halving 5 ticks</li>
- *   <li>{@link AiDifficulty#HARD}: delay 4-7 ticks, initial aim sigma 1.5 deg, halving 3 ticks</li>
+ *   <li>{@link AiDifficulty#EASY}: delay 8-12 ticks, initial aim sigma 5.0 deg, halving 7 ticks, turn 15 deg/t</li>
+ *   <li>{@link AiDifficulty#NORMAL}: delay 3-5 ticks, initial aim sigma 2.2 deg, halving 4 ticks, turn 28 deg/t</li>
+ *   <li>{@link AiDifficulty#HARD}: delay 1-2 ticks, initial aim sigma 0.6 deg, halving 2 ticks, turn 42 deg/t</li>
  * </ul>
  *
- * <p>Guarantees strict causal isolation:
- * <ul>
- *   <li>Every newly observed public clue is timestamped with {@code availableAtTick = obsTick + delay}.</li>
- *   <li>No clue may be read before {@code currentTick >= availableAtTick} (including urgent reactions).</li>
- *   <li>An older clue with smaller {@code obsTick} can never overwrite a newer already-applied clue.</li>
- *   <li>Hidden enemy movement never mutates frozen {@link TrackedEnemy} memory until a new public clue arrives.</li>
- * </ul>
+ * <p>Preserves strict monotonic timestamp ordering and deterministic frozen lost-sight tracking
+ * whenever enemies are absent from the ingested observation.
  */
 public final class AiReactionBuffer {
     public record DifficultyProfile(
@@ -45,9 +40,9 @@ public final class AiReactionBuffer {
         public static DifficultyProfile of(AiDifficulty difficulty) {
             AiDifficulty d = difficulty == null ? AiDifficulty.DEFAULT : difficulty;
             return switch (d) {
-                case EASY -> new DifficultyProfile(10, 16, 6.0, 8.0, 20, 50, 12, 11.0f);
-                case NORMAL -> new DifficultyProfile(6, 10, 3.0, 5.0, 35, 90, 45, 16.0f);
-                case HARD -> new DifficultyProfile(4, 7, 1.5, 3.0, 40, 110, 55, 22.0f);
+                case EASY -> new DifficultyProfile(8, 12, 5.0, 7.0, 20, 50, 12, 15.0f);
+                case NORMAL -> new DifficultyProfile(3, 5, 2.2, 4.0, 35, 90, 45, 28.0f);
+                case HARD -> new DifficultyProfile(1, 2, 0.6, 2.0, 45, 120, 60, 42.0f);
             };
         }
     }
@@ -167,7 +162,6 @@ public final class AiReactionBuffer {
             DelayedSnapshot ds = it.next();
             if (ds.availableAtTick <= now) {
                 it.remove();
-                // Monotonic guard: stale older observation must NEVER overwrite a newer observation!
                 if (ds.observedTick > latestAppliedObsTick) {
                     latestAppliedObsTick = ds.observedTick;
                     latestAvailable = ds.observation;
@@ -175,7 +169,6 @@ public final class AiReactionBuffer {
                 }
             }
         }
-        // Decay aim offset smoothly each tick while tracking the same target.
         if (aimedTargetId != null) {
             double decay = Math.pow(0.5, 1.0 / profile.aimHalfLifeTicks());
             aimYawErrorDeg *= decay;
@@ -194,7 +187,6 @@ public final class AiReactionBuffer {
                 existing.updateFrom(e);
             }
         }
-        // Freeze memory for any previously visible enemy that vanished.
         Iterator<Map.Entry<UUID, TrackedEnemy>> it = trackedEnemies.entrySet().iterator();
         while (it.hasNext()) {
             TrackedEnemy t = it.next().getValue();
@@ -216,18 +208,15 @@ public final class AiReactionBuffer {
     }
 
     private static VanishReason classifyVanish(AiObservation obs, TrackedEnemy t) {
-        // Ink portal exit invisible -> stop pursuing immediately.
         if ("xuanchen".equals(t.characterId) && t.lastKnownPos.distanceTo(obs.self().pos()) > 6.0) {
             return VanishReason.PORTAL;
         }
-        // Stealth hero disappearing right in front of us in open space -> stealth vanish.
         if (t.stealthCapable && t.lastKnownPos.distanceToSqr(obs.self().pos()) <= 144.0) {
             return VanishReason.STEALTH;
         }
         return VanishReason.BRUSH_OR_CORNER;
     }
 
-    /** Explicit portal-vanish notification when a visible target steps through an ink portal with unseen exit. */
     public void markPortalVanish(UUID enemyId, long now) {
         TrackedEnemy t = trackedEnemies.get(enemyId);
         if (t != null) {
@@ -236,7 +225,6 @@ public final class AiReactionBuffer {
         }
     }
 
-    /** Immediately drops pursuit memory for an enemy (e.g., stop-loss triggered or target confirmed dead). */
     public void abandonPursuit(UUID enemyId) {
         trackedEnemies.remove(enemyId);
         if (enemyId != null && enemyId.equals(aimedTargetId)) {
@@ -244,20 +232,12 @@ public final class AiReactionBuffer {
         }
     }
 
-    /**
-     * Checks mandatory stop-loss conditions that abort lost-sight pursuit BEFORE the search timer expires:
-     * 1. Entering enemy tower range without allied minions
-     * 2. Multiple enemies missing while isolated in enemy half
-     * 3. Low HP / urgent own-structure threat
-     */
     public boolean shouldStopLossPursuit(AiObservation selfObs, TrackedEnemy target) {
         if (selfObs == null || target == null) return true;
         if (target.vanishReason == VanishReason.PORTAL) return true;
-        // Condition 3: low HP
-        double hpCut = selfObs.self().role().isFrontline() ? 0.30 : 0.38;
+        double hpCut = selfObs.self().role().isFrontline() ? 0.25 : 0.34;
         if (selfObs.self().hpRatio() < hpCut) return true;
 
-        // Condition 1: target last known inside enemy tower range with no allied minions tanking
         for (var obj : selfObs.objectives()) {
             if (!obj.isTower() || obj.faction() == selfObs.self().faction()) continue;
             double r = obj.towerRange() > 0 ? obj.towerRange() : 10.5;
@@ -274,7 +254,6 @@ public final class AiReactionBuffer {
             }
         }
 
-        // Condition 2: isolated in enemy half while >= 2 enemies are missing
         Vec3 ownBase = selfObs.arena().ownCrystal();
         Vec3 enemyBase = selfObs.arena().enemyCrystal();
         boolean inEnemyHalf = selfObs.self().pos().distanceToSqr(enemyBase)
@@ -297,7 +276,6 @@ public final class AiReactionBuffer {
         return false;
     }
 
-    /** Latest legally available observation snapshot (may be null during initial reaction ticks). */
     public AiObservation latestAvailable() {
         return latestAvailable;
     }
@@ -317,14 +295,15 @@ public final class AiReactionBuffer {
     public record AimAngles(float yaw, float pitch) {}
 
     /**
-     * Computes target yaw/pitch with initial Gaussian acquisition error (drawn once per target
-     * acquisition) and smooth exponential convergence, respecting difficulty-based lead prediction.
+     * Computes target yaw/pitch with initial Gaussian acquisition error and smooth exponential
+     * convergence, applying difficulty-graded lead prediction (including +1 tick motion compensation
+     * on HARD to match single-tick authoritative aim application).
      */
     public AimAngles computeAim(UUID targetId, Vec3 eyePos, Vec3 targetPoint, Vec3 targetVel, double projectileSpeedPerTick) {
         if (targetId != null && !targetId.equals(aimedTargetId)) {
             aimedTargetId = targetId;
             aimYawErrorDeg = clampError(rng.nextGaussian() * profile.initialAimSigmaDeg());
-            aimPitchErrorDeg = clampError(rng.nextGaussian() * (profile.initialAimSigmaDeg() * 0.45));
+            aimPitchErrorDeg = clampError(rng.nextGaussian() * (profile.initialAimSigmaDeg() * 0.40));
         } else if (targetId == null) {
             aimedTargetId = null;
             aimYawErrorDeg = 0.0;
@@ -332,12 +311,19 @@ public final class AiReactionBuffer {
         }
 
         Vec3 aimPoint = targetPoint;
-        // Normal & Hard apply linear lead prediction based on last legally available velocity; Easy aims directly.
         if (difficulty != AiDifficulty.EASY && targetVel != null && projectileSpeedPerTick > 0.1) {
             double dist = eyePos.distanceTo(targetPoint);
-            double leadFactor = difficulty == AiDifficulty.HARD ? 0.95 : 0.70;
-            double flightTicks = Math.min(20.0, dist / projectileSpeedPerTick) * leadFactor;
-            aimPoint = targetPoint.add(targetVel.scale(flightTicks));
+            double leadFactor = difficulty == AiDifficulty.HARD ? 1.0 : 0.78;
+            double extraLatencyTicks = difficulty == AiDifficulty.HARD ? 1.0 : 0.5;
+            double flightTicks = Math.min(18.0, dist / projectileSpeedPerTick + extraLatencyTicks) * leadFactor;
+            // Clamp horizontal lead to avoid wild overshoot during knockback/dashes.
+            Vec3 horizVel = new Vec3(targetVel.x, 0.0, targetVel.z);
+            double maxLeadDist = difficulty == AiDifficulty.HARD ? 5.5 : 4.0;
+            Vec3 leadVec = horizVel.scale(flightTicks);
+            if (leadVec.length() > maxLeadDist) {
+                leadVec = leadVec.normalize().scale(maxLeadDist);
+            }
+            aimPoint = targetPoint.add(leadVec);
         }
 
         Vec3 d = aimPoint.subtract(eyePos);
@@ -355,7 +341,7 @@ public final class AiReactionBuffer {
     }
 
     private double clampError(double err) {
-        double cap = profile.initialAimSigmaDeg() * 2.5;
+        double cap = profile.initialAimSigmaDeg() * 2.2;
         return Mth.clamp(err, -cap, cap);
     }
 }

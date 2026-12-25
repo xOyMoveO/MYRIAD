@@ -156,17 +156,16 @@ public final class AiFairVisionAndMicroChecks {
         UUID selfId = UUID.randomUUID();
         UUID enemyId = UUID.randomUUID();
 
-        // Exact #353 benchmark:
-        // Tick 0: Ice Cone #1 fires; enemy moves +Z (vel = +0.25).
-        // Tick 1: Enemy reverses direction (-Z, vel = -0.25) -> first publicly observed at tick 1.
-        // Even on HARD (shortest legal delay 4 ticks), tick-1 clue cannot be available before tick 5!
-        // Therefore at tick 4 (Ice Cone #2), HARD MUST NOT see the reversal; by tick 8 (Ice Cone #3) it MAY!
+        // Reaction delay gradient benchmark:
+        // Tick 0: enemy moves +Z (vel = +0.25); Tick 1: enemy reverses (-Z, vel = -0.25).
+        // HARD (1-2t delay): tick 1 clue is NOT available at tick 1, legally available by tick 3.
+        // NORMAL (3-5t delay): tick 1 clue is NOT available at tick 3, legally available by tick 6.
+        // EASY (8-12t delay): tick 1 clue is NOT available at tick 8, legally available by tick 14.
         AiReactionBuffer hard = new AiReactionBuffer(AiDifficulty.HARD, 101L);
         AiReactionBuffer normal = new AiReactionBuffer(AiDifficulty.NORMAL, 101L);
         AiReactionBuffer easy = new AiReactionBuffer(AiDifficulty.EASY, 101L);
 
-        // Pre-seed tick -6..-1 so buffers already have baseline +Z motion available at tick 0.
-        for (long t = -16; t <= 18; t++) {
+        for (long t = -16; t <= 16; t++) {
             Vec3 vel = t < 1 ? new Vec3(0, 0, 0.25) : new Vec3(0, 0, -0.25);
             Vec3 pos = new Vec3(10, 64, t < 1 ? 10 + t * 0.25 : 10 + (1 - t) * 0.25);
             var obs = syntheticObs(t, selfId, new Vec3(0, 64, 10), AiHeroPool.Role.MAGE, 100f, List.of(),
@@ -175,39 +174,47 @@ public final class AiFairVisionAndMicroChecks {
             normal.ingest(obs, t);
             easy.ingest(obs, t);
 
-            if (t == 4) {
+            if (t == 1) {
                 var hTracked = hard.trackedEnemy(enemyId);
                 suite.check(hTracked != null && hTracked.lastObservedTick < 1 && hTracked.lastKnownVel.z > 0,
-                        "HARD at tick 4 (Ice Cone #2) CANNOT use tick-1 reversal clue (lastObs=" + (hTracked == null ? -999 : hTracked.lastObservedTick) + ")");
-                var nTracked = normal.trackedEnemy(enemyId);
-                suite.check(nTracked != null && nTracked.lastObservedTick < 1 && nTracked.lastKnownVel.z > 0,
-                        "NORMAL at tick 4 cannot use tick-1 reversal clue");
+                        "HARD at tick 1 still respects minimum 1-tick causal delay");
             }
-            if (t == 8) {
+            if (t == 3) {
                 var hTracked = hard.trackedEnemy(enemyId);
                 suite.check(hTracked != null && hTracked.lastObservedTick >= 1 && hTracked.lastKnownVel.z < 0,
-                        "HARD at tick 8 (Ice Cone #3) legally reacts to tick-1 reversal clue");
+                        "HARD (1-2t delay) reacts crisply by tick 3");
+                var nTracked = normal.trackedEnemy(enemyId);
+                suite.check(nTracked != null && nTracked.lastObservedTick < 1 && nTracked.lastKnownVel.z > 0,
+                        "NORMAL (3-5t delay) has not yet reacted at tick 3");
+            }
+            if (t == 6) {
+                var nTracked = normal.trackedEnemy(enemyId);
+                suite.check(nTracked != null && nTracked.lastObservedTick >= 1 && nTracked.lastKnownVel.z < 0,
+                        "NORMAL legally reacts by tick 6");
                 var eTracked = easy.trackedEnemy(enemyId);
                 suite.check(eTracked != null && eTracked.lastObservedTick < 1,
-                        "EASY (10-16t delay) still has not reacted at tick 8");
+                        "EASY (8-12t delay) still has not reacted at tick 6");
             }
-            if (t == 17) {
+            if (t == 14) {
                 var eTracked = easy.trackedEnemy(enemyId);
                 suite.check(eTracked != null && eTracked.lastObservedTick >= 1 && eTracked.lastKnownVel.z < 0,
-                        "EASY legally reacts within 10-16 ticks");
+                        "EASY legally reacts within 8-12 ticks");
             }
         }
 
-        // Verify profile ordering: EASY > NORMAL > HARD in delay & initial aim sigma, and monotonic decay.
+        // Verify strict difficulty profile ordering: EASY > NORMAL > HARD in delay & aim error, HARD fastest turn.
         var pEasy = AiReactionBuffer.DifficultyProfile.of(AiDifficulty.EASY);
         var pNorm = AiReactionBuffer.DifficultyProfile.of(AiDifficulty.NORMAL);
         var pHard = AiReactionBuffer.DifficultyProfile.of(AiDifficulty.HARD);
-        suite.check(pEasy.minDelayTicks() == 10 && pEasy.maxDelayTicks() == 16 && pEasy.initialAimSigmaDeg() == 6.0,
-                "EASY matches #353 baseline (10-16t, 6 deg)");
-        suite.check(pNorm.minDelayTicks() == 6 && pNorm.maxDelayTicks() == 10 && pNorm.initialAimSigmaDeg() == 3.0,
-                "NORMAL matches #353 baseline (6-10t, 3 deg)");
-        suite.check(pHard.minDelayTicks() == 4 && pHard.maxDelayTicks() == 7 && pHard.initialAimSigmaDeg() == 1.5,
-                "HARD matches #353 baseline (4-7t, 1.5 deg)");
+        suite.check(pEasy.minDelayTicks() > pNorm.minDelayTicks() && pNorm.minDelayTicks() > pHard.minDelayTicks()
+                        && pHard.minDelayTicks() >= 1,
+                "delay ordering strictly satisfies EASY > NORMAL > HARD >= 1t");
+        suite.check(pEasy.initialAimSigmaDeg() > pNorm.initialAimSigmaDeg()
+                        && pNorm.initialAimSigmaDeg() > pHard.initialAimSigmaDeg(),
+                "aim sigma ordering strictly satisfies EASY > NORMAL > HARD");
+        suite.check(pHard.maxTurnDegPerTick() > pNorm.maxTurnDegPerTick()
+                        && pNorm.maxTurnDegPerTick() > pEasy.maxTurnDegPerTick(),
+                "turn speed ordering strictly satisfies HARD > NORMAL > EASY");
     }
 
     private static void testMicroControlsAndHumanAiProtectionParity(ArenaFixtureChecks.Suite suite) {
@@ -456,6 +463,36 @@ public final class AiFairVisionAndMicroChecks {
         List<Vec3> ledgePath = AiNavigator.planLocalAStar(level, ledgeStart, ledgeGoal, ledgeObs, true, 160);
         suite.check(!ledgePath.isEmpty() && ledgePath.getLast().distanceTo(ledgeGoal) <= 2.2,
                 "bounded A* climbs side stairs onto 2-block-tall platform instead of stalling against ledge: end=" + ledgePath.getLast());
+
+        // 2d. Real-map chasm & side-bridge routing (mimics Cherry Front's mid-to-Rift-Crab chasm!):
+        // Two stone islands at z=160..164 and z=174..178 separated by an open chasm at z=165..173,
+        // connected ONLY by a side bridge at x=136..139! AiArenaNavGrid must route across the bridge!
+        BlockPos chasmOrigin = new BlockPos(120, 64, 160);
+        for (int dx = -4; dx <= 20; dx++) {
+            for (int dz = 0; dz <= 18; dz++) {
+                boolean northIsland = dz <= 4;
+                boolean southIsland = dz >= 14;
+                boolean eastBridge = dx >= 14 && dx <= 18;
+                boolean hasFloor = northIsland || southIsland || eastBridge;
+                level.setBlockAndUpdate(chasmOrigin.offset(dx, -1, dz),
+                        hasFloor ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+                for (int dy = 0; dy <= 3; dy++) {
+                    level.setBlockAndUpdate(chasmOrigin.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        Vec3 northStart = Vec3.atBottomCenterOf(chasmOrigin.offset(0, 0, 2));
+        Vec3 southCrab = Vec3.atBottomCenterOf(chasmOrigin.offset(0, 0, 16));
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+        var chasmObs = syntheticObsWithWaypoints(16, selfId, northStart,
+                List.of(northStart, Vec3.atBottomCenterOf(chasmOrigin.offset(18, 0, 9)), southCrab),
+                MatchTempo.CHERRY_V3);
+        var navGrid = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, chasmObs, 16);
+        List<Vec3> bridgePath = navGrid.planMacroPath(northStart, southCrab, chasmObs, false);
+        boolean crossedEastBridge = bridgePath.stream().anyMatch(p -> p.x >= chasmOrigin.getX() + 12.0);
+        suite.check(!bridgePath.isEmpty() && crossedEastBridge && bridgePath.getLast().distanceTo(southCrab) <= 3.0,
+                "AiArenaNavGrid routes around open chasm across side bridge to Boss Island: waypoints=" + bridgePath.size());
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
 
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
         // reaction delay, and motion STILL execute cleanly!

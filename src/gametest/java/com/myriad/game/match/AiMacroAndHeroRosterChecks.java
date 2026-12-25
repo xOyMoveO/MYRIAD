@@ -57,6 +57,8 @@ public final class AiMacroAndHeroRosterChecks {
             testMacroObjectivesYieldingAndNoAttributeRecall(suite);
             testNearFountainRecoveryLatchPreventsRespawnUturn(suite);
             testTeamSignalDedupConflictAndSuicidalDiveRefusal(suite);
+            testTeamCoordinatorFocusCrabStealAndPincerCollapse(suite);
+            testLiveHardVsEasyCombatLethalityAndLuoxiaBow(suite, server);
             testHeroAntiPatternGuardsAndAntiStealthBuy(suite, server);
             testLiveEndToEndFiveAiProgressionAndCrystalFinish(suite, server);
 
@@ -129,6 +131,7 @@ public final class AiMacroAndHeroRosterChecks {
         var retreatPlan = macro.evaluate(lowHpRetreatObs, mem, seat, 700);
         suite.check(retreatPlan.directive() == AiMacroPlanner.Directive.RECALL_SAFETY,
                 "low-HP team (<35%) with enemies respawning in 6s disengages safely");
+        macro.reset();
 
         // 4. Support/Tank minion last-hit yielding ("让刀")!
         var carryAlly = new AiObservation.AllyHeroView(UUID.randomUUID(), "luoxia", AiHeroPool.Role.RANGED_DPS,
@@ -269,6 +272,141 @@ public final class AiMacroAndHeroRosterChecks {
         var stagingPlan = macro.evaluate(stagingObs, mem, seat, 990);
         suite.check(stagingPlan.directive() == AiMacroPlanner.Directive.SCREEN_ALLY,
                 "isolated AI facing 2 enemies stages/regroups for approaching ally instead of trickling in 1v2");
+    }
+
+    private static void testTeamCoordinatorFocusCrabStealAndPincerCollapse(ArenaFixtureChecks.Suite suite) {
+        com.myriad.game.ai.tactics.AiTeamCoordinator.clearGlobal();
+        UUID selfId = UUID.randomUUID();
+        UUID allyId = UUID.randomUUID();
+        UUID fedCarryId = UUID.randomUUID();
+        UUID tankEnemyId = UUID.randomUUID();
+        MatchSeat hardSeat = new MatchSeat(UUID.randomUUID(), 1, ParticipantType.AI, selfId,
+                "ai_h1", "[AI] 天刑", Faction.GUARDIAN, "tianxing", AiDifficulty.HARD, AiStatAssist.NONE);
+
+        var ally = new AiObservation.AllyHeroView(allyId, "chixiao", AiHeroPool.Role.VANGUARD,
+                new Vec3(-6, 64, 0), Vec3.ZERO, 95f, 100f, 0f, true, 0, false, false);
+
+        // 1. Privileged intel spots enemy hitting Rift Crab -> HARD team brain calls STEAL_CRAB!
+        var liveCrab = new AiObservation.CampView(UUID.randomUUID(), "boss_island_rift_crab", "cherry_rift_crab", true,
+                new Vec3(0, 64, 79), true, 1600f, 2500f, -1L);
+        var enemyOnCrab = new AiObservation.EnemyIntelView(
+                fedCarryId, "luoxia", AiHeroPool.Role.RANGED_DPS, new Vec3(2, 64, 77), Vec3.ZERO, 0f,
+                70f, 100f, 0f, 100f, 100f, 8, 5, true, false, false, false, true, false, false,
+                false, true, 90, 0, true, false, 2.5f);
+        var crabBase = obsWith(1200, selfId, "tianxing", AiHeroPool.Role.ASSASSIN, 95f, 500,
+                List.of(ally), List.of(), List.of(), List.of(liveCrab), List.of(), 1, 0);
+        var crabStealObs = crabBase.withLiveSelfAndHazards(crabBase.self(), List.of(), List.of(enemyOnCrab));
+        var crabPlan = com.myriad.game.ai.tactics.AiTeamCoordinator.planFor(crabStealObs, hardSeat, 1200);
+        suite.check(crabPlan.call() == com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall.STEAL_CRAB,
+                "HARD team brain detects enemy on Rift Crab via privileged intel and calls STEAL_CRAB (got " + crabPlan.call() + ")");
+
+        // 2. Unified Team Focus-Fire: escape-down ranged carry (Luoxia) outranks healthy frontline tank!
+        var enemyTank = new AiObservation.EnemyIntelView(
+                tankEnemyId, "chixiao", AiHeroPool.Role.VANGUARD, new Vec3(8, 64, 0), Vec3.ZERO, 0f,
+                98f, 100f, 20f, 100f, 100f, 5, 2, true, true, false, false, false, false, false,
+                true, true, 0, 0, false, false, 1.8f);
+        var escapeDownLuoxia = new AiObservation.EnemyIntelView(
+                fedCarryId, "luoxia", AiHeroPool.Role.RANGED_DPS, new Vec3(12, 64, 2), Vec3.ZERO, 0f,
+                75f, 100f, 0f, 100f, 100f, 8, 5, true, true, false, false, true, false, true,
+                false, true, 120, 0, false, false, 2.6f);
+        var focusBase = obsWith(1220, selfId, "tianxing", AiHeroPool.Role.ASSASSIN, 95f, 500,
+                List.of(ally), List.of(), List.of(), List.of(), List.of(), 2, 0);
+        var focusObs = focusBase.withLiveSelfAndHazards(focusBase.self(), List.of(), List.of(enemyTank, escapeDownLuoxia));
+        var focusPlan = com.myriad.game.ai.tactics.AiTeamCoordinator.planFor(focusObs, hardSeat, 1220);
+        suite.check(fedCarryId.equals(focusPlan.focusEnemyId()),
+                "team focus-fire targets escape-down fed carry Luoxia instead of full-HP tank (got " + focusPlan.focusEnemyId() + ")");
+
+        // 3. Isolated overextended carry in our half with 2 healthy allies -> calls SHUTDOWN_COLLAPSE!
+        var isolatedCarry = new AiObservation.EnemyIntelView(
+                fedCarryId, "luoxia", AiHeroPool.Role.RANGED_DPS, new Vec3(-12, 64, 0), Vec3.ZERO, 0f,
+                80f, 100f, 0f, 100f, 100f, 9, 6, true, false, false, false, false, false, false,
+                false, true, 80, 0, false, false, 2.8f);
+        var collapseBase = obsWith(1240, selfId, "tianxing", AiHeroPool.Role.ASSASSIN, 95f, 500,
+                List.of(ally), List.of(), List.of(), List.of(), List.of(), 1, 0);
+        var collapseObs = collapseBase.withLiveSelfAndHazards(collapseBase.self(), List.of(), List.of(isolatedCarry));
+        var collapsePlan = com.myriad.game.ai.tactics.AiTeamCoordinator.planFor(collapseObs, hardSeat, 1240);
+        suite.check(collapsePlan.call() == com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall.SHUTDOWN_COLLAPSE
+                        && fedCarryId.equals(collapsePlan.focusEnemyId()),
+                "HARD team brain calls SHUTDOWN_COLLAPSE on isolated overextended carry (got " + collapsePlan.call() + ")");
+
+        // 4. Early 0:25 tempo split: small own-side wing camp is assigned to roamer even at Lv.1!
+        var smallCamp = new AiObservation.CampView(UUID.randomUUID(), "west_industry_scout_1", "cherry_scout_bot", false,
+                new Vec3(-22, 64, 18), true, 400f, 400f, -1L);
+        var earlyBase = obsWith(500, selfId, "tianxing", AiHeroPool.Role.ASSASSIN, 100f, 500,
+                List.of(ally), List.of(), List.of(), List.of(smallCamp), List.of(), 3, 0);
+        var earlyPlan = com.myriad.game.ai.tactics.AiTeamCoordinator.planFor(earlyBase, hardSeat, 1260);
+        suite.check(earlyPlan.call() == com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall.EARLY_TEMPO_SPLIT
+                        && selfId.equals(earlyPlan.junglerId()),
+                "early 0:25 tempo split assigns small own-side wing camp to assassin roamer (got " + earlyPlan.call() + ")");
+        com.myriad.game.ai.tactics.AiTeamCoordinator.clearGlobal();
+    }
+
+    private static void testLiveHardVsEasyCombatLethalityAndLuoxiaBow(
+            ArenaFixtureChecks.Suite suite, MinecraftServer server) {
+        // Live 3v3 exhibition: HARD (Tianxing, Luoxia, Hanze) vs EASY (Chixiao, Fenjue, Qingluo)
+        // placed in active mid-lane engagement to verify real bow shots, skill combos, and HARD dominance!
+        List<MatchSeat.Spec> specs = List.of(
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "tianxing"),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "luoxia"),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "hanze"),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.EASY, AiStatAssist.NONE, "chixiao"),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.EASY, AiStatAssist.NONE, "fenjue"),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.EASY, AiStatAssist.NONE, "qingluo"));
+        GameManager gm = GameManager.get();
+        suite.check(gm.startSeatedMatch(server, List.of(), specs), "6-AI HARD vs EASY combat match started");
+        long now = server.overworld().getGameTime();
+        int guard = 0;
+        while (gm.getPhase() != GameManager.Phase.PLAYING && guard++ < 750) {
+            now++;
+            suite.clock(now);
+            gm.tick(server, now);
+            AiMatchRuntime.tickServer(server, now);
+        }
+        suite.check(gm.getPhase() == GameManager.Phase.PLAYING, "HARD vs EASY entered PLAYING");
+        // Give both teams identical Lv.6 XP & 1800 gold (zero stat assist) so pure AI brain/execution competes!
+        var arenaLevel = com.myriad.game.arena.MatchArena.arenaLevel(server);
+        var gF = com.myriad.game.lane.LaneSystem.fountainPoint(Faction.GUARDIAN);
+        var dF = com.myriad.game.lane.LaneSystem.fountainPoint(Faction.DESTRUCTION);
+        double midX = (gF.getX() + dF.getX()) * 0.5;
+        double midY = gF.getY();
+        double midZ = (gF.getZ() + dF.getZ()) * 0.5;
+        int gIdx = 0, dIdx = 0;
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            PlayerData d = PlayerDataProvider.get(ai);
+            LevelSystem.addXp(ai, d, 2500);
+            PlayerDataProvider.grantMatchGold(ai, d, 1800);
+            MatchSeat s = AiMatchRuntime.seat(ai.getUUID());
+            if (s != null && s.faction() == Faction.GUARDIAN) {
+                ai.teleportTo(arenaLevel, midX - 8.0, midY, midZ + (gIdx++ - 1) * 3.0, java.util.Set.of(), -90f, 0f, false);
+            } else {
+                ai.teleportTo(arenaLevel, midX + 8.0, midY, midZ + (dIdx++ - 1) * 3.0, java.util.Set.of(), 90f, 0f, false);
+            }
+        }
+        // Run 260 live combat ticks (13 seconds of real 3v3 teamfight!).
+        for (int i = 0; i < 260; i++) {
+            now++;
+            suite.clock(now);
+            gm.tick(server, now);
+            AiMatchRuntime.tickServer(server, now);
+        }
+        long hardDamage = 0;
+        long easyDamage = 0;
+        long luoxiaDamage = 0;
+        long tianxingDamage = 0;
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            MatchSeat s = AiMatchRuntime.seat(ai.getUUID());
+            if (s == null) continue;
+            long dmg = gm.heroDamageOf(ai.getUUID());
+            if (s.faction() == Faction.GUARDIAN) hardDamage += dmg;
+            else easyDamage += dmg;
+            if ("luoxia".equals(s.lockedCharacterId())) luoxiaDamage = dmg;
+            if ("tianxing".equals(s.lockedCharacterId())) tianxingDamage = dmg;
+        }
+        suite.check(luoxiaDamage > 100, "HARD Luoxia actively lands bow/skill damage in 3v3 clash: dmg=" + luoxiaDamage);
+        suite.check(tianxingDamage > 100, "HARD Tianxing actively gap-closes and deals combo damage: dmg=" + tianxingDamage);
+        suite.check(hardDamage > easyDamage,
+                "HARD 3v3 squad out-damages EASY 3v3 squad on identical stats: hard=" + hardDamage + " vs easy=" + easyDamage);
+        gm.resetToLobby(server, false);
     }
 
     private static AiObservation obsAt(

@@ -5,21 +5,25 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Dynamic in-match progression for the 6 first-batch AI heroes:
- * - Two complete, mutually-exclusive endgame skill builds per hero (zero cross-branch illegal picks)
- * - In-field & while-dead attribute purchasing + rank-4/8 specialization choices (no gold hoarding)
- * - Fountain-only tactical supply purchasing & in-combat usage, including mandatory anti-stealth
- *   counter-buying and deployment when facing stealth enemies (e.g. Yingxiao).
+ * <ul>
+ *   <li>Two complete, mutually-exclusive endgame skill builds per hero (zero cross-branch picks)</li>
+ *   <li>High-tempo Rank-4 primary-stat specialization rush (never wastes 600g on low-value early
+ *       movement_speed before 6:00, and buys attributes BEFORE optional pills so gold is never burned)</li>
+ *   <li>Adaptive defense specialization (STEELBONE vs physical-heavy / SPIRIT_ARMOR vs magic-heavy)</li>
+ *   <li>Disciplined fountain supplies & non-spamming belt usage + mandatory anti-stealth counter-buy</li>
+ * </ul>
  */
 public final class AiProgressionManager {
     public record HeroBuild(
@@ -58,14 +62,12 @@ public final class AiProgressionManager {
         if (hero == null) hero = CharacterType.CHIXIAO;
         return switch (hero) {
             case CHIXIAO -> !buildB
-                    // 反锋坦战
                     ? new HeroBuild("chixiao_parry_tank",
                             "g2_chixiao_pb", "g2_chixiao_n1", "g2_chixiao_n2", "g2_chixiao_ma", "g2_chixiao_ub",
                             List.of("defense", "strength", "cooldown", "movement_speed"),
                             AttributeSpecializations.Option.ARMOR_PIERCE, AttributeSpecializations.Option.BLESSING,
                             AttributeSpecializations.Option.LIGHTFOOT, AttributeSpecializations.Option.STEELBONE,
                             AttributeSpecializations.Option.COMBO)
-                    // 破军收割
                     : new HeroBuild("chixiao_reaper",
                             "g2_chixiao_pa", "g2_chixiao_n1", "g2_chixiao_n2", "g2_chixiao_mb", "g2_chixiao_ua",
                             List.of("strength", "cooldown", "defense", "movement_speed"),
@@ -73,14 +75,12 @@ public final class AiProgressionManager {
                             AttributeSpecializations.Option.FLURRY, AttributeSpecializations.Option.STEELBONE,
                             AttributeSpecializations.Option.COMBO);
             case FENJUE -> !buildB
-                    // 牢笼火海
                     ? new HeroBuild("fenjue_cage_sea",
                             "g1_fenjue_pa", "g1_fenjue_n1", "g1_fenjue_n2", "g1_fenjue_ma", "g1_fenjue_ua",
                             List.of("strength", "cooldown", "defense", "movement_speed"),
                             AttributeSpecializations.Option.ARMOR_PIERCE, AttributeSpecializations.Option.MAGIC_PIERCE,
                             AttributeSpecializations.Option.LIGHTFOOT, AttributeSpecializations.Option.SPIRIT_ARMOR,
                             AttributeSpecializations.Option.BREATH)
-                    // 爆发战甲
                     : new HeroBuild("fenjue_burst_armor",
                             "g1_fenjue_pb", "g1_fenjue_n1", "g1_fenjue_n2", "g1_fenjue_mb", "g1_fenjue_ub",
                             List.of("strength", "defense", "cooldown", "movement_speed"),
@@ -88,14 +88,12 @@ public final class AiProgressionManager {
                             AttributeSpecializations.Option.FLURRY, AttributeSpecializations.Option.STEELBONE,
                             AttributeSpecializations.Option.COMBO);
             case HANZE -> !buildB
-                    // 冰封群控
                     ? new HeroBuild("hanze_freeze_cc",
                             "g2_hanze_pa", "g2_hanze_n1", "g2_hanze_n2", "g2_hanze_ma", "g2_hanze_ua",
                             List.of("wisdom", "cooldown", "defense", "movement_speed"),
                             AttributeSpecializations.Option.ARMOR_PIERCE, AttributeSpecializations.Option.MAGIC_PIERCE,
                             AttributeSpecializations.Option.LIGHTFOOT, AttributeSpecializations.Option.SPIRIT_ARMOR,
                             AttributeSpecializations.Option.BREATH)
-                    // 冰棱壁垒
                     : new HeroBuild("hanze_lance_bastion",
                             "g2_hanze_pb", "g2_hanze_n1", "g2_hanze_n2", "g2_hanze_mb", "g2_hanze_ub",
                             List.of("wisdom", "defense", "cooldown", "movement_speed"),
@@ -103,14 +101,12 @@ public final class AiProgressionManager {
                             AttributeSpecializations.Option.LIGHTFOOT, AttributeSpecializations.Option.STEELBONE,
                             AttributeSpecializations.Option.COMBO);
             case LUOXIA -> !buildB
-                    // 追霞飞羽
                     ? new HeroBuild("luoxia_chase_feathers",
                             "luoxia_chase_dusk", "luoxia_dusk_mark", "luoxia_slant_step", "luoxia_feather_burst", "luoxia_thousand_feathers",
-                            List.of("speed", "strength", "movement_speed", "defense"),
+                            List.of("speed", "strength", "defense", "movement_speed"),
                             AttributeSpecializations.Option.ARMOR_PIERCE, AttributeSpecializations.Option.MAGIC_PIERCE,
                             AttributeSpecializations.Option.FLURRY, AttributeSpecializations.Option.STEELBONE,
                             AttributeSpecializations.Option.COMBO)
-                    // 凝霞残阳
                     : new HeroBuild("luoxia_steady_last_sun",
                             "luoxia_steady_dusk", "luoxia_dusk_mark", "luoxia_slant_step", "luoxia_last_sun", "luoxia_sunset_line",
                             List.of("strength", "speed", "cooldown", "movement_speed"),
@@ -118,14 +114,12 @@ public final class AiProgressionManager {
                             AttributeSpecializations.Option.LIGHTFOOT, AttributeSpecializations.Option.SPIRIT_ARMOR,
                             AttributeSpecializations.Option.BREATH);
             case QINGLUO -> !buildB
-                    // 丹阵春晖
                     ? new HeroBuild("qingluo_ward_spring",
                             "g2_qingluo_pa", "g2_qingluo_n1", "g2_qingluo_n2", "g2_qingluo_ma", "g2_qingluo_ua",
                             List.of("wisdom", "cooldown", "defense", "movement_speed"),
                             AttributeSpecializations.Option.ARMOR_PIERCE, AttributeSpecializations.Option.BLESSING,
                             AttributeSpecializations.Option.LIGHTFOOT, AttributeSpecializations.Option.SPIRIT_ARMOR,
                             AttributeSpecializations.Option.BREATH)
-                    // 采灵千丝悬壶
                     : new HeroBuild("qingluo_silk_borrowed_life",
                             "g2_qingluo_pb", "g2_qingluo_n1", "g2_qingluo_n2", "g2_qingluo_mb", "g2_qingluo_ub",
                             List.of("wisdom", "defense", "cooldown", "movement_speed"),
@@ -133,14 +127,12 @@ public final class AiProgressionManager {
                             AttributeSpecializations.Option.LIGHTFOOT, AttributeSpecializations.Option.STEELBONE,
                             AttributeSpecializations.Option.BREATH);
             case TIANXING -> !buildB
-                    // 护体九天
                     ? new HeroBuild("tianxing_ward_nine_heavens",
                             "g1_tianxing_pa", "g1_tianxing_n1", "g1_tianxing_n2", "g1_tianxing_ma", "g1_tianxing_ua",
                             List.of("wisdom", "cooldown", "defense", "movement_speed"),
                             AttributeSpecializations.Option.ARMOR_PIERCE, AttributeSpecializations.Option.MAGIC_PIERCE,
                             AttributeSpecializations.Option.LIGHTFOOT, AttributeSpecializations.Option.SPIRIT_ARMOR,
                             AttributeSpecializations.Option.COMBO)
-                    // 共鸣斩雷裁决
                     : new HeroBuild("tianxing_resonance_verdict",
                             "g1_tianxing_pb", "g1_tianxing_n1", "g1_tianxing_n2", "g1_tianxing_mb", "g1_tianxing_ub",
                             List.of("wisdom", "strength", "cooldown", "movement_speed"),
@@ -152,8 +144,8 @@ public final class AiProgressionManager {
     }
 
     /**
-     * Executes legal skill learning/upgrading, dynamic attribute purchasing, specialization choices,
-     * and fountain supply purchases strictly via {@link AiActionGateway}.
+     * Executes legal skill upgrades, Rank-4-focused attribute purchasing, adaptive specializations,
+     * and disciplined fountain supplies strictly via {@link AiActionGateway}.
      */
     public void tickProgression(
             AiHeroPlayer player,
@@ -161,7 +153,6 @@ public final class AiProgressionManager {
             AiObservation obs,
             AiActionGateway actions,
             long now) {
-        // Stagger progression ticks across seats so 5 AIs never run attribute/skill syncs on the exact same tick!
         int seatSlot = seat == null ? 0 : Math.floorMod(seat.seatIndex(), 5);
         if (lastProgressTick >= 0L && (now - lastProgressTick < 10L || Math.floorMod(now, 5L) != seatSlot)) return;
         if (lastProgressTick < 0L && Math.floorMod(now, 5L) != seatSlot) return;
@@ -170,19 +161,16 @@ public final class AiProgressionManager {
         PlayerData data = PlayerDataProvider.get(player);
         if (data == null) return;
 
-        // 1. Learn free passive + spend ALL available skill points along the chosen compatible build.
-        // CRITICAL: Always unlock rank 1 of Q -> W -> E at Lv.1-3 BEFORE stacking rank 2+ on any single skill!
+        // 1. Learn free passive + spend ALL skill points: R first -> unlock rank 1 of Q/W/E -> max Q -> E -> W.
         if (data.skillLevel(selectedBuild.passiveId()) <= 0) {
             actions.learnOrUpgradeSkill(player, selectedBuild.passiveId());
         }
         int skillGuard = 0;
         while (data.getSkillPoints() > 0 && skillGuard++ < 6) {
             boolean spent = false;
-            // Priority A: Unlock/upgrade Ultimate at Lv.4/8/12 whenever legally available.
             if (actions.learnOrUpgradeSkill(player, selectedBuild.ultimateId()).accepted()) {
                 spent = true;
             }
-            // Priority B: Unlock rank 1 of every basic skill first (Q -> W -> E; Qingluo Q -> E -> W).
             if (!spent) {
                 List<String> unlockOrder = "qingluo".equals(data.getCharacterId())
                         ? List.of(selectedBuild.normal1Id(), selectedBuild.majorId(), selectedBuild.normal2Id())
@@ -194,7 +182,6 @@ public final class AiProgressionManager {
                     }
                 }
             }
-            // Priority C: Once Q/W/E are all unlocked, max Q -> E -> W.
             if (!spent) {
                 for (String skillId : List.of(
                         selectedBuild.normal1Id(),
@@ -209,30 +196,41 @@ public final class AiProgressionManager {
             if (!spent) break;
         }
 
-        // 2. Choose attribute specializations immediately upon reaching rank 4 on any attribute.
+        // 2. Choose attribute specializations immediately upon reaching rank 4 (adaptive armor vs MR!).
         for (String attr : selectedBuild.attributePriority()) {
             if (FirstGroupGrowth.MOVEMENT_SPEED.equals(attr)) continue;
             int rank = data.firstGroupAttribute(attr);
             if (rank >= AttributeSpecializations.UNLOCK_RANK && data.specialization(attr) == 0) {
-                AttributeSpecializations.Option opt = specializationFor(attr);
+                AttributeSpecializations.Option opt = specializationFor(attr, seat);
                 if (opt != null) {
                     actions.chooseSpecialization(player, opt.actionId(), rank);
                 }
             }
         }
 
-        // 3. Fountain-only tactical supplies (check anti-stealth mandate before spending gold on attributes!).
+        // 3. Anti-stealth mandatory fountain supply FIRST when facing stealth enemies (e.g. Yingxiao).
         boolean antiStealthDuty = obs != null && obs.arena().enemyTeamHasStealthHero()
                 && isDesignatedAntiStealthSeat(seat);
+        if (antiStealthDuty && obs.self().alive() && obs.self().inOwnFountain()
+                && !obs.self().hasTrueSightItem()
+                && data.getGold() >= TacticalSupplySystem.supplyPrice("true_sight_charm")) {
+            actions.buySupply(player, "true_sight_charm");
+        }
+
+        // 4. BUY PERMANENT ATTRIBUTES BEFORE OPTIONAL PILLS (prevents burning 1500g+ on pills/wards!).
+        int reserveForAntiStealth = (antiStealthDuty && obs != null && !obs.self().hasTrueSightItem()) ? 300 : 0;
+        int maxBuysThisTick = (obs == null || obs.self().inOwnFountain()) ? 4 : 2;
+        for (int tries = 0; tries < maxBuysThisTick; tries++) {
+            String nextAttr = pickNextAttributeToBuy(data, obs, seat);
+            if (nextAttr == null) break;
+            int rank = data.firstGroupAttribute(nextAttr);
+            long price = FirstGroupGrowth.price(nextAttr, rank);
+            if (price < 0 || data.getGold() - reserveForAntiStealth < price) break;
+            if (!actions.buyAttribute(player, nextAttr).accepted()) break;
+        }
+
+        // 5. Disciplined optional fountain supplies ONLY from leftover gold (at most 1 blood pill + 1 mana pill).
         if (obs != null && obs.self().alive() && obs.self().inOwnFountain()) {
-            if (antiStealthDuty && !obs.self().hasTrueSightItem()
-                    && data.getGold() >= TacticalSupplySystem.supplyPrice("true_sight_charm")) {
-                actions.buySupply(player, "true_sight_charm");
-            }
-            if (!obs.self().hasWardItem() && data.getGold() >= TacticalSupplySystem.supplyPrice("scout_totem")
-                    && obs.arena().matchElapsedTicks() >= 1200L) {
-                actions.buySupply(player, "scout_totem");
-            }
             if (!obs.self().hasHealingPill() && data.getGold() >= TacticalSupplySystem.supplyPrice("blood_pill")) {
                 actions.buySupply(player, "blood_pill");
             }
@@ -243,64 +241,104 @@ public final class AiProgressionManager {
                     && data.getGold() >= TacticalSupplySystem.supplyPrice("mana_pill")) {
                 actions.buySupply(player, "mana_pill");
             }
-        }
-
-        // 4. Dynamic attribute purchasing (works in-field OR while waiting to respawn; never hoards gold!).
-        int reserveForAntiStealth = (antiStealthDuty && obs != null && !obs.self().hasTrueSightItem()) ? 300 : 0;
-        int maxBuysThisTick = (obs == null || obs.self().inOwnFountain()) ? 4 : 2;
-        for (int tries = 0; tries < maxBuysThisTick; tries++) {
-            String nextAttr = pickNextAttributeToBuy(data, obs);
-            if (nextAttr == null) break;
-            int rank = data.firstGroupAttribute(nextAttr);
-            long price = FirstGroupGrowth.price(nextAttr, rank);
-            if (price < 0 || data.getGold() - reserveForAntiStealth < price) break;
-            if (!actions.buyAttribute(player, nextAttr).accepted()) break;
+            // Only buy 1 scout totem with excess gold once we've already unlocked at least 2 attribute points.
+            int totalAttrs = totalAttributePoints(data);
+            if (!antiStealthDuty && !obs.self().hasWardItem() && totalAttrs >= 2
+                    && obs.arena().matchElapsedTicks() >= 2400L
+                    && data.getGold() >= TacticalSupplySystem.supplyPrice("scout_totem") + 150) {
+                actions.buySupply(player, "scout_totem");
+            }
         }
     }
 
-    /** Uses tactical supplies in combat (blood pill, mana pill, scout totem, true sight charm). */
+    /** Uses tactical supplies cleanly without spamming while buff is already active! */
     public void tickSupplies(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now) {
         if (obs == null || !obs.self().alive() || now - lastSupplyUseTick < 20L) return;
-        // Belt slot 0 = potions (blood/mana), slot 1 = vision (totem/true_sight), slot 2 = trap.
-        if (obs.self().hasHealingPill() && obs.self().hpRatio() < 0.60f) {
-            if (actions.useSupplyBelt(player, 0).accepted()) {
+        PlayerData data = PlayerDataProvider.get(player);
+        boolean bloodActive = data != null && data.getBuff("blood_pill") > 0;
+        boolean manaActive = data != null && data.getBuff("mana_pill") > 0;
+
+        // Sustain proactively in lane/fights with blood pill (<72% HP) instead of dropping to 25% and running to base!
+        if (obs.self().hasHealingPill() && !bloodActive && obs.self().hpRatio() < 0.72f) {
+            if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_BLOOD_PILL).accepted()) {
                 lastSupplyUseTick = now;
                 return;
             }
         }
-        if (obs.self().hasManaPill() && obs.self().manaRatio() < 0.35f) {
-            if (actions.useSupplyBelt(player, 0).accepted()) {
+        if (obs.self().hasManaPill() && !manaActive && obs.self().manaRatio() < 0.38f) {
+            if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_MANA_PILL).accepted()) {
                 lastSupplyUseTick = now;
                 return;
             }
         }
-        // Deploy true sight charm or scout totem against stealth enemies or near brush/crab!
         boolean stealthThreat = obs.arena().enemyTeamHasStealthHero() && !obs.self().hasTrueSight();
-        if (stealthThreat && (obs.self().hasTrueSightItem() || obs.self().hasWardItem())) {
-            if (actions.useSupplyBelt(player, 1).accepted()) {
+        if (stealthThreat && obs.self().hasTrueSightItem()) {
+            if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_TRUE_SIGHT_CHARM).accepted()) {
                 lastSupplyUseTick = now;
                 return;
             }
         }
         if (obs.self().hasWardItem() && obs.arena().matchElapsedTicks() >= 3000L && !obs.visibleEnemies().isEmpty()) {
-            if (actions.useSupplyBelt(player, 1).accepted()) {
+            if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_SCOUT_TOTEM).accepted()) {
                 lastSupplyUseTick = now;
             }
         }
     }
 
-    private String pickNextAttributeToBuy(PlayerData data, AiObservation obs) {
-        // Choose the highest-priority attribute that keeps balanced scaling without overspending on one stat.
+    /**
+     * High-ROI attribute build order:
+     * 1. Rush primary stat to Rank 4 (massive specialization power spike!) with at most 1 early
+     *    survival/secondary point if behind.
+     * 2. NEVER buy 600g movement_speed before 6:00 (half effectiveness early!).
+     * 3. After Rank 4 primary, rush secondary stat to Rank 4, mixing 1-2 movement_speed after 6:00.
+     */
+    private String pickNextAttributeToBuy(PlayerData data, AiObservation obs, MatchSeat seat) {
         List<String> order = selectedBuild.attributePriority();
+        long elapsed = obs == null ? 0L : obs.arena().matchElapsedTicks();
+        boolean msUpgraded = elapsed >= FirstGroupGrowth.MOVEMENT_SPEED_UPGRADE_TICK;
+
+        String primary = order.get(0);
+        int primaryRank = data.firstGroupAttribute(primary);
+
+        // If enemy has a clearly fed carry (+2 levels), invest 1 early point in defense before Rank 4 rush!
+        boolean facingFedCarry = false;
+        if (obs != null) {
+            for (var e : obs.privilegedEnemyIntel()) {
+                if (e.level() >= obs.self().level() + 2) {
+                    facingFedCarry = true;
+                    break;
+                }
+            }
+        }
+        if (facingFedCarry && primaryRank >= 2 && data.firstGroupAttribute("defense") < 2) {
+            long defPrice = FirstGroupGrowth.price("defense", data.firstGroupAttribute("defense"));
+            if (defPrice >= 0 && data.getGold() >= defPrice) return "defense";
+        }
+
+        // Phase 1: Rush primary stat straight to Rank 4 (Specialization unlock!).
+        if (primaryRank < AttributeSpecializations.UNLOCK_RANK) {
+            long pPrice = FirstGroupGrowth.price(primary, primaryRank);
+            if (pPrice >= 0 && data.getGold() >= pPrice) return primary;
+            // Don't sidetrack gold into weaker stats while saving up the last ~150g for primary Rank 3/4!
+            if (pPrice > 0 && data.getGold() >= pPrice - 160 && primaryRank >= 1) {
+                return null;
+            }
+        }
+
+        // Phase 2: Rush secondary stat to Rank 4, then balanced scaling (including MS after 6:00!).
         int bestScore = Integer.MAX_VALUE;
         String chosen = null;
         for (int i = 0; i < order.size(); i++) {
             String attr = order.get(i);
+            if (FirstGroupGrowth.MOVEMENT_SPEED.equals(attr)) {
+                if (!msUpgraded) continue; // Never waste 600g on half-strength MS before 6:00!
+                if (data.firstGroupAttribute(attr) >= 2) continue;
+            }
             int rank = data.firstGroupAttribute(attr);
             long price = FirstGroupGrowth.price(attr, rank);
             if (price < 0 || data.getGold() < price) continue;
-            // Slight bias toward primary stats (index 0, 1) until rank 4 specialization unlock.
             int weightedRank = rank * 2 + i;
+            if (rank == AttributeSpecializations.UNLOCK_RANK - 1) weightedRank -= 2; // Finish rank-4 spec!
             if (weightedRank < bestScore) {
                 bestScore = weightedRank;
                 chosen = attr;
@@ -309,7 +347,25 @@ public final class AiProgressionManager {
         return chosen;
     }
 
-    private AttributeSpecializations.Option specializationFor(String attr) {
+    private AttributeSpecializations.Option specializationFor(String attr, MatchSeat seat) {
+        if ("defense".equals(attr) && seat != null) {
+            // Adapt armor (STEELBONE) vs magic resist (SPIRIT_ARMOR) to actual enemy damage composition!
+            int physCount = 0;
+            int magicCount = 0;
+            for (MatchSeat s : AiMatchRuntime.seats()) {
+                if (s.faction() == seat.faction()) continue;
+                CharacterType t = CharacterType.byId(s.lockedCharacterId());
+                if (t == null) continue;
+                AiHeroPool.Role r = AiHeroPool.roleOf(t);
+                if (r == AiHeroPool.Role.MAGE || r == AiHeroPool.Role.SUPPORT || t == CharacterType.TIANXING) {
+                    magicCount++;
+                } else {
+                    physCount++;
+                }
+            }
+            if (physCount > magicCount) return AttributeSpecializations.Option.STEELBONE;
+            if (magicCount > physCount) return AttributeSpecializations.Option.SPIRIT_ARMOR;
+        }
         return switch (attr) {
             case "strength" -> selectedBuild.strengthSpec();
             case "wisdom" -> selectedBuild.wisdomSpec();
@@ -318,6 +374,14 @@ public final class AiProgressionManager {
             case "cooldown" -> selectedBuild.cooldownSpec();
             default -> null;
         };
+    }
+
+    private static int totalAttributePoints(PlayerData data) {
+        int sum = 0;
+        for (String key : FirstGroupGrowth.ATTRIBUTES) {
+            sum += data.firstGroupAttribute(key);
+        }
+        return sum;
     }
 
     /** Deterministically designates at least one AI seat on the faction to carry anti-stealth supplies. */

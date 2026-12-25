@@ -1,26 +1,25 @@
 package com.myriad.game.ai.engine;
 
 import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController;
 import com.myriad.game.ai.AiSeatController;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.lobby.RecallSystem;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Default tactical AI brain combining seat-filtered perception, 3-tier reaction delay,
- * terrain-aware navigation, universal encounter micro, and scheduler budget accounting.
- *
- * <p>Macro strategy ({@link MacroAdvisor}) and hero-specific combat/build modules
- * ({@link HeroCombatPlugin}) plug into this brain cleanly without bypassing fair vision,
- * reaction delay, or {@link AiActionGateway}.
+ * Tactical AI brain combining tiered perception (with 0-tick live own state and live custom
+ * projectile / privileged tactical intel on NORMAL/HARD), 3-tier reaction buffer, real-map
+ * topological navigation, team-coordinated encounter micro, and CPU budget accounting.
  */
 public final class AiTacticalBrain implements AiSeatController {
     @FunctionalInterface
     public interface MacroAdvisor {
-        Vec3 planGoal(AiObservation delayedObs, AiReactionBuffer memory, MatchSeat seat, long gameTime);
+        Vec3 planGoal(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime);
 
         default boolean isRecoveringToFountain() {
             return false;
@@ -30,10 +29,6 @@ public final class AiTacticalBrain implements AiSeatController {
     }
 
     public interface HeroCombatPlugin {
-        /**
-         * Optional pre-motion aim/move override computed BEFORE the single per-tick authoritative
-         * {@link AiMotionController#submitMove} / {@link AiMotionController#submitAim} submission.
-         */
         record AimAndMoveOverride(
                 Vec3 aimPoint,
                 Vec3 aimVelocity,
@@ -46,7 +41,7 @@ public final class AiTacticalBrain implements AiSeatController {
         default AimAndMoveOverride prepareAimAndMove(
                 AiHeroPlayer player,
                 MatchSeat seat,
-                AiObservation delayedObs,
+                AiObservation obs,
                 AiReactionBuffer memory,
                 AiMicroEngine.Decision micro,
                 long gameTime) {
@@ -56,7 +51,7 @@ public final class AiTacticalBrain implements AiSeatController {
         void onTickCombat(
                 AiHeroPlayer player,
                 MatchSeat seat,
-                AiObservation delayedObs,
+                AiObservation obs,
                 AiReactionBuffer memory,
                 AiMicroEngine.Decision micro,
                 AiMotionController motion,
@@ -114,7 +109,7 @@ public final class AiTacticalBrain implements AiSeatController {
                 return;
             }
 
-            // 1. Fair vision perception & causal delay buffer ALWAYS run (never bypassed by budget degradation).
+            // 1. Perception & causal delay buffer ALWAYS run (never skipped by budget overrun).
             AiObservation rawObs = AiPerceptionBuilder.observe(level, player, seat, gameTime);
             reactionBuffer.ingest(rawObs, gameTime);
             AiObservation delayed = reactionBuffer.latestAvailable();
@@ -124,47 +119,58 @@ public final class AiTacticalBrain implements AiSeatController {
             }
             legitimatelyWaiting = false;
 
-            // 2. Staggered macro planning (10-20 ticks), skipped cleanly if tick budget overrun.
-            // Refresh faster (tactical cadence) while retreating or inside/near fountain recovery so
-            // fountain recovery latches engage and release immediately without a U-turn gap.
+            // Merge 0-tick live SELF state (a player always knows their own HP/mana/cooldowns/pos immediately!),
+            // plus live custom projectiles & privileged enemy tactical intel on NORMAL/HARD!
+            AiDifficulty diff = seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty();
+            AiObservation effectiveObs = diff == AiDifficulty.EASY
+                    ? delayed.withLiveSelfAndHazards(rawObs.self(), null, null)
+                    : delayed.withLiveSelfAndHazards(rawObs.self(), rawObs.visibleHazards(), rawObs.privilegedEnemyIntel());
+
+            // 2. Staggered macro planning (8 ticks per seat; fast refresh when retreating/fountain).
             boolean allowExpensivePlan = AiSchedulerBudget.tryConsumePlanningBudget(gameTime);
             boolean recoveringNow = macroAdvisor != null && macroAdvisor.isRecoveringToFountain();
             boolean needFastMacroRefresh = recoveringNow
-                    || delayed.self().inOwnFountain()
+                    || effectiveObs.self().inOwnFountain()
                     || (cachedMicro != null && cachedMicro.stance() == AiMicroEngine.Stance.RETREAT);
             if (cachedMacroGoal == null
                     || (allowExpensivePlan && (AiSchedulerBudget.shouldRunMacro(seat.seatIndex(), gameTime)
-                            || (needFastMacroRefresh && Math.floorMod(gameTime + seat.seatIndex(), 6L) == 0L)))) {
+                            || (needFastMacroRefresh && Math.floorMod(gameTime + seat.seatIndex(), 4L) == 0L)))) {
                 cachedMacroGoal = macroAdvisor != null
-                        ? macroAdvisor.planGoal(delayed, reactionBuffer, seat, gameTime)
-                        : defaultLaneGoal(delayed);
+                        ? macroAdvisor.planGoal(effectiveObs, reactionBuffer, seat, gameTime)
+                        : defaultLaneGoal(effectiveObs);
             }
 
-            // 3. Staggered encounter micro (HARD=2t, NORMAL=3t, EASY=5t), always reading ONLY delayed clues.
+            // 3. Encounter micro (HARD=1t, NORMAL=2t, EASY=4t) fed with shared TeamPlan focus target!
             boolean recovering = macroAdvisor != null && macroAdvisor.isRecoveringToFountain();
+            AiTeamCoordinator.TeamPlan teamPlan = AiTeamCoordinator.latestFor(seat.faction(), diff);
             if (cachedMicro == null
-                    || AiSchedulerBudget.shouldRunTactical(seat.seatIndex(), seat.difficulty(), gameTime)) {
-                cachedMicro = microEngine.evaluate(delayed, reactionBuffer, cachedMacroGoal, recovering, gameTime);
+                    || AiSchedulerBudget.shouldRunTactical(seat.seatIndex(), diff, gameTime)) {
+                cachedMicro = microEngine.evaluate(
+                        effectiveObs, reactionBuffer, cachedMacroGoal, recovering, teamPlan, gameTime);
             }
 
-            // Refresh live aim coordinates EVERY tick from causally delayed tracked memory (eliminates 5-tick aim lag!).
+            // Refresh live aim coordinates every tick from tracked memory (or live privileged intel on HARD!).
             Vec3 liveAimPoint = cachedMicro == null ? null : cachedMicro.aimPoint();
             Vec3 liveAimVel = cachedMicro == null ? Vec3.ZERO : cachedMicro.aimVelocity();
             if (cachedMicro != null && cachedMicro.focusEnemyId() != null) {
-                var liveTracked = reactionBuffer.trackedEnemy(cachedMicro.focusEnemyId());
-                if (liveTracked != null && liveTracked.isCurrentlyVisible()) {
-                    liveAimPoint = liveTracked.lastKnownPos.add(0, 1.0, 0);
-                    liveAimVel = liveTracked.lastKnownVel;
+                var liveIntel = diff == AiDifficulty.HARD ? effectiveObs.intelFor(cachedMicro.focusEnemyId()) : null;
+                if (liveIntel != null && liveIntel.alive()) {
+                    liveAimPoint = liveIntel.pos().add(0, 1.0, 0);
+                    liveAimVel = liveIntel.velocity();
+                } else {
+                    var liveTracked = reactionBuffer.trackedEnemy(cachedMicro.focusEnemyId());
+                    if (liveTracked != null && liveTracked.isCurrentlyVisible()) {
+                        liveAimPoint = liveTracked.lastKnownPos.add(0, 1.0, 0);
+                        liveAimVel = liveTracked.lastKnownVel;
+                    }
                 }
             }
 
-            // 4. Every-tick bounded terrain navigation + single authoritative move & aim submission.
-            boolean channelingRecall = RecallSystem.isChanneling(player);
-            if (channelingRecall) {
-                // Hold completely still while channeling recall unless an enemy is dangerously close (<16b)!
+            // 4. Every-tick real-map navigation + single authoritative move & aim submission.
+            if (RecallSystem.isChanneling(player)) {
                 boolean closeThreat = false;
-                for (var e : delayed.visibleEnemies()) {
-                    if (e.pos().distanceToSqr(player.position()) <= 256.0) {
+                for (var e : effectiveObs.visibleEnemies()) {
+                    if (e.pos().distanceToSqr(player.position()) <= 196.0) {
                         closeThreat = true;
                         break;
                     }
@@ -176,7 +182,7 @@ public final class AiTacticalBrain implements AiSeatController {
                 }
             }
             HeroCombatPlugin.AimAndMoveOverride combatOverride = heroPlugin != null
-                    ? heroPlugin.prepareAimAndMove(player, seat, delayed, reactionBuffer, cachedMicro, gameTime)
+                    ? heroPlugin.prepareAimAndMove(player, seat, effectiveObs, reactionBuffer, cachedMicro, gameTime)
                     : HeroCombatPlugin.AimAndMoveOverride.NONE;
             if (combatOverride == null) combatOverride = HeroCombatPlugin.AimAndMoveOverride.NONE;
 
@@ -185,7 +191,7 @@ public final class AiTacticalBrain implements AiSeatController {
                     ? cachedMicro.moveGoal()
                     : cachedMacroGoal;
             AiNavigator.NavCommand nav = navigator.step(
-                    level, player, delayed, moveGoal, avoidTowers, allowExpensivePlan, gameTime);
+                    level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime);
             motion.submitMove(
                     combatOverride.moveOverride() != null ? combatOverride.moveOverride() : nav.move(),
                     gameTime);
@@ -206,7 +212,6 @@ public final class AiTacticalBrain implements AiSeatController {
                     motion.submitAim(aim.yaw(), aim.pitch(), turnCap, gameTime);
                 }
             } else if (retreating) {
-                // Face the escape direction so forward=+1.0 and sprint engages cleanly instead of slow backpedaling!
                 motion.submitAim(nav.desiredYaw(), 0.0f, turnCap, gameTime);
             } else if (liveAimPoint != null) {
                 var aim = reactionBuffer.computeAim(
@@ -214,7 +219,7 @@ public final class AiTacticalBrain implements AiSeatController {
                         player.getEyePosition(),
                         liveAimPoint,
                         liveAimVel,
-                        1.5);
+                        1.8);
                 motion.submitAim(aim.yaw(), aim.pitch(), turnCap, gameTime);
             } else {
                 motion.submitAim(nav.desiredYaw(), 0.0f, turnCap, gameTime);
@@ -222,12 +227,12 @@ public final class AiTacticalBrain implements AiSeatController {
 
             // 5. Authoritative combat/skill/progression execution strictly through AiActionGateway.
             if (heroPlugin != null) {
-                heroPlugin.onTickCombat(player, seat, delayed, reactionBuffer, cachedMicro, motion, actions, gameTime);
+                heroPlugin.onTickCombat(player, seat, effectiveObs, reactionBuffer, cachedMicro, motion, actions, gameTime);
             } else if (liveAimPoint != null
                     && cachedMicro != null
                     && cachedMicro.stance() != AiMicroEngine.Stance.RETREAT) {
                 double dist = player.position().distanceTo(liveAimPoint);
-                if (dist <= (delayed.self().role().isRanged() ? 14.0 : 3.2)) {
+                if (dist <= (effectiveObs.self().role().isRanged() ? 14.5 : 3.4)) {
                     actions.basicAttack(player);
                 }
             }

@@ -698,6 +698,9 @@ public final class AiMatchRuntime {
         SEATS.clear();
         SYNCED_VIEWERS.clear();
         activeMatchId = null;
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+        com.myriad.game.ai.tactics.AiTeamCoordinator.clearGlobal();
+        com.myriad.game.ai.tactics.AiTeamSignalCoordinator.clearGlobal();
     }
 
     public static Set<UUID> syncedViewersSnapshot() {

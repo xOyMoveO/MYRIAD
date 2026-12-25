@@ -1,22 +1,26 @@
 package com.myriad.game.ai.engine;
 
 import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.Skill;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.hanze.IceBarriers;
+import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
-import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lane.VisionSystem;
+import com.myriad.game.lobby.RecallSystem;
 import com.myriad.game.signal.TeamSignalKind;
 import com.myriad.game.signal.TeamSignals;
 import com.myriad.player.ModShieldSystem;
@@ -38,11 +42,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Builds seat-filtered {@link AiObservation} instances using the exact same visibility, fog-of-war,
- * bush, stealth, true-sight, tower-lock, and camp-timer rules that human players receive.
+ * Builds seat-tailored {@link AiObservation} snapshots:
+ * - {@link AiDifficulty#EASY}: fair human-equivalent visibility & basic projectiles.
+ * - {@link AiDifficulty#NORMAL}: adds full {@link AbilityRuntime#trackedProjectiles} hazard tracking,
+ *   full camp/crab awareness (matching human map memory), and tactical cooldown/windup reads on visible enemies.
+ * - {@link AiDifficulty#HARD}: adds privileged server-side omniscient tactical intel (enemy positions,
+ *   cooldowns, escape/ult readiness, bow draws, cast windups, recalls, and camp/crab steals across the map)
+ *   so Hard AI delivers genuine, challenging MOBA decision-making.
  */
 public final class AiPerceptionBuilder {
-    private static final double HAZARD_SCAN_RADIUS = 18.0;
+    private static final double HAZARD_SCAN_RADIUS = 22.0;
 
     private AiPerceptionBuilder() {}
 
@@ -50,8 +59,13 @@ public final class AiPerceptionBuilder {
         MinecraftServer server = level.getServer();
         GameManager gm = GameManager.get();
         Faction myFaction = seat.faction();
+        AiDifficulty difficulty = seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty();
+        boolean privilegedFull = difficulty == AiDifficulty.HARD;
+        boolean tacticalCombatIntel = difficulty != AiDifficulty.EASY;
+
         PlayerData selfData = PlayerDataProvider.get(self);
-        String myCharId = selfData == null || selfData.getCharacterId() == null ? seat.lockedCharacterId() : selfData.getCharacterId();
+        String myCharId = selfData == null || selfData.getCharacterId() == null
+                ? seat.lockedCharacterId() : selfData.getCharacterId();
         CharacterType myType = CharacterType.byId(myCharId);
 
         int[] cds = new int[5];
@@ -112,13 +126,25 @@ public final class AiPerceptionBuilder {
                 cds,
                 lvls);
 
-        // 1. Objectives (towers/crystals globally known; enemy minions filtered by VisionSystem.canSeePosition).
+        // 1. Camps FIRST (NORMAL & HARD know all live camps/crab across the map; EASY sees team-visible + crab).
+        List<AiObservation.CampView> camps = new ArrayList<>();
+        Vec3 liveCrabPos = null;
+        Faction campFilter = tacticalCombatIntel ? null : myFaction;
+        for (var c : MonsterManager.campSnapshotsFor(level, campFilter)) {
+            var cv = new AiObservation.CampView(
+                    c.entityId(), c.spawnPointId(), c.typeId(), c.riftCrab(),
+                    c.pos(), c.alive(), c.health(), c.maxHealth(), c.respawnAtTick());
+            camps.add(cv);
+            if (cv.riftCrab() && cv.alive()) liveCrabPos = cv.pos();
+        }
+
+        // 2. Objectives (towers/crystals globally known; HARD also sees lane waves globally for tempo planning).
         List<AiObservation.ObjectiveView> objectives = new ArrayList<>();
         List<AiObservation.ObjectiveView> enemyTowers = new ArrayList<>();
         for (var unit : LaneSystem.activeUnitSnapshots()) {
             boolean globalObj = "TOWER".equals(unit.kind()) || "CRYSTAL".equals(unit.kind());
             boolean allyObj = unit.faction() == myFaction;
-            if (!globalObj && !allyObj && !VisionSystem.canSeePosition(self, unit.pos())) {
+            if (!globalObj && !allyObj && !privilegedFull && !VisionSystem.canSeePosition(self, unit.pos())) {
                 continue;
             }
             var view = new AiObservation.ObjectiveView(
@@ -130,9 +156,10 @@ public final class AiPerceptionBuilder {
             }
         }
 
-        // 2. Allies (team-shared info) & visible enemies (strictly VisionSystem.canSee + stealth check!).
+        // 3. Allies & enemies (plus privileged server-side enemy tactical intel for HARD / visible NORMAL!).
         List<AiObservation.AllyHeroView> allies = new ArrayList<>();
         List<AiObservation.EnemyHeroView> visibleEnemies = new ArrayList<>();
+        List<AiObservation.EnemyIntelView> privilegedIntel = new ArrayList<>();
         boolean enemyHasStealth = false;
         boolean enemyHasShield = false;
         int aliveEnemyCount = 0;
@@ -173,61 +200,56 @@ public final class AiPerceptionBuilder {
                 } else if (respawnRem > 0) {
                     minEnemyRespawn = Math.min(minEnemyRespawn, respawnRem);
                 }
-                if (otherAlive && other.level() == level && isFairlyVisibleEnemy(self, other, myFaction)) {
-                    visibleEnemies.add(new AiObservation.EnemyHeroView(
-                            otherSeat.playerId(),
-                            otherSeat.lockedCharacterId(),
-                            AiHeroPool.roleOf(otherType),
-                            other.position(),
-                            other.getDeltaMovement(),
-                            other.getYRot(),
-                            other.getHealth(),
-                            other.getMaxHealth(),
-                            ModShieldSystem.value(other),
-                            ControlStatusSystem.controls(other).stun() > 0 || ControlStatusSystem.controls(other).root() > 0,
-                            AiHeroPool.isStealthHero(otherType),
-                            VisionSystem.brushAt(other.position()),
-                            now));
+                if (otherAlive && other.level() == level) {
+                    boolean fairlyVisible = isFairlyVisibleEnemy(self, other, myFaction);
+                    boolean isStealthedInvisible = (other.isInvisible() || other.hasEffect(MobEffects.INVISIBILITY))
+                            && !fairlyVisible;
+                    // HARD gets omniscient awareness of non-stealthed enemies (even behind walls / outside 40b fog!)
+                    // while respecting true-stealth counterplay (Yingxiao stealth still requires true sight to target directly!).
+                    boolean addVisible = fairlyVisible || (privilegedFull && !isStealthedInvisible);
+                    if (addVisible) {
+                        visibleEnemies.add(new AiObservation.EnemyHeroView(
+                                otherSeat.playerId(),
+                                otherSeat.lockedCharacterId(),
+                                AiHeroPool.roleOf(otherType),
+                                other.position(),
+                                other.getDeltaMovement(),
+                                other.getYRot(),
+                                other.getHealth(),
+                                other.getMaxHealth(),
+                                ModShieldSystem.value(other),
+                                ControlStatusSystem.controls(other).stun() > 0
+                                        || ControlStatusSystem.controls(other).root() > 0,
+                                AiHeroPool.isStealthHero(otherType),
+                                VisionSystem.brushAt(other.position()),
+                                now));
+                    }
+                    if (privilegedFull || (tacticalCombatIntel && fairlyVisible)) {
+                        privilegedIntel.add(buildEnemyIntel(
+                                self, other, otherSeat, otherType, fairlyVisible, liveCrabPos, camps));
+                    }
                 }
             }
         }
         if (minEnemyRespawn == Integer.MAX_VALUE) minEnemyRespawn = 0;
 
-        // 3. Camps (human-equivalent team vision + known fixed crab respawn timers).
-        List<AiObservation.CampView> camps = new ArrayList<>();
-        for (var c : MonsterManager.campSnapshotsFor(level, myFaction)) {
-            camps.add(new AiObservation.CampView(
-                    c.entityId(), c.spawnPointId(), c.typeId(), c.riftCrab(),
-                    c.pos(), c.alive(), c.health(), c.maxHealth(), c.respawnAtTick()));
-        }
-
-        // 4. Visible ice barriers (only within fair vision — never pre-knows out-of-sight barriers).
+        // 4. Visible ice barriers (HARD sees all active enemy barriers for instant routing/wall-play).
         List<AiObservation.BarrierView> barriers = new ArrayList<>();
         for (MatchSeat s : AiMatchRuntime.seats()) {
             ServerPlayer owner = AiMatchRuntime.resolveHero(server, s.playerId());
             if (owner == null) continue;
             boolean friendly = s.faction() == myFaction;
             for (var b : IceBarriers.activeBarriers(owner)) {
-                if (friendly || VisionSystem.canSeePosition(self, b.center)) {
+                if (friendly || privilegedFull || VisionSystem.canSeePosition(self, b.center)) {
                     barriers.add(new AiObservation.BarrierView(
                             b.id, friendly, b.center, b.forward, 2.5, 0.75, b.remainingTicks(now)));
                 }
             }
         }
 
-        // 5. Nearby visible enemy projectiles (coarse hazard direction only; never exposes hidden caster coords).
-        List<AiObservation.HazardView> hazards = new ArrayList<>();
-        AABB scanBox = self.getBoundingBox().inflate(HAZARD_SCAN_RADIUS);
-        for (Projectile proj : level.getEntitiesOfClass(Projectile.class, scanBox)) {
-            if (!proj.isAlive()) continue;
-            var owner = proj.getOwner();
-            if (owner instanceof ServerPlayer sp && gm != null && gm.factionOf(sp) == myFaction) continue;
-            if (!VisionSystem.canSeePosition(self, proj.position())) continue;
-            Vec3 v = proj.getDeltaMovement();
-            Vec3 dir = v.horizontalDistanceSqr() > 1.0E-5 ? v.normalize() : Vec3.ZERO;
-            hazards.add(new AiObservation.HazardView(proj.position(), dir, 1.4, now));
-            if (hazards.size() >= 6) break;
-        }
+        // 5. Real incoming MYRIAD custom projectiles (AbilityRuntime.trackedProjectiles: Luoxia arrows,
+        // MagicBullet, IceCones, GlacierLance, ThunderArc/Slash, RendingWave, BriarSeed!) + vanilla projectiles!
+        List<AiObservation.HazardView> hazards = collectIncomingHazards(level, self, myFaction, gm, now, privilegedFull);
 
         // 6. Same-faction active team signals.
         List<AiObservation.SignalView> signals = new ArrayList<>();
@@ -238,11 +260,12 @@ public final class AiPerceptionBuilder {
                     sig.position(), sig.remaining(), now));
         }
 
-        // 7. Dynamic real-map lane waypoints (reads actual Cherry Flat or Cherry Compact layout).
+        // 7. Dynamic real-map lane waypoints & Rift Siege buff status.
         List<Vec3> waypoints = LaneSystem.orderedPath(LaneSystem.Lane.MID, myFaction).stream()
                 .map(Vec3::atBottomCenterOf)
                 .toList();
         long elapsed = gm == null ? 0L : Math.max(0L, gm.getMatchElapsedTicks(now));
+        boolean hasRiftSiege = selfData != null && selfData.getRiftSiegeUntil() > now;
         var arena = new AiObservation.ArenaContext(
                 elapsed,
                 GameManager.combatTempo(),
@@ -253,13 +276,144 @@ public final class AiPerceptionBuilder {
                 waypoints,
                 enemyHasStealth,
                 enemyHasShield,
-                false,
+                hasRiftSiege,
                 aliveEnemyCount,
                 minEnemyRespawn);
 
         return new AiObservation(now, selfState, List.copyOf(allies), List.copyOf(visibleEnemies),
                 List.copyOf(objectives), List.copyOf(camps), List.copyOf(barriers),
-                List.copyOf(hazards), List.copyOf(signals), arena);
+                List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(privilegedIntel));
+    }
+
+    private static AiObservation.EnemyIntelView buildEnemyIntel(
+            AiHeroPlayer self,
+            ServerPlayer enemy,
+            MatchSeat enemySeat,
+            CharacterType enemyType,
+            boolean visibleToTeam,
+            Vec3 liveCrabPos,
+            List<AiObservation.CampView> camps) {
+        PlayerData ed = PlayerDataProvider.get(enemy);
+        int level = ed == null ? 1 : ed.getLevel();
+        int totalAttrs = 0;
+        if (ed != null) {
+            for (String key : FirstGroupGrowth.ATTRIBUTES) {
+                totalAttrs += ed.firstGroupAttribute(key);
+            }
+        }
+        int escapeSlot = enemyType == CharacterType.TIANXING ? 0 : 1;
+        int escapeCd = skillCooldownOf(ed, enemyType, escapeSlot);
+        boolean escapeLearned = skillLevelOf(ed, enemyType, escapeSlot) > 0;
+        int ultCd = skillCooldownOf(ed, enemyType, 3);
+        boolean ultLearned = skillLevelOf(ed, enemyType, 3) > 0;
+
+        Vec3 enemyPos = enemy.position();
+        Vec3 toSelf = self.position().subtract(enemyPos).multiply(1, 0, 1);
+        boolean facingSelf = false;
+        if (toSelf.lengthSqr() > 1.0E-4 && toSelf.lengthSqr() <= 625.0) {
+            Vec3 enemyLook = enemy.getLookAngle().multiply(1, 0, 1);
+            if (enemyLook.lengthSqr() > 1.0E-4) {
+                double dot = enemyLook.normalize().dot(toSelf.normalize());
+                facingSelf = dot >= 0.86; // within ~30 deg
+            }
+        }
+
+        boolean nearCrab = liveCrabPos != null && enemyPos.distanceToSqr(liveCrabPos) <= 256.0;
+        boolean nearCamp = false;
+        for (var c : camps) {
+            if (c.alive() && !c.riftCrab() && enemyPos.distanceToSqr(c.pos()) <= 144.0) {
+                nearCamp = true;
+                break;
+            }
+        }
+
+        float hp = enemy.getHealth();
+        float maxHp = Math.max(1f, enemy.getMaxHealth());
+        float shield = ModShieldSystem.value(enemy);
+        float hpFactor = Math.min(1.25f, (hp + shield) / maxHp);
+        boolean ultReady = ultLearned && ultCd <= 0;
+        float power = (1.0f + (level - 1) * 0.22f + totalAttrs * 0.14f) * (0.45f + 0.55f * hpFactor)
+                * (ultReady ? 1.15f : 1.0f);
+
+        return new AiObservation.EnemyIntelView(
+                enemySeat.playerId(),
+                enemySeat.lockedCharacterId(),
+                AiHeroPool.roleOf(enemyType),
+                enemyPos,
+                enemy.getDeltaMovement(),
+                enemy.getYRot(),
+                hp,
+                maxHp,
+                shield,
+                ed == null ? 0f : ed.getMana(),
+                (float) Math.max(1.0, enemy.getAttributeValue(ModAttributes.MAX_MANA)),
+                level,
+                totalAttrs,
+                true,
+                visibleToTeam,
+                ControlStatusSystem.controls(enemy).stun() > 0 || ControlStatusSystem.controls(enemy).root() > 0,
+                AbilityRuntime.channeling(enemy),
+                enemyType == CharacterType.LUOXIA && LuoxiaBow.drawing(enemy),
+                RecallSystem.isChanneling(enemy),
+                facingSelf,
+                escapeLearned && escapeCd <= 0,
+                ultReady,
+                escapeCd,
+                ultCd,
+                nearCrab,
+                nearCamp,
+                power);
+    }
+
+    private static List<AiObservation.HazardView> collectIncomingHazards(
+            ServerLevel level, AiHeroPlayer self, Faction myFaction, GameManager gm, long now, boolean privilegedFull) {
+        List<AiObservation.HazardView> hazards = new ArrayList<>();
+        Vec3 selfPos = self.position();
+        double maxR2 = HAZARD_SCAN_RADIUS * HAZARD_SCAN_RADIUS;
+
+        // 1. All custom MYRIAD skillshots, Luoxia arrows, and MagicBullets via AbilityRuntime.trackedProjectiles!
+        for (var snap : AbilityRuntime.trackedProjectiles(level)) {
+            if (snap.position() == null || snap.position().distanceToSqr(selfPos) > maxR2) continue;
+            if (snap.owner() instanceof ServerPlayer sp) {
+                if (sp == self) continue;
+                if (gm != null && gm.factionOf(sp) == myFaction) continue;
+            }
+            if (!privilegedFull && !VisionSystem.canSeePosition(self, snap.position())) continue;
+            Vec3 dir = snap.direction();
+            if (dir == null || dir.horizontalDistanceSqr() < 1.0E-5) {
+                Vec3 delta = snap.position().subtract(snap.prevPosition());
+                dir = delta.horizontalDistanceSqr() > 1.0E-5 ? delta.normalize() : Vec3.ZERO;
+            }
+            if (dir.horizontalDistanceSqr() < 1.0E-5) continue;
+            hazards.add(new AiObservation.HazardView(snap.position(), dir, 1.5, now));
+            if (hazards.size() >= 10) return hazards;
+        }
+
+        // 2. Vanilla Projectile entities (fallback / synthetic tests).
+        AABB scanBox = self.getBoundingBox().inflate(HAZARD_SCAN_RADIUS);
+        for (Projectile proj : level.getEntitiesOfClass(Projectile.class, scanBox)) {
+            if (!proj.isAlive()) continue;
+            var owner = proj.getOwner();
+            if (owner instanceof ServerPlayer sp && gm != null && gm.factionOf(sp) == myFaction) continue;
+            if (!privilegedFull && !VisionSystem.canSeePosition(self, proj.position())) continue;
+            Vec3 v = proj.getDeltaMovement();
+            Vec3 dir = v.horizontalDistanceSqr() > 1.0E-5 ? v.normalize() : Vec3.ZERO;
+            hazards.add(new AiObservation.HazardView(proj.position(), dir, 1.4, now));
+            if (hazards.size() >= 12) break;
+        }
+        return hazards;
+    }
+
+    private static int skillCooldownOf(PlayerData data, CharacterType type, int slot) {
+        if (data == null || type == null) return 0;
+        Skill sk = FirstGroupSkills.resolve(type, slot, data.getSkillLevels());
+        return sk == null ? 0 : data.getCooldown(sk.getId());
+    }
+
+    private static int skillLevelOf(PlayerData data, CharacterType type, int slot) {
+        if (data == null || type == null) return 0;
+        Skill sk = FirstGroupSkills.resolve(type, slot, data.getSkillLevels());
+        return sk == null ? 0 : data.getSkillLevels().getOrDefault(sk.getId(), 0);
     }
 
     /** Exact human-parity visibility check including fog-of-war, brush, stealth, and true sight. */
@@ -271,7 +425,6 @@ public final class AiPerceptionBuilder {
                     && viewer.distanceToSqr(enemy) <= TacticalSupplySystem.trueSightRadiusSqr()) {
                 return true;
             }
-            // Check surviving teammates' true sight aura (shared team visibility).
             GameManager gm = GameManager.get();
             for (ServerPlayer ally : viewer.level().players()) {
                 if (ally == viewer || gm == null || gm.factionOf(ally) != myFaction) continue;

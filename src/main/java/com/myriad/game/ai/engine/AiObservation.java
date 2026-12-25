@@ -9,11 +9,21 @@ import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Seat-filtered, timestamped, completely immutable observation snapshot.
+ * Immutable, entity-free observation snapshot consumed by AI brains.
  *
  * <p>Architectural isolation rule: this record tree MUST NEVER hold any reference to {@code Entity},
- * {@code ServerPlayer}, {@code Level}, or {@code MinecraftServer}. Every field is pure public/team
- * observable value data filtered by human-equivalent vision rules.
+ * {@code ServerPlayer}, {@code Level}, or {@code MinecraftServer}.
+ *
+ * <p>Tiered intelligence model:
+ * <ul>
+ *   <li>{@code EASY}: strictly human-equivalent visible enemies and basic battlefield state.</li>
+ *   <li>{@code NORMAL}: adds real custom projectile tracking, global camp/crab awareness, and
+ *       tactical combat metrics (cooldowns, windups, power score) for visible enemies.</li>
+ *   <li>{@code HARD}: adds privileged server-side tactical intel ({@link EnemyIntelView}) across
+ *       the arena — exact enemy cooldowns, escape/ultimate readiness, bow-draw/cast windups,
+ *       recall/camp/crab activity, and hidden flank/ambush tracking — while all AI actions still
+ *       execute strictly through legal {@code AiActionGateway} and movement rules.</li>
+ * </ul>
  */
 public record AiObservation(
         long tick,
@@ -25,7 +35,49 @@ public record AiObservation(
         List<BarrierView> visibleBarriers,
         List<HazardView> visibleHazards,
         List<SignalView> teamSignals,
-        ArenaContext arena) {
+        ArenaContext arena,
+        List<EnemyIntelView> privilegedEnemyIntel) {
+
+    /** Compatibility constructor for synthetic tests without privileged intel. */
+    public AiObservation(
+            long tick,
+            SelfState self,
+            List<AllyHeroView> allies,
+            List<EnemyHeroView> visibleEnemies,
+            List<ObjectiveView> objectives,
+            List<CampView> camps,
+            List<BarrierView> visibleBarriers,
+            List<HazardView> visibleHazards,
+            List<SignalView> teamSignals,
+            ArenaContext arena) {
+        this(tick, self, allies, visibleEnemies, objectives, camps, visibleBarriers, visibleHazards,
+                teamSignals, arena, List.of());
+    }
+
+    /** Returns a copy with live (0-tick-delay) self state & live incoming hazards merged onto a delayed snapshot. */
+    public AiObservation withLiveSelfAndHazards(SelfState liveSelf, List<HazardView> liveHazards,
+            List<EnemyIntelView> liveIntel) {
+        return new AiObservation(
+                tick,
+                liveSelf != null ? liveSelf : self,
+                allies,
+                visibleEnemies,
+                objectives,
+                camps,
+                visibleBarriers,
+                liveHazards != null ? liveHazards : visibleHazards,
+                teamSignals,
+                arena,
+                liveIntel != null ? liveIntel : privilegedEnemyIntel);
+    }
+
+    public EnemyIntelView intelFor(UUID enemyId) {
+        if (enemyId == null || privilegedEnemyIntel == null) return null;
+        for (var e : privilegedEnemyIntel) {
+            if (enemyId.equals(e.id())) return e;
+        }
+        return null;
+    }
 
     public record SelfState(
             UUID playerId,
@@ -66,6 +118,10 @@ public record AiObservation(
             return maxHealth <= 0f ? 0f : health / maxHealth;
         }
 
+        public float effectiveHp() {
+            return Math.max(0f, health) + Math.max(0f, shield);
+        }
+
         public float manaRatio() {
             return maxMana <= 0f ? 1f : mana / maxMana;
         }
@@ -79,6 +135,10 @@ public record AiObservation(
                     && slot < skillLevels.length
                     && skillLevels[slot] > 0
                     && skillCooldowns[slot] <= 0;
+        }
+
+        public boolean escapeReady() {
+            return "tianxing".equals(characterId) ? skillReady(0) : skillReady(1);
         }
     }
 
@@ -103,9 +163,13 @@ public record AiObservation(
         public float hpRatio() {
             return maxHealth <= 0f ? 0f : health / maxHealth;
         }
+
+        public float effectiveHp() {
+            return Math.max(0f, health) + Math.max(0f, shield);
+        }
     }
 
-    /** Publicly observable enemy hero snapshot; strictly filtered by VisionSystem.canSee & stealth rules. */
+    /** Observable enemy hero snapshot. */
     public record EnemyHeroView(
             UUID id,
             String characterId,
@@ -123,6 +187,54 @@ public record AiObservation(
 
         public float hpRatio() {
             return maxHealth <= 0f ? 0f : health / maxHealth;
+        }
+    }
+
+    /**
+     * Privileged server-side tactical intel on an enemy hero (populated for HARD across the map
+     * and for NORMAL on visible enemies; empty on EASY). Gives the AI superhuman tactical reading:
+     * exact cooldowns, escape/ult readiness, bow-draw/cast windups, recall/crab/camp status, and
+     * combat power comparison without mutating game rules or stats.
+     */
+    public record EnemyIntelView(
+            UUID id,
+            String characterId,
+            AiHeroPool.Role role,
+            Vec3 pos,
+            Vec3 velocity,
+            float yaw,
+            float health,
+            float maxHealth,
+            float shield,
+            float mana,
+            float maxMana,
+            int level,
+            int totalAttrPoints,
+            boolean alive,
+            boolean visibleToTeam,
+            boolean crowdControlled,
+            boolean casting,
+            boolean drawingBow,
+            boolean recalling,
+            boolean facingSelf,
+            boolean escapeSkillReady,
+            boolean ultimateReady,
+            int escapeCooldownTicks,
+            int ultimateCooldownTicks,
+            boolean nearRiftCrab,
+            boolean nearNeutralCamp,
+            float combatPowerScore) {
+
+        public float hpRatio() {
+            return maxHealth <= 0f ? 0f : health / maxHealth;
+        }
+
+        public float effectiveHp() {
+            return Math.max(0f, health) + Math.max(0f, shield);
+        }
+
+        public boolean highThreatCarry() {
+            return role.isDamageCarry() || level >= 6 || totalAttrPoints >= 4;
         }
     }
 
@@ -163,7 +275,7 @@ public record AiObservation(
             double halfDepth,
             int remainingTicks) {}
 
-    /** Visible incoming projectile/telegraph cue: coarse direction & danger radius only, never hidden caster pos. */
+    /** Incoming enemy projectile/skillshot trajectory (includes AbilityRuntime custom projectiles). */
     public record HazardView(
             Vec3 center,
             Vec3 approxDirection,
