@@ -49,6 +49,7 @@ public final class ModItems {
     public static final java.util.function.Supplier<Item> HENGKE=registerSimpleItem("hengke");
     public static final java.util.function.Supplier<Item> YINGCI = registerSimpleItem("yingci");
     public static final java.util.function.Supplier<Item> LEITINGJIAN = registerSimpleItem("leitingjian");
+    public static final java.util.function.Supplier<Item> QUEYUE = registerSimpleItem("queyue", p -> p.stacksTo(1));
     public static final java.util.function.Supplier<com.myriad.item.ShuoSwordItem> SHUO_SWORD=registerItem("shuo_sword",com.myriad.item.ShuoSwordItem::new);
     public static final java.util.function.Supplier<Item> HONG_LIE_FRAME=registerSimpleItem("hong_lie_frame");
     public static final java.util.function.Supplier<Item> HONG_LIE_PETAL=registerSimpleItem("hong_lie_petal");
@@ -116,6 +117,7 @@ public final class ModItems {
             case "cendu" -> LIANGCHAO_SPEAR.get();
             case "keheng" -> HENGKE.get();
             case "yike" -> HONG_LIE.get();
+            case "jie" -> QUEYUE.get();
             case "shuo" -> SHUO_SWORD.get();
             case "fenjue" -> LIEYANJIAN.get();
             case "sulan" -> FENGREN.get();
@@ -129,7 +131,7 @@ public final class ModItems {
 
     public static boolean isInitialWeaponItem(ItemStack stack) {
         return stack.is(LIANGCHAO_SPEAR.get()) || stack.is(GUIXIA_BOW.get()) || stack.is(RIVET_HAMMER.get()) || stack.is(HENGKE.get()) || stack.is(HONG_LIE.get()) || stack.is(YINGCI.get())
-                || stack.is(SHUO_SWORD.get())
+                || stack.is(QUEYUE.get()) || stack.is(SHUO_SWORD.get())
                 || stack.is(LEITINGJIAN.get())
                 || stack.is(LIEYANJIAN.get())
                 || stack.is(ZHENQI.get())

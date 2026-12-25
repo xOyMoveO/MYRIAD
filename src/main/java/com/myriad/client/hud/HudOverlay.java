@@ -151,6 +151,7 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BELT, () -> TacticalBeltOverlay.render(gui, font));
         ControlStatusOverlay.render(gui, font, combatLayout != null);
         YikeHud.drawMuzzle(gui, font);
+        com.myriad.client.state.JieHearing.draw(gui, font);
         var preparation=ClientDataHolder.pickState();
         int seconds = LobbyClient.preparationSeconds();
         if (seconds < 0 && preparation != null && preparation.state() == 1 && preparation.countdownTick() >= 0

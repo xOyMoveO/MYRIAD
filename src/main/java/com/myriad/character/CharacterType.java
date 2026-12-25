@@ -714,6 +714,19 @@ public enum CharacterType {
         @Override public double initialMs(){return .10;}
         @Override public double initialHpRegen(){return 2;}
         @Override public double initialManaRegen(){return 4;}
+    },
+    JIE("jie", Faction.GUARDIAN, "jie", com.myriad.character.skills.jie.JieRework::bind, new Skill[0]) {
+        @Override public double initialHp(){return 580;}
+        @Override public double initialAd(){return 65;}
+        @Override public double initialSp(){return 30;}
+        @Override public double initialMp(){return 620;}
+        @Override public double initialPd(){return 35;}
+        @Override public double initialMr(){return 35;}
+        @Override public double initialAs(){return .70;}
+        @Override public double initialMs(){return .10;}
+        @Override public double initialHpRegen(){return 2;}
+        @Override public double initialManaRegen(){return 4;}
+        @Override public double growthHp(){return 85;}
     };
 
     public static final int SLOT_Q = 0;

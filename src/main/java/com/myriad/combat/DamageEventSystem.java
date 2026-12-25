@@ -150,6 +150,12 @@ public final class DamageEventSystem {
         if (!isMyriadContext(entity, event.getSource().getEntity())) {
             return;
         }
+        if ((event.getSource().getEntity() != null && !com.myriad.character.skills.jie.JieState.together(entity, event.getSource().getEntity()))
+                || (com.myriad.character.skills.jie.JieState.outside(entity) && event.getSource().is(net.minecraft.world.damagesource.DamageTypes.IN_WALL))) {
+            event.setAmount(0);
+            event.setCanceled(true);
+            return;
+        }
         if (event.getSource().getEntity() instanceof ServerPlayer source
                 && !TrainingGround.mayInteract(source, entity)) {
             event.setAmount(0.0F);

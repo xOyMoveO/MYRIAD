@@ -1,0 +1,140 @@
+{
+  "skills": [
+    {
+      "id": "jie_tinggu",
+      "role": "jie",
+      "index": 0,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "name": "听骨",
+      "description": "入隙听见伤者喘息。对生命低于35%的玩家增伤10%～20%。击杀玩家返还非大招当前冷却的90%及最大法力的10%。",
+      "iconAlias": "jie_tinggu"
+    },
+    {
+      "id": "jie_liubai",
+      "role": "jie",
+      "index": 1,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "name": "留白",
+      "description": "归界留下半径2.8格银环2秒。越线者减速45%～81%，持续1～1.4秒，每秒受到1%最大生命真实伤害，共3秒。",
+      "iconAlias": "jie_liubai"
+    },
+    {
+      "id": "jie_gouyue",
+      "role": "jie",
+      "index": 2,
+      "maxRank": 5,
+      "mana": 45,
+      "cooldowns": [
+        180,
+        170,
+        160,
+        150,
+        140
+      ],
+      "name": "钩月",
+      "description": "向前探镰4.5格，牵引首个目标至多1.5格。3.5格外命中额外造成20%伤害。",
+      "iconAlias": "jie_gouyue"
+    },
+    {
+      "id": "jie_ruxi",
+      "role": "jie",
+      "index": 3,
+      "maxRank": 5,
+      "mana": 85,
+      "cooldowns": [
+        480,
+        460,
+        440,
+        420,
+        400
+      ],
+      "name": "入隙",
+      "description": "循声穿墙4～10秒，移速提高10%～30%。再次施放原位归界，3秒内首击强化为4.5格穿透横斩。",
+      "iconAlias": "jie_ruxi"
+    },
+    {
+      "id": "jie_tanyue",
+      "role": "jie",
+      "index": 4,
+      "maxRank": 7,
+      "mana": 70,
+      "cooldowns": [
+        240,
+        240,
+        240,
+        240,
+        240,
+        240,
+        240
+      ],
+      "name": "探月",
+      "description": "三次按键探刃、穿梭、收月。三段命中同一玩家后斩杀低于5%～8%生命的目标。",
+      "iconAlias": "jie_tanyue"
+    },
+    {
+      "id": "jie_hengguan",
+      "role": "jie",
+      "index": 5,
+      "maxRank": 7,
+      "mana": 75,
+      "cooldowns": [
+        260,
+        260,
+        260,
+        260,
+        260,
+        260,
+        260
+      ],
+      "name": "横关",
+      "description": "撕开6×2格裂隙，持续2.5秒，四段伤害。首次横穿推回，末段中央重创。",
+      "iconAlias": "jie_hengguan"
+    },
+    {
+      "id": "jie_gutian",
+      "role": "jie",
+      "index": 6,
+      "maxRank": 3,
+      "mana": 140,
+      "cooldowns": [
+        1700,
+        1500,
+        1300
+      ],
+      "name": "孤天",
+      "description": "隔离决斗4～6秒，获得移速与增伤。W临时替换为一次独立的隙中隙。",
+      "iconAlias": "jie_gutian"
+    },
+    {
+      "id": "jie_hefeng",
+      "role": "jie",
+      "index": 7,
+      "maxRank": 3,
+      "mana": 150,
+      "cooldowns": [
+        1700,
+        1500,
+        1300
+      ],
+      "name": "天地合缝",
+      "description": "合拢前方两道空间断面，聚敌后沿中线终斩。与横关相交时提前合关。",
+      "iconAlias": "jie_hefeng"
+    }
+  ]
+}

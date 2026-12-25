@@ -24,6 +24,7 @@ public final class SkillTargets {
 
     private static boolean canTarget(ServerPlayer caster, Entity target) {
         return caster != null && target != null && caster.level() == target.level()
+                && com.myriad.character.skills.jie.JieState.together(caster, target)
                 && (!(target instanceof LivingEntity living) || TrainingGround.mayInteract(caster, living));
     }
 

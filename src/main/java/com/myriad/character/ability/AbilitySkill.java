@@ -94,7 +94,7 @@ public abstract class AbilitySkill extends Skill {
     public boolean skipsInputRecovery(){return false;}
     /** Basic availability is independent of paid rank; paid ranks still consume ordinary skill points. */
     public boolean baseAvailable(){return false;}
-    public final float manaCost(int rank) {
+    public float manaCost(int rank) {
         int steps=Math.clamp(rank,1,maxRank())-1;
         return (float)(getManaCost()*(100-steps*5)/100.0);
     }

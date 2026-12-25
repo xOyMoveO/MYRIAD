@@ -176,6 +176,7 @@ public final class AbilityRuntime {
         com.myriad.combat.VanillaMeleeAttack.cancelBuffered(p);
         com.myriad.combat.MagicBullet.clearFor(p.getUUID());
         if(p.connection!=null)Packets.sendToPlayer(p,new NetworkSetup.MagicBulletCooldownPayload(0,1));
+        com.myriad.character.skills.jie.JieState.clear(p);
         com.myriad.character.skills.shuo.ShuoCombat.clear(p);
         com.myriad.character.skills.cendu.CenduTideCrests.clear(p);
         com.myriad.character.skills.yike.YikeRework.clear(p);
@@ -485,6 +486,7 @@ public final class AbilityRuntime {
                     if(prevOwner==null)CURRENT_OWNER.remove();else CURRENT_OWNER.set(prevOwner);}
             }
         }
+        com.myriad.character.skills.jie.JieState.tick(p);
         com.myriad.character.skills.shuo.ShuoCombat.tick(p);
         com.myriad.character.skills.cendu.CenduTideCrests.tick(p);
         com.myriad.character.skills.yike.YikeRework.tick(p);

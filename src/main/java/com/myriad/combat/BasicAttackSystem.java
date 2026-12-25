@@ -45,6 +45,7 @@ public final class BasicAttackSystem {
         if (role == null || !canAttackNow(attacker, data)) return;
         if (data.getBuff("g1_stun") > 0) { InputFailure.STUN.send(attacker); return; }
         if (com.myriad.character.ability.AbilityRuntime.channeling(attacker)) { InputFailure.CHANNEL.send(attacker); return; }
+        if (role == CharacterType.JIE) { com.myriad.character.skills.jie.JieBlade.swing(attacker); return; }
         if(role==CharacterType.YIKE){com.myriad.character.skills.yike.YikeBasicAttack.tryFire(attacker);return;}
         if (VanillaMeleeAttack.usesVanilla(role)) return;
         // Retained ranged heroes fire through MagicBullet; custom target-hit packets cannot deal damage.

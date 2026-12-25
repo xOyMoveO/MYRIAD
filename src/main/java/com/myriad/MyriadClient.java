@@ -289,7 +289,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if("luoxia".equals(com.myriad.client.ClientDataHolder.characterId())){
             event.setSwingHand(false);event.setCanceled(true);return;
         }
-        if("yike".equals(com.myriad.client.ClientDataHolder.characterId())){
+        if("yike".equals(com.myriad.client.ClientDataHolder.characterId()) || "jie".equals(com.myriad.client.ClientDataHolder.characterId())){
             lastHoldRangedTick = mc.player.tickCount;
             Packets.sendToServer(new NetworkSetup.BasicAttackPayload(-1));
             event.setSwingHand(false);event.setCanceled(true);return;

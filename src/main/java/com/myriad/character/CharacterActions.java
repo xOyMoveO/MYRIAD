@@ -45,6 +45,7 @@ public final class CharacterActions {
         if (data == null) {
             return;
         }
+        if (type == CharacterType.JIE && !TrainingMode.isEnabled(player)) return;
         var match = GameManager.get();
         if (match != null && match.isQueuedMatch() && match.isParticipant(player.getUUID())) {
             player.sendSystemMessage(Component.translatable("message.myriad.training_character_locked"));

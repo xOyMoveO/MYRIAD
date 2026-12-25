@@ -65,15 +65,16 @@ public final class FirstGroupGrowth {
     }
 
     public static InnateStats innateStats(CharacterType role, int level) {
+        double defense = role == CharacterType.JIE ? 35 : BASE_DEFENSE;
         int upgrades = Math.clamp(level, 1, 20) - 1;
         if (upgrades == 0) {
-            return new InnateStats(baselinePhysicalAttack(role), baselineSpellPower(), BASE_DEFENSE, BASE_DEFENSE,
+            return new InnateStats(baselinePhysicalAttack(role), baselineSpellPower(), defense, defense,
                     baselineAttackSpeed(role), BASE_HEALTH_REGEN, BASE_MANA_REGEN);
         }
         var growth = switch (role) {
             case YINGXIAO -> new PerLevel(19, 0, 6, 5, .030, .35, .30);
             case SULAN    -> new PerLevel(17, 0, 7, 6, .040, .45, .50);
-            case SHUO     -> new PerLevel(16, 0, 8, 6, .030, .50, .30);
+            case SHUO, JIE -> new PerLevel(16, 0, 8, 6, .030, .50, .30);
             case TIANXING -> new PerLevel(6, 12, 6, 6, .035, .50, .40);
             case KEHENG   -> new PerLevel(4, 15, 6, 5, .025, .40, .50);
             case RIVET    -> new PerLevel(12, 0, 10, 8, .018, .75, .35);
@@ -91,8 +92,8 @@ public final class FirstGroupGrowth {
         return new InnateStats(
                 baselinePhysicalAttack(role) + growth.physicalAttack() * upgrades,
                 baselineSpellPower() + growth.spellPower() * upgrades,
-                BASE_DEFENSE + growth.physicalDefense() * upgrades,
-                BASE_DEFENSE + growth.magicResistance() * upgrades,
+                defense + growth.physicalDefense() * upgrades,
+                defense + growth.magicResistance() * upgrades,
                 baselineAttackSpeed(role) + growth.attackSpeed() * upgrades,
                 BASE_HEALTH_REGEN + growth.healthRegen() * upgrades,
                 BASE_MANA_REGEN + growth.manaRegen() * upgrades);
@@ -225,12 +226,12 @@ public final class FirstGroupGrowth {
 
     public static double maxMana(CharacterType role, int level) {
         int perLevel = switch (role) {
-            case YINGXIAO, LINGYUAN, LUOXIA, SHUO -> 24;
+            case YINGXIAO, LINGYUAN, LUOXIA, SHUO, JIE -> 24;
             case TIANXING, RIVET, CHIXIAO, HANZE, CENDU -> 28;
             case FENJUE, XUANCHEN, YIKE -> 32;
             case SULAN, QINGLUO, YUNSHENG, KEHENG -> 36;
         };
-        return 700 + perLevel * (Math.clamp(level, 1, 20) - 1);
+        return (role == CharacterType.JIE ? 620 : 700) + perLevel * (Math.clamp(level, 1, 20) - 1);
     }
 
     public static double health(String role,int level){
@@ -241,6 +242,7 @@ public final class FirstGroupGrowth {
                     com.myriad.character.skills.cendu.CenduRework.HEALTH_PER_LEVEL};
             case "keheng"->new int[]{600,85};
             case "yike"->new int[]{550,75};
+            case "jie"->new int[]{580,85};
             case "shuo"->new int[]{640,100};
             case "yingxiao"->new int[]{com.myriad.character.skills.yingxiao.YingxiaoRework.INITIAL_HEALTH,
                     com.myriad.character.skills.yingxiao.YingxiaoRework.HEALTH_PER_LEVEL};

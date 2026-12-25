@@ -122,6 +122,7 @@ public final class CombatHudState {
     }
 
     static int recastTicks(AbilitySkill skill, YikeStatePayload yike, ControlStatusPayload control) {
+        if (skill.getId().equals("jie_ruxi")) return Math.max(0, ClientDataHolder.buffTicks("jie_rift") - 8);
         int ticks = SecondCastDisplay.remainingTicks(skill.getId());
         if (skill.getId().equals("keheng_suixing")) {
             return ClientDataHolder.buffTicks("g1_keheng_follow");
