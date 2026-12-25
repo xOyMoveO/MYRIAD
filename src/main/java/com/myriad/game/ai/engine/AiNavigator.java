@@ -172,8 +172,8 @@ public final class AiNavigator {
         boolean escapingTower = avoidEnemyTowers && insideEnemyTowerRing(pos, obs);
         boolean effectiveAvoidTowers = avoidEnemyTowers && !escapingTower;
 
-        // 1. Macro real-map routing via AiArenaNavGrid (bridges, chasms, jungle corridors, pedestal stairs!).
-        Vec3 goal = resolveMacroStepGoal(level, pos, rawGoal, obs, effectiveAvoidTowers, allowReplan, now);
+        // 1. Macro real-map routing via AiArenaNavGrid (railing openings, bridges, chasms, jungle corridors!).
+        Vec3 goal = resolveMacroStepGoal(level, self, pos, rawGoal, obs, effectiveAvoidTowers, allowReplan, now);
         double horizDistSqr = horizDistSqr(pos, goal);
 
         // 2. Local bounded 1-block A* refinement to handle exact stairs, barriers, and pillars.
@@ -247,6 +247,7 @@ public final class AiNavigator {
 
     private Vec3 resolveMacroStepGoal(
             ServerLevel level,
+            AiHeroPlayer self,
             Vec3 pos,
             Vec3 rawGoal,
             AiObservation obs,
@@ -254,7 +255,11 @@ public final class AiNavigator {
             boolean allowReplan,
             long now) {
         double dist2 = horizDistSqr(pos, rawGoal);
-        boolean needsMacro = dist2 > 100.0 || Math.abs(rawGoal.y - pos.y) > 1.2 || stuckStage >= 1;
+        // Trigger macro navgrid whenever > 10b away, height differs, stuck, OR a wall/railing blocks
+        // direct walk even at 4..10b distance (e.g. long 45-block railings separating jungle from road!).
+        boolean blockedShort = dist2 > 16.0 && dist2 <= 100.0
+                && !hasDirectClearWalk(level, self, pos, rawGoal, obs, avoidEnemyTowers);
+        boolean needsMacro = dist2 > 100.0 || blockedShort || Math.abs(rawGoal.y - pos.y) > 1.2 || stuckStage >= 1;
         if (!needsMacro) {
             macroPath = List.of();
             return rawGoal;
@@ -269,7 +274,8 @@ public final class AiNavigator {
                 || (now - lastMacroPlanTick >= 40L && dist2 > 225.0);
         if (allowReplan && (macroGoalMoved || macroExpired || stuckStage >= 2)) {
             if (stuckStage >= 2 || AiSchedulerBudget.tryConsumeAStarSlot(now)) {
-                macroPath = grid.planMacroPath(pos, rawGoal, obs, avoidEnemyTowers);
+                Vec3 startPt = stuckStage >= 2 ? grid.snapToWalkable(pos) : pos;
+                macroPath = grid.planMacroPath(startPt, rawGoal, obs, avoidEnemyTowers);
                 macroCursor = 0;
                 lastMacroGoal = rawGoal;
                 lastMacroPlanTick = now;
@@ -278,16 +284,10 @@ public final class AiNavigator {
         if (macroPath.isEmpty()) {
             return nextStrategicWaypoint(obs, rawGoal);
         }
-        while (macroCursor < macroPath.size() - 1 && horizDistSqr(pos, macroPath.get(macroCursor)) <= 20.25) {
+        while (macroCursor < macroPath.size() - 1 && horizDistSqr(pos, macroPath.get(macroCursor)) <= 12.25) {
             macroCursor++;
         }
-        // Look slightly ahead along the macro path if next waypoint is close to smooth cornering.
-        Vec3 wp = macroPath.get(Math.min(macroCursor, macroPath.size() - 1));
-        if (stuckStage >= 3) {
-            Vec3 road = findNearestAlternativeLanePoint(obs, pos, rawGoal);
-            if (road != null) return road;
-        }
-        return wp;
+        return macroPath.get(Math.min(macroCursor, macroPath.size() - 1));
     }
 
     private static Vec3 findNearestAlternativeLanePoint(AiObservation obs, Vec3 pos, Vec3 target) {
@@ -322,14 +322,28 @@ public final class AiNavigator {
         }
         if (avoidTowers && segmentEntersEnemyTower(from, to, obs)) return false;
         if (!level.hasChunkAt(BlockPos.containing(to))) return false;
-        // Also verify ground continuity halfway along segment so we don't sprint straight into a chasm/pond!
-        Vec3 mid = from.lerp(to, 0.5);
-        BlockPos midPos = BlockPos.containing(mid.x, Math.floor(mid.y), mid.z);
-        if (findWalkableStep(level, midPos) == null) return false;
+        // Verify ground continuity at 1/3 and 2/3 along segment (no sprinting into chasms/railings).
+        for (double frac : new double[]{0.33, 0.67}) {
+            Vec3 sample = from.lerp(to, frac);
+            BlockPos sp = BlockPos.containing(sample.x, Math.floor(sample.y), sample.z);
+            if (findWalkableStep(level, sp) == null) return false;
+        }
 
+        // Check center AND left/right player-shoulder rays (+-0.35b) so 0.6b hitbox never snags railing posts!
+        Vec3 horiz = to.subtract(from).multiply(1, 0, 1);
+        double len = horiz.length();
+        Vec3 perp = len > 1.0E-4 ? new Vec3(-horiz.z / len, 0, horiz.x / len).scale(0.35) : Vec3.ZERO;
         var lowHit = level.clip(new ClipContext(from.add(0, 0.65, 0), to.add(0, 0.65, 0),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
         if (lowHit.getType() != HitResult.Type.MISS) return false;
+        if (perp.lengthSqr() > 1.0E-5) {
+            var leftHit = level.clip(new ClipContext(from.add(perp.x, 0.65, perp.z), to.add(perp.x, 0.65, perp.z),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
+            if (leftHit.getType() != HitResult.Type.MISS) return false;
+            var rightHit = level.clip(new ClipContext(from.add(-perp.x, 0.65, -perp.z), to.add(-perp.x, 0.65, -perp.z),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
+            if (rightHit.getType() != HitResult.Type.MISS) return false;
+        }
         var highHit = level.clip(new ClipContext(from.add(0, 1.35, 0), to.add(0, 1.35, 0),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
         return highHit.getType() == HitResult.Type.MISS;
@@ -376,6 +390,13 @@ public final class AiNavigator {
             }
 
             for (int[] d : CARDINAL_AND_DIAG) {
+                // Prevent diagonal corner-clipping across wall posts / railing edges!
+                if (d[0] != 0 && d[1] != 0) {
+                    if (findWalkableStep(level, cur.pos.offset(d[0], 0, 0)) == null
+                            || findWalkableStep(level, cur.pos.offset(0, 0, d[1])) == null) {
+                        continue;
+                    }
+                }
                 BlockPos probe = cur.pos.offset(d[0], 0, d[1]);
                 long colKey = probe.asLong();
                 BlockPos next = walkableCache.get(colKey);
@@ -425,17 +446,20 @@ public final class AiNavigator {
     private static boolean isStandable(ServerLevel level, BlockPos feet) {
         if (!level.hasChunkAt(feet)) return false;
         BlockState atFeet = level.getBlockState(feet);
-        if (atFeet.is(Blocks.BARRIER) || !atFeet.getFluidState().isEmpty()) return false;
+        if (atFeet.is(Blocks.BARRIER) || !atFeet.getFluidState().isEmpty()
+                || AiArenaNavGrid.isTallBarrierBlock(atFeet)) return false;
         BlockState atHead = level.getBlockState(feet.above());
         if (!atHead.getCollisionShape(level, feet.above()).isEmpty() || !atHead.getFluidState().isEmpty()) return false;
 
         var atFeetShape = atFeet.getCollisionShape(level, feet);
         if (atFeetShape.isEmpty()) {
             BlockState below = level.getBlockState(feet.below());
-            if (below.is(Blocks.BARRIER) || !below.getFluidState().isEmpty() || below.is(BlockTags.LEAVES)) {
+            if (below.is(Blocks.BARRIER) || !below.getFluidState().isEmpty()
+                    || below.is(BlockTags.LEAVES) || AiArenaNavGrid.isTallBarrierBlock(below)) {
                 return false;
             }
-            return !below.getCollisionShape(level, feet.below()).isEmpty();
+            var belowShape = below.getCollisionShape(level, feet.below());
+            return !belowShape.isEmpty() && belowShape.max(Direction.Axis.Y) <= 1.01;
         }
         double maxY = atFeetShape.max(Direction.Axis.Y);
         if (maxY <= 0.625 && !atFeet.is(BlockTags.LEAVES)) {
@@ -447,7 +471,9 @@ public final class AiNavigator {
     private static boolean shouldJumpStepUp(ServerLevel level, Vec3 pos, Vec3 dir) {
         BlockPos ahead = BlockPos.containing(pos.x + dir.x * 0.85, Math.floor(pos.y + 0.1), pos.z + dir.z * 0.85);
         if (!level.hasChunkAt(ahead)) return false;
-        var aheadShape = level.getBlockState(ahead).getCollisionShape(level, ahead);
+        BlockState aheadState = level.getBlockState(ahead);
+        if (AiArenaNavGrid.isTallBarrierBlock(aheadState)) return false;
+        var aheadShape = aheadState.getCollisionShape(level, ahead);
         if (aheadShape.isEmpty()) return false;
         double stepHeight = (ahead.getY() + aheadShape.max(Direction.Axis.Y)) - pos.y;
         if (stepHeight <= 0.62 || stepHeight > 1.25) return false;

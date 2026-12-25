@@ -494,6 +494,48 @@ public final class AiFairVisionAndMicroChecks {
                 "AiArenaNavGrid routes around open chasm across side bridge to Boss Island: waypoints=" + bridgePath.size());
         com.myriad.game.ai.engine.AiArenaNavGrid.clear();
 
+        // 2e. 1.5-block-tall TUFF_BRICK_WALL stone railing with a side opening (exact Cherry Front z=25/z=45 geometry!):
+        // Neither AiArenaNavGrid nor local A* may ever step onto or through the railing; both must route via the opening!
+        BlockPos railOrigin = new BlockPos(120, 64, 184);
+        for (int dx = 0; dx <= 16; dx++) {
+            for (int dz = 0; dz <= 8; dz++) {
+                level.setBlockAndUpdate(railOrigin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 3; dy++) {
+                    level.setBlockAndUpdate(railOrigin.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        // Continuous 1-block-thick tuff_brick_wall railing along dz=4 with an opening ONLY at dx=12..14!
+        for (int dx = 0; dx <= 16; dx++) {
+            if (dx >= 12 && dx <= 14) continue;
+            level.setBlockAndUpdate(railOrigin.offset(dx, 0, 4), Blocks.TUFF_BRICK_WALL.defaultBlockState());
+        }
+        Vec3 railNorth = Vec3.atBottomCenterOf(railOrigin.offset(3, 0, 2));
+        Vec3 railSouth = Vec3.atBottomCenterOf(railOrigin.offset(3, 0, 6));
+        var railObs = syntheticObsWithWaypoints(18, selfId, railNorth,
+                List.of(railNorth, Vec3.atBottomCenterOf(railOrigin.offset(13, 0, 4)), railSouth),
+                MatchTempo.CHERRY_V3);
+        var railGrid = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, railObs, 18);
+        List<Vec3> railMacroPath = railGrid.planMacroPath(railNorth, railSouth, railObs, false);
+        boolean usedOpening = railMacroPath.stream().anyMatch(p -> p.x >= railOrigin.getX() + 11.0);
+        boolean steppedOnWall = railMacroPath.stream().anyMatch(p -> {
+            BlockPos bp = BlockPos.containing(p);
+            return level.getBlockState(bp).is(Blocks.TUFF_BRICK_WALL)
+                    || level.getBlockState(bp.below()).is(Blocks.TUFF_BRICK_WALL);
+        });
+        suite.check(usedOpening && !steppedOnWall && railMacroPath.getLast().distanceTo(railSouth) <= 2.5,
+                "AiArenaNavGrid routes cleanly through side opening without climbing 1.5b tuff_brick_wall railing");
+
+        List<Vec3> railLocalPath = AiNavigator.planLocalAStar(level, railNorth, railSouth, railObs, false, 160);
+        boolean localSteppedOnWall = railLocalPath.stream().anyMatch(p -> {
+            BlockPos bp = BlockPos.containing(p);
+            return level.getBlockState(bp).is(Blocks.TUFF_BRICK_WALL)
+                    || level.getBlockState(bp.below()).is(Blocks.TUFF_BRICK_WALL);
+        });
+        suite.check(!localSteppedOnWall,
+                "local A* strictly rejects stepping onto 1.5b tuff_brick_wall railing");
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
         // reaction delay, and motion STILL execute cleanly!
         AiSchedulerBudget.resetTelemetry();
@@ -532,9 +574,13 @@ public final class AiFairVisionAndMicroChecks {
         var stats = AiSchedulerBudget.snapshotTelemetry();
         suite.check(stats.samples() >= 25 && stats.degradedCalls() > 0,
                 "overrun budget triggered graceful planning degradation without crashing: " + stats);
-        // Verify all 5 AI entities remained alive and valid (physics & fair perception stayed active).
+        // Verify all 5 AI entities remained alive, valid, and carry synced custom display names ("[AI] ...")!
         for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
             suite.check(ai.isAlive() && !ai.isRemoved(), "AI remained healthy under budget degradation");
+            suite.check(ai.hasCustomName() && ai.getCustomName() != null
+                            && ai.getCustomName().getString().startsWith("[AI] "),
+                    "AI entity syncs clean custom display name instead of internal profile ID: "
+                            + (ai.getCustomName() == null ? "null" : ai.getCustomName().getString()));
         }
     }
 

@@ -461,14 +461,15 @@ public class HudOverlay implements HudElement {
         double targetDistance = living.position().distanceTo(Minecraft.getInstance().gameRenderer.mainCamera().position());
         if (Minecraft.getInstance().player == null || !com.myriad.network.payload.EnemyHealthPayload.inRange(
                 Minecraft.getInstance().player.distanceToSqr(living))) return;
+        String entityName = com.myriad.MyriadClient.entityDisplayName(living);
         if (sample != null && sample.kind() == com.myriad.network.payload.EnemyHealthPayload.Kind.BOSS) {
-            EnemyHealthBars.drawBoss(gui, font, sample, living.getName().getString());
+            EnemyHealthBars.drawBoss(gui, font, sample, entityName);
             return;
         }
         boolean compactTarget = targetDistance > 12;
         int cx = Minecraft.getInstance().getWindow().getGuiScaledWidth() / 2;
         int y = 10;
-        String text = compactTarget ? living.getName().getString() : living.getName().getString()
+        String text = compactTarget ? entityName : entityName
                 + " 生命: " + String.format("%.0f", health) + "/" + String.format("%.0f", max);
         gui.text(font, text, cx - font.width(text) / 2, y, 0xFFFFFFFF);
         long nowMs = net.minecraft.util.Util.getMillis();

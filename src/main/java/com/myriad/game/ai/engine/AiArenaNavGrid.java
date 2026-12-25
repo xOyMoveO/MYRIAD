@@ -16,12 +16,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Runtime terrain-derived 2-block topological navigation grid for any active 3v3 arena
- * (including Cherry Front Flat / Compact with chasms, narrow bridges, elevated tower/crystal
- * pedestals, and side flanking jungle corridors — zero hardcoded coordinates).
+ * Runtime terrain-derived wall-tight topological navigation grid for any active 3v3 arena
+ * (Cherry Front Flat / Compact and synthetic arenas, zero hardcoded coordinates).
  *
- * <p>Built lazily once per match from loaded chunks and queried via zero-allocation primitive A*
- * with enemy-tower avoidance, real-map bridge routing, string-pulling, and flank/retreat anchors.
+ * <p>Pre-scans a 1-block walkable table once per match (strictly rejecting 1.5-block-tall walls,
+ * fences, fence gates, fluids, barriers, and tree leaves), anchors each 2x2 coarse cell on its
+ * most open 1-block tile, and verifies every coarse graph edge with an exact 1-block 4-connected
+ * reachability test so routes NEVER try to climb over 1-block-thick railings or snag wall posts.
  */
 public final class AiArenaNavGrid {
     public static final int CELL_STEP = 2;
@@ -43,6 +44,7 @@ public final class AiArenaNavGrid {
     private final int height;
     private final int refY;
     private final short[] floorY;
+    private final byte[] anchorOff; // bit 1 = ox (0..1), bit 0 = oz (0..1)
     private final byte[] passMask;
     private final byte[] clearance;
     private final int[] gGen;
@@ -63,6 +65,7 @@ public final class AiArenaNavGrid {
         this.refY = refY;
         int n = width * height;
         this.floorY = new short[n];
+        this.anchorOff = new byte[n];
         this.passMask = new byte[n];
         this.clearance = new byte[n];
         this.gGen = new int[n];
@@ -125,7 +128,6 @@ public final class AiArenaNavGrid {
             ySamples++;
         }
 
-        // Expand margin around known anchors to include flanking corridors, boss island, and wing camps.
         int minX = Mth.floor(loX - 24.0);
         int maxX = Mth.ceil(hiX + 24.0);
         int minZ = Mth.floor(loZ - 24.0);
@@ -152,83 +154,147 @@ public final class AiArenaNavGrid {
 
     private void scanTerrain(ServerLevel level) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        // Search offsets ordered closest to refY first so tree canopies above ground are ignored!
         int[] yOrder = {0, -1, 1, 2, -2, 3, -3, 4, -4, 5, -5, 6, 7, -6};
 
-        for (int cz = 0; cz < height; cz++) {
-            int wz = minZ + cz * CELL_STEP;
-            for (int cx = 0; cx < width; cx++) {
-                int wx = minX + cx * CELL_STEP;
-                int idx = cz * width + cx;
-                if (!level.hasChunkAt(cursor.set(wx, refY, wz))) continue;
+        // 1. Scan exact 1-block walkable ground height table ONCE (eliminates 2x2 wall-skipping!).
+        int fW = width * CELL_STEP;
+        int fH = height * CELL_STEP;
+        short[] fineY = new short[fW * fH];
+        Arrays.fill(fineY, UNWALKABLE);
 
-                // Sample 2x2 cell corners and pick the standable floor closest to refY.
+        for (int fz = 0; fz < fH; fz++) {
+            int wz = minZ + fz;
+            for (int fx = 0; fx < fW; fx++) {
+                int wx = minX + fx;
+                if (!level.hasChunkAt(cursor.set(wx, refY, wz))) continue;
+                fineY[fz * fW + fx] = findStandableY(level, cursor, wx, wz, refY, yOrder);
+            }
+        }
+
+        // 2. Anchor each 2x2 coarse cell on its most open walkable 1-block corner!
+        for (int cz = 0; cz < height; cz++) {
+            for (int cx = 0; cx < width; cx++) {
+                int idx = cz * width + cx;
+                int bestScore = Integer.MIN_VALUE;
                 short bestY = UNWALKABLE;
-                int bestDelta = Integer.MAX_VALUE;
+                int bestOff = 0;
+                int bestClear = 0;
+
                 for (int ox = 0; ox < CELL_STEP; ox++) {
                     for (int oz = 0; oz < CELL_STEP; oz++) {
-                        short fy = findStandableY(level, cursor, wx + ox, wz + oz, refY, yOrder);
-                        if (fy != UNWALKABLE) {
-                            int delta = Math.abs(fy - refY);
-                            if (delta < bestDelta) {
-                                bestDelta = delta;
-                                bestY = fy;
+                        int fx = cx * CELL_STEP + ox;
+                        int fz = cz * CELL_STEP + oz;
+                        short fy = fineY[fz * fW + fx];
+                        if (fy == UNWALKABLE) continue;
+                        int openNeighbors = 0;
+                        for (int ddx = -1; ddx <= 1; ddx++) {
+                            for (int ddz = -1; ddz <= 1; ddz++) {
+                                if (ddx == 0 && ddz == 0) continue;
+                                int nfx = fx + ddx;
+                                int nfz = fz + ddz;
+                                if (nfx < 0 || nfx >= fW || nfz < 0 || nfz >= fH) continue;
+                                short nfy = fineY[nfz * fW + nfx];
+                                if (nfy != UNWALKABLE && nfy - fy <= 1 && fy - nfy <= 2) {
+                                    openNeighbors++;
+                                }
                             }
+                        }
+                        int score = openNeighbors * 12 - Math.abs(fy - refY);
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestY = fy;
+                            bestOff = (ox << 1) | oz;
+                            bestClear = openNeighbors;
                         }
                     }
                 }
                 floorY[idx] = bestY;
+                anchorOff[idx] = (byte) bestOff;
+                clearance[idx] = (byte) bestClear;
             }
         }
 
-        // Precompute continuous 1-block-checked edge walkability bitmask & local clearance!
+        // 3. Verify EVERY coarse edge via exact 1-block 4-connected BFS inside the local patch!
+        // Makes it mathematically impossible for a coarse edge to jump across a 1-block railing/wall!
+        int[] bfsQueue = new int[36];
+        int[] bfsVis = new int[36];
+        int bfsStamp = 0;
+
         for (int cz = 0; cz < height; cz++) {
             for (int cx = 0; cx < width; cx++) {
                 int idx = cz * width + cx;
-                short cy = floorY[idx];
-                if (cy == UNWALKABLE) continue;
+                if (floorY[idx] == UNWALKABLE) continue;
+                int ax = cx * CELL_STEP + ((anchorOff[idx] >> 1) & 1);
+                int az = cz * CELL_STEP + (anchorOff[idx] & 1);
                 int mask = 0;
-                int clearCount = 0;
-                int wx = minX + cx * CELL_STEP;
-                int wz = minZ + cz * CELL_STEP;
 
                 for (int dir = 0; dir < 8; dir++) {
                     int nx = cx + DX[dir];
                     int nz = cz + DZ[dir];
                     if (nx < 0 || nx >= width || nz < 0 || nz >= height) continue;
-                    short ny = floorY[nz * width + nx];
-                    if (ny == UNWALKABLE) continue;
-                    int dy = ny - cy;
-                    // Across 2 blocks horizontally: max smooth climb is +2 (stairs/steps), max safe drop is -3.
-                    if (dy > 2 || dy < -3) continue;
-
-                    // Verify intermediate block between cells is actually traversable (prevents jumping 2-block walls!).
-                    int midX = wx + DX[dir];
-                    int midZ = wz + DZ[dir];
-                    short midY = findStandableNear(level, cursor, midX, midZ, cy, ny);
-                    if (midY == UNWALKABLE) continue;
-                    if (midY - cy > 1 || ny - midY > 1) continue;
-                    if (cy - midY > 2 || midY - ny > 2) continue;
-
-                    // Diagonal moves also require both orthogonal neighbor cells to be standable (no corner-clipping!).
+                    int nidx = nz * width + nx;
+                    if (floorY[nidx] == UNWALKABLE) continue;
+                    // Diagonal edges require both orthogonal neighbor coarse cells to exist (no corner-clipping!).
                     if (dir >= 4) {
-                        short adj1 = floorY[cz * width + nx];
-                        short adj2 = floorY[nz * width + cx];
-                        if (adj1 == UNWALKABLE || adj2 == UNWALKABLE) continue;
-                        if (Math.abs(adj1 - cy) > 2 || Math.abs(adj2 - cy) > 2) continue;
+                        if (floorY[cz * width + nx] == UNWALKABLE || floorY[nz * width + cx] == UNWALKABLE) continue;
                     }
-                    mask |= (1 << dir);
-                    clearCount++;
+                    int bx = nx * CELL_STEP + ((anchorOff[nidx] >> 1) & 1);
+                    int bz = nz * CELL_STEP + (anchorOff[nidx] & 1);
+                    if (isFineConnected(fineY, fW, fH, ax, az, bx, bz, bfsQueue, bfsVis, ++bfsStamp)) {
+                        mask |= (1 << dir);
+                    }
                 }
                 passMask[idx] = (byte) mask;
-                clearance[idx] = (byte) clearCount;
             }
         }
     }
 
+    /** Exact 1-block 4-connected reachability test between two cell anchors (max 5x5 local window). */
+    private static boolean isFineConnected(
+            short[] fineY, int fW, int fH,
+            int ax, int az, int bx, int bz,
+            int[] queue, int[] vis, int stamp) {
+        if (ax == bx && az == bz) return true;
+        int loX = Math.max(0, Math.min(ax, bx) - 1);
+        int hiX = Math.min(fW - 1, Math.max(ax, bx) + 1);
+        int loZ = Math.max(0, Math.min(az, bz) - 1);
+        int hiZ = Math.min(fH - 1, Math.max(az, bz) + 1);
+        int boxW = hiX - loX + 1;
+        int boxH = hiZ - loZ + 1;
+        if (boxW * boxH > vis.length) return false;
+
+        int head = 0, tail = 0;
+        int startLocal = (az - loZ) * boxW + (ax - loX);
+        int goalLocal = (bz - loZ) * boxW + (bx - loX);
+        vis[startLocal] = stamp;
+        queue[tail++] = startLocal;
+
+        while (head < tail) {
+            int cur = queue[head++];
+            int lx = cur % boxW;
+            int lz = cur / boxW;
+            int gx = loX + lx;
+            int gz = loZ + lz;
+            short cy = fineY[gz * fW + gx];
+
+            for (int d = 0; d < 4; d++) {
+                int nlx = lx + DX[d];
+                int nlz = lz + DZ[d];
+                if (nlx < 0 || nlx >= boxW || nlz < 0 || nlz >= boxH) continue;
+                int nLocal = nlz * boxW + nlx;
+                if (vis[nLocal] == stamp) continue;
+                short ny = fineY[(loZ + nlz) * fW + (loX + nlx)];
+                if (ny == UNWALKABLE || ny - cy > 1 || cy - ny > 2) continue;
+                if (nLocal == goalLocal) return true;
+                vis[nLocal] = stamp;
+                queue[tail++] = nLocal;
+            }
+        }
+        return false;
+    }
+
     private static short findStandableY(
             ServerLevel level, BlockPos.MutableBlockPos pos, int wx, int wz, int refY, int[] yOrder) {
-        // Reject columns blocked by map-boundary barrier blocks.
         for (int by = refY; by <= refY + 4; by++) {
             if (level.getBlockState(pos.set(wx, by, wz)).is(Blocks.BARRIER)) return UNWALKABLE;
         }
@@ -239,47 +305,41 @@ public final class AiArenaNavGrid {
         return UNWALKABLE;
     }
 
-    private static short findStandableNear(
-            ServerLevel level, BlockPos.MutableBlockPos pos, int wx, int wz, int yA, int yB) {
-        int lo = Math.min(yA, yB) - 1;
-        int hi = Math.max(yA, yB) + 1;
-        if (!level.hasChunkAt(pos.set(wx, lo, wz))) return UNWALKABLE;
-        int target = (yA + yB) / 2;
-        short best = UNWALKABLE;
-        int bestD = Integer.MAX_VALUE;
-        for (int y = lo; y <= hi; y++) {
-            if (isStandableColumn(level, pos, wx, y, wz)) {
-                int d = Math.abs(y - target);
-                if (d < bestD) {
-                    bestD = d;
-                    best = (short) y;
-                }
-            }
-        }
-        return best;
-    }
-
+    /**
+     * Exact Minecraft player standability test:
+     * Strictly rejects 1.5-block-tall walls/fences/fence-gates (which cannot be jumped onto from +1
+     * below!), fluids, barriers, and tree leaves.
+     */
     private static boolean isStandableColumn(ServerLevel level, BlockPos.MutableBlockPos pos, int x, int feetY, int z) {
         BlockState atFeet = level.getBlockState(pos.set(x, feetY, z));
-        if (atFeet.is(Blocks.BARRIER) || !atFeet.getFluidState().isEmpty()) return false;
+        if (atFeet.is(Blocks.BARRIER) || !atFeet.getFluidState().isEmpty() || isTallBarrierBlock(atFeet)) {
+            return false;
+        }
         BlockState atHead = level.getBlockState(pos.set(x, feetY + 1, z));
         if (!atHead.getCollisionShape(level, pos).isEmpty() || !atHead.getFluidState().isEmpty()) return false;
 
         var feetShape = atFeet.getCollisionShape(level, pos.set(x, feetY, z));
         if (feetShape.isEmpty()) {
             BlockState below = level.getBlockState(pos.set(x, feetY - 1, z));
-            if (below.is(Blocks.BARRIER) || !below.getFluidState().isEmpty() || below.is(BlockTags.LEAVES)) {
+            if (below.is(Blocks.BARRIER) || !below.getFluidState().isEmpty()
+                    || below.is(BlockTags.LEAVES) || isTallBarrierBlock(below)) {
                 return false;
             }
-            return !below.getCollisionShape(level, pos).isEmpty();
+            var belowShape = below.getCollisionShape(level, pos);
+            // CRITICAL: Walls/fences have collision maxY == 1.5 (> 1.01) -> NEVER standable as a +1 step!
+            if (belowShape.isEmpty() || belowShape.max(Direction.Axis.Y) > 1.01) return false;
+            return true;
         }
-        // Walkable bottom slabs, stairs, dirt paths, snow layers (maxY <= 0.625) with 2 blocks clear above!
         double maxY = feetShape.max(Direction.Axis.Y);
         if (maxY <= 0.625 && !atFeet.is(BlockTags.LEAVES)) {
             BlockState head2 = level.getBlockState(pos.set(x, feetY + 2, z));
             return head2.getCollisionShape(level, pos).isEmpty();
         }
         return false;
+    }
+
+    static boolean isTallBarrierBlock(BlockState state) {
+        return state.is(BlockTags.WALLS) || state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES);
     }
 
     public boolean contains(Vec3 point) {
@@ -294,8 +354,8 @@ public final class AiArenaNavGrid {
     }
 
     /**
-     * Plans a macro walkable path across the entire 3v3 arena (bridges, chasms, jungle corridors,
-     * pedestal stairs) with optional enemy tower avoidance and smooth waypoint decimation.
+     * Plans a wall-tight macro walkable path across the entire 3v3 arena (railing openings, bridges,
+     * chasms, jungle corridors, pedestal stairs) with optional enemy tower avoidance.
      */
     public List<Vec3> planMacroPath(
             Vec3 start,
@@ -308,7 +368,6 @@ public final class AiArenaNavGrid {
         if (startIdx < 0 || goalIdx < 0) return List.of(goal);
         if (startIdx == goalIdx) return List.of(goal);
 
-        // Extract enemy tower positions & radii into primitive arrays for zero-allocation A* loop.
         double[] tX = null, tZ = null, tR2 = null;
         int tCount = 0;
         if (avoidEnemyTowers && obs != null) {
@@ -384,11 +443,14 @@ public final class AiArenaNavGrid {
                 if (closedGen[next] == gen) continue;
 
                 float cost = STEP_COST[dir];
-                // Slight preference for open road cells over tight wall-hugging cells.
-                if (clearance[next] <= 3) cost += 0.45f;
+                // Keep AIs centered through railing openings & away from wall posts!
+                int clr = clearance[next] & 0xFF;
+                if (clr <= 5) cost += 1.6f;
+                else if (clr <= 7) cost += 0.65f;
                 if (tCount > 0) {
-                    double wx = minX + nx * CELL_STEP + 0.5;
-                    double wz = minZ + nz * CELL_STEP + 0.5;
+                    int off = anchorOff[next] & 0xFF;
+                    double wx = minX + nx * CELL_STEP + ((off >> 1) & 1) + 0.5;
+                    double wz = minZ + nz * CELL_STEP + (off & 1) + 0.5;
                     for (int t = 0; t < tCount; t++) {
                         double dx = wx - tX[t];
                         double dz = wz - tZ[t];
@@ -413,7 +475,6 @@ public final class AiArenaNavGrid {
 
         if (bestIdx == startIdx) return List.of(goal);
 
-        // Reconstruct cell list and downsample into smooth strategic waypoints (~6-8b spacing or corners).
         List<Integer> rawCells = new ArrayList<>();
         int p = bestIdx;
         int safety = 0;
@@ -432,26 +493,22 @@ public final class AiArenaNavGrid {
             int dx = (nextCell % width) - (cell % width);
             int dz = (nextCell / width) - (cell / width);
             boolean turn = i < rawCells.size() - 1 && (dx != prevDirX || dz != prevDirZ);
+            boolean tightChoke = (clearance[cell] & 0xFF) <= 6;
             boolean farFromLast = (lastEmittedIdx - i) >= 3;
             boolean isEnd = (i == 0);
-            if (turn || farFromLast || isEnd) {
+            if (turn || tightChoke || farFromLast || isEnd) {
                 waypoints.add(cellCenter(cell));
                 lastEmittedIdx = i;
             }
             prevDirX = dx;
             prevDirZ = dz;
         }
-        // Append exact goal point if close to the reached cell.
         if (bestIdx == goalIdx) {
             waypoints.set(waypoints.size() - 1, new Vec3(goal.x, cellCenter(goalIdx).y, goal.z));
         }
         return waypoints;
     }
 
-    /**
-     * Estimates actual walkable travel distance (in blocks) between two points using the real-map
-     * navgrid, returning a large penalty if unreachable. Cached-friendly & fast.
-     */
     public double estimateWalkDistance(Vec3 from, Vec3 to, AiObservation obs) {
         if (from == null || to == null) return 9999.0;
         List<Vec3> path = planMacroPath(from, to, obs, false);
@@ -463,10 +520,6 @@ public final class AiArenaNavGrid {
         return sum;
     }
 
-    /**
-     * Finds a real-map flanking waypoint perpendicular to the main axis toward {@code target},
-     * using walkable side corridors and strictly avoiding enemy tower rings.
-     */
     public Vec3 findFlankWaypoint(Vec3 selfPos, Vec3 targetPos, int sideSign, AiObservation obs) {
         if (selfPos == null || targetPos == null) return null;
         Vec3 toTarget = targetPos.subtract(selfPos).multiply(1, 0, 1);
@@ -475,14 +528,13 @@ public final class AiArenaNavGrid {
         Vec3 forward = toTarget.scale(1.0 / dist);
         Vec3 perp = new Vec3(-forward.z, 0, forward.x).scale(sideSign >= 0 ? 1.0 : -1.0);
 
-        // Probe side corridor candidates halfway-to-three-quarters toward target.
         double[] alongFracs = {0.55, 0.72, 0.40};
         double[] sideOffsets = {20.0, 26.0, 14.0};
         for (double frac : alongFracs) {
             for (double side : sideOffsets) {
                 Vec3 probe = selfPos.add(forward.scale(dist * frac)).add(perp.scale(side));
                 int cell = findNearestWalkableCell(probe, 4);
-                if (cell < 0 || clearance[cell] < 3) continue;
+                if (cell < 0 || (clearance[cell] & 0xFF) < 5) continue;
                 Vec3 pt = cellCenter(cell);
                 if (obs != null && insideEnemyTower(pt, obs)) continue;
                 return pt;
@@ -491,7 +543,6 @@ public final class AiArenaNavGrid {
         return null;
     }
 
-    /** Finds the nearest walkable open cell to {@code pos} within {@code radiusCells}. */
     public Vec3 snapToWalkable(Vec3 pos) {
         int cell = findNearestWalkableCell(pos, 5);
         return cell < 0 ? pos : cellCenter(cell);
@@ -511,9 +562,8 @@ public final class AiArenaNavGrid {
                     if (cx < 0 || cx >= width || cz < 0 || cz >= height) continue;
                     int idx = cz * width + cx;
                     if (floorY[idx] == UNWALKABLE || passMask[idx] == 0) continue;
-                    double wx = minX + cx * CELL_STEP + 0.5;
-                    double wz = minZ + cz * CELL_STEP + 0.5;
-                    double d2 = (wx - pos.x) * (wx - pos.x) + (wz - pos.z) * (wz - pos.z);
+                    Vec3 c = cellCenter(idx);
+                    double d2 = (c.x - pos.x) * (c.x - pos.x) + (c.z - pos.z) * (c.z - pos.z);
                     if (d2 < bestDist2) {
                         bestDist2 = d2;
                         best = idx;
@@ -528,7 +578,10 @@ public final class AiArenaNavGrid {
     private Vec3 cellCenter(int idx) {
         int cx = idx % width;
         int cz = idx / width;
-        return new Vec3(minX + cx * CELL_STEP + 0.5, floorY[idx], minZ + cz * CELL_STEP + 0.5);
+        int off = anchorOff[idx] & 0xFF;
+        int ox = (off >> 1) & 1;
+        int oz = off & 1;
+        return new Vec3(minX + cx * CELL_STEP + ox + 0.5, floorY[idx], minZ + cz * CELL_STEP + oz + 0.5);
     }
 
     private int worldToCellX(double wx) {

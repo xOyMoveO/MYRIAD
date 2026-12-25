@@ -46,6 +46,8 @@ public final class AiHeroPlayer extends ServerPlayer {
         this.matchId = matchId;
         this.seatIndex = seatIndex;
         this.aiDisplayName = displayName == null || displayName.isBlank() ? profile.name() : displayName;
+        this.setCustomName(Component.literal(this.aiDisplayName));
+        this.setCustomNameVisible(false);
         this.motionController = new AiMotionController();
         this.aiConnection = new AiPacketListener(server, this);
         this.connection = this.aiConnection;
@@ -66,6 +68,8 @@ public final class AiHeroPlayer extends ServerPlayer {
     public void setAiDisplayName(String displayName) {
         if (displayName != null && !displayName.isBlank()) {
             this.aiDisplayName = displayName;
+            this.setCustomName(Component.literal(displayName));
+            this.setCustomNameVisible(false);
         }
     }
 
