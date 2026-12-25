@@ -333,6 +333,31 @@ public final class AiFairVisionAndMicroChecks {
         var decBurst = burstMicro.evaluate(burstBuf.latestAvailable(), burstBuf, new Vec3(20, 64, 0), 420);
         suite.check(decBurst.stance() == AiMicroEngine.Stance.RETREAT,
                 "3v3 frontline taking >=20% burst within 1s disengages at 46% HP before dying (got " + decBurst.stance() + ")");
+
+        // Scenario C: Melee ASSASSIN (Tianxing) closes cleanly into melee range (~1.8b) instead of hovering at 5.5b,
+        // and HARD actively dodges incoming visible enemy projectiles laterally!
+        var singleEnemy = List.of(enemyView(enemy1, new Vec3(8, 64, 0), Vec3.ZERO, 100f, 100f, false, 500));
+        var assassinObs = syntheticObs(500, selfId, new Vec3(0, 64, 0), AiHeroPool.Role.ASSASSIN, 100f,
+                List.of(), singleEnemy, List.of());
+        AiReactionBuffer hardAssassinBuf = new AiReactionBuffer(AiDifficulty.HARD, 31L);
+        hardAssassinBuf.ingest(assassinObs, 500);
+        hardAssassinBuf.flushAvailable(510);
+        AiMicroEngine assassinMicro = new AiMicroEngine();
+        var decAssassin = assassinMicro.evaluate(hardAssassinBuf.latestAvailable(), hardAssassinBuf, new Vec3(20, 64, 0), 510);
+        suite.check(decAssassin.stance() == AiMicroEngine.Stance.ENGAGE
+                        && decAssassin.moveGoal().distanceTo(new Vec3(8, 64, 0)) <= 4.5,
+                "ASSASSIN closes decisively toward enemy instead of backing off at 5.5b");
+
+        // Incoming projectile along -X toward self at (0, 64, 0) from (7, 64, 0): HARD sidesteps laterally (|z| >= 2.0)!
+        var hazard = new AiObservation.HazardView(new Vec3(7, 64, 0), new Vec3(-1, 0, 0), 1.4, 520);
+        var dodgeObs = new AiObservation(
+                520, assassinObs.self(), List.of(), singleEnemy, List.of(), List.of(), List.of(),
+                List.of(hazard), List.of(), assassinObs.arena());
+        hardAssassinBuf.ingest(dodgeObs, 520);
+        hardAssassinBuf.flushAvailable(530);
+        var decDodge = assassinMicro.evaluate(hardAssassinBuf.latestAvailable(), hardAssassinBuf, new Vec3(20, 64, 0), 530);
+        suite.check(Math.abs(decDodge.moveGoal().z) >= 2.0,
+                "HARD AI sidesteps incoming visible enemy projectile laterally (goalZ=" + decDodge.moveGoal().z + ")");
     }
 
     private static void testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(

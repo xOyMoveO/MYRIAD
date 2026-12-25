@@ -139,16 +139,28 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "critical_hp_retreat");
         }
 
-        // 6. Elastic 1-2 division: guarantee >= 1 hero holds mid lane when teammates roam/chase deep;
-        // mobile roamer clears wing camps when lane is covered.
-        if (!isDesignatedLaneAnchor(obs, seat) && self.hpRatio() > 0.55f) {
-            AiObservation.CampView wingCamp = findNearestLiveWingCamp(obs);
-            if (wingCamp != null && wingCamp.pos().distanceToSqr(self.pos()) <= 1600.0) {
+        // 6. Opportunistic wing camp clear: ONLY at Lv.>=3 when mid has no visible enemy pressure,
+        // no ally is fighting injured nearby, and heavy camps (jade_beast/heavy_walker) require Lv.>=5.
+        // Prevents Lv.1-2 roamers from abandoning mid lane XP and getting beaten up by heavy monsters!
+        if (!isDesignatedLaneAnchor(obs, seat)
+                && self.level() >= 3
+                && self.hpRatio() >= 0.65f
+                && obs.visibleEnemies().isEmpty()
+                && !anyAllyInjuredInLane(obs)) {
+            AiObservation.CampView wingCamp = findSafeWingCamp(obs);
+            if (wingCamp != null && wingCamp.pos().distanceToSqr(self.pos()) <= 900.0) {
                 return new Plan(Directive.CLEAR_WING_CAMP, wingCamp.pos(), "elastic_wing_farm");
             }
         }
 
-        // 7. Default: hold mid lane / push with wave toward next structure in tier order (never camp enemy fountain!).
+        // 7. Goal Staging (anti-trickle-in): if walking out alone while >=2 enemies are alive and
+        // an ally is 6-22 blocks behind us heading out, briefly sync up near our lane anchor instead of feeding 1v3!
+        Vec3 stagingPoint = computeGoalStagingPoint(obs, myFaction);
+        if (stagingPoint != null) {
+            return new Plan(Directive.SCREEN_ALLY, stagingPoint, "goal_staging_regroup");
+        }
+
+        // 8. Default: hold mid lane / push with wave toward next structure in tier order (never camp enemy fountain!).
         if (nextEnemyStruct != null) {
             Vec3 laneFront = laneFrontPosition(obs, nextEnemyStruct);
             return new Plan(Directive.HOLD_MID_LANE, laneFront, "lane_pressure");
@@ -296,11 +308,14 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return null;
     }
 
-    private static AiObservation.CampView findNearestLiveWingCamp(AiObservation obs) {
+    private static AiObservation.CampView findSafeWingCamp(AiObservation obs) {
+        int level = obs.self().level();
         AiObservation.CampView best = null;
         double bestDist = Double.POSITIVE_INFINITY;
         for (var c : obs.camps()) {
             if (!c.alive() || c.riftCrab()) continue;
+            boolean heavy = "jade_beast".equals(c.typeId()) || "heavy_walker".equals(c.typeId());
+            if (heavy && level < 5) continue;
             double d = c.pos().distanceToSqr(obs.self().pos());
             if (d < bestDist) {
                 bestDist = d;
@@ -308,6 +323,48 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             }
         }
         return best;
+    }
+
+    private static boolean anyAllyInjuredInLane(AiObservation obs) {
+        for (var ally : obs.allies()) {
+            if (ally.alive() && ally.hpRatio() < 0.72f && ally.pos().distanceToSqr(obs.self().pos()) <= 1600.0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Goal Staging (from Heroes of the Storm / Killzone 3 practice): when walking out from base
+     * alone against >=2 visible enemies while an alive teammate is 7-22 blocks behind us heading out,
+     * briefly hold/sync instead of trickling in 1v3!
+     */
+    private static Vec3 computeGoalStagingPoint(AiObservation obs, Faction myFaction) {
+        if (obs.visibleEnemies().size() < 2) return null;
+        var self = obs.self();
+        Vec3 ownBase = obs.arena().ownFountain();
+        double selfFromBase = self.pos().distanceTo(ownBase);
+        // If any combat-ready ally is already beside or ahead of us (within 10b or farther from base), fight together!
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.hpRatio() < 0.35f) continue;
+            if (ally.pos().distanceToSqr(self.pos()) <= 100.0 || ally.pos().distanceTo(ownBase) >= selfFromBase - 1.0) {
+                return null;
+            }
+        }
+        // Check if an alive, healthy ally is approaching from behind (closer to own base by 4..26 blocks).
+        AiObservation.AllyHeroView trailingAlly = null;
+        double bestDist = Double.POSITIVE_INFINITY;
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.hpRatio() < 0.55f) continue;
+            double allyFromBase = ally.pos().distanceTo(ownBase);
+            double d = ally.pos().distanceTo(self.pos());
+            if (allyFromBase < selfFromBase - 4.0 && d >= 10.0 && d <= 26.0 && d < bestDist) {
+                bestDist = d;
+                trailingAlly = ally;
+            }
+        }
+        if (trailingAlly == null) return null;
+        return self.pos().lerp(trailingAlly.pos(), 0.40);
     }
 
     private static boolean isDesignatedLaneAnchor(AiObservation obs, MatchSeat seat) {

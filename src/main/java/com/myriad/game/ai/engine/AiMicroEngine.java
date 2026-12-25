@@ -35,9 +35,10 @@ public final class AiMicroEngine {
     private long stanceLockedUntilTick = -1L;
     private UUID currentTargetId;
 
-    // Rolling 1-second (20 ticks) HP sample for burst-focus detection during multi-enemy fights.
+    // Rolling 1-second (20 ticks) HP & incoming DPS tracker for TTK vs escape-time survival checks.
     private float recentHpBaseline = 1.0f;
     private long recentHpBaselineTick = -1L;
+    private float smoothedDpsRatioPerSec = 0.0f;
 
     public void reset() {
         currentStance = Stance.POKE;
@@ -45,6 +46,7 @@ public final class AiMicroEngine {
         currentTargetId = null;
         recentHpBaseline = 1.0f;
         recentHpBaselineTick = -1L;
+        smoothedDpsRatioPerSec = 0.0f;
     }
 
     /**
@@ -163,11 +165,11 @@ public final class AiMicroEngine {
         }
         double enemyNearbyAvgHp = nearbyVisibleEnemies == 0 ? 1.0 : enemyHpSum / nearbyVisibleEnemies;
 
-        // 3. Determine desired stance with early teamfight survival & 1.0-1.5s hysteresis.
+        // 3. Determine desired stance with early teamfight survival (TTK vs escape time) & 1.0-1.5s hysteresis.
         boolean underEnemyTowerWithoutMinions = isInEnemyTowerDanger(obs, self.pos());
         float recentHpLoss = Math.max(0f, recentHpBaseline - self.hpRatio());
         boolean selfCritical = shouldRetreat(
-                obs, nearbyVisibleEnemies, enemyNearbyAvgHp, recentHpLoss,
+                obs, nearbyVisibleEnemies, enemyNearbyAvgHp, recentHpLoss, smoothedDpsRatioPerSec,
                 underEnemyTowerWithoutMinions, currentStance == Stance.RETREAT, nearestEnemyDist);
         boolean urgentInterrupt = selfCritical
                 || underEnemyTowerWithoutMinions
@@ -216,7 +218,7 @@ public final class AiMicroEngine {
         if (bestVisible != null) {
             currentTargetId = bestVisible.id;
             boolean allowDive = canSafelyDiveTower(obs, bestVisible);
-            Vec3 moveGoal = computeCombatPosition(obs, self, bestVisible, urgentAlly, macroGoal);
+            Vec3 moveGoal = computeCombatPosition(obs, memory, self, bestVisible, urgentAlly, macroGoal, now);
             return new Decision(currentStance, bestVisible.id,
                     urgentAlly == null ? null : urgentAlly.id(),
                     moveGoal, bestVisible.lastKnownPos.add(0, 1.0, 0),
@@ -255,6 +257,10 @@ public final class AiMicroEngine {
         if (e.id.equals(currentTargetId)) score += 2.2;
         // Execute opportunity bonus.
         if (hpRatio <= 0.28) score += 5.0 * (1.0 - hpRatio);
+        // Priority bonus against exposed carries (marksman/mage) so AIs pressure high-DPS ranged threats!
+        if ("luoxia".equals(e.characterId) || "hanze".equals(e.characterId) || "yike".equals(e.characterId)) {
+            score += 2.0;
+        }
         // Follow up on crowd-controlled enemy!
         if (e.crowdControlled && dist <= 16.0) score += 3.8;
         // Peel enemy threatening endangered ally.
@@ -267,7 +273,17 @@ public final class AiMicroEngine {
     }
 
     private void updateRecentBurstWindow(float hpRatio, long now) {
-        if (recentHpBaselineTick < 0L || now - recentHpBaselineTick >= 20L || hpRatio > recentHpBaseline) {
+        if (recentHpBaselineTick < 0L || hpRatio > recentHpBaseline) {
+            recentHpBaseline = hpRatio;
+            recentHpBaselineTick = now;
+            smoothedDpsRatioPerSec *= 0.6f;
+            return;
+        }
+        long dt = Math.max(1L, now - recentHpBaselineTick);
+        float drop = Math.max(0f, recentHpBaseline - hpRatio);
+        float instantDps = drop * (20.0f / dt);
+        smoothedDpsRatioPerSec = smoothedDpsRatioPerSec * 0.55f + instantDps * 0.45f;
+        if (dt >= 20L) {
             recentHpBaseline = hpRatio;
             recentHpBaselineTick = now;
         }
@@ -293,12 +309,14 @@ public final class AiMicroEngine {
             int nearbyEnemies,
             double enemyNearbyAvgHp,
             float recentHpLoss,
+            float dpsRatioPerSec,
             boolean towerDanger,
             boolean alreadyRetreating,
             double nearestEnemyDist) {
         var self = obs.self();
         if (towerDanger) return true;
         float hp = self.hpRatio();
+        float effectiveHpRatio = (self.health() + self.shield()) / Math.max(1.0f, self.maxHealth());
         boolean hasMeaningfulShield = self.shield() >= self.maxHealth() * 0.14f;
 
         // Count nearby combat-capable allies (within 15 blocks AND >= 30% HP — don't count dying/fountain allies!).
@@ -310,13 +328,14 @@ public final class AiMicroEngine {
                 allyHpSum += ally.hpRatio();
             }
         }
-        double teamNearbyAvgHp = allyHpSum / (nearbyCombatAllies + 1);
+        int ourTotal = nearbyCombatAllies + 1;
+        double teamNearbyAvgHp = allyHpSum / ourTotal;
 
         // Multi-enemy teamfight awareness: pull back BEFORE dying instead of fighting to 0% HP while 3v3!
         boolean multiEnemy = nearbyEnemies >= 2;
         float baseCut = self.role().isFrontline()
-                ? (multiEnemy ? 0.38f : 0.28f)
-                : (multiEnemy ? 0.46f : 0.34f);
+                ? (multiEnemy ? 0.38f : 0.26f)
+                : (multiEnemy ? 0.46f : 0.32f);
 
         // Compensate for fair reaction latency when taking heavy focus burst (>=20% HP lost in 1s).
         if (multiEnemy && recentHpLoss >= 0.20f) {
@@ -328,8 +347,17 @@ public final class AiMicroEngine {
         }
         if (hp < baseCut && !hasMeaningfulShield) return true;
 
+        // TTK vs Escape Time check: under sustained heavy DPS (>=24% max HP/sec), disengage before TTK drops below escape margin!
+        if (nearbyEnemies >= 1 && dpsRatioPerSec >= 0.24f && hp < 0.62f) {
+            float ttkSec = effectiveHpRatio / Math.max(0.05f, dpsRatioPerSec);
+            double distToFountain = self.pos().distanceTo(obs.arena().ownFountain());
+            float escapeMarginSec = (float) Math.min(2.4, Math.max(1.1, distToFountain / 18.0));
+            if (ttkSec < escapeMarginSec && !(nearbyEnemies == 1 && ourTotal >= 2 && enemyNearbyAvgHp < 0.35)) {
+                return true;
+            }
+        }
+
         // Outnumbered (even 1v2 or 2v3) -> disengage early instead of waiting for a teammate to die!
-        int ourTotal = nearbyCombatAllies + 1;
         if (nearbyEnemies > ourTotal) {
             if (hp < 0.62f || teamNearbyAvgHp + 0.12 < enemyNearbyAvgHp) return true;
         }
@@ -343,18 +371,47 @@ public final class AiMicroEngine {
 
     private static Vec3 computeCombatPosition(
             AiObservation obs,
+            AiReactionBuffer memory,
             AiObservation.SelfState self,
             AiReactionBuffer.TrackedEnemy target,
             AiObservation.AllyHeroView urgentAlly,
-            Vec3 fallback) {
+            Vec3 fallback,
+            long now) {
         Vec3 ePos = target.lastKnownPos;
+        var diff = memory == null ? com.myriad.game.ai.AiDifficulty.NORMAL : memory.difficulty();
+
+        // Context-steering hazard sidestep (strictly reads causally delayed visibleHazards; active on NORMAL/HARD).
+        Vec3 dodgeOffset = computeProjectileDodgeOffset(obs, self.pos(), diff);
+
         if (urgentAlly != null && (self.role() == AiHeroPool.Role.SUPPORT || self.role().isFrontline())) {
             // Stand between endangered ally and threat to peel/body-block.
-            return urgentAlly.pos().lerp(ePos, self.role().isFrontline() ? 0.55 : 0.25);
+            return urgentAlly.pos().lerp(ePos, self.role().isFrontline() ? 0.55 : 0.25).add(dodgeOffset);
         }
-        return switch (self.role()) {
-            case RANGED_DPS -> keepDistance(self.pos(), ePos, 11.5);
-            case MAGE -> keepDistance(self.pos(), ePos, 10.0);
+
+        double dist = self.pos().distanceTo(ePos);
+        // Periodic lateral strafe sign alternating every ~1.2s (deterministic per hero, breaks straight-line predictability).
+        int strafeSign = (((now / 24L) + Math.abs(self.playerId().hashCode())) & 1L) == 0L ? 1 : -1;
+        Vec3 toEnemy = ePos.subtract(self.pos()).multiply(1, 0, 1);
+        Vec3 lateral = toEnemy.lengthSqr() > 1.0E-4
+                ? new Vec3(-toEnemy.z, 0, toEnemy.x).normalize().scale(strafeSign)
+                : Vec3.ZERO;
+
+        Vec3 baseGoal = switch (self.role()) {
+            case RANGED_DPS -> {
+                Vec3 kite = keepDistance(self.pos(), ePos, 11.5);
+                // Active stutter-step strafing inside sweet spot on NORMAL/HARD instead of standing stationary!
+                if (diff != com.myriad.game.ai.AiDifficulty.EASY && dist >= 7.5 && dist <= 15.5) {
+                    kite = kite.add(lateral.scale(diff == com.myriad.game.ai.AiDifficulty.HARD ? 3.2 : 1.8));
+                }
+                yield kite;
+            }
+            case MAGE -> {
+                Vec3 kite = keepDistance(self.pos(), ePos, 9.5);
+                if (diff != com.myriad.game.ai.AiDifficulty.EASY && dist >= 6.5 && dist <= 13.5) {
+                    kite = kite.add(lateral.scale(diff == com.myriad.game.ai.AiDifficulty.HARD ? 3.0 : 1.6));
+                }
+                yield kite;
+            }
             case SUPPORT -> {
                 // Anchor near healthiest nearby carry, keeping safe spacing from threat.
                 Vec3 anchor = obs.allies().stream()
@@ -363,16 +420,56 @@ public final class AiMicroEngine {
                         .findFirst()
                         .map(AiObservation.AllyHeroView::pos)
                         .orElse(self.pos());
-                yield anchor.lerp(obs.arena().ownFountain(), 0.2);
+                Vec3 pos = anchor.lerp(obs.arena().ownFountain(), 0.22);
+                if (dist < 7.0) {
+                    pos = keepDistance(self.pos(), ePos, 8.5);
+                }
+                yield pos;
             }
             case ASSASSIN -> {
-                // Approach aggressively when enemy is CC'd or low; otherwise hold skirmish edge.
-                double desiredRange = (target.crowdControlled || target.lastKnownHp / Math.max(1f, target.lastKnownMaxHp) < 0.55f)
-                        ? 2.2 : 5.5;
-                yield keepDistance(self.pos(), ePos, desiredRange);
+                // Close decisively into melee strike range (1.8b) instead of hovering helplessly at 5.5b!
+                // On HARD/NORMAL, weave slightly laterally while closing 5..14b so ranged arrows whiff!
+                Vec3 chase = keepDistance(self.pos(), ePos, 1.8);
+                if (diff != com.myriad.game.ai.AiDifficulty.EASY && dist >= 5.0 && dist <= 14.0) {
+                    chase = chase.add(lateral.scale(diff == com.myriad.game.ai.AiDifficulty.HARD ? 2.4 : 1.2));
+                }
+                yield chase;
             }
-            case VANGUARD, BRUISER -> keepDistance(self.pos(), ePos, 2.5);
+            case VANGUARD, BRUISER -> {
+                // Close cleanly into melee reach (1.9b) with light lateral weave when approaching ranged foes!
+                Vec3 chase = keepDistance(self.pos(), ePos, 1.9);
+                if (diff == com.myriad.game.ai.AiDifficulty.HARD && dist >= 5.5 && dist <= 14.0) {
+                    chase = chase.add(lateral.scale(2.0));
+                }
+                yield chase;
+            }
         };
+        return baseGoal.add(dodgeOffset);
+    }
+
+    /** Computes a fair-vision lateral dodge offset away from incoming visible enemy projectiles. */
+    private static Vec3 computeProjectileDodgeOffset(
+            AiObservation obs, Vec3 selfPos, com.myriad.game.ai.AiDifficulty diff) {
+        if (diff == com.myriad.game.ai.AiDifficulty.EASY || obs.visibleHazards().isEmpty()) {
+            return Vec3.ZERO;
+        }
+        double scale = diff == com.myriad.game.ai.AiDifficulty.HARD ? 3.2 : 1.8;
+        for (var h : obs.visibleHazards()) {
+            Vec3 dir = h.approxDirection().multiply(1, 0, 1);
+            if (dir.lengthSqr() < 1.0E-4) continue;
+            dir = dir.normalize();
+            Vec3 toSelf = selfPos.subtract(h.center()).multiply(1, 0, 1);
+            double along = toSelf.dot(dir);
+            if (along < 0.5 || along > 14.0) continue; // Moving away or too far
+            Vec3 closest = dir.scale(along);
+            Vec3 perp = toSelf.subtract(closest);
+            double missDist = perp.length();
+            if (missDist > h.radius() + 1.1) continue; // Already clear of projectile line
+            // Sidestep perpendicular away from the projectile trajectory.
+            Vec3 side = missDist > 0.15 ? perp.normalize() : new Vec3(-dir.z, 0, dir.x);
+            return side.scale(scale);
+        }
+        return Vec3.ZERO;
     }
 
     private static Vec3 keepDistance(Vec3 selfPos, Vec3 targetPos, double idealRange) {

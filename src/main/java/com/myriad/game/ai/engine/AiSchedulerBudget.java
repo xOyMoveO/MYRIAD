@@ -20,6 +20,7 @@ public final class AiSchedulerBudget {
     private static long currentTickId = Long.MIN_VALUE;
     private static long currentTickSpentNanos = 0L;
     private static int currentTickDegradations = 0;
+    private static long lastAStarTickId = Long.MIN_VALUE;
 
     private static final long[] TICK_SAMPLES = new long[SAMPLE_WINDOW];
     private static int sampleCursor = 0;
@@ -42,6 +43,7 @@ public final class AiSchedulerBudget {
         currentTickId = Long.MIN_VALUE;
         currentTickSpentNanos = 0L;
         currentTickDegradations = 0;
+        lastAStarTickId = Long.MIN_VALUE;
         sampleCursor = 0;
         sampleCount = 0;
         totalDegradedCalls = 0L;
@@ -78,9 +80,29 @@ public final class AiSchedulerBudget {
         return true;
     }
 
+    /** Limits expensive local A* terrain searches to at most one AI seat per server tick to eliminate P99 spikes. */
+    public static boolean tryConsumeAStarSlot(long gameTime) {
+        beginTick(gameTime);
+        if (lastAStarTickId == gameTime || isOverBudget(gameTime)) {
+            return false;
+        }
+        lastAStarTickId = gameTime;
+        return true;
+    }
+
     /** Staggered tactical refresh: every 3 ticks per seat (within spec 2-5 tick band). */
     public static boolean shouldRunTactical(int seatIndex, long gameTime) {
         return Math.floorMod(gameTime + seatIndex, 3L) == 0L;
+    }
+
+    /** Difficulty-scaled tactical cadence within the 2-5 tick band (HARD=2t, NORMAL=3t, EASY=5t). */
+    public static boolean shouldRunTactical(int seatIndex, com.myriad.game.ai.AiDifficulty difficulty, long gameTime) {
+        long period = switch (difficulty == null ? com.myriad.game.ai.AiDifficulty.NORMAL : difficulty) {
+            case HARD -> 2L;
+            case NORMAL -> 3L;
+            case EASY -> 5L;
+        };
+        return Math.floorMod(gameTime + seatIndex, period) == 0L;
     }
 
     /** Staggered macro refresh: every 12 ticks per seat (within spec 10-20 tick band). */

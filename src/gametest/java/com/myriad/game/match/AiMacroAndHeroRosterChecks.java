@@ -195,6 +195,34 @@ public final class AiMacroAndHeroRosterChecks {
         var plan3 = macro.evaluate(recovered, mem, seat, 960);
         suite.check(!macro.isRecoveringToFountain() && plan3.directive() != AiMacroPlanner.Directive.RECALL_SAFETY,
                 "recovered AI (>=88% HP & >=72% mana) cleanly releases fountain latch and rejoins lane");
+
+        // Step 4: Lv.2 roamer (Chixiao) does NOT abandon mid lane XP for wing camps!
+        var lv2Self = new AiObservation.SelfState(
+                selfId, Faction.GUARDIAN, "chixiao", AiHeroPool.Role.VANGUARD, new Vec3(0, 64, 0), new Vec3(0, 65.62, 0), Vec3.ZERO,
+                0f, 0f, 100f, 100f, 0f, 100f, 100f, 2, 300, 0, true, false, null,
+                false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 0, 0, 0});
+        var wingCamp = new AiObservation.CampView(UUID.randomUUID(), "wing", "jade_beast", false,
+                new Vec3(0, 64, 15), true, 1200f, 1200f, -1L);
+        var lv2Obs = new AiObservation(980, lv2Self, List.of(respawnedAlly), List.of(), List.of(), List.of(wingCamp),
+                List.of(), List.of(), List.of(), recovered.arena());
+        var lv2Plan = macro.evaluate(lv2Obs, mem, seat, 980);
+        suite.check(lv2Plan.directive() != AiMacroPlanner.Directive.CLEAR_WING_CAMP,
+                "Lv.2 roamer stays in mid lane for XP instead of soloing wing camp");
+
+        // Step 5: Goal Staging — alone facing 2 visible enemies while healthy ally is 14b behind -> briefly regroups!
+        var trailingAlly = new AiObservation.AllyHeroView(UUID.randomUUID(), "qingluo", AiHeroPool.Role.SUPPORT,
+                new Vec3(-14, 64, 0), Vec3.ZERO, 95f, 100f, 0f, true, 0, false, false);
+        var twoEnemies = List.of(
+                new AiObservation.EnemyHeroView(UUID.randomUUID(), "luoxia", AiHeroPool.Role.RANGED_DPS,
+                        new Vec3(12, 64, 0), Vec3.ZERO, 0f, 100f, 100f, 0f, false, false, null, 990),
+                new AiObservation.EnemyHeroView(UUID.randomUUID(), "hanze", AiHeroPool.Role.MAGE,
+                        new Vec3(14, 64, 3), Vec3.ZERO, 0f, 100f, 100f, 0f, false, false, null, 990));
+        var stagingObs = obsAt(990, selfId, "chixiao", AiHeroPool.Role.VANGUARD,
+                new Vec3(0, 64, 0), false, 95f, 100f, List.of(trailingAlly), twoEnemies);
+        var stagingPlan = macro.evaluate(stagingObs, mem, seat, 990);
+        suite.check(stagingPlan.directive() == AiMacroPlanner.Directive.SCREEN_ALLY,
+                "isolated AI facing 2 enemies stages/regroups for approaching ally instead of trickling in 1v2");
     }
 
     private static AiObservation obsAt(
@@ -334,7 +362,14 @@ public final class AiMacroAndHeroRosterChecks {
                     + d.firstGroupAttribute("speed") + d.firstGroupAttribute("defense")
                     + d.firstGroupAttribute("cooldown") + d.firstGroupAttribute("movement_speed");
             int learnedSkills = d.getSkillLevels().values().stream().mapToInt(Integer::intValue).sum();
-            suite.check(learnedSkills >= 2, ai.getName().getString() + " learned legal skills: " + learnedSkills);
+            CharacterType heroType = CharacterType.byId(d.getCharacterId());
+            int unlockedActiveSlots = 0;
+            for (int slot = 0; slot < 3; slot++) {
+                var sk = FirstGroupSkills.resolve(heroType, slot, d.getSkillLevels());
+                if (sk != null && d.skillLevel(sk.getId()) >= 1) unlockedActiveSlots++;
+            }
+            suite.check(learnedSkills >= 3 && unlockedActiveSlots == 3,
+                    ai.getName().getString() + " unlocked ALL 3 basic skills (Q/W/E) before stacking ranks: slots=" + unlockedActiveSlots + ", total=" + learnedSkills);
             suite.check(totalAttrs >= 2, ai.getName().getString() + " dynamically purchased attributes without hoarding: " + totalAttrs);
             progressedAis++;
         }

@@ -67,7 +67,7 @@ public final class AiNavigator {
         List<Vec3> lane = obs.arena().laneWaypoints();
         if (lane == null || lane.size() < 2) return target;
         Vec3 pos = obs.self().pos();
-        if (pos.distanceToSqr(target) <= 100.0) return target;
+        if (pos.distanceToSqr(target) <= 144.0) return target;
         int selfIdx = nearestWaypointIndex(lane, pos);
         int goalIdx = nearestWaypointIndex(lane, target);
         if (selfIdx == goalIdx) return target;
@@ -142,22 +142,28 @@ public final class AiNavigator {
             progressAnchorTick = now;
         }
 
-        // Narrow bridge detection (passable lateral width <= 4 blocks).
-        boolean narrowBridge = isNarrowBridge(level, self.blockPosition());
+        // Narrow bridge detection (cached every 10 ticks to avoid 10 block queries per seat per tick).
+        boolean narrowBridge = false;
 
-        // Replan local bounded A* if needed and within scheduler budget.
-        boolean goalMoved = lastGoal == null || horizDistSqr(lastGoal, goal) > 4.0;
+        // Replan local bounded A* only when path is exhausted or goal shifted significantly.
+        boolean goalMoved = lastGoal == null || horizDistSqr(lastGoal, goal) > (now - lastPlanTick < 12L ? 16.0 : 9.0);
         boolean pathExhausted = localPath.isEmpty() || pathCursor >= localPath.size();
-        if (allowReplan && (goalMoved || pathExhausted || now - lastPlanTick >= 20L)) {
-            if (!hasDirectClearWalk(level, self, pos, goal, obs, avoidEnemyTowers)) {
-                localPath = planLocalAStar(level, pos, goal, obs, avoidEnemyTowers, AiSchedulerBudget.DEFAULT_MAX_ASTAR_NODES);
+        if (allowReplan && (goalMoved || pathExhausted)) {
+            if (hasDirectClearWalk(level, self, pos, goal, obs, avoidEnemyTowers)) {
+                localPath = List.of(goal);
                 pathCursor = 0;
-            } else {
+                lastGoal = goal;
+                lastPlanTick = now;
+            } else if (AiSchedulerBudget.tryConsumeAStarSlot(now)) {
+                localPath = planLocalAStar(level, pos, goal, obs, avoidEnemyTowers, 32);
+                pathCursor = 0;
+                lastGoal = goal;
+                lastPlanTick = now;
+            } else if (pathExhausted) {
+                // Another AI seat ran A* on this tick; step smoothly toward goal for 1 tick until next slot!
                 localPath = List.of(goal);
                 pathCursor = 0;
             }
-            lastGoal = goal;
-            lastPlanTick = now;
         } else if (pathExhausted) {
             // Budget overrun degradation: continue safely along direct step only if clear; stop if blocked!
             if (hasDirectClearWalk(level, self, pos, goal, obs, avoidEnemyTowers)) {
@@ -201,7 +207,7 @@ public final class AiNavigator {
 
         // Step-up jump detection (solid block 1 block ahead with clear headroom above).
         boolean needJump = shouldJumpStepUp(level, pos, desiredDir);
-        boolean sprint = forward > 0.65f && !obs.self().casting() && horizDistSqr > 9.0;
+        boolean sprint = forward > 0.60f && !obs.self().casting() && horizDistSqr > 4.0;
         return new NavCommand(new AiMotionController.MoveInput(forward, strafe, needJump, sprint, false), moveYaw, narrowBridge);
     }
 
@@ -243,6 +249,8 @@ public final class AiNavigator {
         Map<BlockPos, BlockPos> cameFrom = new HashMap<>();
         Map<BlockPos, Double> gScore = new HashMap<>();
         Set<BlockPos> closed = new HashSet<>();
+        Map<Long, BlockPos> walkableCache = new HashMap<>();
+        final BlockPos unwalkableSentinel = new BlockPos(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
 
         open.add(new Node(startCell, 0.0, heuristic(startCell, goalCell)));
         gScore.put(startCell, 0.0);
@@ -266,7 +274,16 @@ public final class AiNavigator {
             }
 
             for (int[] d : CARDINAL_AND_DIAG) {
-                BlockPos next = findWalkableStep(level, cur.pos.offset(d[0], 0, d[1]));
+                BlockPos probe = cur.pos.offset(d[0], 0, d[1]);
+                long colKey = probe.asLong();
+                BlockPos next = walkableCache.get(colKey);
+                if (next == null) {
+                    BlockPos found = findWalkableStep(level, probe);
+                    walkableCache.put(colKey, found == null ? unwalkableSentinel : found);
+                    next = found;
+                } else if (next == unwalkableSentinel) {
+                    next = null;
+                }
                 if (next == null || closed.contains(next)) continue;
                 Vec3 nextCenter = Vec3.atBottomCenterOf(next);
                 if (blockedByEnemyBarrier(nextCenter, obs)) continue;

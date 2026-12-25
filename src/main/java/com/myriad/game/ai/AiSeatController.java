@@ -24,6 +24,9 @@ public interface AiSeatController {
 
     void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion, AiActionGateway actions, long gameTime);
 
+    /** Called while waiting to respawn so AI can spend gold/skill points just like human players. */
+    default void tickWhileWaitingRespawn(AiHeroPlayer player, MatchSeat seat, AiActionGateway actions, long gameTime) {}
+
     /** Called immediately on hero death to drop target, path, and pending inputs for this life. */
     default void onDeath(AiHeroPlayer player, MatchSeat seat) {}
 

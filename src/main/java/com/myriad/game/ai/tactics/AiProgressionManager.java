@@ -161,28 +161,52 @@ public final class AiProgressionManager {
             AiObservation obs,
             AiActionGateway actions,
             long now) {
-        if (now - lastProgressTick < 10L) return;
+        // Stagger progression ticks across seats so 5 AIs never run attribute/skill syncs on the exact same tick!
+        int seatSlot = seat == null ? 0 : Math.floorMod(seat.seatIndex(), 5);
+        if (lastProgressTick >= 0L && (now - lastProgressTick < 10L || Math.floorMod(now, 5L) != seatSlot)) return;
+        if (lastProgressTick < 0L && Math.floorMod(now, 5L) != seatSlot) return;
         lastProgressTick = now;
 
         PlayerData data = PlayerDataProvider.get(player);
         if (data == null) return;
 
-        // 1. Learn free passive + spend skill points along the chosen compatible build (strictly legal!).
+        // 1. Learn free passive + spend ALL available skill points along the chosen compatible build.
+        // CRITICAL: Always unlock rank 1 of Q -> W -> E at Lv.1-3 BEFORE stacking rank 2+ on any single skill!
         if (data.skillLevel(selectedBuild.passiveId()) <= 0) {
             actions.learnOrUpgradeSkill(player, selectedBuild.passiveId());
         }
-        if (data.getSkillPoints() > 0) {
-            // Priority: unlock R at 4/8/12 -> unlock Q/W/E -> level Major -> Q -> W!
-            for (String skillId : List.of(
-                    selectedBuild.ultimateId(),
-                    selectedBuild.majorId(),
-                    selectedBuild.normal1Id(),
-                    selectedBuild.normal2Id())) {
-                if (data.getSkillPoints() <= 0) break;
-                if (actions.learnOrUpgradeSkill(player, skillId).accepted()) {
-                    break;
+        int skillGuard = 0;
+        while (data.getSkillPoints() > 0 && skillGuard++ < 6) {
+            boolean spent = false;
+            // Priority A: Unlock/upgrade Ultimate at Lv.4/8/12 whenever legally available.
+            if (actions.learnOrUpgradeSkill(player, selectedBuild.ultimateId()).accepted()) {
+                spent = true;
+            }
+            // Priority B: Unlock rank 1 of every basic skill first (Q -> W -> E; Qingluo Q -> E -> W).
+            if (!spent) {
+                List<String> unlockOrder = "qingluo".equals(data.getCharacterId())
+                        ? List.of(selectedBuild.normal1Id(), selectedBuild.majorId(), selectedBuild.normal2Id())
+                        : List.of(selectedBuild.normal1Id(), selectedBuild.normal2Id(), selectedBuild.majorId());
+                for (String skillId : unlockOrder) {
+                    if (data.skillLevel(skillId) <= 0 && actions.learnOrUpgradeSkill(player, skillId).accepted()) {
+                        spent = true;
+                        break;
+                    }
                 }
             }
+            // Priority C: Once Q/W/E are all unlocked, max Q -> E -> W.
+            if (!spent) {
+                for (String skillId : List.of(
+                        selectedBuild.normal1Id(),
+                        selectedBuild.majorId(),
+                        selectedBuild.normal2Id())) {
+                    if (actions.learnOrUpgradeSkill(player, skillId).accepted()) {
+                        spent = true;
+                        break;
+                    }
+                }
+            }
+            if (!spent) break;
         }
 
         // 2. Choose attribute specializations immediately upon reaching rank 4 on any attribute.
@@ -220,7 +244,8 @@ public final class AiProgressionManager {
 
         // 4. Dynamic attribute purchasing (works in-field OR while waiting to respawn; never hoards gold!).
         int reserveForAntiStealth = (antiStealthDuty && obs != null && !obs.self().hasTrueSightItem()) ? 300 : 0;
-        for (int tries = 0; tries < 2; tries++) {
+        int maxBuysThisTick = (obs == null || obs.self().inOwnFountain()) ? 4 : 2;
+        for (int tries = 0; tries < maxBuysThisTick; tries++) {
             String nextAttr = pickNextAttributeToBuy(data, obs);
             if (nextAttr == null) break;
             int rank = data.firstGroupAttribute(nextAttr);
