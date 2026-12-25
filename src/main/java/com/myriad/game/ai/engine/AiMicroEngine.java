@@ -150,14 +150,19 @@ public final class AiMicroEngine {
             }
         }
 
-        // 2. Select best enemy target with team focus-fire & privileged cooldown/lethal weighting!
+        // 2. Detect active unescorted enemy lane wave nearby so AIs NEVER abandon dying wave gold/XP
+        // to chase a healthy enemy hero 25-44 blocks off to the side!
+        AiObservation.ObjectiveView activeWaveMinion = findActiveWaveMinion(obs);
+
+        // Select best enemy target with wave-priority leash, team focus-fire & privileged cooldown weighting!
         AiReactionBuffer.TrackedEnemy bestVisible = null;
         double bestTargetScore = Double.NEGATIVE_INFINITY;
         AiReactionBuffer.TrackedEnemy bestLost = null;
         int nearbyVisibleEnemies = 0;
         double enemyHpSum = 0.0;
         double nearestEnemyDist = Double.POSITIVE_INFINITY;
-        double engageScanRange = diff == AiDifficulty.HARD ? 44.0 : 38.0;
+        double engageScanRange = diff == AiDifficulty.HARD ? 38.0 : 34.0;
+        double waveEngagementCap = self.role().isRanged() ? 14.5 : 9.5;
 
         for (var e : enemies) {
             if (e.isCurrentlyVisible()) {
@@ -168,6 +173,19 @@ public final class AiMicroEngine {
                     enemyHpSum += e.lastKnownHp / Math.max(1f, e.lastKnownMaxHp);
                 }
                 if (dist > engageScanRange) continue;
+                // Wave-first laning discipline: if an active enemy minion wave is dying right near us,
+                // DO NOT abandon the wave to chase a healthy enemy off-lane OR behind a wall/hill!
+                if (activeWaveMinion != null) {
+                    float eHpRatio = e.lastKnownHp / Math.max(1f, e.lastKnownMaxHp);
+                    double distFromWave = e.lastKnownPos.distanceTo(activeWaveMinion.pos());
+                    boolean urgentPeel = urgentAlly != null && e.lastKnownPos.distanceToSqr(urgentAlly.pos()) <= 100.0;
+                    boolean killOrCc = (eHpRatio <= 0.30f || e.crowdControlled) && dist <= (e.hasLineOfSight ? 18.0 : 11.0);
+                    boolean closeThreat = dist <= waveEngagementCap && (e.hasLineOfSight || dist <= 7.5);
+                    boolean nearWaveFight = distFromWave <= 11.5 && dist <= 18.0 && e.hasLineOfSight;
+                    if (!urgentPeel && !killOrCc && !closeThreat && !nearWaveFight) {
+                        continue;
+                    }
+                }
                 double score = scoreEnemyTarget(obs, self, e, urgentAlly, plan, diff, dist);
                 if (score > bestTargetScore) {
                     bestTargetScore = score;
@@ -237,6 +255,17 @@ public final class AiMicroEngine {
             currentTargetId = bestVisible.id;
             boolean allowDive = canSafelyDiveTower(obs, bestVisible);
             Vec3 moveGoal = computeCombatPosition(obs, memory, self, bestVisible, urgentAlly, macroGoal, plan, now);
+            // Wave-leash check: if an active enemy minion wave is right here and the enemy hero is
+            // healthy (>32% HP) and not in close brawl range (>6.5b), stay positioned on the wave!
+            if (activeWaveMinion != null && urgentAlly == null) {
+                float eHp = bestVisible.lastKnownHp / Math.max(1f, bestVisible.lastKnownMaxHp);
+                double eDistSelf = bestVisible.lastKnownPos.distanceTo(self.pos());
+                double goalDistFromWave = moveGoal.distanceTo(activeWaveMinion.pos());
+                if (eHp > 0.32f && !bestVisible.crowdControlled && eDistSelf > 6.5 && goalDistFromWave > 11.5
+                        && macroGoal != null && !isPointInsideEnemyTower(obs, macroGoal)) {
+                    moveGoal = macroGoal;
+                }
+            }
             if (!allowDive && isPointInsideEnemyTower(obs, moveGoal)) {
                 // Enemy is under unescorted tower: hold cleanly outside the tower ring / farm wave!
                 moveGoal = (macroGoal != null && !isPointInsideEnemyTower(obs, macroGoal))
@@ -307,6 +336,10 @@ public final class AiMicroEngine {
         // Peel enemy diving an endangered ally.
         if (urgentAlly != null && e.lastKnownPos.distanceToSqr(urgentAlly.pos()) <= 64.0) {
             score += 6.0;
+        }
+        // Prefer targets we actually have clear 3D line-of-sight on (avoid chasing behind hills/pillars!).
+        if (!e.hasLineOfSight) {
+            score -= 6.5;
         }
         // Ranged heroes must still threaten whoever jumped directly onto them.
         if (self.role().isRanged() && dist < 5.5) score += 3.0;
@@ -402,9 +435,23 @@ public final class AiMicroEngine {
             }
         }
 
+        // Under own protective tower with safe HP (>=34%) and no diver hugging us -> hold tower & clear wave
+        // instead of freezing behind tower in eternal RETREAT stance!
+        boolean safeUnderOwnTower = false;
+        for (var obj : obs.objectives()) {
+            if (obj.faction() == self.faction() && (obj.isTower() || obj.isCrystal())
+                    && self.pos().distanceToSqr(obj.pos()) <= 100.0) {
+                safeUnderOwnTower = true;
+                break;
+            }
+        }
+        if (safeUnderOwnTower && hp >= 0.34f && nearestEnemyDist > 6.5) {
+            return false;
+        }
+
         // Outnumbered (1v2 or 1v3 or 2v3) -> disengage to own tower/allies instead of feeding!
         if (nearbyEnemies > ourTotal) {
-            if (hp < 0.56f || teamNearbyAvgHp + 0.12 < enemyNearbyAvgHp) return true;
+            if (hp < 0.52f || teamNearbyAvgHp + 0.14 < enemyNearbyAvgHp) return true;
         }
 
         // Clearly losing multi-enemy clash (2v2 / 3v3) -> tactical disengage!
@@ -496,6 +543,13 @@ public final class AiMicroEngine {
                 ? new Vec3(-toEnemy.z, 0, toEnemy.x).normalize().scale(strafeSign)
                 : Vec3.ZERO;
 
+        // If a solid wall/pillar/hill blocks 3D projectile line-of-sight to our focus target,
+        // NEVER stand still strafing behind rock firing into walls — advance along walkable path
+        // toward the enemy until a clean shooting angle opens up!
+        if (!target.hasLineOfSight) {
+            return ePos.add(dodgeOffset);
+        }
+
         // If we are the assigned flanker and still far (>14b) from focus target, route via the side flank waypoint!
         if (diff == AiDifficulty.HARD && teamPlan != null
                 && self.playerId().equals(teamPlan.flankerId())
@@ -572,7 +626,17 @@ public final class AiMicroEngine {
                 yield chase;
             }
         };
-        return baseGoal.add(dodgeOffset);
+        Vec3 finalGoal = baseGoal.add(dodgeOffset);
+        // Never project strafe/kite/dodge moveGoals into a wall, planter, or railing pocket!
+        AiArenaNavGrid grid = AiArenaNavGrid.active();
+        if (grid != null && !grid.isFineTileWalkable(finalGoal)) {
+            if (grid.isFineTileWalkable(baseGoal)) {
+                finalGoal = baseGoal;
+            } else {
+                finalGoal = grid.snapToWalkable(finalGoal);
+            }
+        }
+        return finalGoal;
     }
 
     /** Computes a lateral dodge offset away from the most imminent incoming enemy projectile trajectory. */
@@ -675,5 +739,38 @@ public final class AiMicroEngine {
             }
         }
         return false;
+    }
+
+    /**
+     * Finds the nearest farmable enemy lane minion within 30 blocks (not under an unescorted enemy tower,
+     * and prioritizing low-HP minions about to die for XP/gold). Returns null when no active wave is near.
+     */
+    private static AiObservation.ObjectiveView findActiveWaveMinion(AiObservation obs) {
+        Vec3 selfPos = obs.self().pos();
+        AiObservation.ObjectiveView best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        for (var obj : obs.objectives()) {
+            if (!obj.isMinion() || obj.faction() == obs.self().faction()) continue;
+            double d2 = obj.pos().distanceToSqr(selfPos);
+            if (d2 > 900.0) continue; // within 30 blocks
+            if (isPointInsideEnemyTower(obs, obj.pos())) {
+                boolean escorted = false;
+                for (var t : obs.objectives()) {
+                    if (t.isTower() && t.faction() != obs.self().faction()
+                            && obj.pos().distanceToSqr(t.pos()) <= (t.towerRange() > 0 ? t.towerRange() : 10.5) * (t.towerRange() > 0 ? t.towerRange() : 10.5)
+                            && hasAlliedMinionUnderTower(obs, t)) {
+                        escorted = true;
+                        break;
+                    }
+                }
+                if (!escorted) continue;
+            }
+            double score = (1.0 - obj.hpRatio()) * 20.0 - Math.sqrt(d2) * 0.4;
+            if (score > bestScore) {
+                bestScore = score;
+                best = obj;
+            }
+        }
+        return best;
     }
 }

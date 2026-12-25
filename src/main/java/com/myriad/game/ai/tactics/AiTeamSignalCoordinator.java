@@ -4,7 +4,9 @@ import com.myriad.game.Faction;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.ParticipantType;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.signal.TeamSignalKind;
@@ -84,6 +86,12 @@ public final class AiTeamSignalCoordinator {
 
         for (var sig : deduped) {
             if (sig.senderId().equals(obs.self().playerId())) continue;
+            // Prevent AI-to-AI FOLLOW_SIGNAL hijack loops on NORMAL/HARD (where AiTeamCoordinator already
+            // synchronizes the whole faction!), while ALWAYS responding to human teammate signals!
+            if (seat.difficulty() != AiDifficulty.EASY) {
+                MatchSeat senderSeat = AiMatchRuntime.seat(sig.senderId());
+                if (senderSeat != null && senderSeat.type() == ParticipantType.AI) continue;
+            }
             boolean suicidal = isSuicidalTowerDiveSignal(obs, sig);
             double score = scoreSignal(obs, seat.difficulty(), sig, suicidal);
             if (score > bestScore) {

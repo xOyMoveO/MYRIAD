@@ -113,14 +113,18 @@ public final class AiTeamCoordinator {
 
         Vec3 teamCentroid = Vec3.ZERO;
         double teamHpSum = 0.0;
+        double teamLevelSum = 0.0;
         double ourCombatPower = 0.0;
         for (var m : aliveTeam) {
             teamCentroid = teamCentroid.add(m.pos);
             teamHpSum += m.hpRatio;
+            teamLevelSum += m.level;
             ourCombatPower += (1.0 + (m.level - 1) * 0.22) * (0.45 + 0.55 * m.hpRatio) * (m.ultReady ? 1.12 : 1.0);
         }
         teamCentroid = teamCentroid.scale(1.0 / aliveTeam.size());
         double teamAvgHp = teamHpSum / aliveTeam.size();
+        double teamAvgLevel = teamLevelSum / aliveTeam.size();
+        boolean activeLaneWave = hasUncollectedLaneWave(obs, myFaction);
 
         // Collect enemy intel (privileged on HARD, visible on NORMAL).
         List<AiObservation.EnemyIntelView> enemies = obs.privilegedEnemyIntel();
@@ -201,7 +205,10 @@ public final class AiTeamCoordinator {
                         focus.id, "crab_steal", flankerId, flankWaypoint, null, null, powerRatio, true, false);
             }
             boolean stalemate = obs.arena().matchElapsedTicks() >= AiMacroPlanner.STALEMATE_TICKS;
+            // Shove mid wave first & wait until Lv.3+ before marching all 3 heroes across the map to start Crab!
             boolean goodCrabTempo = aliveTeam.size() >= 2 && teamAvgHp >= 0.58
+                    && (teamAvgLevel >= 3.0 || stalemate)
+                    && (!activeLaneWave || aliveEnemies <= 1 || stalemate)
                     && (aliveEnemies <= 1 || powerRatio >= 1.15f || stalemate || !isOwnOuterPressured(obs, myFaction));
             if (goodCrabTempo) {
                 return new TeamPlan(now, PlayCall.TEAM_CRAB, liveCrab.pos(),
@@ -210,7 +217,8 @@ public final class AiTeamCoordinator {
         }
 
         // ---- PRIORITY 4: Shutdown Pincer Collapse on Overextended / Solo / Escape-Down Carry (HARD!) ----
-        if (hard && aliveTeam.size() >= 2 && teamAvgHp >= 0.52) {
+        // Never abandon an active uncollected lane wave to chase across the jungle!
+        if (hard && aliveTeam.size() >= 2 && teamAvgHp >= 0.52 && !activeLaneWave) {
             AiObservation.EnemyIntelView collapseTarget = findCollapseTarget(obs, aliveTeam, myFaction);
             if (collapseTarget != null) {
                 return new TeamPlan(now, PlayCall.SHUTDOWN_COLLAPSE, collapseTarget.pos(),
@@ -219,9 +227,9 @@ public final class AiTeamCoordinator {
             }
         }
 
-        // ---- PRIORITY 5: Early-game Wing Camp Tempo Split (0:18 - 1:30 when small camps are up!) ----
+        // ---- PRIORITY 5: Early-game Wing Camp Tempo Split (0:15 - 0:50 before/at first wave clash!) ----
         long elapsed = obs.arena().matchElapsedTicks();
-        if (jungler != null && elapsed >= 15 * 20L && elapsed <= 105 * 20L) {
+        if (jungler != null && elapsed >= 15 * 20L && elapsed <= 50 * 20L && !activeLaneWave) {
             AiObservation.CampView openCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level);
             if (openCamp != null && jungler.hpRatio >= 0.55) {
                 return new TeamPlan(now, PlayCall.EARLY_TEMPO_SPLIT, null,
@@ -230,8 +238,8 @@ public final class AiTeamCoordinator {
             }
         }
 
-        // ---- PRIORITY 6: Anti-trickle Team Regroup when facing grouped enemies ----
-        if (aliveTeam.size() >= 2 && countNearbyActiveEnemies(obs, teamCentroid, 45.0) >= 2) {
+        // ---- PRIORITY 6: Anti-trickle Team Regroup when facing grouped enemies (don't pull off mid wave!) ----
+        if (!activeLaneWave && aliveTeam.size() >= 2 && countNearbyActiveEnemies(obs, teamCentroid, 45.0) >= 2) {
             double maxSpread = maxTeamSpread(aliveTeam);
             if (maxSpread >= 18.0 && powerRatio < 1.15f) {
                 Vec3 regroupAnchor = safeRegroupAnchor(obs, myFaction, aliveTeam);
@@ -242,9 +250,10 @@ public final class AiTeamCoordinator {
             }
         }
 
-        // ---- DEFAULT: Mid Control + Opportunistic Jungler Wing Clear ----
+        // ---- DEFAULT: Mid Control + Opportunistic Jungler Wing Clear (ONLY when wave is already shoved!) ----
         Vec3 campGoal = null;
-        if (jungler != null && jungler.hpRatio >= 0.62 && countNearbyActiveEnemies(obs, teamCentroid, 34.0) == 0) {
+        if (!activeLaneWave && jungler != null && jungler.level >= 3 && jungler.hpRatio >= 0.65
+                && countNearbyActiveEnemies(obs, teamCentroid, 34.0) == 0) {
             AiObservation.CampView camp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level);
             if (camp != null) campGoal = camp.pos();
         }
@@ -367,14 +376,16 @@ public final class AiTeamCoordinator {
                     enemyBackups++;
                 }
             }
-            // Count how many of OUR healthy teammates are within collapse reach (<= 48b).
+            // Count how many of OUR healthy teammates are within collapse reach (<= 34b — don't pull laners 48b off waves!).
             int ourCollapsers = 0;
             for (var m : team) {
-                if (m.hpRatio >= 0.45f && m.pos.distanceToSqr(e.pos()) <= 2304.0) ourCollapsers++;
+                if (m.hpRatio >= 0.48f && m.pos.distanceToSqr(e.pos()) <= 1156.0) ourCollapsers++;
             }
             if (ourCollapsers <= enemyBackups) continue; // Only collapse when we outnumber!
 
             boolean inOurHalf = e.pos().distanceToSqr(ownBase) < e.pos().distanceToSqr(enemyBase);
+            // If an active enemy minion wave is pushing uncontested in lane, only collapse for an in-our-half or low-HP target!
+            if (!inOurHalf && e.hpRatio() > 0.55f && !e.nearRiftCrab() && !e.recalling()) continue;
             double score = (ourCollapsers - enemyBackups) * 3.5;
             if (inOurHalf) score += 3.5;
             if (e.highThreatCarry()) score += 3.0;
@@ -513,6 +524,25 @@ public final class AiTeamCoordinator {
             if (obj.isMinion() && obj.faction() == obs.self().faction() && obj.pos().distanceToSqr(point) <= r2) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    /** True when there is an enemy minion wave alive outside an unescorted enemy tower that must be farmed first! */
+    public static boolean hasUncollectedLaneWave(AiObservation obs, Faction myFaction) {
+        if (obs == null) return false;
+        for (var obj : obs.objectives()) {
+            if (!obj.isMinion() || obj.faction() == myFaction) continue;
+            boolean insideUnescortedEnemyTower = false;
+            for (var t : obs.objectives()) {
+                if (!t.isTower() || t.faction() == myFaction) continue;
+                double r = (t.towerRange() > 0 ? t.towerRange() : 10.5) + 0.5;
+                if (obj.pos().distanceToSqr(t.pos()) <= r * r && !hasAlliedMinionNear(obs, t.pos(), r)) {
+                    insideUnescortedEnemyTower = true;
+                    break;
+                }
+            }
+            if (!insideUnescortedEnemyTower) return true;
         }
         return false;
     }

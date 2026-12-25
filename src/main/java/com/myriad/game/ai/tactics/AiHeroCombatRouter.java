@@ -15,8 +15,10 @@ import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiMotionController;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.ParticipantType;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.lobby.RecallSystem;
@@ -122,6 +124,16 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                     if (lead.length() > 3.0) lead = lead.normalize().scale(3.0);
                     predictedFeet = predictedFeet.add(lead);
                 }
+                // Clamp ground placement target strictly inside legal placement range (<= 10.5b) to avoid POINT rejections!
+                Vec3 fromSelf = predictedFeet.subtract(player.position());
+                double horizDist = Math.hypot(fromSelf.x, fromSelf.z);
+                if (horizDist > 10.5) {
+                    double scale = 10.5 / horizDist;
+                    predictedFeet = new Vec3(
+                            player.position().x + fromSelf.x * scale,
+                            predictedFeet.y,
+                            player.position().z + fromSelf.z * scale);
+                }
                 return new AimAndMoveOverride(predictedFeet, Vec3.ZERO, 10.0, false, null);
             }
             return AimAndMoveOverride.NONE;
@@ -174,24 +186,36 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return AimAndMoveOverride.NONE;
         }
 
-        // 3. Active enemy-hero combat overrides!
+        // 3. Hybrid lane priority: if a dying/lane minion is in our attack range (or focus hero is out of
+        // reach / blocked behind a wall while minions/towers/camps have clear LOS), aim at PVE first!
         if (focusPos != null) {
             double dist = player.position().distanceTo(focusPos);
+            boolean hasLos = hasClearLos(player, focusPos);
+            float focusHpRatio = focusIntel != null
+                    ? focusIntel.hpRatio()
+                    : (focus == null ? 1.0f : focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp));
+            Vec3 urgentPveAim = findPriorityHybridPveAim(player, obs, focusPos, focusHpRatio, dist, hasLos);
+            if (urgentPveAim != null) {
+                return new AimAndMoveOverride(urgentPveAim, Vec3.ZERO, 10.0, false, null);
+            }
+            if (!hasLos) {
+                return AimAndMoveOverride.NONE;
+            }
             if (hero == CharacterType.TIANXING
                     && canCastSlot(obs, seat, 0, now)
-                    && dist <= 14.0
+                    && dist >= 2.6 && dist <= 13.5
                     && !isBlindSuicideDive(obs, player.position(), focus)) {
-                // Gap-close blink! If within 6.5b, aim directly at enemy's ground feet; if 6.5..14b, aim 6.2b along ground toward them!
+                // Gap-close blink! Only aim at floor when blinking from >= 2.6b (never block melee chest hits < 2.6b!).
                 Vec3 blinkGround;
-                if (dist <= 6.5) {
+                if (dist <= 6.2) {
                     blinkGround = focusPos.add(0, -0.05, 0);
                 } else {
                     Vec3 dir = focusPos.subtract(player.position()).multiply(1, 0, 1);
                     blinkGround = dir.lengthSqr() > 1.0E-4
-                            ? player.position().add(dir.normalize().scale(6.2)).add(0, -0.05, 0)
+                            ? player.position().add(dir.normalize().scale(6.0)).add(0, -0.05, 0)
                             : focusPos.add(0, -0.05, 0);
                 }
-                return new AimAndMoveOverride(blinkGround, dist <= 6.5 ? focusVel : Vec3.ZERO, 8.0, false, null);
+                return new AimAndMoveOverride(blinkGround, dist <= 6.2 ? focusVel : Vec3.ZERO, 8.0, false, null);
             }
             if (hero == CharacterType.LUOXIA && canCastSlot(obs, seat, 1, now) && dist <= 7.2) {
                 return new AimAndMoveOverride(
@@ -237,7 +261,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             if (sigResp.replyKind() != null) {
                 signals.maybeReplyToSignal(player, seat, obs, sigResp, now, actions);
             }
-            if (seat.difficulty() != AiDifficulty.EASY && macro != null) {
+            if (seat.difficulty() != AiDifficulty.EASY && macro != null && hasHumanTeammate(seat)) {
                 var plan = macro.lastPlan();
                 if (plan.directive() == AiMacroPlanner.Directive.DEFEND_BASE) {
                     signals.tryEmitSignal(player, seat, obs, TeamSignalKind.HELP, plan.goal(), now, actions);
@@ -273,22 +297,38 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             } else if (focusPos != null) {
                 expectedGround = focusPos;
             }
-            if (expectedGround == null) {
+            if (expectedGround == null || player.position().distanceTo(expectedGround) > 12.2
+                    || (hero == CharacterType.HANZE && !hasClearLos(player, expectedGround))) {
                 actions.cancelPlacement(player);
-            } else if (isAimAligned(player, expectedGround.add(0, -0.05, 0), 26.0)) {
-                actions.confirmPlacement(player);
+            } else {
+                Vec3 fromSelf = expectedGround.subtract(player.position());
+                double horizDist = Math.hypot(fromSelf.x, fromSelf.z);
+                Vec3 clamped = horizDist > 10.5
+                        ? new Vec3(player.position().x + fromSelf.x * (10.5 / horizDist),
+                                expectedGround.y,
+                                player.position().z + fromSelf.z * (10.5 / horizDist))
+                        : expectedGround;
+                if (isAimAligned(player, clamped.add(0, -0.05, 0), 26.0)) {
+                    actions.confirmPlacement(player);
+                }
             }
             return;
         }
 
         // 4. During RETREAT: cancel bow draw, fire escape dashes/blinks/peel tools cleanly!
+        // If safely holding under own tower (not recovering to fountain) with no close diver, clear minions!
         if (micro != null && micro.stance() == AiMicroEngine.Stance.RETREAT) {
             if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(player)) {
                 actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
                 luoxiaDrawStartedTick = -1L;
             }
-            if (focusPos != null) {
-                tickRetreatDefensives(player, seat, obs, focusPos, player.position().distanceTo(focusPos), actions, now);
+            double pursuerDist = focusPos == null ? Double.POSITIVE_INFINITY : player.position().distanceTo(focusPos);
+            if (focusPos != null && pursuerDist <= 10.0) {
+                tickRetreatDefensives(player, seat, obs, focusPos, pursuerDist, actions, now);
+                return;
+            }
+            if ((macro == null || !macro.isRecoveringToFountain()) && pursuerDist > 7.5 && isNearOwnStructure(obs)) {
+                tickObjectiveOrMinionAttack(player, seat, obs, actions, now);
             }
             return;
         }
@@ -310,8 +350,38 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        // 6. Hero-specific high-skill combat!
+        // 6. Hybrid laning CS & wave/structure clearing EVEN when an enemy hero is visible:
+        // - Always last-hit dying minions (<=45% HP) or clear active minions when hero is healthy & outside close brawl!
+        // - If enemy hero is out of reach or blocked by a wall while minions/tower/camp have clear LOS, farm them!
         double dist = player.position().distanceTo(focusPos);
+        boolean hasLos = hasClearLos(player, focusPos);
+        float focusHpRatio = focusIntel != null
+                ? focusIntel.hpRatio()
+                : (focus == null ? 1.0f : focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp));
+        if (findPriorityHybridPveAim(player, obs, focusPos, focusHpRatio, dist, hasLos) != null) {
+            tickObjectiveOrMinionAttack(player, seat, obs, actions, now);
+            return;
+        }
+
+        // 7. 3D Projectile Line-of-Sight Gate: NEVER waste arrows, magic bullets, or linear dashes into solid rock/pillars!
+        if (!hasLos) {
+            if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(player)) {
+                actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
+                luoxiaDrawStartedTick = -1L;
+            }
+            if (hero == CharacterType.QINGLUO) {
+                // Qingluo can still heal/shield/ult endangered allies even while repositioning around a pillar!
+                AiObservation.AllyHeroView lowestAlly = findMostEndangeredAlly(obs, player.position(), 16.0, 0.85f);
+                if (lowestAlly != null) {
+                    if (lowestAlly.hpRatio() < 0.52f && canCastSlot(obs, seat, 3, now)) { cast(player, 3, actions, now); return; }
+                    if (canCastSlot(obs, seat, 2, now)) { cast(player, 2, actions, now); return; }
+                    if (canCastSlot(obs, seat, 0, now)) { cast(player, 0, actions, now); return; }
+                }
+            }
+            return;
+        }
+
+        // 8. Hero-specific high-skill combat!
         switch (hero) {
             case CHIXIAO -> tickChixiao(player, seat, obs, focus, focusIntel, focusPos, dist, actions, now);
             case FENJUE -> tickFenjue(player, seat, obs, focus, focusIntel, focusPos, dist, actions, now);
@@ -320,7 +390,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             case QINGLUO -> tickQingluo(player, seat, obs, focus, focusIntel, focusPos, dist, actions, now);
             case TIANXING -> tickTianxing(player, seat, obs, focus, focusIntel, focusPos, dist, actions, now);
             default -> {
-                if (dist <= 3.6) actions.meleeAttackBuffered(player);
+                if (dist <= 3.05) actions.meleeAttackBuffered(player);
             }
         }
     }
@@ -444,7 +514,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        if (dist <= 3.45 && isAimAligned(player, targetChest, 40.0)) {
+        if (dist <= 3.05 && isAimAligned(player, targetChest, 40.0)) {
             tryMeleeBasic(player, actions);
         }
     }
@@ -513,7 +583,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        if (dist <= 3.45 && isAimAligned(player, targetChest, 40.0)) {
+        if (dist <= 3.05 && isAimAligned(player, targetChest, 40.0)) {
             tryMeleeBasic(player, actions);
         }
     }
@@ -771,15 +841,15 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        // Q (闪雷, 6.5b blink + wedge): blink onto target's feet (<=6.5b) OR forward-blink to close gap from 6.5..14b!
-        if (!blindSuicideDive && canCastSlot(obs, seat, 0, now) && dist <= 14.0) {
+        // Q (闪雷, 6.5b blink + wedge): blink from >= 2.6b onto target's feet (<=6.2b) OR gap-close from 6.2..13.5b!
+        if (!blindSuicideDive && canCastSlot(obs, seat, 0, now) && dist >= 2.6 && dist <= 13.5) {
             Vec3 aimPoint;
-            if (dist <= 6.5) {
+            if (dist <= 6.2) {
                 aimPoint = targetFeet;
             } else {
                 Vec3 dir = focusPos.subtract(player.position()).multiply(1, 0, 1);
                 aimPoint = dir.lengthSqr() > 1.0E-4
-                        ? player.position().add(dir.normalize().scale(6.2)).add(0, -0.05, 0)
+                        ? player.position().add(dir.normalize().scale(6.0)).add(0, -0.05, 0)
                         : targetFeet;
             }
             if (isAimAligned(player, aimPoint, 24.0)) {
@@ -811,7 +881,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             }
         }
 
-        if (dist <= 3.45 && isAimAligned(player, targetChest, 40.0)) {
+        if (dist <= 3.05 && isAimAligned(player, targetChest, 40.0)) {
             tryMeleeBasic(player, actions);
         }
     }
@@ -859,12 +929,84 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return cast(player, 0, actions, now);
     }
 
-    /** Selects best PVE target: attackable enemy crystal/tower -> LOWEST-HP enemy minion (last-hitting!) -> live camp/crab. */
+    /**
+     * Hybrid laning target resolver: determines when an AI should prioritize a PVE target (last-hit
+     * dying minion, actively clear lane wave, hit tower/crystal, finish camp) EVEN while an enemy hero
+     * is visible. Prevents tunnel-visioning on distant/kiting/wall-blocked heroes while waves die uncollected!
+     */
+    private Vec3 findPriorityHybridPveAim(
+            AiHeroPlayer player, AiObservation obs, Vec3 focusPos, float focusHpRatio, double focusDist, boolean focusHasLos) {
+        if (obs == null || focusPos == null) return null;
+        // Never interrupt an imminent kill-confirm (<28% HP with LOS) or close-range melee brawl (<4.5b)!
+        if (focusHasLos && focusHpRatio <= 0.28f && focusDist <= 18.0) return null;
+        if (focusHasLos && focusDist <= 4.5) return null;
+
+        boolean ranged = obs.self().role().isRanged();
+        double attackRange = ranged ? 14.8 : 3.2;
+        double effectiveHeroRange = switch (hero) {
+            case LUOXIA -> 21.0;
+            case HANZE, QINGLUO -> 15.5;
+            case TIANXING -> obs.self().skillReady(1) || obs.self().skillReady(2) ? 16.0 : 10.5;
+            case CHIXIAO, FENJUE -> obs.self().skillReady(1) ? 11.5 : 8.5;
+            default -> 9.0;
+        };
+
+        // Priority A: Secure dying / low-HP enemy minion (<=45% HP or <=140 HP) right inside our attack range!
+        AiObservation.ObjectiveView lastHit = null;
+        float lowestHp = Float.POSITIVE_INFINITY;
+        AiObservation.ObjectiveView anyWaveMinion = null;
+        float lowestAnyHp = Float.POSITIVE_INFINITY;
+        for (var obj : obs.objectives()) {
+            if (obj.faction() == obs.self().faction() || !obj.isMinion()) continue;
+            if (obj.pos().distanceTo(player.position()) > attackRange) continue;
+            if (ranged && !hasClearLos(player, obj.pos())) continue;
+            if (AiMacroPlanner.shouldYieldMinionLastHit(obs, obj)) continue;
+            if ((obj.hpRatio() <= 0.45f || obj.health() <= 140f) && obj.health() < lowestHp) {
+                lowestHp = obj.health();
+                lastHit = obj;
+            }
+            if (obj.health() < lowestAnyHp) {
+                lowestAnyHp = obj.health();
+                anyWaveMinion = obj;
+            }
+        }
+        if (lastHit != null) return lastHit.pos().add(0, 0.8, 0);
+
+        // Priority B: Active lane-wave clearing when focus hero is healthy (>38% HP) and outside close brawl!
+        // Ensures AIs actually kill waves to reach Lv.5-8+ instead of trading forever at Lv.1-2!
+        double closeBrawlCut = ranged ? 10.0 : 4.5;
+        if (anyWaveMinion != null && (!focusHasLos || (focusHpRatio > 0.38f && focusDist > closeBrawlCut))) {
+            return anyWaveMinion.pos().add(0, 0.8, 0);
+        }
+
+        // Priority C: Focus hero is out of reach or blocked by a wall -> farm wave/tower/camp with clear LOS!
+        if (!focusHasLos || focusDist > effectiveHeroRange) {
+            return findBestPveAimPoint(player, obs);
+        }
+
+        // Priority D: When explicitly pushing crystal/tower with allied wave and enemy hero is > 10b away, melt structure!
+        if (macro != null && (macro.lastPlan().directive() == AiMacroPlanner.Directive.PUSH_CRYSTAL
+                || macro.lastPlan().directive() == AiMacroPlanner.Directive.PUSH_TOWER)
+                && focusDist > 10.0) {
+            for (var obj : obs.objectives()) {
+                if (obj.faction() != obs.self().faction() && (obj.isCrystal() || obj.isTower())
+                        && obj.pos().distanceTo(player.position()) <= attackRange + 2.0
+                        && (!ranged || hasClearLos(player, obj.pos()))) {
+                    return obj.pos().add(0, 1.2, 0);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Selects best PVE target with clear LOS: attackable crystal/tower -> LOWEST-HP minion -> live camp/crab. */
     private Vec3 findBestPveAimPoint(AiHeroPlayer player, AiObservation obs) {
-        double range = obs.self().role().isRanged() ? 15.0 : 4.8;
+        boolean ranged = obs.self().role().isRanged();
+        double range = ranged ? 15.0 : 3.6;
         for (var obj : obs.objectives()) {
             if (obj.faction() == obs.self().faction()) continue;
-            if ((obj.isCrystal() || obj.isTower()) && obj.pos().distanceTo(player.position()) <= range + 2.0) {
+            if ((obj.isCrystal() || obj.isTower()) && obj.pos().distanceTo(player.position()) <= range + 2.0
+                    && (!ranged || hasClearLos(player, obj.pos()))) {
                 return obj.pos().add(0, 1.2, 0);
             }
         }
@@ -874,6 +1016,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         for (var obj : obs.objectives()) {
             if (obj.faction() == obs.self().faction() || !obj.isMinion()) continue;
             if (obj.pos().distanceTo(player.position()) <= range) {
+                if (ranged && !hasClearLos(player, obj.pos())) continue;
                 if (AiMacroPlanner.shouldYieldMinionLastHit(obs, obj)) continue;
                 if (obj.health() < lowestHp) {
                     lowestHp = obj.health();
@@ -884,11 +1027,11 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (lowestMinion != null) return lowestMinion.pos().add(0, 0.8, 0);
 
         AiObservation.CampView nearestCamp = null;
-        double bestCampD2 = (range + 2.5) * (range + 2.5);
+        double bestCampD2 = (range + 2.0) * (range + 2.0);
         for (var camp : obs.camps()) {
             if (!camp.alive()) continue;
             double d2 = camp.pos().distanceToSqr(player.position());
-            if (d2 <= bestCampD2) {
+            if (d2 <= bestCampD2 && (!ranged || hasClearLos(player, camp.pos()))) {
                 bestCampD2 = d2;
                 nearestCamp = camp;
             }
@@ -898,26 +1041,30 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     private void tickObjectiveOrMinionAttack(
             AiHeroPlayer player, MatchSeat seat, AiObservation obs, AiActionGateway actions, long now) {
-        double attackRange = obs.self().role().isRanged() ? 14.5 : 3.6;
+        boolean ranged = obs.self().role().isRanged();
+        double attackRange = ranged ? 14.5 : 3.05;
         boolean spareMana = obs.self().maxMana() <= 1f || obs.self().manaRatio() >= 0.35f;
 
         // 1. Melt attackable enemy crystal / tower relentlessly!
         for (var obj : obs.objectives()) {
             if (obj.faction() == obs.self().faction()) continue;
-            if ((obj.isCrystal() || obj.isTower()) && obj.pos().distanceTo(player.position()) <= attackRange + 2.0) {
+            if ((obj.isCrystal() || obj.isTower())
+                    && obj.pos().distanceTo(player.position()) <= (ranged ? 16.0 : 3.6)
+                    && (!ranged || hasClearLos(player, obj.pos()))) {
                 attackBasicOrBow(player, actions, now);
                 return;
             }
         }
 
-        // 2. Last-hit lowest-HP enemy minion (and weave Q/W wave-clear when >=2 minions clustered)!
+        // 2. Last-hit lowest-HP enemy minion (and weave Q wave-clear when >=2 minions clustered)!
         AiObservation.ObjectiveView lowestMinion = null;
         float lowestHp = Float.POSITIVE_INFINITY;
         int minionsInRange = 0;
         for (var obj : obs.objectives()) {
             if (obj.faction() == obs.self().faction() || !obj.isMinion()) continue;
             double d = obj.pos().distanceTo(player.position());
-            if (d <= attackRange + 1.2) {
+            if (d <= (ranged ? 15.0 : 5.8)) {
+                if (ranged && !hasClearLos(player, obj.pos())) continue;
                 minionsInRange++;
                 if (AiMacroPlanner.shouldYieldMinionLastHit(obs, obj)) continue;
                 if (obj.health() < lowestHp) {
@@ -931,22 +1078,24 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             boolean useWaveClear = spareMana && hero != CharacterType.QINGLUO && hero != CharacterType.TIANXING
                     && (minionsInRange >= 2 || lowestMinion.hpRatio() > 0.40f);
             if (useWaveClear && canCastSlot(obs, seat, 0, now)
-                    && d <= (obs.self().role().isRanged() ? 13.0 : 5.8)
+                    && d <= (ranged ? 13.0 : 5.5)
                     && isAimAligned(player, lowestMinion.pos().add(0, 0.8, 0), 26.0)) {
                 cast(player, 0, actions, now);
                 return;
             }
-            if (d <= attackRange) attackBasicOrBow(player, actions, now);
+            if (d <= attackRange && isAimAligned(player, lowestMinion.pos().add(0, 0.8, 0), 36.0)) {
+                attackBasicOrBow(player, actions, now);
+            }
             return;
         }
 
         // 3. Melt neutral camps & Rift Crab rapidly (weave Q + W + E on Crab/heavy monsters!).
         AiObservation.CampView nearestCamp = null;
-        double bestDist = attackRange + 3.0;
+        double bestDist = ranged ? 15.5 : 5.5;
         for (var camp : obs.camps()) {
             if (!camp.alive()) continue;
             double d = camp.pos().distanceTo(player.position());
-            if (d <= bestDist) {
+            if (d <= bestDist && (!ranged || hasClearLos(player, camp.pos()))) {
                 bestDist = d;
                 nearestCamp = camp;
             }
@@ -956,27 +1105,54 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             Vec3 campAim = nearestCamp.pos().add(0, 0.9, 0);
             if (spareMana && hero != CharacterType.QINGLUO) {
                 if (canCastSlot(obs, seat, 0, now)
-                        && bestDist <= (obs.self().role().isRanged() ? 13.0 : 5.8)
+                        && bestDist <= (ranged ? 13.0 : 5.5)
                         && isAimAligned(player, campAim, 28.0)) {
                     cast(player, 0, actions, now);
                     return;
                 }
                 if (burstCamp && hero != CharacterType.HANZE && hero != CharacterType.LUOXIA
                         && canCastSlot(obs, seat, 1, now)
-                        && bestDist <= (obs.self().role().isRanged() ? 13.0 : 7.5)
+                        && bestDist <= (ranged ? 13.0 : 6.5)
                         && isAimAligned(player, campAim, 28.0)) {
                     cast(player, 1, actions, now);
                     return;
                 }
                 if (nearestCamp.riftCrab() && canCastSlot(obs, seat, 2, now)
-                        && bestDist <= (obs.self().role().isRanged() ? 13.0 : 6.0)
+                        && bestDist <= (ranged ? 13.0 : 5.8)
                         && isAimAligned(player, campAim, 30.0)) {
                     cast(player, 2, actions, now);
                     return;
                 }
             }
-            if (bestDist <= attackRange + 1.0) attackBasicOrBow(player, actions, now);
+            double campMeleeReach = burstCamp ? 3.5 : 3.1;
+            if (bestDist <= (ranged ? 14.5 : campMeleeReach) && isAimAligned(player, campAim, 38.0)) {
+                attackBasicOrBow(player, actions, now);
+            }
         }
+    }
+
+    private static boolean hasClearLos(AiHeroPlayer player, Vec3 targetFeetPos) {
+        return AiPerceptionBuilder.hasClearLineOfSight(player.level(), player, targetFeetPos);
+    }
+
+    private static boolean hasHumanTeammate(MatchSeat seat) {
+        if (seat == null) return false;
+        for (MatchSeat s : AiMatchRuntime.seats()) {
+            if (s.faction() == seat.faction() && s.type() == ParticipantType.HUMAN) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isNearOwnStructure(AiObservation obs) {
+        for (var obj : obs.objectives()) {
+            if (obj.faction() == obs.self().faction() && (obj.isTower() || obj.isCrystal())
+                    && obs.self().pos().distanceToSqr(obj.pos()) <= 121.0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void attackBasicOrBow(AiHeroPlayer player, AiActionGateway actions, long now) {

@@ -168,7 +168,7 @@ public final class AiProgressionManager {
         int skillGuard = 0;
         while (data.getSkillPoints() > 0 && skillGuard++ < 6) {
             boolean spent = false;
-            if (actions.learnOrUpgradeSkill(player, selectedBuild.ultimateId()).accepted()) {
+            if (data.getLevel() >= 6 && actions.learnOrUpgradeSkill(player, selectedBuild.ultimateId()).accepted()) {
                 spent = true;
             }
             if (!spent) {

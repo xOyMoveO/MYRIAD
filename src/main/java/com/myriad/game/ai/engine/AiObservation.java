@@ -183,7 +183,27 @@ public record AiObservation(
             boolean crowdControlled,
             boolean stealthCapable,
             String brushId,
-            long observedTick) {
+            long observedTick,
+            boolean lineOfSight) {
+
+        /** Compatibility constructor for synthetic tests (assumes clear line-of-sight). */
+        public EnemyHeroView(
+                UUID id,
+                String characterId,
+                AiHeroPool.Role role,
+                Vec3 pos,
+                Vec3 velocity,
+                float yaw,
+                float health,
+                float maxHealth,
+                float shield,
+                boolean crowdControlled,
+                boolean stealthCapable,
+                String brushId,
+                long observedTick) {
+            this(id, characterId, role, pos, velocity, yaw, health, maxHealth, shield,
+                    crowdControlled, stealthCapable, brushId, observedTick, true);
+        }
 
         public float hpRatio() {
             return maxHealth <= 0f ? 0f : health / maxHealth;

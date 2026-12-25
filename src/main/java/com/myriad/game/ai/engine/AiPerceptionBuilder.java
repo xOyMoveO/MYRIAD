@@ -36,9 +36,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -208,6 +211,7 @@ public final class AiPerceptionBuilder {
                     // while respecting true-stealth counterplay (Yingxiao stealth still requires true sight to target directly!).
                     boolean addVisible = fairlyVisible || (privilegedFull && !isStealthedInvisible);
                     if (addVisible) {
+                        boolean los = hasClearLineOfSight(level, self, other.position());
                         visibleEnemies.add(new AiObservation.EnemyHeroView(
                                 otherSeat.playerId(),
                                 otherSeat.lockedCharacterId(),
@@ -222,7 +226,8 @@ public final class AiPerceptionBuilder {
                                         || ControlStatusSystem.controls(other).root() > 0,
                                 AiHeroPool.isStealthHero(otherType),
                                 VisionSystem.brushAt(other.position()),
-                                now));
+                                now,
+                                los));
                     }
                     if (privilegedFull || (tacticalCombatIntel && fairlyVisible)) {
                         privilegedIntel.add(buildEnemyIntel(
@@ -283,6 +288,22 @@ public final class AiPerceptionBuilder {
         return new AiObservation(now, selfState, List.copyOf(allies), List.copyOf(visibleEnemies),
                 List.copyOf(objectives), List.copyOf(camps), List.copyOf(barriers),
                 List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(privilegedIntel));
+    }
+
+    /**
+     * Exact 3D collider raycast from shooter's eye to target chest/head so ranged AIs never waste
+     * arrows, magic bullets, or linear dashes firing blindly into hills, pillars, or walls.
+     */
+    public static boolean hasClearLineOfSight(ServerLevel level, Entity viewer, Vec3 targetFeetPos) {
+        if (level == null || viewer == null || targetFeetPos == null) return true;
+        Vec3 eye = viewer.getEyePosition();
+        Vec3 chest = targetFeetPos.add(0, 1.05, 0);
+        if (eye.distanceToSqr(chest) <= 2.25) return true;
+        var hitChest = level.clip(new ClipContext(eye, chest, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, viewer));
+        if (hitChest.getType() == HitResult.Type.MISS) return true;
+        Vec3 head = targetFeetPos.add(0, 1.50, 0);
+        var hitHead = level.clip(new ClipContext(eye, head, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, viewer));
+        return hitHead.getType() == HitResult.Type.MISS;
     }
 
     private static AiObservation.EnemyIntelView buildEnemyIntel(

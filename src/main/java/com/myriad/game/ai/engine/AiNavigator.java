@@ -52,9 +52,11 @@ public final class AiNavigator {
 
     private Vec3 progressAnchor;
     private long progressAnchorTick = -1_000_000L;
-    private int stuckStage = 0; // 0=ok, 1=sidestep, 2=replan, 3=fallback
+    private int stuckStage = 0; // 0=ok, 1=sidestep+replan, 2=pocket_escape, 3=macro_snap
     private int sidestepDir = 1;
     private long sidestepUntilTick = -1L;
+    private Vec3 pocketEscapeTarget;
+    private long pocketEscapeUntilTick = -1L;
     private boolean settledAtGoal = false;
 
     public record NavCommand(AiMotionController.MoveInput move, float desiredYaw, boolean narrowBridgeChoke) {}
@@ -72,6 +74,8 @@ public final class AiNavigator {
         progressAnchorTick = -1_000_000L;
         stuckStage = 0;
         sidestepUntilTick = -1L;
+        pocketEscapeTarget = null;
+        pocketEscapeUntilTick = -1L;
         settledAtGoal = false;
     }
 
@@ -143,30 +147,59 @@ public final class AiNavigator {
             return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
         }
 
-        // Unstuck progress monitor (14 ticks window) when actively traveling (>1.6b away).
+        // Unstuck progress monitor (12 ticks window) when actively traveling (>1.6b away).
         if (rawDistSqr <= 2.56) {
             stuckStage = 0;
+            pocketEscapeTarget = null;
             progressAnchor = pos;
             progressAnchorTick = now;
         } else if (progressAnchor == null) {
             progressAnchor = pos;
             progressAnchorTick = now;
-        } else if (now - progressAnchorTick >= 14L) {
-            if (horizDistSqr(pos, progressAnchor) < 0.30) {
+        } else if (now - progressAnchorTick >= 12L) {
+            if (horizDistSqr(pos, progressAnchor) < 0.35) {
                 stuckStage = Math.min(3, stuckStage + 1);
+                sidestepDir = -sidestepDir;
+                localPath = List.of();
+                macroPath = List.of();
                 if (stuckStage == 1) {
-                    sidestepDir = -sidestepDir;
-                    sidestepUntilTick = now + 8L;
-                    localPath = List.of();
+                    sidestepUntilTick = now + 7L;
                 } else {
-                    localPath = List.of();
-                    macroPath = List.of();
+                    // Physically unplug from L-corner / pillar pockets by stepping toward the most open nearby tile!
+                    AiArenaNavGrid grid = AiArenaNavGrid.active();
+                    Vec3 escape = grid != null ? grid.findLocalOpenEscape(pos) : null;
+                    if (escape != null) {
+                        pocketEscapeTarget = escape;
+                        pocketEscapeUntilTick = now + 14L;
+                    } else {
+                        sidestepUntilTick = now + 10L;
+                    }
                 }
             } else {
                 stuckStage = 0;
+                pocketEscapeTarget = null;
             }
             progressAnchor = pos;
             progressAnchorTick = now;
+        }
+
+        // Active corner-pocket escape takes brief priority to back out of wall/pillar snags cleanly!
+        if (pocketEscapeTarget != null && now <= pocketEscapeUntilTick) {
+            if (horizDistSqr(pos, pocketEscapeTarget) <= 0.64) {
+                pocketEscapeTarget = null;
+                pocketEscapeUntilTick = -1L;
+            } else {
+                Vec3 escDir = pocketEscapeTarget.subtract(pos).multiply(1, 0, 1);
+                if (escDir.lengthSqr() > 1.0E-5) {
+                    escDir = escDir.normalize();
+                    float yaw = (float) (Mth.atan2(escDir.z, escDir.x) * (180.0 / Math.PI)) - 90.0f;
+                    float rel = (float) Math.toRadians(Mth.wrapDegrees(yaw - self.getYRot()));
+                    boolean needJump = shouldJumpStepUp(level, pos, escDir);
+                    return new NavCommand(
+                            new AiMotionController.MoveInput(Mth.cos(rel), -Mth.sin(rel), needJump, false, false),
+                            yaw, false);
+                }
+            }
         }
 
         boolean escapingTower = avoidEnemyTowers && insideEnemyTowerRing(pos, obs);
@@ -185,19 +218,23 @@ public final class AiNavigator {
                 pathCursor = 0;
                 lastGoal = goal;
                 lastPlanTick = now;
-            } else if (AiSchedulerBudget.tryConsumeAStarSlot(now)) {
-                int nodeBudget = stuckStage >= 1 ? 160 : 72;
+            } else if (stuckStage >= 1 || AiSchedulerBudget.tryConsumeAStarSlot(now)) {
+                int nodeBudget = stuckStage >= 1 ? 160 : 80;
                 localPath = planLocalAStar(level, pos, goal, obs, effectiveAvoidTowers, nodeBudget);
                 pathCursor = 0;
                 lastGoal = goal;
                 lastPlanTick = now;
-            } else if (pathExhausted) {
+            } else if (pathExhausted && hasDirectClearWalk(level, self, pos, goal, obs, effectiveAvoidTowers)) {
                 localPath = List.of(goal);
                 pathCursor = 0;
             }
-        } else if (pathExhausted) {
+        } else if (pathExhausted && hasDirectClearWalk(level, self, pos, goal, obs, effectiveAvoidTowers)) {
             localPath = List.of(goal);
             pathCursor = 0;
+        }
+        if (localPath.isEmpty()) {
+            // Goal is directly inside/behind an impassable obstacle within local range: stop ramming the wall!
+            return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
         }
 
         while (pathCursor < localPath.size() - 1 && horizDistSqr(pos, localPath.get(pathCursor)) <= 1.69) {
@@ -255,9 +292,9 @@ public final class AiNavigator {
             boolean allowReplan,
             long now) {
         double dist2 = horizDistSqr(pos, rawGoal);
-        // Trigger macro navgrid whenever > 10b away, height differs, stuck, OR a wall/railing blocks
-        // direct walk even at 4..10b distance (e.g. long 45-block railings separating jungle from road!).
-        boolean blockedShort = dist2 > 16.0 && dist2 <= 100.0
+        // Trigger macro navgrid whenever > 10b away, height differs, stuck, OR a wall/post blocks
+        // direct walk even at 2.5..10b distance (e.g. lantern posts, corner planters, road railings!).
+        boolean blockedShort = dist2 > 6.25 && dist2 <= 100.0
                 && !hasDirectClearWalk(level, self, pos, rawGoal, obs, avoidEnemyTowers);
         boolean needsMacro = dist2 > 100.0 || blockedShort || Math.abs(rawGoal.y - pos.y) > 1.2 || stuckStage >= 1;
         if (!needsMacro) {
@@ -269,11 +306,11 @@ public final class AiNavigator {
             return nextStrategicWaypoint(obs, rawGoal);
         }
 
-        boolean macroGoalMoved = lastMacroGoal == null || horizDistSqr(lastMacroGoal, rawGoal) > 100.0;
+        boolean macroGoalMoved = lastMacroGoal == null || horizDistSqr(lastMacroGoal, rawGoal) > 64.0;
         boolean macroExpired = macroPath.isEmpty() || macroCursor >= macroPath.size()
                 || (now - lastMacroPlanTick >= 40L && dist2 > 225.0);
-        if (allowReplan && (macroGoalMoved || macroExpired || stuckStage >= 2)) {
-            if (stuckStage >= 2 || AiSchedulerBudget.tryConsumeAStarSlot(now)) {
+        if (allowReplan && (macroGoalMoved || macroExpired || stuckStage >= 1)) {
+            if (stuckStage >= 1 || AiSchedulerBudget.tryConsumeAStarSlot(now)) {
                 Vec3 startPt = stuckStage >= 2 ? grid.snapToWalkable(pos) : pos;
                 macroPath = grid.planMacroPath(startPt, rawGoal, obs, avoidEnemyTowers);
                 macroCursor = 0;
@@ -282,9 +319,9 @@ public final class AiNavigator {
             }
         }
         if (macroPath.isEmpty()) {
-            return nextStrategicWaypoint(obs, rawGoal);
+            return grid.snapToWalkable(rawGoal);
         }
-        while (macroCursor < macroPath.size() - 1 && horizDistSqr(pos, macroPath.get(macroCursor)) <= 12.25) {
+        while (macroCursor < macroPath.size() - 1 && horizDistSqr(pos, macroPath.get(macroCursor)) <= 9.0) {
             macroCursor++;
         }
         return macroPath.get(Math.min(macroCursor, macroPath.size() - 1));
@@ -322,16 +359,23 @@ public final class AiNavigator {
         }
         if (avoidTowers && segmentEntersEnemyTower(from, to, obs)) return false;
         if (!level.hasChunkAt(BlockPos.containing(to))) return false;
-        // Verify ground continuity at 1/3 and 2/3 along segment (no sprinting into chasms/railings).
-        for (double frac : new double[]{0.33, 0.67}) {
-            Vec3 sample = from.lerp(to, frac);
-            BlockPos sp = BlockPos.containing(sample.x, Math.floor(sample.y), sample.z);
-            if (findWalkableStep(level, sp) == null) return false;
-        }
-
-        // Check center AND left/right player-shoulder rays (+-0.35b) so 0.6b hitbox never snags railing posts!
+        // Sample exact fractional surface height every 0.75b along segment (never skips 1-block lantern/slab posts!).
         Vec3 horiz = to.subtract(from).multiply(1, 0, 1);
         double len = horiz.length();
+        int steps = Math.max(2, (int) Math.ceil(len / 0.75));
+        double prevSurfY = from.y;
+        BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
+        for (int s = 1; s <= steps; s++) {
+            double frac = (double) s / steps;
+            Vec3 sample = from.lerp(to, frac);
+            double nextSurfY = findStandableSurfaceY(level, mpos, Mth.floor(sample.x), Mth.floor(prevSurfY), Mth.floor(sample.z));
+            if (Double.isNaN(nextSurfY) || nextSurfY - prevSurfY > 1.1875 || prevSurfY - nextSurfY > 2.5) {
+                return false;
+            }
+            prevSurfY = nextSurfY;
+        }
+
+        // Check center AND left/right player-shoulder rays (+-0.35b) at both waist & head heights!
         Vec3 perp = len > 1.0E-4 ? new Vec3(-horiz.z / len, 0, horiz.x / len).scale(0.35) : Vec3.ZERO;
         var lowHit = level.clip(new ClipContext(from.add(0, 0.65, 0), to.add(0, 0.65, 0),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
@@ -343,13 +387,19 @@ public final class AiNavigator {
             var rightHit = level.clip(new ClipContext(from.add(-perp.x, 0.65, -perp.z), to.add(-perp.x, 0.65, -perp.z),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
             if (rightHit.getType() != HitResult.Type.MISS) return false;
+            var leftHigh = level.clip(new ClipContext(from.add(perp.x, 1.35, perp.z), to.add(perp.x, 1.35, perp.z),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
+            if (leftHigh.getType() != HitResult.Type.MISS) return false;
+            var rightHigh = level.clip(new ClipContext(from.add(-perp.x, 1.35, -perp.z), to.add(-perp.x, 1.35, -perp.z),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
+            if (rightHigh.getType() != HitResult.Type.MISS) return false;
         }
         var highHit = level.clip(new ClipContext(from.add(0, 1.35, 0), to.add(0, 1.35, 0),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
         return highHit.getType() == HitResult.Type.MISS;
     }
 
-    /** Bounded local A* on loaded chunks with strict node budget. */
+    /** Bounded local A* on loaded chunks with exact fractional step-height & anti-corner-clipping rules. */
     public static List<Vec3> planLocalAStar(
             ServerLevel level,
             Vec3 start,
@@ -359,16 +409,18 @@ public final class AiNavigator {
             int maxNodes) {
         BlockPos startCell = BlockPos.containing(start.x, Math.floor(start.y), start.z);
         BlockPos goalCell = BlockPos.containing(goal.x, Math.floor(goal.y), goal.z);
+        BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
 
-        record Node(BlockPos pos, double g, double f) {}
+        record Node(BlockPos pos, double surfY, double g, double f) {}
         PriorityQueue<Node> open = new PriorityQueue<>(Comparator.comparingDouble(Node::f));
         Map<BlockPos, BlockPos> cameFrom = new HashMap<>();
         Map<BlockPos, Double> gScore = new HashMap<>();
         Set<BlockPos> closed = new HashSet<>();
-        Map<Long, BlockPos> walkableCache = new HashMap<>();
-        final BlockPos unwalkableSentinel = new BlockPos(Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
 
-        open.add(new Node(startCell, 0.0, heuristic(startCell, goalCell)));
+        double startSurfY = findStandableSurfaceY(level, mpos, startCell.getX(), startCell.getY(), startCell.getZ());
+        if (Double.isNaN(startSurfY)) startSurfY = start.y;
+
+        open.add(new Node(startCell, startSurfY, 0.0, heuristic(startCell, goalCell)));
         gScore.put(startCell, 0.0);
 
         BlockPos bestVisited = startCell;
@@ -390,25 +442,25 @@ public final class AiNavigator {
             }
 
             for (int[] d : CARDINAL_AND_DIAG) {
-                // Prevent diagonal corner-clipping across wall posts / railing edges!
+                // Prevent diagonal corner-clipping across wall posts / 1.5b slabs / railings!
                 if (d[0] != 0 && d[1] != 0) {
-                    if (findWalkableStep(level, cur.pos.offset(d[0], 0, 0)) == null
-                            || findWalkableStep(level, cur.pos.offset(0, 0, d[1])) == null) {
+                    double syA = findStandableSurfaceY(level, mpos, cur.pos.getX() + d[0], cur.pos.getY(), cur.pos.getZ());
+                    double syB = findStandableSurfaceY(level, mpos, cur.pos.getX(), cur.pos.getY(), cur.pos.getZ() + d[1]);
+                    if (Double.isNaN(syA) || Double.isNaN(syB)
+                            || syA - cur.surfY > 1.1875 || cur.surfY - syA > 1.5
+                            || syB - cur.surfY > 1.1875 || cur.surfY - syB > 1.5) {
                         continue;
                     }
                 }
-                BlockPos probe = cur.pos.offset(d[0], 0, d[1]);
-                long colKey = probe.asLong();
-                BlockPos next = walkableCache.get(colKey);
-                if (next == null) {
-                    BlockPos found = findWalkableStep(level, probe);
-                    walkableCache.put(colKey, found == null ? unwalkableSentinel : found);
-                    next = found;
-                } else if (next == unwalkableSentinel) {
-                    next = null;
+                int nx = cur.pos.getX() + d[0];
+                int nz = cur.pos.getZ() + d[1];
+                double nextSurfY = findStandableSurfaceY(level, mpos, nx, Mth.floor(cur.surfY), nz);
+                if (Double.isNaN(nextSurfY) || nextSurfY - cur.surfY > 1.1875 || cur.surfY - nextSurfY > 2.5) {
+                    continue;
                 }
-                if (next == null || closed.contains(next)) continue;
-                Vec3 nextCenter = Vec3.atBottomCenterOf(next);
+                BlockPos next = new BlockPos(nx, Mth.floor(nextSurfY), nz);
+                if (closed.contains(next)) continue;
+                Vec3 nextCenter = new Vec3(nx + 0.5, nextSurfY, nz + 0.5);
                 if (blockedByEnemyBarrier(nextCenter, obs)) continue;
 
                 double stepCost = (d[0] != 0 && d[1] != 0) ? 1.414 : 1.0;
@@ -419,7 +471,7 @@ public final class AiNavigator {
                 if (tentativeG < gScore.getOrDefault(next, Double.POSITIVE_INFINITY)) {
                     cameFrom.put(next, cur.pos);
                     gScore.put(next, tentativeG);
-                    open.add(new Node(next, tentativeG, tentativeG + heuristic(next, goalCell)));
+                    open.add(new Node(next, nextSurfY, tentativeG, tentativeG + heuristic(next, goalCell)));
                 }
             }
         }
@@ -430,42 +482,19 @@ public final class AiNavigator {
             path.add(0, Vec3.atBottomCenterOf(p));
             p = cameFrom.get(p);
         }
-        if (path.isEmpty()) path.add(goal);
+        // CRITICAL: If local A* made zero progress (bestVisited == startCell), do NOT ram raw goal through a wall!
         return path;
     }
 
-    private static BlockPos findWalkableStep(ServerLevel level, BlockPos target) {
-        if (!level.hasChunkAt(target)) return null;
+    private static double findStandableSurfaceY(ServerLevel level, BlockPos.MutableBlockPos mpos, int x, int baseY, int z) {
+        if (!level.hasChunkAt(mpos.set(x, baseY, z))) return Double.NaN;
         for (int dy : new int[]{0, 1, -1, -2}) {
-            BlockPos cand = target.above(dy);
-            if (isStandable(level, cand)) return cand;
-        }
-        return null;
-    }
-
-    private static boolean isStandable(ServerLevel level, BlockPos feet) {
-        if (!level.hasChunkAt(feet)) return false;
-        BlockState atFeet = level.getBlockState(feet);
-        if (atFeet.is(Blocks.BARRIER) || !atFeet.getFluidState().isEmpty()
-                || AiArenaNavGrid.isTallBarrierBlock(atFeet)) return false;
-        BlockState atHead = level.getBlockState(feet.above());
-        if (!atHead.getCollisionShape(level, feet.above()).isEmpty() || !atHead.getFluidState().isEmpty()) return false;
-
-        var atFeetShape = atFeet.getCollisionShape(level, feet);
-        if (atFeetShape.isEmpty()) {
-            BlockState below = level.getBlockState(feet.below());
-            if (below.is(Blocks.BARRIER) || !below.getFluidState().isEmpty()
-                    || below.is(BlockTags.LEAVES) || AiArenaNavGrid.isTallBarrierBlock(below)) {
-                return false;
+            short surf16 = AiArenaNavGrid.standableSurface16(level, mpos, x, baseY + dy, z);
+            if (surf16 != Short.MIN_VALUE) {
+                return surf16 / 16.0;
             }
-            var belowShape = below.getCollisionShape(level, feet.below());
-            return !belowShape.isEmpty() && belowShape.max(Direction.Axis.Y) <= 1.01;
         }
-        double maxY = atFeetShape.max(Direction.Axis.Y);
-        if (maxY <= 0.625 && !atFeet.is(BlockTags.LEAVES)) {
-            return level.getBlockState(feet.above(2)).getCollisionShape(level, feet.above(2)).isEmpty();
-        }
-        return false;
+        return Double.NaN;
     }
 
     private static boolean shouldJumpStepUp(ServerLevel level, Vec3 pos, Vec3 dir) {
@@ -476,9 +505,11 @@ public final class AiNavigator {
         var aheadShape = aheadState.getCollisionShape(level, ahead);
         if (aheadShape.isEmpty()) return false;
         double stepHeight = (ahead.getY() + aheadShape.max(Direction.Axis.Y)) - pos.y;
-        if (stepHeight <= 0.62 || stepHeight > 1.25) return false;
-        return level.getBlockState(ahead.above()).getCollisionShape(level, ahead.above()).isEmpty()
-                && level.getBlockState(ahead.above(2)).getCollisionShape(level, ahead.above(2)).isEmpty();
+        if (stepHeight <= 0.62 || stepHeight > 1.20) return false;
+        // Never jump onto a 1.5b slab-topped or lantern-topped post!
+        BlockPos aboveAhead = ahead.above();
+        if (!level.getBlockState(aboveAhead).getCollisionShape(level, aboveAhead).isEmpty()) return false;
+        return level.getBlockState(ahead.above(2)).getCollisionShape(level, ahead.above(2)).isEmpty();
     }
 
     private static boolean blockedByEnemyBarrier(Vec3 point, AiObservation obs) {

@@ -134,31 +134,34 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
 
         // 4. Rift Crab Steal / Team Contest (routed cleanly across real-map bridges via AiArenaNavGrid!).
+        // Never abandon an active mid lane wave at Lv.1-2 just to start a full-HP Rift Crab in the jungle!
         AiObservation.CampView liveCrab = findLiveRiftCrab(obs);
         boolean stalemate = obs.arena().matchElapsedTicks() >= STALEMATE_TICKS;
+        boolean uncollectedWave = AiTeamCoordinator.hasUncollectedLaneWave(obs, myFaction);
         if (liveCrab != null) {
-            boolean teamCrabCall = teamPlan.call() == AiTeamCoordinator.PlayCall.STEAL_CRAB
-                    || teamPlan.call() == AiTeamCoordinator.PlayCall.TEAM_CRAB;
+            boolean stealCall = teamPlan.call() == AiTeamCoordinator.PlayCall.STEAL_CRAB;
+            boolean teamCrabCall = stealCall || teamPlan.call() == AiTeamCoordinator.PlayCall.TEAM_CRAB;
             boolean shouldLeaveLaneDefender = isDesignatedLaneAnchor(obs, seat)
-                    && isOwnOuterTowerPressured(obs, myFaction)
-                    && teamPlan.call() != AiTeamCoordinator.PlayCall.STEAL_CRAB;
-            if ((teamCrabCall || (!shouldLeaveLaneDefender && (self.hpRatio() >= 0.45f || stalemate)))
+                    && (isOwnOuterTowerPressured(obs, myFaction) || uncollectedWave)
+                    && !stealCall;
+            boolean readyForCrab = stealCall || stalemate || (self.level() >= 3 && !uncollectedWave);
+            if ((teamCrabCall || (!shouldLeaveLaneDefender && readyForCrab && self.hpRatio() >= 0.45f))
                     && !shouldLeaveLaneDefender) {
                 return new Plan(Directive.CONTEST_CRAB, liveCrab.pos(),
-                        teamPlan.call() == AiTeamCoordinator.PlayCall.STEAL_CRAB ? "steal_crab" : "contest_crab");
+                        stealCall ? "steal_crab" : "contest_crab");
             }
         }
 
-        // 5. Critical HP safety (lowered from 34% -> 26% so healthy/medium-HP AIs stop abandoning fights!).
-        float criticalMacroHp = self.role().isFrontline() ? 0.24f : 0.28f;
+        // 5. Critical HP safety (0.28 frontline / 0.32 ranged when out of pills -> eliminates 30%-HP tower-freeze!).
+        float criticalMacroHp = self.role().isFrontline() ? 0.28f : 0.32f;
         if (self.hpRatio() < criticalMacroHp && !self.inOwnFountain() && !self.hasHealingPill()) {
             recoveringToFountain = true;
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "critical_hp_retreat");
         }
 
-        // 6. Coordinated Shutdown Pincer Collapse (HARD): flanker routes via real-map side corridor,
-        // main squad collapses straight onto the isolated / fed carry!
-        if (teamPlan.call() == AiTeamCoordinator.PlayCall.SHUTDOWN_COLLAPSE && teamPlan.primaryObjective() != null) {
+        // 6. Coordinated Shutdown Pincer Collapse (HARD): only when no mid wave is being abandoned!
+        if (!uncollectedWave && teamPlan.call() == AiTeamCoordinator.PlayCall.SHUTDOWN_COLLAPSE
+                && teamPlan.primaryObjective() != null) {
             if (self.playerId().equals(teamPlan.flankerId()) && teamPlan.flankWaypoint() != null
                     && self.pos().distanceToSqr(teamPlan.primaryObjective()) > 144.0) {
                 return new Plan(Directive.SCREEN_ALLY, teamPlan.flankWaypoint(), "pincer_flank");
@@ -166,23 +169,21 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return new Plan(Directive.HOLD_MID_LANE, teamPlan.primaryObjective(), "pincer_collapse");
         }
 
-        // 7. Early-Game / Elastic Wing Camp Farming (fixes Lv.2-3 starvation on cherry_v3 320% camp XP!).
-        // Designated roamer clears safe own-side small camps early (Lv.1+ for small, Lv.4+ for heavy)
-        // without the broken 30-block cap that ignored every single real-map wing camp!
+        // 7. Early-Game / Elastic Wing Camp Farming (ONLY when lane wave is already cleared/not clashing!).
         if (self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
-                && self.hpRatio() >= 0.55f) {
+                && self.hpRatio() >= 0.55f && !uncollectedWave) {
             return new Plan(Directive.CLEAR_WING_CAMP, teamPlan.junglerCampPos(), "team_tempo_wing_farm");
         }
-        if (!isDesignatedLaneAnchor(obs, seat)
-                && self.hpRatio() >= 0.62f
+        if (!uncollectedWave
+                && !isDesignatedLaneAnchor(obs, seat)
+                && self.level() >= 3
+                && self.hpRatio() >= 0.65f
                 && obs.visibleEnemies().isEmpty()
                 && !anyAllyInjuredInLane(obs)) {
             AiObservation.CampView wingCamp = AiTeamCoordinator.findBestOwnSideCamp(
                     obs, myFaction, self.pos(), self.level());
             if (wingCamp != null) {
                 boolean heavy = wingCamp.typeId().contains("jade_beast") || wingCamp.typeId().contains("heavy_walker");
-                // Allow small camps from Lv.1 (after 0:20 when first wave hasn't clashed or between waves),
-                // while still keeping heavy camps gated behind Lv.4+!
                 if (!heavy || self.level() >= 4) {
                     return new Plan(Directive.CLEAR_WING_CAMP, wingCamp.pos(), "elastic_wing_farm");
                 }
@@ -193,9 +194,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (teamPlan.call() == AiTeamCoordinator.PlayCall.REGROUP_STAGING && teamPlan.primaryObjective() != null) {
             return new Plan(Directive.SCREEN_ALLY, teamPlan.primaryObjective(), "team_regroup");
         }
-        Vec3 stagingPoint = computeGoalStagingPoint(obs, myFaction);
-        if (stagingPoint != null) {
-            return new Plan(Directive.SCREEN_ALLY, stagingPoint, "goal_staging_regroup");
+        if (!uncollectedWave) {
+            Vec3 stagingPoint = computeGoalStagingPoint(obs, myFaction);
+            if (stagingPoint != null) {
+                return new Plan(Directive.SCREEN_ALLY, stagingPoint, "goal_staging_regroup");
+            }
         }
 
         // 9. When far behind in level against a fed solo enemy carry and alone -> play safely near own front tower
@@ -207,11 +210,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             }
         }
 
-        // 10. Flank positioning when mid fight is brewing and we are the assigned flanker!
-        if (seat != null && seat.difficulty() == AiDifficulty.HARD
+        // 10. Flank positioning when mid wave is clear and fight is brewing (never abandon wave to wander jungle!).
+        if (!uncollectedWave && seat != null && seat.difficulty() == AiDifficulty.HARD
                 && self.playerId().equals(teamPlan.flankerId())
                 && teamPlan.flankWaypoint() != null
-                && self.hpRatio() >= 0.60f
+                && self.level() >= 4
+                && self.hpRatio() >= 0.65f
                 && self.pos().distanceToSqr(teamPlan.flankWaypoint()) > 36.0) {
             return new Plan(Directive.HOLD_MID_LANE, teamPlan.flankWaypoint(), "side_flank_approach");
         }
@@ -279,9 +283,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             recoveringToFountain = true;
             return;
         }
-        // In the field: only latch hard fountain recovery when critically low (don't flee at 38% HP if you have a potion or winning fight!).
-        float criticalCut = self.role().isFrontline() ? 0.24f : 0.28f;
-        if (self.hpRatio() < criticalCut && !crystalCriticalEmergency) {
+        // In the field: latch hard fountain recovery when critically low without a pill (closes 30%-HP tower freeze!).
+        float criticalCut = self.role().isFrontline() ? 0.28f : 0.32f;
+        if (self.hpRatio() < criticalCut && !self.hasHealingPill() && !crystalCriticalEmergency) {
             recoveringToFountain = true;
         }
     }

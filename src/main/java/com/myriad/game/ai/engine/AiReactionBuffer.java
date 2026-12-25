@@ -65,6 +65,7 @@ public final class AiReactionBuffer {
         public float lastKnownShield;
         public boolean crowdControlled;
         public boolean stealthCapable;
+        public boolean hasLineOfSight = true;
         public long lastObservedTick;
         public long lostSightAtTick = -1L;
         public VanishReason vanishReason = VanishReason.NONE;
@@ -85,6 +86,7 @@ public final class AiReactionBuffer {
             this.lastKnownShield = v.shield();
             this.crowdControlled = v.crowdControlled();
             this.stealthCapable = v.stealthCapable();
+            this.hasLineOfSight = v.lineOfSight();
             this.lastObservedTick = v.observedTick();
             this.lostSightAtTick = -1L;
             this.vanishReason = VanishReason.NONE;

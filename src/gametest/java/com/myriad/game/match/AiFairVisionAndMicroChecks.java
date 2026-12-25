@@ -378,6 +378,36 @@ public final class AiFairVisionAndMicroChecks {
         var decFar = farMicro.evaluate(farBuf.latestAvailable(), farBuf, new Vec3(0, 64, 0), 570);
         suite.check(decFar.stance() == AiMicroEngine.Stance.ENGAGE && decFar.moveGoal().x > 25.0,
                 "AI actively engages lone visible enemy at 34b instead of camping under tower (goalX=" + decFar.moveGoal().x + ")");
+
+        // Scenario E: Wave-first laning discipline! When an active enemy minion wave is right at mid (x=4)
+        // and a healthy enemy hero is 28b off to the side (x=28), AI stays on the wave instead of chasing off-lane!
+        var activeMidMinion = new AiObservation.ObjectiveView(
+                UUID.randomUUID(), "MINION", Faction.DESTRUCTION, 0, new Vec3(4, 64, 0), 120f, 300f, null, 0.0);
+        var sideHero = List.of(enemyView(enemy1, new Vec3(28, 64, 10), Vec3.ZERO, 95f, 100f, false, 580));
+        var waveFirstObs = syntheticObs(580, selfId, new Vec3(0, 64, 0), AiHeroPool.Role.VANGUARD, 100f,
+                List.of(), sideHero, List.of(activeMidMinion));
+        AiReactionBuffer waveBuf = new AiReactionBuffer(AiDifficulty.HARD, 41L);
+        waveBuf.ingest(waveFirstObs, 580);
+        waveBuf.flushAvailable(585);
+        AiMicroEngine waveMicro = new AiMicroEngine();
+        var decWave = waveMicro.evaluate(waveBuf.latestAvailable(), waveBuf, new Vec3(3, 64, 0), 585);
+        suite.check(decWave.focusEnemyId() == null && decWave.moveGoal().distanceTo(new Vec3(3, 64, 0)) <= 1.0,
+                "AI farms active dying minion wave instead of abandoning lane to chase healthy hero 28b away: focus=" + decWave.focusEnemyId());
+
+        // Scenario F: Wall-occluded ranged target (!hasLineOfSight)! Ranged DPS at 12b behind a pillar/hill
+        // MUST advance/reposition toward enemy to open sightline instead of freezing at 12b shooting rock!
+        var wallBlockedEnemy = List.of(new AiObservation.EnemyHeroView(
+                enemy1, "hanze", AiHeroPool.Role.MAGE, new Vec3(12, 64, 0), Vec3.ZERO, 0f,
+                95f, 100f, 0f, false, false, null, 590, false));
+        var losBlockedObs = syntheticObs(590, selfId, new Vec3(0, 64, 0), AiHeroPool.Role.RANGED_DPS, 100f,
+                List.of(), wallBlockedEnemy, List.of());
+        AiReactionBuffer losBuf = new AiReactionBuffer(AiDifficulty.HARD, 42L);
+        losBuf.ingest(losBlockedObs, 590);
+        losBuf.flushAvailable(595);
+        AiMicroEngine losMicro = new AiMicroEngine();
+        var decLos = losMicro.evaluate(losBuf.latestAvailable(), losBuf, new Vec3(0, 64, 0), 595);
+        suite.check(decLos.moveGoal().x >= 10.0,
+                "ranged AI with blocked 3D line-of-sight repositions around obstacle instead of freezing behind wall (goalX=" + decLos.moveGoal().x + ")");
     }
 
     private static void testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(
@@ -534,6 +564,43 @@ public final class AiFairVisionAndMicroChecks {
         });
         suite.check(!localSteppedOnWall,
                 "local A* strictly rejects stepping onto 1.5b tuff_brick_wall railing");
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+
+        // 2f. 1.5b slab-topped pillars (chiseled_tuff_bricks + polished_tuff_slab), lantern posts
+        // (chiseled_tuff_bricks + lantern), and L-corner wall-embedded posts (exact Cherry Front stuck spots!):
+        // MUST be strictly rejected as unjumpable so AIs route cleanly AROUND them!
+        BlockPos postOrigin = new BlockPos(120, 64, 198);
+        for (int dx = 0; dx <= 10; dx++) {
+            for (int dz = -2; dz <= 4; dz++) {
+                level.setBlockAndUpdate(postOrigin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 3; dy++) {
+                    level.setBlockAndUpdate(postOrigin.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        // Build a continuous barrier along dx=5 using slab-topped pillar (dz=-1..0), lantern post (dz=1),
+        // and wall-flanked corner post (wall at dz=2, chiseled at dz=3, wall at dx=4,dz=3), leaving ONLY dz=-2 open!
+        level.setBlockAndUpdate(postOrigin.offset(5, 0, -1), Blocks.CHISELED_TUFF_BRICKS.defaultBlockState());
+        level.setBlockAndUpdate(postOrigin.offset(5, 1, -1), Blocks.POLISHED_TUFF_SLAB.defaultBlockState());
+        level.setBlockAndUpdate(postOrigin.offset(5, 0, 0), Blocks.CHISELED_TUFF_BRICKS.defaultBlockState());
+        level.setBlockAndUpdate(postOrigin.offset(5, 1, 0), Blocks.POLISHED_TUFF_SLAB.defaultBlockState());
+        level.setBlockAndUpdate(postOrigin.offset(5, 0, 1), Blocks.CHISELED_TUFF_BRICKS.defaultBlockState());
+        level.setBlockAndUpdate(postOrigin.offset(5, 1, 1), Blocks.LANTERN.defaultBlockState());
+        level.setBlockAndUpdate(postOrigin.offset(5, 0, 2), Blocks.TUFF_BRICK_WALL.defaultBlockState());
+        level.setBlockAndUpdate(postOrigin.offset(5, 0, 3), Blocks.CHISELED_TUFF_BRICKS.defaultBlockState());
+        level.setBlockAndUpdate(postOrigin.offset(4, 0, 3), Blocks.TUFF_BRICK_WALL.defaultBlockState());
+        level.setBlockAndUpdate(postOrigin.offset(5, 0, 4), Blocks.TUFF_BRICK_WALL.defaultBlockState());
+
+        Vec3 postStart = Vec3.atBottomCenterOf(postOrigin.offset(2, 0, 1));
+        Vec3 postGoal = Vec3.atBottomCenterOf(postOrigin.offset(8, 0, 1));
+        var postObs = syntheticObsWithWaypoints(20, selfId, postStart, List.of(postStart, postGoal), MatchTempo.CHERRY_V3);
+        List<Vec3> postLocalPath = AiNavigator.planLocalAStar(level, postStart, postGoal, postObs, false, 160);
+        boolean climbedPost = postLocalPath.stream().anyMatch(p -> {
+            BlockPos bp = BlockPos.containing(p);
+            return bp.getX() == postOrigin.getX() + 5 && bp.getZ() >= postOrigin.getZ() - 1;
+        });
+        suite.check(!postLocalPath.isEmpty() && !climbedPost && postLocalPath.getLast().distanceTo(postGoal) <= 2.5,
+                "local A* rejects 1.5b slab-topped pillars, lantern posts & wall-corner posts and detours cleanly around them");
         com.myriad.game.ai.engine.AiArenaNavGrid.clear();
 
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
