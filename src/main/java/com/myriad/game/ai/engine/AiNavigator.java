@@ -34,11 +34,11 @@ public final class AiNavigator {
     private List<Vec3> localPath = List.of();
     private int pathCursor = 0;
     private Vec3 lastGoal;
-    private long lastPlanTick = Long.MIN_VALUE;
+    private long lastPlanTick = -1_000_000L;
 
     // Unstuck progress monitor
     private Vec3 progressAnchor;
-    private long progressAnchorTick = Long.MIN_VALUE;
+    private long progressAnchorTick = -1_000_000L;
     private int stuckStage = 0; // 0=ok, 1=sidestep, 2=replan, 3=fallback
     private int sidestepDir = 1;
     private long sidestepUntilTick = -1L;
@@ -49,9 +49,9 @@ public final class AiNavigator {
         localPath = List.of();
         pathCursor = 0;
         lastGoal = null;
-        lastPlanTick = Long.MIN_VALUE;
+        lastPlanTick = -1_000_000L;
         progressAnchor = null;
-        progressAnchorTick = Long.MIN_VALUE;
+        progressAnchorTick = -1_000_000L;
         stuckStage = 0;
         sidestepUntilTick = -1L;
     }

@@ -74,6 +74,7 @@ public final class AiFoundationChecks {
         MinecraftServer server = helper.getLevel().getServer();
         var suite = new ArenaFixtureChecks.Suite(server);
         try {
+            AiMatchRuntime.setDefaultControllerFactory(seat -> AiSeatController.IDLE);
             suite.install();
             suite.command("myriad mod on");
             suite.command("myriad arena 3v3");

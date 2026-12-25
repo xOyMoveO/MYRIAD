@@ -75,7 +75,7 @@ public final class AiPerceptionBuilder {
         Vec3 ownCrystal = ownCrystalPos == null ? ownFountain : Vec3.atBottomCenterOf(ownCrystalPos);
         Vec3 enemyCrystal = enemyCrystalPos == null ? enemyFountain : Vec3.atBottomCenterOf(enemyCrystalPos);
 
-        boolean inOwnFountain = self.position().distanceToSqr(ownFountain) <= 81.0;
+        boolean inOwnFountain = com.myriad.game.BaseRules.canBuySupplies(self);
         var selfCtrl = ControlStatusSystem.controls(self);
         var selfState = new AiObservation.SelfState(
                 self.getUUID(),

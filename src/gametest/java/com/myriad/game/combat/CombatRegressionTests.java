@@ -122,6 +122,7 @@ public final class CombatRegressionTests {
         register("ai_lobby_arbitration", com.myriad.game.match.AiLobbyArbitrationChecks::run);
         register("ai_draft_lifecycle", com.myriad.game.match.AiDraftAndLifecycleChecks::run);
         register("ai_fair_vision_micro", com.myriad.game.match.AiFairVisionAndMicroChecks::run);
+        register("ai_macro_and_heroes", com.myriad.game.match.AiMacroAndHeroRosterChecks::run);
         register("arena_switch", ArenaSwitchRegression::run);
         register("battle_tuning", BattleTuningChecks::run);
         register("battlefield_buildings", BattlefieldBuildingChecks::run);

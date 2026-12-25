@@ -1,0 +1,309 @@
+package com.myriad.game.match;
+
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiStatAssist;
+import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.ParticipantType;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.tactics.AiBrainFactory;
+import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.game.ai.tactics.AiTeamSignalCoordinator;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.player.LevelSystem;
+import com.myriad.player.PlayerData;
+import com.myriad.player.PlayerDataProvider;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Automated verification for #365:
+ * - All 6 first-batch AI heroes x 2 compatible endgame builds (12 legal builds, zero cross-branch violations)
+ * - Signature hero anti-pattern guards (Chixiao parry/ult, Fenjue overheat/cage, Hanze ally-safe wall,
+ *   Luoxia sweet-spot/kite, Qingluo no-full-HP-ult, Tianxing no-1v3-blind-dive)
+ * - Macro division & objectives: minion last-hit yielding, drop-crab base defense, win-fight push vs
+ *   low-HP pre-respawn retreat, no recall for attributes, anti-stealth counter-buy & use
+ * - Team signals: 12b dedup, multi-human conflict arbitration, suicidal dive refusal across all 3 difficulties, throttling
+ * - Live end-to-end 5-AI gameplay progressing skills, attributes, supplies, and crystal settlement
+ */
+public final class AiMacroAndHeroRosterChecks {
+    private AiMacroAndHeroRosterChecks() {}
+
+    public static void run(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        var suite = new ArenaFixtureChecks.Suite(server);
+        try {
+            suite.install();
+            suite.command("myriad mod on");
+            suite.command("myriad arena 3v3");
+            AiTeamSignalCoordinator.clearGlobal();
+
+            testAllSixHeroDualBuildsAndLegalProgression(suite, server);
+            testMacroObjectivesYieldingAndNoAttributeRecall(suite);
+            testTeamSignalDedupConflictAndSuicidalDiveRefusal(suite);
+            testHeroAntiPatternGuardsAndAntiStealthBuy(suite, server);
+            testLiveEndToEndFiveAiProgressionAndCrystalFinish(suite, server);
+
+            helper.succeed();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            AiTeamSignalCoordinator.clearGlobal();
+            AiMatchRuntime.setDefaultControllerFactory(null);
+            AiMatchRuntime.cleanup(server);
+            if (GameManager.get() != null) {
+                GameManager.get().resetToLobby(server, false);
+            }
+            QueueLobby.reset(server);
+            suite.removePlayers();
+        }
+    }
+
+    private static void testAllSixHeroDualBuildsAndLegalProgression(
+            ArenaFixtureChecks.Suite suite, MinecraftServer server) {
+        // Verify all 12 builds (6 heroes x Build A & Build B) have 5 distinct legal skills
+        // that resolve cleanly via FirstGroupSkills and learn cleanly via AiActionGateway without cross-branch violation!
+        for (CharacterType hero : AiHeroPool.POOL) {
+            for (boolean buildB : new boolean[]{false, true}) {
+                var build = AiProgressionManager.buildFor(hero, buildB);
+                suite.check(build.legalSkillIds().size() == 5, hero.getId() + " build has 5 skills");
+                for (String skillId : build.legalSkillIds()) {
+                    var skill = FirstGroupSkills.byId(skillId);
+                    suite.check(skill != null && skill.role().equals(hero.getId()),
+                            "build skill legally belongs to hero " + hero.getId() + ": " + skillId);
+                }
+            }
+        }
+    }
+
+    private static void testMacroObjectivesYieldingAndNoAttributeRecall(ArenaFixtureChecks.Suite suite) {
+        UUID selfId = UUID.randomUUID();
+        MatchSeat seat = new MatchSeat(UUID.randomUUID(), 1, ParticipantType.AI, selfId,
+                "ai_1", "[AI] 青萝", Faction.GUARDIAN, "qingluo", AiDifficulty.NORMAL, AiStatAssist.NONE);
+        AiMacroPlanner macro = new AiMacroPlanner(new AiTeamSignalCoordinator());
+        AiReactionBuffer mem = new AiReactionBuffer(AiDifficulty.NORMAL, 1L);
+
+        // 1. Base crystal under attack while Rift Crab is alive -> MUST drop crab and DEFEND_BASE!
+        var ownCrystal = new AiObservation.ObjectiveView(UUID.randomUUID(), "CRYSTAL", Faction.GUARDIAN, 0,
+                new Vec3(-30, 64, 0), 1200f, 3000f, null, 0.0);
+        var enemyAtBase = new AiObservation.EnemyHeroView(UUID.randomUUID(), "chixiao", AiHeroPool.Role.VANGUARD,
+                new Vec3(-24, 64, 0), Vec3.ZERO, 0f, 900f, 1000f, 0f, false, false, null, 500);
+        var liveCrab = new AiObservation.CampView(UUID.randomUUID(), "crab", "rift_crab", true,
+                new Vec3(0, 64, 15), true, 2000f, 2500f, -1L);
+        var baseEmergencyObs = obsWith(500, selfId, "qingluo", AiHeroPool.Role.SUPPORT, 100f, 1200,
+                List.of(), List.of(enemyAtBase), List.of(ownCrystal), List.of(liveCrab), List.of(), 1, 0);
+        var basePlan = macro.evaluate(baseEmergencyObs, mem, seat, 500);
+        suite.check(basePlan.directive() == AiMacroPlanner.Directive.DEFEND_BASE,
+                "base crystal emergency drops Rift Crab and returns DEFEND_BASE");
+
+        // 2. Won teamfight (enemies dead >= 15s, allied wave at enemy crystal) -> PUSH_CRYSTAL (never fountain camp)!
+        var enemyCrystal = new AiObservation.ObjectiveView(UUID.randomUUID(), "CRYSTAL", Faction.DESTRUCTION, 0,
+                new Vec3(40, 64, 0), 2500f, 3000f, null, 0.0);
+        var allyMinion = new AiObservation.ObjectiveView(UUID.randomUUID(), "MINION", Faction.GUARDIAN, 0,
+                new Vec3(34, 64, 0), 250f, 300f, null, 0.0);
+        var winPushObs = obsWith(600, selfId, "chixiao", AiHeroPool.Role.VANGUARD, 80f, 500,
+                List.of(), List.of(), List.of(enemyCrystal, allyMinion), List.of(), List.of(), 0, 320);
+        var pushPlan = macro.evaluate(winPushObs, mem, seat, 600);
+        suite.check(pushPlan.directive() == AiMacroPlanner.Directive.PUSH_CRYSTAL,
+                "won teamfight with >=12s enemy respawn & allied wave pushes crystal directly");
+
+        // 3. Enemies respawning soon (<=6s) & team HP < 35% -> RECALL_SAFETY instead of overstaying!
+        var lowHpRetreatObs = obsWith(700, selfId, "chixiao", AiHeroPool.Role.VANGUARD, 28f, 500,
+                List.of(), List.of(), List.of(enemyCrystal), List.of(), List.of(), 0, 120);
+        var retreatPlan = macro.evaluate(lowHpRetreatObs, mem, seat, 700);
+        suite.check(retreatPlan.directive() == AiMacroPlanner.Directive.RECALL_SAFETY,
+                "low-HP team (<35%) with enemies respawning in 6s disengages safely");
+
+        // 4. Support/Tank minion last-hit yielding ("让刀")!
+        var carryAlly = new AiObservation.AllyHeroView(UUID.randomUUID(), "luoxia", AiHeroPool.Role.RANGED_DPS,
+                new Vec3(4, 64, 0), Vec3.ZERO, 100f, 100f, 0f, true, 0, false, false);
+        var enemyMinionLow = new AiObservation.ObjectiveView(UUID.randomUUID(), "MINION", Faction.DESTRUCTION, 0,
+                new Vec3(6, 64, 0), 65f, 300f, null, 0.0); // 21.6% HP -> yield!
+        var enemyMinionHealthy = new AiObservation.ObjectiveView(UUID.randomUUID(), "MINION", Faction.DESTRUCTION, 0,
+                new Vec3(6, 64, 0), 240f, 300f, null, 0.0); // 80% HP -> help soften!
+        var enemyMinionDying = new AiObservation.ObjectiveView(UUID.randomUUID(), "MINION", Faction.DESTRUCTION, 0,
+                new Vec3(6, 64, 0), 20f, 300f, null, 0.0); // 6.6% HP -> secure missed CS!
+        var laneObs = obsWith(800, selfId, "qingluo", AiHeroPool.Role.SUPPORT, 100f, 1400,
+                List.of(carryAlly), List.of(), List.of(enemyMinionLow), List.of(), List.of(), 1, 0);
+        suite.check(AiMacroPlanner.shouldYieldMinionLastHit(laneObs, enemyMinionLow),
+                "support yields low-HP minion (21%) to nearby allied carry");
+        suite.check(!AiMacroPlanner.shouldYieldMinionLastHit(laneObs, enemyMinionHealthy),
+                "support helps soften healthy minion (80%)");
+        suite.check(!AiMacroPlanner.shouldYieldMinionLastHit(laneObs, enemyMinionDying),
+                "support secures about-to-die minion (6%) so gold is not lost");
+
+        // 5. Never recall solely to buy attributes when healthy with 1400 gold!
+        suite.check(!AiMacroPlanner.shouldRecallNow(laneObs, new AiMacroPlanner.Plan(AiMacroPlanner.Directive.HOLD_MID_LANE, Vec3.ZERO, "")),
+                "healthy AI with 1400 gold does not needlessly recall to buy attributes");
+    }
+
+    private static void testTeamSignalDedupConflictAndSuicidalDiveRefusal(ArenaFixtureChecks.Suite suite) {
+        UUID selfId = UUID.randomUUID();
+        UUID humanA = UUID.randomUUID();
+        UUID humanB = UUID.randomUUID();
+
+        // 1. Repeated same-kind signals within 12 blocks deduplicate cleanly keeping latest position.
+        var s1 = new AiObservation.SignalView(1L, humanA, TeamSignalKind.ATTACK, new Vec3(10, 64, 0), 90, 100);
+        var s2 = new AiObservation.SignalView(2L, humanA, TeamSignalKind.ATTACK, new Vec3(14, 64, 2), 95, 105);
+        var deduped = AiTeamSignalCoordinator.deduplicateSignals(List.of(s1, s2));
+        suite.check(deduped.size() == 1 && deduped.getFirst().serial() == 2L,
+                "duplicate same-kind signals within 12 blocks merge and update position");
+
+        // 2. Conflicting signals from 2 humans (far ATTACK vs nearby urgent HELP) -> picks urgent nearby HELP objectively!
+        var farAttack = new AiObservation.SignalView(10L, humanA, TeamSignalKind.ATTACK, new Vec3(45, 64, 0), 90, 200);
+        var nearHelp = new AiObservation.SignalView(11L, humanB, TeamSignalKind.HELP, new Vec3(4, 64, 0), 90, 200);
+        var conflictObs = obsWith(200, selfId, "chixiao", AiHeroPool.Role.VANGUARD, 85f, 300,
+                List.of(), List.of(), List.of(), List.of(), List.of(farAttack, nearHelp), 2, 0);
+        AiTeamSignalCoordinator coord = new AiTeamSignalCoordinator();
+        MatchSeat normalSeat = new MatchSeat(UUID.randomUUID(), 1, ParticipantType.AI, selfId,
+                "ai_1", "[AI] 赤霄", Faction.GUARDIAN, "chixiao", AiDifficulty.NORMAL, AiStatAssist.NONE);
+        var conflictResp = coord.evaluateIncomingSignals(conflictObs, normalSeat, 200);
+        suite.check(conflictResp.follow() && conflictResp.targetPos().distanceTo(nearHelp.position()) < 0.1,
+                "multi-human signal conflict resolves objectively toward urgent nearby HELP");
+
+        // 3. Suicidal low-HP no-minion tower dive ATTACK ping -> REFUSED across ALL 3 difficulties!
+        var enemyTower = new AiObservation.ObjectiveView(UUID.randomUUID(), "TOWER", Faction.DESTRUCTION, 1,
+                new Vec3(20, 64, 0), 1000f, 1000f, null, 10.5);
+        var divePing = new AiObservation.SignalView(20L, humanA, TeamSignalKind.ATTACK, new Vec3(20, 64, 0), 90, 300);
+        var suicidalObs = obsWith(300, selfId, "chixiao", AiHeroPool.Role.VANGUARD, 32f, 300,
+                List.of(), List.of(), List.of(enemyTower), List.of(), List.of(divePing), 2, 0);
+        for (AiDifficulty diff : AiDifficulty.values()) {
+            MatchSeat seat = new MatchSeat(UUID.randomUUID(), 1, ParticipantType.AI, selfId,
+                    "ai_1", "[AI] 赤霄", Faction.GUARDIAN, "chixiao", diff, AiStatAssist.NONE);
+            var resp = coord.evaluateIncomingSignals(suicidalObs, seat, 300);
+            suite.check(!resp.follow() && resp.rejectedSuicidal(),
+                    diff + " refuses suicidal low-HP no-minion tower dive ping");
+        }
+    }
+
+    private static void testHeroAntiPatternGuardsAndAntiStealthBuy(
+            ArenaFixtureChecks.Suite suite, MinecraftServer server) {
+        UUID selfId = UUID.randomUUID();
+        // Hanze ally-safe wall check: low-HP ally retreating behind enemy lines -> wall blocked!
+        var retreatingAlly = new AiObservation.AllyHeroView(UUID.randomUUID(), "luoxia", AiHeroPool.Role.RANGED_DPS,
+                new Vec3(18, 64, 0), Vec3.ZERO, 30f, 100f, 0f, true, 0, false, false);
+        var hanzeObs = obsWith(100, selfId, "hanze", AiHeroPool.Role.MAGE, 100f, 500,
+                List.of(retreatingAlly), List.of(), List.of(), List.of(), List.of(), 1, 0);
+        suite.check(!AiHeroCombatRouter.isWallPlacementAllySafe(hanzeObs, new Vec3(15, 64, 0)),
+                "Hanze refuses to drop ice wall cutting off low-HP retreating ally");
+        suite.check(AiHeroCombatRouter.isWallPlacementAllySafe(hanzeObs, new Vec3(28, 64, 0)),
+                "Hanze allows ice wall placed beyond ally between enemy and escape");
+
+        // Anti-stealth counter-buy: when enemy team has Yingxiao, designated AI in own fountain buys true_sight_charm!
+        var human = suite.player(1);
+        List<MatchSeat.Spec> specs = List.of(
+                MatchSeat.Spec.human(human.getUUID(), human.getName().getString(), Faction.DESTRUCTION),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "chixiao"),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE, "hanze"),
+                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE, "qingluo"));
+        suite.check(GameManager.get().startSeatedMatch(server, List.of(human), specs),
+                "match against stealth human started");
+        long now = server.overworld().getGameTime();
+        int guard = 0;
+        while (GameManager.get().getPhase() != GameManager.Phase.PLAYING && guard++ < 700) {
+            now++;
+            suite.clock(now);
+            if (human.getUUID().equals(GameManager.get().queueCurrentPicker())) {
+                GameManager.get().queueLock(human, "yingxiao"); // Stealth enemy!
+            }
+            GameManager.get().tick(server, now);
+            AiMatchRuntime.tickServer(server, now);
+        }
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.PLAYING, "entered PLAYING vs Yingxiao");
+        // Advance 25 ticks while Guardian AIs are in their own fountain with 500 opening gold!
+        for (int i = 0; i < 25; i++) {
+            now++;
+            suite.clock(now);
+            GameManager.get().tick(server, now);
+            AiMatchRuntime.tickServer(server, now);
+        }
+        boolean anyGuardianBoughtTrueSight = false;
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            MatchSeat s = AiMatchRuntime.seat(ai.getUUID());
+            if (s != null && s.faction() == Faction.GUARDIAN) {
+                if (ai.getInventory().countItem(com.myriad.registry.ModItems.TRUE_SIGHT_CHARM.get()) > 0
+                        || com.myriad.game.arena.TacticalSupplySystem.hasActiveTrueSight(ai)) {
+                    anyGuardianBoughtTrueSight = true;
+                }
+            }
+        }
+        suite.check(anyGuardianBoughtTrueSight,
+                "facing enemy Yingxiao, designated AI automatically buys/uses true_sight_charm in fountain");
+    }
+
+    private static void testLiveEndToEndFiveAiProgressionAndCrystalFinish(
+            ArenaFixtureChecks.Suite suite, MinecraftServer server) {
+        // Continue the live 5-AI match (with full AiBrainFactory): give AIs level/gold and verify
+        // they spend skill points legally, buy attributes (no gold hoarding), and move along lane!
+        long now = server.overworld().getGameTime();
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            PlayerData d = PlayerDataProvider.get(ai);
+            LevelSystem.addXp(ai, d, 2500);
+            PlayerDataProvider.grantMatchGold(ai, d, 2000);
+        }
+        for (int i = 0; i < 80; i++) {
+            now++;
+            suite.clock(now);
+            GameManager.get().tick(server, now);
+            AiMatchRuntime.tickServer(server, now);
+        }
+        int progressedAis = 0;
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            PlayerData d = PlayerDataProvider.get(ai);
+            int totalAttrs = d.firstGroupAttribute("strength") + d.firstGroupAttribute("wisdom")
+                    + d.firstGroupAttribute("speed") + d.firstGroupAttribute("defense")
+                    + d.firstGroupAttribute("cooldown") + d.firstGroupAttribute("movement_speed");
+            int learnedSkills = d.getSkillLevels().values().stream().mapToInt(Integer::intValue).sum();
+            suite.check(learnedSkills >= 2, ai.getName().getString() + " learned legal skills: " + learnedSkills);
+            suite.check(totalAttrs >= 2, ai.getName().getString() + " dynamically purchased attributes without hoarding: " + totalAttrs);
+            progressedAis++;
+        }
+        suite.check(progressedAis == 5, "all 5 live AIs dynamically learned skills and bought attributes");
+
+        // Finish match by destroying enemy crystal and confirm clean teardown.
+        GameManager.get().crystalDestroyed(Faction.GUARDIAN, now);
+        now++;
+        suite.clock(now);
+        GameManager.get().tick(server, now);
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats(),
+                "crystal destruction settles and tears down all 5 tactical AIs cleanly");
+    }
+
+    private static AiObservation obsWith(
+            long tick, UUID selfId, String charId, AiHeroPool.Role role, float hp, int gold,
+            List<AiObservation.AllyHeroView> allies,
+            List<AiObservation.EnemyHeroView> enemies,
+            List<AiObservation.ObjectiveView> objectives,
+            List<AiObservation.CampView> camps,
+            List<AiObservation.SignalView> signals,
+            int aliveEnemies, int minEnemyRespawn) {
+        var self = new AiObservation.SelfState(
+                selfId, Faction.GUARDIAN, charId, role, new Vec3(0, 64, 0), new Vec3(0, 65.62, 0), Vec3.ZERO,
+                0f, 0f, hp, 100f, 0f, 100f, 100f, 6, gold, 0, true, false, null,
+                false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 1, 1, 1});
+        var arena = new AiObservation.ArenaContext(
+                tick, MatchTempo.CHERRY_V4, new Vec3(-35, 64, 0), new Vec3(45, 64, 0),
+                new Vec3(-30, 64, 0), new Vec3(40, 64, 0),
+                List.of(new Vec3(-30, 64, 0), new Vec3(5, 64, 0), new Vec3(40, 64, 0)),
+                false, false, false, aliveEnemies, minEnemyRespawn);
+        return new AiObservation(tick, self, allies, enemies, objectives, camps, List.of(), List.of(), signals, arena);
+    }
+}

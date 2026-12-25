@@ -74,7 +74,8 @@ public final class AiMatchRuntime {
 
     private static UUID activeMatchId;
     private static int faultRecoveryTicks = DEFAULT_FAULT_RECOVERY_TICKS;
-    private static Function<MatchSeat, AiSeatController> defaultControllerFactory = seat -> AiSeatController.IDLE;
+    private static Function<MatchSeat, AiSeatController> defaultControllerFactory =
+            com.myriad.game.ai.tactics.AiBrainFactory::create;
 
     private static final class FaultTracker {
         long faultStartedTick = -1L;
@@ -97,7 +98,7 @@ public final class AiMatchRuntime {
     private AiMatchRuntime() {}
 
     public static void setDefaultControllerFactory(Function<MatchSeat, AiSeatController> factory) {
-        defaultControllerFactory = factory == null ? seat -> AiSeatController.IDLE : factory;
+        defaultControllerFactory = factory == null ? com.myriad.game.ai.tactics.AiBrainFactory::create : factory;
     }
 
     public static void setFaultRecoveryTicks(int ticks) {
