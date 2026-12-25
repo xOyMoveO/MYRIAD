@@ -92,6 +92,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     @Override
+    public boolean isDefendingBase() {
+        return lastPlan.directive() == Directive.DEFEND_BASE;
+    }
+
+    @Override
     public void reset() {
         recoveringToFountain = false;
         clearCommitment();
@@ -498,12 +503,23 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
      * Disciplined recall gate:
      * - Never recalls purely to buy attributes!
      * - Never recalls inside 30b of own fountain (walking is faster than 6s channel).
-     * - Only recalls when safe (no visible enemy within 20b) and actually recovering or critically low/OOM!
+     * - During DEFEND_BASE: if far from own Crystal (> 55b), RECALL IMMEDIATELY whenever no enemy
+     *   is right on top of us (> 10b) — teleporting home in 6s beats walking 25-35s across the map!
+     * - Otherwise only recalls when safe (no visible enemy within 20b) and recovering or critically low/OOM!
      */
     public static boolean shouldRecallNow(AiObservation obs, Plan plan) {
         if (obs == null || plan == null || obs.self().inOwnFountain()) return false;
-        if (plan.directive() == Directive.DEFEND_BASE) return false;
         if (obs.self().pos().distanceTo(obs.arena().ownFountain()) <= 30.0) return false;
+        if (plan.directive() == Directive.DEFEND_BASE) {
+            Vec3 crystal = obs.arena().ownCrystal() != null ? obs.arena().ownCrystal() : obs.arena().ownFountain();
+            if (crystal == null || obs.self().pos().distanceTo(crystal) <= 55.0) {
+                return false; // close enough to sprint-jump directly back to crystal!
+            }
+            for (var e : obs.visibleEnemies()) {
+                if (e.pos().distanceToSqr(obs.self().pos()) <= 100.0) return false;
+            }
+            return true;
+        }
         for (var e : obs.visibleEnemies()) {
             if (e.pos().distanceToSqr(obs.self().pos()) <= 400.0) return false;
         }
@@ -521,21 +537,25 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             if (obj.faction() != myFaction) continue;
             boolean highPriority = obj.isCrystal() || (obj.isTower() && obj.tier() >= 2);
             if (!highPriority) continue;
-            if (obj.hpRatio() < 0.85f) {
-                for (var e : obs.visibleEnemies()) {
-                    if (e.pos().distanceToSqr(obj.pos()) <= 256.0) return obj;
-                }
-            }
+            boolean criticalCrystal = obj.isCrystal() && obj.hpRatio() < 0.60f;
+            double heroThreatR2 = obj.isCrystal()
+                    ? (criticalCrystal ? 48.0 * 48.0 : (obj.hpRatio() < 0.85f ? 34.0 * 34.0 : 28.0 * 28.0))
+                    : (obj.hpRatio() < 0.85f ? 22.0 * 22.0 : 18.0 * 18.0);
             for (var e : obs.visibleEnemies()) {
-                if (e.pos().distanceToSqr(obj.pos()) <= 196.0) return obj;
+                if (e.pos().distanceToSqr(obj.pos()) <= heroThreatR2) return obj;
+            }
+            // Privileged live intel ensures an AI across the map IMMEDIATELY knows their Crystal is under siege!
+            for (var e : obs.privilegedEnemyIntel()) {
+                if (e.alive() && e.pos().distanceToSqr(obj.pos()) <= heroThreatR2) return obj;
             }
             int enemyMinionsNear = 0;
+            double minionR2 = obj.isCrystal() ? 22.0 * 22.0 : 15.0 * 15.0;
             for (var m : obs.objectives()) {
-                if (m.isMinion() && m.faction() != myFaction && m.pos().distanceToSqr(obj.pos()) <= 144.0) {
+                if (m.isMinion() && m.faction() != myFaction && m.pos().distanceToSqr(obj.pos()) <= minionR2) {
                     enemyMinionsNear++;
                 }
             }
-            if (enemyMinionsNear >= 2) return obj;
+            if (enemyMinionsNear >= (criticalCrystal ? 1 : 2)) return obj;
         }
         return null;
     }

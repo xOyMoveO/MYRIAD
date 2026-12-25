@@ -299,7 +299,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 }
             }
         }
-        if (macro != null && now - lastRecallAttemptTick >= 140L
+        long recallCooldown = (macro != null && macro.lastPlan().directive() == AiMacroPlanner.Directive.DEFEND_BASE)
+                ? 40L : 140L;
+        if (macro != null && now - lastRecallAttemptTick >= recallCooldown
                 && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan())
                 && !RecallSystem.isChanneling(player)) {
             lastRecallAttemptTick = now;
@@ -558,7 +560,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
 
         if (dist <= 2.95 && isAimAligned(player, targetChest, 36.0)) {
-            tryMeleeBasic(player, actions);
+            tryMeleeBasic(player, actions, dist);
         }
     }
 
@@ -583,7 +585,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 cast(player, 3, actions, now);
                 return;
             }
-            if (dist <= 3.45 && isAimAligned(player, targetChest, 40.0)) tryMeleeBasic(player, actions);
+            if (dist <= 3.45 && isAimAligned(player, targetChest, 40.0)) tryMeleeBasic(player, actions, dist);
             return;
         }
 
@@ -631,7 +633,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
 
         if (dist <= 2.95 && isAimAligned(player, targetChest, 36.0)) {
-            tryMeleeBasic(player, actions);
+            tryMeleeBasic(player, actions, dist);
         }
     }
 
@@ -933,7 +935,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
 
         if (dist <= 2.95 && isAimAligned(player, targetChest, 36.0)) {
-            tryMeleeBasic(player, actions);
+            tryMeleeBasic(player, actions, dist);
         }
     }
 
@@ -1245,7 +1247,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 stepLuoxiaBowCycle(player, diff, aimTarget, 36.0, actions, now);
             }
         } else if (hero == CharacterType.CHIXIAO || hero == CharacterType.FENJUE || hero == CharacterType.TIANXING) {
-            tryMeleeBasic(player, actions);
+            double dist = aimTarget == null ? 0.0 : player.position().distanceTo(aimTarget);
+            tryMeleeBasic(player, actions, dist);
         } else {
             tryMagicBasic(player, actions);
         }
@@ -1316,10 +1319,18 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         luoxiaSweetEnteredTick = -1L;
     }
 
-    private static void tryMeleeBasic(AiHeroPlayer player, AiActionGateway actions) {
+    private static void tryMeleeBasic(AiHeroPlayer player, AiActionGateway actions, double targetDist) {
         if (com.myriad.character.ability.AbilityRuntime.channeling(player)
                 || com.myriad.character.ability.AbilityRuntime.controlled(player)
                 || player.getAttackStrengthScale(0.0f) < 0.99f) {
+            return;
+        }
+        // Jump-Crit falling-window sync: when airborne and still ascending near a comfortably-in-reach
+        // target, wait 1-3 ticks until apex crosses into fallDistance > 0 (+10% melee damage bonus!).
+        if (!player.onGround()
+                && player.fallDistance <= 0.0f
+                && player.getDeltaMovement().y > 0.04
+                && targetDist <= 3.15) {
             return;
         }
         actions.meleeAttackBuffered(player);

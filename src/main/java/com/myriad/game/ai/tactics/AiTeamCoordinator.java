@@ -586,21 +586,26 @@ public final class AiTeamCoordinator {
             if (obj.faction() != myFaction) continue;
             boolean highPriority = obj.isCrystal() || (obj.isTower() && obj.tier() >= 2);
             if (!highPriority) continue;
+            boolean criticalCrystal = obj.isCrystal() && obj.hpRatio() < 0.60f;
+            double heroR2 = obj.isCrystal()
+                    ? (criticalCrystal ? 48.0 * 48.0 : (obj.hpRatio() < 0.85f ? 34.0 * 34.0 : 28.0 * 28.0))
+                    : (obj.hpRatio() < 0.85f ? 22.0 * 22.0 : 18.0 * 18.0);
             for (var e : obs.visibleEnemies()) {
-                if (e.pos().distanceToSqr(obj.pos()) <= (obj.hpRatio() < 0.85f ? 324.0 : 225.0)) {
+                if (e.pos().distanceToSqr(obj.pos()) <= heroR2) {
                     return obj;
                 }
             }
             for (var e : obs.privilegedEnemyIntel()) {
-                if (e.alive() && e.pos().distanceToSqr(obj.pos()) <= 256.0) return obj;
+                if (e.alive() && e.pos().distanceToSqr(obj.pos()) <= heroR2) return obj;
             }
             int enemyMinionsNear = 0;
+            double minionR2 = obj.isCrystal() ? 22.0 * 22.0 : 15.0 * 15.0;
             for (var m : obs.objectives()) {
-                if (m.isMinion() && m.faction() != myFaction && m.pos().distanceToSqr(obj.pos()) <= 169.0) {
+                if (m.isMinion() && m.faction() != myFaction && m.pos().distanceToSqr(obj.pos()) <= minionR2) {
                     enemyMinionsNear++;
                 }
             }
-            if (enemyMinionsNear >= 2) return obj;
+            if (enemyMinionsNear >= (criticalCrystal ? 1 : 2)) return obj;
         }
         return null;
     }

@@ -15,6 +15,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -39,6 +40,10 @@ public final class AiArenaNavGrid {
     static final int MAX_STEP_DOWN_16 = 40;
     /** Minimum player standing/jumping headroom = 1.875b (30/16 blocks; player height is 1.8b). */
     static final int PLAYER_HEADROOM_16 = 30;
+    /** Exact player AABB half-width (0.30) + small clearance margin for C-space verification. */
+    static final double PLAYER_HALF_WIDTH = 0.302;
+    /** Swept corridor half-width (0.33b) guaranteeing 0.60b-wide bodies never graze solid corners. */
+    static final double SWEPT_CORRIDOR_HALF_WIDTH = 0.33;
     private static final int MAX_CACHED_FLOW_FIELDS = 16;
 
     static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1};
@@ -260,7 +265,8 @@ public final class AiArenaNavGrid {
         // Covers terrain from -6 to +10 blocks around refY while preferring ground-level floor over roofs.
         int[] yOrder = {0, -1, 1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8, 9, 10};
 
-        // Pass 1: Exact 1-block fractional surface height + vertical ceiling headroom (vanilla WalkNodeEvaluator parity!).
+        // Pass 1: Exact 1-block fractional surface height + vertical ceiling headroom + authoritative
+        // block AABB C-space check on non-trivial tiles (catches lanterns, bamboo, overhangs, stairs, walls!).
         for (int fz = 0; fz < fineH; fz++) {
             int wz = minZ + fz;
             int row = fz * fineW;
@@ -271,15 +277,22 @@ public final class AiArenaNavGrid {
                 if (surf16 == UNWALKABLE) continue;
                 int head16 = computeHeadroom16(level, cursor, wx, surf16, wz);
                 if (head16 < PLAYER_HEADROOM_16) continue;
+                if ((head16 < 44 || (surf16 & 15) != 0)
+                        && !level.noBlockCollision(null, playerBoxAt(wx + 0.5, surf16 / 16.0, wz + 0.5, PLAYER_HALF_WIDTH, 1.80), true)) {
+                    continue;
+                }
                 fineSurf16[row + fx] = surf16;
                 fineHead16[row + fx] = (byte) Math.min(64, head16);
             }
         }
 
-        // Pass 2: Pre-validate exact 4-connected & 8-connected player step edges with step-up headroom & corner clearance!
+        // Pass 2: Pre-validate exact 4-connected & 8-connected player step edges with authoritative
+        // 3D AABB collision sweeps on every elevation change, overhang, or boundary edge!
         for (int fz = 0; fz < fineH; fz++) {
+            int wz = minZ + fz;
             int row = fz * fineW;
             for (int fx = 0; fx < fineW; fx++) {
+                int wx = minX + fx;
                 int idx = row + fx;
                 short cs = fineSurf16[idx];
                 if (cs == UNWALKABLE) continue;
@@ -293,7 +306,12 @@ public final class AiArenaNavGrid {
                     if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) continue;
                     int nidx = nz * fineW + nx;
                     short ns = fineSurf16[nidx];
-                    if (!canStepCardinal(cs, cHead, ns, fineHead16[nidx] & 0xFF)) continue;
+                    int nHead = fineHead16[nidx] & 0xFF;
+                    if (!canStepCardinal(cs, cHead, ns, nHead)) continue;
+                    if ((cs != ns || cHead < 44 || nHead < 44)
+                            && !isStepPhysicsClear(level, wx, cs, wz, minX + nx, ns, minZ + nz)) {
+                        continue;
+                    }
                     mask |= (1 << d);
                     // Count ALL 3D-passable neighbors (including +-1b open hillsides!), decoupled from flat-only!
                     passableOpen++;
@@ -303,11 +321,13 @@ public final class AiArenaNavGrid {
             }
         }
 
-        // Pass 2b: Add diagonal edges ONLY when BOTH orthogonal corners are traversable in both halves
-        // (eliminates wall/pillar/doorframe diagonal snagging!) and update 8-neighbor clearance score.
+        // Pass 2b: Add diagonal edges ONLY when BOTH orthogonal corners are traversable in both halves,
+        // have no taller step lip protruding into the corner, AND pass exact 3D AABB sweep!
         for (int fz = 0; fz < fineH; fz++) {
+            int wz = minZ + fz;
             int row = fz * fineW;
             for (int fx = 0; fx < fineW; fx++) {
+                int wx = minX + fx;
                 int idx = row + fx;
                 short cs = fineSurf16[idx];
                 if (cs == UNWALKABLE) continue;
@@ -321,7 +341,8 @@ public final class AiArenaNavGrid {
                     if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) continue;
                     int nidx = nz * fineW + nx;
                     short ns = fineSurf16[nidx];
-                    if (!canStepCardinal(cs, cHead, ns, fineHead16[nidx] & 0xFF)) continue;
+                    int nHead = fineHead16[nidx] & 0xFF;
+                    if (!canStepCardinal(cs, cHead, ns, nHead)) continue;
 
                     // Orthogonal bridge cells A=(fx+dx,fz) and B=(fx,fz+dz) must both be cleanly passable!
                     int dirX = dx > 0 ? 0 : 1;
@@ -335,8 +356,14 @@ public final class AiArenaNavGrid {
                     int aTop = fineSurf16[aIdx] + (fineHead16[aIdx] & 0xFF);
                     int bTop = fineSurf16[bIdx] + (fineHead16[bIdx] & 0xFF);
                     if (aTop < maxSurf + PLAYER_HEADROOM_16 || bTop < maxSurf + PLAYER_HEADROOM_16) continue;
-                    // Forbid diagonal step-up across uneven corners (forces clean cardinal jump-up on stairs/ledges!).
+                    // Forbid diagonal grazing past a raised step corner (>0.56b higher) or uneven step-up corner!
+                    if (fineSurf16[aIdx] > maxSurf + 9 || fineSurf16[bIdx] > maxSurf + 9) continue;
                     if (ns > cs + 8 && (fineSurf16[aIdx] < cs - 8 || fineSurf16[bIdx] < cs - 8)) continue;
+                    if ((cs != ns || fineSurf16[aIdx] != cs || fineSurf16[bIdx] != cs
+                            || cHead < 44 || nHead < 44 || (fineClearance[idx] & 0xFF) < 4)
+                            && !isStepPhysicsClear(level, wx, cs, wz, minX + nx, ns, minZ + nz)) {
+                        continue;
+                    }
 
                     mask |= (1 << d);
                     clear++;
@@ -434,6 +461,47 @@ public final class AiArenaNavGrid {
                 coarseDirMask[cidx] = (byte) mask;
             }
         }
+    }
+
+    /** Exact Minecraft player bounding box (0.60w x 1.80h) with configurable half-width. */
+    public static AABB playerBoxAt(double cx, double feetY, double cz, double halfWidth, double height) {
+        return new AABB(cx - halfWidth, feetY + 0.02, cz - halfWidth,
+                cx + halfWidth, feetY + height, cz + halfWidth);
+    }
+
+    /**
+     * Authoritative Minecraft block-collision sweep between two adjacent tiles at {@code max(cs, ns)}.
+     * Uses {@code level.noBlockCollision} (ignoring entities) so pillars, lanterns, bamboo, walls,
+     * stairs, slabs, and overhanging logs/leaves match real player physics 1:1.
+     */
+    private static boolean isStepPhysicsClear(
+            ServerLevel level, int wx, short cs, int wz, int nwx, short ns, int nwz) {
+        double topSurf = Math.max(cs, ns) / 16.0;
+        double midX = (wx + nwx) * 0.5 + 0.5;
+        double midZ = (wz + nwz) * 0.5 + 0.5;
+        if (!level.noBlockCollision(null, playerBoxAt(midX, topSurf, midZ, PLAYER_HALF_WIDTH, 1.80), true)) {
+            return false;
+        }
+        if (ns > cs + 9
+                && !level.noBlockCollision(null, playerBoxAt(wx + 0.5, topSurf, wz + 0.5, PLAYER_HALF_WIDTH, 1.80), true)) {
+            return false;
+        }
+        return level.noBlockCollision(null, playerBoxAt(nwx + 0.5, topSurf, nwz + 0.5, PLAYER_HALF_WIDTH, 1.80), true);
+    }
+
+    /** Authoritative 3-point Minecraft block-collision sweep along a short straight escape segment. */
+    public static boolean isPhysicsSweepClear(ServerLevel level, Vec3 from, Vec3 to) {
+        if (level == null || from == null || to == null) return false;
+        double topY = Math.max(from.y, to.y);
+        for (int i = 1; i <= 3; i++) {
+            double t = i / 3.0;
+            double sx = Mth.lerp(t, from.x, to.x);
+            double sz = Mth.lerp(t, from.z, to.z);
+            if (!level.noBlockCollision(null, playerBoxAt(sx, topY, sz, PLAYER_HALF_WIDTH, 1.80), true)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -688,6 +756,12 @@ public final class AiArenaNavGrid {
      * 3) Fast zero-BlockState 1-block Fine A* for medium/short routes or dynamic Ice Wall detours!
      */
     public List<Vec3> planMacroPath(Vec3 start, Vec3 goal, AiObservation obs, boolean avoidEnemyTowers) {
+        return planMacroPath(start, goal, obs, avoidEnemyTowers, null, 0L);
+    }
+
+    public List<Vec3> planMacroPath(
+            Vec3 start, Vec3 goal, AiObservation obs, boolean avoidEnemyTowers,
+            Map<Integer, Long> tempBlocked, long now) {
         if (start == null || goal == null) return List.of();
         int startIdx = findNearestWalkableFine(start, 4, (short) 0);
         if (startIdx < 0) return List.of();
@@ -701,30 +775,34 @@ public final class AiArenaNavGrid {
                 (goalIdx % fineW) - (startIdx % fineW),
                 (goalIdx / fineW) - (startIdx / fineW));
 
-        // 1. Short/medium range (<= 26b): exact 1-block Fine A* with full Ice Wall OBB + tower avoidance!
-        // Only accept directly if it ACTUALLY reached the goal (otherwise fall through to Flow Field / Coarse!).
+        // 1. Short/medium range (<= 26b): exact 1-block Fine A* with full Ice Wall OBB, online blocked-tile
+        // repair, and tower avoidance! Require TRUE 3D reach (both XZ AND Y!) — NEVER accept a cliff-base
+        // dead-end directly below a 2-block-tall ledge!
         if (straightDist <= 26.0) {
-            List<Vec3> fine = planFinePathInternal(startIdx, goalIdx, goal, obs, avoidEnemyTowers, 600);
-            if (!fine.isEmpty() && horizDistSqr(fine.getLast(), fineCenter(goalIdx)) <= 6.25) {
+            Vec3 goalCenter = fineCenter(goalIdx);
+            List<Vec3> fine = planFinePathInternal(startIdx, goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now, 600);
+            if (!fine.isEmpty()
+                    && horizDistSqr(fine.getLast(), goalCenter) <= 2.25
+                    && Math.abs(fine.getLast().y - goalCenter.y) <= 0.85) {
                 return fine;
             }
         }
 
-        // 2. Strategic landmark / long-range Flow Field (O(1) lookup, mathematically optimal around chasms!).
-        // ALWAYS validate that the static flow field doesn't cut through enemy fountain or behind alive enemy towers!
+        // 2. Strategic landmark / long-range Flow Field (O(1) lookup, mathematically optimal around chasms!),
+        // automatically splicing local Fine A* detours around hostile Ice Walls OR online blocked tiles!
         int landmarkIdx = resolveStaticLandmarkFineIdx(goal, obs, startComp);
         if (landmarkIdx >= 0) {
-            List<Vec3> ffPath = extractFlowFieldPath(startIdx, landmarkIdx, obs, avoidEnemyTowers, 260);
+            List<Vec3> ffPath = extractFlowFieldPath(startIdx, landmarkIdx, obs, avoidEnemyTowers, tempBlocked, now, 260);
             if (!ffPath.isEmpty()) return ffPath;
         }
 
         // 3. Unbounded 4x4 Coarse Graph (<= 4500 cells for entire arena -> ALWAYS finds bridge around chasm!).
-        List<Vec3> coarse = planCoarsePath(startIdx, goalIdx, goal, obs, avoidEnemyTowers);
+        List<Vec3> coarse = planCoarsePath(startIdx, goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now);
         if (!coarse.isEmpty()) return coarse;
 
         // 4. Final fallback: Flow Field directly to goalIdx (guaranteed optimal 1-block route if connected!).
         if (fineComp[startIdx] != 0 && fineComp[startIdx] == fineComp[goalIdx]) {
-            List<Vec3> ffPath = extractFlowFieldPath(startIdx, goalIdx, obs, false, 260);
+            List<Vec3> ffPath = extractFlowFieldPath(startIdx, goalIdx, obs, false, tempBlocked, now, 260);
             if (!ffPath.isEmpty()) return ffPath;
         }
         return List.of(fineCenter(startIdx));
@@ -732,9 +810,15 @@ public final class AiArenaNavGrid {
 
     /**
      * Exact zero-BlockState 1-block Fine A* over pre-validated {@code fineDirMask}, honoring exact
-     * hostile {@code IceBarriers} OBB obstacles, enemy tower rings, and flat-road preference.
+     * hostile {@code IceBarriers} OBB obstacles, online blocked-tile repair, enemy tower rings, and flat roads.
      */
     public List<Vec3> planFinePath(Vec3 start, Vec3 goal, AiObservation obs, boolean avoidEnemyTowers, int maxNodes) {
+        return planFinePath(start, goal, obs, avoidEnemyTowers, null, 0L, maxNodes);
+    }
+
+    public List<Vec3> planFinePath(
+            Vec3 start, Vec3 goal, AiObservation obs, boolean avoidEnemyTowers,
+            Map<Integer, Long> tempBlocked, long now, int maxNodes) {
         if (start == null || goal == null) return List.of();
         int startIdx = findNearestWalkableFine(start, 3, (short) 0);
         if (startIdx < 0) return List.of();
@@ -744,13 +828,31 @@ public final class AiArenaNavGrid {
         if (startIdx == goalIdx) {
             return isBlockedByHostileBarrier(goal, obs, 0.50) ? List.of(fineCenter(goalIdx)) : List.of(goal);
         }
-        return planFinePathInternal(startIdx, goalIdx, goal, obs, avoidEnemyTowers, maxNodes);
+        List<Vec3> fine = planFinePathInternal(startIdx, goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now, maxNodes);
+        Vec3 goalCenter = fineCenter(goalIdx);
+        boolean reached3D = !fine.isEmpty()
+                && horizDistSqr(fine.getLast(), goalCenter) <= 2.25
+                && Math.abs(fine.getLast().y - goalCenter.y) <= 0.85;
+        if (reached3D) {
+            return fine;
+        }
+        // Fine A* hit maxNodes on a wide wall/2-block cliff/chasm without reaching goalIdx -> NEVER return
+        // a dead-end path pressed against the cliff wall! Escalate to unbounded Coarse A* / Flow Field!
+        if (startComp != 0 && startComp == fineComp[goalIdx]) {
+            List<Vec3> coarse = planCoarsePath(startIdx, goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now);
+            if (!coarse.isEmpty()) return coarse;
+            List<Vec3> ff = extractFlowFieldPath(startIdx, goalIdx, obs, avoidEnemyTowers, tempBlocked, now, 260);
+            if (!ff.isEmpty()) return ff;
+        }
+        return fine;
     }
 
     private List<Vec3> planFinePathInternal(
-            int startIdx, int goalIdx, Vec3 rawGoal, AiObservation obs, boolean avoidEnemyTowers, int maxNodes) {
+            int startIdx, int goalIdx, Vec3 rawGoal, AiObservation obs, boolean avoidEnemyTowers,
+            Map<Integer, Long> tempBlocked, long now, int maxNodes) {
         boolean hasHostileBarriers = obs != null && !obs.visibleBarriers().isEmpty();
         boolean checkTerritory = obs != null && obs.arena() != null;
+        boolean hasTempBlocked = tempBlocked != null && !tempBlocked.isEmpty();
 
         int gen = nextFineGen();
         int gx = goalIdx % fineW;
@@ -776,12 +878,14 @@ public final class AiArenaNavGrid {
 
             int cx = cur % fineW;
             int cz = cur / fineW;
-            float hCur = octile1(cx, cz, gx, gz);
+            // Weight vertical elevation error into bestIdx heuristic so truncated searches never prefer
+            // a cliff-base tile directly underneath a 2-block-high ledge!
+            float hCur = octile1(cx, cz, gx, gz) + Math.abs(fineSurf16[cur] - fineSurf16[goalIdx]) * 0.125f;
             if (hCur < bestH) {
                 bestH = hCur;
                 bestIdx = cur;
             }
-            if (cur == goalIdx || hCur <= 1.2f) {
+            if (cur == goalIdx) {
                 bestIdx = cur;
                 break;
             }
@@ -805,6 +909,9 @@ public final class AiArenaNavGrid {
                 }
 
                 float cost = FINE_BASE_COST[d] + tileTraversalPenalty(curSurf, fineSurf16[next], fineClearance[next] & 0xFF);
+                if (hasTempBlocked && isTempBlocked(next, tempBlocked, now)) {
+                    cost += 35.0f;
+                }
                 if (checkTerritory) {
                     cost += AiTerritorySafety.navigationPenalty(
                             obs, minX + nx + 0.5, minZ + nz + 0.5, avoidEnemyTowers, false);
@@ -831,7 +938,7 @@ public final class AiArenaNavGrid {
         }
         if (rev.isEmpty()) return List.of();
 
-        List<Vec3> path = smoothFineSequence(startIdx, rev, obs, avoidEnemyTowers);
+        List<Vec3> path = smoothFineSequence(startIdx, rev, obs, avoidEnemyTowers, tempBlocked, now);
         if (bestIdx == goalIdx && rawGoal != null && isFineTileWalkable(rawGoal)
                 && !isBlockedByHostileBarrier(rawGoal, obs, 0.50) && !path.isEmpty()) {
             path.set(path.size() - 1, new Vec3(rawGoal.x, fineSurf16[goalIdx] / 16.0, rawGoal.z));
@@ -841,15 +948,17 @@ public final class AiArenaNavGrid {
 
     /**
      * Extracts waypoints from the cached O(1) full-map Dijkstra Flow Field for {@code targetIdx}.
-     * Automatically aborts and returns empty if an enemy tower (when avoided) or hostile Ice Wall
-     * blocks the immediate upcoming path so fine A* can detour cleanly around it!
+     * Automatically splices a local 1-block Fine A* repair detour around hostile Ice Walls or
+     * online-discovered collision tiles (D*-Lite style local repair)!
      */
     private List<Vec3> extractFlowFieldPath(
-            int startIdx, int targetIdx, AiObservation obs, boolean rejectEnemyTowers, int maxSteps) {
+            int startIdx, int targetIdx, AiObservation obs, boolean rejectEnemyTowers,
+            Map<Integer, Long> tempBlocked, long now, int maxSteps) {
         FlowField ff = getOrComputeFlowField(targetIdx);
         if (ff == null || ff.distSteps[startIdx] == Short.MAX_VALUE) return List.of();
 
         boolean hasBarriers = obs != null && !obs.visibleBarriers().isEmpty();
+        boolean hasTempBlocked = tempBlocked != null && !tempBlocked.isEmpty();
         Vec3 startPt = fineCenter(startIdx);
         boolean startSafe = obs == null || !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, startPt);
         double startDepth = obs == null ? Double.NEGATIVE_INFINITY
@@ -863,14 +972,13 @@ public final class AiArenaNavGrid {
             int nz = (cur / fineW) + DZ[dir];
             if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) break;
             int next = nz * fineW + nx;
-            if (step < 14 && hasBarriers) {
-                Vec3 nextPt = fineCenter(next);
-                if (isBlockedByHostileBarrier(nextPt, obs, 0.55)
-                        || segmentHitsHostileBarrier(fineCenter(cur), nextPt, obs, 0.50)) {
-                    // Ice wall blocks the flow field right in front of us -> detour via exact 1-block Fine A*!
-                    int detourTarget = advanceFlow(ff, next, 10);
-                    return planFinePathInternal(startIdx, detourTarget, fineCenter(detourTarget), obs, rejectEnemyTowers, 500);
-                }
+            if (step < 14 && ((hasTempBlocked && isTempBlocked(next, tempBlocked, now))
+                    || (hasBarriers && (isBlockedByHostileBarrier(fineCenter(next), obs, 0.55)
+                        || segmentHitsHostileBarrier(fineCenter(cur), fineCenter(next), obs, 0.50))))) {
+                // Local dynamic obstruction (Ice Wall or recent physical collision) -> splice exact Fine A* detour!
+                int detourTarget = advanceFlow(ff, next, 10);
+                return planFinePathInternal(startIdx, detourTarget, fineCenter(detourTarget),
+                        obs, rejectEnemyTowers, tempBlocked, now, 500);
             }
             if (obs != null && step < 64 && (step < 16 || (step & 1) == 0)) {
                 Vec3 nextPt = fineCenter(next);
@@ -893,7 +1001,7 @@ public final class AiArenaNavGrid {
         // Reverse seq to reuse smoothFineSequence (expects reverse order).
         List<Integer> rev = new ArrayList<>(seq.size());
         for (int i = seq.size() - 1; i >= 0; i--) rev.add(seq.get(i));
-        return smoothFineSequence(startIdx, rev, obs, rejectEnemyTowers);
+        return smoothFineSequence(startIdx, rev, obs, rejectEnemyTowers, tempBlocked, now);
     }
 
     private int advanceFlow(FlowField ff, int fromIdx, int steps) {
@@ -967,12 +1075,13 @@ public final class AiArenaNavGrid {
 
     /** Unbounded 4x4 coarse A* (~4500 cells total across entire 340x280 map -> ALWAYS finds bridges around chasms!). */
     private List<Vec3> planCoarsePath(
-            int startFineIdx, int goalFineIdx, Vec3 rawGoal, AiObservation obs, boolean avoidEnemyTowers) {
+            int startFineIdx, int goalFineIdx, Vec3 rawGoal, AiObservation obs, boolean avoidEnemyTowers,
+            Map<Integer, Long> tempBlocked, long now) {
         int startC = findReachableCoarseCell(startFineIdx);
         int goalC = findReachableCoarseCell(goalFineIdx);
         if (startC < 0 || goalC < 0) return List.of();
         if (startC == goalC) {
-            return planFinePathInternal(startFineIdx, goalFineIdx, rawGoal, obs, avoidEnemyTowers, 500);
+            return planFinePathInternal(startFineIdx, goalFineIdx, rawGoal, obs, avoidEnemyTowers, tempBlocked, now, 500);
         }
 
         boolean checkTerritory = obs != null && obs.arena() != null;
@@ -1105,8 +1214,14 @@ public final class AiArenaNavGrid {
         return pen;
     }
 
-    /** String-pulling smoother over pre-baked fine grid so AIs sprint cleanly instead of zig-zagging. */
-    private List<Vec3> smoothFineSequence(int startIdx, List<Integer> revFineIndices, AiObservation obs, boolean avoidTowers) {
+    /**
+     * Swept-AABB string-pulling smoother (Theta*-style): collapses straight segments ONLY when the
+     * player's full inflated {@code ±0.34b} footprint stays strictly clear of pillars, lanterns,
+     * overhangs, walls, and raised step corners!
+     */
+    private List<Vec3> smoothFineSequence(
+            int startIdx, List<Integer> revFineIndices, AiObservation obs, boolean avoidTowers,
+            Map<Integer, Long> tempBlocked, long now) {
         int n = revFineIndices.size();
         int[] seq = new int[n + 1];
         seq[0] = startIdx;
@@ -1119,8 +1234,9 @@ public final class AiArenaNavGrid {
         while (anchor < n) {
             int furthest = anchor + 1;
             int maxLook = Math.min(n, anchor + 10);
+            Vec3 anchorPt = fineCenter(seq[anchor]);
             for (int probe = maxLook; probe > anchor + 1; probe--) {
-                if (hasClearFineLine(seq[anchor], seq[probe], obs, avoidTowers)) {
+                if (hasSweptClearLine(anchorPt, fineCenter(seq[probe]), obs, avoidTowers, tempBlocked, now, 0.34)) {
                     furthest = probe;
                     break;
                 }
@@ -1131,53 +1247,132 @@ public final class AiArenaNavGrid {
         return out;
     }
 
-    /** Fast grid-raycast checking whether a straight sprint between two fine tiles stays on open flat ground. */
-    private boolean hasClearFineLine(int aIdx, int bIdx, AiObservation obs, boolean avoidTowers) {
-        int ax = aIdx % fineW, az = aIdx / fineW;
-        int bx = bIdx % fineW, bz = bIdx / fineW;
-        int dx = bx - ax, dz = bz - az;
-        int steps = Math.max(Math.abs(dx), Math.abs(dz)) * 2;
-        if (steps <= 1) return true;
-        Vec3 ptA = fineCenter(aIdx);
-        Vec3 ptB = fineCenter(bIdx);
-        if (segmentHitsHostileBarrier(ptA, ptB, obs, 0.55)) return false;
+    /**
+     * Minkowski-swept / Fat-Ray continuous corridor check (zero BlockState queries, O(len) array reads):
+     * verifies that a player of half-width {@code halfWidth} walking straight from {@code from} to
+     * {@code to} never touches an unwalkable pillar/lantern/wall, a taller step lip, a drop cliff,
+     * a low overhang, an active hostile Ice Wall, forbidden territory, or an online-blocked tile!
+     */
+    public boolean hasSweptClearLine(
+            Vec3 from,
+            Vec3 to,
+            AiObservation obs,
+            boolean avoidTowers,
+            Map<Integer, Long> tempBlocked,
+            long now) {
+        return hasSweptClearLine(from, to, obs, avoidTowers, tempBlocked, now, SWEPT_CORRIDOR_HALF_WIDTH);
+    }
 
-        short prevSurf = fineSurf16[aIdx];
-        int prevHead = fineHead16[aIdx] & 0xFF;
-        int prevX = ax, prevZ = az;
+    public boolean hasSweptClearLine(
+            Vec3 from,
+            Vec3 to,
+            AiObservation obs,
+            boolean avoidTowers,
+            Map<Integer, Long> tempBlocked,
+            long now,
+            double halfWidth) {
+        if (from == null || to == null) return false;
+        double dx = to.x - from.x;
+        double dz = to.z - from.z;
+        double len = Math.hypot(dx, dz);
+        if (len < 0.05) return true;
+        if (segmentHitsHostileBarrier(from, to, obs, 0.55) || isBlockedByHostileBarrier(to, obs, 0.50)) {
+            return false;
+        }
+        int sfx = Mth.floor(from.x) - minX;
+        int sfz = Mth.floor(from.z) - minZ;
+        if (sfx < 0 || sfx >= fineW || sfz < 0 || sfz >= fineH) return false;
+        int startIdx = sfz * fineW + sfx;
+        short runSurf = fineSurf16[startIdx];
+        if (runSurf == UNWALKABLE) return false;
+        int runHead = fineHead16[startIdx] & 0xFF;
+
+        boolean hasTempBlocked = tempBlocked != null && !tempBlocked.isEmpty();
+        boolean checkBehind = obs != null && !AiTerritorySafety.isBehindFrontEnemyTower(obs, from, 2.5);
+        int steps = Math.max(2, (int) Math.ceil(len / 0.30));
+        int prevCfx = sfx, prevCfz = sfz;
+
         for (int s = 1; s <= steps; s++) {
             double t = (double) s / steps;
-            int cx = (int) Math.round(ax + dx * t);
-            int cz = (int) Math.round(az + dz * t);
-            if (cx == prevX && cz == prevZ) continue;
-            if (cx < 0 || cx >= fineW || cz < 0 || cz >= fineH) return false;
-            int idx = cz * fineW + cx;
-            short surf = fineSurf16[idx];
-            if (surf == UNWALKABLE) return false;
-            // Allow 3D slope string-pulling across open hillsides while blocking unjumpable ledges,
-            // bidirectional ceiling overhangs, wall corners, and narrow alcoves!
-            if (!canStepCardinal(prevSurf, prevHead, surf, fineHead16[idx] & 0xFF)) return false;
-            int clr = fineClearance[idx] & 0xFF;
-            if (clr < 6 && idx != bIdx) return false;
-            if (surf > prevSurf + 8 && clr < 7 && idx != bIdx) return false;
-            if (cx != prevX && cz != prevZ) {
-                int cA = prevZ * fineW + cx;
-                int cB = cz * fineW + prevX;
-                if (fineSurf16[cA] == UNWALKABLE || fineSurf16[cB] == UNWALKABLE) return false;
-                if (!canStepCardinal(prevSurf, prevHead, fineSurf16[cA], fineHead16[cA] & 0xFF)
-                        || !canStepCardinal(prevSurf, prevHead, fineSurf16[cB], fineHead16[cB] & 0xFF)) return false;
+            double sx = from.x + dx * t;
+            double sz = from.z + dz * t;
+            int cfx = Mth.floor(sx) - minX;
+            int cfz = Mth.floor(sz) - minZ;
+            if (cfx < 0 || cfx >= fineW || cfz < 0 || cfz >= fineH) return false;
+            int cIdx = cfz * fineW + cfx;
+            short cSurf = fineSurf16[cIdx];
+            if (cSurf == UNWALKABLE) return false;
+            if (hasTempBlocked && cIdx != startIdx && isTempBlocked(cIdx, tempBlocked, now)) return false;
+            int cHead = fineHead16[cIdx] & 0xFF;
+            if (!canStepCardinal(runSurf, runHead, cSurf, cHead)) return false;
+
+            // Sweep full inflated horizontal footprint [sx-halfWidth, sx+halfWidth] x [sz-halfWidth, sz+halfWidth]!
+            int loFx = Mth.floor(sx - halfWidth) - minX;
+            int hiFx = Mth.floor(sx + halfWidth) - minX;
+            int loFz = Mth.floor(sz - halfWidth) - minZ;
+            int hiFz = Mth.floor(sz + halfWidth) - minZ;
+            if (loFx < 0 || hiFx >= fineW || loFz < 0 || hiFz >= fineH) return false;
+
+            short maxStepSurf = (short) Math.max(runSurf, cSurf);
+            for (int fz = loFz; fz <= hiFz; fz++) {
+                int row = fz * fineW;
+                for (int fx = loFx; fx <= hiFx; fx++) {
+                    int tIdx = row + fx;
+                    short tSurf = fineSurf16[tIdx];
+                    if (tSurf == UNWALKABLE) return false;
+                    if (hasTempBlocked && tIdx != startIdx && isTempBlocked(tIdx, tempBlocked, now)) return false;
+                    // Shoulders must NEVER graze a taller block (>0.56b above current step) or a cliff edge!
+                    if (tSurf > maxStepSurf + 9) return false;
+                    if (runSurf - tSurf > MAX_STEP_DOWN_16) return false;
+                    int tHead = fineHead16[tIdx] & 0xFF;
+                    if (tSurf + tHead < maxStepSurf + PLAYER_HEADROOM_16) return false;
+                }
             }
-            if (obs != null) {
-                Vec3 cPt = fineCenter(idx);
+
+            if (obs != null && (cfx != prevCfx || cfz != prevCfz)) {
+                Vec3 cPt = fineCenter(cIdx);
                 if (AiTerritorySafety.isInEnemyFountainZone(obs, cPt, 0.0)) return false;
+                if (checkBehind && AiTerritorySafety.isBehindFrontEnemyTower(obs, cPt, 2.5)) return false;
                 if (avoidTowers && insideEnemyTower(cPt, obs)) return false;
+                prevCfx = cfx;
+                prevCfz = cfz;
             }
-            prevSurf = surf;
-            prevHead = fineHead16[idx] & 0xFF;
-            prevX = cx;
-            prevZ = cz;
+            runSurf = cSurf;
+            runHead = cHead;
         }
         return true;
+    }
+
+    public int fineIndexAt(Vec3 pos) {
+        if (pos == null) return -1;
+        int fx = Mth.floor(pos.x) - minX;
+        int fz = Mth.floor(pos.z) - minZ;
+        if (fx < 0 || fx >= fineW || fz < 0 || fz >= fineH) return -1;
+        return fz * fineW + fx;
+    }
+
+    public int tileClearanceAt(Vec3 pos) {
+        int idx = fineIndexAt(pos);
+        if (idx < 0 || fineSurf16[idx] == UNWALKABLE) return 0;
+        return fineClearance[idx] & 0xFF;
+    }
+
+    public Vec3 snapToWalkableInComp(Vec3 pos, Vec3 refPos) {
+        if (pos == null) return null;
+        short comp = 0;
+        if (refPos != null) {
+            int refIdx = findNearestWalkableFine(refPos, 3, (short) 0);
+            if (refIdx >= 0) comp = fineComp[refIdx];
+        }
+        int idx = findNearestWalkableFine(pos, 6, comp);
+        if (idx < 0) idx = findNearestWalkableFine(pos, 6, (short) 0);
+        return idx < 0 ? pos : fineCenter(idx);
+    }
+
+    private static boolean isTempBlocked(int fineIdx, Map<Integer, Long> tempBlocked, long now) {
+        if (tempBlocked == null || tempBlocked.isEmpty()) return false;
+        Long until = tempBlocked.get(fineIdx);
+        return until != null && until > now;
     }
 
     private int resolveStaticLandmarkFineIdx(Vec3 goal, AiObservation obs, short comp) {
@@ -1259,30 +1454,67 @@ public final class AiArenaNavGrid {
     }
 
     /**
-     * Cycles through open, reachable nearby fine tiles (high clearance, flat ground) so an AI
-     * bumped into an alcove or corner always exits smoothly and NEVER repeats a dead-end step!
+     * Cycles through open, straight-line-clear nearby tiles (never behind a pillar/wall!) so an AI
+     * bumped into an alcove or corner always exits cleanly into open space.
      */
     public Vec3 findLocalOpenEscape(Vec3 pos, int attemptIndex) {
+        return findVerifiedAdjacentEscape(null, pos, null, null, false, null, 0L, attemptIndex);
+    }
+
+    /**
+     * Physics-verified 1-step escape out of a wall/pillar/lantern corner:
+     * - Restricts candidates to local {@code 1.0..2.83b} neighbors so it NEVER targets behind a pillar!
+     * - Requires BOTH swept C-space corridor clearance AND real {@code level.noBlockCollision} 3D sweep!
+     * - Strongly prefers flat/open tiles moving perpendicular or away from {@code blockedDir}.
+     */
+    public Vec3 findVerifiedAdjacentEscape(
+            ServerLevel level,
+            Vec3 pos,
+            Vec3 blockedDir,
+            AiObservation obs,
+            boolean avoidTowers,
+            Map<Integer, Long> tempBlocked,
+            long now,
+            int attemptIndex) {
         if (pos == null) return null;
         int startIdx = findNearestWalkableFine(pos, 2, (short) 0);
         if (startIdx < 0) return null;
         int sx = startIdx % fineW;
         int sz = startIdx / fineW;
         short comp = fineComp[startIdx];
+        short curSurf = fineSurf16[startIdx];
+        Vec3 normBlocked = (blockedDir != null && blockedDir.multiply(1, 0, 1).lengthSqr() > 1.0E-4)
+                ? blockedDir.multiply(1, 0, 1).normalize()
+                : null;
 
         List<int[]> candidates = new ArrayList<>();
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
                 int dist2 = dx * dx + dz * dz;
-                if (dist2 < 2 || dist2 > 10) continue;
+                if (dist2 < 1 || dist2 > 8) continue;
                 int nx = sx + dx, nz = sz + dz;
                 if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) continue;
                 int nidx = nz * fineW + nx;
                 if (fineSurf16[nidx] == UNWALKABLE || (comp != 0 && fineComp[nidx] != comp)) continue;
-                if (!isFineConnectedBounded(sx, sz, nx, nz, 2)) continue;
+                if (isTempBlocked(nidx, tempBlocked, now)) continue;
+                int rise = fineSurf16[nidx] - curSurf;
+                if (rise > 9 || -rise > MAX_STEP_DOWN_16) continue;
+
+                Vec3 candCenter = fineCenter(nidx);
+                if (horizDistSqr(pos, candCenter) < 0.49) continue;
+                if (!hasSweptClearLine(pos, candCenter, obs, avoidTowers, tempBlocked, now, 0.305)) continue;
+                if (level != null && !isPhysicsSweepClear(level, pos, candCenter)) continue;
+
                 int clr = fineClearance[nidx] & 0xFF;
-                int flatBonus = Math.abs(fineSurf16[nidx] - fineSurf16[startIdx]) <= 8 ? 18 : 0;
-                int score = clr * 20 + flatBonus + dist2 * 2;
+                int flatBonus = Math.abs(rise) <= 4 ? 20 : 0;
+                int dirBonus = 0;
+                if (normBlocked != null) {
+                    Vec3 stepDir = candCenter.subtract(pos).multiply(1, 0, 1).normalize();
+                    double dot = stepDir.dot(normBlocked);
+                    if (dot > 0.45) dirBonus = -40;      // don't push straight back into the wall we just hit!
+                    else if (dot <= 0.10) dirBonus = 22; // peel perpendicularly or back out of the corner!
+                }
+                int score = clr * 24 + flatBonus + dirBonus + dist2 * 2;
                 candidates.add(new int[]{nidx, score});
             }
         }

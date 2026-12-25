@@ -30,6 +30,11 @@ public final class AiTacticalBrain implements AiSeatController {
             return false;
         }
 
+        /** True when own crystal/high-ground tower is under emergency siege. */
+        default boolean isDefendingBase() {
+            return false;
+        }
+
         default void reset() {}
     }
 
@@ -148,11 +153,12 @@ public final class AiTacticalBrain implements AiSeatController {
             // 3. Encounter micro (HARD=1t, NORMAL=2t, EASY=4t) fed with shared TeamPlan focus target!
             boolean recovering = macroAdvisor != null && macroAdvisor.isRecoveringToFountain();
             boolean dedicatedPve = macroAdvisor != null && macroAdvisor.isDedicatedPveTask();
+            boolean defendingBase = macroAdvisor != null && macroAdvisor.isDefendingBase();
             AiTeamCoordinator.TeamPlan teamPlan = AiTeamCoordinator.latestFor(seat.faction(), diff);
             if (cachedMicro == null
                     || AiSchedulerBudget.shouldRunTactical(seat.seatIndex(), diff, gameTime)) {
                 cachedMicro = microEngine.evaluate(
-                        effectiveObs, reactionBuffer, cachedMacroGoal, recovering, dedicatedPve, teamPlan, gameTime);
+                        effectiveObs, reactionBuffer, cachedMacroGoal, recovering, dedicatedPve, defendingBase, teamPlan, gameTime);
             }
 
             // Refresh live aim coordinates every tick from tracked memory (or live privileged intel on HARD!).
@@ -174,9 +180,10 @@ public final class AiTacticalBrain implements AiSeatController {
 
             // 4. Every-tick real-map navigation + single authoritative move & aim submission.
             if (RecallSystem.isChanneling(player)) {
+                double cancelThreatR2 = defendingBase ? 81.0 : 196.0;
                 boolean closeThreat = false;
                 for (var e : effectiveObs.visibleEnemies()) {
-                    if (e.pos().distanceToSqr(player.position()) <= 196.0) {
+                    if (e.pos().distanceToSqr(player.position()) <= cancelThreatR2) {
                         closeThreat = true;
                         break;
                     }
@@ -198,9 +205,16 @@ public final class AiTacticalBrain implements AiSeatController {
                     : cachedMacroGoal;
             AiNavigator.NavCommand nav = navigator.step(
                     level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime);
-            motion.submitMove(
-                    combatOverride.moveOverride() != null ? combatOverride.moveOverride() : nav.move(),
-                    gameTime);
+            AiMotionController.MoveInput finalMove =
+                    combatOverride.moveOverride() != null ? combatOverride.moveOverride() : nav.move();
+            // Melee Jump-Crit ("跳劈 +10% 伤害"): initiate a timed jump right around 48% attack recharge
+            // so attackStrengthScale peaks at 1.0 during the falling half (fallDistance > 0 -> +10% damage!).
+            Vec3 activeCombatAim = combatOverride.aimPoint() != null ? combatOverride.aimPoint() : liveAimPoint;
+            if (!finalMove.jump() && shouldInitiateMeleeJumpCrit(level, player, effectiveObs, cachedMicro, activeCombatAim)) {
+                finalMove = new AiMotionController.MoveInput(
+                        finalMove.forward(), finalMove.strafe(), true, finalMove.sprint(), false);
+            }
+            motion.submitMove(finalMove, gameTime);
 
             float turnCap = reactionBuffer.profile().maxTurnDegPerTick();
             boolean retreating = cachedMicro != null && cachedMicro.stance() == AiMicroEngine.Stance.RETREAT;
@@ -296,6 +310,29 @@ public final class AiTacticalBrain implements AiSeatController {
         float yaw = (float) (net.minecraft.util.Mth.atan2(d.z, d.x) * (180.0 / Math.PI)) - 90.0f;
         float pitch = (float) (-(net.minecraft.util.Mth.atan2(d.y, Math.max(1.0E-4, horiz)) * (180.0 / Math.PI)));
         return new AiReactionBuffer.AimAngles(yaw, net.minecraft.util.Mth.clamp(pitch, -85.0f, 85.0f));
+    }
+
+    /**
+     * Authoritative MYRIAD melee jump-crit ("跳劈", DamageEventSystem +10% bonus when fallDistance > 0):
+     * triggers a clean jump on ground at >= 48% melee recharge when closing in on a combat/PvE target
+     * with unobstructed overhead headroom, syncing full recharge right onto the falling window!
+     */
+    public static boolean shouldInitiateMeleeJumpCrit(
+            ServerLevel level,
+            AiHeroPlayer player,
+            AiObservation obs,
+            AiMicroEngine.Decision micro,
+            Vec3 activeAimPoint) {
+        if (obs == null || activeAimPoint == null || !player.onGround() || player.isUsingItem()) return false;
+        var self = obs.self();
+        if (self.role().isRanged() || "keheng".equals(self.characterId())) return false;
+        if (self.isCrowdControlled() || self.casting() || self.dashing()) return false;
+        if (micro != null && micro.stance() == AiMicroEngine.Stance.RETREAT) return false;
+        if (player.getAttackStrengthScale(0.0f) < 0.48f) return false;
+        double d2 = player.position().distanceToSqr(activeAimPoint);
+        if (d2 > 23.04) return false; // within 4.8b (covers heroes, towers, minions, and giant Rift Crab!)
+        return level.noBlockCollision(null,
+                AiArenaNavGrid.playerBoxAt(player.getX(), player.getY() + 1.15, player.getZ(), 0.30, 1.80), true);
     }
 
     private static Vec3 defaultLaneGoal(AiObservation obs) {

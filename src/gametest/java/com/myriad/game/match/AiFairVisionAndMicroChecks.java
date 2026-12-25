@@ -716,7 +716,10 @@ public final class AiFairVisionAndMicroChecks {
         boolean avoidedWideFlatDetour = hillPath.stream().allMatch(p -> Math.abs(p.z - hillOrigin.getZ()) <= 4.5);
         suite.check(!hillPath.isEmpty() && climbedOverHill && avoidedWideFlatDetour
                         && hillPath.getLast().distanceTo(hillGoal) <= 2.5,
-                "3D navgrid crosses walkable 4-block hill directly instead of detouring around flat ground (pts=" + hillPath.size() + ")");
+                "3D navgrid crosses walkable 4-block hill directly instead of detouring around flat ground (pts="
+                        + hillPath.size() + " climbed=" + climbedOverHill + " noDetour=" + avoidedWideFlatDetour
+                        + " first=" + (hillPath.isEmpty() ? "none" : hillPath.getFirst())
+                        + " last=" + (hillPath.isEmpty() ? "none" : hillPath.getLast()) + ")");
         com.myriad.game.ai.engine.AiArenaNavGrid.clear();
 
         // 2k. Opening 0:00 Pre-Spawn Wing-Camp Direct Rotation + Commitment Hysteresis + Dedicated PvE Gate + Paired Chain:
@@ -1059,6 +1062,215 @@ public final class AiFairVisionAndMicroChecks {
                     "Hanze ground-placement cancel range matches authoritative 14b E-A/R-A & 12b W pointRange");
         }
 
+        // 2p. Real-physics Crystal lantern corner navigation (exact (117, 81, -29) tuff+lantern+pedestal),
+        // 2-block-tall cliff 3D escalation (never stalls at cliff base!), and flat open-ground sprint-jumping!
+        {
+            int bx = 600, bz = 140, by = 64;
+            for (int x = bx - 8; x <= bx + 16; x++) {
+                for (int z = bz - 8; z <= bz + 8; z++) {
+                    level.setBlockAndUpdate(new BlockPos(x, by - 1, z), Blocks.POLISHED_DIORITE.defaultBlockState());
+                    for (int dy = 0; dy <= 6; dy++) {
+                        level.setBlockAndUpdate(new BlockPos(x, by + dy, z), Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            // Exact Crystal lantern pillar corner: chiseled_tuff_bricks + lantern at (bx, bz),
+            // plus adjacent +1b pedestal step at (bx+1..bx+2, bz-1) and tall pillar at (bx+2, bz-2).
+            level.setBlockAndUpdate(new BlockPos(bx, by, bz), Blocks.CHISELED_TUFF_BRICKS.defaultBlockState());
+            level.setBlockAndUpdate(new BlockPos(bx, by + 1, bz), Blocks.LANTERN.defaultBlockState());
+            level.setBlockAndUpdate(new BlockPos(bx + 1, by, bz - 1), Blocks.POLISHED_TUFF.defaultBlockState());
+            level.setBlockAndUpdate(new BlockPos(bx + 2, by, bz - 1), Blocks.TUFF_BRICKS.defaultBlockState());
+            level.setBlockAndUpdate(new BlockPos(bx + 2, by, bz - 2), Blocks.TUFF_BRICKS.defaultBlockState());
+            level.setBlockAndUpdate(new BlockPos(bx + 2, by + 1, bz - 2), Blocks.CHISELED_TUFF_BRICKS.defaultBlockState());
+
+            Vec3 startPin = new Vec3(bx + 1.30, by, bz + 0.55);
+            Vec3 goalAcross = new Vec3(bx - 3.5, by, bz + 0.5);
+            Vec3 sprintGoal = new Vec3(bx + 14.5, by, bz + 4.5);
+            UUID simId = UUID.randomUUID();
+            AiObservation lanternObs = syntheticObsWithWaypoints(
+                    12300L, simId, startPin, List.of(goalAcross, startPin, sprintGoal), MatchTempo.CHERRY_V3);
+            com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+            var lanternGrid = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, lanternObs, 12300L);
+
+            // Verified escape from east face of lantern pillar MUST NEVER point west through the lantern!
+            Vec3 esc = lanternGrid.findVerifiedAdjacentEscape(
+                    level, startPin, new Vec3(-1, 0, 0), lanternObs, false, null, 12300L, 0);
+            suite.check(esc != null && esc.x >= bx + 0.5 && com.myriad.game.ai.engine.AiArenaNavGrid.isPhysicsSweepClear(level, startPin, esc),
+                    "findVerifiedAdjacentEscape from crystal lantern corner picks physics-verified open tile (never behind lantern)");
+
+            // Real AiHeroPlayer physics walk from flush against east face of lantern pillar to goal on west side!
+            AiHeroPlayer simHero = new AiHeroPlayer(
+                    server, level, new com.mojang.authlib.GameProfile(simId, "ai_nav_sim"),
+                    UUID.randomUUID(), 9, "[AI] 导航验证");
+            try {
+                simHero.setPos(startPin.x, startPin.y, startPin.z);
+                simHero.setOnGround(true);
+                AiNavigator nav = new AiNavigator();
+                boolean reachedAcross = false;
+                for (int t = 0; t < 65; t++) {
+                    long gt = 12301L + t;
+                    AiObservation stepObs = syntheticObsWithWaypoints(
+                            gt, simId, simHero.position(), List.of(goalAcross, sprintGoal), MatchTempo.CHERRY_V3);
+                    var cmd = nav.step(level, simHero, stepObs, goalAcross, false, true, gt);
+                    simHero.motion().submitMove(cmd.move(), gt);
+                    simHero.motion().submitAim(cmd.desiredYaw(), 0.0f, 35.0f, gt);
+                    simHero.tickAuthoritative(gt);
+                    if (simHero.position().distanceTo(goalAcross) <= 1.35) {
+                        reachedAcross = true;
+                        break;
+                    }
+                }
+                suite.check(reachedAcross,
+                        "real AiHeroPlayer physics walks cleanly around chiseled_tuff+lantern corner without corner-cutting stall");
+
+                // Flat open-ground sprint-jumping test: wide open corridor triggers sprint + jump!
+                Vec3 openStart = new Vec3(bx + 2.5, by, bz + 4.5);
+                simHero.setPos(openStart.x, openStart.y, openStart.z);
+                simHero.setYRot(-90.0f); // facing +X toward sprintGoal
+                simHero.setOnGround(true);
+                nav.reset();
+                AiObservation openObs = syntheticObsWithWaypoints(
+                        12400L, simId, openStart, List.of(openStart, sprintGoal), MatchTempo.CHERRY_V3);
+                var openCmd = nav.step(level, simHero, openObs, sprintGoal, false, true, 12400L);
+                suite.check(openCmd.move().sprint() && openCmd.move().jump(),
+                        "flat open-ground sprint transit activates sprint-jumping for +27% movement speed");
+
+                // Low overhang above head (y = by + 2.5..3.0 ceiling) MUST suppress flat sprint-jumping!
+                for (int x = bx + 1; x <= bx + 6; x++) {
+                    level.setBlockAndUpdate(new BlockPos(x, by + 3, bz + 4), Blocks.OAK_LOG.defaultBlockState());
+                }
+                var lowCeilCmd = nav.step(level, simHero, openObs, sprintGoal, false, true, 12401L);
+                suite.check(lowCeilCmd.move().sprint() && !lowCeilCmd.move().jump(),
+                        "low 3-block ceiling suppresses flat sprint-jumping so AIs never bang heads");
+
+                // Melee jump-crit initiation check ("跳劈 +10%"):
+                for (int x = bx + 1; x <= bx + 6; x++) {
+                    level.setBlockAndUpdate(new BlockPos(x, by + 3, bz + 4), Blocks.AIR.defaultBlockState());
+                }
+                simHero.setPos(openStart.x, openStart.y, openStart.z);
+                simHero.setOnGround(true);
+                for (int k = 0; k < 20; k++) simHero.tickAuthoritative(12410L + k); // recharge attackStrengthScale -> 1.0
+                var meleeSelf = new AiObservation.SelfState(
+                        simId, Faction.GUARDIAN, "fenjue", AiHeroPool.Role.BRUISER,
+                        simHero.position(), simHero.getEyePosition(), Vec3.ZERO,
+                        0f, 0f, 100f, 100f, 0f, 100f, 100f, 6, 500, 0, true, false, null,
+                        false, false, false, false, false, false, false, false, false, false, false,
+                        new int[5], new int[]{1, 1, 1, 1, 1});
+                var rangedSelf = new AiObservation.SelfState(
+                        simId, Faction.GUARDIAN, "luoxia", AiHeroPool.Role.RANGED_DPS,
+                        simHero.position(), simHero.getEyePosition(), Vec3.ZERO,
+                        0f, 0f, 100f, 100f, 0f, 100f, 100f, 6, 500, 0, true, false, null,
+                        false, false, false, false, false, false, false, false, false, false, false,
+                        new int[5], new int[]{1, 1, 1, 1, 1});
+                var meleeObs = new AiObservation(12430L, meleeSelf, List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(), openObs.arena());
+                var rangedObs = new AiObservation(12430L, rangedSelf, List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(), openObs.arena());
+                Vec3 closeTarget = simHero.position().add(2.5, 1.0, 0.0);
+                var engageDec = new AiMicroEngine.Decision(AiMicroEngine.Stance.ENGAGE, UUID.randomUUID(), null,
+                        closeTarget, closeTarget, Vec3.ZERO, false, false);
+                var retreatDec = new AiMicroEngine.Decision(AiMicroEngine.Stance.RETREAT, UUID.randomUUID(), null,
+                        openStart, closeTarget, Vec3.ZERO, false, false);
+                suite.check(AiTacticalBrain.shouldInitiateMeleeJumpCrit(level, simHero, meleeObs, engageDec, closeTarget),
+                        "melee hero initiates jump-crit when in strike range with clear headroom");
+                suite.check(!AiTacticalBrain.shouldInitiateMeleeJumpCrit(level, simHero, rangedObs, engageDec, closeTarget)
+                                && !AiTacticalBrain.shouldInitiateMeleeJumpCrit(level, simHero, meleeObs, retreatDec, closeTarget),
+                        "ranged heroes and retreating melee heroes do NOT initiate melee jump-crit");
+            } finally {
+                simHero.discardEphemeralResources();
+                simHero.discard();
+            }
+
+            // 2-block-tall cliff 3D escalation test (Fenjue screenshot regression):
+            // Goal is 2b horizontally on top of a 2-block-tall cliff with a ramp 10b to the west ->
+            // Fine A* MUST NOT stop at the cliff base (y=by); MUST route up the ramp to y=by+2!
+            int cx = 640, cz = 140;
+            for (int x = cx - 6; x <= cx + 14; x++) {
+                for (int z = cz - 8; z <= cz + 6; z++) {
+                    level.setBlockAndUpdate(new BlockPos(x, by - 1, z), Blocks.STONE.defaultBlockState());
+                    for (int dy = 0; dy <= 5; dy++) {
+                        level.setBlockAndUpdate(new BlockPos(x, by + dy, z), Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            // 2-block-tall plateau for z <= cz, x in [cx..cx+12]
+            for (int x = cx; x <= cx + 12; x++) {
+                for (int z = cz - 6; z <= cz; z++) {
+                    level.setBlockAndUpdate(new BlockPos(x, by, z), Blocks.COBBLESTONE.defaultBlockState());
+                    level.setBlockAndUpdate(new BlockPos(x, by + 1, z), Blocks.GRASS_BLOCK.defaultBlockState());
+                }
+            }
+            // Walkable 2-step ramp on west end x = cx - 2 (step 1) & cx - 1 (step 2) -> plateau!
+            for (int z = cz - 3; z <= cz; z++) {
+                level.setBlockAndUpdate(new BlockPos(cx - 2, by, z), Blocks.COBBLESTONE.defaultBlockState());
+                level.setBlockAndUpdate(new BlockPos(cx - 1, by, z), Blocks.COBBLESTONE.defaultBlockState());
+                level.setBlockAndUpdate(new BlockPos(cx - 1, by + 1, z), Blocks.GRASS_BLOCK.defaultBlockState());
+            }
+            Vec3 cliffStart = new Vec3(cx + 6.5, by, cz + 1.5);
+            Vec3 cliffTopGoal = new Vec3(cx + 6.5, by + 2.0, cz - 1.5);
+            AiObservation cliffObs = syntheticObsWithWaypoints(
+                    12450L, UUID.randomUUID(), cliffStart, List.of(cliffStart, cliffTopGoal), MatchTempo.CHERRY_V3);
+            com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+            var cliffGrid = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, cliffObs, 12450L);
+            List<Vec3> cliffPath = cliffGrid.planFinePath(cliffStart, cliffTopGoal, cliffObs, false, 450);
+            suite.check(!cliffPath.isEmpty()
+                            && cliffPath.getLast().y >= by + 1.85
+                            && cliffPath.getLast().distanceTo(cliffTopGoal) <= 2.5,
+                    "2-block cliff goal routes cleanly up side ramp to y+2 instead of terminating at cliff base");
+            com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+        }
+
+        // 2q. Base-emergency defense & far-map recall regression:
+        // When own Crystal is under attack (<60% HP with enemy near Crystal), a teammate 200b away in the
+        // enemy jungle MUST trigger DEFEND_BASE, recall home immediately, and refuse to chase distant enemies!
+        {
+            UUID defSelfId = UUID.randomUUID();
+            UUID siegeEnemyId = UUID.randomUUID();
+            UUID jungleEnemyId = UUID.randomUUID();
+            Vec3 ownFtn = new Vec3(-138, 64, 35);
+            Vec3 ownCry = new Vec3(-123, 64, 35);
+            Vec3 enemyCry = new Vec3(123, 64, -35);
+            Vec3 enemyFtn = new Vec3(138, 64, -35);
+            var arena = new AiObservation.ArenaContext(
+                    12500L, MatchTempo.CHERRY_V3, ownFtn, enemyFtn, ownCry, enemyCry,
+                    List.of(ownCry, new Vec3(0, 64, 0), enemyCry),
+                    false, false, false, 3, 0);
+            // Self is deep in enemy jungle at (95, -45), enemy bait is 15b away at (82, -38),
+            // while own Crystal is at 48% HP with an enemy attacking from (-102, 35)!
+            var defSelf = new AiObservation.SelfState(
+                    defSelfId, Faction.GUARDIAN, "chixiao", AiHeroPool.Role.VANGUARD,
+                    new Vec3(95, 64, -45), new Vec3(95, 65.62, -45), Vec3.ZERO,
+                    0f, 0f, 100f, 100f, 0f, 100f, 100f, 16, 1500, 0, true, false, null,
+                    false, false, false, false, false, false, false, false, false, false, false,
+                    new int[5], new int[]{3, 3, 3, 2, 1});
+            var dyingCrystal = new AiObservation.ObjectiveView(
+                    UUID.randomUUID(), "CRYSTAL", Faction.GUARDIAN, 3, ownCry, 1920f, 4000f, null, 16.0);
+            var siegeIntel = new AiObservation.EnemyIntelView(
+                    siegeEnemyId, "sulan", AiHeroPool.Role.ASSASSIN, new Vec3(-102, 64, 35), Vec3.ZERO,
+                    0f, 1800f, 2000f, 0f, 100f, 100f, 16, 12,
+                    true, true, false, false, false, false, false, true, true, 0, 0, false, false, 1.0f);
+            var jungleBait = enemyView(jungleEnemyId, new Vec3(82, 64, -38), Vec3.ZERO, 1400f, 2000f, false, 12500L);
+            var defObs = new AiObservation(12500L, defSelf, List.of(), List.of(jungleBait),
+                    List.of(dyingCrystal), List.of(), List.of(), List.of(), List.of(), arena)
+                    .withLiveSelfAndHazards(defSelf, null, List.of(siegeIntel));
+            var defSeat = new MatchSeat(UUID.randomUUID(), 0, com.myriad.game.ai.ParticipantType.AI, defSelfId,
+                    "ai_0", "[AI] 赤霄", Faction.GUARDIAN, "chixiao", AiDifficulty.HARD, AiStatAssist.NONE);
+            var defMacro = new com.myriad.game.ai.tactics.AiMacroPlanner(new com.myriad.game.ai.tactics.AiTeamSignalCoordinator());
+            var defPlan = defMacro.evaluate(defObs, new AiReactionBuffer(AiDifficulty.HARD, 77L), defSeat, 12500L);
+            suite.check(defPlan.directive() == com.myriad.game.ai.tactics.AiMacroPlanner.Directive.DEFEND_BASE,
+                    "dying own crystal under siege triggers DEFEND_BASE via live privileged intel even from 200b away");
+            suite.check(com.myriad.game.ai.tactics.AiMacroPlanner.shouldRecallNow(defObs, defPlan),
+                    "AI >55b away during DEFEND_BASE recalls home immediately instead of walking 35s across map");
+            var defMem = new AiReactionBuffer(AiDifficulty.HARD, 77L);
+            defMem.ingest(defObs, 12500L);
+            var defMicro = new AiMicroEngine().evaluate(
+                    defObs, defMem, defPlan.goal(), false, false, true,
+                    com.myriad.game.ai.tactics.AiTeamCoordinator.TeamPlan.EMPTY, 12500L);
+            suite.check(defMicro.stance() == AiMicroEngine.Stance.RETREAT
+                            && defMicro.moveGoal().distanceTo(ownCry) <= 5.0,
+                    "base-emergency override refuses to chase enemy-jungle bait and forces retreat/recall toward dying crystal");
+        }
+
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
         // reaction delay, and motion STILL execute cleanly!
         AiSchedulerBudget.resetTelemetry();
@@ -1138,9 +1350,12 @@ public final class AiFairVisionAndMicroChecks {
                 0f, 0f, 100f, 100f, 0f, 100f, 100f, 1, 500, 0, true, false, null,
                 false, false, false, false, false, false, false, false, false, false, false,
                 new int[5], new int[]{1, 1, 1, 1, 1});
+        // Keep synthetic fountains clear of test waypoints so enemy-fountain exclusion never sits on top of a nav goal.
+        Vec3 ownFtn = waypoints.getFirst().add(-24, 0, 0);
+        Vec3 enemyFtn = waypoints.getLast().add(24, 0, 0);
         var arena = new AiObservation.ArenaContext(
-                tick, tempo, waypoints.getFirst(), waypoints.getLast(),
-                waypoints.getFirst(), waypoints.getLast(), waypoints,
+                tick, tempo, ownFtn, enemyFtn,
+                ownFtn.add(10, 0, 0), enemyFtn.add(-10, 0, 0), waypoints,
                 false, false, false, 3, 0);
         return new AiObservation(tick, self, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), arena);
     }

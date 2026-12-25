@@ -114,10 +114,21 @@ public final class AiMicroEngine {
         return evaluate(obs, memory, macroGoal, recoveringToFountain, false, teamPlan, now);
     }
 
+    public Decision evaluate(
+            AiObservation obs,
+            AiReactionBuffer memory,
+            Vec3 macroGoal,
+            boolean recoveringToFountain,
+            boolean dedicatedPveTask,
+            AiTeamCoordinator.TeamPlan teamPlan,
+            long now) {
+        return evaluate(obs, memory, macroGoal, recoveringToFountain, dedicatedPveTask, false, teamPlan, now);
+    }
+
     /**
      * Evaluates encounter micro combining delayed/live perception, team focus-fire directives,
-     * privileged enemy cooldown/windup reads (when available), objective focus gating, and real
-     * projectile dodging.
+     * privileged enemy cooldown/windup reads (when available), objective focus gating, base-emergency
+     * recall priority, and real projectile dodging.
      */
     public Decision evaluate(
             AiObservation obs,
@@ -125,6 +136,7 @@ public final class AiMicroEngine {
             Vec3 macroGoal,
             boolean recoveringToFountain,
             boolean dedicatedPveTask,
+            boolean defendingBase,
             AiTeamCoordinator.TeamPlan teamPlan,
             long now) {
         if (obs == null || !obs.self().alive()) {
@@ -147,6 +159,22 @@ public final class AiMicroEngine {
                     null, goal,
                     nearestPursuer == null ? null : nearestPursuer.lastKnownPos.add(0, 1.0, 0),
                     nearestPursuer == null ? Vec3.ZERO : nearestPursuer.lastKnownVel,
+                    false, false);
+        }
+
+        // Hard base-emergency override: when own Crystal/base is under attack and we are far away (> 36b),
+        // NEVER get distracted chasing enemies in the enemy jungle! Sprint straight home / open recall window!
+        boolean baseEmergency = defendingBase || plan.call() == AiTeamCoordinator.PlayCall.DEFEND_BASE;
+        Vec3 ownCrystal = obs.arena().ownCrystal() != null ? obs.arena().ownCrystal() : obs.arena().ownFountain();
+        if (baseEmergency && ownCrystal != null && self.pos().distanceToSqr(ownCrystal) > 36.0 * 36.0) {
+            currentStance = Stance.RETREAT;
+            stanceLockedUntilTick = now + STANCE_HYSTERESIS_TICKS;
+            AiReactionBuffer.TrackedEnemy closeBlocker = findNearestVisibleEnemy(self.pos(), enemies, 8.5);
+            Vec3 homeGoal = macroGoal != null ? macroGoal : ownCrystal;
+            return new Decision(Stance.RETREAT, closeBlocker == null ? null : closeBlocker.id,
+                    null, homeGoal,
+                    closeBlocker == null ? null : closeBlocker.lastKnownPos.add(0, 1.0, 0),
+                    closeBlocker == null ? Vec3.ZERO : closeBlocker.lastKnownVel,
                     false, false);
         }
 
