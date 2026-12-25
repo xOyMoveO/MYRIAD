@@ -1,5 +1,7 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.network.payload.WeaponPosePayload.Move;
+
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -51,7 +53,9 @@ final class SolitarySky extends JieRework.Art {
         var target=(ServerPlayer)c.target(4,false);
         var s=JieState.of(p);
         s.casting=true;
+        JieAudio.pose(p,Move.DOME,14);
         c.actionWhile(9,t->{
+            JieState.preview(c, p.position(), p.position().add(c.forward(1)), 4, 360);
             if (target==null || c.data.getBuff("g1_stun")>0 || t>=9 && !legal(c,target)) {
                 s.casting=false;
                 if (!TrainingMode.isNoMana(p)) c.data.setMana(Math.min((float)p.getAttributeValue(
@@ -60,9 +64,14 @@ final class SolitarySky extends JieRework.Art {
                 PlayerDataProvider.syncToClient(p);
                 return false;
             }
+            if (t == 1) {
+                for (var who : List.of(p, target))
+                    com.myriad.character.ability.AbilityVisuals.emit(c, 2, who.position().add(0, .06, 0),
+                            who.position().add(c.forward(1)), 1.35, 360, 9, false);
+            }
             for(var who:List.of(p,target)) {
                 double a=t*.7;
-                spark(p,who.position().add(Math.sin(a),.2,Math.cos(a)),ParticleTypes.END_ROD);
+                spark(p,who.position().add(Math.sin(a),.25,Math.cos(a)),ParticleTypes.REVERSE_PORTAL);
             }
             if(t<9)return true;
             s.casting=false;
@@ -91,7 +100,10 @@ final class SolitarySky extends JieRework.Art {
         }
 
         void open() {
+        JieAudio.play(owner,"duel",.68f);
+            JieAudio.voice(owner,"alone");
             int ticks=(int)(end-c.now());
+        JieAudio.pose(owner,Move.FIELD_SHIELD,ticks);
             for(var p:List.of(owner,enemy)) {
                 JieState.changeLayer(p);
                 com.myriad.game.lobby.RecallSystem.cancel(p);
@@ -104,6 +116,7 @@ final class SolitarySky extends JieRework.Art {
             owner.getAttribute(Attributes.MOVEMENT_SPEED).addTransientModifier(new AttributeModifier(
                     SPEED,.05*(c.rank+1),AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             JieCombat.hit(c,enemy,HOOK.value(c));
+            com.myriad.character.ability.AbilityVisuals.emit(c,7,center,center.add(c.forward(1)),10,360,ticks,false);
             if (!enemy.isAlive()) close();
         }
 
@@ -125,8 +138,10 @@ final class SolitarySky extends JieRework.Art {
                             false,false,at.x,at.y,at.z,2,0,.8,0,0);
                 }
             }
-            if (end-now<=8) for(var p:List.of(owner,enemy))
-                p.level().sendParticles(ParticleTypes.END_ROD,p.getX(),p.getY()+.1,p.getZ(),4,.45,.04,.45,0);
+            if (end-now==8) for(var p:List.of(owner,enemy))
+                RiftWalk.emitLayerVfx(c, 2, p.position().add(0, .06, 0), p.position().add(c.forward(1)), 1.2, 360, 8);
+            if (end-now<=8 && now%2==0) for(var p:List.of(owner,enemy))
+                p.level().sendParticles(ParticleTypes.REVERSE_PORTAL,p.getX(),p.getY()+.18,p.getZ(),3,.45,.06,.45,0);
         }
 
         private Vec3 keep(ServerPlayer p,Vec3 last) {

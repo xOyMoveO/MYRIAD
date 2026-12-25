@@ -1,5 +1,7 @@
 package com.myriad.character.skills.jie;
 
+import net.minecraft.world.phys.Vec3;
+
 import com.myriad.character.ability.ActionTime;
 import com.myriad.player.PlayerDataProvider;
 import java.util.HashMap;
@@ -11,13 +13,17 @@ import net.minecraft.world.entity.Entity;
 /** Owned by the server tick and cleared alongside AbilityRuntime's actor. */
 public final class JieState {
     private static final Map<UUID, JieState> STATES = new HashMap<>();
-    int step;
-    long comboUntil, crescentUntil;
+    long nextVoice;
+    int step, recoveryTotal = 20;
+    long comboUntil, crescentUntil, barrierUntil;
     double recovery;
     boolean casting;
     RiftWalk.Trip trip;
     MoonHunt.Sequence hunt;
-    RiftBarrier.Field barrier;
+    MoonHook.Mark hook;
+    com.myriad.character.ability.AbilityRuntime.Cast barrierCast;
+    RiftBarrier.Seam seam;
+    final java.util.List<RiftBarrier.Wave> waves = new java.util.ArrayList<>();
     long untargetableUntil;
     final java.util.ArrayDeque<Long> kills = new java.util.ArrayDeque<>();
     private record Pair(Entity from, Entity to) {}
@@ -49,7 +55,12 @@ public final class JieState {
     static void changeLayer(ServerPlayer p) {
         var state=find(p);
         if (state==null) return;
-        state.barrier=null;
+        state.barrierUntil=0;
+        state.barrierCast=null;
+        state.seam=null;
+        state.waves.clear();
+        RiftBarrier.clearAttackSpeed(p);
+        PlayerDataProvider.get(p).setBuff("jie_barrier_wave",0);
         if(state.hunt!=null)state.hunt.finish(state);
     }
 
@@ -95,11 +106,24 @@ public final class JieState {
         return s != null && s.trip != null;
     }
 
+    public static boolean canPhase(ServerPlayer p) {
+        var s = STATES.get(p.getUUID());
+        return s != null && s.trip != null && s.trip.exit == null;
+    }
+
     public static boolean together(Entity a, Entity b) {
         if(a==b)return true;
         var pair=ATTACHED.get();
         if(pair!=null && pair.from==a && pair.to==b)return true;
         return !outside(a) && !outside(b) && SolitarySky.layer(a)==SolitarySky.layer(b);
+    }
+
+    static void preview(com.myriad.character.ability.AbilityRuntime.Cast c, Vec3 from, Vec3 to,
+                        double radius, double angle) {
+        var packet = new com.myriad.network.payload.AbilityVfxPayload(c.player.getId(), -1, 16, c.skill.index(),
+                com.myriad.character.ability.AbilityVfxGeometry.RETICLE, from, to, (float) radius, (float) angle,
+                4, c.now(), true);
+        com.myriad.network.Packets.sendToPlayer(c.player, packet);
     }
 
     public static void tick(ServerPlayer p) {
@@ -117,7 +141,19 @@ public final class JieState {
         s.refreshKills(p,now);
         if (s.trip != null) s.trip.tick(s, now);
         if (s.hunt != null && now > s.hunt.until) s.hunt.finish(s);
-        if (s.barrier != null && s.barrier.started!=now) s.barrier.tick(s);
+        if (s.hook != null) s.hook.tick(s, now);
+        if (s.barrierUntil > 0 && now >= s.barrierUntil) {
+            s.barrierUntil = 0;
+            s.barrierCast = null;
+            RiftBarrier.clearAttackSpeed(p);
+            PlayerDataProvider.get(p).setBuff("jie_barrier_wave", 0);
+        }
+        if (!s.casting && s.trip == null && !p.isSpectator() && p.isAlive()) {
+            if (s.hunt != null) s.hunt.preview();
+            if (s.barrierCast != null) RiftBarrier.preview(s.barrierCast, s.crescentUntil > now);
+        }
+        if (s.seam != null && now >= s.seam.until) s.seam = null;
+        if (!s.waves.isEmpty()) s.waves.removeIf(w -> !w.tick(now));
     }
 
     public static void clear(ServerPlayer p) {
@@ -126,12 +162,16 @@ public final class JieState {
         var s = STATES.remove(p.getUUID());
         if (s == null) return;
         if (s.trip != null) s.trip.close();
+        RiftBarrier.clearAttackSpeed(p);
         if(s.hunt!=null) for(UUID id:s.hunt.both) PlayerDataProvider.get(p).setBuff("jie_mark_"+id,0);
         var data = PlayerDataProvider.get(p);
         data.setBuff("jie_crescent", 0);
         data.setBuff("jie_third", 0);
         data.setBuff("jie_hunt_recast",0);
         data.setBuff("jie_hunt_second",0);
+        data.setBuff("jie_hook_recast",0);
+        data.setBuff("jie_barrier_wave",0);
+        data.setBuff("jie_fold_lock",0);
         data.setBuff("jie_reset",0);
         for(int i=1;i<=5;i++)data.setBuff("jie_chain_"+i,0);
     }

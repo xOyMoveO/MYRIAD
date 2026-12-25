@@ -25,7 +25,7 @@ public final class ClientPreferences {
         CHIXIAO_COSMETICS(2), TIANXING_COSMETICS(2), LINGYUAN_COSMETICS(2), HANZE_COSMETICS(2),
         YUNSHENG_COSMETICS(2), SHUO_COSMETICS(2), RIVET_COSMETICS(2), CENDU_COSMETICS(2),
         YINGXIAO_COSMETICS(2), QINGLUO_COSMETICS(2), XUANCHEN_COSMETICS(2),
-        YIKE_COSMETICS(2), LUOXIA_COSMETICS(2), KEHENG_COSMETICS(2);
+        YIKE_COSMETICS(2), LUOXIA_COSMETICS(2), KEHENG_COSMETICS(2), JIE_COSMETICS(2);
         public final int page, initial, min, max;
         Option(int page) { this(page,1,0,1); }
         Option(int page,int initial,int min,int max) {

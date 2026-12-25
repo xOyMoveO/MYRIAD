@@ -220,6 +220,8 @@ public class HudOverlay implements HudElement {
             RewardFloater.render(gui, font);
         });
         EnemyHealthBars.render(gui,font,delta.getGameTimeDeltaPartialTick(false));
+        com.myriad.client.gui.lobby.TacticalSupplyWheel.renderOverlay(gui);
+        com.myriad.client.gui.lobby.TeamSignalWheel.renderOverlay(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
     }
 
@@ -566,9 +568,11 @@ public class HudOverlay implements HudElement {
         }
         CharacterType role = CharacterType.byId(ClientDataHolder.characterId());
         if (role == null) return;
-        boolean inTarget = com.myriad.combat.VanillaMeleeAttack.usesVanilla(role)
-                ? com.myriad.client.input.MeleeAssistInput.hasAttackTarget(mc)
-                : hasRangedBasicTarget(mc, role);
+        boolean inTarget = role == CharacterType.JIE
+                ? hasJieBasicTarget(mc)
+                : com.myriad.combat.VanillaMeleeAttack.usesVanilla(role)
+                        ? com.myriad.client.input.MeleeAssistInput.hasAttackTarget(mc)
+                        : hasRangedBasicTarget(mc, role);
         if (!inTarget) return;
 
         boolean ready = role == CharacterType.LUOXIA
@@ -585,6 +589,82 @@ public class HudOverlay implements HudElement {
         gui.fill(cx - 6, cy + 5, cx - 5, cy + 7, color);
         gui.fill(cx + 5, cy + 5, cx + 7, cy + 6, color);
         gui.fill(cx + 5, cy + 5, cx + 6, cy + 7, color);
+    }
+
+    private boolean hasJieBasicTarget(Minecraft mc) {
+        var player = mc.player;
+        if (player == null || mc.level == null) return false;
+        boolean barrier = ClientDataHolder.buffTicks("jie_barrier_wave") > 0;
+        boolean empowered = ClientDataHolder.buffTicks("jie_crescent") > 0;
+        boolean third = ClientDataHolder.buffTicks("jie_third") > 0;
+        var look = player.getLookAngle();
+        var flat = new net.minecraft.world.phys.Vec3(look.x, 0, look.z);
+        if (flat.lengthSqr() < 1e-6) {
+            flat = net.minecraft.world.phys.Vec3.directionFromRotation(0, player.getYRot());
+        } else {
+            flat = flat.normalize();
+        }
+        var origin = player.position();
+        if (barrier) {
+            var guide = com.myriad.client.particle.AbilityMeshParticle.jieGuide(mc.level.getGameTime());
+            if (guide == null || guide.variant() != 5) return false;
+            var start = guide.from();
+            var end = guide.to();
+            double range = start.distanceTo(end);
+            double halfWidth = guide.radius();
+            var dir3 = end.subtract(start).normalize();
+            var right3 = dir3.cross(new net.minecraft.world.phys.Vec3(0, 1, 0));
+            right3 = right3.lengthSqr() > 1e-4 ? right3.normalize() : new net.minecraft.world.phys.Vec3(flat.z, 0, -flat.x);
+            var up3 = right3.cross(dir3).normalize();
+            var search = new net.minecraft.world.phys.AABB(start, end).inflate(halfWidth + 1.5);
+            for (var e : mc.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, search,
+                    t -> t != player && t.isAlive() && !t.isSpectator() && isJieBasicCandidate(player, t)
+                            && player.hasLineOfSight(t))) {
+                var box = e.getBoundingBox();
+                var targetCenter = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                var delta = targetCenter.subtract(start);
+                double proj = delta.dot(dir3);
+                double pad = Math.max(box.getXsize(), box.getZsize()) * 0.5;
+                if (proj < -.7 || proj > range + .7) continue;
+                double lateral = Math.abs(delta.dot(right3));
+                double vertical = Math.abs(delta.dot(up3));
+                if (lateral <= halfWidth + pad && vertical <= 1.25 + e.getBbHeight() * .5
+                        && mc.level.clip(new net.minecraft.world.level.ClipContext(start, targetCenter,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE, player)).getType()
+                        == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+            }
+            return false;
+        }
+        double reach = empowered ? 4.5 : 3.5;
+        double angle = empowered ? 150.0 : third ? 130.0 : 100.0;
+        double limit = Math.cos(Math.toRadians(angle / 2.0));
+        var search = player.getBoundingBox().inflate(reach, 1.0, reach);
+        for (var e : mc.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, search,
+                t -> t != player && t.isAlive() && !t.isSpectator() && isJieBasicCandidate(player, t)
+                        && player.hasLineOfSight(t))) {
+            var delta = e.position().subtract(origin).multiply(1, 0, 1);
+            if (delta.lengthSqr() <= reach * reach
+                    && (delta.lengthSqr() <= 0.001 || delta.normalize().dot(flat) >= limit)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isJieBasicCandidate(
+            net.minecraft.client.player.LocalPlayer player,
+            net.minecraft.world.entity.LivingEntity target) {
+        if (target instanceof com.myriad.game.lane.DefenseTowerEntity) {
+            var name = target.getCustomName();
+            var team = ClientDataHolder.faction();
+            return team != null && name != null
+                    && name.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                    && text.getArgs().length > 0
+                    && text.getArgs()[0] instanceof net.minecraft.network.chat.Component faction
+                    && !faction.equals(team.displayName());
+        }
+        return com.myriad.client.input.MeleeAssistInput.visibleOpponent(player, target);
     }
 
     private boolean hasRangedBasicTarget(Minecraft mc, CharacterType role) {

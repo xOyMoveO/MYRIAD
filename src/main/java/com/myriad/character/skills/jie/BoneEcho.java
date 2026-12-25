@@ -1,5 +1,7 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.network.payload.WeaponPosePayload.Move;
+
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.player.PlayerDataProvider;
@@ -46,18 +48,22 @@ public final class BoneEcho extends JieRework.Art {
         var state = JieState.of(killer);
         long now = killer.level().getGameTime();
         state.kills.add(now);
+        JieAudio.pose(killer,Move.BARRIER,Math.min(5,state.kills.size()));
         state.refreshKills(killer, now);
         var pos = victim.position().add(0,1,0);
         killer.level().sendParticles(ParticleTypes.REVERSE_PORTAL,pos.x,pos.y,pos.z,24,.35,.45,.35,.1);
+        if (state.hook != null && state.hook.target == victim) state.hook.lethal = true;
         if (data.skillLevel("jie_tinggu") > 0) {
             for (String skill : new String[]{"jie_gouyue","jie_ruxi","jie_tanyue","jie_hengguan"}) {
                 int remaining = data.getCooldown(skill);
                 if (remaining > 0) data.setCooldown(skill,(remaining+9)/10);
             }
             if (state.hunt != null) state.hunt.discounts++;
+            if (state.hook != null) state.hook.discounts++;
             double maximum = killer.getAttributeValue(ModAttributes.MAX_MANA);
             data.setMana((float)Math.min(maximum,data.getMana()+.10*maximum));
             data.setBuff("jie_reset",10);
+        JieAudio.play(killer,"reset",1);
         }
         PlayerDataProvider.syncToClient(killer);
     }

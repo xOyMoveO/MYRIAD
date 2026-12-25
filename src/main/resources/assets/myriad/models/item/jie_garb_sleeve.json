@@ -1,0 +1,150 @@
+{
+  "credit": "MYRIAD / art_source/jie-rift/jie_garb.spec.json",
+  "ambientocclusion": false,
+  "gui_light": "front",
+  "textures": {
+    "0": "myriad:item/jie_garb",
+    "particle": "myriad:item/jie_garb"
+  },
+  "elements": [
+    {
+      "name": "sleeve_arm",
+      "from": [
+        5.84,
+        3.0,
+        5.8
+      ],
+      "to": [
+        10.16,
+        13.0,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10.0,
+            8.0,
+            11.625,
+            16.0
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            10.0,
+            8.0,
+            11.625,
+            16.0
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            10.0,
+            8.0,
+            11.625,
+            16.0
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            10.0,
+            8.0,
+            11.625,
+            16.0
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            10.0,
+            8.0,
+            11.625,
+            14.5
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            10.0,
+            8.0,
+            11.625,
+            14.5
+          ],
+          "texture": "#0"
+        }
+      }
+    },
+    {
+      "name": "sleeve_cuff",
+      "from": [
+        5.7,
+        3.05,
+        5.675
+      ],
+      "to": [
+        10.3,
+        3.85,
+        10.325
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8.0,
+            0.0,
+            9.75,
+            1.0
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            0.0,
+            9.75,
+            1.0
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            8.0,
+            0.0,
+            9.75,
+            1.0
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            8.0,
+            0.0,
+            9.75,
+            1.0
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            8.0,
+            0.0,
+            9.75,
+            7.0
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            8.0,
+            0.0,
+            9.75,
+            7.0
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ],
+  "display": {}
+}

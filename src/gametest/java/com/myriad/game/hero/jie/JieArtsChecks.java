@@ -50,6 +50,8 @@ public final class JieArtsChecks {
                     var skill=FirstGroupSkills.node("jie",index);
                     data.setSkillLevel(skill.getId(),skill.maxRank());
                 }
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                        com.myriad.registry.ModItems.QUEYUE.get().getDefaultInstance());
                 h.assertTrue(FirstGroupSkills.spentPoints(data.getSkillLevels(),true)==20,"Eight branches at 20 points");
                 lanes.add(new Lane(p,ShuoChecks.target(h,at.add(0,0,i==4?4:3)),at));
             }
@@ -78,17 +80,66 @@ public final class JieArtsChecks {
                 SkillSystem.cast(p,2);
             }
             if(tick==13)d.setBuff("g1_root",0);
+            if(tick==14 && i==0) {
+                loss(h,lane,346);
+                target.setHealth(1000);
+            }
             if(tick==14 && i==1)target.setPos(lane.origin.add(0,0,8));
             if(tick==16) SkillSystem.cast(p,2);
         }
+        if(i==3 && tick==7) com.myriad.character.skills.jie.JieBlade.swing(p);
+        if(i==2 && tick==7) com.myriad.character.skills.jie.JieBlade.swing(p);
         if(i==3 && tick==12) SkillSystem.cast(p,3);
         if(tick==10 && i==4) SkillSystem.cast(p,1);
         if(tick==20 && i==4) SkillSystem.cast(p,0);
         if(tick==11 && (i==5 || i==6))SkillSystem.cast(p,2);
+        if(i==6 && tick==26) com.myriad.character.skills.jie.JieBlade.swing(p);
         if(tick==14 && i==7) {
             d.setCooldown("jie_ruxi",200);
             AbilityRuntime.onHeroKilled(p,other);
             h.assertTrue(d.getCooldown("jie_ruxi")==200,"Silver wake has no reset");
+        }
+        if(i==7 && tick==20) SkillSystem.cast(p,0);
+        if(i==7 && tick==26) {
+            h.assertTrue(d.getBuff("jie_hook_recast")>0,"MoonHook pins Moon Wedge recast");
+            com.myriad.character.skills.jie.JieBlade.swing(p);
+            SkillSystem.cast(p,0);
+        }
+        if(i==7 && tick==28) {
+            h.assertTrue(d.getBuff("jie_hook_recast")==0 && d.getCooldown("jie_gouyue")==140
+                    && com.myriad.combat.BasicAttackSystem.cooldownRemaining(p)==0,
+                    "MoonHook Stage 2 backstab refreshes basic attack and starts Q cooldown");
+            loss(h,lane,960.0);
+        }
+        // Two independent recast paths: a reserved W exit cannot be stolen, and an
+        // accepted Q2 must survive the 8-tick exit even at the end of its mark.
+        if (i == 1 || i == 2) {
+            if (tick == 32) {
+                target.setHealth(1000);
+                target.setPos(p.position().add(0,0,3));
+                p.setYRot(0);
+                p.setXRot(0);
+                d.setMana(700);
+                SkillSystem.cast(p,0);
+            }
+            if (tick == 40) {
+                h.assertTrue(d.getBuff("jie_hook_recast") > 0, "Q1 prepared before W");
+                SkillSystem.cast(p,1);
+            }
+            if (tick == 53 && i == 2) {
+                d.setCooldown("jie_hengguan",0);
+                SkillSystem.cast(p,2);
+            }
+            if (tick == 55 && i == 2) SkillSystem.cast(p,0);
+            if (tick == 64 && i == 2) {
+                h.assertTrue(d.getBuff("jie_barrier_wave") > 0 && !JieState.outside(p)
+                        && d.getBuff("jie_hook_recast") > 0, "Q2 preserves reserved W to E exit");
+            }
+            if ((tick == 81 || tick == 84) && i == 1) SkillSystem.cast(p,0);
+            if (tick == 91 && i == 1) {
+                h.assertTrue(!JieState.outside(p) && p.distanceTo(target) < 1.9
+                        && d.getCooldown("jie_gouyue") > 0, "Late Q2 survives exit and cannot restart it");
+            }
         }
         if(tick==55 && i==0) {
             d.setCooldown("jie_gouyue",100);
@@ -104,23 +155,31 @@ public final class JieArtsChecks {
         }
         AbilityRuntime.tick(p);
         if(i==0 && tick==26) {
-            loss(h,lane,510);
+            loss(h,lane,728);
             h.assertTrue(d.getCooldown("jie_tanyue")==240 && d.getMana()==630,"E paid exactly once");
         }
-        if(i==1 && tick==26)loss(h,lane,166);
-        if(i==2 && tick==60)loss(h,lane,479.6);
-        if(i==3 && tick==40) loss(h,lane,410.7);
-        if(i==3 && tick==44)h.assertTrue(!target.isAlive() || target.getHealth()<=0,"E and R hit a stationary center, hp="+target.getHealth());
+        if(i==1 && tick==26)loss(h,lane,346);
+        if(i==2 && tick==16) {
+            loss(h,lane,342.0);
+            h.assertTrue(d.getBuff("jie_barrier_wave")>0,"RiftBarrier wave stance active");
+            var asMod = p.getAttribute(ModAttributes.ATTACK_SPEED).getModifier(
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad","jie_hengguan_as"));
+            h.assertTrue(asMod!=null && Math.abs(asMod.amount()-0.45)<1e-6,
+                    "RiftBarrier rank 7 grants +45% attack speed (15% + 5%/rank)");
+        }
+        if(i==3 && tick==44)h.assertTrue(!target.isAlive() || target.getHealth()<=0,"E wave and R resonance kill stationary target, hp="+target.getHealth());
         if(i==4 && tick==99)loss(h,lane,409.44);
         if(i==5 && tick==22) {
-            loss(h,lane,99.6);
+            loss(h,lane,207.6);
             h.assertTrue(!JieState.outside(p) && d.getBuff("jie_crescent")>0,"E departure rewards on return");
         }
-        if(i==6 && tick==25)loss(h,lane,0);
+        if(i==6 && tick==25)h.assertTrue(d.getBuff("jie_barrier_wave")>0 && d.getBuff("jie_crescent")>0,"W-to-E2 grants both wave stance and empowered strike");
+        if(i==6 && tick==34)loss(h,lane,444.6);
     }
 
     private static void loss(GameTestHelper h,Lane lane,double expected) {
-        double actual=1000-lane.dummy.getHealth();
+        double maxHp = lane.dummy.getMaxHealth();
+        double actual=maxHp-lane.dummy.getHealth();
         h.assertTrue(Math.abs(actual-expected)<.15,"Expected loss "+expected+", got "+actual+" at "+lane.origin);
     }
 }

@@ -12,6 +12,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(KeyboardHandler.class)
 public abstract class MyriadKeyboardMixin {
+    @Inject(method="keyPress",at=@At("HEAD"),cancellable=true)
+    private void myriad$cancelRadialWheelOnEscape(long window,int action,KeyEvent event,CallbackInfo ci) {
+        if (window == Minecraft.getInstance().getWindow().handle()
+                && action == com.mojang.blaze3d.platform.InputConstants.PRESS
+                && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE
+                && (com.myriad.client.gui.lobby.TacticalSupplyWheel.isOpen()
+                || com.myriad.client.gui.lobby.TeamSignalWheel.isOpen())) {
+            com.myriad.client.gui.lobby.TacticalSupplyWheel.cancel();
+            com.myriad.client.gui.lobby.TeamSignalWheel.cancel();
+            ci.cancel();
+        }
+    }
+
     @Inject(method="keyPress",at=@At("TAIL"))
     private void myriad$skillKeys(long window,int action,KeyEvent event,CallbackInfo ci) {
         if(window==Minecraft.getInstance().getWindow().handle()) MyriadClient.onKeyInput(new KeyInput(action,event));

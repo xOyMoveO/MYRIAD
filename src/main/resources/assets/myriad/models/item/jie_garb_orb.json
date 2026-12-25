@@ -1,0 +1,352 @@
+{
+  "credit": "MYRIAD / art_source/jie-rift/jie_garb.spec.json",
+  "ambientocclusion": false,
+  "gui_light": "front",
+  "textures": {
+    "0": "myriad:item/jie_garb",
+    "particle": "myriad:item/jie_garb"
+  },
+  "elements": [
+    {
+      "name": "orb_rune_core",
+      "from": [
+        6.4,
+        6.4,
+        6.4
+      ],
+      "to": [
+        9.6,
+        9.6,
+        9.6
+      ],
+      "rotation": {
+        "origin": [
+          8.0,
+          8.0,
+          8.0
+        ],
+        "axis": "z",
+        "angle": 45,
+        "rescale": false
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            14.0,
+            0.0,
+            15.25,
+            5.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "east": {
+          "uv": [
+            14.0,
+            0.0,
+            15.25,
+            5.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "south": {
+          "uv": [
+            14.0,
+            0.0,
+            15.25,
+            5.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "west": {
+          "uv": [
+            14.0,
+            0.0,
+            15.25,
+            5.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "up": {
+          "uv": [
+            14.0,
+            0.0,
+            15.25,
+            5.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "down": {
+          "uv": [
+            14.0,
+            0.0,
+            15.25,
+            5.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        }
+      }
+    },
+    {
+      "name": "orb_rune_band",
+      "from": [
+        7.4,
+        5.9,
+        6.1
+      ],
+      "to": [
+        8.6,
+        10.1,
+        9.9
+      ],
+      "rotation": {
+        "origin": [
+          8.0,
+          8.0,
+          8.0
+        ],
+        "axis": "z",
+        "angle": 22.5,
+        "rescale": false
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            12.0,
+            0.0,
+            12.5,
+            6.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "east": {
+          "uv": [
+            12.0,
+            0.0,
+            13.375,
+            6.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "south": {
+          "uv": [
+            12.0,
+            0.0,
+            12.5,
+            6.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "west": {
+          "uv": [
+            12.0,
+            0.0,
+            13.375,
+            6.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "up": {
+          "uv": [
+            12.0,
+            0.0,
+            12.5,
+            5.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "down": {
+          "uv": [
+            12.0,
+            0.0,
+            12.5,
+            5.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        }
+      }
+    },
+    {
+      "name": "orb_rune_glow",
+      "from": [
+        5.9,
+        7.4,
+        6.1
+      ],
+      "to": [
+        10.1,
+        8.6,
+        9.9
+      ],
+      "rotation": {
+        "origin": [
+          8.0,
+          8.0,
+          8.0
+        ],
+        "axis": "z",
+        "angle": 45,
+        "rescale": false
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            12.0,
+            0.0,
+            13.625,
+            2.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "east": {
+          "uv": [
+            12.0,
+            0.0,
+            13.375,
+            2.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "south": {
+          "uv": [
+            12.0,
+            0.0,
+            13.625,
+            2.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "west": {
+          "uv": [
+            12.0,
+            0.0,
+            13.375,
+            2.0
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "up": {
+          "uv": [
+            12.0,
+            0.0,
+            13.625,
+            5.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "down": {
+          "uv": [
+            12.0,
+            0.0,
+            13.625,
+            5.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        }
+      }
+    },
+    {
+      "name": "orb_rune_eye",
+      "from": [
+        7.2,
+        7.2,
+        5.9
+      ],
+      "to": [
+        8.8,
+        8.8,
+        10.1
+      ],
+      "rotation": {
+        "origin": [
+          8.0,
+          8.0,
+          8.0
+        ],
+        "axis": "z",
+        "angle": 45,
+        "rescale": false
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            10.0,
+            0.0,
+            10.625,
+            2.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "east": {
+          "uv": [
+            10.0,
+            0.0,
+            11.625,
+            2.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "south": {
+          "uv": [
+            10.0,
+            0.0,
+            10.625,
+            2.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "west": {
+          "uv": [
+            10.0,
+            0.0,
+            11.625,
+            2.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "up": {
+          "uv": [
+            10.0,
+            0.0,
+            10.625,
+            6.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        },
+        "down": {
+          "uv": [
+            10.0,
+            0.0,
+            10.625,
+            6.5
+          ],
+          "texture": "#0",
+          "light_emission": 12
+        }
+      }
+    }
+  ],
+  "display": {}
+}

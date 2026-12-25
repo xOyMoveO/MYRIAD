@@ -20,13 +20,13 @@ public final class RosterRetirementChecks {
     private static final Set<String> RETIRED = Set.of(
             "lige", "shenli", "mingzhu", "zhechuan", "guanlan", "luoheng", "xuanjia", "wuxiang", "feiyu", "wanyue");
     private static final Set<String> FINAL_ROSTER = Set.of(
-            "yingxiao", "tianxing", "fenjue", "xuanchen", "sulan", "lingyuan", "hanze", "qingluo", "chixiao", "yunsheng", "shuo", "keheng", "yike", "rivet", "luoxia", "cendu");
+            "yingxiao", "tianxing", "fenjue", "xuanchen", "sulan", "lingyuan", "hanze", "qingluo", "chixiao", "yunsheng", "shuo", "keheng", "yike", "rivet", "luoxia", "cendu", "jie");
 
     public static void verify(GameTestHelper h, ServerPlayer player) {
         var data = PlayerDataProvider.get(player);
         h.assertTrue(Set.copyOf(java.util.Arrays.stream(CharacterType.playableValues()).map(CharacterType::getId).toList()).equals(FINAL_ROSTER)
                 && FirstGroupSkills.ROLES.equals(FINAL_ROSTER),
-                "Registration and the candidate graph agree on sixteen heroes");
+                "Registration and the candidate graph agree on seventeen heroes");
         int candidates = 0;
         for (String id : FINAL_ROSTER) {
             var role = CharacterType.byId(id);
@@ -47,7 +47,7 @@ public final class RosterRetirementChecks {
                     && copied.getGold() == 523 && copied.getMana() == 321,
                     "Valid role, skill and ordinary resources survive save/copy: " + id);
         }
-        h.assertTrue(candidates == 128, "The sixteen-hero roster contains 128 candidates");
+        h.assertTrue(candidates == 136, "The seventeen-hero roster contains 136 candidates");
         verifyRetainedRangedBasics(h, player);
         PlayerDataProvider.chooseCharacter(player, CharacterType.YINGXIAO);
         data.refundAllSkillPointsForTraining();

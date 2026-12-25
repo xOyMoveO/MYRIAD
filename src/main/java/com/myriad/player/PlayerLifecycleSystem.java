@@ -293,6 +293,11 @@ public final class PlayerLifecycleSystem {
             }
         }
         BattleSnapshots.syncPlayerHud(player, true);
+        if (ModState.isActiveFor(player) && !HeroRespawnSystem.isWaiting(player)
+                && (manager == null || !manager.isParticipant(player.getUUID())
+                        || manager.getPhase() == GameManager.Phase.WAITING)) {
+            com.myriad.game.TutorialHostStore.offerIfNew(player);
+        }
     }
 
     private static boolean shouldAutoRouteToLobbyOnLogin(ServerPlayer player, GameManager manager) {

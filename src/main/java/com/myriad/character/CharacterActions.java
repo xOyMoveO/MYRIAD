@@ -45,7 +45,6 @@ public final class CharacterActions {
         if (data == null) {
             return;
         }
-        if (type == CharacterType.JIE && !TrainingMode.isEnabled(player)) return;
         var match = GameManager.get();
         if (match != null && match.isQueuedMatch() && match.isParticipant(player.getUUID())) {
             player.sendSystemMessage(Component.translatable("message.myriad.training_character_locked"));
@@ -94,6 +93,7 @@ public final class CharacterActions {
         if (FirstGroupSkills.active(data.getCharacterId()))
             data.setMana((float) player.getAttributeValue(ModAttributes.MAX_MANA));
         InitialLoadout.applyWeaponLock(player, data);
+        if (type == CharacterType.JIE) com.myriad.character.skills.jie.JieAudio.voice(player,"select");
         if (type == CharacterType.SHUO)
             com.myriad.character.skills.shuo.ShuoCombat.introduce(player);
     }

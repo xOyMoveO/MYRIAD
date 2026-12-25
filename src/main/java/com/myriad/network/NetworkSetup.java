@@ -31,6 +31,8 @@ import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.network.payload.TowerAlertPayload;
 import com.myriad.network.payload.TowerLockPayload;
 import com.myriad.network.payload.SupplyUsePayload;
+import com.myriad.network.payload.TutorialActionPayload;
+import com.myriad.network.payload.TutorialPromptPayload;
 import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.network.payload.WeaponPosePayload;
@@ -1376,6 +1378,8 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(MinimapBackdropPayload.TYPE, MinimapBackdropPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShopBuyPayload.TYPE, ShopBuyPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(UseSupplyPayload.TYPE, UseSupplyPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TutorialPromptPayload.TYPE, TutorialPromptPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(TutorialActionPayload.TYPE, TutorialActionPayload.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(RecallPayload.TYPE,
                 (payload, context) -> {
@@ -1513,6 +1517,11 @@ public final class NetworkSetup {
                 (payload, context) -> {
             ServerPlayer player = context.player();
             com.myriad.game.arena.TacticalSupplySystem.tryUseBeltSlot(player, payload.slot());
+        });
+        ServerPlayNetworking.registerGlobalReceiver(TutorialActionPayload.TYPE,
+                (payload, context) -> {
+            ServerPlayer player = context.player();
+            com.myriad.game.TutorialHostStore.handleAction(player, payload.action());
         });
     }
 

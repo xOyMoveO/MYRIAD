@@ -92,6 +92,36 @@ public final class JieDuelChecks {
             SkillSystem.cast(p,3);
             SkillSystem.cast(a.outsider,3);
         }
+        if (a.rank == 1 && t == 103) {
+            d.setSkillLevel("jie_gouyue",5);
+            p.setYRot(0);
+            p.setXRot(0);
+            a.target.setPos(p.position().add(0,0,3));
+            a.target.setHealth(1);
+            SkillSystem.cast(p,0);
+        }
+        if (a.rank == 1 && t == 110) {
+            h.assertTrue(d.getCooldown("jie_gouyue") == 14 && d.getBuff("jie_hook_recast") == 0,
+                    "Lethal first hook banks 90% of its own cooldown, got " + d.getCooldown("jie_gouyue"));
+        }
+        if (a.rank == 2 && t == 112) {
+            d.setSkillLevel("jie_tinggu",0);
+            d.setSkillLevel("jie_liubai",5);
+            d.setCooldown("jie_ruxi",0);
+            a.target.setPos(p.position().add(0,0,2.3));
+            SkillSystem.cast(p,1);
+        }
+        if (a.rank == 2 && t == 120) SkillSystem.cast(p,1);
+        if (a.rank == 2 && t == 130) {
+            a.target.teleportTo(p.getX(),p.getY(),p.getZ()+3.1);
+        }
+        if (a.rank == 2 && (t == 132 || t == 134)) {
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad","ability_slow_jie_liubai_"+p.getUUID());
+            var move = a.target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+            h.assertTrue((move.getModifier(id) != null) == (t == 134),
+                    "A short blink skips the ring without consuming its next walking trigger");
+            if (t == 132) a.target.setPos(p.position().add(0,0,2.3));
+        }
         if(t==17)a.target.setPos(a.at.add(0,0,15));
         if(t==(a.rank==3 ? end-6 : 25)) SkillSystem.cast(p,1);
         if(a.rank!=3 && (t==30 || t==39))SkillSystem.cast(p,1);

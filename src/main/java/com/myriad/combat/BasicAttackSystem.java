@@ -86,6 +86,7 @@ public final class BasicAttackSystem {
 
     public static int cooldownRemaining(ServerPlayer player) {
         if("luoxia".equals(PlayerDataProvider.get(player).getCharacterId()))return 0;
+        if("jie".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.jie.JieBlade.remaining(player);
         if(VanillaMeleeAttack.usesVanilla(CharacterType.byId(PlayerDataProvider.get(player).getCharacterId())))
             return Math.max(0,(int)Math.ceil((1-player.getAttackStrengthScale(0))*player.getCurrentItemAttackStrengthDelay()));
         if("yike".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.yike.YikeBasicAttack.remaining(player);
@@ -96,6 +97,7 @@ public final class BasicAttackSystem {
 
     public static int cooldownTotal(ServerPlayer player) {
         if("luoxia".equals(PlayerDataProvider.get(player).getCharacterId()))return 0;
+        if("jie".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.jie.JieBlade.total(player);
         if(VanillaMeleeAttack.usesVanilla(CharacterType.byId(PlayerDataProvider.get(player).getCharacterId())))
             return Math.max(1,(int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));
         if("yike".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.yike.YikeBasicAttack.total(player);

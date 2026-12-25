@@ -1,6 +1,5 @@
 package com.myriad.client.gui.lobby;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.gui.CultivationIcons;
@@ -17,19 +16,16 @@ import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 
 /**
- * Radial consumable wheel opened by holding Z ({@link MyriadClient#KEY_SUPPLY_POTION}).
- * Move mouse to choose a specific consumable, release Z (or left-click) to use; center / Esc / right-click cancels.
+ * Non-blocking HUD radial consumable wheel opened by holding Z ({@link MyriadClient#KEY_SUPPLY_POTION}).
+ * Keeps movement and skill keys active while mouse movement steers a virtual radial pointer.
  */
-public final class TacticalSupplyWheel extends Screen {
+public final class TacticalSupplyWheel {
     public record Entry(String id, int payloadSlot, Supplier<Item> item, int accentColor) {}
 
     public static final List<Entry> ENTRIES = List.of(
@@ -40,19 +36,28 @@ public final class TacticalSupplyWheel extends Screen {
             new Entry("spirit_snare", UseSupplyPayload.ITEM_SPIRIT_SNARE, ModItems.SPIRIT_SNARE, SkillChoiceTheme.GOLD_BRIGHT)
     );
 
-    private int selected = -1;
-    private boolean closed;
-    private ClientLevel world;
+    private static boolean open;
+    private static double cursorX;
+    private static double cursorY;
+    private static int selected = -1;
+    private static ClientLevel world;
 
-    private TacticalSupplyWheel() {
-        super(Component.translatable("screen.myriad.supply_wheel.title"));
+    private TacticalSupplyWheel() {}
+
+    public static boolean isOpen() {
+        return open;
     }
 
     public static boolean open() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null || mc.level == null || mc.gui.screen() != null) return false;
         if (!available(mc)) return false;
-        mc.setScreenAndShow(new TacticalSupplyWheel());
+        TeamSignalWheel.cancel();
+        open = true;
+        cursorX = 0.0;
+        cursorY = 0.0;
+        selected = -1;
+        world = mc.level;
         return true;
     }
 
@@ -66,123 +71,85 @@ public final class TacticalSupplyWheel extends Screen {
                 && ClientDataHolder.syncedCounter("hero_respawn") <= 0;
     }
 
-    @Override
-    protected void init() {
-        world = Minecraft.getInstance().level;
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    @Override
-    public void onClose() {
+    public static void cancel() {
+        if (!open) return;
+        open = false;
+        cursorX = 0.0;
+        cursorY = 0.0;
+        selected = -1;
+        world = null;
         TacticalBeltInput.onWheelClosed();
-        super.onClose();
     }
 
-    @Override
-    public void removed() {
-        TacticalBeltInput.onWheelClosed();
-        super.removed();
-    }
-
-    @Override
-    public void tick() {
+    public static void confirmAndClose() {
+        if (!open) return;
         Minecraft mc = Minecraft.getInstance();
-        if (!available(mc) || !mc.isWindowActive() || world != mc.level) {
-            onClose();
-        }
-    }
-
-    private int outerRadius() {
-        return Math.max(58, Math.min(92, Math.min(width / 2 - 42, height / 2 - 36)));
-    }
-
-    private int innerRadius(int outer) {
-        return Math.max(24, Math.round(outer * 0.40f));
-    }
-
-    private int selectAt(double mouseX, double mouseY) {
-        int outer = outerRadius();
-        return TacticalBeltPolicy.wheelSector(mouseX - width * 0.5, mouseY - height * 0.5, innerRadius(outer), ENTRIES.size());
-    }
-
-    private void confirmAndClose() {
-        if (closed) return;
-        closed = true;
-        Minecraft mc = Minecraft.getInstance();
-        if (selected >= 0 && selected < ENTRIES.size() && available(mc) && world == mc.level && mc.isWindowActive()) {
-            Entry entry = ENTRIES.get(selected);
+        int chosen = selected;
+        ClientLevel openedWorld = world;
+        cancel();
+        if (chosen >= 0 && chosen < ENTRIES.size() && available(mc)
+                && openedWorld == mc.level && mc.isWindowActive()) {
+            Entry entry = ENTRIES.get(chosen);
             if (TacticalBeltClient.countItem(mc.player, entry.item().get()) > 0) {
                 Packets.sendToServer(new UseSupplyPayload(entry.payloadSlot()));
             }
         }
-        onClose();
     }
 
-    @Override
-    public boolean keyReleased(KeyEvent event) {
-        if (MyriadClient.KEY_SUPPLY_POTION.matches(event)) {
-            Minecraft mc = Minecraft.getInstance();
-            var window = mc.getWindow();
-            selected = selectAt(mc.mouseHandler.getScaledXPos(window), mc.mouseHandler.getScaledYPos(window));
-            confirmAndClose();
-            return true;
+    public static void tick(Minecraft mc) {
+        if (!open) return;
+        if (!available(mc) || !mc.isWindowActive() || mc.gui.screen() != null || world != mc.level) {
+            cancel();
         }
-        return super.keyReleased(event);
     }
 
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        if (MyriadClient.KEY_SUPPLY_POTION.matchesMouse(event)) {
-            selected = selectAt(event.x(), event.y());
-            confirmAndClose();
-            return true;
+    /** Routes grabbed mouse movement into the wheel's virtual cursor without turning the camera. */
+    public static boolean consumeMouseDelta(double rawDx, double rawDy) {
+        if (!open) return false;
+        Minecraft mc = Minecraft.getInstance();
+        var win = mc.getWindow();
+        double scaleX = win.getGuiScaledWidth() / (double) Math.max(1, win.getScreenWidth());
+        double scaleY = win.getGuiScaledHeight() / (double) Math.max(1, win.getScreenHeight());
+        cursorX += rawDx * scaleX;
+        cursorY += rawDy * scaleY;
+        int outer = outerRadius(win.getGuiScaledWidth(), win.getGuiScaledHeight());
+        double maxR = outer + 8.0;
+        double distSq = cursorX * cursorX + cursorY * cursorY;
+        if (distSq > maxR * maxR) {
+            double scale = maxR / Math.sqrt(distSq);
+            cursorX *= scale;
+            cursorY *= scale;
         }
-        return super.mouseReleased(event);
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
-        int button = event.buttonInfo().button();
-        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-            closed = true;
-            onClose();
-            return true;
-        }
-        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-            selected = selectAt(event.x(), event.y());
-            confirmAndClose();
-            return true;
-        }
+        selected = TacticalBeltPolicy.wheelSector(cursorX, cursorY, innerRadius(outer), ENTRIES.size());
         return true;
     }
 
-    @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (event.key() == InputConstants.KEY_ESCAPE) {
-            closed = true;
-            onClose();
-            return true;
-        }
-        return true;
+    private static int outerRadius(int width, int height) {
+        return Math.max(58, Math.min(92, Math.min(width / 2 - 42, height / 2 - 36)));
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partial) {
+    private static int innerRadius(int outer) {
+        return Math.max(24, Math.round(outer * 0.40f));
+    }
+
+    public static void renderOverlay(GuiGraphicsExtractor gui) {
+        if (!open) return;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null) return;
+        if (player == null || !available(mc) || mc.gui.screen() != null) {
+            cancel();
+            return;
+        }
 
-        selected = selectAt(mouseX, mouseY);
+        int width = mc.getWindow().getGuiScaledWidth();
+        int height = mc.getWindow().getGuiScaledHeight();
         int cx = width / 2;
         int cy = height / 2;
-        int outer = outerRadius();
+        int outer = outerRadius(width, height);
         int inner = innerRadius(outer);
         int count = ENTRIES.size();
         double sectorSpan = Math.PI * 2.0 / count;
+        selected = TacticalBeltPolicy.wheelSector(cursorX, cursorY, inner, count);
 
         // Outer ring & bronze border
         for (int dy = -outer - 2; dy <= outer + 2; dy += 2) {
@@ -293,6 +260,12 @@ public final class TacticalSupplyWheel extends Screen {
             gui.centeredText(font, Component.translatable("signal.myriad.cancel"), cx, cy - 4, 0xFFE3EDF5);
         }
 
+        // Virtual radial cursor dot + subtle direction indicator
+        int accent = selected >= 0 && selected < count
+                ? (0xFF000000 | (ENTRIES.get(selected).accentColor() & 0x00FFFFFF))
+                : 0xFFE6D6B0;
+        drawVirtualCursor(gui, cx, cy, cursorX, cursorY, accent);
+
         // Bottom control hint
         String keyLabel = TacticalBeltOverlay.keyCap(MyriadClient.KEY_SUPPLY_POTION);
         if (keyLabel.isEmpty()) keyLabel = "Z";
@@ -302,6 +275,25 @@ public final class TacticalSupplyWheel extends Screen {
             gui.centeredText(font, line, cx, hintY, 0xFFE3EDF5);
             hintY += 10;
         }
+    }
+
+    static void drawVirtualCursor(GuiGraphicsExtractor gui, int cx, int cy, double dx, double dy, int accent) {
+        double dist = Math.hypot(dx, dy);
+        if (dist > 6.0) {
+            int steps = Math.min(20, (int) (dist / 4.0));
+            int rayColor = (accent & 0x00FFFFFF) | 0x66000000;
+            for (int i = 1; i < steps; i++) {
+                double f = i / (double) steps;
+                int rx = cx + (int) Math.round(dx * f);
+                int ry = cy + (int) Math.round(dy * f);
+                gui.fill(rx, ry, rx + 1, ry + 1, rayColor);
+            }
+        }
+        int px = cx + (int) Math.round(dx);
+        int py = cy + (int) Math.round(dy);
+        gui.fill(px - 3, py - 3, px + 4, py + 4, 0xCC061016);
+        gui.fill(px - 2, py - 2, px + 3, py + 3, accent);
+        gui.fill(px - 1, py - 1, px + 2, py + 2, 0xFFFFFFFF);
     }
 
     private static int chord(int radius, int dy) {

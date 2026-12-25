@@ -1,5 +1,7 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.network.payload.WeaponPosePayload.Move;
+
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityVisuals;
@@ -20,12 +22,14 @@ final class FoldHeavens extends JieRework.Art {
     static boolean within(Cast c, Vec3 from, Vec3 dir, Vec3 pos, double width) {
         var delta=pos.subtract(from);
         double z=dir.dot(delta);
-        return z>=1 && z<=9 && Math.abs(delta.y)<=1 && Math.abs(delta.dot(JieCombat.side(dir)))<=width
-                && JieCombat.sight(c.player,from.add(0,.6,0),pos.add(0,.6,0));
+        return z>=1 && z<=9 && Math.abs(delta.y)<=2.0 && Math.abs(delta.dot(JieCombat.side(dir)))<=width
+                && JieCombat.sight(c.player,from.add(0,.9,0),pos.add(0,.9,0));
     }
 
     @Override public void release(Cast c) {
         var fold = new Fold(c);
+        JieAudio.pose(c.player,Move.LINE_READY,16);
+        fold.lockMovement(32);
         if (RiftWalk.exitFor(c,fold::collapse)) {
             c.repeat(13,1,age->{ if (JieState.outside(c.player)) fold.warn(age); });
             fold.warn(0);
@@ -36,6 +40,7 @@ final class FoldHeavens extends JieRework.Art {
         c.actionWhile(14,t->{
             if (fold.interrupted() || t<7 && SilenceSystem.isSilenced(c.player)) {
                 fold.state.casting=false;
+                fold.unlockMovement();
                 return false;
             }
             fold.warn(t);
@@ -59,9 +64,25 @@ final class FoldHeavens extends JieRework.Art {
             impulse=KnockbackBuffer.impulseToken(c.player);
             dir=c.forward(1);
         }
+        void lockMovement(int ticks) {
+            c.data.setBuff("jie_fold_lock", ticks);
+            c.player.setDeltaMovement(Vec3.ZERO);
+            c.player.syncVelocity = true;
+            com.myriad.player.PlayerDataProvider.syncToClient(c.player);
+        }
+        void unlockMovement() {
+            if (c.data.getBuff("jie_fold_lock") > 0) {
+                c.data.setBuff("jie_fold_lock", 0);
+                com.myriad.player.PlayerDataProvider.syncToClient(c.player);
+            }
+        }
         boolean interrupted() {
             if (c.data.getBuff("g1_stun")>0 || KnockbackBuffer.impulseToken(c.player)!=impulse) return true;
-            if (from.distanceToSqr(c.player.position())>.001) c.player.teleportTo(from.x,from.y,from.z);
+            if (from.distanceToSqr(c.player.position())>.001) {
+                c.player.teleportTo(from.x,from.y,from.z);
+                c.player.setDeltaMovement(Vec3.ZERO);
+                c.player.syncVelocity = true;
+            }
             return false;
         }
         void warn(double age) {
@@ -69,16 +90,21 @@ final class FoldHeavens extends JieRework.Art {
             if (((int)age)%3==0) draw(4);
         }
         void draw(double width) {
-            for(int z=1;z<=9;z++) for(int sign:new int[]{-1,1}) {
+            Vec3 base=from.add(dir);
+            RiftWalk.emitLayerVfx(c,11,base,base.add(dir.scale(8)),Math.max(.15,width),0,4);
+            for(int z=1;z<=9;z+=2) for(int sign:new int[]{-1,1}) {
                 var at=from.add(dir.scale(z)).add(JieCombat.side(dir).scale(sign*width));
-                if (JieCombat.sight(c.player,from.add(0,.6,0),at.add(0,.6,0)))
-                    c.player.level().sendParticles(ParticleTypes.END_ROD,at.x,at.y+.6,at.z,2,0,.4,0,0);
+                if (JieCombat.sight(c.player,from.add(0,.9,0),at.add(0,.9,0)))
+                    SolitarySky.spark(c.player,at.add(0,.5,0),ParticleTypes.REVERSE_PORTAL);
             }
         }
         void collapse() {
+        JieAudio.pose(c.player,Move.LINE,21);
+        JieAudio.play(c.player,"fold",1);
             state.casting=true;
+            lockMovement(18);
             c.actionWhile(16,t->{
-                if (interrupted()) { state.casting=false; return false; }
+                if (interrupted()) { state.casting=false; unlockMovement(); return false; }
                 Vec3 side=JieCombat.side(dir);
                 double width=Math.max(0,4-t/3);
                 if (last>0) {
@@ -96,11 +122,13 @@ final class FoldHeavens extends JieRework.Art {
                 }
                 if(t<16) return true;
                 state.casting=false;
+                unlockMovement();
                 for(var target:c.enemies(from,10))
-                    if(within(c,from,dir,target.position(),1.5)) JieCombat.hit(c,target,TOTAL.value(c)*.7f);
-                AbilityVisuals.arc(c,from,9,32);
-                var field=state.barrier;
-                if(field!=null && field.overlaps(from,dir)) field.resolve(state,c.now()-field.started,true);
+                    if(within(c,from,dir,target.position(),1.5) && JieCombat.hit(c,target,TOTAL.value(c)*.7f)) JieAudio.contact(c.player,120);
+                AbilityVisuals.emit(c,5,from.add(dir).add(0,.7,0),from.add(dir.scale(9)).add(0,.7,0),1.5,0,14,false);
+                AbilityVisuals.burst(c,from.add(dir.scale(4.5)).add(0,.85,0),2.3);
+                var seam=state.seam;
+                if(seam!=null && seam.overlaps(from,dir)) seam.detonate(state);
                 return false;
             });
         }

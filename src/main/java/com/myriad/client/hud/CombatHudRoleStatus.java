@@ -35,6 +35,7 @@ final class CombatHudRoleStatus {
             Map.entry("chixiao", CombatHudRoleStatus::chixiao),
             Map.entry("fenjue", CombatHudRoleStatus::fenjue),
             Map.entry("hanze", CombatHudRoleStatus::hanze),
+            Map.entry("jie", CombatHudRoleStatus::jie),
             Map.entry("keheng", CombatHudRoleStatus::keheng),
             Map.entry("lingyuan", CombatHudRoleStatus::lingyuan),
             Map.entry("luoxia", CombatHudRoleStatus::luoxia),
@@ -57,6 +58,7 @@ final class CombatHudRoleStatus {
     private static final Map<String, SlotOverlayDrawer> SLOT_OVERLAYS = Map.ofEntries(
             Map.entry("cendu", CombatHudRoleStatus::cenduSlot),
             Map.entry("fenjue", CombatHudRoleStatus::fenjueSlot),
+            Map.entry("jie", CombatHudRoleStatus::jieSlot),
             Map.entry("rivet", CombatHudRoleStatus::rivetSlot),
             Map.entry("sulan", CombatHudRoleStatus::sulanSlot));
 
@@ -1120,6 +1122,112 @@ final class CombatHudRoleStatus {
             default -> "ready";
         };
         return label("yingxiao_return_" + state, key, pair ? Component.empty() : secondsWithUnit(ticks));
+    }
+
+    private static void jieSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
+        if (slot.rank() <= 0 || slot.skill() == null) return;
+        String id = slot.skill().getId();
+        int reset = ClientDataHolder.buffTicks("jie_reset");
+        if (reset > 0 && ("jie_gouyue".equals(id) || "jie_ruxi".equals(id)
+                || "jie_tanyue".equals(id) || "jie_hengguan".equals(id))) {
+            border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFF4ECFF);
+        }
+        if ("jie_gouyue".equals(id)) {
+            int hook = ClientDataHolder.buffTicks("jie_hook_recast");
+            if (hook > 0) {
+                border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFE8C8FF);
+                int fill = Math.max(2, Math.round((size - 4) * Math.clamp(hook / 50f, 0f, 1f)));
+                gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFE8C8FF);
+            }
+        } else if ("jie_ruxi".equals(id)) {
+            int master = ClientDataHolder.buffTicks("jie_master");
+            int rift = ClientDataHolder.buffTicks("jie_rift");
+            if (rift > 0) {
+                int free = Math.max(0, rift - (master > 0 ? 4 : 8));
+                int max = master > 0 ? 20 : 80 + 30 * (slot.rank() - 1);
+                boolean low = free <= 40 && master == 0;
+                int color = low ? 0xFFFFB270 : 0xFFC59BFF;
+                border(gui, x + 1, y + 1, size - 2, size - 2, color);
+                int fill = Math.max(2, Math.round((size - 4) * Math.clamp(free / (float) Math.max(1, max), 0f, 1f)));
+                gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, color);
+            } else if (master > 0 && ClientDataHolder.buffTicks("jie_used") == 0) {
+                border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFE5C4FF);
+            }
+        } else if ("jie_tanyue".equals(id)) {
+            int recast = ClientDataHolder.buffTicks("jie_hunt_recast");
+            if (recast > 0) {
+                int color = ClientDataHolder.buffTicks("jie_hunt_second") > 0 ? 0xFFC8A8FF : 0xFFFFB880;
+                border(gui, x + 1, y + 1, size - 2, size - 2, color);
+                int fill = Math.max(2, Math.round((size - 4) * Math.clamp(recast / 30f, 0f, 1f)));
+                gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, color);
+            }
+        } else if ("jie_hengguan".equals(id)) {
+            int wave = ClientDataHolder.buffTicks("jie_barrier_wave");
+            if (wave > 0) {
+                border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFD9B8FF);
+                int fill = Math.max(2, Math.round((size - 4) * Math.clamp(wave / 100f, 0f, 1f)));
+                gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFD9B8FF);
+            }
+        }
+    }
+
+    private static List<Row> jie(CombatHudState.Snapshot state) {
+        var rows = new ArrayList<Row>(4);
+        int master = ClientDataHolder.buffTicks("jie_master");
+        int rift = ClientDataHolder.buffTicks("jie_rift");
+        int ret = ClientDataHolder.buffTicks("jie_return");
+        int crescent = ClientDataHolder.buffTicks("jie_crescent");
+        int third = ClientDataHolder.buffTicks("jie_third");
+        int wave = ClientDataHolder.buffTicks("jie_barrier_wave");
+        int hook = ClientDataHolder.buffTicks("jie_hook_recast");
+        if (master > 0) {
+            int rRank = 1;
+            var data = ClientDataHolder.get();
+            if (data != null) rRank = Math.clamp(data.skillLevels().getOrDefault("jie_gutian", 1), 1, 3);
+            int dmgPct = rRank == 1 ? 10 : rRank == 2 ? 12 : 15;
+            String key = ClientDataHolder.buffTicks("jie_used") == 0 ? "jie_master_inner" : "jie_master_active";
+            rows.add(new Row(label(key, dmgPct, secondsWithUnit(master)), AMBER,
+                    Math.clamp(master / (float) (60 + rRank * 20), 0F, 1F)));
+        }
+        if (ret > 0) {
+            rows.add(new Row(label("jie_returning", secondsWithUnit(ret)), 0xFFFFC58F));
+        }
+        int hunt = ClientDataHolder.buffTicks("jie_hunt_recast");
+        if (hunt > 0 && net.minecraft.client.Minecraft.getInstance().level != null) {
+            var guide = com.myriad.client.particle.AbilityMeshParticle.jieGuide(
+                    net.minecraft.client.Minecraft.getInstance().level.getGameTime());
+            if (guide != null && guide.variant() == 4) {
+                boolean dash = guide.radius() < 3.5;
+                double distance = guide.from().distanceTo(guide.to());
+                boolean limited = dash && distance < 2.99;
+                String key = !dash ? "jie_hunt_finish" : limited ? "jie_hunt_short" : "jie_hunt_dash";
+                rows.add(new Row(label(key, String.format(java.util.Locale.ROOT, "%.1f", distance)),
+                        !dash ? 0xFFE8B3FF : limited ? 0xFFFFAD61 : 0xFF97F4FF,
+                        Math.clamp(hunt / 30F, 0F, 1F)));
+            }
+        }
+        if (hook > 0) {
+            rows.add(new Row(label("jie_hook_mark", secondsWithUnit(hook)), 0xFFE8C8FF,
+                    Math.clamp(hook / 50F, 0F, 1F)));
+        }
+        if (wave > 0) {
+            rows.add(new Row(label("jie_barrier_wave", secondsWithUnit(wave)), 0xFFD9B8FF,
+                    Math.clamp(wave / 100F, 0F, 1F)));
+        }
+        if (crescent > 0) {
+            rows.add(new Row(label(third > 0 ? "jie_crescent_third" : "jie_crescent", secondsWithUnit(crescent)),
+                    0xFFE7D4FF, Math.clamp(crescent / 60F, 0F, 1F)));
+        } else if (third > 0) {
+            rows.add(new Row(label("jie_third_ready", secondsWithUnit(third)), CYAN, Math.clamp(third / 40F, 0F, 1F)));
+        }
+        for (int tier = 5; tier >= 1; tier--) {
+            int t = ClientDataHolder.buffTicks("jie_chain_" + tier);
+            if (t > 0) {
+                rows.add(new Row(label("jie_chain", tier, secondsWithUnit(t)), AMBER, Math.clamp(t / 200F, 0F, 1F)));
+                break;
+            }
+        }
+        return rows;
     }
 
     private CombatHudRoleStatus() {}

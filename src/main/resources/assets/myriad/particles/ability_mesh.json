@@ -150,6 +150,10 @@
     "myriad:vfx/rivet_flux",
     "myriad:vfx/rivet_coil",
     "myriad:vfx/rivet_guard",
-    "myriad:vfx/rivet_arc"
+    "myriad:vfx/rivet_arc",
+    "myriad:vfx/jie_arc",
+    "myriad:vfx/jie_rift",
+    "myriad:vfx/jie_seal",
+    "myriad:vfx/jie_burst"
   ]
 }

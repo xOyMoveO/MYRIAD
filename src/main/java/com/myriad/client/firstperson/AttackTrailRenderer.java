@@ -58,7 +58,10 @@ public final class AttackTrailRenderer {
             Map.entry(AbilityVfxMaterials.KEHENG_HD_SPARK,id("keheng_hd_spark")),
             Map.entry(AbilityVfxMaterials.KEHENG_HD_MOTES,id("keheng_hd_motes")),
             Map.entry(AbilityVfxMaterials.LUOXIA_WAKE,id("luoxia_wake")),
-            Map.entry(AbilityVfxMaterials.LUOXIA_IMPACT,id("luoxia_impact")));
+            Map.entry(AbilityVfxMaterials.LUOXIA_IMPACT,id("luoxia_impact")),
+            Map.entry(AbilityVfxMaterials.JIE_ARC,id("jie_arc")),
+            Map.entry(AbilityVfxMaterials.JIE_RIFT,id("jie_rift")),
+            Map.entry(AbilityVfxMaterials.JIE_BURST,id("jie_burst")));
     private AttackTrailRenderer(){}
     private static Identifier id(String name){return Identifier.fromNamespaceAndPath("myriad","textures/particle/vfx/"+name+".png");}
     public static void submit(HandRenderContext event,List<Quad> quads){

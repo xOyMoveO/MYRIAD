@@ -18,30 +18,44 @@ final class SilverWake extends JieRework.Art {
     SilverWake(Definition def) { super(def); }
     @Override public void release(Cast c) {}
 
+    private record Contact(Vec3 point, int teleport) {
+        static Contact sample(LivingEntity t) {
+            int serial = t instanceof ServerPlayer p && p.connection instanceof JieWallPhase.TeleportSequence s
+                    ? s.myriad$teleportSequence() : 0;
+            return new Contact(t.position(), serial);
+        }
+    }
+
     static void leave(ServerPlayer p) {
         if (PlayerDataProvider.get(p).skillLevel("jie_liubai") <= 0) return;
         Cast c = AbilityRuntime.context(p, com.myriad.character.FirstGroupSkills.byId("jie_liubai"));
         var origin = p.position();
+            com.myriad.character.ability.AbilityVisuals.emit(c,2,origin.add(0,.06,0),origin.add(0,0,1),RADIUS,360,40,false);
         var layer = SolitarySky.layer(p);
-        var contacts = new HashMap<UUID,Vec3>();
+        var contacts = new HashMap<UUID,Contact>();
         var affected = new HashSet<UUID>();
-        for (var t : c.enemies(origin,9)) contacts.put(t.getUUID(),t.position());
+        for (var t : c.enemies(origin,9)) contacts.put(t.getUUID(),Contact.sample(t));
         c.repeat(40,1,age -> {
             if (SolitarySky.layer(p) != layer || JieState.outside(p)) return;
-            if (age%5 == 1) for (int i=0; i<36; i++) {
-                double a = i*Math.PI/18;
-                var at = origin.add(RADIUS*Math.cos(a),.1,RADIUS*Math.sin(a));
-                SolitarySky.spark(p,at,ParticleTypes.END_ROD);
+            if (age%8 == 1) for (int i=0; i<16; i++) {
+                double a = i*Math.PI/8;
+                var at = origin.add(RADIUS*Math.cos(a),.14,RADIUS*Math.sin(a));
+                SolitarySky.spark(p,at,ParticleTypes.REVERSE_PORTAL);
             }
             for (var t : p.level().getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().move(
                     origin.subtract(p.position())).inflate(9,1,9), e -> SkillTargets.enemy(p,e))) {
                 UUID id = t.getUUID();
                 Vec3 pos = t.position();
-                Vec3 last = contacts.put(id,pos);
-                if (last == null || affected.contains(id) || Math.abs(pos.y-origin.y)>1.25
+                var current = Contact.sample(t);
+                var previous = contacts.put(id,current);
+                if (previous == null || previous.teleport != current.teleport) continue;
+                Vec3 last = previous.point;
+                if (affected.contains(id) || Math.abs(pos.y-origin.y)>1.25
                         || last.distanceToSqr(pos)>6.25 || !JieCombat.sight(p,origin.add(0,.6,0),pos.add(0,.6,0))) continue;
                 if (!crossed(last.subtract(origin),pos.subtract(origin))) continue;
                 affected.add(id);
+                JieAudio.play(p,"reset",1.35f);
+                com.myriad.character.ability.AbilityVisuals.burst(c,pos.add(0,.65,0),1.05);
                 if (!JieCombat.immune(t)) JieState.slow(c,t,.45f+.09f*(c.rank-1),20+2*(c.rank-1));
                 float amount = t.getMaxHealth()*.01f;
                 c.repeat(60,20,beat -> {

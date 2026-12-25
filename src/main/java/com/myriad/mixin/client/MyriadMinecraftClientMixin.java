@@ -57,6 +57,8 @@ public abstract class MyriadMinecraftClientMixin {
         if (screen != null) {
             com.myriad.client.input.LuoxiaInput.menuOpened((Minecraft)(Object)this);
             com.myriad.client.input.TacticalBeltInput.clearPreview();
+            com.myriad.client.gui.lobby.TacticalSupplyWheel.cancel();
+            com.myriad.client.gui.lobby.TeamSignalWheel.cancel();
         }
     }
 

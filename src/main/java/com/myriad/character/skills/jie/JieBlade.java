@@ -1,5 +1,7 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.network.payload.WeaponPosePayload.Move;
+
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVisuals;
@@ -24,6 +26,25 @@ public final class JieBlade {
         return edge * (empowered ? 1.30 : 1);
     }
 
+    public static int remaining(ServerPlayer p) {
+        var s = JieState.find(p);
+        return s == null ? 0 : Math.max(0, (int) Math.ceil(s.recovery));
+    }
+
+    public static int total(ServerPlayer p) {
+        var s = JieState.find(p);
+        if (s != null && s.recoveryTotal > 0) return s.recoveryTotal;
+        return Math.max(1, (int) Math.ceil(20 / Math.max(.1, p.getAttributeValue(ModAttributes.ATTACK_SPEED))));
+    }
+
+    static void refresh(ServerPlayer p) {
+        var s = JieState.find(p);
+        if (s != null) s.recovery = 0;
+        com.myriad.combat.VanillaMeleeAttack.resetAttackRecovery(p);
+        com.myriad.network.payload.UiFeedbackPayload.restoreMeleeRecovery(p);
+        PlayerDataProvider.syncToClient(p);
+    }
+
     public static void swing(ServerPlayer p) {
         if (!p.getMainHandItem().is(ModItems.QUEYUE.get()) || !AbilityRuntime.valid(p)
                 || JieState.busy(p)) return;
@@ -36,9 +57,18 @@ public final class JieBlade {
         state.crescentUntil = 0;
         state.step = step % 3;
         state.comboUntil = now + 40;
-        state.recovery = Math.ceil(20 / Math.max(.1, p.getAttributeValue(ModAttributes.ATTACK_SPEED)));
+        int interval = Math.max(1, (int) Math.ceil(20 / Math.max(.1, p.getAttributeValue(ModAttributes.ATTACK_SPEED))));
+        state.recovery = interval;
+        state.recoveryTotal = interval;
+        p.resetAttackStrengthTicker();
+        com.myriad.network.payload.UiFeedbackPayload.startMeleeRecovery(p);
         c.data.setBuff("jie_crescent", 0);
         c.data.setBuff("jie_third", state.step == 2 ? 40 : 0);
+        if (RiftBarrier.active(p)) {
+            RiftBarrier.launchWave(p, step, empowered);
+            PlayerDataProvider.syncToClient(p);
+            return;
+        }
         double reach = empowered ? 4.5 : 3.5;
         double angle = empowered ? 150 : step == 3 ? 130 : 100;
         Vec3 origin = p.position(), facing = c.forward(1);
@@ -54,10 +84,23 @@ public final class JieBlade {
                 -t.position().subtract(origin).multiply(1, 0, 1).normalize().dot(facing)).thenComparingDouble(t -> t.distanceToSqr(p)));
         p.swing(InteractionHand.MAIN_HAND, p.getMainHandItem().getAttackAnimation(), true);
         AbilityVisuals.arc(c, origin, reach, angle);
+        if (empowered) {
+            AbilityVisuals.emit(c, 5, origin.add(0, .95, 0), origin.add(facing.scale(reach)).add(0, .95, 0), .75, 0, 8, false);
+        }
+        JieAudio.pose(p,empowered ? Move.FINAL : step==1 ? Move.FIRST : step==2 ? Move.SECOND : Move.THIRD,12);
+        JieAudio.play(p, empowered?"tear":step==2?"rise":"swing",step==3?.83f:1f);
+        boolean impact=false;
         for (var t : candidates) {
             double distance = t.position().subtract(origin).horizontalDistance();
             float raw = (float)(c.totalPhysicalAttack * multiplier(step, empowered, distance));
+            float health=t.getHealth(), shield=com.myriad.player.ModShieldSystem.value(t);
             DamageCalc.dealPhysicalBladeHit(p, t, raw);
+            if (!impact && (t.getHealth()<health || com.myriad.player.ModShieldSystem.value(t)<shield)) {
+                impact=true;
+                JieAudio.contact(p,empowered?85:distance<2?45:65);
+                JieAudio.play(p,"hit",empowered?1.12f:step==3?.94f:1.04f);
+                AbilityVisuals.burst(c,t.position().add(0,.88,0),empowered?1.45:step==3?1.0:.78);
+            }
             if (!empowered) break;
         }
         PlayerDataProvider.syncToClient(p);

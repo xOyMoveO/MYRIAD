@@ -946,6 +946,10 @@ public enum CharacterType {
                 reach.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
                         spearId, com.myriad.character.skills.cendu.TideRange.REACH - 3.0,
                         net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+            } else if (type == JIE) {
+                reach.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                        meleeId, 3.5 - 3.0,
+                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
             } else if (com.myriad.combat.VanillaMeleeAttack.usesVanilla(type)) {
                 reach.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
                         meleeId, com.myriad.combat.BasicAttackSystem.MELEE_REACH - 3.0,

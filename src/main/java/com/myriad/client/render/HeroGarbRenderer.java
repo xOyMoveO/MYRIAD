@@ -90,12 +90,17 @@ public final class HeroGarbRenderer {
             "keheng_garb_hair", "keheng_garb_collar", "keheng_garb_arc", "keheng_garb_hand",
             "keheng_garb_shoulder_l", "keheng_garb_shoulder_r", "keheng_garb_coat");
 
+    public static final List<String> JIE_PARTS = List.of(
+            "jie_garb_hair", "jie_garb_tail", "jie_garb_tunic", "jie_garb_straw", "jie_garb_ear",
+            "jie_garb_coat", "jie_garb_sleeve", "jie_garb_halo", "jie_garb_grip", "jie_garb_orb");
+
     public static final Map<String, List<String>> ALL_GARB_PARTS = Map.ofEntries(
             Map.entry("chixiao", CHIXIAO_PARTS),
             Map.entry("tianxing", TIANXING_PARTS),
             Map.entry("lingyuan", LINGYUAN_PARTS),
             Map.entry("hanze", HANZE_PARTS),
             Map.entry("yunsheng", YUNSHENG_PARTS),
+            Map.entry("jie", JIE_PARTS),
             Map.entry("shuo", SHUO_PARTS),
             Map.entry("rivet", RIVET_PARTS),
             Map.entry("yingxiao", YINGXIAO_PARTS),
@@ -150,6 +155,10 @@ public final class HeroGarbRenderer {
         } else if (item.is(ModItems.YUNSHENG_BELL.get())) {
             if (ClientPreferences.Option.YUNSHENG_COSMETICS.on()) {
                 renderYunsheng(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.QUEYUE.get())) {
+            if (ClientPreferences.Option.JIE_COSMETICS.on()) {
+                renderJie(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
             }
         } else if (item.is(ModItems.SHUO_SWORD.get())) {
             if (ClientPreferences.Option.SHUO_COSMETICS.on()) {
@@ -971,6 +980,53 @@ public final class HeroGarbRenderer {
     // =========================================================================
     // 6. SHUO (居合·朔) — Tied Topknot, Inky-Navy Wrap Collar, Floating Crescent Crest, Split Haori
     // =========================================================================
+    private static void renderJie(PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+                                  float partial, boolean local, boolean reduced, double distance,
+                                  PoseStack stack, SubmitNodeCollector out, int light) {
+        var kit = new GarbKit(p, ModItems.QUEYUE.get(), "jie_garb_", stack, out, light);
+        float time = p.tickCount + partial;
+        float motion = reduced ? 0f : 1f;
+        float drift = motion * (float) Math.sin(time * .074) * .08f;
+        float sway = motion * (0.14f + 0.42f * f.speed() + 0.24f * f.dashWeight() + drift);
+        if (p.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
+            kit.part(model.head, "hair", 0f, -4f, 0f, 0f, 0f, 0f, 1f, 1f);
+            kit.part(model.head, "tail", 0f, -5.2f, 5.2f, sway, 0f, motion * f.ribbonLag() * 0.32f, 1f, 1.25f);
+        }
+        kit.part(model.body, "tunic", 0f, 6f, 0f, 0f, 0f, 0f, 1f, 1f);
+        kit.part(model.leftArm, "sleeve", 0f, 4f, 0f, 0f, 0f, 0f, 1f, 1f);
+        kit.part(model.rightArm, "sleeve", 0f, 4f, 0f, 0f, 0f, 0f, 1f, 1f);
+        kit.part(model.rightArm, "straw", -0.4f, 0.8f, 0f, 0.05f * f.speed(), 0f, .08f, 1f, 1f);
+        for (int i = 0; i < 3; i++) {
+            kit.part(model.rightArm, "ear", -1.9f + i * .85f, 3.4f + i * .45f, 2.75f,
+                    .16f + drift + motion * .26f * f.speed(), 0f, drift, 1f, 1f);
+        }
+        kit.part(model.leftLeg, "coat", 0f, 5f, 0f, 0f, 0f, -drift * .3f, 1f, 1f);
+        kit.part(model.rightLeg, "coat", 0f, 5f, 0f, 0f, 0f, drift * .3f, 1f, 1f);
+        var fx = com.myriad.client.firstperson.JieView.regalia(p, partial);
+        float haloRadius = fx.radius() + (reduced ? 0f : (float) Math.sin(time * .09) * .45f);
+        // Place the 6 obsidian halo shards symmetrically behind the upper torso, counter-rotating torso twist.
+        for (int i = 0; i < 6; i++) {
+            float a = i * (float) Math.PI / 3f + fx.spin();
+            float hx = haloRadius * (float) Math.sin(a);
+            float hy = 1.6f - haloRadius * (float) Math.cos(a);
+            kit.part(model.body, "halo", hx, hy, 5.2f, 0f, -model.body.yRot * 0.45f, a, fx.scale(), fx.scale());
+        }
+        int chain = com.myriad.client.firstperson.JieView.chainTier(p);
+        boolean duel = com.myriad.client.firstperson.JieView.inDuel(p);
+        if (!reduced && distance <= 26.0 && (duel || chain > 0)) {
+            var quads = new ArrayList<Quad>(12);
+            double r = haloRadius / 16.0;
+            int nodes = duel ? 6 : Math.min(6, 1 + chain);
+            int color = duel ? 0xE6C9FF : chain >= 4 ? 0xD69BFF : 0xB89EFF;
+            for (int i = 0; i < nodes; i++) {
+                double a = i * (Math.PI * 2.0 / nodes) + fx.spin();
+                Vec3 pt = new Vec3(Math.sin(a) * r, 0.10 - Math.cos(a) * r, 0.34);
+                addDiamond(quads, pt, duel ? 0.08 : 0.06, color, duel ? 0.88f : 0.72f);
+            }
+            submitBoneQuads(model.body, quads, stack, out);
+        }
+    }
+
     private static void renderShuo(
             PlayerModel model, AbstractClientPlayer p, ItemStack mainItem, HeroGarbMotion.Frame f,
             boolean local, boolean reduced, double distance,

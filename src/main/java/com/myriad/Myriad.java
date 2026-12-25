@@ -61,6 +61,7 @@ public final class Myriad implements ModInitializer {
         com.myriad.game.lobby.LobbyEntities.initialize();
         com.myriad.game.lobby.LobbyAstrolabeVisual.initialize();
         Config.load();
+        com.myriad.game.TutorialHostStore.load();
     }
 
     private static void onModifyAttributes(net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.ModifyContext context) {

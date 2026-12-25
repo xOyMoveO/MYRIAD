@@ -51,6 +51,11 @@ public final class ServerCallbacks {
         ServerEntityEvents.ENTITY_LOAD.register(com.myriad.player.RetiredRuneCleanup::onJoin);
         // Disallow an unconsented impact before vanilla applies hurt feedback, fire or immunity frames.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((target, source, amount) -> {
+            if (target instanceof net.minecraft.server.level.ServerPlayer sp
+                    && com.myriad.character.skills.jie.JieState.outside(sp)
+                    && source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)) {
+                return false;
+            }
             if (!com.myriad.game.lobby.LobbySafety.allowDamage(target, source)) return false;
             if (!com.myriad.game.ModState.isEnabled()) return true;
             if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker) {

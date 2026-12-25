@@ -49,6 +49,7 @@ public final class RecallSystem {
             if(!p.level().noCollision(p,p.getBoundingBox().move(destination.subtract(p.position())))) {
                 p.sendSystemMessage(Component.translatable("message.myriad.recall_blocked"));return;
             }
+            if ("jie".equals(PlayerDataProvider.get(p).getCharacterId())) com.myriad.character.skills.jie.JieAudio.voice(p,"harvest");
             p.teleportTo(destination.x,destination.y,destination.z);
             p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();
             p.level().playSound(null,p.blockPosition(),com.myriad.registry.ModSounds.foley("wind"),net.minecraft.sounds.SoundSource.PLAYERS,.5F,1F);

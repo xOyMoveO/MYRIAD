@@ -1,5 +1,7 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.network.payload.WeaponPosePayload.Move;
+
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import net.minecraft.core.particles.ParticleTypes;
@@ -27,6 +29,10 @@ final class RiftWalk extends JieRework.Art {
     @Override public void release(Cast c) {
         var state = JieState.of(c.player);
         state.casting = true;
+        com.myriad.character.ability.AbilityVisuals.emit(c,6,c.player.position(),c.player.position().add(c.forward(1)),1.35,11,9,false);
+        JieAudio.pose(c.player,Move.STEP,9);
+        JieAudio.play(c.player,"enter",1);
+        JieAudio.voice(c.player,"pass");
         c.actionWhile(6, progress -> {
             if (c.data.getBuff("g1_root") > 0 || c.data.getBuff("g1_stun") > 0
                     || SilenceSystem.isSilenced(c.player) || !legal(c.player, c.player.position())) {
@@ -40,6 +46,9 @@ final class RiftWalk extends JieRework.Art {
             state.casting = false;
             if (c.now() >= state.comboUntil) state.step = 0;
             JieState.changeLayer(c.player);
+            emitLayerVfx(c,6,c.player.position(),c.player.position().add(c.forward(1)),1.35,12,8);
+            JieAudio.play(c.player,"tear",1.25f);
+            emitRiftSparks(c.player,c.player.position(),false);
             state.trip = new Trip(c,false);
             return false;
         });
@@ -74,6 +83,7 @@ final class RiftWalk extends JieRework.Art {
     static boolean exitFor(Cast c, Runnable action) {
         var trip=JieState.of(c.player).trip;
         if(trip==null)return false;
+        if (trip.exit != null) return true; // Never replace an accepted exit.
         trip.bound=c;
         trip.onReturn=action;
         trip.beginExit();
@@ -85,9 +95,52 @@ final class RiftWalk extends JieRework.Art {
         s.crescentUntil=p.level().getGameTime()+60;
         s.comboUntil=s.crescentUntil;
         d.setBuff("jie_crescent",60);
+        JieAudio.pose(p,Move.ECHO,11);
+        JieAudio.play(p,"tear",1.12f);
+        JieAudio.play(p,"rise",1.22f);
         if(s.step==2)d.setBuff("jie_third",60);
         SilverWake.leave(p);
+        var exitCast = com.myriad.character.ability.AbilityRuntime.context(p, com.myriad.character.FirstGroupSkills.node("jie", 3));
+        emitLayerVfx(exitCast, 6, p.position(), p.position().add(exitCast.forward(1)), 1.55, 33, 13);
+        emitRiftSparks(p, p.position(), true);
         PlayerDataProvider.syncToClient(p);
+    }
+
+    private static void emitRiftSparks(ServerPlayer p, Vec3 at, boolean emerge) {
+        var level = p.level();
+        var layer = SolitarySky.layer(p);
+        int count = emerge ? 14 : 10;
+        for (int i = 0; i < count; i++) {
+            double a = i * (2 * Math.PI / count);
+            double r = emerge ? 0.55 + (i % 3) * 0.42 : 0.95;
+            double ox = Math.cos(a) * r, oz = Math.sin(a) * r;
+            double y = emerge ? 0.35 + (i % 4) * 0.48 : 0.40 + (i % 3) * 0.55;
+            var type = (i % 2 == 0) ? ParticleTypes.END_ROD : ParticleTypes.REVERSE_PORTAL;
+            double vx = emerge ? Math.cos(a) * 0.08 : -Math.cos(a) * 0.05;
+            double vy = emerge ? 0.06 + (i % 3) * 0.03 : 0.04;
+            double vz = emerge ? Math.sin(a) * 0.08 : -Math.sin(a) * 0.05;
+            for (var viewer : level.players()) {
+                if (SolitarySky.layer(viewer) == layer && viewer.distanceToSqr(at) <= 48 * 48) {
+                    level.sendParticles(viewer, type, false, false, at.x + ox, at.y + y, at.z + oz,
+                            1, vx, vy, vz, 0.06);
+                }
+            }
+        }
+    }
+
+    /** Send a world-anchored Jie VFX packet to viewers on the same layer even while Jie is hidden in the rift. */
+    static void emitLayerVfx(Cast c, int kind, Vec3 from, Vec3 to, double radius, double angle, int life) {
+        var packet = new com.myriad.network.payload.AbilityVfxPayload(c.player.getId(), -1, 16, c.skill.index(),
+                kind, from, to, (float) radius, (float) angle, life, c.now(), false, 0);
+        if (!packet.valid()) return;
+        double limit = Math.pow(48 + radius, 2);
+        var layer = SolitarySky.layer(c.player);
+        for (var viewer : c.player.level().players()) {
+            if (SolitarySky.layer(viewer) != layer) continue;
+            if (viewer.distanceToSqr(from) > limit && viewer.distanceToSqr(to) > limit) continue;
+            if (viewer == c.player || com.myriad.game.lane.VisionSystem.canSeePosition(viewer, from))
+                com.myriad.network.Packets.sendToPlayer(viewer, packet);
+        }
     }
 
     static boolean legal(ServerPlayer p, Vec3 where) {
@@ -113,7 +166,7 @@ final class RiftWalk extends JieRework.Art {
         final ServerPlayer p;
         final long expires;
         final ArrayDeque<Vec3> trail = new ArrayDeque<>();
-        Vec3 exit, velocity, wallPosition;
+        Vec3 exit, velocity;
         long restore;
         final net.minecraft.server.level.ServerLevel level;
         float fall;
@@ -133,6 +186,12 @@ final class RiftWalk extends JieRework.Art {
             p.getAttribute(Attributes.MOVEMENT_SPEED).addTransientModifier(new AttributeModifier(
                     SPEED, speed, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             c.data.setBuff("jie_rift", (int)(expires - c.now()) + (inner ? 4 : 8));
+            if (inner) {
+                emitLayerVfx(c, 6, p.position(), p.position().add(c.forward(1)), 1.25, 11, 7);
+                emitLayerVfx(c, 6, p.position(), p.position().add(c.forward(1)), 1.25, 12, 8);
+                JieAudio.play(p, "tear", 1.25f);
+                emitRiftSparks(p, p.position(), false);
+            }
             PlayerDataProvider.syncToClient(p);
         }
 
@@ -144,6 +203,7 @@ final class RiftWalk extends JieRework.Art {
         }
 
         void beginExit() {
+            JieAudio.play(p,"return",.92f);
             exit = legal(p, p.position()) ? p.position() : fallback();
             velocity = p.getDeltaMovement();
             fall = (float)p.fallDistance;
@@ -152,13 +212,16 @@ final class RiftWalk extends JieRework.Art {
             p.teleportTo(exit.x, exit.y, exit.z);
             c.data.setBuff("jie_rift", warning);
             c.data.setBuff("jie_return", warning);
-            // The returning player's mesh is still hidden by fog. The warning must be visible independently.
-            for (int i = 0; i <= 22; i++) {
-                double angle = i * Math.PI / 22;
+            // The returning player's mesh is still hidden by fog. Emit the dedicated imploding tear telegraph independently.
+            emitLayerVfx(c, 6, exit, exit.add(c.forward(1)), 1.45, 22, warning);
+            for (int i = 0; i < 10; i++) {
+                double angle = i * (2 * Math.PI / 10);
+                var pt = i % 3 == 0 ? ParticleTypes.END_ROD : ParticleTypes.REVERSE_PORTAL;
+                double rad = i % 3 == 0 ? 0.35 : 1.35;
                 for (var viewer : level.players()) {
                     if (SolitarySky.layer(viewer) == SolitarySky.layer(p))
-                        level.sendParticles(viewer,ParticleTypes.END_ROD,false,false,exit.x+Math.cos(angle)*1.25,
-                                exit.y+.12,exit.z+Math.sin(angle)*1.25,1,0,0,0,0);
+                        level.sendParticles(viewer,pt,false,false,exit.x+Math.cos(angle)*rad,
+                                exit.y+.25+(i%3)*.45,exit.z+Math.sin(angle)*rad,1,0,.05,0,.03);
                 }
             }
             PlayerDataProvider.syncToClient(p);
@@ -168,12 +231,22 @@ final class RiftWalk extends JieRework.Art {
             if (level != p.level()) { JieState.clear(p); return; }
             if (exit == null && now >= expires) beginExit();
             if (exit == null) {
-                if (wallPosition == null && legal(p, p.position())) trail.push(p.position());
-                walkWall();
+                if (legal(p, p.position())) {
+                    if (trail.isEmpty() || trail.peek().distanceToSqr(p.position()) > .01) trail.push(p.position());
+                } else if (forbidden(p, p.position())) {
+                    var safe = fallback();
+                    p.teleportTo(safe.x, safe.y, safe.z);
+                }
                 return;
             }
             if (!legal(p, exit)) {
                 exit = fallback();
+                if (bound != null && bound.skill instanceof MoonHook) {
+                    // Q2 paid nothing. Cancel the mark without refunding the first hit.
+                    if (state.hook != null) state.hook.finish(state);
+                    bound = null;
+                    onReturn = null;
+                }
                 if(bound!=null) {
                     if(!TrainingMode.isNoMana(p)) c.data.setMana(Math.min((float)p.getAttributeValue(
                             com.myriad.registry.ModAttributes.MAX_MANA), c.data.getMana()+bound.skill.manaCost(bound.rank)));
@@ -194,24 +267,6 @@ final class RiftWalk extends JieRework.Art {
             p.syncVelocity = true;
             reward(p,state);
             if (onReturn!=null) onReturn.run();
-        }
-
-        // Keep vanilla ground support. Only horizontal movement into solid walls is simulated here.
-        private void walkWall() {
-            var input = p.getLastClientInput();
-            int f = (input.forward()?1:0) - (input.backward()?1:0);
-            int l = (input.left()?1:0) - (input.right()?1:0);
-            var ahead = c.forward(1);
-            var dir = ahead.scale(f).add(ahead.z*l, 0, -ahead.x*l).normalize();
-            double speed = .70 * 2.16 * p.getAttributeValue(Attributes.MOVEMENT_SPEED);
-            // Inside a block the client can also advance. Integrate once from the last
-            // authoritative wall position so client motion cannot double the intended speed.
-            Vec3 from = wallPosition == null ? p.position() : wallPosition;
-            Vec3 next = from.add(dir.scale(Math.min(.4, speed)));
-            if (forbidden(p, next)) next = from;
-            if (wallPosition == null && legal(p, from) && legal(p, next)) return;
-            if (p.position().distanceToSqr(next) > .00001) p.teleportTo(next.x, next.y, next.z);
-            wallPosition = legal(p, next) ? null : next;
         }
 
         void close() {

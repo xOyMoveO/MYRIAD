@@ -22,6 +22,7 @@ public final class JieRework {
 
     abstract static class Art extends AbilitySkill {
         Art(Definition def) { super(def); }
+        @Override public boolean hasOwnCastSound() { return true; }
         @Override public float manaCost(int rank) { return getManaCost(); }
         @Override public boolean canRelease(Cast c) {
             return !JieState.busy(c.player);

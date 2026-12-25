@@ -634,7 +634,7 @@ public class GameManager {
 
     /** 对称阵营选人：双方共享全部角色池，仍保持角色唯一。 */
     public boolean onPick(ServerPlayer player, com.myriad.character.CharacterType type) {
-        if (phase != Phase.PICKING || type == null || type == CharacterType.JIE || !player.getUUID().equals(currentPicker())) {
+        if (phase != Phase.PICKING || type == null || !player.getUUID().equals(currentPicker())) {
             return false;
         }
         if (factions.get(player.getUUID()) == null) {
@@ -652,7 +652,7 @@ public class GameManager {
         CharacterType type = CharacterType.byId(role);
         if (!isQueuedMatch() || phase != Phase.PICKING || currentPicker() == null || !isParticipant(id)
                 || id.equals(currentPicker()) && server.overworld().getGameTime() >= pickDeadlineTick
-                || charPicks.containsValue(id) || type == null || type == CharacterType.JIE || charPicks.containsKey(type.getId())) return false;
+                || charPicks.containsValue(id) || type == null || charPicks.containsKey(type.getId())) return false;
         preselected.put(id, type.getId());
         invalidatedPreselection.remove(id);
         return true;
@@ -852,7 +852,7 @@ public class GameManager {
             return result;
         }
         for (com.myriad.character.CharacterType type : com.myriad.character.CharacterType.playableValues()) {
-            if (type != CharacterType.JIE && !charPicks.containsKey(type.getId())) {
+            if (!charPicks.containsKey(type.getId())) {
                 result.add(type);
             }
         }
