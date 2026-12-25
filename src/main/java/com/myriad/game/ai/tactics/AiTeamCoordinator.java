@@ -6,6 +6,7 @@ import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiTerritorySafety;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -320,8 +321,13 @@ public final class AiTeamCoordinator {
         if (!obs.privilegedEnemyIntel().isEmpty()) {
             for (var e : obs.privilegedEnemyIntel()) {
                 if (!e.alive()) continue;
+                // Never call team focus-fire on an enemy sitting in enemy fountain or deep behind alive enemy towers!
+                if (AiTerritorySafety.isInEnemyFountainZone(obs, e.pos(), 1.0)) continue;
+                if (AiTerritorySafety.isBehindFrontEnemyTower(obs, e.pos(), AiTerritorySafety.BEHIND_FRONT_TOWER_MARGIN)) {
+                    continue;
+                }
                 double distFromTeam = e.pos().distanceTo(centroid);
-                if (distFromTeam > (hard ? 46.0 : 34.0)) continue;
+                if (distFromTeam > (hard ? 42.0 : 34.0)) continue;
                 double score = 12.0 - distFromTeam * 0.24;
                 String reason = "engage";
                 boolean commit = false;
@@ -373,6 +379,10 @@ public final class AiTeamCoordinator {
             }
         } else {
             for (var e : obs.visibleEnemies()) {
+                if (AiTerritorySafety.isInEnemyFountainZone(obs, e.pos(), 1.0)) continue;
+                if (AiTerritorySafety.isBehindFrontEnemyTower(obs, e.pos(), AiTerritorySafety.BEHIND_FRONT_TOWER_MARGIN)) {
+                    continue;
+                }
                 double distFromTeam = e.pos().distanceTo(centroid);
                 if (distFromTeam > 36.0) continue;
                 double score = 10.0 - distFromTeam * 0.25;
@@ -406,7 +416,11 @@ public final class AiTeamCoordinator {
 
         for (var e : obs.privilegedEnemyIntel()) {
             if (!e.alive()) continue;
-            if (isUnderUnescortedEnemyTower(obs, myFaction, e.pos()) && e.hpRatio() > 0.22f) continue;
+            if (AiTerritorySafety.isInEnemyFountainZone(obs, e.pos(), 1.5)) continue;
+            if (AiTerritorySafety.isBehindFrontEnemyTower(obs, e.pos(), AiTerritorySafety.BEHIND_FRONT_TOWER_STRICT_MARGIN)) {
+                continue;
+            }
+            if (isUnderUnescortedEnemyTower(obs, myFaction, e.pos())) continue;
 
             // Count how many enemy teammates are near this target (isolated if 0!).
             int enemyBackups = 0;
@@ -509,8 +523,20 @@ public final class AiTeamCoordinator {
             if (c.riftCrab()) continue;
             boolean heavy = isHeavyCamp(c.typeId());
             if (heavy && level < 4) continue;
+            // NEVER invade camps deep behind the enemy's surviving front tower or near enemy fountain!
+            if (AiTerritorySafety.isInEnemyFountainZone(obs, c.pos(), 4.0)
+                    || AiTerritorySafety.isBehindFrontEnemyTower(obs, c.pos(), 4.0)) {
+                continue;
+            }
             boolean ownHalf = c.pos().distanceToSqr(ownBase) <= c.pos().distanceToSqr(enemyBase) * 1.15;
-            if (!ownHalf && level < 6) continue;
+            if (!ownHalf) {
+                // Only counter-jungle enemy-side camps when Lv.6+ AND safe (enemy dead or far from the camp)!
+                if (level < 6) continue;
+                if (obs.arena().aliveEnemyHeroCount() >= 3
+                        && countNearbyActiveEnemies(obs, c.pos(), 42.0) > 0) {
+                    continue;
+                }
+            }
 
             double straightDist = c.pos().distanceTo(fromPos);
             if (straightDist > 145.0) continue;
@@ -624,35 +650,22 @@ public final class AiTeamCoordinator {
         Vec3 selfPos = obs.self().pos();
         for (var obj : obs.objectives()) {
             if (!obj.isMinion() || obj.faction() == myFaction) continue;
-            // Ignore freshly spawned minions still back near enemy base unless we are actively sieging there!
+            // Ignore freshly spawned minions still behind enemy alive towers or back near enemy base!
+            if (AiTerritorySafety.isInForbiddenEnemyTerritory(obs, obj.pos())) {
+                continue;
+            }
             if (enemyCrystal != null
                     && obj.pos().distanceToSqr(enemyCrystal) <= 36.0 * 36.0
                     && selfPos.distanceToSqr(obj.pos()) > 32.0 * 32.0) {
                 continue;
             }
-            boolean insideUnescortedEnemyTower = false;
-            for (var t : obs.objectives()) {
-                if (!t.isTower() || t.faction() == myFaction) continue;
-                double r = (t.towerRange() > 0 ? t.towerRange() : 10.5) + 0.5;
-                if (obj.pos().distanceToSqr(t.pos()) <= r * r && !hasAlliedMinionNear(obs, t.pos(), r)) {
-                    insideUnescortedEnemyTower = true;
-                    break;
-                }
-            }
-            if (!insideUnescortedEnemyTower) return true;
+            if (!AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, obj.pos(), 0.5)) return true;
         }
         return false;
     }
 
     private static boolean isUnderUnescortedEnemyTower(AiObservation obs, Faction myFaction, Vec3 point) {
-        for (var obj : obs.objectives()) {
-            if (!obj.isTower() || obj.faction() == myFaction) continue;
-            double r = (obj.towerRange() > 0 ? obj.towerRange() : 10.5) + 0.5;
-            if (point.distanceToSqr(obj.pos()) <= r * r && !hasAlliedMinionNear(obs, obj.pos(), r)) {
-                return true;
-            }
-        }
-        return false;
+        return AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, point, 0.5);
     }
 
     private static int countNearbyActiveEnemies(AiObservation obs, Vec3 center, double radius) {

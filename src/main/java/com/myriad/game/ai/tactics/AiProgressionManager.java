@@ -48,6 +48,9 @@ public final class AiProgressionManager {
     private final HeroBuild selectedBuild;
     private long lastProgressTick = -1_000_000L;
     private long lastSupplyUseTick = -1_000_000L;
+    private long lastBloodBuyTick = -1_000_000L;
+    private long lastManaBuyTick = -1_000_000L;
+    private long lastWardBuyTick = -1_000_000L;
 
     public AiProgressionManager(CharacterType hero, boolean alternateBuild) {
         this.selectedBuild = buildFor(hero, alternateBuild);
@@ -229,43 +232,75 @@ public final class AiProgressionManager {
             if (!actions.buyAttribute(player, nextAttr).accepted()) break;
         }
 
-        // 5. Disciplined optional fountain supplies ONLY from leftover gold (at most 1 blood pill + 1 mana pill).
+        // 5. Disciplined optional fountain supplies with strict permanent-attribute savings protection
+        // (eliminates the "behind-team poverty trap" where frequent recalls burned 4,500g+ on 45 consumables
+        // instead of saving for Rank 4 permanent attributes!).
         if (obs != null && obs.self().alive() && obs.self().inOwnFountain()) {
-            if (!obs.self().hasHealingPill() && data.getGold() >= TacticalSupplySystem.supplyPrice("blood_pill")) {
-                actions.buySupply(player, "blood_pill");
+            String upcomingAttr = pickNextAttributeToBuy(data, obs, seat);
+            long nextAttrPrice = upcomingAttr == null
+                    ? Long.MAX_VALUE
+                    : FirstGroupGrowth.price(upcomingAttr, data.firstGroupAttribute(upcomingAttr));
+            long gold = data.getGold();
+            int totalAttrs = totalAttributePoints(data);
+            // Save gold for the next permanent attribute whenever we're already >=45% of the way there!
+            boolean savingForAttribute = nextAttrPrice < Long.MAX_VALUE && gold >= (long) (nextAttrPrice * 0.45);
+            long bloodPrice = TacticalSupplySystem.supplyPrice("blood_pill");
+            long manaPrice = TacticalSupplySystem.supplyPrice("mana_pill");
+            long wardPrice = TacticalSupplySystem.supplyPrice("scout_totem");
+
+            if (!obs.self().hasHealingPill()
+                    && now - lastBloodBuyTick >= 1200L
+                    && gold >= bloodPrice
+                    && (!savingForAttribute || totalAttrs == 0 || gold >= nextAttrPrice + bloodPrice)) {
+                if (actions.buySupply(player, "blood_pill").accepted()) {
+                    lastBloodBuyTick = now;
+                    gold = data.getGold();
+                }
             }
             boolean manaHungry = "hanze".equals(data.getCharacterId())
                     || "qingluo".equals(data.getCharacterId())
                     || "tianxing".equals(data.getCharacterId());
             if (manaHungry && !obs.self().hasManaPill()
-                    && data.getGold() >= TacticalSupplySystem.supplyPrice("mana_pill")) {
-                actions.buySupply(player, "mana_pill");
+                    && now - lastManaBuyTick >= 1800L
+                    && gold >= manaPrice
+                    && (!savingForAttribute || gold >= nextAttrPrice + manaPrice)) {
+                if (actions.buySupply(player, "mana_pill").accepted()) {
+                    lastManaBuyTick = now;
+                    gold = data.getGold();
+                }
             }
-            // Only buy 1 scout totem with excess gold once we've already unlocked at least 2 attribute points.
-            int totalAttrs = totalAttributePoints(data);
-            if (!antiStealthDuty && !obs.self().hasWardItem() && totalAttrs >= 2
-                    && obs.arena().matchElapsedTicks() >= 2400L
-                    && data.getGold() >= TacticalSupplySystem.supplyPrice("scout_totem") + 150) {
-                actions.buySupply(player, "scout_totem");
+            // Only buy 1 scout totem with genuine surplus gold (every >= 3 min) after unlocking >= 4 permanent attrs.
+            if (!antiStealthDuty && !obs.self().hasWardItem() && totalAttrs >= 4
+                    && obs.arena().matchElapsedTicks() >= 3600L
+                    && now - lastWardBuyTick >= 3600L
+                    && gold >= wardPrice
+                    && (!savingForAttribute || gold >= nextAttrPrice + wardPrice)) {
+                if (actions.buySupply(player, "scout_totem").accepted()) {
+                    lastWardBuyTick = now;
+                }
             }
         }
     }
 
-    /** Uses tactical supplies cleanly without spamming while buff is already active! */
+    /** Uses tactical supplies cleanly without spamming while buff is already active or wasting wards/pills in base! */
     public void tickSupplies(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now) {
         if (obs == null || !obs.self().alive() || now - lastSupplyUseTick < 20L) return;
         PlayerData data = PlayerDataProvider.get(player);
         boolean bloodActive = data != null && data.getBuff("blood_pill") > 0;
         boolean manaActive = data != null && data.getBuff("mana_pill") > 0;
+        boolean safeAtOwnFountain = obs.self().inOwnFountain()
+                || (obs.arena().ownFountain() != null
+                        && obs.self().pos().distanceToSqr(obs.arena().ownFountain()) <= 196.0
+                        && noCloseEnemy(obs, 14.0));
 
-        // Sustain proactively in lane/fights with blood pill (<72% HP) instead of dropping to 25% and running to base!
-        if (obs.self().hasHealingPill() && !bloodActive && obs.self().hpRatio() < 0.72f) {
+        // Sustain proactively in lane/fights with blood pill (<72% HP), NEVER wasting pills while resting in fountain!
+        if (!safeAtOwnFountain && obs.self().hasHealingPill() && !bloodActive && obs.self().hpRatio() < 0.72f) {
             if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_BLOOD_PILL).accepted()) {
                 lastSupplyUseTick = now;
                 return;
             }
         }
-        if (obs.self().hasManaPill() && !manaActive && obs.self().manaRatio() < 0.38f) {
+        if (!safeAtOwnFountain && obs.self().hasManaPill() && !manaActive && obs.self().manaRatio() < 0.38f) {
             if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_MANA_PILL).accepted()) {
                 lastSupplyUseTick = now;
                 return;
@@ -278,11 +313,53 @@ public final class AiProgressionManager {
                 return;
             }
         }
-        if (obs.self().hasWardItem() && obs.arena().matchElapsedTicks() >= 3000L && !obs.visibleEnemies().isEmpty()) {
+        // Only place scout_totem in real contested/fog-of-war locations (Rift Crab, jungle chokepoints, mid river),
+        // NEVER beside own fountain, own crystal, or under own towers (which already grant permanent vision!).
+        if (obs.self().hasWardItem() && obs.arena().matchElapsedTicks() >= 3000L && isStrategicWardLocation(obs)) {
             if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_SCOUT_TOTEM).accepted()) {
                 lastSupplyUseTick = now;
             }
         }
+    }
+
+    private static boolean noCloseEnemy(AiObservation obs, double radius) {
+        double r2 = radius * radius;
+        for (var e : obs.visibleEnemies()) {
+            if (e.pos().distanceToSqr(obs.self().pos()) <= r2) return false;
+        }
+        return true;
+    }
+
+    /**
+     * True only when standing in a genuinely valuable ward spot (river/crab/jungle/brush/mid contest zone),
+     * strictly excluding own fountain, own crystal, and friendly tower vision circles!
+     */
+    public static boolean isStrategicWardLocation(AiObservation obs) {
+        if (obs == null || obs.arena() == null) return false;
+        var pos = obs.self().pos();
+        if (obs.self().inOwnFountain()) return false;
+        if (obs.arena().ownFountain() != null && pos.distanceToSqr(obs.arena().ownFountain()) <= 52.0 * 52.0) {
+            return false;
+        }
+        if (obs.arena().ownCrystal() != null && pos.distanceToSqr(obs.arena().ownCrystal()) <= 38.0 * 38.0) {
+            return false;
+        }
+        for (var obj : obs.objectives()) {
+            if (obj.faction() == obs.self().faction() && (obj.isTower() || obj.isCrystal())
+                    && pos.distanceToSqr(obj.pos()) <= 20.0 * 20.0) {
+                return false;
+            }
+        }
+        // Good ward spots: near Rift Crab, near a wing camp / jungle choke, inside/beside brush, or mid frontline!
+        if (obs.self().currentBrushId() != null && !obs.self().currentBrushId().isEmpty()) return true;
+        for (var camp : obs.camps()) {
+            double triggerR = camp.riftCrab() ? 28.0 : 20.0;
+            if (pos.distanceToSqr(camp.pos()) <= triggerR * triggerR) return true;
+        }
+        for (var e : obs.visibleEnemies()) {
+            if (e.pos().distanceToSqr(pos) <= 24.0 * 24.0) return true;
+        }
+        return false;
     }
 
     /**

@@ -248,15 +248,24 @@ public final class AiNavigator {
                 ? localPath.get(pathCursor)
                 : goal;
 
-        // Gentle separation only when crowding an ally (<0.85b) or brushing past a non-target pedestal.
+        // Soft personal-space separation from allies (prevents mage+support overlapping on 1 tile & double-jamming!)
+        // plus shell repulsion from the giant 5.87b-wide Rift Crab & pedestals so heroes NEVER wedge inside them!
         Vec3 sep = Vec3.ZERO;
-        if (rawDistSqr > 2.56) {
+        boolean onOwnHealPad = obs.arena().ownFountain() != null
+                && horizDistSqr(pos, obs.arena().ownFountain()) <= 25.0;
+        if (rawDistSqr > 2.25 && !onOwnHealPad) {
             for (var ally : obs.allies()) {
                 if (!ally.alive()) continue;
                 Vec3 diff = pos.subtract(ally.pos()).multiply(1, 0, 1);
                 double d2 = diff.lengthSqr();
-                if (d2 > 1.0E-4 && d2 < 0.72) {
-                    sep = sep.add(diff.normalize().scale((0.85 - Math.sqrt(d2)) * 0.35));
+                // Keep 2.2b personal space when walking together (guards against walkable cliff edge below!).
+                if (d2 > 1.0E-4 && d2 < 4.84) {
+                    double d = Math.sqrt(d2);
+                    Vec3 push = diff.scale(1.0 / d);
+                    if (grid == null || grid.isFineTileWalkable(pos.add(push.scale(0.9)))) {
+                        double strength = d < 1.1 ? (2.2 - d) * 0.55 : (2.2 - d) * 0.25;
+                        sep = sep.add(push.scale(strength));
+                    }
                 }
             }
             for (var obj : obs.objectives()) {
@@ -266,6 +275,20 @@ public final class AiNavigator {
                 double d2 = diff.lengthSqr();
                 if (d2 > 1.0E-4 && d2 < 6.25) {
                     sep = sep.add(diff.normalize().scale((2.5 - Math.sqrt(d2)) * 0.55));
+                }
+            }
+        }
+        // Always repel cleanly out of the giant Rift Crab's 5.87b-wide shell so ranged/melee NEVER wedge inside it!
+        for (var camp : obs.camps()) {
+            if (!camp.riftCrab() || !camp.alive()) continue;
+            Vec3 diff = pos.subtract(camp.pos()).multiply(1, 0, 1);
+            double d2 = diff.lengthSqr();
+            double shellClearance = obs.self().role().isRanged() ? 4.4 : 3.4;
+            if (d2 > 1.0E-4 && d2 < shellClearance * shellClearance) {
+                double d = Math.sqrt(d2);
+                Vec3 push = diff.scale(1.0 / d);
+                if (grid == null || grid.isFineTileWalkable(pos.add(push.scale(1.0)))) {
+                    sep = sep.add(push.scale((shellClearance - d) * 0.85));
                 }
             }
         }
@@ -352,6 +375,15 @@ public final class AiNavigator {
                 || AiArenaNavGrid.isBlockedByHostileBarrier(to, obs, 0.55)) {
             return false;
         }
+        if (AiTerritorySafety.isInEnemyFountainZone(obs, to, 0.0)
+                || AiTerritorySafety.isInEnemyFountainZone(obs, from.lerp(to, 0.5), 0.0)) {
+            return false;
+        }
+        if (!AiTerritorySafety.isBehindFrontEnemyTower(obs, from, 2.5)
+                && (AiTerritorySafety.isBehindFrontEnemyTower(obs, to, 2.5)
+                    || AiTerritorySafety.isBehindFrontEnemyTower(obs, from.lerp(to, 0.5), 2.5))) {
+            return false;
+        }
         if (avoidTowers && segmentEntersEnemyTower(from, to, obs)) return false;
         if (!level.hasChunkAt(BlockPos.containing(to))) return false;
 
@@ -373,6 +405,12 @@ public final class AiNavigator {
                 int head16 = AiArenaNavGrid.computeHeadroom16(level, mpos, Mth.floor(prevSample.x), prev16, Mth.floor(prevSample.z));
                 int rise16 = (int) Math.round((nextSurfY - prevSurfY) * 16.0);
                 if (head16 < rise16 + AiArenaNavGrid.PLAYER_HEADROOM_16) return false;
+            } else if (prevSurfY - nextSurfY > 0.1) {
+                // Bidirectional ceiling check: stepping DOWN into a lower tile with a low log/leaf overhang blocks player's head!
+                short next16 = (short) Math.round(nextSurfY * 16.0);
+                int nextHead16 = AiArenaNavGrid.computeHeadroom16(level, mpos, Mth.floor(sample.x), next16, Mth.floor(sample.z));
+                int drop16 = (int) Math.round((prevSurfY - nextSurfY) * 16.0);
+                if (nextHead16 < drop16 + AiArenaNavGrid.PLAYER_HEADROOM_16) return false;
             }
             prevSurfY = nextSurfY;
         }
@@ -457,12 +495,15 @@ public final class AiNavigator {
                 if (Double.isNaN(nextSurfY)) continue;
                 double rise = nextSurfY - cur.surfY;
                 if (rise > 1.125 || -rise > 2.5) continue;
-                // Jump-up ceiling headroom check (vanilla WalkNodeEvaluator parity!).
+                // Bidirectional ceiling headroom check (both step-up origin ceiling AND step-down destination ceiling!).
+                int nextHead = AiArenaNavGrid.computeHeadroom16(level, mpos, nx, (short) Math.round(nextSurfY * 16.0), nz);
+                if (nextHead < AiArenaNavGrid.PLAYER_HEADROOM_16) continue;
                 if (rise > 0.05 && cur.head16 < (int) Math.round(rise * 16.0) + AiArenaNavGrid.PLAYER_HEADROOM_16) {
                     continue;
                 }
-                int nextHead = AiArenaNavGrid.computeHeadroom16(level, mpos, nx, (short) Math.round(nextSurfY * 16.0), nz);
-                if (nextHead < AiArenaNavGrid.PLAYER_HEADROOM_16) continue;
+                if (rise < -0.05 && nextHead < (int) Math.round(-rise * 16.0) + AiArenaNavGrid.PLAYER_HEADROOM_16) {
+                    continue;
+                }
 
                 BlockPos next = new BlockPos(nx, Mth.floor(nextSurfY), nz);
                 if (closed.contains(next)) continue;
@@ -473,9 +514,7 @@ public final class AiNavigator {
                 }
 
                 double stepCost = ((d[0] != 0 && d[1] != 0) ? 1.414 : 1.0) + (rise > 0.5 ? 0.25 : (rise > 0.05 ? 0.05 : 0.0));
-                if (avoidTowers && insideEnemyTowerRing(nextCenter, obs)) {
-                    stepCost += 18.0;
-                }
+                stepCost += AiTerritorySafety.navigationPenalty(obs, nextCenter.x, nextCenter.z, avoidTowers, false);
                 double tentativeG = cur.g + stepCost;
                 if (tentativeG < gScore.getOrDefault(next, Double.POSITIVE_INFINITY)) {
                     cameFrom.put(next, cur.pos);
@@ -539,12 +578,8 @@ public final class AiNavigator {
     }
 
     private static boolean insideEnemyTowerRing(Vec3 point, AiObservation obs) {
-        for (var obj : obs.objectives()) {
-            if (!obj.isTower() || obj.faction() == obs.self().faction()) continue;
-            double r = (obj.towerRange() > 0 ? obj.towerRange() : 10.5) + 0.8;
-            if (point.distanceToSqr(obj.pos()) <= r * r) return true;
-        }
-        return false;
+        return AiTerritorySafety.isInsideEnemyDefenseRange(obs, point, 0.8)
+                || AiTerritorySafety.isInEnemyFountainZone(obs, point, 0.0);
     }
 
     private static boolean segmentEntersEnemyTower(Vec3 a, Vec3 b, AiObservation obs) {

@@ -841,6 +841,224 @@ public final class AiFairVisionAndMicroChecks {
                 "navgrid automatically rebuilds to cover far wing camps & routes cleanly both TO and FROM the camp");
         com.myriad.game.ai.engine.AiArenaNavGrid.clear();
 
+        // 2m. Enemy fountain exclusion, behind-front-tower line barrier, no behind-tower camp invade/minion intercept,
+        // and immediate escape retreat when accidentally behind an alive enemy tower!
+        {
+            UUID terrSelfId = UUID.randomUUID();
+            UUID enemyId = UUID.randomUUID();
+            UUID towerId = UUID.randomUUID();
+            Vec3 ownFtn = new Vec3(-138, 64, 35);
+            Vec3 enemyFtn = new Vec3(138, 64, -35);
+            Vec3 ownCry = new Vec3(-123, 64, 35);
+            Vec3 enemyCry = new Vec3(123, 64, -35);
+            var enemyT1 = new AiObservation.ObjectiveView(
+                    towerId, "TOWER", Faction.DESTRUCTION, 1, new Vec3(46, 64, -35), 6000f, 6000f, null, 16.0);
+            var enemyT3 = new AiObservation.ObjectiveView(
+                    UUID.randomUUID(), "TOWER", Faction.DESTRUCTION, 3, new Vec3(91, 64, -35), 10000f, 10000f, null, 16.0);
+            var arenaFull = new AiObservation.ArenaContext(
+                    12000L, MatchTempo.CHERRY_V3, ownFtn, enemyFtn, ownCry, enemyCry,
+                    List.of(ownCry, new Vec3(0, 64, 0), enemyCry),
+                    false, false, false, 3, 0);
+
+            // (a) Low-HP enemy fleeing into enemy fountain (136, -34) while T3 stands -> NEVER chased into fountain!
+            var selfNearT3 = new AiObservation.SelfState(
+                    terrSelfId, Faction.GUARDIAN, "chixiao", AiHeroPool.Role.VANGUARD,
+                    new Vec3(72, 64, -35), new Vec3(72, 65.62, -35), Vec3.ZERO,
+                    0f, 0f, 95f, 100f, 0f, 100f, 100f, 11, 500, 0, true, false, null,
+                    false, false, false, false, false, false, false, false, false, false, false,
+                    new int[5], new int[]{1, 1, 1, 1, 1});
+            var fleeingIntoFountain = enemyView(enemyId, new Vec3(135, 64, -35), Vec3.ZERO, 15f, 100f, false, 12000L);
+            var ftnObs = new AiObservation(12000L, selfNearT3, List.of(), List.of(fleeingIntoFountain),
+                    List.of(enemyT3), List.of(), List.of(), List.of(), List.of(), arenaFull);
+            AiReactionBuffer ftnBuf = new AiReactionBuffer(AiDifficulty.HARD, 31L);
+            ftnBuf.ingest(ftnObs, 12000L);
+            ftnBuf.flushAvailable(12010L);
+            AiMicroEngine ftnMicro = new AiMicroEngine();
+            var ftnDec = ftnMicro.evaluate(ftnBuf.latestAvailable(), ftnBuf, new Vec3(72, 64, -35), 12010L);
+            suite.check(ftnDec.focusEnemyId() == null
+                            && !com.myriad.game.ai.engine.AiTerritorySafety.isInEnemyFountainZone(ftnObs, ftnDec.moveGoal(), 0.0)
+                            && !com.myriad.game.ai.engine.AiTerritorySafety.isBehindFrontEnemyTower(ftnObs, ftnDec.moveGoal(), 3.5),
+                    "HARD melee refuses to chase low-HP enemy into enemy fountain / behind alive T3 tower");
+
+            // (b) AI accidentally standing behind alive enemy T1 (66, -35) immediately triggers RETREAT toward own side!
+            var selfBehindT1 = new AiObservation.SelfState(
+                    terrSelfId, Faction.GUARDIAN, "chixiao", AiHeroPool.Role.VANGUARD,
+                    new Vec3(66, 64, -35), new Vec3(66, 65.62, -35), Vec3.ZERO,
+                    0f, 0f, 90f, 100f, 0f, 100f, 100f, 8, 500, 0, true, false, null,
+                    false, false, false, false, false, false, false, false, false, false, false,
+                    new int[5], new int[]{1, 1, 1, 1, 1});
+            var behindObs = new AiObservation(12020L, selfBehindT1, List.of(), List.of(),
+                    List.of(enemyT1, enemyT3), List.of(), List.of(), List.of(), List.of(), arenaFull);
+            AiReactionBuffer behindBuf = new AiReactionBuffer(AiDifficulty.HARD, 32L);
+            behindBuf.ingest(behindObs, 12020L);
+            behindBuf.flushAvailable(12030L);
+            var behindDec = new AiMicroEngine().evaluate(behindBuf.latestAvailable(), behindBuf, new Vec3(66, 64, -35), 12030L);
+            suite.check(behindDec.stance() == AiMicroEngine.Stance.RETREAT
+                            && behindDec.moveGoal().x < enemyT1.pos().x,
+                    "AI standing behind alive enemy front tower immediately retreats toward own half");
+
+            // (c) Macro laneFrontPosition & camp selector NEVER pick minions or camps behind alive enemy T1!
+            var behindMinion = new AiObservation.ObjectiveView(
+                    UUID.randomUUID(), "MINION", Faction.DESTRUCTION, 0, new Vec3(66, 64, -35), 300f, 300f, null, 0.0);
+            var deepEnemyCamp = new AiObservation.CampView(
+                    UUID.randomUUID(), "east_industry_scout_1", "scout", false,
+                    new Vec3(78, 64, -79), true, 400f, 400f, -1L);
+            var selfMid = new AiObservation.SelfState(
+                    terrSelfId, Faction.GUARDIAN, "chixiao", AiHeroPool.Role.VANGUARD,
+                    new Vec3(10, 64, -10), new Vec3(10, 65.62, -10), Vec3.ZERO,
+                    0f, 0f, 100f, 100f, 0f, 100f, 100f, 10, 500, 0, true, false, null,
+                    false, false, false, false, false, false, false, false, false, false, false,
+                    new int[5], new int[]{1, 1, 1, 1, 1});
+            var interceptObs = new AiObservation(12040L, selfMid, List.of(), List.of(),
+                    List.of(enemyT1, enemyT3, behindMinion), List.of(deepEnemyCamp), List.of(), List.of(), List.of(), arenaFull);
+            var pickedCamp = com.myriad.game.ai.tactics.AiTeamCoordinator.findBestOwnSideCamp(
+                    interceptObs, Faction.GUARDIAN, selfMid.pos(), 10, 12040L, true);
+            suite.check(pickedCamp == null,
+                    "camp selector refuses deep enemy wing camp located behind alive enemy front tower");
+            var macroIntercept = new com.myriad.game.ai.tactics.AiMacroPlanner(new com.myriad.game.ai.tactics.AiTeamSignalCoordinator());
+            var interceptPlan = macroIntercept.evaluate(interceptObs, behindBuf,
+                    new MatchSeat(UUID.randomUUID(), 0, com.myriad.game.ai.ParticipantType.AI, terrSelfId,
+                            "ai_0", "[AI] 赤霄", Faction.GUARDIAN, "chixiao", AiDifficulty.HARD, AiStatAssist.NONE),
+                    12040L);
+            suite.check(!com.myriad.game.ai.engine.AiTerritorySafety.isBehindFrontEnemyTower(interceptObs, interceptPlan.goal(), 3.5),
+                    "macro lane positioning NEVER crosses behind alive enemy front tower to intercept fresh minions");
+        }
+
+        // 2n. Bidirectional 3D headroom regression (exact (65,22) y=83 -> (65,21) y=82 + y=84 oak_log tree overhang!):
+        // Stepping DOWN from a raised block into a lower block with a solid log at y_high + 1 MUST be blocked
+        // so AIs route cleanly around the clear side corridor instead of ramming their head for 50s!
+        {
+            int bx = 560, bz = 140, by = 64;
+            for (int x = bx - 5; x <= bx + 5; x++) {
+                for (int z = bz - 5; z <= bz + 5; z++) {
+                    level.setBlockAndUpdate(new BlockPos(x, by - 1, z), Blocks.STONE.defaultBlockState());
+                    for (int dy = 0; dy <= 5; dy++) {
+                        level.setBlockAndUpdate(new BlockPos(x, by + dy, z), Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            // Raised southern terrace at z >= bz (floor at y = by + 1 -> surface by + 2)
+            for (int x = bx - 3; x <= bx + 3; x++) {
+                for (int z = bz; z <= bz + 3; z++) {
+                    level.setBlockAndUpdate(new BlockPos(x, by, z), Blocks.COBBLESTONE.defaultBlockState());
+                }
+            }
+            // Low oak_log overhang at (bx..bx+2, by+2, bz-1): surface below is by, ceiling is by+2 -> headroom=2.0 on low tile,
+            // BUT stepping DOWN from surface by+1 to by hits head on oak_log at [by+2, by+3]!
+            // Leave x = bx - 2 completely open (no overhang) as the clear bypass route!
+            for (int x = bx - 1; x <= bx + 2; x++) {
+                level.setBlockAndUpdate(new BlockPos(x, by + 2, bz - 1), Blocks.OAK_LOG.defaultBlockState());
+            }
+            // Block the east side trunk at x = bx + 3 so bypass MUST go west through x = bx - 2!
+            for (int dy = 0; dy <= 4; dy++) {
+                level.setBlockAndUpdate(new BlockPos(bx + 3, by + dy, bz - 1), Blocks.OAK_LOG.defaultBlockState());
+                level.setBlockAndUpdate(new BlockPos(bx + 3, by + dy, bz), Blocks.OAK_LOG.defaultBlockState());
+            }
+            Vec3 overhangStart = new Vec3(bx + 0.5, by + 1.0, bz + 1.5);
+            Vec3 overhangGoal = new Vec3(bx + 0.5, by, bz - 3.5);
+            AiObservation overhangObs = syntheticObsWithWaypoints(
+                    12100L, UUID.randomUUID(), overhangStart, List.of(overhangStart, overhangGoal), MatchTempo.CHERRY_V3);
+            com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+            var overhangGrid = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, overhangObs, 12100L);
+            List<Vec3> overhangPath = overhangGrid.planFinePath(overhangStart, overhangGoal, overhangObs, false, 400);
+            boolean steppedIntoLowLog = false;
+            for (Vec3 wp : overhangPath) {
+                if (wp.x >= bx - 1.0 && wp.x <= bx + 3.0 && Math.abs(wp.z - (bz - 0.5)) <= 0.7) {
+                    steppedIntoLowLog = true;
+                    break;
+                }
+            }
+            suite.check(!overhangPath.isEmpty()
+                            && overhangPath.getLast().distanceTo(overhangGoal) <= 2.0
+                            && !steppedIntoLowLog,
+                    "bidirectional 3D headroom prunes step-down oak_log overhang edge and routes via clear west bypass");
+            com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+        }
+
+        // 2o. Dynamic Support anchor (follows active/engaged frontline instead of gluing to mid mage)
+        // + Rift Crab standoff (ranged holds >= 5.5b outside 5.87b crab shell!)
+        // + Strategic ward placement (refuses own fountain/crystal/tower; allows crab/jungle/brush)!
+        {
+            UUID qingluoId = UUID.randomUUID();
+            UUID hanzeId = UUID.randomUUID();
+            UUID chixiaoId = UUID.randomUUID();
+            UUID enemyId = UUID.randomUUID();
+            Vec3 ownFtn = new Vec3(-138, 64, 35);
+            Vec3 enemyFtn = new Vec3(138, 64, -35);
+            Vec3 ownCry = new Vec3(-123, 64, 35);
+            Vec3 enemyCry = new Vec3(123, 64, -35);
+            var arena = new AiObservation.ArenaContext(
+                    12200L, MatchTempo.CHERRY_V3, ownFtn, enemyFtn, ownCry, enemyCry,
+                    List.of(ownCry, new Vec3(0, 64, 0), enemyCry),
+                    false, false, false, 3, 0);
+
+            // Hanze safely farming mid at (-10, 0), Chixiao actively fighting enemy at (10, 18) ->
+            // Qingluo chooses Chixiao as dynamic support anchor AND keeps >= 5.0b triangulated spacing!
+            var qingSelf = new AiObservation.SelfState(
+                    qingluoId, Faction.GUARDIAN, "qingluo", AiHeroPool.Role.SUPPORT,
+                    new Vec3(-6, 64, 2), new Vec3(-6, 65.62, 2), Vec3.ZERO,
+                    0f, 0f, 100f, 100f, 0f, 100f, 100f, 6, 500, 0, true, false, null,
+                    false, false, false, false, false, false, false, false, false, false, false,
+                    new int[5], new int[]{1, 1, 1, 1, 1});
+            var allyHanze = new AiObservation.AllyHeroView(
+                    hanzeId, "hanze", AiHeroPool.Role.MAGE, new Vec3(-12, 64, 0), Vec3.ZERO,
+                    100f, 100f, 0f, true, 0, false, false);
+            var allyChixiao = new AiObservation.AllyHeroView(
+                    chixiaoId, "chixiao", AiHeroPool.Role.VANGUARD, new Vec3(12, 64, 18), Vec3.ZERO,
+                    68f, 100f, 0f, true, 0, false, false);
+            var enemyNearChixiao = enemyView(enemyId, new Vec3(16, 64, 20), Vec3.ZERO, 80f, 100f, false, 12200L);
+            var supportObs = new AiObservation(12200L, qingSelf, List.of(allyHanze, allyChixiao),
+                    List.of(enemyNearChixiao), List.of(), List.of(), List.of(), List.of(), List.of(), arena);
+            var qingSeat = new MatchSeat(UUID.randomUUID(), 2, com.myriad.game.ai.ParticipantType.AI, qingluoId,
+                    "ai_2", "[AI] 青萝", Faction.GUARDIAN, "qingluo", AiDifficulty.HARD, AiStatAssist.NONE);
+            var qingMacro = new com.myriad.game.ai.tactics.AiMacroPlanner(new com.myriad.game.ai.tactics.AiTeamSignalCoordinator());
+            var qingPlan = qingMacro.evaluate(supportObs, new AiReactionBuffer(AiDifficulty.HARD, 41L), qingSeat, 12200L);
+            suite.check(qingPlan.directive() == com.myriad.game.ai.tactics.AiMacroPlanner.Directive.SCREEN_ALLY
+                            && qingPlan.goal().distanceTo(allyChixiao.pos()) >= 4.5
+                            && qingPlan.goal().distanceTo(allyChixiao.pos()) <= 9.0
+                            && qingPlan.goal().distanceTo(allyChixiao.pos()) < qingPlan.goal().distanceTo(allyHanze.pos()),
+                    "Support dynamically shadows active engaged frontline (Chixiao) with 4.5-9.0b triangulated spacing instead of gluing to mid mage");
+
+            // Rift Crab standoff: ranged Mage contesting Crab stands >= 5.5b outside giant crab center!
+            var hanzeSelf = new AiObservation.SelfState(
+                    hanzeId, Faction.GUARDIAN, "hanze", AiHeroPool.Role.MAGE,
+                    new Vec3(0, 64, 65), new Vec3(0, 65.62, 65), Vec3.ZERO,
+                    0f, 0f, 100f, 100f, 0f, 100f, 100f, 6, 500, 0, true, false, null,
+                    false, false, false, false, false, false, false, false, false, false, false,
+                    new int[5], new int[]{1, 1, 1, 1, 1});
+            var liveCrab = new AiObservation.CampView(
+                    UUID.randomUUID(), "rift_crab", "rift_crab", true,
+                    new Vec3(0, 64, 79), true, 4000f, 4000f, -1L);
+            var crabObs = new AiObservation(12220L, hanzeSelf, List.of(allyChixiao), List.of(),
+                    List.of(), List.of(liveCrab), List.of(), List.of(), List.of(), arena);
+            var hanzeSeat = new MatchSeat(UUID.randomUUID(), 1, com.myriad.game.ai.ParticipantType.AI, hanzeId,
+                    "ai_1", "[AI] 寒泽", Faction.GUARDIAN, "hanze", AiDifficulty.HARD, AiStatAssist.NONE);
+            var crabPlan = new com.myriad.game.ai.tactics.AiMacroPlanner(new com.myriad.game.ai.tactics.AiTeamSignalCoordinator())
+                    .evaluate(crabObs, new AiReactionBuffer(AiDifficulty.HARD, 42L), hanzeSeat, 12220L);
+            suite.check(crabPlan.directive() == com.myriad.game.ai.tactics.AiMacroPlanner.Directive.CONTEST_CRAB
+                            && crabPlan.goal().distanceTo(liveCrab.pos()) >= 5.5,
+                    "ranged Mage contesting giant Rift Crab holds >=5.5b standoff instead of walking into crab center hitbox");
+
+            // Strategic ward placement: forbidden beside own crystal/fountain, allowed near Rift Crab!
+            var atOwnCrystalSelf = new AiObservation.SelfState(
+                    hanzeId, Faction.GUARDIAN, "hanze", AiHeroPool.Role.MAGE,
+                    new Vec3(-120, 64, 35), new Vec3(-120, 65.62, 35), Vec3.ZERO,
+                    0f, 0f, 100f, 100f, 0f, 100f, 100f, 6, 500, 0, true, false, null,
+                    false, false, false, false, false, false, false, false, false, false, true,
+                    new int[5], new int[]{1, 1, 1, 1, 1});
+            var baseWardObs = new AiObservation(12240L, atOwnCrystalSelf, List.of(), List.of(enemyNearChixiao),
+                    List.of(), List.of(liveCrab), List.of(), List.of(), List.of(), arena);
+            suite.check(!com.myriad.game.ai.tactics.AiProgressionManager.isStrategicWardLocation(baseWardObs),
+                    "scout_totem placement is strictly refused beside own crystal/fountain even when allies spot enemies elsewhere");
+            suite.check(com.myriad.game.ai.tactics.AiProgressionManager.isStrategicWardLocation(crabObs),
+                    "scout_totem placement is allowed in contested Rift Crab / jungle vision zones");
+            suite.check(com.myriad.game.ai.tactics.AiHeroCombatRouter.placementMaxRange(
+                            com.myriad.character.CharacterType.HANZE, 103) >= 13.5
+                            && com.myriad.game.ai.tactics.AiHeroCombatRouter.placementMaxRange(
+                            com.myriad.character.CharacterType.HANZE, 102) >= 11.5,
+                    "Hanze ground-placement cancel range matches authoritative 14b E-A/R-A & 12b W pointRange");
+        }
+
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
         // reaction delay, and motion STILL execute cleanly!
         AiSchedulerBudget.resetTelemetry();

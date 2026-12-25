@@ -4,10 +4,13 @@ import com.myriad.game.Faction;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.ai.engine.AiTerritorySafety;
 import java.util.Comparator;
+import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -65,6 +68,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private long committedSinceTick = -1L;
     private long committedExpectedSpawnTick = -1L;
 
+    // Dynamic support anchor hysteresis so Support follows whoever actively drives fights/tempo
+    // (frontline carry, bruiser, mage, or injured ally) instead of permanently gluing to one laner!
+    private UUID preferredSupportAllyId;
+    private long supportAnchorLockUntilTick = -1L;
+
     public AiMacroPlanner(AiTeamSignalCoordinator signals) {
         this.signals = signals;
     }
@@ -87,6 +95,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     public void reset() {
         recoveringToFountain = false;
         clearCommitment();
+        preferredSupportAllyId = null;
+        supportAnchorLockUntilTick = -1L;
     }
 
     public void resetRecovery() {
@@ -175,7 +185,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                     || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_TOWER)) {
             clearCommitment();
             Directive dir = nextEnemyStruct.isCrystal() ? Directive.PUSH_CRYSTAL : Directive.PUSH_TOWER;
-            return new Plan(dir, nextEnemyStruct.pos(), "win_fight_push");
+            Vec3 siegeSpot = computeSiegeStandPoint(obs, nextEnemyStruct, seat);
+            return new Plan(dir, siegeSpot, "win_fight_push");
         }
 
         // 4. Rift Crab Steal / Team Contest (routed cleanly across real-map bridges via O(1) Flow Field!).
@@ -195,7 +206,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             if ((teamCrabCall || (!shouldLeaveLaneDefender && readyForCrab && self.hpRatio() >= 0.45f))
                     && !shouldLeaveLaneDefender) {
                 clearCommitment();
-                return new Plan(Directive.CONTEST_CRAB, liveCrab.pos(),
+                Vec3 crabSpot = computeCrabContestSpot(obs, liveCrab, seat);
+                return new Plan(Directive.CONTEST_CRAB, crabSpot,
                         stealCall ? "steal_crab" : "contest_crab");
             }
         }
@@ -291,8 +303,26 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return new Plan(Directive.HOLD_MID_LANE, teamPlan.flankWaypoint(), "side_flank_approach");
         }
 
+        // 10b. Dynamic Support Roam/Triangulation:
+        // Instead of gluing permanently to mid mage on the exact same pixel, Support dynamically
+        // shadows whichever active ally needs peel/healing or is driving mid/river/frontline tempo
+        // (while still holding mid when a lane wave would otherwise crash uncontested!).
+        if (self.role() == AiHeroPool.Role.SUPPORT && !obs.allies().isEmpty()) {
+            boolean midNeedsEmergencyCover = isOwnOuterTowerPressured(obs, myFaction)
+                    || (uncollectedWave && !hasOtherAllyNearWave(obs));
+            if (!midNeedsEmergencyCover) {
+                AiObservation.AllyHeroView anchor = selectDynamicSupportAnchor(obs, gameTime);
+                if (anchor != null) {
+                    Vec3 supportPos = computeSupportTriangulatedSpot(obs, anchor, seat);
+                    if (supportPos != null && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, supportPos)) {
+                        return new Plan(Directive.SCREEN_ALLY, supportPos, "dynamic_support_anchor");
+                    }
+                }
+            }
+        }
+
         // 11. Default: actively farm enemy lane wave (soak/last-hit XP & gold!) or escort wave into enemy structure!
-        Vec3 laneFront = laneFrontPosition(obs, nextEnemyStruct);
+        Vec3 laneFront = laneFrontPosition(obs, nextEnemyStruct, seat);
         return new Plan(Directive.HOLD_MID_LANE, laneFront, nextEnemyStruct != null ? "lane_pressure" : "push_crystal");
     }
 
@@ -372,6 +402,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         for (var c : obs.camps()) {
             if (c.riftCrab()) continue;
             if (AiTeamCoordinator.isHeavyCamp(c.typeId()) && level < 4) continue;
+            if (AiTerritorySafety.isInEnemyFountainZone(obs, c.pos(), 4.0)
+                    || AiTerritorySafety.isBehindFrontEnemyTower(obs, c.pos(), 4.0)) {
+                continue;
+            }
             boolean readySoon = c.alive()
                     || (c.respawnAtTick() > 0L && c.respawnAtTick() >= now - 20L && c.respawnAtTick() - now <= 6 * 20L);
             if (!readySoon) continue;
@@ -613,16 +647,18 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return false;
     }
 
-    private static Vec3 laneFrontPosition(AiObservation obs, AiObservation.ObjectiveView targetStruct) {
+    private static Vec3 laneFrontPosition(AiObservation obs, AiObservation.ObjectiveView targetStruct, MatchSeat seat) {
         var self = obs.self();
         Vec3 ownFountain = obs.arena().ownFountain();
         boolean ranged = self.role().isRanged();
 
-        // 1. Actively farm the frontmost visible ENEMY minion that is NOT inside an unescorted enemy tower!
+        // 1. Actively farm the frontmost visible ENEMY minion that is NOT behind alive enemy towers
+        //    and NOT inside an unescorted enemy defense ring!
         AiObservation.ObjectiveView bestEnemyMinion = null;
         double closestToHome = Double.POSITIVE_INFINITY;
         for (var obj : obs.objectives()) {
             if (!obj.isMinion() || obj.faction() == self.faction()) continue;
+            if (AiTerritorySafety.isInForbiddenEnemyTerritory(obs, obj.pos())) continue;
             if (isInsideUnescortedEnemyTower(obs, obj.pos())) continue;
             double dHome = obj.pos().distanceToSqr(ownFountain);
             if (dHome < closestToHome) {
@@ -633,28 +669,24 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (bestEnemyMinion != null) {
             double standOff = ranged ? 8.5 : 2.0;
             Vec3 towardHome = ownFountain.subtract(bestEnemyMinion.pos()).multiply(1, 0, 1);
-            if (towardHome.lengthSqr() > 1.0E-4) {
-                return bestEnemyMinion.pos().add(towardHome.normalize().scale(standOff));
-            }
-            return bestEnemyMinion.pos();
+            Vec3 base = towardHome.lengthSqr() > 1.0E-4
+                    ? bestEnemyMinion.pos().add(towardHome.normalize().scale(standOff))
+                    : bestEnemyMinion.pos();
+            return ranged ? applyFormationSpread(obs, base, seat, 3.4) : AiTerritorySafety.clampGoalToSafeTerritory(obs, base, false);
         }
 
-        // 2. If allied minions are tanking the next enemy tower/crystal, step into optimal siege range!
-        if (targetStruct != null && hasAlliedMinionNear(obs, targetStruct.pos(), 12.0)) {
-            double standOff = ranged ? 9.0 : 2.8;
-            Vec3 towardHome = ownFountain.subtract(targetStruct.pos()).multiply(1, 0, 1);
-            if (towardHome.lengthSqr() > 1.0E-4) {
-                return targetStruct.pos().add(towardHome.normalize().scale(standOff));
-            }
-            return targetStruct.pos();
+        // 2. If allied minions are tanking the next enemy tower/crystal, step into optimal front-side siege range!
+        if (targetStruct != null && AiTerritorySafety.hasAlliedMinionUnderDefense(obs, targetStruct)) {
+            return computeSiegeStandPoint(obs, targetStruct, seat);
         }
 
-        // 3. Escort frontmost allied minion wave without snapping back to base waves!
+        // 3. Escort frontmost allied minion wave without snapping back to base waves or crossing behind enemy towers!
         Vec3 midAnchor = midLaneAnchor(obs, targetStruct);
         AiObservation.ObjectiveView frontAllyMinion = null;
         double bestDistToTarget = Double.POSITIVE_INFINITY;
         for (var obj : obs.objectives()) {
             if (obj.isMinion() && obj.faction() == self.faction()) {
+                if (AiTerritorySafety.isInForbiddenEnemyTerritory(obs, obj.pos())) continue;
                 double d = targetStruct == null
                         ? obj.pos().distanceToSqr(obs.arena().enemyCrystal())
                         : obj.pos().distanceToSqr(targetStruct.pos());
@@ -670,13 +702,228 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 Vec3 towardHome = ownFountain.subtract(frontAllyMinion.pos()).multiply(1, 0, 1);
                 if (towardHome.lengthSqr() > 1.0E-4) {
                     Vec3 escort = frontAllyMinion.pos().add(towardHome.normalize().scale(behind));
-                    if (!isInsideUnescortedEnemyTower(obs, escort)) {
-                        return escort;
+                    if (!isInsideUnescortedEnemyTower(obs, escort)
+                            && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, escort)) {
+                        return ranged ? applyFormationSpread(obs, escort, seat, 3.2) : escort;
                     }
                 }
             }
         }
-        return midAnchor;
+        return ranged ? applyFormationSpread(obs, midAnchor, seat, 3.4) : midAnchor;
+    }
+
+    /**
+     * Computes a safe front-side siege position facing our own fountain (never behind the tower/crystal
+     * toward enemy fountain!) with natural per-role lateral spread so ranged allies don't stack on 1 tile.
+     */
+    private static Vec3 computeSiegeStandPoint(
+            AiObservation obs, AiObservation.ObjectiveView struct, MatchSeat seat) {
+        var self = obs.self();
+        boolean ranged = self.role().isRanged();
+        boolean escorted = AiTerritorySafety.hasAlliedMinionUnderDefense(obs, struct);
+        double defenseR = AiTerritorySafety.effectiveDefenseRange(struct);
+        double standOff = escorted
+                ? (ranged ? Math.min(10.5, Math.max(7.5, defenseR - 4.0)) : 2.8)
+                : (defenseR + 2.2);
+        Vec3 towardHome = obs.arena().ownFountain().subtract(struct.pos()).multiply(1, 0, 1);
+        Vec3 base = towardHome.lengthSqr() > 1.0E-4
+                ? struct.pos().add(towardHome.normalize().scale(standOff))
+                : struct.pos();
+        Vec3 spread = ranged ? applyFormationSpread(obs, base, seat, 3.8) : base;
+        return AiTerritorySafety.clampGoalToSafeTerritory(obs, spread, escorted);
+    }
+
+    /**
+     * Selects the best alive ally for a Support hero to shadow & enable, dynamically balancing
+     * frontline tempo drivers (bruiser/vanguard/assassin fighting or pressuring mid/river),
+     * endangered/low-HP allies needing heals/peel, and carries — rather than gluing to one mage all match!
+     */
+    private AiObservation.AllyHeroView selectDynamicSupportAnchor(AiObservation obs, long now) {
+        var self = obs.self();
+        Vec3 ownFountain = obs.arena().ownFountain();
+        AiObservation.AllyHeroView best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+
+        for (var ally : obs.allies()) {
+            if (!ally.alive()) continue;
+            // Don't follow an ally who is already resting inside own fountain or illegally deep behind enemy towers.
+            if (ally.pos().distanceToSqr(ownFountain) <= 144.0) continue;
+            if (AiTerritorySafety.isInForbiddenEnemyTerritory(obs, ally.pos())) continue;
+            double dist = ally.pos().distanceTo(self.pos());
+            if (dist > 68.0) continue;
+
+            double score = 6.0 - dist * 0.08;
+            // 1. Highest priority: ally actively engaged with or threatened by nearby enemies!
+            double nearestEnemyToAlly = Double.POSITIVE_INFINITY;
+            for (var e : obs.visibleEnemies()) {
+                double d = e.pos().distanceTo(ally.pos());
+                if (d < nearestEnemyToAlly) nearestEnemyToAlly = d;
+            }
+            if (nearestEnemyToAlly == Double.POSITIVE_INFINITY) {
+                for (var e : obs.privilegedEnemyIntel()) {
+                    if (!e.alive()) continue;
+                    double d = e.pos().distanceTo(ally.pos());
+                    if (d < nearestEnemyToAlly) nearestEnemyToAlly = d;
+                }
+            }
+            if (nearestEnemyToAlly <= 16.0) score += 9.5;
+            else if (nearestEnemyToAlly <= 26.0) score += 4.5;
+
+            // 2. Injured or crowd-controlled ally urgently needs Qingluo heals/shield/tether!
+            if (ally.crowdControlled()) score += 8.0;
+            if (ally.hpRatio() < 0.72f) score += (0.85f - ally.hpRatio()) * 14.0;
+
+            // 3. Favor frontline initiators & teammates actively pushing forward in lane/river!
+            if (ally.role().isFrontline()) score += 3.5;
+            else if (ally.role() == AiHeroPool.Role.RANGED_DPS || ally.role() == AiHeroPool.Role.MAGE) score += 2.0;
+            Vec3 axis = AiTerritorySafety.laneAxisToEnemy(obs);
+            if (axis != null) {
+                double allyAdvance = ally.pos().subtract(ownFountain).multiply(1, 0, 1).dot(axis);
+                double selfAdvance = self.pos().subtract(ownFountain).multiply(1, 0, 1).dot(axis);
+                score += Math.clamp((allyAdvance - selfAdvance) * 0.08, -2.0, 3.5);
+            }
+
+            // 4. Mild hysteresis (2.5s lock) so Support rotates cleanly instead of ping-ponging every tick!
+            if (ally.id().equals(preferredSupportAllyId) && now <= supportAnchorLockUntilTick) {
+                score += 4.2;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = ally;
+            }
+        }
+        if (best != null && (!best.id().equals(preferredSupportAllyId) || now > supportAnchorLockUntilTick)) {
+            preferredSupportAllyId = best.id();
+            supportAnchorLockUntilTick = now + 50L;
+        }
+        return best;
+    }
+
+    /**
+     * Positions Support in a healthy 6.0-7.5b diagonal back-flank triangle behind the anchored ally
+     * (never stacked on top of the ally and never pushed into walls/towers!).
+     */
+    private static Vec3 computeSupportTriangulatedSpot(
+            AiObservation obs, AiObservation.AllyHeroView anchor, MatchSeat seat) {
+        Vec3 ownFountain = obs.arena().ownFountain();
+        Vec3 backDir = ownFountain.subtract(anchor.pos()).multiply(1, 0, 1);
+        if (backDir.lengthSqr() < 1.0E-4) {
+            Vec3 axis = AiTerritorySafety.laneAxisToEnemy(obs);
+            backDir = axis != null ? axis.scale(-1.0) : new Vec3(-1, 0, 0);
+        } else {
+            backDir = backDir.normalize();
+        }
+        Vec3 lateral = new Vec3(-backDir.z, 0, backDir.x);
+        double sideSign = (seat != null && (seat.seatIndex() & 1) == 0) ? 1.0 : -1.0;
+        // 5.2b back + 4.2b lateral -> ~6.7b natural diagonal triangle offset (well inside 14-16b heal/shield range!).
+        Vec3 candidate = anchor.pos().add(backDir.scale(5.2)).add(lateral.scale(4.2 * sideSign));
+        AiArenaNavGrid grid = AiArenaNavGrid.active();
+        if (grid != null && !grid.isFineTileWalkable(candidate)) {
+            Vec3 alt = anchor.pos().add(backDir.scale(5.2)).add(lateral.scale(-4.2 * sideSign));
+            candidate = grid.isFineTileWalkable(alt) ? alt : grid.snapToWalkable(anchor.pos().add(backDir.scale(5.5)));
+        }
+        return AiTerritorySafety.clampGoalToSafeTerritory(obs, candidate, false);
+    }
+
+    private static boolean hasOtherAllyNearWave(AiObservation obs) {
+        Faction myFaction = obs.self().faction();
+        for (var obj : obs.objectives()) {
+            if (!obj.isMinion() || obj.faction() == myFaction) continue;
+            if (AiTerritorySafety.isInForbiddenEnemyTerritory(obs, obj.pos())) continue;
+            for (var ally : obs.allies()) {
+                if (ally.alive() && ally.pos().distanceToSqr(obj.pos()) <= 484.0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Applies a gentle role-based lateral spread perpendicular to the lane axis so two ranged/support
+     * laners never walk shoulder-to-shoulder on the exact same 1-block tile!
+     */
+    private static Vec3 applyFormationSpread(
+            AiObservation obs, Vec3 base, MatchSeat seat, double magnitude) {
+        if (obs == null || base == null || obs.allies().isEmpty()) {
+            return AiTerritorySafety.clampGoalToSafeTerritory(obs, base, false);
+        }
+        boolean allyNearby = false;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && ally.pos().distanceToSqr(base) <= 324.0) {
+                allyNearby = true;
+                break;
+            }
+        }
+        if (!allyNearby) {
+            return AiTerritorySafety.clampGoalToSafeTerritory(obs, base, false);
+        }
+        Vec3 axis = AiTerritorySafety.laneAxisToEnemy(obs);
+        if (axis == null) return AiTerritorySafety.clampGoalToSafeTerritory(obs, base, false);
+        Vec3 perp = new Vec3(-axis.z, 0, axis.x);
+        double sign = switch (obs.self().role()) {
+            case SUPPORT -> -1.15;
+            case MAGE -> 0.85;
+            case RANGED_DPS -> -0.85;
+            default -> (seat != null && (seat.seatIndex() & 1) == 0) ? 0.5 : -0.5;
+        };
+        Vec3 shifted = base.add(perp.scale(magnitude * sign));
+        AiArenaNavGrid grid = AiArenaNavGrid.active();
+        if (grid != null && !grid.isFineTileWalkable(shifted)) {
+            Vec3 alt = base.add(perp.scale(-magnitude * sign));
+            shifted = grid.isFineTileWalkable(alt) ? alt : base;
+        }
+        return AiTerritorySafety.clampGoalToSafeTerritory(obs, shifted, false);
+    }
+
+    /**
+     * Positions heroes AROUND the giant 5.87b-wide Rift Crab instead of walking straight into its
+     * center hitbox and getting wedged inside it:
+     * - Ranged heroes (Mage/ADC/Support) hold a 7.2-8.8b fanned arc on the approach side.
+     * - Melee heroes stand cleanly at the 3.8b outer shell edge (reachable for melee, never wedged!).
+     */
+    private static Vec3 computeCrabContestSpot(
+            AiObservation obs, AiObservation.CampView crab, MatchSeat seat) {
+        if (obs == null || crab == null) return null;
+        Vec3 crabPos = crab.pos();
+        Vec3 selfPos = obs.self().pos();
+        boolean ranged = obs.self().role().isRanged();
+        double standoff = ranged ? 7.8 : 3.8;
+
+        // Approach vector: from crab toward self if already close on island, else toward own side/bridge.
+        Vec3 fromCrab = selfPos.subtract(crabPos).multiply(1, 0, 1);
+        double d = fromCrab.length();
+        Vec3 dir;
+        if (d >= 2.0 && d <= 24.0) {
+            dir = fromCrab.scale(1.0 / d);
+        } else {
+            Vec3 toOwn = obs.arena().ownFountain().subtract(crabPos).multiply(1, 0, 1);
+            dir = toOwn.lengthSqr() > 1.0E-4 ? toOwn.normalize() : new Vec3(0, 0, -1);
+        }
+        Vec3 perp = new Vec3(-dir.z, 0, dir.x);
+        double angleSpread = switch (obs.self().role()) {
+            case SUPPORT -> -3.4;
+            case MAGE -> 2.8;
+            case RANGED_DPS -> -2.6;
+            default -> (seat != null && (seat.seatIndex() & 1) == 0) ? 1.4 : -1.4;
+        };
+
+        Vec3 candidate = crabPos.add(dir.scale(standoff)).add(perp.scale(angleSpread));
+        AiArenaNavGrid grid = AiArenaNavGrid.active();
+        if (grid != null) {
+            if (grid.isFineTileWalkable(candidate)) return candidate;
+            // Try mirrored arc and pure radial standoff before snapping so we never pick void/cliff!
+            Vec3 mirrored = crabPos.add(dir.scale(standoff)).add(perp.scale(-angleSpread));
+            if (grid.isFineTileWalkable(mirrored)) return mirrored;
+            for (double r : new double[]{standoff, Math.max(4.0, standoff - 2.0), 4.0}) {
+                for (double ang = 0.0; ang < Math.PI * 2.0; ang += Math.PI / 4.0) {
+                    Vec3 probe = crabPos.add(Math.cos(ang) * r, 0.0, Math.sin(ang) * r);
+                    if (grid.isFineTileWalkable(probe)) return probe;
+                }
+            }
+            return grid.snapToWalkable(candidate);
+        }
+        return candidate;
     }
 
     private static Vec3 midLaneAnchor(AiObservation obs, AiObservation.ObjectiveView targetStruct) {
@@ -694,18 +941,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 mid = mid.add(towardHome.normalize().scale(6.0));
             }
         }
-        return mid;
+        return AiTerritorySafety.clampGoalToSafeTerritory(obs, mid, false);
     }
 
     private static boolean isInsideUnescortedEnemyTower(AiObservation obs, Vec3 point) {
-        for (var obj : obs.objectives()) {
-            if (!obj.isTower() || obj.faction() == obs.self().faction()) continue;
-            double r = (obj.towerRange() > 0 ? obj.towerRange() : 10.5) + 0.5;
-            if (point.distanceToSqr(obj.pos()) <= r * r && !hasAlliedMinionNear(obs, obj.pos(), r)) {
-                return true;
-            }
-        }
-        return false;
+        return AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, point, 0.5);
     }
 
     private static float averageAliveTeamHp(AiObservation obs) {

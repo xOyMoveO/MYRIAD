@@ -9,6 +9,7 @@ import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.ParticipantType;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.signal.TeamSignalKind;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -171,27 +172,17 @@ public final class AiTeamSignalCoordinator {
         }
     }
 
-    /** True if the signal asks to attack/gather inside an enemy tower without allied minions while low HP. */
+    /** True if the signal asks to attack/gather inside enemy fountain, behind alive enemy towers, or under an unescorted enemy tower/crystal. */
     public static boolean isSuicidalTowerDiveSignal(AiObservation obs, AiObservation.SignalView sig) {
         if (sig.kind() != TeamSignalKind.ATTACK && sig.kind() != TeamSignalKind.GATHER) return false;
-        boolean targetInsideEnemyTower = false;
-        boolean hasAlliedMinion = false;
-        for (var obj : obs.objectives()) {
-            if (!obj.isTower() || obj.faction() == obs.self().faction()) continue;
-            double r = obj.towerRange() > 0 ? obj.towerRange() : 10.5;
-            if (sig.position().distanceToSqr(obj.pos()) <= r * r) {
-                targetInsideEnemyTower = true;
-                for (var m : obs.objectives()) {
-                    if (m.isMinion() && m.faction() == obs.self().faction()
-                            && m.pos().distanceToSqr(obj.pos()) <= r * r) {
-                        hasAlliedMinion = true;
-                        break;
-                    }
-                }
-            }
+        if (AiTerritorySafety.isInEnemyFountainZone(obs, sig.position(), 1.0)
+                || AiTerritorySafety.isBehindFrontEnemyTower(obs, sig.position(), AiTerritorySafety.BEHIND_FRONT_TOWER_MARGIN)) {
+            return true;
         }
-        if (!targetInsideEnemyTower) return false;
-        return !hasAlliedMinion && (obs.self().hpRatio() < 0.65f || AiMicroEngine.isInEnemyTowerDanger(obs, sig.position()));
+        boolean targetInsideEnemyDefense = AiTerritorySafety.isInsideEnemyDefenseRange(obs, sig.position(), 0.0);
+        if (!targetInsideEnemyDefense) return false;
+        boolean unescorted = AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, sig.position(), 0.0);
+        return unescorted && (obs.self().hpRatio() < 0.65f || AiMicroEngine.isInEnemyTowerDanger(obs, sig.position()));
     }
 
     private static double scoreSignal(

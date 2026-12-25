@@ -240,21 +240,8 @@ public final class AiReactionBuffer {
         double hpCut = selfObs.self().role().isFrontline() ? 0.25 : 0.34;
         if (selfObs.self().hpRatio() < hpCut) return true;
 
-        for (var obj : selfObs.objectives()) {
-            if (!obj.isTower() || obj.faction() == selfObs.self().faction()) continue;
-            double r = obj.towerRange() > 0 ? obj.towerRange() : 10.5;
-            if (target.lastKnownPos.distanceToSqr(obj.pos()) <= r * r) {
-                boolean hasAlliedMinion = false;
-                for (var m : selfObs.objectives()) {
-                    if (m.isMinion() && m.faction() == selfObs.self().faction()
-                            && m.pos().distanceToSqr(obj.pos()) <= r * r) {
-                        hasAlliedMinion = true;
-                        break;
-                    }
-                }
-                if (!hasAlliedMinion) return true;
-            }
-        }
+        if (AiTerritorySafety.isInForbiddenEnemyTerritory(selfObs, target.lastKnownPos)) return true;
+        if (AiTerritorySafety.isUnderUnescortedEnemyDefense(selfObs, target.lastKnownPos, 0.0)) return true;
 
         Vec3 ownBase = selfObs.arena().ownCrystal();
         Vec3 enemyBase = selfObs.arena().enemyCrystal();

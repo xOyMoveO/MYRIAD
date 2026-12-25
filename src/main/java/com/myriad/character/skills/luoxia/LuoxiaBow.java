@@ -360,7 +360,7 @@ public final class LuoxiaBow {
         LuoxiaBowPose.send(p, 0, 0, Phase.CHAIN, durationTicks, 1, 1, p.getLookAngle());
     }
 
-    static boolean sequence(ServerPlayer p) {
+    public static boolean sequence(ServerPlayer p) {
         State s = STATES.get(p);
         return s != null && s.sequence != 0;
     }

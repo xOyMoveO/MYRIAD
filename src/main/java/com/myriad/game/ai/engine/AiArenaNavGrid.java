@@ -293,7 +293,7 @@ public final class AiArenaNavGrid {
                     if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) continue;
                     int nidx = nz * fineW + nx;
                     short ns = fineSurf16[nidx];
-                    if (!canStepCardinal(cs, cHead, ns)) continue;
+                    if (!canStepCardinal(cs, cHead, ns, fineHead16[nidx] & 0xFF)) continue;
                     mask |= (1 << d);
                     // Count ALL 3D-passable neighbors (including +-1b open hillsides!), decoupled from flat-only!
                     passableOpen++;
@@ -321,7 +321,7 @@ public final class AiArenaNavGrid {
                     if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) continue;
                     int nidx = nz * fineW + nx;
                     short ns = fineSurf16[nidx];
-                    if (!canStepCardinal(cs, cHead, ns)) continue;
+                    if (!canStepCardinal(cs, cHead, ns, fineHead16[nidx] & 0xFF)) continue;
 
                     // Orthogonal bridge cells A=(fx+dx,fz) and B=(fx,fz+dz) must both be cleanly passable!
                     int dirX = dx > 0 ? 0 : 1;
@@ -436,13 +436,22 @@ public final class AiArenaNavGrid {
         }
     }
 
-    private static boolean canStepCardinal(short curSurf16, int curHead16, short nextSurf16) {
+    /**
+     * Exact bidirectional 3D headroom step test (vanilla Minecraft AABB physics!):
+     * When stepping horizontally between {@code cur} and {@code next}, the player's vertical AABB
+     * temporarily spans {@code [max(curSurf, nextSurf), max(curSurf, nextSurf) + 1.80]} across BOTH
+     * columns. Checking ONLY upward steps ({@code rise > 0}) misses stepping DOWN from a raised tile
+     * into a lower tile that has a low tree branch / log / leaf overhang at {@code curSurf + 1.0}
+     * (e.g. (65, 22) y=83 -> (65, 21) y=82 with oak_log at y=84!).
+     */
+    private static boolean canStepCardinal(short curSurf16, int curHead16, short nextSurf16, int nextHead16) {
         if (nextSurf16 == UNWALKABLE) return false;
         int rise = nextSurf16 - curSurf16;
         if (rise > MAX_STEP_UP_16) return false;
         if (-rise > MAX_STEP_DOWN_16) return false;
-        // CRITICAL (fixes wooden beam / overhang stalls!): jumping UP requires ceiling headroom above origin tile!
-        if (rise > 0 && curHead16 < rise + PLAYER_HEADROOM_16) return false;
+        int maxSurf = Math.max(curSurf16, nextSurf16);
+        if (curSurf16 + curHead16 < maxSurf + PLAYER_HEADROOM_16) return false;
+        if (nextSurf16 + nextHead16 < maxSurf + PLAYER_HEADROOM_16) return false;
         return true;
     }
 
@@ -702,14 +711,10 @@ public final class AiArenaNavGrid {
         }
 
         // 2. Strategic landmark / long-range Flow Field (O(1) lookup, mathematically optimal around chasms!).
+        // ALWAYS validate that the static flow field doesn't cut through enemy fountain or behind alive enemy towers!
         int landmarkIdx = resolveStaticLandmarkFineIdx(goal, obs, startComp);
-        if (landmarkIdx >= 0 && !avoidEnemyTowers) {
-            List<Vec3> ffPath = extractFlowFieldPath(startIdx, landmarkIdx, obs, false, 260);
-            if (!ffPath.isEmpty()) return ffPath;
-        }
-        // Even with avoidEnemyTowers=true, try the landmark Flow Field if the route doesn't pass through an enemy tower!
-        if (landmarkIdx >= 0 && avoidEnemyTowers) {
-            List<Vec3> ffPath = extractFlowFieldPath(startIdx, landmarkIdx, obs, true, 260);
+        if (landmarkIdx >= 0) {
+            List<Vec3> ffPath = extractFlowFieldPath(startIdx, landmarkIdx, obs, avoidEnemyTowers, 260);
             if (!ffPath.isEmpty()) return ffPath;
         }
 
@@ -744,26 +749,8 @@ public final class AiArenaNavGrid {
 
     private List<Vec3> planFinePathInternal(
             int startIdx, int goalIdx, Vec3 rawGoal, AiObservation obs, boolean avoidEnemyTowers, int maxNodes) {
-        double[] tX = null, tZ = null, tR2 = null;
-        int tCount = 0;
-        if (avoidEnemyTowers && obs != null) {
-            Faction myFaction = obs.self().faction();
-            for (var obj : obs.objectives()) {
-                if (obj.isTower() && obj.faction() != myFaction) tCount++;
-            }
-            if (tCount > 0) {
-                tX = new double[tCount]; tZ = new double[tCount]; tR2 = new double[tCount];
-                int k = 0;
-                for (var obj : obs.objectives()) {
-                    if (obj.isTower() && obj.faction() != myFaction) {
-                        double r = (obj.towerRange() > 0 ? obj.towerRange() : 10.5) + 1.0;
-                        tX[k] = obj.pos().x; tZ[k] = obj.pos().z; tR2[k] = r * r;
-                        k++;
-                    }
-                }
-            }
-        }
         boolean hasHostileBarriers = obs != null && !obs.visibleBarriers().isEmpty();
+        boolean checkTerritory = obs != null && obs.arena() != null;
 
         int gen = nextFineGen();
         int gx = goalIdx % fineW;
@@ -811,22 +798,16 @@ public final class AiArenaNavGrid {
                 int next = nz * fineW + nx;
                 if (fineClosedGen[next] == gen) continue;
 
-                Vec3 nextPt = (hasHostileBarriers || tCount > 0) ? fineCenter(next) : null;
+                Vec3 nextPt = hasHostileBarriers ? fineCenter(next) : null;
                 if (hasHostileBarriers && (isBlockedByHostileBarrier(nextPt, obs, 0.55)
                         || segmentHitsHostileBarrier(curPt, nextPt, obs, 0.50))) {
                     continue;
                 }
 
                 float cost = FINE_BASE_COST[d] + tileTraversalPenalty(curSurf, fineSurf16[next], fineClearance[next] & 0xFF);
-                if (tCount > 0) {
-                    for (int t = 0; t < tCount; t++) {
-                        double dx = nextPt.x - tX[t];
-                        double dz = nextPt.z - tZ[t];
-                        if (dx * dx + dz * dz <= tR2[t]) {
-                            cost += 22.0f;
-                            break;
-                        }
-                    }
+                if (checkTerritory) {
+                    cost += AiTerritorySafety.navigationPenalty(
+                            obs, minX + nx + 0.5, minZ + nz + 0.5, avoidEnemyTowers, false);
                 }
                 float candG = curG + cost;
                 if (fineGGen[next] != gen || candG < fineG[next]) {
@@ -869,6 +850,10 @@ public final class AiArenaNavGrid {
         if (ff == null || ff.distSteps[startIdx] == Short.MAX_VALUE) return List.of();
 
         boolean hasBarriers = obs != null && !obs.visibleBarriers().isEmpty();
+        Vec3 startPt = fineCenter(startIdx);
+        boolean startSafe = obs == null || !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, startPt);
+        double startDepth = obs == null ? Double.NEGATIVE_INFINITY
+                : AiTerritorySafety.depthBehindFrontEnemyTower(obs, startPt);
         List<Integer> seq = new ArrayList<>(Math.min(maxSteps, 64));
         int cur = startIdx;
         for (int step = 0; step < maxSteps && cur != targetIdx; step++) {
@@ -878,15 +863,25 @@ public final class AiArenaNavGrid {
             int nz = (cur / fineW) + DZ[dir];
             if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) break;
             int next = nz * fineW + nx;
-            if (step < 14) {
+            if (step < 14 && hasBarriers) {
                 Vec3 nextPt = fineCenter(next);
-                if (hasBarriers && (isBlockedByHostileBarrier(nextPt, obs, 0.55)
-                        || segmentHitsHostileBarrier(fineCenter(cur), nextPt, obs, 0.50))) {
+                if (isBlockedByHostileBarrier(nextPt, obs, 0.55)
+                        || segmentHitsHostileBarrier(fineCenter(cur), nextPt, obs, 0.50)) {
                     // Ice wall blocks the flow field right in front of us -> detour via exact 1-block Fine A*!
                     int detourTarget = advanceFlow(ff, next, 10);
                     return planFinePathInternal(startIdx, detourTarget, fineCenter(detourTarget), obs, rejectEnemyTowers, 500);
                 }
-                if (rejectEnemyTowers && insideEnemyTower(nextPt, obs)) {
+            }
+            if (obs != null && step < 64 && (step < 16 || (step & 1) == 0)) {
+                Vec3 nextPt = fineCenter(next);
+                // Reject static flow fields that route through enemy fountain, behind alive enemy towers,
+                // deeper behind enemy towers when escaping, or through hostile defense rings!
+                if (AiTerritorySafety.isInEnemyFountainZone(obs, nextPt, 0.0)) return List.of();
+                if (startSafe && AiTerritorySafety.isBehindFrontEnemyTower(obs, nextPt, 2.5)) return List.of();
+                if (!startSafe && AiTerritorySafety.depthBehindFrontEnemyTower(obs, nextPt) > startDepth + 2.0) {
+                    return List.of();
+                }
+                if (rejectEnemyTowers && AiTerritorySafety.isInsideEnemyDefenseRange(obs, nextPt, 1.2)) {
                     return List.of();
                 }
             }
@@ -980,25 +975,7 @@ public final class AiArenaNavGrid {
             return planFinePathInternal(startFineIdx, goalFineIdx, rawGoal, obs, avoidEnemyTowers, 500);
         }
 
-        double[] tX = null, tZ = null, tR2 = null;
-        int tCount = 0;
-        if (avoidEnemyTowers && obs != null) {
-            Faction myFaction = obs.self().faction();
-            for (var obj : obs.objectives()) {
-                if (obj.isTower() && obj.faction() != myFaction) tCount++;
-            }
-            if (tCount > 0) {
-                tX = new double[tCount]; tZ = new double[tCount]; tR2 = new double[tCount];
-                int k = 0;
-                for (var obj : obs.objectives()) {
-                    if (obj.isTower() && obj.faction() != myFaction) {
-                        double r = (obj.towerRange() > 0 ? obj.towerRange() : 10.5) + 1.5;
-                        tX[k] = obj.pos().x; tZ[k] = obj.pos().z; tR2[k] = r * r;
-                        k++;
-                    }
-                }
-            }
-        }
+        boolean checkTerritory = obs != null && obs.arena() != null;
 
         int gen = ++coarseSearchGen;
         if (gen == Integer.MAX_VALUE - 1) {
@@ -1056,16 +1033,11 @@ public final class AiArenaNavGrid {
                     int rise16 = fineSurf16[nextAnchor] - fineSurf16[curAnchor];
                     if (rise16 > 8) cost += (rise16 / 16.0f) * 0.25f;
                 }
-                if (tCount > 0) {
-                    Vec3 pt = fineCenter(coarseAnchorFine[next]);
-                    for (int t = 0; t < tCount; t++) {
-                        double dx = pt.x - tX[t];
-                        double dz = pt.z - tZ[t];
-                        if (dx * dx + dz * dz <= tR2[t]) {
-                            cost += 48.0f;
-                            break;
-                        }
-                    }
+                if (checkTerritory && nextAnchor >= 0) {
+                    int nfx = nextAnchor % fineW;
+                    int nfz = nextAnchor / fineW;
+                    cost += AiTerritorySafety.navigationPenalty(
+                            obs, minX + nfx + 0.5, minZ + nfz + 0.5, avoidEnemyTowers, true);
                 }
                 float candG = curG + cost;
                 if (coarseGGen[next] != gen || candG < coarseG[next]) {
@@ -1183,8 +1155,8 @@ public final class AiArenaNavGrid {
             short surf = fineSurf16[idx];
             if (surf == UNWALKABLE) return false;
             // Allow 3D slope string-pulling across open hillsides while blocking unjumpable ledges,
-            // ceiling overhangs, wall corners, and narrow alcoves!
-            if (!canStepCardinal(prevSurf, prevHead, surf)) return false;
+            // bidirectional ceiling overhangs, wall corners, and narrow alcoves!
+            if (!canStepCardinal(prevSurf, prevHead, surf, fineHead16[idx] & 0xFF)) return false;
             int clr = fineClearance[idx] & 0xFF;
             if (clr < 6 && idx != bIdx) return false;
             if (surf > prevSurf + 8 && clr < 7 && idx != bIdx) return false;
@@ -1192,10 +1164,14 @@ public final class AiArenaNavGrid {
                 int cA = prevZ * fineW + cx;
                 int cB = cz * fineW + prevX;
                 if (fineSurf16[cA] == UNWALKABLE || fineSurf16[cB] == UNWALKABLE) return false;
-                if (!canStepCardinal(prevSurf, prevHead, fineSurf16[cA])
-                        || !canStepCardinal(prevSurf, prevHead, fineSurf16[cB])) return false;
+                if (!canStepCardinal(prevSurf, prevHead, fineSurf16[cA], fineHead16[cA] & 0xFF)
+                        || !canStepCardinal(prevSurf, prevHead, fineSurf16[cB], fineHead16[cB] & 0xFF)) return false;
             }
-            if (avoidTowers && insideEnemyTower(fineCenter(idx), obs)) return false;
+            if (obs != null) {
+                Vec3 cPt = fineCenter(idx);
+                if (AiTerritorySafety.isInEnemyFountainZone(obs, cPt, 0.0)) return false;
+                if (avoidTowers && insideEnemyTower(cPt, obs)) return false;
+            }
             prevSurf = surf;
             prevHead = fineHead16[idx] & 0xFF;
             prevX = cx;
@@ -1265,7 +1241,8 @@ public final class AiArenaNavGrid {
                 int idx = findNearestWalkableFine(probe, 3, comp);
                 if (idx < 0 || (fineClearance[idx] & 0xFF) < 6) continue;
                 Vec3 pt = fineCenter(idx);
-                if (obs != null && insideEnemyTower(pt, obs)) continue;
+                if (obs != null && (insideEnemyTower(pt, obs)
+                        || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, pt))) continue;
                 return pt;
             }
         }
@@ -1401,13 +1378,8 @@ public final class AiArenaNavGrid {
 
     private static boolean insideEnemyTower(Vec3 pt, AiObservation obs) {
         if (obs == null) return false;
-        Faction myFaction = obs.self().faction();
-        for (var obj : obs.objectives()) {
-            if (!obj.isTower() || obj.faction() == myFaction) continue;
-            double r = (obj.towerRange() > 0 ? obj.towerRange() : 10.5) + 1.2;
-            if (horizDistSqr(pt, obj.pos()) <= r * r) return true;
-        }
-        return false;
+        return AiTerritorySafety.isInsideEnemyDefenseRange(obs, pt, 1.2)
+                || AiTerritorySafety.isInEnemyFountainZone(obs, pt, 0.0);
     }
 
     private static double horizDistSqr(Vec3 a, Vec3 b) {
