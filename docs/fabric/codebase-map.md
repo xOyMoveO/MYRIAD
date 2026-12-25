@@ -17,8 +17,8 @@
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
 | `game/ai/` | 无客户端 AI 参赛席位、首批 6 人池（`AiHeroPool`）、自然选角（`AiDraftSelector`）、服务端玩家实体（`AiHeroPlayer`）、内存连接适配、权威运动控制、合法动作网关、数值辅助执行与停摆恢复/清场运行时（`AiMatchRuntime`） |
-| `game/ai/engine/` | 分层感知与特权战术情报（`AiObservation`、`AiPerceptionBuilder`）、三档反应延迟与失联记忆（`AiReactionBuffer`）、运行期实图拓扑导航网格与局部 A*（`AiArenaNavGrid`、`AiNavigator`）、团队集火与实弹闪避微操（`AiMicroEngine`）、错峰预算调度与降级遥测（`AiSchedulerBudget`、`AiTacticalBrain`） |
-| `game/ai/tactics/` | 阵营级共享战术指挥（`AiTeamCoordinator`）、樱隙 3v3 宏观分工推进与让刀（`AiMacroPlanner`）、7 种团队信号协作与冲突裁决（`AiTeamSignalCoordinator`）、6 角色双流派动态养成与反隐补给（`AiProgressionManager`）、首批 6 角色招牌打法路由与大脑工厂（`AiHeroCombatRouter`、`AiBrainFactory`） |
+| `game/ai/engine/` | 分层感知与 3D 视线／特权战术情报（`AiObservation`、`AiPerceptionBuilder`）、三档反应延迟与失联记忆（`AiReactionBuffer`）、1 格精确 3D 空间导航网格、O(1) 地标 Dijkstra 流场、冰墙 OBB 实时绕行与双层路径器（`AiArenaNavGrid`、`AiNavigator`）、团队集火／实弹闪避／PvE 意图门控微操（`AiMicroEngine`）、错峰预算调度与降级遥测（`AiSchedulerBudget`、`AiTacticalBrain`） |
+| `game/ai/tactics/` | 阵营级正交分工与时空 ETA 调度指挥（`AiTeamCoordinator`）、樱隙 3v3 宏观推进与刷野／控蟹任务承诺状态机（`AiMacroPlanner`）、7 种团队信号协作与冲突裁决（`AiTeamSignalCoordinator`）、6 角色双流派动态养成与反隐补给（`AiProgressionManager`）、首批 6 角色招牌打法与落霞拟真拉弓节奏路由（`AiHeroCombatRouter`、`AiBrainFactory`） |
 | `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
 | `game/lobby/` | 大厅系统、匹配队列、安全区、大厅实体/星盘、早退重开与全量重置 |
