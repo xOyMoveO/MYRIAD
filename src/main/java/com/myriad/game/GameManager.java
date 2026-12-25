@@ -298,6 +298,10 @@ public class GameManager {
         return phase != Phase.WAITING && factions.containsKey(id);
     }
 
+    public int participantCount() {
+        return phase == Phase.WAITING ? 0 : factions.size();
+    }
+
     public boolean isQueuedMatch() { return !queueRoster.isEmpty(); }
     public long queuePickToken() { return pickToken; }
     public String queuePreselected(UUID id) { return preselected.getOrDefault(id, ""); }
@@ -725,7 +729,8 @@ public class GameManager {
                         roundId, i, com.myriad.game.ai.ParticipantType.AI,
                         aiId, profileName, displayName, spec.faction(), "",
                         spec.difficulty() == null ? com.myriad.game.ai.AiDifficulty.DEFAULT : spec.difficulty(),
-                        spec.statAssist() == null ? com.myriad.game.ai.AiStatAssist.NONE : spec.statAssist()));
+                        spec.statAssist() == null ? com.myriad.game.ai.AiStatAssist.NONE : spec.statAssist(),
+                        spec.pinnedCharacterId()));
             }
         }
 

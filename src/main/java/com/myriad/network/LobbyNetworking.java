@@ -1,8 +1,11 @@
 package com.myriad.network;
 
-import com.myriad.network.payload.RemadePayload;
 import com.myriad.Myriad;
+import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.lobby.QueueLobby;
+import com.myriad.network.payload.AiLobbyActionPayload;
+import com.myriad.network.payload.AiLobbySnapshotPayload;
+import com.myriad.network.payload.RemadePayload;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -118,9 +121,13 @@ public final class LobbyNetworking {
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(Action.TYPE, Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Snapshot.TYPE, Snapshot.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(AiLobbyActionPayload.TYPE, AiLobbyActionPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(AiLobbySnapshotPayload.TYPE, AiLobbySnapshotPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RemadePayload.TYPE, RemadePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenUiPayload.TYPE, OpenUiPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Action.TYPE,
                 (action, context) -> QueueLobby.handle(context.player(), action));
+        ServerPlayNetworking.registerGlobalReceiver(AiLobbyActionPayload.TYPE,
+                (action, context) -> AiLobbyManager.handle(context.player(), action));
     }
 }

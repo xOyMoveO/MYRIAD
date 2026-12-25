@@ -106,6 +106,9 @@ public final class TrainScreen extends Screen {
                 .setTooltip(Tooltip.create(label("clear_owned_dummies_hint")));
 
         var p = layout().panel();
+        addRenderableWidget(LobbyTheme.button(p.right() - 186, p.bottom() - 25, 92, 18,
+                Component.translatable("lobby.myriad.ai_fill"),
+                b -> Minecraft.getInstance().setScreenAndShow(new AiLobbyScreen(this))));
         addRenderableWidget(LobbyTheme.primaryButton(p.right() - 88, p.bottom() - 25, 76, 18,
                 Component.translatable("gui.done"), b -> onClose()));
         refresh();
