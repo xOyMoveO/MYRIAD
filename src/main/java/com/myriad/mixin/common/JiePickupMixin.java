@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class JiePickupMixin {
     @Inject(method="playerTouch", at=@At("HEAD"), cancellable=true)
     private void myriad$separatePickup(Player player, CallbackInfo ci) {
-        if (JieState.outside(player)) ci.cancel();
+        if (JieState.isolated(player)) ci.cancel();
     }
 }

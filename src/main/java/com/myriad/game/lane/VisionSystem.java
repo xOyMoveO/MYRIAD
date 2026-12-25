@@ -108,7 +108,7 @@ public final class VisionSystem {
         boolean match = manager != null && manager.getPhase() == GameManager.Phase.PLAYING && ModState.isEnabled();
         long now = level.getGameTime();
         REVEALED_UNTIL.entrySet().removeIf(entry -> entry.getValue() <= now);
-        boolean shifted = level.players().stream().anyMatch(com.myriad.character.skills.jie.JieState::outside);
+        boolean shifted = level.players().stream().anyMatch(com.myriad.character.skills.jie.JieState::isolated);
         for (ServerPlayer viewer : level.players()) {
             boolean active = ModState.isActiveFor(viewer);
             boolean participant = active && match && manager.isParticipant(viewer.getUUID()) && !TrainingMode.isEnabled(viewer);
@@ -172,7 +172,7 @@ public final class VisionSystem {
                 bars.add(OverheadSamples.hero(viewer, target, ally, controls));
             }
         }
-        if (!com.myriad.character.skills.jie.JieState.outside(viewer)) OverheadSamples.nearby(viewer, bars);
+        if (!com.myriad.character.skills.jie.JieState.isolated(viewer)) OverheadSamples.nearby(viewer, bars);
         return healthSample(viewer, bars);
     }
 
@@ -252,7 +252,7 @@ public final class VisionSystem {
 
     /** 非实体战场特效的可见性判定；用于节点、边线等，避免全局粒子泄露迷雾外坐标。 */
     public static boolean canSeePosition(ServerPlayer viewer, Vec3 position) {
-        if (com.myriad.character.skills.jie.JieState.outside(viewer)) return false;
+        if (com.myriad.character.skills.jie.JieState.isolated(viewer)) return false;
         if (viewer == null || position == null) return false;
         GameManager manager = GameManager.get();
         if (TrainingMode.isEnabled(viewer) || manager == null || manager.getPhase() != GameManager.Phase.PLAYING
@@ -268,7 +268,7 @@ public final class VisionSystem {
     }
 
     private static boolean personalCanSeePosition(ServerPlayer viewer, Vec3 position) {
-        if (com.myriad.character.skills.jie.JieState.outside(viewer)) return false;
+        if (com.myriad.character.skills.jie.JieState.isolated(viewer)) return false;
         GameManager manager = GameManager.get();
         boolean personalVision = viewer.position().distanceToSqr(position)
                 <= PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS;
@@ -291,7 +291,7 @@ public final class VisionSystem {
         if (manager == null || manager.getPhase() != GameManager.Phase.PLAYING || team == null) return false;
         String brush = brushAt(position);
         for (ServerPlayer source : level.players()) {
-            if (com.myriad.character.skills.jie.JieState.outside(source) || !source.isAlive() || source.isSpectator() || TrainingMode.isEnabled(source)
+            if (com.myriad.character.skills.jie.JieState.isolated(source) || !source.isAlive() || source.isSpectator() || TrainingMode.isEnabled(source)
                     || !manager.isParticipant(source.getUUID()) || manager.factionOf(source) != team) continue;
             double distance = source.distanceToSqr(position);
             if (distance > PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS) continue;

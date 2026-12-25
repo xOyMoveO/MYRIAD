@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Convert sounds before the volume gate, including muted output. No entity lookup or persistent tracking. */
 public final class JieHearing {
-    private record Echo(int direction, int elevation, double strength, long time) {}
+    private record Echo(int direction, int elevation, double strength, long time, boolean breath) {}
     private static final List<Echo> ECHOES = new ArrayList<>();
     private JieHearing() {}
 
@@ -26,7 +26,7 @@ public final class JieHearing {
         Minecraft mc = Minecraft.getInstance();
         if (!mc.isSameThread() || mc.player == null || mc.level == null || !active() || sound.isRelative()) return;
         String name = sound.getIdentifier().getPath();
-        int range = name.endsWith(".step") ? 8 : name.contains("sprint") ? 12
+        int range = name.contains("breath") ? 5 : name.endsWith(".step") ? 8 : name.contains("sprint") ? 12
                 : name.contains("splash") || name.contains("fall") || name.contains("attack") ? 14
                 : name.contains("explode") || sound.getIdentifier().getNamespace().equals("myriad") ? 18 : 0;
         if (range == 0) return;
@@ -41,7 +41,7 @@ public final class JieHearing {
         long now = mc.level.getGameTime();
         int direction = (int)Math.round(Math.atan2(-offset.x, offset.z) * 4 / Math.PI);
         ECHOES.removeIf(e -> e.time > now || now - e.time >= 7);
-        ECHOES.add(new Echo(direction, Math.abs(offset.y) > 2 ? (int)Math.signum(offset.y) : 0, strength, now));
+        ECHOES.add(new Echo(direction, Math.abs(offset.y) > 2 ? (int)Math.signum(offset.y) : 0, strength, now, name.contains("breath")));
         ECHOES.sort(Comparator.comparingDouble(Echo::strength).reversed());
         int recent = 0;
         for (var it = ECHOES.iterator(); it.hasNext();) {
@@ -53,6 +53,11 @@ public final class JieHearing {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
         int x = gui.guiWidth()/2, y = gui.guiHeight()/2;
+        int duel=ClientDataHolder.buffTicks("jie_duel");
+        if (duel>0) {
+            String label=String.format(java.util.Locale.ROOT,"◇ %.1f ◇",duel/20.0);
+            gui.text(font,label,x-font.width(label)/2,32,duel>20?0xffdabdff:0xffffaa77);
+        }
         if (!active()) {
             ECHOES.clear();
             if (ClientDataHolder.buffTicks("jie_crescent") > 0) {
@@ -64,7 +69,7 @@ public final class JieHearing {
         gui.fill(0, 0, gui.guiWidth(), gui.guiHeight(), 0x34241254);
         int remaining = ClientDataHolder.buffTicks("jie_rift");
         boolean returning = ClientDataHolder.buffTicks("jie_return") > 0;
-        String label = returning ? "◇" : String.format(java.util.Locale.ROOT, "%.1f", Math.max(0, remaining-8)/20.0);
+        String label = returning ? "◇" : String.format(java.util.Locale.ROOT, "%.1f", Math.max(0, remaining-(duel>0?4:8))/20.0);
         gui.text(font, label, x-font.width(label)/2, y+20, 0xffe9defe);
         for (var e : ECHOES) {
             long age = now-e.time;
@@ -76,6 +81,10 @@ public final class JieHearing {
                 double a = angle + i*.022;
                 int u = x + (int)(Math.sin(a)*r), v = y - (int)(Math.cos(a)*r);
                 gui.fill(u-1,v-1,u+1,v+1,color);
+                if(e.breath) {
+                    int dx=(int)Math.round(5*Math.sin(a)), dy=(int)Math.round(-5*Math.cos(a));
+                    gui.fill(u-1+dx,v-1+dy,u+1+dx,v+1+dy,color);
+                }
                 if (i == 0 && e.elevation != 0)
                     gui.text(font,e.elevation > 0 ? "↑":"↓",u-2,v-4-e.elevation*8,color);
             }

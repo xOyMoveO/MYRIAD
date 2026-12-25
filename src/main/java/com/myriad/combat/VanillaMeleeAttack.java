@@ -150,7 +150,7 @@ public final class VanillaMeleeAttack {
     }
 
     static boolean validTarget(ServerPlayer player, LivingEntity target) {
-        return target.isAlive() && target != player && SkillTargets.hostile(player, target)
+        return target.isAlive() && !com.myriad.character.skills.jie.JieState.hiddenFromLock(target) && target != player && SkillTargets.hostile(player, target)
                 && !(target instanceof net.minecraft.world.entity.player.Player victim && (victim.isCreative() || victim.isSpectator()))
                 && player.isWithinEntityInteractionRange(target, MELEE_LATENCY_BUFFER) && player.hasLineOfSight(target)
                 && VisionSystem.canSee(player, target) && !target.isInvisibleTo(player);

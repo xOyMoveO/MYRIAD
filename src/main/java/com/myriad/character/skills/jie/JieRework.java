@@ -8,17 +8,16 @@ public final class JieRework {
 
     public static AbilitySkill bind(AbilitySkill.Definition def) {
         return switch (def.index()) {
+            case 0 -> new BoneEcho(def);
+            case 1 -> new SilverWake(def);
             case 2 -> new MoonHook(def);
             case 3 -> new RiftWalk(def);
-            default -> new PendingBranch(def);
+            case 4 -> new MoonHunt(def);
+            case 5 -> new RiftBarrier(def);
+            case 6 -> new SolitarySky(def);
+            case 7 -> new FoldHeavens(def);
+            default -> throw new IllegalArgumentException("Invalid Jie slot " + def.index());
         };
-    }
-
-    // Unavailable in the training prototype until the next group of skills is connected.
-    private static final class PendingBranch extends Art {
-        PendingBranch(Definition def) { super(def); }
-        @Override public boolean canRelease(Cast c) { return false; }
-        @Override public void release(Cast c) {}
     }
 
     abstract static class Art extends AbilitySkill {

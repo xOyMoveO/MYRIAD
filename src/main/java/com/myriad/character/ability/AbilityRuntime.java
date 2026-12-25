@@ -388,7 +388,7 @@ public final class AbilityRuntime {
         if(selected!=skill)return null;
         var control = controlFailure(p,d);
         if(!skill.canCastWhileControlled() && control != null){control.send(p);return null;}
-        if(!TrainingMode.isEnabled(p)&&!learned(d,skill)){InputFailure.UNLEARNED.send(p);return null;}
+        if(!TrainingMode.isEnabled(p)&&!learned(d,skill)&&!com.myriad.character.skills.jie.JieState.innerKey(p,skill)){InputFailure.UNLEARNED.send(p);return null;}
         Cast c=context(p,skill);Owner o=c.owner;
         int recovery = inputRecoveryRemaining(p, skill);
         long ready = c.now() + recovery;
@@ -690,6 +690,7 @@ public final class AbilityRuntime {
         var d=PlayerDataProvider.get(p);if(!FirstGroupSkills.active(d.getCharacterId()))return 1;
         double scale=com.myriad.character.skills.chixiao.ChixiaoValor.sunderMultiplier(p,target);
         if(!direct||kind==DamageCalc.Kind.TRUE)return scale;
+        scale*=com.myriad.character.skills.jie.JieState.duelBonus(p,target,basic,source);
         scale*=com.myriad.character.skills.cendu.CenduTideCrests.modifyBasicDamage(p,target,basic,direct,kind);
         var hit=new Hit(p,target,damage,basic,source,direct,kind);
         var passive=passive(p);if(passive!=null)scale*=passive.modifyDamage(hit);
@@ -745,6 +746,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.qingluo.BorrowedLife.onHeroDamaged(victim,attacker);
     }
     public static void onHeroKilled(ServerPlayer killer,ServerPlayer victim){
+        com.myriad.character.skills.jie.BoneEcho.killed(killer,victim);
         com.myriad.character.skills.chixiao.ChixiaoValor.onHeroKilled(killer,victim);
         com.myriad.character.skills.qingluo.BorrowedLife.onHeroKilled(killer,victim);
         com.myriad.character.skills.luoxia.SunsetLine.onHeroKilled(killer,victim);
@@ -847,7 +849,7 @@ public final class AbilityRuntime {
             var block=player.level().clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,player));if(block.getType()!=HitResult.Type.MISS)to=block.getLocation();
             final Vec3 end=to;
             return player.level().getEntitiesOfClass(LivingEntity.class,new AABB(from,end).inflate(1.2),t->t!=player&&t.isAlive()&&!t.isSpectator()&&!(t instanceof DefenseTowerEntity)
-                &&(friendly?SkillTargets.ally(player,t)&&t instanceof ServerPlayer:enemy(t)&&VisionSystem.canSee(player,t))&&!t.isInvisibleTo(player))
+                &&(friendly?SkillTargets.ally(player,t)&&t instanceof ServerPlayer:enemy(t)&&!com.myriad.character.skills.jie.JieState.hiddenFromLock(t)&&VisionSystem.canSee(player,t))&&!t.isInvisibleTo(player))
                 .stream().filter(t->t.getBoundingBox().inflate(.65).clip(from,end).isPresent())
                 .min(Comparator.comparingDouble(t->t.distanceToSqr(player))).orElse(null);
         }
@@ -938,7 +940,7 @@ public final class AbilityRuntime {
         public void buff(String key,int ticks){data.setBuff(key,ticks);}
         public void haste(float percent,int ticks){slow(player,-percent,ticks);}
         public void slow(LivingEntity t,float percent,int ticks){
-            if (!TrainingGround.mayInteract(player, t)) return;
+            if (!TrainingGround.mayInteract(player, t) || !com.myriad.character.skills.jie.JieState.together(player,t)) return;
             if (percent > 0 && t instanceof ServerPlayer sp
                     && com.myriad.character.skills.chixiao.ChixiaoValor.isSlowImmune(sp)) return;
             double tenacity=percent>0&&t instanceof ServerPlayer?Math.clamp(t.getAttributeValue(ModAttributes.TENACITY),0,60)/100:0;
@@ -961,7 +963,7 @@ public final class AbilityRuntime {
             return key;
         }
         private void applyControl(LivingEntity t, int ticks, boolean stun, String key) {
-            if (!TrainingGround.mayInteract(player, t)) return;
+            if (!TrainingGround.mayInteract(player, t) || !com.myriad.character.skills.jie.JieState.together(player,t)) return;
             t.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,ticks,6,false,false));
             if(t instanceof ServerPlayer hero){double ten=Math.clamp(t.getAttributeValue(ModAttributes.TENACITY),0,60)/100;
                 int duration=Math.max(1,(int)Math.ceil(ticks*(1-ten)));

@@ -44,7 +44,7 @@ public final class JieBlade {
         Vec3 origin = p.position(), facing = c.forward(1);
         double limit = Math.cos(Math.toRadians(angle / 2));
         var candidates = p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(reach, 1, reach),
-                t -> t != p && t.isAlive() && !t.isSpectator() && SkillTargets.hostile(p, t)
+                t -> t != p && t.isAlive() && !t.isSpectator() && !JieState.hiddenFromLock(t) && SkillTargets.hostile(p, t)
                         && p.hasLineOfSight(t) && VisionSystem.canSee(p, t) && !t.isInvisibleTo(p));
         candidates.removeIf(t -> {
             var delta = t.position().subtract(origin).multiply(1, 0, 1);

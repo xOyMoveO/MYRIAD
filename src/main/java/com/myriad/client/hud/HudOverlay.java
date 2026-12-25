@@ -748,6 +748,7 @@ public class HudOverlay implements HudElement {
                     || entry.getKey().equals("g1_cendu_tip_window") || entry.getKey().equals("g1_cendu_pb_cd")
                     || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("g1_luoxia_") || entry.getKey().startsWith("g1_yike_")
                     || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")
+                    || entry.getKey().startsWith("jie_mark_") || entry.getKey().startsWith("jie_chain_")
                     || entry.getKey().equals("hero_respawn") || entry.getKey().equals("recall") || entry.getKey().endsWith("_recast")
                     || entry.getKey().equals(com.myriad.character.skills.yunsheng.CovenantLink.BUFF_TEMP)
                     || entry.getKey().equals("g2_yunsheng_covenant_state") || entry.getKey().equals("g2_yunsheng_beacon")

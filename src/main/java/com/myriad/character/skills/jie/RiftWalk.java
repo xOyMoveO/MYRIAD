@@ -21,7 +21,7 @@ final class RiftWalk extends JieRework.Art {
 
     @Override public int cooldownTicks(Cast c) { return 0; }
     @Override public boolean canRelease(Cast c) {
-        return super.canRelease(c) && c.data.getBuff("g1_root") == 0 && legal(c.player, c.player.position());
+        return SolitarySky.layer(c.player)==null && super.canRelease(c) && c.data.getBuff("g1_root") == 0 && legal(c.player, c.player.position());
     }
 
     @Override public void release(Cast c) {
@@ -39,26 +39,66 @@ final class RiftWalk extends JieRework.Art {
             if (progress < 6) return true;
             state.casting = false;
             if (c.now() >= state.comboUntil) state.step = 0;
-            state.trip = new Trip(c);
+            JieState.changeLayer(c.player);
+            state.trip = new Trip(c,false);
             return false;
         });
     }
 
-    @Override public boolean recastAvailable(Cast c) { return JieState.of(c.player).trip != null; }
+    @Override public boolean recastAvailable(Cast c) {
+        return JieState.of(c.player).trip != null || SolitarySky.layer(c.player)!=null;
+    }
+
     @Override public void recast(Cast c) {
-        var trip = JieState.of(c.player).trip;
-        if (trip != null && trip.exit == null && legal(c.player, c.player.position())) trip.beginExit();
+        var p=c.player;
+        var state=JieState.of(p);
+        var trip=state.trip;
+        if (trip!=null) {
+            if (trip.exit==null && (!trip.inner || c.now()>=trip.expires-15) && legal(p,p.position())) trip.beginExit();
+            return;
+        }
+        var room=SolitarySky.layer(p);
+        if (room==null || room.owner!=p || room.used || state.casting || !legal(p,p.position())) return;
+        room.used=true;
+        c.data.setBuff("jie_used",(int)(room.end-c.now()));
+        JieState.changeLayer(p);
+        if (c.now()>=state.comboUntil) state.step=0;
+        state.trip=new Trip(c,true);
+    }
+
+    static boolean canOpen(Cast c) {
+        var s=JieState.of(c.player);
+        return !s.casting && (s.trip==null || !s.trip.inner && s.trip.exit==null && legal(c.player,c.player.position()));
+    }
+
+    static boolean exitFor(Cast c, Runnable action) {
+        var trip=JieState.of(c.player).trip;
+        if(trip==null)return false;
+        trip.bound=c;
+        trip.onReturn=action;
+        trip.beginExit();
+        return true;
+    }
+
+    static void reward(ServerPlayer p, JieState s) {
+        var d=PlayerDataProvider.get(p);
+        s.crescentUntil=p.level().getGameTime()+60;
+        s.comboUntil=s.crescentUntil;
+        d.setBuff("jie_crescent",60);
+        if(s.step==2)d.setBuff("jie_third",60);
+        SilverWake.leave(p);
+        PlayerDataProvider.syncToClient(p);
     }
 
     static boolean legal(ServerPlayer p, Vec3 where) {
         var box = p.getBoundingBox().move(where.subtract(p.position())).deflate(.001);
-        return p.level().getWorldBorder().isWithinBounds(box)
+        return SolitarySky.inside(p,where) && p.level().getWorldBorder().isWithinBounds(box)
                 && !p.level().getBlockCollisions(p, box).iterator().hasNext();
     }
 
     static boolean forbidden(ServerPlayer p, Vec3 where) {
         var box = p.getBoundingBox().move(where.subtract(p.position())).deflate(.001);
-        if (!p.level().getWorldBorder().isWithinBounds(box) || box.minY < p.level().getMinY()
+        if (!SolitarySky.inside(p,where) || !p.level().getWorldBorder().isWithinBounds(box) || box.minY < p.level().getMinY()
                 || box.maxY > p.level().getMaxY() + 1) return true;
         for (var pos : BlockPos.betweenClosed(box)) {
             var block = p.level().getBlockState(pos);
@@ -78,15 +118,21 @@ final class RiftWalk extends JieRework.Art {
         final net.minecraft.server.level.ServerLevel level;
         float fall;
 
-        Trip(Cast c) {
+        final boolean inner;
+        Runnable onReturn;
+        Cast bound;
+        Trip(Cast c,boolean inner) {
+            this.inner=inner;
             this.c = c;
             p = c.player;
             level = p.level();
-            expires = c.now() + 80 + 30L * (c.rank - 1);
+            expires = c.now() + (inner ? 20 : 80 + 30L * (c.rank - 1));
             trail.push(p.position());
+            double speed = inner && c.data.skillLevel(c.skill.getId())==0 ? 0 : .05 * (1 + c.rank);
+            if (inner) speed /= 1 + .05 * (1 + SolitarySky.layer(p).c.rank);
             p.getAttribute(Attributes.MOVEMENT_SPEED).addTransientModifier(new AttributeModifier(
-                    SPEED, .05 * (1 + c.rank), AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-            c.data.setBuff("jie_rift", (int)(expires - c.now()) + 8);
+                    SPEED, speed, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            c.data.setBuff("jie_rift", (int)(expires - c.now()) + (inner ? 4 : 8));
             PlayerDataProvider.syncToClient(p);
         }
 
@@ -101,15 +147,19 @@ final class RiftWalk extends JieRework.Art {
             exit = legal(p, p.position()) ? p.position() : fallback();
             velocity = p.getDeltaMovement();
             fall = (float)p.fallDistance;
-            restore = c.now() + 8;
+            int warning=inner?4:bound!=null && bound.skill.isUltimate()?14:8;
+            restore = c.now() + warning;
             p.teleportTo(exit.x, exit.y, exit.z);
-            c.data.setBuff("jie_rift", 8);
-            c.data.setBuff("jie_return", 8);
+            c.data.setBuff("jie_rift", warning);
+            c.data.setBuff("jie_return", warning);
             // The returning player's mesh is still hidden by fog. The warning must be visible independently.
             for (int i = 0; i <= 22; i++) {
                 double angle = i * Math.PI / 22;
-                level.sendParticles(ParticleTypes.END_ROD, exit.x + Math.cos(angle) * 1.25, exit.y + .12,
-                        exit.z + Math.sin(angle) * 1.25, 1, 0, 0, 0, 0);
+                for (var viewer : level.players()) {
+                    if (SolitarySky.layer(viewer) == SolitarySky.layer(p))
+                        level.sendParticles(viewer,ParticleTypes.END_ROD,false,false,exit.x+Math.cos(angle)*1.25,
+                                exit.y+.12,exit.z+Math.sin(angle)*1.25,1,0,0,0,0);
+                }
             }
             PlayerDataProvider.syncToClient(p);
         }
@@ -122,22 +172,28 @@ final class RiftWalk extends JieRework.Art {
                 walkWall();
                 return;
             }
-            if (!legal(p, exit)) exit = fallback();
+            if (!legal(p, exit)) {
+                exit = fallback();
+                if(bound!=null) {
+                    if(!TrainingMode.isNoMana(p)) c.data.setMana(Math.min((float)p.getAttributeValue(
+                            com.myriad.registry.ModAttributes.MAX_MANA), c.data.getMana()+bound.skill.manaCost(bound.rank)));
+                    c.data.setCooldown(bound.skill.getId(),0);
+                    bound=null;
+                    onReturn=null;
+                }
+            }
             if (p.position().distanceToSqr(exit) > .00001) p.teleportTo(exit.x, exit.y, exit.z);
             p.setDeltaMovement(Vec3.ZERO);
             if (now < restore) return;
             close();
             state.trip = null;
-            state.crescentUntil = now + 60;
-            state.comboUntil = now + 60;
-            c.data.setBuff("jie_crescent", 60);
-            if (state.step == 2) c.data.setBuff("jie_third", 60);
-            if (!TrainingMode.isNoCooldown(p))
+            if (!inner && !TrainingMode.isNoCooldown(p))
                 c.data.setCooldown(c.skill.getId(), AbilityRuntime.effectiveCooldownTicks(p, c.data, c.skill.getCooldownTicks(c.rank)));
             p.setDeltaMovement(velocity);
             p.fallDistance = fall;
             p.syncVelocity = true;
-            PlayerDataProvider.syncToClient(p);
+            reward(p,state);
+            if (onReturn!=null) onReturn.run();
         }
 
         // Keep vanilla ground support. Only horizontal movement into solid walls is simulated here.
