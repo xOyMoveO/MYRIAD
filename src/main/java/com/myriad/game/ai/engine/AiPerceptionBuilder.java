@@ -246,8 +246,9 @@ public final class AiPerceptionBuilder {
             boolean friendly = s.faction() == myFaction;
             for (var b : IceBarriers.activeBarriers(owner)) {
                 if (friendly || privilegedFull || VisionSystem.canSeePosition(self, b.center)) {
+                    double halfW = b.kind == IceBarriers.KindType.BASTION ? 4.2 : 2.6;
                     barriers.add(new AiObservation.BarrierView(
-                            b.id, friendly, b.center, b.forward, 2.5, 0.75, b.remainingTicks(now)));
+                            b.id, friendly, b.center, b.forward, halfW, 0.65, b.remainingTicks(now)));
                 }
             }
         }

@@ -124,15 +124,19 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                     if (lead.length() > 3.0) lead = lead.normalize().scale(3.0);
                     predictedFeet = predictedFeet.add(lead);
                 }
-                // Clamp ground placement target strictly inside legal placement range (<= 10.5b) to avoid POINT rejections!
+                // Clamp ground placement target strictly inside legal placement range (<= 9.5b) and walkable ground!
                 Vec3 fromSelf = predictedFeet.subtract(player.position());
                 double horizDist = Math.hypot(fromSelf.x, fromSelf.z);
-                if (horizDist > 10.5) {
-                    double scale = 10.5 / horizDist;
+                if (horizDist > 9.5) {
+                    double scale = 9.5 / horizDist;
                     predictedFeet = new Vec3(
                             player.position().x + fromSelf.x * scale,
                             predictedFeet.y,
                             player.position().z + fromSelf.z * scale);
+                }
+                var grid = com.myriad.game.ai.engine.AiArenaNavGrid.active();
+                if (grid != null && !grid.isFineTileWalkable(predictedFeet)) {
+                    predictedFeet = grid.snapToWalkable(predictedFeet).add(0, -0.05, 0);
                 }
                 return new AimAndMoveOverride(predictedFeet, Vec3.ZERO, 10.0, false, null);
             }
@@ -297,16 +301,16 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             } else if (focusPos != null) {
                 expectedGround = focusPos;
             }
-            if (expectedGround == null || player.position().distanceTo(expectedGround) > 12.2
+            if (expectedGround == null || player.position().distanceTo(expectedGround) > 12.0
                     || (hero == CharacterType.HANZE && !hasClearLos(player, expectedGround))) {
                 actions.cancelPlacement(player);
             } else {
                 Vec3 fromSelf = expectedGround.subtract(player.position());
                 double horizDist = Math.hypot(fromSelf.x, fromSelf.z);
-                Vec3 clamped = horizDist > 10.5
-                        ? new Vec3(player.position().x + fromSelf.x * (10.5 / horizDist),
+                Vec3 clamped = horizDist > 9.8
+                        ? new Vec3(player.position().x + fromSelf.x * (9.8 / horizDist),
                                 expectedGround.y,
-                                player.position().z + fromSelf.z * (10.5 / horizDist))
+                                player.position().z + fromSelf.z * (9.8 / horizDist))
                         : expectedGround;
                 if (isAimAligned(player, clamped.add(0, -0.05, 0), 26.0)) {
                     actions.confirmPlacement(player);
@@ -479,8 +483,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             }
         }
 
-        // W (追魂踏, 7.5b dash): close gap aggressively from up to 12.5b onto ranged carries / escape-down targets!
-        if (canCastSlot(obs, seat, 1, now) && dist >= 3.2 && dist <= (escapeDown ? 13.0 : 11.5)
+        // W (追魂踏, 7.5b dash): close gap aggressively from up to 12.5b (never waste while rooted!).
+        if (!obs.self().rooted() && canCastSlot(obs, seat, 1, now) && dist >= 3.2 && dist <= (escapeDown ? 13.0 : 11.5)
                 && isAimAligned(player, targetChest, 22.0)) {
             cast(player, 1, actions, now);
             return;
@@ -514,7 +518,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        if (dist <= 3.05 && isAimAligned(player, targetChest, 40.0)) {
+        if (dist <= 2.95 && isAimAligned(player, targetChest, 36.0)) {
             tryMeleeBasic(player, actions);
         }
     }
@@ -543,8 +547,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        // W (炎步, 8.0b dash + fire trail): aggressively close gap from up to 13b onto ranged carries!
-        if (canCastSlot(obs, seat, 1, now) && dist >= 2.8 && dist <= (escapeDown ? 13.5 : 11.8) && heat < 82
+        // W (炎步, 8.0b dash + fire trail): aggressively close gap from up to 13b (never waste while rooted!).
+        if (!obs.self().rooted() && canCastSlot(obs, seat, 1, now) && dist >= 2.8 && dist <= (escapeDown ? 13.5 : 11.8) && heat < 82
                 && isAimAligned(player, targetChest, 22.0)) {
             cast(player, 1, actions, now);
             return;
@@ -583,7 +587,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        if (dist <= 3.05 && isAimAligned(player, targetChest, 40.0)) {
+        if (dist <= 2.95 && isAimAligned(player, targetChest, 36.0)) {
             tryMeleeBasic(player, actions);
         }
     }
@@ -709,8 +713,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
 
-        // Kite-away W (斜照撤步): dash away immediately when melee closes <= 7.2b!
-        if (canCastSlot(obs, seat, 1, now) && dist <= 7.2) {
+        // Kite-away W (斜照撤步): dash away immediately when melee closes <= 7.2b (skip while rooted)!
+        if (!obs.self().rooted() && canCastSlot(obs, seat, 1, now) && dist <= 7.2) {
             if (LuoxiaBow.drawing(player)) {
                 actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
                 luoxiaDrawStartedTick = -1L;
@@ -842,7 +846,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
 
         // Q (闪雷, 6.5b blink + wedge): blink from >= 2.6b onto target's feet (<=6.2b) OR gap-close from 6.2..13.5b!
-        if (!blindSuicideDive && canCastSlot(obs, seat, 0, now) && dist >= 2.6 && dist <= 13.5) {
+        if (!obs.self().rooted() && !blindSuicideDive && canCastSlot(obs, seat, 0, now) && dist >= 2.6 && dist <= 13.5) {
             Vec3 aimPoint;
             if (dist <= 6.2) {
                 aimPoint = targetFeet;
@@ -881,7 +885,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             }
         }
 
-        if (dist <= 3.05 && isAimAligned(player, targetChest, 40.0)) {
+        if (dist <= 2.95 && isAimAligned(player, targetChest, 36.0)) {
             tryMeleeBasic(player, actions);
         }
     }
@@ -972,9 +976,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
         if (lastHit != null) return lastHit.pos().add(0, 0.8, 0);
 
-        // Priority B: Active lane-wave clearing when focus hero is healthy (>38% HP) and outside close brawl!
-        // Ensures AIs actually kill waves to reach Lv.5-8+ instead of trading forever at Lv.1-2!
-        double closeBrawlCut = ranged ? 10.0 : 4.5;
+        // Priority B: Active lane-wave clearing when focus hero is healthy (>38% HP) and outside active trade range!
+        // Last-hits (Priority A) always happen; healthy minion clearing pauses when enemy steps into close trade range.
+        double closeBrawlCut = ranged ? 14.5 : 5.5;
         if (anyWaveMinion != null && (!focusHasLos || (focusHpRatio > 0.38f && focusDist > closeBrawlCut))) {
             return anyWaveMinion.pos().add(0, 0.8, 0);
         }
@@ -1042,7 +1046,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private void tickObjectiveOrMinionAttack(
             AiHeroPlayer player, MatchSeat seat, AiObservation obs, AiActionGateway actions, long now) {
         boolean ranged = obs.self().role().isRanged();
-        double attackRange = ranged ? 14.5 : 3.05;
+        double attackRange = ranged ? 14.5 : 2.95;
         boolean spareMana = obs.self().maxMana() <= 1f || obs.self().manaRatio() >= 0.35f;
 
         // 1. Melt attackable enemy crystal / tower relentlessly!

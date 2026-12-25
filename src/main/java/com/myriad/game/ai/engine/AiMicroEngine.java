@@ -191,7 +191,9 @@ public final class AiMicroEngine {
                     bestTargetScore = score;
                     bestVisible = e;
                 }
-            } else if (!memory.shouldStopLossPursuit(obs, e)) {
+            } else if (!memory.shouldStopLossPursuit(obs, e)
+                    && e.ticksSinceLost(now) <= 36L
+                    && e.lastKnownPos.distanceToSqr(self.pos()) <= 324.0) {
                 if (bestLost == null || e.lastObservedTick > bestLost.lastObservedTick) {
                     bestLost = e;
                 }
@@ -535,11 +537,11 @@ public final class AiMicroEngine {
         }
 
         double dist = self.pos().distanceTo(ePos);
-        // Unpredictable lateral strafe rhythm (shorter cadence on HARD so human skillshots miss!).
-        long strafePeriod = diff == AiDifficulty.HARD ? 14L : 24L;
+        // Purposeful lateral weave during active mid-range exchanges (agile on HARD, calm on NORMAL).
+        long strafePeriod = diff == AiDifficulty.HARD ? 16L : 28L;
         int strafeSign = (((now / strafePeriod) + Math.abs(self.playerId().hashCode())) & 1L) == 0L ? 1 : -1;
         Vec3 toEnemy = ePos.subtract(self.pos()).multiply(1, 0, 1);
-        Vec3 lateral = (!activelyDodging && toEnemy.lengthSqr() > 1.0E-4)
+        Vec3 lateral = (!activelyDodging && dist <= 16.5 && toEnemy.lengthSqr() > 1.0E-4)
                 ? new Vec3(-toEnemy.z, 0, toEnemy.x).normalize().scale(strafeSign)
                 : Vec3.ZERO;
 

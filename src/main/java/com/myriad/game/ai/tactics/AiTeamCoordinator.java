@@ -205,11 +205,18 @@ public final class AiTeamCoordinator {
                         focus.id, "crab_steal", flankerId, flankWaypoint, null, null, powerRatio, true, false);
             }
             boolean stalemate = obs.arena().matchElapsedTicks() >= AiMacroPlanner.STALEMATE_TICKS;
-            // Shove mid wave first & wait until Lv.3+ before marching all 3 heroes across the map to start Crab!
-            boolean goodCrabTempo = aliveTeam.size() >= 2 && teamAvgHp >= 0.58
+            boolean alreadyCommittedToCrab = false;
+            for (var m : aliveTeam) {
+                if (m.pos.distanceToSqr(liveCrab.pos()) <= 75.0 * 75.0) {
+                    alreadyCommittedToCrab = true;
+                    break;
+                }
+            }
+            // Shove mid wave first & wait until Lv.3+ before starting Crab; once en route on bridge/island, COMMIT!
+            boolean goodCrabTempo = aliveTeam.size() >= 2 && teamAvgHp >= 0.55
                     && (teamAvgLevel >= 3.0 || stalemate)
-                    && (!activeLaneWave || aliveEnemies <= 1 || stalemate)
-                    && (aliveEnemies <= 1 || powerRatio >= 1.15f || stalemate || !isOwnOuterPressured(obs, myFaction));
+                    && (alreadyCommittedToCrab || !activeLaneWave || aliveEnemies <= 1 || stalemate)
+                    && (aliveEnemies <= 1 || powerRatio >= 1.10f || stalemate || !isOwnOuterPressured(obs, myFaction));
             if (goodCrabTempo) {
                 return new TeamPlan(now, PlayCall.TEAM_CRAB, liveCrab.pos(),
                         focus.id, "team_crab", flankerId, flankWaypoint, null, null, powerRatio, true, false);
@@ -227,9 +234,9 @@ public final class AiTeamCoordinator {
             }
         }
 
-        // ---- PRIORITY 5: Early-game Wing Camp Tempo Split (0:15 - 0:50 before/at first wave clash!) ----
+        // ---- PRIORITY 5: Early-game Wing Camp Tempo Split (0:15 - 1:05 for opening small camp!) ----
         long elapsed = obs.arena().matchElapsedTicks();
-        if (jungler != null && elapsed >= 15 * 20L && elapsed <= 50 * 20L && !activeLaneWave) {
+        if (jungler != null && elapsed >= 15 * 20L && elapsed <= 65 * 20L && !activeLaneWave) {
             AiObservation.CampView openCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level);
             if (openCamp != null && jungler.hpRatio >= 0.55) {
                 return new TeamPlan(now, PlayCall.EARLY_TEMPO_SPLIT, null,
@@ -250,10 +257,13 @@ public final class AiTeamCoordinator {
             }
         }
 
-        // ---- DEFAULT: Mid Control + Opportunistic Jungler Wing Clear (ONLY when wave is already shoved!) ----
+        // ---- DEFAULT: Mid Control + Active Mid-Game Jungler Wing Camp Farming! ----
+        // Roamer farms live own-side camps whenever no close brawl is happening AND either wave is clear
+        // OR at least one allied lane anchor is already holding mid!
         Vec3 campGoal = null;
-        if (!activeLaneWave && jungler != null && jungler.level >= 3 && jungler.hpRatio >= 0.65
-                && countNearbyActiveEnemies(obs, teamCentroid, 34.0) == 0) {
+        if (jungler != null && jungler.level >= 3 && jungler.hpRatio >= 0.58
+                && countNearbyActiveEnemies(obs, jungler.pos, 26.0) == 0
+                && (!activeLaneWave || aliveTeam.size() >= 2)) {
             AiObservation.CampView camp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level);
             if (camp != null) campGoal = camp.pos();
         }
@@ -528,11 +538,22 @@ public final class AiTeamCoordinator {
         return false;
     }
 
-    /** True when there is an enemy minion wave alive outside an unescorted enemy tower that must be farmed first! */
+    /**
+     * True when there is an enemy minion wave actively contesting mid lane / approaching our structures
+     * (ignores fresh enemy minions that just spawned near the enemy crystal 100b away!).
+     */
     public static boolean hasUncollectedLaneWave(AiObservation obs, Faction myFaction) {
         if (obs == null) return false;
+        Vec3 enemyCrystal = obs.arena().enemyCrystal();
+        Vec3 selfPos = obs.self().pos();
         for (var obj : obs.objectives()) {
             if (!obj.isMinion() || obj.faction() == myFaction) continue;
+            // Ignore freshly spawned minions still back near enemy base unless we are actively sieging there!
+            if (enemyCrystal != null
+                    && obj.pos().distanceToSqr(enemyCrystal) <= 36.0 * 36.0
+                    && selfPos.distanceToSqr(obj.pos()) > 32.0 * 32.0) {
+                continue;
+            }
             boolean insideUnescortedEnemyTower = false;
             for (var t : obs.objectives()) {
                 if (!t.isTower() || t.faction() == myFaction) continue;

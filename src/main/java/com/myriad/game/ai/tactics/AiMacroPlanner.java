@@ -133,18 +133,20 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return new Plan(dir, nextEnemyStruct.pos(), "win_fight_push");
         }
 
-        // 4. Rift Crab Steal / Team Contest (routed cleanly across real-map bridges via AiArenaNavGrid!).
-        // Never abandon an active mid lane wave at Lv.1-2 just to start a full-HP Rift Crab in the jungle!
+        // 4. Rift Crab Steal / Team Contest (routed cleanly across real-map bridges via O(1) Flow Field!).
         AiObservation.CampView liveCrab = findLiveRiftCrab(obs);
         boolean stalemate = obs.arena().matchElapsedTicks() >= STALEMATE_TICKS;
         boolean uncollectedWave = AiTeamCoordinator.hasUncollectedLaneWave(obs, myFaction);
         if (liveCrab != null) {
             boolean stealCall = teamPlan.call() == AiTeamCoordinator.PlayCall.STEAL_CRAB;
             boolean teamCrabCall = stealCall || teamPlan.call() == AiTeamCoordinator.PlayCall.TEAM_CRAB;
+            boolean committedOnWay = lastPlan.directive() == Directive.CONTEST_CRAB
+                    && self.hpRatio() >= 0.42f
+                    && self.pos().distanceToSqr(liveCrab.pos()) <= 95.0 * 95.0;
             boolean shouldLeaveLaneDefender = isDesignatedLaneAnchor(obs, seat)
-                    && (isOwnOuterTowerPressured(obs, myFaction) || uncollectedWave)
+                    && (isOwnOuterTowerPressured(obs, myFaction) || (uncollectedWave && !committedOnWay))
                     && !stealCall;
-            boolean readyForCrab = stealCall || stalemate || (self.level() >= 3 && !uncollectedWave);
+            boolean readyForCrab = stealCall || stalemate || committedOnWay || (self.level() >= 3 && !uncollectedWave);
             if ((teamCrabCall || (!shouldLeaveLaneDefender && readyForCrab && self.hpRatio() >= 0.45f))
                     && !shouldLeaveLaneDefender) {
                 return new Plan(Directive.CONTEST_CRAB, liveCrab.pos(),
@@ -169,17 +171,20 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return new Plan(Directive.HOLD_MID_LANE, teamPlan.primaryObjective(), "pincer_collapse");
         }
 
-        // 7. Early-Game / Elastic Wing Camp Farming (ONLY when lane wave is already cleared/not clashing!).
+        // 7. Early-Game & Mid-Game Wing Camp Farming (roamer actively clears own-side camps instead of leaving them idle!).
+        boolean noCloseFight = hasNoCloseEnemy(obs, self.pos(), 26.0);
+        boolean allyHoldingMid = hasAliveAllyInLane(obs);
         if (self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
-                && self.hpRatio() >= 0.55f && !uncollectedWave) {
+                && self.hpRatio() >= 0.55f && noCloseFight
+                && (!uncollectedWave || allyHoldingMid || self.pos().distanceToSqr(teamPlan.junglerCampPos()) <= 400.0)) {
             return new Plan(Directive.CLEAR_WING_CAMP, teamPlan.junglerCampPos(), "team_tempo_wing_farm");
         }
-        if (!uncollectedWave
-                && !isDesignatedLaneAnchor(obs, seat)
+        if (!isDesignatedLaneAnchor(obs, seat)
                 && self.level() >= 3
-                && self.hpRatio() >= 0.65f
-                && obs.visibleEnemies().isEmpty()
-                && !anyAllyInjuredInLane(obs)) {
+                && self.hpRatio() >= 0.60f
+                && noCloseFight
+                && !anyAllyInjuredInLane(obs)
+                && (!uncollectedWave || allyHoldingMid)) {
             AiObservation.CampView wingCamp = AiTeamCoordinator.findBestOwnSideCamp(
                     obs, myFaction, self.pos(), self.level());
             if (wingCamp != null) {
@@ -377,6 +382,23 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             if (ally.alive() && ally.hpRatio() < 0.65f && ally.pos().distanceToSqr(obs.self().pos()) <= 1600.0) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    private static boolean hasNoCloseEnemy(AiObservation obs, Vec3 pos, double radius) {
+        double r2 = radius * radius;
+        for (var e : obs.visibleEnemies()) {
+            if (e.pos().distanceToSqr(pos) <= r2) return false;
+        }
+        return true;
+    }
+
+    private static boolean hasAliveAllyInLane(AiObservation obs) {
+        Vec3 ownFountain = obs.arena().ownFountain();
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.hpRatio() < 0.40f) continue;
+            if (ally.pos().distanceToSqr(ownFountain) >= 45.0 * 45.0) return true;
         }
         return false;
     }

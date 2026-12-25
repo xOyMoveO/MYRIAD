@@ -603,6 +603,86 @@ public final class AiFairVisionAndMicroChecks {
                 "local A* rejects 1.5b slab-topped pillars, lantern posts & wall-corner posts and detours cleanly around them");
         com.myriad.game.ai.engine.AiArenaNavGrid.clear();
 
+        // 2g. Ceiling overhang above +1 step (exact Image 1 oak_log at y+2 above cobblestone reproduction!):
+        // Jumping +1 onto stone while oak_log sits at y+2 above the origin tile MUST be rejected!
+        BlockPos beamOrigin = new BlockPos(120, 64, 212);
+        for (int dx = 0; dx <= 8; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                level.setBlockAndUpdate(beamOrigin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 3; dy++) {
+                    level.setBlockAndUpdate(beamOrigin.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        // Step up +1 at dx=4 across dz=-1..2, with oak_log ceiling at y+2 above dx=3 (dz=-1..2) leaving ONLY dz=-2 clear!
+        for (int dz = -1; dz <= 2; dz++) {
+            level.setBlockAndUpdate(beamOrigin.offset(3, 2, dz), Blocks.OAK_LOG.defaultBlockState());
+            level.setBlockAndUpdate(beamOrigin.offset(4, 0, dz), Blocks.STONE.defaultBlockState());
+        }
+        Vec3 beamStart = Vec3.atBottomCenterOf(beamOrigin.offset(2, 0, 0));
+        Vec3 beamGoal = Vec3.atBottomCenterOf(beamOrigin.offset(6, 0, 0));
+        var beamObs = syntheticObsWithWaypoints(21, selfId, beamStart, List.of(beamStart, beamGoal), MatchTempo.CHERRY_V3);
+        var beamGrid = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, beamObs, 21);
+        List<Vec3> beamPath = beamGrid.planMacroPath(beamStart, beamGoal, beamObs, false);
+        boolean detouredAroundBeam = beamPath.stream().anyMatch(p -> p.z <= beamOrigin.getZ() - 1.2);
+        suite.check(!beamPath.isEmpty() && detouredAroundBeam && beamPath.getLast().distanceTo(beamGoal) <= 2.5,
+                "navgrid rejects jumping +1 under y+2 oak_log overhang and detours cleanly around beam");
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+
+        // 2h. Hostile Hanze Ice Wall (5.2b wide OBB BarrierView) real-time detour!
+        BlockPos iceOrigin = new BlockPos(120, 64, 224);
+        for (int dx = 0; dx <= 12; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                level.setBlockAndUpdate(iceOrigin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 2; dy++) {
+                    level.setBlockAndUpdate(iceOrigin.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        Vec3 iceStart = Vec3.atBottomCenterOf(iceOrigin.offset(1, 0, 0));
+        Vec3 iceGoal = Vec3.atBottomCenterOf(iceOrigin.offset(11, 0, 0));
+        var iceBarrier = new AiObservation.BarrierView(
+                77, false, Vec3.atBottomCenterOf(iceOrigin.offset(6, 0, 0)), new Vec3(1, 0, 0), 2.6, 0.65, 80);
+        var iceBaseObs = syntheticObsWithWaypoints(22, selfId, iceStart, List.of(iceStart, iceGoal), MatchTempo.CHERRY_V3);
+        var iceObs = new AiObservation(22, iceBaseObs.self(), List.of(), List.of(), List.of(), List.of(),
+                List.of(iceBarrier), List.of(), List.of(), iceBaseObs.arena());
+        var iceGrid = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, iceObs, 22);
+        List<Vec3> iceDetour = iceGrid.planFinePath(iceStart, iceGoal, iceObs, false, 600);
+        boolean skirtedIce = iceDetour.stream().anyMatch(p -> Math.abs(p.z - iceOrigin.getZ()) >= 2.8);
+        boolean clippedIce = iceDetour.stream().anyMatch(p -> com.myriad.game.ai.engine.AiArenaNavGrid.isBlockedByHostileBarrier(p, iceObs, 0.4));
+        suite.check(!iceDetour.isEmpty() && skirtedIce && !clippedIce && iceDetour.getLast().distanceTo(iceGoal) <= 2.5,
+                "fine A* cleanly detours around hostile 5.2b Hanze Ice Wall OBB without clipping");
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+
+        // 2i. Wide 36-block chasm with far side bridge + Rift Crab landmark -> O(1) Flow Field reaches Crab without cliff stall!
+        BlockPos farChasm = new BlockPos(120, 64, 240);
+        for (int dx = 0; dx <= 38; dx++) {
+            for (int dz = 0; dz <= 14; dz++) {
+                boolean north = dz <= 3;
+                boolean south = dz >= 11;
+                boolean farBridge = dx >= 35 && dx <= 38;
+                level.setBlockAndUpdate(farChasm.offset(dx, -1, dz),
+                        (north || south || farBridge) ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+                for (int dy = 0; dy <= 2; dy++) {
+                    level.setBlockAndUpdate(farChasm.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        Vec3 farNorth = Vec3.atBottomCenterOf(farChasm.offset(2, 0, 1));
+        Vec3 farCrabPos = Vec3.atBottomCenterOf(farChasm.offset(2, 0, 13));
+        var crabCamp = new AiObservation.CampView(UUID.randomUUID(), "boss_crab", "cherry_rift_crab",
+                true, farCrabPos, true, 2500f, 2500f, -1L);
+        var farBaseObs = syntheticObsWithWaypoints(23, selfId, farNorth,
+                List.of(farNorth, Vec3.atBottomCenterOf(farChasm.offset(36, 0, 7)), farCrabPos), MatchTempo.CHERRY_V3);
+        var farCrabObs = new AiObservation(23, farBaseObs.self(), List.of(), List.of(), List.of(),
+                List.of(crabCamp), List.of(), List.of(), List.of(), farBaseObs.arena());
+        var farGrid = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, farCrabObs, 23);
+        List<Vec3> farBridgePath = farGrid.planMacroPath(farNorth, farCrabPos, farCrabObs, false);
+        boolean crossedFarBridge = farBridgePath.stream().anyMatch(p -> p.x >= farChasm.getX() + 33.0);
+        suite.check(!farBridgePath.isEmpty() && crossedFarBridge && farBridgePath.getLast().distanceTo(farCrabPos) <= 2.5,
+                "O(1) Flow Field routes across far 36b bridge to Rift Crab without stalling at chasm cliff edge");
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
         // reaction delay, and motion STILL execute cleanly!
         AiSchedulerBudget.resetTelemetry();
