@@ -226,7 +226,8 @@ public final class AiArenaNavGrid {
 
     private void scanTerrain(ServerLevel level) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        int[] yOrder = {0, -1, 1, 2, -2, 3, -3, 4, -4, 5, -5, 6, 7, -6};
+        // Covers terrain from -6 to +10 blocks around refY while preferring ground-level floor over roofs.
+        int[] yOrder = {0, -1, 1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8, 9, 10};
 
         // Pass 1: Exact 1-block fractional surface height + vertical ceiling headroom (vanilla WalkNodeEvaluator parity!).
         for (int fz = 0; fz < fineH; fz++) {
@@ -254,7 +255,7 @@ public final class AiArenaNavGrid {
                 int cHead = fineHead16[idx] & 0xFF;
 
                 int mask = 0;
-                int flatOpen = 0;
+                int passableOpen = 0;
                 for (int d = 0; d < 4; d++) {
                     int nx = fx + DX[d];
                     int nz = fz + DZ[d];
@@ -263,10 +264,11 @@ public final class AiArenaNavGrid {
                     short ns = fineSurf16[nidx];
                     if (!canStepCardinal(cs, cHead, ns)) continue;
                     mask |= (1 << d);
-                    if (Math.abs(ns - cs) <= 8) flatOpen++;
+                    // Count ALL 3D-passable neighbors (including +-1b open hillsides!), decoupled from flat-only!
+                    passableOpen++;
                 }
                 fineDirMask[idx] = (byte) mask;
-                fineClearance[idx] = (byte) flatOpen;
+                fineClearance[idx] = (byte) passableOpen;
             }
         }
 
@@ -306,7 +308,7 @@ public final class AiArenaNavGrid {
                     if (ns > cs + 8 && (fineSurf16[aIdx] < cs - 8 || fineSurf16[bIdx] < cs - 8)) continue;
 
                     mask |= (1 << d);
-                    if (Math.abs(ns - cs) <= 8) clear++;
+                    clear++;
                 }
                 fineDirMask[idx] = (byte) mask;
                 fineClearance[idx] = (byte) clear;
@@ -359,7 +361,7 @@ public final class AiArenaNavGrid {
                         short fs = fineSurf16[fidx];
                         if (fs == UNWALKABLE || fineDirMask[fidx] == 0) continue;
                         int clr = fineClearance[fidx] & 0xFF;
-                        int score = clr * 24 - Math.abs(fs - ref16) / 8;
+                        int score = clr * 24 - Math.abs(fs - ref16) / 16;
                         if (score > bestScore) {
                             bestScore = score;
                             bestFine = fidx;
@@ -1016,7 +1018,13 @@ public final class AiArenaNavGrid {
 
                 float cost = COARSE_BASE_COST[d];
                 int clr = coarseClearance[next] & 0xFF;
-                if (clr <= 5) cost += 2.5f;
+                if (clr <= 4) cost += 2.5f;
+                int curAnchor = coarseAnchorFine[cur];
+                int nextAnchor = coarseAnchorFine[next];
+                if (curAnchor >= 0 && nextAnchor >= 0) {
+                    int rise16 = fineSurf16[nextAnchor] - fineSurf16[curAnchor];
+                    if (rise16 > 8) cost += (rise16 / 16.0f) * 0.25f;
+                }
                 if (tCount > 0) {
                     Vec3 pt = fineCenter(coarseAnchorFine[next]);
                     for (int t = 0; t < tCount; t++) {
@@ -1074,17 +1082,23 @@ public final class AiArenaNavGrid {
     }
 
     /**
-     * Strong preference for wide, flat paved roads over tight alcoves, wall edges, and decorative jumps!
-     * Eliminates walking into 1-block fountain pockets like (130, -40) when a flat road is right beside it!
+     * Physics-faithful 3D traversal cost decoupling vertical slope from obstacle/alcove clearance:
+     * - Sprint-jumping up +1 block on an open hill costs only ~0.25 blocks of travel time, so AIs
+     *   take the faster straight-line path OVER central hills instead of detouring around flat ground!
+     * - Wall/alcove penalty uses true 3D passableClearance (7-8 on open hills -> zero penalty;
+     *   <= 4 in tight 1-block fountain pockets like (130, -40) -> strong avoidance!).
      */
     private static float tileTraversalPenalty(short fromSurf16, short toSurf16, int toClearance) {
         float pen = 0f;
         int rise = toSurf16 - fromSurf16;
-        if (rise > 8) pen += 1.6f; // jumping +1 block onto a ledge/step costs more than staying flat!
-        else if (rise > 0) pen += 0.25f;
-        if (toClearance <= 3) pen += 4.2f; // 1-block dead-end alcove / narrow niche!
-        else if (toClearance <= 5) pen += 1.8f; // wall-hugging edge!
-        else if (toClearance <= 6) pen += 0.55f;
+        if (rise > 8) pen += 0.25f;       // +1 block sprint-jump step-up (~0.25b equivalent time)
+        else if (rise > 0) pen += 0.05f;  // smooth <= 0.5b slab/stair step-up
+        else if (rise < -32) pen += 0.15f; // slight preference against unnecessary > 2.0b drops
+
+        if (toClearance <= 3) pen += 4.2f;       // 1-block dead-end alcove / narrow niche
+        else if (toClearance == 4) pen += 2.2f;  // tight fountain pocket like (130, -40)
+        else if (toClearance == 5) pen += 0.85f; // wall-hugging edge
+        else if (toClearance == 6) pen += 0.15f;
         return pen;
     }
 
@@ -1126,6 +1140,7 @@ public final class AiArenaNavGrid {
         if (segmentHitsHostileBarrier(ptA, ptB, obs, 0.55)) return false;
 
         short prevSurf = fineSurf16[aIdx];
+        int prevHead = fineHead16[aIdx] & 0xFF;
         int prevX = ax, prevZ = az;
         for (int s = 1; s <= steps; s++) {
             double t = (double) s / steps;
@@ -1136,11 +1151,22 @@ public final class AiArenaNavGrid {
             int idx = cz * fineW + cx;
             short surf = fineSurf16[idx];
             if (surf == UNWALKABLE) return false;
-            // Don't string-pull across tight walls (clearance < 6) or +1 jumps (preserve exact cardinal step-up!).
-            if ((fineClearance[idx] & 0xFF) < 6 && idx != bIdx) return false;
-            if (Math.abs(surf - prevSurf) > 8) return false;
+            // Allow 3D slope string-pulling across open hillsides while blocking unjumpable ledges,
+            // ceiling overhangs, wall corners, and narrow alcoves!
+            if (!canStepCardinal(prevSurf, prevHead, surf)) return false;
+            int clr = fineClearance[idx] & 0xFF;
+            if (clr < 6 && idx != bIdx) return false;
+            if (surf > prevSurf + 8 && clr < 7 && idx != bIdx) return false;
+            if (cx != prevX && cz != prevZ) {
+                int cA = prevZ * fineW + cx;
+                int cB = cz * fineW + prevX;
+                if (fineSurf16[cA] == UNWALKABLE || fineSurf16[cB] == UNWALKABLE) return false;
+                if (!canStepCardinal(prevSurf, prevHead, fineSurf16[cA])
+                        || !canStepCardinal(prevSurf, prevHead, fineSurf16[cB])) return false;
+            }
             if (avoidTowers && insideEnemyTower(fineCenter(idx), obs)) return false;
             prevSurf = surf;
+            prevHead = fineHead16[idx] & 0xFF;
             prevX = cx;
             prevZ = cz;
         }

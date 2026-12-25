@@ -216,13 +216,15 @@ public final class MonsterManager {
             float maxHealth,
             long respawnAtTick) {}
 
-    /** Seat-safe camp snapshot: live monsters require team vision; respawn timers respect human visibility rules. */
+    /** Seat-safe camp snapshot: live monsters require team vision; respawn & pre-first-spawn timers respect team visibility. */
     public static List<CampSnapshot> campSnapshotsFor(ServerLevel level, Faction team) {
         if (level == null) return List.of();
         List<CampSnapshot> out = new ArrayList<>();
+        Set<String> reportedPointIds = new HashSet<>();
         for (var entry : STATES.entrySet()) {
             State s = entry.getValue();
             if (s.entity == null || !s.entity.isAlive() || s.modHealth <= 0f) continue;
+            if (s.spawnPointId != null) reportedPointIds.add(s.spawnPointId);
             Vec3 pos = s.entity.position();
             boolean crab = s.type == MonsterType.CHERRY_RIFT_CRAB;
             if (team == null || com.myriad.game.lane.VisionSystem.seesObjective(level, team, pos)) {
@@ -232,11 +234,23 @@ public final class MonsterManager {
         }
         for (var entry : RESPAWN.entrySet()) {
             PendingRespawn p = entry.getValue();
+            if (p.pointId != null) reportedPointIds.add(p.pointId);
             boolean crab = p.type == MonsterType.CHERRY_RIFT_CRAB;
-            boolean visibleTimer = crab || (team != null && p.seenBy.contains(team));
+            boolean visibleTimer = crab || team == null || p.seenBy.contains(team);
             if (visibleTimer) {
                 out.add(new CampSnapshot(null, p.pointId, p.type.getId(), crab,
                         Vec3.atCenterOf(entry.getKey()), false, 0f, 0f, p.at));
+            }
+        }
+        if (activeMatchStart != Long.MIN_VALUE) {
+            for (SpawnPoint point : SPAWN_POINTS.values()) {
+                if (point.largeRandom() || point.type == null) continue;
+                if (INITIAL_SPAWNED_POINTS.contains(point.id) || reportedPointIds.contains(point.id)) continue;
+                boolean crab = point.type == MonsterType.CHERRY_RIFT_CRAB;
+                if (team != null && !crab) continue;
+                long spawnAt = activeMatchStart + firstSpawnDelay(point.type);
+                out.add(new CampSnapshot(null, point.id, point.type.getId(), crab,
+                        Vec3.atBottomCenterOf(point.pos), false, 0f, (float) initialHealth(point.type, 0), spawnAt));
             }
         }
         return List.copyOf(out);

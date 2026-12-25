@@ -49,13 +49,15 @@ public final class AiTeamCoordinator {
             UUID flankerId,
             Vec3 flankWaypoint,
             UUID junglerId,
+            String junglerCampId,
             Vec3 junglerCampPos,
+            long junglerCampSpawnTick,
             float teamPowerAdvantage,
             boolean shouldCommitAllIn,
             boolean shouldPlaySafeBehind) {
 
         public static final TeamPlan EMPTY = new TeamPlan(
-                -1L, PlayCall.STANDARD_LANE, null, null, "", null, null, null, null, 1.0f, false, false);
+                -1L, PlayCall.STANDARD_LANE, null, null, "", null, null, null, null, null, -1L, 1.0f, false, false);
     }
 
     private record CacheKey(Faction faction, AiDifficulty difficulty) {}
@@ -170,7 +172,7 @@ public final class AiTeamCoordinator {
         AiObservation.ObjectiveView threatenedBase = findThreatenedBase(obs, myFaction);
         if (threatenedBase != null) {
             return new TeamPlan(now, PlayCall.DEFEND_BASE, threatenedBase.pos(),
-                    focus.id, focus.reason, null, null, null, null, powerRatio, true, false);
+                    focus.id, focus.reason, null, null, null, null, null, -1L, powerRatio, true, false);
         }
 
         // ---- PRIORITY 2: Won fight / man-advantage ruthless siege on Crystal / Tower ----
@@ -185,7 +187,7 @@ public final class AiTeamCoordinator {
         if (strongSiegeWindow) {
             PlayCall siegeCall = nextStruct.isCrystal() ? PlayCall.WIN_SIEGE_CRYSTAL : PlayCall.WIN_SIEGE_TOWER;
             return new TeamPlan(now, siegeCall, nextStruct.pos(),
-                    focus.id, focus.reason, flankerId, flankWaypoint, null, null, powerRatio, true, false);
+                    focus.id, focus.reason, flankerId, flankWaypoint, null, null, null, -1L, powerRatio, true, false);
         }
 
         // ---- PRIORITY 3: Rift Crab STEAL or Coordinated Team Contest (routed across real-map bridges!) ----
@@ -202,7 +204,7 @@ public final class AiTeamCoordinator {
             }
             if (enemyHittingCrab && aliveTeam.size() >= 2 && teamAvgHp >= 0.45) {
                 return new TeamPlan(now, PlayCall.STEAL_CRAB, liveCrab.pos(),
-                        focus.id, "crab_steal", flankerId, flankWaypoint, null, null, powerRatio, true, false);
+                        focus.id, "crab_steal", flankerId, flankWaypoint, null, null, null, -1L, powerRatio, true, false);
             }
             boolean stalemate = obs.arena().matchElapsedTicks() >= AiMacroPlanner.STALEMATE_TICKS;
             boolean alreadyCommittedToCrab = false;
@@ -219,57 +221,85 @@ public final class AiTeamCoordinator {
                     && (aliveEnemies <= 1 || powerRatio >= 1.10f || stalemate || !isOwnOuterPressured(obs, myFaction));
             if (goodCrabTempo) {
                 return new TeamPlan(now, PlayCall.TEAM_CRAB, liveCrab.pos(),
-                        focus.id, "team_crab", flankerId, flankWaypoint, null, null, powerRatio, true, false);
+                        focus.id, "team_crab", flankerId, flankWaypoint, null, null, null, -1L, powerRatio, true, false);
+            }
+        }
+
+        // ---- PARALLEL ROLE ASSIGNMENT: Designated Jungler Wing-Camp Schedule ----
+        // Computed orthogonally to mid-lane skirmish calls so an opening jungler (0:00 pre-spawn rotation!)
+        // or mid-game wing farmer is NEVER yanked back and forth across the map by a distant 2v2!
+        long elapsed = obs.arena().matchElapsedTicks();
+        boolean openingCampWindow = elapsed <= 75 * 20L;
+        AiObservation.CampView assignedCamp = null;
+        if (jungler != null && aliveTeam.size() >= 2 && jungler.hpRatio >= 0.52f) {
+            boolean junglerFreeFromDuel = countNearbyActiveEnemies(obs, jungler.pos, openingCampWindow ? 15.0 : 22.0) == 0;
+            if (junglerFreeFromDuel && (openingCampWindow && jungler.level < 3 || jungler.level >= 3)) {
+                assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
+            }
+        }
+        UUID activeJunglerId = assignedCamp != null ? junglerId : null;
+        String activeCampId = assignedCamp != null ? assignedCamp.spawnPointId() : null;
+        Vec3 activeCampPos = assignedCamp != null ? assignedCamp.pos() : null;
+        long activeCampSpawnTick = assignedCamp != null ? assignedCamp.respawnAtTick() : -1L;
+
+        // Build lane-only squad (excluding jungler currently assigned to a wing camp) so mid teammates
+        // evaluate regroup spread & collapse numbers honestly instead of counting a jungler 70b away!
+        List<TeamMember> laneSquad = aliveTeam;
+        Vec3 laneCentroid = teamCentroid;
+        if (activeJunglerId != null && aliveTeam.size() >= 3) {
+            List<TeamMember> filtered = new ArrayList<>(aliveTeam.size() - 1);
+            Vec3 c = Vec3.ZERO;
+            for (var m : aliveTeam) {
+                if (!m.id.equals(activeJunglerId)) {
+                    filtered.add(m);
+                    c = c.add(m.pos);
+                }
+            }
+            if (!filtered.isEmpty()) {
+                laneSquad = filtered;
+                laneCentroid = c.scale(1.0 / filtered.size());
             }
         }
 
         // ---- PRIORITY 4: Shutdown Pincer Collapse on Overextended / Solo / Escape-Down Carry (HARD!) ----
         // Never abandon an active uncollected lane wave to chase across the jungle!
-        if (hard && aliveTeam.size() >= 2 && teamAvgHp >= 0.52 && !activeLaneWave) {
-            AiObservation.EnemyIntelView collapseTarget = findCollapseTarget(obs, aliveTeam, myFaction);
+        if (hard && laneSquad.size() >= 2 && teamAvgHp >= 0.52 && !activeLaneWave) {
+            AiObservation.EnemyIntelView collapseTarget = findCollapseTarget(obs, laneSquad, myFaction);
             if (collapseTarget != null) {
                 return new TeamPlan(now, PlayCall.SHUTDOWN_COLLAPSE, collapseTarget.pos(),
                         collapseTarget.id(), "pincer_shutdown", flankerId, flankWaypoint,
-                        null, null, powerRatio, true, false);
+                        activeJunglerId, activeCampId, activeCampPos, activeCampSpawnTick,
+                        powerRatio, true, false);
             }
         }
 
-        // ---- PRIORITY 5: Early-game Wing Camp Tempo Split (0:15 - 1:05 for opening small camp!) ----
-        long elapsed = obs.arena().matchElapsedTicks();
-        if (jungler != null && elapsed >= 15 * 20L && elapsed <= 65 * 20L && !activeLaneWave) {
-            AiObservation.CampView openCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level);
-            if (openCamp != null && jungler.hpRatio >= 0.55) {
-                return new TeamPlan(now, PlayCall.EARLY_TEMPO_SPLIT, null,
-                        focus.id, focus.reason, flankerId, flankWaypoint,
-                        junglerId, openCamp.pos(), powerRatio, commitAllIn, playSafeBehind);
-            }
+        // ---- PRIORITY 5: Early-game Wing Camp Tempo Split (0:00 pre-spawn direct rotation -> 1:15 clear!) ----
+        if (openingCampWindow && assignedCamp != null) {
+            return new TeamPlan(now, PlayCall.EARLY_TEMPO_SPLIT, null,
+                    focus.id, focus.reason, flankerId, flankWaypoint,
+                    activeJunglerId, activeCampId, activeCampPos, activeCampSpawnTick,
+                    powerRatio, commitAllIn, playSafeBehind);
         }
 
-        // ---- PRIORITY 6: Anti-trickle Team Regroup when facing grouped enemies (don't pull off mid wave!) ----
-        if (!activeLaneWave && aliveTeam.size() >= 2 && countNearbyActiveEnemies(obs, teamCentroid, 45.0) >= 2) {
-            double maxSpread = maxTeamSpread(aliveTeam);
+        // ---- PRIORITY 6: Anti-trickle Team Regroup when facing grouped enemies (evaluated on lane squad!) ----
+        if (!activeLaneWave && laneSquad.size() >= 2 && countNearbyActiveEnemies(obs, laneCentroid, 45.0) >= 2) {
+            double maxSpread = maxTeamSpread(laneSquad);
             if (maxSpread >= 18.0 && powerRatio < 1.15f) {
-                Vec3 regroupAnchor = safeRegroupAnchor(obs, myFaction, aliveTeam);
+                Vec3 regroupAnchor = safeRegroupAnchor(obs, myFaction, laneSquad);
                 if (regroupAnchor != null) {
                     return new TeamPlan(now, PlayCall.REGROUP_STAGING, regroupAnchor,
-                            focus.id, focus.reason, null, null, null, null, powerRatio, false, playSafeBehind);
+                            focus.id, focus.reason, null, null,
+                            activeJunglerId, activeCampId, activeCampPos, activeCampSpawnTick,
+                            powerRatio, false, playSafeBehind);
                 }
             }
         }
 
         // ---- DEFAULT: Mid Control + Active Mid-Game Jungler Wing Camp Farming! ----
-        // Roamer farms live own-side camps whenever no close brawl is happening AND either wave is clear
-        // OR at least one allied lane anchor is already holding mid!
-        Vec3 campGoal = null;
-        if (jungler != null && jungler.level >= 3 && jungler.hpRatio >= 0.58
-                && countNearbyActiveEnemies(obs, jungler.pos, 26.0) == 0
-                && (!activeLaneWave || aliveTeam.size() >= 2)) {
-            AiObservation.CampView camp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level);
-            if (camp != null) campGoal = camp.pos();
-        }
         return new TeamPlan(now, PlayCall.STANDARD_LANE, null,
                 focus.id, focus.reason, flankerId, flankWaypoint,
-                campGoal != null ? junglerId : null, campGoal, powerRatio, commitAllIn, playSafeBehind);
+                activeJunglerId, activeCampId, activeCampPos, activeCampSpawnTick,
+                powerRatio, commitAllIn, playSafeBehind);
     }
 
     private record TeamMember(
@@ -423,7 +453,8 @@ public final class AiTeamCoordinator {
                 case RANGED_DPS -> 4;
                 case SUPPORT -> 5;
             };
-            if (rank < bestRank) {
+            // Deterministic UUID tie-breaker ensures all 3 seats agree on the exact same designated jungler!
+            if (rank < bestRank || (rank == bestRank && best != null && m.id.compareTo(best.id) < 0)) {
                 bestRank = rank;
                 best = m;
             }
@@ -452,31 +483,76 @@ public final class AiTeamCoordinator {
         return best;
     }
 
-    /** Picks the closest safe own-side neutral camp (accounting for real-map 45-95b wing distances!). */
+    /** Picks the closest safe own-side neutral camp (accounting for real-map distances and pre-spawn ETA!). */
     public static AiObservation.CampView findBestOwnSideCamp(
             AiObservation obs, Faction myFaction, Vec3 fromPos, int level) {
+        return findBestOwnSideCamp(obs, myFaction, fromPos, level, obs == null ? 0L : obs.tick(), false);
+    }
+
+    /**
+     * Spatio-temporal camp selector:
+     * - Considers both live camps AND upcoming camps whose spawn timer matches walking ETA
+     *   (e.g. at 0:00 when small camps spawn at 0:20 and take ~14-20s to reach from fountain,
+     *   the jungler routes directly from fountain at 0:00 instead of walking to mid then turning around!).
+     * - Prefers own-side paired small camps so the jungler clears an entire camp pair cleanly.
+     */
+    public static AiObservation.CampView findBestOwnSideCamp(
+            AiObservation obs, Faction myFaction, Vec3 fromPos, int level, long now, boolean allowPreSpawn) {
+        if (obs == null || fromPos == null) return null;
         Vec3 ownBase = obs.arena().ownFountain();
         Vec3 enemyBase = obs.arena().enemyFountain();
+        AiArenaNavGrid grid = AiArenaNavGrid.active();
         AiObservation.CampView best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
 
         for (var c : obs.camps()) {
-            if (!c.alive() || c.riftCrab()) continue;
-            boolean heavy = c.typeId().contains("jade_beast") || c.typeId().contains("heavy_walker");
+            if (c.riftCrab()) continue;
+            boolean heavy = isHeavyCamp(c.typeId());
             if (heavy && level < 4) continue;
-            // Prefer own-half camps to avoid deep invading blind (allow invading enemy camps at Lv.6+ if nearby).
             boolean ownHalf = c.pos().distanceToSqr(ownBase) <= c.pos().distanceToSqr(enemyBase) * 1.15;
             if (!ownHalf && level < 6) continue;
-            double dist = c.pos().distanceTo(fromPos);
-            if (dist > 115.0) continue;
-            double value = heavy ? 18.0 : 12.0;
-            double score = value - dist * 0.14 + (ownHalf ? 6.0 : -4.0);
+
+            double straightDist = c.pos().distanceTo(fromPos);
+            if (straightDist > 145.0) continue;
+            double walkDist = grid != null ? grid.estimateWalkDistance(fromPos, c.pos(), obs) : straightDist;
+            if (walkDist > 165.0) continue;
+
+            long waitTicks = 0L;
+            if (!c.alive()) {
+                if (!allowPreSpawn || c.respawnAtTick() <= 0L) continue;
+                long remTicks = c.respawnAtTick() - now;
+                long walkTicks = (long) Math.ceil((walkDist / 5.4) * 20.0);
+                // Depart only if the camp will be ready before arrival or within <= 8s after arrival!
+                if (remTicks < -20L || remTicks > walkTicks + 160L) continue;
+                waitTicks = Math.max(0L, remTicks - walkTicks);
+            }
+
+            // Bonus for paired camps (e.g. two small monsters ~7-10b apart) so the jungler sweeps both in one trip!
+            boolean hasNearbyPartner = false;
+            for (var other : obs.camps()) {
+                if (other == c || other.riftCrab() || isHeavyCamp(other.typeId()) && level < 4) continue;
+                if (other.pos().distanceToSqr(c.pos()) <= 256.0
+                        && (other.alive() || (allowPreSpawn && other.respawnAtTick() > 0L
+                                && other.respawnAtTick() - now <= 24 * 20L))) {
+                    hasNearbyPartner = true;
+                    break;
+                }
+            }
+
+            double value = heavy ? 17.0 : 12.0;
+            if (hasNearbyPartner) value += 5.0;
+            double score = value - walkDist * 0.16 - (waitTicks / 20.0) * 0.85
+                    + (c.alive() ? 3.5 : 0.0) + (ownHalf ? 6.0 : -5.0);
             if (score > bestScore) {
                 bestScore = score;
                 best = c;
             }
         }
         return best;
+    }
+
+    public static boolean isHeavyCamp(String typeId) {
+        return typeId != null && (typeId.contains("jade_beast") || typeId.contains("heavy_walker"));
     }
 
     private static AiObservation.ObjectiveView findThreatenedBase(AiObservation obs, Faction myFaction) {

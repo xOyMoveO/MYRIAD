@@ -104,15 +104,27 @@ public final class AiMicroEngine {
         return evaluate(obs, memory, macroGoal, recoveringToFountain, AiTeamCoordinator.TeamPlan.EMPTY, now);
     }
 
+    public Decision evaluate(
+            AiObservation obs,
+            AiReactionBuffer memory,
+            Vec3 macroGoal,
+            boolean recoveringToFountain,
+            AiTeamCoordinator.TeamPlan teamPlan,
+            long now) {
+        return evaluate(obs, memory, macroGoal, recoveringToFountain, false, teamPlan, now);
+    }
+
     /**
      * Evaluates encounter micro combining delayed/live perception, team focus-fire directives,
-     * privileged enemy cooldown/windup reads (when available), and real projectile dodging.
+     * privileged enemy cooldown/windup reads (when available), objective focus gating, and real
+     * projectile dodging.
      */
     public Decision evaluate(
             AiObservation obs,
             AiReactionBuffer memory,
             Vec3 macroGoal,
             boolean recoveringToFountain,
+            boolean dedicatedPveTask,
             AiTeamCoordinator.TeamPlan teamPlan,
             long now) {
         if (obs == null || !obs.self().alive()) {
@@ -161,7 +173,7 @@ public final class AiMicroEngine {
         int nearbyVisibleEnemies = 0;
         double enemyHpSum = 0.0;
         double nearestEnemyDist = Double.POSITIVE_INFINITY;
-        double engageScanRange = diff == AiDifficulty.HARD ? 38.0 : 34.0;
+        double engageScanRange = dedicatedPveTask ? 13.0 : (diff == AiDifficulty.HARD ? 38.0 : 34.0);
         double waveEngagementCap = self.role().isRanged() ? 14.5 : 9.5;
 
         for (var e : enemies) {
@@ -173,6 +185,11 @@ public final class AiMicroEngine {
                     enemyHpSum += e.lastKnownHp / Math.max(1f, e.lastKnownMaxHp);
                 }
                 if (dist > engageScanRange) continue;
+                // When committed to clearing a wing camp, ignore distant / wall-occluded mid-lane skirmishers
+                // while still reacting instantly to genuine close-range invaders (<= 13b with LOS or <= 8.5b)!
+                if (dedicatedPveTask && !e.hasLineOfSight && dist > 8.5) {
+                    continue;
+                }
                 // Wave-first laning discipline: if an active enemy minion wave is dying right near us,
                 // DO NOT abandon the wave to chase a healthy enemy off-lane OR behind a wall/hill!
                 if (activeWaveMinion != null) {
@@ -191,7 +208,8 @@ public final class AiMicroEngine {
                     bestTargetScore = score;
                     bestVisible = e;
                 }
-            } else if (!memory.shouldStopLossPursuit(obs, e)
+            } else if (!dedicatedPveTask
+                    && !memory.shouldStopLossPursuit(obs, e)
                     && e.ticksSinceLost(now) <= 36L
                     && e.lastKnownPos.distanceToSqr(self.pos()) <= 324.0) {
                 if (bestLost == null || e.lastObservedTick > bestLost.lastObservedTick) {

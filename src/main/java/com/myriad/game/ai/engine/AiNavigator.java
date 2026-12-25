@@ -468,7 +468,7 @@ public final class AiNavigator {
                     continue;
                 }
 
-                double stepCost = ((d[0] != 0 && d[1] != 0) ? 1.414 : 1.0) + (rise > 0.5 ? 1.4 : 0.0);
+                double stepCost = ((d[0] != 0 && d[1] != 0) ? 1.414 : 1.0) + (rise > 0.5 ? 0.25 : (rise > 0.05 ? 0.05 : 0.0));
                 if (avoidTowers && insideEnemyTowerRing(nextCenter, obs)) {
                     stepCost += 18.0;
                 }
@@ -514,18 +514,24 @@ public final class AiNavigator {
             if (dy > 0.52 && dy <= 1.15) return true;
         }
 
-        // 2. Forward step-block collision trigger (strictly rejects > 1.15b posts, slabs-on-blocks, walls!).
-        BlockPos ahead = BlockPos.containing(pos.x + dir.x * 0.85, Math.floor(pos.y + 0.1), pos.z + dir.z * 0.85);
-        if (!level.hasChunkAt(ahead)) return false;
-        BlockState aheadState = level.getBlockState(ahead);
-        if (AiArenaNavGrid.isTallBarrierBlock(aheadState)) return false;
-        var aheadShape = aheadState.getCollisionShape(level, ahead);
-        if (aheadShape.isEmpty()) return false;
-        double stepHeight = (ahead.getY() + aheadShape.max(Direction.Axis.Y)) - pos.y;
-        if (stepHeight <= 0.62 || stepHeight > 1.15) return false;
-        BlockPos aboveAhead = ahead.above();
-        if (!level.getBlockState(aboveAhead).getCollisionShape(level, aboveAhead).isEmpty()) return false;
-        return level.getBlockState(ahead.above(2)).getCollisionShape(level, ahead.above(2)).isEmpty();
+        // 2. Dual-probe forward step-block collision trigger (0.55b close contact + 0.90b sprint lead)
+        // for crisp, continuous sprint-jumping up multi-block hills while strictly rejecting > 1.15b posts/walls!
+        for (double probe : new double[]{0.55, 0.90}) {
+            BlockPos ahead = BlockPos.containing(pos.x + dir.x * probe, Math.floor(pos.y + 0.1), pos.z + dir.z * probe);
+            if (!level.hasChunkAt(ahead)) continue;
+            BlockState aheadState = level.getBlockState(ahead);
+            if (AiArenaNavGrid.isTallBarrierBlock(aheadState)) continue;
+            var aheadShape = aheadState.getCollisionShape(level, ahead);
+            if (aheadShape.isEmpty()) continue;
+            double stepHeight = (ahead.getY() + aheadShape.max(Direction.Axis.Y)) - pos.y;
+            if (stepHeight <= 0.52 || stepHeight > 1.15) continue;
+            BlockPos aboveAhead = ahead.above();
+            if (!level.getBlockState(aboveAhead).getCollisionShape(level, aboveAhead).isEmpty()) continue;
+            if (level.getBlockState(ahead.above(2)).getCollisionShape(level, ahead.above(2)).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean insideEnemyTowerRing(Vec3 point, AiObservation obs) {

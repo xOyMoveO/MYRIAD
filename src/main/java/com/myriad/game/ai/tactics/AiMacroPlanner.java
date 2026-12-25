@@ -49,9 +49,21 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     public static final float RECOVERY_EXIT_HP = 0.85f;
     public static final float RECOVERY_EXIT_MANA = 0.65f;
 
+    /** Max ticks to hold a single wing-camp clear commitment before timing out safely. */
+    private static final long MAX_CAMP_COMMIT_TICKS = 45L * 20L;
+    /** Max straight-line distance from an active wing-camp jungler to interrupt for an urgent fight. */
+    private static final double CAMP_INTERRUPT_SUPPORT_RANGE = 30.0;
+
     private final AiTeamSignalCoordinator signals;
     private Plan lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
     private boolean recoveringToFountain;
+
+    // Explicit macro task commitment (hysteresis) preventing half-way camp <-> mid oscillation!
+    private Directive committedDirective;
+    private String committedCampId;
+    private Vec3 committedGoal;
+    private long committedSinceTick = -1L;
+    private long committedExpectedSpawnTick = -1L;
 
     public AiMacroPlanner(AiTeamSignalCoordinator signals) {
         this.signals = signals;
@@ -67,12 +79,35 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     @Override
+    public boolean isDedicatedPveTask() {
+        return lastPlan.directive() == Directive.CLEAR_WING_CAMP;
+    }
+
+    @Override
     public void reset() {
         recoveringToFountain = false;
+        clearCommitment();
     }
 
     public void resetRecovery() {
         recoveringToFountain = false;
+    }
+
+    private void clearCommitment() {
+        committedDirective = null;
+        committedCampId = null;
+        committedGoal = null;
+        committedSinceTick = -1L;
+        committedExpectedSpawnTick = -1L;
+    }
+
+    private Plan commitCamp(String campId, Vec3 campPos, long expectedSpawnTick, long now, String reason) {
+        committedDirective = Directive.CLEAR_WING_CAMP;
+        committedCampId = campId;
+        committedGoal = campPos;
+        committedSinceTick = now;
+        committedExpectedSpawnTick = expectedSpawnTick;
+        return new Plan(Directive.CLEAR_WING_CAMP, campPos, reason);
     }
 
     @Override
@@ -89,20 +124,28 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // 0. Latched base-recovery commitment: finish walking onto the fountain heal pad & recover.
         if (recoveringToFountain) {
+            clearCommitment();
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "fountain_recovery_latch");
         }
 
         // 1. Highest priority: Own crystal or high-ground tower under emergency attack -> DROP EVERYTHING & DEFEND!
         AiObservation.ObjectiveView threatenedBase = findThreatenedHighPriorityBase(obs, myFaction);
         if (threatenedBase != null) {
+            clearCommitment();
             return new Plan(Directive.DEFEND_BASE, threatenedBase.pos(), "base_emergency");
         }
 
         // 2. Active team signal integration (respects difficulty autonomy & universal suicidal dive rejection).
+        // If already committed deep in a wing-camp clear >30b away, don't thrash halfway back for distant noise!
         if (signals != null) {
             var sigResponse = signals.evaluateIncomingSignals(obs, seat, gameTime);
             if (sigResponse.follow() && sigResponse.targetPos() != null) {
-                return new Plan(Directive.FOLLOW_SIGNAL, sigResponse.targetPos(), "ally_signal");
+                boolean reachableDuringCamp = committedDirective != Directive.CLEAR_WING_CAMP
+                        || self.pos().distanceToSqr(sigResponse.targetPos()) <= CAMP_INTERRUPT_SUPPORT_RANGE * CAMP_INTERRUPT_SUPPORT_RANGE;
+                if (reachableDuringCamp) {
+                    clearCommitment();
+                    return new Plan(Directive.FOLLOW_SIGNAL, sigResponse.targetPos(), "ally_signal");
+                }
             }
         }
 
@@ -115,6 +158,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (aliveEnemies == 0 && minEnemyRespawn > 0
                 && minEnemyRespawn <= RETREAT_MAX_ENEMY_RESPAWN_TICKS
                 && teamAvgHp < 0.35f) {
+            clearCommitment();
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "enemy_respawning_low_hp");
         }
 
@@ -129,6 +173,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                     || (alliesHaveWaveNearStruct && aliveEnemies == 0)
                     || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_CRYSTAL
                     || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_TOWER)) {
+            clearCommitment();
             Directive dir = nextEnemyStruct.isCrystal() ? Directive.PUSH_CRYSTAL : Directive.PUSH_TOWER;
             return new Plan(dir, nextEnemyStruct.pos(), "win_fight_push");
         }
@@ -149,6 +194,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             boolean readyForCrab = stealCall || stalemate || committedOnWay || (self.level() >= 3 && !uncollectedWave);
             if ((teamCrabCall || (!shouldLeaveLaneDefender && readyForCrab && self.hpRatio() >= 0.45f))
                     && !shouldLeaveLaneDefender) {
+                clearCommitment();
                 return new Plan(Directive.CONTEST_CRAB, liveCrab.pos(),
                         stealCall ? "steal_crab" : "contest_crab");
             }
@@ -157,27 +203,49 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // 5. Critical HP safety (0.28 frontline / 0.32 ranged when out of pills -> eliminates 30%-HP tower-freeze!).
         float criticalMacroHp = self.role().isFrontline() ? 0.28f : 0.32f;
         if (self.hpRatio() < criticalMacroHp && !self.inOwnFountain() && !self.hasHealingPill()) {
+            clearCommitment();
             recoveringToFountain = true;
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "critical_hp_retreat");
+        }
+
+        // 5b. Active Wing-Camp Commitment State Machine:
+        // Once the jungler has committed to clearing a camp (including 0:00 pre-spawn opening rotation),
+        // FINISH the camp (and seamlessly chain its adjacent paired small monster!) instead of turning
+        // back halfway when a distant mid-lane skirmish starts!
+        Plan continuedCamp = continueCampCommitment(obs, teamPlan, gameTime);
+        if (continuedCamp != null) {
+            return continuedCamp;
         }
 
         // 6. Coordinated Shutdown Pincer Collapse (HARD): only when no mid wave is being abandoned!
         if (!uncollectedWave && teamPlan.call() == AiTeamCoordinator.PlayCall.SHUTDOWN_COLLAPSE
                 && teamPlan.primaryObjective() != null) {
-            if (self.playerId().equals(teamPlan.flankerId()) && teamPlan.flankWaypoint() != null
-                    && self.pos().distanceToSqr(teamPlan.primaryObjective()) > 144.0) {
-                return new Plan(Directive.SCREEN_ALLY, teamPlan.flankWaypoint(), "pincer_flank");
+            // If we are the designated opening jungler and the collapse is far away (>30b), finish opening camp first!
+            boolean openingJungler = self.playerId().equals(teamPlan.junglerId())
+                    && teamPlan.junglerCampPos() != null
+                    && obs.arena().matchElapsedTicks() <= 75 * 20L
+                    && self.level() < 3
+                    && self.pos().distanceToSqr(teamPlan.primaryObjective()) > CAMP_INTERRUPT_SUPPORT_RANGE * CAMP_INTERRUPT_SUPPORT_RANGE;
+            if (!openingJungler) {
+                if (self.playerId().equals(teamPlan.flankerId()) && teamPlan.flankWaypoint() != null
+                        && self.pos().distanceToSqr(teamPlan.primaryObjective()) > 144.0) {
+                    return new Plan(Directive.SCREEN_ALLY, teamPlan.flankWaypoint(), "pincer_flank");
+                }
+                return new Plan(Directive.HOLD_MID_LANE, teamPlan.primaryObjective(), "pincer_collapse");
             }
-            return new Plan(Directive.HOLD_MID_LANE, teamPlan.primaryObjective(), "pincer_collapse");
         }
 
-        // 7. Early-Game & Mid-Game Wing Camp Farming (roamer actively clears own-side camps instead of leaving them idle!).
-        boolean noCloseFight = hasNoCloseEnemy(obs, self.pos(), 26.0);
+        // 7. Opening Pre-Spawn & Mid-Game Wing Camp Farming (roamer commits cleanly to own-side camps!).
+        boolean openingTempo = obs.arena().matchElapsedTicks() <= 75 * 20L && self.level() < 3;
+        boolean noCloseFight = hasNoCloseEnemy(obs, self.pos(), openingTempo ? 15.0 : 24.0);
         boolean allyHoldingMid = hasAliveAllyInLane(obs);
         if (self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
-                && self.hpRatio() >= 0.55f && noCloseFight
-                && (!uncollectedWave || allyHoldingMid || self.pos().distanceToSqr(teamPlan.junglerCampPos()) <= 400.0)) {
-            return new Plan(Directive.CLEAR_WING_CAMP, teamPlan.junglerCampPos(), "team_tempo_wing_farm");
+                && self.hpRatio() >= 0.52f && noCloseFight
+                && (openingTempo || !uncollectedWave || allyHoldingMid
+                        || self.pos().distanceToSqr(teamPlan.junglerCampPos()) <= 400.0)) {
+            return commitCamp(teamPlan.junglerCampId(), teamPlan.junglerCampPos(),
+                    teamPlan.junglerCampSpawnTick(), gameTime,
+                    openingTempo ? "opening_wing_camp_rotation" : "team_tempo_wing_farm");
         }
         if (!isDesignatedLaneAnchor(obs, seat)
                 && self.level() >= 3
@@ -186,12 +254,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 && !anyAllyInjuredInLane(obs)
                 && (!uncollectedWave || allyHoldingMid)) {
             AiObservation.CampView wingCamp = AiTeamCoordinator.findBestOwnSideCamp(
-                    obs, myFaction, self.pos(), self.level());
-            if (wingCamp != null) {
-                boolean heavy = wingCamp.typeId().contains("jade_beast") || wingCamp.typeId().contains("heavy_walker");
-                if (!heavy || self.level() >= 4) {
-                    return new Plan(Directive.CLEAR_WING_CAMP, wingCamp.pos(), "elastic_wing_farm");
-                }
+                    obs, myFaction, self.pos(), self.level(), gameTime, true);
+            if (wingCamp != null && (!AiTeamCoordinator.isHeavyCamp(wingCamp.typeId()) || self.level() >= 4)) {
+                return commitCamp(wingCamp.spawnPointId(), wingCamp.pos(),
+                        wingCamp.respawnAtTick(), gameTime, "elastic_wing_farm");
             }
         }
 
@@ -228,6 +294,94 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // 11. Default: actively farm enemy lane wave (soak/last-hit XP & gold!) or escort wave into enemy structure!
         Vec3 laneFront = laneFrontPosition(obs, nextEnemyStruct);
         return new Plan(Directive.HOLD_MID_LANE, laneFront, nextEnemyStruct != null ? "lane_pressure" : "push_crystal");
+    }
+
+    /**
+     * Evaluates an active {@link Directive#CLEAR_WING_CAMP} commitment:
+     * - Stays committed through pre-spawn approach + kill completion (never turns back halfway for a
+     *   distant mid skirmish it cannot reach in time!).
+     * - Automatically chains onto an adjacent paired camp (<= 20b away) once the first monster dies!
+     * - Aborts cleanly if HP drops low (<40%), timeout expires, or a close high-value collapse is right
+     *   next to us (<= 30b) before we've engaged the camp.
+     */
+    private Plan continueCampCommitment(AiObservation obs, AiTeamCoordinator.TeamPlan teamPlan, long now) {
+        if (committedDirective != Directive.CLEAR_WING_CAMP || committedGoal == null) {
+            return null;
+        }
+        var self = obs.self();
+        if (self.hpRatio() < 0.40f || now - committedSinceTick > MAX_CAMP_COMMIT_TICKS) {
+            clearCommitment();
+            return null;
+        }
+        // Only interrupt a camp trip for a close, genuinely reachable collapse when not already fighting the camp!
+        if (teamPlan.call() == AiTeamCoordinator.PlayCall.SHUTDOWN_COLLAPSE
+                && teamPlan.primaryObjective() != null
+                && obs.arena().matchElapsedTicks() > 55 * 20L
+                && self.pos().distanceToSqr(committedGoal) > 196.0
+                && self.pos().distanceToSqr(teamPlan.primaryObjective()) <= CAMP_INTERRUPT_SUPPORT_RANGE * CAMP_INTERRUPT_SUPPORT_RANGE) {
+            clearCommitment();
+            return null;
+        }
+
+        AiObservation.CampView target = findTrackedCamp(obs, committedCampId, committedGoal);
+        if (target != null) {
+            if (target.alive()) {
+                committedGoal = target.pos();
+                return new Plan(Directive.CLEAR_WING_CAMP, target.pos(), "committed_camp_clear");
+            }
+            // Still approaching / waiting for the SAME pre-spawn window we committed to (not yet killed & respawned!).
+            boolean sameSpawnWindow = target.respawnAtTick() > 0L
+                    && (committedExpectedSpawnTick <= 0L || target.respawnAtTick() <= committedExpectedSpawnTick + 20L)
+                    && target.respawnAtTick() >= now - 40L
+                    && target.respawnAtTick() - now <= 28 * 20L;
+            if (sameSpawnWindow) {
+                committedGoal = target.pos();
+                committedExpectedSpawnTick = target.respawnAtTick();
+                return new Plan(Directive.CLEAR_WING_CAMP, target.pos(), "committed_camp_prespawn");
+            }
+        }
+
+        // Primary camp cleared! Seamlessly chain onto an adjacent paired camp (e.g. hare_1 -> hare_2, scout_1 -> scout_2)!
+        AiObservation.CampView partner = findAdjacentPairedCamp(obs, committedGoal, self.level(), now);
+        if (partner != null && self.hpRatio() >= 0.45f) {
+            return commitCamp(partner.spawnPointId(), partner.pos(), partner.respawnAtTick(), now, "committed_camp_chain");
+        }
+        clearCommitment();
+        return null;
+    }
+
+    private static AiObservation.CampView findTrackedCamp(AiObservation obs, String campId, Vec3 fallbackPos) {
+        if (campId != null) {
+            for (var c : obs.camps()) {
+                if (campId.equals(c.spawnPointId())) return c;
+            }
+        }
+        if (fallbackPos != null) {
+            for (var c : obs.camps()) {
+                if (!c.riftCrab() && c.pos().distanceToSqr(fallbackPos) <= 36.0) return c;
+            }
+        }
+        return null;
+    }
+
+    private static AiObservation.CampView findAdjacentPairedCamp(
+            AiObservation obs, Vec3 anchor, int level, long now) {
+        if (anchor == null) return null;
+        AiObservation.CampView best = null;
+        double bestDist2 = 22.0 * 22.0;
+        for (var c : obs.camps()) {
+            if (c.riftCrab()) continue;
+            if (AiTeamCoordinator.isHeavyCamp(c.typeId()) && level < 4) continue;
+            boolean readySoon = c.alive()
+                    || (c.respawnAtTick() > 0L && c.respawnAtTick() >= now - 20L && c.respawnAtTick() - now <= 6 * 20L);
+            if (!readySoon) continue;
+            double d2 = c.pos().distanceToSqr(anchor);
+            if (d2 > 4.0 && d2 < bestDist2) {
+                bestDist2 = d2;
+                best = c;
+            }
+        }
+        return best;
     }
 
     /**

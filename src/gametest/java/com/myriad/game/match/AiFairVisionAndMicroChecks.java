@@ -683,6 +683,134 @@ public final class AiFairVisionAndMicroChecks {
                 "O(1) Flow Field routes across far 36b bridge to Rift Crab without stalling at chasm cliff edge");
         com.myriad.game.ai.engine.AiArenaNavGrid.clear();
 
+        // 2j. 3D Hill Straight-Line Traversal vs Long Flat Detour:
+        // A 4-block-high walkable stepped hill (dx=4..14, dz=-8..8) lies straight between start (dx=1,dz=0)
+        // and goal (dx=17,dz=0); flat ground exists only around dz=+-10 (~26b detour). The 3D physics-cost
+        // navgrid MUST take the faster straight line OVER the hill instead of detouring around flat ground!
+        BlockPos hillOrigin = new BlockPos(120, 64, 268);
+        for (int dx = 0; dx <= 18; dx++) {
+            for (int dz = -11; dz <= 11; dz++) {
+                level.setBlockAndUpdate(hillOrigin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 6; dy++) {
+                    level.setBlockAndUpdate(hillOrigin.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        // Build stepped 4-block hill across dx=4..14, dz=-8..8 (height 1,2,3,4,4,4,4,3,2,1 -> max feetY = +4)
+        int[] hillHeights = {1, 2, 3, 4, 4, 4, 4, 4, 3, 2, 1};
+        for (int i = 0; i < hillHeights.length; i++) {
+            int dx = 4 + i;
+            int h = hillHeights[i];
+            for (int dz = -8; dz <= 8; dz++) {
+                for (int dy = 0; dy < h; dy++) {
+                    level.setBlockAndUpdate(hillOrigin.offset(dx, dy, dz), Blocks.GRASS_BLOCK.defaultBlockState());
+                }
+            }
+        }
+        Vec3 hillStart = Vec3.atBottomCenterOf(hillOrigin.offset(1, 0, 0));
+        Vec3 hillGoal = Vec3.atBottomCenterOf(hillOrigin.offset(17, 0, 0));
+        var hillObs = syntheticObsWithWaypoints(24, selfId, hillStart, List.of(hillStart, hillGoal), MatchTempo.CHERRY_V3);
+        var hillGrid = com.myriad.game.ai.engine.AiArenaNavGrid.ensureReady(level, hillObs, 24);
+        List<Vec3> hillPath = hillGrid.planMacroPath(hillStart, hillGoal, hillObs, false);
+        boolean climbedOverHill = hillPath.stream().anyMatch(p -> p.y >= hillOrigin.getY() + 3.0);
+        boolean avoidedWideFlatDetour = hillPath.stream().allMatch(p -> Math.abs(p.z - hillOrigin.getZ()) <= 4.5);
+        suite.check(!hillPath.isEmpty() && climbedOverHill && avoidedWideFlatDetour
+                        && hillPath.getLast().distanceTo(hillGoal) <= 2.5,
+                "3D navgrid crosses walkable 4-block hill directly instead of detouring around flat ground (pts=" + hillPath.size() + ")");
+        com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+
+        // 2k. Opening 0:00 Pre-Spawn Wing-Camp Direct Rotation + Commitment Hysteresis + Dedicated PvE Gate + Paired Chain:
+        com.myriad.game.ai.tactics.AiTeamCoordinator.clearGlobal();
+        UUID jgId = UUID.randomUUID();
+        UUID midAlly1Id = UUID.randomUUID();
+        UUID midAlly2Id = UUID.randomUUID();
+        UUID farEnemyId = UUID.randomUUID();
+        MatchSeat jgSeat = new MatchSeat(UUID.randomUUID(), 0, com.myriad.game.ai.ParticipantType.AI, jgId,
+                "ai_jg", "[AI] 天刑", Faction.GUARDIAN, "tianxing", AiDifficulty.HARD, AiStatAssist.NONE);
+        var macro = new com.myriad.game.ai.tactics.AiMacroPlanner(null);
+        var jgMem = new AiReactionBuffer(AiDifficulty.HARD, 99L);
+        var jgMicro = new AiMicroEngine();
+
+        Vec3 gFountain = new Vec3(-138, 81, 35);
+        Vec3 dFountain = new Vec3(138, 81, -35);
+        Vec3 scout1Pos = new Vec3(-78, 81, 79);
+        Vec3 scout2Pos = new Vec3(-71, 81, 76);
+        var preSpawnScout1 = new AiObservation.CampView(null, "west_industry_scout_1", "cherry_scout_bot",
+                false, scout1Pos, false, 0f, 1000f, 400L);
+        var preSpawnScout2 = new AiObservation.CampView(null, "west_industry_scout_2", "cherry_scout_bot",
+                false, scout2Pos, false, 0f, 1000f, 400L);
+        var midAlly1 = new AiObservation.AllyHeroView(midAlly1Id, "hanze", AiHeroPool.Role.MAGE,
+                new Vec3(-40, 81, 5), Vec3.ZERO, 90f, 100f, 0f, true, 0, false, false);
+        var midAlly2 = new AiObservation.AllyHeroView(midAlly2Id, "qingluo", AiHeroPool.Role.SUPPORT,
+                new Vec3(-44, 81, 10), Vec3.ZERO, 95f, 100f, 0f, true, 0, false, false);
+        var arenaCtx0 = new AiObservation.ArenaContext(
+                20L, MatchTempo.CHERRY_V3, gFountain, dFountain, new Vec3(-123, 85, 35), new Vec3(123, 85, -35),
+                List.of(gFountain, new Vec3(0, 81, 0), dFountain), false, false, false, 3, 0);
+        var jgSelf0 = new AiObservation.SelfState(
+                jgId, Faction.GUARDIAN, "tianxing", AiHeroPool.Role.ASSASSIN, gFountain, gFountain.add(0, 1.62, 0), Vec3.ZERO,
+                0f, 0f, 100f, 100f, 0f, 100f, 100f, 1, 500, 1, true, true, null,
+                false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 0, 0, 0, 0});
+        var openObs0 = new AiObservation(20L, jgSelf0, List.of(midAlly1, midAlly2), List.of(), List.of(),
+                List.of(preSpawnScout1, preSpawnScout2), List.of(), List.of(), List.of(), arenaCtx0);
+        var openPlan0 = macro.evaluate(openObs0, jgMem, jgSeat, 20L);
+        suite.check(openPlan0.directive() == com.myriad.game.ai.tactics.AiMacroPlanner.Directive.CLEAR_WING_CAMP
+                        && openPlan0.goal().distanceTo(scout1Pos) <= 12.0,
+                "opening jungler routes DIRECTLY from fountain to 0:20 pre-spawn camp at 0:01 instead of going mid first (got "
+                        + openPlan0.directive() + ")");
+
+        // Halfway to camp at (-100, 81, 60) while a mid-lane 2v2 skirmish erupts 65b away at (-35, 81, 5):
+        // 1) Macro stays COMMITTED to CLEAR_WING_CAMP without turning back;
+        // 2) Micro with dedicatedPveTask=true does NOT hijack moveGoal toward an enemy 30b away!
+        Vec3 halfwayPos = new Vec3(-100, 81, 60);
+        var jgSelfMidway = new AiObservation.SelfState(
+                jgId, Faction.GUARDIAN, "tianxing", AiHeroPool.Role.ASSASSIN, halfwayPos, halfwayPos.add(0, 1.62, 0), Vec3.ZERO,
+                0f, 0f, 100f, 100f, 0f, 100f, 100f, 1, 500, 0, true, false, null,
+                false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 0, 0, 0, 0});
+        var injuredAlly = new AiObservation.AllyHeroView(midAlly1Id, "hanze", AiHeroPool.Role.MAGE,
+                new Vec3(-35, 81, 5), Vec3.ZERO, 45f, 100f, 0f, true, 0, false, false);
+        var distantSkirmishEnemy = new AiObservation.EnemyHeroView(farEnemyId, "fenjue", AiHeroPool.Role.BRUISER,
+                new Vec3(-72, 81, 52), Vec3.ZERO, 0f, 55f, 100f, 0f, false, false, null, 280L, true);
+        var distantIntel = new AiObservation.EnemyIntelView(farEnemyId, "fenjue", AiHeroPool.Role.BRUISER,
+                new Vec3(-32, 81, 4), Vec3.ZERO, 0f, 45f, 100f, 0f, 100f, 100f, 1, 0, true, true,
+                false, false, false, false, false, false, false, 60, 0, false, false, 0.8f);
+        var arenaCtx280 = new AiObservation.ArenaContext(
+                280L, MatchTempo.CHERRY_V3, gFountain, dFountain, new Vec3(-123, 85, 35), new Vec3(123, 85, -35),
+                List.of(gFountain, new Vec3(0, 81, 0), dFountain), false, false, false, 3, 0);
+        var midwayObs = new AiObservation(280L, jgSelfMidway, List.of(injuredAlly, midAlly2),
+                List.of(distantSkirmishEnemy), List.of(), List.of(preSpawnScout1, preSpawnScout2),
+                List.of(), List.of(), List.of(), arenaCtx280, List.of(distantIntel));
+        var midwayPlan = macro.evaluate(midwayObs, jgMem, jgSeat, 280L);
+        suite.check(midwayPlan.directive() == com.myriad.game.ai.tactics.AiMacroPlanner.Directive.CLEAR_WING_CAMP,
+                "committed jungler halfway to camp does NOT turn back for distant mid skirmish (got " + midwayPlan.directive() + ")");
+        jgMem.ingest(midwayObs, 280L);
+        var microDec = jgMicro.evaluate(midwayObs, jgMem, midwayPlan.goal(), false, true,
+                com.myriad.game.ai.tactics.AiTeamCoordinator.TeamPlan.EMPTY, 280L);
+        suite.check(microDec.focusEnemyId() == null && microDec.moveGoal().distanceTo(midwayPlan.goal()) <= 1.0,
+                "dedicatedPve micro gate prevents 29b-away enemy from hijacking jungler moveGoal");
+
+        // After scout_1 is killed (respawnAtTick jumped to 1900L), planner seamlessly chains to adjacent live scout_2!
+        var deadScout1 = new AiObservation.CampView(null, "west_industry_scout_1", "cherry_scout_bot",
+                false, scout1Pos, false, 0f, 1000f, 1900L);
+        var liveScout2 = new AiObservation.CampView(UUID.randomUUID(), "west_industry_scout_2", "cherry_scout_bot",
+                false, scout2Pos, true, 1000f, 1000f, -1L);
+        var jgAtCamp = new AiObservation.SelfState(
+                jgId, Faction.GUARDIAN, "tianxing", AiHeroPool.Role.ASSASSIN, scout1Pos, scout1Pos.add(0, 1.62, 0), Vec3.ZERO,
+                0f, 0f, 82f, 100f, 0f, 80f, 100f, 2, 550, 1, true, false, null,
+                false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 0, 0, 0});
+        var chainObs = new AiObservation(520L, jgAtCamp, List.of(injuredAlly, midAlly2), List.of(), List.of(),
+                List.of(deadScout1, liveScout2), List.of(), List.of(), List.of(),
+                new AiObservation.ArenaContext(520L, MatchTempo.CHERRY_V3, gFountain, dFountain,
+                        new Vec3(-123, 85, 35), new Vec3(123, 85, -35),
+                        List.of(gFountain, new Vec3(0, 81, 0), dFountain), false, false, false, 3, 0));
+        var chainPlan = macro.evaluate(chainObs, jgMem, jgSeat, 520L);
+        suite.check(chainPlan.directive() == com.myriad.game.ai.tactics.AiMacroPlanner.Directive.CLEAR_WING_CAMP
+                        && chainPlan.goal().distanceTo(scout2Pos) <= 2.0,
+                "after finishing first opening camp, jungler seamlessly chains to paired adjacent camp");
+        com.myriad.game.ai.tactics.AiTeamCoordinator.clearGlobal();
+
         // 3. Scheduler budget overrun degradation: with 1ns budget, planning degrades while fair vision,
         // reaction delay, and motion STILL execute cleanly!
         AiSchedulerBudget.resetTelemetry();

@@ -25,6 +25,11 @@ public final class AiTacticalBrain implements AiSeatController {
             return false;
         }
 
+        /** True while committed to a dedicated non-lane PvE objective (e.g. clearing a wing camp). */
+        default boolean isDedicatedPveTask() {
+            return false;
+        }
+
         default void reset() {}
     }
 
@@ -142,11 +147,12 @@ public final class AiTacticalBrain implements AiSeatController {
 
             // 3. Encounter micro (HARD=1t, NORMAL=2t, EASY=4t) fed with shared TeamPlan focus target!
             boolean recovering = macroAdvisor != null && macroAdvisor.isRecoveringToFountain();
+            boolean dedicatedPve = macroAdvisor != null && macroAdvisor.isDedicatedPveTask();
             AiTeamCoordinator.TeamPlan teamPlan = AiTeamCoordinator.latestFor(seat.faction(), diff);
             if (cachedMicro == null
                     || AiSchedulerBudget.shouldRunTactical(seat.seatIndex(), diff, gameTime)) {
                 cachedMicro = microEngine.evaluate(
-                        effectiveObs, reactionBuffer, cachedMacroGoal, recovering, teamPlan, gameTime);
+                        effectiveObs, reactionBuffer, cachedMacroGoal, recovering, dedicatedPve, teamPlan, gameTime);
             }
 
             // Refresh live aim coordinates every tick from tracked memory (or live privileged intel on HARD!).
