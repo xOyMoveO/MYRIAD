@@ -94,6 +94,7 @@ public final class DeathEventSystem {
             if (deathKiller instanceof ServerPlayer killerPlayer && killerPlayer != player) {
                 AbilityRuntime.onHeroKilled(killerPlayer, player);
             }
+            com.myriad.character.skills.yinzhe.GuState.died(player);
             AbilityRuntime.clear(player);
             com.myriad.game.ai.AiMatchRuntime.onHeroDeath(player);
 

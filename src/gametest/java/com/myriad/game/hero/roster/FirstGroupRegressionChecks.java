@@ -171,7 +171,7 @@ public final class FirstGroupRegressionChecks {
                 FirstGroupGrowth.initialize(p,d); PlayerHealthSystem.fill(p);
                 h.assertTrue(Math.abs(d.getModMaxHealth()-FirstGroupGrowth.health(role,1)) < .01,
                         "New HP baseline must reach the actual health pool");
-                int openingAttack = "luoxia".equals(role) ? 100 : 65;
+                int openingAttack = "yinzhe".equals(role) ? 62 : "luoxia".equals(role) ? 100 : 65;
                 h.assertTrue(p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) == openingAttack
                         && p.getAttributeValue(ModAttributes.SPELL_POWER) == 30, "Opening AD and spell power");
                 p.setHealth(100); d.setMana(123);

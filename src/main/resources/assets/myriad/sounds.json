@@ -1,4 +1,58 @@
 {
+  "yinzhe_bite": {
+    "subtitle": "subtitles.myriad.yinzhe_bite",
+    "sounds": [
+      "myriad:yinzhe/bite"
+    ]
+  },
+  "yinzhe_slash": {
+    "subtitle": "subtitles.myriad.yinzhe_slash",
+    "sounds": [
+      "myriad:yinzhe/slash"
+    ]
+  },
+  "yinzhe_chain": {
+    "subtitle": "subtitles.myriad.yinzhe_chain",
+    "sounds": [
+      "myriad:yinzhe/chain"
+    ]
+  },
+  "yinzhe_leap": {
+    "subtitle": "subtitles.myriad.yinzhe_leap",
+    "sounds": [
+      "myriad:yinzhe/leap"
+    ]
+  },
+  "yinzhe_shell": {
+    "subtitle": "subtitles.myriad.yinzhe_shell",
+    "sounds": [
+      "myriad:yinzhe/shell"
+    ]
+  },
+  "yinzhe_burst": {
+    "subtitle": "subtitles.myriad.yinzhe_burst",
+    "sounds": [
+      "myriad:yinzhe/burst"
+    ]
+  },
+  "yinzhe_hive": {
+    "subtitle": "subtitles.myriad.yinzhe_hive",
+    "sounds": [
+      "myriad:yinzhe/hive"
+    ]
+  },
+  "yinzhe_mother": {
+    "subtitle": "subtitles.myriad.yinzhe_mother",
+    "sounds": [
+      "myriad:yinzhe/mother"
+    ]
+  },
+  "yinzhe_molt": {
+    "subtitle": "subtitles.myriad.yinzhe_molt",
+    "sounds": [
+      "myriad:yinzhe/molt"
+    ]
+  },
   "jie_draw": {
     "subtitle": "subtitles.myriad.jie_draw",
     "sounds": [

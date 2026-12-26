@@ -36,6 +36,7 @@ final class CombatHudRoleStatus {
             Map.entry("chixiao", CombatHudRoleStatus::chixiao),
             Map.entry("fenjue", CombatHudRoleStatus::fenjue),
             Map.entry("hanze", CombatHudRoleStatus::hanze),
+            Map.entry("yinzhe", CombatHudRoleStatus::yinzhe),
             Map.entry("jie", CombatHudRoleStatus::jie),
             Map.entry("keheng", CombatHudRoleStatus::keheng),
             Map.entry("lingyuan", CombatHudRoleStatus::lingyuan),
@@ -61,7 +62,8 @@ final class CombatHudRoleStatus {
             Map.entry("fenjue", CombatHudRoleStatus::fenjueSlot),
             Map.entry("jie", CombatHudRoleStatus::jieSlot),
             Map.entry("rivet", CombatHudRoleStatus::rivetSlot),
-            Map.entry("sulan", CombatHudRoleStatus::sulanSlot));
+            Map.entry("sulan", CombatHudRoleStatus::sulanSlot),
+            Map.entry("yinzhe", CombatHudRoleStatus::yinzheSlot));
 
     record Row(Component text, int color, float progress, Component compactText) {
         Row(Component text, int color, float progress) { this(text, color, progress, null); }
@@ -293,6 +295,15 @@ final class CombatHudRoleStatus {
                     && ClientDataHolder.buffTicks(passive.skill().getId() + "_ready") > 0
                     ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
                               .append(" · ").append(label("ready")), AMBER)) : List.of();
+        }
+        var actor=Minecraft.getInstance().player;
+        if (actor!=null) {
+            int venom=com.myriad.client.firstperson.QianyaView.stage(actor,true);
+            if (venom>0) {
+                base=new java.util.ArrayList<>(base);
+                base.add(new Row(Component.translatable("hud.myriad.yinzhe.host",venom),
+                        venom>=10?0xFFFF86CB:0xFF86EB99,venom/15f));
+            }
         }
         return appendBorrowedLifeRows(base);
     }
@@ -1171,6 +1182,91 @@ final class CombatHudRoleStatus {
                 gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFD9B8FF);
             }
         }
+    }
+
+    private static void yinzheSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
+        if (slot.rank() <= 0) return;
+        String id = slot.skill().getId();
+        int aim = ClientDataHolder.syncedCounter("yz_aim");
+        switch (id) {
+            case "yinzhe_shisui" -> {
+                int chain = ClientDataHolder.buffTicks("yz_chain");
+                if (chain > 0) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF4BFFB5);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(chain / 60f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFF4BFFB5);
+                }
+            }
+            case "yinzhe_yugu" -> {
+                int hook = ClientDataHolder.buffTicks("yz_hook");
+                int wMode = aim & 7;
+                if (hook > 0) {
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp((7 - hook) / 7f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFFFD86B);
+                } else if (wMode > 0) {
+                    int dot = wMode == 3 ? 0xFFFFD86B : wMode == 2 ? 0xFFDC88FF : wMode == 4 ? 0xFFA5F5FF : 0xFF4BFFB5;
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, dot);
+                }
+            }
+            case "yinzhe_guxing" -> {
+                int jump = ClientDataHolder.buffTicks("yz_jump");
+                if (jump > 0) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFFFD86B);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(jump / 40f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFFFD86B);
+                }
+            }
+            case "yinzhe_tuike" -> {
+                int shell = ClientDataHolder.buffTicks("yz_shell");
+                if (shell > 0) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFE6B44C);
+                    int fill = Math.max(2, Math.round((size - 4) * Math.clamp(shell / 50f, 0f, 1f)));
+                    gui.fill(x + 2, y + size - 4, x + 2 + fill, y + size - 2, 0xFFE6B44C);
+                }
+            }
+            case "yinzhe_shixin" -> {
+                if ((aim & 8) != 0) {
+                    border(gui, x + 1, y + 1, size - 2, size - 2, 0xFFFF66E8);
+                    gui.fill(x + size - 6, y + 2, x + size - 2, y + 6, 0xFFFFD86B);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    private static List<Row> yinzhe(CombatHudState.Snapshot state) {
+        int power = Math.clamp(ClientDataHolder.syncedCounter("yz_power"), 0, 100);
+        int stage = Math.clamp(ClientDataHolder.syncedCounter("yz_stage"), 0, 3);
+        int layers = Math.clamp(ClientDataHolder.syncedCounter("yz_layers"), 0, 15);
+        int aim = ClientDataHolder.syncedCounter("yz_aim");
+        int form = ClientDataHolder.buffTicks("yz_form");
+        int ready = ClientDataHolder.buffTicks("yz_ready");
+        int mother = ClientDataHolder.buffTicks("yz_mother");
+        String status = form > 0 ? "form" : ready > 0 ? "ready" : "power";
+        int mainColor = form > 0 ? 0xFFE0A4FF : ready > 0 ? AMBER : power >= 60 ? 0xFFCC80FF : 0xFF64EDAA;
+        Object val = form > 0 ? secondsWithUnit(form) : ready > 0 ? secondsWithUnit(ready) : power;
+        // Keep YinZhe HUD to a single crisp pill row so it never clips into chat above or hotbar below.
+        if (layers > 0) {
+            int wMode = aim & 7;
+            String hint = wMode == 3 ? Component.translatable("hud.myriad.yinzhe.act.transfer").getString()
+                    : wMode == 4 ? Component.translatable("hud.myriad.yinzhe.act.inspect").getString()
+                    : wMode == 2 ? Component.translatable("hud.myriad.yinzhe.act.hook").getString()
+                    : wMode == 1 ? Component.translatable("hud.myriad.yinzhe.act.drain").getString() : "";
+            String target = layers == 15 && mother > 0
+                    ? "✦15(" + secondsWithUnit(mother) + ")" + (hint.isEmpty() ? "" : " " + hint)
+                    : layers + "/15" + (hint.isEmpty() ? "" : " " + hint);
+            var combined = Component.translatable("hud.myriad.yinzhe." + status + "_short", val)
+                    .append(" · ").append(target);
+            var compact = Component.translatable("hud.myriad.yinzhe." + status + "_short", val)
+                    .append(" · ").append(Component.translatable("hud.myriad.yinzhe.layers_short", layers));
+            int col = layers == 15 ? AMBER : layers >= 10 ? 0xFFDC88FF : mainColor;
+            return List.of(new Row(combined, col, layers / 15f, compact));
+        }
+        return List.of(new Row(
+                Component.translatable("hud.myriad.yinzhe." + status, val, stage + 1),
+                mainColor,
+                power / 100f,
+                Component.translatable("hud.myriad.yinzhe." + status + "_short", val)));
     }
 
     private static List<Row> jie(CombatHudState.Snapshot state) {

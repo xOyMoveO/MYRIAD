@@ -419,6 +419,7 @@ public class PlayerData {
             "g2_chixiao_last_vent", "g2_chixiao_last_retained", "g2_chixiao_pb_shield",
             "g2_chixiao_ma_shield", "g2_chixiao_ub_shield",
             "chixiao_passive", "g1_keheng_marks", "g1_keheng_rate", "g1_keheng_captured", "g1_rivet_anchor_active",
+            "yz_power", "yz_stage", "yz_layers", "yz_aim",
             "g1_rivet_tier", "g1_rivet_travel", "g1_rivet_armor", "g1_rivet_barricade", "g1_rivet_barricade_hits", "g1_rivet_tow_reachable", "g1_cendu_crest",
             "g2_yunsheng_covenant_state", "g1_luoxia_chase_stacks", "g1_xuanchen_refract_ready",
             "g1_yingxiao_clone_return_e", "g1_yingxiao_clone_return_r",

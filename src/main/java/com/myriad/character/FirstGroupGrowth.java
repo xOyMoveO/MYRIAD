@@ -58,7 +58,7 @@ public final class FirstGroupGrowth {
     public record InnateStats(double physicalAttack, double spellPower, double physicalDefense,
                               double magicResistance, double attackSpeed, double healthRegen, double manaRegen) {}
 
-    private record PerLevel(int physicalAttack, int spellPower, int physicalDefense, int magicResistance,
+    private record PerLevel(double physicalAttack, double spellPower, double physicalDefense, double magicResistance,
                             double attackSpeed, double healthRegen, double manaRegen) {}
 
     public static double baselineAttackSpeed(CharacterType role) {
@@ -66,15 +66,17 @@ public final class FirstGroupGrowth {
     }
 
     public static InnateStats innateStats(CharacterType role, int level) {
-        double defense = role == CharacterType.JIE ? 35 : BASE_DEFENSE;
+        double defense = role == CharacterType.YINZHE ? 30 : role == CharacterType.JIE ? 35 : BASE_DEFENSE;
+        double resistance = role == CharacterType.YINZHE ? 32 : defense;
         int upgrades = Math.clamp(level, 1, 20) - 1;
         if (upgrades == 0) {
-            return new InnateStats(baselinePhysicalAttack(role), baselineSpellPower(), defense, defense,
+            return new InnateStats(baselinePhysicalAttack(role), baselineSpellPower(), defense, resistance,
                     baselineAttackSpeed(role), BASE_HEALTH_REGEN, BASE_MANA_REGEN);
         }
         var growth = switch (role) {
             case YINGXIAO -> new PerLevel(19, 0, 6, 5, .030, .35, .30);
             case SULAN    -> new PerLevel(17, 0, 7, 6, .040, .45, .50);
+            case YINZHE -> new PerLevel(3.5, 0, 3.5, 2, .035, .50, .30);
             case SHUO, JIE -> new PerLevel(16, 0, 8, 6, .030, .50, .30);
             case TIANXING -> new PerLevel(6, 12, 6, 6, .035, .50, .40);
             case KEHENG   -> new PerLevel(4, 15, 6, 5, .025, .40, .50);
@@ -94,7 +96,7 @@ public final class FirstGroupGrowth {
                 baselinePhysicalAttack(role) + growth.physicalAttack() * upgrades,
                 baselineSpellPower() + growth.spellPower() * upgrades,
                 defense + growth.physicalDefense() * upgrades,
-                defense + growth.magicResistance() * upgrades,
+                resistance + growth.magicResistance() * upgrades,
                 baselineAttackSpeed(role) + growth.attackSpeed() * upgrades,
                 BASE_HEALTH_REGEN + growth.healthRegen() * upgrades,
                 BASE_MANA_REGEN + growth.manaRegen() * upgrades);
@@ -214,7 +216,7 @@ public final class FirstGroupGrowth {
 
     /** Level-one innate physical attack, the reference for bonus physical damage. */
     public static double baselinePhysicalAttack(CharacterType role) {
-        return role == CharacterType.LUOXIA ? role.initialAd() : 65.0;
+        return role == CharacterType.LUOXIA || role == CharacterType.YINZHE ? role.initialAd() : 65.0;
     }
 
     public static double bonusPhysicalAttack(CharacterType role, double effectiveAttack) {
@@ -228,12 +230,13 @@ public final class FirstGroupGrowth {
 
     public static double maxMana(CharacterType role, int level) {
         int perLevel = switch (role) {
+            case YINZHE -> 35;
             case YINGXIAO, LINGYUAN, LUOXIA, SHUO, JIE -> 24;
             case TIANXING, RIVET, CHIXIAO, HANZE, CENDU -> 28;
             case FENJUE, XUANCHEN, YIKE -> 32;
             case SULAN, QINGLUO, YUNSHENG, KEHENG -> 36;
         };
-        return (role == CharacterType.JIE ? 620 : 700) + perLevel * (Math.clamp(level, 1, 20) - 1);
+        return (role == CharacterType.YINZHE ? 360 : role == CharacterType.JIE ? 620 : 700) + perLevel * (Math.clamp(level, 1, 20) - 1);
     }
 
     public static double health(String role,int level){
@@ -244,6 +247,7 @@ public final class FirstGroupGrowth {
                     com.myriad.character.skills.cendu.CenduRework.HEALTH_PER_LEVEL};
             case "keheng"->new int[]{600,85};
             case "yike"->new int[]{550,75};
+            case "yinzhe"->new int[]{660,95};
             case "jie"->new int[]{580,85};
             case "shuo"->new int[]{640,100};
             case "yingxiao"->new int[]{com.myriad.character.skills.yingxiao.YingxiaoRework.INITIAL_HEALTH,

@@ -38,7 +38,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
     private static final java.util.Map<Long,Integer> SKILL_EPOCHS=new java.util.HashMap<>();
     private static final com.myriad.character.ability.AbilityVisualLifetime FLIGHTS=new com.myriad.character.ability.AbilityVisualLifetime();
     private final int bornEpoch,bornOwnerEpoch,bornSkillEpoch;
-    private static long skillKey(AbilityVfxPayload p){return ((long)p.owner()<<7)|((long)p.theme()<<3)|p.variant();}
+    private static long skillKey(AbilityVfxPayload p){return ((long)p.owner()<<8)|((long)p.theme()<<3)|p.variant();}
     private static AABB visualBounds(AbilityVfxPayload p){
         if(com.myriad.character.skills.hanze.IceVfxGeometry.usesSpikeModel(p))
             return new AABB(p.from(),p.to()).inflate(3);

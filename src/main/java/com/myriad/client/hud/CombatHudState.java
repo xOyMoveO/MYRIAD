@@ -122,6 +122,9 @@ public final class CombatHudState {
     }
 
     static int recastTicks(AbilitySkill skill, YikeStatePayload yike, ControlStatusPayload control) {
+        if (skill.getId().equals("yinzhe_shisui")) return ClientDataHolder.buffTicks("yz_chain");
+        if (skill.getId().equals("yinzhe_guxing")) return ClientDataHolder.buffTicks("yz_jump");
+        if (skill.getId().equals("yinzhe_tuike")) return ClientDataHolder.buffTicks("yz_shell");
         if (skill.getId().equals("jie_gouyue")) return ClientDataHolder.buffTicks("jie_hook_recast");
         if (skill.getId().equals("jie_tanyue")) return ClientDataHolder.buffTicks("jie_hunt_recast");
         if (skill.getId().equals("jie_ruxi")) {

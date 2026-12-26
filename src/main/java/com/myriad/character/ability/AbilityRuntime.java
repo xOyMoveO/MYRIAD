@@ -1,5 +1,6 @@
 package com.myriad.character.ability;
 
+import com.myriad.character.skills.yinzhe.GuState;
 import com.myriad.character.skills.shuo.ShuoCombat;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.combat.effect.DeathRecaps;
@@ -177,6 +178,7 @@ public final class AbilityRuntime {
         com.myriad.combat.VanillaMeleeAttack.cancelBuffered(p);
         com.myriad.combat.MagicBullet.clearFor(p.getUUID());
         if(p.connection!=null)Packets.sendToPlayer(p,new NetworkSetup.MagicBulletCooldownPayload(0,1));
+        GuState.clear(p);
         com.myriad.character.skills.jie.JieState.clear(p);
         com.myriad.character.skills.shuo.ShuoCombat.clear(p);
         com.myriad.character.skills.cendu.CenduTideCrests.clear(p);
@@ -220,7 +222,7 @@ public final class AbilityRuntime {
         for(String key:new ArrayList<>(d.getBuffs().keySet()))if((key.startsWith("g1_")&&!key.startsWith("g1_attribute_"))||key.startsWith("g2_")||key.equals("sulan_passive_ready"))d.setBuff(key,0);
         PlayerDataProvider.get(p).setPlacementType(0);
     }
-    public static void clearAll(){for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
+    public static void clearAll(){GuState.clearAll();for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
         OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.shuo.ShuoBladeMarks.clearAll();com.myriad.character.skills.cendu.CenduTideCrests.clearAll();com.myriad.character.skills.rivet.RivetBarricades.clearAll();com.myriad.character.skills.rivet.RivetInertia.clearAll();com.myriad.character.skills.rivet.RivetInputBuffer.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.WindEyes.clearAll();com.myriad.character.skills.sulan.GaleThrustSkill.clearAll();com.myriad.character.skills.sulan.SulanAudio.clearAll();com.myriad.character.skills.sulan.SulanDrill.clearAll();com.myriad.character.skills.fenjue.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.vfx.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.FrostShatter.clearAll();com.myriad.character.skills.hanze.IceBarriers.clearAll();com.myriad.character.skills.qingluo.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.InkPortals.clearAll();com.myriad.character.skills.yingxiao.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
         ACTIVE_FLIGHTS.values().removeIf(flight -> flight.arrow != null
@@ -488,6 +490,7 @@ public final class AbilityRuntime {
                     if(prevOwner==null)CURRENT_OWNER.remove();else CURRENT_OWNER.set(prevOwner);}
             }
         }
+        GuState.tick(p);
         com.myriad.character.skills.jie.JieState.tick(p);
         com.myriad.character.skills.shuo.ShuoCombat.tick(p);
         com.myriad.character.skills.cendu.CenduTideCrests.tick(p);
@@ -666,6 +669,7 @@ public final class AbilityRuntime {
         com.myriad.combat.effect.DeathRecaps.endControls(p,p.level().getGameTime());
         boolean stop=controlled(p);
         com.myriad.character.skills.keheng.KehengTimeFields.cleanse(p, actionSlowGrace);
+        GuState.cleanse(p);
         com.myriad.character.skills.rivet.RivetPush.cleanse(p);
         var d=PlayerDataProvider.get(p);d.setBuff("g1_stun",0);d.setBuff("g1_root",0);
         for(var effect:List.of(MobEffects.SLOWNESS,MobEffects.LEVITATION,MobEffects.BLINDNESS,MobEffects.DARKNESS,MobEffects.MINING_FATIGUE))p.removeEffect(effect);
@@ -692,6 +696,7 @@ public final class AbilityRuntime {
         var d=PlayerDataProvider.get(p);if(!FirstGroupSkills.active(d.getCharacterId()))return 1;
         double scale=com.myriad.character.skills.chixiao.ChixiaoValor.sunderMultiplier(p,target);
         if(!direct||kind==DamageCalc.Kind.TRUE)return scale;
+        if(basic && direct)scale*=GuState.basicScale(p);
         scale*=com.myriad.character.skills.jie.JieState.duelBonus(p,target,basic,source);
         scale*=com.myriad.character.skills.cendu.CenduTideCrests.modifyBasicDamage(p,target,basic,direct,kind);
         var hit=new Hit(p,target,damage,basic,source,direct,kind);
@@ -715,6 +720,7 @@ public final class AbilityRuntime {
             com.myriad.character.skills.shuo.ShuoVisuals.contact(p,0,target,.64f);
         if(target instanceof DefenseTowerEntity)return;
         if (basic) {
+            if(direct && damage>0)GuState.basic(p,target);
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);
             com.myriad.character.skills.cendu.CenduTideCrests.onBasicHit(p,target);
             com.myriad.character.skills.sulan.SulanAudio.onBasicHit(p,target);
@@ -748,6 +754,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.qingluo.BorrowedLife.onHeroDamaged(victim,attacker);
     }
     public static void onHeroKilled(ServerPlayer killer,ServerPlayer victim){
+        GuState.takedown(killer);
         com.myriad.character.skills.jie.BoneEcho.killed(killer,victim);
         com.myriad.character.skills.chixiao.ChixiaoValor.onHeroKilled(killer,victim);
         com.myriad.character.skills.qingluo.BorrowedLife.onHeroKilled(killer,victim);
@@ -766,6 +773,7 @@ public final class AbilityRuntime {
         if(d.getBuff("g1_guard_ink_sub")>0)scale=Math.min(scale,GUARD_INK_SUB_DAMAGE_TAKEN);
         if(FirstGroupSkills.active(d.getCharacterId()))for(var skill:FirstGroupSkills.candidates(d.getCharacterId()))
             if(d.skillLevel(skill.getId())>0)scale*=skill.incomingMultiplier(context(p,skill));
+        scale=Math.min(scale,GuState.incoming(p));
         if (!skipHoldProtocol) scale*=com.myriad.character.skills.rivet.HoldProtocol.incoming(p);
         return Math.clamp(scale,MIN_INCOMING_DAMAGE_MULTIPLIER,1);
     }
@@ -815,6 +823,7 @@ public final class AbilityRuntime {
         public void cancelCast(){
             if(phase==Phase.CANCELLED||phase==Phase.COMPLETED)return;
             if(phase==Phase.WINDUP)skill.windupPose(this,false);
+            if (!committed && windupToken!=0 && owner.preparing==this) skill.interruptedWindup(this);
             phase=Phase.CANCELLED;
             if(parallel)return;
             if(owner.winding==this){owner.winding=null;owner.dashGuard=null;}

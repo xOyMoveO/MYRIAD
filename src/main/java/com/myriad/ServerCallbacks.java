@@ -31,6 +31,7 @@ public final class ServerCallbacks {
         ServerLifecycleEvents.SERVER_STOPPED.register(PlayerLifecycleSystem::onServerStopped);
         ServerTickEvents.START_SERVER_TICK.register(com.myriad.character.skills.keheng.KehengTimeFields::clock);
         ServerTickEvents.END_SERVER_TICK.register(PlayerLifecycleSystem::onServerTick);
+        ServerTickEvents.END_SERVER_TICK.register(com.myriad.character.skills.yinzhe.GuState::residualTick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.game.lobby.LobbySafety::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.game.signal.TeamSignals::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.effect.ControlStatusSystem::tick);

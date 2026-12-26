@@ -1,0 +1,232 @@
+package com.myriad.character.skills.yinzhe;
+
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.SkillSystem;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.game.ModState;
+import com.myriad.game.hero.shuo.ShuoChecks;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.network.payload.AbilityVfxPayload;
+import com.myriad.player.ModShieldSystem;
+import com.myriad.player.PlayerDataProvider;
+import java.util.ArrayList;
+import java.util.HashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.phys.Vec3;
+
+/** Comprehensive GameTest suite for hero Yinzhe (殷蛰, #382) covering all 8 branches and §26 edge cases. */
+public final class GuChecks {
+    public static void run(GameTestHelper h) {
+        boolean enabled = ModState.isEnabled(), training = TrainingMode.isEnabled();
+        ModState.setEnabled(true);
+        TrainingMode.setEnabled(true);
+        Vec3 pos = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(30, 80, 15)));
+        var p = ShuoChecks.player(h, pos, new ArrayList<>());
+        var t = ShuoChecks.player(h, pos.add(0, 0, 3), new ArrayList<>());
+        var t2 = ShuoChecks.player(h, pos.add(2, 0, 3), new ArrayList<>());
+        var dummy = ShuoChecks.target(h, pos.add(0, 0, 3));
+        var summon = h.spawn(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(31, 80, 18));
+        Runnable cleanup = () -> {
+            GuState.forget(p);
+            AbilityRuntime.clear(p);
+            AbilityRuntime.clear(t);
+            AbilityRuntime.clear(t2);
+            p.discard();
+            t.discard();
+            t2.discard();
+            dummy.discard();
+            summon.discard();
+            TrainingMode.setEnabled(training);
+            ModState.setEnabled(enabled);
+        };
+        try {
+            // 1. All 8 build combinations spend exactly 20 active points across Q/W/E/R + free passive.
+            for (int i = 0; i < 8; i++) {
+                var levels = new HashMap<String, Integer>();
+                for (var index : new int[]{i / 4, 2, 3, 4 + i / 2 % 2, 6 + i % 2}) {
+                    var skill = FirstGroupSkills.node("yinzhe", index);
+                    levels.put(skill.getId(), skill.maxRank());
+                    h.assertTrue(skill.index() == index, "slot " + index);
+                }
+                h.assertTrue(FirstGroupSkills.spentPoints(levels, true) == 20, "branch " + i);
+            }
+
+            // 2. Bespoke Lv1 / Lv20 innate stats & mana curve (§04).
+            var innate = FirstGroupGrowth.innateStats(CharacterType.YINZHE, 20);
+            h.assertTrue(Math.abs(innate.physicalAttack() - 128.5) < .001
+                    && Math.abs(innate.physicalDefense() - 96.5) < .001
+                    && Math.abs(innate.magicResistance() - 70.0) < .001
+                    && Math.abs(innate.attackSpeed() - 1.365) < .001
+                    && Math.abs(FirstGroupGrowth.maxMana(CharacterType.YINZHE, 1) - 360) < .001
+                    && Math.abs(FirstGroupGrowth.maxMana(CharacterType.YINZHE, 20) - 1025) < .001
+                    && Math.abs(FirstGroupGrowth.health("yinzhe", 20) - 2465) < .001,
+                    "Level 20 matches bespoke #382 stat curve");
+
+            // 3. Venom clock, decay (2/2/2/3), non-extension of Mother-Gu, and exact damage curve (§05).
+            var v = new Venom();
+            v.apply(0, 9, 15);
+            v.apply(19, 1, 15);
+            h.assertTrue(v.pulse == 20 && v.layers == 10, "reapply leaves next tick unchanged");
+            v.apply(20, 5, 15);
+            v.apply(99, 5, 15);
+            h.assertTrue(v.expires == 140, "reapply cannot extend mother");
+            v.age(140);
+            h.assertTrue(v.layers == 8, "mother expires back to 8");
+            v.age(220);
+            v.age(240);
+            v.age(260);
+            h.assertTrue(v.layers == 2, "3 drops of 2 leave 2 layers");
+            v.age(280);
+            h.assertTrue(v.layers == 0, "4th drop of 3 clears venom");
+            int[] n = {3, 6, 10, 14, 15};
+            float[] dmg = {7.2f, 18, 46, 60.4f, 80};
+            for (int i = 0; i < n.length; i++) {
+                h.assertTrue(Math.abs(Venom.damage(n[i], 120, 2000) - dmg[i]) < .01, "damage curve " + n[i]);
+            }
+
+            // 4. Four-hit combo, passive I anti-heal cap <=40%, dual-Yinzhe isolation, cleanse & grace.
+            var data = PlayerDataProvider.get(p);
+            data.setCharacterId("yinzhe");
+            data.setSkillLevel("yinzhe_shigu", 5);
+            data.setSkillLevel("yinzhe_shisui", 5);
+            data.setSkillLevel("yinzhe_yugu", 5);
+            data.setSkillLevel("yinzhe_tuike", 7);
+            data.setSkillLevel("yinzhe_shixin", 3);
+            var x = GuState.of(p);
+            for (int i = 0; i < 4; i++) GuState.basic(p, t);
+            // 1 + 1 + 2 + 2 = 6 base + 1 from passive I 4th consecutive hit = 7 layers
+            h.assertTrue(x.layers(t) == 7, "four hits + passive I give 7 stacks, got " + x.layers(t));
+            x.apply(x.cast(2), t, 8, true);
+            h.assertTrue(x.layers(t) == 15 && Math.abs(GuState.healing(t, 100) - 60f) < .01f,
+                    "mother + rank-5 shigu caps healing reduction at 40%");
+
+            // Dual Yinzhe clocks & cleanse isolation
+            var second = ShuoChecks.player(h, pos.add(2, 0, 0), new ArrayList<>());
+            try {
+                PlayerDataProvider.get(second).setCharacterId("yinzhe");
+                var other = GuState.of(second);
+                other.apply(other.cast(2), t, 6, true);
+                h.assertTrue(other.layers(t) == 6 && x.layers(t) == 15, "independent caster clocks");
+                GuState.cleanse(t);
+                h.assertTrue(other.layers(t) == 0, "ordinary venom clears on cleanse");
+            } finally {
+                AbilityRuntime.clear(second);
+                second.discard();
+            }
+            h.assertTrue(x.layers(t) == 3, "cleanse retreats mother to 3");
+            x.apply(x.cast(2), t, 15, true);
+            h.assertTrue(x.layers(t) == 14, "cleanse 2s grace caps at 14");
+
+            // 5. Ordinary summon cap = 5 (§17).
+            x.apply(x.cast(2), summon, 12, true);
+            h.assertTrue(x.layers(summon) == 5, "ordinary summon capped at 5, got " + x.layers(summon));
+
+            // 6. Single-mother sneak transfer rule (14 -> 15, old -> 8, capped +1s) & cleanse-grace rejection.
+            x.hosts.clear();
+            x.apply(x.cast(2), t, 15, true);
+            x.apply(x.cast(2), t2, 14, true);
+            h.assertTrue(YinzheRework.transferAllowed(x, t2), "eligible 14-stack host accepts transfer");
+            x.hosts.get(t2).protectedUntil = x.now() + 20;
+            h.assertTrue(!YinzheRework.transferAllowed(x, t2), "cleanse-protected host rejects transfer");
+            x.hosts.get(t2).protectedUntil = 0;
+
+            // 7. 9-layer non-lethal protection (leaves 1 HP) vs 10-layer lethal (§05, §26).
+            t.setHealth(5f);
+            float nonLethal = GuState.limit(t, 100f);
+            h.assertTrue(nonLethal == 100f, "no NONLETHAL active outside <10 poison tick");
+            x.hosts.clear();
+            x.apply(x.cast(2), t, 9, true);
+            x.hosts.get(t).pulse = x.now();
+            GuState.tick(p);
+            h.assertTrue(t.getHealth() >= 1f, "9-layer poison tick leaves target alive at >=1 HP");
+
+            // 8. Primed at 100 does not self-trigger; next direct hit transforms; DR takes max (not stacked).
+            x.power = 0;
+            x.formUntil = 0;
+            x.gain(100);
+            h.assertTrue(!x.transformed() && x.readyUntil > x.now(), "100 guhua enters primed window");
+            x.apply(x.cast(2), t, 1, true);
+            h.assertTrue(x.transformed(), "next direct hit triggers full transformation");
+            x.shedUntil = x.now() + 20;
+            // Form DR = 12%, shed DR = 18% -> incoming takes max = 1 - 0.18 = 0.82 (not 0.88 * 0.82)
+            h.assertTrue(Math.abs(GuState.incoming(p) - 0.82) < 1e-4, "DR takes max rather than stacking");
+
+            // 9. E2 Molt recast sheds shield cleanly without burst/swarm & keeps 1s transformed shed DR.
+            x.shedUntil = 0;
+            var molt = FirstGroupSkills.node("yinzhe", 5);
+            var moltCast = AbilityRuntime.context(p, molt);
+            molt.release(moltCast);
+            h.assertTrue(ModShieldSystem.value(p) > 0 && molt.recastAvailable(moltCast), "E2 shield active & recastable");
+            molt.recast(moltCast);
+            h.assertTrue(ModShieldSystem.value(p) == 0 && x.shedUntil > x.now(), "E2 recast sheds shield & grants shed DR");
+
+            // 10. R2 Hive reads pre-cast transformed remaining/6s and never stacks DR; passive 2 supports 3 mothers.
+            data.setSkillLevel("yinzhe_shigu", 0);
+            data.setSkillLevel("yinzhe_zimu", 5);
+            data.setSkillLevel("yinzhe_shixin", 0);
+            data.setSkillLevel("yinzhe_chaozong", 3);
+            x.hosts.clear();
+            x.apply(x.cast(2), t, 15, true);
+            x.apply(x.cast(2), t2, 15, true);
+            h.assertTrue(x.motherCount(false) == 2, "Passive II sustains multiple mothers");
+            x.formUntil = x.now() + 60; // 3s remaining -> fraction = 0.5 -> +30 ticks on rank-3 160 ticks = 190
+            FirstGroupSkills.node("yinzhe", 7).release(x.cast(7));
+            h.assertTrue(x.formUntil - x.now() == 190, "R2 extends from remaining/6s fraction, got " + (x.formUntil - x.now()));
+            // Rank 3 hive DR = 20% > 18% shed DR -> incoming = 0.80
+            h.assertTrue(Math.abs(GuState.incoming(p) - 0.80) < 1e-4, "R2 rank-3 DR = 20%");
+
+            // 11. Death residual poison snapshot & forget cleanup (§13).
+            GuState.died(p);
+            GuState.clear(p);
+            h.assertTrue(GuState.healing(t, 100) == 100, "caster clear removes active anti-heal");
+            GuState.forget(p);
+
+            // 12. Combat beetle spawns on R1 hatch and removes cleanly on AbilityRuntime.clear(p).
+            GuBeetle.hatch(AbilityRuntime.context(p, FirstGroupSkills.node("yinzhe", 6)), dummy);
+            var bugs = p.level().getEntitiesOfClass(net.minecraft.world.entity.animal.bee.Bee.class,
+                    dummy.getBoundingBox().inflate(2), b -> b.isNoAi() && b.isInvisible());
+            h.assertTrue(bugs.size() == 1, "combat beetle exists");
+            AbilityRuntime.clear(p);
+            h.assertTrue(bugs.getFirst().isRemoved(), "cancelled flight removes combat beetle");
+
+            // 13. Custom HD layered VFX geometry (GuLayers) produces valid finite quads across all kinds & reducedMotion.
+            Vec3 a = pos, b = pos.add(0, 0, 4);
+            for (boolean reduced : new boolean[]{false, true}) {
+                for (int kind : new int[]{AbilityVfxGeometry.ARC, AbilityVfxGeometry.TRAIL, AbilityVfxGeometry.FLIGHT,
+                        AbilityVfxGeometry.SHIELD, AbilityVfxGeometry.SEAL, AbilityVfxGeometry.BURST}) {
+                    var pkt = new AbilityVfxPayload(1, -1, 17, kind == AbilityVfxGeometry.SEAL ? 6 : 2,
+                            kind, a, b, 4f, 120f, 12, 0L, false, 1);
+                    var quads = GuLayers.build(pkt, 4f, reduced);
+                    h.assertTrue(!quads.isEmpty(), "GuLayers emits quads for kind=" + kind + " reduced=" + reduced);
+                    for (var q : quads) {
+                        h.assertTrue(Double.isFinite(q.a().lengthSqr()) && Float.isFinite(q.alpha()), "GuLayers finite");
+                    }
+                }
+            }
+
+            // 14. Live Q1 windup + outer-ring 3-stack sweep & cooldown payment.
+            data.setSkillLevel("yinzhe_shisui", 5);
+            data.setCooldown("yinzhe_shisui", 0);
+            h.runAfterDelay(1, () -> SkillSystem.cast(p, 0));
+            for (int i = 1; i <= 9; i++) h.runAfterDelay(i, () -> AbilityRuntime.tick(p));
+            h.runAfterDelay(10, () -> {
+                try {
+                    h.assertTrue(GuState.of(p).layers(dummy) == 3,
+                            "outer sweep applies 3: layers=" + GuState.of(p).layers(dummy)
+                                    + " cd=" + data.getCooldown("yinzhe_shisui"));
+                    h.assertTrue(data.getCooldown("yinzhe_shisui") > 0, "paid cast enters cooldown");
+                    h.succeed();
+                } finally {
+                    cleanup.run();
+                }
+            });
+        } catch (Throwable failure) {
+            cleanup.run();
+            throw failure;
+        }
+    }
+}

@@ -110,6 +110,7 @@ public abstract class AbilitySkill extends Skill {
             net.minecraft.world.phys.Vec3 outboundDirection){}
     public void projectileBlockedByWind(AbilityRuntime.Cast cast, net.minecraft.world.phys.Vec3 contact) {}
     public void preparing(AbilityRuntime.Cast c){}
+    public void interruptedWindup(AbilityRuntime.Cast c){}
     public void selectionPose(AbilityRuntime.Cast c,boolean selecting){}
     /** Additional observer policy for public effects, after owner and anchor checks. */
     public boolean visibleEffect(ServerPlayer viewer, com.myriad.network.payload.AbilityVfxPayload effect) { return true; }

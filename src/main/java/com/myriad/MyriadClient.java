@@ -164,9 +164,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);
             com.myriad.client.input.RivetInput.tick(client);
+            if (guHeld && !KEY_SKILL_W.isDown()) releaseGu();
             com.myriad.client.firstperson.heavy.RivetClientAudio.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
             com.myriad.client.firstperson.JieView.tick();
+            com.myriad.client.firstperson.QianyaView.tick();
             com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.TutorialClient.tick(client);
@@ -541,6 +543,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void renderWeaponHand(com.myriad.client.platform.HandRenderContext event) {
+        if (com.myriad.client.firstperson.QianyaView.render(event)) return;
         if (com.myriad.client.firstperson.JieView.render(event)) return;
         if (com.myriad.client.firstperson.hand.SupplyHandView.render(event)) return;
         if (com.myriad.client.firstperson.ranged.LuoxiaBowView.first(event)) return;
@@ -882,6 +885,14 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         }
     }
 
+    private static boolean guHeld;
+    private static void releaseGu() {
+        if (!guHeld) return;
+        guHeld=false;
+        if ("yinzhe".equals(ClientDataHolder.characterId()) && Minecraft.getInstance().getConnection()!=null)
+            Packets.sendToServer(new com.myriad.network.payload.GuReleasePayload());
+    }
+
     public static void onKeyInput(com.myriad.client.platform.KeyInput event) {
         com.myriad.client.input.MeleeAttackBuffer.binding(Minecraft.getInstance(), event);
         com.myriad.client.input.LuoxiaInput.binding(Minecraft.getInstance(), event);
@@ -889,6 +900,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.TideInput.end(false);
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_R))
             com.myriad.client.input.CrescentInput.release();
+        if (event.getAction()==InputConstants.RELEASE && event.matches(KEY_SKILL_W)) releaseGu();
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_W))
             com.myriad.client.input.RivetInput.releaseW(Minecraft.getInstance());
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_Q))
@@ -972,6 +984,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 case "luoxia" -> com.myriad.client.firstperson.ranged.LuoxiaBowView.inspect();
                 case "keheng" -> com.myriad.client.firstperson.ranged.KehengView.inspect();
                 case "yunsheng" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
+                case "yinzhe" -> com.myriad.client.firstperson.QianyaView.inspect();
                 case "jie" -> com.myriad.client.firstperson.JieView.inspect();
                 case "cendu" -> com.myriad.client.firstperson.dagger.CenduSpearView.inspect();
                 case "yingxiao" -> com.myriad.client.firstperson.dagger.NightDaggerView.inspect();
@@ -1033,6 +1046,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.hand.WindBladeView.prepare(slot);
             com.myriad.client.firstperson.hand.InkFlagView.prepareSkill(slot);
             Packets.sendToServer(new NetworkSetup.CastSkillPayload(slot, moveX, moveZ));
+            if (slot==CharacterType.SLOT_W && "yinzhe".equals(ClientDataHolder.characterId())) guHeld=true;
         }
     }
 }

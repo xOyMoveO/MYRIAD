@@ -147,6 +147,10 @@ public final class DamageEventSystem {
             return;
         }
         LivingEntity entity = event.getEntity();
+        if (com.myriad.character.skills.yinzhe.GuBeetle.hit(entity,event.getSource().getEntity())) {
+            event.setAmount(0);
+            return;
+        }
         if (!isMyriadContext(entity, event.getSource().getEntity())) {
             return;
         }
@@ -420,6 +424,7 @@ public final class DamageEventSystem {
             }
         }
 
+        event.setAmount(com.myriad.character.skills.yinzhe.GuState.limit(entity,event.getAmount()));
         // 野怪：使用模组生命池（原版血量上限 1024），仅在真实生命归零时交由原版完成死亡事件。
         if (MonsterManager.isMonster(entity) && event.getAmount() > 0) {
             float before = MonsterManager.modHealth(entity);

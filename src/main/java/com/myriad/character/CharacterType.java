@@ -727,6 +727,19 @@ public enum CharacterType {
         @Override public double initialHpRegen(){return 2;}
         @Override public double initialManaRegen(){return 4;}
         @Override public double growthHp(){return 85;}
+    },
+    YINZHE("yinzhe", Faction.GUARDIAN, "yinzhe", com.myriad.character.skills.yinzhe.YinzheRework::bind, new Skill[0]) {
+        @Override public double initialHp(){return 660;}
+        @Override public double initialAd(){return 62;}
+        @Override public double initialSp(){return 30;}
+        @Override public double initialMp(){return 360;}
+        @Override public double initialPd(){return 30;}
+        @Override public double initialMr(){return 32;}
+        @Override public double initialAs(){return .70;}
+        @Override public double initialMs(){return .10;}
+        @Override public double initialHpRegen(){return 2;}
+        @Override public double initialManaRegen(){return 4;}
+        @Override public double growthHp(){return 95;}
     };
 
     public static final int SLOT_Q = 0;

@@ -63,6 +63,7 @@ public final class WeaponBodyPose {
         if(level==null || !(level.getEntity(p.owner()) instanceof LivingEntity actor) || !visible(actor)
                 || !ClientDataHolder.modEnabled() || level.getGameTime()-p.started()>p.duration()/Math.max(.1f,p.rate()))return;
         if(actor.getMainHandItem().is(ModItems.QUEYUE.get())) JieView.receive(p,actor);
+        if(actor.getMainHandItem().is(ModItems.QIANYA.get())) QianyaView.receivePose(p,actor);
         var t=tracks.get(p.owner());
         if(t!=null && t.entity==actor && t.action!=null && p.started()<t.action.started())return;
         if(t==null || t.entity!=actor || !valid(t)){t=new Track(actor);tracks.put(p.owner(),t);}

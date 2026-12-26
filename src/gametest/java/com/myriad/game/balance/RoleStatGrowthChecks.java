@@ -23,6 +23,7 @@ public final class RoleStatGrowthChecks {
         return switch (role) {
             case YINGXIAO -> new double[]{19, 0, 6, 5, .030, .35, .30};
             case SULAN -> new double[]{17, 0, 7, 6, .040, .45, .50};
+            case YINZHE -> new double[]{3.5, 0, 3.5, 2, .035, .50, .30};
             case SHUO, JIE -> new double[]{16, 0, 8, 6, .030, .50, .30};
             case TIANXING -> new double[]{6, 12, 6, 6, .035, .50, .40};
             case KEHENG -> new double[]{4, 15, 6, 5, .025, .40, .50};
@@ -63,7 +64,7 @@ public final class RoleStatGrowthChecks {
             data.setXp(0);
             PlayerDataProvider.chooseCharacter(player, role);
             h.assertTrue(role.getId().equals(data.getCharacterId()), "Selected " + role.getId());
-            double[] base = {role == CharacterType.LUOXIA ? 100 : 65, 30,
+            double[] base = role == CharacterType.YINZHE ? new double[]{62, 30, 30, 32, .70, 2, 4} : new double[]{role == CharacterType.LUOXIA ? 100 : 65, 30,
                     role == CharacterType.JIE ? 35 : 45, role == CharacterType.JIE ? 35 : 45,
                     role == CharacterType.LUOXIA ? .50 : .70, 2, 4};
             double[] gains = perLevel(role);
@@ -79,7 +80,7 @@ public final class RoleStatGrowthChecks {
                             role.getId() + " level " + level + " " + attr.value().getDescriptionId());
                     if (index < 4) budget += observed;
                 }
-                if (level > 1) near(h, budget - lastBudget, 30, role.getId() + " combat budget");
+                if (level > 1) near(h, budget - lastBudget, role == CharacterType.YINZHE ? 9 : 30, role.getId() + " combat budget");
                 lastBudget = budget;
                 near(h, player.getAttributeValue(Attributes.MOVEMENT_SPEED), .10, "Level-independent movement speed");
             }

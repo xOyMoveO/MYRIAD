@@ -208,9 +208,29 @@ public class HudOverlay implements HudElement {
             RewardFloater.render(gui, font);
         });
         EnemyHealthBars.render(gui,font,delta.getGameTimeDeltaPartialTick(false));
+        renderYinzheLethalEdge(gui);
         com.myriad.client.gui.lobby.TacticalSupplyWheel.renderOverlay(gui);
         com.myriad.client.gui.lobby.TeamSignalWheel.renderOverlay(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
+    }
+
+    private static void renderYinzheLethalEdge(GuiGraphicsExtractor gui) {
+        int danger = ClientDataHolder.buffTicks("yz_danger");
+        if (danger <= 0 || Option.VIGNETTE.value() <= 0) return;
+        float strength = (Option.VIGNETTE.value() / 100f) * (Option.FLASH_LIMIT.on() || LobbyClient.reducedMotion() ? 0.45f : 1.0f);
+        double pulse = LobbyClient.reducedMotion() ? 0.75 : (0.55 + 0.45 * Math.sin(net.minecraft.util.Util.getMillis() * 0.012));
+        int alpha = Math.clamp(Math.round(64 * strength * pulse), 0, 72);
+        if (alpha <= 2) return;
+        int w = gui.guiWidth(), h = gui.guiHeight();
+        int edge = (alpha << 24) | 0xB832E8;
+        int inner = ((alpha / 2) << 24) | 0x6A1296;
+        int t = 4;
+        gui.fill(0, 0, w, t, edge);
+        gui.fill(0, h - t, w, h, edge);
+        gui.fill(0, t, t, h - t, edge);
+        gui.fill(w - t, t, w, h - t, edge);
+        gui.fill(t, t, w - t, t * 2, inner);
+        gui.fill(t, h - t * 2, w - t, h - t, inner);
     }
 
     /** Simplified lobby HUD: hides combat panels while keeping queue/proposal/remake notices visible. */
@@ -831,6 +851,7 @@ public class HudOverlay implements HudElement {
                     || entry.getKey().equals("g1_cendu_queue") || entry.getKey().equals("g1_cendu_evade")
                     || entry.getKey().equals("g1_cendu_guard") || entry.getKey().equals("g1_cendu_crest") || entry.getKey().equals("g1_cendu_crest_time")
                     || entry.getKey().equals("g1_cendu_tip_window") || entry.getKey().equals("g1_cendu_pb_cd")
+                    || entry.getKey().startsWith("yz_")
                     || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("g1_luoxia_") || entry.getKey().startsWith("g1_yike_")
                     || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")
                     || entry.getKey().startsWith("jie_mark_") || entry.getKey().startsWith("jie_chain_")

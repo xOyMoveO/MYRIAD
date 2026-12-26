@@ -1,0 +1,140 @@
+{
+  "skills": [
+    {
+      "id": "yinzhe_shigu",
+      "role": "yinzhe",
+      "index": 0,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "name": "蚀骨奇毒",
+      "description": "连续四击同一英雄额外施毒一层。入髓后额外减疗，普攻母蛊宿主追加毒伤。",
+      "iconAlias": "yinzhe_shigu"
+    },
+    {
+      "id": "yinzhe_zimu",
+      "role": "yinzhe",
+      "index": 1,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "name": "子母连心",
+      "description": "可养三只母蛊，向附近敌人传播两层毒。多名英雄同时毒发时回复已损生命。",
+      "iconAlias": "yinzhe_zimu"
+    },
+    {
+      "id": "yinzhe_shisui",
+      "role": "yinzhe",
+      "index": 2,
+      "maxRank": 5,
+      "mana": 40,
+      "cooldowns": [
+        160,
+        145,
+        130,
+        115,
+        100
+      ],
+      "name": "蚀髓",
+      "description": "横扫前方4格施毒2层，外圈再加1层。3秒内再按突刺施毒3层，入髓目标减速。",
+      "iconAlias": "yinzhe_shisui"
+    },
+    {
+      "id": "yinzhe_yugu",
+      "role": "yinzhe",
+      "index": 3,
+      "maxRank": 5,
+      "mana": 35,
+      "cooldowns": [
+        220,
+        200,
+        180,
+        160,
+        140
+      ],
+      "name": "驭蛊",
+      "description": "轻按抽取至多5层毒并治疗。按住0.35秒拉回至少10层的敌人。潜行转移母蛊。",
+      "iconAlias": "yinzhe_yugu"
+    },
+    {
+      "id": "yinzhe_guxing",
+      "role": "yinzhe",
+      "index": 4,
+      "maxRank": 7,
+      "mana": 45,
+      "cooldowns": [
+        280,
+        260,
+        240,
+        220,
+        200,
+        180,
+        160
+      ],
+      "name": "蛊行",
+      "description": "扑击施毒2层。追猎入髓敌人可达7格，扑中母蛊宿主可再扑3格。",
+      "iconAlias": "yinzhe_guxing"
+    },
+    {
+      "id": "yinzhe_tuike",
+      "role": "yinzhe",
+      "index": 5,
+      "maxRank": 7,
+      "mana": 50,
+      "cooldowns": [
+        320,
+        300,
+        280,
+        260,
+        240,
+        220,
+        200
+      ],
+      "name": "蜕壳",
+      "description": "虫甲护体2.5秒，近战反毒。破盾散蛊，自然结束爆裂，再按弃盾解除减速。",
+      "iconAlias": "yinzhe_tuike"
+    },
+    {
+      "id": "yinzhe_shixin",
+      "role": "yinzhe",
+      "index": 6,
+      "maxRank": 3,
+      "mana": 90,
+      "cooldowns": [
+        1600,
+        1350,
+        1100
+      ],
+      "name": "万蛊噬心",
+      "description": "引爆至少5层毒。母蛊额外造成已损生命伤害，孵化战斗蛊虫，收割原宿主回血。",
+      "iconAlias": "yinzhe_shixin"
+    },
+    {
+      "id": "yinzhe_chaozong",
+      "role": "yinzhe",
+      "index": 7,
+      "maxRank": 3,
+      "mana": 100,
+      "cooldowns": [
+        2100,
+        1800,
+        1500
+      ],
+      "name": "万蛊朝宗",
+      "description": "完全蛊化，获得减伤与韧性。虫群自动施毒并传播，母蛊持续治疗自身。",
+      "iconAlias": "yinzhe_chaozong"
+    }
+  ]
+}

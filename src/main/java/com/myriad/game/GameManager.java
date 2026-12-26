@@ -1626,6 +1626,7 @@ public class GameManager {
             int xp = MatchBalance.assistShare(MatchBalance.ASSIST_XP_POOL, eligible.size(), i);
             if (gold == 0 && xp == 0) continue;
             ServerPlayer online = participantPlayer(id);
+            com.myriad.character.skills.yinzhe.GuState.takedown(online);
             payHeroReward(id, online, gold, xp);
         }
     }

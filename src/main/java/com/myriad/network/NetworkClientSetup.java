@@ -200,6 +200,7 @@ final class NetworkClientSetup {
                 payload.dirX(), payload.dirY(), payload.dirZ(), payload.ticks()));
         ClientPlayNetworking.registerGlobalReceiver(AbilityVfxPayload.TYPE,
                 (payload, context) -> {
+            if (com.myriad.client.firstperson.QianyaView.receive(payload)) return;
             if (payload.kind() == com.myriad.character.ability.AbilityVfxGeometry.CANCEL && payload.angle() == 0)
                 com.myriad.client.state.SulanClientState.clearOwner(payload.owner());
             com.myriad.client.firstperson.heavy.FlameDaoView.receive(payload);

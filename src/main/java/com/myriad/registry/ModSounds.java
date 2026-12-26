@@ -120,6 +120,12 @@ public final class ModSounds {
         for (String cue : "draw hook hit tear reset swing rise enter return fold duel pulse select pass miss harvest alone".split(" "))
             JIE.put(cue,register("jie_"+cue));
     }
+    private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> YINZHE = new java.util.HashMap<>();
+    static {
+        for (String cue : "bite slash chain leap shell burst hive mother molt".split(" "))
+            YINZHE.put(cue,register("yinzhe_"+cue));
+    }
+    public static SoundEvent yinzhe(String cue) { return YINZHE.get(cue).get(); }
     public static SoundEvent jie(String cue) { return JIE.get(cue).get(); }
     public static SoundEvent cendu(String cue) { return CENDU.get(cue).get(); }
     public static SoundEvent shuo(String cue){return SHUO.get(cue).get();}

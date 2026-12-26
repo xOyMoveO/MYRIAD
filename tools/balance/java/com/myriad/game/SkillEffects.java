@@ -79,7 +79,8 @@ final class SkillEffects {
             new RoleCoverageEntry("rivet", RoleCoverage.DEDICATED),
             new RoleCoverageEntry("luoxia", RoleCoverage.DEDICATED),
             new RoleCoverageEntry("cendu", RoleCoverage.DEDICATED),
-            new RoleCoverageEntry("jie", RoleCoverage.DEDICATED)
+            new RoleCoverageEntry("jie", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("yinzhe", RoleCoverage.DEDICATED)
     );
 
     private static final Map<String, RoleCoverage> ROLE_COVERAGE;
@@ -129,7 +130,7 @@ final class SkillEffects {
         if (skill.role().equals("tianxing")) return TianxingSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("yike")) return YikeSkillEffects.damageCondition(skill);
         if (skill.role().equals("rivet")) return RivetSkillEffects.damageCondition(skill, id);
-        if (skill.role().equals("jie")) return skill.description();
+        if (skill.role().equals("jie") || skill.role().equals("yinzhe")) return skill.description();
         if (skill.role().equals("cendu")) return CenduSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("shuo")) return ShuoSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("chixiao")) return ChixiaoSkillEffects.damageCondition(skill, id);
@@ -191,6 +192,27 @@ final class SkillEffects {
             case "tianxing" -> TianxingSkillEffects.add(effects, skill);
             case "yike" -> YikeSkillEffects.add(effects, skill);
             case "rivet" -> RivetSkillEffects.add(effects, skill);
+            case "yinzhe" -> {
+                var values = new java.util.TreeMap<String, Object>();
+                values.put("cooldown_ticks", skill.definition().cooldowns());
+                values.put("mana", java.util.stream.IntStream.rangeClosed(1,skill.maxRank())
+                        .mapToDouble(skill::manaCost).toArray());
+                values.put("venom_thresholds", new int[]{5,10,15});
+                values.put("mother_ticks",120);
+                switch(skill.index()) {
+                    case 0 -> values.put("strike_interval",4);
+                    case 1 -> values.put("mother_limit",3);
+                    case 2 -> values.put("stacks",new int[]{2,3,3});
+                    case 3 -> values.put("range",new int[]{4,7});
+                    case 4 -> values.put("distance",new int[]{5,7,3});
+                    case 5 -> values.put("shield_ticks",50);
+                    case 6 -> values.put("missing_health",new double[]{.08,.10,.12});
+                    case 7 -> values.put("radius",new int[]{7,8,9});
+                }
+                effects.add(RosterSnapshot.effect(skill,"venom","branch_mechanic",
+                        SnapshotJson.field(values,"rule_set",SnapshotJson.source(skill.getClass(),"release"),
+                                skill.description(),"逐宿主毒层与施术者蛊化分别结算",REAL)));
+            }
             case "jie" -> {
                 var values = new java.util.TreeMap<String, Object>();
                 values.put("rank_cap", skill.maxRank());
