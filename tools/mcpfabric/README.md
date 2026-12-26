@@ -173,3 +173,7 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 - 运行需要桌面图形环境、Python 3.11+、JDK 25，以及上文的完整共享游戏资源、离线 Gradle 缓存和已验证的 MCPFabric 测试模组。测试模组默认复用 pilot 的副本，亦可传 `--bridge-jar <文件>`。脚本使用本轮 JAR 快照、单独的回环端口和临时测试目录，可与既有 pilot、observer 实例并存。
 - 截图基线采用仓库内 `tools/mcpfabric/firstperson/references/closer-grip-{1,2}.jpg`。新画面固定训练场坐标 `(0.5, 65, 0.5)`、水平朝南、70° FOV、Kai 皮肤、右主手和空副手。脚本逐帧核对这些条件以及实际武器、皮肤和光照，将游戏版本、提交和被测 JAR 的 SHA256 记入 `manifest.json`。失败时已采材料和 `client.log` 保留在本轮目录。
 - 临时世界重用仓库 26.3 合成平地 fixture 的两个小型启动文件及测试地图配置，进场后由万象生成训练场。启动文件在 `firstperson/seed/`，只含世界头和固定生成设置。脚本退出时释放输入并关闭自己启动的游戏。
+
+### 奇诺双端练习
+
+使用已启动的隔离双端训练环境。执行 `python tools/mcpfabric/qinuo-combat-check.py`，依次采集伴飞集火、重明接管、合体与终焉、主炮齐射、屏障正背面与拆炮。可用 `--case armor`、`--case fort` 或 `--case counter` 单独重跑。工具通过训练界面选技能，按真实按键施放，输出到 `outputs/qinuo-383/`。每段保留双方帧、按键计数、视角序号、炮体与弹匣状态和静音合成片。结束后运行 `python tools/mcpfabric/dev-session.py down`，用 `status` 确认进程回收。

@@ -11,7 +11,9 @@ import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
 import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lobby.RecallSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import java.nio.file.Files;
@@ -41,6 +43,10 @@ public final class AiMatchTelemetry {
 
     private static boolean fileExportEnabled = false;
     private static UUID currentMatchId;
+    private static String scenarioId;
+    private static String sourceId;
+    private static String matchTempo;
+    private static Long experimentSeed;
     private static long matchStartTick = -1L;
     private static long lastTimelineTick = -1L;
     private static Path activeSummaryPath;
@@ -52,6 +58,7 @@ public final class AiMatchTelemetry {
         String displayName;
         final String faction;
         final String difficulty;
+        final AiStatAssist assist;
         String hero = "";
         String buildName = "";
 
@@ -65,6 +72,14 @@ public final class AiMatchTelemetry {
         int stuckStage2Ticks;
         int stuckStage3Ticks;
         int lowMotionAliveTicks;
+        int lowMotionCombatTicks;
+        int lowMotionReturnTicks;
+        int stationaryNoCombatTicks;
+        int stationaryRunTicks;
+        int longestStationaryNoCombatTicks;
+        double windowTravel;
+        boolean windowCombat;
+        final Map<String, Integer> stationaryStances = new LinkedHashMap<>();
         double distanceTraveled;
         Vec3 lastPos;
         Vec3 motionWindowAnchor;
@@ -72,6 +87,17 @@ public final class AiMatchTelemetry {
 
         String lastStance = "";
         int stanceTransitions;
+        long lastStanceChange;
+        String precedingStance = "";
+        int rapidReversals;
+        UUID lastFocus;
+        long lastFocusTick;
+        int targetSwitches;
+        int visibleCombatTicks;
+        int observationCount;
+        long totalObservationAge;
+        boolean wasRecalling;
+        int recallCompleted;
         final Map<String, Integer> stanceTicks = new LinkedHashMap<>();
         final Map<String, Integer> directiveTicks = new LinkedHashMap<>();
 
@@ -93,6 +119,7 @@ public final class AiMatchTelemetry {
             this.displayName = seat.displayName();
             this.faction = seat.faction().getName();
             this.difficulty = seat.difficulty() == null ? "" : seat.difficulty().id();
+            this.assist = seat.statAssist();
         }
     }
 
@@ -116,7 +143,12 @@ public final class AiMatchTelemetry {
 
     public static void beginMatch(UUID matchId, List<MatchSeat> seats) {
         SEATS.clear();
+        AiSchedulerBudget.resetTelemetry();
         currentMatchId = matchId;
+        scenarioId = "live";
+        sourceId = null;
+        matchTempo = null;
+        experimentSeed = null;
         matchStartTick = -1L;
         lastTimelineTick = -1L;
         activeSummaryPath = null;
@@ -129,9 +161,19 @@ public final class AiMatchTelemetry {
         }
     }
 
+    /** Labels an already started controlled experiment. Never changes gameplay or the server RNG. */
+    public static void labelExperiment(String scenario, long seed, String source) {
+        scenarioId = scenario;
+        experimentSeed = seed;
+        sourceId = source;
+    }
+
     public static void recordAction(UUID playerId, String kind, int slot, boolean accepted, String reason) {
         SeatTelemetry st = SEATS.get(playerId);
         if (st == null) return;
+        if (accepted && (kind.equals("basic") || kind.equals("skill") || kind.equals("placement_confirm"))) {
+            st.windowCombat = true;
+        }
         switch (kind) {
             case "basic" -> {
                 if (accepted) st.basicAccepted++;
@@ -177,8 +219,10 @@ public final class AiMatchTelemetry {
         }
         if (matchStartTick < 0L) {
             matchStartTick = now;
+            // finishMatch runs after ENDED, when combatTempo() has reverted to its default.
+            matchTempo = GameManager.combatTempo().name();
             lastTimelineTick = now - TIMELINE_INTERVAL_TICKS;
-            initExportPaths(server);
+            if (fileExportEnabled) initExportPaths(server);
         }
 
         for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
@@ -196,19 +240,30 @@ public final class AiMatchTelemetry {
             boolean alive = ai.isAlive() && !ai.isSpectator() && !HeroRespawnSystem.isWaiting(ai);
             if (!alive) {
                 st.deadTicks++;
+                st.wasRecalling = false;
+                st.lastFocus = null;
+                st.precedingStance = st.lastStance = "";
                 st.lastPos = null;
                 st.motionWindowAnchor = null;
+                st.windowCombat = false;
+                st.stationaryRunTicks = 0;
+                st.windowTravel = 0;
                 continue;
             }
             st.aliveTicks++;
-            if (com.myriad.game.BaseRules.canBuySupplies(ai)) {
+            boolean atBase = com.myriad.game.BaseRules.canBuySupplies(ai);
+            boolean recalling = RecallSystem.isChanneling(ai);
+            if (atBase) {
                 st.inFountainTicks++;
+                if (st.wasRecalling && !recalling) st.recallCompleted++;
             }
+            st.wasRecalling = recalling;
 
             Vec3 pos = ai.position();
             if (st.lastPos != null) {
                 double step = pos.distanceTo(st.lastPos);
                 if (step < 15.0) st.distanceTraveled += step;
+                st.windowTravel += step;
             }
             st.lastPos = pos;
 
@@ -217,24 +272,61 @@ public final class AiMatchTelemetry {
                 st.motionWindowTick = now;
             } else if (now - st.motionWindowTick >= 20L) {
                 if (pos.distanceToSqr(st.motionWindowAnchor) < 0.04
-                        && !com.myriad.game.BaseRules.canBuySupplies(ai)
-                        && !com.myriad.game.lobby.RecallSystem.isChanneling(ai)) {
+                        && !atBase && !recalling) {
                     st.lowMotionAliveTicks += 20;
+                    // Net displacement alone counts a dodge back to the start as standing still.
+                    // The three buckets are disjoint. A quiet window can still be a deliberate hold.
+                    if (st.windowCombat) {
+                        st.lowMotionCombatTicks += 20;
+                        st.stationaryRunTicks = 0;
+                    } else if (st.windowTravel >= 0.5) {
+                        st.lowMotionReturnTicks += 20;
+                        st.stationaryRunTicks = 0;
+                    } else {
+                        st.stationaryNoCombatTicks += 20;
+                        st.stationaryRunTicks += 20;
+                        st.longestStationaryNoCombatTicks =
+                                Math.max(st.longestStationaryNoCombatTicks, st.stationaryRunTicks);
+                        st.stationaryStances.merge(st.lastStance, 20, Integer::sum);
+                    }
+                } else {
+                    st.stationaryRunTicks = 0;
                 }
+                st.windowCombat = false;
+                st.windowTravel = 0;
                 st.motionWindowAnchor = pos;
                 st.motionWindowTick = now;
             }
 
             AiSeatController ctrl = AiMatchRuntime.controller(ai.getUUID());
             if (ctrl instanceof AiTacticalBrain brain) {
+                var memory = brain.reactionBuffer();
+                if (memory.latestAvailable() != null) {
+                    st.observationCount++;
+                    st.totalObservationAge += now - memory.latestAppliedObsTick();
+                }
                 AiMicroEngine.Decision dec = brain.lastMicroDecision();
                 if (dec != null && dec.stance() != null) {
                     String stanceName = dec.stance().name();
                     st.stanceTicks.merge(stanceName, 1, Integer::sum);
                     if (!st.lastStance.isEmpty() && !st.lastStance.equals(stanceName)) {
                         st.stanceTransitions++;
+                        if (now - st.lastStanceChange <= 10 && st.precedingStance.equals(stanceName)) {
+                            st.rapidReversals++;
+                        }
+                        st.precedingStance = st.lastStance;
+                        st.lastStanceChange = now;
                     }
                     st.lastStance = stanceName;
+                    var focus = memory.trackedEnemy(dec.focusEnemyId());
+                    if (focus != null && focus.isCurrentlyVisible() && focus.hasLineOfSight) {
+                        st.visibleCombatTicks++;
+                        if (st.lastFocus != null && now - st.lastFocusTick <= 20 && !st.lastFocus.equals(focus.id)) {
+                            st.targetSwitches++;
+                        }
+                        st.lastFocus = focus.id;
+                        st.lastFocusTick = now;
+                    }
                 }
                 int stuck = brain.navigator().stuckStage();
                 if (stuck == 1) st.stuckStage1Ticks++;
@@ -273,6 +365,7 @@ public final class AiMatchTelemetry {
 
     public static Path writeLiveReport(MinecraftServer server, GameManager gm, long now) {
         if (server == null || gm == null || SEATS.isEmpty()) return null;
+        if (gm.getPhase() != GameManager.Phase.PLAYING || !AiMatchRuntime.hasAiSeats()) return null;
         initExportPaths(server);
         writeSummaryFile(server, gm, null, "live_snapshot", now, false);
         return activeSummaryPath;
@@ -396,10 +489,18 @@ public final class AiMatchTelemetry {
             Map<String, Object> root = new LinkedHashMap<>();
             long elapsedTicks = matchStartTick < 0L ? 0L : Math.max(0L, now - matchStartTick);
             root.put("matchId", currentMatchId == null ? "" : currentMatchId.toString());
+            root.put("arenaId", MatchArena.active().id);
+            root.put("scenarioId", scenarioId);
+            if (experimentSeed != null) {
+                root.put("seed", experimentSeed);
+                String rulesHash = System.getProperty("myriad.rulesSha256");
+                if (rulesHash != null) root.put("rulesSha256", rulesHash);
+            }
+            if (sourceId != null && !sourceId.isBlank()) root.put("sourceId", sourceId);
             root.put("final", finalDump);
             root.put("endReason", endReason);
             root.put("winner", winner == null ? "" : winner.getName());
-            root.put("tempo", GameManager.combatTempo().name());
+            root.put("tempo", matchTempo);
             root.put("elapsedTicks", elapsedTicks);
             root.put("durationSeconds", elapsedTicks / 20.0);
             root.put("firstTowerTick", gm.firstTowerTick());
@@ -416,6 +517,7 @@ public final class AiMatchTelemetry {
             perfMap.put("maxMs", perf.maxMs());
             perfMap.put("degradedCalls", perf.degradedCalls());
             root.put("aiPerf", perfMap);
+            root.put("matchAiPerf", AiSchedulerBudget.matchTelemetry());
 
             List<Map<String, Object>> structs = new ArrayList<>();
             for (var u : LaneSystem.activeUnitSnapshots()) {
@@ -442,6 +544,8 @@ public final class AiMatchTelemetry {
                 m.put("displayName", st.displayName);
                 m.put("faction", st.faction);
                 m.put("difficulty", st.difficulty);
+                m.put("assistPercent", Map.of("damage", st.assist.damagePercent(),
+                        "tank", st.assist.tankinessPercent(), "income", st.assist.incomePercent()));
                 m.put("hero", st.hero);
                 m.put("buildName", st.buildName);
                 m.put("level", d.getLevel());
@@ -467,10 +571,20 @@ public final class AiMatchTelemetry {
                 m.put("fountainLatchEntries", st.fountainLatchEntries);
                 m.put("distanceTraveled", Math.round(st.distanceTraveled * 10.0) / 10.0);
                 m.put("lowMotionAliveTicks", st.lowMotionAliveTicks);
+                m.put("lowMotionCombatTicks", st.lowMotionCombatTicks);
+                m.put("lowMotionReturnTicks", st.lowMotionReturnTicks);
+                m.put("stationaryNoCombatTicks", st.stationaryNoCombatTicks);
+                m.put("longestStationaryNoCombatTicks", st.longestStationaryNoCombatTicks);
+                m.put("stationaryStances", st.stationaryStances);
                 m.put("stuckStage1Ticks", st.stuckStage1Ticks);
                 m.put("stuckStage2Ticks", st.stuckStage2Ticks);
                 m.put("stuckStage3Ticks", st.stuckStage3Ticks);
                 m.put("stanceTransitions", st.stanceTransitions);
+                m.put("rapidStanceReversals", st.rapidReversals);
+                m.put("visibleFocusTicks", st.visibleCombatTicks);
+                m.put("targetSwitches", st.targetSwitches);
+                m.put("observationAgeTicks", st.observationCount == 0 ? null
+                        : (double) st.totalObservationAge / st.observationCount);
                 m.put("stanceTicks", st.stanceTicks);
                 m.put("directiveTicks", st.directiveTicks);
                 m.put("basicAccepted", st.basicAccepted);
@@ -480,6 +594,7 @@ public final class AiMatchTelemetry {
                 m.put("placementConfirmed", st.placementConfirmed);
                 m.put("placementCancelled", st.placementCancelled);
                 m.put("recallStarted", st.recallStarted);
+                m.put("recallCompleted", st.recallCompleted);
                 m.put("suppliesBought", st.suppliesBought);
                 m.put("suppliesUsed", st.suppliesUsed);
                 m.put("attributesBought", st.attributesBought);

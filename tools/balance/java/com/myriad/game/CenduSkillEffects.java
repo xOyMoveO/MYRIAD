@@ -176,6 +176,7 @@ final class CenduSkillEffects {
                 inapplicable(effects, skill, "control", "shield", "heal");
             }
             case CloseCrossing ignored -> {
+                own(effects,skill,"edge","range",CloseCrossing.EDGE,"blocks","EDGE","横江断潮外缘起点",NONE);
                 own(effects,skill,"edge_scale","damage_ratio",CloseCrossing.EDGE_SCALE,"ratio","EDGE_SCALE","外缘与满峰覆盖倍率",NONE);
                 own(effects,skill,"remaining_refund","cooldown_refund",CloseCrossing.REMAINING_REFUND,"ratio","REMAINING_REFUND","满峰命中英雄返还量潮剩余冷却一次",REAL);
                 own(effects,skill,"pursuit","timing",CloseCrossing.PURSUIT_TICKS,"ticks","PURSUIT_TICKS","定潮追击窗口",REAL);

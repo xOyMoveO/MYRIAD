@@ -1,8 +1,12 @@
 package com.myriad.game.ai.engine;
 
 import com.myriad.game.Faction;
+import com.myriad.game.arena.MapSystem;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.lane.LaneSystem;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +35,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class AiArenaNavGrid {
     private static final int COARSE_STEP = 4;
+    // A player needs several ticks to land before climbing the next full block.
+    // A short flat bypass beats repeated jumps, but a wide hill still merits crossing.
+    private static final float JUMP_COST = 1.4f;
     private static final int MAX_SPAN_X = 360;
     private static final int MAX_SPAN_Z = 300;
     private static final short UNWALKABLE = Short.MIN_VALUE;
@@ -51,7 +58,30 @@ public final class AiArenaNavGrid {
     private static final float[] FINE_BASE_COST = {1.0f, 1.0f, 1.0f, 1.0f, 1.414f, 1.414f, 1.414f, 1.414f};
     private static final float[] COARSE_BASE_COST = {4.0f, 4.0f, 4.0f, 4.0f, 5.657f, 5.657f, 5.657f, 5.657f};
 
+    private static final long PREPARE_BUDGET_NS = 1_200_000L;
+    private static final long PLAY_BUDGET_NS = 350_000L;
+    private static final int[] Y_ORDER = {0, -1, 1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8, 9, 10};
+
+    // Only the server thread advances a bake. The old graph remains usable throughout a refresh.
     private static AiArenaNavGrid active;
+    private static AiArenaNavGrid pending;
+    private static long lastSlice = Long.MIN_VALUE;
+    private static ResourceKey<Level> warmingDimension;
+    private static int builds;
+    private static int playSlices;
+
+    private enum Pass { SURFACE, CARDINAL, DIAGONAL, COMPONENTS, ANCHORS, PORTALS, DONE }
+    private Pass pass = Pass.SURFACE;
+    private int offset;
+    private int queueHead;
+    private int queueTail;
+    private short component;
+    private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private final BitSet missingChunks = new BitSet();
+    private final BitSet deferredEdges = new BitSet();
+    private BitSet scanChunks;
+    private final int chunksWide;
+    private long lastProbe;
 
     private final ResourceKey<Level> dimension;
     private final int minX;
@@ -119,6 +149,7 @@ public final class AiArenaNavGrid {
         this.dimension = dimension;
         this.minX = minX;
         this.minZ = minZ;
+        this.chunksWide = ((minX + fineW - 1) >> 4) - (minX >> 4) + 1;
         this.fineW = fineW;
         this.fineH = fineH;
         this.coarseW = (fineW + COARSE_STEP - 1) / COARSE_STEP;
@@ -155,24 +186,127 @@ public final class AiArenaNavGrid {
     }
 
     public static void clear() {
+        if (warmingDimension != null && Boolean.getBoolean("myriad.combatTests")) {
+            System.out.println("[ai-grid] builds=" + builds + " playSlices=" + playSlices);
+        }
+        builds = playSlices = 0;
         active = null;
+        pending = null;
+        lastSlice = Long.MIN_VALUE;
+        warmingDimension = null;
     }
 
     public static AiArenaNavGrid active() {
         return active;
     }
 
-    /** Returns the cached navgrid for this level/arena, rebuilding automatically if new camps/bounds lie outside it. */
+    /** Called during spawn preparation. No world access leaves the server thread. */
+    public static void prewarm(ServerLevel level, long now) {
+        if (level == null) return;
+        if (!level.dimension().equals(warmingDimension)) {
+            clear();
+            warmingDimension = level.dimension();
+        }
+        advance(level, null, now, PREPARE_BUDGET_NS);
+    }
+
+    /** Synchronous entry point for stand-alone geometry queries, sharing every pass with live play. */
     public static AiArenaNavGrid ensureReady(ServerLevel level, AiObservation obs, long now) {
         if (level == null || obs == null) return null;
         if (active != null && active.dimension.equals(level.dimension())
-                && now - active.builtAtTick < 24_000L
-                && active.coversObservation(obs)) {
-            return active;
-        }
-        AiArenaNavGrid grid = build(level, obs, now);
-        active = grid;
+                && now - active.builtAtTick < 24_000L && active.coversObservation(obs)) return active;
+        var grid = allocate(level, obs);
+        if (grid == null) return null;
+        while (grid.pass != Pass.DONE) grid.batch(level);
+        publish(grid, now);
         return grid;
+    }
+
+    /** One shared slice across all seats. An incomplete graph is never used for movement. */
+    static AiArenaNavGrid forNavigation(ServerLevel level, AiObservation obs, long now, boolean allowReplan) {
+        if (level.dimension().equals(warmingDimension)) {
+            if (allowReplan) advance(level, obs, now, PLAY_BUDGET_NS);
+        } else if (allowReplan) {
+            return ensureReady(level, obs, now);
+        }
+        if (active == null || !active.dimension.equals(level.dimension()) || !active.contains(obs.self().pos())) return null;
+        int x = Mth.floor(obs.self().pos().x);
+        int z = Mth.floor(obs.self().pos().z);
+        return active.missingChunks.get(active.chunkIndex(x, z)) ? null : active;
+    }
+
+    /** A settled seat may spend the usual shared play slice on an unfinished bake.
+     * Never invoke the synchronous geometry query from the idle path. */
+    static void advanceWhileHolding(ServerLevel level, AiObservation obs, long now) {
+        if (warmingDimension != null && warmingDimension.equals(level.dimension())
+                && (pending != null || active != null && !active.missingChunks.isEmpty())) {
+            advance(level, obs, now, PLAY_BUDGET_NS);
+        }
+    }
+
+    private static void advance(ServerLevel level, AiObservation obs, long now, long budget) {
+        if (lastSlice == now) return;
+        long start = System.nanoTime();
+        if (pending == null) {
+            if (active != null && now - active.builtAtTick < 24_000L
+                    && (obs == null || active.coversObservation(obs))) {
+                if (!active.newTerrain(level, obs, now)) return;
+                pending = active.extend();
+            } else {
+                pending = allocate(level, obs);
+                if (pending == null) return;
+            }
+        }
+        lastSlice = now;
+        if (obs != null) playSlices++;
+        for (int i = 0; i < 128 && System.nanoTime() - start < budget; i++) {
+            pending.batch(level);
+            if (pending.pass == Pass.DONE) {
+                publish(pending, now);
+                break;
+            }
+        }
+    }
+
+    private static void publish(AiArenaNavGrid grid, long now) {
+        builds++;
+        grid.builtAtTick = now;
+        grid.lastProbe = now;
+        grid.scanChunks = null;
+        active = grid;
+        pending = null;
+    }
+
+    private int chunkIndex(int x, int z) {
+        return ((z >> 4) - (minZ >> 4)) * chunksWide + (x >> 4) - (minX >> 4);
+    }
+
+    /** A ticket can precede a FULL chunk. Ignore transient view-distance changes in the
+     * 24-block margin unless a player is actually approaching the corresponding edge. */
+    private boolean newTerrain(ServerLevel level, AiObservation obs, long now) {
+        if (missingChunks.isEmpty() || now - lastProbe < 20L) return false;
+        lastProbe = now;
+        for (int i = missingChunks.nextSetBit(0); i >= 0; i = missingChunks.nextSetBit(i + 1)) {
+            int cx = (minX >> 4) + i % chunksWide;
+            int cz = (minZ >> 4) + i / chunksWide;
+            int x = cx << 4, z = cz << 4;
+            if (obs != null && (x + 15 < minX + 24 || x >= minX + fineW - 24
+                    || z + 15 < minZ + 24 || z >= minZ + fineH - 24)
+                    && (Math.abs(obs.self().pos().x - x - 8) > 24 || Math.abs(obs.self().pos().z - z - 8) > 24)) continue;
+            if (level.getChunkSource().getChunkNow(cx, cz) != null) return true;
+        }
+        return false;
+    }
+
+    /** Extend the known static terrain monotonically. A distant chunk that falls out of view
+     * during a refresh must not appear new again each time a player walks back toward it. */
+    private AiArenaNavGrid extend() {
+        var next = new AiArenaNavGrid(dimension, minX, minZ, fineW, fineH, refY);
+        next.scanChunks = missingChunks;
+        next.deferredEdges.or(deferredEdges);
+        System.arraycopy(fineSurf16, 0, next.fineSurf16, 0, fineSurf16.length);
+        System.arraycopy(fineHead16, 0, next.fineHead16, 0, fineHead16.length);
+        return next;
     }
 
     private boolean coversObservation(AiObservation obs) {
@@ -192,40 +326,55 @@ public final class AiArenaNavGrid {
         return fx >= margin && fx < fineW - margin && fz >= margin && fz < fineH - margin;
     }
 
-    private static AiArenaNavGrid build(ServerLevel level, AiObservation obs, long now) {
+    private static AiArenaNavGrid allocate(ServerLevel level, AiObservation obs) {
         double loX = Double.POSITIVE_INFINITY, hiX = Double.NEGATIVE_INFINITY;
         double loZ = Double.POSITIVE_INFINITY, hiZ = Double.NEGATIVE_INFINITY;
         double sumY = 0.0;
         int ySamples = 0;
 
         List<Vec3> anchors = new ArrayList<>();
-        if (obs.arena().ownFountain() != null) anchors.add(obs.arena().ownFountain());
-        if (obs.arena().enemyFountain() != null) anchors.add(obs.arena().enemyFountain());
-        if (obs.arena().ownCrystal() != null) anchors.add(obs.arena().ownCrystal());
-        if (obs.arena().enemyCrystal() != null) anchors.add(obs.arena().enemyCrystal());
-        if (obs.arena().laneWaypoints() != null) anchors.addAll(obs.arena().laneWaypoints());
-        for (var obj : obs.objectives()) {
-            if (obj.isTower() || obj.isCrystal()) anchors.add(obj.pos());
-        }
-        for (var camp : obs.camps()) {
-            anchors.add(camp.pos());
-        }
-        if (obs.self().pos() != null) anchors.add(obs.self().pos());
-        // Include authoritative MapSystem minimap corners when colocated with this arena so wing camps
-        // and Rift Crab island are ALWAYS covered even before camps spawn!
-        if (com.myriad.game.arena.MapSystem.configured() && obs.arena().ownFountain() != null) {
-            Vec3 refFountain = obs.arena().ownFountain();
-            for (int slot = 1; slot <= com.myriad.game.arena.MapSystem.CORNER_COUNT; slot++) {
-                BlockPos corner = com.myriad.game.arena.MapSystem.corner(slot);
-                if (corner != null) {
-                    Vec3 cv = Vec3.atBottomCenterOf(corner);
-                    if (horizDistSqr(cv, refFountain) <= 320.0 * 320.0) {
-                        anchors.add(cv);
-                    }
+        // Seats and combatants do not exist yet at the start of a draft. The layout and the
+        // configured camp sites are already fixed. Never inspect hidden live occupants here.
+        if (obs == null) {
+            for (Faction side : List.of(Faction.GUARDIAN, Faction.DESTRUCTION)) {
+                BlockPos base = LaneSystem.respawnPoint(side);
+                if (base == null) return null;
+                anchors.add(Vec3.atBottomCenterOf(base));
+                BlockPos crystal = LaneSystem.crystalPoint(side);
+                if (crystal != null) anchors.add(Vec3.atBottomCenterOf(crystal));
+                for (int tier = 1; tier <= 3; tier++) {
+                    BlockPos tower = LaneSystem.towerPoint(side, LaneSystem.Lane.MID, tier);
+                    if (tower != null) anchors.add(Vec3.atBottomCenterOf(tower));
                 }
             }
+            for (var p : LaneSystem.orderedPath(LaneSystem.Lane.MID, Faction.GUARDIAN)) {
+                anchors.add(Vec3.atBottomCenterOf(p));
+            }
+            for (var p : MonsterManager.spawnPointInfos()) anchors.add(Vec3.atBottomCenterOf(p.pos()));
+        } else {
+            if (obs.arena().ownFountain() != null) anchors.add(obs.arena().ownFountain());
+            if (obs.arena().enemyFountain() != null) anchors.add(obs.arena().enemyFountain());
+            if (obs.arena().ownCrystal() != null) anchors.add(obs.arena().ownCrystal());
+            if (obs.arena().enemyCrystal() != null) anchors.add(obs.arena().enemyCrystal());
+            if (obs.arena().laneWaypoints() != null) anchors.addAll(obs.arena().laneWaypoints());
+            for (var obj : obs.objectives()) {
+                if (obj.isTower() || obj.isCrystal()) anchors.add(obj.pos());
+            }
+            for (var camp : obs.camps()) {
+                anchors.add(camp.pos());
+            }
+            if (obs.self().pos() != null) anchors.add(obs.self().pos());
         }
-        if (anchors.isEmpty()) anchors.add(obs.self().pos());
+        if (anchors.isEmpty()) return null;
+        if (MapSystem.configured()) {
+            Vec3 reference = anchors.getFirst();
+            for (int slot = 1; slot <= MapSystem.CORNER_COUNT; slot++) {
+                BlockPos corner = MapSystem.corner(slot);
+                if (corner == null) continue;
+                Vec3 point = Vec3.atBottomCenterOf(corner);
+                if (horizDistSqr(point, reference) <= 320.0 * 320.0) anchors.add(point);
+            }
+        }
 
         for (Vec3 p : anchors) {
             if (p.x < loX) loX = p.x;
@@ -252,215 +401,242 @@ public final class AiArenaNavGrid {
         }
         int fineW = Math.max(8, (maxX - minX) + 2);
         int fineH = Math.max(8, (maxZ - minZ) + 2);
-        int refY = ySamples == 0 ? Mth.floor(obs.self().pos().y) : (int) Math.round(sumY / ySamples);
-
-        AiArenaNavGrid grid = new AiArenaNavGrid(level.dimension(), minX, minZ, fineW, fineH, refY);
-        grid.scanTerrain(level);
-        grid.builtAtTick = now;
-        return grid;
+        int refY = (int) Math.round(sumY / ySamples);
+        return new AiArenaNavGrid(level.dimension(), minX, minZ, fineW, fineH, refY);
     }
 
-    private void scanTerrain(ServerLevel level) {
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        // Covers terrain from -6 to +10 blocks around refY while preferring ground-level floor over roofs.
-        int[] yOrder = {0, -1, 1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8, 9, 10};
+    /** Keep each indivisible batch small, especially collision sweeps and portal searches. */
+    private void batch(ServerLevel level) {
+        int limit = fineSurf16.length;
+        int batchSize = switch (pass) {
+            case SURFACE -> 32;
+            case CARDINAL, DIAGONAL, ANCHORS -> 96;
+            case PORTALS -> 4;
+            case COMPONENTS, DONE -> 0;
+        };
+        if (pass == Pass.ANCHORS || pass == Pass.PORTALS) limit = coarseAnchorFine.length;
+        int end = Math.min(limit, offset + batchSize);
+        switch (pass) {
+            case SURFACE -> scanSurface(level, end);
+            case CARDINAL -> linkCardinal(level, end);
+            case DIAGONAL -> linkDiagonal(level, end);
+            case COMPONENTS -> {
+                if (!labelComponents(256)) return;
+                end = limit;
+            }
+            case ANCHORS -> chooseAnchors(end);
+            case PORTALS -> connectPortals(end);
+            case DONE -> { return; }
+        }
+        if (end == limit) {
+            offset = 0;
+            pass = Pass.values()[pass.ordinal() + 1];
+        } else {
+            offset = end;
+        }
+    }
 
-        // Pass 1: Exact 1-block fractional surface height + vertical ceiling headroom + authoritative
-        // block AABB C-space check on non-trivial tiles (catches lanterns, bamboo, overhangs, stairs, walls!).
-        for (int fz = 0; fz < fineH; fz++) {
-            int wz = minZ + fz;
-            int row = fz * fineW;
-            for (int fx = 0; fx < fineW; fx++) {
-                int wx = minX + fx;
-                if (!level.hasChunkAt(cursor.set(wx, refY, wz))) continue;
-                short surf16 = findStandableSurface16(level, cursor, wx, wz, refY, yOrder);
-                if (surf16 == UNWALKABLE) continue;
-                int head16 = computeHeadroom16(level, cursor, wx, surf16, wz);
-                if (head16 < PLAYER_HEADROOM_16) continue;
-                if ((head16 < 44 || (surf16 & 15) != 0)
-                        && !level.noBlockCollision(null, playerBoxAt(wx + 0.5, surf16 / 16.0, wz + 0.5, PLAYER_HALF_WIDTH, 1.80), true)) {
+    private void scanSurface(ServerLevel level, int end) {
+        for (int idx = offset; idx < end; idx++) {
+            int wx = minX + idx % fineW;
+            int wz = minZ + idx / fineW;
+            int chunk = chunkIndex(wx, wz);
+            boolean deferred = deferredEdges.get(idx);
+            if (scanChunks != null && !scanChunks.get(chunk) && !deferred) continue;
+            if (level.getChunkSource().getChunkNow(wx >> 4, wz >> 4) == null) {
+                missingChunks.set(chunk);
+                continue;
+            }
+            if (deferred) deferredEdges.clear(idx);
+            short surf16 = findStandableSurface16(level, cursor, wx, wz, refY, Y_ORDER);
+            if (surf16 == UNWALKABLE) continue;
+            int head16 = computeHeadroom16(level, cursor, wx, surf16, wz);
+            if (head16 < PLAYER_HEADROOM_16) continue;
+            if (head16 < 44 || (surf16 & 15) != 0) {
+                if (!loaded(level, wx - 1, wz - 1, wx + 1, wz + 1)) {
+                    // The surface's own chunk is present. Its slab or low ceiling
+                    // still needs a collision check once the neighbor arrives.
+                    deferredEdges.set(idx);
                     continue;
                 }
-                fineSurf16[row + fx] = surf16;
-                fineHead16[row + fx] = (byte) Math.min(64, head16);
+                if (!level.noBlockCollision(null, playerBoxAt(wx + 0.5, surf16 / 16.0, wz + 0.5, PLAYER_HALF_WIDTH, 1.80), true)) continue;
             }
+            fineSurf16[idx] = surf16;
+            fineHead16[idx] = (byte) Math.min(64, head16);
         }
+    }
 
-        // Pass 2: Pre-validate exact 4-connected & 8-connected player step edges with authoritative
-        // 3D AABB collision sweeps on every elevation change, overhang, or boundary edge!
-        for (int fz = 0; fz < fineH; fz++) {
-            int wz = minZ + fz;
-            int row = fz * fineW;
-            for (int fx = 0; fx < fineW; fx++) {
-                int wx = minX + fx;
-                int idx = row + fx;
-                short cs = fineSurf16[idx];
-                if (cs == UNWALKABLE) continue;
-                int cHead = fineHead16[idx] & 0xFF;
+    private void linkCardinal(ServerLevel level, int end) {
+        for (int idx = offset; idx < end; idx++) {
+            int fx = idx % fineW, fz = idx / fineW;
+            int wx = minX + fx, wz = minZ + fz;
+            short cs = fineSurf16[idx];
+            if (cs == UNWALKABLE) continue;
+            int cHead = fineHead16[idx] & 0xFF;
 
-                int mask = 0;
-                int passableOpen = 0;
-                for (int d = 0; d < 4; d++) {
-                    int nx = fx + DX[d];
-                    int nz = fz + DZ[d];
-                    if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) continue;
-                    int nidx = nz * fineW + nx;
-                    short ns = fineSurf16[nidx];
-                    int nHead = fineHead16[nidx] & 0xFF;
-                    if (!canStepCardinal(cs, cHead, ns, nHead)) continue;
-                    if ((cs != ns || cHead < 44 || nHead < 44)
-                            && !isStepPhysicsClear(level, wx, cs, wz, minX + nx, ns, minZ + nz)) {
-                        continue;
-                    }
-                    mask |= (1 << d);
-                    // Count ALL 3D-passable neighbors (including +-1b open hillsides!), decoupled from flat-only!
-                    passableOpen++;
+            int mask = 0;
+            int passableOpen = 0;
+            for (int d = 0; d < 4; d++) {
+                int nx = fx + DX[d];
+                int nz = fz + DZ[d];
+                if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) continue;
+                int nidx = nz * fineW + nx;
+                short ns = fineSurf16[nidx];
+                int nHead = fineHead16[nidx] & 0xFF;
+                if (!canStepCardinal(cs, cHead, ns, nHead)) continue;
+                if ((cs != ns || cHead < 44 || nHead < 44)
+                        && !isStepPhysicsClear(level, wx, cs, wz, minX + nx, ns, minZ + nz)) {
+                    continue;
                 }
-                fineDirMask[idx] = (byte) mask;
-                fineClearance[idx] = (byte) passableOpen;
+                mask |= (1 << d);
+                // Count ALL 3D-passable neighbors (including +-1b open hillsides!), decoupled from flat-only!
+                passableOpen++;
             }
+            fineDirMask[idx] = (byte) mask;
+            fineClearance[idx] = (byte) passableOpen;
         }
+    }
 
-        // Pass 2b: Add diagonal edges ONLY when BOTH orthogonal corners are traversable in both halves,
-        // have no taller step lip protruding into the corner, AND pass exact 3D AABB sweep!
-        for (int fz = 0; fz < fineH; fz++) {
-            int wz = minZ + fz;
-            int row = fz * fineW;
-            for (int fx = 0; fx < fineW; fx++) {
-                int wx = minX + fx;
-                int idx = row + fx;
-                short cs = fineSurf16[idx];
-                if (cs == UNWALKABLE) continue;
-                int cHead = fineHead16[idx] & 0xFF;
-                int mask = fineDirMask[idx] & 0xFF;
-                int clear = fineClearance[idx] & 0xFF;
+    private void linkDiagonal(ServerLevel level, int end) {
+        for (int idx = offset; idx < end; idx++) {
+            int fx = idx % fineW, fz = idx / fineW;
+            int wx = minX + fx, wz = minZ + fz;
+            short cs = fineSurf16[idx];
+            if (cs == UNWALKABLE) continue;
+            int cHead = fineHead16[idx] & 0xFF;
+            int mask = fineDirMask[idx] & 0xFF;
+            int clear = fineClearance[idx] & 0xFF;
 
-                for (int d = 4; d < 8; d++) {
-                    int dx = DX[d], dz = DZ[d];
-                    int nx = fx + dx, nz = fz + dz;
-                    if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) continue;
-                    int nidx = nz * fineW + nx;
-                    short ns = fineSurf16[nidx];
-                    int nHead = fineHead16[nidx] & 0xFF;
-                    if (!canStepCardinal(cs, cHead, ns, nHead)) continue;
+            for (int d = 4; d < 8; d++) {
+                int dx = DX[d], dz = DZ[d];
+                int nx = fx + dx, nz = fz + dz;
+                if (nx < 0 || nx >= fineW || nz < 0 || nz >= fineH) continue;
+                int nidx = nz * fineW + nx;
+                short ns = fineSurf16[nidx];
+                int nHead = fineHead16[nidx] & 0xFF;
+                if (!canStepCardinal(cs, cHead, ns, nHead)) continue;
 
-                    // Orthogonal bridge cells A=(fx+dx,fz) and B=(fx,fz+dz) must both be cleanly passable!
-                    int dirX = dx > 0 ? 0 : 1;
-                    int dirZ = dz > 0 ? 2 : 3;
-                    if ((mask & (1 << dirX)) == 0 || (mask & (1 << dirZ)) == 0) continue;
-                    int aIdx = fz * fineW + nx;
-                    int bIdx = nz * fineW + fx;
-                    if ((fineDirMask[aIdx] & (1 << dirZ)) == 0 || (fineDirMask[bIdx] & (1 << dirX)) == 0) continue;
-                    // Also require headroom at both corner cells above the higher of cs/ns so shoulders never clip!
-                    short maxSurf = (short) Math.max(cs, ns);
-                    int aTop = fineSurf16[aIdx] + (fineHead16[aIdx] & 0xFF);
-                    int bTop = fineSurf16[bIdx] + (fineHead16[bIdx] & 0xFF);
-                    if (aTop < maxSurf + PLAYER_HEADROOM_16 || bTop < maxSurf + PLAYER_HEADROOM_16) continue;
-                    // Forbid diagonal grazing past a raised step corner (>0.56b higher) or uneven step-up corner!
-                    if (fineSurf16[aIdx] > maxSurf + 9 || fineSurf16[bIdx] > maxSurf + 9) continue;
-                    if (ns > cs + 8 && (fineSurf16[aIdx] < cs - 8 || fineSurf16[bIdx] < cs - 8)) continue;
-                    if ((cs != ns || fineSurf16[aIdx] != cs || fineSurf16[bIdx] != cs
-                            || cHead < 44 || nHead < 44 || (fineClearance[idx] & 0xFF) < 4)
-                            && !isStepPhysicsClear(level, wx, cs, wz, minX + nx, ns, minZ + nz)) {
-                        continue;
-                    }
-
-                    mask |= (1 << d);
-                    clear++;
+                // Orthogonal bridge cells A=(fx+dx,fz) and B=(fx,fz+dz) must both be cleanly passable!
+                int dirX = dx > 0 ? 0 : 1;
+                int dirZ = dz > 0 ? 2 : 3;
+                if ((mask & (1 << dirX)) == 0 || (mask & (1 << dirZ)) == 0) continue;
+                int aIdx = fz * fineW + nx;
+                int bIdx = nz * fineW + fx;
+                if ((fineDirMask[aIdx] & (1 << dirZ)) == 0 || (fineDirMask[bIdx] & (1 << dirX)) == 0) continue;
+                // Also require headroom at both corner cells above the higher of cs/ns so shoulders never clip!
+                short maxSurf = (short) Math.max(cs, ns);
+                int aTop = fineSurf16[aIdx] + (fineHead16[aIdx] & 0xFF);
+                int bTop = fineSurf16[bIdx] + (fineHead16[bIdx] & 0xFF);
+                if (aTop < maxSurf + PLAYER_HEADROOM_16 || bTop < maxSurf + PLAYER_HEADROOM_16) continue;
+                // Forbid diagonal grazing past a raised step corner (>0.56b higher) or uneven step-up corner!
+                if (fineSurf16[aIdx] > maxSurf + 9 || fineSurf16[bIdx] > maxSurf + 9) continue;
+                if (ns > cs + 8 && (fineSurf16[aIdx] < cs - 8 || fineSurf16[bIdx] < cs - 8)) continue;
+                if ((cs != ns || fineSurf16[aIdx] != cs || fineSurf16[bIdx] != cs
+                        || cHead < 44 || nHead < 44 || (fineClearance[idx] & 0xFF) < 4)
+                        && !isStepPhysicsClear(level, wx, cs, wz, minX + nx, ns, minZ + nz)) {
+                    continue;
                 }
-                fineDirMask[idx] = (byte) mask;
-                fineClearance[idx] = (byte) clear;
+
+                mask |= (1 << d);
+                clear++;
+            }
+            fineDirMask[idx] = (byte) mask;
+            fineClearance[idx] = (byte) clear;
+        }
+    }
+
+    /** A single room can span the entire arena. Resume even in the middle of its flood fill. */
+    private boolean labelComponents(int work) {
+        while (work-- > 0) {
+            if (queueHead == queueTail) {
+                if (offset == fineSurf16.length || component == Short.MAX_VALUE - 1) return true;
+                int next = offset++;
+                if (fineSurf16[next] == UNWALKABLE || fineComp[next] != 0) continue;
+                fineComp[next] = ++component;
+                queueHead = 0;
+                queueTail = 1;
+                fineHeapNodes[0] = next;
+                continue;
+            }
+            int cur = fineHeapNodes[queueHead++];
+            int mask = fineDirMask[cur] & 0xFF;
+            for (int d = 0; d < 4; d++) {
+                if ((mask & (1 << d)) == 0) continue;
+                int next = cur + DZ[d] * fineW + DX[d];
+                if (fineComp[next] != 0 || (fineDirMask[next] & (1 << (d ^ 1))) == 0) continue;
+                fineComp[next] = component;
+                fineHeapNodes[queueTail++] = next;
             }
         }
+        return false;
+    }
 
-        // Pass 3: Connected-component labeling (exact undirected reachability via cardinal edges).
-        int[] bfsQueue = fineHeapNodes; // reuse scratch array
-        short nextComp = 1;
-        for (int i = 0; i < fineSurf16.length; i++) {
-            if (fineSurf16[i] == UNWALKABLE || fineComp[i] != 0) continue;
-            if (nextComp == Short.MAX_VALUE) break;
-            short cid = nextComp++;
-            int head = 0, tail = 0;
-            fineComp[i] = cid;
-            bfsQueue[tail++] = i;
-            while (head < tail) {
-                int cur = bfsQueue[head++];
-                int cx = cur % fineW;
-                int cz = cur / fineW;
-                int mask = fineDirMask[cur] & 0xFF;
-                for (int d = 0; d < 4; d++) {
-                    if ((mask & (1 << d)) == 0) continue;
-                    int nidx = (cz + DZ[d]) * fineW + (cx + DX[d]);
-                    if (fineComp[nidx] != 0) continue;
-                    // Require bidirectional connectivity so one-way drop pits don't merge disconnected cliffs.
-                    int rev = d ^ 1;
-                    if ((fineDirMask[nidx] & (1 << rev)) == 0) continue;
-                    fineComp[nidx] = cid;
-                    bfsQueue[tail++] = nidx;
-                }
-            }
-        }
-
-        // Pass 4: Build 4x4 coarse portal graph (~4500 cells total across entire arena -> unbounded search in <0.15ms!).
+    private void chooseAnchors(int end) {
         int ref16 = refY * 16;
-        for (int cz = 0; cz < coarseH; cz++) {
-            for (int cx = 0; cx < coarseW; cx++) {
-                int cidx = cz * coarseW + cx;
-                int bestFine = -1;
-                int bestScore = Integer.MIN_VALUE;
-                int bestClear = 0;
-                int x0 = cx * COARSE_STEP;
-                int z0 = cz * COARSE_STEP;
-                int x1 = Math.min(fineW, x0 + COARSE_STEP);
-                int z1 = Math.min(fineH, z0 + COARSE_STEP);
-                for (int fz = z0; fz < z1; fz++) {
-                    for (int fx = x0; fx < x1; fx++) {
-                        int fidx = fz * fineW + fx;
-                        short fs = fineSurf16[fidx];
-                        if (fs == UNWALKABLE || fineDirMask[fidx] == 0) continue;
-                        int clr = fineClearance[fidx] & 0xFF;
-                        int score = clr * 24 - Math.abs(fs - ref16) / 16;
-                        if (score > bestScore) {
-                            bestScore = score;
-                            bestFine = fidx;
-                            bestClear = clr;
-                        }
+        for (int cidx = offset; cidx < end; cidx++) {
+            int cx = cidx % coarseW, cz = cidx / coarseW;
+            int bestFine = -1;
+            int bestScore = Integer.MIN_VALUE;
+            int bestClear = 0;
+            int x0 = cx * COARSE_STEP;
+            int z0 = cz * COARSE_STEP;
+            int x1 = Math.min(fineW, x0 + COARSE_STEP);
+            int z1 = Math.min(fineH, z0 + COARSE_STEP);
+            for (int fz = z0; fz < z1; fz++) {
+                for (int fx = x0; fx < x1; fx++) {
+                    int fidx = fz * fineW + fx;
+                    short fs = fineSurf16[fidx];
+                    if (fs == UNWALKABLE || fineDirMask[fidx] == 0) continue;
+                    int clr = fineClearance[fidx] & 0xFF;
+                    int score = clr * 24 - Math.abs(fs - ref16) / 16;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestFine = fidx;
+                        bestClear = clr;
                     }
                 }
-                coarseAnchorFine[cidx] = bestFine;
-                coarseClearance[cidx] = (byte) bestClear;
             }
+            coarseAnchorFine[cidx] = bestFine;
+            coarseClearance[cidx] = (byte) bestClear;
         }
+    }
 
-        // Verify coarse edges via exact 1-block local BFS inside the 8x8 bounding box of the two anchors!
-        for (int cz = 0; cz < coarseH; cz++) {
-            for (int cx = 0; cx < coarseW; cx++) {
-                int cidx = cz * coarseW + cx;
-                int aFine = coarseAnchorFine[cidx];
-                if (aFine < 0) continue;
-                int ax = aFine % fineW;
-                int az = aFine / fineW;
-                int mask = 0;
-                for (int d = 0; d < 8; d++) {
-                    int ncx = cx + DX[d];
-                    int ncz = cz + DZ[d];
-                    if (ncx < 0 || ncx >= coarseW || ncz < 0 || ncz >= coarseH) continue;
-                    int ncidx = ncz * coarseW + ncx;
-                    int bFine = coarseAnchorFine[ncidx];
-                    if (bFine < 0) continue;
-                    if (fineComp[aFine] != fineComp[bFine]) continue;
-                    if (d >= 4 && (coarseAnchorFine[cz * coarseW + ncx] < 0 || coarseAnchorFine[ncz * coarseW + cx] < 0)) {
-                        continue;
-                    }
-                    int bx = bFine % fineW;
-                    int bz = bFine / fineW;
-                    if (isFineConnectedBounded(ax, az, bx, bz, 2)) {
-                        mask |= (1 << d);
-                    }
+    private void connectPortals(int end) {
+        for (int cidx = offset; cidx < end; cidx++) {
+            int cx = cidx % coarseW, cz = cidx / coarseW;
+            int aFine = coarseAnchorFine[cidx];
+            if (aFine < 0) continue;
+            int ax = aFine % fineW;
+            int az = aFine / fineW;
+            int mask = 0;
+            for (int d = 0; d < 8; d++) {
+                int ncx = cx + DX[d];
+                int ncz = cz + DZ[d];
+                if (ncx < 0 || ncx >= coarseW || ncz < 0 || ncz >= coarseH) continue;
+                int ncidx = ncz * coarseW + ncx;
+                int bFine = coarseAnchorFine[ncidx];
+                if (bFine < 0) continue;
+                if (fineComp[aFine] != fineComp[bFine]) continue;
+                if (d >= 4 && (coarseAnchorFine[cz * coarseW + ncx] < 0 || coarseAnchorFine[ncz * coarseW + cx] < 0)) {
+                    continue;
                 }
-                coarseDirMask[cidx] = (byte) mask;
+                int bx = bFine % fineW;
+                int bz = bFine / fineW;
+                if (isFineConnectedBounded(ax, az, bx, bz, 2)) {
+                    mask |= (1 << d);
+                }
+            }
+            coarseDirMask[cidx] = (byte) mask;
+        }
+    }
+
+    static boolean loaded(ServerLevel level, int x0, int z0, int x1, int z1) {
+        for (int z = z0 >> 4; z <= z1 >> 4; z++) {
+            for (int x = x0 >> 4; x <= x1 >> 4; x++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) return false;
             }
         }
+        return true;
     }
 
     /** Exact Minecraft player bounding box (0.60w x 1.80h) with configurable half-width. */
@@ -476,6 +652,8 @@ public final class AiArenaNavGrid {
      */
     private static boolean isStepPhysicsClear(
             ServerLevel level, int wx, short cs, int wz, int nwx, short ns, int nwz) {
+        if (!loaded(level, Math.min(wx, nwx) - 1, Math.min(wz, nwz) - 1,
+                Math.max(wx, nwx) + 1, Math.max(wz, nwz) + 1)) return false;
         double topSurf = Math.max(cs, ns) / 16.0;
         double midX = (wx + nwx) * 0.5 + 0.5;
         double midZ = (wz + nwz) * 0.5 + 0.5;
@@ -634,11 +812,15 @@ public final class AiArenaNavGrid {
 
     static boolean isWallEmbeddedPost(ServerLevel level, BlockPos.MutableBlockPos pos, int x, int y, int z) {
         int wallNeighbors = 0;
-        if (isTallBarrierBlock(level.getBlockState(pos.set(x + 1, y, z)))) wallNeighbors++;
-        if (isTallBarrierBlock(level.getBlockState(pos.set(x - 1, y, z)))) wallNeighbors++;
-        if (isTallBarrierBlock(level.getBlockState(pos.set(x, y, z + 1)))) wallNeighbors++;
-        if (isTallBarrierBlock(level.getBlockState(pos.set(x, y, z - 1)))) wallNeighbors++;
-        return wallNeighbors >= 2;
+        for (int d = 0; d < 4; d++) {
+            int nx = x + DX[d], nz = z + DZ[d];
+            pos.set(nx, y, nz);
+            // Only the center chunk is known loaded. Level.getBlockState would otherwise
+            // load/generate the next chunk synchronously as the grid scan advances.
+            if (((nx >> 4) != (x >> 4) || (nz >> 4) != (z >> 4)) && level.getChunkSource().getChunkNow(nx >> 4, nz >> 4) == null) continue;
+            if (isTallBarrierBlock(level.getBlockState(pos)) && ++wallNeighbors == 2) return true;
+        }
+        return false;
     }
 
     static boolean isTallBarrierBlock(BlockState state) {
@@ -826,7 +1008,7 @@ public final class AiArenaNavGrid {
         int goalIdx = findNearestWalkableFine(goal, 5, startComp);
         if (goalIdx < 0) return List.of();
         if (startIdx == goalIdx) {
-            return isBlockedByHostileBarrier(goal, obs, 0.50) ? List.of(fineCenter(goalIdx)) : List.of(goal);
+            return List.of(reachableEndpoint(goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now));
         }
         List<Vec3> fine = planFinePathInternal(startIdx, goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now, maxNodes);
         Vec3 goalCenter = fineCenter(goalIdx);
@@ -840,7 +1022,18 @@ public final class AiArenaNavGrid {
         // a dead-end path pressed against the cliff wall! Escalate to unbounded Coarse A* / Flow Field!
         if (startComp != 0 && startComp == fineComp[goalIdx]) {
             List<Vec3> coarse = planCoarsePath(startIdx, goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now);
-            if (!coarse.isEmpty()) return coarse;
+            if (!coarse.isEmpty()) {
+                // A coarse edge may wind behind a wall. Hand only its verified prefix to
+                // the follower, then ask for a fresh local route at the next turn.
+                Vec3 from = start;
+                int clear = 0;
+                for (var waypoint : coarse) {
+                    if (!hasSweptClearLine(from, waypoint, obs, avoidEnemyTowers, tempBlocked, now)) break;
+                    from = waypoint;
+                    if (++clear == 3) break;
+                }
+                return clear == 0 ? fine : coarse.subList(0, clear);
+            }
             List<Vec3> ff = extractFlowFieldPath(startIdx, goalIdx, obs, avoidEnemyTowers, tempBlocked, now, 260);
             if (!ff.isEmpty()) return ff;
         }
@@ -939,9 +1132,8 @@ public final class AiArenaNavGrid {
         if (rev.isEmpty()) return List.of();
 
         List<Vec3> path = smoothFineSequence(startIdx, rev, obs, avoidEnemyTowers, tempBlocked, now);
-        if (bestIdx == goalIdx && rawGoal != null && isFineTileWalkable(rawGoal)
-                && !isBlockedByHostileBarrier(rawGoal, obs, 0.50) && !path.isEmpty()) {
-            path.set(path.size() - 1, new Vec3(rawGoal.x, fineSurf16[goalIdx] / 16.0, rawGoal.z));
+        if (bestIdx == goalIdx && !path.isEmpty()) {
+            path.set(path.size() - 1, reachableEndpoint(goalIdx, rawGoal, obs, avoidEnemyTowers, tempBlocked, now));
         }
         return path;
     }
@@ -1140,7 +1332,7 @@ public final class AiArenaNavGrid {
                 int nextAnchor = coarseAnchorFine[next];
                 if (curAnchor >= 0 && nextAnchor >= 0) {
                     int rise16 = fineSurf16[nextAnchor] - fineSurf16[curAnchor];
-                    if (rise16 > 8) cost += (rise16 / 16.0f) * 0.25f;
+                    if (rise16 > 9) cost += (rise16 / 16.0f) * JUMP_COST;
                 }
                 if (checkTerritory && nextAnchor >= 0) {
                     int nfx = nextAnchor % fineW;
@@ -1187,23 +1379,27 @@ public final class AiArenaNavGrid {
             }
             prevDx = dx; prevDz = dz;
         }
-        if (bestC == goalC && rawGoal != null && isFineTileWalkable(rawGoal)) {
-            wps.set(wps.size() - 1, new Vec3(rawGoal.x, fineSurf16[goalFineIdx] / 16.0, rawGoal.z));
+        if (bestC == goalC) {
+            wps.set(wps.size() - 1, reachableEndpoint(goalFineIdx, rawGoal, obs, avoidEnemyTowers, tempBlocked, now));
         }
         return wps;
     }
 
-    /**
-     * Physics-faithful 3D traversal cost decoupling vertical slope from obstacle/alcove clearance:
-     * - Sprint-jumping up +1 block on an open hill costs only ~0.25 blocks of travel time, so AIs
-     *   take the faster straight-line path OVER central hills instead of detouring around flat ground!
-     * - Wall/alcove penalty uses true 3D passableClearance (7-8 on open hills -> zero penalty;
-     *   <= 4 in tight 1-block fountain pockets like (130, -40) -> strong avoidance!).
-     */
+    /** A point on another island can itself be walkable. Never put it back after
+     * projection to a different reachable tile, or steer a shoulder off the edge. */
+    private Vec3 reachableEndpoint(int idx, Vec3 raw, AiObservation obs, boolean avoidTowers,
+            Map<Integer, Long> tempBlocked, long now) {
+        Vec3 center = fineCenter(idx);
+        if (fineIndexAt(raw) != idx || horizDistSqr(center, raw) < 1.0e-6) return center;
+        if (!hasSweptClearLine(center, raw, obs, avoidTowers, tempBlocked, now)) return center;
+        return new Vec3(raw.x, center.y, raw.z);
+    }
+
+    /** Charge the jump separately from clearance so a wide ramp remains traversable. */
     private static float tileTraversalPenalty(short fromSurf16, short toSurf16, int toClearance) {
         float pen = 0f;
         int rise = toSurf16 - fromSurf16;
-        if (rise > 8) pen += 0.25f;       // +1 block sprint-jump step-up (~0.25b equivalent time)
+        if (rise > 9) pen += JUMP_COST;
         else if (rise > 0) pen += 0.05f;  // smooth <= 0.5b slab/stair step-up
         else if (rise < -32) pen += 0.15f; // slight preference against unnecessary > 2.0b drops
 
@@ -1402,14 +1598,15 @@ public final class AiArenaNavGrid {
         return -1;
     }
 
-    /** True walking distance (using O(1) Flow Field when cached or straight-line fallback). */
+    /** Read-only ETA for comparing candidates. Build a field only for an actual route, not
+     * once per possible camp on the same planning tick. */
     public double estimateWalkDistance(Vec3 from, Vec3 to, AiObservation obs) {
         if (from == null || to == null) return 9999.0;
         int sIdx = findNearestWalkableFine(from, 4, (short) 0);
         if (sIdx < 0) return from.distanceTo(to) * 2.0;
         int tIdx = resolveStaticLandmarkFineIdx(to, obs, fineComp[sIdx]);
         if (tIdx >= 0) {
-            FlowField ff = getOrComputeFlowField(tIdx);
+            FlowField ff = flowFields.get(tIdx);
             if (ff != null && ff.distSteps[sIdx] < Short.MAX_VALUE) {
                 return ff.distSteps[sIdx];
             }

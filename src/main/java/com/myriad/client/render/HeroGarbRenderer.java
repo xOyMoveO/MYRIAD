@@ -100,6 +100,9 @@ public final class HeroGarbRenderer {
             Map.entry("lingyuan", LINGYUAN_PARTS),
             Map.entry("hanze", HANZE_PARTS),
             Map.entry("yunsheng", YUNSHENG_PARTS),
+            Map.entry("qinuo",List.of("qinuo_garb_hair","qinuo_garb_visor","qinuo_garb_terminal",
+                    "qinuo_garb_jacket","qinuo_garb_boot","qinuo_garb_wing","qinuo_garb_spine",
+                    "qinuo_garb_pod","qinuo_garb_mask","qinuo_garb_arm","qinuo_garb_blade")),
             Map.entry("jie", JIE_PARTS),
             Map.entry("shuo", SHUO_PARTS),
             Map.entry("rivet", RIVET_PARTS),
@@ -136,6 +139,26 @@ public final class HeroGarbRenderer {
         boolean local = actor == mc.player;
         boolean reduced = LobbyClient.reducedMotion();
 
+        if (item.is(ModItems.ORBIT.get())) {
+            if (!ClientPreferences.Option.QINUO_COSMETICS.on()) return;
+            var kit=new GarbKit(actor,ModItems.ORBIT.get(),"qinuo_garb_",stack,out,light);
+            float lock=com.myriad.client.state.QinuoClient.armor(actor.getId(),actor.level().getGameTime());
+            float idle=reduced?0:(float)Math.sin((actor.tickCount+partial)*.12)*.095f;
+            kit.part(model.body,"jacket",0,6,0,0,0,0,1,1);
+            kit.part(model.body,"spine",0,6,3,0,0,0,1,1);
+            kit.part(model.leftArm,"terminal",.8f,8,0,0,0,0,1,1);
+            kit.part(model.head,"hair",0,-4,0,0,0,0,1,1);
+            kit.part(model.head,"visor",2,-4,-4.35f,idle,0,0,1,1);
+            for (int side:new int[]{-1,1}) {
+                var armBone=side>0?model.leftArm:model.rightArm;
+                kit.part(side>0?model.leftLeg:model.rightLeg,"boot",0,10,0,0,0,0,1,1);
+                kit.part(model.body,"wing",side*(3.4f+2*lock),3,4,.22f+idle,0,side*(.25f+idle+lock*.68f),1,1+lock*.38f);
+                if (lock>.3f) kit.part(armBone,"arm",side*.75f,7,0,0,0,0,1,1);
+                if (lock>.48f) kit.part(armBone,"pod",side*1.25f,1,0,idle,0,0,1,1);
+            }
+            if (lock>.70f) kit.part(model.head,"mask",0,-4,0,0,0,0,1,1);
+            return;
+        }
         if (item.is(ModItems.CHIXIAO_BLADE.get())) {
             if (ClientPreferences.Option.CHIXIAO_COSMETICS.on()) {
                 renderChixiao(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);

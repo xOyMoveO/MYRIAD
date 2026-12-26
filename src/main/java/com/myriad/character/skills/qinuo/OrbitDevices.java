@@ -1,0 +1,71 @@
+package com.myriad.character.skills.qinuo;
+
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.combat.*;
+import java.util.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.*;
+
+/** Device contacts use clipped weapon paths, never player-supplied entity IDs. */
+public final class OrbitDevices {
+    private OrbitDevices() {}
+    private record Part(QinuoState s,int id,Vec3 center) {
+        void hit(Object source,double amount) {
+            if (!s.seen.get(id).add(source)) return;
+            if (id<2) s.guns[id].hit(s,amount);
+            else if (s.base!=null && id==2 && (s.base.hp-=amount)<1e-6) Fortress.collapse(s);
+            else if (s.base!=null && id==3) s.base.wall=Math.max(0,s.base.wall-amount);
+        }
+    }
+    private static boolean enemy(ServerPlayer p,QinuoState s) {
+        return p!=s.p && s.level==p.level() && SkillTargets.enemy(p,s.p);
+    }
+    private static List<Part> parts(ServerPlayer p) {
+        if (QinuoState.ACTIVE.isEmpty()) return List.of();
+        List<Part> parts=new ArrayList<>();
+        for (var s:QinuoState.ACTIVE.values()) if (enemy(p,s)) {
+            for (var gun:s.guns) if (gun.exposed()) parts.add(new Part(s,gun.id,gun.pos));
+            if (s.base!=null) parts.add(new Part(s,2,s.base.core));
+        }
+        return parts;
+    }
+    public static Vec3 segment(ServerPlayer p,Vec3 from,Vec3 to,double padding,double amount,Object id,boolean damage) {
+        Part best=null;
+        Vec3 end=null;
+        for (var part:parts(p)) {
+            var box=new AABB(part.center,part.center).inflate(.58+padding,.72+padding,.58+padding);
+            Vec3 at=box.contains(from)?from:box.clip(from,to).orElse(null);
+            if (at!=null && (end==null || at.distanceToSqr(from)<end.distanceToSqr(from))) {
+                best=part; end=at;
+            }
+        }
+        if (best!=null && damage) best.hit(id,amount);
+        return end;
+    }
+    public static boolean melee(ServerPlayer p) {
+        if (QinuoState.ACTIVE.isEmpty() || !VanillaMeleeAttack.canStrike(p)) return false;
+        Vec3 from=p.getEyePosition();
+        Vec3 to=ProjectileBasicAttack.clip(p,from,from.add(p.getLookAngle().scale(p.entityInteractionRange()))).end();
+        if (segment(p,from,to,.22,1,UUID.randomUUID(),true)==null) return false;
+        p.resetAttackStrengthTicker();
+        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND,p.getMainHandItem().getAttackAnimation(),false);
+        return true;
+    }
+    public static void area(Cast c,Vec3 at,Vec3 origin,double radius) {
+        if (!c.committed()) return;
+        for (var part:parts(c.player)) if (at.distanceTo(part.center)<=radius+.4
+                && !ProjectileBasicAttack.clip(c.player,origin,part.center).blocked()) part.hit(c,1);
+    }
+    public static Vec3 barrier(ServerPlayer p,Vec3 from,Vec3 to,double amount,Object id) {
+        Part best=null;
+        Vec3 end=null;
+        for (var s:QinuoState.ACTIVE.values()) if (s.base!=null && enemy(p,s)) {
+            Vec3 at=s.base.intercept(from,to);
+            if (at!=null && (end==null || at.distanceToSqr(from)<end.distanceToSqr(from))) {
+                best=new Part(s,3,at); end=at;
+            }
+        }
+        if (best!=null && id!=null) best.hit(id,amount);
+        return end;
+    }
+}

@@ -1,0 +1,140 @@
+{
+  "skills": [
+    {
+      "id": "qinuo_resonance",
+      "role": "qinuo",
+      "index": 0,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "name": "同频共振",
+      "description": "步枪与随身炮在2秒内交替命中同一英雄叠层，四层后再命中齐射并回一发。",
+      "iconAlias": "qinuo_resonance"
+    },
+    {
+      "id": "qinuo_matrix",
+      "role": "qinuo",
+      "index": 1,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "name": "火力矩阵",
+      "description": "驻地静止2秒校准。双炮1秒内同目标命中且至少一台校准，破甲8%持续2秒。期间每标准普攻额外产能1。",
+      "iconAlias": "qinuo_matrix"
+    },
+    {
+      "id": "qinuo_authorize",
+      "role": "qinuo",
+      "index": 2,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        160,
+        145,
+        130,
+        115,
+        100
+      ],
+      "name": "火力授权",
+      "description": "0.15秒后发射22格标记弹，首敌受物理伤害并被集火3秒。命中1秒内再按耗20能源追射。潜行施放耗40超频3秒，随后散热2秒。",
+      "iconAlias": "qinuo_authorize"
+    },
+    {
+      "id": "qinuo_formation",
+      "role": "qinuo",
+      "index": 3,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        140,
+        125,
+        110,
+        95,
+        80
+      ],
+      "name": "战术编队",
+      "description": "潜行切炮。松开部署至12格内地面，点炮免费召回。按住0.4秒全收。猎隼在左，重明在右。",
+      "iconAlias": "qinuo_formation"
+    },
+    {
+      "id": "qinuo_boost",
+      "role": "qinuo",
+      "index": 4,
+      "maxRank": 7,
+      "mana": 0,
+      "cooldowns": [
+        260,
+        240,
+        220,
+        200,
+        180,
+        170,
+        160
+      ],
+      "name": "脉冲推进",
+      "description": "沿输入滑行5格，向上最多2格，双随身炮追射标记。结束后1秒扩散减半，1.5秒内耗20能源可再推。",
+      "iconAlias": "qinuo_boost"
+    },
+    {
+      "id": "qinuo_link",
+      "role": "qinuo",
+      "index": 5,
+      "maxRank": 7,
+      "mana": 0,
+      "cooldowns": [
+        360,
+        340,
+        320,
+        300,
+        280,
+        260,
+        240
+      ],
+      "name": "神经链路",
+      "description": "接管瞄准的驻地炮。本体受英雄伤害、硬控、炮毁或断链即退。猎隼扫射与移炮，重明贯穿与支架。E退出。",
+      "iconAlias": "qinuo_link"
+    },
+    {
+      "id": "qinuo_armor",
+      "role": "qinuo",
+      "index": 6,
+      "maxRank": 3,
+      "mana": 0,
+      "cooldowns": [
+        2000,
+        1700,
+        1400
+      ],
+      "name": "天穹武装",
+      "description": "0.9秒合体，前0.6秒硬控可打断。消耗全部能源，40/80升档，获得12/18/24%最大生命护盾，单炮减半。Q贯穿，W双斩，E推进，R终焉。",
+      "iconAlias": "qinuo_armor"
+    },
+    {
+      "id": "qinuo_fort",
+      "role": "qinuo",
+      "index": 7,
+      "maxRank": 3,
+      "mana": 0,
+      "cooldowns": [
+        2200,
+        1900,
+        1600
+      ],
+      "name": "空域主宰",
+      "description": "两座驻地炮与自身围成无遮挡三角，边长≤20、最短高≥3。0.6秒后升起核心与单向屏障。距核心3格内R接管，再按预告齐射。",
+      "iconAlias": "qinuo_fort"
+    }
+  ]
+}

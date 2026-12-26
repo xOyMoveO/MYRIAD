@@ -83,6 +83,7 @@ final class AbilityMeshState extends QuadParticleRenderState {
                 &&!com.myriad.character.ability.WarSpiritModels.material(q.material())
                 &&q.material()!=com.myriad.character.ability.AbilityVfxMaterials.KEHENG_PROJECTILE_MODEL
                 &&q.material()!=com.myriad.character.ability.AbilityVfxMaterials.YIKE_PROJECTILE_MODEL
+                &&q.material()!=AbilityVfxMaterials.QINUO_METAL
                 &&q.material()!=com.myriad.character.ability.AbilityVfxMaterials.RIVET_MODEL)return true;
         return q.b().subtract(q.a()).cross(q.c().subtract(q.a())).dot(camera.subtract(q.a()))>1E-10;
     }

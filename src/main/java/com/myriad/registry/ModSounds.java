@@ -115,6 +115,12 @@ public final class ModSounds {
     static {
         for (String cue : "wood silk draw ring jab1 jab2 jab3 jab4 perfect crest1 crest2 crest3 ebb shield break step guard catch dodge sweep rush wave fracture flurry".split(" ")) CENDU.put(cue,register("cendu_"+cue));
     }
+    private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> QINUO=new java.util.HashMap<>();
+    static {
+        for (String cue : "shot rail reload perfect deploy repair break assemble fort salvo chirp angle zero expensive full air three".split(" "))
+            QINUO.put(cue,register("qinuo_"+cue));
+    }
+    public static SoundEvent qinuo(String cue) { return QINUO.get(cue).get(); }
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> JIE = new java.util.HashMap<>();
     static {
         for (String cue : "draw hook hit tear reset swing rise enter return fold duel pulse select pass miss harvest alone".split(" "))

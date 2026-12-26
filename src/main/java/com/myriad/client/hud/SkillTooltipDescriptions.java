@@ -259,6 +259,21 @@ public final class SkillTooltipDescriptions {
             lines.add(rainbowArtilleryLine(ShotForm.FIXED));
             lines.add(rainbowArtilleryLine(ShotForm.MOBILE));
         }
+        if (skill.role().equals("qinuo") && skill.index()>=2) {
+            double attack=Double.isFinite(physical)?physical:innatePhysical;
+            double k=com.myriad.character.skills.qinuo.OrbitRules.k(rank);
+            if (skill.index()==3) {
+                for (var gun:com.myriad.character.skills.qinuo.OrbitRules.Gun.values()) {
+                    lines.add(text("qinuo.form_detail",text("qinuo.gun."+gun.ordinal()),gun.capacity,
+                            gun.range,AbilityFormulaText.amount(attack*gun.scale)));
+                }
+            } else if (skill.index()==5) lines.add(text("qinuo.link_detail",
+                    AbilityFormulaText.amount(attack*.07),AbilityFormulaText.amount(attack*.80)));
+            else if (skill.index()==6) lines.add(text("qinuo.armor_detail",AbilityFormulaText.amount(1.30*attack*k),
+                    AbilityFormulaText.amount(.65*attack*k),AbilityFormulaText.amount(1.50*attack*k)));
+            else if (skill.index()==7) lines.add(text("qinuo.fort_detail",AbilityFormulaText.amount(.24*attack*k),
+                    AbilityFormulaText.amount(1.10*attack*k),AbilityFormulaText.amount(.55*attack*k)));
+        }
         if (currentRole && skill.role().equals("shuo") && !skill.isPassive()) {
             String form = ShuoForms.name(skill.getId(), ClientDataHolder.syncedCounter("g1_shuo_drawn") > 0,
                     ClientDataHolder.buffTicks(skill.getId() + "_recast") > 0);
