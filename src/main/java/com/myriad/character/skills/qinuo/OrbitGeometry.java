@@ -24,6 +24,7 @@ public final class OrbitGeometry {
             case PILLAR -> {
                 int id=(int)p.angle();
                 String model=id==0?"falcon":id==1?"chongming":"core";
+                if (reduced && id<2) model+="_far";
                 Vec3 at=a.add(0,.034*phase,0);
                 double size=r*1.42;
                 Vec3 tip=at.add(dir.scale(MODELS.tipOffset(model,size)));

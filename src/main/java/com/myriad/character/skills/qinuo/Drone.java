@@ -14,6 +14,7 @@ final class Drone {
     enum Phase { ESCORT, FLIGHT, PLACED, RETURN, BROKEN }
     final int id;
     Phase phase = Phase.ESCORT;
+    Phase publishedPhase;
     Vec3 pos = Vec3.ZERO, destination, aim;
     LivingEntity lastTarget;
     long lastHit, landed, fix, over, cool, qReady, wReady, brace;
@@ -43,8 +44,7 @@ final class Drone {
     }
     AABB box() { return new AABB(pos,pos).inflate(.58,.72,.58); }
     Vec3 shoulder(QinuoState s) {
-        Vec3 f = Vec3.directionFromRotation(0,s.p.getYRot());
-        return s.p.getEyePosition().add(f.z*(id==0?.84:-.84),.26,f.x*(id==0?-.84:.84));
+        return OrbitPose.shoulder(s.p.getEyePosition(),s.p.getYRot(),id);
     }
     void set(QinuoState s,Phase next) {
         var before = s.gun();
