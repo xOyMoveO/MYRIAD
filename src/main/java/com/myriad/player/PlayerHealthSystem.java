@@ -20,7 +20,8 @@ public final class PlayerHealthSystem {
         double base = CharacterType.balancedInitialHp(type);
         double growth = type.growthHp() * Math.max(0, data.getLevel() - 1);
         if (com.myriad.character.FirstGroupSkills.active(data.getCharacterId())) {
-            base = com.myriad.character.FirstGroupGrowth.health(data.getCharacterId(), data.getLevel());
+            base = com.myriad.character.FirstGroupGrowth.health(data.getCharacterId(), data.getLevel())
+                    + com.myriad.character.FirstGroupGrowth.purchasedHealth(data.firstGroupAttribute("defense"));
             growth = 0;
         }
         float oldMax = data.getModMaxHealth();

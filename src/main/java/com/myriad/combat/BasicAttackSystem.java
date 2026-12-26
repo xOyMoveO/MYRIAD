@@ -59,6 +59,7 @@ public final class BasicAttackSystem {
     public static boolean canAttackNow(ServerPlayer player, PlayerData data) {
         return player.isAlive() && !player.isSpectator()
                 && !com.myriad.character.skills.shuo.ShuoCombat.blocked(player)
+                && !com.myriad.character.skills.chixiao.ChixiaoValor.isBracing(player)
                 && data.getPlacementType() == 0
                 && TrainingGround.canFight(player);
     }

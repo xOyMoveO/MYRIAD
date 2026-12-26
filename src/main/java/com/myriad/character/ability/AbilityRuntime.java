@@ -5,6 +5,7 @@ import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.combat.effect.FrozenControlSystem;
 import com.myriad.combat.effect.KnockbackBuffer;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
 import com.myriad.combat.effect.SilenceSystem;
 import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.game.arena.JiarenManager;
@@ -386,6 +387,7 @@ public final class AbilityRuntime {
         if(!valid(p)||!castPhase(p,skill)||!skill.role().equals(d.getCharacterId())||skill.isPassive())return null;
         var selected=FirstGroupSkills.resolve(CharacterType.byId(d.getCharacterId()),skill.slot(),d.getSkillLevels());
         if(selected!=skill)return null;
+        if(ChixiaoValor.isBracing(p)){InputFailure.CHANNEL.send(p);return null;}
         var control = controlFailure(p,d);
         if(!skill.canCastWhileControlled() && control != null){control.send(p);return null;}
         if(!TrainingMode.isEnabled(p)&&!learned(d,skill)&&!com.myriad.character.skills.jie.JieState.innerKey(p,skill)){InputFailure.UNLEARNED.send(p);return null;}
@@ -436,7 +438,7 @@ public final class AbilityRuntime {
         boolean parallel=o.preparing!=null&&skill.castsDuringWindup(c);
         var control = controlFailure(p,d);
         if(control!=null){control.send(p);return;}
-        if(!parallel&&o.channelUntil>c.now()){InputFailure.CHANNEL.send(p);return;}
+        if(ChixiaoValor.isBracing(p)||(!parallel&&o.channelUntil>c.now())){InputFailure.CHANNEL.send(p);return;}
         if(moving(p)||(!parallel&&inputRecoveryRemaining(p,skill)>0)){InputFailure.LINK.send(p);return;}
         var resource = resourceFailure(c);
         if(resource!=null){resource.send(p);return;}
@@ -592,7 +594,7 @@ public final class AbilityRuntime {
         Cast c = context(p, skill);
         Owner o = c.owner;
         boolean controlBreak = skill.canCastWhileControlled() && controlled(p);
-        if (o.preparing != null || o.channelUntil > c.now()) return false;
+        if (ChixiaoValor.isBracing(p) || o.preparing != null || o.channelUntil > c.now()) return false;
         if (!controlBreak && moving(p) && !skill.canCastDuringMotion(c)) return false;
         if (!controlBreak && inputRecoveryRemaining(p, skill) > 0) return false;
         return resourceFailure(c) == null;

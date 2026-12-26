@@ -51,7 +51,8 @@ public final class FirstGroupGrowth {
     public static final double BASE_HEALTH_REGEN = 2;
     public static final double BASE_CRIT_DAMAGE = 150;
     public static final double SPEED_ATTACK_GAIN = .06;
-    public static final double DEFENSE_GAIN = 5.0;
+    public static final double DEFENSE_GAIN = 10.0;
+    public static final double DEFENSE_HEALTH_GAIN = 45.0;
     private static final List<Long> PRICES = purchasePrices();
 
     public record InnateStats(double physicalAttack, double spellPower, double physicalDefense,
@@ -178,10 +179,7 @@ public final class FirstGroupGrowth {
             case "wisdom" -> nextGain(ModAttributes.SPELL_POWER, innate.spellPower(), purchasedSpellPower(1), rank) > 0;
             case ATTACK_SPEED -> nextAttackSpeedGain(innate, rank, specialization) > 0;
             case MOVEMENT_SPEED -> nextMovementSpeedGain(rank, movementPerPoint) > 0;
-            case "defense" -> nextGain(ModAttributes.PHYSICAL_DEFENSE, innate.physicalDefense(), DEFENSE_GAIN, rank,
-                    STEELBONE.value(rank, specialization), STEELBONE.value(rank + 1, specialization)) > 0
-                    || nextGain(ModAttributes.MAGIC_RESISTANCE, innate.magicResistance(), DEFENSE_GAIN, rank,
-                    SPIRIT_ARMOR.value(rank, specialization), SPIRIT_ARMOR.value(rank + 1, specialization)) > 0;
+            case "defense" -> true;
             case "cooldown" -> true;
             default -> false;
         };
@@ -208,6 +206,10 @@ public final class FirstGroupGrowth {
 
     public static double purchasedSpellPower(int wisdomPoints) {
         return 20.0 * wisdomPoints;
+    }
+
+    public static double purchasedHealth(int defensePoints) {
+        return DEFENSE_HEALTH_GAIN * Math.max(0, defensePoints);
     }
 
     /** Level-one innate physical attack, the reference for bonus physical damage. */
@@ -271,7 +273,13 @@ public final class FirstGroupGrowth {
                 d.specialization(key),movementSpeedPerPoint(p));
         if(error!=null){p.sendSystemMessage(Component.translatable(error));return false;}
         if(!free)d.spendGold((int)price(key,rank));
-        d.setFirstGroupAttribute(key,rank+1);apply(p,d);PlayerDataProvider.syncToClient(p);return true;
+        float oldMax = d.getModMaxHealth();
+        d.setFirstGroupAttribute(key,rank+1);apply(p,d);
+        float newMax = d.getModMaxHealth();
+        if (newMax > oldMax && p.isAlive()) {
+            p.setHealth(Math.min(newMax, p.getHealth() + (newMax - oldMax)));
+        }
+        PlayerDataProvider.syncToClient(p);return true;
     }
     public static void initialize(ServerPlayer p,PlayerData d){
         if(!FirstGroupSkills.active(d.getCharacterId()))return;

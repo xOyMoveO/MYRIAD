@@ -43,4 +43,20 @@ public final class AbilityFormulaText {
         text=replace(text,N+"＋r",m->number(n(m,1)+rank));
         return text;
     }
+
+    /** Evaluate both skill-rank formulas and hero-level scaling formulas for live UI readability. */
+    public static String evaluate(String description, int rawRank, int rawHeroLevel,
+            double spellPower, double bonusPhysicalAttack) {
+        String text = evaluate(description, rawRank, spellPower);
+        int heroLevel = Math.max(1, rawHeroLevel);
+        double ap = Double.isFinite(spellPower) ? spellPower : 0.0;
+        double bonusAd = Double.isFinite(bonusPhysicalAttack) ? bonusPhysicalAttack : 0.0;
+        text = replace(text,
+                N + "\\s*[＋+]\\s*" + N + "\\((?:等级|Lv)\\s*[－-]\\s*1\\)\\s*[＋+]\\s*" + N + "%\\s*法强",
+                m -> amount(n(m, 1) + n(m, 2) * (heroLevel - 1) + n(m, 3) * ap / 100.0));
+        text = replace(text,
+                N + "\\s*[＋+]\\s*" + N + "\\((?:等级|Lv)\\s*[－-]\\s*1\\)\\s*[＋+]\\s*" + N + "%\\s*额外物攻",
+                m -> amount(n(m, 1) + n(m, 2) * (heroLevel - 1) + n(m, 3) * bonusAd / 100.0));
+        return text;
+    }
 }

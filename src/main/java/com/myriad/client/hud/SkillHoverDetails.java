@@ -30,7 +30,8 @@ import net.minecraft.network.chat.Component;
 
 /** Short, localized learning previews. All live inputs belong to the panel owner's snapshot. */
 public record SkillHoverDetails(String name, String group, String rank, boolean locked, String summary,
-        String costs, List<String> metrics, String condition, String usual) {
+        String costs, List<String> metrics, List<SkillTooltipDescriptions.MetricLine> metricEntries,
+        boolean hasDamage, String condition, String usual) {
     private static final String PREFIX = "screen.myriad.hover.";
     private static final String[] GROUPS = {"passive", "regular", "main", "ultimate"};
     private record Metric(Integer damage, Integer support, List<List<String>> values) {}
@@ -81,8 +82,19 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         String group = text("screen.myriad.g1." + GROUPS[skill.index() / 2]);
         if (opposite >= 0) group += (skill.index() % 2 == 0 ? " A" : " B");
         String normal = text(prefix + "summary");
+        PlayerDataPayload liveSnapshot = skill.role().equals(data.characterId()) ? data : null;
+        var liveAttrs = liveSnapshot == null ? Map.<String, Double>of() : liveSnapshot.attrs();
+        double livePower = liveAttrs.getOrDefault(ModAttributes.SPELL_POWER.value().getDescriptionId(),
+                FirstGroupGrowth.baselineSpellPower());
+        var liveRole = CharacterType.byId(skill.role());
+        double liveAttack = liveAttrs.getOrDefault(ModAttributes.PHYSICAL_ATTACK.value().getDescriptionId(),
+                FirstGroupGrowth.baselinePhysicalAttack(liveRole));
+        double liveBonusPhysical = FirstGroupGrowth.bonusPhysicalAttack(liveRole, liveAttack);
+        int liveHeroLevel = liveSnapshot == null ? 1 : Math.max(1, liveSnapshot.level());
         String condition = Language.getInstance().has(prefix + "limit")
-                ? SkillTooltipDescriptions.fieldText(skill, prefix + "limit", rank) : "";
+                ? AbilityFormulaText.evaluate(SkillTooltipDescriptions.fieldText(skill, prefix + "limit", rank),
+                        rank, liveHeroLevel, livePower, liveBonusPhysical)
+                : "";
         boolean assigned = !skill.isPassive()
                 && FirstGroupSkills.resolve(CharacterType.byId(skill.role()), skill.slot(), ranks) == skill;
         if (preview && assigned && data.training() && CombatHudSkillRules.learned(skill, paid, true))
@@ -102,14 +114,17 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         else if (shuo) variant = ClientDataHolder.syncedCounter("g1_shuo_drawn") > 0 ? "drawn" : "sheathed";
         String summary = variant.isEmpty() ? normal : text(prefix + variant);
         String costs = "";
-        List<String> metrics;
-        if (skill instanceof RainbowShell shell && shotForm != ShotForm.NORMAL) {
+        var entries = new ArrayList<SkillTooltipDescriptions.MetricLine>();
+        boolean hasDamage = false;
+        if (skill instanceof RainbowShell && shotForm != ShotForm.NORMAL) {
             summary = label("mode" + yike.mode());
             costs = mana(skill, data, rank, preview) + " · " + label("next_shot", seconds(yike.nextShot()));
-            metrics = List.of(label("shells", yike.shells()), SkillTooltipDescriptions.rainbowArtilleryLine(shotForm));
+            entries.add(new SkillTooltipDescriptions.MetricLine(
+                    SkillTooltipDescriptions.MetricKind.STAT, label("shells", yike.shells()), ""));
+            entries.add(new SkillTooltipDescriptions.MetricLine(
+                    SkillTooltipDescriptions.MetricKind.STAT, SkillTooltipDescriptions.rainbowArtilleryLine(shotForm), ""));
         } else {
             String metricId = shuo ? id + "." + variant : id;
-            var rows = new ArrayList<String>();
             if (recast > 0) {
                 costs = label("second") + " · " + label("recast_time", seconds(recast));
             } else if (!skill.isPassive()) {
@@ -117,51 +132,64 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
             }
             if (recast == 0 || shuo) {
                 if (Language.getInstance().has(prefix + "fields")) {
-                    rows.add(SkillTooltipDescriptions.fieldText(skill, prefix + "fields", rank));
+                    String resolvedFields = AbilityFormulaText.evaluate(
+                            SkillTooltipDescriptions.fieldText(skill, prefix + "fields", rank),
+                            rank, liveHeroLevel, livePower, liveBonusPhysical);
+                    for (String row : SkillTextFormatter.splitFieldRows(resolvedFields)) {
+                        entries.add(new SkillTooltipDescriptions.MetricLine(
+                                SkillTooltipDescriptions.MetricKind.STAT, row, ""));
+                    }
                 }
                 if (skill instanceof RainbowShell) {
-                    rows.add(SkillTooltipDescriptions.rainbowArtilleryLine(ShotForm.FIXED));
-                    rows.add(SkillTooltipDescriptions.rainbowArtilleryLine(ShotForm.MOBILE));
+                    entries.add(new SkillTooltipDescriptions.MetricLine(
+                            SkillTooltipDescriptions.MetricKind.STAT,
+                            SkillTooltipDescriptions.rainbowArtilleryLine(ShotForm.FIXED), ""));
+                    entries.add(new SkillTooltipDescriptions.MetricLine(
+                            SkillTooltipDescriptions.MetricKind.STAT,
+                            SkillTooltipDescriptions.rainbowArtilleryLine(ShotForm.MOBILE), ""));
                 }
                 var fields = METRICS.getOrDefault(metricId, List.of());
-                PlayerDataPayload live = skill.role().equals(data.characterId()) ? data : null;
                 for (int index = 0; index < fields.size(); index++) {
                     var metric = fields.get(index);
-                    String value;
                     if (metric.damage != null) {
-                        value = SkillTooltipDescriptions.hoverDamage(skill, metric.damage, rank, live);
+                        var entry = SkillTooltipDescriptions.hoverDamageEntry(skill, metric.damage, rank, liveSnapshot);
+                        if (entry != null) {
+                            entries.add(entry);
+                            hasDamage = true;
+                        }
                     } else if (metric.support != null) {
                         continue; // All support amounts are rendered from the combat definition below.
                     } else {
-                        var args = metric.values.stream().map(values -> values.get(Math.clamp(rank - 1, 0, values.size() - 1))).toArray();
-                        value = text("skill.myriad." + metricId + ".hover.stat" + index, args)
-                                + metricGrowthSuffix(metric.values, rank, skill.maxRank());
+                        var args = metric.values.stream()
+                                .map(values -> values.get(Math.clamp(rank - 1, 0, values.size() - 1))).toArray();
+                        String primary = text("skill.myriad." + metricId + ".hover.stat" + index, args);
+                        String growth = metricGrowthSuffix(metric.values, rank, skill.maxRank());
+                        if (!primary.isEmpty()) {
+                            entries.add(new SkillTooltipDescriptions.MetricLine(
+                                    SkillTooltipDescriptions.MetricKind.STAT, primary, growth));
+                        }
                     }
-                    if (!value.isEmpty()) rows.add(value);
                 }
-                var attrs = live == null ? Map.<String, Double>of() : live.attrs();
-                double power = attrs.getOrDefault(ModAttributes.SPELL_POWER.value().getDescriptionId(),
-                        FirstGroupGrowth.baselineSpellPower());
-                var role = CharacterType.byId(skill.role());
-                double attack = attrs.getOrDefault(ModAttributes.PHYSICAL_ATTACK.value().getDescriptionId(),
-                        FirstGroupGrowth.baselinePhysicalAttack(role));
-                double bonusPhysical = FirstGroupGrowth.bonusPhysicalAttack(role, attack);
                 for (var amount : skill.supportAmounts()) {
                     if (skill.getId().equals("shuo_qiaofan") && variant.equals("drawn")) continue;
-                    rows.add(SkillTooltipDescriptions.supportLine(amount, rank, skill.maxRank(), power, bonusPhysical));
+                    entries.add(SkillTooltipDescriptions.supportEntry(
+                            amount, rank, skill.maxRank(), livePower, liveBonusPhysical));
                 }
                 for (int i = 0; i < skill.damageFormulas().size(); i++) {
                     final int index = i;
-                    if (fields.stream().anyMatch(metric -> java.util.Objects.equals(metric.damage, index))) continue;
+                    if (fields.stream().anyMatch(metric -> Objects.equals(metric.damage, index))) continue;
                     if (shuo && !combatFormSegment(skill.getId(), i, variant)) continue;
-                    String line = SkillTooltipDescriptions.hoverDamage(skill, i, rank, live);
-                    if (!line.isEmpty()) rows.add(line);
+                    var entry = SkillTooltipDescriptions.hoverDamageEntry(skill, i, rank, liveSnapshot);
+                    if (entry != null) {
+                        entries.add(entry);
+                        hasDamage = true;
+                    }
                 }
             }
-            metrics = rows;
         }
+        List<String> metrics = entries.stream().map(SkillTooltipDescriptions.MetricLine::plainText).toList();
         return new SkillHoverDetails(SkillTooltipDescriptions.abilityName(skill), group, status, locked, summary,
-                costs, metrics, condition, summary.equals(normal) ? "" : normal);
+                costs, metrics, List.copyOf(entries), hasDamage, condition, summary.equals(normal) ? "" : normal);
     }
 
     private static boolean combatFormSegment(String id, int index, String variant) {
