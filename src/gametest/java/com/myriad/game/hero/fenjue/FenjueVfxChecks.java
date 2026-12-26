@@ -18,6 +18,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class FenjueVfxChecks {
     public static void verify(GameTestHelper h){
         h.assertTrue(FlameStepSkill.DISTANCE==8&&FlameBurstSkill.RADIUS==6,"Requested 8-block dash / 6-block burst");
+        verifyPixelGrid(h);
         int frames=0,recipes=0;
         try{
             var palette=new HashSet<Integer>();
@@ -38,7 +39,12 @@ public final class FenjueVfxChecks {
                     h.assertTrue(solid>100,"Substantial bright body, not only transparent mist");
                 }
             }
-            h.assertTrue(palette.size()>256,"High-definition true-color fire/ember gradient across the set");
+            h.assertTrue(palette.size()>=5&&palette.size()<=8,"Shared limited ember palette");
+            try(var in=FenjueVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_pixel_stream.png")){
+                var image=ImageIO.read(in);
+                h.assertTrue((image.getRGB(132,132)>>>24)==255 && (image.getRGB(132,132)>>8&255)>190,
+                        "Blade heat strips sample the luminous stream core");
+            }
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
         for(int variant=0;variant<8;variant++)for(int kind:new int[]{SEAL,BURST,ARC,BEAM,PILLAR,SHIELD,TRAIL,FLIGHT,CHARGE,WALL})
             for(Vec3 direction:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(.6,-.4,.8)))
@@ -65,5 +71,34 @@ public final class FenjueVfxChecks {
         }
         h.assertTrue(FlameVfxGeometry.ownerOpacity(SHIELD)<.3&&FlameVfxGeometry.ownerOpacity(CHARGE)<.4&&FlameVfxGeometry.ownerOpacity(ARC)==1,"Own guard/charge preserve first-person sight");
         System.out.println("[MYRIAD-FENJUE-VFX] PASS: "+frames+" distinct packed frames, shared palette/alpha/gutters, "+recipes+" full/LOD/3D recipes, bounds/TTL/UV, phase and warning separation");
+    }
+
+    private static void verifyPixelGrid(GameTestHelper h) {
+        var palette = new HashSet<Integer>();
+        for (var name : List.of("hd_fire","pixel_flame","pixel_stream","pixel_slash","crisp_slash",
+                "pixel_embers","hit","pixel_burst","pixel_ring","ground_ring","ground_field")) {
+            String asset = "/assets/myriad/textures/particle/vfx/fenjue_" + name + ".png";
+            try (var in=FenjueVfxChecks.class.getResourceAsStream(asset)) {
+                var im=ImageIO.read(in);
+                int cell=im.getWidth()/4;
+                h.assertTrue(im.getHeight()==cell*2 && cell%8==0,"Four by two cells for "+name);
+                var phases=new HashSet<Integer>();
+                for (int f=0;f<8;f++) {
+                    int hash=1, visible=0;
+                    boolean crisp=true;
+                    for(int y=0;y<cell;y++) for(int x=0;x<cell;x++) {
+                        int u=f%4*cell+x,v=f/4*cell+y;
+                        int pixel=im.getRGB(u,v);
+                        crisp &= pixel==im.getRGB(u&~7,v&~7) && (pixel==0 || pixel>>>24==255);
+                        if ((x|y)%8==0) {
+                            hash=31*hash+pixel;
+                            if(pixel!=0){visible++;palette.add(pixel);}
+                        }
+                    }
+                    h.assertTrue(crisp && visible>0 && phases.add(hash),"Distinct nearest-neighbour pixels: "+name+" "+f);
+                }
+            } catch(java.io.IOException e) { throw new IllegalStateException(e); }
+        }
+        h.assertTrue(palette.size()==8,"All fire sprites share eight opaque colours");
     }
 }

@@ -68,9 +68,9 @@ public final class FurnaceHeat {
 
     private static final Identifier OVERHEAT_AS_ID = Identifier.fromNamespaceAndPath("myriad", "fenjue_overheat_as");
     private static final Identifier OVERHEAT_MS_ID = Identifier.fromNamespaceAndPath("myriad", "fenjue_overheat_ms");
-    private static final DustParticleOptions LOCK_SPARK = new DustParticleOptions(0xFFDC65, 1.1f);
-    private static final DustParticleOptions RED_SPARK = new DustParticleOptions(0xFF5A24, 1.15f);
-    private static final DustParticleOptions MOLTEN_SPARK = new DustParticleOptions(0xFF2E12, 1.35f);
+    private static final DustParticleOptions LOCK_SPARK = new DustParticleOptions(0xFFD37B, .68f);
+    static final DustParticleOptions RED_SPARK = new DustParticleOptions(0xFD7835, .65f);
+    private static final DustParticleOptions MOLTEN_SPARK = new DustParticleOptions(0xFF6426, .78f);
 
     private static final class State {
         int heat;
@@ -325,8 +325,7 @@ public final class FurnaceHeat {
         }
 
         AbilityVisuals.burst(c, center, radius);
-        FurnaceFeedback.sparks(player, primaryTarget, ParticleTypes.LAVA, 8, radius * .35);
-        FurnaceFeedback.sparks(player, primaryTarget, ParticleTypes.FLAME, 12, radius * .35);
+        FurnaceFeedback.sparks(player, primaryTarget, MOLTEN_SPARK, 4, radius * .17);
         level.playSound(null, center.x, center.y + 0.6, center.z,
                 SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.45f, 1.45f);
     }
@@ -377,7 +376,7 @@ public final class FurnaceHeat {
             int st = state(player);
             if (st == STATE_OVERHEAT) {
                 FurnaceFeedback.sparks(player, player, MOLTEN_SPARK, 5, .35);
-                FurnaceFeedback.sparks(player, player, ParticleTypes.SMOKE, 3, .25);
+                FurnaceFeedback.sparks(player, player, ParticleTypes.SMOKE, 1, .20);
             } else if (st == STATE_RED_BLADE || st == STATE_LOCKED_RED) {
                 FurnaceFeedback.sparks(player, player, st == STATE_LOCKED_RED ? LOCK_SPARK : RED_SPARK, 3, .3);
             }
@@ -408,7 +407,7 @@ public final class FurnaceHeat {
         s.overheatUntil = now + OVERHEAT_TICKS;
         applyOverheatModifiers(player);
         ServerLevel level = (ServerLevel) player.level();
-        FurnaceFeedback.sparks(player, player, ParticleTypes.LAVA, 10, .4);
+        FurnaceFeedback.sparks(player, player, MOLTEN_SPARK, 7, .34);
         level.playSound(null, player.getX(), player.getY() + 0.8, player.getZ(),
                 SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.8f, 0.75f);
     }

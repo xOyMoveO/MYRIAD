@@ -25,13 +25,15 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class FenjueMajorViewChecks {
     public static void verify(GameTestHelper h){
         try(var in=FenjueMajorViewChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_hd_fire.png")){
-            var im=ImageIO.read(in);h.assertTrue(im.getWidth()==1024&&im.getHeight()==1024&&im.getColorModel().hasAlpha(),"Power-of-two 512px fire frames in 1024x1024 atlas");
+            var im=ImageIO.read(in);
+            h.assertTrue(im.getWidth()==1024&&im.getHeight()==512&&im.getColorModel().hasAlpha(),"Eight flame cells");
             var hashes=new java.util.HashSet<Integer>();
-            for(int i=0;i<4;i++){int hash=1,visible=0;
-                for(int y=0;y<512;y++)for(int x=0;x<512;x++){
-                    int pixel=im.getRGB(i%2*512+x,i/2*512+y);hash=31*hash+pixel;
-                    if((pixel>>>24)>0){visible++;h.assertTrue(x>=10&&x<502&&y>=10&&y<502,"Safe atlas gutters, no frame bleed");}
-                }h.assertTrue(visible>30000&&hashes.add(hash),"Four real detailed distinct RGBA frames");
+            for(int i=0;i<8;i++){int hash=1,visible=0;
+                for(int y=0;y<256;y++)for(int x=0;x<256;x++){
+                    int pixel=im.getRGB(i%4*256+x,i/4*256+y);hash=31*hash+pixel;
+                    if((pixel>>>24)>0){visible++;h.assertTrue(x>=24&&x<232&&y>=24&&y<232,"Safe atlas gutters");}
+                }
+                h.assertTrue(visible>9000&&hashes.add(hash),"Distinct fire silhouette and visible body");
             }
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
         h.assertTrue(HeavenFireSeaSkill.RANGE==14&&HeavenFireSeaSkill.MIN_HEIGHT==5,"Requested fire-sea range/apex");
@@ -67,7 +69,14 @@ public final class FenjueMajorViewChecks {
         var slab=FlameSurfaceProjection.project(q,v->.5,true,2);h.assertTrue(slab!=null&&Math.abs(slab.a().y-.525)<1E-8,"Ground fissures actually follow slab height with the explicit 0.025 decal clearance");
         h.assertTrue(FlameSurfaceProjection.project(q,v->Double.NaN,true,2)==null,"No ground effect floating over a void");
         h.assertTrue(FlameSurfaceProjection.project(q,v->v.x<0?0:2,true,2)==null,"No texture stretched over a cliff face");
-        h.assertTrue(FlameMajorVfx.sceneLight(0,true)==0xF000F0&&FlameMajorVfx.sceneLight(15<<20,false)==0xF000F0,"Requested bright lava/fire is emissive, rather than dimly terrain-lit");
+        for(int sky=0;sky<=15;sky++)for(int block=0;block<=15;block++){
+            int packed=(sky<<20)|(block<<4);
+            for(boolean ground:new boolean[]{false,true}){
+                int lit=FlameMajorVfx.sceneLight(packed,ground);
+                h.assertTrue(lit==((sky<<20)|(Math.max(block,ground?8:12)<<4)),
+                        "Preserve world sky and brighter local light, with separate coal and flame emission");
+            }
+        }
         var field=new AbilityVfxPayload(1,-1,2,6,AbilityVfxGeometry.SEAL,Vec3.ZERO,new Vec3(0,0,1),5,360,80,100,false);
         h.assertTrue(AbilityVfxGeometry.build(field,10,false).stream().filter(v->flameGround(v.material()))
                 .allMatch(v->v.b().subtract(v.a()).cross(v.c().subtract(v.a())).y>0),"Ground fissure winding faces the player above the floor, not the underside");

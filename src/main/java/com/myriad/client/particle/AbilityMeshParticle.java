@@ -421,15 +421,15 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         q.alpha(),q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV());
             }
             if(majorFlame&&(com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material())
-                    ||q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_HD_FIRE&&recipe.kind()!=AbilityVfxGeometry.SHIELD&&recipe.kind()!=AbilityVfxGeometry.TRAIL)){
+                    ||(q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_HD_FIRE
+                        ||q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_PIXEL_STREAM)&&recipe.kind()!=AbilityVfxGeometry.SHIELD&&recipe.kind()!=AbilityVfxGeometry.TRAIL)){
                 boolean ground = com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material());
                 q = flameRoute ? flameSurface.route(q, level, displayed, ground)
                         : flameSurface.project(q, level, displayed.from().y, ground);
                 if(q==null)continue;
             }
             int light=0xF000F0;
-            if(com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx.owns(recipe)
-                    ||com.myriad.character.skills.fenjue.vfx.FlameStepVfx.finish(recipe)||majorFlame){
+            if(recipe.theme()==2){
                 var center=q.a().add(q.b()).add(q.c()).add(q.d()).scale(.25);var pos=net.minecraft.core.BlockPos.containing(center);
                 int block=level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,pos),sky=level.getBrightness(net.minecraft.world.level.LightLayer.SKY,pos);
                 light=majorFlame?com.myriad.character.skills.fenjue.vfx.FlameMajorVfx.sceneLight((block<<4)|(sky<<20),com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material()))

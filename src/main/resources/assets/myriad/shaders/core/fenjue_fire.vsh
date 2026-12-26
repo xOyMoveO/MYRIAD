@@ -21,13 +21,17 @@ layout(location = 3) out vec4 vertexColor;
 layout(location = 4) out vec3 worldPosMod;
 layout(location = 5) out float viewDistance;
 
+layout(location = 6) out vec3 groundCell;
+
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
 
     sphericalVertexDistance = fog_spherical_distance(Position);
     cylindricalVertexDistance = fog_cylindrical_distance(Position);
     texCoord0 = UV0;
-    vertexColor = Color * sample_lightmap(Sampler2, UV2);
+    ivec2 grid = UV2 >> 8;
+    groundCell = vec3(vec2(grid & 63) / 16.0 - 1.0625, grid.y > 64 ? 3.0 : (grid.x == 0 ? 0.0 : (grid.x > 64 ? 2.0 : 1.0)));
+    vertexColor = Color * sample_lightmap(Sampler2, UV2 & 255);
 
     // Modulo-64 world coordinates stay high-precision anywhere in the world and lock turbulence to world space.
     ivec3 camMod = CameraBlockPos - (CameraBlockPos / 64) * 64;
