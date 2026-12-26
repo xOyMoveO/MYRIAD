@@ -36,7 +36,9 @@ import net.minecraft.world.phys.Vec3;
 
 /** Fires registered attacks at a same-level, unpurchased Tianxing through normal match damage rules. */
 public final class CherryHeroDamageChecks {
-    private static final double MITIGATION = 100.0 / 145.0;
+    private static double tianxingDefense(int level) {
+        return 45 + 6 * (level - 1);
+    }
     private static final int END_TICK = 710;
     private static final int HERO_START = 7;
 
@@ -181,9 +183,10 @@ public final class CherryHeroDamageChecks {
                         learn(h, t.ally, 2);
                     }
                     t.previous = t.victim.getHealth();
-                    h.assertTrue(t.victim.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE) == 45
-                                    && t.victim.getAttributeValue(ModAttributes.MAGIC_RESISTANCE) == 45,
-                            "Unpurchased Tianxing starts with 45 physical and magic defense");
+                    double defense = tianxingDefense(action.level);
+                    h.assertTrue(t.victim.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE) == defense
+                                    && t.victim.getAttributeValue(ModAttributes.MAGIC_RESISTANCE) == defense,
+                            "Unpurchased Tianxing at level " + action.level + " has " + defense + " of each defense");
                     trials.add(t);
                 }
             }
@@ -355,19 +358,32 @@ public final class CherryHeroDamageChecks {
     }
 
     private static void verify(GameTestHelper h, Trial t) {
-        double attack = (t.action.role.equals("luoxia") ? 100 : 65) + 15*t.build.strength;
-        double s = t.build.strength, w = t.build.wisdom;
+        // The one-point deltas below are per 15 attack / 20 spell power. Include growth
+        // above the Lv1 baseline even for the zero-purchase sample of a Lv2 or Lv4 action.
+        var role = com.myriad.character.CharacterType.byId(t.action.role);
+        double s = t.build.strength + RoleStatGrowthChecks.attackGrowth(role, t.action.level) / 15.0;
+        double w = t.build.wisdom + RoleStatGrowthChecks.spellGrowth(role, t.action.level) / 20.0;
+        double attack = (t.action.role.equals("luoxia") ? 100 : 65) + 15 * s;
+        double mitigation = 100 / (100 + tianxingDefense(t.action.level));
         double[] expected = switch (t.action) {
             case FIXED_SHOT -> new double[]{(111.5+11*w)*.65};
             case MOBILE_SHOT -> new double[]{(111.5+11*w)*.55};
-            case EDGE -> new double[]{attack+52+6*s};
+            case EDGE -> new double[]{attack+52+9*s};
             case GUARD_DRAW -> new double[]{attack+70+7.5*s};
-            case ARMOR_MARK -> new double[]{111.5+11*w,80.5+7*w,284.5+23*w+58+4*w};
-            case ECHO -> new double[]{95+10*w,93.5+9*w,370.5+27*w+71.9+5*w};
+            // Lv4 activates the second passive rank. W and the three-mark proc both scale by .25 AP.
+            case ARMOR_MARK -> {
+                double bombard = 284.5 + 23*w;
+                // The target stands on W's prism. The three pieces of shrapnel hit
+                // together on the following tick, halving after each contact.
+                double shards = bombard * .30 * (1 + .5 + .25);
+                yield new double[]{111.5+11*w, 57.5+5*w, bombard+66.5+5*w, shards};
+            }
+            // Q precedes the slow field. The boundary grants one mark, then R consumes that mark.
+            case ECHO -> new double[]{95+10*w,93.5+9*w,370.5+27*w+51.6+4.4*w};
             case WALL_HAMMER -> new double[]{90+75.0/14*s,35+15.0/7*s,attack+30+3.75*s};
             case WALL_CHARGE -> new double[]{170+9*s,45+3*s};
-            case YIKE_DENIAL -> new double[]{80.5+7*w};
-            case BEAM -> repeated(77.5+5*w, 6);
+            case YIKE_DENIAL -> new double[]{57.5+5*w};
+            case BEAM -> repeated(77.5+5*w, 5);
             case BOMBARD -> new double[]{284.5+23*w};
             case NEEDLE -> new double[]{95+10*w};
             case BOUNDARY -> new double[]{93.5+9*w};
@@ -376,37 +392,43 @@ public final class CherryHeroDamageChecks {
             case PENETRATE -> new double[]{370.5+27*w};
             case HAMMER -> new double[]{90+75.0/14*s};
             case CHARGE -> new double[]{170+9*s};
-            case RETREAT -> new double[]{40.2+4.5*s,26.8+3*s};
+            // Q's return slash leaves a 50% wound. Completing the sheathe detonates it at +20%.
+            case RETREAT -> new double[]{40.2+9*s,26.8+10.5*s,(26.8+10.5*s)*.50*1.20};
             case SWEEP -> new double[]{78.5+7.5*s};
-            case COUNTER -> new double[]{62+7.5*s};
-            case FLASH -> new double[]{71.4+4.5*s,47.6+3*s};
+            case COUNTER -> new double[]{(62+7.5*s)*1.15};
+            case FLASH -> new double[]{71.4+7.5*s,47.6+7.5*s};
             case TAILWIND -> new double[]{81.5+7.5*s};
-            case LINE -> new double[]{81.3+4.5*s,54.2+3*s};
+            case LINE -> new double[]{81.3+4.5*s,54.2+12*s};
             case DOUBLE -> new double[]{55.5+3.75*s,55.5+3.75*s};
             case EXECUTE -> new double[]{368+12*s};
             case BREAK -> new double[]{276+12*s};
             case MOON -> new double[]{118+24.0/7*s,118+24.0/7*s,187+36.0/7*s};
             case FINISH -> new double[]{320.5+12*s};
-            case SHUO_BASIC, RIVET_BASIC, KEHENG_BASIC, YIKE_BASIC, NORMAL -> new double[]{attack};
-            case QUICK -> new double[]{attack, attack};
-            case FULL -> new double[]{attack * 1.21};
+            case SHUO_BASIC, RIVET_BASIC, KEHENG_BASIC, YIKE_BASIC -> new double[]{attack};
+            case NORMAL -> new double[]{attack * 1.18};
+            case QUICK -> new double[]{attack * 1.18, attack * 1.18};
+            case FULL -> new double[]{attack * 1.21 * 1.18};
             case SHELL -> new double[]{111.5 + 11*w};
             case MARK -> new double[]{52 + 4.5*s};
             case BURST -> new double[]{50+3*s, 50+3*s, 25+1.5*s};
             case LAST_SUN -> new double[]{150+7.5*s};
-            case FAN -> new double[]{70+4*s, 70+4*s, 70+4*s};
+            case FAN -> repeated(70+9*s, 3);
             case SUNSET -> new double[]{175+12*s};
             case SECOND -> new double[]{(175+12*s)*180/260};
             case THIRD -> new double[]{(175+12*s)*125/260};
-            case BASIC_SUN -> new double[]{attack,150+7.5*s};
-            case COMBO -> new double[]{52+4.5*s, 150+7.5*s+25+10.5*s, attack};
+            case BASIC_SUN -> new double[]{attack*1.18,150+7.5*s};
+            case COMBO -> {
+                double mark = 52 + 4.5*s;
+                double missingBonus = .12 * mark * mitigation;
+                yield new double[]{mark, 150+7.5*s+missingBonus+25+10.5*s, attack*1.18};
+            }
             case FOCUS -> new double[]{150+7.5*s, 111.5+11*w};
         };
         h.assertTrue(t.hits.size() == expected.length,
                 t.action + " expected " + expected.length + " hits, observed " + t.hits);
         for (int i=0; i<expected.length; i++) {
-            h.assertTrue(Math.abs(expected[i]*MITIGATION - t.hits.get(i)) < ((t.action == Action.SHUO_BASIC || t.action == Action.RIVET_BASIC || t.action == Action.EDGE || t.action == Action.GUARD_DRAW || t.action == Action.WALL_HAMMER && i == 2) ? expected[i]*MITIGATION*.05 + .04 : .04),
-                    t.action + " hit " + i + " expected " + expected[i]*MITIGATION + " got " + t.hits);
+            h.assertTrue(Math.abs(expected[i]*mitigation - t.hits.get(i)) < ((t.action == Action.SHUO_BASIC || t.action == Action.RIVET_BASIC || t.action == Action.EDGE || t.action == Action.GUARD_DRAW || t.action == Action.WALL_HAMMER && i == 2) ? expected[i]*mitigation*.05 + .04 : .04),
+                    t.action + " hit " + i + " expected " + expected[i]*mitigation + " got " + t.hits);
         }
     }
 }

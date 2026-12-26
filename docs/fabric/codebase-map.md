@@ -16,9 +16,9 @@
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
-| `game/ai/` | 无客户端 AI 参赛席位、首批 6 人池（`AiHeroPool`）、自然选角（`AiDraftSelector`）、服务端玩家实体（`AiHeroPlayer`）、内存连接适配、权威运动控制、合法动作网关、数值辅助执行与停摆恢复/清场运行时（`AiMatchRuntime`） |
-| `game/ai/engine/` | 分层感知与 3D 视线／特权战术情报（`AiObservation`、`AiPerceptionBuilder`）、三档反应延迟与失联记忆（`AiReactionBuffer`）、敌方泉水／塔后防线与防御建筑安全法典（`AiTerritorySafety`）、`noBlockCollision` 物理精确 C-space 1 格 3D 导航网格、宽体扫掠走廊、O(1) 流场＋在线受阻修复、平地疾跑跳与闭环防切角导航器（`AiArenaNavGrid`、`AiNavigator`）、团队集火／实弹闪避／基地危急强制回防／PvE 意图门控微操（`AiMicroEngine`）、错峰预算调度、近战跳劈触发与降级遥测（`AiSchedulerBudget`、`AiTacticalBrain`） |
-| `game/ai/tactics/` | 阵营级正交分工与时空 ETA 调度指挥（`AiTeamCoordinator`）、樱隙 3v3 宏观推进、水晶危急远端回城、刷野承诺、动态辅助跟防与裂隙蟹外圈站位（`AiMacroPlanner`）、7 种团队信号协作与冲突裁决（`AiTeamSignalCoordinator`）、6 角色双流派动态养成、永久属性攒钱保护与战略视野插眼（`AiProgressionManager`）、首批 6 角色招牌打法、近战跳劈下落窗同步、位移安全门控与落霞拟真拉弓节奏路由（`AiHeroCombatRouter`、`AiBrainFactory`） |
+| `game/ai/` | 无客户端 AI 参赛席位与六角色池（`AiHeroPool`）、选角（`AiDraftSelector`）、玩家实体与连接（`AiHeroPlayer`、`AiPacketListener`）、随转向修正的移动输入与物品使用速度（`AiMotionController`）、战斗与养成请求（`AiActionGateway`）、独立数值辅助（`AiStatAssist`）、准备倒计时的中路区块预载和对局生命周期（`AiMatchRuntime`）及逐席行为记录（`AiMatchTelemetry`） |
+| `game/ai/engine/` | 三档共用的可见信息和本人视线（`AiObservation`、`AiPerceptionBuilder`）、反应延迟、预判与失联记忆（`AiReactionBuffer`）、目标选择、追击进展、撤退绕人和弹道躲避（`AiMicroEngine`、`AiRetreatStep`、`AiCombatFootwork`）、塔区和泉水安全（`AiTerritorySafety`）、分刻预热、流场、避塔绕障和脱困（`AiArenaNavGrid`、`AiNavigator`）、错峰调度、宏观与微操的计划交接和耗时统计（`AiSchedulerBudget`、`AiTacticalBrain`） |
+| `game/ai/tactics/` | `AiBrainFactory` 组装控制器。`AiTeamOrders` 汇合同档已释放的观测，核对其他难度席位在相应时点的参与资格及本席队令时效。`AiTeamCoordinator` 选定职责和接替人，`AiRouteEstimate`、`AiArrival` 估计绕行与到场时机，`AiMacroPlanner`、`AiTeamSignalCoordinator` 处理采纳、紧急中断和队友信号，见[团队决策与执行](../research/ai-team-decision.md)。`AiProgressionManager` 负责两套构筑及补给。`AiHeroCombatRouter` 处理六名角色出手、撤退转向和前摇瞄准，`AiFarmTarget`、`AiSupportPlan`、`AiSkillPlacement` 分别处理兵线与野怪的目标身份、支援预判和技能选点 |
 | `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
 | `game/lobby/` | 大厅系统、匹配队列、安全区、大厅实体/星盘、早退重开与全量重置 |
@@ -58,10 +58,10 @@
 | 子目录 | 职责 |
 | --- | --- |
 | `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
-| `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查 |
+| `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查。AI 选角与点名替补见 `AiDraftAndLifecycleChecks`，视野与反应见 `AiPerceptionChecks`、`AiFairVisionAndMicroChecks`，走位与导航见 `AiSkirmishChecks`、`AiMovementChecks`、`AiGridWarmupChecks`。`AiStrategyChecks` 调用 `AiTeamDecisionChecks` 检查共同观测、岗位接替与紧急回防。争蟹距离和角色操作见 `AiMacroAndHeroRosterChecks`、`AiHeroDecisionsChecks`。六席指定构筑完整局与五席性能检查见 `AiFullMatchChecks`、`AiIntegrationAndPerfChecks`。导入地图时，`AiMapFixture` 在分配席位前核对独立实例、地图摘要、节奏和服务端地形采样 |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归 |
-| `game/balance/` | 数值平衡校准、伤害公式、成长与经济检查 |
+| `game/balance/` | 数值平衡、伤害公式、成长与经济检查。全角色六秒受压对照见 `RosterPressureChecks`、`PressureTrial` 和 `PressureRotation`，青萝护心丹阵的单人及三人实际吸盾见 `QingluoShieldBudgetChecks` |
 | `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
 | `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归。墨尘的墨门与联动见 `casters/XuanchenInkPortalChecks`（`xuanchen_ink_portals`），三段音画/边界/八构筑验收见 `casters/XuanchenAcceptanceChecks`（`xuanchen_acceptance`，[双向墨门与镜像阵验收](../verification/xuanchen.md)）；云笙见 `casters/YunshengCovenantChecks`（[双源施法验收](../verification/yunsheng.md)）；刻衡见 `ranged/KehengChecks`、`ranged/KehengTimeTheftChecks`、`ranged/KehengVisualChecks` 与 `ranged/KehengAcceptanceChecks`（[缓时与擦弹验收](../verification/keheng.md)）；寒泽的状态与弹道见 `casters/HanzeShatterChecks`（`hanze_shatter`），墙体与范围技能见 `casters/HanzeBarrierZoneChecks`（`hanze_barriers`）；青萝的灵苞与 Q/W/E-B 见 `casters/QingluoBudChecks`（`qingluo_buds`），E-A/R-A/R-B 与八套构筑逐刻回归见 `casters/QingluoZoneUltChecks`（`qingluo_zone_ult`），事件核验与异常回归见 `casters/QingluoAcceptanceChecks`（`qingluo_acceptance`）；伊珂的棱镜定向、二折炮路、实时分光与八套构筑回归见 `ranged/YikeAcceptanceChecks`（`yike_acceptance`，[验收记录](../verification/yike.md)）；落霞的弓姿原型、甜区机制与三段全项验收见 `ranged/LuoxiaBowPrototypeChecks`、`ranged/LuoxiaChecks`（`luoxia`）、`ranged/LuoxiaSweetSpotChecks`（`luoxia_sweet_spot`）与 `ranged/LuoxiaAcceptanceChecks`（`luoxia_acceptance`，[满弓甜区与撤步瞬弦验收](../verification/luoxia.md)） |
 | `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口。赤霄连续施法见 `ChixiaoVfxCapture`，青萝灵苞、急救和借命采集见 `QingluoVfxCapture`，墨尘阵旗与墨门双阵采集见 `XuanchenVfxCapture`，伊珂双姿态、转角双镜、重轰与多视角分光逐刻采集见 `YikeVfxCapture`，落霞第一/第三人称拉弓、霞痕、穿透与双终极采帧见 `LuoxiaVfxCapture`，刻衡细剑与八技能采帧见 `KehengVfxCapture`，与凌渊共用测试相机 `TrainingCamera` |
@@ -75,12 +75,13 @@
 | 子目录 | 职责 |
 | --- | --- |
 | `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、版本与验收证据比对 `evidence.py`、Issue/PR 进度同步 `sync_progress.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
+| `balance/` | `evaluate.py` 读取快照与可选的受压记录、AI 对局摘要，生成本地评估首页、来源清单与分项报告 |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
-| `balance/calibration/` | 角色与分路数值校准脚本，夜影单目标影分身模型见 `yingxiao_calibration.py` |
-| `balance/replay/` | 对局回放、基线对比与快照检查脚本。夜影配对发行包与三路影匕事件对照见 `replay-yingxiao.py` |
+| `balance/calibration/` | 十六角色模型按 `replay_registry.py` 选择，`combo_calibration.py` 推进动作与事件，`evaluate_roster.py` 对照快照、等级、配点和分支，`roster_view.py` 生成本地交互页面。`build_role_editor.py` 从快照与中文语言文件更新或核对 `role-balance-editor.html` 内嵌数据，回归见 `test_build_role_editor.py`。凌渊与寒泽见 `sword_frost_calibration.py`，夜影单目标影分身模型见 `yingxiao_calibration.py` |
+| `balance/replay/` | `run_ai_matches.py` 串行执行[六席 AI 完整局](../../tools/balance/replay/AI_MATCHES.md)，`ai_matches.py` 比较行为和指定构筑，`ai_coordination.py` 从批次清单和时间线配对复算[接敌、脱节和建筑变化](../research/ai-team-decision.md#复验与取舍)。`lineup_audit.py` 列出并分析[十种三人对阵](../../tools/balance/replay/AI_MATCHES.md#十种三人对阵)，回归见 `test_lineup_audit.py`。`human_reference.py` 按[匿名真人样本说明](../../tools/balance/replay/HUMAN_REFERENCE.md)比较整局。`roster_pressure.py` 核验引擎受压记录，`economy_audit.py` 检查收入和购点。夜影配对发行包与三路影匕事件对照见 `replay-yingxiao.py` |
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
-| `arena-check/` | 战区/大厅/训练场结构构建、打包与小地图导出脚本 |
+| `arena-check/` | 战区、大厅、训练场的结构构建、打包与小地图导出。`prepare_ai_map.py` 从[获授权的樱隙地图](../../tools/balance/replay/AI_MATCHES.md#使用指定地图)只读提取六份 3v3 配置及主世界地形，供 `run_ai_matches.py --world` 建立独立测试实例。导入隔离检查见 `test_prepare_ai_map.py` |
 | `assets/models/` | 角色/小兵/特效资产与模型构建脚本。经典野怪由 `build_classic_monsters.py` 输出规格、可编辑模型、纹理和物品定义。 |
 | `assets/weapons/` | 角色武器与弹体模型生成脚本。重建基础模型后运行 `python tools/assets/weapons/finish_weapons.py`，按实际 UV 烘焙材质并恢复 GUI 专用物品定义。更新底色时先同步 `art_source/weapon-finishes/base/`。 |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |

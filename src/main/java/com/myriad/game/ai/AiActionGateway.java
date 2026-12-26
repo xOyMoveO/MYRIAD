@@ -145,6 +145,11 @@ public final class AiActionGateway {
         Skill resolved = type == null ? null : FirstGroupSkills.resolve(type, slot, data.getSkillLevels());
         int beforeCd = resolved == null ? 0 : data.getCooldown(resolved.getId());
         float beforeMana = data.getMana();
+        // A paid skill's second press (e.g. Spring Grove or Frozen Expanse) consumes
+        // its own recast window without creating a new token, cooldown or mana cost.
+        var paid = beforeCd > 0 && resolved instanceof com.myriad.character.ability.AbilitySkill skill
+                ? AbilityRuntime.context(player, skill) : null;
+        boolean couldRecast = paid != null && paid.skill.recastAvailable(paid);
 
         SkillSystem.cast(player, slot);
 
@@ -158,6 +163,7 @@ public final class AiActionGateway {
         boolean accepted = afterToken != beforeToken
                 || afterPlacement != beforePlacement
                 || afterCd > beforeCd
+                || (couldRecast && !paid.skill.recastAvailable(paid))
                 || data.getMana() < beforeMana - 1.0E-4F;
         return record(player, "skill", slot, accepted ? ActionResult.OK : ActionResult.rejected("cast_rejected"));
     }
@@ -285,7 +291,7 @@ public final class AiActionGateway {
     /** Uses a tactical belt slot or explicit supply item slot via TacticalSupplySystem. */
     public ActionResult useSupplyBelt(AiHeroPlayer player, int beltSlot) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
-        boolean used = TacticalSupplySystem.tryUseBeltSlot(player, beltSlot);
+        boolean used = TacticalSupplySystem.consumeBeltSlot(player, beltSlot);
         return record(player, "supply_use", beltSlot, used ? ActionResult.OK : ActionResult.rejected("supply_use_rejected"));
     }
 

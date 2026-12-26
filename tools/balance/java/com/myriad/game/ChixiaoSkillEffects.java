@@ -41,7 +41,9 @@ final class ChixiaoSkillEffects {
     static String supportCondition(AbilitySkill skill) {
         return switch (skill) {
             case UnbrokenWillSkill ignored -> "生命<=50%泄出>=50势，或血线跌破40%承伤且10s内置冷却就绪，同时回复8%已损生命";
-            case CrimsonParrySkill ignored -> "0.8s架势结束泄空豪烈势后立即授予，每泄1势额外+1.8%最大生命";
+            case CrimsonParrySkill ignored -> String.format(java.util.Locale.ROOT,
+                    "0.8s架势结束泄空豪烈势后立即授予，每泄1势额外+%.1f%%最大生命",
+                    CrimsonParrySkill.SHIELD_MAX_HP_PER_VALOR * 100);
             case WarBladeSkill ignored -> "合法主动施放立即授予（开启时已带>=50势额外+25%）";
             default -> throw new IllegalArgumentException(skill.getId());
         };
@@ -50,6 +52,14 @@ final class ChixiaoSkillEffects {
     static void add(JsonArray effects, AbilitySkill skill) {
         switch (skill) {
             case BattleIntentSkill ignored -> {
+                // Shared resource rules are exported once for both passive choices.
+                shared(effects, skill, "valor_cap", ChixiaoValor.MAX_VALOR, "MAX_VALOR", "豪烈势上限");
+                shared(effects, skill, "valor_per_hp_percent", ChixiaoValor.DAMAGE_TAKEN_VALOR_PER_PERCENT_HP,
+                        "DAMAGE_TAKEN_VALOR_PER_PERCENT_HP", "承受敌方英雄相当于 1% 生命上限的伤害，包含护盾吸收");
+                shared(effects, skill, "basic_valor", ChixiaoValor.BASIC_HERO_VALOR,
+                        "BASIC_HERO_VALOR", "普通近战普攻命中英雄，战神横劈单独结算");
+                shared(effects, skill, "skill_valor", ChixiaoValor.SKILL_HERO_VALOR,
+                        "SKILL_HERO_VALOR", "不含专属蓄势和泄势技能的主动技能首次直接命中英雄");
                 add(effects, skill, "valor_threshold", "threshold", BattleIntentSkill.EMPOWERED_THRESHOLD, "valor", "EMPOWERED_THRESHOLD", "普攻附加真实伤害与泄势余势触发阈值", NONE);
                 add(effects, skill, "full_valor_multiplier", "damage_multiplier", BattleIntentSkill.FULL_VALOR_MULTIPLIER, "ratio", "FULL_VALOR_MULTIPLIER", "满100豪烈势时普攻真伤倍率", NONE);
                 add(effects, skill, "retained_valor", "resource", BattleIntentSkill.RETAINED_VALOR, "valor", "RETAINED_VALOR", "E/R泄出>=50势后立刻保留余势", NONE);
@@ -93,6 +103,14 @@ final class ChixiaoSkillEffects {
                 add(effects, skill, "pull_distance", "displacement", SoulPursuitSkill.PULL_DISTANCE, "blocks", "PULL_DISTANCE", "终点重踏向赤霄身前轻拉的最大距离", NONE);
             }
             case CrimsonParrySkill ignored -> {
+                add(effects, skill, "brace_valor_multiplier", "resource", CrimsonParrySkill.BRACE_VALOR_MULTIPLIER,
+                        "ratio", "BRACE_VALOR_MULTIPLIER", "架势期间的承伤蓄势倍率", NONE);
+                add(effects, skill, "valor_damage_base", "scaling", CrimsonParrySkill.VALOR_DAMAGE_BASE,
+                        "hp_per_valor", "VALOR_DAMAGE_BASE", "反击每点豪烈势的初始伤害", NONE);
+                add(effects, skill, "valor_damage_growth", "scaling", CrimsonParrySkill.VALOR_DAMAGE_GROWTH,
+                        "hp_per_valor", "VALOR_DAMAGE_GROWTH", "每次升阶增加的每势伤害", NONE);
+                add(effects, skill, "valor_damage_scale", "scaling", CrimsonParrySkill.VALOR_DAMAGE_SCALE,
+                        "ratio", "VALOR_DAMAGE_SCALE", "每点豪烈势的额外物攻系数", NONE);
                 add(effects, skill, "range", "range", CrimsonParrySkill.RANGE, "blocks", "RANGE", "架势结束时7格100°反震波范围", NONE);
                 add(effects, skill, "sweetspot_width", "range", CrimsonParrySkill.SWEETSPOT_WIDTH, "blocks", "SWEETSPOT_WIDTH", "正前方豪烈伤害转真伤与眩晕甜区宽度", NONE);
                 add(effects, skill, "brace_window", "timing", CrimsonParrySkill.BRACE_TICKS, "ticks", "BRACE_TICKS", "横刀架势时长（0.8s）", REAL);
@@ -102,6 +120,9 @@ final class ChixiaoSkillEffects {
                 add(effects, skill, "stun_duration", "control_duration", CrimsonParrySkill.STUN_TICKS, "ticks", "STUN_TICKS", "期间承伤或泄>=50势时中轴甜区眩晕时长", REAL);
             }
             case RendingWaveSkill ignored -> {
+                effects.add(RosterSnapshot.effect(skill, "sunder_amplify", "damage_multiplier",
+                        field(ChixiaoValor.SUNDER_AMPLIFY, "ratio", source(ChixiaoValor.class, "SUNDER_AMPLIFY"),
+                                "施加破甲标记后赤霄的额外伤害比例", "on_effect", NONE)));
                 add(effects, skill, "range", "range", RendingWaveSkill.RANGE, "blocks", "RANGE", "投射物名义最大距离，墙体或风墙可提前截断", ACTION);
                 add(effects, skill, "projectile_speed", "projectile_speed", RendingWaveSkill.SPEED, "blocks/tick", "SPEED", "技能原速，实际通过共享投射物速度倍率", ACTION);
                 add(effects, skill, "projectile_radius", "range", RendingWaveSkill.RADIUS, "blocks", "RADIUS", "贯穿目标的扫掠半径", NONE);
@@ -133,6 +154,8 @@ final class ChixiaoSkillEffects {
                 add(effects, skill, "slow_duration", "control_duration", UnreturningLeapSkill.SLOW_TICKS, "ticks", "SLOW_TICKS", "成功落地后合法附近敌人，名义时长未减韧性", REAL);
             }
             case WarBladeSkill ignored -> {
+                add(effects, skill, "empowered_shield_bonus", "shield", WarBladeSkill.SHIELD_EMPOWERED_BONUS,
+                        "ratio", "SHIELD_EMPOWERED_BONUS", "施放前豪烈势达到强化阈值时的额外护盾比例", NONE);
                 add(effects, skill, "roar_radius", "range", WarBladeSkill.ROAR_RADIUS, "blocks", "ROAR_RADIUS", "震岳咆哮半径", NONE);
                 add(effects, skill, "roar_slow_rate", "movement_slow", WarBladeSkill.ROAR_SLOW, "ratio", "ROAR_SLOW", "震岳咆哮减速比例", NONE);
                 add(effects, skill, "roar_slow_duration", "control_duration", WarBladeSkill.ROAR_SLOW_TICKS, "ticks", "ROAR_SLOW_TICKS", "震岳咆哮减速时长", REAL);
@@ -148,6 +171,12 @@ final class ChixiaoSkillEffects {
             }
             default -> throw new IllegalArgumentException(skill.getId());
         }
+    }
+
+    private static void shared(JsonArray effects, AbilitySkill skill, String id, Number value,
+                               String member, String condition) {
+        effects.add(RosterSnapshot.effect(skill, id, "resource", field(value, "valor",
+                source(ChixiaoValor.class, member), condition, "on_effect", NONE)));
     }
 
     private static void add(JsonArray effects, AbilitySkill skill, String id, String type, Object value,

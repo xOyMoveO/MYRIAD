@@ -18,6 +18,7 @@ import com.myriad.game.ai.tactics.AiBrainFactory;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
 import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.ai.tactics.AiTeamSignalCoordinator;
 import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.lobby.QueueLobby;
@@ -286,44 +287,42 @@ public final class AiMacroAndHeroRosterChecks {
         var ally = new AiObservation.AllyHeroView(allyId, "chixiao", AiHeroPool.Role.VANGUARD,
                 new Vec3(-6, 64, 0), Vec3.ZERO, 95f, 100f, 0f, true, 0, false, false);
 
-        // 1. Privileged intel spots enemy hitting Rift Crab -> HARD team brain calls STEAL_CRAB!
-        var liveCrab = new AiObservation.CampView(UUID.randomUUID(), "boss_island_rift_crab", "cherry_rift_crab", true,
-                new Vec3(0, 64, 79), true, 1600f, 2500f, -1L);
-        var enemyOnCrab = new AiObservation.EnemyIntelView(
-                fedCarryId, "luoxia", AiHeroPool.Role.RANGED_DPS, new Vec3(2, 64, 77), Vec3.ZERO, 0f,
-                70f, 100f, 0f, 100f, 100f, 8, 5, true, false, false, false, true, false, false,
-                false, true, 90, 0, true, false, 2.5f);
-        var crabBase = obsWith(1200, selfId, "tianxing", AiHeroPool.Role.ASSASSIN, 95f, 500,
-                List.of(ally), List.of(), List.of(), List.of(liveCrab), List.of(), 1, 0);
-        var crabStealObs = crabBase.withLiveSelfAndHazards(crabBase.self(), List.of(), List.of(enemyOnCrab));
-        var crabPlan = com.myriad.game.ai.tactics.AiTeamCoordinator.planFor(crabStealObs, hardSeat, 1200);
-        suite.check(crabPlan.call() == com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall.STEAL_CRAB,
-                "HARD team brain detects enemy on Rift Crab via privileged intel and calls STEAL_CRAB (got " + crabPlan.call() + ")");
+        // A contested 1,600 / 2,500 HP crab leaves an estimated 192 ticks (64% of 15s).
+        // With 3 blocks of melee reach at 5.4 blocks/s, 79 blocks take 282 ticks and 36 take 123.
+        var far = contestedCrab(hardSeat, ally, fedCarryId, 79);
+        suite.check(far != AiTeamCoordinator.PlayCall.STEAL_CRAB && far != AiTeamCoordinator.PlayCall.TEAM_CRAB,
+                "do not send a team 79 blocks to an already damaged contested crab");
+        suite.check(contestedCrab(hardSeat, ally, fedCarryId, 36) == AiTeamCoordinator.PlayCall.STEAL_CRAB,
+                "the same 64% crab is contestable when the team is 36 blocks away");
+        AiTeamCoordinator.clearGlobal();
 
-        // 2. Unified Team Focus-Fire: escape-down ranged carry (Luoxia) outranks healthy frontline tank!
-        var enemyTank = new AiObservation.EnemyIntelView(
-                tankEnemyId, "chixiao", AiHeroPool.Role.VANGUARD, new Vec3(8, 64, 0), Vec3.ZERO, 0f,
-                98f, 100f, 20f, 100f, 100f, 5, 2, true, true, false, false, false, false, false,
-                true, true, 0, 0, false, false, 1.8f);
-        var escapeDownLuoxia = new AiObservation.EnemyIntelView(
-                fedCarryId, "luoxia", AiHeroPool.Role.RANGED_DPS, new Vec3(12, 64, 2), Vec3.ZERO, 0f,
-                75f, 100f, 0f, 100f, 100f, 8, 5, true, true, false, false, true, false, true,
-                false, true, 120, 0, false, false, 2.6f);
+        // 2. Unified Team Focus-Fire: wounded ranged carry (Luoxia) outranks healthy frontline tank!
+        var enemyTank = new AiObservation.EnemyCue(
+                tankEnemyId, AiHeroPool.Role.VANGUARD, new Vec3(8, 64, 0),
+                98f, 100f, 20f, 5, true, true,
+                false, false, false,
+                false, false, false, false, 1.8f);
+        var woundedLuoxia = new AiObservation.EnemyCue(
+                fedCarryId, AiHeroPool.Role.RANGED_DPS, new Vec3(12, 64, 2),
+                75f, 100f, 0f, 8, true, true,
+                false, false, true,
+                false, true, false, false, 2.6f);
         var focusBase = obsWith(1220, selfId, "tianxing", AiHeroPool.Role.ASSASSIN, 95f, 500,
                 List.of(ally), List.of(), List.of(), List.of(), List.of(), 2, 0);
-        var focusObs = focusBase.withLiveSelfAndHazards(focusBase.self(), List.of(), List.of(enemyTank, escapeDownLuoxia));
+        var focusObs = AiStrategyChecks.withCues(focusBase, enemyTank, woundedLuoxia);
         var focusPlan = com.myriad.game.ai.tactics.AiTeamCoordinator.planFor(focusObs, hardSeat, 1220);
         suite.check(fedCarryId.equals(focusPlan.focusEnemyId()),
-                "team focus-fire targets escape-down fed carry Luoxia instead of full-HP tank (got " + focusPlan.focusEnemyId() + ")");
+                "team focus-fire targets wounded fed carry Luoxia instead of full-HP tank (got " + focusPlan.focusEnemyId() + ")");
 
         // 3. Isolated overextended carry in our half with 2 healthy allies -> calls SHUTDOWN_COLLAPSE!
-        var isolatedCarry = new AiObservation.EnemyIntelView(
-                fedCarryId, "luoxia", AiHeroPool.Role.RANGED_DPS, new Vec3(-12, 64, 0), Vec3.ZERO, 0f,
-                80f, 100f, 0f, 100f, 100f, 9, 6, true, false, false, false, false, false, false,
-                false, true, 80, 0, false, false, 2.8f);
+        var isolatedCarry = new AiObservation.EnemyCue(
+                fedCarryId, AiHeroPool.Role.RANGED_DPS, new Vec3(-12, 64, 0),
+                80f, 100f, 0f, 9, true, true,
+                false, false, false,
+                false, false, false, false, 2.8f);
         var collapseBase = obsWith(1240, selfId, "tianxing", AiHeroPool.Role.ASSASSIN, 95f, 500,
                 List.of(ally), List.of(), List.of(), List.of(), List.of(), 1, 0);
-        var collapseObs = collapseBase.withLiveSelfAndHazards(collapseBase.self(), List.of(), List.of(isolatedCarry));
+        var collapseObs = AiStrategyChecks.withCues(collapseBase, isolatedCarry);
         var collapsePlan = com.myriad.game.ai.tactics.AiTeamCoordinator.planFor(collapseObs, hardSeat, 1240);
         suite.check(collapsePlan.call() == com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall.SHUTDOWN_COLLAPSE
                         && fedCarryId.equals(collapsePlan.focusEnemyId()),
@@ -341,29 +340,56 @@ public final class AiMacroAndHeroRosterChecks {
         com.myriad.game.ai.tactics.AiTeamCoordinator.clearGlobal();
     }
 
+    private static AiTeamCoordinator.PlayCall contestedCrab(MatchSeat seat, AiObservation.AllyHeroView ally,
+            UUID opponent, int distance) {
+        AiTeamCoordinator.clearGlobal();
+        var crab = new AiObservation.CampView(new UUID(3, 7), "boss_island_rift_crab", "cherry_rift_crab",
+                true, new Vec3(0, 64, distance), true, 1600, 2500, -1);
+        var enemy = new AiObservation.EnemyCue(opponent, AiHeroPool.Role.RANGED_DPS, crab.pos().add(2, 0, -2),
+                70, 100, 0, 8, true, true, false, false, true, false, false, true, false, 2.5f);
+        var obs = obsWith(4800, seat.playerId(), "tianxing", AiHeroPool.Role.ASSASSIN, 95, 500,
+                List.of(ally), List.of(), List.of(), List.of(crab), List.of(), 1, 0);
+        return AiTeamCoordinator.planFor(AiStrategyChecks.withCues(obs, enemy), seat, 4800).call();
+    }
+
     private static void testLiveHardVsEasyCombatLethalityAndLuoxiaBow(
             ArenaFixtureChecks.Suite suite, MinecraftServer server) {
-        // Live 3v3 exhibition: HARD (Tianxing, Luoxia, Hanze) vs EASY (Chixiao, Fenjue, Qingluo)
-        // placed in active mid-lane engagement to verify real bow shots, skill combos, and HARD dominance!
-        List<MatchSeat.Spec> specs = List.of(
-                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "tianxing"),
-                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "luoxia"),
-                MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "hanze"),
-                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.EASY, AiStatAssist.NONE, "chixiao"),
-                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.EASY, AiStatAssist.NONE, "fenjue"),
-                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.EASY, AiStatAssist.NONE, "qingluo"));
+        // Keep the identities, controller seeds and start tick fixed for this short exchange.
+        // ai_draft_lifecycle covers the randomized pick order and delay separately.
+        long seed = 371L;
+        List<String> roles = List.of("tianxing", "luoxia", "hanze", "chixiao", "fenjue", "qingluo");
+        List<MatchSeat.Spec> specs = new java.util.ArrayList<>();
+        for (int i = 0; i < roles.size(); i++) {
+            specs.add(new MatchSeat.Spec(ParticipantType.AI, new UUID(seed, i + 1L), "",
+                    i < 3 ? Faction.GUARDIAN : Faction.DESTRUCTION,
+                    i < 3 ? AiDifficulty.HARD : AiDifficulty.EASY, AiStatAssist.NONE, roles.get(i)));
+        }
         GameManager gm = GameManager.get();
+        long now = 1_200L;
+        suite.clock(now);
         suite.check(gm.startSeatedMatch(server, List.of(), specs), "6-AI HARD vs EASY combat match started");
-        long now = server.overworld().getGameTime();
-        int guard = 0;
-        while (gm.getPhase() != GameManager.Phase.PLAYING && guard++ < 750) {
-            now++;
-            suite.clock(now);
+        AiMatchRuntime.setDefaultControllerFactory(s -> AiBrainFactory.create(new MatchSeat(
+                new UUID(0, seed), s.seatIndex(), s.type(), s.playerId(), s.profileName(), s.displayName(),
+                s.faction(), s.lockedCharacterId(), s.difficulty(), s.statAssist())));
+        try {
+            // The last lock spawns all six controllers. Preserve the real match ID in the game.
+            for (int i = 0; i < specs.size(); i++) {
+                UUID picker = gm.queueCurrentPicker();
+                suite.check(picker != null && gm.lockAiPick(picker,
+                        CharacterType.byId(AiMatchRuntime.seat(picker).pinnedCharacterId())), "fixture locks its role");
+            }
+        } finally {
+            AiMatchRuntime.setDefaultControllerFactory(null);
+        }
+        long open = gm.queuePreparationDeadline();
+        suite.check(open > now && open - now <= 750, "bounded preparation for the fixed encounter");
+        while (now < open) {
+            suite.clock(++now);
             gm.tick(server, now);
             AiMatchRuntime.tickServer(server, now);
         }
         suite.check(gm.getPhase() == GameManager.Phase.PLAYING, "HARD vs EASY entered PLAYING");
-        // Give both teams identical Lv.6 XP & 1800 gold (zero stat assist) so pure AI brain/execution competes!
+        // Grant the same XP and gold to both sides. Skill choices and combat remain autonomous.
         var arenaLevel = com.myriad.game.arena.MatchArena.arenaLevel(server);
         var gF = com.myriad.game.lane.LaneSystem.fountainPoint(Faction.GUARDIAN);
         var dF = com.myriad.game.lane.LaneSystem.fountainPoint(Faction.DESTRUCTION);
@@ -382,7 +408,8 @@ public final class AiMacroAndHeroRosterChecks {
                 ai.teleportTo(arenaLevel, midX + 8.0, midY, midZ + (dIdx++ - 1) * 3.0, java.util.Set.of(), 90f, 0f, false);
             }
         }
-        // Run 260 live combat ticks (13 seconds of real 3v3 teamfight!).
+        // tickServer -> tickAuthoritative -> PlayerTickSystem already advances abilities and projectiles.
+        // Drive the same 260-tick exchange without ticking either projectile system a second time.
         for (int i = 0; i < 260; i++) {
             now++;
             suite.clock(now);
@@ -402,10 +429,12 @@ public final class AiMacroAndHeroRosterChecks {
             if ("luoxia".equals(s.lockedCharacterId())) luoxiaDamage = dmg;
             if ("tianxing".equals(s.lockedCharacterId())) tianxingDamage = dmg;
         }
+        System.out.println("[ai-clash] seed=" + seed + " opening=" + open + " ticks=260 luoxia=" + luoxiaDamage
+                + " tianxing=" + tianxingDamage + " guardian=" + hardDamage + " destruction=" + easyDamage);
         suite.check(luoxiaDamage > 100, "HARD Luoxia actively lands bow/skill damage in 3v3 clash: dmg=" + luoxiaDamage);
-        suite.check(tianxingDamage > 100, "HARD Tianxing actively gap-closes and deals combo damage: dmg=" + tianxingDamage);
+        suite.check(tianxingDamage > 100, "HARD Tianxing damages heroes in the fixed clash: dmg=" + tianxingDamage);
         suite.check(hardDamage > easyDamage,
-                "HARD 3v3 squad out-damages EASY 3v3 squad on identical stats: hard=" + hardDamage + " vs easy=" + easyDamage);
+                "HARD team leads damage in this fixed matchup: hard=" + hardDamage + " vs easy=" + easyDamage);
         gm.resetToLobby(server, false);
     }
 
@@ -513,14 +542,15 @@ public final class AiMacroAndHeroRosterChecks {
         for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
             MatchSeat s = AiMatchRuntime.seat(ai.getUUID());
             if (s != null && s.faction() == Faction.GUARDIAN) {
-                if (ai.getInventory().countItem(com.myriad.registry.ModItems.TRUE_SIGHT_CHARM.get()) > 0
-                        || com.myriad.game.arena.TacticalSupplySystem.hasActiveTrueSight(ai)) {
+                suite.check(!com.myriad.game.arena.TacticalSupplySystem.hasActiveTrueSight(ai),
+                        "team composition alone never burns true sight on spawn");
+                if (ai.getInventory().countItem(com.myriad.registry.ModItems.TRUE_SIGHT_CHARM.get()) > 0) {
                     anyGuardianBoughtTrueSight = true;
                 }
             }
         }
         suite.check(anyGuardianBoughtTrueSight,
-                "facing enemy Yingxiao, designated AI automatically buys/uses true_sight_charm in fountain");
+                "facing enemy Yingxiao, designated AI automatically carries true_sight_charm out of fountain");
     }
 
     private static void testLiveEndToEndFiveAiProgressionAndCrystalFinish(

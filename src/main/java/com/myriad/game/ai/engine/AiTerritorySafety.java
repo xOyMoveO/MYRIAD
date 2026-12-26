@@ -13,6 +13,40 @@ import net.minecraft.world.phys.Vec3;
 public final class AiTerritorySafety {
     private AiTerritorySafety() {}
 
+    /**
+     * A native melee ray stops at a friendly body in front of the target. Estimate its line
+     * from the delayed ally/wave view only. The server still picks and validates the actual hit.
+     */
+    public static boolean meleeScreened(AiObservation obs, Vec3 aim) {
+        return meleeScreened(obs, aim, 5.0);
+    }
+
+    /** The combat router can be granted a temporary longer interaction ray. */
+    public static boolean meleeScreened(AiObservation obs, Vec3 aim, double range) {
+        Vec3 eye = obs.self().eyePos();
+        Vec3 delta = aim.subtract(eye);
+        double length2 = delta.horizontalDistanceSqr();
+        if (length2 < 0.2 || length2 > range * range) return false;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && blocksRay(eye, delta, length2, ally.pos(), .30, 1.8)) return true;
+        }
+        for (var obj : obs.objectives()) {
+            if (obj.faction() != obs.self().faction() || !obj.isMinion() || obj.health() <= 0) continue;
+            boolean siege = "SIEGE".equals(obj.kind());
+            if (blocksRay(eye, delta, length2, obj.pos(), siege ? .75 : .425, siege ? 2 : 1.55)) return true;
+        }
+        return false;
+    }
+
+    private static boolean blocksRay(Vec3 eye, Vec3 delta, double length2, Vec3 feet, double width, double height) {
+        double dx = feet.x - eye.x;
+        double dz = feet.z - eye.z;
+        double t = (dx * delta.x + dz * delta.z) / length2;
+        if (t <= .03 || t >= .95) return false;
+        double y = eye.y + t * delta.y - feet.y;
+        return y >= 0 && y <= height && Math.abs(dx - t * delta.x) <= width && Math.abs(dz - t * delta.z) <= width;
+    }
+
     /** Base enemy fountain exclusion radius on full arenas (6.0b lethal aura + 5.5b safety buffer). */
     public static final double ENEMY_FOUNTAIN_BASE_RADIUS = 11.5;
     /** Default allowable depth behind the enemy's frontmost alive tower (e.g. circling beside it during siege). */
@@ -138,11 +172,32 @@ public final class AiTerritorySafety {
         double r2 = r * r;
         Faction myFaction = obs.self().faction();
         for (var m : obs.objectives()) {
-            if (m.isMinion() && m.faction() == myFaction && horizDistSqr(m.pos(), defense.pos()) <= r2) {
+            // Tower acquisition uses 3-D range. A minion on the bridge above the ring cannot tank it.
+            if (m.isMinion() && m.faction() == myFaction && m.health() > 0f
+                    && m.pos().distanceToSqr(defense.pos()) <= r2) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Navigation normally excludes the entire attack circle. Open that route only for a covered
+     * push at the currently vulnerable building. A second overlapping circle must also be covered.
+     */
+    static boolean isEscortedSiegeGoal(AiObservation obs, Vec3 goal) {
+        if (goal == null || isInForbiddenEnemyTerritory(obs, goal)) return false;
+        var front = frontmostEnemyTower(obs);
+        boolean pushing = false;
+        for (var obj : obs.objectives()) {
+            if (!isHostileDefense(obs, obj)) continue;
+            double r = effectiveDefenseRange(obj) + 1.0;
+            if (horizDistSqr(goal, obj.pos()) > r * r) continue;
+            if (obs.self().playerId().equals(obj.towerLockTarget())
+                    || !hasAlliedMinionUnderDefense(obs, obj)) return false;
+            if (front == null ? obj.isCrystal() : obj == front) pushing = true;
+        }
+        return pushing;
     }
 
     /**
@@ -221,25 +276,33 @@ public final class AiTerritorySafety {
         }
 
         // 3. Unless explicitly allowed to dive, keep outside unescorted enemy Tower/Crystal rings on our side!
-        if (!allowDefenseRing) {
-            Vec3 ownFountain = obs.arena().ownFountain();
-            for (var obj : obs.objectives()) {
-                if (!isHostileDefense(obs, obj)) continue;
-                double r = effectiveDefenseRange(obj) + 1.5;
-                if (horizDistSqr(out, obj.pos()) <= r * r && !hasAlliedMinionUnderDefense(obs, obj)) {
-                    Vec3 toHome = ownFountain.subtract(obj.pos()).multiply(1, 0, 1);
-                    Vec3 radial = out.subtract(obj.pos()).multiply(1, 0, 1);
-                    Vec3 safeDir = toHome.lengthSqr() > 1.0E-4 ? toHome.normalize() : Vec3.ZERO;
-                    if (radial.lengthSqr() > 1.0E-4 && radial.dot(safeDir) > 0.0) {
-                        safeDir = safeDir.scale(0.65).add(radial.normalize().scale(0.35)).normalize();
-                    }
-                    if (safeDir.lengthSqr() > 1.0E-4) {
-                        out = obj.pos().add(safeDir.scale(r + 1.0));
-                    }
+        if (!allowDefenseRing) out = outsideRings(obs, out, true);
+        return out.y == goal.y ? out : new Vec3(out.x, goal.y, out.z);
+    }
+
+    static Vec3 standOutsideDefense(AiObservation obs, Vec3 goal) {
+        return outsideRings(obs, goal, false);
+    }
+
+    private static Vec3 outsideRings(AiObservation obs, Vec3 goal, boolean allowEscort) {
+        Vec3 out = goal;
+        Vec3 ownFountain = obs.arena().ownFountain();
+        for (var obj : obs.objectives()) {
+            if (!isHostileDefense(obs, obj)) continue;
+            double r = effectiveDefenseRange(obj) + 1.5;
+            if (horizDistSqr(out, obj.pos()) <= r * r && !(allowEscort && hasAlliedMinionUnderDefense(obs, obj))) {
+                Vec3 toHome = ownFountain.subtract(obj.pos()).multiply(1, 0, 1);
+                Vec3 radial = out.subtract(obj.pos()).multiply(1, 0, 1);
+                Vec3 safeDir = toHome.lengthSqr() > 1.0E-4 ? toHome.normalize() : Vec3.ZERO;
+                if (radial.lengthSqr() > 1.0E-4 && radial.dot(safeDir) > 0.0) {
+                    safeDir = safeDir.scale(0.65).add(radial.normalize().scale(0.35)).normalize();
+                }
+                if (safeDir.lengthSqr() > 1.0E-4) {
+                    out = obj.pos().add(safeDir.scale(r + 1.0));
                 }
             }
         }
-        return new Vec3(out.x, goal.y, out.z);
+        return out.y == goal.y ? out : new Vec3(out.x, goal.y, out.z);
     }
 
     /**

@@ -1,6 +1,6 @@
 {
   "scenarioId": "yike.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
   "baselineCommit": "fee6c1ca91d181ce34c3d7f3aab47be7d719ec1c",
   "role": "yike",
@@ -81,7 +81,7 @@
     },
     "yike_refraction_denial": {
       "axes": ["damage", "control", "multiTarget"],
-      "reason": "落点在确认时按目标一维位置采样。实际高度、中心遮挡和韧性折减由引擎复核。"
+      "reason": "落点在确认时按目标一维位置采样。未模拟折射、分光、破片和真实遮挡。"
     },
     "yike_fixed_artillery": {
       "axes": ["damage"],
@@ -97,7 +97,7 @@
     },
     "yike_prismatic_beam": {
       "axes": ["damage", "multiTarget"],
-      "reason": "一维直线固定对齐，未模拟目标横移、实际障碍与炮口转向。真实六跳、提前取消以及宽度边界由 YikeChecks 对照。"
+      "reason": "一维直线固定对齐，未模拟目标横移、实际障碍与炮口转向。真实五跳、提前取消以及宽度边界由 YikeChecks 对照。"
     }
   },
   "scripted": [
@@ -155,7 +155,7 @@
       }
     },
     {
-      "scenarioId": "yike.w_cancels_unpaid_q",
+      "scenarioId": "yike.w_during_unpaid_q",
       "scenarioVersion": 1,
       "category": "cast_boundary",
       "status": "candidate_l3_partial",

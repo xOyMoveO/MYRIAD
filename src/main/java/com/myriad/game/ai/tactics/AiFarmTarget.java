@@ -1,0 +1,184 @@
+package com.myriad.game.ai.tactics;
+
+import com.myriad.character.CharacterType;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiTerritorySafety;
+import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.registry.ModEntities;
+import net.minecraft.world.phys.AABB;
+import java.util.UUID;
+import java.util.function.Predicate;
+import net.minecraft.world.phys.Vec3;
+
+/** One selection per decision, shared by the look command and the attack that follows. */
+public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveClear, UUID targetId) {
+    public enum Kind { STRUCTURE, MINION, CAMP, CRAB }
+
+    /** Refresh a committed shot from this seat's delayed reports only. A site marker
+     * without a visible occupant is insufficient, even if another monster took its place. */
+    Vec3 releasedAim(AiObservation obs) {
+        if (targetId == null) return null;
+        if (kind == Kind.MINION) {
+            for (var unit : obs.objectives()) {
+                if (targetId.equals(unit.id()) && unit.isMinion() && unit.health() > 0) {
+                    return unit.pos().add(0, obs.self().role().isRanged() ? .8 : 1.15, 0);
+                }
+            }
+        } else if (kind == Kind.CAMP || kind == Kind.CRAB) {
+            for (var camp : obs.camps()) {
+                if (targetId.equals(camp.entityId()) && camp.alive()) return camp.pos().add(0, .9, 0);
+            }
+        }
+        return null;
+    }
+
+    /** Sight tests receive actual aim points on observed bodies. No live units are queried here. */
+    public static AiFarmTarget choose(AiObservation obs, CharacterType hero, AiDifficulty difficulty,
+            Directive directive, double heroDistance, float enemyLife, boolean urgentFight,
+            double basicRange, double clearRange, Predicate<Vec3> clearSight) {
+        boolean defend = directive == Directive.DEFEND_BASE;
+        if (urgentFight || heroDistance < 4.5) return null;
+        var self = obs.self();
+        Vec3 from = self.pos();
+        boolean ranged = self.role().isRanged();
+        var tower = AiTerritorySafety.frontmostEnemyTower(obs);
+        var target = tower;
+        if (target == null) {
+            for (var obj : obs.objectives()) {
+                if (obj.isCrystal() && obj.faction() != self.faction()) {
+                    target = obj;
+                    break;
+                }
+            }
+        }
+        // A vulnerable structure backed by an advancing wave takes priority over distant defenders.
+        if (target != null && target.health() > 0) {
+            boolean pushing = directive == Directive.PUSH_CRYSTAL || directive == Directive.PUSH_TOWER;
+            boolean finish = target.isCrystal() && target.hpRatio() < .12f;
+            if ((finish || heroDistance > (pushing ? 8.0 : 12.0))
+                    && (finish || escorted(obs, target) || !AiTerritorySafety.isInsideEnemyDefenseRange(obs, from, 0))) {
+                var shot = structureShot(self, target, basicRange, clearSight);
+                if (shot != null) return shot;
+            }
+        }
+        boolean dedicated = directive == Directive.CONTEST_CRAB || directive == Directive.CLEAR_WING_CAMP;
+        if (dedicated && heroDistance > 7) {
+            var camp = chooseCamp(obs, basicRange, clearRange, directive, clearSight);
+            if (camp != null && (camp.kind == Kind.CRAB || heroDistance > 12)) return camp;
+        }
+        // Do not trade a kill for a last hit. A low enemy behind a pillar never blocks farming.
+        double reach = switch (hero) {
+            case LUOXIA, HANZE, QINGLUO -> basicRange;
+            case TIANXING -> self.skillReady(1) ? 18 : 8;
+            case CHIXIAO, FENJUE -> self.skillReady(1) ? 10 : 6;
+            default -> basicRange;
+        };
+        if (enemyLife < .32f && heroDistance <= reach) return null;
+
+        AiObservation.ObjectiveView best = null;
+        double aimHeight = ranged ? .8 : 1.15;
+        double bestScore = Double.POSITIVE_INFINITY;
+        double search = Math.max(basicRange, clearRange);
+        for (var m : obs.objectives()) {
+            if (!m.isMinion() || m.faction() == self.faction() || m.health() <= 0) continue;
+            double d2 = from.distanceToSqr(m.pos());
+            if (d2 > search * search || !defend && AiMacroPlanner.shouldYieldMinionLastHit(obs, m)) continue;
+            boolean lastHit = m.health() <= 115f || m.hpRatio() < .22f;
+            if (!defend && heroDistance <= reach && (heroDistance < (ranged ? 9 : 6) || !lastHit && enemyLife < .65f)) continue;
+            // Beginners hit what is close. Experienced players notice the executable backline.
+            double score = switch (difficulty) {
+                case EASY -> d2 + m.hpRatio() * 8;
+                case NORMAL -> m.health() + d2 * .35;
+                case HARD -> m.health() + d2 * .14 - (lastHit && "SIEGE".equals(m.kind()) ? 80 : 0);
+            };
+            if (d2 > basicRange * basicRange) score += 250;
+            if (defend && obs.arena().ownCrystal() != null
+                    && m.pos().distanceToSqr(obs.arena().ownCrystal()) <= 12 * 12) {
+                // Strip protection granted by the siege wave before a distant skirmish.
+                score -= 600 + ("SIEGE".equals(m.kind()) ? 250 : 0);
+            }
+            if (score < bestScore && clearSight.test(m.pos().add(0, aimHeight, 0))) {
+                best = m;
+                bestScore = score;
+            }
+        }
+        if (best == null) return null;
+        double d = from.distanceTo(best.pos());
+        boolean waveClear = false;
+        if (d <= clearRange && best.hpRatio() > .20f) {
+            for (var other : obs.objectives()) {
+                if (other != best && other.isMinion() && other.faction() == best.faction()
+                        && other.pos().distanceToSqr(best.pos()) <= 16) {
+                    waveClear = true;
+                    break;
+                }
+            }
+        }
+        return new AiFarmTarget(Kind.MINION, best.pos().add(0, aimHeight, 0), d,
+                waveClear || d > basicRange || directive == Directive.DEFEND_BASE && d <= clearRange, best.id());
+    }
+
+    /**
+     * Raised towers and crystals can expose their upper body above an occluded pedestal.
+     * Test the near face of the registered combat body, never the platform radius reserved
+     * for minions. The input gateway still uses the actual look ray and server attack range.
+     */
+    private static AiFarmTarget structureShot(AiObservation.SelfState self, AiObservation.ObjectiveView target,
+            double reach, Predicate<Vec3> clearSight) {
+        Vec3 eye = self.eyePos();
+        Vec3 base = target.pos();
+        var type = target.isCrystal() ? ModEntities.BASE_CRYSTAL.get() : ModEntities.DEFENSE_TOWER.get();
+        double half = type.getWidth() / 2.0;
+        double height = type.getHeight();
+        if (Math.abs(eye.x - base.x) > half + reach || Math.abs(eye.z - base.z) > half + reach) return null;
+        var box = new AABB(base.x - half, base.y, base.z - half, base.x + half, base.y + height, base.z + half);
+        if (box.distanceToSqr(eye) > reach * reach) return null;
+        boolean ranged = self.role().isRanged();
+        for (int i = 0; i < 3; i++) {
+            Vec3 aim;
+            if (ranged) {
+                // Magic bullets test the central volume first. If the pedestal blocks this
+                // line, raise the shot and retest. Do not change height after the ray test.
+                aim = base.add(0, height * (i == 0 ? .50 : i == 1 ? .78 : .30), 0);
+            } else {
+                // An inside point leaves a small error margin when the lower face is just in reach.
+                double y = Math.clamp(eye.y + (i == 0 ? .6 : i == 1 ? .0 : 1.5), base.y + .12, base.y + height - .12);
+                aim = new Vec3(Math.clamp(eye.x, box.minX + .12, box.maxX - .12), y,
+                        Math.clamp(eye.z, box.minZ + .12, box.maxZ - .12));
+            }
+            Vec3 contact = box.contains(eye) ? eye : box.clip(eye, aim).orElse(null);
+            if (contact == null || contact.distanceToSqr(eye) > reach * reach || !clearSight.test(aim)) continue;
+            return new AiFarmTarget(Kind.STRUCTURE, aim, contact.distanceTo(eye), false, target.id());
+        }
+        return null;
+    }
+
+    private static boolean escorted(AiObservation obs, AiObservation.ObjectiveView target) {
+        double range = LaneSystem.TOWER_ESCORTED_RADIUS;
+        for (var m : obs.objectives()) {
+            if (m.isMinion() && m.faction() == obs.self().faction()
+                    && m.pos().distanceToSqr(target.pos()) <= range * range) return true;
+        }
+        return false;
+    }
+
+    private static AiFarmTarget chooseCamp(AiObservation obs, double basicRange, double clearRange,
+            Directive directive, Predicate<Vec3> clearSight) {
+        AiObservation.CampView best = null;
+        double bestD = Double.POSITIVE_INFINITY;
+        for (var camp : obs.camps()) {
+            if (!camp.alive() || (directive == Directive.CONTEST_CRAB) != camp.riftCrab()) continue;
+            double d = obs.self().pos().distanceTo(camp.pos());
+            double hitbox = camp.riftCrab() ? 1.85 : camp.maxHealth() >= 900f ? .6 : .15;
+            if (d <= Math.max(basicRange + hitbox, clearRange) && d < bestD && clearSight.test(camp.pos().add(0, .9, 0))) {
+                bestD = d;
+                best = camp;
+            }
+        }
+        if (best == null) return null;
+        return new AiFarmTarget(best.riftCrab() ? Kind.CRAB : Kind.CAMP, best.pos().add(0, .9, 0), bestD,
+                bestD <= clearRange && (best.health() > 100f || bestD > basicRange), best.entityId());
+    }
+}

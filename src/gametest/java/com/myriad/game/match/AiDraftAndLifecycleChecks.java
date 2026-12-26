@@ -11,6 +11,7 @@ import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.ParticipantType;
 import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.lobby.AiLobbyConfig;
 import com.myriad.game.lobby.AiLobbyManager;
@@ -51,6 +52,7 @@ public final class AiDraftAndLifecycleChecks {
             suite.command("myriad arena 3v3");
             AiLobbyManager.setRngForTest(new Random(363L));
 
+            testDraftPriorities(suite);
             testVisibilityDraftAndSubstitution(suite, server);
             testFivePoolLockedZeroDeadlockAndOfflinePick(suite, server);
             testAsymmetricRemakeCoopEndAndAllOfflineAbort(suite, server);
@@ -71,6 +73,73 @@ public final class AiDraftAndLifecycleChecks {
             QueueLobby.reset(server);
             suite.removePlayers();
         }
+    }
+
+    private static MatchSeat draftSeat(UUID round, int slot, ParticipantType type, String pin) {
+        return new MatchSeat(round, slot, type, UUID.randomUUID(), "seat" + slot, "seat" + slot,
+                slot < 3 ? Faction.GUARDIAN : Faction.DESTRUCTION, "", AiDifficulty.NORMAL, AiStatAssist.NONE, pin);
+    }
+
+    private static void testDraftPriorities(ArenaFixtureChecks.Suite suite) {
+        UUID round = UUID.randomUUID();
+        Random rng = new Random(363L);
+        var solo = draftSeat(round, 0, ParticipantType.HUMAN, "");
+        var conflict = draftSeat(round, 1, ParticipantType.AI, "chixiao");
+        var partner = draftSeat(round, 2, ParticipantType.AI, "fenjue");
+        var mage = draftSeat(round, 3, ParticipantType.AI, "hanze");
+        var archer = draftSeat(round, 4, ParticipantType.AI, "luoxia");
+        var support = draftSeat(round, 5, ParticipantType.AI, "qingluo");
+        var seats = List.of(solo, conflict, partner, mage, archer, support);
+        Map<UUID, String> locks = new HashMap<>(Map.of(solo.playerId(), "chixiao",
+                mage.playerId(), "hanze", archer.playerId(), "luoxia"));
+        var replacement = AiDraftSelector.choose(conflict, seats, Set.copyOf(locks.values()), Map.of(), locks, rng);
+        suite.check(replacement.substituted() && replacement.substitutedFrom() == CharacterType.CHIXIAO
+                        && replacement.chosen() == CharacterType.TIANXING,
+                "one human lock displaces only the requested hero, preserving pending ally and opponent pins");
+        locks.put(conflict.playerId(), replacement.chosen().getId());
+        var retained = AiDraftSelector.choose(partner, seats, Set.copyOf(locks.values()), Map.of(), locks, rng);
+        suite.check(!retained.substituted() && retained.chosen() == CharacterType.FENJUE,
+                "manual assignment survives the prior substitution and overrides automatic drafting");
+
+        var teammate = draftSeat(round, 1, ParticipantType.HUMAN, "");
+        var fill = draftSeat(round, 2, ParticipantType.AI, "");
+        locks.remove(conflict.playerId());
+        var nearest = AiDraftSelector.choose(conflict, List.of(solo, conflict, fill, mage, archer, support),
+                Set.copyOf(locks.values()), Map.of(), locks, rng);
+        suite.check(nearest.chosen() == CharacterType.FENJUE, "free same-line substitute keeps role proximity");
+
+        var enemy1 = draftSeat(round, 3, ParticipantType.HUMAN, "");
+        var enemy2 = draftSeat(round, 4, ParticipantType.HUMAN, "");
+        var mixed = List.of(solo, teammate, fill, enemy1, enemy2, draftSeat(round, 5, ParticipantType.AI, ""));
+        locks.clear();
+        locks.put(enemy1.playerId(), "hanze");
+        locks.put(enemy2.playerId(), "luoxia");
+        locks.put(solo.playerId(), "fenjue");
+        locks.put(teammate.playerId(), "qingluo");
+        var carry = AiDraftSelector.choose(fill, mixed, Set.copyOf(locks.values()), Map.of(), locks, rng);
+        suite.check(carry.chosen() == CharacterType.TIANXING,
+                "frontline and support need a carry even when both ranged carries are taken");
+        locks.put(solo.playerId(), "chixiao");
+        locks.put(teammate.playerId(), "fenjue");
+        var reach = AiDraftSelector.choose(fill, mixed, Set.copyOf(locks.values()), Map.of(), locks, rng);
+        suite.check(reach.chosen() == CharacterType.QINGLUO,
+                "when no complete trio is possible keep ranged access over a third melee");
+
+        locks.put(solo.playerId(), "yunsheng");
+        locks.remove(teammate.playerId());
+        locks.put(enemy1.playerId(), "yingxiao");
+        locks.put(enemy2.playerId(), "shuo");
+        var shown = Map.of(teammate.playerId(), "fenjue");
+        Set<CharacterType> picks = new HashSet<>();
+        for (int i = 0; i < 32; i++) {
+            picks.add(AiDraftSelector.choose(fill, mixed, Set.copyOf(locks.values()), shown, locks, rng).chosen());
+        }
+        suite.check(picks.equals(Set.of(CharacterType.HANZE, CharacterType.LUOXIA)),
+                "human support plus a public frontline highlight leaves both ranged carries in rotation");
+        var frontline = AiDraftSelector.choose(fill, mixed, Set.copyOf(locks.values()),
+                Map.of(teammate.playerId(), "yike"), locks, rng);
+        suite.check(AiHeroPool.roleOf(frontline.chosen()).isFrontline(),
+                "a human support and highlighted out-of-pool mage receive frontline cover");
     }
 
     private static void tick(ArenaFixtureChecks.Suite suite, int n) {

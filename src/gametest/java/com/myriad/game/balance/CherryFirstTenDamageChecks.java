@@ -161,8 +161,10 @@ public final class CherryFirstTenDamageChecks {
         p.setXRot(0);
         if (target) {
             helper.getLevel().addNewPlayer(p);
-            helper.assertTrue(p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE) == 45
-                    && p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE) == 45, "Unmodified Tianxing defenses");
+            double expectedDefense = 45 + 6 * (level - 1);
+            helper.assertTrue(p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE) == expectedDefense
+                    && p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE) == expectedDefense,
+                    "Unmodified Tianxing defenses at level " + level + " = " + expectedDefense);
         }
         helper.getLevel().getServer().getPlayerList().getPlayersByUUID().put(p.getUUID(), p);
         return p;

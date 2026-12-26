@@ -124,6 +124,24 @@ final class TianxingSkillEffects {
     }
 
     private static void addCircuitShared(JsonArray effects, AbilitySkill skill) {
+        effects.add(RosterSnapshot.effect(skill, "charged_cap", "resource_cap",
+                field(ThunderCircuit.MAX_CHARGED, "stack", source(ThunderCircuit.class, "MAX_CHARGED"),
+                        "同一施法者叠满感电触发麻痹，触发后清零", "on_effect", NONE)));
+        effects.add(RosterSnapshot.effect(skill, "paralysis_base", "scaling",
+                field(ThunderCircuit.PARALYSIS_BASE, "hp", source(ThunderCircuit.class, "PARALYSIS_BASE"),
+                        "雷劫麻痹的一级基础法术伤害", "on_effect", NONE)));
+        effects.add(RosterSnapshot.effect(skill, "paralysis_per_level", "scaling",
+                field(ThunderCircuit.PARALYSIS_PER_LEVEL, "hp", source(ThunderCircuit.class, "PARALYSIS_PER_LEVEL"),
+                        "施法者每升一级增加的雷劫麻痹伤害", "on_effect", NONE)));
+        effects.add(RosterSnapshot.effect(skill, "paralysis_spell_scale", "scaling",
+                field(ThunderCircuit.PARALYSIS_SPELL_SCALE, "ratio", source(ThunderCircuit.class, "PARALYSIS_SPELL_SCALE"),
+                        "雷劫麻痹的总法强系数", "on_effect", NONE)));
+        effects.add(RosterSnapshot.effect(skill, "immune_slow_rate", "movement_slow",
+                field(ThunderCircuit.IMMUNE_SLOW_RATE, "ratio", source(ThunderCircuit.class, "IMMUNE_SLOW_RATE"),
+                        "同一目标眩晕免疫窗内的替代减速比例", "on_effect", NONE)));
+        effects.add(RosterSnapshot.effect(skill, "immune_slow_ticks", "control_duration",
+                field(ThunderCircuit.IMMUNE_SLOW_TICKS, "ticks", source(ThunderCircuit.class, "IMMUNE_SLOW_TICKS"),
+                        "麻痹替代减速的持续时间", "on_effect", REAL)));
         effects.add(RosterSnapshot.effect(skill, "charged_duration", "timing",
                 field(ThunderCircuit.CHARGED_TICKS, "ticks", source(ThunderCircuit.class, "CHARGED_TICKS"),
                         "感电印记真实持续时长（每次叠加刷新）", "on_effect", REAL)));

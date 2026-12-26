@@ -1,30 +1,28 @@
 ---
 name: myriad-balance
-description: 在万象 MYRIAD 中导出或对比平衡快照、复跑 L1–L4 角色与经济场景、抽检平衡 GameTest、撰写平衡评审或移交数值变更时使用。
+description: 在万象 MYRIAD 中评估角色数值、技能分支、购点专精和战场经济，导出或对照快照，复核离线模型、引擎受压试验及 AI 整局证据，或整理平衡评审时使用。
 ---
 
 # 万象数值平衡
 
-先锁定要回答的玩家问题，并记下固定初态：源码提交或配对快照、模式、对局时刻、等级、实际可用金币、属性购点与专精、技能分支及目标初态。
+先明确玩家遇到的现象和要改变的变量。保留当前与基线的源码状态、规则快照、场景和相应日志。固定地图节奏、等级、可用金币、购点与专精、技能分支、距离、朝向、目标状态及受压时点。只需查一条公式时直接追踪服务端定义与导出字段。
 
-## 按任务分支查找入口
+## 当前入口
 
-- **导出快照与配对发行**：见 [现行平衡快照](../../../docs/balance/snapshot.md)。沿生效服务端字段核对介绍卡与导出；登记名录和可计算字段分开计数。
-- **对比两版规则的前后差异**：运行快照对比脚本（支持 `balance-snapshot.json` 或包含它的目录，如 `build/balance`、`build/ci-release`）：
+- **读快照或定位实改。** 按[快照契约](../../../docs/balance/snapshot.md)核对生效定义、技能介绍卡与导出。用 `python .agents/skills/myriad-balance/scripts/diff_snapshots.py <基线> <候选>` 比较两个 JSON 文件或包含快照的目录。对照表用于初筛。只有两版都导出且口径可比的字段才可直接量化。新增、移除或缺输入转为有值的字段，需回查前后服务端实现，确认是新登记的旧规则还是实际机制变动。
+- **评估当前阵容。** 先保存基线，运行 `./gradlew exportBalanceSnapshot` 后用下方命令生成离线报告。已有对应快照时可直接分析。可选 `--baseline` 接收基线快照文件。当前全量用 16 人、128 套分支，[全阵容与对局模式](../../../docs/balance/roster-modes.md)中的 #114 为历史 15 人样本。
+- **复核技能、专精、经济或 AI 表现。** 用[场景选择与复算入口](references/scenarios.md)选择需要的实验。先隔离构筑、难度、阵营和地图效应。自动局和固定目标的引擎试验各自保留，不能代替正式地图真人判断。
+- **交付评估。** 见[证据记录与报告格式](references/evidence.md)的分层读数和评审卡。预算口径见 [ADR 0011](../../../docs/adr/0011-balance-budget-and-evidence.md) 和[术语表](../../../GLOSSARY.md)。
 
 ```sh
-python .agents/skills/myriad-balance/scripts/diff_snapshots.py <基线快照或目录> <候选快照或目录>
+python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json --out build/balance/evaluation
 ```
 
-- **复跑全阵容、3v3/5v5 经济与 L4 抽检**：见 [场景选择与复算入口](references/scenarios.md)；现行全阵容与模式复跑命令见 [全阵容与对局模式验证](../../../docs/balance/roster-modes.md) 和 [樱隙前线 3v3 标杆](../../../docs/balance/calibration-3v3.md)。
-- **归档证据或输出单议题评审卡**：见 [证据记录与报告格式](references/evidence.md)（含 `render_review.py`、模板与夜影实例）。
-- **术语与长期口径**：见 [领域术语表](../../../GLOSSARY.md)、[预算与证据 ADR](../../../docs/adr/0011-balance-budget-and-evidence.md)；历史批次规划与验收算例见 [实施移交规格](../../../docs/balance/implementation-handoff.md)。
+打开 `index.html` 并核对 `manifest.json` 中各类材料是否可用、部分覆盖、未提供或输入异常。入口只读已有材料，不启动游戏。需要新增受压样本时给 `runGameTestServer` 传 `-PpairBalanceSnapshot=true`，核对日志中的规则摘要与同轮快照。缺少服务器实测、AI 对局或真人反馈时保留缺口。
 
-## 交付完成判据
+## 读数与结论
 
-每次平衡调参、复算或移交收口前，逐项核对：
-
-1. **版本可追溯**：列出基线与候选的 `sourceSha`、`rulesSha256`（发行阶段核对 JAR 与快照配对 SHA-256，见 `python tools/fabric/prepare-ci-release.py`）。
-2. **体感优先、三层分离**：先概括玩家最直观的玩法变化，再将明细分为「正式实改」「仅核对未变（只报汇总）」「试改未采纳」，不把核对范围混写成改动。
-3. **证据与缺口分明**：标明读数属 L1–L4 还是真人实测；真实 `0` 保留，未测或缺少输入标 `null` 并说明受影响指标。
-4. **执行与提醒分离**：GameTest 写清实际运行的过滤器名、XML 用例数及真实通过／失败；平衡提醒均为非阻断参考，人工设值照常保存、构建、试玩与合并。
+1. 分别记录源码提交、是否含未提交改动、`rulesSha256` 和场景摘要。配对发行另外核对 JAR 和快照文件摘要。
+2. 先说影响玩家的变化，再列正式实改、仅核对未变的汇总、试改未采纳的方案。合成结果只描述该输入下的效果，将预测与已确认的玩家体验分开。
+3. 分清 L1 静态、L2 经济、L3 连招、L4 服务端和真人证据。实测零值保留，未测或未建模记 `null` 并说明影响。GameTest 逐项核对过滤器、实际匹配数、完成标记和本轮 XML。
+4. 技术故障与平衡提醒分开。设计范围、胜率或强度预算仅供人工复核，不限制保存、构建、试玩、合并或发布。

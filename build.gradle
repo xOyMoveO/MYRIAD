@@ -29,6 +29,20 @@ configurations {
 // Only acceptance launchers opt into the curated mod directory and capture settings.
 def acceptance = providers.gradleProperty('myriadAcceptance').isPresent()
 def clientChecksOnly = providers.gradleProperty('myriadClientChecksOnly').isPresent()
+// The original arena path never reaches Loom. Only a freshly prepared run can select a new test directory.
+def aiMapRun = providers.gradleProperty('aiMapRun').orNull
+def aiScenario = providers.gradleProperty('aiScenario').orNull
+def gameTestDir = 'run-fabric-gametest'
+if (aiMapRun != null) {
+    if (!(aiMapRun ==~ /[0-9a-f]{12}/) || !(aiScenario ==~ /imported-3v3-[0-9a-f]{16}/) ||
+            !providers.gradleProperty('myriadGameTests').isPresent() ||
+            providers.gradleProperty('gameTestFilter').orNull != 'myriad:ai_full_match') {
+        throw new GradleException('Use a prepared aiMapRun only with its scenario and the single ai_full_match test')
+    }
+    gameTestDir += '/map-' + aiMapRun
+} else if (aiScenario?.startsWith('imported-3v3-')) {
+    throw new GradleException('Imported arenas require a fresh run from tools/arena-check/prepare_ai_map.py')
+}
 def acceptanceArgs = { run ->
     if (acceptance) {
         run.vmArg "-Dfabric.modsFolder=${file('build/mcpfabric-adapter/mods').absolutePath}"
@@ -102,10 +116,22 @@ loom {
             server()
             name 'Fabric GameTest'
             source sourceSets.gametest
-            runDir 'run-fabric-gametest'
+            runDir gameTestDir
+            if (aiMapRun != null) vmArg '-Dmyriad.aiMapRun=' + aiMapRun
             vmArg '-Dfabric-api.gametest=true'
-            vmArg '-Dfabric-api.gametest.filter=' + providers.gradleProperty('gameTestFilter').getOrElse('myriad:first_group')
-            vmArg '-Dfabric-api.gametest.report-file=' + project.file('build/reports/fabric-gametest.xml').absolutePath
+            ['aiSeed', 'aiSwap', 'aiBlue', 'aiRed', 'aiLineup', 'aiSourceId', 'aiScenario', 'rosterPressureProfile'].each { key ->
+                def value = providers.gradleProperty(key).orNull
+                if (value != null) vmArg "-Dmyriad.${key}=${value}"
+            }
+            def gameTestFilter = providers.gradleProperty('gameTestFilter').getOrElse('myriad:first_group')
+            vmArg '-Dfabric-api.gametest.filter=' + gameTestFilter
+            def forcedBuilds = providers.gradleProperty('aiBuilds').orNull
+            if (gameTestFilter == 'myriad:ai_full_match' && forcedBuilds != null) {
+                if (!(forcedBuilds ==~ /[AB]{6}/)) throw new GradleException('aiBuilds must be six A/B letters in hero order 012345')
+                vmArg '-Dmyriad.aiBuilds=' + forcedBuilds
+            }
+            vmArg '-Dfabric-api.gametest.report-file=' + project.file(providers.gradleProperty('gameTestReport')
+                    .getOrElse('build/reports/fabric-gametest.xml')).absolutePath
             vmArg '-Dmyriad.combatTests=true'
         }
         arenaFixtureServer {
@@ -151,6 +177,40 @@ tasks.withType(JavaExec).configureEach {
         jvmArgs "-Dmyriad.sessionId=${sessionId}"
         if (hiddenSession && name != 'runServer') {
             jvmArgs '-Dmyriad.background=true', '-Dapple.awt.UIElement=true', '-Dmyriad.freeCursor=true'
+        }
+    }
+}
+
+if (aiMapRun != null) {
+    def run = projectDir.toPath().resolve(gameTestDir)
+    tasks.named('runGameTestServer') {
+        doFirst {
+            def marker = run.resolve('arena-map.json')
+            if (run.toRealPath() != run || Files.isSymbolicLink(marker) || !Files.isRegularFile(marker)) {
+                throw new GradleException('Expected an isolated, prepared AI arena directory')
+            }
+            def meta = new groovy.json.JsonSlurper().parse(marker.toFile(), 'UTF-8')
+            if (meta.kind != 'myriad-ai-terrain-v1' || meta.runId != aiMapRun || meta.scenarioId != aiScenario ||
+                    !(meta.mapSha256 ==~ /[0-9a-f]{64}/) || aiScenario != 'imported-3v3-' + meta.mapSha256.take(16)) {
+                throw new GradleException('AI arena does not match the requested run and scenario')
+            }
+            def expected = new HashMap(meta.files)
+            def world = run.resolve('world')
+            Files.walk(run).withCloseable { entries ->
+                entries.forEach { entry ->
+                    if (Files.isSymbolicLink(entry)) throw new GradleException('Linked arena files are not allowed')
+                    if (Files.isDirectory(entry) || entry == marker) return
+                    def path = world.relativize(entry).toString().replace(File.separator, '/')
+                    if (!(path ==~ 'myriad_arenas/3v3/myriad_(lane_layout|minimap|match_tempo|brush_zones|vein_spawns|monster_spawns)[.]json') &&
+                            !(path ==~ 'dimensions/minecraft/overworld/region/r[.]-?[0-9]+[.]-?[0-9]+[.]mca')) {
+                        throw new GradleException('Unexpected files or a previously used AI arena. Prepare a fresh run.')
+                    }
+                    def hash = java.security.MessageDigest.getInstance('SHA-256').digest(Files.readAllBytes(entry))
+                    if (expected.remove(path) != hash.encodeHex().toString()) throw new GradleException('Changed terrain or config: ' + path)
+                }
+            }
+            if (!expected.isEmpty() || meta.files.size() < 7) throw new GradleException('Incomplete AI arena')
+            Files.createFile(run.resolve('.started'))
         }
     }
 }
@@ -219,6 +279,20 @@ def exportBalanceSnapshot = tasks.register('exportBalanceSnapshot', JavaExec) {
         [projectDir.absolutePath, balanceDirectory.get().asFile.absolutePath,
          snapshotRevision.get(), snapshotDirty.get()]
     } as CommandLineArgumentProvider)
+}
+
+// Opt-in measurement runs use the rules exported from the very same compiled gameplay classes.
+// Unrelated GameTests and the game do not depend on any report or advisory threshold.
+if (providers.gradleProperty('pairBalanceSnapshot').getOrElse('false').toBoolean()) {
+    tasks.named('runGameTestServer') {
+        dependsOn exportBalanceSnapshot
+        def snapshot = balanceDirectory.map { it.file('balance-snapshot.json') }
+        jvmArgumentProviders.add({
+            def rulesHash = new groovy.json.JsonSlurper().parse(snapshot.get().asFile, 'UTF-8').rulesSha256
+            if (!(rulesHash ==~ /[0-9a-f]{64}/)) throw new GradleException('Missing balance rules digest')
+            ["-Dmyriad.rulesSha256=${rulesHash}".toString()]
+        } as CommandLineArgumentProvider)
+    }
 }
 
 tasks.named('jar') {

@@ -8,14 +8,19 @@ import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc.Kind;
 import com.myriad.combat.SkillTargets;
+import com.myriad.game.training.TrainingMode;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModSounds;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -69,8 +74,40 @@ public final class FrostShatter {
     }
 
     private static final Map<UUID, Map<UUID, Entry>> TARGETS = new HashMap<>();
+    // Training deaths can restore full HP synchronously without a spectator phase.
+    // Track actual lifecycle resets only while this hit or explosion is on the server stack.
+    private static final ThreadLocal<Set<UUID>> BLAST_RESETS = new ThreadLocal<>();
 
     private FrostShatter() {}
+
+    static void resolveBlast(Runnable resolve) {
+        if (BLAST_RESETS.get() != null) {
+            resolve.run();
+            return;
+        }
+        BLAST_RESETS.set(new HashSet<>());
+        try {
+            resolve.run();
+        } finally {
+            BLAST_RESETS.remove();
+        }
+    }
+
+    static boolean currentTarget(Cast c, LivingEntity target) {
+        if (target == null || target.isRemoved() || target.isSpectator() || !SkillTargets.enemy(c.player, target)) return false;
+        Set<UUID> resets = BLAST_RESETS.get();
+        return resets == null || !resets.contains(target.getUUID());
+    }
+
+    /** Shields can absorb the entire hit without preventing Frost. A life reset always ends the hit. */
+    static void damageThen(Cast c, LivingEntity target, float amount, Kind kind, boolean direct, Runnable followUp) {
+        Runnable hit = () -> {
+            c.damage(target, amount, kind, direct);
+            if (currentTarget(c, target)) followUp.run();
+        };
+        if (target instanceof ServerPlayer hero && TrainingMode.isEnabled(hero)) resolveBlast(hit);
+        else hit.run();
+    }
 
     public static boolean isHanze(ServerPlayer player) {
         return player != null && "hanze".equals(PlayerDataProvider.get(player).getCharacterId());
@@ -141,7 +178,7 @@ public final class FrostShatter {
     /** Adds Frost stacks (up to 3 -> triggers Brittle Freeze). Returns true if 3-stack Freeze triggered. */
     public static boolean addStacks(Cast c, LivingEntity target, int amount) {
         if (c == null || c.player == null || !isHanze(c.player) || target == null || amount <= 0
-                || !target.isAlive() || target.isRemoved() || !SkillTargets.enemy(c.player, target)) {
+                || !currentTarget(c, target)) {
             return false;
         }
         long now = c.now();
@@ -181,7 +218,7 @@ public final class FrostShatter {
     /** Directly applies Brittle Freeze (1.2s root + 2.5s Brittle), used by E-A and U-B. */
     public static void directBrittleFreeze(Cast c, LivingEntity target) {
         if (c == null || c.player == null || !isHanze(c.player) || target == null
-                || !target.isAlive() || target.isRemoved() || !SkillTargets.enemy(c.player, target)) {
+                || !currentTarget(c, target)) {
             return;
         }
         long now = c.now();
@@ -217,12 +254,7 @@ public final class FrostShatter {
 
         Vec3 targetPos = target.position();
         Vec3 blastOrigin = target.getBoundingBox().getCenter();
-        ServerLevel level = c.player.level();
-        List<LivingEntity> others = level.getEntitiesOfClass(LivingEntity.class,
-                new AABB(targetPos, targetPos).inflate(SHATTER_SPLASH_RADIUS, 2.5, SHATTER_SPLASH_RADIUS),
-                t -> t != target && SkillTargets.enemy(c.player, t)
-                        && t.position().distanceToSqr(targetPos) <= SHATTER_SPLASH_RADIUS * SHATTER_SPLASH_RADIUS
-                        && hasBlockLos(level, c.player, blastOrigin, t.getBoundingBox().getCenter()));
+        List<LivingEntity> others = splashTargets(c, target);
 
         float total = baseShatterDamage(c) + paBonusDamage(c);
         float primaryDmg = nextOverlapDamage(total, target.getUUID(), overlapCounts);
@@ -231,18 +263,69 @@ public final class FrostShatter {
         float baseSplash = total * SHATTER_SPLASH_RATIO;
         for (LivingEntity other : others) {
             float splashDmg = nextOverlapDamage(baseSplash, other.getUUID(), overlapCounts);
-            AbilityVisuals.beam(c, blastOrigin, other.getBoundingBox().getCenter(), 0.10);
-            c.damage(other, splashDmg, Kind.MAGIC, false);
-            addStacks(c, other, 1);
+            splash(c, blastOrigin, other, splashDmg);
         }
-
-        AbilityVisuals.pillar(c, targetPos, 2.4);
-        AbilityVisuals.burst(c, targetPos, SHATTER_SPLASH_RADIUS);
-        level.sendParticles(ParticleTypes.SNOWFLAKE, blastOrigin.x, blastOrigin.y, blastOrigin.z,
-                16, 0.45, 0.45, 0.45, 0.08);
-        if (playSound) playShatterSound(c.player, targetPos);
+        showShatter(c, targetPos, blastOrigin, playSound);
         onShatterTriggered(c);
         return true;
+    }
+
+    /**
+     * E-A snapshots Brittle after barrier collapse and before any enemy detonates.
+     * A victim can receive its own primary and a single splash from another statue.
+     * R-A keeps its separate multi-hit overlap rule.
+     */
+    static void shatterAbsoluteZero(Cast c, List<LivingEntity> targets) {
+        List<LivingEntity> primaries = targets.stream().filter(t -> currentTarget(c, t) && isBrittle(c.player, t))
+                .sorted(Comparator.comparing(LivingEntity::getUUID)).toList();
+        if (primaries.isEmpty()) return;
+        Map<LivingEntity, Vec3> splashes = new LinkedHashMap<>();
+        for (LivingEntity target : primaries) {
+            entry(c.player, target).brittleUntil = 0;
+            Vec3 center = target.getBoundingBox().getCenter();
+            for (LivingEntity other : splashTargets(c, target)) {
+                splashes.putIfAbsent(other, center);
+            }
+        }
+        float total = baseShatterDamage(c) + paBonusDamage(c);
+        Vec3 soundPos = primaries.getFirst().position();
+        for (LivingEntity target : primaries) {
+            if (!currentTarget(c, target)) continue;
+            Vec3 targetPos = target.position();
+            Vec3 center = target.getBoundingBox().getCenter();
+            c.damage(target, total, Kind.MAGIC, false);
+            showShatter(c, targetPos, center, false);
+        }
+        for (var hit : splashes.entrySet()) {
+            splash(c, hit.getValue(), hit.getKey(), total * SHATTER_SPLASH_RATIO);
+        }
+        playShatterSound(c.player, soundPos);
+        onShatterTriggered(c);
+    }
+
+    private static List<LivingEntity> splashTargets(Cast c, LivingEntity target) {
+        Vec3 targetPos = target.position();
+        Vec3 center = target.getBoundingBox().getCenter();
+        ServerLevel level = c.player.level();
+        return level.getEntitiesOfClass(LivingEntity.class,
+                new AABB(targetPos, targetPos).inflate(SHATTER_SPLASH_RADIUS, 2.5, SHATTER_SPLASH_RADIUS),
+                t -> t != target && SkillTargets.enemy(c.player, t)
+                        && t.position().distanceToSqr(targetPos) <= SHATTER_SPLASH_RADIUS * SHATTER_SPLASH_RADIUS
+                        && hasBlockLos(level, c.player, center, t.getBoundingBox().getCenter()));
+    }
+
+    private static void splash(Cast c, Vec3 from, LivingEntity target, float damage) {
+        if (!currentTarget(c, target)) return;
+        AbilityVisuals.beam(c, from, target.getBoundingBox().getCenter(), 0.10);
+        damageThen(c, target, damage, Kind.MAGIC, false, () -> addStacks(c, target, 1));
+    }
+
+    private static void showShatter(Cast c, Vec3 targetPos, Vec3 center, boolean playSound) {
+        AbilityVisuals.pillar(c, targetPos, 2.4);
+        AbilityVisuals.burst(c, targetPos, SHATTER_SPLASH_RADIUS);
+        c.player.level().sendParticles(ParticleTypes.SNOWFLAKE, center.x, center.y, center.z,
+                16, 0.45, 0.45, 0.45, 0.08);
+        if (playSound) playShatterSound(c.player, targetPos);
     }
 
     /** Consumes Brittle for custom shatter effects (e.g., E-B 2x crit) while preserving root & firing passive hooks. */
@@ -280,6 +363,10 @@ public final class FrostShatter {
     public static void onShatterTriggered(Cast c) {
         if (c == null || c.player == null || !isHanze(c.player)) return;
         if (hasLearned(c.player, "g2_hanze_pa")) {
+            // All skills and barriers of this caster share the same real-tick refund.
+            var refundState = AbilityRuntime.context(c.player, FirstGroupSkills.node("hanze", 0)).memory("shatterRefund");
+            if (refundState.cooldown > c.now()) return;
+            refundState.cooldown = c.now() + FrostStacksSkill.REFUND_INTERVAL_TICKS;
             int refund = FrostStacksSkill.CD_REFUND_TICKS;
             reduceCooldown(c.data, "g2_hanze_n1", refund);
             reduceCooldown(c.data, "g2_hanze_n2", refund);
@@ -349,7 +436,8 @@ public final class FrostShatter {
     public static void tick(ServerPlayer owner) {
         if (owner == null) return;
         if (!isHanze(owner) || !AbilityRuntime.valid(owner)) {
-            clear(owner);
+            // This runs on every hero tick, including healthy non-Hanze targets.
+            TARGETS.remove(owner.getUUID());
             return;
         }
         Map<UUID, Entry> map = TARGETS.get(owner.getUUID());
@@ -400,7 +488,11 @@ public final class FrostShatter {
 
     public static void clear(ServerPlayer owner) {
         if (owner != null) {
-            TARGETS.remove(owner.getUUID());
+            UUID id = owner.getUUID();
+            TARGETS.remove(id);
+            for (var map : TARGETS.values()) map.remove(id);
+            Set<UUID> resets = BLAST_RESETS.get();
+            if (resets != null) resets.add(id);
         }
     }
 

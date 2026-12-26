@@ -58,7 +58,15 @@ public final class BalanceVerticalChecks {
     private static final float STARTING_MANA = 700;
     private static final float TARGET_HEALTH = 1000;
     private static final int[] HASTE_POINTS = {0, 4, 8, 12};
-    private static final int[] ORDINARY_COOLDOWNS = {240, 160, 120, 96};
+    // Rank-one contracts are independent. Sword Volley changed in the Lingyuan rework.
+    private static final int SWORD_VOLLEY_BASE = 200;
+    private static final int RAINBOW_SHELL_BASE = 120;
+
+    // With no specialization or legacy reduction, each point adds 12.5 haste.
+    // floor(base * 100 / (100 + 12.5 * points)) reduces to this exact integer ratio.
+    private static int expectedCooldown(int base, int points) {
+        return Math.max(1, base * 8 / (8 + points));
+    }
 
     public static void run(GameTestHelper helper) {
         run(helper, false);
@@ -99,8 +107,11 @@ public final class BalanceVerticalChecks {
                 var ordinary = new Fixture(helper, CharacterType.LINGYUAN, fixtures.size(), 5);
                 fixtures.add(ordinary);
                 verifyHasteAndPurchases(helper, ordinary);
-                for (int i = 0; i < HASTE_POINTS.length; i++) {
-                    addShells(helper, fixtures, shells, start, HASTE_POINTS[i], ORDINARY_COOLDOWNS[i] / 2, true);
+                var shell = FirstGroupSkills.node("yike", 2);
+                helper.assertTrue(Q.equals(shell.getId()) && shell.getCooldownTicks(1) == RAINBOW_SHELL_BASE,
+                        "Rank-one Rainbow Shell has its own 120-tick base");
+                for (int points : HASTE_POINTS) {
+                    addShells(helper, fixtures, shells, start, points, expectedCooldown(RAINBOW_SHELL_BASE, points), true);
                 }
             } else {
                 for (double distance : ARROW_PROBES) {
@@ -108,7 +119,7 @@ public final class BalanceVerticalChecks {
                     fixtures.add(fixture);
                     arrows.add(new ArrowProbe(helper, fixture, start, distance, expectedRange));
                 }
-                addShells(helper, fixtures, shells, start, 0, 120, false);
+                addShells(helper, fixtures, shells, start, 0, RAINBOW_SHELL_BASE, false);
             }
             boolean[] done = {false};
             for (int step = 1; step <= TEST_END; step++) {
@@ -152,9 +163,10 @@ public final class BalanceVerticalChecks {
         var player = fixture.player;
         var data = fixture.data;
         var skill = FirstGroupSkills.node("lingyuan", 4);
+        helper.assertTrue("g2_lingyuan_ma".equals(skill.getId()) && skill.getCooldownTicks(1) == SWORD_VOLLEY_BASE,
+                "Rank-one Sword Volley has a 200-tick base");
         data.setSkillLevel(skill.getId(), 1);
-        for (int i = 0; i < HASTE_POINTS.length; i++) {
-            int points = HASTE_POINTS[i];
+        for (int points : HASTE_POINTS) {
             AbilityRuntime.clear(player);
             data.setCooldown(skill.getId(), 0);
             data.setMana(STARTING_MANA);
@@ -162,7 +174,12 @@ public final class BalanceVerticalChecks {
             FirstGroupGrowth.apply(player, data);
             SkillSystem.cast(player, CharacterType.SLOT_E);
             int observed = data.getCooldown(skill.getId());
-            helper.assertTrue(observed == ORDINARY_COOLDOWNS[i], "Live Sword Volley at " + points + " points had " + observed + " ticks of cooldown");
+            int expected = expectedCooldown(SWORD_VOLLEY_BASE, points);
+            helper.assertTrue(FirstGroupGrowth.skillHaste(points) == points * 12.5
+                    && data.specialization("cooldown") == 0 && player.getAttributeValue(ModAttributes.COOLDOWN_REDUCTION) == 0,
+                    "Pure skill haste at " + points + " points, without specialization or legacy modifiers");
+            helper.assertTrue(observed == expected, "Live Sword Volley at " + points
+                    + " points expected " + expected + " ticks of cooldown, got " + observed);
             System.out.printf(java.util.Locale.ROOT,
                     "MYRIAD_COMBAT case=ordinary_cooldown points=%d haste=%.1f base=%d cooldown=%d%n",
                     points, FirstGroupGrowth.skillHaste(data.firstGroupAttribute("cooldown")), skill.getCooldownTicks(1), observed);

@@ -1,0 +1,524 @@
+package com.myriad.game.match;
+
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.skills.hanze.IceBarriers;
+import com.myriad.character.skills.tianxing.ThunderArcSkill;
+import com.myriad.character.skills.tianxing.ThunderResonanceSkill;
+import com.myriad.character.skills.tianxing.ThunderSlashSkill;
+import com.myriad.combat.BasicAttackSystem;
+import com.myriad.combat.HeroProjectileTuning;
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiStatAssist;
+import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.engine.AiMicroEngine;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiPerceptionBuilder;
+import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.tactics.AiFarmTarget;
+import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
+import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.game.ai.tactics.AiSkillPlacement;
+import com.myriad.game.ai.tactics.AiSupportPlan;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.lobby.QueueLobby;
+import com.myriad.player.PlayerDataProvider;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/** Choice-to-input regression checks using observed targets and a real six-seat fixture. */
+public final class AiHeroDecisionsChecks {
+    private AiHeroDecisionsChecks() {}
+
+    public static void run(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        var suite = new ArenaFixtureChecks.Suite(server);
+        try {
+            suite.install();
+            suite.command("myriad mod on");
+            suite.command("myriad arena 3v3");
+            selectionChecks(suite);
+            var gm = GameManager.get();
+            suite.check(gm.startSeatedMatch(server, List.of(), List.of(
+                    ai(Faction.GUARDIAN, "qingluo"), ai(Faction.GUARDIAN, "chixiao"),
+                    ai(Faction.GUARDIAN, "hanze"), ai(Faction.DESTRUCTION, "fenjue"),
+                    ai(Faction.DESTRUCTION, "luoxia"), ai(Faction.DESTRUCTION, "tianxing"))),
+                    "six AI heroes enter a common fixture");
+            long now = server.overworld().getGameTime();
+            for (int i = 0; i < 750 && gm.getPhase() != GameManager.Phase.PLAYING; i++) {
+                suite.clock(++now);
+                gm.tick(server, now);
+                AiMatchRuntime.tickServer(server, now);
+            }
+            suite.check(gm.getPhase() == GameManager.Phase.PLAYING, "playing");
+            for (var ai : AiMatchRuntime.aiPlayers()) ai.setPos(403.5, 64, 92.5);
+            var healer = hero("qingluo");
+            for (int x = 322; x <= 340; x++) {
+                healer.level().setBlockAndUpdate(new BlockPos(x, 63, 92), Blocks.STONE.defaultBlockState());
+                for (int y = 64; y <= 66; y++) {
+                    healer.level().setBlockAndUpdate(new BlockPos(x, y, 92), Blocks.AIR.defaultBlockState());
+                }
+            }
+            checkRaisedStructures(suite, healer, hero("chixiao"), now);
+            checkActualHeal(suite, healer, hero("chixiao"), now);
+            checkRetreatCover(suite, hero("chixiao"), hero("fenjue"), now);
+            checkEscape(suite, hero("chixiao"), hero("fenjue"), now);
+            checkActualWall(suite, hero("hanze"), hero("fenjue"), now + 1);
+            checkRecast(suite, healer, now + 10, "g2_qingluo_ua");
+            checkRecast(suite, hero("hanze"), now + 50, "g2_hanze_ua");
+            checkNativeReach(suite, now + 100);
+            helper.succeed();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        } finally {
+            AiMatchRuntime.cleanup(server);
+            if (GameManager.get() != null) GameManager.get().resetToLobby(server, false);
+            QueueLobby.reset(server);
+            suite.removePlayers();
+        }
+    }
+
+    private static MatchSeat.Spec ai(Faction side, String hero) {
+        return MatchSeat.Spec.ai(side, AiDifficulty.NORMAL, AiStatAssist.NONE, hero);
+    }
+
+    private static void checkNativeReach(ArenaFixtureChecks.Suite suite, long now) throws ReflectiveOperationException {
+        suite.clock(now);
+        for (var ai : AiMatchRuntime.aiPlayers()) ai.setPos(403.5, 64, 92.5);
+        var actor = hero("tianxing");
+        var target = hero("chixiao");
+        var blocker = hero("luoxia");
+        var seat = AiMatchRuntime.seat(actor.getUUID());
+        var data = PlayerDataProvider.get(actor);
+        var progression = new AiProgressionManager(CharacterType.TIANXING, true);
+        var build = progression.build();
+        var combat = new AiHeroCombatRouter(CharacterType.TIANXING, progression, null, null);
+        actor.setPos(334.5, 64, 92.5);
+        actor.setDeltaMovement(Vec3.ZERO);
+        actor.setOnGround(true);
+        target.setPos(339.75, 64, 92.5);
+        target.setHealth(target.getMaxHealth());
+        target.setDeltaMovement(Vec3.ZERO);
+        target.damageCooldownTime = 0;
+        data.setSkillLevel(build.passiveId(), 1);
+        data.setSkillLevel(build.normal1Id(), 1);
+        data.setSkillPoints(0);
+        data.setMana(400);
+        data.setCooldown(build.normal1Id(), 40);
+        // Control only the test player's attack ticker. All inputs go through the live gateway.
+        var ticker = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("attackStrengthTicker");
+        ticker.setAccessible(true);
+        ticker.setInt(actor, 200);
+        var engage = new AiMicroEngine.Decision(AiMicroEngine.Stance.ENGAGE, target.getUUID(), null,
+                target.position(), null, Vec3.ZERO, false, false);
+        var retreat = new AiMicroEngine.Decision(AiMicroEngine.Stance.RETREAT, target.getUUID(), null,
+                actor.position().add(-12, 0, 0), null, Vec3.ZERO, false, false);
+        float before = target.getHealth();
+        face(actor, target.position().add(0, 1.25, 0));
+        suite.check(Math.abs(actor.entityInteractionRange() - BasicAttackSystem.MELEE_REACH) < .001,
+                "a seated melee hero starts with the real equipment reach");
+        reachAttempt(actor, combat, engage, now);
+        suite.check(target.getHealth() == before, "ordinary reach does not grant a five-block swing");
+        ThunderResonanceSkill.onCircuitOrParalysis(actor);
+        suite.check(Math.abs(actor.entityInteractionRange() - ThunderResonanceSkill.ARC_RANGE) < .001,
+                "resonance primes a longer native ray");
+        var live = AiPerceptionBuilder.observe(actor.level(), actor, seat, now);
+        var unseen = new AiObservation(now, live.self(), live.allies(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), live.arena());
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 50L);
+        suite.check(combat.prepareAimAndMove(actor, seat, unseen, memory, engage, now).aimPoint() == null,
+                "an extended swing cannot find a hidden opponent");
+        combat.onTickCombat(actor, seat, unseen, memory, engage, actor.motion(), AiActionGateway.INSTANCE, now);
+        blocker.setPos(337, 64, 92.5);
+        reachAttempt(actor, combat, engage, now + 1);
+        blocker.setPos(403.5, 64, 92.5);
+        ticker.setInt(actor, 0);
+        reachAttempt(actor, combat, engage, now + 2);
+        suite.check(target.getHealth() == before && data.getBuff(build.passiveId()) > 0,
+                "friendly screening and incomplete recovery preserve the primed swing");
+        ticker.setInt(actor, 200);
+        data.setCooldown(build.normal1Id(), 0);
+        var ready = AiPerceptionBuilder.observe(actor.level(), actor, seat, now + 3);
+        memory.ingest(ready, now + 3);
+        memory.flushAvailable(now + 23);
+        var escape = combat.prepareAimAndMove(actor, seat, ready, memory, retreat, now + 23);
+        suite.check(escape.aimPoint() != null && escape.aimPoint().y < actor.getY(),
+                "a primed basic cannot displace a defensive blink");
+        reachAttempt(actor, combat, engage, now + 4);
+        suite.check(target.getHealth() < before && data.getBuff(build.passiveId()) == 0
+                        && data.getCooldown(build.normal1Id()) == 0
+                        && Math.abs(actor.entityInteractionRange() - BasicAttackSystem.MELEE_REACH) < .001,
+                "an unobstructed extended basic hits at 5.25 blocks and saves the offensive blink");
+        target.setPos(338, 64, 92.5);
+        target.damageCooldownTime = 0;
+        target.setDeltaMovement(Vec3.ZERO);
+        data.setCooldown(build.normal1Id(), 40);
+        ticker.setInt(actor, 200);
+        before = target.getHealth();
+        reachAttempt(actor, combat, engage, now + 5);
+        suite.check(target.getHealth() < before, "the normal native reach also permits a 3.5-block strike");
+
+        // The same slash build can still fire W while E is on cooldown.
+        actor.setPos(329.5, 64, 92.5);
+        data.setSkillLevel(build.normal2Id(), 1);
+        data.setSkillLevel(build.majorId(), 1);
+        for (int slot : new int[] {1, 2}) {
+            long tick = now + slot * 40L;
+            suite.clock(tick);
+            data.setMana(400);
+            data.setCooldown(build.normal2Id(), 0);
+            data.setCooldown(build.majorId(), slot == 1 ? 40 : 0);
+            face(actor, target.position().add(0, 1, 0));
+            reachAttempt(actor, combat, engage, tick);
+            var winding = AbilityRuntime.winding(actor);
+            suite.check(winding != null && winding.skill.slot() == slot, "Tianxing winds up slot " + slot);
+            var obs = AiPerceptionBuilder.observe(actor.level(), actor, seat, tick + 1);
+            memory.ingest(obs, tick + 1);
+            memory.flushAvailable(tick + 21);
+            var aim = combat.prepareAimAndMove(actor, seat, obs, memory, engage, tick + 21);
+            double speed = slot == 1 ? ThunderArcSkill.SPEED : ThunderSlashSkill.SPEED;
+            suite.check(aim.aimPoint() != null && aim.projectileSpeed() == speed * HeroProjectileTuning.SPEED,
+                    "Tianxing tracks the active projectile through windup in slot " + slot);
+            AbilityRuntime.cancel(actor);
+        }
+
+        // The initial target is outside melee reach. After paying W, normal attack
+        // selection alone cannot keep the shot on that lane unit during its windup.
+        suite.clock(now + 120);
+        data.setCooldown(build.normal2Id(), 0);
+        data.setMana(400);
+        var lane = new AiReactionBuffer(AiDifficulty.NORMAL, 52L);
+        UUID unit = UUID.randomUUID();
+        for (int i = 0; i < 3; i++) {
+            long tick = now + 120 + i;
+            var laneState = AiPerceptionBuilder.observe(actor.level(), actor, seat, tick);
+            var minion = new AiObservation.ObjectiveView(i == 2 ? UUID.randomUUID() : unit, "MELEE", Faction.GUARDIAN,
+                    0, actor.position().add(8, 0, i * .15), 90, 500, null, 16);
+            var obs = new AiObservation(tick, laneState.self(), List.of(), List.of(), List.of(minion),
+                    List.of(), List.of(), List.of(), List.of(), laneState.arena());
+            var shot = combat.prepareAimAndMove(actor, seat, obs, lane, null, tick);
+            if (i == 2) {
+                suite.check(shot.aimPoint() == null, "a replacement unit cannot inherit the previous arc");
+                break;
+            }
+            suite.check(minion.pos().add(0, 1.15, 0).equals(shot.aimPoint()), "track the delayed lane target during W");
+            if (i == 0) {
+                face(actor, shot.aimPoint());
+                combat.onTickCombat(actor, seat, obs, lane, null, actor.motion(), AiActionGateway.INSTANCE, tick);
+                suite.check(AbilityRuntime.winding(actor) != null, "arc windup started against a lane unit");
+            }
+        }
+        AbilityRuntime.cancel(actor);
+    }
+
+    private static void reachAttempt(AiHeroPlayer actor, AiHeroCombatRouter combat, AiMicroEngine.Decision decision, long now) {
+        var seat = AiMatchRuntime.seat(actor.getUUID());
+        var obs = AiPerceptionBuilder.observe(actor.level(), actor, seat, now);
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 50L);
+        memory.ingest(obs, now);
+        memory.flushAvailable(now + 20);
+        var aim = combat.prepareAimAndMove(actor, seat, obs, memory, decision, now + 20);
+        if (aim.aimPoint() != null) face(actor, aim.aimPoint());
+        combat.onTickCombat(actor, seat, obs, memory, decision, actor.motion(), AiActionGateway.INSTANCE, now + 20);
+    }
+
+    private static AiHeroPlayer hero(String id) {
+        return AiMatchRuntime.aiPlayers().stream()
+                .filter(p -> id.equals(AiMatchRuntime.seat(p.getUUID()).lockedCharacterId())).findFirst().orElseThrow();
+    }
+
+    private static void checkRaisedStructures(ArenaFixtureChecks.Suite suite, AiHeroPlayer caster,
+            AiHeroPlayer fighter, long now) {
+        var level = caster.level();
+        var tower = new AiObservation.ObjectiveView(UUID.randomUUID(), "TOWER", Faction.DESTRUCTION, 3,
+                new Vec3(336.5, 67, 92.5), 10000, 10000, null, 16);
+        var wave = new AiObservation.ObjectiveView(UUID.randomUUID(), "MELEE", Faction.GUARDIAN, 0,
+                new Vec3(335.5, 64, 92.5), 200, 200, null, 0);
+        caster.setPos(324.5, 64, 92.5);
+        for (int y = 64; y <= 67; y++) level.setBlockAndUpdate(new BlockPos(329, y, 92), Blocks.STONE.defaultBlockState());
+        var attack = chooseStructure(caster, now, List.of(tower, wave), 14.75);
+        suite.check(!AiPerceptionBuilder.clearRay(level, caster, tower.pos().add(0, 1.5, 0))
+                        && attack != null && attack.kind() == AiFarmTarget.Kind.STRUCTURE
+                        && attack.aim().y > tower.pos().y + 4 && attack.aim().y < tower.pos().y + 8
+                        && AiPerceptionBuilder.clearRay(level, caster, attack.aim()),
+                "caster can clear a pedestal with the exposed upper body of a tier-three tower");
+        for (int y = 68; y <= 72; y++) level.setBlockAndUpdate(new BlockPos(329, y, 92), Blocks.STONE.defaultBlockState());
+        suite.check(chooseStructure(caster, now, List.of(tower, wave), 14.75) == null,
+                "an entirely occluded building does not allow an attack");
+        for (int y = 64; y <= 72; y++) level.setBlockAndUpdate(new BlockPos(329, y, 92), Blocks.AIR.defaultBlockState());
+        var crystal = new AiObservation.ObjectiveView(UUID.randomUUID(), "CRYSTAL", Faction.DESTRUCTION, 4,
+                new Vec3(336.5, 68, 92.5), 14000, 14000, null, 16);
+        fighter.setPos(333.7, 64, 92.5);
+        var swipe = chooseStructure(fighter, now, List.of(crystal, wave), 2.95);
+        suite.check(swipe != null && swipe.distance() <= 2.95 && swipe.aim().y > 68 && swipe.aim().x > 334.5,
+                "melee selects a point just inside a reachable crystal face instead of its distant base center");
+        fighter.setPos(330.5, 64, 92.5);
+        suite.check(chooseStructure(fighter, now, List.of(crystal, wave), 2.95) == null,
+                "standing within the minion platform radius alone does not grant melee reach");
+        fighter.setPos(403.5, 64, 92.5);
+    }
+
+    private static AiFarmTarget chooseStructure(AiHeroPlayer hero, long now,
+            List<AiObservation.ObjectiveView> objectives, double range) {
+        var live = AiPerceptionBuilder.observe(hero.level(), hero, AiMatchRuntime.seat(hero.getUUID()), now);
+        var obs = new AiObservation(now, live.self(), List.of(), List.of(), objectives, List.of(),
+                List.of(), List.of(), List.of(), live.arena());
+        return AiFarmTarget.choose(obs, CharacterType.byId(obs.self().characterId()), AiDifficulty.NORMAL,
+                Directive.PUSH_TOWER, 25, 1, false, range, 0,
+                point -> AiPerceptionBuilder.clearRay(hero.level(), hero, point));
+    }
+
+    private static void checkActualHeal(ArenaFixtureChecks.Suite suite, AiHeroPlayer healer, AiHeroPlayer ally, long now) {
+        healer.setPos(324.5, 64, 92.5);
+        healer.setYRot(90);
+        healer.setXRot(0);
+        ally.setPos(332.5, 64, 92.5);
+        ally.setDeltaMovement(Vec3.ZERO);
+        ally.setHealth(ally.getMaxHealth() * .45f);
+        float before = ally.getHealth();
+        var data = PlayerDataProvider.get(healer);
+        data.setSkillLevel("g2_qingluo_n1", 1);
+        var seat = AiMatchRuntime.seat(healer.getUUID());
+        var combat = new AiHeroCombatRouter(CharacterType.QINGLUO,
+                new AiProgressionManager(CharacterType.QINGLUO, false), null, null);
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 3L);
+        var obs = AiPerceptionBuilder.observe(healer.level(), healer, seat, now);
+        var aim = combat.prepareAimAndMove(healer, seat, obs, memory, null, now);
+        suite.check(aim.aimPoint() != null && aim.aimPoint().distanceToSqr(ally.position().add(0, 1, 0)) < .1,
+                "off-combat Q tracks the injured ally");
+        combat.onTickCombat(healer, seat, obs, memory, null, healer.motion(), AiActionGateway.INSTANCE, now);
+        suite.check(data.getCooldown("g2_qingluo_n1") == 0 && ally.getHealth() == before,
+                "Q is held until the look ray faces the ally");
+        face(healer, aim.aimPoint());
+        combat.prepareAimAndMove(healer, seat, obs, memory, null, now + 1);
+        combat.onTickCombat(healer, seat, obs, memory, null, healer.motion(), AiActionGateway.INSTANCE, now + 1);
+        suite.check(ally.getHealth() > before && data.getCooldown("g2_qingluo_n1") > 0,
+                "authoritative Q heals the intended teammate");
+        healer.setPos(403, 64, 92);
+        ally.setPos(403, 64, 92);
+    }
+
+    private static void checkRetreatCover(ArenaFixtureChecks.Suite suite, AiHeroPlayer fighter, AiHeroPlayer enemy, long now) {
+        fighter.setPos(325.5, 64, 92.5);
+        enemy.setPos(338.5, 64, 92.5);
+        var seat = AiMatchRuntime.seat(fighter.getUUID());
+        var data = PlayerDataProvider.get(fighter);
+        var progression = new AiProgressionManager(CharacterType.CHIXIAO, true);
+        var combat = new AiHeroCombatRouter(CharacterType.CHIXIAO, progression, null, null);
+        String wave = progression.build().majorId();
+        int oldRank = data.skillLevel(wave), oldCooldown = data.getCooldown(wave);
+        data.setSkillLevel(wave, 1);
+        data.setMana(400);
+        Vec3 home = fighter.position().add(-24, 0, 0);
+        face(fighter, home);
+        var retreat = new AiMicroEngine.Decision(AiMicroEngine.Stance.RETREAT, enemy.getUUID(), null,
+                home, null, Vec3.ZERO, false, false);
+        for (int cooldown : new int[] {40, 5, 0}) {
+            data.setCooldown(wave, cooldown);
+            var live = AiPerceptionBuilder.observe(fighter.level(), fighter, seat, now);
+            var obs = new AiObservation(now, live.self(), List.of(), live.visibleEnemies(), List.of(),
+                    List.of(), List.of(), List.of(), List.of(), live.arena());
+            var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 41L);
+            memory.ingest(obs, now);
+            memory.flushAvailable(now + 20);
+            var aim = combat.prepareAimAndMove(fighter, seat, obs, memory, retreat, now + 20);
+            suite.check(cooldown == 40 ? aim.aimPoint() == null : enemy.getUUID().equals(aim.targetId()),
+                    "retreat turns to sprint or prepares a covering wave according to cooldown " + cooldown);
+            combat.onTickCombat(fighter, seat, obs, memory, retreat, fighter.motion(), AiActionGateway.INSTANCE, now + 20);
+            suite.check(data.getCooldown(wave) == cooldown, "anticipating a shot cannot fire before turning");
+        }
+        data.setSkillLevel(wave, oldRank);
+        data.setCooldown(wave, oldCooldown);
+    }
+
+    private static void checkEscape(ArenaFixtureChecks.Suite suite, AiHeroPlayer fighter, AiHeroPlayer enemy, long now) {
+        fighter.setPos(331.5, 64, 92.5);
+        enemy.setPos(333.5, 64, 92.5);
+        var seat = AiMatchRuntime.seat(fighter.getUUID());
+        var data = PlayerDataProvider.get(fighter);
+        data.setSkillLevel("g2_chixiao_n2", 1);
+        data.setMana(400);
+        var live = AiPerceptionBuilder.observe(fighter.level(), fighter, seat, now);
+        Vec3 home = fighter.position().add(-20, 0, 0);
+        var arena = new AiObservation.ArenaContext(300, MatchTempo.CHERRY_V4, home, home.add(60, 0, 0),
+                home.add(10, 0, 0), home.add(50, 0, 0), List.of(home), false, false, false, 3, 0);
+        var obs = new AiObservation(now, live.self(), List.of(), live.visibleEnemies(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), arena);
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 41L);
+        memory.ingest(obs, now);
+        memory.flushAvailable(now + 20);
+        var micro = new AiMicroEngine.Decision(AiMicroEngine.Stance.RETREAT, enemy.getUUID(), null,
+                home, null, Vec3.ZERO, false, false);
+        var combat = new AiHeroCombatRouter(CharacterType.CHIXIAO,
+                new AiProgressionManager(CharacterType.CHIXIAO, false), null, null);
+        var block = new BlockPos(330, 64, 92);
+        fighter.level().setBlockAndUpdate(block, Blocks.STONE.defaultBlockState());
+        suite.check(combat.prepareAimAndMove(fighter, seat, obs, memory, micro, now + 20).aimPoint() == null,
+                "an obstructed first step leaves retreat movement to navigation");
+        fighter.level().setBlockAndUpdate(block, Blocks.AIR.defaultBlockState());
+        var aim = combat.prepareAimAndMove(fighter, seat, obs, memory, micro, now + 21);
+        suite.check(home.add(0, .5, 0).equals(aim.aimPoint()), "a close pursuer cannot veto an open escape");
+        face(fighter, aim.aimPoint());
+        // A root applied after aiming can still reject the command through the normal gateway.
+        data.setBuff("g1_root", 4);
+        combat.onTickCombat(fighter, seat, obs, memory, micro, fighter.motion(), AiActionGateway.INSTANCE, now + 21);
+        data.setBuff("g1_root", 0);
+        suite.check(data.getCooldown("g2_chixiao_n2") == 0
+                        && combat.prepareAimAndMove(fighter, seat, obs, memory, micro, now + 26).aimPoint() == null
+                        && home.add(0, .5, 0).equals(combat.prepareAimAndMove(fighter, seat, obs, memory, micro, now + 31).aimPoint()),
+                "a rejected W waits briefly for a new opening before aiming again");
+        fighter.setPos(403, 64, 92);
+    }
+
+    private static void checkActualWall(ArenaFixtureChecks.Suite suite, AiHeroPlayer frost, AiHeroPlayer enemy, long now) {
+        frost.setPos(324.5, 64, 92.5);
+        enemy.setPos(329.5, 64, 92.5);
+        var data = PlayerDataProvider.get(frost);
+        data.setSkillLevel("g2_hanze_n2", 1);
+        var seat = AiMatchRuntime.seat(frost.getUUID());
+        var combat = new AiHeroCombatRouter(CharacterType.HANZE,
+                new AiProgressionManager(CharacterType.HANZE, false), null, null);
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 22L);
+        var obs = AiPerceptionBuilder.observe(frost.level(), frost, seat, now);
+        var opponent = AiMatchRuntime.seat(enemy.getUUID());
+        var beforeWall = AiPerceptionBuilder.observe(enemy.level(), enemy, opponent, now);
+        memory.ingest(obs, now);
+        memory.flushAvailable(now + 20);
+        var micro = new AiMicroEngine.Decision(AiMicroEngine.Stance.RETREAT, enemy.getUUID(), null,
+                obs.arena().ownFountain(), null, Vec3.ZERO, false, false);
+        combat.prepareAimAndMove(frost, seat, obs, memory, micro, now + 20);
+        combat.onTickCombat(frost, seat, obs, memory, micro, frost.motion(), AiActionGateway.INSTANCE, now + 20);
+        suite.check(data.getPlacementType() == 103, "Hanze W enters the real candidate-3 selector");
+        var aim = combat.prepareAimAndMove(frost, seat, obs, memory, micro, now + 21);
+        suite.check(aim.aimPoint() != null && aim.aimPoint().x > frost.getX() && aim.aimPoint().x < enemy.getX() - 1,
+                "peeling wall falls between caster and pursuer");
+        face(frost, aim.aimPoint());
+        combat.onTickCombat(frost, seat, obs, memory, micro, frost.motion(), AiActionGateway.INSTANCE, now + 21);
+        suite.check(data.getPlacementType() == 0 && IceBarriers.hasWall(frost)
+                && data.getCooldown("g2_hanze_n2") > 0, "authoritative W confirms the chosen peel point");
+        var afterWall = AiPerceptionBuilder.observe(enemy.level(), enemy, opponent, now + 21);
+        suite.check(IceBarriers.blocksDash(enemy, enemy.position(), frost.position())
+                        && AiHeroCombatRouter.isDashPathOpen(enemy, beforeWall, frost.position())
+                        && !AiHeroCombatRouter.isDashPathOpen(enemy, afterWall, frost.position()),
+                "a live wall blocks motion, but cannot affect a dash decision before its clue is released");
+    }
+
+    private static void checkRecast(ArenaFixtureChecks.Suite suite, AiHeroPlayer player, long now, String skill) {
+        suite.clock(now);
+        player.setPos(324.5, 64, 92.5);
+        var data = PlayerDataProvider.get(player);
+        data.setSkillLevel(skill, 1);
+        data.setMana(400);
+        var gateway = AiActionGateway.INSTANCE;
+        face(player, new Vec3(331, 63.96, 92.5));
+        suite.check(gateway.castSkill(player, 3).accepted() && gateway.confirmPlacement(player).accepted(),
+                skill + " first press and placement");
+        int cd = data.getCooldown(skill);
+        float mana = data.getMana();
+        suite.check(cd > 0 && !gateway.castSkill(player, 3).accepted(), skill + " early recast rejected");
+        suite.clock(now + 31);
+        suite.check(gateway.castSkill(player, 3).accepted() && data.getCooldown(skill) == cd && data.getMana() == mana,
+                skill + " second press accepted without charging twice");
+        suite.check(!gateway.castSkill(player, 3).accepted(), skill + " repeated recast rejected");
+    }
+
+    private static void face(AiHeroPlayer p, Vec3 point) {
+        Vec3 delta = point.subtract(p.getEyePosition());
+        p.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
+        p.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance())));
+    }
+
+    private static void selectionChecks(ArenaFixtureChecks.Suite suite) {
+        for (var hero : AiHeroPool.POOL) {
+            for (var skill : FirstGroupSkills.candidates(hero.getId())) {
+                if (!skill.needsPoint()) continue;
+                suite.check(AiHeroCombatRouter.placementMaxRange(hero, 100 + skill.index()) == skill.pointRange(null),
+                        "authoritative placement reach " + skill.getId());
+            }
+        }
+        suite.check(AiHeroCombatRouter.slashRange(false) < 5 && AiHeroCombatRouter.slashRange(true) > 9,
+                "Fenjue cannot poke with a cold short-range sweep");
+        var low = ally(6, .44f, true);
+        var far = ally(13, .2f, true);
+        var obs = snapshot(List.of(low, far), List.of());
+        var hard = AiSupportPlan.choose(obs, AiDifficulty.HARD, false, true, true, true, null, p -> true);
+        var easy = AiSupportPlan.choose(obs, AiDifficulty.EASY, false, true, true, true, null, p -> true);
+        suite.check(hard.recipient().equals(low.id()) && hard.slot() == 3
+                && easy.recipient().equals(low.id()) && easy.slot() == 2, "hard anticipates burst and easy saves the ult");
+        suite.check(AiSupportPlan.choose(obs, AiDifficulty.HARD, false, true, true, true, null, p -> false) == null,
+                "no misdirected heal through walls");
+        suite.check(AiSupportPlan.choose(snapshot(List.of(ally(4, 1, true)), List.of()), AiDifficulty.HARD,
+                true, true, true, true, null, p -> true) == null, "full health never triggers a panic ult");
+
+        // The most recent released movement may be reversed. No live ally lookup.
+        for (double speed : new double[] {0, .2, -.2, 1}) {
+            var moving = new AiObservation.AllyHeroView(low.id(), low.characterId(), low.role(),
+                    low.pos(), new Vec3(0, .4, speed), low.health(), low.maxHealth(), 0, true, 0, true, false);
+            var seen = snapshot(List.of(moving), List.of());
+            var heal = AiSupportPlan.choose(seen, AiDifficulty.NORMAL, false, true, false, false, low.id(), p -> true);
+            var area = AiSupportPlan.choose(seen, AiDifficulty.NORMAL, true, false, true, false, low.id(), p -> true);
+            var basic = AiSupportPlan.choose(seen, AiDifficulty.EASY, false, true, false, false, low.id(), p -> true);
+            suite.check(Math.abs(basic.aim().z - Math.min(.8, speed * 2.5)) < 1e-8,
+                    "easy support partially compensates for the longer delay");
+            double offset = speed == 1 ? .8 : speed * 3;
+            suite.check(heal.aim().distanceToSqr(low.pos().add(0, 1.05, offset)) < 1e-8,
+                    "targeted support follows the observed turn with at most .8 blocks of horizontal lead");
+            suite.check(Math.abs(area.aim().z - Math.min(.8, speed * 1.5)) < 1e-8,
+                    "ground support keeps the shorter placement lead");
+        }
+
+        var front = unit("TOWER", Faction.DESTRUCTION, 1, 24, 4000);
+        var back = unit("TOWER", Faction.DESTRUCTION, 2, 11, 3000);
+        var wave = unit("MELEE", Faction.GUARDIAN, 0, 13, 400);
+        var minion = unit("SIEGE", Faction.DESTRUCTION, 0, 10, 30);
+        var lane = snapshot(List.of(), List.of(back, front, minion, wave));
+        suite.check(farm(lane, false).kind() == AiFarmTarget.Kind.MINION, "never attack a protected inner tower");
+        suite.check(farm(lane, true) == null, "an emergency peel beats a last hit");
+        var breach = snapshot(List.of(), List.of(back, minion, wave));
+        suite.check(farm(breach, false).kind() == AiFarmTarget.Kind.STRUCTURE, "escort permits the exposed tower");
+        var defended = snapshot(List.of(), List.of(front, wave));
+        suite.check(AiSkillPlacement.safeEngage(defended, new Vec3(4, 64, 0), false)
+                && !AiSkillPlacement.safeEngage(defended, new Vec3(8, 64, 0), false),
+                "a full-length gap closer that would cross into tower range is unsafe");
+    }
+
+    private static AiFarmTarget farm(AiObservation obs, boolean urgent) {
+        return AiFarmTarget.choose(obs, CharacterType.QINGLUO, AiDifficulty.NORMAL, Directive.PUSH_TOWER,
+                20, 1, urgent, 15, 0, p -> true);
+    }
+
+    private static AiObservation.AllyHeroView ally(double x, float hp, boolean controlled) {
+        return new AiObservation.AllyHeroView(UUID.randomUUID(), "luoxia", AiHeroPool.Role.RANGED_DPS,
+                new Vec3(x, 64, 0), Vec3.ZERO, hp * 100, 100, 0, true, 0, controlled, false);
+    }
+
+    private static AiObservation.ObjectiveView unit(String kind, Faction side, int tier, double x, float hp) {
+        return new AiObservation.ObjectiveView(UUID.randomUUID(), kind, side, tier, new Vec3(x, 64, 0),
+                hp, Math.max(500, hp), null, 16);
+    }
+
+    private static AiObservation snapshot(List<AiObservation.AllyHeroView> allies,
+            List<AiObservation.ObjectiveView> objectives) {
+        var origin = new Vec3(0, 64, 0);
+        var self = new AiObservation.SelfState(UUID.randomUUID(), Faction.GUARDIAN, "qingluo", AiHeroPool.Role.SUPPORT,
+                origin, origin.add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, 5, 0, 0, true, false,
+                null, false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 1, 1, 0});
+        var arena = new AiObservation.ArenaContext(300, MatchTempo.CHERRY_V4, origin.add(-45, 0, 0),
+                origin.add(60, 0, 0), origin.add(-30, 0, 0), origin.add(50, 0, 0), List.of(origin),
+                false, false, false, 3, 0);
+        return new AiObservation(300, self, allies, List.of(), objectives, List.of(), List.of(), List.of(), List.of(), arena);
+    }
+}

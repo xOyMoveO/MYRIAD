@@ -416,7 +416,7 @@ public final class IceBarriers {
 
         List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class,
                 barrier.broadBox.inflate(8.5, 2.5, 8.5),
-                t -> SkillTargets.enemy(c.player, t));
+                t -> FrostShatter.currentTarget(c, t));
 
         float damageBase = (lanceSuperShotgun ? lanceDamage : FrostShatter.baseShatterDamage(c))
                 + FrostShatter.paBonusDamage(c);
@@ -442,8 +442,7 @@ public final class IceBarriers {
             }
             float dmg = FrostShatter.nextOverlapDamage(damageBase, t.getUUID(), overlapCounts);
             AbilityVisuals.beam(c, barrier.center.add(0, 1.0, 0), t.getBoundingBox().getCenter(), 0.14);
-            c.damage(t, dmg, Kind.MAGIC, false);
-            FrostShatter.addStacks(c, t, 2);
+            FrostShatter.damageThen(c, t, dmg, Kind.MAGIC, false, () -> FrostShatter.addStacks(c, t, 2));
         }
 
         if (lanceSuperShotgun && barrier.kind == KindType.WALL) {

@@ -18,11 +18,13 @@ import com.myriad.combat.MagicBullet;
 import com.myriad.game.Faction;
 import com.myriad.game.ModState;
 import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.lane.LaneMinionEntity;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
+import com.myriad.registry.ModEntities;
 import com.myriad.registry.ModSounds;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -67,6 +69,7 @@ public final class HanzeBarrierZoneChecks {
     private final boolean prevNoCooldown = TrainingMode.isNoCooldown();
     private final List<ServerPlayer> actors = new ArrayList<>();
     private final List<ServerPlayer> levelPlayers = new ArrayList<>();
+    private final List<LaneMinionEntity> minions = new ArrayList<>();
     private final Map<UUID, List<AbilityVfxPayload>> vfxLog = new HashMap<>();
     private final Map<UUID, List<ClientboundSoundPacket>> soundLog = new HashMap<>();
     private final Map<BlockPos, BlockState> savedBlocks = new LinkedHashMap<>();
@@ -139,6 +142,7 @@ public final class HanzeBarrierZoneChecks {
             ServerPlayer bAllyVis = hero(o2.add(3.0, 0, 0), "shuo", Faction.GUARDIAN, true);
             ServerPlayer bAllyOcc = hero(o2.add(-3.0, 0, 0), "shuo", Faction.GUARDIAN, true);
             ServerPlayer bEnemyVis = hero(o2.add(0, 0, 3.0), "shuo", Faction.DESTRUCTION, true);
+            ServerPlayer bEnemyLethal = hero(o2.add(2, 0, 3), "shuo", Faction.DESTRUCTION, true);
             ServerPlayer bEnemyOcc = hero(o2.add(-3.5, 0, 2.0), "shuo", Faction.DESTRUCTION, true);
             ServerPlayer bDashEnemy = hero(o2.add(0, 0, 2.5), "chixiao", Faction.DESTRUCTION, true);
             BlockPos o2Block = BlockPos.containing(o2);
@@ -196,6 +200,7 @@ public final class HanzeBarrierZoneChecks {
             ServerPlayer uNat = hero(o7, "hanze", Faction.GUARDIAN, true);
             learn(uNat, 6);
             ServerPlayer uNatVictim = hero(o7.add(0, 0, 6.0), "shuo", Faction.DESTRUCTION, true);
+            var pulseLethal = hero(o7.add(2, 0, 6), "shuo", Faction.DESTRUCTION, true);
 
             // Arena 8 (#288): R-A early recast multi-wall (W+Bastion) + multi-target (2 Brittle) simultaneous detonation, merged sound, 45% overlap decay & clear().
             Vec3 o8 = arena();
@@ -207,6 +212,31 @@ public final class HanzeBarrierZoneChecks {
             ServerPlayer uClear = hero(o8.add(-9, 0, 0), "hanze", Faction.GUARDIAN, true);
             learn(uClear, 6);
             ServerPlayer uClearVictim = hero(o8.add(-9, 0, 6.0), "shuo", Faction.DESTRUCTION, true);
+            var forward = shatterGroup(arena(), false);
+            var reverse = shatterGroup(arena(), true);
+            Vec3 lethalOrigin = arena();
+            var lethal = hero(lethalOrigin, "hanze", Faction.GUARDIAN, true);
+            learn(lethal, 4);
+            var primaryDeath = hero(lethalOrigin.add(-3, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            var splashDeath = hero(lethalOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            var directDeath = hero(lethalOrigin.add(3, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            var survivor = hero(lethalOrigin.add(-2, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            var lethalTargets = List.of(primaryDeath, splashDeath, directDeath);
+
+            Vec3 volleyOrigin = arena();
+            var volley = hero(volleyOrigin, "hanze", Faction.GUARDIAN, true);
+            learn(volley, 2, 3);
+            var volleyTargets = List.of(
+                    hero(volleyOrigin.add(0, 0, 3), "shuo", Faction.DESTRUCTION, true),
+                    hero(volleyOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true),
+                    hero(volleyOrigin.add(0, 0, 9), "shuo", Faction.DESTRUCTION, true));
+            var lanceOrigin = volleyOrigin.add(-10, 0, 0);
+            var lance = hero(lanceOrigin, "hanze", Faction.GUARDIAN, true);
+            learn(lance, 5);
+            var lanceLethal = hero(lanceOrigin.add(0, 0, 3), "shuo", Faction.DESTRUCTION, true);
+            var statue = hero(lanceOrigin.add(0, 0, 6), "shuo", Faction.DESTRUCTION, true);
+            var coneLethal = hero(lanceOrigin.add(2, 0, 10), "shuo", Faction.DESTRUCTION, true);
+            var coneSurvivor = hero(lanceOrigin.add(-2, 0, 10), "shuo", Faction.DESTRUCTION, true);
 
             final double[] uNatHpPrev = {BASE_HP};
             final int[] uNatPulseCount = {0};
@@ -223,6 +253,53 @@ public final class HanzeBarrierZoneChecks {
                             AbilityRuntime.tick(p);
                             MagicBullet.tickBullets(p, PlayerDataProvider.get(p));
                             p.damageCooldownTime = 0;
+                        }
+                        checkShatterGroup(age, forward);
+                        checkShatterGroup(age, reverse);
+                        if (age == 1) {
+                            verifyWallReset(volley, volleyOrigin.add(8, 0, 6));
+                            for (var target : volleyTargets) target.setHealth(1);
+                            SkillSystem.cast(volley, FirstGroupSkills.node("hanze", 2).slot());
+                            lanceLethal.setHealth(1);
+                            coneLethal.setHealth(1);
+                            FrostShatter.directBrittleFreeze(AbilityRuntime.context(lance, FirstGroupSkills.node("hanze", 5)), statue);
+                            SkillSystem.cast(lance, FirstGroupSkills.node("hanze", 5).slot());
+                            pulseLethal.setHealth(1);
+                            // A training kill restores HP on the same entity before damage() returns.
+                            for (var target : lethalTargets) target.setHealth(1);
+                            var ctx = AbilityRuntime.context(lethal, FirstGroupSkills.node("hanze", 4));
+                            FrostShatter.directBrittleFreeze(ctx, primaryDeath);
+                            FrostShatter.directBrittleFreeze(ctx, survivor);
+                            aimGround(lethal, 6);
+                            SkillSystem.cast(lethal, FirstGroupSkills.node("hanze", 4).slot());
+                            AbilityRuntime.confirm(lethal);
+                        }
+                        if (age <= 21) {
+                            // Clear each reset hero from the flight path so all three icicles get a fresh victim.
+                            for (var target : volleyTargets) {
+                                if (target.getHealth() <= 1 || target.getX() < volleyOrigin.x - 1) continue;
+                                verifyCleanReset(volley, target, "Q icicle");
+                                near(speedRatio(target), 1, 0.01, "No Q slow crosses a training reset");
+                                target.setPos(target.position().add(-6, 0, 0));
+                            }
+                        }
+                        if (age == 21) {
+                            h.assertTrue(volleyTargets.stream().allMatch(t -> t.getX() < volleyOrigin.x - 1),
+                                    "All three icicles caused a training reset");
+                            verifyCleanReset(lance, lanceLethal, "E-B lance");
+                            verifyCleanReset(lance, coneLethal, "E-B cone");
+                            h.assertTrue(FrostShatter.stacks(lance, coneSurvivor) == 2,
+                                    "The same E-B cone still applies two Frost to a survivor");
+                            verifyCleanReset(uNat, pulseLethal, "R-A first pulse");
+                            near(speedRatio(pulseLethal), 1, 0.01, "No R-A slow crosses a training reset");
+                            log("HIT_LETHAL icicles=3 wall=1 bastion=1 lance=1 cone=1 pulse=1");
+                            for (var target : lethalTargets) {
+                                verifyCleanReset(lethal, target, "E-A");
+                            }
+                            near(BASE_HP - survivor.getHealth(), 135.4 + 63.5 * 1.6, 0.25,
+                                    "Lethal shatter still splashes the adjacent survivor");
+                            h.assertTrue(FrostShatter.isBrittle(lethal, survivor), "Survivor still receives direct freeze");
+                            log("EA_LETHAL threeTrainingResets=true survivorLoss=%.1f", BASE_HP - survivor.getHealth());
                         }
 
                         if (age == 1) {
@@ -270,7 +347,9 @@ public final class HanzeBarrierZoneChecks {
 
                             // Arena 2: R-B Winter Bastion with visible vs occluded ally & enemy.
                             clearLogs(bOwner);
+                            bEnemyLethal.setHealth(1);
                             SkillSystem.cast(bOwner, FirstGroupSkills.node("hanze", 7).slot());
+                            verifyCleanReset(bOwner, bEnemyLethal, "R-B");
                             double sSelf = ModShieldSystem.value(bOwner);
                             double sAllyV = ModShieldSystem.value(bAllyVis);
                             double sAllyO = ModShieldSystem.value(bAllyOcc);
@@ -507,6 +586,11 @@ public final class HanzeBarrierZoneChecks {
                         }
 
                         // Arena 7: R-A pulse checks (started at age 1 -> pulses at 21, 41, 61, 81, 101).
+                        if (age == 41) {
+                            h.assertTrue(FrostShatter.stacks(uNat, pulseLethal) == 1 && pulseLethal.getHealth() < BASE_HP,
+                                    "A later pulse can hit the new life normally");
+                            pulseLethal.setPos(o7.add(11, 0, 6));
+                        }
                         if (age == 21 || age == 41 || age == 61 || age == 81) {
                             int expectedPulse = (age - 1) / 20;
                             double dmg = uNatHpPrev[0] - uNatVictim.getHealth();
@@ -724,6 +808,27 @@ public final class HanzeBarrierZoneChecks {
         }
     }
 
+    private void verifyCleanReset(ServerPlayer caster, ServerPlayer target, String hit) {
+        near(target.getHealth(), target.getMaxHealth(), 0.01, hit + " restores full health on a training kill");
+        h.assertTrue(!FrostShatter.hasFrostOrBrittle(caster, target)
+                        && !FrostShatter.inRootImmunity(caster, target)
+                        && PlayerDataProvider.get(target).getBuff("g1_root") == 0,
+                hit + " cannot carry Frost, freeze or immunity into the next life");
+    }
+
+    private void verifyWallReset(ServerPlayer caster, Vec3 center) {
+        var lethal = hero(center.add(-1, 0, 1), "shuo", Faction.DESTRUCTION, true);
+        var survivor = hero(center.add(1, 0, 1), "shuo", Faction.DESTRUCTION, true);
+        var wallCast = AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 3));
+        var wall = IceBarriers.spawnWall(wallCast, center, new Vec3(0, 0, 1));
+        lethal.setHealth(1);
+        IceBarriers.shatter(AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 2)),
+                wall, wall.forward, false, 0, null);
+        verifyCleanReset(caster, lethal, "W wall collapse");
+        h.assertTrue(survivor.getHealth() < BASE_HP && FrostShatter.stacks(caster, survivor) == 2,
+                "The same wall collapse still damages and applies two Frost to a survivor");
+    }
+
     private void verifyNarrowPassage(Vec3 origin) {
         var caster = hero(origin, "hanze", Faction.GUARDIAN, true);
         learn(caster, 3);
@@ -925,6 +1030,77 @@ public final class HanzeBarrierZoneChecks {
         return null;
     }
 
+    private record ShatterGroup(ServerPlayer caster, ServerPlayer primary, ServerPlayer twoStacks,
+                                ServerPlayer outside, List<LaneMinionEntity> wave) {}
+
+    /** Same three statues, two-stack target and outside witness in both insertion orders. */
+    private ShatterGroup shatterGroup(Vec3 origin, boolean reverse) {
+        var caster = hero(origin, "hanze", Faction.GUARDIAN, true);
+        learn(caster, 0, 2, 3, 4);
+        ServerPlayer primary = null, twoStacks = null;
+        var wave = new ArrayList<LaneMinionEntity>();
+        for (int i = 0; i < 4; i++) {
+            int slot = reverse ? 3 - i : i;
+            if (slot == 0) twoStacks = hero(origin.add(0, 0, 5), "shuo", Faction.DESTRUCTION, true);
+            else if (slot == 1) primary = hero(origin.add(0, 0, 7), "shuo", Faction.DESTRUCTION, true);
+            else {
+                var minion = new LaneMinionEntity(ModEntities.LANE_MINION.get(), h.getLevel());
+                minion.configure(Faction.DESTRUCTION, 0);
+                minion.setPos(origin.add(slot == 2 ? 1.5 : -1.5, 0, 7));
+                minion.getAttribute(Attributes.MAX_HEALTH).setBaseValue(800);
+                minion.getAttribute(ModAttributes.MAGIC_RESISTANCE).setBaseValue(0);
+                minion.setHealth(800);
+                minion.setNoGravity(true);
+                h.assertTrue(h.getLevel().addFreshEntity(minion), "Create a lane minion for E-A shatter");
+                minions.add(minion);
+                wave.add(minion);
+            }
+        }
+        var outside = hero(origin.add(0, 0, 11), "shuo", Faction.DESTRUCTION, true);
+        return new ShatterGroup(caster, primary, twoStacks, outside, wave);
+    }
+
+    private void checkShatterGroup(int age, ShatterGroup group) {
+        if (age != 1 && age != 21) return;
+        var caster = group.caster();
+        var ctx = AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 4));
+        var data = PlayerDataProvider.get(caster);
+        if (age == 1) {
+            FrostShatter.addStacks(ctx, group.twoStacks(), 2);
+            FrostShatter.directBrittleFreeze(ctx, group.primary());
+            for (var unit : group.wave()) FrostShatter.directBrittleFreeze(ctx, unit);
+            data.setCooldown("g2_hanze_n1", 120);
+            data.setCooldown("g2_hanze_n2", 160);
+            aimGround(caster, 6);
+            SkillSystem.cast(caster, FirstGroupSkills.node("hanze", 4).slot());
+            AbilityRuntime.confirm(caster);
+            return;
+        }
+        // Lv1 with Frost Domain: 135.4 E + 91 primary + at most 54.6 splash.
+        double main = BASE_HP - group.primary().getHealth();
+        double secondary = BASE_HP - group.twoStacks().getHealth();
+        double collateral = BASE_HP - group.outside().getHealth();
+        log("EA_OVERLAP primary=%.1f twoStacks=%.1f outside=%.1f Q=%d W=%d", main, secondary, collateral,
+                data.getCooldown("g2_hanze_n1"), data.getCooldown("g2_hanze_n2"));
+        near(main, 281, 0.25, "E-A primary gets one shatter and one splash, including minions");
+        near(secondary, 190, 0.25, "E-A splash cannot create an extra shatter in the same blast");
+        near(collateral, 54.6, 0.25, "E-A outsider takes a single splash");
+        h.assertTrue(FrostShatter.stacks(caster, group.outside()) == 1, "Overlap adds one Frost outside E-A");
+        for (var victim : List.of(group.primary(), group.twoStacks())) {
+            h.assertTrue(FrostShatter.isBrittle(caster, victim) && FrostShatter.stacks(caster, victim) == 0,
+                    "All E-A direct freezes occur after splashes, leaving no residual stacks");
+        }
+        h.assertTrue(data.getCooldown("g2_hanze_n1") == 80 && data.getCooldown("g2_hanze_n2") == 120,
+                "Simultaneous hero and lane-minion shatters refund only once");
+        var q = AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 2));
+        var e = AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 5));
+        h.assertTrue(FrostShatter.shatterBrittle(q, group.wave().getFirst())
+                        && FrostShatter.consumeBrittleForCustomShatter(e, group.primary()),
+                "Later real tick can shatter refreshed minion and hero with separate hits");
+        h.assertTrue(data.getCooldown("g2_hanze_n1") == 40 && data.getCooldown("g2_hanze_n2") == 80,
+                "The first shatter on a new tick refunds again but a second skill cannot double-refund");
+    }
+
     private Vec3 arena() {
         int i = arenaIndex++;
         int gx = (i % 3) * 44;
@@ -1032,6 +1208,8 @@ public final class HanzeBarrierZoneChecks {
 
     private void cleanup() {
         done = true;
+        minions.forEach(Entity::discard);
+        minions.clear();
         for (ServerPlayer p : actors) {
             AbilityRuntime.clear(p);
             ModShieldSystem.clearFor(p);

@@ -55,11 +55,7 @@ public final class IceVolleySkill extends AbilitySkill {
                 if (shot < SHOTS - 1) {
                     c.player.level().playSound(null, c.player.getX(), c.player.getY() + 1.0, c.player.getZ(),
                             ModSounds.HANZE_ICE_SPIKE_CAST.get(), SoundSource.PLAYERS, 0.48f, 1.32f + shot * 0.08f);
-                    c.actionProjectile(RANGE, SPEED, HIT_RADIUS, false, false, (t, back) -> {
-                        c.damage(t, dmg, DAMAGE.kind());
-                        c.slow(t, SLOW, SLOW_TICKS);
-                        FrostShatter.addStacks(c, t, 1);
-                    });
+                    c.actionProjectile(RANGE, SPEED, HIT_RADIUS, false, false, (t, back) -> hitIcicle(c, t, dmg, false));
                 } else {
                     c.player.level().playSound(null, c.player.getX(), c.player.getY() + 1.0, c.player.getZ(),
                             ModSounds.HANZE_ICE_SPIKE_CAST.get(), SoundSource.PLAYERS, 0.92f, 0.72f);
@@ -68,6 +64,17 @@ public final class IceVolleySkill extends AbilitySkill {
                 StaffHandCues.volley(c, shot);
             });
         }
+    }
+
+    private static void hitIcicle(Cast c, LivingEntity target, float dmg, boolean heavy) {
+        FrostShatter.damageThen(c, target, dmg, DAMAGE.kind(), true, () -> {
+            c.slow(target, SLOW, SLOW_TICKS);
+            if (heavy && FrostShatter.isBrittle(c.player, target)) {
+                FrostShatter.shatterBrittle(c, target);
+            } else {
+                FrostShatter.addStacks(c, target, 1);
+            }
+        });
     }
 
     private static void launchHeavyThirdIcicle(Cast c, float dmg) {
@@ -151,13 +158,7 @@ public final class IceVolleySkill extends AbilitySkill {
                 emitHeavyFlight(c, pos[0], bestEnemy.point(), visual);
                 AbilityVisuals.burst(c, bestEnemy.target().position().add(0, 0.5, 0), 0.55);
                 finish.run();
-                c.damage(bestEnemy.target(), dmg, DAMAGE.kind());
-                c.slow(bestEnemy.target(), SLOW, SLOW_TICKS);
-                if (FrostShatter.isBrittle(c.player, bestEnemy.target())) {
-                    FrostShatter.shatterBrittle(c, bestEnemy.target());
-                } else {
-                    FrostShatter.addStacks(c, bestEnemy.target(), 1);
-                }
+                hitIcicle(c, bestEnemy.target(), dmg, true);
                 return false;
             }
 

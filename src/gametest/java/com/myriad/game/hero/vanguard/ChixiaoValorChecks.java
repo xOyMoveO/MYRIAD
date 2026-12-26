@@ -242,6 +242,9 @@ public final class ChixiaoValorChecks {
             ServerPlayer a8RoarEnemy = dummy(h, origins[8].add(0, 0, 4), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a8CleaveFar = dummy(h, origins[8].add(0, 0, 5), Faction.DESTRUCTION, allPlayers);
             ServerPlayer a8Attacker = dummy(h, origins[8].add(-2, 0, 0), Faction.DESTRUCTION, allPlayers);
+            // Keep the R-B roar clear of enemies so only its 60 Valor floor feeds E-A.
+            ServerPlayer parryTank = parryBuild(h, origins[8].add(-7, 0, 13), 1, allPlayers);
+            ServerPlayer parryFull = parryBuild(h, origins[8].add(7, 0, 13), 0, allPlayers);
 
             // Arena 9: E-A 2x2 matrix (noHit/hit x low/high Valor), center/edge/outer cone, facing turn, and death cleanup.
             ServerPlayer a9Observer = dummy(h, origins[9].add(0, 1, 7), Faction.GUARDIAN, allPlayers);
@@ -356,7 +359,7 @@ public final class ChixiaoValorChecks {
             a14WallOwner.setYRot(180);
 
             List<ServerPlayer> casters = List.of(a0, a1, a2, a2Empty, a2Wall, a2Canceled, a3, a4, a5, a6, a6Drop, a7, a7Thresh, a7Rules, a8, a8Low,
-                    a9NoHitLow, a9HitLow, a9NoHitHigh, a9Turn, a9Dead,
+                    parryTank, parryFull, a9NoHitLow, a9HitLow, a9NoHitHigh, a9Turn, a9Dead,
                     a10Low, a10Half, a10Multi, a10MobCast, a10Empty, a10WallAfter, a10WallBefore,
                     a13Q49, a13Q50, a13Eb49, a13Eb50, a13QMiss, a14Direct, a14Blocked);
             boolean[] done = {false};
@@ -620,9 +623,8 @@ public final class ChixiaoValorChecks {
                             int v = a3Vented[0];
                             h.assertTrue(!ChixiaoValor.isBracing(a3), "A3: E-A clears brace state after 0.8s");
                             h.assertTrue(ChixiaoValor.valor(a3) == 0, "A3: E-A vents all Valor at brace end");
-                            // Shield = 70 + 1000 * 0.018 * v
-                            near(h, ModShieldSystem.value(a3), 70.0 + 18.0 * v, "A3: E-A grants 70 + 1.8%*maxHP*vented shield");
-                            near(h, ChixiaoValor.maShield(a3), 70.0 + 18.0 * v, "A3: E-A shield is isolated under ma source");
+                            near(h, ModShieldSystem.value(a3), 70.0 + 3.0 * v, "A3: E-A grants 70 + 0.3% max HP per Valor");
+                            near(h, ChixiaoValor.maShield(a3), 70.0 + 3.0 * v, "A3: E-A shield is isolated under ma source");
                             near(h, ChixiaoValor.pbShield(a3), 0.0, "A3: E-A shield never leaks into pb source");
                             // a3Center (100 PD = 0.5x phys): 75*0.5 + v*1.2(TRUE)
                             near(h, HP - a3Center.getHealth(), 37.5 + 1.2 * v, "A3: E-A 2.2b center sweetspot converts Valor damage to TRUE");
@@ -767,7 +769,7 @@ public final class ChixiaoValorChecks {
                         }
                         if (t == 22) {
                             near(h, ChixiaoValor.pbShield(a6Drop), 95.0, "A6: P-B emergency shield stays intact after E-A finishes");
-                            h.assertTrue(ChixiaoValor.maShield(a6Drop) > 0.0f, "A6: E-A parry shield tracked independently from P-B");
+                            near(h, ChixiaoValor.maShield(a6Drop), 220, "A6: E-A at 50 Valor adds 15% max HP independently of P-B");
                             // Inside 200t ICD: dropping <=40% again must NOT re-trigger P-B shield.
                             a6Drop.setHealth(350);
                             ModShieldSystem.removeSource(a6Drop, ChixiaoValor.pbShieldSource(a6Drop));
@@ -901,6 +903,7 @@ public final class ChixiaoValorChecks {
                         }
 
                         // --- Arena 8: U-B Roar + >=60 Valor + +25% Shield + Slow Immune + 40% Tenacity + 4x 5.5b Shatter Cleave ---
+                        verifyParryLayers(h, t, parryTank, parryFull, a8Attacker);
                         if (t == 1) {
                             SENT_PACKETS.computeIfAbsent(a8Observer.getUUID(), id -> new ArrayList<>()).clear();
                             ChixiaoValor.setValor(a8, 50);
@@ -1059,6 +1062,7 @@ public final class ChixiaoValorChecks {
                                     "A9: noHit+high emits SWEETSPOT_STUN_ANGLE");
 
                             // (4) Mid-brace facing turn settles along final facing (+X), missing old +Z target.
+                            near(h, ChixiaoValor.maShield(a9Turn), 70, "A9: zero Valor retains the entire base shield");
                             near(h, HP - a9TurnSide.getHealth(), 75.0, "A9: E-A settles along final facing (+X)");
                             near(h, HP - a9TurnOld.getHealth(), 0.0, "A9: E-A does not hit old facing (+Z) after turn");
                             System.out.println("[MYRIAD-CHIXIAO-EA] matrix=done nhlStun="
@@ -1300,6 +1304,66 @@ public final class ChixiaoValorChecks {
                 "A1: Q VFX and audio match the pre-hit tier " + before + " shield=" + shield);
         System.out.println("[MYRIAD-CHIXIAO-Q] before=" + before + " shield=" + shield + " shattered=" + shattered
                 + " absorbed=" + absorbed + " hpLoss=" + (HP - victim.getHealth()) + " after=" + ChixiaoValor.valor(caster));
+    }
+
+    private static ServerPlayer parryBuild(GameTestHelper h, Vec3 at, int passive, List<ServerPlayer> all) {
+        var player = chixiao(h, at, 10, all);
+        var data = PlayerDataProvider.get(player);
+        // Lv10, 4204 gold distributed across four attributes, no specialization.
+        data.setFirstGroupAttribute("strength", 3);
+        data.setFirstGroupAttribute("defense", 3);
+        data.setFirstGroupAttribute("speed", 2);
+        data.setFirstGroupAttribute("cooldown", 2);
+        FirstGroupGrowth.initialize(player, data);
+        data.setSkillLevel(FirstGroupSkills.node("chixiao", passive).getId(), 4);
+        data.setSkillLevel("g2_chixiao_n1", 4);
+        data.setSkillLevel("g2_chixiao_n2", 1);
+        data.setSkillLevel("g2_chixiao_ma", 3);
+        data.setSkillLevel("g2_chixiao_ub", 2);
+        return player;
+    }
+
+    private static void verifyParryLayers(GameTestHelper h, int t, ServerPlayer tank, ServerPlayer full, ServerPlayer enemy) {
+        switch (t) {
+            case 1 -> {
+                near(h, tank.getMaxHealth(), 1690, "Lv10 Chixiao max HP");
+                near(h, tank.getAttributeValue(ModAttributes.PHYSICAL_ATTACK), 227, "Lv10 Chixiao attack after three Strength");
+                tank.setHealth(845);
+                SkillSystem.cast(tank, CharacterType.SLOT_R);
+                h.assertTrue(ChixiaoValor.valor(tank) == 60, "R-B starts at zero and supplies exactly 60 Valor");
+                near(h, ChixiaoValor.ubShield(tank), 450.8, "R-B grants its unempowered shield");
+                full.setHealth(1690);
+                ChixiaoValor.setValor(full, 100);
+                SkillSystem.cast(full, CharacterType.SLOT_E);
+            }
+            case 12 -> SkillSystem.cast(tank, CharacterType.SLOT_E);
+            case 20 -> {
+                near(h, ChixiaoValor.maShield(full), 677.7, "E-A base 170.7 plus 30% max HP at 100 Valor");
+                h.assertTrue(ChixiaoValor.valor(full) == 20, "P-A retains 20 after a full parry");
+                DamageCalc.dealDamage(enemy, full, 700, DamageCalc.Kind.TRUE);
+                near(h, full.getHealth(), 1667.7, "damage exceeding full E-A consumes HP");
+                near(h, ChixiaoValor.maShield(full), 0, "full E-A exhausted");
+            }
+            case 30 -> {
+                near(h, ChixiaoValor.maShield(tank), 474.9, "R-B floor adds 18% max HP to E-A");
+                near(h, ChixiaoValor.pbShield(tank), 272, "P-B separately shields at half HP");
+                near(h, tank.getHealth(), 912.6, "P-B heals 8% of missing HP once");
+                near(h, ModShieldSystem.value(tank), 1197.7, "P-B, E-A and R-B layers stack independently");
+                DamageCalc.dealDamage(enemy, tank, 250, DamageCalc.Kind.TRUE);
+                near(h, ChixiaoValor.maShield(tank), 224.9, "earliest-expiring E-A absorbs the incoming hit");
+                near(h, tank.getHealth(), 912.6, "shielded hit does not alter HP");
+                System.out.println("[MYRIAD-CHIXIAO-PARRY] level=10 spent=4204 tankAfter250="
+                        + ModShieldSystem.value(tank) + " fullHpAfter700=" + full.getHealth());
+            }
+            case 77 -> near(h, ChixiaoValor.maShield(tank), 224.9, "E-A remains through its 49th tick");
+            case 78 -> {
+                near(h, ChixiaoValor.maShield(tank), 0, "E-A expires after 50 ticks");
+                near(h, ChixiaoValor.pbShield(tank), 272, "E-A expiry preserves P-B");
+                near(h, ChixiaoValor.ubShield(tank), 450.8, "E-A expiry preserves R-B");
+            }
+            case 88 -> near(h, ModShieldSystem.value(tank), 450.8, "only R-B remains after P-B expires");
+            case 121 -> near(h, ModShieldSystem.value(tank), 0, "R-B expires independently after 120 ticks");
+        }
     }
 
     private static ServerPlayer chixiao(GameTestHelper h, Vec3 at, int level, List<ServerPlayer> all) {

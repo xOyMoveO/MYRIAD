@@ -1,0 +1,413 @@
+package com.myriad.game.match;
+
+import com.myriad.game.Faction;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.AiStatAssist;
+import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.ParticipantType;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiTerritorySafety;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
+import com.myriad.game.ai.tactics.AiTeamCoordinator;
+import com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall;
+import com.myriad.game.ai.tactics.AiTeamSignalCoordinator;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.signal.TeamSignalKind;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.phys.Vec3;
+
+/** Deterministic decision sequences using only delayed, entity-free battlefield observations. */
+public final class AiStrategyChecks {
+    private static final UUID SELF = new UUID(1, 1);
+    private static final UUID ALLY = new UUID(1, 2);
+    private static final Vec3 MID = new Vec3(0, 64, 0);
+    private static final Vec3 ISLAND = MID.add(0, 0, 52);
+    private static final long NOW = 4200;
+    private static final List<Vec3> BENT_LANE = List.of(
+            MID.add(-114, 0, 38), MID.add(-104, 0, 41), MID.add(-42, 0, 41), MID.add(-33, 0, 31),
+            MID.add(-16, 0, 14), MID, MID.add(16, 0, -14), MID.add(33, 0, -31), MID.add(42, 0, -41),
+            MID.add(104, 0, -41), MID.add(114, 0, -38));
+    private static final List<AiObservation.AllyHeroView> ALLIES = List.of(
+            ally(ALLY, "hanze", MID.add(-4, 0, 0)), ally(new UUID(1, 3), "fenjue", MID.add(-2, 0, 2)));
+
+    private AiStrategyChecks() {}
+
+    public static void run(GameTestHelper h) {
+        AiTeamCoordinator.clearGlobal();
+        try {
+            warnings(h);
+            markedObjectives(h);
+            fogAndFocus(h);
+            rotations(h);
+            bridgeRotation(h);
+            openingCamp(h);
+            laneAndCampTravel(h);
+            siege(h);
+            defending(h);
+            AiTeamDecisionChecks.run(h::assertTrue);
+            h.succeed();
+        } finally {
+            AiTeamCoordinator.clearGlobal();
+        }
+    }
+
+    private static void markedObjectives(GameTestHelper h) {
+        AiTeamCoordinator.clearGlobal();
+        var hard = seat(AiDifficulty.HARD);
+        Vec3 point = MID.add(-8, 0, 0);
+        var ping = new AiObservation.SignalView(21, ALLY, TeamSignalKind.OBJECTIVE, point, 90, NOW);
+        var visible = new AiObservation.CampView(new UUID(3, 1), "camp", "cherry_dusk_fox", false,
+                point, true, 400, 400, -1);
+        var hidden = new AiObservation.CampView(null, "camp", "cherry_dusk_fox", false, point, false, 0, 0, -1);
+        var planner = new AiMacroPlanner(new AiTeamSignalCoordinator());
+        var obs = scene(MID, ALLIES, List.of(), List.of(hidden), List.of(ping));
+        h.assertTrue(planner.evaluate(obs, null, hard, NOW).directive() == Directive.FOLLOW_SIGNAL,
+                "a location ping in fog never authorizes attacking a camp");
+        obs = scene(MID, ALLIES, List.of(), List.of(visible), List.of(ping));
+        h.assertTrue(planner.evaluate(obs, null, hard, NOW + 12).directive() == Directive.CLEAR_WING_CAMP,
+                "seeing the marked camp turns a location call into a clear");
+
+        var tower = objective(11, Faction.DESTRUCTION, "TOWER", 1, MID.add(26, 2, 0));
+        var escort = objective(12, Faction.GUARDIAN, "MINION", 0, MID.add(20, 0, 0));
+        var siege = new AiObservation.SignalView(22, ALLY, TeamSignalKind.OBJECTIVE, tower.pos(), 90, NOW);
+        var signals = new AiTeamSignalCoordinator();
+        obs = scene(MID, ALLIES, List.of(tower), List.of(), List.of(siege));
+        h.assertTrue(signals.evaluateIncomingSignals(obs, hard, NOW).rejectedSuicidal(),
+                "objective call cannot override an unescorted defense ring");
+        obs = scene(MID, ALLIES, List.of(tower, escort), List.of(), List.of(siege));
+        var plan = new AiMacroPlanner(signals).evaluate(obs, null, hard, NOW + 24);
+        h.assertTrue(plan.directive() == Directive.PUSH_TOWER && plan.goal().distanceTo(tower.pos()) > 2,
+                "the same call with cover leads to a siege position, outside the tower body");
+    }
+
+    private static void bridgeRotation(GameTestHelper h) {
+        AiTeamCoordinator.clearGlobal();
+        var hard = seat(AiDifficulty.HARD);
+        Vec3 island = MID.add(0, 0, 79);
+        var marker = new AiObservation.CampView(null, "boss", "cherry_rift_crab", true, island, false, 0, 0, -1);
+        var live = new AiObservation.CampView(new UUID(3, 2), "boss", "cherry_rift_crab", true,
+                island, true, 2500, 2500, -1);
+        var planner = new AiMacroPlanner(null);
+        var approach = scene(MID, ALLIES, List.of(), List.of(marker), List.of());
+        var early = onLane(approach, MatchTempo.CHERRY_V3, 180 * 20, 1);
+        h.assertTrue(planner.evaluate(early, null, hard, NOW).directive() != Directive.CONTEST_CRAB,
+                "a V3 island marker alone cannot cause a V4 three-minute contest");
+        var due = onLane(approach, MatchTempo.CHERRY_V3, 235 * 20, 1);
+        h.assertTrue(planner.evaluate(due, null, hard, NOW + 1100).directive() == Directive.CONTEST_CRAB,
+                "hard roamer anticipates the public four-minute spawn");
+
+        var tower = objective(13, Faction.DESTRUCTION, "TOWER", 1, MID.add(46, 2, -35));
+        var escort = objective(14, Faction.GUARDIAN, "MINION", 0, MID.add(38, 0, -36));
+        var team = List.of(ally(ALLY, "hanze", MID.add(31, 0, -36)), ally(new UUID(1, 3), "fenjue", MID.add(34, 0, -35)));
+        var crossing = scene(MID.add(36, 0, 55), team, List.of(tower, escort), List.of(marker), List.of());
+        var decision = planner.evaluate(onLane(crossing, MatchTempo.CHERRY_V3, 250 * 20, 1), null, hard, NOW + 1400);
+        h.assertTrue(AiTeamCoordinator.latestFor(Faction.GUARDIAN, AiDifficulty.HARD).call() == PlayCall.WIN_SIEGE_TOWER
+                && decision.directive() == Directive.CONTEST_CRAB, "local siege does not turn around a distant bridge scout");
+
+        var wave = objective(15, Faction.DESTRUCTION, "MINION", 0, MID);
+        Vec3 near = MID.add(31, 0, 66);
+        var sight = scene(near, ALLIES, List.of(wave), List.of(live), List.of());
+        var rally = planner.evaluate(onLane(sight, MatchTempo.CHERRY_V3, 255 * 20, 1), null, hard, NOW + 1500);
+        h.assertTrue(rally.directive() == Directive.CONTEST_CRAB
+                        && AiTeamCoordinator.latestFor(Faction.GUARDIAN, AiDifficulty.HARD).call() != PlayCall.TEAM_CRAB,
+                "scout crosses the gap from first sight to the closer team rally radius");
+        var hidden = scene(near, ALLIES, List.of(wave), List.of(marker), List.of());
+        var recheck = planner.evaluate(onLane(hidden, MatchTempo.CHERRY_V3, 256 * 20, 1), null, hard, NOW + 1520);
+        h.assertTrue(recheck.directive() == Directive.CONTEST_CRAB && recheck.goal().equals(rally.goal()),
+                "briefly losing sight on a bridge preserves the last approach");
+        var timer = new AiObservation.CampView(null, "boss", "cherry_rift_crab", true,
+                island, false, 0, 0, NOW + 6300);
+        var empty = scene(near, ALLIES, List.of(wave), List.of(timer), List.of());
+        h.assertTrue(planner.evaluate(onLane(empty, MatchTempo.CHERRY_V3, 257 * 20, 1), null, hard,
+                NOW + 1540).directive() != Directive.CONTEST_CRAB, "a witnessed kill cancels stale island memory");
+    }
+
+    private static void laneAndCampTravel(GameTestHelper h) {
+        AiTeamCoordinator.clearGlobal();
+        for (int sign : new int[]{1, -1}) {
+            var outer = objective(16, Faction.GUARDIAN, "TOWER", 1, MID.add(-46 * sign, 2, 35 * sign));
+            var high = objective(17, Faction.DESTRUCTION, "TOWER", 3, MID.add(91 * sign, 3, -35 * sign));
+            var planner = new AiMacroPlanner(null);
+            var obs = onLane(scene(MID, List.of(), List.of(outer, high), List.of(), List.of()),
+                    MatchTempo.CHERRY_V3, NOW, sign);
+            Vec3 anchor = planner.evaluate(obs, null, seat(AiDifficulty.EASY), NOW).goal();
+            h.assertTrue(anchor.x * sign > 10 && anchor.z * sign < -10 && anchor.y == MID.y,
+                    "after the outer tower falls the new meeting point follows the lane bend in either direction");
+            var returning = scene(obs.arena().ownFountain(), List.of(), List.of(outer, high), List.of(), List.of());
+            Vec3 bend = planner.evaluate(onLane(returning, MatchTempo.CHERRY_V3, NOW, sign),
+                    null, seat(AiDifficulty.EASY), NOW + 10).goal();
+            h.assertTrue(bend.x * sign < -40 && bend.z * sign > 38,
+                    "the first leg back from fountain follows the open side of the raised structures");
+        }
+        var walker = new AiObservation.CampView(null, "industry", "cherry_heavy_walker", false,
+                MID.add(-100, 0, 72), false, 0, 0, -1);
+        var near = scene(MID.add(-70, 0, 41), ALLIES, List.of(), List.of(walker), List.of());
+        var rich = onLane(near, MatchTempo.CHERRY_V3, NOW, 1);
+        var fast = onLane(near, MatchTempo.CHERRY_V4, NOW, 1);
+        h.assertTrue(pickCamp(rich, 4) == walker && pickCamp(rich, 3) == null && pickCamp(fast, 4) == null,
+                "mature roamer can scout a medium camp between slower waves with higher jungle income");
+        var garden = new AiObservation.CampView(null, "garden", "cherry_jade_beast", false,
+                MID.add(-100, 0, -58), false, 0, 0, -1);
+        var far = scene(MID.add(-100, 0, -15), ALLIES, List.of(), List.of(garden), List.of());
+        h.assertTrue(pickCamp(onLane(far, MatchTempo.CHERRY_V3, NOW, 1), 6) == null,
+                "the same outbound distance is too costly if the return to lane is much longer");
+    }
+
+    private static AiObservation.CampView pickCamp(AiObservation obs, int level) {
+        return AiTeamCoordinator.findBestOwnSideCamp(obs, Faction.GUARDIAN, obs.self().pos(), level, NOW, true);
+    }
+
+    private static AiObservation onLane(AiObservation frame, MatchTempo tempo, long age, int sign) {
+        var arena = new AiObservation.ArenaContext(age, tempo,
+                MID.add(-138 * sign, 0, 35 * sign), MID.add(138 * sign, 0, -35 * sign),
+                MID.add(-123 * sign, 4, 35 * sign), MID.add(123 * sign, 4, -35 * sign),
+                BENT_LANE.stream().map(p -> p.multiply(sign, 1, sign)).toList(), false, false, false, 3, 0);
+        return new AiObservation(frame.tick(), frame.self(), frame.allies(), frame.visibleEnemies(), frame.objectives(),
+                frame.camps(), frame.visibleBarriers(), frame.visibleHazards(), frame.teamSignals(), arena);
+    }
+
+    private static void warnings(GameTestHelper h) {
+        var signals = new AiTeamSignalCoordinator();
+        var planner = new AiMacroPlanner(signals);
+        var seat = seat(AiDifficulty.NORMAL);
+        Vec3 warning = MID.add(6, 0, 0);
+        for (var kind : List.of(TeamSignalKind.DANGER, TeamSignalKind.RETREAT, TeamSignalKind.MISSING)) {
+            var ping = new AiObservation.SignalView(kind.ordinal(), ALLY, kind, warning, 90, NOW);
+            var obs = scene(MID, List.of(), List.of(), List.of(), List.of(ping));
+            var plan = planner.evaluate(obs, null, seat, NOW);
+            h.assertTrue(planner.isDisengaging() && plan.directive() == Directive.FOLLOW_SIGNAL
+                    && plan.goal().distanceToSqr(warning) > MID.distanceToSqr(warning), kind + " increases separation");
+            var moving = scene(MID.add(-2, 0, 0), List.of(), List.of(), List.of(), List.of(ping));
+            h.assertTrue(planner.evaluate(moving, null, seat, NOW + 8).goal().equals(plan.goal()),
+                    "one warning does not move the retreat goal every poll");
+            planner.evaluate(obs, null, seat, NOW + 91);
+            h.assertTrue(!planner.isDisengaging(), "expired warning releases disengage");
+        }
+        var old = new AiObservation.SignalView(17, ALLY, TeamSignalKind.HELP, MID, 90, NOW);
+        var fresh = new AiObservation.SignalView(18, ALLY, TeamSignalKind.HELP, warning, 90, NOW);
+        var obs = scene(MID, ALLIES, List.of(), List.of(), List.of(old, fresh));
+        h.assertTrue(signals.evaluateIncomingSignals(obs, seat, NOW).targetPos().equals(warning),
+                "newer help ping replaces nearer outdated one");
+    }
+
+    private static void fogAndFocus(GameTestHelper h) {
+        var hard = seat(AiDifficulty.HARD);
+        var obs = scene(MID, ALLIES, List.of(), List.of(), List.of());
+        var plan = AiTeamCoordinator.planFor(obs, hard, NOW);
+        h.assertTrue(!plan.shouldCommitAllIn() && Math.abs(plan.teamPowerAdvantage() - 1.0) < 0.01,
+                "three missing opponents are not a free all-in");
+        var hidden = cue(1, MID.add(-8, 0, 0), false, 10);
+        var unseen = AiStrategyChecks.withCues(obs, hidden);
+        plan = AiTeamCoordinator.planFor(unseen, hard, NOW + 10);
+        h.assertTrue(plan.focusEnemyId() == null && plan.call() == PlayCall.STANDARD_LANE,
+                "hidden opponent cannot create a collapse or focus call");
+
+        var left = cue(1, MID.add(9, 0, 0), true, 90);
+        var right = cue(2, MID.add(10, 0, 0), true, 90);
+        var visible = AiStrategyChecks.withCues(obs, left, right);
+        plan = AiTeamCoordinator.planFor(visible, hard, NOW + 20);
+        h.assertTrue(left.id().equals(plan.focusEnemyId()), "nearer enemy selected");
+        right = cue(2, MID.add(8, 0, 0), true, 90);
+        visible = AiStrategyChecks.withCues(obs, left, right);
+        plan = AiTeamCoordinator.planFor(visible, hard, NOW + 30);
+        h.assertTrue(left.id().equals(plan.focusEnemyId()), "one-block crossover does not drop team focus");
+        right = cue(2, MID.add(8, 0, 0), true, 18);
+        visible = AiStrategyChecks.withCues(obs, left, right);
+        plan = AiTeamCoordinator.planFor(visible, hard, NOW + 40);
+        h.assertTrue(right.id().equals(plan.focusEnemyId()), "kill opportunity interrupts previous focus");
+        h.assertTrue(AiTeamCoordinator.planFor(visible, seat(AiDifficulty.EASY), NOW + 40).focusEnemyId() == null,
+                "easy seats do not share a focus call");
+    }
+
+    private static void rotations(GameTestHelper h) {
+        AiTeamCoordinator.clearGlobal();
+        var hard = seat(AiDifficulty.HARD);
+        var normal = seat(AiDifficulty.NORMAL);
+        var timed = new AiObservation.CampView(null, "rift", "cherry_rift_crab", true, ISLAND,
+                false, 0, 0, NOW + 120);
+        var obs = scene(MID, ALLIES, List.of(), List.of(timed), List.of());
+        var planner = new AiMacroPlanner(null);
+        h.assertTrue(planner.evaluate(obs, null, hard, NOW).directive() == Directive.CONTEST_CRAB,
+                "hard roamer uses the public timer to arrive before spawn");
+        h.assertTrue(new AiMacroPlanner(null).evaluate(obs, null, normal, NOW).directive() != Directive.CONTEST_CRAB,
+                "normal roamer waits until spawn");
+        var unknown = new AiObservation.CampView(null, "rift", "cherry_rift_crab", true, ISLAND,
+                false, 0, 0, -1);
+        obs = scene(MID, ALLIES, List.of(), List.of(unknown), List.of());
+        h.assertTrue(planner.evaluate(obs, null, hard, NOW + 130).directive() == Directive.CONTEST_CRAB,
+                "timer expiry in fog does not invalidate scout rotation");
+        var crab = new AiObservation.CampView(new UUID(3, 1), "rift", "cherry_rift_crab", true,
+                ISLAND, true, 1800, 3000, -1);
+        obs = scene(ISLAND.add(-4, 0, -6), ALLIES, List.of(), List.of(crab), List.of());
+        var closing = planner.evaluate(obs, null, hard, NOW + 160);
+        h.assertTrue(AiTeamCoordinator.latestFor(Faction.GUARDIAN, AiDifficulty.HARD).call() == PlayCall.TEAM_CRAB,
+                "our own crab damage is not mistaken for an enemy steal");
+        obs = scene(closing.goal(), ALLIES, List.of(), List.of(crab), List.of());
+        h.assertTrue(planner.evaluate(obs, null, hard, NOW + 170).goal().equals(closing.goal()),
+                "reaching the shell does not trigger endless circling");
+        h.assertTrue(planner.evaluate(obs, null, hard, NOW + 490).directive() != Directive.CONTEST_CRAB
+                && planner.evaluate(obs, null, hard, NOW + 500).directive() != Directive.CONTEST_CRAB,
+                "stalled island trip has a cooldown before retry");
+
+        planner.reset();
+        var camp = new AiObservation.CampView(new UUID(3, 2), "wing", "cherry_dusk_fox", false,
+                MID.add(-8, 0, 20), true, 1000, 1000, -1);
+        obs = scene(MID, ALLIES, List.of(), List.of(camp), List.of());
+        h.assertTrue(planner.evaluate(obs, null, hard, NOW + 520).directive() == Directive.CLEAR_WING_CAMP,
+                "healthy roamer can take a short safe trip");
+        h.assertTrue(planner.evaluate(obs, null, hard, NOW + 1500).directive() != Directive.CLEAR_WING_CAMP
+                && planner.evaluate(obs, null, hard, NOW + 1510).directive() != Directive.CLEAR_WING_CAMP,
+                "timed-out camp is not reissued in the same or following decision");
+    }
+
+    private static void openingCamp(GameTestHelper h) {
+        var seat = seat(AiDifficulty.HARD);
+        Vec3 camp = MID.add(-24, 0, 20);
+        for (boolean invaded : List.of(false, true)) {
+            AiTeamCoordinator.clearGlobal();
+            var planner = new AiMacroPlanner(null);
+            var opening = planner.evaluate(openingScene(MID.add(-80, 0, 0), camp, 0, false), null, seat, NOW);
+            h.assertTrue(opening.directive() == Directive.CLEAR_WING_CAMP && opening.goal().equals(camp),
+                    "opening assignment still takes the direct route to the scheduled camp");
+            var scout = planner.evaluate(openingScene(camp, camp, 160, false), null, seat, NOW + 160);
+            h.assertTrue(scout.directive() == Directive.CLEAR_WING_CAMP && scout.goal().x > camp.x + 5
+                    && scout.goal().distanceTo(camp) <= 10.1 && scout.goal().x < 0,
+                    "with twelve seconds to spare, watch one own-side entrance");
+            var arrival = planner.evaluate(openingScene(scout.goal(), camp, 200, invaded), null, seat, NOW + 200);
+            h.assertTrue(arrival.goal().equals(invaded ? camp : scout.goal()),
+                    "a visible invader immediately aborts scouting, otherwise keep the same observation point");
+            var back = planner.evaluate(openingScene(camp, camp, 220, false), null, seat, NOW + 220);
+            h.assertTrue(back.goal().equals(invaded ? camp : scout.goal()), "no second trip after danger clears");
+            var ready = planner.evaluate(openingScene(scout.goal(), camp, 330, false), null, seat, NOW + 330);
+            h.assertTrue(ready.directive() == Directive.CLEAR_WING_CAMP && ready.goal().equals(camp),
+                    "return to the committed camp with time to spare");
+            var marker = new AiObservation.CampView(null, "wing", "cherry_dusk_fox", false,
+                    camp, false, 0, 0, -1);
+            var due = planner.evaluate(openingScene(camp, 400, invaded, marker), null, seat, NOW + 406);
+            h.assertTrue((due.directive() == Directive.CLEAR_WING_CAMP) != invaded,
+                    "a one-tick gap at spawn preserves the clear unless a hostile arrives");
+            if (!invaded) {
+                var live = new AiObservation.CampView(new UUID(3, 4), "wing", "cherry_dusk_fox", false,
+                        camp.add(1, 0, 0), true, 400, 400, -1);
+                var acquired = planner.evaluate(openingScene(camp, 408, false, live), null, seat, NOW + 414);
+                h.assertTrue(acquired.directive() == Directive.CLEAR_WING_CAMP && acquired.goal().equals(live.pos()),
+                        "the next visible observation immediately takes over from the empty marker");
+                var gone = planner.evaluate(openingScene(camp, 416, false, marker), null, seat, NOW + 422);
+                h.assertTrue(gone.directive() != Directive.CLEAR_WING_CAMP, "a stale timer never keeps an empty camp active");
+            }
+        }
+    }
+
+    private static AiObservation openingScene(Vec3 pos, Vec3 camp, long age, boolean invaded) {
+        return openingScene(pos, age, invaded, new AiObservation.CampView(null, "wing", "cherry_dusk_fox", false,
+                camp, false, 0, 0, NOW + 400));
+    }
+
+    private static AiObservation openingScene(Vec3 pos, long age, boolean invaded, AiObservation.CampView site) {
+        var frame = scene(pos, ALLIES, List.of(), List.of(), List.of());
+        var map = frame.arena();
+        var arena = new AiObservation.ArenaContext(age, MatchTempo.CHERRY_V4, map.ownFountain(), map.enemyFountain(),
+                map.ownCrystal(), map.enemyCrystal(), map.laneWaypoints(), false, false, false, 3, 0);
+        var self = new AiObservation.SelfState(SELF, Faction.GUARDIAN, "tianxing", AiHeroPool.Role.ASSASSIN,
+                pos, pos.add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, 1, 100, 0,
+                true, false, null, false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 0, 0, 0, 0});
+        var opponent = new AiObservation.EnemyHeroView(new UUID(2, 6), "fenjue", AiHeroPool.Role.BRUISER,
+                pos.add(4, 0, 0), Vec3.ZERO, 0, 100, 100, 0, false, false, null, NOW + age);
+        return new AiObservation(NOW + age, self, ALLIES, invaded ? List.of(opponent) : List.of(),
+                List.of(), List.of(site), List.of(), List.of(), List.of(), arena);
+    }
+
+    private static void siege(GameTestHelper h) {
+        AiTeamCoordinator.clearGlobal();
+        var hard = seat(AiDifficulty.HARD);
+        var tower = objective(1, Faction.DESTRUCTION, "TOWER", 1, MID.add(26, 0, 0));
+        var escort = objective(2, Faction.GUARDIAN, "MINION", 0, MID.add(20, 0, 0));
+        var obs = scene(MID, ALLIES, List.of(tower, escort), List.of(), List.of());
+        var planner = new AiMacroPlanner(null);
+        var plan = planner.evaluate(obs, null, hard, NOW);
+        h.assertTrue(plan.directive() == Directive.PUSH_TOWER && plan.goal().distanceTo(tower.pos()) < 4,
+                "with a safe escort, convert local advantage without waiting for a team wipe");
+        obs = scene(MID, ALLIES, List.of(tower), List.of(), List.of());
+        plan = planner.evaluate(obs, null, hard, NOW + 12);
+        h.assertTrue(!AiTerritorySafety.isInEnemyDefenseDanger(obs, plan.goal()),
+                "losing escort immediately withdraws tower permission");
+        var own = objective(3, Faction.GUARDIAN, "TOWER", 1, MID.add(-28, 0, 0));
+        var hostile = objective(4, Faction.DESTRUCTION, "MINION", 0, MID.add(-24, 0, 0));
+        var second = objective(5, Faction.DESTRUCTION, "MINION", 0, MID.add(-22, 0, 0));
+        obs = scene(MID, ALLIES, List.of(own, hostile, second), List.of(), List.of());
+        plan = planner.evaluate(obs, null, hard, NOW + 24);
+        h.assertTrue(plan.directive() == Directive.HOLD_MID_LANE && plan.goal().distanceTo(hostile.pos()) <= 4,
+                "unattended outer tower catches a crashing wave even with no enemy hero visible");
+    }
+
+    private static void defending(GameTestHelper h) {
+        AiTeamCoordinator.clearGlobal();
+        var seat = seat(AiDifficulty.NORMAL);
+        var planner = new AiMacroPlanner(null);
+        Vec3 base = MID.add(-64, 0, 0);
+        var crystal = objective(7, Faction.GUARDIAN, "CRYSTAL", 4, base);
+        var team = List.of(ally(ALLY, "chixiao", base.add(2, 0, 0)));
+        var obs = scene(base, team, List.of(crystal), List.of(), List.of());
+        var threat = cue(4, base.add(19, 0, 4), true, 100);
+        var counter = planner.evaluate(withCues(obs, threat), null, seat, NOW);
+        h.assertTrue(counter.directive() == Directive.DEFEND_BASE && counter.goal().x > base.x + 12
+                && counter.goal().distanceTo(base) < 16, "supported defenders meet a lone threat inside cover");
+        var second = cue(5, base.add(18, 0, -2), true, 100);
+        var alone = scene(base, List.of(), List.of(crystal), List.of(), List.of());
+        var cover = planner.evaluate(withCues(alone, threat, second), null, seat, NOW + 14);
+        h.assertTrue(cover.goal().distanceTo(base) <= 8 && cover.goal().x > base.x,
+                "outnumbered defender stays near the crystal on the attacker's side");
+        var minion = objective(8, Faction.DESTRUCTION, "SIEGE", 0, base.add(8, 0, 1));
+        var wave = scene(base, team, List.of(crystal, minion), List.of(), List.of());
+        var clear = planner.evaluate(wave, null, seat, NOW + 28);
+        h.assertTrue(clear.directive() == Directive.DEFEND_BASE && clear.goal().distanceTo(minion.pos()) < 3,
+                "even one escorted siege unit inside the crystal ring triggers melee clearing");
+        var distant = planner.evaluate(withCues(obs, cue(6, base.add(30, 0, 0), true, 100)), null, seat, NOW + 42);
+        h.assertTrue(distant.directive() != Directive.DEFEND_BASE, "release the defense after the assault backs away");
+    }
+
+    private static MatchSeat seat(AiDifficulty difficulty) {
+        return new MatchSeat(new UUID(0, 1), 1, ParticipantType.AI, SELF, "roamer", "roamer",
+                Faction.GUARDIAN, "tianxing", difficulty, AiStatAssist.NONE);
+    }
+
+    private static AiObservation.AllyHeroView ally(UUID id, String hero, Vec3 pos) {
+        return new AiObservation.AllyHeroView(id, hero, AiHeroPool.roleOfId(hero), pos, Vec3.ZERO,
+                100, 100, 0, true, 0, false, false, 6);
+    }
+
+    static AiObservation withCues(AiObservation frame, AiObservation.EnemyCue... cues) {
+        return new AiObservation(frame.tick(), frame.self(), frame.allies(), frame.visibleEnemies(),
+                frame.objectives(), frame.camps(), frame.visibleBarriers(), frame.visibleHazards(),
+                frame.teamSignals(), frame.arena(), List.of(cues));
+    }
+
+    private static AiObservation.EnemyCue cue(int id, Vec3 pos, boolean visible, int hp) {
+        return new AiObservation.EnemyCue(
+                new UUID(2, id), AiHeroPool.Role.MAGE, pos,
+                hp, 100, 0, 6, true, visible,
+                false, false, false,
+                false, false, false, false, 2.1f);
+    }
+
+    private static AiObservation.ObjectiveView objective(int id, Faction faction, String kind, int tier, Vec3 pos) {
+        return new AiObservation.ObjectiveView(new UUID(4, id), kind, faction, tier, pos, 100, 100, null, 16);
+    }
+
+    private static AiObservation scene(Vec3 pos, List<AiObservation.AllyHeroView> allies,
+            List<AiObservation.ObjectiveView> objectives, List<AiObservation.CampView> camps,
+            List<AiObservation.SignalView> signals) {
+        var self = new AiObservation.SelfState(SELF, Faction.GUARDIAN, "tianxing", AiHeroPool.Role.ASSASSIN,
+                pos, pos.add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, 6, 100, 0,
+                true, false, null, false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 1, 1, 1});
+        var arena = new AiObservation.ArenaContext(NOW, MatchTempo.CHERRY_V4, MID.add(-80, 0, 0), MID.add(80, 0, 0),
+                MID.add(-64, 0, 0), MID.add(64, 0, 0), List.of(MID), false, false, false, 3, 0);
+        return new AiObservation(NOW, self, allies, List.of(), objectives, camps, List.of(), List.of(), signals, arena);
+    }
+}

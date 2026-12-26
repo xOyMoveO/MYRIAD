@@ -3,6 +3,7 @@ package com.myriad.game.ai.tactics;
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
@@ -46,6 +47,10 @@ public final class AiProgressionManager {
     }
 
     private final HeroBuild selectedBuild;
+    private final List<String> unlockOrder;
+    private final List<String> upgradeOrder;
+    private long lastSeenStealthThreat = -1_000_000L;
+    private long retryWardAt;
     private long lastProgressTick = -1_000_000L;
     private long lastSupplyUseTick = -1_000_000L;
     private long lastBloodBuyTick = -1_000_000L;
@@ -54,6 +59,11 @@ public final class AiProgressionManager {
 
     public AiProgressionManager(CharacterType hero, boolean alternateBuild) {
         this.selectedBuild = buildFor(hero, alternateBuild);
+        var b = selectedBuild;
+        unlockOrder = hero == CharacterType.QINGLUO
+                ? List.of(b.normal1Id(), b.majorId(), b.normal2Id())
+                : List.of(b.normal1Id(), b.normal2Id(), b.majorId());
+        upgradeOrder = List.of(b.normal1Id(), b.majorId(), b.normal2Id());
     }
 
     public HeroBuild build() {
@@ -156,47 +166,21 @@ public final class AiProgressionManager {
             AiObservation obs,
             AiActionGateway actions,
             long now) {
-        int seatSlot = seat == null ? 0 : Math.floorMod(seat.seatIndex(), 5);
-        if (lastProgressTick >= 0L && (now - lastProgressTick < 10L || Math.floorMod(now, 5L) != seatSlot)) return;
-        if (lastProgressTick < 0L && Math.floorMod(now, 5L) != seatSlot) return;
+        int seatSlot = seat == null ? 0 : Math.floorMod(seat.seatIndex(), 10);
+        if (lastProgressTick >= 0L && (now - lastProgressTick < 10L || Math.floorMod(now, 10L) != seatSlot)) return;
+        if (lastProgressTick < 0L && Math.floorMod(now, 10L) != seatSlot) return;
         lastProgressTick = now;
 
         PlayerData data = PlayerDataProvider.get(player);
         if (data == null) return;
 
-        // 1. Learn free passive + spend ALL skill points: R first -> unlock rank 1 of Q/W/E -> max Q -> E -> W.
-        if (data.skillLevel(selectedBuild.passiveId()) <= 0) {
+        // The eligibility check is shared with the real skill menu, including the 4/8/12 ultimate gates.
+        if (data.skillLevel(selectedBuild.passiveId()) <= 0 && canLearn(data, selectedBuild.passiveId())) {
             actions.learnOrUpgradeSkill(player, selectedBuild.passiveId());
         }
-        int skillGuard = 0;
-        while (data.getSkillPoints() > 0 && skillGuard++ < 6) {
-            boolean spent = false;
-            if (data.getLevel() >= 6 && actions.learnOrUpgradeSkill(player, selectedBuild.ultimateId()).accepted()) {
-                spent = true;
-            }
-            if (!spent) {
-                List<String> unlockOrder = "qingluo".equals(data.getCharacterId())
-                        ? List.of(selectedBuild.normal1Id(), selectedBuild.majorId(), selectedBuild.normal2Id())
-                        : List.of(selectedBuild.normal1Id(), selectedBuild.normal2Id(), selectedBuild.majorId());
-                for (String skillId : unlockOrder) {
-                    if (data.skillLevel(skillId) <= 0 && actions.learnOrUpgradeSkill(player, skillId).accepted()) {
-                        spent = true;
-                        break;
-                    }
-                }
-            }
-            if (!spent) {
-                for (String skillId : List.of(
-                        selectedBuild.normal1Id(),
-                        selectedBuild.majorId(),
-                        selectedBuild.normal2Id())) {
-                    if (actions.learnOrUpgradeSkill(player, skillId).accepted()) {
-                        spent = true;
-                        break;
-                    }
-                }
-            }
-            if (!spent) break;
+        for (int i = 0; data.getSkillPoints() > 0 && i < 6; i++) {
+            String next = nextSkill(data);
+            if (next == null || !actions.learnOrUpgradeSkill(player, next).accepted()) break;
         }
 
         // 2. Choose attribute specializations immediately upon reaching rank 4 (adaptive armor vs MR!).
@@ -215,46 +199,42 @@ public final class AiProgressionManager {
         boolean antiStealthDuty = obs != null && obs.arena().enemyTeamHasStealthHero()
                 && isDesignatedAntiStealthSeat(seat);
         if (antiStealthDuty && obs.self().alive() && obs.self().inOwnFountain()
-                && !obs.self().hasTrueSightItem()
+                && !obs.self().hasTrueSightItem() && !obs.self().hasTrueSight()
                 && data.getGold() >= TacticalSupplySystem.supplyPrice("true_sight_charm")) {
             actions.buySupply(player, "true_sight_charm");
         }
 
         // 4. BUY PERMANENT ATTRIBUTES BEFORE OPTIONAL PILLS (prevents burning 1500g+ on pills/wards!).
-        int reserveForAntiStealth = (antiStealthDuty && obs != null && !obs.self().hasTrueSightItem()) ? 300 : 0;
         int maxBuysThisTick = (obs == null || obs.self().inOwnFountain()) ? 4 : 2;
         for (int tries = 0; tries < maxBuysThisTick; tries++) {
-            String nextAttr = pickNextAttributeToBuy(data, obs, seat);
+            String nextAttr = nextAttribute(data, obs);
             if (nextAttr == null) break;
             int rank = data.firstGroupAttribute(nextAttr);
             long price = FirstGroupGrowth.price(nextAttr, rank);
-            if (price < 0 || data.getGold() - reserveForAntiStealth < price) break;
+            if (price < 0 || data.getGold() < price) break;
             if (!actions.buyAttribute(player, nextAttr).accepted()) break;
         }
 
-        // 5. Disciplined optional fountain supplies with strict permanent-attribute savings protection
-        // (eliminates the "behind-team poverty trap" where frequent recalls burned 4,500g+ on 45 consumables
-        // instead of saving for Rank 4 permanent attributes!).
+        // Price the intended upgrade even when the wallet cannot cover it yet. Budget at most
+        // one small opening purchase and avoid consuming most of the next rank after a recall.
         if (obs != null && obs.self().alive() && obs.self().inOwnFountain()) {
-            String upcomingAttr = pickNextAttributeToBuy(data, obs, seat);
-            long nextAttrPrice = upcomingAttr == null
-                    ? Long.MAX_VALUE
+            String upcomingAttr = nextAttribute(data, obs);
+            long nextAttrPrice = upcomingAttr == null ? 0L
                     : FirstGroupGrowth.price(upcomingAttr, data.firstGroupAttribute(upcomingAttr));
             long gold = data.getGold();
             int totalAttrs = totalAttributePoints(data);
-            // Save gold for the next permanent attribute whenever we're already >=45% of the way there!
-            boolean savingForAttribute = nextAttrPrice < Long.MAX_VALUE && gold >= (long) (nextAttrPrice * 0.45);
+            long discretionary = nextAttrPrice > 0 && gold >= nextAttrPrice * 0.45
+                    ? Math.max(0, gold - nextAttrPrice) : gold;
             long bloodPrice = TacticalSupplySystem.supplyPrice("blood_pill");
             long manaPrice = TacticalSupplySystem.supplyPrice("mana_pill");
             long wardPrice = TacticalSupplySystem.supplyPrice("scout_totem");
 
             if (!obs.self().hasHealingPill()
                     && now - lastBloodBuyTick >= 1200L
-                    && gold >= bloodPrice
-                    && (!savingForAttribute || totalAttrs == 0 || gold >= nextAttrPrice + bloodPrice)) {
+                    && discretionary >= bloodPrice) {
                 if (actions.buySupply(player, "blood_pill").accepted()) {
                     lastBloodBuyTick = now;
-                    gold = data.getGold();
+                    return;
                 }
             }
             boolean manaHungry = "hanze".equals(data.getCharacterId())
@@ -262,19 +242,17 @@ public final class AiProgressionManager {
                     || "tianxing".equals(data.getCharacterId());
             if (manaHungry && !obs.self().hasManaPill()
                     && now - lastManaBuyTick >= 1800L
-                    && gold >= manaPrice
-                    && (!savingForAttribute || gold >= nextAttrPrice + manaPrice)) {
+                    && discretionary >= manaPrice) {
                 if (actions.buySupply(player, "mana_pill").accepted()) {
                     lastManaBuyTick = now;
-                    gold = data.getGold();
+                    return;
                 }
             }
             // Only buy 1 scout totem with genuine surplus gold (every >= 3 min) after unlocking >= 4 permanent attrs.
             if (!antiStealthDuty && !obs.self().hasWardItem() && totalAttrs >= 4
                     && obs.arena().matchElapsedTicks() >= 3600L
                     && now - lastWardBuyTick >= 3600L
-                    && gold >= wardPrice
-                    && (!savingForAttribute || gold >= nextAttrPrice + wardPrice)) {
+                    && discretionary >= wardPrice) {
                 if (actions.buySupply(player, "scout_totem").accepted()) {
                     lastWardBuyTick = now;
                 }
@@ -306,8 +284,8 @@ public final class AiProgressionManager {
                 return;
             }
         }
-        boolean stealthThreat = obs.arena().enemyTeamHasStealthHero() && !obs.self().hasTrueSight();
-        if (stealthThreat && obs.self().hasTrueSightItem()) {
+        if (!safeAtOwnFountain && obs.self().hasTrueSightItem() && !obs.self().hasTrueSight()
+                && needsDetection(obs, now)) {
             if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_TRUE_SIGHT_CHARM).accepted()) {
                 lastSupplyUseTick = now;
                 return;
@@ -315,11 +293,42 @@ public final class AiProgressionManager {
         }
         // Only place scout_totem in real contested/fog-of-war locations (Rift Crab, jungle chokepoints, mid river),
         // NEVER beside own fountain, own crystal, or under own towers (which already grant permanent vision!).
-        if (obs.self().hasWardItem() && obs.arena().matchElapsedTicks() >= 3000L && isStrategicWardLocation(obs)) {
+        if (now >= retryWardAt && obs.self().hasWardItem() && obs.arena().matchElapsedTicks() >= 3000L
+                && isStrategicWardLocation(obs)) {
+            retryWardAt = now + 15;
+            if (TacticalSupplySystem.resolveTotemPlacement(player.level(), player) == null) return;
             if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_SCOUT_TOTEM).accepted()) {
                 lastSupplyUseTick = now;
             }
         }
+    }
+
+    private boolean needsDetection(AiObservation obs, long now) {
+        if (!obs.arena().enemyTeamHasStealthHero()) return false;
+        for (var enemy : obs.visibleEnemies()) {
+            if (enemy.stealthCapable() && enemy.pos().distanceToSqr(obs.self().pos()) <= 196.0) {
+                lastSeenStealthThreat = now;
+                return false;
+            }
+        }
+        boolean enteringBrush = obs.self().currentBrushId() != null && !obs.self().currentBrushId().isBlank();
+        return now - lastSeenStealthThreat <= 32 || (enteringBrush && !noCloseEnemy(obs, 18));
+    }
+
+    private String nextSkill(PlayerData data) {
+        if (canLearn(data, selectedBuild.ultimateId())) return selectedBuild.ultimateId();
+        for (String id : unlockOrder) {
+            if (data.skillLevel(id) == 0 && canLearn(data, id)) return id;
+        }
+        for (String id : upgradeOrder) {
+            if (canLearn(data, id)) return id;
+        }
+        return null;
+    }
+
+    private static boolean canLearn(PlayerData data, String id) {
+        return FirstGroupSkills.learnError(data.getCharacterId(), data.getSkillLevels(),
+                data.getSkillPoints(), data.getLevel(), id) == null;
     }
 
     private static boolean noCloseEnemy(AiObservation obs, double radius) {
@@ -369,7 +378,7 @@ public final class AiProgressionManager {
      * 2. NEVER buy 600g movement_speed before 6:00 (half effectiveness early!).
      * 3. After Rank 4 primary, rush secondary stat to Rank 4, mixing 1-2 movement_speed after 6:00.
      */
-    private String pickNextAttributeToBuy(PlayerData data, AiObservation obs, MatchSeat seat) {
+    private String nextAttribute(PlayerData data, AiObservation obs) {
         List<String> order = selectedBuild.attributePriority();
         long elapsed = obs == null ? 0L : obs.arena().matchElapsedTicks();
         boolean msUpgraded = elapsed >= FirstGroupGrowth.MOVEMENT_SPEED_UPGRADE_TICK;
@@ -380,26 +389,18 @@ public final class AiProgressionManager {
         // If enemy has a clearly fed carry (+2 levels), invest 1 early point in defense before Rank 4 rush!
         boolean facingFedCarry = false;
         if (obs != null) {
-            for (var e : obs.privilegedEnemyIntel()) {
+            for (var e : obs.enemyCues()) {
                 if (e.level() >= obs.self().level() + 2) {
                     facingFedCarry = true;
                     break;
                 }
             }
         }
-        if (facingFedCarry && primaryRank >= 2 && data.firstGroupAttribute("defense") < 2) {
-            long defPrice = FirstGroupGrowth.price("defense", data.firstGroupAttribute("defense"));
-            if (defPrice >= 0 && data.getGold() >= defPrice) return "defense";
-        }
+        if (facingFedCarry && primaryRank >= 2 && data.firstGroupAttribute("defense") < 1
+                && useful(data, "defense", elapsed)) return "defense";
 
-        // Phase 1: Rush primary stat straight to Rank 4 (Specialization unlock!).
-        if (primaryRank < AttributeSpecializations.UNLOCK_RANK) {
-            long pPrice = FirstGroupGrowth.price(primary, primaryRank);
-            if (pPrice >= 0 && data.getGold() >= pPrice) return primary;
-            // Don't sidetrack gold into weaker stats while saving up the last ~150g for primary Rank 3/4!
-            if (pPrice > 0 && data.getGold() >= pPrice - 160 && primaryRank >= 1) {
-                return null;
-            }
+        if (primaryRank < AttributeSpecializations.UNLOCK_RANK && useful(data, primary, elapsed)) {
+            return primary;
         }
 
         // Phase 2: Rush secondary stat to Rank 4, then balanced scaling (including MS after 6:00!).
@@ -412,8 +413,7 @@ public final class AiProgressionManager {
                 if (data.firstGroupAttribute(attr) >= 2) continue;
             }
             int rank = data.firstGroupAttribute(attr);
-            long price = FirstGroupGrowth.price(attr, rank);
-            if (price < 0 || data.getGold() < price) continue;
+            if (!useful(data, attr, elapsed)) continue;
             int weightedRank = rank * 2 + i;
             if (rank == AttributeSpecializations.UNLOCK_RANK - 1) weightedRank -= 2; // Finish rank-4 spec!
             if (weightedRank < bestScore) {
@@ -422,6 +422,12 @@ public final class AiProgressionManager {
             }
         }
         return chosen;
+    }
+
+    private static boolean useful(PlayerData data, String attr, long elapsed) {
+        return FirstGroupGrowth.purchaseError(CharacterType.byId(data.getCharacterId()), data.getLevel(),
+                attr, data.firstGroupAttribute(attr), Integer.MAX_VALUE, false, data.specialization(attr),
+                FirstGroupGrowth.movementSpeedPerPoint(elapsed)) == null;
     }
 
     private AttributeSpecializations.Option specializationFor(String attr, MatchSeat seat) {

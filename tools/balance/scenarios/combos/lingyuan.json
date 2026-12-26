@@ -1,8 +1,8 @@
 {
   "scenarioId": "lingyuan.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
-  "baselineCommit": "b368acd",
+  "baselineCommit": "f5f635b5",
   "role": "lingyuan",
   "applicableBuilds": "all_terminal_combinations",
   "category": "zero_preparation",
@@ -50,12 +50,6 @@
       "source": "src/main/java/com/myriad/character/skills/lingyuan/SwordMantleSkill.java",
       "events": [
         {
-          "kind": "shield",
-          "effect": "shield",
-          "target": "self",
-          "duration": "shield_duration"
-        },
-        {
           "kind": "guard",
           "target": "self",
           "duration": "guard_duration",
@@ -71,6 +65,7 @@
           "kind": "damage",
           "effect": "segment.sword",
           "geometry": "projectile",
+          "pierces": true,
           "at": 0,
           "clock": "action_tick"
         },
@@ -78,6 +73,7 @@
           "kind": "damage",
           "effect": "segment.sword",
           "geometry": "projectile",
+          "pierces": true,
           "at": "shot_gap",
           "clock": "action_tick"
         },
@@ -85,6 +81,7 @@
           "kind": "damage",
           "effect": "segment.sword",
           "geometry": "projectile",
+          "pierces": true,
           "at": "third",
           "clock": "action_tick"
         }
@@ -262,22 +259,27 @@
       }
     },
     {
-      "scenarioId": "lingyuan.sword_heart_preloaded",
+      "scenarioId": "lingyuan.three_sword_recall_and_resonance",
       "applicableBuilds": [
-        "g2_lingyuan_pa"
+        "g2_lingyuan_pb"
       ],
       "opponentCondition": "solo",
       "execution": {
         "type": "scripted",
         "steps": [
           {
-            "action": "basic_attack"
+            "action": "cast",
+            "skill": "w"
+          },
+          {
+            "action": "basic_attack",
+            "earliestTick": 8
           }
         ]
       },
       "startState": {
         "distance": 2.6,
-        "preloadedBlades": 2
+        "preloadedBlades": 3
       }
     },
     {
@@ -289,6 +291,8 @@
       "execution": {
         "type": "scripted",
         "steps": [
+          {"action": "basic_attack"},
+          {"action": "basic_attack"},
           {
             "action": "basic_attack"
           }
@@ -297,10 +301,23 @@
       "startState": {
         "distance": 2.6,
         "preloadedBlades": 0
-      }
+      },
+      "opponentOverrides": {"retreatPerActionTick": 0}
     }
   ],
   "coverageGaps": {
+    "g2_lingyuan_pa": {
+      "axes": ["damage"],
+      "reason": "按同一直线上的普攻和剑气计算，未建模被击退后丢失普攻距离及墙体截断。"
+    },
+    "g2_lingyuan_pb": {
+      "axes": ["damage", "support"],
+      "reason": "按固定朝向计入藏锋剑芒与护盾。未建模插剑移速收益、转身及横向落空。"
+    },
+    "g2_lingyuan_n2": {
+      "axes": ["damage", "control", "support"],
+      "reason": "按水平面逐段扫掠和一维撤离路径计算归剑。未建模高度差、风墙、实际落剑点纠偏和临时路障。"
+    },
     "g2_lingyuan_n1": {
       "axes": [
         "damage",

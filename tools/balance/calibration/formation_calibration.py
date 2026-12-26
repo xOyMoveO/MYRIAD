@@ -38,8 +38,11 @@ class FormationReplay(Replay):
             return "self"
         return ("primary", "secondary")[self.allies.index(target)]
 
+    def placement(self, skill):
+        return self.enemies[0].position
+
     def commit(self, skill, step):
-        self.confirmed_points[skill] = self.enemies[0].position
+        self.confirmed_points[skill] = self.placement(skill)
         super().commit(skill, step)
 
     def release(self, skill, step):
@@ -118,7 +121,7 @@ class FormationReplay(Replay):
         if trigger and effective > 0:
             self.support_passive(target)
 
-    def shield(self, target, nominal, duration, skill):
+    def shield(self, target, nominal, duration, skill, trigger=True):
         if target.hp <= 0:
             return
         old, end = target.shields.get(skill, (0, 0))
@@ -128,7 +131,7 @@ class FormationReplay(Replay):
         self.record("shield", skill=skill, target=self.target_label(target), nominalHp=nominal,
                     previousShieldHp=old, newShieldHp=current - old, activeShieldHp=current,
                     untilTick=self.tick + duration)
-        if current > old:
+        if trigger and current > old:
             self.support_passive(target)
 
     def guard(self, target, multiplier, duration, skill, channel="team_guard"):
@@ -171,11 +174,6 @@ class FormationReplay(Replay):
                     afterResistanceHp=after_resistance, guardMultiplier=multiplier,
                     guardSources={channel: skill for channel, (_, skill) in channels.items()}, guardEffectiveHp=prevented,
                     absorbedBySourceHp=absorbed, absorbedHp=sum(absorbed.values()), healthLossHp=health_loss, hpLeft=target.hp)
-
-    def net_control(self, target):
-        end = target.damage[-1][0] + 1 if target.hp <= 0 and target.damage else self.end
-        return sum(self.loss(target, tick) - self.loss(target, tick, include_skill=False)
-                   for tick in range(end)) / 20
 
     def support_reading(self, target):
         return {"effectiveSupportHp": target.healed + target.absorbed + self.prevented[target],

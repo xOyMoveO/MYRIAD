@@ -1,6 +1,8 @@
 package com.myriad.game.hero.vanguard;
 
+import com.myriad.game.GameManager;
 import com.myriad.game.arena.CherryRiftMonsterEntity;
+import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MonsterManager;
@@ -98,6 +100,18 @@ public final class ChixiaoOpeningPaceChecks {
             for (int i = 0; i < BUILDS.size(); i++) prepare(h, trials, blocks, i, BUILDS.get(i), false);
             prepare(h, trials, blocks, BUILDS.size(), BUILDS.get(1), true);
             prepare(h, trials, blocks, BUILDS.size() + 1, BUILDS.get(4), true);
+            // Spawn locks in health and attack. Preserve the V1 benchmark without running a match during training.
+            var match = GameManager.snapshot();
+            try {
+                var fixture = match.deepCopy().getAsJsonObject();
+                fixture.addProperty("phase", "PLAYING");
+                fixture.addProperty("tempo", MatchTempo.CHERRY_V1.name());
+                GameManager.restore(fixture, level.getServer());
+                h.assertTrue(GameManager.combatTempo() == MatchTempo.CHERRY_V1, "V1 camp benchmark");
+                for (var trial : trials) spawnTargets(h, trial);
+            } finally {
+                GameManager.restore(match, level.getServer());
+            }
         } catch (RuntimeException | Error failure) {
             com.myriad.Myriad.LOGGER.error("Preparing Chixiao opening-pace fixtures", failure);
             cleanup.run();
@@ -180,11 +194,15 @@ public final class ChixiaoOpeningPaceChecks {
         var crit = actor.getAttribute(ModAttributes.CRIT_CHANCE);
         crit.removeModifiers();
         crit.setBaseValue(0);
+    }
 
-        List<MonsterType> types = farm ? CAMPS : List.of(CAMPS.getFirst());
+    private static void spawnTargets(GameTestHelper h, Trial trial) {
+        var level = h.getLevel();
+        BlockPos start = BlockPos.containing(trial.origin);
+        List<MonsterType> types = trial.farm ? CAMPS : List.of(CAMPS.getFirst());
         for (int i = 0; i < types.size(); i++) {
             var type = types.get(i);
-            BlockPos at = start.offset(farm ? i - 1 : 0, 0, 2);
+            BlockPos at = start.offset(trial.farm ? i - 1 : 0, 0, 2);
             MonsterManager.spawn(level, at, type);
             var mobs = level.getEntitiesOfClass(CherryRiftMonsterEntity.class, new AABB(at).inflate(.5),
                     candidate -> candidate.variant() == type);

@@ -328,44 +328,78 @@ public final class AiLobbyArbitrationChecks {
         ServerPlayer p2 = suite.player(2);
         ServerPlayer p3 = suite.player(3);
         ServerPlayer p4 = suite.player(4);
+        ServerPlayer p5 = suite.player(5);
 
-        // 1 vs 2 external pure queue -> REJECTED.
+        // 5 humans in pure 3v3 queue: a single queued player (p1) must be able to initiate an AI-fill
+        // invite so the remaining 4 queued teammates can join and launch a 5-human + 1-AI match!
+        for (ServerPlayer sp : List.of(p1, p2, p3, p4, p5)) {
+            QueueLobby.handle(sp, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(sp).queueToken()));
+        }
+        suite.check(QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) == 5, "5 humans in pure 3v3 queue");
+        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("invite_create", 0L, "manual", "")),
+                "queued player can initiate AI-fill invite when 5 humans are in pure queue");
+        long fiveToken = AiLobbyManager.activeInviteToken();
+        for (ServerPlayer sp : List.of(p2, p3, p4, p5)) {
+            suite.check(AiLobbyManager.handle(sp, new AiLobbyActionPayload("invite_join", fiveToken, "", "")),
+                    "queued teammate joins 5-human AI-fill invite");
+        }
+        tick(suite, 320);
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.PICKING
+                        && AiMatchRuntime.humanSeats().size() == 5
+                        && AiMatchRuntime.aiSeats().size() == 1,
+                "5-human queued AI-fill invite locks cleanly into 5 humans + 1 AI");
+
+        // Now verify external fairness at lock time: 1 vs 2 external pure queue -> REJECTED at lock!
+        resetArena(suite, server);
+        AiLobbyManager.setSoloModeOverrideForTest(false);
+        p1 = suite.player(1);
+        p2 = suite.player(2);
+        p3 = suite.player(3);
+        p4 = suite.player(4);
         QueueLobby.handle(p3, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(p3).queueToken()));
         QueueLobby.handle(p4, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(p4).queueToken()));
         suite.check(QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) == 2, "2 external players queued");
-        suite.check(!AiLobbyManager.handle(p1, new AiLobbyActionPayload("invite_create", 0L, "manual", "")),
-                "1 vs 2 external pure queue blocked");
-
-        // 2 vs 2 (p1 + p2 vs external p3 + p4) -> ALLOWED.
-        suite.check(AiLobbyManager.createInviteWithCoMembers(server, p1, List.of(p2),
-                        AiLobbyConfig.TeamSplitMode.MANUAL_SIDES, AiLobbyConfig.defaults()),
-                "2 vs 2 external pure queue allowed");
+        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("invite_create", 0L, "manual", "")),
+                "solo host may open 15s invite window to gather participants");
         // While AI invite is active, short-handed proposal is blocked!
         suite.check(!QueueLobby.snapshot(p3).canPropose(),
                 "short-handed proposal blocked while AI invite is active");
-        // Cancel AI invite.
-        AiLobbyManager.handle(p2, new AiLobbyActionPayload("invite_leave", AiLobbyManager.activeInviteToken(), "", ""));
-        suite.check(!AiLobbyManager.isInviteActive(), "AI invite cancelled");
+        // Nobody joins -> at lock deadline, 1 vs 2 external pure queue rejects lock & cools down host.
+        tick(suite, 305);
+        suite.check(!AiLobbyManager.isInviteActive() && GameManager.get().getPhase() == GameManager.Phase.WAITING,
+                "1 vs 2 external pure queue rejected at lock without occupying arena");
+        suite.check(AiLobbyManager.snapshot(p1).cancelCooldownSeconds() > 0,
+                "host enters 15s cooldown after external-queue rejection to prevent proposal griefing");
+        suite.check(QueueLobby.snapshot(p3).position() == 1 && QueueLobby.snapshot(p4).position() == 2,
+                "external pure queue order preserved after rejected AI invite");
 
         // Short-handed proposal started first protects itself against AI invite!
         var p3Snap = QueueLobby.snapshot(p3);
         suite.check(p3Snap.canPropose(), "2-player pure queue can propose once AI invite ended");
         QueueLobby.handle(p3, new LobbyNetworking.Action("propose", "", p3Snap.proposalToken()));
         suite.check(QueueLobby.isProposalActive(MatchArena.Mode.DUEL), "short-handed proposal active");
-        suite.check(!AiLobbyManager.createInviteWithCoMembers(server, p1, List.of(p2),
-                        AiLobbyConfig.TeamSplitMode.MANUAL_SIDES, AiLobbyConfig.defaults()),
+        suite.check(!AiLobbyManager.handle(p2, new AiLobbyActionPayload("invite_create", 0L, "manual", "")),
                 "AI invite rejected while short-handed proposal is active");
 
         // Cancel proposal by removing p4 -> now only 1 external (p3), so 1 vs 1 is ALLOWED!
         QueueLobby.handle(p4, new LobbyNetworking.Action("leave", "", QueueLobby.snapshot(p4).queueToken()));
         suite.check(QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) == 1, "1 external waiter remains");
-        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("invite_create", 0L, "manual", "")),
+        suite.check(AiLobbyManager.handle(p2, new AiLobbyActionPayload("invite_create", 0L, "manual", "")),
                 "1 vs 1 external pure queue allowed");
+        long t2v2 = AiLobbyManager.activeInviteToken();
         // External waiter count grows to 2 after invite started (total pure queue < 6) -> does NOT interrupt!
         QueueLobby.handle(p4, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(p4).queueToken()));
         tick(suite, 5);
         suite.check(AiLobbyManager.isInviteActive(),
                 "external queue growth (<6) after invite start does not interrupt invite");
+        // p1 joins p2's invite via real client path -> 2 vs 2 external pure queue ALLOWED at lock!
+        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("invite_join", t2v2, "", "")),
+                "p1 joins p2's invite to form 2 vs 2");
+        tick(suite, 310);
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.PICKING
+                        && AiMatchRuntime.humanSeats().size() == 2
+                        && AiMatchRuntime.aiSeats().size() == 4,
+                "2 vs 2 external pure queue allowed at lock via real create+join flow");
     }
 
     private static void testSixthPlayerPreemptionAndTrainingRollback(

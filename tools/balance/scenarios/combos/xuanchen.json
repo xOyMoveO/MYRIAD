@@ -1,6 +1,6 @@
 {
   "scenarioId": "xuanchen.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
   "baselineCommit": "b368acd100b07b5676d709f03d8ac29fb4cf3e04",
   "role": "xuanchen",
@@ -55,17 +55,6 @@
       "range": "range"
     },
     "g1_xuanchen_n2": {
-      "source": "src/main/java/com/myriad/character/skills/xuanchen/InkShieldSkill.java",
-      "events": [
-        {
-          "kind": "shield",
-          "target": "aimed_ally",
-          "effect": "shield",
-          "duration": "shield_duration"
-        }
-      ]
-    },
-    "g1_xuanchen_ma": {
       "source": "src/main/java/com/myriad/character/skills/xuanchen/PairedPortalSkill.java",
       "events": [
         {
@@ -74,6 +63,17 @@
       ],
       "point": true,
       "range": "range"
+    },
+    "g1_xuanchen_ma": {
+      "source": "src/main/java/com/myriad/character/skills/xuanchen/InkBoltVolleySkill.java",
+      "events": [
+        {
+          "kind": "ink_volley",
+          "effect": "segment.projectile"
+        }
+      ],
+      "range": "range",
+      "paidWindup": "windup_duration"
     },
     "g1_xuanchen_mb": {
       "source": "src/main/java/com/myriad/character/skills/xuanchen/InkProtectionArraySkill.java",
@@ -220,12 +220,13 @@
       },
       {
         "action": "cast",
-        "skill": "w"
+        "skill": "q",
+        "notBeforeTick": 18
       },
       {
         "action": "cast",
-        "skill": "q",
-        "notBeforeTick": 18
+        "skill": "w",
+        "notBeforeTick": 44
       },
       {
         "action": "basic_attack"
@@ -234,7 +235,7 @@
         "action": "wait_until"
       }
     ],
-    "notes": "第 18 真实刻之后开始输入灵缚，使正常选点延迟下两段伤害避免挤进同目标三刻受击恢复。"
+    "notes": "先按无墨门直线路径结算灵缚与墨矢，再在第 44 刻后部署墨门，不预设友军穿行。"
   },
   "coverageGaps": {
     "g1_xuanchen_ma": {
@@ -243,7 +244,7 @@
         "control",
         "support"
       ],
-      "reason": "成对阵点可以合法布置；本场景无队友下蹲、传送路径及额外命中输入，不能估计传送创造的有效收益。"
+      "reason": "按同一方向命中首名英雄并对同目标衰减。未计穿门增幅、视线变化和分散站位。"
     },
     "g1_xuanchen_n1": {
       "axes": [
@@ -256,7 +257,7 @@
       "axes": [
         "support"
       ],
-      "reason": "基准预先指向主受援者，无合法队友时退化自身；遮挡与争抢准星须用另一输入。"
+      "reason": "只建门，不假设队友穿门。未计传送收益和穿门后折射与镜像子阵。"
     },
     "g1_xuanchen_mb": {
       "axes": [
@@ -388,19 +389,19 @@
         "steps": [
           {
             "action": "cast",
-            "skill": "w"
-          },
-          {
-            "action": "cast",
             "skill": "q"
           },
           {
             "action": "cast",
             "skill": "r"
+          },
+          {
+            "action": "cast",
+            "skill": "w"
           }
         ]
       },
-      "source": "在无合格友方位置时 W 与 P-A 均选自身；不能用此读数估计双人解围。"
+      "source": "无队友时阵眼守护以自身为目标。未安排穿门，墨门不会凭空产生护盾。"
     }
   ]
 }

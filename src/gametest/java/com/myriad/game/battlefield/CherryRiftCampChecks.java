@@ -1,5 +1,6 @@
 package com.myriad.game.battlefield;
 
+import com.google.gson.JsonElement;
 import com.myriad.game.arena.CherryRiftMonsterEntity;
 import com.myriad.game.GameManager;
 import com.myriad.game.GlobalBalance;
@@ -21,6 +22,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -64,20 +66,27 @@ public final class CherryRiftCampChecks {
             var spawnByTime = MonsterManager.class.getDeclaredMethod("spawnInitialConfiguredMonsters",
                     ServerLevel.class, long.class);
             spawnByTime.setAccessible(true);
+            useTempo(originalMatch, server, MatchTempo.STANDARD);
             for (long[] step : new long[][]{{599, 0}, {600, 3}, {1200, 5}, {7199, 5}, {7200, 6}}) {
                 spawnByTime.invoke(null, level, step[0]);
                 helper.assertTrue(mobs(level, bounds).size() == step[1], "Correct first spawn at " + step[0]);
             }
+            var standard = mobs(level, bounds);
+            checkStats(helper, standard, MatchTempo.STANDARD);
+            var standardFox = find(standard, MonsterType.CHERRY_DUSK_FOX);
+            MonsterManager.onDeath(standardFox, null);
+            standardFox.discard();
+            var standardTimers = MonsterManager.snapshot().getAsJsonArray("respawns");
+            helper.assertTrue(standardTimers.size() == 1 && standardTimers.get(0).getAsJsonObject().get("at").getAsLong()
+                    == level.getGameTime() + 90 * 20L, "STANDARD small camp respawns after 90 seconds");
             MonsterManager.reloadArena(server);
-            var cherryMatch = originalMatch.deepCopy().getAsJsonObject();
-            cherryMatch.addProperty("phase", "PLAYING");
-            cherryMatch.addProperty("tempo", "CHERRY_V1");
-            GameManager.restore(cherryMatch, server);
+            useTempo(originalMatch, server, MatchTempo.CHERRY_V1);
             for (long[] step : new long[][]{{399,0},{400,3},{799,3},{800,5},{4799,5},{4800,6},{4801,6}}) {
                 spawnByTime.invoke(null, level, step[0]);
                 helper.assertTrue(mobs(level, bounds).size() == step[1], "Cherry camp population at " + step[0]);
             }
             var cherryMobs = mobs(level, bounds);
+            checkStats(helper, cherryMobs, MatchTempo.CHERRY_V1);
             var small = find(cherryMobs, MonsterType.CHERRY_DUSK_FOX);
             var medium = find(cherryMobs, MonsterType.CHERRY_JADE_BEAST);
             MonsterManager.onDeath(small, null);
@@ -91,14 +100,12 @@ public final class CherryRiftCampChecks {
             small.discard();
             medium.discard();
             MonsterManager.reloadArena(server);
-            var cherryV4Match = originalMatch.deepCopy().getAsJsonObject();
-            cherryV4Match.addProperty("phase", "PLAYING");
-            cherryV4Match.addProperty("tempo", "CHERRY_V4");
-            GameManager.restore(cherryV4Match, server);
+            useTempo(originalMatch, server, MatchTempo.CHERRY_V4);
             for (long[] step : new long[][]{{399, 0}, {400, 3}, {699, 3}, {700, 5}, {3599, 5}, {3600, 6}}) {
                 spawnByTime.invoke(null, level, step[0]);
                 helper.assertTrue(mobs(level, bounds).size() == step[1], "CHERRY_V4 camp population at " + step[0]);
             }
+            checkStats(helper, mobs(level, bounds), MatchTempo.CHERRY_V4);
             helper.assertTrue(MatchTempo.CHERRY_V4.firstSpawnTicks(MonsterType.CHERRY_DUSK_FOX) == 400L
                             && MatchTempo.CHERRY_V4.firstSpawnTicks(MonsterType.CHERRY_JADE_BEAST) == 700L
                             && MatchTempo.CHERRY_V4.firstSpawnTicks(MonsterType.CHERRY_RIFT_CRAB) == 3600L
@@ -111,6 +118,7 @@ public final class CherryRiftCampChecks {
                     "Rift Crab grants rift_siege while Obsidian Tortoise keeps obsidian_guard");
             MonsterManager.reloadArena(server);
             GameManager.restore(originalMatch, server);
+            helper.assertTrue(GameManager.combatTempo() == MatchTempo.CHERRY_V4, "Training preview uses V4 camps");
             ModState.setEnabled(true);
             TrainingMode.setEnabled(false);
             helper.assertTrue(MonsterManager.previewFixedSpawnPoints(level) == 0, "Training preview is gated");
@@ -118,15 +126,7 @@ public final class CherryRiftCampChecks {
             helper.assertTrue(MonsterManager.previewFixedSpawnPoints(level) == 6
                     && MonsterManager.previewFixedSpawnPoints(level) == 0, "Preview does not duplicate live camps");
             var live = mobs(level, bounds);
-            for (var mob : live) {
-                var type = mob.variant();
-                helper.assertTrue(mob.isPickable() && mob.isNoAi() && mob.getHealth() > 0
-                        && MonsterManager.modHealth(mob) == type.getHealth()
-                        && mob.getAttributeValue(Attributes.ATTACK_DAMAGE) == type.getAttack()
-                        && mob.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE) == type.getPhysicalDefense()
-                        && mob.getBbWidth() == type.cherryModel().width() && mob.getBbHeight() == type.cherryModel().height(),
-                        "Model hitbox and live stats for " + type);
-            }
+            checkStats(helper, live, MatchTempo.CHERRY_V4);
             var fox = find(live, MonsterType.CHERRY_DUSK_FOX);
             player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
             player.connection = new ServerGamePacketListenerImpl(server, new Connection(PacketFlow.SERVERBOUND),
@@ -139,9 +139,10 @@ public final class CherryRiftCampChecks {
             data.setCharacterId("shuo");
             data.setLevel(1);
             int beforeGold = data.getGold();
+            float beforeHit = MonsterManager.modHealth(fox);
             DamageCalc.dealDamage(player, fox, 120, DamageCalc.Kind.TRUE);
             float damagedHealth = MonsterManager.modHealth(fox);
-            helper.assertTrue(damagedHealth > 0 && damagedHealth < fox.variant().getHealth(), "Actual hit consumes mod health");
+            helper.assertTrue(Math.abs(beforeHit - damagedHealth - 120) < .01F, "True damage consumes mod health");
             var saved = MonsterManager.snapshot();
             MonsterManager.restore(level, saved);
             fox = find(mobs(level, bounds), MonsterType.CHERRY_DUSK_FOX);
@@ -153,8 +154,8 @@ public final class CherryRiftCampChecks {
                             + ", mod health=" + MonsterManager.modHealth(fox) + ", gold=" + (data.getGold() - beforeGold));
             var pending = MonsterManager.snapshot().getAsJsonArray("respawns");
             helper.assertTrue(pending.size() == 1 && pending.get(0).getAsJsonObject().get("at").getAsLong()
-                    == level.getGameTime() + 90 * 20L && MonsterManager.previewFixedSpawnPoints(level) == 0,
-                    "Killed camp schedules a respawn and preview respects the timer");
+                    == level.getGameTime() + 60 * 20L && MonsterManager.previewFixedSpawnPoints(level) == 0,
+                    "Preview respects the V4 small camp's 60 second respawn");
             level.players().remove(player);
             level.addNewPlayer(player);
             PlayerDataProvider.applyChosenCharacter(player, data);
@@ -211,6 +212,38 @@ public final class CherryRiftCampChecks {
                 TrainingMode.setEnabled(training);
                 ModState.setEnabled(enabled);
             }
+        }
+    }
+
+    private static void useTempo(JsonElement original, MinecraftServer server, MatchTempo tempo) {
+        var fixture = original.deepCopy().getAsJsonObject();
+        fixture.addProperty("phase", "PLAYING");
+        fixture.addProperty("tempo", tempo.name());
+        GameManager.restore(fixture, server);
+    }
+
+    private static void checkStats(GameTestHelper helper, List<CherryRiftMonsterEntity> live, MatchTempo tempo) {
+        helper.assertTrue(live.size() == 6 && GameManager.combatTempo() == tempo, "Six first spawns in " + tempo);
+        for (var mob : live) {
+            var type = mob.variant();
+            double health = tempo == MatchTempo.CHERRY_V4 ? switch (type) {
+                case CHERRY_FROST_HARE, CHERRY_DUSK_FOX -> 400;
+                case CHERRY_SCOUT_BOT -> 395;
+                case CHERRY_JADE_BEAST, CHERRY_HEAVY_WALKER -> 550;
+                case CHERRY_RIFT_CRAB -> 2500;
+                default -> throw new AssertionError(type);
+            } : type.getHealth();
+            double attack = tempo == MatchTempo.CHERRY_V4 && type == MonsterType.CHERRY_RIFT_CRAB ? 60 : type.getAttack();
+            helper.assertTrue(mob.isPickable() && mob.isNoAi() && mob.getHealth() > 0
+                    && MonsterManager.modHealth(mob) == health && mob.getAttributeValue(Attributes.ATTACK_DAMAGE) == attack
+                    && mob.getBbWidth() == type.cherryModel().width() && mob.getBbHeight() == type.cherryModel().height(),
+                    "Model hitbox and live stats for " + type + " in " + tempo);
+            double armor = type.getPhysicalDefense(), resistance = type.getMagicDefense();
+            helper.assertTrue(mob.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE) == armor
+                    && mob.getAttributeValue(ModAttributes.MAGIC_RESISTANCE) == resistance
+                    && Math.abs(DamageCalc.applyMitigation(null, mob, (float) (100 + armor), DamageCalc.Kind.PHYSICAL) - 100) < .01
+                    && Math.abs(DamageCalc.applyMitigation(null, mob, (float) (100 + resistance), DamageCalc.Kind.MAGIC) - 100) < .01,
+                    "First-spawn defenses and mitigation for " + type + " in " + tempo);
         }
     }
 

@@ -1,6 +1,6 @@
 {
   "scenarioId": "shuo.zero_preparation",
-  "scenarioVersion": 2,
+  "scenarioVersion": 3,
   "schemaVersion": 1,
   "baselineCommit": "fee6c1ca91d181ce34c3d7f3aab47be7d719ec1c",
   "role": "shuo",
@@ -346,6 +346,24 @@
     }
   },
   "scripted": [
+    {
+      "scenarioId": "shuo.guard_perfect",
+      "scenarioVersion": 1,
+      "category": "condition_probe",
+      "status": "l3_synthetic",
+      "applicableBuilds": ["shuo_cangfeng", "shuo_qiaofan", "shuo_duanliu", "shuo_canyue"],
+      "opponentCondition": "solo",
+      "startState": {
+        "distance": 2,
+        "casterIncoming": [[1, "physical", 65], [30, "physical", 65]],
+        "frontalGuardContact": true
+      },
+      "execution": {
+        "type": "apl",
+        "steps": [{"action": "recast", "skill": "w", "judgment": true}, {"action": "cast", "skill": "w"}]
+      },
+      "notes": ["仅将首击从第 4 刻移到第 1 刻，观察完美格挡对反击伤害与护盾的不同影响。"]
+    },
     {
       "scenarioId": "shuo.guard_contact",
       "scenarioVersion": 1,

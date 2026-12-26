@@ -18,6 +18,8 @@ import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lobby.MatchTeams;
 import com.myriad.game.lobby.RecallSystem;
@@ -311,7 +313,6 @@ public final class AiMatchRuntime {
             }
             GameProfile profile = new GameProfile(seat.playerId(), profileName);
             AiHeroPlayer ai = new AiHeroPlayer(server, arena, profile, activeMatchId, seat.seatIndex(), seat.displayName());
-            ai.setGameMode(GameType.ADVENTURE);
 
             PlayerLifecycleSystem.clearMatchPlayerState(ai);
             PlayerLifecycleSystem.resetForHostSession(ai);
@@ -350,6 +351,7 @@ public final class AiMatchRuntime {
         if (spawned.isEmpty()) return List.of();
 
         // 1. Send unlisted PlayerInfo (listed = false) to all eligible online human observers FIRST.
+        // setGameMode broadcasts UPDATE_GAME_MODE, so defer it until the viewer knows this profile.
         syncProfilesToAllEligibleViewers(server, spawned);
 
         // 2. Register entities into the arena ServerLevel (adds to level.players() and ChunkMap tracking).
@@ -500,6 +502,28 @@ public final class AiMatchRuntime {
         }
     }
 
+    /** Start the live lane's 60-tick tickets during the existing countdown. Never
+     * synchronously load terrain or publish a path through an unverified chunk. */
+    private static void prepareMidLane(MinecraftServer server, ServerLevel arena, long remaining) {
+        if (remaining <= 0 || remaining % 20 != 0 || server.isPaused() || server.tickRateManager().isFrozen()) return;
+        for (AiHeroPlayer ai : AI_PLAYERS.values()) {
+            if (!isRegisteredAi(ai) || ai.level() != arena || ai.isRemoved() || ai.hasDisconnected()
+                    || TrainingMode.isEnabled(ai)) continue;
+            var lane = LaneSystem.orderedPath(LaneSystem.Lane.MID, Faction.GUARDIAN);
+            if (lane.size() < 2 || lane.size() > LaneSystem.MAX_PATH_POINTS) return;
+            // Even a misconfigured route must fit a single arena before requesting tickets.
+            double length = 0;
+            for (int i = 1; i < lane.size(); ++i) {
+                var a = lane.get(i - 1);
+                var b = lane.get(i);
+                length += Math.hypot((double) b.getX() - a.getX(), (double) b.getZ() - a.getZ());
+                if (length > 512) return;
+            }
+            CombatChunks.holdLaneRoute(arena, lane);
+            return;
+        }
+    }
+
     /**
      * Main per-server-tick AI execution loop: runs controller decisions, single-tick authoritative
      * movement & player ticks, BaseRules, and abnormal stall detection/recovery/abort fallback.
@@ -517,7 +541,15 @@ public final class AiMatchRuntime {
         }
         ServerLevel arena = MatchArena.arenaLevel(server);
         if (arena == null) return;
+        if (phase == GameManager.Phase.PICKING) {
+            prepareMidLane(server, arena, gm.queuePreparationDeadline() - gameTime);
+            com.myriad.game.ai.engine.AiArenaNavGrid.prewarm(arena, gameTime);
+        }
 
+        // Include ticks spent waiting for respawn in the match-wide AI time distribution.
+        if (phase == GameManager.Phase.PLAYING) {
+            com.myriad.game.ai.engine.AiSchedulerBudget.beginTick(gameTime);
+        }
         // Snapshot iteration list so an abort/cleanup inside the loop exits safely.
         List<UUID> ids = new ArrayList<>(AI_PLAYERS.keySet());
         for (UUID id : ids) {
