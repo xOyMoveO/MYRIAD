@@ -299,10 +299,18 @@ public final class WeaponBodyPose {
             JieHeldView.pose(model, state, actor);
             return;
         }
-        if(!(warBlade||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
+        if(!(warBlade||held.is(ModItems.ORBIT.get())||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
         var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
         boolean left=state.mainArm==HumanoidArm.LEFT;
         var main=left?model.leftArm:model.rightArm;var other=left?model.rightArm:model.leftArm;int sign=left?-1:1;
+        if (held.is(ModItems.ORBIT.get()) && !actor.isSwimming() && !actor.isFallFlying()) {
+            main.xRot=-1.31f+model.head.xRot-p.lift()*.42f;
+            main.yRot=model.head.yRot-sign*.18f;
+            other.xRot=-1.44f+model.head.xRot-p.lift()*.22f;
+            other.yRot=model.head.yRot+sign*.52f;
+            model.body.yRot+=sign*.12f;
+            return;
+        }
         if(held.is(ModItems.SHUO_SWORD.get()) && !actor.isSwimming() && !actor.isFallFlying()){
             boolean closed=!com.myriad.character.skills.shuo.ShuoWeaponState.drawn(held);
             float run=actor.isSprinting()?1:0;

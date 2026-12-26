@@ -7,6 +7,7 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.SkillChargeSystem;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.skills.qinuo.QinuoWindows;
 import com.myriad.character.skills.shuo.ShuoCombat;
 import com.myriad.character.skills.yike.YikeBasicAttack;
 import com.myriad.character.skills.yike.YikeStance;
@@ -59,6 +60,7 @@ final class PressureRotation {
             case CENDU -> "ERQW";
             case TIANXING -> setup.major() == 5 ? "EWRQ" : "WQER";
             case LUOXIA -> "QERW";
+            case QINUO -> "WQER";
             case YIKE -> "WREQ";
             case LINGYUAN -> "ERWQ";
             case QINGLUO -> "ERWQ";
@@ -85,6 +87,12 @@ final class PressureRotation {
         }
         if (setup.role() == CharacterType.YIKE && YikeStance.active(caster)) {
             if (YikeStance.nextShotTicks(caster) <= 0) cast(0, tick);
+            return;
+        }
+        // Formation uses charges and no ordinary cooldown. Repeating W every input
+        // would keep moving the cannon and prevent the held-fire sequence entirely.
+        if (setup.role() == CharacterType.QINUO) {
+            basic(tick);
             return;
         }
         // After the opener repeat available basic skills. No fabricated recast tokens or free charge.
@@ -125,12 +133,14 @@ final class PressureRotation {
         float mana = data.getMana();
         var context = AbilityRuntime.context(caster, skill);
         boolean recast = skill.recastAvailable(context);
-        SkillSystem.cast(caster, slot);
+        boolean orbit = setup.role() == CharacterType.QINUO;
+        boolean orbitAction = orbit && QinuoWindows.pressureInput(caster, slot);
+        if (!orbit) SkillSystem.cast(caster, slot);
         if (data.getPlacementType() != 0) {
             AbilityRuntime.confirm(caster);
             if (data.getPlacementType() != 0) AbilityRuntime.cancel(caster);
         }
-        boolean started = token != AbilityRuntime.castToken(caster) || data.getCooldown(id) > cooldown
+        boolean started = orbitAction || token != AbilityRuntime.castToken(caster) || data.getCooldown(id) > cooldown
                 || data.getMana() < mana || recast && !skill.recastAvailable(context);
         record(tick, id, started);
         nextInput = tick + (setup.role() == CharacterType.HANZE && slot == 0 ? 10 : 5);
@@ -139,6 +149,7 @@ final class PressureRotation {
     private Vec3 castAim(AbilitySkill skill) {
         String id = skill.getId();
         Vec3 target = sample;
+        if (setup.role() == CharacterType.QINUO && skill == active(1)) return target.add(1, -.04, 0);
         switch (id) {
             case "g2_qingluo_n1", "g2_qingluo_mb", "g2_qingluo_ub", "g2_yunsheng_n1" -> {
                 return ally.position().add(0, 1, 0);
@@ -160,6 +171,10 @@ final class PressureRotation {
     private void basic(int tick) {
         face(sample.add(0, 1.1, 0));
         caster.pollInputFailure();
+        if (setup.role() == CharacterType.QINUO) {
+            if (QinuoWindows.pressureInput(caster, 5)) record(tick, "basic", true);
+            return;
+        }
         if (setup.role() == CharacterType.LUOXIA) {
             if (LuoxiaBow.drawing(caster)) {
                 if (sweetSince < 0 && LuoxiaBow.inSweetSpot(caster)) sweetSince = tick;

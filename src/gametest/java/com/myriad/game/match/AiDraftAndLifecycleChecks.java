@@ -33,7 +33,7 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Automated verification for #363:
  * - All-3v3 team-only highlight vs private preselect vs public lock visibility boundaries
- * - AI natural draft timing (1.5-3s), ally highlight avoidance, 17-hero archetype recognition,
+ * - AI natural draft timing (1.5-3s), ally highlight avoidance, full-roster archetype recognition,
  *   5-of-6 pool zero-deadlock, solo pin substitution keeping difficulty & assist, offline 20s timeout
  * - Minimal AI identity & non-duplicated Tab/Results transparency + zero vanilla PlayerList AI
  * - Relative-to-locked-humans EarlyRemake (asymmetric rosters, 20s/60s/90s boundaries, first blood/tower)

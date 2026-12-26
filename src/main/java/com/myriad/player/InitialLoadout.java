@@ -119,6 +119,7 @@ public final class InitialLoadout {
         }
 
         if ("yike".equalsIgnoreCase(characterId)) return Component.translatable("item.myriad.hong_lie").withStyle(Style.EMPTY.withColor(0xFF5DDEFF));
+        if ("qinuo".equalsIgnoreCase(characterId)) return Component.translatable("item.myriad.orbit_rifle");
         if ("jie".equalsIgnoreCase(characterId)) return Component.translatable("item.myriad.queyue");
         if ("shuo".equalsIgnoreCase(characterId)) return Component.translatable("item.myriad.shuo_sword").withStyle(ChatFormatting.WHITE);
         return Component.translatable("item.myriad.yingci")

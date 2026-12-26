@@ -344,7 +344,7 @@ public final class DamageEventSystem {
             boolean basic = customBasicAttack || !skillHit && event.getSource().is(DamageTypes.PLAYER_ATTACK);
             if (basic && event.getAmount() > 0 && attackerData != null) {
                 event.setAmount(event.getAmount()
-                        + AttributeSpecializations.pursuitDamage(attacker, attackerData, entity) * targetMitigationScale);
+                        + AttributeSpecializations.pursuitDamage(attacker, attackerData, entity) * DamageCalc.procWeight() * targetMitigationScale);
             }
             // 伤害飘字（仅对攻击者可见）：物理=红 / 法术=蓝 / 真实=白
             int type = DamageFloater.TYPE_PHYSICAL;

@@ -40,7 +40,7 @@ MODELS = Path(__file__).resolve().parent
 PROFILES = ("zero", "budget")
 SCHEMA = 1
 # Exported roles without a validated event model remain visible in the coverage report.
-UNMODELED = {"jie": "界"}
+UNMODELED = {"jie": "界", "qinuo": "奇诺"}
 
 
 def digest_rules(rules):
@@ -55,8 +55,11 @@ def snapshot(path):
     if data["rulesSha256"] != digest_rules(data["rules"]):
         raise ValueError(f"{path.name}: rulesSha256 mismatch")
     ids = [role["id"] for role in data["rules"]["roles"]]
-    if len(ids) != len(set(ids)) or set(ids) - UNMODELED.keys() != ROSTER.keys():
-        raise ValueError(f"{path.name}: missing or unregistered heroes {set(ids) ^ ROSTER.keys()}")
+    if len(ids) != len(set(ids)):
+        raise ValueError(f"{path.name}: duplicate hero id")
+    unexpected = (set(ids) - UNMODELED.keys()) ^ ROSTER.keys()
+    if unexpected:
+        raise ValueError(f"{path.name}: missing or unregistered heroes {unexpected}")
     seen = set()
     for spec in data["rules"]["roles"]:
         for field in ("health", "mana", "physicalDefense", "magicResistance", "attackSpeed", "spellPower",

@@ -1,0 +1,265 @@
+{
+  "meta": {
+    "name": "slug",
+    "schema_version": 1,
+    "description": "Qinuo Orbit Arsenal, ivory ceramic and graphite"
+  },
+  "target": "item",
+  "atlas": {
+    "width": 128,
+    "height": 64,
+    "regions": [
+      {
+        "id": "m0",
+        "rect": [
+          0,
+          0,
+          32,
+          32
+        ],
+        "fill": "#ede8d8",
+        "palette": [
+          "#ede8d8",
+          "#ccbea9"
+        ],
+        "noise": 0.045
+      },
+      {
+        "id": "m1",
+        "rect": [
+          32,
+          0,
+          32,
+          32
+        ],
+        "fill": "#303c4d",
+        "palette": [
+          "#303c4d",
+          "#111b2b"
+        ],
+        "noise": 0.045
+      },
+      {
+        "id": "m2",
+        "rect": [
+          64,
+          0,
+          32,
+          32
+        ],
+        "fill": "#111b2b",
+        "palette": [
+          "#111b2b",
+          "#303c4d"
+        ],
+        "noise": 0.045
+      },
+      {
+        "id": "m3",
+        "rect": [
+          96,
+          0,
+          32,
+          32
+        ],
+        "fill": "#ff7319",
+        "palette": [
+          "#ff7319",
+          "#ccbea9"
+        ],
+        "noise": 0.045
+      },
+      {
+        "id": "m4",
+        "rect": [
+          0,
+          32,
+          32,
+          32
+        ],
+        "fill": "#2bcafa",
+        "palette": [
+          "#2bcafa",
+          "#adfaff"
+        ],
+        "noise": 0.045
+      },
+      {
+        "id": "m5",
+        "rect": [
+          32,
+          32,
+          32,
+          32
+        ],
+        "fill": "#8c9eaa",
+        "palette": [
+          "#8c9eaa",
+          "#303c4d"
+        ],
+        "noise": 0.045
+      },
+      {
+        "id": "m6",
+        "rect": [
+          64,
+          32,
+          32,
+          32
+        ],
+        "fill": "#adfaff",
+        "palette": [
+          "#adfaff",
+          "#2bcafa"
+        ],
+        "noise": 0.045
+      },
+      {
+        "id": "m7",
+        "rect": [
+          96,
+          32,
+          32,
+          32
+        ],
+        "fill": "#ccbea9",
+        "palette": [
+          "#ccbea9",
+          "#ede8d8"
+        ],
+        "noise": 0.045
+      }
+    ]
+  },
+  "parts": [
+    {
+      "id": "slug",
+      "pos": [
+        -1.0,
+        -5.0,
+        -1.0
+      ],
+      "size": [
+        2,
+        10,
+        2
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            65,
+            33,
+            95,
+            63
+          ]
+        },
+        "south": {
+          "uv": [
+            65,
+            33,
+            95,
+            63
+          ]
+        },
+        "up": {
+          "uv": [
+            65,
+            33,
+            95,
+            63
+          ]
+        },
+        "down": {
+          "uv": [
+            65,
+            33,
+            95,
+            63
+          ]
+        },
+        "east": {
+          "uv": [
+            65,
+            33,
+            95,
+            63
+          ]
+        },
+        "west": {
+          "uv": [
+            65,
+            33,
+            95,
+            63
+          ]
+        }
+      }
+    },
+    {
+      "id": "jacket",
+      "pos": [
+        -1.5,
+        -4.0,
+        -1.5
+      ],
+      "size": [
+        3,
+        4,
+        3
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            97,
+            1,
+            127,
+            31
+          ]
+        },
+        "south": {
+          "uv": [
+            97,
+            1,
+            127,
+            31
+          ]
+        },
+        "up": {
+          "uv": [
+            97,
+            1,
+            127,
+            31
+          ]
+        },
+        "down": {
+          "uv": [
+            97,
+            1,
+            127,
+            31
+          ]
+        },
+        "east": {
+          "uv": [
+            97,
+            1,
+            127,
+            31
+          ]
+        },
+        "west": {
+          "uv": [
+            97,
+            1,
+            127,
+            31
+          ]
+        }
+      }
+    }
+  ],
+  "face_details": []
+}

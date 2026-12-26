@@ -14,14 +14,14 @@ public final class HeroGarbChecks {
 
     public static void verify(ClientAssertions h) {
         // 1. All packaged 3D bone models, item definitions, and textures exist on classpath.
-        var expected = Set.of("chixiao", "tianxing", "lingyuan", "hanze", "yunsheng", "jie", "shuo",
+        var expected = Set.of("chixiao", "tianxing", "lingyuan", "hanze", "yunsheng", "jie", "qinuo", "shuo",
                 "rivet", "yingxiao", "qingluo", "xuanchen", "yike", "luoxia", "keheng");
         var registered = HeroGarbRenderer.ALL_GARB_PARTS.keySet();
         h.assertTrue(registered.equals(expected), "Expected garb sets " + expected + ", registered " + registered);
         for (var entry : HeroGarbRenderer.ALL_GARB_PARTS.entrySet()) {
             String hero = entry.getKey();
             h.assertTrue(!entry.getValue().isEmpty(), "Registered garb parts for " + hero);
-            h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/textures/item/" + hero + "_garb.png") != null,
+            h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/textures/item/" + ("qinuo".equals(hero)?"qinuo_metal":hero+"_garb") + ".png") != null,
                     "Packaged garb texture for " + hero);
             for (String part : entry.getValue()) {
                 h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/models/item/" + part + ".json") != null,
@@ -34,7 +34,7 @@ public final class HeroGarbChecks {
         // 2. Toggle options default ON on visual settings page (page 2).
         for (var opt : List.of(Option.CHIXIAO_COSMETICS, Option.TIANXING_COSMETICS,
                 Option.LINGYUAN_COSMETICS, Option.HANZE_COSMETICS,
-                Option.YUNSHENG_COSMETICS, Option.JIE_COSMETICS, Option.SHUO_COSMETICS,
+                Option.YUNSHENG_COSMETICS, Option.JIE_COSMETICS, Option.QINUO_COSMETICS, Option.SHUO_COSMETICS,
                 Option.RIVET_COSMETICS, Option.CENDU_COSMETICS,
                 Option.YINGXIAO_COSMETICS, Option.QINGLUO_COSMETICS,
                 Option.XUANCHEN_COSMETICS, Option.YIKE_COSMETICS,

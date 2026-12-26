@@ -10,6 +10,8 @@ import com.myriad.network.payload.HitBloodPayload;
 import com.myriad.network.payload.FlameSkillViewPayload;
 import com.myriad.network.payload.KillAnnouncementPayload;
 import com.myriad.network.payload.LeapStepPayload;
+import com.myriad.network.payload.QinuoInputPayload;
+import com.myriad.network.payload.QinuoViewPayload;
 import com.myriad.network.payload.LuoxiaBowPosePayload;
 import com.myriad.network.payload.MatchTabPayload;
 import com.myriad.network.payload.TeamStatusPayload;
@@ -72,6 +74,8 @@ final class NetworkClientSetup {
                     com.myriad.client.state.SulanClientState.receive(payload,
                             level == null ? 0L : level.getGameTime());
                 });
+        ClientPlayNetworking.registerGlobalReceiver(QinuoViewPayload.TYPE,
+                (payload,ctx) -> com.myriad.client.state.QinuoClient.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(LuoxiaBowPosePayload.TYPE,
                 (payload,context) -> com.myriad.client.state.LuoxiaPoseClient.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(ShuoViewPayload.TYPE,

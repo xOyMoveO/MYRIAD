@@ -34,6 +34,7 @@ public final class RoleStatGrowthChecks {
             case LINGYUAN -> new double[]{4, 14, 6, 6, .025, .50, .35};
             case HANZE -> new double[]{0, 14, 8, 8, .015, .65, .45};
             case XUANCHEN -> new double[]{0, 19, 5, 6, .015, .35, .55};
+            case QINUO -> new double[]{3.2, 0, 3, 1.5, .045, .35, .30};
             case LUOXIA -> new double[]{20, 0, 6, 4, .045, .35, .30};
             case QINGLUO -> new double[]{0, 15, 7, 8, .012, .40, .60};
             case YUNSHENG -> new double[]{0, 16, 7, 7, .015, .40, .60};
@@ -63,7 +64,7 @@ public final class RoleStatGrowthChecks {
             data.setXp(0);
             PlayerDataProvider.chooseCharacter(player, role);
             h.assertTrue(role.getId().equals(data.getCharacterId()), "Selected " + role.getId());
-            double[] base = {role == CharacterType.LUOXIA ? 100 : 65, 30,
+            double[] base = role == CharacterType.QINUO ? new double[]{58,30,22,28,.70,2,4} : new double[]{role == CharacterType.LUOXIA ? 100 : 65, 30,
                     role == CharacterType.JIE ? 35 : 45, role == CharacterType.JIE ? 35 : 45,
                     role == CharacterType.LUOXIA ? .50 : .70, 2, 4};
             double[] gains = perLevel(role);
@@ -79,13 +80,13 @@ public final class RoleStatGrowthChecks {
                             role.getId() + " level " + level + " " + attr.value().getDescriptionId());
                     if (index < 4) budget += observed;
                 }
-                if (level > 1) near(h, budget - lastBudget, 30, role.getId() + " combat budget");
+                if (level > 1) near(h, budget - lastBudget, role == CharacterType.QINUO ? 7.7 : 30, role.getId() + " combat budget");
                 lastBudget = budget;
                 near(h, player.getAttributeValue(Attributes.MOVEMENT_SPEED), .10, "Level-independent movement speed");
             }
         }
         verifyPurchases(h, player);
-        System.out.println("[MYRIAD-ROLE-GROWTH] PASS: 17 roles through 20 levels, training level changes and capped purchases");
+        System.out.println("[MYRIAD-ROLE-GROWTH] PASS: 18 roles through 20 levels, training level changes and capped purchases");
     }
 
     private static void verifyPurchases(GameTestHelper h, ServerPlayer player) {
