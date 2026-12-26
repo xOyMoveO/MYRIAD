@@ -113,6 +113,7 @@ public class HudOverlay implements HudElement {
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, DeltaTracker delta) {
         if (Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.HudEditorScreen) return;
+        RealmLocationHud.draw(gui);
         boolean inLobby = LobbyHudPolicy.isInLobby();
         if (inLobby) {
             renderLobbyHud(gui);
@@ -316,9 +317,24 @@ public class HudOverlay implements HudElement {
         if (notice == null) {
             return;
         }
-        int px = (Minecraft.getInstance().getWindow().getGuiScaledWidth() - font.width(notice)) / 2;
-        gui.fill(px - 5, 18, px + font.width(notice) + 5, 32, 0xDD111C24);
-        gui.text(font, notice, px, 20, 0xFFFFD79A);
+        int width = font.width(notice) + 10;
+        int left = (gui.guiWidth() - width) / 2;
+        if (left < RealmLocationHud.RIGHT && RealmLocationHud.visible()) {
+            // Leave the right edge used by the lobby music plaque unchanged.
+            int available = Math.min(gui.guiWidth() - 8, left + width) - RealmLocationHud.RIGHT;
+            if (available > 0) {
+                float scale = Math.min(1F, (float) available / width);
+                gui.pose().pushMatrix();
+                gui.pose().translate(RealmLocationHud.RIGHT, 25 - 7 * scale);
+                gui.pose().scale(scale);
+                gui.fill(0, 0, width, 14, 0xDD111C24);
+                gui.text(font, notice, 5, 2, 0xFFFFD79A);
+                gui.pose().popMatrix();
+                return;
+            }
+        }
+        gui.fill(left, 18, left + width, 32, 0xDD111C24);
+        gui.text(font, notice, left + 5, 20, 0xFFFFD79A);
     }
 
     private static boolean overlapsInfoRow(GuiGraphicsExtractor gui, CombatHudLayout.Bounds panel,

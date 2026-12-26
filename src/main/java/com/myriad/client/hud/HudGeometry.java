@@ -46,7 +46,14 @@ public final class HudGeometry {
         int y=e==Element.BUFFS
                 ? Math.round(b.y+(s.y()-e.defaultY())*height)
                 : Math.round(height*s.y()+(b.y-e.defaultY()*height)*scale);
-        return new Box(Math.clamp(x,0,width-w),Math.clamp(y,0,height-h),w,h,scale);
+        Box box = new Box(Math.clamp(x,0,width-w),Math.clamp(y,0,height-h),w,h,scale);
+        if (!RealmLocationHud.enabled() || box.x() >= RealmLocationHud.RIGHT) return box;
+        Box info = null;
+        if (e == Element.TEAM) {
+            State infoState = HudLayoutConfig.state(Element.INFO);
+            if (infoState.visible()) info = at(Element.INFO, infoState, width, height);
+        }
+        return RealmLocationHud.reserve(e, box, info, Math.max(4, Math.round(6 * viewportScale(width, height))), height);
     }
 
     public static int buffsY(int width,int height) {

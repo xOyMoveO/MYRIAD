@@ -8,7 +8,7 @@
 |---|---|---|
 | Fabric Mod ID / Name | `six_myriad` / `6_myriad` | 保持不变，交付包为 `build/libs/6_myriad.jar` |
 | 内部资产与注册命名空间 | `myriad` | 物品、方块、实体、结构模板、网络通道、属性、音效、语言、玩家附件保持不变 |
-| 地图游戏编号 (`you_xi`) | `6` | 主世界 `(80.5, 68.5, 16.5)` 带 `game_core` 标签实体的 `you_xi` 计分板 |
+| 地图游戏编号 | `6` | 主大厅通过 `realm.GameCore` 管理存档的 `zero_realm:game_core`，空闲值为 `0` |
 | 万象主准备区维度 | `myriad:lobby` | 注册资源 `data/myriad/dimension/lobby.json`；`type` 保留 `myriad:lobby`（`data/myriad/dimension_type/lobby.json`）；存档目录 `dimensions/myriad/lobby/` |
 | 3v3 对战地图维度 | `myriad:arena_3v3` | 注册资源 `data/myriad/dimension/arena_3v3.json`；`type` 保留 `minecraft:overworld`；存档目录 `dimensions/myriad/arena_3v3/` |
 | 训练场维度 | `myriad:training_ground` | 注册资源 `data/myriad/dimension/training_ground.json`；`type` 保留 `minecraft:overworld`；存档目录 `dimensions/myriad/training_ground/` |
@@ -40,6 +40,13 @@
 - `zero_realm:server_game_active` → `com.myriad.integration.RealmParticipation` (`Predicate<ServerPlayer>`)
 - `zero_realm:client_game_active` → `com.myriad.client.integration.RealmClientParticipation` (`BooleanSupplier`，仅客户端)
 - `zero_realm:server_game_reconnect` → `com.myriad.integration.RealmReconnect` (`Predicate<ServerPlayer>`)
+
+### 会话与界面
+
+- 房主或管理员选择万象后，主大厅先为发起者调用接入入口。成功后，主大厅为其他符合条件的在线大厅玩家逐人调用同一入口。万象为每名成功进入的玩家登记 UUID，分别保存背包、同步大厅面板和 HUD。重复调用只恢复该成员的去向，避免覆盖原始快照。其他游戏的玩家保持原状。
+- `RealmGameCore` 在安装 `zero_realm` 时解析主大厅的 `mode(server)` 和 `setMode(server, mode)`。Java 核心模式无需实体、强加载核心区块、计分板或返回函数。其他游戏占用时拒绝接入，最后一人正常离开时只释放编号 6。选人或对局期间掉线保留重连资格。旧地图缺少 Java 核心时沿用原有实体、`you_xi` 和 `launch_hall` 校验。
+- 主大厅在万象的三个维度把管理员 `/reset` 转发给 `/myriad reset`。万象沿用该命令的权限检查和全量重置流程，同步成员的重置代次和界面，保留会话、背包快照和游戏编号。个人退出、管理员关闭及离线恢复共用返厅流程。
+- 联动客户端在收到本人参与状态且位于万象维度后显示「万象设置」。位置牌使用主大厅的万象入口图标。阵营、目标和队友卡在位置牌下方排列，窄窗口中的长提示和战绩面板按需避让。主大厅已提供位置牌适配时由它负责绘制。未安装主大厅时保留万象原有设置入口和布局。
 
 ## 4. 两类存档兼容与迁移规范
 

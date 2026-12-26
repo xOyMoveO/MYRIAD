@@ -24,7 +24,7 @@
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
 | `game/signal/` | 团队信号规则、目标、轮盘几何与回城 |
-| `integration/` | 次元之界（Zero Realm）接入会话、核心校验、参与态、重连与退出恢复 |
+| `integration/` | 次元之界（Zero Realm）的 Java 核心接口（`RealmGameCore`）、逐人接入、会话归属、重连与退出恢复（`RealmSession`） |
 | `command/` | `/myriad` 命令树（地图配置、对局管理、玩家动作） |
 | `item/` | 自定义武器物品类（`GuixiaBowItem`、`ShuoSwordItem` 等） |
 | `registry/` | 物品、方块、实体、属性、粒子、音效与创造标签注册 |
@@ -33,8 +33,8 @@
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
 | `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`） |
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端 |
-| `client/integration/` | 次元之界客户端参与态入口（仅客户端环境加载） |
-| `client/hud/` | 主战斗 HUD、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
+| `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
+| `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 小地图、战斗聊天、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
 | `client/gui/` | 属性/补给规则、信息、训练、万象设置、服务器管理、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、队伍管理与角色图鉴界面 |
