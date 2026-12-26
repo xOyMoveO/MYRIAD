@@ -171,7 +171,7 @@ public final class FirstGroupRegressionChecks {
                 FirstGroupGrowth.initialize(p,d); PlayerHealthSystem.fill(p);
                 h.assertTrue(Math.abs(d.getModMaxHealth()-FirstGroupGrowth.health(role,1)) < .01,
                         "New HP baseline must reach the actual health pool");
-                int openingAttack = "luoxia".equals(role) ? 100 : 65;
+                int openingAttack = "luoxia".equals(role) ? 100 : "qinuo".equals(role) ? 58 : 65;
                 h.assertTrue(p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) == openingAttack
                         && p.getAttributeValue(ModAttributes.SPELL_POWER) == 30, "Opening AD and spell power");
                 p.setHealth(100); d.setMana(123);
@@ -194,8 +194,8 @@ public final class FirstGroupRegressionChecks {
                 var context=AbilityRuntime.context(p,skills.get(2));
                 float baseSpell=context.spellPowerValue(45,15,.55f);
                 float basePhysical=physicalFormula.value(context);
-                h.assertTrue(context.totalPhysicalAttack==baseAttack+30 && context.totalSpellPower==spellPower
-                        && context.bonusPhysicalAttack==attackGrowth+30 && context.purchasedSpellPower==0,
+                h.assertTrue(context.totalPhysicalAttack==(float)(baseAttack+30) && context.totalSpellPower==spellPower
+                        && context.bonusPhysicalAttack==context.totalPhysicalAttack-openingAttack && context.purchasedSpellPower==0,
                         "Cast context distinguishes total, bonus physical and purchased spell attributes");
                 d.setFirstGroupAttribute("strength",3); FirstGroupGrowth.apply(p,d);
                 var strong=AbilityRuntime.context(p,skills.get(2));

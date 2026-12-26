@@ -58,7 +58,8 @@ public final class AbilityVfxMaterials {
             HANZE_ANIM_IMPACT=142, HANZE_ANIM_VEIL=143, HANZE_ANIM_AURORA=144, HANZE_ANIM_MOTES=145;
     public static final int RIVET_STEEL=146, RIVET_FLUX=147, RIVET_COIL=148, RIVET_GUARD=149, RIVET_ARC=150;
     public static final int JIE_ARC=151, JIE_RIFT=152, JIE_SEAL=153, JIE_BURST=154;
-    public static final int MAX=JIE_BURST;
+    public static final int QINUO_METAL=155;
+    public static final int MAX=QINUO_METAL;
     public static boolean cenduGlow(int material){return material>=CENDU_GLOW_LINE&&material<=CENDU_GLOW_RIM;}
     public static boolean hanzeGlow(int material){return material==HANZE_ANIM_AURORA||material==HANZE_ANIM_MOTES;}
     public static boolean flameGround(int material){return material==FENJUE_GROUND||material==FENJUE_FLOW_RING||material==FENJUE_FLOW_FIELD;}

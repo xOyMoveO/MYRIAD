@@ -14,6 +14,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Camera.class)
 public abstract class MyriadCameraMixin {
+    @org.spongepowered.asm.mixin.Shadow protected abstract void setPosition(net.minecraft.world.phys.Vec3 position);
+
+    @Inject(method="alignWithEntity",at=@At("TAIL"))
+    private void myriad$orbitView(float partial,org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        var eye=com.myriad.client.state.QinuoClient.eye();
+        if (eye!=null) setPosition(eye);
+    }
+
     @ModifyArgs(method="alignWithEntity",at=@At(value="INVOKE",target="Lnet/minecraft/client/Camera;setRotation(FF)V"))
     private void myriad$channelCamera(Args args) {
         CameraAngles event=new CameraAngles(args.get(0),args.get(1));

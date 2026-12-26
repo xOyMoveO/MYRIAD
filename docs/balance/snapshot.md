@@ -2,6 +2,8 @@
 
 `./gradlew build` 和 `./gradlew exportBalanceSnapshot` 共用导出入口。产物在 `build/balance/`，包括 `balance-snapshot.json`、逐字段覆盖报告 `balance-coverage.json` 和摘要 `balance-coverage.md`。发行时运行 `python tools/fabric/prepare-ci-release.py`。脚本验证 JAR 内绑定的快照 SHA-256，将 JAR 和快照并列写入 `build/ci-release/`，再按 `release.json` 回读两份文件。
 
+奇诺的 `basicAttack.forms` 按随身、左驻、右驻、双驻导出弹量、权重、射程与换弹窗口。技能的 `orbit` 规则按阶排列，时间单位为刻。射击、飞行与蓄力受局部缓时影响，冷却、维修与展开后的存续时间按真实时间推进。
+
 ## 读取规则
 
 - `formatVersion` 表示结构与单位版本。版本 2 导出技能急速和购点契约，盾疗字段以 `scaling` 和 `scale` 表示指定的属性与系数。版本 1 的 `spellScale` 表示总法强系数。`sourceSha` 标明构建时检出的提交。`sourceDirty` 标明该工作区还有未提交文件。源码归档可正常构建，未带 Git 元数据时两值分别为 `unknown` 和 `null`。

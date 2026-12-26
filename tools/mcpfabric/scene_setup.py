@@ -10,7 +10,7 @@ SLOTS = {"n1": "q", "n2": "w", "ma": "e", "mb": "e", "ua": "r", "ub": "r"}
 
 def definition(skill):
     group = "first" if skill.startswith("g1_") else "second"
-    file = "jie.json" if skill.startswith("jie_") else f"{group}_group.json"
+    file = f"{skill.split('_')[0]}.json" if skill.startswith(("jie_", "qinuo_")) else f"{group}_group.json"
     source = json.loads((SKILLS / file).read_text(encoding="utf-8"))
     return next(item for item in source["skills"] if item["id"] == skill)
 

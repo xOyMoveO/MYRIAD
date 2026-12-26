@@ -179,6 +179,22 @@ public class SkillIcon {
             Map.entry("luoxia_last_sun", "luoxia/luoxia_last_sun"),
             Map.entry("luoxia_thousand_feathers", "luoxia/luoxia_thousand_feathers"),
             Map.entry("luoxia_sunset_line", "luoxia/luoxia_sunset_line"),
+            Map.entry("qinuo_sweep", "qinuo/qinuo_sweep"),
+            Map.entry("qinuo_shift", "qinuo/qinuo_shift"),
+            Map.entry("qinuo_piercer", "qinuo/qinuo_piercer"),
+            Map.entry("qinuo_brace", "qinuo/qinuo_brace"),
+            Map.entry("qinuo_star", "qinuo/qinuo_star"),
+            Map.entry("qinuo_blades", "qinuo/qinuo_blades"),
+            Map.entry("qinuo_blast", "qinuo/qinuo_blast"),
+            Map.entry("qinuo_rotate", "qinuo/qinuo_rotate"),
+            Map.entry("qinuo_resonance", "qinuo/qinuo_resonance"),
+            Map.entry("qinuo_matrix", "qinuo/qinuo_matrix"),
+            Map.entry("qinuo_authorize", "qinuo/qinuo_authorize"),
+            Map.entry("qinuo_formation", "qinuo/qinuo_formation"),
+            Map.entry("qinuo_boost", "qinuo/qinuo_boost"),
+            Map.entry("qinuo_link", "qinuo/qinuo_link"),
+            Map.entry("qinuo_armor", "qinuo/qinuo_armor"),
+            Map.entry("qinuo_fort", "qinuo/qinuo_fort"),
             Map.entry("jie_tinggu", "jie/jie_tinggu"),
             Map.entry("jie_liubai", "jie/jie_liubai"),
             Map.entry("jie_gouyue", "jie/jie_gouyue"),
@@ -225,6 +241,7 @@ public class SkillIcon {
 
     /** 二段技能与动态状态在服务器同步窗口内切换为独立图标。 */
     private static String displayedSkillId(String skillId) {
+        if (skillId.startsWith("qinuo_")) return com.myriad.client.state.QinuoClient.icon(skillId);
         if (("g1_sulan_pa".equals(skillId) || "g1_sulan_pb".equals(skillId))
                 && ClientDataHolder.syncedCounter("sulan_passive_ready") > 0) {
             return "sulan_empowered";

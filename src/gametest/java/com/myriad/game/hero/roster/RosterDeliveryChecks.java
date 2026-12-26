@@ -113,7 +113,7 @@ public final class RosterDeliveryChecks {
                                         "Lifecycle clear sends the idle state to every prior observer");
                             }
                             done[0]=true;cleanup.run();
-                            System.out.println("[MYRIAD-ROSTER13-DELIVERY] PASS: seventeen formal wire selections/136 candidates, new-role commands, draft turn/unique rules, paid formal stance/Q, actual owner/ally/enemy packets, hidden/far filtering, wire state and lifecycle clear");
+                            System.out.println("[MYRIAD-ROSTER13-DELIVERY] PASS: eighteen formal wire selections/144 candidates, new-role commands, draft turn/unique rules, paid formal stance/Q, actual owner/ally/enemy packets, hidden/far filtering, wire state and lifecycle clear");
                             h.succeed();
                         }
                     } catch(Throwable failure) {done[0]=true;cleanup.run();throw failure;}
@@ -133,10 +133,10 @@ public final class RosterDeliveryChecks {
                     "Formal wire selection grants one skill point and locks the matching weapon: "+type.getId());
             candidates+=FirstGroupSkills.candidates(type.getId()).size();
         }
-        h.assertTrue(CharacterType.playableValues().length==17&&candidates==136,
-                "Formal selection exposes all seventeen complete eight-candidate heroes");
+        h.assertTrue(CharacterType.playableValues().length==18&&candidates==144,
+                "Formal selection exposes all eighteen complete eight-candidate heroes");
         try {
-            for(String id:new String[]{"keheng","yike","rivet","luoxia","cendu","jie"}) {
+            for(String id:new String[]{"keheng","yike","rivet","luoxia","cendu","jie","qinuo"}) {
                 p.level().getServer().getCommands().getDispatcher().execute("myriad char "+id,p.createCommandSourceStack());
                 h.assertTrue(id.equals(PlayerDataProvider.get(p).getCharacterId()),"New role command needs no training mode: "+id);
             }

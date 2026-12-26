@@ -1,0 +1,112 @@
+package com.myriad.character.skills.qinuo;
+
+import com.myriad.character.*;
+import com.myriad.character.ability.*;
+import com.myriad.game.ModState;
+import com.myriad.game.hero.shuo.ShuoChecks;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.network.payload.*;
+import com.myriad.registry.ModItems;
+import io.netty.buffer.Unpooled;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.Vec3;
+import static com.myriad.character.skills.qinuo.OrbitRules.*;
+
+public final class QinuoChecks {
+    private QinuoChecks() {}
+    public static void run(GameTestHelper h) {
+        for (var gun:Gun.values()) {
+            var mag=new Magazine();
+            double gain=0;
+            for (int i=0;i<gun.shots;i++) { mag.fire(gun); gain+=3*gun.weight(); }
+            h.assertTrue(Math.abs(gain-3)<1e-6 && mag.units()==120,"One cycle: "+gun);
+            for (int i=0;i<20;i++) for (var next:Gun.values()) {
+                h.assertTrue(mag.rounds(next)==120/next.cost() && mag.units()==120,"Switching never mints ammo");
+            }
+            for (int i=0;i<gun.shots*2;i++) mag.fire(gun);
+            mag.begin(gun);
+            mag.advance(gun.perfect-1);
+            h.assertTrue(mag.attempt() && !mag.attempt() && mag.advance(1)==5 && mag.advance(1)==0,"Single latch reward");
+            h.assertTrue(mag.fire(gun)==1.2 && mag.fire(gun)==1,"One empowered shot");
+            mag.begin(gun);
+            h.assertTrue(!mag.attempt(),"Early latch loses the attempt");
+            mag.advance(gun.perfect);
+            h.assertTrue(!mag.attempt() && mag.loading(),"Cannot retry");
+        }
+        for (int mask=0;mask<8;mask++) {
+            var ranks=new HashMap<String,Integer>();
+            for (int i:new int[]{mask>>2,2,3,4+(mask>>1&1),6+(mask&1)}) {
+                var node=FirstGroupSkills.node("qinuo",i);
+                ranks.put(node.getId(),node.maxRank());
+            }
+            h.assertTrue(FirstGroupSkills.spentPoints(ranks,true)==20,"Build "+mask);
+        }
+        var panel=FirstGroupGrowth.innateStats(CharacterType.QINUO,20);
+        h.assertTrue(Math.abs(panel.physicalAttack()-118.8)<1e-6 && panel.physicalDefense()==79
+                && panel.magicResistance()==56.5 && Math.abs(panel.attackSpeed()-1.555)<1e-6
+                && FirstGroupGrowth.health("qinuo",20)==1785,"Level twenty panel");
+        int[] energies={25,39,40,79,80,100}, tiers={0,0,1,1,2,2};
+        for (int i=0;i<energies.length;i++) {
+            int t=tier(energies[i]);
+            h.assertTrue(t==tiers[i] && shield(t,1)*2==shield(t,2) && shield(t,0)==0,"Tier at "+energies[i]);
+        }
+        boolean mod=ModState.isEnabled(), training=TrainingMode.isEnabled();
+        ModState.setEnabled(true);
+        TrainingMode.setEnabled(true);
+        Vec3 origin=Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(22,80,20)));
+        var p=ShuoChecks.player(h,origin,new ArrayList<>());
+        try {
+            var data=com.myriad.player.PlayerDataProvider.get(p);
+            data.setCharacterId("qinuo");
+            p.setItemInHand(InteractionHand.MAIN_HAND,ModItems.ORBIT.get().getDefaultInstance());
+            for (var node:FirstGroupSkills.candidates("qinuo")) if (node.index()!=0 && node.index()!=4 && node.index()!=6)
+                data.setSkillLevel(node.getId(),node.maxRank());
+            var s=QinuoState.of(p);
+            for (var g:s.guns) {
+                g.pos=origin.add(g.id==0?-5:5,1,7);
+                g.set(s,Drone.Phase.PLACED);
+            }
+            h.assertTrue(Fortress.legal(s) && !triangle(origin,origin.add(1,0,0),origin.add(4,0,1)),"Triangle");
+            s.base=new Fortress.Base(s,3,origin.add(0,1,0));
+            var b=s.base;
+            h.assertTrue(b.intercept(origin.add(0,1,10),origin.add(0,1,4))!=null
+                    && b.intercept(origin.add(0,1,4),origin.add(0,1,10))==null
+                    && b.intercept(origin.add(9,1,10),origin.add(9,1,4))==null,"One-way wall with open flank");
+            s.camera(4);
+            var buf=new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                var packet=OrbitView.snapshot(s);
+                QinuoViewPayload.CODEC.encode(buf,packet);
+                h.assertTrue(packet.equals(QinuoViewPayload.CODEC.decode(buf)) && packet.eye().equals(b.core),"View roundtrip");
+                var stale=new QinuoInputPayload(s.sequence,4);
+                QinuoInputPayload.CODEC.encode(buf,stale);
+                b.hp=0;
+                Fortress.tick(s);
+                s.mag.fire(Gun.RAPID);
+                QinuoState.input(p,QinuoInputPayload.CODEC.decode(buf));
+                h.assertTrue(s.mode==0 && !s.mag.loading() && s.sequence>stale.sequence() && s.base==null,"Core destruction and stale input");
+            } finally { buf.release(); }
+            s.camera(1);
+            s.expires=s.now()+120;
+            s.guns[0].pos=origin.add(19,1,0);
+            QinuoState.tick(p);
+            h.assertTrue(s.mode==0 && !OrbitView.snapshot(s).remote(),"Link lost restores camera");
+            for (var g:s.guns) g.hit(s,4);
+            data.setSkillLevel("qinuo_fort",0);
+            data.setSkillLevel("qinuo_armor",3);
+            var armor=s.context(6);
+            h.assertTrue(s.usable()==0 && !armor.skill.canRelease(armor) && !Fortress.legal(s),"Both ultimates blocked");
+            s.guns[0].repair();
+            h.assertTrue(s.usable()==1 && armor.skill.canRelease(armor),"Single gun can assemble");
+            AbilityRuntime.clear(p);
+            h.assertTrue(!QinuoState.ACTIVE.containsKey(p.getUUID()),"Lifecycle cleanup");
+            h.succeed();
+        } finally {
+            AbilityRuntime.clear(p); p.discard(); TrainingMode.setEnabled(training); ModState.setEnabled(mod);
+        }
+    }
+}

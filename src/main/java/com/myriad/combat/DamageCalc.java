@@ -150,6 +150,20 @@ public final class DamageCalc {
         return dealTypedDamage(attacker, target, base, kind, true);
     }
 
+    private static final ThreadLocal<Double> PROC_WEIGHT = ThreadLocal.withInitial(() -> 1.0);
+    static float procWeight() { return PROC_WEIGHT.get().floatValue(); }
+
+    /** Each shot can crit and leech in full. Only fixed on-hit additions share the cycle budget. */
+    public static Roll dealRapidBasic(net.minecraft.server.level.ServerPlayer attacker, LivingEntity target,
+                                      float damage, double weight) {
+        boolean previous = NO_CRIT.get();
+        double old = PROC_WEIGHT.get();
+        NO_CRIT.set(true);
+        PROC_WEIGHT.set(weight);
+        try { return dealPhysicalBladeHit(attacker,target,damage); }
+        finally { NO_CRIT.set(previous); PROC_WEIGHT.set(old); }
+    }
+
     public static Roll dealPhysicalBladeHit(net.minecraft.server.level.ServerPlayer attacker, LivingEntity target, float base) {
         double chance = Math.clamp(attacker.getAttributeValue(ModAttributes.CRIT_CHANCE), 0, CRIT_CHANCE_CAP);
         boolean critical = chance > 0 && attacker.getRandom().nextDouble() * 100 < chance;

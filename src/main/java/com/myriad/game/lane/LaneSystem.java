@@ -1484,6 +1484,11 @@ public final class LaneSystem {
         return false;
     }
 
+    public static boolean hasEscort(ServerPlayer player, LivingEntity building) {
+        var team = factionOf(player);
+        return team != null && isBuilding(building) && hasMinionNear(building,team,TOWER_ESCORTED_RADIUS);
+    }
+
     private static boolean hasMinionNear(LivingEntity tower, Faction faction, double range) {
         if (!(tower.level() instanceof ServerLevel level)) return false;
         double rangeSqr = range * range;

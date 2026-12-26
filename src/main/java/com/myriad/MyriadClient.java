@@ -159,6 +159,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);
+            com.myriad.client.state.QinuoClient.tick(client);
             com.myriad.client.input.RivetInput.tick(client);
             com.myriad.client.firstperson.heavy.RivetClientAudio.tick(client);
             com.myriad.client.firstperson.WeaponBodyPose.tick();
@@ -174,9 +175,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             SCREEN_REQUEST.tick(client.player==null?null:client.getConnection(),client.level,chat,screen!=null&&!chat);
         });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();com.myriad.client.state.QinuoClient.reset();});
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();com.myriad.client.state.QinuoClient.reset();});
     }
 
     private static int lastHoldRangedTick = Integer.MIN_VALUE;
@@ -294,6 +295,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
 
+        if (com.myriad.client.state.QinuoClient.press(5)) { event.setSwingHand(false); event.setCanceled(true); return; }
         if("luoxia".equals(com.myriad.client.ClientDataHolder.characterId())){
             event.setSwingHand(false);event.setCanceled(true);return;
         }
@@ -537,6 +539,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void renderWeaponHand(com.myriad.client.platform.HandRenderContext event) {
+        if (com.myriad.client.firstperson.ranged.OrbitRifleView.render(event)) return;
         if (com.myriad.client.firstperson.JieView.render(event)) return;
         if (com.myriad.client.firstperson.hand.SupplyHandView.render(event)) return;
         if (com.myriad.client.firstperson.ranged.LuoxiaBowView.first(event)) return;
@@ -885,6 +888,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.TideInput.end(false);
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_R))
             com.myriad.client.input.CrescentInput.release();
+        if (event.getAction()==InputConstants.RELEASE && event.matches(KEY_SKILL_W) && com.myriad.client.state.QinuoClient.press(6)) return;
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_W))
             com.myriad.client.input.RivetInput.releaseW(Minecraft.getInstance());
         if (event.getAction() == InputConstants.RELEASE && event.matches(KEY_SKILL_Q))
@@ -968,6 +972,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 case "luoxia" -> com.myriad.client.firstperson.ranged.LuoxiaBowView.inspect();
                 case "keheng" -> com.myriad.client.firstperson.ranged.KehengView.inspect();
                 case "yunsheng" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
+                case "qinuo" -> com.myriad.client.firstperson.ranged.OrbitRifleView.inspect();
                 case "jie" -> com.myriad.client.firstperson.JieView.inspect();
                 case "cendu" -> com.myriad.client.firstperson.dagger.CenduSpearView.inspect();
                 case "yingxiao" -> com.myriad.client.firstperson.dagger.NightDaggerView.inspect();
@@ -997,6 +1002,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         }
         if (slot >= 0) {
             Minecraft mc = Minecraft.getInstance();
+            if (com.myriad.client.state.QinuoClient.press(slot)) return;
             if (com.myriad.client.input.CrescentInput.press(mc, slot)) return;
             if (com.myriad.client.input.TideInput.press(mc, slot)) return;
             if (com.myriad.client.input.RivetInput.press(mc, slot)) return;

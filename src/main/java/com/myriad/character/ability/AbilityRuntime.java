@@ -177,6 +177,7 @@ public final class AbilityRuntime {
         com.myriad.combat.VanillaMeleeAttack.cancelBuffered(p);
         com.myriad.combat.MagicBullet.clearFor(p.getUUID());
         if(p.connection!=null)Packets.sendToPlayer(p,new NetworkSetup.MagicBulletCooldownPayload(0,1));
+        com.myriad.character.skills.qinuo.QinuoState.clear(p);
         com.myriad.character.skills.jie.JieState.clear(p);
         com.myriad.character.skills.shuo.ShuoCombat.clear(p);
         com.myriad.character.skills.cendu.CenduTideCrests.clear(p);
@@ -221,6 +222,7 @@ public final class AbilityRuntime {
         PlayerDataProvider.get(p).setPlacementType(0);
     }
     public static void clearAll(){for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
+        com.myriad.character.skills.qinuo.QinuoState.clearAll();
         OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.shuo.ShuoBladeMarks.clearAll();com.myriad.character.skills.cendu.CenduTideCrests.clearAll();com.myriad.character.skills.rivet.RivetBarricades.clearAll();com.myriad.character.skills.rivet.RivetInertia.clearAll();com.myriad.character.skills.rivet.RivetInputBuffer.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.WindEyes.clearAll();com.myriad.character.skills.sulan.GaleThrustSkill.clearAll();com.myriad.character.skills.sulan.SulanAudio.clearAll();com.myriad.character.skills.sulan.SulanDrill.clearAll();com.myriad.character.skills.fenjue.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.vfx.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.FrostShatter.clearAll();com.myriad.character.skills.hanze.IceBarriers.clearAll();com.myriad.character.skills.qingluo.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.InkPortals.clearAll();com.myriad.character.skills.yingxiao.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
         ACTIVE_FLIGHTS.values().removeIf(flight -> flight.arrow != null
@@ -488,6 +490,7 @@ public final class AbilityRuntime {
                     if(prevOwner==null)CURRENT_OWNER.remove();else CURRENT_OWNER.set(prevOwner);}
             }
         }
+        com.myriad.character.skills.qinuo.QinuoState.tick(p);
         com.myriad.character.skills.jie.JieState.tick(p);
         com.myriad.character.skills.shuo.ShuoCombat.tick(p);
         com.myriad.character.skills.cendu.CenduTideCrests.tick(p);
@@ -742,6 +745,7 @@ public final class AbilityRuntime {
         }
     }
     public static void onDamageTaken(ServerPlayer victim,net.minecraft.world.entity.Entity attacker,float amount,boolean fromShield){
+        com.myriad.character.skills.qinuo.QinuoState.hurt(victim,attacker,amount);
         com.myriad.character.skills.chixiao.ChixiaoValor.onDamageTaken(victim,attacker,amount,fromShield);
         com.myriad.character.skills.hanze.RimeSkinSkill.onDamageTaken(victim,attacker,amount,fromShield);
         com.myriad.character.skills.qingluo.SpiritBuds.onCombatDamage(victim,attacker,amount);
@@ -749,6 +753,7 @@ public final class AbilityRuntime {
     }
     public static void onHeroKilled(ServerPlayer killer,ServerPlayer victim){
         com.myriad.character.skills.jie.BoneEcho.killed(killer,victim);
+        com.myriad.character.skills.qinuo.QinuoState.takedown(killer);
         com.myriad.character.skills.chixiao.ChixiaoValor.onHeroKilled(killer,victim);
         com.myriad.character.skills.qingluo.BorrowedLife.onHeroKilled(killer,victim);
         com.myriad.character.skills.luoxia.SunsetLine.onHeroKilled(killer,victim);

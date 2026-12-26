@@ -50,7 +50,7 @@ public final class ActionRemovalChecks {
                         "Retired player-action mixin must not be registered: " + mixin);
             }
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
-        var customBasic = Set.of("xuanchen", "hanze", "qingluo", "yunsheng", "yike", "luoxia", "jie");
+        var customBasic = Set.of("xuanchen", "hanze", "qingluo", "yunsheng", "yike", "luoxia", "jie", "qinuo");
         for (var role : CharacterType.values()) {
             h.assertTrue(VanillaMeleeAttack.usesVanilla(role) == !customBasic.contains(role.getId()),
                     "Removing actions must not reroute specialized basic attacks: " + role.getId());

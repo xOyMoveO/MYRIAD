@@ -126,6 +126,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         if(mc.level==null||mc.player==null||!ClientDataHolder.modEnabled())return;
         if(p.personal()&&p.owner()!=mc.player.getId())return;
+        if (p.theme()==17 && p.kind()==AbilityVfxGeometry.SHIELD) {
+            com.myriad.client.state.QinuoClient.armor(p.owner(),p.angle()/100f,p.started());
+        }
+        if (p.theme()==17 && p.personal() && p.variant()==3
+                && !com.myriad.client.state.ClientPreferences.Option.QINUO_PREVIEW.on()) return;
         if (p.theme()==16 && p.personal() && p.kind()==AbilityVfxGeometry.RETICLE
                 && (p.variant()==5 || p.variant()==4 && p.radius()!=3.5f)) jieGuide = p;
         if (p.theme()==CenduVfx.THEME && p.kind()==AbilityVfxGeometry.TRAIL
@@ -298,6 +303,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 mc.options.particles().get()==net.minecraft.server.level.ParticleStatus.ALL,
                 distance,
                 com.myriad.client.LobbyClient.reducedMotion());
+        if (recipe.theme()==17) {
+            reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()<=1 || mesh.remaining()<384;
+            if (recipe.kind()==AbilityVfxGeometry.PILLAR && recipe.owner()==mc.player.getId()
+                    && com.myriad.client.state.QinuoClient.eye()!=null && distance<.9) return;
+        }
         if (recipe.theme() == 8) {
             reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value() <= 1 || mesh.remaining() < 192;
         }
@@ -329,7 +339,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ||com.myriad.character.skills.rivet.RivetVfx.usesModel(recipe)
                 ||com.myriad.character.ability.WarSpiritModels.owns(recipe);
         boolean rivetPreview=com.myriad.character.skills.rivet.RivetVfx.isPreviewModel(recipe);
-        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
+        if((recipe.theme()==17||recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
             int budget=recipe.theme()==5?4096:thunderModel?1200:recipe.theme()==6?768:recipe.theme()==12?AbilityVfxGeometry.maxQuads(recipe):
                     com.myriad.character.ability.WarSpiritModels.flight(recipe)?320:192;
             if(mesh.remaining()<(recipe.theme()==5?256:thunderModel?320:64))return;
