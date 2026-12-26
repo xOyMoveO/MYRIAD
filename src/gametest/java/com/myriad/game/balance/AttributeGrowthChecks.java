@@ -62,8 +62,15 @@ public final class AttributeGrowthChecks {
         for (int rank = 0; rank < 5; rank++) {
             helper.assertTrue(FirstGroupGrowth.buy(player, data, "wisdom"), "Paid Wisdom purchase at rank " + rank);
         }
+        double defenseBeforePd = player.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE);
+        double defenseBeforeMr = player.getAttributeValue(ModAttributes.MAGIC_RESISTANCE);
+        float defenseBeforeHp = data.getModMaxHealth();
         helper.assertTrue(FirstGroupGrowth.buy(player, data, "defense") && data.getGold() == 5396,
                 "Eleven Strength, five Wisdom and one Defense cost 14604 gold");
+        helper.assertTrue(Math.abs(player.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE) - (defenseBeforePd + FirstGroupGrowth.DEFENSE_GAIN)) < 1e-6
+                        && Math.abs(player.getAttributeValue(ModAttributes.MAGIC_RESISTANCE) - (defenseBeforeMr + FirstGroupGrowth.DEFENSE_GAIN)) < 1e-6
+                        && Math.abs(data.getModMaxHealth() - (defenseBeforeHp + FirstGroupGrowth.DEFENSE_HEALTH_GAIN)) < 1e-3,
+                "Each Defense purchase adds physical defense, magic resistance, and max health");
         var clone = new PlayerData();
         clone.copyStateFrom(data);
         var encoded = PlayerData.CODEC.encodeStart(JsonOps.INSTANCE, data).getOrThrow();

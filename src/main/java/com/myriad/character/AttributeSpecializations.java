@@ -26,8 +26,8 @@ public final class AttributeSpecializations {
         BLESSING("wisdom", "blessing", 2, 6, 10),
         FLURRY("speed", "flurry", 1, .08, .12),
         LIGHTFOOT("speed", "lightfoot", 2, .003, .005),
-        STEELBONE("defense", "steelbone", 1, 10, 16),
-        SPIRIT_ARMOR("defense", "spirit_armor", 2, 10, 16),
+        STEELBONE("defense", "steelbone", 1, 20, 35),
+        SPIRIT_ARMOR("defense", "spirit_armor", 2, 20, 35),
         COMBO("cooldown", "combo", 1, 10, 16),
         BREATH("cooldown", "breath", 2, 3, 5);
 

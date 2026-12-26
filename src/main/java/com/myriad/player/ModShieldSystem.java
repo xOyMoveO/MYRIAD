@@ -153,6 +153,16 @@ public final class ModShieldSystem {
         return layer == null ? 0 : Math.max(0, layer.remaining);
     }
 
+    /** 按获得时的盾量匀速扣减，受击消耗不会被后续衰减覆盖。 */
+    public static void startLinearDecay(ServerPlayer player, String source) {
+        var layers = LAYERS.get(player.getUUID());
+        var layer = layers == null ? null : layers.get(source);
+        long now = player.level().getGameTime();
+        if (layer == null || layer.expiresAt <= now) return;
+        layer.decayPerTick = layer.remaining / (layer.expiresAt - now);
+        layer.lastDecayTick = now;
+    }
+
     /** 每 tick 清除到期层，同时阻止原版吸收生命与模组护盾并存。 */
     public static void tick(ServerPlayer player) {
         if (player.getAbsorptionAmount() > 0.0f) player.setAbsorptionAmount(0.0f);
@@ -169,7 +179,13 @@ public final class ModShieldSystem {
         boolean changed = false;
         Iterator<ShieldLayer> it = layers.values().iterator();
         while (it.hasNext()) {
-            if (now >= it.next().expiresAt) {
+            ShieldLayer layer = it.next();
+            if (layer.decayPerTick > 0 && now > layer.lastDecayTick) {
+                layer.remaining -= layer.decayPerTick * (now - layer.lastDecayTick);
+                layer.lastDecayTick = now;
+                changed = true;
+            }
+            if (now >= layer.expiresAt || layer.remaining <= 0) {
                 it.remove();
                 changed = true;
             }
@@ -271,6 +287,8 @@ public final class ModShieldSystem {
 
     private static final class ShieldLayer {
         private float remaining;
+        private float decayPerTick;
+        private long lastDecayTick;
         private final long expiresAt;
         private final String group;
         private final Consumer<DamageSource> onAbsorb;

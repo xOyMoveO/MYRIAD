@@ -264,6 +264,17 @@ public final class SkillChoiceUiChecks {
         var stats = jsonResource("skill_choice/metrics");
         var english = jsonResource("lang/en_us");
         var chinese = jsonResource("lang/zh_cn");
+        for (String key : List.of(
+                "screen.myriad.hover.pre_mitigation_note",
+                "screen.myriad.hover.limit_header",
+                "screen.myriad.hover.base_form_header",
+                "hero.guide.subtitle",
+                "hero.guide.section_role",
+                "hero.guide.section_mechanics",
+                "hero.guide.max_rank_tag",
+                "screen.myriad.choose.guide_tip")) {
+            h.assertTrue(chinese.has(key) && english.has(key), "Both languages define readability UI label: " + key);
+        }
         var totals = java.util.Map.of("luoxia_feather_burst", 125, "luoxia_thousand_feathers", 210);
         for (var role : FirstGroupSkills.ROLES) {
             for (var skill : FirstGroupSkills.candidates(role)) {
@@ -315,6 +326,16 @@ public final class SkillChoiceUiChecks {
                 "Shared formulas replace old inline damage amounts without hiding health gates or shield scaling");
         h.assertTrue(AbilityFormulaText.amount(100.5).equals("100.5") && AbilityFormulaText.amount(7.5).equals("7.5"),
                 "Mitigation-free forecasts keep the verified half-point precision");
+        String levelFormula = AbilityFormulaText.evaluate(
+                "触发雷劫麻痹：38＋4(等级－1)＋30%法强 魔法伤害，重劈 28＋1.5(等级－1)＋35% 额外物攻。",
+                1, 10, 100, 40);
+        h.assertTrue(levelFormula.contains("104 魔法伤害") && levelFormula.contains("55.5。"),
+                "Hero-level scaling formulas evaluate cleanly for player display: " + levelFormula);
+        h.assertTrue(com.myriad.client.hud.SkillTextFormatter.splitClauses("一段效果（含分号）；二段效果").size() == 2,
+                "Top-level semicolons split multi-phase summaries cleanly");
+        h.assertTrue(com.myriad.client.hud.SkillTextFormatter.splitFieldRows(
+                "锁定 14 格 · 蓄势 0.35 秒 · 大招影 5 秒 · 印记 3 秒蓄伤 35%（背刺+15%）· 回影 5 秒").size() >= 2,
+                "Dense hover.fields lines break into balanced scannable rows");
     }
 
     private static boolean contains(Box parent, Box child) {

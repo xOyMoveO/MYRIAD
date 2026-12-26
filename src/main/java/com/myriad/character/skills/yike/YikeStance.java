@@ -110,6 +110,7 @@ public final class YikeStance {
                     Map.entry("range_blocks", range),
                     Map.entry("shell_count", shells),
                     Map.entry("shot_interval_ticks", nextShotTicks),
+                    Map.entry("shot_interval_seconds", nextShotTicks / 20.0),
                     Map.entry("windup_seconds", stance.commitWindupTicks() / 20.0),
                     Map.entry("stance_seconds", DURATION_TICKS / 20.0),
                     Map.entry("damage_percent", multiplier(rank) * 100),

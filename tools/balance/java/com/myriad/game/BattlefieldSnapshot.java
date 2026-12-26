@@ -344,12 +344,16 @@ final class BattlefieldSnapshot {
                     "敌方阵营击破，按全局金币倍率结算给该阵营在主世界的在线参赛者", "tower_death", NONE));
             tower.add("attackRange", constant(LaneSystem.TOWER_ATTACK_RANGE, "blocks", DefenseTowerEntity.class, "ATTACK_RANGE"));
             tower.add("lockTime", at(LaneSystem.TOWER_LOCK_TICKS, "ticks", LaneSystem.class, "TOWER_LOCK_TICKS",
-                    "持续合法锁定", "target_lock", REAL));
+                    "持续锁定英雄的发射间隔", "target_lock", REAL));
+            tower.add("minionLockTime", at(LaneSystem.MINION_LOCK_TICKS, "ticks", LaneSystem.class, "MINION_LOCK_TICKS",
+                    "对小兵蓄力", "target_lock", REAL));
             result.add(Integer.toString(tier), tower);
         }
         result.add("vulnerability", at("preceding_tiers_cleared", "rule_id", LaneSystem.class, "isTowerVulnerable",
                 "同路同阵营的更外层防御塔已经摧毁", "incoming_hit", NONE));
         result.add("escortedRadius", constant(LaneSystem.TOWER_ESCORTED_RADIUS, "blocks", LaneSystem.class, "TOWER_ESCORTED_RADIUS"));
+        result.add("outsideRangeHeroDamageMultiplier", at(LaneSystem.TOWER_OUTSIDE_RANGE_MULTIPLIER, "ratio",
+                LaneSystem.class, "TOWER_OUTSIDE_RANGE_MULTIPLIER", "英雄位于防御塔射程圈外，仅防御塔", "incoming_hit", NONE));
         result.add("unescortedHeroDamageMultiplier", at(LaneSystem.TOWER_UNESCORTED_MULTIPLIER, "ratio", LaneSystem.class,
                 "TOWER_UNESCORTED_MULTIPLIER", "攻击者方兵线未进护送范围，含水晶", "incoming_hit", NONE));
         var protection = new JsonArray();
@@ -388,8 +392,8 @@ final class BattlefieldSnapshot {
         result.add("health", constant(LaneSystem.CRYSTAL_HEALTH, "hp", LaneSystem.class, "CRYSTAL_HEALTH"));
         result.add("attack", constant(LaneSystem.CRYSTAL_ATTACK, "physical_hp", LaneSystem.class, "CRYSTAL_ATTACK"));
         result.add("attackRange", constant(LaneSystem.TOWER_ATTACK_RANGE, "blocks", DefenseTowerEntity.class, "ATTACK_RANGE"));
-        result.add("lockTime", at(LaneSystem.TOWER_LOCK_TICKS, "ticks", LaneSystem.class, "TOWER_LOCK_TICKS",
-                "持续合法锁定", "target_lock", REAL));
+        result.add("lockTime", at(LaneSystem.CRYSTAL_LOCK_TICKS, "ticks", LaneSystem.class, "CRYSTAL_LOCK_TICKS",
+                "水晶激光持续锁定时的伤害间隔", "target_lock", REAL));
         result.add("vulnerability", at("active_match_and_a_lane_cleared", "rule_id", LaneSystem.class,
                 "crystalVulnerable", "至少一路的敌方配置塔已全毁，正式开战中可攻击", "incoming_hit", NONE));
         result.add("unescortedHeroDamageMultiplier", at(LaneSystem.TOWER_UNESCORTED_MULTIPLIER, "ratio", LaneSystem.class,
