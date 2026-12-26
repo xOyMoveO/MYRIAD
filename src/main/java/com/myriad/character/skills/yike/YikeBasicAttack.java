@@ -89,6 +89,7 @@ public final class YikeBasicAttack {
             if(RefractionPrisms.onBasicSegment(p,from,to,HIT_RADIUS,flight)!=null
                     ||com.myriad.character.skills.rivet.RivetBarricades.onBasicSegment(p,from,to,HIT_RADIUS,flight)!=null){YikeVfx.basicFlight(c,from,to,visual);ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}
             YikeVfx.basicFlight(c,from,to,visual);distance[0]+=from.distanceTo(to);pos[0]=to;
+            if(segment.windBlocked()) segment.showWindIntercept();
             if(segment.blocked()||distance[0]>=RANGE-1E-5){ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}return true;
         },()->{ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);});
     }

@@ -9,7 +9,8 @@ final class NeuralLink extends QinuoRework.Art {
     @Override public boolean canRelease(Cast c) {
         var s=QinuoState.of(c.player);
         var g=s.aimed(18);
-        return super.canRelease(c) && c.now()>=s.linkBlocked && g!=null && g.linked(s);
+        return super.canRelease(c) && c.now()>=s.linkBlocked && g!=null && g.linked(s)
+                && OrbitShot.clear(s,c.player.getEyePosition(),g.pos);
     }
     @Override public void release(Cast c) {
         var s=QinuoState.of(c.player);

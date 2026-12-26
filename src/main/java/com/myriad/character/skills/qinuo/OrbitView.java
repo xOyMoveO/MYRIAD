@@ -39,7 +39,10 @@ final class OrbitView {
         s.level.playSound(null,s.p,ModSounds.qinuo(cue),SoundSource.PLAYERS,cue.equals("shot")?.20f:.56f,cue.equals("repair")?1.32f:cue.equals("fort")?.78f:1);
         switch(cue) {
             case "perfect" -> voice(s,"zero");
-            case "deploy" -> voice(s,"angle");
+            case "deploy" -> {
+                if (s.guns[0].phase==Drone.Phase.FLIGHT) sound(s,"chirp");
+                voice(s,"angle");
+            }
             case "break" -> voice(s,"expensive");
             case "fort" -> voice(s,"air");
             case "assemble" -> { if (s.energy>=80) voice(s,"full"); }
@@ -54,6 +57,10 @@ final class OrbitView {
     }
     static void devices(QinuoState s) {
         if (s.now()%3!=0) return;
+        if (s.marked() && s.mark instanceof net.minecraft.server.level.ServerPlayer
+                && com.myriad.game.lane.VisionSystem.canSee(s.p,s.mark)) {
+            AbilityVisuals.emit(s.context(2),SEAL,s.mark.position().add(0,.03,0),s.mark.getEyePosition(),.65,360,4,true);
+        }
         var c=s.context(3);
         if (s.assembling || s.suit!=null) {
             double lock=s.assembling?Math.clamp(1-s.remaining()/18,0,1):1;
@@ -72,7 +79,12 @@ final class OrbitView {
             }
         }
         for (var g:s.guns) {
-            if (g.broken() || s.suit!=null) continue;
+            if (s.suit!=null) continue;
+            if (g.broken()) {
+                Vec3 frame=g.shoulder(s).add(0,-.36,0);
+                AbilityVisuals.emit(c,PILLAR,frame,frame.add(0,-1,0),.28,g.id,4,false);
+                continue;
+            }
             Vec3 dir=g.aim==null?s.p.getLookAngle():g.aim.subtract(g.pos).normalize();
             AbilityVisuals.emit(c,PILLAR,g.pos,g.pos.add(dir),g.placed()?.72:.52,g.id,4,false);
         }
@@ -81,6 +93,10 @@ final class OrbitView {
             var fort=s.context(7);
             AbilityVisuals.emit(fort,PILLAR,b.core,b.core.add(0,1,0),.85,2,4,false);
             if (b.wall>0) AbilityVisuals.emit(fort,WALL,b.left,b.right,1,0,4,false);
+            Vec3 a=b.a.add(0,-.98,0),d=b.b.add(0,-.98,0),origin=b.origin.add(0,-.98,0);
+            AbilityVisuals.emit(fort,TRAIL,a,d,.05,0,4,false);
+            AbilityVisuals.emit(fort,TRAIL,origin,a,.05,0,4,false);
+            AbilityVisuals.emit(fort,TRAIL,origin,d,.05,0,4,false);
             for (Vec3 at:new Vec3[]{b.a,b.b,b.origin}) AbilityVisuals.emit(fort,BEAM,b.core,at,.04,0,4,false);
         }
     }

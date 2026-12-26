@@ -191,6 +191,7 @@ public final class CombatRegressionTests {
         register("roster_a", RosterAChecks::run);
         register("roster_b", RosterBChecks::run);
         register("roster_delivery", RosterDeliveryChecks::run);
+        register("qinuo_windows", com.myriad.character.skills.qinuo.QinuoWindows::run);
         register("qinuo_orbit", com.myriad.character.skills.qinuo.QinuoChecks::run);
         register("jie_arts", com.myriad.game.hero.jie.JieArtsChecks::run);
         register("jie_duel", com.myriad.game.hero.jie.JieDuelChecks::run);

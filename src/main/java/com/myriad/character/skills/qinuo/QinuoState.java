@@ -28,7 +28,9 @@ public final class QinuoState {
     final Magazine mag = new Magazine();
     final Drone[] guns = {new Drone(0),new Drone(1)};
     final Map<LivingEntity,Long> shredded = new HashMap<>();
-    final List<Set<Object>> seen = List.of(new HashSet<>(),new HashSet<>(),new HashSet<>(),new HashSet<>());
+    // A cast or flight owns its receipt. Do not pin the target, caster or finished actions.
+    final List<Set<Object>> seen = java.util.stream.IntStream.range(0,4)
+            .mapToObj(i -> Collections.newSetFromMap(new WeakHashMap<Object,Boolean>())).toList();
     boolean assembling;
     long voice, lastAttack=-1;
     final List<OrbitShot> shots = new ArrayList<>();
@@ -226,7 +228,8 @@ public final class QinuoState {
         if (!s.free()) return;
         if (key == 4) { s.special(); return; }
         if (key == 1 && !p.isShiftKeyDown()) {
-            if (s.rank(3)>0 && s.hold < 0) s.hold = s.now();
+            if (s.rank(3)==0) { InputFailure.UNLEARNED.send(p); return; }
+            if (s.hold < 0) s.hold = s.now();
             return;
         }
         if (key>=0 && key<4) {
@@ -303,7 +306,7 @@ public final class QinuoState {
         if (t>stackUntil) stacks = 0;
         Matrix.expire(this,t);
         if (suit==null) {
-            if (mag.loading()) {
+            if (mag.loading() && !assembling) {
                 int reward = mag.advance(rate);
                 if (!mag.loading() && mag.perfect()) {
                     if (reward>0) { gain(reward); lesson(0); }
@@ -324,7 +327,6 @@ public final class QinuoState {
             if (switching==4 && base!=null && !stunned() && p.distanceToSqr(base.core)<=9) camera(4);
             else camera(0);
         }
-        if (t%600==0) for (var keys:seen) keys.clear();
         advanceCast(rate);
         if (suit!=null) SkyArmor.tick(this);
         if (base!=null) Fortress.tick(this);

@@ -1,4 +1,8 @@
 {
+  "qinuo.form_detail": "%s · 弹量 %s · 射程 %s · 单发物理 %s",
+  "qinuo.link_detail": "接管 Q · 扫射每发 %s，蓄力贯穿 %s 物理伤害",
+  "qinuo.armor_detail": "物理 · 星轨 %s，光刃每斩 %s，终焉基础合计 %s",
+  "qinuo.fort_detail": "物理 · 主炮每发 %s，轰击 %s，齐射每炮 %s",
   "myriad.options.qinuo_cosmetics": "奇诺外骨骼和目镜  %s",
   "myriad.options.qinuo_cosmetics.hint": "显示奇诺外骨骼和目镜",
   "myriad.options.qinuo_lessons": "奇诺训练指引  %s",

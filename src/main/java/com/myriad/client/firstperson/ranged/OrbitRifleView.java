@@ -52,13 +52,23 @@ public final class OrbitRifleView {
         if (v.mode()==3 || v.assembly()>0) {
             double close=v.mode()==3?1:Math.clamp((18-v.assembly())/12.0,0,1);
             for (int sign:new int[]{-1,1}) {
-                part(e,"qinuo_garb_arm",sign*(.72-.29*close),-.47+.18*close,-.76+.08*kick,1.15f);
-                if (close>.48) part(e,"qinuo_garb_pod",sign*.41,-.24,-1+.08*kick,(float)close);
+                stack.pushPose();
+                stack.translate(sign*(.88-.32*close),-.69+.31*close,-.87+.042*kick);
+                stack.rotate(Axis.YP.rotation((float)(sign*.29)));
+                stack.rotate(Axis.XP.rotation(.16f));
+                part(e,"qinuo_garb_arm",0,0,0,.69f);
+                if (close>.48) part(e,"qinuo_garb_pod",0,.06,-.22,(float)(close*.68));
+                if (close>.66) part(e,sign<0?"orbit_suppress":"orbit_rail",0,.08,-.48,.56f);
+                if (v.mode()==3 && v.w()>68) {
+                    stack.rotate(Axis.YP.rotation((float)(sign*Math.sin((80-v.w())*.28))));
+                    part(e,"qinuo_garb_blade",0,.12,-.81,1.42f);
+                }
+                stack.popPose();
             }
         }
         if (v.mode()!=3) {
             if (raise>.08) for (int sign:new int[]{-1,1})
-                part(e,"qinuo_garb_pod",sign*(.72-.37*raise),.10,-1.36,(float)raise);
+                part(e,sign<0?"orbit_falcon":"orbit_chongming",sign*(.83-.34*raise),.15,-1.44,(float)(raise*.48));
             stack.translate(side*(.32-.23*raise),-.32+.14*tilt+.13*raise,-.67+.075*kick-.19*raise);
             stack.rotate(Axis.YP.rotation((float)(side*(.19+.98*raise+.28*tilt))));
             stack.rotate(Axis.ZP.rotation((float)(side*(-.06+.76*tilt+.48*raise))));

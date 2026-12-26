@@ -1,4 +1,8 @@
 {
+  "qinuo.form_detail": "%s · %s rounds · Range %s · Physical %s",
+  "qinuo.link_detail": "Pilot Q · %s per sweep shot, %s physical on piercing shot",
+  "qinuo.armor_detail": "Physical · Star %s, each cut %s, base finale %s",
+  "qinuo.fort_detail": "Physical · Core %s, blast %s, salvo per gun %s",
   "myriad.options.qinuo_cosmetics": "Qinuo exosuit  %s",
   "myriad.options.qinuo_cosmetics.hint": "Show Qinuo exosuit",
   "myriad.options.qinuo_lessons": "Qinuo training hints  %s",

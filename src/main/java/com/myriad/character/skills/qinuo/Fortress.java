@@ -13,6 +13,7 @@ final class Fortress extends QinuoRework.Art {
         Vec3 left,right;
         double hp,wall;
         long q,w;
+        boolean finishing;
         Base(QinuoState s,int rank,Vec3 origin) {
             this.rank=rank;
             this.origin=origin;
@@ -59,7 +60,7 @@ final class Fortress extends QinuoRework.Art {
         },refund);
     }
     static void enter(QinuoState s) {
-        if (s.p.distanceToSqr(s.base.core)>9 || s.piloting()) return;
+        if (s.p.distanceToSqr(s.base.core)>9 || s.piloting() || !OrbitShot.clear(s,s.p.getEyePosition(),s.base.core)) return;
         s.switching=4;
         s.switchAt=s.now()+7;
         s.anchor=s.p.position();
@@ -70,7 +71,7 @@ final class Fortress extends QinuoRework.Art {
     }
     static void tick(QinuoState s) {
         var b=s.base;
-        if (s.now()>=b.end || b.hp<=0 || !s.guns[0].placed() || !s.guns[1].placed()) {
+        if ((!b.finishing && s.now()>=b.end) || b.hp<=0 || !s.guns[0].placed() || !s.guns[1].placed()) {
             if (b.hp>0 && s.now()>=b.end) s.lesson(6);
             collapse(s);
         }
@@ -95,6 +96,7 @@ final class Fortress extends QinuoRework.Art {
         Vec3 at=AbilityGeometry.clip(s.p,b.core,b.core.add(s.p.getLookAngle().scale(24))).subtract(s.p.getLookAngle().scale(.04));
         if (salvo && (!OrbitShot.clear(s,b.a,at) || !OrbitShot.clear(s,b.b,at))) return;
         if (!salvo) b.q=s.now()+80;
+        else b.finishing=true;
         AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,at,at.add(0,1,0),3,359,ticks,false);
         s.windup(ticks,ticks,()->{
             if (s.base!=b) return;

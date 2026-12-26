@@ -37,6 +37,9 @@ public final class QinuoChecks {
             mag.advance(gun.perfect);
             h.assertTrue(!mag.attempt() && mag.loading(),"Cannot retry");
         }
+        h.assertTrue(OrbitShot.towerSupport(1,324,true) && !OrbitShot.towerSupport(1,324.01,true)
+                && !OrbitShot.towerSupport(0,25,true) && !OrbitShot.towerSupport(39,25,false),
+                "Tower fire requires a live order, nearby body and allied wave");
         for (int mask=0;mask<8;mask++) {
             var ranks=new HashMap<String,Integer>();
             for (int i:new int[]{mask>>2,2,3,4+(mask>>1&1),6+(mask&1)}) {

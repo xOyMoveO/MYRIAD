@@ -1,7 +1,6 @@
 package com.myriad.character.skills.qinuo;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import java.util.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -11,7 +10,7 @@ final class Matrix extends QinuoRework.Art {
     Matrix(Definition def) { super(def); }
     @Override public void release(Cast c) {}
 
-    private final static String PREFIX = "myriad:qinuo_matrix_";
+    private static final String PREFIX = "myriad:qinuo_matrix_";
     static void hit(QinuoState s, Drone gun, LivingEntity enemy, boolean reward) {
         long now = s.now();
         gun.lastHit = now;

@@ -44,7 +44,14 @@ def export(name, mesh=False, rifle=False):
     if mesh:
         MESHES[name]=path
         (ASSET/"textures/particle/vfx/qinuo_metal.png").write_bytes(png)
-        return
+        if name not in ("falcon","chongming"):
+            return
+        # Mesh +Y forward, +Z up. Convert the same editable source to a hand-inspection item.
+        name="orbit_"+name
+        for e in model["elements"]:
+            lo,hi=e["from"],e["to"]
+            e["from"]=[lo[0],lo[2],-hi[1]]
+            e["to"]=[hi[0],hi[2],-lo[1]]
     (ASSET/"textures/item/qinuo_metal.png").write_bytes(png)
     elements=[]
     for element in model["elements"]:

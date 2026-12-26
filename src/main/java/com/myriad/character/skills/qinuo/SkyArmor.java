@@ -23,6 +23,7 @@ final class SkyArmor extends QinuoRework.Art {
     @Override public void release(Cast c) {
         var s=QinuoState.of(c.player);
         s.assembling=true;
+        s.boostUntil=s.enhanceUntil=0;
         for (var gun:s.guns) gun.recall(s);
         OrbitView.sound(s,"assemble");
         AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,s.p.position(),s.p.getEyePosition(),1.2,360,18,false);
@@ -37,7 +38,7 @@ final class SkyArmor extends QinuoRework.Art {
             int duration=armorTicks(suit.tier);
             s.expires=s.now()+duration;
             ModShieldSystem.grant(s.p,SHIELD,(float)(s.p.getMaxHealth()*shield(suit.tier,s.usable())),duration);
-            AbilityVisuals.shield(c,s.p);
+            AbilityVisuals.emit(c,AbilityVfxGeometry.SHIELD,s.p.position(),s.p.getEyePosition(),.85,100,4,false);
             s.camera(3);
         },()->{ s.assembling=false; c.data.setCooldown(getId(),100); });
     }

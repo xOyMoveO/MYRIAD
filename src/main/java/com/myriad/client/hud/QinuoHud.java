@@ -14,13 +14,13 @@ final class QinuoHud {
     private QinuoHud() {}
     private static Component text(String id,Object... values) { return Component.translatable("qinuo."+id,values); }
 
-    static List<Row> rows() {
+    static List<Row> rows(CombatHudState.Snapshot state) {
         var v=QinuoClient.view();
         if (v==null) return List.of();
         var rows=new ArrayList<Row>();
         if (v.mode()==3) rows.add(new Row(text("armor",(v.timer()+19)/20,v.boost()),BLUE,v.timer()/240f));
         else if (v.core()>0) rows.add(new Row(text("fort",v.core(),v.wall(),(v.timer()+19)/20),ORANGE));
-        else if (v.remote()) rows.add(new Row(text("link",(int)Minecraft.getInstance().player.getHealth(),(v.timer()+19)/20),ORANGE));
+        else if (v.remote()) rows.add(new Row(text("link",(int)state.health(),(v.timer()+19)/20),ORANGE));
         else rows.add(new Row(text("energy",v.energy(),v.capacity(),v.charges()),BLUE));
         rows.add(new Row(text("guns",v.selected()==0?"▶":"",text("status."+v.left()/10),v.left()%10,
                 v.selected()==1?"▶":"",text("status."+v.right()/10),v.right()%10),BLUE));
@@ -58,6 +58,6 @@ final class QinuoHud {
             int dx=x-(int)(Math.sin(bearing)*33),dy=y-(int)(Math.cos(bearing)*33);
             gui.fill(dx-3,dy-2,dx+3,dy+2,0xFFFF674E);
         }
-        if (com.myriad.client.state.ClientPreferences.Option.QINUO_LESSONS.on() && v.lesson()>0 && v.lesson()<=8) gui.centeredText(font,text("lesson."+(v.lesson()-1)),x,y-48,BLUE);
+        if (com.myriad.client.state.ClientPreferences.Option.QINUO_LESSONS.on() && v.lesson()>0 && v.lesson()<=8 && v.mode()==0 && v.core()==0 && v.assembly()==0) gui.centeredText(font,text("lesson."+(v.lesson()-1)),x,Math.max(25,y-84),BLUE);
     }
 }

@@ -159,8 +159,9 @@ final class Drone {
             return;
         }
         if (s.mode==id+1 || wait>0) return;
-        if (now%3!=id && wait==0) return;
+        if (aim==null && now%3!=id && wait==0) return;
         var targets=s.level.getEntitiesOfClass(LivingEntity.class,box().inflate(range(s)),t->canAim(s,t));
+        if (targets.isEmpty()) { aim=null; return; }
         targets.stream().min(Comparator.<LivingEntity>comparingInt(t->priority(s,t))
                 .thenComparingDouble(t->t.distanceToSqr(pos))).ifPresent(t->fire(s,t.getBoundingBox().getCenter(),false));
     }
