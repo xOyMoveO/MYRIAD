@@ -62,13 +62,14 @@ public final class FlameMajorVfx {
     /** One double-sided pixel shard. Use the same bright texel as the dao rim. */
     static void spark(List<Quad> out,Vec3 head,Vec3 tail,Vec3 width,double alpha,boolean gold){
         if(alpha<.01 || out.size()>190)return;
-        float u=132f/FlameFlipbook.WIDTH, v=132f/FlameFlipbook.HEIGHT;
+        float u0=131.5f/FlameFlipbook.WIDTH, u1=132.5f/FlameFlipbook.WIDTH;
+        float v0=131.5f/FlameFlipbook.HEIGHT, v1=132.5f/FlameFlipbook.HEIGHT;
         var a=tail.subtract(width);var b=tail.add(width);
         var c=head.add(width);var d=head.subtract(width);
         int tint=gold?0xFFFFD0:0xFF862D;
         float opacity=(float)Math.min(alpha,1);
-        out.add(new Quad(a,b,c,d,tint,opacity,FENJUE_PIXEL_STREAM,false,u,u,v,v));
-        out.add(new Quad(d,c,b,a,tint,opacity,FENJUE_PIXEL_STREAM,true,u,u,v,v));
+        out.add(new Quad(a,b,c,d,tint,opacity,FENJUE_PIXEL_STREAM,false,u0,u1,v0,v1));
+        out.add(new Quad(d,c,b,a,tint,opacity,FENJUE_PIXEL_STREAM,true,u0,u1,v0,v1));
     }
 
     // Projectiles follow short ballistic arcs. Scatter after the initial flash, never during aim.
