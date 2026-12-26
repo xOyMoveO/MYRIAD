@@ -48,22 +48,28 @@ public final class DpsTracker {
         int width = font.width(text) + 13;
         var bounds = position(gui.guiWidth(), gui.guiHeight(), width, combat, settings);
         if (bounds == null) return;
+        float drawScale = effectiveScale(gui.guiWidth(), gui.guiHeight(), settings.scale());
         gui.pose().pushMatrix();
         gui.pose().translate(bounds.x(), bounds.y());
-        gui.pose().scale(settings.scale());
+        gui.pose().scale(drawScale);
         gui.fill(0, 0, width, 14, 0xA610131A);
         gui.fill(0, 0, 2, 14, dps > 0 ? 0xFFFF7043 : 0xFF59616D);
         gui.text(font, text, 5, 3, dps > 0 ? 0xFFFFB067 : 0xFFB8BEC8);
         gui.pose().popMatrix();
     }
 
+    public static float effectiveScale(int width, int height, float userScale) {
+        return userScale * com.myriad.client.hud.HudGeometry.viewportScale(width, height);
+    }
+
     public static CombatHudLayout.Bounds position(int width, int height, int rawWidth,
             CombatHudLayout.Layout combat, HudLayoutConfig.State settings) {
         var element = HudLayoutConfig.Element.DPS;
-        int drawnWidth = (int)Math.ceil(rawWidth * settings.scale());
-        int drawnHeight = (int)Math.ceil(14 * settings.scale());
-        int x = Math.round(settings.x() * width + (4 - element.defaultX() * width) * settings.scale());
-        int y = Math.round(settings.y() * height + (height - 21 - element.defaultY() * height) * settings.scale());
+        float scale = effectiveScale(width, height, settings.scale());
+        int drawnWidth = (int)Math.ceil(rawWidth * scale);
+        int drawnHeight = (int)Math.ceil(14 * scale);
+        int x = Math.round(settings.x() * width + (4 - element.defaultX() * width) * scale);
+        int y = Math.round(settings.y() * height + (height - 21 - element.defaultY() * height) * scale);
         if (settings.x() == element.defaultX() && settings.y() == element.defaultY()) {
             int anchorX = CombatHudLayout.GAP;
             int anchorTop = height - CombatHudLayout.GAP;

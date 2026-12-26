@@ -75,6 +75,18 @@ public final class ArenaFixtureChecks implements ModInitializer {
     private static boolean zeroRealmForcedChunks;
     @Override public void onInitialize() {
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:arena_fixture"), ArenaFixtureChecks::run);
+        Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:match_spectators"), helper -> {
+            var suite = new Suite(helper.getLevel().getServer());
+            try {
+                suite.install();
+                suite.smallQueueGames();
+                helper.succeed();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            } finally {
+                suite.removePlayers();
+            }
+        });
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:early_remake"), EarlyRemakeChecks::run);
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:lane_rewards"), ArenaFixtureChecks::laneRewards);
         for(String mode:List.of("3v3","5v5")) Registry.register(BuiltInRegistries.TEST_FUNCTION,
@@ -616,6 +628,8 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 lobby(late, "join", "");
                 check(QueueLobby.snapshot(late).position() == 1 && "occupied".equals(QueueLobby.snapshot(late).reason()),
                         "late player queues for the next match");
+                lobby(late, "spectate", "");
+                check(!late.isSpectator(), "cannot watch during preparation");
                 clock(deadline + 199); tick();
                 check(manager.getPhase() == GameManager.Phase.PICKING && PlayerDataProvider.get(opening).getGold() == 0,
                         "preparation pays nothing for its full ten seconds");
@@ -623,6 +637,19 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 check(manager.getPhase() == GameManager.Phase.PLAYING && PlayerDataProvider.get(opening).getGold() == 500,
                         "battle starts with 500 gold despite an offline seat");
                 check(manager.factionOf(late) == null && PlayerDataProvider.get(late).getGold() == 0, "waiting player gets no faction or purse");
+                lobby(opening, "spectate", "");
+                check(!opening.isSpectator(), "a participant cannot obtain a free camera");
+                var modeBefore = late.gameMode.getGameModeForPlayer();
+                lobby(late, "spectate", "");
+                check(late.isSpectator() && late.level() == MatchArena.arenaLevel(server)
+                        && "watching".equals(QueueLobby.snapshot(late).reason())
+                        && QueueLobby.snapshot(late).position() == 1 && !manager.isParticipant(late.getUUID()),
+                        "watching keeps queue priority without joining the roster");
+                lobby(late, "stop_spectating", "");
+                check(late.gameMode.getGameModeForPlayer() == modeBefore && QueueLobby.snapshot(late).position() == 1,
+                        "leaving restores the previous mode and queue ticket");
+                lobby(late, "spectate", "");
+                check(late.isSpectator(), "viewer can return to the live match");
                 server.getPlayerList().getPlayers().add(unpicked);
                 server.getPlayerList().getPlayersByUUID().put(unpicked.getUUID(), unpicked);
                 manager.onPlayerJoin(unpicked);
@@ -632,7 +659,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 manager.onPlayerJoin(unpicked);
                 check(PlayerDataProvider.get(unpicked).getGold() == 380, "a subsequent return never repays the opening purse");
                 manager.resetToLobby(server, true);
-                check(QueueLobby.snapshot(late).position() == 1, "round cleanup preserves the waiting line");
+                check(QueueLobby.snapshot(late).position() == 1 && late.gameMode.getGameModeForPlayer() == modeBefore, "round cleanup restores viewers and preserves the waiting line");
                 lobby(late, "leave", "");
             }
             command("myriad mod off");

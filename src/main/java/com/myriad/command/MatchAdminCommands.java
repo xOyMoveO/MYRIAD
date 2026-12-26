@@ -287,4 +287,105 @@ public final class MatchAdminCommands {
         PlayerDataProvider.assignTeam(player, faction);
         return 1;
     }
+
+    public static LiteralArgumentBuilder<CommandSourceStack> buildAiCommand() {
+        return Commands.literal("ai")
+                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
+                .then(Commands.literal("spectate")
+                        .executes(ctx -> startSixAiSpectate(ctx.getSource(), "hard"))
+                        .then(Commands.argument("difficulty", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(List.of("easy", "normal", "hard"), builder))
+                                .executes(ctx -> startSixAiSpectate(ctx.getSource(), StringArgumentType.getString(ctx, "difficulty")))))
+                .then(Commands.literal("report")
+                        .executes(ctx -> reportAiTelemetry(ctx.getSource())));
+    }
+
+    private static int startSixAiSpectate(CommandSourceStack source, String difficultyId) {
+        var server = source.getServer();
+        com.myriad.game.ai.AiDifficulty diff = com.myriad.game.ai.AiDifficulty.byId(difficultyId);
+        if (!ModState.isEnabled()) {
+            ModState.setEnabled(true, server);
+            PlayerDataProvider.broadcastModState(server);
+        }
+        if (MatchArena.active() != MatchArena.Mode.DUEL) {
+            var err = MatchArena.selectError(server, "3v3");
+            if (err != null) {
+                source.sendFailure(err);
+                return 0;
+            }
+        }
+        GameManager gm = GameManager.get();
+        if (gm == null) {
+            source.sendFailure(Component.translatable("message.myriad.no_game"));
+            return 0;
+        }
+        if (gm.getPhase() != GameManager.Phase.WAITING) {
+            gm.resetToLobby(server, false);
+        }
+        QueueLobby.reset(server);
+
+        com.myriad.game.ai.AiMatchTelemetry.setFileExportEnabled(true);
+        List<com.myriad.game.ai.MatchSeat.Spec> specs = List.of(
+                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.GUARDIAN, diff, com.myriad.game.ai.AiStatAssist.NONE, "chixiao"),
+                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.GUARDIAN, diff, com.myriad.game.ai.AiStatAssist.NONE, "hanze"),
+                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.GUARDIAN, diff, com.myriad.game.ai.AiStatAssist.NONE, "qingluo"),
+                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.DESTRUCTION, diff, com.myriad.game.ai.AiStatAssist.NONE, "fenjue"),
+                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.DESTRUCTION, diff, com.myriad.game.ai.AiStatAssist.NONE, "luoxia"),
+                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.DESTRUCTION, diff, com.myriad.game.ai.AiStatAssist.NONE, "tianxing"));
+
+        if (!gm.startSeatedMatch(server, List.of(), specs)) {
+            source.sendFailure(Component.literal("无法开启 6-AI 3v3 对局（请确认 3v3 场地与模组状态就绪）"));
+            return 0;
+        }
+
+        // Place human spectator(s) into myriad:arena_3v3 overlooking mid lane without interfering with the match.
+        ServerLevel arena = MatchArena.arenaLevel(server);
+        if (arena != null) {
+            var gCrystal = LaneSystem.crystalPoint(Faction.GUARDIAN);
+            var dCrystal = LaneSystem.crystalPoint(Faction.DESTRUCTION);
+            double cx = 0.0, cy = 76.0, cz = 0.0;
+            if (gCrystal != null && dCrystal != null) {
+                cx = (gCrystal.getX() + dCrystal.getX()) * 0.5;
+                cy = Math.max(gCrystal.getY(), dCrystal.getY()) + 12.0;
+                cz = (gCrystal.getZ() + dCrystal.getZ()) * 0.5;
+            }
+            List<ServerPlayer> spectators = new java.util.ArrayList<>();
+            if (source.getEntity() instanceof ServerPlayer sp && !(sp instanceof com.myriad.game.ai.AiHeroPlayer)) {
+                spectators.add(sp);
+            } else {
+                for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                    if (!(sp instanceof com.myriad.game.ai.AiHeroPlayer)) spectators.add(sp);
+                }
+            }
+            for (ServerPlayer viewer : spectators) {
+                viewer.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                viewer.teleportTo(arena, cx, cy, cz, java.util.Set.of(), 0.0f, 35.0f, false);
+                com.myriad.game.ai.AiMatchRuntime.syncProfilesToViewer(viewer);
+            }
+        }
+
+        Path dir = com.myriad.game.ai.AiMatchTelemetry.resolveTelemetryDir(server);
+        source.sendSuccess(() -> Component.literal(
+                "已开启 6-AI 3v3 旁观对局（难度=" + diff.id()
+                        + "，守护：赤霄/寒泽/青萝 vs 毁灭：焚诀/落霞/天刑），全局详细数据将自动记录至 " + dir), true);
+        return 1;
+    }
+
+    private static int reportAiTelemetry(CommandSourceStack source) {
+        var server = source.getServer();
+        GameManager gm = GameManager.get();
+        if (gm == null) {
+            source.sendFailure(Component.translatable("message.myriad.no_game"));
+            return 0;
+        }
+        long now = server.overworld().getGameTime();
+        Path file = com.myriad.game.ai.AiMatchTelemetry.writeLiveReport(server, gm, now);
+        for (String line : com.myriad.game.ai.AiMatchTelemetry.formatChatSummary(server, gm, now)) {
+            source.sendSuccess(() -> Component.literal(line), false);
+        }
+        if (file != null) {
+            source.sendSuccess(() -> Component.literal("Report saved: " + file), false);
+        }
+        return 1;
+    }
 }

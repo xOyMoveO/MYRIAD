@@ -98,7 +98,7 @@ public final class DamageEventSystem {
 
     private static void sendActualDamageFloat(LivingEntity target, PendingDamageFloat pending, float actualDamage) {
         if (pending == null || actualDamage <= 0 || !(target.level() instanceof ServerLevel level)) return;
-        ServerPlayer attacker = level.getServer().getPlayerList().getPlayer(pending.attacker());
+        ServerPlayer attacker = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), pending.attacker());
         if (attacker == null) return;
         // Confirm the primary contact before on-hit passives can recursively deal secondary damage.
         CombatImpactFeedback.confirmed(attacker, target, pending.type(), pending.crit(),
@@ -369,6 +369,14 @@ public final class DamageEventSystem {
                         new NetworkSetup.TargetHealthPayload(entity.getId(),
                                 (float) DamageCalc.defenseValue(entity, DamageCalc.Kind.PHYSICAL),
                                 (float) DamageCalc.defenseValue(entity, DamageCalc.Kind.MAGIC)));
+            }
+        }
+        // AI 数值辅助（伤害输出与坦度承伤换算）：在常规攻防结算后、护盾吸收前单次生效，不改动真人或机制规则。
+        if (event.getAmount() > 0.0f) {
+            float assisted = com.myriad.game.ai.AiMatchRuntime.applyCombatAssist(
+                    event.getSource().getEntity(), entity, event.getAmount());
+            if (assisted != event.getAmount()) {
+                event.setAmount(assisted);
             }
         }
         // 模组护盾在全部攻防修正完成后吸收最终伤害；生命扣除阶段不再依赖原版吸收生命。

@@ -21,7 +21,7 @@ final class SteadyDusk extends LuoxiaSkill {
     SteadyDusk(Definition definition) { super(definition); }
     static final int FULL_TICKS = 20;
     static final double RANGE = 26;
-    static final float SWEET_SPOT_MISSING_HP_PCT = 0.08f;
+    static final float SWEET_SPOT_MISSING_HP_PCT = 0.02f;
     static final float MONSTER_EXECUTE_CAP = 150.0f;
     private static final float INITIAL_MULTIPLIER = 1.21f;
     private static final float MULTIPLIER_PER_RANK = .05f;

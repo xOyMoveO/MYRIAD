@@ -319,7 +319,7 @@ public final class MagicBullet {
                 bit.remove();
                 ActionTime.clearTarget(b.flight);
                 var server = b.level.getServer();
-                var caster = server == null ? null : server.getPlayerList().getPlayer(entry.getKey());
+                var caster = com.myriad.game.ai.AiMatchRuntime.resolveHero(server, entry.getKey());
                 if (b.visualId > 0 && caster != null && caster.level() == b.level) {
                     MagicBulletVisuals.end(caster, b.visualTheme, b.visualId);
                 }
@@ -363,7 +363,7 @@ public final class MagicBullet {
                 it.remove();
                 continue;
             }
-            var caster=level.getServer().getPlayerList().getPlayer(entry.getKey());
+            var caster=com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), entry.getKey());
             list.removeIf(b -> {if(b.level!=level||!inside.test(b.pos))return false;ActionTime.clearTarget(b.flight);
                 if(b.visualId>0&&caster!=null&&caster.level()==level)
                     MagicBulletVisuals.end(caster,b.visualTheme,b.visualId);

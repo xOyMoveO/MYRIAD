@@ -89,12 +89,14 @@ public final class CombatHudLayout {
     public static Layout atCentered(int width, int height, float xAnchor, float yAnchor, float scale,
                                     int roleRows, int controlRows, boolean charges, Bounds hotbar) {
         int wantedBottom = Math.min(height - GAP, Math.round(height * yAnchor));
+        float autoScale = HudGeometry.viewportScale(width, height);
+        float effectiveScale = scale * autoScale;
         boolean hasObstacle = hotbar != null && hotbar.width() > 0 && hotbar.height() > 0;
         boolean leftObstacle = hasObstacle && hotbar.x() < width / 2 && hotbar.right() <= width / 2;
         int sideReserve = leftObstacle ? hotbar.right() + GAP : GAP;
         int centeredRoom = width - 2 * sideReserve;
-        boolean full = centeredRoom >= MOBA_FULL_WIDTH;
-        boolean compact = !full && centeredRoom < PORTRAIT_WIDTH;
+        boolean full = centeredRoom >= ceiling(MOBA_FULL_WIDTH * autoScale);
+        boolean compact = !full && centeredRoom < ceiling(PORTRAIT_WIDTH * autoScale);
         int rawWidth = full ? MOBA_FULL_WIDTH : compact ? COMPACT_WIDTH : PORTRAIT_WIDTH;
         boolean attackRow = !full;
         int floatingRows = roleRows + controlRows;
@@ -105,7 +107,7 @@ public final class CombatHudLayout {
         int xpTop = bodyTop + bodyHeight - 4;
         int rawHeight = bodyTop + bodyHeight;
 
-        float fittedScale = fit(scale, width - 2 * GAP, rawWidth);
+        float fittedScale = fit(effectiveScale, width - 2 * GAP, rawWidth);
         int drawnWidth = ceiling(rawWidth * fittedScale);
         int x = clampedCenteredX(width, xAnchor, drawnWidth);
         int maxBottom = height - GAP;

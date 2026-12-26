@@ -239,7 +239,7 @@ public final class YunShengSkills extends Skill {
         }
         Set<UUID> previous = AURA_TARGETS.put(owner.getUUID(), current);
         if (previous != null) for (UUID id : previous) if (!current.contains(id)) {
-            ServerPlayer other = level.getServer().getPlayerList().getPlayer(id);
+            ServerPlayer other = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), id);
             if (other != null) {
                 var cdr = other.getAttribute(ModAttributes.COOLDOWN_REDUCTION);
                 if (cdr != null) cdr.removeModifier(modifierId);
@@ -461,7 +461,7 @@ public final class YunShengSkills extends Skill {
         CONTRACTS.remove(ownerId);
         Set<UUID> recipients = AURA_TARGETS.remove(ownerId);
         if (recipients != null) for (UUID targetId : recipients) {
-            ServerPlayer target = owner.level().getServer().getPlayerList().getPlayer(targetId);
+            ServerPlayer target = com.myriad.game.ai.AiMatchRuntime.resolveHero(owner.level().getServer(), targetId);
             if (target != null) {
                 var cdr = target.getAttribute(ModAttributes.COOLDOWN_REDUCTION);
                 if (cdr != null) cdr.removeModifier(auraId(ownerId));

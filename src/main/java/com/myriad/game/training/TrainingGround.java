@@ -112,6 +112,7 @@ public final class TrainingGround {
 
     public static boolean enter(ServerPlayer player) {
         if (!ModState.isActiveFor(player)) return false;
+        if (com.myriad.game.lobby.MatchSpectators.watching(player)) return false;
         if (isTraining(player)) return true;
         var match = GameManager.get();
         if (match != null && match.isParticipant(player.getUUID())) {

@@ -114,12 +114,13 @@ public final class RivetBarricadeWallChecks {
             Vec3 origin4 = prepareArena(h, savedBlocks, 4);
             ServerPlayer p4 = spawnRivet(h, players, origin4, Faction.GUARDIAN);
             ServerPlayer enemy4 = spawnHero(h, players, origin4.add(0, 0, 3.25), Faction.DESTRUCTION, "shuo");
-            ServerPlayer bystander4 = spawnHero(h, players, origin4.add(1.8, 0, 4.0), Faction.DESTRUCTION, "shuo");
+            ServerPlayer flank4 = spawnHero(h, players, origin4.add(1.8, 0, 4.0), Faction.DESTRUCTION, "shuo");
+            ServerPlayer bystander4 = spawnHero(h, players, origin4.add(2.6, 0, 4.0), Faction.DESTRUCTION, "shuo");
             // Arena 5 (Seam 3): Q charge hard-CC interrupt cancels cleanly without mana/CD
             Vec3 origin5 = prepareArena(h, savedBlocks, 5);
             ServerPlayer p5 = spawnRivet(h, players, origin5, Faction.GUARDIAN);
             ServerPlayer enemy5 = spawnHero(h, players, origin5.add(0, 0, 2.5), Faction.DESTRUCTION, "shuo");
-            // Arena 6 (Seam 4): Precision Breach (barricade + perfect anchor strike) + 2-block reachable 30% splash + E/W 2.5s/2s refund + blocked wall exclusion + expiry vent
+            // Arena 6 (Seam 4): Precision Breach (barricade + perfect anchor strike) + 2.5-block reachable 50% splash + E/W 2.5s/2s refund + blocked wall exclusion + expiry vent
             Vec3 origin6 = prepareArena(h, savedBlocks, 6);
             ServerPlayer p6 = spawnRivet(h, players, origin6, Faction.GUARDIAN);
             ServerPlayer enemy6Primary = spawnHero(h, players, origin6.add(0, 0, 1.8), Faction.DESTRUCTION, "shuo");
@@ -175,9 +176,9 @@ public final class RivetBarricadeWallChecks {
             SkillSystem.cast(p2, 1);
             h.assertTrue(TacticalAnchor.anchor(p2) != null && !TacticalAnchor.anchor(p2).barricade(),
                     "Arena 2 places side-wall anchor");
-            // Move 9 blocks away (> 8 block range): reclaim must fail
-            p2.setPos(origin2.add(0, 0, -5.5));
-            h.assertTrue(!TacticalAnchor.startReclaim(p2), "Reclaim beyond 8 blocks must be rejected");
+            // Move outside the 10-block range: reclaim must fail
+            p2.setPos(origin2.add(0, 0, -8.5));
+            h.assertTrue(!TacticalAnchor.startReclaim(p2), "Reclaim beyond 10 blocks must be rejected");
             // Move back within range, put a wall in between to block LOS: reclaim must fail
             p2.setPos(origin2);
             for (int y = 0; y <= 2; y++) {
@@ -262,7 +263,8 @@ public final class RivetBarricadeWallChecks {
             p4.setYRot(0f);
             p4.setXRot(0f);
             enemy4.setPos(origin4.add(0, 0, 3.25));
-            bystander4.setPos(origin4.add(1.8, 0, 4.0));
+            flank4.setPos(origin4.add(1.8, 0, 4.0));
+            bystander4.setPos(origin4.add(2.6, 0, 4.0));
             // Give Rivet a known shield + Shield Crush to verify separate ledger (Shield Crush NOT amplified by full charge/perfect!)
             ModShieldSystem.grant(p4, "test_crush_shield", 200f, 400);
             RivetInertia.grantShieldCrush(p4);
@@ -295,7 +297,7 @@ public final class RivetBarricadeWallChecks {
             p6.setXRot(0f);
             Vec3 b6Pos = RivetBarricades.active(p6).center;
             enemy6Primary.setPos(b6Pos.x, origin6.y, b6Pos.z - 1.2);
-            enemy6Splash.setPos(b6Pos.x + 1.3, origin6.y, b6Pos.z - 0.8);
+            enemy6Splash.setPos(origin6.add(0, 0, -2));
             enemy6Blocked.setPos(base6.getX() - 0.2, origin6.y, b6Pos.z - 0.8);
 
             // ---- Arena 7 setup: Two Rivets vs one target against stone wall for cross-Rivet 3s DR + ordinary rhythm expiry ----
@@ -381,16 +383,18 @@ public final class RivetBarricadeWallChecks {
                             h.assertTrue(ledger.material() == RivetPush.WallMaterial.METAL,
                                     "Iron block wall classified as METAL; got " + ledger.material());
                             h.assertTrue(ledger.rootTicks() == ImpactHammer.ANCHOR_ROOT_TICKS,
-                                    "Perfect strike does NOT extend root beyond 16t (0.8s); got " + ledger.rootTicks());
+                                    "Perfect strike does NOT extend root beyond 20t (1s); got " + ledger.rootTicks());
                             // Recovery is 4s (80t) instead of 5s (100t)
                             int rec = TacticalAnchor.recovery(p4);
                             h.assertTrue(rec > 65 && rec <= 80,
                                     "Perfect anchor strike sets 4s (80t) recovery instead of 5s; got " + rec);
-                            // Additive bonus on base wall ONLY: baseWall(35) * (1 + 0.25 + 0.20) = 50.75; Shield Crush = 200 * 0.35 = 70.0 (unscaled!)
-                            h.assertTrue(Math.abs(ledger.baseWallDamage() - 35f * 1.45f) < 0.2f,
-                                    "Full charge (+25%) and perfect (+20%) additively scale base wall damage only (50.75); got " + ledger.baseWallDamage());
-                            h.assertTrue(Math.abs(ledger.shieldCrushDamage() - 70f) < 0.2f,
-                                    "Shield Crush is accounted separately and unscaled (70.0); got " + ledger.shieldCrushDamage());
+                            // Additive bonus on base wall ONLY: baseWall(45) * (1 + 0.25 + 0.20) = 65.25; Shield Crush = 200 * 0.35 = 70.0 (unscaled!)
+                            h.assertTrue(Math.abs(ledger.baseWallDamage() - 45f * 1.45f) < 0.2f,
+                                    "Full charge (+25%) and perfect (+20%) additively scale base wall damage only (65.25); got " + ledger.baseWallDamage());
+                            var flankLedger = RivetPush.lastLedger(flank4.getUUID());
+                            h.assertTrue(flankLedger != null && Math.abs(flankLedger.shieldCrushDamage() - 70f) < 0.2f
+                                            && ledger.shieldCrushDamage() == 0f,
+                                    "Only the first wall contact consumes the unscaled 70 Shield Crush: " + flankLedger);
                             h.assertTrue(ledger.shockwaveDamage() == 0f && bystander4.getHealth() == bystander4HpBefore,
                                     "Ordinary Q with only anchor/perfect strike does NOT trigger a free shockwave");
                         }
@@ -407,12 +411,14 @@ public final class RivetBarricadeWallChecks {
                                             && d6.getBuff(BreachRhythm.BUFF_PRECISION) > 0,
                                     "Own-barricade anchor strike activates 5s (100t) Precision Breach; rhythm="
                                             + d6.getBuff(BreachRhythm.BUFF_RHYTHM) + " prec=" + d6.getBuff(BreachRhythm.BUFF_PRECISION));
-                            // Consume with direct basic attack; verify 30% splash on reachable enemy, 0 on wall-blocked enemy, E/W -50t/-40t ONCE
+                            // Consume with direct basic attack; verify 50% splash on reachable enemy, 0 on wall-blocked enemy, E/W -50t/-40t ONCE
                             p6.setPos(enemy6Primary.position().add(0, 0, -1.0));
                             String eId6 = FirstGroupSkills.node("rivet", 4).getId();
                             String wId6 = FirstGroupSkills.node("rivet", 3).getId();
                             d6.setCooldown(eId6, 100);
                             d6.setCooldown(wId6, 100);
+                            // Isolate the basic attack splash from the preceding area knockback.
+                            enemy6Splash.setPos(b6Pos.x + 1.3, origin6.y, b6Pos.z - 0.8);
                             float splashBefore = enemy6Splash.getHealth();
                             float blockedBefore = enemy6Blocked.getHealth();
                             float primaryBefore = enemy6Primary.getHealth();
@@ -421,10 +427,10 @@ public final class RivetBarricadeWallChecks {
                             float primaryLoss = primaryBefore - enemy6Primary.getHealth();
                             float splashLoss = splashBefore - enemy6Splash.getHealth();
                             float blockedLoss = blockedBefore - enemy6Blocked.getHealth();
-                            // Independent worked-example literal: rank-5 BreachRhythm bonus = 68.4; 30% splash = 20.52
+                            // Independent worked-example literal: rank-5 BreachRhythm bonus = 68.4; 50% splash = 34.2
                             h.assertTrue(primaryLoss > 120f, "Precision Breach deals basic + 68.4 passive bonus; got " + primaryLoss);
-                            h.assertTrue(Math.abs(splashLoss - 20.52f) < 0.1f,
-                                    "Reachable enemy within 2 blocks takes 30% of 68.4 passive splash (20.52); got " + splashLoss);
+                            h.assertTrue(Math.abs(splashLoss - 34.2f) < 0.1f,
+                                    "Reachable enemy within 2.5 blocks takes 50% of 68.4 passive splash (34.2); got " + splashLoss);
                             h.assertTrue(blockedLoss == 0f, "Wall-blocked enemy takes 0 Precision Breach splash; got " + blockedLoss);
                             h.assertTrue(RivetPush.rootRemaining(enemy6Splash) == 0 && enemy6Splash.getActiveEffects().isEmpty(),
                                     "Precision Breach pressure wave applies NO control");
@@ -437,23 +443,23 @@ public final class RivetBarricadeWallChecks {
                         }
                         // ---- Arena 7: Cross-Rivet 3s DR + ordinary 4s rhythm expiry vent ----
                         if (tick == 7) {
-                            SkillSystem.cast(p7a, 0); // Rivet A slams enemy7 into stone wall -> 10t root + 4s (80t) ordinary rhythm
+                            SkillSystem.cast(p7a, 0); // Rivet A slams enemy7 into stone wall -> 14t root + 4s (80t) ordinary rhythm
                         }
                         if (tick == 20) {
                             RivetPush.WallLedger l7a = RivetPush.lastLedger(enemy7.getUUID());
-                            h.assertTrue(l7a != null && l7a.rootTicks() == 10,
-                                    "First Rivet ordinary wall slam roots 10t; got " + l7a);
+                            h.assertTrue(l7a != null && l7a.rootTicks() == 14,
+                                    "First Rivet ordinary wall slam roots 14t; got " + l7a);
                             h.assertTrue(PlayerDataProvider.get(p7a).getBuff(BreachRhythm.BUFF_RHYTHM) > 0
                                             && PlayerDataProvider.get(p7a).getBuff(BreachRhythm.BUFF_PRECISION) == 0,
                                     "Ordinary wall slam grants ordinary 4s Breach Rhythm, not Precision Breach");
-                            // Move enemy7 back slightly and have SECOND Rivet (p7b) slam within 3s (60t) -> half root (5t)!
+                            // Move enemy7 back slightly and have SECOND Rivet (p7b) slam within 3s (60t) -> half root (7t)!
                             enemy7.setPos(origin7.add(0.6, 0, 2.3));
                             SkillSystem.cast(p7b, 0);
                         }
                         if (tick == 35) {
                             RivetPush.WallLedger l7b = RivetPush.lastLedger(enemy7.getUUID());
-                            h.assertTrue(l7b != null && l7b.rootTicks() == 5,
-                                    "Second Rivet slam within 3s halves root (10 -> 5t) across Rivets; got " + l7b);
+                            h.assertTrue(l7b != null && l7b.rootTicks() == 7,
+                                    "Second Rivet slam within 3s halves root (14 -> 7t) across Rivets; got " + l7b);
                         }
                         if (tick == 110) {
                             // 4s (80t) ordinary rhythm from tick ~15 has expired by tick 110 -> vents without bonus or refund
@@ -477,9 +483,9 @@ public final class RivetBarricadeWallChecks {
                             h.assertTrue(RivetPush.lastLedger(e8Step.getUUID()) == null,
                                     "Passable step slab must NOT trigger wall collision");
                             RivetPush.WallLedger cornerL = RivetPush.lastLedger(e8Corner.getUUID());
-                            h.assertTrue(cornerL != null && cornerL.rootTicks() == 10,
-                                    "Corner wall slam triggers ordinary 10t wall collision; got " + cornerL);
-                            // Two-wall test: push e8Corner back toward opposite wall at z=-1 within 3s -> halved root (5t)!
+                            h.assertTrue(cornerL != null && cornerL.rootTicks() == 14,
+                                    "Corner wall slam triggers ordinary 14t wall collision; got " + cornerL);
+                            // Two-wall test: push e8Corner back toward opposite wall at z=-1 within 3s -> halved root (7t)!
                             PlayerDataProvider.get(p8Corner).setCooldown(FirstGroupSkills.node("rivet", 2).getId(), 0);
                             e8Corner.setPos(origin8.add(3, 0, 1.0));
                             p8Corner.setPos(origin8.add(3, 0, 2.2));
@@ -488,8 +494,8 @@ public final class RivetBarricadeWallChecks {
                         }
                         if (tick == 35) {
                             RivetPush.WallLedger secondWallL = RivetPush.lastLedger(e8Corner.getUUID());
-                            h.assertTrue(secondWallL != null && secondWallL.rootTicks() == 5,
-                                    "Consecutive two-wall slam within 3s halves root (10 -> 5t); got " + secondWallL);
+                            h.assertTrue(secondWallL != null && secondWallL.rootTicks() == 7,
+                                    "Consecutive two-wall slam within 3s halves root (14 -> 7t); got " + secondWallL);
                         }
                         if (tick == 112) {
                             // Cleanup check: active Q charge + barricade + anchor + rhythm cleared cleanly by AbilityRuntime.clear

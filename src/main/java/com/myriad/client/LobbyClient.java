@@ -3,6 +3,7 @@ package com.myriad.client;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.MyriadClient;
+import com.myriad.client.gui.lobby.AiLobbyScreen;
 import com.myriad.client.gui.lobby.DraftScreen;
 import com.myriad.client.gui.choice.CharacterGuideScreen;
 import com.myriad.client.gui.InfoScreen;
@@ -10,6 +11,8 @@ import com.myriad.client.gui.lobby.LobbyScreen;
 import com.myriad.client.gui.lobby.PickScreen;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.Packets;
+import com.myriad.network.payload.AiLobbyActionPayload;
+import com.myriad.network.payload.AiLobbySnapshotPayload;
 import java.util.Arrays;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -18,6 +21,7 @@ import net.minecraft.network.chat.Component;
 /** The client displays the server's most recent lobby snapshot and sends intents. */
 public final class LobbyClient {
     private static LobbyNetworking.Snapshot current;
+    private static AiLobbySnapshotPayload currentAi;
     private static boolean openDraftWhenReady;
     private static String lastConflict;
     private static int keyCheckTicks;
@@ -36,14 +40,25 @@ public final class LobbyClient {
                 open();
             }
         });
+        ClientPlayNetworking.registerGlobalReceiver(AiLobbySnapshotPayload.TYPE, (snapshot, context) -> {
+            currentAi = snapshot;
+            var screen = context.client().gui.screen();
+            if (screen instanceof AiLobbyScreen aiScreen) {
+                aiScreen.update();
+            } else if (screen instanceof LobbyScreen lobby) {
+                lobby.update();
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.Snapshot.TYPE, (snapshot, context) -> {
             var mc = context.client();
             var screen = mc.gui.screen();
             if ("realm_clear".equals(snapshot.reason())) {
                 MatchBgm.reset();
                 current = null;
+                currentAi = null;
                 openDraftWhenReady = false;
-                if (screen instanceof LobbyScreen || screen instanceof com.myriad.client.gui.lobby.TrainScreen) {
+                if (screen instanceof LobbyScreen || screen instanceof AiLobbyScreen
+                        || screen instanceof com.myriad.client.gui.lobby.TrainScreen) {
                     mc.setScreenAndShow(null);
                 }
                 return;
@@ -58,6 +73,8 @@ public final class LobbyClient {
                 mc.setScreenAndShow(null);
             } else if (screen instanceof LobbyScreen lobby) {
                 lobby.update();
+            } else if (screen instanceof AiLobbyScreen aiScreen) {
+                aiScreen.update();
             }
         });
     }
@@ -75,6 +92,11 @@ public final class LobbyClient {
     }
 
     public static LobbyNetworking.Snapshot snapshot() { return current; }
+    public static AiLobbySnapshotPayload aiSnapshot() { return currentAi; }
+
+    public static void sendAiAction(String action, long token, String splitMode, String configJson) {
+        Packets.sendToServer(new AiLobbyActionPayload(action, token, splitMode, configJson));
+    }
     public static boolean drafting() {
         return current != null && current.participant() && !current.picker().isEmpty();
     }
@@ -101,6 +123,7 @@ public final class LobbyClient {
 
     public static void clear() {
         current = null;
+        currentAi = null;
         openDraftWhenReady = false;
         lastConflict = null;
         keyCheckTicks = 0;
@@ -112,7 +135,7 @@ public final class LobbyClient {
         if (current == null && !refresh) return;
         long token = switch (action) {
             case "refresh" -> 0;
-            case "lock", "preselect" -> current.pickToken();
+            case "lock", "preselect", "show_pick" -> current.pickToken();
             case "propose" -> current.proposalToken();
             default -> current.queueToken();
         };

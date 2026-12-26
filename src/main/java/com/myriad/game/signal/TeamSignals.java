@@ -95,16 +95,30 @@ public final class TeamSignals {
         if(contextChanged()){
             resetContext(server); bindContext();
         }
-        boolean changed=ACTIVE.removeIf(a->{var p=server.getPlayerList().getPlayer(a.entry.sender());
+        boolean changed=ACTIVE.removeIf(a->{var p=com.myriad.game.ai.AiMatchRuntime.resolveHero(server, a.entry.sender());
             return p==null||!playing(p)||teamOf(p)!=a.team||PlayerDataProvider.get(p).getFaction()!=a.team
                     ||!Objects.equals(PlayerDataProvider.get(p).getCharacterId(),a.role)||!p.level().dimension().identifier().toString().equals(a.dimension)
                     ||p.level().getGameTime()>=a.until;});
-        RATES.keySet().removeIf(id->server.getPlayerList().getPlayer(id)==null);
-        ATTEMPTS.keySet().removeIf(id->server.getPlayerList().getPlayer(id)==null);
-        FEEDBACK.keySet().removeIf(id->server.getPlayerList().getPlayer(id)==null);
+        RATES.keySet().removeIf(id->com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id)==null);
+        ATTEMPTS.keySet().removeIf(id->com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id)==null);
+        FEEDBACK.keySet().removeIf(id->com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id)==null);
         SENT.removeIf(id->server.getPlayerList().getPlayer(id)==null);
         if(changed||server.getTickCount()%5==0)publish(server);
     }
+    public static List<TeamSignalsPayload.Entry> activeSignalsFor(Faction team, net.minecraft.server.level.ServerLevel level) {
+        if (team == null || level == null) return List.of();
+        long now = level.getGameTime();
+        String dim = level.dimension().identifier().toString();
+        List<TeamSignalsPayload.Entry> out = new ArrayList<>();
+        for (Active a : ACTIVE) {
+            if (a.team == team && a.dimension.equals(dim) && a.until > now) {
+                var e = a.entry;
+                out.add(new TeamSignalsPayload.Entry(e.serial(), e.sender(), e.name(), e.kind(), e.position(), (int) (a.until - now)));
+            }
+        }
+        return List.copyOf(out);
+    }
+
     private static void publish(MinecraftServer server){for(var p:server.getPlayerList().getPlayers()){
         Faction team=teamOf(p);var list=new ArrayList<TeamSignalsPayload.Entry>();
         if(playing(p)&&team!=null&&team==PlayerDataProvider.get(p).getFaction()&&(p.isAlive()&&!p.isSpectator()||HeroRespawnSystem.isWaiting(p)))

@@ -14,8 +14,8 @@ import java.util.*;
 public final class EmergencyStrut extends RivetSkill {
     public static final double RESONANCE_RADIUS = 2.5, ALLY_FACTOR = .8;
     public static final float RESONANCE_RATIO = .6f;
-    public static final double ALLY_RADIUS = 3, ANCHOR_RADIUS = 4, KNOCKBACK_FACTOR = .5;
-    public static final int SHIELD_TICKS = 40, ANCHOR_REFUND_TICKS = 40;
+    public static final double ALLY_RADIUS = 4, ANCHOR_RADIUS = 4, KNOCKBACK_FACTOR = .5;
+    public static final int SHIELD_TICKS = 50, ANCHOR_REFUND_TICKS = 40;
     private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 95, 27.5f, .5f);
 
     @Override public java.util.List<SupportAmount> supportAmounts() { return java.util.List.of(SHIELD); }

@@ -27,7 +27,7 @@ public final class DraftScreen extends Screen {
     private final Set<String> knownLocks = new HashSet<>();
     private final Map<String, Long> flashes = new HashMap<>();
     private int rowOffset, columns, visibleRows, cellWidth, cellHeight, left, centerWidth;
-    private Button confirm, guide, previous, next;
+    private Button confirm, showPickBtn, guide, previous, next;
 
     public DraftScreen() { super(Component.translatable("screen.myriad.pick.title")); }
     @Override public boolean isPauseScreen() { return false; }
@@ -49,14 +49,23 @@ public final class DraftScreen extends Screen {
             int col = i % columns, row = i / columns - rowOffset;
             addRenderableWidget(new RoleButton(roles[i], left + col * cellWidth, TOP + row * cellHeight));
         }
-        int lockWidth = Math.min(110, Math.max(56, width / 5));
-        int guideWidth = Math.min(92, lockWidth);
+        int lockWidth = Math.min(104, Math.max(52, width / 5));
+        int showWidth = Math.min(92, lockWidth);
+        int guideWidth = Math.min(76, lockWidth);
         confirm = addRenderableWidget(LobbyTheme.primaryButton(width - lockWidth - 6, height - 25, lockWidth, 20,
                 Component.translatable("lobby.myriad.draft.lock"), b -> {
             Snapshot s = LobbyClient.snapshot();
             if (canLock(s)) LobbyClient.send("lock", s.preselected());
         }));
-        guide = action(width - lockWidth - guideWidth - 10, height - 25, guideWidth, "lobby.myriad.draft.guide", b -> {
+        showPickBtn = addRenderableWidget(LobbyTheme.button(width - lockWidth - showWidth - 10, height - 25, showWidth, 20,
+                Component.translatable("lobby.myriad.draft.show_pick"), b -> {
+            Snapshot s = LobbyClient.snapshot();
+            Seat self = me(s);
+            if (s == null || self == null || !self.role().isEmpty()) return;
+            boolean alreadyShown = !self.shownRole().isEmpty() && self.shownRole().equals(s.preselected());
+            LobbyClient.send("show_pick", alreadyShown ? "" : s.preselected());
+        }));
+        guide = action(width - lockWidth - showWidth - guideWidth - 14, height - 25, guideWidth, "lobby.myriad.draft.guide", b -> {
             var s = LobbyClient.snapshot();
             var role = s == null ? null : CharacterType.byId(s.preselected());
             if (role != null) minecraft.setScreenAndShow(new CharacterGuideScreen(this, role));
@@ -101,6 +110,17 @@ public final class DraftScreen extends Screen {
     }
     private void updateButtons(Snapshot s) {
         confirm.active = canLock(s);
+        if (showPickBtn != null) {
+            boolean is3v3 = s != null && "3v3".equals(s.arena());
+            Seat self = me(s);
+            boolean canShow = is3v3 && self != null && self.role().isEmpty()
+                    && (!s.preselected().isEmpty() && !taken(s, s.preselected()) || !self.shownRole().isEmpty());
+            showPickBtn.visible = is3v3;
+            showPickBtn.active = canShow;
+            boolean sameShown = self != null && !self.shownRole().isEmpty() && self.shownRole().equals(s.preselected());
+            showPickBtn.setMessage(Component.translatable(
+                    sameShown ? "lobby.myriad.draft.unshow_pick" : "lobby.myriad.draft.show_pick"));
+        }
         guide.active = s != null && !s.preselected().isEmpty();
         if (previous != null) { previous.active = rowOffset > 0; next.active = rowOffset < maxOffset(); }
     }
@@ -168,9 +188,26 @@ public final class DraftScreen extends Screen {
             g.text(font, font.plainSubstrByWidth(seat.name(), Math.max(1, x + w - tx - 3)), tx, y + 3, current ? GOLD : PAPER);
             if (h >= 25) {
                 var role = CharacterType.byId(seat.role());
-                String status = role != null ? Component.translatable(role.nameKey()).getString()
-                        : Component.translatable(current ? "screen.myriad.pick.selecting" : "screen.myriad.pick.unselected").getString();
-                g.text(font, font.plainSubstrByWidth(status, x + w - tx - 2), tx, y + 14, MUTED);
+                var shown = role == null ? CharacterType.byId(seat.shownRole()) : null;
+                String status;
+                int statusColor = MUTED;
+                if (role != null) {
+                    // Avoid repeating hero name for AI seats ("[AI] 赤霄"); show AI difficulty/assist tag instead.
+                    status = seat.ai() && !seat.aiTag().isBlank()
+                            ? seat.aiTag()
+                            : Component.translatable(role.nameKey()).getString();
+                    if (seat.ai() && seat.aiTag().contains("%")) statusColor = 0xFFF2B649;
+                } else if (shown != null) {
+                    status = Component.translatable("lobby.myriad.draft.shown_tag",
+                            Component.translatable(shown.nameKey())).getString();
+                    statusColor = 0xFF7FD9B8;
+                } else if (seat.ai() && !seat.aiTag().isBlank()) {
+                    status = seat.aiTag();
+                    if (seat.aiTag().contains("%")) statusColor = 0xFFF2B649;
+                } else {
+                    status = Component.translatable(current ? "screen.myriad.pick.selecting" : "screen.myriad.pick.unselected").getString();
+                }
+                g.text(font, font.plainSubstrByWidth(status, x + w - tx - 2), tx, y + 14, statusColor);
             }
             if (locked) sprite(g,"match/lock", x + w - 9, y + h - 10, 8, 8);
             else if (current) g.fill(x, y + 2, x + 3, y + h - 3, GOLD);

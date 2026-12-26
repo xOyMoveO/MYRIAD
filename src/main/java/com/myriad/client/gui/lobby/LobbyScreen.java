@@ -18,8 +18,9 @@ public final class LobbyScreen extends Screen {
     private final boolean afterRemake;
     private String shownOffer = "";
     private final List<Button> actions = new ArrayList<>();
+    private boolean showSpectate, watching;
     private boolean queued, training, showProposal, realmManaged;
-    private Button main, propose, train, exitRealm;
+    private Button main, aiMatch, propose, train, exitRealm;
     private int scroll, maximum;
     private String previewArena = "";
     private Identifier previewTexture;
@@ -56,8 +57,20 @@ public final class LobbyScreen extends Screen {
         int footerY = top + panelHeight - 26;
         int motionW = Math.min(132, (panelWidth - 32) / 2);
         actions.clear();
+        watching = s != null && "watching".equals(s.reason());
+        showSpectate = canSpectate(s);
+        if (showSpectate) {
+            action(watching ? "stop_spectating" : "spectate", true, () -> {
+                LobbyClient.send(watching ? "stop_spectating" : "spectate", "");
+                onClose();
+            });
+        }
         String joinLabel = afterRemake ? "results.requeue" : "join";
         main = action(queued ? "leave" : joinLabel, !queued, () -> LobbyClient.send(queued ? "leave" : "join", ""));
+        var aiSnap = LobbyClient.aiSnapshot();
+        String aiBtnKey = aiSnap != null && aiSnap.inviteActive() ? "ai_invite_open"
+                : (aiSnap != null && aiSnap.soloMode() ? "ai_solo" : "ai_fill");
+        aiMatch = action(aiBtnKey, false, () -> Minecraft.getInstance().setScreenAndShow(new AiLobbyScreen(this)));
         shownOffer = s == null ? "" : s.remakeOfferId();
         if (!shownOffer.isEmpty()) {
             String offer = shownOffer;
@@ -94,6 +107,12 @@ public final class LobbyScreen extends Screen {
         return b;
     }
 
+    private static boolean canSpectate(LobbyNetworking.Snapshot s) {
+        var match = LobbyClient.aiSnapshot();
+        return s != null && !s.participant() && !s.training() && !"disabled".equals(s.reason())
+                && ("watching".equals(s.reason()) || match != null && "PLAYING".equals(match.activeMatchPhase()));
+    }
+
     public void update() {
         if (main == null) return;
         var s = LobbyClient.snapshot();
@@ -105,6 +124,7 @@ public final class LobbyScreen extends Screen {
         }
         if (((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
                 || ((s != null && s.realmManaged()) != realmManaged)
+                || showSpectate != canSpectate(s) || watching != (s != null && "watching".equals(s.reason()))
                 || !shownOffer.equals(s == null ? "" : s.remakeOfferId())
                 || (queued && (s.capacity() == 6) != showProposal)) {
             boolean enteredTraining = s != null && s.training() && !training;
@@ -117,7 +137,14 @@ public final class LobbyScreen extends Screen {
             return;
         }
         main.active = s != null && (queued || !s.participant() && !"disabled".equals(s.reason()));
-        train.active = s != null && !s.participant() && !"disabled".equals(s.reason());
+        if (aiMatch != null) {
+            var aiSnap = LobbyClient.aiSnapshot();
+            String aiBtnKey = aiSnap != null && aiSnap.inviteActive() ? "ai_invite_open"
+                    : (aiSnap != null && aiSnap.soloMode() ? "ai_solo" : "ai_fill");
+            aiMatch.setMessage(label(aiBtnKey));
+            aiMatch.active = s != null && !s.participant() && !"disabled".equals(s.reason());
+        }
+        train.active = !watching && s != null && !s.participant() && !"disabled".equals(s.reason());
         if (propose != null) propose.active = s.canPropose();
         if (exitRealm != null) exitRealm.active = s != null && !s.participant();
 
@@ -169,6 +196,20 @@ public final class LobbyScreen extends Screen {
             if (queued) result.add(label("position", s.position(), s.waitedSeconds() / 60,
                     String.format(java.util.Locale.ROOT, "%02d", s.waitedSeconds() % 60)));
             if (s.voteSeconds() >= 0) result.add(label("proposal", s.count() / 2, s.count() / 2, s.voteSeconds()));
+            var aiSnap = LobbyClient.aiSnapshot();
+            if (aiSnap != null) {
+                if (aiSnap.inviteActive()) {
+                    result.add(Component.translatable("lobby.myriad.ai.banner_active",
+                            aiSnap.hostName(), aiSnap.remainingSeconds()));
+                } else if (aiSnap.activeMatchHumans() + aiSnap.activeMatchAis() > 0
+                        && !"WAITING".equals(aiSnap.activeMatchPhase())) {
+                    result.add(aiSnap.activeMatchAis() > 0
+                            ? Component.translatable("lobby.myriad.ai.match_occupied_ai",
+                                    aiSnap.activeMatchHumans(), aiSnap.activeMatchAis(), aiSnap.activeMatchPhase())
+                            : Component.translatable("lobby.myriad.ai.match_occupied_human",
+                                    aiSnap.activeMatchHumans(), aiSnap.activeMatchPhase()));
+                }
+            }
             if (!s.reason().isEmpty()) result.add(label("reason." + s.reason()));
             if (queued && !showProposal && s.voteSeconds() < 0) result.add(label("full_only"));
             if (queued && showProposal && s.voteSeconds() < 0 && s.reason().isEmpty()) result.add(label("early_rule"));

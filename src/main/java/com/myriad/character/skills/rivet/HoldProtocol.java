@@ -10,7 +10,7 @@ import java.util.*;
 
 /** The fixed region survives anchor replacement and terrain destruction, but belongs to its caster's lifecycle. */
 public final class HoldProtocol extends RivetSkill {
-    public static final double ANCHOR_RANGE = 10, ZONE_RADIUS = 4, INCOMING_DAMAGE_FACTOR = .85, HAMMER_EXTENSION_FACTOR = 1.25;
+    public static final double ANCHOR_RANGE = 10, ZONE_RADIUS = 4, INCOMING_DAMAGE_FACTOR = .80, HAMMER_EXTENSION_FACTOR = 1.25;
     public static final float ALLY_RATIO = .5f;
     public static final int ZONE_TICKS = 120;
     private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 142, 62.5f, .6f);

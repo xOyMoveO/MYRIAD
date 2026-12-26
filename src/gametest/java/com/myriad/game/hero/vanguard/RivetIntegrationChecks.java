@@ -685,7 +685,7 @@ public final class RivetIntegrationChecks {
         float splashBefore = splashTarget.getHealth();
         basicAttack(rivet, mainTarget);
         h.assertTrue(splashTarget.getHealth() < splashBefore,
-                "Build7: Precision Breach basic deals 30% pressure wave splash to reachable enemy within 2b");
+                "Build7: Precision Breach basic deals 50% pressure wave splash to reachable enemy within 2.5b");
         h.assertTrue(PlayerDataProvider.get(splashTarget).getBuff("g1_root") == 0
                 && PlayerDataProvider.get(splashTarget).getBuff("g1_stun") == 0,
                 "Build7: Precision Breach splash applies zero CC");

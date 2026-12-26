@@ -160,6 +160,7 @@ public final class VanillaSession {
     }
 
     private static void restore(ServerPlayer player, boolean teleportToOrigin) {
+        com.myriad.game.lobby.MatchSpectators.restoreMode(player);
         Origin preLobby = readPreLobbyOrigin(player);
         com.myriad.player.EntityState.data(player).remove(BEFORE_LOBBY_KEY);
         var target = (AttachmentTarget) player;

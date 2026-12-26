@@ -16,9 +16,12 @@
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
+| `game/ai/` | 无客户端 AI 参赛席位、首批 6 人池（`AiHeroPool`）、自然选角（`AiDraftSelector`）、服务端玩家实体（`AiHeroPlayer`）、内存连接适配、权威运动控制、合法动作网关、数值辅助执行与停摆恢复/清场运行时（`AiMatchRuntime`） |
+| `game/ai/engine/` | 分层感知与 3D 视线／特权战术情报（`AiObservation`、`AiPerceptionBuilder`）、三档反应延迟与失联记忆（`AiReactionBuffer`）、敌方泉水／塔后防线与防御建筑安全法典（`AiTerritorySafety`）、`noBlockCollision` 物理精确 C-space 1 格 3D 导航网格、宽体扫掠走廊、O(1) 流场＋在线受阻修复、平地疾跑跳与闭环防切角导航器（`AiArenaNavGrid`、`AiNavigator`）、团队集火／实弹闪避／基地危急强制回防／PvE 意图门控微操（`AiMicroEngine`）、错峰预算调度、近战跳劈触发与降级遥测（`AiSchedulerBudget`、`AiTacticalBrain`） |
+| `game/ai/tactics/` | 阵营级正交分工与时空 ETA 调度指挥（`AiTeamCoordinator`）、樱隙 3v3 宏观推进、水晶危急远端回城、刷野承诺、动态辅助跟防与裂隙蟹外圈站位（`AiMacroPlanner`）、7 种团队信号协作与冲突裁决（`AiTeamSignalCoordinator`）、6 角色双流派动态养成、永久属性攒钱保护与战略视野插眼（`AiProgressionManager`）、首批 6 角色招牌打法、近战跳劈下落窗同步、位移安全门控与落霞拟真拉弓节奏路由（`AiHeroCombatRouter`、`AiBrainFactory`） |
 | `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
-| `game/lobby/` | 大厅系统、匹配队列、安全区、大厅实体/星盘、早退重开与全量重置 |
+| `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
 | `game/signal/` | 团队信号规则、目标、轮盘几何与回城 |
 | `integration/` | 次元之界（Zero Realm）接入会话、核心校验、参与态、重连与退出恢复 |

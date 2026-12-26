@@ -33,9 +33,9 @@ final class RivetSkillEffects {
         return switch (skill) {
             case BreachRhythm ignored -> "冲击锤或破城冲击实际撞墙（含钢钉路障）并获得强化后，窗口内下一次普通攻击直接有效命中";
             case ImpactHammer ignored -> switch (id) {
-                case "wall_collision" -> "准星附近首敌被冲击锤有效击退，且在撞墙奖励窗口内实际撞墙；带【护盾重压】与破城共享一次施放后储盾附伤";
+                case "wall_collision" -> "扇形内每名敌人被冲击锤有效击退，且在撞墙奖励窗口内实际撞墙；带【护盾重压】与破城共享一次施放后储盾附伤";
                 case "anchor_shockwave" -> "【惯性重锤】撞墙/钢钉路障或固守协议阵内壁咚时，以撞击点为中心释放半径 3 格震波（破城撞碎路障为双倍）";
-                default -> "锤击扇区内的合法敌方单位";
+                default -> "锤击扇区内每名合法敌人分别承受一次全额直伤";
             };
             case BreachCharge ignored -> id.equals("wall_collision")
                     ? "被带行的首名敌人在本次冲锋中实际撞墙"
@@ -99,6 +99,8 @@ final class RivetSkillEffects {
                 add(effects, skill, "plunge_radius", "range", ImpactHammer.PLUNGE_RADIUS, "blocks", "PLUNGE_RADIUS", "空中向下惯性锤落地减速范围", "on_landing", NONE);
                 add(effects, skill, "medium_push", "displacement", ImpactHammer.MEDIUM_PUSH, "blocks", "MEDIUM_PUSH", "二级惯性推距", "on_effective_hit", NONE);
                 add(effects, skill, "light_push", "displacement", ImpactHammer.LIGHT_PUSH, "blocks", "LIGHT_PUSH", "一级惯性推距", "on_effective_hit", NONE);
+                add(effects, skill, "arc_degrees", "range", ImpactHammer.ARC_DEGREES, "degrees", "ARC_DEGREES",
+                        "范围伤害与击退共用扇形角度", "on_cast_commit", NONE);
                 add(effects, skill, "hit_range", "range", ImpactHammer.HIT_RANGE, "blocks", "HIT_RANGE",
                         "快按扇区内敌方单位，判身体碰撞箱", "on_cast_commit", NONE);
                 add(effects, skill, "max_charge_hit_range", "range", ImpactHammer.MAX_CHARGE_HIT_RANGE, "blocks", "MAX_CHARGE_HIT_RANGE",
@@ -114,7 +116,7 @@ final class RivetSkillEffects {
                 add(effects, skill, "perfect_wall_bonus", "damage_multiplier", ImpactHammer.PERFECT_WALL_BONUS, "ratio", "PERFECT_WALL_BONUS",
                         "完美锚击基础墙伤增幅比例（与满蓄加算，仅作用基础墙伤）", "on_wall_collision", NONE);
                 add(effects, skill, "push", "displacement", ImpactHammer.PUSH_DISTANCE, "blocks", "PUSH_DISTANCE",
-                        "准星附近首敌有效受击，且无蓄压、惯性或固守区域延长；碰撞和推移减免可截断", "on_effective_hit", NONE);
+                        "扇形内每名敌人有效受击，且无蓄压、惯性或固守区域延长；碰撞和推移减免可截断", "on_effective_hit", NONE);
                 add(effects, skill, "max_charge_push", "displacement", ImpactHammer.MAX_CHARGE_PUSH_DISTANCE, "blocks", "MAX_CHARGE_PUSH_DISTANCE",
                         "满蓄（0.8秒）基础击退距离", "on_effective_hit", NONE);
                 add(effects, skill, "inertia_push", "displacement", ImpactHammer.INERTIA_PUSH_DISTANCE, "blocks", "INERTIA_PUSH_DISTANCE",
@@ -151,7 +153,7 @@ final class RivetSkillEffects {
                 add(effects, skill, "perfect_strike_recovery", "timing", TacticalAnchor.PERFECT_STRIKE_RECOVERY_TICKS, "ticks", "PERFECT_STRIKE_RECOVERY_TICKS",
                         "【完美锚击】将本次锚击恢复缩短至 4 秒，换锚不重置", "on_anchor_strike", REAL);
                 add(effects, skill, "reclaim_ticks", "timing", TacticalAnchor.RECLAIM_TICKS, "ticks", "RECLAIM_TICKS",
-                        "蹲伏 W 锁定 8 格内可见自有装置回收耗时（冷却中亦可启动）", "on_reclaim_start", REAL);
+                        "蹲伏 W 锁定 10 格内可见自有装置回收耗时（冷却中亦可启动）", "on_reclaim_start", REAL);
                 add(effects, skill, "barricade_reclaim_lock", "timing", TacticalAnchor.BARRICADE_RECLAIM_LOCK_TICKS, "ticks", "BARRICADE_RECLAIM_LOCK_TICKS",
                         "钢钉路障部署首秒禁止回收", "on_placement_commit", REAL);
                 add(effects, skill, "reclaim_cooldown_refund_ratio", "cooldown_refund", TacticalAnchor.RECLAIM_COOLDOWN_REFUND_RATIO, "ratio", "RECLAIM_COOLDOWN_REFUND_RATIO",
@@ -208,8 +210,11 @@ final class RivetSkillEffects {
                 inapplicable(effects, skill, "damage", "control", "heal");
             }
             case BreachCharge ignored -> {
+                add(effects, skill, "contact_radius", "range", BreachCharge.CONTACT_RADIUS, "blocks", "CONTACT_RADIUS",
+                        "冲锋基础判定半径，另加通用突进容差 0.25 格后扩展目标碰撞箱", "during_motion", NONE);
                 add(effects, skill, "side_push", "displacement", BreachCharge.SIDE_PUSH, "blocks", "SIDE_PUSH", "后续敌人侧推一次", "on_effective_hit", NONE);
-                add(effects, skill, "carry_turn", "angle", BreachCharge.CARRY_TURN, "degrees", "CARRY_TURN", "携敌累计转向", "during_motion", NONE);
+                add(effects, skill, "turn_per_tick", "angular_speed", BreachCharge.TURN_PER_TICK, "degrees/tick", "TURN_PER_TICK", "每行动刻最大转向角度", "during_motion", ACTION);
+                add(effects, skill, "carry_turn", "angle", BreachCharge.CARRY_TURN, "degrees", "CARRY_TURN", "夹持首敌后重新计算的累计转向", "during_motion", NONE);
                 add(effects, skill, "turn", "angle", BreachCharge.TURN, "degrees", "TURN", "累计转向", "during_motion", NONE);
                 add(effects, skill, "medium_windup", "windup", BreachCharge.MEDIUM_WINDUP, "ticks", "MEDIUM_WINDUP", "二级惯性前摇", "on_cast_request", ACTION);
                 add(effects, skill, "light_windup", "windup", BreachCharge.LIGHT_WINDUP, "ticks", "LIGHT_WINDUP", "一级惯性前摇", "on_cast_request", ACTION);

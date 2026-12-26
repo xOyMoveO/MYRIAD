@@ -26,10 +26,12 @@ public final class ModState {
         return enabled;
     }
 
-    /** Per-player active gate: in Zero Realm sessions, only joined Myriad members are active. */
+    /** Per-player active gate: in Zero Realm sessions, only joined Myriad human members or registered match AI are active. */
     public static boolean isActiveFor(Player player) {
         if (!enabled || player == null) return false;
-        return !RealmSession.isManaged() || RealmSession.isMember(player.getUUID());
+        if (!RealmSession.isManaged()) return true;
+        return RealmSession.isMember(player.getUUID())
+                || com.myriad.game.ai.AiMatchRuntime.isRegisteredAi(player);
     }
 
     public static void setEnabled(boolean value) {

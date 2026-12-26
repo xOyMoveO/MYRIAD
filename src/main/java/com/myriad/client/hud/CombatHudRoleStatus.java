@@ -7,6 +7,7 @@ import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.character.skills.fenjue.FlameSlashSkill;
 import com.myriad.character.skills.fenjue.FlameStepSkill;
 import com.myriad.character.skills.fenjue.LavaCageSkill;
+import com.myriad.character.skills.rivet.RivetInertia;
 import com.myriad.character.skills.rivet.StationArmor;
 import com.myriad.client.state.LuoxiaPoseClient;
 import com.myriad.client.state.SulanClientState;
@@ -859,7 +860,7 @@ final class CombatHudRoleStatus {
             float dist = ClientDataHolder.syncedCounter("g1_rivet_travel") / 10f;
             rows.add(new Row(label("rivet_inertia", ClientDataHolder.syncedCounter("g1_rivet_tier"),
                     String.format(java.util.Locale.ROOT, "%.1f", dist), secondsWithUnit(inertia)), AMBER,
-                    Math.clamp(inertia / 24F, 0F, 1F)));
+                    Math.clamp(inertia / (float) RivetInertia.INERTIA_TICKS, 0F, 1F)));
         }
         int rhythm = buffs.getOrDefault("g1_rivet_rhythm", 0);
         if (rhythm > 0 && (hasSkill(state, "rivet_breach_rhythm") || state.passive() == null)) {

@@ -129,25 +129,34 @@ public final class KeyHintOverlay {
         Component key = keyName(hint.binding);
         int cap = font.width(key) + 2 * CAP_PADDING;
         int rowWidth = font.width(action) + GAP + cap;
+        float scale = com.myriad.client.hud.HudGeometry.viewportScale(gui.guiWidth(), gui.guiHeight());
         int right = gui.guiWidth() - MARGIN;
         int available = right - MARGIN;
-        if (rowWidth > available) return;
+        int scaledRowW = (int) Math.ceil(rowWidth * scale);
+        int scaledCapH = (int) Math.ceil(CAP_HEIGHT * scale);
+        if (scaledRowW > available) return;
         var occupied = occupied(gui);
         if ("shuo".equals(com.myriad.client.ClientDataHolder.characterId()) && mc.options.getCameraType().isFirstPerson()) {
             int y=gui.guiHeight()*3/5;
             occupied.add(new ScreenRectangle(gui.guiWidth()/2,y,gui.guiWidth()/2,gui.guiHeight()-y));
         }
-        if (hint == Hint.INFO && renderWithSkills(gui, mc, action, key, rowWidth, cap, right, available, occupied)) return;
-        int top = findTop(right - rowWidth, right, gui.guiHeight() - MARGIN, CAP_HEIGHT, occupied);
-        if (top >= 0) drawRow(gui, font, hint, action, key, top, right, cap);
+        if (hint == Hint.INFO && renderWithSkills(gui, mc, action, key, rowWidth, cap, right, available, occupied, scale)) return;
+        int top = findTop(right - scaledRowW, right, gui.guiHeight() - MARGIN, scaledCapH, occupied);
+        if (top >= 0) {
+            gui.pose().pushMatrix();
+            gui.pose().translate(right, top);
+            gui.pose().scale(scale);
+            drawRow(gui, font, hint, action, key, 0, 0, cap);
+            gui.pose().popMatrix();
+        }
     }
 
     private static boolean renderWithSkills(GuiGraphicsExtractor gui, Minecraft mc, Component action, Component key,
-            int rowWidth, int cap, int right, int available, List<ScreenRectangle> occupied) {
+            int rowWidth, int cap, int right, int available, List<ScreenRectangle> occupied, float scale) {
         List<SkillHint> missing = unboundSkills();
         if (missing.isEmpty()) return false;
         Font font = mc.font;
-        int wrap = Math.min(available, 230);
+        int wrap = Math.min((int) Math.floor(available / Math.max(0.5f, scale)), 230);
         List<Line> lines = new ArrayList<>();
         String recommendations = missing.stream().map(slot -> text("recommendation", slot.name(), slot.slot()).getString())
                 .collect(Collectors.joining(text("separator").getString()));
@@ -174,13 +183,19 @@ public final class KeyHintOverlay {
             int width = rowWidth;
             for (int line = 0; line < count; line++) width = Math.max(width, font.width(lines.get(line).text()));
             int rise = count * lineHeight + GAP;
-            int top = findTop(right - width, right, gui.guiHeight() - MARGIN, rise + CAP_HEIGHT, occupied);
+            int scaledW = (int) Math.ceil(width * scale);
+            int scaledH = (int) Math.ceil((rise + CAP_HEIGHT) * scale);
+            int top = findTop(right - scaledW, right, gui.guiHeight() - MARGIN, scaledH, occupied);
             if (top < 0) continue;
+            gui.pose().pushMatrix();
+            gui.pose().translate(right, top);
+            gui.pose().scale(scale);
             for (int line = 0; line < count; line++) {
                 Line label = lines.get(line);
-                gui.text(font, label.text(), right - font.width(label.text()), top + line * lineHeight, label.color());
+                gui.text(font, label.text(), -font.width(label.text()), line * lineHeight, label.color());
             }
-            drawRow(gui, font, Hint.INFO, action, key, top + rise, right, cap);
+            drawRow(gui, font, Hint.INFO, action, key, rise, 0, cap);
+            gui.pose().popMatrix();
             return true;
         }
         return false;

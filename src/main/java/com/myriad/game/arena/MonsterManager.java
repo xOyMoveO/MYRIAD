@@ -205,6 +205,64 @@ public final class MonsterManager {
     private static long activeMatchStart = Long.MIN_VALUE;
     private static long nextBossSpawnAt = Long.MAX_VALUE;
 
+    public record CampSnapshot(
+            UUID entityId,
+            String spawnPointId,
+            String typeId,
+            boolean riftCrab,
+            Vec3 pos,
+            boolean alive,
+            float health,
+            float maxHealth,
+            long respawnAtTick) {}
+
+    /** Seat-safe camp snapshot: live monsters require team vision; respawn & pre-first-spawn timers respect team visibility. */
+    public static List<CampSnapshot> campSnapshotsFor(ServerLevel level, Faction team) {
+        if (level == null) return List.of();
+        List<CampSnapshot> out = new ArrayList<>();
+        Set<String> reportedPointIds = new HashSet<>();
+        for (var entry : STATES.entrySet()) {
+            State s = entry.getValue();
+            if (s.entity == null || !s.entity.isAlive() || s.modHealth <= 0f) continue;
+            if (s.spawnPointId != null) reportedPointIds.add(s.spawnPointId);
+            Vec3 pos = s.entity.position();
+            boolean crab = s.type == MonsterType.CHERRY_RIFT_CRAB;
+            if (team == null || com.myriad.game.lane.VisionSystem.seesObjective(level, team, pos)) {
+                out.add(new CampSnapshot(entry.getKey(), s.spawnPointId, s.type.getId(), crab,
+                        pos, true, s.modHealth, s.modMaxHealth, -1L));
+            }
+        }
+        for (var entry : RESPAWN.entrySet()) {
+            PendingRespawn p = entry.getValue();
+            if (p.pointId != null) reportedPointIds.add(p.pointId);
+            boolean crab = p.type == MonsterType.CHERRY_RIFT_CRAB;
+            boolean visibleTimer = crab || team == null || p.seenBy.contains(team);
+            if (visibleTimer) {
+                out.add(new CampSnapshot(null, p.pointId, p.type.getId(), crab,
+                        Vec3.atCenterOf(entry.getKey()), false, 0f, 0f, p.at));
+            }
+        }
+        long matchStart = activeMatchStart;
+        if (matchStart == Long.MIN_VALUE) {
+            GameManager gm = GameManager.get();
+            if (gm != null && gm.getMatchStartTime() >= 0) {
+                matchStart = gm.getMatchStartTime();
+            }
+        }
+        if (matchStart != Long.MIN_VALUE) {
+            for (SpawnPoint point : SPAWN_POINTS.values()) {
+                if (point.largeRandom() || point.type == null) continue;
+                if (INITIAL_SPAWNED_POINTS.contains(point.id) || reportedPointIds.contains(point.id)) continue;
+                boolean crab = point.type == MonsterType.CHERRY_RIFT_CRAB;
+                if (team != null && !crab) continue;
+                long spawnAt = matchStart + firstSpawnDelay(point.type);
+                out.add(new CampSnapshot(null, point.id, point.type.getId(), crab,
+                        Vec3.atBottomCenterOf(point.pos), false, 0f, (float) initialHealth(point.type, 0), spawnAt));
+            }
+        }
+        return List.copyOf(out);
+    }
+
     public static MonsterType typeOf(LivingEntity entity) {
         State s = STATES.get(entity.getUUID());
         return s == null ? null : s.type;
@@ -889,6 +947,7 @@ public final class MonsterManager {
             gold = Math.min(gold, supply.goldPigTeamGoldCap() / MatchArena.Mode.RIFT.teamSize);
         }
         int xp=MatchBalance.farmReward(killer,supply.campXp(type.getXp()),true);
+        int killerPaidGold = gold;
         if (type.isTeamGold()) {
             GameManager manager = GameManager.get();
             Faction killerFaction = manager == null ? null : manager.factionOf(killer);
@@ -899,8 +958,9 @@ public final class MonsterManager {
                 if (killerFaction == null && p != killer) continue;
                 PlayerData pd = PlayerDataProvider.get(p);
                 if (pd != null) {
-                    pd.addGold(gold);
-                    if(p != killer) com.myriad.network.payload.RewardFloatPayload.send(p, victim, gold, 0);
+                    int paid = PlayerDataProvider.grantMatchGold(p, pd, gold);
+                    if (p == killer) killerPaidGold = paid;
+                    if(p != killer) com.myriad.network.payload.RewardFloatPayload.send(p, victim, paid, 0);
                     if (type == MonsterType.GOLD_PIG) {
                         pd.setGoldWindUntil(windUntil);
                     }
@@ -909,19 +969,19 @@ public final class MonsterManager {
             }
             MatchMessages.send(killer, MatchMessages.Tone.OBJECTIVE,
                     Component.translatable("message.myriad.mob_team_gold",
-                            Component.translatable(type.getNameKey()), gold));
+                            Component.translatable(type.getNameKey()), killerPaidGold));
             if (type == MonsterType.GOLD_PIG) {
                 MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
                         Component.translatable("message.myriad.buff_gold_wind"));
             }
         } else {
-            data.addGold(gold);
+            killerPaidGold = PlayerDataProvider.grantMatchGold(killer, data, gold);
             MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
                     Component.translatable("message.myriad.mob_kill",
-                            Component.translatable(type.getNameKey()), xp, gold));
+                            Component.translatable(type.getNameKey()), xp, killerPaidGold));
         }
         com.myriad.player.LevelSystem.addXp(killer, data, xp);
-        com.myriad.network.payload.RewardFloatPayload.send(killer, victim, gold, xp);
+        com.myriad.network.payload.RewardFloatPayload.send(killer, victim, killerPaidGold, xp);
         if (type.getBuff() != null) {
             long now = victim.level().getGameTime();
             if ("spirit".equals(type.getBuff())) {

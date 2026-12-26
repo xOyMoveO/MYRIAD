@@ -11,20 +11,22 @@ import com.myriad.combat.effect.SilenceSystem;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** The broad hammer hits several enemies; only the nearest aim-line contact is pushed. */
+/** Each effective hit pushes independently. Overlapping shockwaves share one damage budget per victim. */
 public final class ImpactHammer extends RivetSkill {
-    public static final int WALL_ROOT_TICKS = 10, ANCHOR_ROOT_TICKS = 16, WINDUP_TICKS = 6,
+    public static final int WALL_ROOT_TICKS = 14, ANCHOR_ROOT_TICKS = 20, WINDUP_TICKS = 6,
             MAX_CHARGE_TICKS = 16, SHOCKWAVE_SLOW_TICKS = 30;
-    public static final double HIT_RANGE = 3, MAX_CHARGE_HIT_RANGE = 3.5, SHOCKWAVE_RADIUS = 3.0;
+    public static final int ARC_DEGREES = 140;
+    public static final double HIT_RANGE = 3.5, MAX_CHARGE_HIT_RANGE = 4, SHOCKWAVE_RADIUS = 3.0;
     public static final double PUSH_DISTANCE = 2, MAX_CHARGE_PUSH_DISTANCE = 3.0,
             ANCHORED_PUSH_DISTANCE = 2.5, INERTIA_PUSH_DISTANCE = 3.5;
     public static final float SHOCKWAVE_SLOW = 0.35f, FULL_CHARGE_DIRECT_BONUS = 0.15f,
@@ -55,9 +57,9 @@ public final class ImpactHammer extends RivetSkill {
     private static final Map<UUID, Charge> CHARGES = new HashMap<>();
     private static final Map<UUID, PendingRelease> PENDING = new HashMap<>();
 
-    private static final AbilityDamageFormula DIRECT = AbilityDamageFormula.physicalFromSpell(75, 25, .50f, 5f / 14)
+    private static final AbilityDamageFormula DIRECT = AbilityDamageFormula.bonusPhysical(110, 30, 5f / 14)
             .segment("skill.myriad.damage.direct_hit", 1);
-    private static final AbilityDamageFormula WALL = AbilityDamageFormula.physicalFromSpell(29, 10, .20f, 1f / 7)
+    private static final AbilityDamageFormula WALL = AbilityDamageFormula.bonusPhysical(45, 12, 1f / 7)
             .segment("skill.myriad.damage.wall_collision", 1);
     public static final AbilityDamageFormula SHOCKWAVE = AbilityDamageFormula.physicalFromSpell(45, 15, .30f, .25f)
             .segment("skill.myriad.damage.anchor_shockwave", 1);
@@ -218,31 +220,17 @@ public final class ImpactHammer extends RivetSkill {
         var direction = c.forward(1);
         var targets = c.enemies(c.player.position(), hitRange + 0.8).stream()
                 .filter(t -> BasicAttackSystem.inMeleeArc(c.player.position(), direction, t.getBoundingBox(), hitRange,
-                        Math.toRadians(55))).toList();
-        var eye = c.player.getEyePosition();
-        var rayEnd = eye.add(c.player.getLookAngle().scale(hitRange + 0.5));
-        LivingEntity primary = null;
-        double closest = Double.POSITIVE_INFINITY;
-        for (var target : targets) {
-            var box = target.getBoundingBox().inflate(.35);
-            // After cutting the cable the eye may already be inside the expanded hitbox.
-            Vec3 contact = box.contains(eye) ? eye : box.clip(eye, rayEnd).orElse(null);
-            if (contact != null && contact.distanceToSqr(eye) < closest) {
-                primary = target;
-                closest = contact.distanceToSqr(eye);
-            }
-        }
-        boolean primaryHit = false;
-        for (var target : targets) {
-            boolean effective = c.damage(target, directDamage, DamageCalc.Kind.PHYSICAL);
-            if (target == primary) primaryHit = effective;
-        }
-        RivetBarricades.onSkillCone(c, c.player.position(), direction, hitRange, 110);
-        RivetVfx.hammer(c, inertia);
-        if (primaryHit && primary != null && primary.isAlive()) {
-            double distance = pushDistance(chargeRatio, tier, HoldProtocol.extendsHammer(c.player, primary));
-            RivetPush.start(c, primary, direction, distance, baseWallDamage, chargeWallBonus,
-                    WALL_ROOT_TICKS, ANCHOR_ROOT_TICKS, true, inertia);
+                        Math.toRadians(ARC_DEGREES / 2.0))).toList();
+        // Resolve the whole cleave before any immediate wall impact can trigger a wave.
+        var hits = targets.stream().filter(t -> c.damage(t, directDamage, DamageCalc.Kind.PHYSICAL)).toList();
+        RivetBarricades.onSkillCone(c, c.player.position(), direction, hitRange, ARC_DEGREES);
+        RivetVfx.hammer(c, inertia, hitRange);
+        Set<UUID> waveHits = new HashSet<>();
+        for (var target : hits) {
+            if (!target.isAlive()) continue;
+            double distance = pushDistance(chargeRatio, tier, HoldProtocol.extendsHammer(c.player, target));
+            RivetPush.start(c, target, direction, distance, baseWallDamage, chargeWallBonus,
+                    WALL_ROOT_TICKS, ANCHOR_ROOT_TICKS, true, inertia, waveHits);
         }
     }
 
@@ -261,12 +249,13 @@ public final class ImpactHammer extends RivetSkill {
         });
     }
 
-    static float triggerShockwave(AbilityRuntime.Cast c, Vec3 center, float multiplier) {
+    static float triggerShockwave(AbilityRuntime.Cast c, Vec3 center, float multiplier, Set<UUID> waveHits) {
         if (c == null || c.player == null || multiplier <= 0f) return 0f;
         var hammer = FirstGroupSkills.node("rivet", 2);
         AbilityRuntime.Cast waveCast = hammer != null ? AbilityRuntime.context(c.player, hammer) : c;
         float damage = SHOCKWAVE.value(waveCast) * multiplier;
         for (var enemy : c.enemies(center, SHOCKWAVE_RADIUS)) {
+            if (!waveHits.add(enemy.getUUID())) continue;
             if (c.damage(enemy, damage, DamageCalc.Kind.PHYSICAL, false)) {
                 c.slow(enemy, SHOCKWAVE_SLOW, SHOCKWAVE_SLOW_TICKS);
             }

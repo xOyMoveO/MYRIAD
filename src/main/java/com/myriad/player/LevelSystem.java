@@ -51,6 +51,9 @@ public final class LevelSystem {
         if (!com.myriad.game.ModState.isActiveFor(player) || amount < 0) {
             return;
         }
+        if (amount > 0) {
+            amount = com.myriad.game.ai.AiMatchRuntime.scaleIncome(player, amount);
+        }
         Faction faction = data.getFaction();
         if (faction == null) {
             faction = Faction.GUARDIAN; // 未分阵营时仍使用相同成长规则，实际开局前不产生经验

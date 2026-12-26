@@ -123,7 +123,7 @@ public final class TacticalBeltAndHubChecks {
                 "Tactical belt defaults to lower-left corner");
         h.assertTrue(combatDefaults.x() == .50F && combatDefaults.y() == 1F,
                 "Combat skill panel defaults to bottom-center");
-        for (var size : new int[][]{{320, 180}, {427, 240}, {640, 360}, {960, 540}}) {
+        for (var size : new int[][]{{320, 180}, {384, 216}, {427, 240}, {480, 270}, {640, 360}, {960, 540}}) {
             var box = HudGeometry.at(Element.BELT, beltDefaults, size[0], size[1]);
             h.assertTrue(box.x() == CombatHudLayout.GAP
                             && box.y() + box.h() == size[1] - CombatHudLayout.GAP
@@ -155,6 +155,19 @@ public final class TacticalBeltAndHubChecks {
             if (size[0] >= 640) {
                 h.assertTrue(!combat.attackRow(),
                         "Combat panel uses wide dual side-slot MOBA layout at " + size[0] + "x" + size[1]);
+            }
+            var minimap = HudGeometry.at(Element.MINIMAP, HudLayoutConfig.defaults(Element.MINIMAP), size[0], size[1]);
+            if (size[0] <= 480 && size[1] <= 270) {
+                h.assertTrue(minimap.h() <= size[1] * 0.45F && cb.height() <= size[1] * 0.22F,
+                        "Large GUI scale auto-shrinks default minimap and combat HUD to keep view clear at "
+                                + size[0] + "x" + size[1] + " (minimap=" + minimap.h() + ", combat=" + cb.height() + ")");
+                h.assertTrue(box.w() < TacticalBeltPolicy.BELT_WIDTH && combat.scale() < 0.75F,
+                        "Large GUI scale trims belt and combat HUD scales cleanly at " + size[0] + "x" + size[1]);
+            }
+            if (size[0] >= 800 && size[1] >= 450) {
+                h.assertTrue(HudGeometry.viewportScale(size[0], size[1]) == 1.0F && combat.scale() == 1.0F
+                                && minimap.w() == com.myriad.client.render.MinimapOverlay.SIZE,
+                        "Roomy GUI scale preserves full 1.0 default HUD sizing at " + size[0] + "x" + size[1]);
             }
             // Creative/spectator vanilla hotbar clearance
             Bounds vanilla = CombatHudLayout.hotbar(size[0], size[1], 0, 0);

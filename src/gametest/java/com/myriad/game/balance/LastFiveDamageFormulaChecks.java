@@ -69,12 +69,12 @@ public final class LastFiveDamageFormulaChecks {
         verifyRole(helper, CharacterType.RIVET, 65,
                 skill("rivet_station_armor", 5),
                 skill("rivet_breach_rhythm", 5, physical(30, 68.4, 3.75)),
-                skill("rivet_impact_hammer", 5, physical(90, 190, 5.357143), physical(35, 75, 2.142857), physical(54, 114, 3.75)),
+                skill("rivet_impact_hammer", 5, physical(110, 230, 5.357143), physical(45, 93, 2.142857), physical(54, 114, 3.75)),
                 skill("rivet_tactical_anchor", 5),
                 skill("rivet_emergency_strut", 7),
                 skill("rivet_tow_cable", 7),
                 skill("rivet_hold_protocol", 3),
-                skill("rivet_breach_charge", 3, physical(170, 296.5, 9), physical(45, 79.5, 3)));
+                skill("rivet_breach_charge", 3, physical(200, 340, 9), physical(60, 100, 3)));
         verifyRole(helper, CharacterType.LUOXIA, 100,
                 skill("luoxia_chase_dusk", 5),
                 skill("luoxia_steady_dusk", 5, physical(121, 141, 18.15)),

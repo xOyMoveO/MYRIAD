@@ -53,7 +53,7 @@
       "source": "src/main/java/com/myriad/character/skills/rivet/BreachCharge.java",
       "prepayWindup": "commit_windup",
       "motion": "motion_duration",
-      "events": [{"kind": "damage", "effect": "direct_hit", "at": 0, "radius": "dash_range", "speed": 0.5}]
+      "events": [{"kind": "damage", "effect": "direct_hit", "at": 0, "radius": "dash_range", "speed": 0.75}]
     }
   },
   "execution": {

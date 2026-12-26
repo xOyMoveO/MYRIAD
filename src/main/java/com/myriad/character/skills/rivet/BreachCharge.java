@@ -6,22 +6,22 @@ import com.myriad.combat.DamageCalc;
 import net.minecraft.server.level.ServerPlayer;
 import java.util.List;
 
-/** Limited-steering ten-block charge; the first effective enemy is driven until the charge stops. */
+/** Limited-steering fifteen-block charge; the first effective enemy is driven until the charge stops. */
 public final class BreachCharge extends RivetSkill {
-    private static final AbilityDamageFormula DIRECT = AbilityDamageFormula.physicalFromSpell(147.5f, 63.25f, .75f, .60f)
+    private static final AbilityDamageFormula DIRECT = AbilityDamageFormula.bonusPhysical(200, 70, .60f)
             .segment("skill.myriad.damage.direct_hit", 1);
-    private static final AbilityDamageFormula WALL = AbilityDamageFormula.physicalFromSpell(37.5f, 17.25f, .25f, .20f)
+    private static final AbilityDamageFormula WALL = AbilityDamageFormula.bonusPhysical(60, 20, .20f)
             .segment("skill.myriad.damage.wall_collision", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(DIRECT, WALL);
     }
 
-    public static final double DISTANCE = 10;
+    public static final double DISTANCE = 15, CONTACT_RADIUS = .65;
     public static final int WINDUP_TICKS = 14, INERTIA_WINDUP_TICKS = 7, MOTION_TICKS = 20,
             WALL_ROOT_TICKS = 16, ANCHOR_ROOT_TICKS = 20, BARRICADE_ROOT_TICKS = 24;
     public static final int LIGHT_WINDUP = 10, MEDIUM_WINDUP = 8;
-    public static final double TURN = 12, CARRY_TURN = 6, SIDE_PUSH = .6;
+    public static final double TURN_PER_TICK = 3, TURN = 30, CARRY_TURN = 18, SIDE_PUSH = .6;
 
     public static int windup(int tier) {
         return switch (tier) {
@@ -49,7 +49,7 @@ public final class BreachCharge extends RivetSkill {
     }
     @Override public void release(AbilityRuntime.Cast c) {
         var direction = c.forward(1);
-        c.actionDashCarrying(direction.scale(DISTANCE), MOTION_TICKS, .45, TURN, CARRY_TURN, (target, heading, carrying) -> {
+        c.actionDashCarrying(direction.scale(DISTANCE), MOTION_TICKS, CONTACT_RADIUS, TURN_PER_TICK, TURN, CARRY_TURN, (target, heading, carrying) -> {
             boolean effective = c.damage(target, DIRECT.value(c), DamageCalc.Kind.PHYSICAL);
             if (carrying) {
                 var side = new net.minecraft.world.phys.Vec3(heading.z, 0, -heading.x);
