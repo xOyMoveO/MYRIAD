@@ -215,6 +215,15 @@ public final class ZeroRealmChecks {
             connector.accept(playerB);
             check.accept(active.test(playerB) && LobbyMap.isLobby(playerB.level()),
                     "Player B joins active Myriad session");
+            connector.accept(playerB);
+            check.accept(RealmSession.members().size() == 2 && active.test(playerA) && active.test(playerB),
+                    "Repeated admission preserves both independent player sessions");
+            com.myriad.game.FullGameReset.execute(server);
+            check.accept(active.test(playerA) && active.test(playerB)
+                            && LobbyMap.isLobby(playerA.level()) && LobbyMap.isLobby(playerB.level())
+                            && RealmSession.readCoreGameId(server, core) == RealmSession.MYRIAD_GAME_ID
+                            && VanillaSession.hasSnapshot(playerA) && VanillaSession.hasSnapshot(playerB),
+                    "Reset returns both members to the lobby without releasing their core or inventory snapshots");
             InteractionResult exitClick = UseEntityCallback.EVENT.invoker().interact(
                     playerA, lobby, InteractionHand.MAIN_HAND, exitInteraction, new EntityHitResult(exitInteraction));
             check.accept(exitClick == InteractionResult.FAIL && !active.test(playerA) && active.test(playerB)

@@ -6,6 +6,8 @@ import com.myriad.game.lobby.LobbySystem;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.game.training.TrainingGround;
 import com.myriad.game.training.TrainingMode;
+import com.myriad.integration.RealmSession;
+import com.myriad.network.BattleSnapshots;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,6 +49,10 @@ public final class FullGameReset {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (ModState.isActiveFor(player)) {
                 com.myriad.player.EntityState.data(player).putString(KEY, generation);
+                // The host forwards /reset to /myriad reset. Keep membership and publish the final lobby state.
+                if (RealmSession.isManaged() && RealmSession.isMember(player.getUUID())) {
+                    BattleSnapshots.syncPlayerHud(player, true);
+                }
             }
         }
         server.getPlayerList().saveAll();
