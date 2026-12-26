@@ -565,11 +565,15 @@ public final class RivetBarricades {
     }
 
     public static Vec3 onBasicSegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, UUID flightId) {
+        Vec3 device = com.myriad.character.skills.qinuo.OrbitDevices.segment(attacker,from,to,radius,1,flightId,true);
+        if (device != null) return device;
         return onEnemySegment(attacker, from, to, radius, "basic:" + flightId);
     }
 
     public static Vec3 onSkillSegment(Cast c, Vec3 from, Vec3 to, double radius) {
         if (c == null || c.player == null || !c.committed()) return null;
+        Vec3 device = com.myriad.character.skills.qinuo.OrbitDevices.segment(c.player,from,to,radius,1,c,true);
+        if (device != null) return device;
         return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId());
     }
 
@@ -638,6 +642,7 @@ public final class RivetBarricades {
     }
 
     public static void onSkillArea(Cast c, Vec3 center, Vec3 sightOrigin, double radius) {
+        if (c != null) com.myriad.character.skills.qinuo.OrbitDevices.area(c,center,sightOrigin,radius);
         if (c == null || c.player == null || BARRICADES.isEmpty() || center == null) return;
         String key = "skill:" + c.player.getUUID() + ":" + c.castId();
         for (Barricade b : new ArrayList<>(BARRICADES.values())) {

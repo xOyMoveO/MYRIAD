@@ -83,8 +83,10 @@ public final class TrainingActions {
                     player.sendSystemMessage(Component.translatable("message.myriad.no_character"));
                     return;
                 }
+                int lesson=com.myriad.character.skills.qinuo.QinuoState.trainingStep(player);
                 AbilityRuntime.clear(player);
                 data.refundAllSkillPointsForTraining();
+                com.myriad.character.skills.qinuo.QinuoState.resumeTraining(player,lesson);
                 data.setSkillPoints(Math.clamp(data.getLevel(), 1, LevelSystem.maxLevel(data)));
                 data.clearSkillCooldowns();
                 ModShieldSystem.clearFor(player);
@@ -93,6 +95,7 @@ public final class TrainingActions {
             }
             case "refresh" -> {
                 data.clearSkillCooldowns();
+                com.myriad.character.skills.qinuo.QinuoState.refill(player);
                 com.myriad.character.skills.cendu.SidestepThrust.refillCharges(player);
             }
             case "health" -> PlayerHealthSystem.fill(player);

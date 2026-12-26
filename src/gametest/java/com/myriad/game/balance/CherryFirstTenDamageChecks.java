@@ -334,7 +334,8 @@ public final class CherryFirstTenDamageChecks {
                     if (id.equals("g1_fenjue_n1") || id.equals("g2_chixiao_n1")) {
                         int expectedHits = id.equals("g1_fenjue_n1") ? 2 : 1;
                         double expected = trial.skill.damageFormulas().getFirst()
-                                .value(AbilityRuntime.context(trial.caster, trial.skill)) * 100 / 145;
+                                .value(AbilityRuntime.context(trial.caster, trial.skill)) * 100
+                                / (145 + 6 * (PlayerDataProvider.get(trial.target).getLevel() - 1));
                         helper.assertTrue(hits.size() == expectedHits && hits.stream().allMatch(v -> Math.abs(v - expected) < .04),
                                 id + " public cast reaches enemy Tianxing for each advertised stroke: " + hits + ", expected " + expected);
                     }

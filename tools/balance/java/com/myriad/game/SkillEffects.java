@@ -79,6 +79,7 @@ final class SkillEffects {
             new RoleCoverageEntry("rivet", RoleCoverage.DEDICATED),
             new RoleCoverageEntry("luoxia", RoleCoverage.DEDICATED),
             new RoleCoverageEntry("cendu", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("qinuo", RoleCoverage.DEDICATED),
             new RoleCoverageEntry("jie", RoleCoverage.DEDICATED)
     );
 
@@ -129,6 +130,7 @@ final class SkillEffects {
         if (skill.role().equals("tianxing")) return TianxingSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("yike")) return YikeSkillEffects.damageCondition(skill);
         if (skill.role().equals("rivet")) return RivetSkillEffects.damageCondition(skill, id);
+        if (skill.role().equals("qinuo")) return skill.description();
         if (skill.role().equals("jie")) return skill.description();
         if (skill.role().equals("cendu")) return CenduSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("shuo")) return ShuoSkillEffects.damageCondition(skill, id);
@@ -191,6 +193,7 @@ final class SkillEffects {
             case "tianxing" -> TianxingSkillEffects.add(effects, skill);
             case "yike" -> YikeSkillEffects.add(effects, skill);
             case "rivet" -> RivetSkillEffects.add(effects, skill);
+            case "qinuo" -> QinuoSkillEffects.add(effects,skill);
             case "jie" -> {
                 var values = new java.util.TreeMap<String, Object>();
                 values.put("rank_cap", skill.maxRank());
