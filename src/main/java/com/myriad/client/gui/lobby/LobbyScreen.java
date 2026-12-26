@@ -18,6 +18,7 @@ public final class LobbyScreen extends Screen {
     private final boolean afterRemake;
     private String shownOffer = "";
     private final List<Button> actions = new ArrayList<>();
+    private boolean showSpectate, watching;
     private boolean queued, training, showProposal, realmManaged;
     private Button main, aiMatch, propose, train, exitRealm;
     private int scroll, maximum;
@@ -56,6 +57,14 @@ public final class LobbyScreen extends Screen {
         int footerY = top + panelHeight - 26;
         int motionW = Math.min(132, (panelWidth - 32) / 2);
         actions.clear();
+        watching = s != null && "watching".equals(s.reason());
+        showSpectate = canSpectate(s);
+        if (showSpectate) {
+            action(watching ? "stop_spectating" : "spectate", true, () -> {
+                LobbyClient.send(watching ? "stop_spectating" : "spectate", "");
+                onClose();
+            });
+        }
         String joinLabel = afterRemake ? "results.requeue" : "join";
         main = action(queued ? "leave" : joinLabel, !queued, () -> LobbyClient.send(queued ? "leave" : "join", ""));
         var aiSnap = LobbyClient.aiSnapshot();
@@ -98,6 +107,12 @@ public final class LobbyScreen extends Screen {
         return b;
     }
 
+    private static boolean canSpectate(LobbyNetworking.Snapshot s) {
+        var match = LobbyClient.aiSnapshot();
+        return s != null && !s.participant() && !s.training() && !"disabled".equals(s.reason())
+                && ("watching".equals(s.reason()) || match != null && "PLAYING".equals(match.activeMatchPhase()));
+    }
+
     public void update() {
         if (main == null) return;
         var s = LobbyClient.snapshot();
@@ -109,6 +124,7 @@ public final class LobbyScreen extends Screen {
         }
         if (((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
                 || ((s != null && s.realmManaged()) != realmManaged)
+                || showSpectate != canSpectate(s) || watching != (s != null && "watching".equals(s.reason()))
                 || !shownOffer.equals(s == null ? "" : s.remakeOfferId())
                 || (queued && (s.capacity() == 6) != showProposal)) {
             boolean enteredTraining = s != null && s.training() && !training;
@@ -128,7 +144,7 @@ public final class LobbyScreen extends Screen {
             aiMatch.setMessage(label(aiBtnKey));
             aiMatch.active = s != null && !s.participant() && !"disabled".equals(s.reason());
         }
-        train.active = s != null && !s.participant() && !"disabled".equals(s.reason());
+        train.active = !watching && s != null && !s.participant() && !"disabled".equals(s.reason());
         if (propose != null) propose.active = s.canPropose();
         if (exitRealm != null) exitRealm.active = s != null && !s.participant();
 

@@ -59,11 +59,15 @@ public final class ControlStatusOverlay {
             rows.add(new Row(Component.translatable(key), 0xFFB5CFFF));
         }
         if (rows.isEmpty()) return;
-        var mc = Minecraft.getInstance(); int width = Math.max(80, Math.min(312, mc.getWindow().getGuiScaledWidth() - 18));
+        var mc = Minecraft.getInstance();
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        float hudScale = com.myriad.client.hud.HudGeometry.viewportScale(sw, sh);
+        int width = Math.max(80, Math.min(312, Math.round((sw - 18) / Math.max(0.5f, hudScale))));
         var wrapped = rows.stream().map(row -> font.split(row.text, width - 16)).toList();
         int height = wrapped.stream().mapToInt(p -> p.size() * 11 + 9).sum() + 5;
-        float scale = Math.min(1, mc.getWindow().getGuiScaledHeight() * .32f / Math.max(1, height));
-        float x = mc.getWindow().getGuiScaledWidth() * .5f, top = mc.getWindow().getGuiScaledHeight() * .14f;
+        float scale = Math.min(hudScale, sh * .32f / Math.max(1, height));
+        float x = sw * .5f, top = sh * .14f;
         gui.pose().pushMatrix(); gui.pose().translate(x, top); gui.pose().scale(scale);
         int left = -width / 2; gui.fill(left, 0, left + width, height, 0xE5101926);
         int y = 5;

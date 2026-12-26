@@ -145,6 +145,10 @@ public final class BattleSnapshots {
             }
         }
         var buffs = data.getBuffs();
+        if (buffs.containsKey("recall")) {
+            buffs.put(com.myriad.game.lobby.RecallSystem.DURATION_KEY,
+                    com.myriad.game.lobby.RecallSystem.channelDuration(player));
+        }
         if ("fenjue".equals(data.getCharacterId())) {
             com.myriad.character.skills.fenjue.FurnaceHeat.appendTimers(player, buffs);
         }

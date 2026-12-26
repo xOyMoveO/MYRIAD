@@ -3,6 +3,7 @@ package com.myriad.game.lobby;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.training.TrainingGround;
 import java.util.*;
@@ -12,10 +13,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.Component;
 import com.myriad.player.PlayerDataProvider;
 
-/** Eight-second server-authoritative recall; no teleport destination is accepted from clients. */
+/** Server-authoritative recall; no teleport destination is accepted from clients. */
 public final class RecallSystem {
-    public static final int DURATION = 160;
-    private record Channel(Vec3 origin, long until, Faction faction) { }
+    public static final String DURATION_KEY = "recall_duration";
+    private record Channel(Vec3 origin, long until, Faction faction, int duration) { }
     private static final Map<UUID, Channel> CHANNELS = new HashMap<>();
     private RecallSystem() { }
     private static boolean eligible(ServerPlayer p) {
@@ -32,8 +33,9 @@ public final class RecallSystem {
         if (LaneSystem.respawnPoint(faction)==null) {
             p.sendSystemMessage(Component.translatable("message.myriad.recall_no_base"));return;
         }
-        CHANNELS.put(p.getUUID(),new Channel(p.position(),p.level().getGameTime()+DURATION,faction));
-        PlayerDataProvider.get(p).setBuff("recall",DURATION);
+        int duration = MatchArena.active() == MatchArena.Mode.DUEL ? 5 * 20 : 8 * 20;
+        CHANNELS.put(p.getUUID(),new Channel(p.position(),p.level().getGameTime()+duration,faction,duration));
+        PlayerDataProvider.get(p).setBuff("recall",duration);
         PlayerDataProvider.syncToClient(p);
     }
     public static void tick(ServerPlayer p) {
@@ -60,6 +62,10 @@ public final class RecallSystem {
             com.myriad.client.particle.ParticleEffects.ring(p.level(),p.position(),.7,12,.35F,.8F,.9F);
             PlayerDataProvider.syncToClient(p);
         }
+    }
+    public static int channelDuration(ServerPlayer p) {
+        Channel channel = CHANNELS.get(p.getUUID());
+        return channel == null ? 0 : channel.duration();
     }
     public static boolean isChanneling(ServerPlayer p) {
         return p != null && CHANNELS.containsKey(p.getUUID());

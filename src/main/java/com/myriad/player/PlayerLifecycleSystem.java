@@ -41,6 +41,7 @@ import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.LobbyEntities;
 import com.myriad.game.lobby.LobbySystem;
+import com.myriad.game.lobby.MatchSpectators;
 import com.myriad.game.arena.MapSystem;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchArena;
@@ -177,6 +178,10 @@ public final class PlayerLifecycleSystem {
         LobbyEntities.tick(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!managedRealm || ModState.isActiveFor(player)) {
+                // Vanilla spectator teleports can target players in other dimensions.
+                if (player.isSpectator() && MatchSpectators.watching(player) && !MatchArena.isArenaLevel(player.level())) {
+                    MatchSpectators.leave(player);
+                }
                 BaseRules.tick(player);
             }
         }
@@ -251,6 +256,7 @@ public final class PlayerLifecycleSystem {
             }
         }
 
+        MatchSpectators.leave(player);
         TrainingGround.onLogin(player);
         if (!ModState.isEnabled()) {
             VanillaSession.restore(player);

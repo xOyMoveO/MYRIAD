@@ -107,16 +107,8 @@ public class HudOverlay implements HudElement {
     }
 
     private static final int LINE_HEIGHT = 12;
-    /** 界面适配基准宽度（guiScale=2、854 宽窗口），guiScale 越大文本整体收缩，保证完整显示 */
-    private static final float FIT_REF_WIDTH = 427.0f;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
     private static final int HIGHLIGHT_COLOR = 0xFF55FFFF;
-
-    /** 适配玩家界面尺寸的缩放因子：guiScale 越大（屏幕逻辑宽越小）文本越小，保证完整显示 */
-    private static float fitScale() {
-        float w = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        return Math.min(1.0f, w / FIT_REF_WIDTH);
-    }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, DeltaTracker delta) {
@@ -161,10 +153,6 @@ public class HudOverlay implements HudElement {
         Component notice = LobbyHudPolicy.resolveNotice(false, LobbyClient.snapshot(), seconds, data.characterId());
         drawNoticeBanner(gui, font, notice);
         if (data.combatActive() || data.combatPreparing()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.INFO, () -> {
-            float s = fitScale();
-            int line = (int) (LINE_HEIGHT * s);
-            gui.pose().pushMatrix();
-            gui.pose().scale(s);
             int x = 6;
             int y = 6;
             Component faction = Component.literal("阵营: " + ClientDataHolder.factionName())
@@ -182,12 +170,11 @@ public class HudOverlay implements HudElement {
             }
             boolean occluded = combatLayout != null && Minecraft.getInstance().gui.screen() instanceof ChatScreen
                     && (overlapsInfoRow(gui, combatLayout.bounds(), x, y, font.width(faction), font.lineHeight)
-                    || objective != null && overlapsInfoRow(gui, combatLayout.bounds(), x, y + line, font.width(objective), font.lineHeight));
+                    || objective != null && overlapsInfoRow(gui, combatLayout.bounds(), x, y + LINE_HEIGHT, font.width(objective), font.lineHeight));
             if (!occluded) {
                 gui.text(font, faction, x, y, HIGHLIGHT_COLOR);
-                if (objective != null) gui.text(font, objective, x, y + line, TEXT_COLOR);
+                if (objective != null) gui.text(font, objective, x, y + LINE_HEIGHT, TEXT_COLOR);
             }
-            gui.pose().popMatrix();
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
@@ -369,7 +356,8 @@ public class HudOverlay implements HudElement {
         int ticks = ClientDataHolder.buffTicks("recall");
         if (ticks <= 0) return;
         String text=Component.translatable("hud.myriad.recall",String.format(java.util.Locale.ROOT,"%.1f",ticks/20.0)).getString();
-        float progress=1.0F-ticks/(float)com.myriad.game.lobby.RecallSystem.DURATION;
+        int duration = ClientDataHolder.syncedCounter(com.myriad.game.lobby.RecallSystem.DURATION_KEY);
+        float progress = 1.0F - ticks / (float)Math.max(ticks, duration);
         CastProgressBar.draw(gui,font,text,progress);
     }
 

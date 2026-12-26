@@ -116,11 +116,13 @@ public final class DamageFloater {
             y = Math.max(6, y);
             y = Math.min(mc.getWindow().getGuiScaledHeight() - 8, y);
             String text = String.valueOf(e.amount());
+            float baseScale = Math.max(0.68f, com.myriad.client.hud.HudGeometry.viewportScale(
+                    mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()));
             if (e.crit()) {
                 // 暴击：按伤害类型着色（物理=红 / 法术=蓝 / 真实=白）+ 加粗 + 弹性放大，更醒目
                 float t = age / LIFETIME_TICKS;
                 float bounce = 1.0f + 0.7f * (float) Math.exp(-t * 5.0f);
-                float scale = CRIT_SCALE * bounce;
+                float scale = CRIT_SCALE * bounce * baseScale;
                 gui.pose().pushMatrix();
                 gui.pose().translate(x, y);
                 // 光晕：放大 1.3 倍半透明同色文字垫底
@@ -133,6 +135,12 @@ public final class DamageFloater {
                 gui.text(font, net.minecraft.network.chat.Component.literal(text)
                                 .withStyle(net.minecraft.ChatFormatting.BOLD),
                         -font.width(text) / 2, 0, color);
+                gui.pose().popMatrix();
+            } else if (baseScale < 0.99f) {
+                gui.pose().pushMatrix();
+                gui.pose().translate(x, y);
+                gui.pose().scale(baseScale);
+                gui.text(font, text, -font.width(text) / 2, 0, color);
                 gui.pose().popMatrix();
             } else {
                 gui.text(font, text, x - font.width(text) / 2, y, color);

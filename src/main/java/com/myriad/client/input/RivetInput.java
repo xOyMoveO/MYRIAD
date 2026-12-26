@@ -242,25 +242,22 @@ public final class RivetInput {
         Vec3 flatDir = new Vec3(player.getLookAngle().x, 0, player.getLookAngle().z);
         if (flatDir.lengthSqr() < 1e-6) return;
         flatDir = flatDir.normalize();
-        Vec3 eye = player.getEyePosition();
-        Vec3 rayEnd = eye.add(player.getLookAngle().scale(hitRange + 0.5));
-        net.minecraft.world.entity.LivingEntity primary = null;
-        double bestDist = Double.MAX_VALUE;
+        boolean found = false;
         for (var e : level.entitiesForRendering()) {
-            if (!(e instanceof net.minecraft.world.entity.LivingEntity le) || le == player || !le.isAlive() || le.isSpectator()) {
-                continue;
-            }
-            if (le.position().distanceToSqr(player.position()) > (hitRange + 1.0) * (hitRange + 1.0)) continue;
-            var hit = le.getBoundingBox().inflate(0.35).clip(eye, rayEnd);
-            if (hit.isPresent()) {
-                double d2 = hit.get().distanceToSqr(eye);
-                if (d2 < bestDist) {
-                    bestDist = d2;
-                    primary = le;
-                }
+            if (e instanceof net.minecraft.world.entity.LivingEntity le && le != player && le.isAlive()
+                    && !le.isSpectator() && !player.isAlliedTo(le)
+                    && com.myriad.combat.BasicAttackSystem.inMeleeArc(player.position(), flatDir,
+                            le.getBoundingBox(), hitRange, Math.toRadians(ImpactHammer.ARC_DEGREES / 2.0)) && player.hasLineOfSight(le)) {
+                drawPushLine(mc, le.position().add(0, .9, 0), flatDir, pushDist, hitRange);
+                found = true;
             }
         }
-        Vec3 enemyPos = primary != null ? primary.position().add(0, 0.9, 0) : null;
+        if (!found) drawPushLine(mc, null, flatDir, pushDist, hitRange);
+    }
+
+    private static void drawPushLine(Minecraft mc, Vec3 enemyPos, Vec3 flatDir, double pushDist, double hitRange) {
+        var player = mc.player;
+        var level = mc.level;
         Vec3 wallHit = null;
         boolean hitsOwnBarricade = false;
         if (enemyPos != null) {

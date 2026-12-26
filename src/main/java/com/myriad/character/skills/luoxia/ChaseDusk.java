@@ -30,7 +30,7 @@ final class ChaseDusk extends LuoxiaSkill {
     }
 
     static double attackSpeedPerStack(int rank) {
-        return .15 + .05 * (Math.clamp(rank, 1, 5) - 1);
+        return .05 * Math.clamp(rank, 1, 5);
     }
 
     @Override public void release(Cast c) {}

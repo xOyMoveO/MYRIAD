@@ -12,7 +12,7 @@ import java.util.UUID;
  * 铆钉【惯性重锤】与【护盾重压】状态管理。
  */
 public final class RivetInertia {
-    public static final int INERTIA_TICKS = 24;
+    public static final int INERTIA_TICKS = 32;
     public static final int SHIELD_CRUSH_TICKS = 120;
     public static final float CRUSH_CAP = .08f;
     public static final float SHIELD_CRUSH_RATIO = 0.35f;

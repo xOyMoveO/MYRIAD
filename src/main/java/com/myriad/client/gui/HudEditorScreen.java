@@ -112,7 +112,7 @@ public final class HudEditorScreen extends Screen {
         }
         var b=DpsTracker.position(width,height,90,HudLayoutConfig.state(Element.COMBAT).visible()?panel:null,s);
         if (b==null) b=DpsTracker.position(width,height,90,null,s);
-        return new Box(b.x(),b.y(),b.width(),b.height(),s.scale());
+        return new Box(b.x(),b.y(),b.width(),b.height(),DpsTracker.effectiveScale(width,height,s.scale()));
     }
     private static boolean contains(Box b,double x,double y) {
         return x>=b.x() && x<b.x()+b.w() && y>=b.y() && y<b.y()+b.h();
@@ -171,7 +171,7 @@ public final class HudEditorScreen extends Screen {
         float ax,ay;
         if (selected==Element.COMBAT) {
             ax=(x+b.w()*.5f)/(float)width; ay=(y+b.h())/(float)height;
-        } else if (selected==Element.MINIMAP) {
+        } else if (selected==Element.MINIMAP || selected==Element.BELT) {
             ax=(x-6f)/Math.max(1,width-b.w()-12); ay=(y-6f)/Math.max(1,height-b.h()-12);
         } else {
             float bx=4,by=height-21;
@@ -180,7 +180,9 @@ public final class HudEditorScreen extends Screen {
                 bx=base.x(); by=base.y();
             }
             ax=(x-(bx-selected.defaultX()*width)*b.scale())/width;
-            ay=(y-(by-selected.defaultY()*height)*b.scale())/height;
+            ay=selected==Element.BUFFS
+                    ? (y-by)/(float)height+selected.defaultY()
+                    : (y-(by-selected.defaultY()*height)*b.scale())/height;
         }
         HudLayoutConfig.setTransient(selected,ax,ay,s.scale(),s.visible());
     }

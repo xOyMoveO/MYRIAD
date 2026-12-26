@@ -236,13 +236,13 @@ public final class LuoxiaChecks {
                     }
                     if (i == 1 || i == 2 || i == 3 || i == 4) {
                         AbilityRuntime.hit(p2, pigA, 50, true, "", true, 0);
-                        double expected = .5 * (1 + .15 * Math.min(3, i));
+                        double expected = .5 * (1 + .05 * Math.min(3, i));
                         h.assertTrue(Math.abs(p2.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED) - expected) < 1E-5,
                                 "Chase Dusk rank 1 stack " + i);
                     }
                     if (i == 5) {
                         AbilityRuntime.hit(p2, pigB, 50, true, "", true, 0);
-                        h.assertTrue(Math.abs(p2.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED) - .5 * 1.15) < 1E-5,
+                        h.assertTrue(Math.abs(p2.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED) - .5 * 1.05) < 1E-5,
                                 "Switching target resets Chase Dusk to 1 stack");
                     }
                     if (i == 6) {
@@ -252,9 +252,9 @@ public final class LuoxiaChecks {
                     if (i >= 6 && i <= 9) AbilityRuntime.hit(p2, pigB, 50, true, "", true, 0);
                     if (i == 9) {
                         var mod = p2.getAttribute(com.myriad.registry.ModAttributes.ATTACK_SPEED).getModifier(chaseAsMod);
-                        h.assertTrue(mod != null && Math.abs(mod.amount() - 1.75) < 1E-5
+                        h.assertTrue(mod != null && Math.abs(mod.amount() - 1.25) < 1E-5
                                 && Math.abs(p2.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED) - 2.0) < 1E-5,
-                                "Chase Dusk rank 5 reaches 5 stacks (+175% AS)");
+                                "Chase Dusk rank 5 reaches 5 stacks (+125% AS)");
                         stepStart[0] = p2.position();
                         SkillSystem.cast(p2, CharacterType.SLOT_W);
                     }

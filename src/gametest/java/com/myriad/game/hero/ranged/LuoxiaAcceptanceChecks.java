@@ -428,10 +428,10 @@ public final class LuoxiaAcceptanceChecks {
             h.assertTrue(Math.abs(steadyFullMs - 0.10 * 0.80) < 1e-4 && Math.abs(steadyReleasedMs - 0.10) < 1e-4,
                     "P-B applies -20% MS while full-drawn and restores on release: full=" + steadyFullMs + " after=" + steadyReleasedMs);
             float maxHp = steadyTarget.getMaxHealth();
-            float exp75 = 100f * 1.21f * 1.18f + maxHp * 0.25f * 0.08f;
-            float exp25 = 100f * 1.21f * 1.18f + maxHp * 0.75f * 0.08f;
+            float exp75 = 100f * 1.21f * 1.18f + maxHp * 0.25f * 0.02f;
+            float exp25 = 100f * 1.21f * 1.18f + maxHp * 0.75f * 0.02f;
             h.assertTrue(Math.abs(steadyExec75 - exp75) < 0.6f && Math.abs(steadyExec25 - exp25) < 0.6f
-                            && steadyExec25 > steadyExec75 + 20f,
+                            && Math.abs((steadyExec25 - steadyExec75) - maxHp * 0.01f) < 0.6f,
                     "P-B sweet execute scales accurately with missing HP: 75%=" + steadyExec75 + " 25%=" + steadyExec25);
         }
     }

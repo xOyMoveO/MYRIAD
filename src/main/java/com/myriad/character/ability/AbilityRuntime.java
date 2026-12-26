@@ -1526,7 +1526,7 @@ public final class AbilityRuntime {
             DashEscort hit(LivingEntity target, Vec3 heading, boolean carrying);
         }
 
-        public void actionDashCarrying(Vec3 delta,int ticks,double radius,double turn,double carryTurn,
+        public void actionDashCarrying(Vec3 delta,int ticks,double radius,double turnPerTick,double turn,double carryTurn,
                                        CarryContact capture,Predicate<Vec3> blocked,BiConsumer<Vec3,Double> route){
             if(ticks<=0||delta.lengthSqr()<.0025||data.getBuff("g1_root")>0||data.getBuff("g1_stun")>0)return;
             final int token=++owner.motionToken;final long start=now(),impulse=KnockbackBuffer.impulseToken(player);
@@ -1547,13 +1547,17 @@ public final class AbilityRuntime {
                 void attach(LivingEntity target){
                     if(!hits.add(target.getUUID()))return;
                     var result=capture.hit(target,direction,escort!=null);
-                    if(escort==null)escort=result;
+                    if(escort==null && result!=null){
+                        escort=result;
+                        // Steering before contact must not consume the passenger phase's turn allowance.
+                        turned=0;
+                    }
                 }
                 void steer(double rate){
                     Vec3 aim=forward(1);
                     double angle=Math.atan2(direction.cross(aim).y,direction.dot(aim));
                     double remaining=Math.max(0,Math.toRadians(escort==null?turn:carryTurn)-turned);
-                    double limit=Math.min(remaining,Math.toRadians(1.5)*rate);
+                    double limit=Math.min(remaining,Math.toRadians(turnPerTick)*rate);
                     double change=Math.clamp(angle,-limit,limit);
                     turned+=Math.abs(change);
                     direction=direction.yRot((float)change).normalize();
