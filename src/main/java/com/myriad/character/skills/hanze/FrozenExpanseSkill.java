@@ -66,7 +66,7 @@ public final class FrozenExpanseSkill extends AbilitySkill {
     }
 
     @Override public void recast(Cast c) {
-        shatterExpanse(c, c.memory().count);
+        FrostShatter.resolveBlast(() -> shatterExpanse(c, c.memory().count));
     }
 
     @Override public void selectionPose(Cast c, boolean active) {
@@ -90,20 +90,22 @@ public final class FrozenExpanseSkill extends AbilitySkill {
                 c.buff(RECAST_BUFF, DURATION_TICKS - RECAST_DELAY_TICKS);
                 if (c.player.connection != null) PlayerDataProvider.syncToClient(c.player);
             }
-            if (age > 0 && age % PULSE_TICKS == 0) {
-                int step = age / PULSE_TICKS;
-                c.pulse(at, RADIUS, pulseDmg, DAMAGE.kind());
-                for (var t : c.enemies(at, RADIUS)) {
-                    c.slow(t, SLOW, SLOW_TICKS);
-                    FrostShatter.addStacks(c, t, 1);
+            boolean pulse = age > 0 && age % PULSE_TICKS == 0;
+            if (!pulse && age < DURATION_TICKS) return true;
+            // Keep the last pulse and terminal shatter in one hit, without carrying resets to the next pulse.
+            FrostShatter.resolveBlast(() -> {
+                if (pulse) {
+                    c.pulse(at, RADIUS, pulseDmg, DAMAGE.kind());
+                    for (var t : c.enemies(at, RADIUS)) {
+                        if (!FrostShatter.currentTarget(c, t)) continue;
+                        c.slow(t, SLOW, SLOW_TICKS);
+                        FrostShatter.addStacks(c, t, 1);
+                    }
+                    spawnPulsePillar(c, at, age / PULSE_TICKS);
                 }
-                spawnPulsePillar(c, at, step);
-            }
-            if (age >= DURATION_TICKS) {
-                shatterExpanse(c, token);
-                return false;
-            }
-            return true;
+                if (age >= DURATION_TICKS) shatterExpanse(c, token);
+            });
+            return age < DURATION_TICKS;
         }, () -> {
             if (m.count == token && m.until > 0) {
                 m.until = 0;

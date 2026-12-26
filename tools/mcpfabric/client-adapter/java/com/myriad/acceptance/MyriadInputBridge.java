@@ -296,6 +296,25 @@ public final class MyriadInputBridge implements ClientModInitializer {
             o.addProperty("worldTick", mc.level.getGameTime());
         }
         o.addProperty("platform", "fabric-26.3-sdl");
+        var orbit=com.myriad.client.state.QinuoClient.view();
+        if (orbit!=null) {
+            JsonObject view=new JsonObject();
+            view.addProperty("mode",orbit.mode());
+            view.addProperty("generation",orbit.sequence());
+            view.addProperty("left",orbit.left());
+            view.addProperty("right",orbit.right());
+            view.addProperty("energy",orbit.energy());
+            view.addProperty("ammo",orbit.ammo());
+            view.addProperty("gun",orbit.gun());
+            view.addProperty("core",orbit.core());
+            view.addProperty("wall",orbit.wall());
+            view.addProperty("timer",orbit.timer());
+            view.addProperty("q",orbit.q());
+            view.addProperty("w",orbit.w());
+            view.addProperty("assembly",orbit.assembly());
+            view.addProperty("reload",orbit.reload());
+            o.add("qinuo",view);
+        }
         o.addProperty("character", ClientDataHolder.characterId());
         o.addProperty("modEnabled", ClientDataHolder.modEnabled());
         o.addProperty("training", ClientDataHolder.isTraining());

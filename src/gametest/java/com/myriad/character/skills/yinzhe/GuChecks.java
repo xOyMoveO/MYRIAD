@@ -198,7 +198,7 @@ public final class GuChecks {
             for (boolean reduced : new boolean[]{false, true}) {
                 for (int kind : new int[]{AbilityVfxGeometry.ARC, AbilityVfxGeometry.TRAIL, AbilityVfxGeometry.FLIGHT,
                         AbilityVfxGeometry.SHIELD, AbilityVfxGeometry.SEAL, AbilityVfxGeometry.BURST}) {
-                    var pkt = new AbilityVfxPayload(1, -1, 17, kind == AbilityVfxGeometry.SEAL ? 6 : 2,
+                    var pkt = new AbilityVfxPayload(1, -1, 18, kind == AbilityVfxGeometry.SEAL ? 6 : 2,
                             kind, a, b, 4f, 120f, 12, 0L, false, 1);
                     var quads = GuLayers.build(pkt, 4f, reduced);
                     h.assertTrue(!quads.isEmpty(), "GuLayers emits quads for kind=" + kind + " reduced=" + reduced);

@@ -20,13 +20,13 @@ public final class RosterRetirementChecks {
     private static final Set<String> RETIRED = Set.of(
             "lige", "shenli", "mingzhu", "zhechuan", "guanlan", "luoheng", "xuanjia", "wuxiang", "feiyu", "wanyue");
     private static final Set<String> FINAL_ROSTER = Set.of(
-            "yingxiao", "tianxing", "fenjue", "xuanchen", "sulan", "lingyuan", "hanze", "qingluo", "chixiao", "yunsheng", "shuo", "keheng", "yike", "rivet", "luoxia", "cendu", "jie", "yinzhe");
+            "yingxiao", "tianxing", "fenjue", "xuanchen", "sulan", "lingyuan", "hanze", "qingluo", "chixiao", "yunsheng", "shuo", "keheng", "yike", "rivet", "luoxia", "cendu", "jie", "qinuo", "yinzhe");
 
     public static void verify(GameTestHelper h, ServerPlayer player) {
         var data = PlayerDataProvider.get(player);
         h.assertTrue(Set.copyOf(java.util.Arrays.stream(CharacterType.playableValues()).map(CharacterType::getId).toList()).equals(FINAL_ROSTER)
                 && FirstGroupSkills.ROLES.equals(FINAL_ROSTER),
-                "Registration and the candidate graph agree on eighteen heroes");
+                "Registration and the candidate graph agree on nineteen heroes");
         int candidates = 0;
         for (String id : FINAL_ROSTER) {
             var role = CharacterType.byId(id);
@@ -47,7 +47,7 @@ public final class RosterRetirementChecks {
                     && copied.getGold() == 523 && copied.getMana() == 321,
                     "Valid role, skill and ordinary resources survive save/copy: " + id);
         }
-        h.assertTrue(candidates == 144, "The eighteen-hero roster contains 144 candidates");
+        h.assertTrue(candidates == 152, "The nineteen-hero roster contains 152 candidates");
         verifyRetainedRangedBasics(h, player);
         PlayerDataProvider.chooseCharacter(player, CharacterType.YINGXIAO);
         data.refundAllSkillPointsForTraining();
@@ -89,7 +89,7 @@ public final class RosterRetirementChecks {
         } finally {
             PlayerDataProvider.resetForHostSession(player);
         }
-        System.out.println("[MYRIAD-ROSTER-RETIREMENT] PASS: eighteen heroes/144 candidates, valid save/copy, ten rejected wire IDs/commands, no weapon remapping");
+        System.out.println("[MYRIAD-ROSTER-RETIREMENT] PASS: nineteen heroes/152 candidates, valid save/copy, ten rejected wire IDs/commands, no weapon remapping");
     }
     private static void verifyRetainedRangedBasics(GameTestHelper h, ServerPlayer player) {
         var target = h.spawn(net.minecraft.world.entity.EntityTypes.PIG, new net.minecraft.core.BlockPos(2, 3, 2));

@@ -38,6 +38,10 @@ public final class MageSupportBalanceChecks {
     private static final String BEACON = "g2_yunsheng_ma";
     private static final String SHELTER = "g2_yunsheng_ub";
     private static final List<String> SUPPORT_SHIELDS = List.of(ECHO, BEACON, SHELTER);
+    // Independent Lv4, no-purchase expectations. Both 5.5-block fields cover the three allies.
+    private static final float SPELL = 30 + 3 * 16;
+    private static final float CHORUS_HEAL = (48 + .25F * SPELL) * 1.5F;
+    private static final float CRANE_HEAL = 45 + .32F * SPELL;
 
     private final GameTestHelper h;
     private final List<ServerPlayer> players = new ArrayList<>();
@@ -263,9 +267,18 @@ public final class MageSupportBalanceChecks {
                         "The repeat-support shield is granted in the real primary pressure sequence");
                 h.assertTrue(primary.healing > 0, "The primary receives actual healing");
                 if (heal) {
-                    near(team.get(1).healing, 210, "Four actual Chorus pulses each heal the secondary seat");
+                    // The first 55 magic pressure reaches HP before the first beacon pulse.
+                    // Both later hits land on shields. Healing is capped by that missing HP.
+                    var secondary = team.get(1);
+                    double deficit = secondary.player.getMaxHealth() * .25
+                            + 55 / (1 + secondary.player.getAttributeValue(ModAttributes.MAGIC_RESISTANCE) / 100);
+                    near(secondary.healing, Math.min(deficit, 4 * CHORUS_HEAL),
+                            "Secondary receives four dual-field pulses capped by missing health");
+                    near(secondary.healing + secondary.overflow, 4 * CHORUS_HEAL,
+                            "All four secondary Chorus pulses are accounted for");
                     near(low.healing, 0, "The low-pressure caster remains at full HP on each pulse");
-                    near(low.overflow, 210, "All four low-pressure Chorus pulses overflow");
+                    near(low.overflow, 4 * CHORUS_HEAL + CRANE_HEAL * .6F,
+                            "The four Chorus pulses and the returning paper crane overflow on the caster");
                 }
                 h.assertTrue(low.repeated > 0, "The low-pressure member receives refreshes without new shield");
                 for (var target : team) target.summary(id, tick);
@@ -275,7 +288,7 @@ public final class MageSupportBalanceChecks {
 
     private record DamageReceipt(float raw, String kind, float health, float absorbed) {}
 
-    private static final class Benefit {
+    private final class Benefit {
         final String label;
         final ServerPlayer player, caster;
         Map<String, Float> previous;
@@ -314,9 +327,15 @@ public final class MageSupportBalanceChecks {
             }
             previous = next;
             float gained = Math.max(0, player.getHealth() - lastHp);
-            boolean chorusPulse = chorus && tick >= 40 && (tick - 40) % 20 == 0;
-            if (gained > 0 || chorusPulse) {
-                float nominal = chorusPulse ? 52.5F : 49;
+            // 16 ticks of windup, then one pulse every 20 ticks. Friendly Q arrives after ceil(12/1.3).
+            boolean chorusPulse = chorus && tick >= 36 && tick <= 96 && (tick - 36) % 20 == 0;
+            boolean crane = tick == (chorus ? 33 : 12) + 10;
+            float nominal = chorusPulse ? CHORUS_HEAL : 0;
+            if (crane && label.equals("primary")) nominal = CRANE_HEAL;
+            if (crane && player == caster) nominal = CRANE_HEAL * .6F;
+            near(gained, Math.min(nominal, player.getMaxHealth() - lastHp),
+                    scenario + " effective heal " + label + " at " + tick);
+            if (nominal > 0) {
                 float waste = Math.max(0, nominal - gained);
                 healing += gained;
                 overflow += waste;
@@ -445,7 +464,7 @@ public final class MageSupportBalanceChecks {
         var row = new LinkedHashMap<String, Object>();
         row.put("role", role);
         row.put("scenario", scenario);
-        row.put("version", 1);
+        row.put("version", 2);
         row.put("event", event);
         row.put("tick", tick);
         for (int index = 0; index < fields.length; index += 2)

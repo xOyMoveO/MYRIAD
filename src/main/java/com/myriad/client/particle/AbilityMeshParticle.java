@@ -1,6 +1,7 @@
 package com.myriad.client.particle;
 
 import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.skills.qinuo.OrbitPose;
 import com.myriad.character.ability.FrostHerbLayers;
 import com.myriad.character.skills.qingluo.HerbVfxGeometry;
 import com.myriad.character.ability.StaffHandCues;
@@ -40,6 +41,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
     private final int bornEpoch,bornOwnerEpoch,bornSkillEpoch;
     private static long skillKey(AbilityVfxPayload p){return ((long)p.owner()<<8)|((long)p.theme()<<3)|p.variant();}
     private static AABB visualBounds(AbilityVfxPayload p){
+        if (OrbitPose.drone(p) && p.anchor()>=0) return new AABB(p.from(),p.to()).inflate(3.5);
         if(com.myriad.character.skills.hanze.IceVfxGeometry.usesSpikeModel(p))
             return new AABB(p.from(),p.to()).inflate(3);
         if(com.myriad.character.skills.xuanchen.InkVfxGeometry.portalFrame(p))
@@ -59,6 +61,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 :new AABB(p.from(),p.to()).inflate(Math.max(p.radius()+.5,p.theme()==5?5:2));
     }
     private AbilityVfxPayload recipe;
+    private AbilityVfxPayload previousDrone;
     private final FlameSurfaceProjection flameSurface=new FlameSurfaceProjection();
     private final net.minecraft.world.phys.Vec3 anchorOrigin;
     private AbilityMeshParticle(ClientLevel level,AbilityVfxPayload recipe) {
@@ -126,6 +129,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         if(mc.level==null||mc.player==null||!ClientDataHolder.modEnabled())return;
         if(p.personal()&&p.owner()!=mc.player.getId())return;
+        if (p.theme()==17 && p.kind()==AbilityVfxGeometry.SHIELD) {
+            com.myriad.client.state.QinuoClient.armor(p.owner(),p.angle()/100f,p.started());
+        }
+        if (p.theme()==17 && p.personal() && p.variant()==3
+                && !com.myriad.client.state.ClientPreferences.Option.QINUO_PREVIEW.on()) return;
         if (p.theme()==16 && p.personal() && p.kind()==AbilityVfxGeometry.RETICLE
                 && (p.variant()==5 || p.variant()==4 && p.radius()!=3.5f)) jieGuide = p;
         if (p.theme()==CenduVfx.THEME && p.kind()==AbilityVfxGeometry.TRAIL
@@ -296,11 +304,32 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         && mc.player.isAlive() && !mc.player.isSpectator() && ClientDataHolder.modEnabled()
                         && "luoxia".equals(ClientDataHolder.characterId())
                         && mc.player.getMainHandItem().is(com.myriad.registry.ModItems.GUIXIA_BOW.get()))) return;
-        double distance=camera.position().distanceTo(recipe.from());
+        boolean drone=OrbitPose.drone(recipe);
+        var anchor=level.getEntity(recipe.anchor());
+        AbilityVfxPayload displayed=recipe;
+        if (drone) {
+            // Escort barrels sit across the near plane. The inspection pose supplies both
+            // models in first person. Flight, placement and remote views stay visible.
+            if (anchor==mc.player && mc.getCameraEntity()==mc.player && mc.options.getCameraType().isFirstPerson()
+                    && com.myriad.client.state.QinuoClient.eye()==null) return;
+            if (recipe.anchor()>=0 && (anchor==null || !anchor.isAlive())) return;
+            displayed=OrbitPose.sample(recipe,previousDrone,anchor==null?recipe.from():anchor.getEyePosition(partial),
+                    anchor==null?0:anchor.getViewYRot(partial),anchor==null?net.minecraft.world.phys.Vec3.ZERO:anchor.getViewVector(partial),partial);
+        } else if(anchor!=null) {
+            var offset=anchor.getPosition(partial).subtract(anchorOrigin);
+            displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
+                    recipe.from().add(offset),recipe.to().add(offset),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());
+        }
+        double distance=camera.position().distanceTo(drone?displayed.from():recipe.from());
         boolean reduced=AbilityVfxGeometry.useReducedDetail(
                 mc.options.particles().get()==net.minecraft.server.level.ParticleStatus.ALL,
                 distance,
                 com.myriad.client.LobbyClient.reducedMotion());
+        if (recipe.theme()==17) {
+            reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()<=1 || mesh.remaining()<(drone?OrbitPose.NEAR_QUADS:384);
+            if (recipe.kind()==AbilityVfxGeometry.PILLAR && recipe.owner()==mc.player.getId()
+                    && com.myriad.client.state.QinuoClient.eye()!=null && distance<.9) return;
+        }
         if (recipe.theme() == 8) {
             reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value() <= 1 || mesh.remaining() < 192;
         }
@@ -332,7 +361,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ||com.myriad.character.skills.rivet.RivetVfx.usesModel(recipe)
                 ||com.myriad.character.ability.WarSpiritModels.owns(recipe);
         boolean rivetPreview=com.myriad.character.skills.rivet.RivetVfx.isPreviewModel(recipe);
-        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
+        if((recipe.theme()==17||recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
             int budget=recipe.theme()==5?4096:thunderModel?1200:recipe.theme()==6?768:recipe.theme()==12?AbilityVfxGeometry.maxQuads(recipe):
                     com.myriad.character.ability.WarSpiritModels.flight(recipe)?320:192;
             if(mesh.remaining()<(recipe.theme()==5?256:thunderModel?320:64))return;
@@ -364,10 +393,6 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())return;
         if(recipe.theme()==10&&com.myriad.client.state.ClientPreferences.Option.FLASH_LIMIT.on()
                 &&recipe.kind()==AbilityVfxGeometry.BURST)near*=.45f;
-        AbilityVfxPayload displayed=recipe;var anchor=level.getEntity(recipe.anchor());
-        if(anchor!=null){var offset=anchor.getPosition(partial).subtract(anchorOrigin);
-            displayed=new AbilityVfxPayload(recipe.owner(),recipe.anchor(),recipe.theme(),recipe.variant(),recipe.kind(),
-                    recipe.from().add(offset),recipe.to().add(offset),recipe.radius(),recipe.angle(),recipe.life(),recipe.started(),recipe.personal(),recipe.instance());}
         if (recipe.theme()==13 && recipe.variant()==5 && recipe.kind()==AbilityVfxGeometry.BEAM
                 && level.getEntity(recipe.owner()) instanceof net.minecraft.world.entity.LivingEntity actor) {
             var port = com.myriad.client.firstperson.heavy.RivetHeldView.launcher(actor,partial);
@@ -376,7 +401,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         // A recall sample expires next world tick, before it can reach particle age one.
         boolean recall=SwordVfxGeometry.recallSample(recipe);
-        float visualAge=recall ? partial : Math.max(0,age-1+partial);
+        float visualAge=drone ? Math.clamp(level.getGameTime()-recipe.started()+partial,0f,recipe.life()-.001f)
+                : recall ? partial : Math.max(0,age-1+partial);
         var rivetLod = displayed.theme()==com.myriad.character.skills.rivet.RivetVfx.THEME
                 ? com.myriad.character.skills.rivet.RivetVfx.lodTier(distance,
                         com.myriad.client.state.ClientPreferences.Option.EFFECTS.value(),
@@ -404,7 +430,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             geometry=com.myriad.character.skills.rivet.RivetVfx.withoutDuplicateHammer(recipe,geometry);
         if(recipe.theme()==1||recipe.theme()==3||recipe.theme()==4||FrostHerbLayers.owns(recipe)||recipe.theme()==8||recipe.theme()==9||recipe.theme()==11||recipe.theme()==12||recipe.theme()==13||com.myriad.player.LevelUpBeamGeometry.owns(recipe)
                 ||cendu||com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe))mesh.sortTranslucent();
-        if((recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
+        if (drone) mesh.sortTranslucent();
+        if((drone||recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
             if(!mesh.addModelBatch(geometry,camera.position(),sprites,near)&&!reduced){
                 var fallback = rivetLod != null
                         ? com.myriad.character.skills.rivet.RivetVfx.build(displayed, visualAge, true, com.myriad.character.skills.rivet.RivetVfx.LodTier.FAR)
@@ -454,6 +481,15 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         @Override public boolean add(Particle particle) {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
+            // Admit just one visible model per owner and side, including transitions.
+            if (OrbitPose.drone(incoming.recipe)) {
+                for (var old:particles) {
+                    if (!old.isAlive() || !OrbitPose.same(incoming.recipe,old.recipe)) continue;
+                    if (old.recipe.started()>=incoming.recipe.started()) return false;
+                    incoming.previousDrone=old.recipe;
+                    old.remove();
+                }
+            }
             if (SwordVfxGeometry.planted(incoming.recipe)) {
                 var merged = SwordVfxGeometry.mergeMarker(incoming.recipe, particles, old -> old.recipe, old -> old.remove());
                 if (merged==null) return false;

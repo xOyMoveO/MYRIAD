@@ -62,7 +62,7 @@ final class MoonHunt extends JieRework.Art {
             facing = c.forward(1);
             JieAudio.play(c.player, step == 1 ? "draw" : step == 2 ? "rise" : "tear",
                     step == 1 ? 1.24f : step == 2 ? 1.14f : .84f);
-            JieAudio.pose(c.player, step == 1 ? Move.FIRST : step == 2 ? Move.IAI_RISE : Move.THIRD,
+            JieAudio.pose(c.player, step == 1 ? Move.IAI_LOW : step == 2 ? Move.IAI_DASH : Move.IAI_FINISH,
                     step == 3 ? 14 : 10);
             until = Long.MAX_VALUE;
             c.data.setBuff("jie_hunt_recast", 0);

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scenarioId": "rivet.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "baselineCommit": "fee6c1ca91d181ce34c3d7f3aab47be7d719ec1c",
   "role": "rivet",
   "applicableBuilds": "all_terminal_combinations",
@@ -53,7 +53,7 @@
       "source": "src/main/java/com/myriad/character/skills/rivet/BreachCharge.java",
       "prepayWindup": "commit_windup",
       "motion": "motion_duration",
-      "events": [{"kind": "damage", "effect": "direct_hit", "at": 0, "radius": "dash_range", "speed": 0.75}]
+      "events": [{"kind": "charge_contact", "effect": "direct_hit", "at": 0}]
     }
   },
   "execution": {
@@ -78,7 +78,7 @@
     },
     "rivet_impact_hammer": {
       "axes": ["damage", "control"],
-      "reason": "合成轨只计算合规直线伤害，未复算扇区多目标、身体推移、撞墙奖励、定身和锚击。"
+      "reason": "合成轨以未蓄力、无惯性起手，计算直线推移。扇区多目标、撞墙奖励、定身和锚击待引擎复核。"
     },
     "rivet_tactical_anchor": {
       "axes": ["damage", "control", "support"],
@@ -94,11 +94,11 @@
     },
     "rivet_hold_protocol": {
       "axes": ["support", "control"],
-      "reason": "清地零预置缺锚，区域不可用。显式样例以施法者已在区域内为条件计算自盾，区域减伤、入区时点及推移变化见服务端专项。"
+      "reason": "清地零预置缺锚，区域不可用。条件轨对比阵内、阵外的自盾和减伤，未计动态进出阵、锚被破坏或地形推移。"
     },
     "rivet_breach_charge": {
       "axes": ["damage", "control"],
-      "reason": "只复算按起跑时直线对齐的首段命中与名义冲锋时间。相交位置、带行、取消、打断和实际撞墙奖励见服务端专项。"
+      "reason": "直线冲锋逐步检测首次接触，打中后保持接触间距带行。真实转向、碰撞、打断和撞墙奖励需引擎复核。"
     }
   },
   "scripted": [
@@ -130,6 +130,17 @@
       "opponentCondition": "solo",
       "windows": {"burst": 30, "sustained": 120},
       "execution": {"type": "scripted", "steps": [{"action": "cast", "skill": "r"}, {"action": "basic_attack"}, {"action": "cast", "skill": "q", "judgment": true}]}
+    },
+    {
+      "scenarioId": "rivet.anchor_hold_inside_zone",
+      "scenarioVersion": 1,
+      "category": "terrain_advantage",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": ["rivet_hold_protocol"],
+      "startState": {"anchor": true, "casterInAnchorZone": true, "preconditions": ["自锚有效，施法者在 4 格阵地内并保持站位。"]},
+      "opponentCondition": "solo",
+      "windows": {"burst": 30, "sustained": 120},
+      "execution": {"type": "scripted", "steps": [{"action": "cast", "skill": "r"}]}
     },
     {
       "scenarioId": "rivet.anchor_hold_outside_zone",

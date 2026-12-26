@@ -7,9 +7,11 @@ import com.myriad.character.skills.rivet.RivetPush;
 import com.myriad.network.payload.AbilityMotionPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.component.UseEffects;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
@@ -51,6 +53,7 @@ public final class AiMotionController {
     }
 
     private MoveInput pendingMove = MoveInput.NONE;
+    private float navigationYaw = Float.NaN;
     private AimCommand pendingAim;
     private long lastSubmittedMoveTick = Long.MIN_VALUE;
     private long lastSubmittedAimTick = Long.MIN_VALUE;
@@ -81,7 +84,32 @@ public final class AiMotionController {
         }
         lastSubmittedMoveTick = gameTime;
         pendingMove = input == null ? MoveInput.NONE : input;
+        navigationYaw = Float.NaN;
         return true;
+    }
+
+    /**
+     * The navigator computed keys relative to the camera at planning time. Preserve its world
+     * direction even when tracking a combat target turns the camera before travel this tick.
+     * Explicit skill inputs (e.g. a backstep) remain camera-relative via {@link #submitMove}.
+     */
+    public boolean submitNavigation(MoveInput input, float plannedYaw, long gameTime) {
+        if (!submitMove(input, gameTime)) return false;
+        navigationYaw = plannedYaw;
+        return true;
+    }
+
+    private static MoveInput reorient(MoveInput move, float yawChange) {
+        if (yawChange == 0 || (move.forward() == 0 && move.strafe() == 0)) return move;
+        float angle = (float) Math.toRadians(Mth.wrapDegrees(yawChange));
+        float cos = Mth.cos(angle), sin = Mth.sin(angle);
+        float forward = move.forward() * cos - move.strafe() * sin;
+        float strafe = move.strafe() * cos + move.forward() * sin;
+        float scale = 1.0f / Math.max(1.0f, Mth.sqrt(forward * forward + strafe * strafe));
+        // A sprint jump also imparts a vanilla impulse along the view axis. Don't launch
+        // sideways into a wall when we turn away from the route on the takeoff tick.
+        boolean sprint = move.sprint() && forward * scale > (move.jump() ? 0.94f : 0.52f);
+        return new MoveInput(forward * scale, strafe * scale, move.jump(), sprint, move.sneak());
     }
 
     /** Submits a turn-rate-limited look command for the current tick; at most one per tick. */
@@ -105,6 +133,7 @@ public final class AiMotionController {
     /** Clears all pending movement, aiming, and transient motion states (used on death or cleanup). */
     public void clearLifeState() {
         pendingMove = MoveInput.NONE;
+        navigationYaw = Float.NaN;
         pendingAim = null;
         lastSubmittedMoveTick = Long.MIN_VALUE;
         lastSubmittedAimTick = Long.MIN_VALUE;
@@ -168,8 +197,10 @@ public final class AiMotionController {
      */
     void step(AiHeroPlayer player, long gameTime) {
         MoveInput move = pendingMove;
+        float plannedYaw = navigationYaw;
         AimCommand aim = pendingAim;
         pendingMove = MoveInput.NONE;
+        navigationYaw = Float.NaN;
         pendingAim = null;
 
         if (!player.isAlive() || player.isSpectator()) {
@@ -185,6 +216,9 @@ public final class AiMotionController {
         }
 
         applyBoundedTurn(player, aim);
+        if (Float.isFinite(plannedYaw)) {
+            move = reorient(move, player.getYRot() - plannedYaw);
+        }
 
         boolean leapOwned = AbilityRuntime.ownsLeapPosition(player);
         PlayerData data = PlayerDataProvider.get(player);
@@ -212,7 +246,7 @@ public final class AiMotionController {
         } else {
             boolean allowJump = !chargeWalking && move.jump();
             boolean allowSprint = !chargeWalking && !move.sneak() && move.sprint()
-                    && move.forward() > 0.0F && !player.isUsingItem();
+                    && move.forward() > 0.0F && (!player.isUsingItem() || useEffects(player).canSprint());
             player.setShiftKeyDown(move.sneak());
             player.setSprinting(allowSprint);
             player.setJumping(allowJump);
@@ -306,29 +340,33 @@ public final class AiMotionController {
         player.setDeltaMovement(velocity.x * starBlend + pull.x, velocity.y, velocity.z * starBlend + pull.z);
     }
 
+    private static UseEffects useEffects(AiHeroPlayer player) {
+        return player.getUseItem().getOrDefault(DataComponents.USE_EFFECTS, UseEffects.DEFAULT);
+    }
+
+    /** Match LocalPlayer. For example the Guixia bow allows full speed during draw;
+     * the separate full-draw passive slow is already on the movement attribute. */
+    public static float itemUseSpeedMultiplier(AiHeroPlayer player) {
+        return player.isUsingItem() && !player.isPassenger() ? useEffects(player).speedMultiplier() : 1.0f;
+    }
+
     private static Vec2 modifyInput(AiHeroPlayer player, Vec2 input) {
         if (input.lengthSquared() == 0.0F) {
             return input;
         }
-        Vec2 scaled = input.scale(0.98F);
-        if (player.isUsingItem() && !player.isPassenger()) {
-            scaled = scaled.scale(0.2F);
-        }
+        Vec2 scaled = input.scale(0.98F * itemUseSpeedMultiplier(player) / Math.max(1f, input.length()));
         if (player.isCrouching() || player.isVisuallyCrawling()) {
             float sneakFactor = (float) player.getAttributeValue(Attributes.SNEAKING_SPEED);
             scaled = scaled.scale(sneakFactor);
-        }
-        float lenSq = scaled.lengthSquared();
-        if (lenSq <= 0.0F) {
-            return scaled;
         }
         float maxComponent = Math.max(Math.abs(scaled.x), Math.abs(scaled.y));
         if (maxComponent <= 0.0F) {
             return scaled;
         }
         float norm = scaled.length();
-        // Match LocalPlayer.modifyInputSpeedForSquareMovement: keep unit circle bound when strafing diagonally.
-        return norm > 0.98F ? scaled.scale(0.98F / norm) : scaled;
+        // LocalPlayer's distance from the origin to the unit square along this input
+        // direction is norm / maxComponent. Cap the resulting movement at unit length.
+        return scaled.scale(Math.min(norm / maxComponent, 1.0f / norm));
     }
 
     private static void syncAfterTick(AiHeroPlayer player) {

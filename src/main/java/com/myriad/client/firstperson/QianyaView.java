@@ -117,7 +117,7 @@ public final class QianyaView {
     }
 
     public static boolean receive(AbilityVfxPayload packet) {
-        if (packet.theme() != 17 || packet.kind() != AbilityVfxGeometry.CHARGE || packet.anchor() < 0) return false;
+        if (packet.theme() != 18 || packet.kind() != AbilityVfxGeometry.CHARGE || packet.anchor() < 0) return false;
         var world = Minecraft.getInstance().level;
         if (world == null || !packet.valid()) return true;
         var target = world.getEntity(packet.anchor());

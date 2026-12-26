@@ -124,6 +124,14 @@ final class RosterSnapshot {
             result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",rule,"未购买或增益","出手",ACTION));
             result.add("combo",field(java.util.Map.of("scale",new double[]{.85,.9,1.05,1.25},"layers",new int[]{1,1,2,2}),
                     "rule_set",rule,"四击叠六层","命中",NO_CLOCK));
+        } else if (role == CharacterType.QINUO) {
+            var rule=source(com.myriad.character.skills.qinuo.OrbitRules.Gun.class,"RAPID");
+            var gun=com.myriad.character.skills.qinuo.OrbitRules.Gun.RAPID;
+            result.addProperty("id","orbit_rifle");
+            result.add("rawDamage",field(physical*gun.scale,"hp",rule,"双炮随身，单发物理","命中",NO_CLOCK));
+            result.add("range",field(gun.range,"blocks",rule,"双炮随身","开火",NO_CLOCK));
+            result.add("recovery",field(20/(attackSpeed*gun.shots),"ticks",rule,"连续开火保留余量","开火",ACTION));
+            result.add("forms",field(QinuoSkillEffects.forms(),"rule_set",rule,"按左、右驻地位组合切换","变形",ACTION));
         } else if (role == CharacterType.JIE) {
             var rule = source(com.myriad.character.skills.jie.JieBlade.class,"multiplier");
             result.addProperty("id", "scythe");

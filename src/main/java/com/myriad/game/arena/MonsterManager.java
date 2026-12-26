@@ -216,28 +216,33 @@ public final class MonsterManager {
             float maxHealth,
             long respawnAtTick) {}
 
-    /** Seat-safe camp snapshot: live monsters require team vision; respawn & pre-first-spawn timers respect team visibility. */
+    /**
+     * AI map view. A fixed site stays on the map even in fog, with no entity, health or timer.
+     * Only a witnessed crab kill, visible countdown stand or public first spawn supplies a timer.
+     */
     public static List<CampSnapshot> campSnapshotsFor(ServerLevel level, Faction team) {
-        if (level == null) return List.of();
+        if (level == null || team == null) return List.of();
         List<CampSnapshot> out = new ArrayList<>();
         Set<String> reportedPointIds = new HashSet<>();
         for (var entry : STATES.entrySet()) {
             State s = entry.getValue();
             if (s.entity == null || !s.entity.isAlive() || s.modHealth <= 0f) continue;
+            if (s.entity.level() != level || !VisionSystem.seesObjective(level, team, s.entity.getEyePosition())) continue;
             if (s.spawnPointId != null) reportedPointIds.add(s.spawnPointId);
             Vec3 pos = s.entity.position();
             boolean crab = s.type == MonsterType.CHERRY_RIFT_CRAB;
-            if (team == null || com.myriad.game.lane.VisionSystem.seesObjective(level, team, pos)) {
-                out.add(new CampSnapshot(entry.getKey(), s.spawnPointId, s.type.getId(), crab,
-                        pos, true, s.modHealth, s.modMaxHealth, -1L));
-            }
+            out.add(new CampSnapshot(entry.getKey(), s.spawnPointId, s.type.getId(), crab,
+                    pos, true, s.modHealth, s.modMaxHealth, -1L));
         }
         for (var entry : RESPAWN.entrySet()) {
             PendingRespawn p = entry.getValue();
-            if (p.pointId != null) reportedPointIds.add(p.pointId);
             boolean crab = p.type == MonsterType.CHERRY_RIFT_CRAB;
-            boolean visibleTimer = crab || team == null || p.seenBy.contains(team);
+            var stand = RESPAWN_DISPLAY.get(entry.getKey());
+            boolean visibleTimer = crab ? p.seenBy.contains(team)
+                    : stand != null && stand.level() == level && stand.isAlive()
+                            && VisionSystem.seesObjective(level, team, stand.position());
             if (visibleTimer) {
+                if (p.pointId != null) reportedPointIds.add(p.pointId);
                 out.add(new CampSnapshot(null, p.pointId, p.type.getId(), crab,
                         Vec3.atCenterOf(entry.getKey()), false, 0f, 0f, p.at));
             }
@@ -252,12 +257,14 @@ public final class MonsterManager {
         if (matchStart != Long.MIN_VALUE) {
             for (SpawnPoint point : SPAWN_POINTS.values()) {
                 if (point.largeRandom() || point.type == null) continue;
-                if (INITIAL_SPAWNED_POINTS.contains(point.id) || reportedPointIds.contains(point.id)) continue;
+                if (reportedPointIds.contains(point.id)) continue;
                 boolean crab = point.type == MonsterType.CHERRY_RIFT_CRAB;
-                if (team != null && !crab) continue;
                 long spawnAt = matchStart + firstSpawnDelay(point.type);
+                // Do not branch on INITIAL_SPAWNED_POINTS here. A hidden live monster and a
+                // hidden recently cleared camp must yield exactly the same map marker.
+                if (spawnAt <= level.getGameTime()) spawnAt = -1L;
                 out.add(new CampSnapshot(null, point.id, point.type.getId(), crab,
-                        Vec3.atBottomCenterOf(point.pos), false, 0f, (float) initialHealth(point.type, 0), spawnAt));
+                        Vec3.atBottomCenterOf(point.pos), false, 0f, 0f, spawnAt));
             }
         }
         return List.copyOf(out);

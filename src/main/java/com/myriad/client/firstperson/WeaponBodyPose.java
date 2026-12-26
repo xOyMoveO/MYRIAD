@@ -296,20 +296,20 @@ public final class WeaponBodyPose {
             com.myriad.client.firstperson.heavy.RivetHeldView.pose(model,state,actor);
             return;
         }
-        if(!(warBlade||held.is(ModItems.QUEYUE.get())||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
+        if (held.is(ModItems.QUEYUE.get()) && ClientDataHolder.modEnabled()) {
+            JieHeldView.pose(model, state, actor);
+            return;
+        }
+        if(!(warBlade||held.is(ModItems.ORBIT.get())||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
         var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
         boolean left=state.mainArm==HumanoidArm.LEFT;
         var main=left?model.leftArm:model.rightArm;var other=left?model.rightArm:model.leftArm;int sign=left?-1:1;
-        if (held.is(ModItems.QUEYUE.get()) && !actor.isSwimming() && !actor.isFallFlying()) {
-            float twist=sign*(.18f+Math.clamp(p.sweep(),-.55f,.55f)*.42f);
-            model.body.yRot+=twist;
-            model.head.yRot-=twist*.55f;
-            main.xRot=Math.clamp(-.56f-p.lift()*.62f-p.reach()*.35f,-1.35f,-.18f);
-            main.yRot=sign*Math.clamp(-.16f+p.sweep()*.44f,-.62f,.42f);
-            main.zRot=sign*Math.clamp(.08f+p.roll()*.38f,-.26f,.38f);
-            other.xRot=Math.clamp(-.78f-p.lift()*.46f,-1.25f,-.28f);
-            other.yRot=sign*Math.clamp(.58f+p.sweep()*.20f,.26f,.80f);
-            other.zRot=-sign*.18f;
+        if (held.is(ModItems.ORBIT.get()) && !actor.isSwimming() && !actor.isFallFlying()) {
+            main.xRot=-1.31f+model.head.xRot-p.lift()*.42f;
+            main.yRot=model.head.yRot-sign*.18f;
+            other.xRot=-1.44f+model.head.xRot-p.lift()*.22f;
+            other.yRot=model.head.yRot+sign*.52f;
+            model.body.yRot+=sign*.12f;
             return;
         }
         if(held.is(ModItems.SHUO_SWORD.get()) && !actor.isSwimming() && !actor.isFallFlying()){

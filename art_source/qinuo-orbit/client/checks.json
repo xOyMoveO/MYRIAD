@@ -1,0 +1,1055 @@
+{
+  "head": "d17f90aca8e6a5465402c5d7281c4840b11daeee",
+  "jarSha256": "ff9f99e2504c41eb5831603c0141934e50881aac6ceb313f4a6cc1cbb5dcf54d",
+  "rulesSha256": "83033a97b94890e08edf525253f8c8ff1f03b00e94e06b52548963d3ed05bea2",
+  "gametests": {
+    "qinuo_orbit": [
+      {
+        "id": "myriad:qinuo_orbit",
+        "ok": true,
+        "seconds": "0.078"
+      }
+    ],
+    "qinuo_windows": [
+      {
+        "id": "myriad:qinuo_windows",
+        "ok": true,
+        "seconds": "0.67"
+      }
+    ],
+    "first_group": [
+      {
+        "id": "myriad:first_group",
+        "ok": true,
+        "seconds": "5.455"
+      }
+    ],
+    "roster_a": [
+      {
+        "id": "myriad:roster_a",
+        "ok": true,
+        "seconds": "2.307"
+      }
+    ],
+    "roster_b": [
+      {
+        "id": "myriad:roster_b",
+        "ok": true,
+        "seconds": "1.046"
+      }
+    ],
+    "roster_delivery": [
+      {
+        "id": "myriad:roster_delivery",
+        "ok": true,
+        "seconds": "0.228"
+      }
+    ],
+    "damage_growth": [
+      {
+        "id": "myriad:damage_growth",
+        "ok": true,
+        "seconds": "0.642"
+      }
+    ],
+    "training_ui": [
+      {
+        "id": "myriad:training_ui",
+        "ok": true,
+        "seconds": "0.375"
+      }
+    ],
+    "combat_regression": [
+      {
+        "id": "myriad:combat_regression",
+        "ok": true,
+        "seconds": "1.381"
+      }
+    ],
+    "hero_action_time": [
+      {
+        "id": "myriad:hero_action_time",
+        "ok": true,
+        "seconds": "8.274"
+      }
+    ],
+    "combat_feedback": [
+      {
+        "id": "myriad:combat_feedback",
+        "ok": true,
+        "seconds": "0.209"
+      }
+    ],
+    "vfx_lifecycle_visibility": [
+      {
+        "id": "myriad:vfx_lifecycle_visibility",
+        "ok": true,
+        "seconds": "1.385"
+      }
+    ],
+    "balance_calibration_damage": [
+      {
+        "id": "myriad:balance_calibration_damage",
+        "ok": true,
+        "seconds": "6.897"
+      }
+    ],
+    "cherry_first_ten_damage": [
+      {
+        "id": "myriad:cherry_first_ten_damage",
+        "ok": true,
+        "seconds": "3.143"
+      }
+    ],
+    "yike": [
+      {
+        "id": "myriad:yike",
+        "ok": true,
+        "seconds": "1.078"
+      }
+    ]
+  },
+  "duo": {
+    "armor": {
+      "pilot": {
+        "samples": 34,
+        "medianMs": 101.04,
+        "peakMs": 110.69,
+        "pilotHealth": [
+          550.0,
+          550.0
+        ]
+      },
+      "observer": {
+        "samples": 34,
+        "medianMs": 96.37,
+        "peakMs": 108.34,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        2,
+        0,
+        3
+      ],
+      "gun": [
+        3,
+        0
+      ],
+      "energy": [
+        100,
+        0
+      ],
+      "left": [
+        23,
+        33,
+        3
+      ],
+      "right": [
+        24,
+        34,
+        4
+      ],
+      "core": [
+        0
+      ],
+      "wall": [
+        0
+      ],
+      "timer": [
+        49,
+        45,
+        43,
+        39,
+        0,
+        240,
+        238,
+        234,
+        232,
+        230,
+        226,
+        224,
+        222,
+        218,
+        216,
+        214,
+        210,
+        208,
+        206,
+        202,
+        200,
+        198,
+        194,
+        192,
+        190,
+        186,
+        184,
+        182,
+        178
+      ],
+      "ammo": [
+        5,
+        31
+      ],
+      "assembly": [
+        0,
+        16,
+        14,
+        10,
+        8,
+        6,
+        2,
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        4,
+        5,
+        6
+      ]
+    },
+    "boost": {
+      "pilot": {
+        "samples": 26,
+        "medianMs": 71.82,
+        "peakMs": 75.53,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "observer": {
+        "samples": 26,
+        "medianMs": 73.88,
+        "peakMs": 75.72,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        0
+      ],
+      "gun": [
+        0
+      ],
+      "energy": [
+        88,
+        89,
+        90,
+        91,
+        92,
+        100,
+        81,
+        82,
+        83,
+        84,
+        89,
+        90,
+        91,
+        92
+      ],
+      "left": [
+        3
+      ],
+      "right": [
+        4
+      ],
+      "core": [
+        0
+      ],
+      "wall": [
+        0
+      ],
+      "timer": [
+        0
+      ],
+      "ammo": [
+        36
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        23
+      ]
+    },
+    "core": {
+      "pilot": {
+        "samples": 40,
+        "medianMs": 82.06,
+        "peakMs": 90.06,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "observer": {
+        "samples": 40,
+        "medianMs": 80.92,
+        "peakMs": 86.81,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        4,
+        0
+      ],
+      "gun": [
+        3
+      ],
+      "energy": [
+        100
+      ],
+      "left": [
+        53
+      ],
+      "right": [
+        54
+      ],
+      "core": [
+        3,
+        2,
+        1,
+        0
+      ],
+      "wall": [
+        4,
+        0
+      ],
+      "timer": [
+        111,
+        109,
+        107,
+        103,
+        101,
+        99,
+        97,
+        95,
+        93,
+        89,
+        87,
+        85,
+        83,
+        81,
+        79,
+        75,
+        73,
+        71,
+        69,
+        67,
+        65,
+        61,
+        59,
+        57,
+        55,
+        53,
+        51,
+        0
+      ],
+      "ammo": [
+        6
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        20,
+        21
+      ]
+    },
+    "disconnect": {
+      "pilot": {
+        "samples": 24,
+        "medianMs": 79.35,
+        "peakMs": 88.2,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "observer": {
+        "samples": 24,
+        "medianMs": 81.58,
+        "peakMs": 92.66,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        1,
+        0
+      ],
+      "gun": [
+        1
+      ],
+      "energy": [
+        70,
+        69,
+        68,
+        67,
+        66,
+        65,
+        64,
+        67,
+        71
+      ],
+      "left": [
+        23
+      ],
+      "right": [
+        4
+      ],
+      "core": [
+        0
+      ],
+      "wall": [
+        0
+      ],
+      "timer": [
+        112,
+        110,
+        108,
+        106,
+        104,
+        102,
+        98,
+        96,
+        0
+      ],
+      "ammo": [
+        12
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        16,
+        17
+      ]
+    },
+    "dismantle": {
+      "pilot": {
+        "samples": 40,
+        "medianMs": 79.74,
+        "peakMs": 83.29,
+        "pilotHealth": [
+          550.0,
+          1761.8436
+        ]
+      },
+      "observer": {
+        "samples": 40,
+        "medianMs": 99.56,
+        "peakMs": 101.96,
+        "pilotHealth": [
+          1743.8436,
+          1763.8436
+        ]
+      },
+      "mode": [
+        0
+      ],
+      "gun": [
+        3,
+        1
+      ],
+      "energy": [
+        100
+      ],
+      "left": [
+        53
+      ],
+      "right": [
+        54,
+        53,
+        52,
+        51,
+        40
+      ],
+      "core": [
+        0
+      ],
+      "wall": [
+        0
+      ],
+      "timer": [
+        0
+      ],
+      "ammo": [
+        6,
+        12
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        13
+      ]
+    },
+    "finish": {
+      "pilot": {
+        "samples": 26,
+        "medianMs": 73.9,
+        "peakMs": 87.58,
+        "pilotHealth": [
+          550.0,
+          550.0
+        ]
+      },
+      "observer": {
+        "samples": 26,
+        "medianMs": 85.84,
+        "peakMs": 101.83,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        3,
+        0
+      ],
+      "gun": [
+        0
+      ],
+      "energy": [
+        0,
+        1,
+        2,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        22
+      ],
+      "left": [
+        3
+      ],
+      "right": [
+        4
+      ],
+      "core": [
+        0
+      ],
+      "wall": [
+        0
+      ],
+      "timer": [
+        172,
+        170,
+        168,
+        166,
+        164,
+        160,
+        158,
+        156,
+        0
+      ],
+      "ammo": [
+        31
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        6,
+        7
+      ]
+    },
+    "flank": {
+      "pilot": {
+        "samples": 38,
+        "medianMs": 73.48,
+        "peakMs": 81.58,
+        "pilotHealth": [
+          550.0,
+          550.0
+        ]
+      },
+      "observer": {
+        "samples": 38,
+        "medianMs": 69.73,
+        "peakMs": 102.3,
+        "pilotHealth": [
+          1785.0,
+          1722.8436
+        ]
+      },
+      "mode": [
+        0
+      ],
+      "gun": [
+        3
+      ],
+      "energy": [
+        94,
+        95,
+        96,
+        100
+      ],
+      "left": [
+        53
+      ],
+      "right": [
+        24,
+        54
+      ],
+      "core": [
+        6
+      ],
+      "wall": [
+        4,
+        3
+      ],
+      "timer": [
+        199,
+        197,
+        195,
+        191,
+        189,
+        187,
+        185,
+        183,
+        181,
+        179,
+        175,
+        173,
+        171,
+        169,
+        167,
+        163,
+        161,
+        159,
+        157,
+        155,
+        153,
+        151,
+        149,
+        147,
+        145,
+        143,
+        141,
+        137,
+        135,
+        133,
+        131,
+        129,
+        127,
+        125,
+        123,
+        121,
+        119,
+        117
+      ],
+      "ammo": [
+        6
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        13
+      ]
+    },
+    "focus": {
+      "pilot": {
+        "samples": 26,
+        "medianMs": 83.04,
+        "peakMs": 106.08,
+        "pilotHealth": [
+          550.0,
+          550.0
+        ]
+      },
+      "observer": {
+        "samples": 26,
+        "medianMs": 101.03,
+        "peakMs": 126.3,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        0
+      ],
+      "gun": [
+        0
+      ],
+      "energy": [
+        64,
+        65,
+        66,
+        70,
+        71,
+        73,
+        74,
+        82,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        98,
+        99,
+        100
+      ],
+      "left": [
+        3
+      ],
+      "right": [
+        4
+      ],
+      "core": [
+        0
+      ],
+      "wall": [
+        0
+      ],
+      "timer": [
+        0
+      ],
+      "ammo": [
+        36,
+        35,
+        34,
+        33,
+        32,
+        31
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        3
+      ]
+    },
+    "inspect": {
+      "pilot": {
+        "samples": 40,
+        "medianMs": 64.42,
+        "peakMs": 71.39,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "observer": {
+        "samples": 40,
+        "medianMs": 87.77,
+        "peakMs": 94.79,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        0
+      ],
+      "gun": [
+        0
+      ],
+      "energy": [
+        72,
+        76,
+        80,
+        84,
+        88
+      ],
+      "left": [
+        3
+      ],
+      "right": [
+        4
+      ],
+      "core": [
+        0
+      ],
+      "wall": [
+        0
+      ],
+      "timer": [
+        0
+      ],
+      "ammo": [
+        36
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        23
+      ]
+    },
+    "reload": {
+      "pilot": {
+        "samples": 21,
+        "medianMs": 66.66,
+        "peakMs": 80.4,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "observer": {
+        "samples": 21,
+        "medianMs": 82.62,
+        "peakMs": 84.99,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        0
+      ],
+      "gun": [
+        0
+      ],
+      "energy": [
+        73,
+        78
+      ],
+      "left": [
+        3
+      ],
+      "right": [
+        4
+      ],
+      "core": [
+        0
+      ],
+      "wall": [
+        0
+      ],
+      "timer": [
+        0
+      ],
+      "ammo": [
+        15,
+        36
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0,
+        3,
+        5,
+        7,
+        9,
+        11,
+        13,
+        15,
+        17,
+        19,
+        21,
+        0
+      ],
+      "generation": [
+        15
+      ]
+    },
+    "salvo": {
+      "pilot": {
+        "samples": 26,
+        "medianMs": 76.96,
+        "peakMs": 88.97,
+        "pilotHealth": [
+          550.0,
+          550.0
+        ]
+      },
+      "observer": {
+        "samples": 26,
+        "medianMs": 85.76,
+        "peakMs": 94.57,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        4,
+        0
+      ],
+      "gun": [
+        3
+      ],
+      "energy": [
+        100
+      ],
+      "left": [
+        53
+      ],
+      "right": [
+        54
+      ],
+      "core": [
+        6,
+        0
+      ],
+      "wall": [
+        4,
+        0
+      ],
+      "timer": [
+        185,
+        183,
+        181,
+        179,
+        177,
+        175,
+        171,
+        169,
+        0
+      ],
+      "ammo": [
+        6
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        10,
+        11
+      ]
+    },
+    "sniper": {
+      "pilot": {
+        "samples": 26,
+        "medianMs": 95.72,
+        "peakMs": 103.43,
+        "pilotHealth": [
+          550.0,
+          550.0
+        ]
+      },
+      "observer": {
+        "samples": 26,
+        "medianMs": 94.0,
+        "peakMs": 102.52,
+        "pilotHealth": [
+          1785.0,
+          1785.0
+        ]
+      },
+      "mode": [
+        2
+      ],
+      "gun": [
+        3
+      ],
+      "energy": [
+        100
+      ],
+      "left": [
+        23
+      ],
+      "right": [
+        24
+      ],
+      "core": [
+        0
+      ],
+      "wall": [
+        0
+      ],
+      "timer": [
+        119,
+        117,
+        113,
+        111,
+        109,
+        105,
+        103,
+        101,
+        97,
+        95,
+        93,
+        91,
+        87,
+        85,
+        83,
+        81,
+        77,
+        75,
+        73,
+        69,
+        67,
+        65,
+        61,
+        59,
+        57,
+        53
+      ],
+      "ammo": [
+        5
+      ],
+      "assembly": [
+        0
+      ],
+      "reload": [
+        0
+      ],
+      "generation": [
+        4
+      ]
+    }
+  },
+  "probe": "Training ground, zero purchases, 8 blocks, 45 physical and magic defense. 20 ticks per second. Prepared: 80 energy and armor, or 80 energy and both guns deployed for fortress. See QinuoWindows.java.",
+  "sampling": "Dual client capture, one sample per captured client tick, during PNG capture. Not a standalone performance measurement.",
+  "clipsSeconds": {
+    "inspect": 0,
+    "focus": 3.9,
+    "reload": 6.95,
+    "boost": 8.95,
+    "disconnect": 11.65,
+    "sniper": 14.35,
+    "armor": 17.45,
+    "finish": 21.7,
+    "salvo": 24.5,
+    "flank": 27.4,
+    "dismantle": 31.45,
+    "core": 35.95
+  }
+}

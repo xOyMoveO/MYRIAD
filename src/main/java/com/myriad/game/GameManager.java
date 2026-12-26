@@ -1627,6 +1627,7 @@ public class GameManager {
             if (gold == 0 && xp == 0) continue;
             ServerPlayer online = participantPlayer(id);
             com.myriad.character.skills.yinzhe.GuState.takedown(online);
+            if (online!=null) com.myriad.character.skills.qinuo.QinuoState.takedown(online);
             payHeroReward(id, online, gold, xp);
         }
     }

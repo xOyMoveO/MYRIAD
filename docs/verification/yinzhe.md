@@ -1,6 +1,6 @@
 # 万蛊之主 · 殷蛰（`yinzhe`）开发精修与交付验收
 
-对应角色策划规格 [docs/design/殷蛰.md](../design/殷蛰.md)（v1.0 · 26 章开发规格，Issue `#382`），在分支 `feat/382-yinzhe` 完成机制补全、模型零共面重建、ADR 0009 第一人称运动学升级、5 张专属高清分层特效贴图与空间几何、HUD/头顶血条/悬停卡完善及全链路自动化与隔离双端采集，正式接入 18 英雄 / 144 候选技能阵容（联机协议 `55`）。
+对应角色策划规格 [docs/design/殷蛰.md](../design/殷蛰.md)（v1.0 · 26 章开发规格，Issue `#382`），在分支 `feat/382-yinzhe` 完成机制补全、模型零共面重建、ADR 0009 第一人称运动学升级、5 张专属高清分层特效贴图与空间几何、HUD/头顶血条/悬停卡完善及全链路自动化与隔离双端采集，正式接入 19 英雄 / 152 候选技能阵容（联机协议 `56`）。
 
 ## 本轮精修与问题闭环
 
@@ -19,7 +19,7 @@
   - 按 ADR 0009 与 `myriad-firstperson-animation` 重构为 6-DOF 连续位姿混合（2.8 刻平滑过渡零瞬跳），为四连击、Q₁/Q₂、W 蓄力/抽取、E₁/E₂、R₁/R₂ 提供独立招式曲线与第一人称虫刃拖尾光带。
   - 接入带陈旧回执围栏（`contactFence`）的本地视觉顿挫（≤150 ms，遵守 `HIT_STOP` 开关）、仅作用于世界的镜头微滚转（≤0.72°，实时衰减，支持 `-Dmyriad.yinzheCameraStrength=0..1` 与 `CAMERA`/`reducedMotion`）、正缩放矢状面左主手镜像（`left.x = -right.x`，四元数 `(w, x, -y, -z)`）以及张口露芯+幼蛊爬脊的 `V` 键专属检视动画。
 - **专属高清分层三维特效（`generate_yinzhe_vfx.py`、`GuLayers`、`AbilityVfxMaterials`）**：
-  - 新增 5 张 256×256 真透明 2D 特效贴图（`yinzhe_slash`、`yinzhe_thread`、`yinzhe_sigil`、`yinzhe_burst`、`yinzhe_swarm`），注册于 `AbilityVfxMaterials`（索引 155–159）与 `particles/ability_mesh.json`，并将主题 `17` 独立路由至 `GuLayers.build(...)`，移除默认通用几何柱体与占位十字草片回退。
+  - 新增 5 张 256×256 真透明 2D 特效贴图（`yinzhe_slash`、`yinzhe_thread`、`yinzhe_sigil`、`yinzhe_burst`、`yinzhe_swarm`），注册于 `AbilityVfxMaterials`（索引 156–160）与 `particles/ability_mesh.json`，并将主题 `18` 独立路由至 `GuLayers.build(...)`，移除默认通用几何柱体与占位十字草片回退。
   - 覆盖双面倾斜锯齿刃弧与 Q₁ 外圈提示弧、W 长按 3D 棱面蛊钩弹体与双层金紫蛊丝、E₂ 低挂半透虫甲弧片（零第一人称视角遮挡）、R₁ 收缩品红金巫纹预警与破茧冲击波、R₂ 持续双层南疆巫阵与外环虫群旋涡，全部支持 `reducedMotion` 简化分支。
 - **HUD、头顶血条预警与悬停卡完善（`EnemyHealthBars`、`HudOverlay`、`CombatHudRoleStatus`、`metrics.json`）**：
   - `EnemyHealthBars` 为敌方目标头顶绘制彩色毒层徽标（`N/15`、`✦15` 精确位于名称与数值上方无重叠）及 10 层以上致死跳伤双侧亮框；`HudOverlay` 为受毒濒死受害者提供遵守 `VIGNETTE`/`FLASH_LIMIT` 的边缘紫红脉冲提示。
@@ -30,11 +30,11 @@
 | 检查项 | 命令 | 结果 |
 | --- | --- | --- |
 | 15 模型严格零共面导出 | `python tools/assets/models/build_yinzhe.py` | PASS（15/15 模型 0 共面重叠） |
-| 平衡快照与正式发行构建 | `.\gradlew.bat --offline exportBalanceSnapshot build` | PASS（18 角色、144 候选技能，快照 `9aac5a005f11f8dad50def6d1b6b8f2bd95ab49f6d1ed6ba8793f5ec495577e5`，`6_myriad.jar`） |
-| 确定性快检与发行包校验（9 项） | `python tools/fabric/verify-fast.py --jar build/libs/6_myriad.jar` | 9/9 PASS（资源、技能图标 144/158、命名空间、文档、全库模型 0 共面、术语、脚本路径、平衡覆盖、协议 `55`） |
-| 物理客户端客观断言（含服饰与 30/60/120 fps 门禁） | `.\gradlew.bat --offline runGameTestClient -PmyriadGameTests -PmyriadClientChecksOnly` | PASS（`47,519` 项断言全部通过；其中 `hero_garbs` `11,602` 项含殷蛰 13 部件、外观开关、动态光效与千牙 30/60/120 fps 有限性/近裁剪/准星留白/左主手矢状面镜像/陈旧回执围栏） |
-| 殷蛰专项 GameTest | `python tools/fabric/run-ci-gametests.py --offline yinzhe_arts` | PASS（`13.08s`，覆盖八构筑 20 点、Lv20 曲线、毒钟与 2/2/2/3 衰减、9 层留 1 血、双殷蛰隔离与净化 2 秒保护、潜行转移边界、召唤物上限 5、待蜕变身与减伤取高、E₂ 弃盾、R₂ 余时折算与多母蛊、死亡残毒与清理、战斗蛊虫清理、`GuLayers` 几何及实机 Q₁ 外圈三层） |
-| 受影响汇总 GameTest 回归 | `python tools/fabric/run-ci-gametests.py --offline roster_delivery first_group training_ui vfx_lifecycle_visibility` | 4/4 PASS（18 角色选角与 BP、144 技能悬停卡、成长与特效生命周期） |
+| 平衡快照与正式发行构建 | `.\gradlew.bat --offline exportBalanceSnapshot build` | PASS（19 角色、152 候选技能，快照 `a9a2f91bbfd8e77753a27b680cf71f4403a9846ee7a01d47fa0ba7ab7d7e2c28`，`6_myriad.jar`） |
+| 确定性快检与发行包校验（9 项） | `python tools/fabric/verify-fast.py --jar build/libs/6_myriad.jar` | 9/9 PASS（资源、技能图标、命名空间、文档、全库模型 0 共面、术语、脚本路径、平衡覆盖、协议 `56`） |
+| 物理客户端客观断言（含服饰与 30/60/120 fps 门禁） | `.\gradlew.bat --offline runGameTestClient -PmyriadGameTests -PmyriadClientChecksOnly` | PASS（`47,544` 项断言全部通过；其中 `hero_garbs` 含殷蛰 13 部件、外观开关、动态光效与千牙 30/60/120 fps 有限性/近裁剪/准星留白/左主手矢状面镜像/陈旧回执围栏） |
+| 殷蛰专项 GameTest | `python tools/fabric/run-ci-gametests.py --offline yinzhe_arts` | PASS（`12.96s`，覆盖八构筑 20 点、Lv20 曲线、毒钟与 2/2/2/3 衰减、9 层留 1 血、双殷蛰隔离与净化 2 秒保护、潜行转移边界、召唤物上限 5、待蜕变身与减伤取高、E₂ 弃盾、R₂ 余时折算与多母蛊、死亡残毒与清理、战斗蛊虫清理、`GuLayers` 几何及实机 Q₁ 外圈三层） |
+| 受影响汇总 GameTest 回归 | `python tools/fabric/run-ci-gametests.py --offline roster_delivery first_group training_ui vfx_lifecycle_visibility qinuo_orbit` | 5/5 PASS（19 角色选角与 BP、152 技能悬停卡、成长、特效生命周期及奇诺回归） |
 
 > 注：`myriad:damage_growth` 中 `luoxia_feather_burst segment 1 rank 2` 存在与主干基线 `1ff25d48` 相关的既有断言偏差（`expected 43.0 got 34.0`），与殷蛰改动无关，本轮未改动落霞逻辑。
 

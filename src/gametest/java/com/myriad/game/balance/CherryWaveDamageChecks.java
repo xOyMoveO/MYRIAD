@@ -72,7 +72,8 @@ public final class CherryWaveDamageChecks {
         int resume = node == 6 ? 55 : 22;
         if (tick == resume-2) healthAfterOpening = LaneSystem.health(wave.getFirst());
         if (tick >= resume && (tick-resume)%17==0) BasicAttackSystem.tryAttack(farmer, LuoxiaBow.PRESS);
-        if (tick >= resume+13 && (tick-resume-13)%17==0) {
+        // Lv1 Luoxia has .50 AS. The normal shot needs ceil(11 * .70 / .50) = 16 ticks.
+        if (tick >= resume+16 && (tick-resume-16)%17==0) {
             BasicAttackSystem.tryAttack(farmer, LuoxiaBow.RELEASE);
             arrows++;
         }

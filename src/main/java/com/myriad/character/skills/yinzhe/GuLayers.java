@@ -9,7 +9,7 @@ import static com.myriad.character.ability.AbilityVfxGeometry.*;
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /**
- * Multi-layer double-sided 3D spatial VFX for hero Yinzhe (殷蛰, theme 17).
+ * Multi-layer double-sided 3D spatial VFX for hero Yinzhe (殷蛰, theme 18).
  * Uses 5 dedicated HD 2D VFX textures (YINZHE_SLASH/THREAD/SIGIL/BURST/SWARM) with
  * Nanjiang emerald-venom, royal-violet, burnished-gold, and magenta-devour hierarchy.
  */
