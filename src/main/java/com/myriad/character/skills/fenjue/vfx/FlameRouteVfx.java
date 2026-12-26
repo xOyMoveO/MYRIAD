@@ -47,7 +47,7 @@ public final class FlameRouteVfx {
         boolean magma = mode == MAGMA;
         boolean trail = magma || mode == FLOW;
         boolean warn = mode == WAVE_AIM;
-        int tint = magma ? 0xff5823 : warn ? 0xffb339 : 0xff9c36;
+        int tint = magma ? 0xe95521 : warn ? 0xffbe55 : 0xef7a30;
         int steps = Math.clamp((int)Math.ceil(length / .56), 1, 20);
         if (trail && length < .04) {
             arc(out, a, f, side, r, .08, 0, 2 * Math.PI, 20, tint, .9f);
@@ -67,8 +67,15 @@ public final class FlameRouteVfx {
             if (trail || warn) {
                 for (int sign = -1; sign <= 1; sign += 2) {
                     Vec3 offset = side.scale(sign * (r - .04));
-                    line(out, start.add(offset), (warn ? start.lerp(end, .62) : end).add(offset),
-                            magma ? .106 : .075, tint, warn ? .74f : .93f);
+                    if (warn) {
+                        line(out,start.add(offset),start.lerp(end,.62).add(offset),.068,tint,.86f);
+                    } else {
+                        // Keep the outside of the capsule readable while its inner ash edge breaks up.
+                        double notch=.5+.5*Math.sin(i*3.71+sign*1.9+p.instance()*.14);
+                        var lip=start.lerp(end,.74+.24*notch).add(offset.scale(1-.09*notch));
+                        line(out,start.add(offset),lip,.035+.052*notch,tint,
+                                (.45f+.32f*(float)shimmer)*Math.min(1,fade*5));
+                    }
                     if (magma && i % 2 == 0) {
                         line(out, at.add(offset), end.add(offset.scale(.76)), .065, 0xffc054, .85f);
                     }
@@ -82,9 +89,11 @@ public final class FlameRouteVfx {
                 seam.add(i == steps - 1 ? b : end.add(side.scale(.18 * Math.sin(i * 2.4))));
             }
             if (trail && (!low || i % 3 == 0)) {
-                double h = (magma ? .54 : .30) + shimmer * .21;
-                FlameMajorVfx.fire(out, at.add(side.scale(.48 * Math.sin(i * 1.8))), side.add(f.scale(Math.sin(i * 2.1))),
-                        .37, h, age + i, magma ? .77 : .57, 176);
+                double h = ((magma ? .54 : .29) + shimmer * .34) * (1-.42*progress);
+                var root=at.add(side.scale(.48 * Math.sin(i * 1.8)));
+                if(!low && i%2==0) FlameGroundFlipbook.pool(out,root,.34,age+i,.64*Math.min(1,fade*4),176);
+                FlameMajorVfx.fire(out, root.add(0,-.10*h,0), side.add(f.scale(Math.sin(i * 2.1))),
+                        .37, h, age + i, (magma ? .79 : .61)*Math.min(1,fade*4), 176);
             } else if (mode == IGNITE || mode == WAVE_HIT) {
                 // The full line resolves immediately. The travelling accent carries no hit delay.
                 float local = Math.clamp(1 - Math.abs(progress - .55f * i / steps) * 1.65f, mode == WAVE_HIT ? .25f : 0f, 1f);

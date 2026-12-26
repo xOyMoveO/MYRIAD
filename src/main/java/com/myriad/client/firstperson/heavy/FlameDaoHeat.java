@@ -65,8 +65,8 @@ public final class FlameDaoHeat {
         var out = new ArrayList<Quad>(14);
         for (int side = -1; side <= 1; side += 2) {
             float z = side * .0105f;
-            int rim = locked ? 0xffb526 : molten ? 0xff3108 : 0xff4519;
-            float edge = molten ? .011f : .0075f;
+            int rim = locked ? 0xffc255 : molten ? 0xff6325 : 0xea5924;
+            float edge = (molten ? .009f : .006f) * (1 + .11f * (float)Math.sin(now*.38));
             strip(out, blade, .019f, .235f, .027f, .91f, z, edge, rim, .94f);
             strip(out, blade, .027f, .91f, .049f, 1.34f, z, edge, rim, .94f);
             if (locked) {
@@ -74,7 +74,7 @@ public final class FlameDaoHeat {
                 strip(out, blade, .002f, .91f, .026f, 1.25f, z, .008f, 0xfff6a1, .96f);
             } else if (molten) {
                 for (int i = 0; i < 5; i++) {
-                    float pulse = (float)Math.max(0, Math.sin(now * .89 + i * 1.8));
+                    float pulse = (float)Math.max(0, Math.sin(now * .57 - i * 1.35));
                     if (pulse < .08f) continue;
                     float y = .27f + i * .19f;
                     float x = .021f + Math.max(0, y - .91f) * .05f;
@@ -91,7 +91,7 @@ public final class FlameDaoHeat {
     }
 
     // Bright core texel of frame zero. A full stretched stream leaves gaps in the narrow cutting edge.
-    private static final float U = 179.5f / FlameFlipbook.WIDTH, V = 110.5f / FlameFlipbook.HEIGHT;
+    private static final float U = 132f / FlameFlipbook.WIDTH, V = 132f / FlameFlipbook.HEIGHT;
 
     private static void strip(List<Quad> out, Matrix4f m, float x, float y, float tx, float ty,
                               float z, float width, int color, float alpha) {
@@ -153,8 +153,10 @@ public final class FlameDaoHeat {
 
     private static void addSlantedFlame(List<Quad> out, float x0, float x1, float yBase, float yTop,
                                         float zBase, float zTop, int color, float alpha) {
-        var a = new Vec3(x0, yTop, zTop);
-        var b = new Vec3(x1, yTop, zTop);
+        float crown = (x0 + x1) * .55f;
+        float spread = (x1 - x0) * .13f;
+        var a = new Vec3(crown - spread, yTop, zTop);
+        var b = new Vec3(crown + spread, yTop, zTop);
         var c = new Vec3(x1, yBase, zBase);
         var d = new Vec3(x0, yBase, zBase);
         out.add(new Quad(a, b, c, d, color, Math.clamp(alpha, 0f, 1f), 0, false, 0.46f, 0.54f, 0.46f, 0.54f));

@@ -45,7 +45,7 @@ public final class FlameStepVfx {
                 var end=wakePoint(p.from(),f,side,sign,lane,b,p.started()+age);
                 // The painted source has transparent vertical gutters; compensate before it is
                 // mapped so the side streams remain visible at a normal third-person distance.
-                double wa=(.32+.10*lane)*(1-a*.75),wb=(.32+.10*lane)*(1-b*.75);
+                double wa=(.28+.06*lane)*(1-a*.90),wb=(.28+.06*lane)*(1-b*.90);
                 panel(out,start.subtract(width.scale(wa)),end.subtract(width.scale(wb)),end.add(width.scale(wb)),start.add(width.scale(wa)),
                     0xFFFFFF,fade*(1-a)*.92,FENJUE_PIXEL_STREAM,cell,(float)a,(float)b,0,1);
                 if(!low)panel(out,start.subtract(width.scale(wa*.30)),end.subtract(width.scale(wb*.30)),end.add(width.scale(wb*.30)),start.add(width.scale(wa*.30)),
@@ -56,8 +56,8 @@ public final class FlameStepVfx {
     }
     private static Vec3 wakePoint(Vec3 at,Vec3 f,Vec3 s,int sign,int lane,double t,double age){
         return at.add(s.scale(sign*(.55+lane*.12+.14*Math.sin(t*Math.PI))))
-            .subtract(f.scale(.12+t*(3.2+lane*.22)))
-            .add(0,.56+lane*.40+.08*Math.sin(t*4+age*.7+lane),0);
+            .subtract(f.scale(.12+t*(2.65+lane*.38)))
+            .add(0,.46+lane*.39+t*t*.29+.07*Math.sin(t*5+age*.53+lane),0);
     }
     private static List<Quad> slash(AbilityVfxPayload p,float age,boolean low){
         var out=new ArrayList<Quad>();var basis=FlameSlashAim.basis(p.to().subtract(p.from()),0);
@@ -74,8 +74,8 @@ public final class FlameStepVfx {
             var b1=point(center,f,d,a,1,r);var b0=point(center,f,d,a,0,r);
             float v0=(float)(FlameCrossSlashVfx.SOURCE_TOP+(FlameCrossSlashVfx.SOURCE_BOTTOM-FlameCrossSlashVfx.SOURCE_TOP)*a);
             float v1=(float)(FlameCrossSlashVfx.SOURCE_TOP+(FlameCrossSlashVfx.SOURCE_BOTTOM-FlameCrossSlashVfx.SOURCE_TOP)*b);
-            panel(out,a0,a1,b1,b0,0xFFFFFF,alpha,FENJUE_CRISP_SLASH,uv,0,1,v0,v1);
-            if(!low)panel(out,a0,a1,b1,b0,0xFFE4AD,alpha*.64,FENJUE_CRISP_SLASH,uv,0,1,v0,v1);
+            double brightness=.48+.52*smooth(2-head-(a+b)*.5);
+            panel(out,a0,a1,b1,b0,0xFFDB9D,alpha*brightness,FENJUE_CRISP_SLASH,uv,0,1,v0,v1);
         }
         return List.copyOf(out);
     }

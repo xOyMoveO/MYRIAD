@@ -28,7 +28,7 @@ public final class FlameFissureMesh {
             var c=points.get(segment+1).add(offsets.get(segment+1).scale(bands[band+1]));
             var d=points.get(segment+1).add(offsets.get(segment+1).scale(bands[band]));
             if(b.subtract(a).cross(c.subtract(a)).y<=1E-12)continue;
-            int color=low?0xFFD077:band==1?0xFFF1AB:band==0?0xFF7A25:0xFFAC3D;
+            int color=low?0xFFAE55:band==1?0xFFCE75:band==0?0x9C301A:0xD85B23;
             float opacity=alpha*(low?1f:band==1?1f:.76f);
             out.add(new Quad(a,b,c,d,color,Math.clamp(opacity,0,1),FENJUE_GROUND,false,.375f,.625f,.375f,.625f));
         }

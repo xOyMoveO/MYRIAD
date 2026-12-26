@@ -9,7 +9,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Red/orange layered flowing fire carried along the held changdao's real edge path. */
 public final class FlameBasicTrail {
-    private static final AttackTrailMesh.Style STYLE=new AttackTrailMesh.Style(FENJUE_PIXEL_STREAM,FENJUE_PIXEL_SLASH,0xFFFFFF,0xFFD078,.82f,.020);
+    private static final AttackTrailMesh.Style STYLE=new AttackTrailMesh.Style(FENJUE_PIXEL_STREAM,FENJUE_PIXEL_SLASH,0xFFDEC1,0xFFAC58,.70f,.016);
     private FlameBasicTrail(){}
     public static List<Quad> mesh(FlameDaoMotion motion,double now,boolean left){
         return mesh(motion,now,left,0);

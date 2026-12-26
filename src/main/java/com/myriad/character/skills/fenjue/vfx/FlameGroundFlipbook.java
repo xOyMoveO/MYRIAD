@@ -10,8 +10,16 @@ public final class FlameGroundFlipbook {
     private FlameGroundFlipbook(){}
     public static int frame(double time){return Math.floorMod((int)Math.floor(time*.5),FRAMES);}
     public static void add(List<Quad> out,Vec3 center,double radius,double time,float alpha,int material,boolean low,int budget){
+        tiles(out,center,radius,time,alpha,material,low?4:8,budget);
+    }
+    /** One full UV cell marks a short, terrain-projected pool under a single vent. */
+    static void pool(List<Quad> out,Vec3 at,double radius,double time,double alpha,int budget){
+        tiles(out,at,radius,time,(float)alpha,
+                com.myriad.character.ability.AbilityVfxMaterials.FENJUE_FLOW_FIELD,1,budget);
+    }
+    private static void tiles(List<Quad> out,Vec3 center,double radius,double time,float alpha,int material,int n,int budget){
         if(alpha<=0||radius<=0)return;
-        int n=low?4:8,index=frame(time);double half=radius*1.14; // artwork's visible edge, excluding padded cell border
+        int index=frame(time);double half=radius*1.14; // artwork's visible edge, excluding padded cell border
         float u0=(index%4)*.25f+.5f/WIDTH,u1=(index%4+1)*.25f-.5f/WIDTH;
         float v0=(index/4)*.5f+.5f/HEIGHT,v1=(index/4+1)*.5f-.5f/HEIGHT;
         for(int z=0;z<n;z++)for(int x=0;x<n;x++){

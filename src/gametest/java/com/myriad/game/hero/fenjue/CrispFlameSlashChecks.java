@@ -28,7 +28,7 @@ public final class CrispFlameSlashChecks {
                 var cell=CrispFlameSlashFrames.cell(f);
                 h.assertTrue(Math.abs(cell.u0()-(f%4*512+.5)/2048)<1E-7&&Math.abs(cell.v0()-(f/4*512+.5)/1024)<1E-7,"Actual 512px half-texel addressing");
             }
-            h.assertTrue(colors.size()>256&&alphas.size()>32,"High-definition smooth-alpha blackbody fire gradient, not quantized 32-color binary cutout");
+            h.assertTrue(colors.size()>=4&&colors.size()<=8&&alphas.equals(java.util.Set.of(0,255)),"Pixel blade has discrete heat bands and clear cutouts");
             h.assertTrue(minY>=184&&maxY<408&&FlameCrossSlashVfx.LIFT==-.12,"Shared source contour retained; the eye-origin packet is no longer lifted another 1.8 blocks");
             double[] lowest={99,99},highest={-99,-99};
             for(int f=0;f<8;f++)for(int y=184;y<408;y++)for(int x=0;x<512;x++){
@@ -46,10 +46,16 @@ public final class CrispFlameSlashChecks {
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
         var p=FlameSlashAim.recipe(1,Vec3.ZERO,new Vec3(0,0,1),0,100);
         var all=FlameCrossSlashVfx.build(p,2,false);var mesh=all.stream().filter(q->q.material()==FENJUE_CRISP_SLASH).toList();
-        h.assertTrue(mesh.size()>4&&mesh.size()<=96,"One curved stroke, two double-sided layers, no cross-fade ghosts");
-        var a=mesh.get(0);var b=mesh.get(mesh.size()/2);
-        h.assertTrue(a.a().equals(b.a())&&a.b().equals(b.b())&&a.c().equals(b.c())&&a.d().equals(b.d())
-            &&a.startU()==b.startU()&&a.endU()==b.endU()&&a.startV()==b.startV()&&a.endV()==b.endV(),"Inner/outer images use exactly aligned geometry and phase");
+        h.assertTrue(mesh.size()>4&&mesh.size()<=36&&mesh.size()%2==0,"One double-sided sweep");
+        var faces=new java.util.HashSet<Vec3>();
+        for(int i=0;i<mesh.size();i+=2){
+            var a=mesh.get(i);var b=mesh.get(i+1);
+            h.assertTrue(faces.add(a.a()),"No repeated coplanar arc segment");
+            h.assertTrue(a.a().equals(b.d())&&a.b().equals(b.c())&&a.c().equals(b.b())&&a.d().equals(b.a())
+                    && a.reverseV()!=b.reverseV() && a.alpha()==b.alpha()
+                    && a.startU()==b.startU()&&a.endU()==b.endU()&&a.startV()==b.startV()&&a.endV()==b.endV(),
+                    "Front and back share the same geometry, brightness and atlas phase");
+        }
         var axes=FlameSlashAim.basis(p.to().subtract(p.from()),p.angle());
         var diagonal=FlameCrossSlashVfx.diagonal(p,0);
         for(int i=0;i<=120;i++){
@@ -62,6 +68,6 @@ public final class CrispFlameSlashChecks {
             h.assertTrue(Math.abs(q.b().subtract(q.a()).dot(normal))<1E-6&&Math.abs(q.d().subtract(q.a()).dot(normal))<1E-6,"Curved picture stays in the original thin XY/forward plane");
         }
         h.assertTrue(all.stream().anyMatch(q->q.material()==FENJUE_PIXEL_EMBERS)&&FlameCrossSlashVfx.build(p,2,true).stream().allMatch(q->q.material()==FENJUE_CRISP_SLASH),"Sparse animated ember after-flame supplements the full setting; low LOD omits it");
-        System.out.println("[MYRIAD-FLAME-CRISP] PASS: "+frames+" original crisp phases, actual painted pixels in upper 120-degree sector, exact circular contour, aligned layers, ground clearance and original forward plane");
+        System.out.println("[MYRIAD-FLAME-CRISP] PASS: "+frames+" original crisp phases, actual painted pixels in upper 120-degree sector, exact circular contour, single double-sided layer, ground clearance and original forward plane");
     }
 }

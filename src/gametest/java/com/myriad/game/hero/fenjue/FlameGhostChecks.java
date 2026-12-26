@@ -31,7 +31,7 @@ public final class FlameGhostChecks {
             h.assertTrue(out.get(0).startU()==out.get(1).startU()&&out.get(0).startV()==out.get(1).startV(),"Both sides use the same native frame");
             h.assertTrue(out.getFirst().alpha()>.99f,"Requested stronger solid flame image, not two diluted half-opacity silhouettes");
         }
-        h.assertTrue(FlameMajorVfx.sceneLight(0,true)==0xF000F0&&FlameMajorVfx.sceneLight(0,false)==0xF000F0,"Both ground and flame remain visibly emitting at night");
+        h.assertTrue(FlameMajorVfx.sceneLight(0,true)==0x80&&FlameMajorVfx.sceneLight(0,false)==0xC0,"Night coals stay dimmer than fire without injecting skylight");
         System.out.println("[MYRIAD-FLAME-GHOST] PASS: real warning/field/charge renewal cases, late warning rejection, same-caster merge with enemy independence, one native frame per plane, brighter emissive image");
     }
 }

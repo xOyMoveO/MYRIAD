@@ -70,6 +70,7 @@ loom {
             if (fenjueTest) {
                 vmArg '-Dmyriad.fenjueClientTest=true'
                 if (providers.gradleProperty('myriadFenjueRoutes').isPresent()) vmArg '-Dmyriad.fenjueRoutes=true'
+                if (providers.gradleProperty('myriadFenjueLighting').isPresent()) vmArg '-Dmyriad.fenjueLighting=true'
                 if (providers.gradleProperty('myriadFenjueBuilds').isPresent()) vmArg '-Dmyriad.fenjueBuilds=true'
                 if (providers.gradleProperty('myriadFenjueCapture').isPresent()) vmArg '-Dmyriad.fenjueCapture=true'
                 vmArg '-Dmyriad.clientChecksReport=../build/reports/fenjue-client-checks.json'
