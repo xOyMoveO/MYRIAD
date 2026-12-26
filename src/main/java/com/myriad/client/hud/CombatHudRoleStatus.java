@@ -479,7 +479,8 @@ final class CombatHudRoleStatus {
                     boolean pulse = ((tick / 2) & 1) == 0;
                     border(gui, x, y, size, size, pulse ? 0xFFE5CB8A : 0xFF8BDAC5);
                     border(gui, x + 1, y + 1, size - 2, size - 2, 0xFF8BDAC5);
-                    int fill = Math.max(1, (int) Math.round((size - 2) * Math.min(1.0, recast / 12.0)));
+                    int fill = Math.max(1, (int) Math.round((size - 2) * Math.min(1.0,
+                            recast / (double) com.myriad.character.skills.sulan.GaleThrustSkill.RECAST_WINDOW_TICKS)));
                     gui.fill(x + 1, y + size - 3, x + 1 + fill, y + size - 1, 0xFFE5CB8A);
                     int underlyingCd = ClientDataHolder.cooldownTicks(slot.index());
                     if (underlyingCd > 0 && mc.font != null) {

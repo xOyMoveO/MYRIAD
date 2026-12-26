@@ -37,10 +37,16 @@ public final class NightBasicNeedleChecks {
                     width=Math.max(width,local.subtract(f.scale(d)).length());
                     h.assertTrue(NightVfxGeometry.bounds(p).contains(v),"Needle inside actual culling bounds");
                 }
-                h.assertTrue(Math.abs(max)<1E-5&&Math.abs(min+1.25)<1E-5&&width<.16,"Slender 1.25 block model, point leads, no scale drift");
+                h.assertTrue(Math.abs(max)<1E-5&&Math.abs(min+NightNeedleModel.LENGTH)<1E-5&&width<.26,"Enlarged "+NightNeedleModel.LENGTH+" block needle model, point leads, no scale drift");
                 h.assertTrue(mesh.size()<=(low?80:192),"Needle plus layered wake stays in existing budgets");
             }
             h.assertTrue(AbilityVfxGeometry.build(p,1,false).stream().noneMatch(q->q.material()==AbilityVfxMaterials.NIGHT_NEEDLE_MODEL),"Never park the 3D needle between stale frames");
+            var wake=NightVfxGeometry.wakeForFlight(p);
+            h.assertTrue(wake!=null&&wake.kind()==TRAIL&&wake.instance()==0&&wake.life()>=5,"Shadow dagger emits persistent trajectory wake");
+            var wakeMesh=AbilityVfxGeometry.build(wake,1.5f,false);
+            h.assertTrue(!wakeMesh.isEmpty()&&wakeMesh.stream().noneMatch(q->q.material()==AbilityVfxMaterials.NIGHT_NEEDLE_MODEL),"Trajectory wake renders crisp ribbons without parking a 3D needle");
+            for(var q:wakeMesh)for(var v:List.of(q.a(),q.b(),q.c(),q.d()))
+                h.assertTrue(v.dot(f)>=-.35&&v.dot(f)<=1.5+.35,"Trajectory wake stays bounded along the flight segment");
         }
         // This task cannot change the actual weapon or the full-charge vanilla attack route.
         var p=(net.minecraft.server.level.ServerPlayer)h.makeMockServerPlayer(net.minecraft.world.level.GameType.SURVIVAL);

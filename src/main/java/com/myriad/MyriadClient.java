@@ -145,6 +145,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 MyriadClient::allowCommand);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.render.TacticalPlacementPreview::collectSubmits);
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
+                com.myriad.client.render.ShadowCloneRenderer::collectSubmits);
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
+                com.myriad.client.render.SulanWorldPreview::collectSubmits);
         com.myriad.character.skills.jie.JieWallPhase.bindClient(
                 p -> p == Minecraft.getInstance().player && com.myriad.client.state.JieHearing.active(),
                 p -> p == Minecraft.getInstance().player && com.myriad.client.state.JieHearing.active()
@@ -174,9 +178,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             SCREEN_REQUEST.tick(client.player==null?null:client.getConnection(),client.level,chat,screen!=null&&!chat);
         });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.state.ShadowClonesClientState.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();});
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();});
+                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.state.ShadowClonesClientState.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();});
     }
 
     private static int lastHoldRangedTick = Integer.MIN_VALUE;

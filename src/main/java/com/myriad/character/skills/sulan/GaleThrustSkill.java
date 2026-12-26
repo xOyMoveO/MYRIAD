@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Q: 疾风突刺 — manual 9-block dash; passing a Wind Eye detonates the first eye for a 3.2-block vortex slash
- * and an 80% first-leg CD refund. Detonating on leg 1/2 opens a 12-real-tick manual recast window
+ * and an 80% first-leg CD refund. Detonating on leg 1/2 opens a 50-real-tick (2.5s) manual recast window
  * (up to 2 recasts, 20 mana + 30t cooldown floor each, 2-action-tick locked-direction windup).
  * Damage uses per-target distinct-leg scaling 100% / 65% / 50%.
  */
@@ -40,7 +40,7 @@ public final class GaleThrustSkill extends AbilitySkill {
     public static final double RANGE = 9, PATH_RADIUS = 1.5, VORTEX_RADIUS = 3.2, COOLDOWN_REFUND_RATE = .80;
     public static final float VORTEX_SLOW_RATE = .20f;
     public static final float RECAST_MANA = 20f;
-    public static final int RECAST_WINDOW_TICKS = 12;
+    public static final int RECAST_WINDOW_TICKS = 50;
     public static final int RECAST_WINDUP_TICKS = 2;
     public static final int RECAST_COOLDOWN_FLOOR_TICKS = 30;
     public static final int MAX_RECASTS = 2;

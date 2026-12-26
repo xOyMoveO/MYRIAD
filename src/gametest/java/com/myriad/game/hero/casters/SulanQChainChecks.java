@@ -57,6 +57,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SulanQChainChecks {
     private static final float BASE_HP = 10000f;
+    private static final int WINDOW = GaleThrustSkill.RECAST_WINDOW_TICKS;
     private static final int MAX_TICKS = 164;
     private static final int FINAL_TICK = 164;
     private static final String Q_ID = "g1_sulan_n1";
@@ -168,7 +169,7 @@ public final class SulanQChainChecks {
             if (t == 5) {
                 near(actor.getX() - s.origin.x, 9.0, 0.12, "Triangle leg1 ends at East 9");
                 near(actor.getZ() - s.origin.z, 0.0, 0.12, "Triangle leg1 stays on East line");
-                assertWindowOpen(actor, 12, 2, "Triangle leg1 opens 12t window for stage 2");
+                assertWindowOpen(actor, WINDOW, 2, "Triangle leg1 opens 50t window for stage 2");
                 h.assertTrue(WindEyes.lastRemovalReason(actor) == WindEyes.RemovalReason.DETONATED
                                 && WindEyes.lastRemovedId(actor) == east.id(),
                         "Triangle leg1 detonates the East-6 eye");
@@ -210,7 +211,7 @@ public final class SulanQChainChecks {
             if (t == 12) {
                 near(actor.getX() - s.origin.x, 9.0, 0.12, "Triangle leg2 ends on x=9");
                 near(actor.getZ() - s.origin.z, -9.0, 0.12, "Triangle leg2 ends at North 9");
-                assertWindowOpen(actor, 12, 3, "Triangle leg2 opens stage 3 window");
+                assertWindowOpen(actor, WINDOW, 3, "Triangle leg2 opens stage 3 window");
                 h.assertTrue(WindEyes.lastRemovalReason(actor) == WindEyes.RemovalReason.DETONATED
                                 && WindEyes.lastRemovedId(actor) == corner.id(),
                         "Triangle leg2 detonates the corner eye");
@@ -282,28 +283,28 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 5) {
-                assertWindowOpen(actor, 12, 2, "Tick-11 fixture leg1 window reaches tick 0");
+                assertWindowOpen(actor, WINDOW, 2, "Tick-11 fixture leg1 window reaches tick 0");
             }
-            if (t == 16) {
-                assertWindowOpen(actor, 1, 2, "Real tick 11 after stop keeps 1 remaining window tick");
+            if (t == 5 + WINDOW - 1) {
+                assertWindowOpen(actor, 1, 2, "Real tick 49 after stop keeps 1 remaining window tick");
                 actor.setYRot(180);
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
                 h.assertTrue(WindEyes.lockedFirstEyeId(actor) == north.id(),
-                        "Recast accepted on real tick 11");
-                assertWindowInputClosed(actor, "Tick-11 recast consumes input window");
+                        "Recast accepted on final real tick of 2.5s window");
+                assertWindowInputClosed(actor, "Tick-49 recast consumes input window");
                 h.assertTrue(PlayerDataProvider.get(actor).getMana() == 630f,
-                        "Tick-11 recast pays no mana at acceptance");
+                        "Tick-49 recast pays no mana at acceptance");
             }
-            if (t == 17) {
+            if (t == 5 + WINDOW) {
                 h.assertTrue(PlayerDataProvider.get(actor).getMana() == 630f,
-                        "Tick-11 recast windup still unpaid");
-                h.assertTrue(GaleThrustSkill.hasOpenWindow(actor), "Tick-11 pending windup remains open state");
+                        "Tick-49 recast windup still unpaid");
+                h.assertTrue(GaleThrustSkill.hasOpenWindow(actor), "Tick-49 pending windup remains open state");
             }
-            if (t == 18) {
+            if (t == 5 + WINDOW + 1) {
                 near(PlayerDataProvider.get(actor).getMana(), 610f, 0.01,
-                        "Tick-11 recast launches and spends 20 mana");
-                h.assertTrue(AbilityRuntime.moving(actor), "Tick-11 recast dash started");
-                h.assertTrue(countSound(s, actor, DASH2) == 1, "Tick-11 recast plays dash2");
+                        "Tick-49 recast launches and spends 20 mana");
+                h.assertTrue(AbilityRuntime.moving(actor), "Tick-49 recast dash started");
+                h.assertTrue(countSound(s, actor, DASH2) == 1, "Tick-49 recast plays dash2");
                 complete(s);
             }
         });
@@ -322,10 +323,10 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 5) {
-                assertWindowOpen(actor, 12, 2, "Tick-12 fixture leg1 window opens");
+                assertWindowOpen(actor, WINDOW, 2, "Tick-50 fixture leg1 window opens");
             }
-            if (t == 17) {
-                assertWindowCleared(actor, "Real tick 12 expires the window and closes it");
+            if (t == 5 + WINDOW) {
+                assertWindowCleared(actor, "Real tick 50 expires the 2.5s window and closes it");
                 h.assertTrue(!GaleThrustSkill.hasOpenWindow(actor), "Tick-12 hasOpenWindow is false");
                 h.assertTrue(!AbilityRuntime.moving(actor), "Expired window did not start any dash");
                 PlayerDataProvider.get(actor).setCooldown(Q_ID, 0);
@@ -358,7 +359,7 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 10) {
-                assertWindowOpen(actor, 7, 2, "Cooldown-zero fixture window reaches offset 5");
+                assertWindowOpen(actor, WINDOW - 5, 2, "Cooldown-zero fixture window reaches offset 5");
                 PlayerDataProvider.get(actor).setCooldown(Q_ID, 0);
                 actor.setYRot(180);
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
@@ -377,7 +378,7 @@ public final class SulanQChainChecks {
             }
             if (t == 16) {
                 near(actor.getZ() - s.origin.z, -9.0, 0.12, "Recast leg2 stops at North 9");
-                assertWindowOpen(actor, 12, 3, "Recast leg2 detonation opens stage 3 window");
+                assertWindowOpen(actor, WINDOW, 3, "Recast leg2 detonation opens stage 3 window");
                 h.assertTrue(PlayerDataProvider.get(actor).getCooldown(Q_ID) == 30,
                         "Recast leg2 detonation does not refund cooldown");
                 h.assertTrue(WindEyes.count(actor) == 0, "Recast leg2 detonates the locked North eye");
@@ -403,7 +404,7 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 7) {
-                assertWindowOpen(actor, 10, 2, "No-eye reject window still open at offset 2");
+                assertWindowOpen(actor, WINDOW - 2, 2, "No-eye reject window still open at offset 2");
                 actor.setYRot(180);
                 rejectPosX[0] = actor.getX();
                 rejectPosZ[0] = actor.getZ();
@@ -411,7 +412,7 @@ public final class SulanQChainChecks {
                 int cd = PlayerDataProvider.get(actor).getCooldown(Q_ID);
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
                 h.assertTrue(countSound(s, actor, REJECT) == 1, "Invalid direction plays personal reject cue");
-                assertWindowOpen(actor, 10, 2, "Rejected recast keeps the remaining window");
+                assertWindowOpen(actor, WINDOW - 2, 2, "Rejected recast keeps the remaining window");
                 h.assertTrue(GaleThrustSkill.hasOpenWindow(actor), "Rejected recast keeps hasOpenWindow true");
                 h.assertTrue(PlayerDataProvider.get(actor).getMana() == mana,
                         "Rejected recast spends no mana");
@@ -442,7 +443,7 @@ public final class SulanQChainChecks {
             }
             if (t == 15) {
                 near(actor.getZ() - s.origin.z, -9.0, 0.12, "Recovery recast reaches North 9");
-                assertWindowOpen(actor, 12, 3, "Recovery recast detonation opens stage 3 window");
+                assertWindowOpen(actor, WINDOW, 3, "Recovery recast detonation opens stage 3 window");
                 h.assertTrue(WindEyes.lastRemovedId(actor) == north[0].id(), "Recovery recast detonates the new eye");
                 complete(s);
             }
@@ -463,13 +464,13 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 7) {
-                assertWindowOpen(actor, 10, 2, "Wall-reject window open");
+                assertWindowOpen(actor, WINDOW - 2, 2, "Wall-reject window open");
                 actor.setYRot(180);
                 float mana = PlayerDataProvider.get(actor).getMana();
                 int cd = PlayerDataProvider.get(actor).getCooldown(Q_ID);
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
                 h.assertTrue(countSound(s, actor, REJECT) == 1, "Wall-before-eye reject plays reject cue");
-                assertWindowOpen(actor, 10, 2, "Wall-before-eye keeps remaining window");
+                assertWindowOpen(actor, WINDOW - 2, 2, "Wall-before-eye keeps remaining window");
                 h.assertTrue(PlayerDataProvider.get(actor).getMana() == mana
                                 && PlayerDataProvider.get(actor).getCooldown(Q_ID) == cd,
                         "Wall-before-eye reject spends no mana and keeps cooldown");
@@ -494,7 +495,7 @@ public final class SulanQChainChecks {
             if (t == 15) {
                 near(actor.getZ() - s.origin.z, -9.0, 0.12, "Wall-recovery recast reaches North 9");
                 h.assertTrue(WindEyes.count(actor) == 0, "Wall-recovery recast detonates locked eye");
-                assertWindowOpen(actor, 12, 3, "Wall-recovery recast opens stage 3 window");
+                assertWindowOpen(actor, WINDOW, 3, "Wall-recovery recast opens stage 3 window");
                 complete(s);
             }
         });
@@ -513,12 +514,12 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 7) {
-                assertWindowOpen(actor, 10, 2, "Mana-reject window open");
+                assertWindowOpen(actor, WINDOW - 2, 2, "Mana-reject window open");
                 PlayerDataProvider.get(actor).setMana(19f);
                 actor.setYRot(180);
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
                 h.assertTrue(countSound(s, actor, REJECT) == 1, "Mana reject plays reject cue");
-                assertWindowOpen(actor, 10, 2, "Mana reject keeps remaining window");
+                assertWindowOpen(actor, WINDOW - 2, 2, "Mana reject keeps remaining window");
                 near(PlayerDataProvider.get(actor).getMana(), 19f, 0.01, "Mana reject spends nothing");
                 h.assertTrue(WindEyes.lockedFirstEyeId(actor) == 0, "Mana reject locks no eye");
                 h.assertTrue(countSound(s, actor, DASH2) == 0, "Mana reject launches no dash");
@@ -557,7 +558,7 @@ public final class SulanQChainChecks {
                 h.assertTrue(WindEyes.lastRemovedId(actor) == first.id()
                                 && WindEyes.lastRemovalReason(actor) == WindEyes.RemovalReason.DETONATED,
                         "Leg1 removes exactly eye 1 by DETONATED");
-                assertWindowOpen(actor, 12, 2, "Two-eyes leg1 opens stage 2 window");
+                assertWindowOpen(actor, WINDOW, 2, "Two-eyes leg1 opens stage 2 window");
             }
             if (t == 6) {
                 actor.setYRot(180);
@@ -572,7 +573,7 @@ public final class SulanQChainChecks {
                 h.assertTrue(WindEyes.lastRemovedId(actor) == second.id()
                                 && WindEyes.lastRemovalReason(actor) == WindEyes.RemovalReason.DETONATED,
                         "Leg2 removes eye 2 by DETONATED");
-                assertWindowOpen(actor, 12, 3, "Two-eyes leg2 opens stage 3 window");
+                assertWindowOpen(actor, WINDOW, 3, "Two-eyes leg2 opens stage 3 window");
                 complete(s);
             }
         });
@@ -594,7 +595,7 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 6) {
-                assertWindowOpen(actor, 11, 2, name + " leg1 window open");
+                assertWindowOpen(actor, WINDOW - 1, 2, name + " leg1 window open");
                 actor.setYRot(180);
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
                 h.assertTrue(WindEyes.lockedFirstEyeId(actor) == north.id(), name + " recast locked the eye");
@@ -646,21 +647,21 @@ public final class SulanQChainChecks {
                         h.getLevel().getGameTime() + 100);
                 actor.setYRot(180);
             }
-            if (t == 16) {
-                assertWindowOpen(actor, 1, 2, "Half-speed fixture presses at real tick 11");
+            if (t == 5 + WINDOW - 1) {
+                assertWindowOpen(actor, 1, 2, "Half-speed fixture presses at final tick of 2.5s window");
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
                 pressTick[0] = t;
                 h.assertTrue(WindEyes.lockedFirstEyeId(actor) == north.id(), "Half-speed recast accepted");
                 assertWindowInputClosed(actor, "Half-speed recast consumes window");
             }
-            if (t >= 17 && t <= 19) {
+            if (t >= 5 + WINDOW && t <= 5 + WINDOW + 2) {
                 h.assertTrue(PlayerDataProvider.get(actor).getMana() == 630f,
                         "Half-speed windup is unpaid on real tick " + (t - pressTick[0])
                                 + " (window has expired but accepted windup continues)");
                 h.assertTrue(GaleThrustSkill.hasOpenWindow(actor), "Half-speed pending windup stays active past window end");
                 h.assertTrue(!AbilityRuntime.moving(actor), "Half-speed windup has not launched early");
             }
-            if (t == 20) {
+            if (t == 5 + WINDOW + 3) {
                 h.assertTrue(t - pressTick[0] == 4, "Half-speed 2-action-tick windup lasts 4 real ticks");
                 near(PlayerDataProvider.get(actor).getMana(), 610f, 0.01,
                         "Half-speed windup launches and spends 20 mana at real tick +4");
@@ -803,7 +804,7 @@ public final class SulanQChainChecks {
                 near(BASE_HP - b.getHealth(), 0.0, 0.01, "Leg1 B is untouched before first hit");
                 h.assertTrue(WindEyes.count(actor) == 2 && WindEyes.lastRemovedId(actor) == west.id(),
                         "Leg1 detonates only the west eye along the overlapping line");
-                assertWindowOpen(actor, 12, 2, "Alternating leg1 opens stage 2 window");
+                assertWindowOpen(actor, WINDOW, 2, "Alternating leg1 opens stage 2 window");
             }
             if (t == 6) {
                 actor.setYRot(90);
@@ -823,7 +824,7 @@ public final class SulanQChainChecks {
                         "Leg2 new target B starts at 100% (vortex 40)");
                 h.assertTrue(WindEyes.count(actor) == 1 && WindEyes.lastRemovedId(actor) == east.id(),
                         "Leg2 detonates the east eye and preserves the center eye");
-                assertWindowOpen(actor, 12, 3, "Alternating leg2 opens stage 3 window");
+                assertWindowOpen(actor, WINDOW, 3, "Alternating leg2 opens stage 3 window");
                 near(speedRatio(a), 0.80, 0.03, "A slow stays 20% after refresh");
                 near(speedRatio(b), 0.80, 0.03, "B slow stays 20% after refresh");
                 h.assertTrue(PlayerDataProvider.get(actor).getCooldown(Q_ID) == 36,
@@ -877,7 +878,7 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 6) {
-                assertWindowOpen(actor, 11, 2, "Duplicate fixture leg1 window open");
+                assertWindowOpen(actor, WINDOW - 1, 2, "Duplicate fixture leg1 window open");
                 actor.setYRot(180);
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
@@ -909,7 +910,7 @@ public final class SulanQChainChecks {
                 h.assertTrue(countSound(s, actor, DASH2) == 1 && countSound(s, actor, DASH3) == 0,
                         "Duplicate inputs spawn exactly one leg2 and no leg3");
                 near(PlayerDataProvider.get(actor).getMana(), 610f, 0.01, "Duplicate total spend stays 20 mana");
-                assertWindowOpen(actor, 12, 3, "Single leg2 detonation opens stage 3 window normally");
+                assertWindowOpen(actor, WINDOW, 3, "Single leg2 detonation opens stage 3 window normally");
                 h.assertTrue(WindEyes.count(actor) == 0, "North eye detonated by the single leg2");
             }
             if (t == 15) {
@@ -933,7 +934,7 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 6) {
-                assertWindowOpen(actor, 11, 2, "Cancel fixture window open before cancel");
+                assertWindowOpen(actor, WINDOW - 1, 2, "Cancel fixture window open before cancel");
                 CharacterActions.cancelPlacement(actor);
                 assertWindowCleared(actor, "Cancel key closes the Q window immediately");
                 h.assertTrue(!GaleThrustSkill.hasOpenWindow(actor), "Cancel key clears hasOpenWindow");
@@ -971,7 +972,7 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 6) {
-                assertWindowOpen(actor, 11, 2, "Other-skill fixture window open");
+                assertWindowOpen(actor, WINDOW - 1, 2, "Other-skill fixture window open");
                 actor.setYRot(90);
                 SkillSystem.cast(actor, CharacterType.SLOT_W);
                 assertWindowCleared(actor, "Another active skill commit closes the Q window");
@@ -1066,19 +1067,19 @@ public final class SulanQChainChecks {
                 SkillSystem.cast(actor, CharacterType.SLOT_Q);
             }
             if (t == 5) {
-                assertWindowOpen(actor, 12, 2, "Basic-attack fixture window opens at tick 0");
+                assertWindowOpen(actor, WINDOW, 2, "Basic-attack fixture window opens at tick 0");
                 actor.setYRot(0);
             }
             if (t == 7) {
-                assertWindowOpen(actor, 10, 2, "Basic-attack fixture reaches offset 2");
+                assertWindowOpen(actor, WINDOW - 2, 2, "Basic-attack fixture reaches offset 2");
                 float loss = basic(actor, enemy);
                 h.assertTrue(loss > 0, "Basic attack actually hit adjacent enemy");
-                assertWindowOpen(actor, 10, 2, "Basic attack does not extend recast window");
-                h.assertTrue(GaleThrustSkill.windowTicks(actor) == 10,
+                assertWindowOpen(actor, WINDOW - 2, 2, "Basic attack does not extend recast window");
+                h.assertTrue(GaleThrustSkill.windowTicks(actor) == WINDOW - 2,
                         "Window remaining ticks unchanged by basic attack");
             }
             if (t == 8) {
-                assertWindowOpen(actor, 9, 2, "Window keeps counting down after basic attack");
+                assertWindowOpen(actor, WINDOW - 3, 2, "Window keeps counting down after basic attack");
                 near(PlayerDataProvider.get(actor).getMana(), 630f, 0.01,
                         "Basic attack does not spend or refund Q mana");
                 complete(s);
@@ -1121,7 +1122,7 @@ public final class SulanQChainChecks {
             }
             if (q1Cast[0] && !leg1Checked[0] && PlayerDataProvider.get(actor).getBuff(BUFF) > 0) {
                 leg1Checked[0] = true;
-                assertWindowOpen(actor, 12, 2, "Combo Q leg1 opens recast window");
+                assertWindowOpen(actor, WINDOW, 2, "Combo Q leg1 opens recast window");
                 near(actor.getZ() - s.origin.z, 9.0, 0.15, "Combo Q leg1 dashes 9 blocks to planted target side");
                 near(BASE_HP - enemy.getHealth(), 120.0, 0.2,
                         "Combo Q leg1 path 45 + vortex 40 on W-planted target");
